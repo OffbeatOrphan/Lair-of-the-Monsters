@@ -4,6 +4,7 @@ import copy
 import io
 import json
 import os
+import re
 import tempfile
 import unittest
 import unittest.mock
@@ -35,7 +36,8 @@ RED = with_checks(GREEN, **{'discovery-stream': {'conclusion': 'FAILURE'}})
 
 class FakeGh:
     """Answers `gh pr view` with the next answer in turn (the last one repeats); an Exception in the list is raised.
-    `gh api .../required_status_checks` (main's lock) answers `lock`: by default PR #230's three checks. The PR changes
+    `gh api .../contents/.github/required-checks.txt?ref=main` (the checks a PR to main must pass, #939) answers `lock`, one
+    name a line: by default PR #230's three checks. The PR changes
     docs only, so it needs no quick check (#666; test_needscheck.py has those that do). `refused`: the agents' key may not
     read the checks (#810): a `gh pr view` that asks for them fails as gh did for PR #715; one without them gets the rest."""
 
@@ -56,7 +58,7 @@ class FakeGh:
             self.lock_calls.append(args)
             if isinstance(self.lock, Exception):
                 raise self.lock
-            return json.dumps({'strict': False, 'contexts': list(self.lock)})
+            return ''.join(f'{n}\n' for n in self.lock)
         self.calls.append(args)
         if self.refused and 'statusCheckRollup' in args[-1].split(','):
             raise prwatch.GhError(REFUSED)
@@ -209,7 +211,8 @@ class PrWatchTest(unittest.TestCase):
         fake = FakeGh(self.LEFT_OUT, self.LEFT_OUT, with_checks(GREEN, **{'discovery-stream': {'status': 'IN_PROGRESS', 'conclusion': ''}}), GREEN)
         self.assertEqual(run(['230'], fake), (0, ['PR #230: watching 3 checks at b025f27, 1 still running', 'PR #230 GREEN at b025f27']))
         self.assertEqual(len(fake.calls), 4)
-        self.assertEqual(fake.lock_calls, [['api', 'repos/{owner}/{repo}/branches/main/protection/required_status_checks']])  # once
+        self.assertEqual(fake.lock_calls, [['api', 'repos/{owner}/{repo}/contents/.github/required-checks.txt?ref=main',
+                                            '-H', 'Accept: application/vnd.github.raw']])  # once
 
     def test_a_check_left_out_is_named_by_now_and_by_the_timeout(self):
         self.assertEqual(run(['230', '--now'], FakeGh(self.LEFT_OUT)), (0, [
@@ -224,14 +227,24 @@ class PrWatchTest(unittest.TestCase):
             code, lines = run(['230'], FakeGh(red, lock=lock))
             self.assertEqual((code, lines), (1, ['PR #230 RED at b025f27: a4-isolated']))
 
-    def test_a_base_without_a_lock_is_judged_on_the_checks_listed(self):
-        for said in ('gh: Branch not protected (HTTP 404)', 'gh: Branch not found (HTTP 404)'):  # both seen from gh 2.106, 2026-12-06
-            self.assertEqual(run(['230'], FakeGh(GREEN, lock=prwatch.GhError(said))), (0, ['PR #230 GREEN at b025f27']))
+    # #939: main has no lock on GitHub, and the agents' key may not read one anyway (HTTP 403): the list in the repo says.
+    def test_a_pr_to_another_base_is_judged_on_the_checks_listed(self):
+        fake = FakeGh(dict(GREEN, baseRefName='retro-218'), lock=prwatch.GhError('gh: Not Found (HTTP 404)'))
+        self.assertEqual(run(['230'], fake), (0, ['PR #230 GREEN at b025f27']))
+        self.assertEqual(fake.lock_calls, [])  # GitHub tests only PRs to main
 
-    def test_a_lock_that_cannot_be_read_is_never_green(self):
-        code, lines = run(['230'], FakeGh(GREEN, lock=prwatch.GhError('gh: Bad gateway (HTTP 502)')))
-        self.assertEqual(code, 2)
-        self.assertIn('HTTP 502', lines[0])
+    def test_the_list_skips_blank_lines_and_comments(self):
+        fake = FakeGh(self.LEFT_OUT, lock=('# what a PR must pass', '', 'a4-isolated', '  discovery-stream  ', 'retro'))
+        self.assertEqual(run(['230', '--now'], fake), (0, ['PR #230 STILL RUNNING at b025f27: 2 of 4 checks passed, none failed; waiting for '
+                                                            'discovery-stream (not listed by GitHub yet), retro (not listed by GitHub yet)']))
+
+    def test_a_list_that_cannot_be_read_or_names_nothing_is_never_green(self):
+        for lock, said in ((prwatch.GhError('gh: Bad gateway (HTTP 502)'), 'HTTP 502'), (prwatch.GhError('gh: Not Found (HTTP 404)'), 'HTTP 404'),
+                           (('# none yet', ''), 'names no check')):
+            with self.subTest(said=said):
+                code, lines = run(['230'], FakeGh(GREEN, lock=lock))
+                self.assertEqual(code, 2)
+                self.assertIn(said, lines[0])
 
     # After each merge to main GitHub works out anew whether an open PR clashes, and says UNKNOWN until it has.
     UNKNOWN = dict(GREEN, mergeable='UNKNOWN')
@@ -329,6 +342,49 @@ class PrWatchTest(unittest.TestCase):
     def test_a_bad_argument_exits_2(self):
         for argv in ([], ['x'], ['230', '--interval'], ['230', '--sha'], ['230', '--sha', 'xyz']):
             self.assertEqual(run(argv, FakeGh(GREEN))[0], 2, argv)
+
+
+def workflow_checks(text):
+    """The checks a workflow file makes for a pull request to main, by the name GitHub gives each job: its `name:` (a
+    matrix's `${{ matrix.x }}` filled in from its `x: [...]` line), else its id; none when it does not run for one."""
+    on = re.search(r'^on:\n((?:[ #].*\n|\n)*)', text, re.M)
+    pr = on and re.search(r'^  pull_request:.*\n((?:    .*\n)*)', on[1], re.M)
+    branches = pr and re.search(r'^    branches: \[([^\]]*)\]', pr[1], re.M)
+    if not pr or branches and 'main' not in [b.strip() for b in branches[1].split(',')]:
+        return []
+    out = []
+    for job in re.split(r'^(?=  [\w-]+:\n)', text[re.search(r'^jobs:\n', text, re.M).end():], flags=re.M):
+        if not job.strip():
+            continue
+        named = re.search(r'^    name: (.+)$', job, re.M)
+        names = [named[1].strip().strip("'\"") if named else re.match(r'  ([\w-]+):', job)[1]]
+        for key in re.findall(r'\$\{\{ matrix\.(\w+) \}\}', names[0]):
+            values = [v.strip() for v in re.search(rf'^ +{key}: \[([^\]]*)\]', job, re.M)[1].split(',')]
+            names = [n.replace(f'${{{{ matrix.{key} }}}}', v) for n in names for v in values]
+        out += names
+    return out
+
+
+class RequiredChecksTest(unittest.TestCase):
+    """The list of the checks a PR to main must pass is the only gate before a merge while main has no lock (#939): it
+    names exactly the jobs the workflows run for such a PR, so a renamed or added job fails here, not every PR's wait."""
+    GITHUB = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '.github')
+
+    def test_the_list_names_every_check_a_pr_to_main_makes_and_no_other(self):
+        listed = prwatch.required(open(os.path.join(self.GITHUB, 'required-checks.txt')).read())
+        made = [n for f in sorted(os.listdir(os.path.join(self.GITHUB, 'workflows'))) if f.endswith(('.yml', '.yaml'))
+                for n in workflow_checks(open(os.path.join(self.GITHUB, 'workflows', f)).read())]
+        self.assertEqual(sorted(listed), sorted(made))
+        self.assertEqual(len(set(listed)), len(listed))
+
+    def test_the_workflow_reader_sees_what_github_would(self):
+        ci = ("name: CI\non:\n  pull_request:\n    branches: [main]\n  push:\n    branches: [main]\n\njobs:\n"
+              "  small:\n    name: Small tests\n    runs-on: x\n  bare-id:\n    runs-on: x\n"
+              "  big:\n    name: 'Big (${{ matrix.lane }} of 2)'\n    strategy:\n      matrix:\n        lane: [1, 2]\n")
+        self.assertEqual(workflow_checks(ci), ['Small tests', 'bare-id', 'Big (1 of 2)', 'Big (2 of 2)'])
+        self.assertEqual(workflow_checks(ci.replace('[main]', '[release]')), [])
+        self.assertEqual(workflow_checks(ci.replace('  pull_request:\n    branches: [main]\n', '')), [])
+        self.assertEqual(workflow_checks(ci.replace('  pull_request:\n    branches: [main]\n', '  pull_request:\n')), workflow_checks(ci))
 
 
 if __name__ == '__main__':
