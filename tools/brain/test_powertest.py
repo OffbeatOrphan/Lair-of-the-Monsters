@@ -197,8 +197,8 @@ def api():
         return note('write')
     if not what:
         return print(json.dumps({'full_name': 'Owner/Den', 'private': say['private']}))
-    if what == 'branches/main/protection/required_status_checks':
-        return print(json.dumps({'strict': False, 'contexts': ['Small tests']}))
+    if what == 'contents/.github/required-checks.txt':  # the checks a PR to main must pass (#939)
+        return print('Small tests')
     if what == 'issues':
         return many([])
     if found and found[1] == 'issues' and not found[3]:

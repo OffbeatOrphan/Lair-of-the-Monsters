@@ -28,7 +28,8 @@ elif sys.argv[1:3] == ['agent', 'get']:
     print('{"error":{"code":"agent_not_found","message":"agent target not found"}}')
     sys.exit(1)
 '''
-# gh as 2.106 answered for PR #880 on 2026-12-11: `gh api` a repo, a commit's check runs, main's lock; `gh pr list`.
+# gh as 2.106 answered for PR #880 on 2026-12-11: `gh api` a repo, a commit's check runs, main's list of required checks
+# (#939); `gh pr list`.
 GH = '''#!/usr/bin/env python3
 import json, os, sys
 say, args = json.load(open(os.path.join(os.environ['HOME'], 'github.json'))), sys.argv[1:]
@@ -40,8 +41,8 @@ if args[:2] == ['pr', 'list']:
     for p in say['prs']:
         p['mergeable'] = p.pop('then', p['mergeable'])
     json.dump(say, open(os.path.join(os.environ['HOME'], 'github.json'), 'w'))
-elif args[1].endswith('/protection/required_status_checks'):
-    print(json.dumps({'contexts': say['lock']}))
+elif '/contents/.github/required-checks.txt' in args[1]:
+    print(''.join(f'{n}\\n' for n in say['lock']))
 elif '/check-runs' in args[1]:
     runs = say['checks'].get(args[1].split('/commits/')[1].split('/')[0], [])
     if runs == 'refused':

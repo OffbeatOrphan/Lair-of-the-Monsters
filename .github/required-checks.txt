@@ -1,0 +1,11 @@
+# The checks a pull request to main must pass before it merges, one name a line, as GitHub names each job (#939).
+# main has no lock on GitHub, so this list is the only thing that keeps a red pull request out of main: prwatch.py and
+# kf-wait-agent say GREEN only when every check here passed on that exact commit, and read main's copy of it.
+# A job renamed, added or taken away, or a lane more or less, changes this list in the same commit:
+# tools/brain/test_prwatch.py (RequiredChecksTest) fails until it names exactly the jobs a pull request to main runs.
+Small tests
+A4 test
+Big app test (1 of 4)
+Big app test (2 of 4)
+Big app test (3 of 4)
+Big app test (4 of 4)

@@ -38,8 +38,8 @@ class Hub:
     def __call__(self, args):
         if args[0] == 'repo':
             return json.dumps({'isPrivate': self.private})
-        if args[0] == 'api' and args[-1].endswith('/required_status_checks'):
-            return json.dumps({'contexts': ['Small tests']})
+        if args[0] == 'api' and '/contents/.github/required-checks.txt' in args[1]:  # the checks a PR to main must pass (#939)
+            return 'Small tests\n'
         if args[0] == 'api':
             self.assert_whole_list(args)
             if self.files_error:
