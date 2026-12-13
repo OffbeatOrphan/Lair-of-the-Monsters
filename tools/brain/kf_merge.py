@@ -1,4 +1,4 @@
-"""kf-merge (#756): the way onto main once the repo is private, where GitHub's free lock on main is not there.
+"""kf-merge (#756): the way onto main once the repo is private, where GitHub runs no tests by itself.
 
     kf-merge <pr>     from a checkout of the repo, with the shell's background mode: it takes as long as the slowest test
     kf-merge trample [go | off | silent | stomp]   trample (#840): a line of pull requests tested at once on the owner's
@@ -15,8 +15,8 @@ but the rules check reads (rules_only.py: rules.md, the agents' pages, #790, #93
                                          the tested files), it clashes with main, is a draft, is not for main, or needs a
                                          quick check first (needscheck.py), or something of Power Test's is missing
     PR #12 WAITING TO MERGE: ...         exit 3: trample is on, so it joined trample's line (kf_trample.py)
-    PR #12 NOT MERGED: cannot tell ...   exit 2: GitHub or git did not answer, or the repo is public (main has its lock there:
-                                         prwatch.py and `gh pr merge`)
+    PR #12 NOT MERGED: cannot tell ...   exit 2: GitHub or git did not answer, or the repo is public (GitHub tests it there:
+                                         prwatch.py's GREEN on the list of required checks, then `gh pr merge`)
 
 A test that passed on the same files (kf_results.py, #793: a branch's commit that is the merge's files, or
 an earlier kf-merge's) is not run again, nor are its packages installed: its kept answer is said instead
@@ -82,7 +82,7 @@ def main_now():
 def ready(pr):
     """GitHub's answer about a pull request that may be tested."""
     if ask('repo', 'view', '--json', 'isPrivate')['isPrivate'] is not True:
-        raise CannotTell(f'the repo is public, so main has its lock on GitHub: wait for GREEN (prwatch.py {pr}), then gh pr merge {pr} --merge --match-head-commit <that commit, whole>')
+        raise CannotTell(f'the repo is public, so GitHub tests it and main has no lock there: wait for GREEN on every required check (prwatch.py {pr}), then gh pr merge {pr} --merge --match-head-commit <that commit, whole>')
     answer = ask('pr', 'view', str(pr), '--json', FIELDS)
     if answer['state'] != 'OPEN':
         raise NotMerged(f"it is {answer['state'].lower()}, not open")

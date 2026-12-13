@@ -298,7 +298,7 @@ def github_tests(cwd, branch, commit):
 def work_missing(cwd, branch, sha):
     """(what keeps the commit `sha` of `branch` from being finished work: a list of lines, empty when nothing does; whether
     it counts only because it is merged; what to say of GitHub's tests while they run, else ''). Merged work needs its branch
-    and worktree no more (#651), and main's lock has tested what is in main."""
+    and worktree no more (#651), and what is in main was tested on GitHub before it merged."""
     gone = not os.path.isdir(cwd)
     if gone:
         cwd, folder = kf_state.REPO_DIR, cwd
