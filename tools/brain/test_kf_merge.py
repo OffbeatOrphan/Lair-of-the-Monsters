@@ -335,7 +335,7 @@ class MergeTest(unittest.TestCase):
 
     def test_only_for_a_private_repo_and_never_when_github_does_not_answer(self):
         self.say['private'] = False
-        self.refused(2, 'public', 'prwatch.py 12')
+        self.refused(2, 'public', 'main has no lock there', 'prwatch.py 12')  # #942: the list of required checks is the gate
         open(f'{self.home}/gh-down', 'w').close()
         self.refused(2, 'cannot tell')
 
