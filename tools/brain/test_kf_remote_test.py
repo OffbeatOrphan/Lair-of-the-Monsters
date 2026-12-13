@@ -321,6 +321,22 @@ class RemoteTest(StandInVM):
         self.assertIn(f'no key {self.home}/.ssh/kf_vm_ed25519 here', done.stderr)
         self.assertFalse(os.path.exists(f'{self.vm}/ssh-asked'))
 
+    # #940: on GitHub this file's folder once failed to go ("Directory not empty: .../vm/kf.git/refs/runs"): a run stopped
+    # here was still taking its ref away in the stand-in VM.
+    def test_a_run_stopped_here_has_ended_in_the_vm_once_its_end_is_waited_for(self):
+        run = self.started('sleep 30')
+        deadline = time.time() + 20
+        while self.slots()[0][2] != 'busy':
+            self.assertLess(time.time(), deadline, 'the run never took its slot')
+            time.sleep(0.1)
+        run.terminate()
+        run.wait(timeout=60)
+        self.ended()
+        refs = subprocess.run(['git', '--git-dir', f'{self.vm}/kf.git', 'for-each-ref', 'refs/runs'], env=self.env,
+                              capture_output=True, text=True, check=True).stdout
+        self.assertEqual(refs, '')
+        self.assertEqual(self.slots()[0][:3], ['slot', 'kf-remote.lock', 'free'])
+
 
 class StateTest(StandInVM):
     """kf-remote-test --state (#773), read by kf-suite-lock, kf-nights and the ThinkPad's memory watch, and the run's first
