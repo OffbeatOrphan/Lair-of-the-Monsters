@@ -1113,10 +1113,12 @@ class RunRecordTest(unittest.TestCase):
         idx = os.path.join(self.root, 'INDEX.md')
         br.append_index_row(idx, dict(date='2026-11-10T18:00:05Z', name='one', result='ok', changed=['a | b', 'c'],
                                       headline='KF 2 s', folder='f1'))
-        first = open(idx).read()
+        with open(idx) as f:
+            first = f.read()
         br.append_index_row(idx, dict(date='2026-11-10T19:00:05Z', name='two', result='null', changed=['x'],
                                       headline='NULL: DrunkenSlug limit at 2026-11-10T19:01:00Z', folder='f2'))
-        second = open(idx).read()
+        with open(idx) as f:
+            second = f.read()
         self.assertTrue(second.startswith(first))
         self.assertEqual(second.count('\n| 2026'), 2)
         self.assertIn('a / b; c', second)
