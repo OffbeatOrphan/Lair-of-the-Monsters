@@ -1,7 +1,7 @@
 """splitsave.py, everything saved before the split and the last look (#763; split-plan.md steps 5 to 7). Real git against a folder
 that stands in for GitHub, a web server that answers as its API, its image registry and its downloads do, made-up gh, docker and
 herdr, and a made-up settings folder.
-    python3 -I -m unittest discover -s tools/brain -p 'test_splitsave.py'
+    cd tools/brain/archive && PYTHONPATH=..:. python3 -m unittest discover -s . -t . -p 'test_splitsave.py'
 """
 import contextlib
 import hashlib
