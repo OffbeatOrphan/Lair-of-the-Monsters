@@ -266,11 +266,11 @@ Output uses the GLOSSARY's terms, and a contradiction of an ADR is said out loud
 - **Why:** [domain.md](../../../docs/agents/domain.md), the domain-docs skill's rule.
 - **Enforced by:** no tool; by hand.
 
-### Owner-only tuning stays out of the release UI
+### Tuning settings live in the app
 
-A setting only the owner tunes for checks (the wait times and the like) lives in dev, as an env or config value used with the dev switch, and the release UI shows only what a stranger installing Codename: Kaiju has a reason to change.
+For now, a tuning setting (a number or a switch someone may want to adjust) goes in the app's settings, seen by everyone, and nothing new is hidden behind the dev switch; the numbers already behind it move into the app in their own ticket.
 
-- **Why:** "I think what we want right now for the beta version is to make sure that just everything plays correctly, regardless of time" ... "Maybe just different things for the dev option, but prioritize playing no fails" (owner, 2026-11-30, settings UI grilling).
+- **Why:** the owner wants to adjust these from the app's settings without a separate developer mode, for the time being (owner, 2026-12-13, the Wayfinder's charting of the Distributor, #913). Before, the rule kept owner-only tuning in dev: "I think what we want right now for the beta version is to make sure that just everything plays correctly, regardless of time" ... "Maybe just different things for the dev option, but prioritize playing no fails" (owner, 2026-11-30, settings UI grilling).
 - **Enforced by:** no tool; by hand.
 
 ### A builder's DONE is pushed and checked
