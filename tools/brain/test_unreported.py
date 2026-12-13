@@ -15,6 +15,11 @@ INDEX = """# Brain runs
 """
 
 
+def write(path, text, mode='w'):
+    with open(path, mode) as f:
+        f.write(text)
+
+
 class RowsAfterTest(unittest.TestCase):
     def test_only_rows_after_the_note_are_given(self):
         self.assertEqual(unreported.rows_after(INDEX, '2026-11-21T03:00:00Z'),
@@ -31,7 +36,7 @@ class NoteTimeTest(unittest.TestCase):
     def test_the_note_is_dated_by_its_last_commit_in_utc_like_the_index(self):
         with tempfile.TemporaryDirectory() as repo:
             note = os.path.join(repo, 'NEXT_SESSION.md')
-            open(note, 'w').write('# Handoff\n')
+            write(note, '# Handoff\n')
             env = {**os.environ, 'GIT_COMMITTER_DATE': '2026-11-24T01:02:03-06:00', 'GIT_AUTHOR_NAME': 't',
                    'GIT_AUTHOR_EMAIL': 't@t', 'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@t'}
             for cmd in (['init', '-q'], ['add', 'NEXT_SESSION.md'], ['commit', '-qm', 'note']):
@@ -44,16 +49,16 @@ class NoteTimeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as repo:
             note = os.path.join(repo, 'NEXT_SESSION.md')
             os.mkdir(os.path.join(repo, 'leads'))
-            open(note, 'w').write('# Handoff\n')
+            write(note, '# Handoff\n')
             base = {**os.environ, 'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@t', 'GIT_COMMITTER_NAME': 't',
                     'GIT_COMMITTER_EMAIL': 't@t'}
             subprocess.run(['git', '-C', repo, 'init', '-q'], check=True, env=base)
             for path, when in (('NEXT_SESSION.md', '2026-11-24T01:02:03-06:00'), ('leads/587.md', '2026-11-25T01:02:03-06:00')):
-                open(os.path.join(repo, path), 'a').write('state\n')
+                write(os.path.join(repo, path), 'state\n', 'a')
                 env = {**base, 'GIT_COMMITTER_DATE': when}
                 subprocess.run(['git', '-C', repo, 'add', path], check=True, env=env)
                 subprocess.run(['git', '-C', repo, 'commit', '-qm', path], check=True, env=env)
-            open(os.path.join(repo, 'other.md'), 'w').write('not the note\n')
+            write(os.path.join(repo, 'other.md'), 'not the note\n')
             env = {**base, 'GIT_COMMITTER_DATE': '2026-11-26T01:02:03-06:00'}
             subprocess.run(['git', '-C', repo, 'add', 'other.md'], check=True, env=env)
             subprocess.run(['git', '-C', repo, 'commit', '-qm', 'other'], check=True, env=env)
