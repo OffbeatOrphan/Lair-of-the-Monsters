@@ -298,6 +298,11 @@ split() { # the two halves, the test machine's first: each "<past seconds>\t<sui
     say "split in two: the test machine runs $1 (about $sa s); this computer runs $2 (about $sb s)"
   fi
   wanted=1 runs=1
+  # Both halves write to the caller's output at once. tee and cat write a pipe's lines through splice, which keeps no shared
+  # place in a file opened without O_APPEND (a `> file` redirect), so one half's lines went over the other's (#940): such a
+  # file is opened again for appending.
+  if [ -f /dev/stdout ] && : 2>/dev/null >>/dev/stdout; then exec >>/dev/stdout; fi
+  if [ -f /dev/stderr ] && : 2>/dev/null >>/dev/stderr; then exec 2>>/dev/stderr; fi
   start=$(date +%s)
   oa=$(mktemp "$dir/results/.out-XXXXXX"); ob=$(mktemp "$dir/results/.out-XXXXXX")
   halves=("$oa" "$ob")

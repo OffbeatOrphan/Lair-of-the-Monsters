@@ -881,7 +881,7 @@ exec {real} "$@"
     # opened without O_APPEND (a `> file` redirect, the tests' own temporary files), so one half wrote over the other.
     def test_both_halves_there_lose_no_line_of_a_file_they_print_to(self):
         self.suites('alpha', 'beta', 'gamma', 'delta')
-        held = self.hold(3)  # noqa: F841 (the slots stay held while it is kept)
+        self.hold(3)
         self.write('remote-together', '')
         self.write('remote-says', ''.join(f'INTEGRATION SCENARIO {n} exit=0 took=1s, line {i}\n'
                                           for i in range(2000) for n in ('alpha', 'beta', 'gamma', 'delta')))
