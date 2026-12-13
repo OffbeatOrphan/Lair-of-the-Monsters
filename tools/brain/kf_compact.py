@@ -70,6 +70,7 @@ AWAY = OURS + '50 minutes without an answer. Save your open question word for wo
 ASKING = re.compile(r'(?:^|[;&|(])\s*(?:\S*/)?(kf-ask|kf-now)\s+((?:"[^"]*"|\'[^\']*\'|[^;&|\n"\'])*)', re.M)  # the commands that put a question
 AWAY_AFTER, WAIT_LIMIT = 50 * 60, 24 * 60 * 60  # the session's cache lasts an hour
 sleep, clock, now = time.sleep, time.monotonic, time.time
+TYPE_PAUSE = float(os.environ.get('KF_TYPE_PAUSE', 1.5))  # seconds between writing down a message and typing it; KF_TYPE_PAUSE: for test_kf_close_panes.py
 
 
 class Refused(Exception):
@@ -189,7 +190,7 @@ def type_in(s, text, ready=lambda: None):
     if text != COMMAND:
         with open(os.open(os.path.join(home_of(s), SENT), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), 'a') as f:
             f.write(squeezed(text) + '\n')
-    sleep(1.5)
+    sleep(TYPE_PAUSE)
     if status(s) not in ('idle', 'done'):
         raise Refused('typing', 'the session started on something else')
     ready()
