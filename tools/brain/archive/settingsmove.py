@@ -1,9 +1,9 @@
 """The settings' move (#760, the split's step 3): the owner's KaijuFlow settings go over to Codename: Kaiju on the same laptop,
 and the way back. A tool of the Lair's alone, never in the public copy (cleancopy.py's LAIR list holds tools/).
 
-    sudo python3 -I tools/brain/settingsmove.py status   which copy is installed and which is on
-    sudo python3 -I tools/brain/settingsmove.py move     KaijuFlow and its helper off, its settings copied to Codename: Kaiju
-    sudo python3 -I tools/brain/settingsmove.py back     Codename: Kaiju off, KaijuFlow on again with its own settings
+    sudo python3 -I tools/brain/archive/settingsmove.py status   which copy is installed and which is on
+    sudo python3 -I tools/brain/archive/settingsmove.py move     KaijuFlow and its helper off, its settings copied to Codename: Kaiju
+    sudo python3 -I tools/brain/archive/settingsmove.py back     Codename: Kaiju off, KaijuFlow on again with its own settings
 
 The two are never on together (they would share the Usenet provider's connections): each command turns one copy off, and
 sees it off, before the other comes on. A copy that is off stays off when the laptop starts again: its helper's units are
@@ -27,7 +27,7 @@ import time
 import typing
 import urllib.request
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'installer'))  # -I leaves it off
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), 'installer'))  # -I leaves it off
 import codename_kaiju as installer  # noqa: E402  the new Installer: its names for what it sets up
 
 USAGE = __doc__.split('\n\n')[1]

@@ -1,13 +1,13 @@
 """Everything saved before the split, and the last look right before the day (#763; split-plan.md steps 5 and 7). A Lair tool:
 it never goes into the app's clean copy, and it changes nothing on GitHub.
 
-    python3 -I tools/brain/splitsave.py save [--to DIR]       step 5: today's repo with all its branches, tickets and pull
-                                                             requests, the Releases' files, the image's tags, the everyday
-                                                             settings and the kept pull request as a patch, with fingerprints.
-                                                             DIR is ~/kaijuflow-saved/<UTC time> unless named
-    python3 -I tools/brain/splitsave.py verify DIR [--load]   the saved files against their fingerprints; --load also loads every
-                                                             saved image into Docker under a name of its own, and removes it
-    python3 -I tools/brain/splitsave.py lastlook DIR          step 7, right before the day
+    python3 -I tools/brain/archive/splitsave.py save [--to DIR]       step 5: today's repo with all its branches, tickets and pull
+                                                                     requests, the Releases' files, the image's tags, the everyday
+                                                                     settings and the kept pull request as a patch, with fingerprints.
+                                                                     DIR is ~/kaijuflow-saved/<UTC time> unless named
+    python3 -I tools/brain/archive/splitsave.py verify DIR [--load]   the saved files against their fingerprints; --load also loads every
+                                                                     saved image into Docker under a name of its own, and removes it
+    python3 -I tools/brain/archive/splitsave.py lastlook DIR          step 7, right before the day
 
 Exit 0: all saved and every fingerprint matches (verify: still matches; lastlook: nothing stops the day). 1: something does not
 match or stops the day; each is said. 2: it could not run or GitHub did not answer: never "all is well".
@@ -34,9 +34,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-LAIR = os.path.dirname(os.path.dirname(HERE))  # today's clone, its branches shared by every worktree
-sys.path[:0] = [HERE, os.path.join(LAIR, 'release')]  # python3 -I leaves them off
+BRAIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the live tools; this file is archived (#954)
+LAIR = os.path.dirname(os.path.dirname(BRAIN))  # today's clone, its branches shared by every worktree
+sys.path[:0] = [BRAIN, os.path.join(LAIR, 'release')]  # python3 -I leaves them off
 import board_checks  # noqa: E402
 import versionfile  # noqa: E402
 
@@ -429,8 +429,8 @@ def tell(finds, done):
 
 README = """# Saved before the split ({when})
 
-Made by `tools/brain/splitsave.py save` ({repo}, step 5 of the split's plan). On this laptop only: `settings/` holds the
-everyday copy's keys. Check it first: `python3 -I tools/brain/splitsave.py verify DIR [--load]`, or `sha256sum -c SHA256SUMS` here.
+Made by `tools/brain/archive/splitsave.py save` ({repo}, step 5 of the split's plan). On this laptop only: `settings/` holds the
+everyday copy's keys. Check it first: `python3 -I tools/brain/archive/splitsave.py verify DIR [--load]`, or `sha256sum -c SHA256SUMS` here.
 
 - `repo/github.bundle`: every ref GitHub had, pull requests' too. Back: `git clone --mirror repo/github.bundle repo.git`.
   `repo/laptop.bundle`: the laptop clone's branches and tags, the same way.
