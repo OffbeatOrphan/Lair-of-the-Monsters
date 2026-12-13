@@ -1,6 +1,6 @@
 """Tests for the settings' move (#760): `settingsmove.main([...])` driven from outside, in a throwaway home folder, with a
 stand-in laptop (below) for what needs root: the service manager's units and Docker's containers. Copying runs for real.
-    python3 -I -m unittest discover -s tools/brain -p 'test_settingsmove.py'
+    cd tools/brain/archive && PYTHONPATH=..:. python3 -m unittest discover -s . -t . -p 'test_settingsmove.py'
 """
 import contextlib
 import io
@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(REPO, 'installer'))
 import codename_kaiju  # noqa: E402  the new Installer, which reads the moved folder

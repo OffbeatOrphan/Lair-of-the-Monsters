@@ -49,7 +49,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
-import brainrun  # noqa: E402
+import checkwatch  # noqa: E402
 import guard  # noqa: E402
 import kf_compact  # noqa: E402
 import ownerallow  # noqa: E402
@@ -256,7 +256,7 @@ def container(words, cwd, env):
 
 
 def whose(project, shown):
-    if project in brainrun.EVERYDAY_PROJECTS:
+    if project in checkwatch.EVERYDAY_PROJECTS:
         part = 'AltMount of the everyday Codename: Kaiju' if 'altmount' in shown.lower() else 'The everyday Codename: Kaiju'
         return f'{part} ({shown}): {TV}'
     if project == testbed.PROJECT:
