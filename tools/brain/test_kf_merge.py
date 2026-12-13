@@ -187,8 +187,8 @@ class MergeTest(unittest.TestCase):
 
     def test_a_change_to_only_pages_the_rules_check_reads_runs_only_it(self):  # #790
         self.with_the_list()
-        for names, tests in ((['tools/brain/docs/rules.md'], ['run check:brain', 'run check:upstream']),
-                             (['docs/agents/testing.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/adr/0019-a.md'], ['run check:brain', 'run check:upstream']),
+        for names, tests in ((['tools/brain/docs/rules.md'], ['run check:rules']),
+                             (['docs/agents/testing.md', 'CLAUDE.md', 'GLOSSARY.md', 'docs/adr/0019-a.md'], ['run check:rules']),
                              (['tools/brain/docs/rules.md', 'tools/brain/draw.py'], TESTS[:2]),
                              (['tools/brain/docs/rules.md', 'src/a.ts'], TESTS)):
             with self.subTest(names):
@@ -201,7 +201,7 @@ class MergeTest(unittest.TestCase):
                 self.assertEqual(self.merge(), 0, self.out)
                 self.assertEqual(self.ran_tests(), tests)
                 ui = [what for sha, what in self.ran() if 'ui' in what.split()]
-                self.assertEqual(bool(ui), tests != ['run check:brain', 'run check:upstream'], ui)  # the short path never installs the UI's packages
+                self.assertEqual(bool(ui), tests != ['run check:rules'], ui)  # the short path never installs the UI's packages
                 os.remove(f'{self.home}/npm.log')
         self.assertIn('MERGED', self.out)
 
