@@ -67,7 +67,8 @@ class MergeTest(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
         self.env = {k: v for k, v in self.env.items() if not k.startswith('KF_')}
         # KF_REMOTE=0: never the real test machine's kf-remote-test (it would try it with no key, then run here).
-        self.env.update(HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', GIT_CONFIG_NOSYSTEM='1', KF_REMOTE='0')
+        # KF_JOURNAL_WAIT=0: the stand-in journalctl has no lines to wait for.
+        self.env.update(HOME=self.home, PATH=f'{self.home}/bin:{os.environ["PATH"]}', GIT_CONFIG_NOSYSTEM='1', KF_REMOTE='0', KF_JOURNAL_WAIT='0')
         self.github, self.repo = f'{self.home}/github.git', f'{self.home}/code/app'
         self.git('config', '--global', 'user.name', 'T', cwd=self.home)
         self.git('config', '--global', 'user.email', 't@example.invalid', cwd=self.home)

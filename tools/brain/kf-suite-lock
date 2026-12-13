@@ -250,7 +250,7 @@ here() { # command out: the run in a slot here, waiting for one
         kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null
         read -r maxb mina < "$stats" 2>/dev/null || { maxb=?; mina=?; }
         rm -f "$stats"
-        sleep 1
+        sleep "${KF_JOURNAL_WAIT:-1}"  # for the scope's lines to reach the journal; KF_JOURNAL_WAIT: for test_kf_merge.py
         j=$(journalctl --user --since "@$start" -q 2>/dev/null | grep "$unit")
         oom=0
         # Only systemd's own OOM result counts (its "memory peak" line at every scope's end does not).
