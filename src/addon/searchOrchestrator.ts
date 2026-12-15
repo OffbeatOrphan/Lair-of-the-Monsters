@@ -156,7 +156,7 @@ export function indexerSearch(ctx: SearchContext, opts: IndexerSearchOptions): P
       // The list went out with the others' answers: a sure Source it keeps, so no backup is asked.
       const first = await askIndexers(ctx, others, asked, opts.onAnswer && ((soFar, waitingFor) => {
         const out = opts.onAnswer!(soFar, waitingFor);
-        if (out) decide({ backup: 'not needed' });
+        if (out === true) decide({ backup: 'not needed' });
         return out;
       }), heard);
       if (backup || holdsSure(first)) {
@@ -198,9 +198,10 @@ function logPassLines(ctx: SearchContext, said: BackupAsked | undefined, backups
 /**
  * An indexer answered (one call per indexer): every Source the indexers that have answered so far sent,
  * in the order they answered, and the indexers still to answer. True when the caller sends the list out with these:
- * the Sources still to come are then put after them, in the indexers' order.
+ * the Sources still to come are then put after them, in the indexers' order. A number: ask again in that many ms if
+ * an indexer is still to answer then (the list's wait for the others).
  */
-export type OnAnswer = (sources: any[], waitingFor: string[]) => boolean;
+export type OnAnswer = (sources: any[], waitingFor: string[]) => boolean | number;
 
 /** What Kaiju Search found: the indexers' Releases, and whether it asked the backup indexers. `askBackups`, when
  *  the backups were not needed: asks them, for the hunt whose every sure Source failed, and answers every
@@ -218,13 +219,19 @@ export interface KaijuListAnswer extends KaijuAnswer { late?: Promise<KaijuAnswe
  * Source on each. With the dev switch on, a `search` line when the strict rule alone would have left nothing of what
  * they found.
  *
- * The list deadline: the search answers as soon as an indexer's answer holds a sure Source the list keeps
- * while others are still to answer; their Sources come in `late`, merged into the Releases. Otherwise it waits for
+ * The list deadline: once an indexer's answer holds a sure Source the list keeps while others are still to answer,
+ * the search waits LIST_WAITS_FOR_OTHERS_MS more for them, then answers; the Sources of any still out come in `late`,
+ * merged into the Releases. Otherwise it waits for
  * every indexer, each bounded by its own timeout. The same test decides whether the backup indexers are asked.
  * The test is the list's (`rule`, from listRule.ts): whether the list would keep a sure Source of the
  * Releases so far, so a sure Source the list drops does not send it out early. Kaiju Search
  * holds no rule of its own for what the list keeps.
  */
+/** How long the list waits for the other indexers once the answers so far hold a sure Source: long enough for
+ *  every indexer that answers in about a second (NinjaCentral answered in 0.25 s, NZBGeek and altHUB in 0.55 s,
+ *  DrunkenSlug in up to 1.04 s on 2026-12-14), so the list shows each indexer's Sources, not the fastest one's alone. */
+export const LIST_WAITS_FOR_OTHERS_MS = 1000;
+
 export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'holdsSure'>): Promise<KaijuListAnswer> {
   const title = flowTitleOf(ctx);
   let goOut!: (out: { soFar: any[]; notWaitedFor: string[] }) => void;
@@ -233,6 +240,8 @@ export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'hold
   let backup: BackupAsked | undefined;
   let backupsLater: (() => Promise<any[]>) | undefined;
   const holdsSure = (soFar: any[]) => rule.holdsSure(mergeReleases(mergeFound(soFar)));
+  // When the answers so far first held a sure Source: the list waits LIST_WAITS_FOR_OTHERS_MS from then for the others.
+  let sureAt: number | undefined;
   const sources = indexerSearch(ctx, {
     holdsSure,
     onBackup: b => { backup = b; },
@@ -240,6 +249,9 @@ export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'hold
     onAnswer: (soFar, waitingFor) => {
       if (waitingFor.length === 0 || gone) return false;
       if (holdsSure(soFar)) {
+        sureAt ??= Date.now();
+        const left = LIST_WAITS_FOR_OTHERS_MS - (Date.now() - sureAt);
+        if (left > 0) return left;
         gone = true;
         goOut({ soFar, notWaitedFor: waitingFor });
         return true;
@@ -491,15 +503,23 @@ async function askIndexers(ctx: SearchContext, enabledIndexers: UsenetIndexer[],
   // `onAnswer` as it comes. When the list goes out with the answers so far, they stay first, in the order they came.
   const answered: { name: string; result: any[] }[] = [];
   let wentOutWith: string[] | null = null;
+  // The caller's "ask me again in n ms" (its wait for the others): one at a time.
+  let askAgain: ReturnType<typeof setTimeout> | undefined;
+  const tell = () => {
+    if (!onAnswer || wentOutWith) return;
+    const waitingFor = enabledIndexers.map(x => x.name).filter(n => !answered.some(a => a.name === n));
+    const out = onAnswer(answered.flatMap(a => a.result), waitingFor);
+    if (out === true) wentOutWith = answered.map(a => a.name);
+    else if (typeof out === 'number' && waitingFor.length > 0 && !askAgain) {
+      askAgain = setTimeout(() => { askAgain = undefined; tell(); }, out);
+    }
+  };
   const answers = await Promise.all(enabledIndexers.map((indexer, i) =>
     Promise.all([searchPromises[i], ...altSearchesOf(indexer)]).then(parts => {
       answered.push({ name: indexer.name, result: parts.flatMap(p => p.result) });
-      const waitingFor = enabledIndexers.map(x => x.name).filter(n => !answered.some(a => a.name === n));
-      if (onAnswer && !wentOutWith && onAnswer(answered.flatMap(a => a.result), waitingFor)) {
-        wentOutWith = answered.map(a => a.name);
-      }
+      tell();
       return parts;
-    })));
+    }))).finally(() => clearTimeout(askAgain));
   for (const parts of answers) for (const r of parts) accumulate(r.indexerName, r.lines);
   const first: string[] = wentOutWith ?? [];
   const order = [...first, ...enabledIndexers.map(i => i.name).filter(n => !first.includes(n))];

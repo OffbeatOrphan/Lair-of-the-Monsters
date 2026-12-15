@@ -1,5 +1,5 @@
-// The list deadline: Kaiju Search answers as soon as an indexer's answer holds a
-// sure Source (Search Flow's sure), without waiting for a slower indexer; the slower one's Sources come later
+// The list deadline: once an indexer's answer holds a sure Source (Search Flow's sure), Kaiju Search waits
+// LIST_WAITS_FOR_OTHERS_MS for the others, not for a slower indexer; the slower one's Sources come later
 // (`late`), merged into their Releases. When no answer so far holds a sure Source it waits for every indexer, each
 // bounded by its own timeout. Here NinjaCentral answers fast, DrunkenSlug slower.
 // The fakes answer with real answers of both (tests/fixtures/indexer-answers/).
@@ -7,7 +7,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { kaijuSearch, type SearchContext } from '../../src/addon/searchOrchestrator.ts';
+import { kaijuSearch, LIST_WAITS_FOR_OTHERS_MS, type SearchContext } from '../../src/addon/searchOrchestrator.ts';
 import { listRuleOf } from './list-rule-of.ts';
 import { ANSWERS, item, rss, quiet, plainSettings, twoIndexers } from './fake-indexers.ts';
 
@@ -46,6 +46,18 @@ test('NinjaCentral answers fast with a sure Source: the search answers at its ti
   ].sort(), 'a late Source joins its Release; an upload only DrunkenSlug has is a Release of its own');
   // The Releases already listed keep their place: the late list starts with them, in their order.
   assert.deepEqual(late.indexer.slice(0, answer.indexer.length).map(r => r.title), answer.indexer.map(r => r.title));
+});
+
+test('NinjaCentral answers fast with a sure Source and DrunkenSlug answers within the list\'s wait: the list holds both', async () => {
+  // The owner's indexers answer within about a second of each other: the list waits for them, so it is not the
+  // fastest indexer's alone (2026-12-14: every list was NinjaCentral's, NZBGeek's and altHUB's Sources never shown).
+  const drunkenSlug = await twoIndexers(ninja(), slug(), LIST_WAITS_FOR_OTHERS_MS / 4);
+  const answer = await quiet(() => kaijuSearch(girlfriends, listRuleOf(girlfriends)));
+
+  assert.ok(drunkenSlug.answered(), 'waited for DrunkenSlug');
+  assert.equal(answer.late, undefined, 'nothing is left to come');
+  assert.equal(answer.notWaitedFor, undefined);
+  assert.deepEqual([...new Set(answer.indexer.flatMap(r => r.sources.map((s: { indexerName: string }) => s.indexerName)))].sort(), ['DrunkenSlug', 'NinjaCentral']);
 });
 
 test('NinjaCentral answers fast with only a maybe: the search waits for DrunkenSlug and answers with both', async () => {
