@@ -483,8 +483,10 @@ export const playTimeScenarios = [
       const { id, releases: [rel] } = offerReleases(w, [{ tag: 'expired-rel', on: 'one' }]);
       const streams = await w.list('movie', id);
       assert.ok(isPlayEntry(streams[0]), 'the list starts with the Play entry');
+      const first = await play(streams[0].url); // watched once: the title's Walk has ended
+      assert.equal(first.status, 200, 'The Play entry plays the first time');
       const { clearSearchCache } = await w.load('addon/index');
-      clearSearchCache(); // the list's search, its Regeneration group and its session expire
+      clearSearchCache(); // hours later: the list's search, its Regeneration group and its session expired
       const { result: r, lines } = await withLogs(() => play(streams[0].url));
       assert.equal(r.status, 200, 'The Play entry plays');
       assertBytes(r.body, rel.media, 'The Play entry plays the Release\'s video');
