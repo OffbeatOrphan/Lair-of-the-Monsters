@@ -467,6 +467,15 @@ function dedupKey(backend: Backend, candidate: { nzbUrl: string; title: string }
  * Supports Regeneration: if the chosen NZB fails, tries the next candidates
  * from the Regeneration group until one succeeds or all are exhausted.
  */
+/** Searches a title's list again from its session key (manifest key, type, ID, season, episode) and answers its new
+ *  Regeneration group's id: set by the add-on, which makes lists. None: a Play entry pressed after its list expired
+ *  plays the failure video. */
+export type Relist = (sessionKey: string) => Promise<string | undefined>;
+let relist: Relist | undefined;
+export function setRelist(fn: Relist): void {
+  relist = fn;
+}
+
 export async function handleStream(
   req: Request,
   res: ExpressResponse,
@@ -654,8 +663,20 @@ export async function handleStream(
     // No session for this title (no Head start: off, stopped by a newer list request, or a player that only
     // asks at play): The Play entry starts here, so the await-flow below picks up the new session promise.
     if (!getSessionPromise(sessionKey)) {
-      const group = regenerationGroupId ? getRegenerationGroup(regenerationGroupId) : undefined;
-      if (!group?.candidates?.length) {
+      let group = regenerationGroupId ? getRegenerationGroup(regenerationGroupId) : undefined;
+      // Its list's group expired (a player keeps a list for hours; a group lives as long as the search cache):
+      // the title's list is searched again, so the press plays, not the failure video.
+      if (!group?.candidates?.length && relist) {
+        console.log(`▶️ Play entry pressed after its list expired (sk=${sessionKey}, fbg=${regenerationGroupId}) — searching again`);
+        const fresh = await relist(sessionKey).catch(err => { console.error('❌ Play entry search again failed:', err); return undefined; });
+        if (fresh) {
+          regenerationGroupId = fresh;
+          group = getRegenerationGroup(fresh);
+        }
+      }
+      if (getSessionPromise(sessionKey)) {
+        // The new list's Head start began the title's Walk: the press waits on it below.
+      } else if (!group?.candidates?.length) {
         console.log(`▶️ Play entry pressed but no Regeneration group (sk=${sessionKey}, fbg=${regenerationGroupId}) — falling through`);
       } else {
         console.log(`▶️ Play entry walk began on the press [${sessionKey}]`);
