@@ -27,8 +27,7 @@ import board_now  # noqa: E402
 import board_who  # noqa: E402
 import ctx_nudge  # noqa: E402
 import common  # noqa: E402
-import kf_compact  # noqa: E402
-import kf_state  # noqa: E402
+import brain_state  # noqa: E402
 from board_quest import done_list  # noqa: E402
 
 LIMIT = 2900
@@ -105,7 +104,7 @@ def milestone(answer):
         first = min(maps, key=lambda m: m['number'], default=None)  # as frontier.py and the board take it
         if not first:
             return 'none is set (only the owner sets one, with `/milestone`)'
-        finished = kf_state.FINISHED in [x['name'] for x in first['labels']]
+        finished = brain_state.FINISHED in [x['name'] for x in first['labels']]
         return clip(f"#{first['number']} {first['title']}", 120) + (
             ': finished, the owner sets the next one with `/milestone`' if finished else
             '' if done_list(first['body']) else ': no Done list yet (approved, being written; if that was cut off, the owner types `/milestone`)')
@@ -119,7 +118,7 @@ def sessions_waiting(answer):
         live = board_now.live_sessions(json.loads(answer))
     except (TypeError, ValueError, AttributeError):
         return ['(herdr did not answer: which sessions wait is not known)']
-    leads = board_now.read_leads(kf_state.NOTES, live)[0]
+    leads = board_now.read_leads(brain_state.NOTES, live)[0]
     return [plain(f"{board_who.called(n)}: " + (f"paused by the owner: {n['paused']}" if n['paused'] else f"{n['doing']}. {n['how'] or ''}"))
             for n in leads if n['paused'] or n['waits_on'] == 'owner']
 
@@ -187,7 +186,7 @@ def build(repo):
     with concurrent.futures.ThreadPoolExecutor() as pool:
         gh, herdr, fetched = (pool.submit(run, args, repo, NETWORK) for args in (
             MILESTONE, ['herdr', 'agent', 'list'], ['git', 'fetch', '-q', '--no-auto-maintenance', 'origin', 'main']))
-    index = read(os.path.join(kf_state.NOTES, 'NEXT_SESSION.md'))
+    index = read(os.path.join(brain_state.NOTES, 'NEXT_SESSION.md'))
     lines = [plain(x) for x in re.split(r'^- ', section(index or '', 'Next command'), flags=re.M)[1:]]
     held = [x for x in lines if PAUSED.match(x)]
     lines = [x for x in lines if x not in held]
@@ -196,14 +195,14 @@ def build(repo):
                checkout(repo, fetched.result() is not None),
                [x for x in lines if LEAD_FILE.search(x)],
                sessions_waiting(herdr.result()) + [x for x in lines if not LEAD_FILE.search(x)],
-               todo(read(os.path.join(kf_state.NOTES, 'owner-todo.md')) or ''), paused(held) if held else '', power_test())
+               todo(read(os.path.join(brain_state.NOTES, 'owner-todo.md')) or ''), paused(held) if held else '', power_test())
 
 
 def main():
     try:
         payload = json.load(sys.stdin)
         if payload.get('source') == 'compact':
-            page = kf_compact.hand_back(payload.get('session_id'))
+            page = None
         else:
             page = build(payload['cwd']) if ctx_nudge.is_lead(payload) and payload.get('source') != 'resume' else None
         if not page:

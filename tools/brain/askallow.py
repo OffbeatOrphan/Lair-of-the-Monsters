@@ -51,7 +51,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import checkwatch  # noqa: E402
 import guard  # noqa: E402
-import kf_compact  # noqa: E402
+import herdr_pane  # noqa: E402
 import ownerallow  # noqa: E402
 import stopguard  # noqa: E402
 import testbed  # noqa: E402
@@ -479,19 +479,19 @@ def tell_once(request, text):
         return None
     s = {'pane': request['pane'], 'session': request['session']}
     try:
-        if kf_compact.status(s) not in ('idle', 'done'):
+        if herdr_pane.status(s) not in ('idle', 'done'):
             return False
-        kf_compact.line_free(s)
-        kf_compact.herdr('pane', 'send-text', s['pane'], text)
+        herdr_pane.line_free(s)
+        herdr_pane.herdr('pane', 'send-text', s['pane'], text)
         for _ in range(10):
-            if kf_compact.squeezed(''.join(kf_compact.typed_now(s))) == kf_compact.squeezed(text):
-                kf_compact.keys(s, 'enter')
+            if herdr_pane.squeezed(''.join(herdr_pane.typed_now(s))) == herdr_pane.squeezed(text):
+                herdr_pane.keys(s, 'enter')
                 return True
             sleep(0.3)
-        kf_compact.take_out(s, text)
+        herdr_pane.take_out(s, text)
         return False
-    except kf_compact.Refused as e:
-        return None if e.code == kf_compact.CODES['session'] else False
+    except herdr_pane.Refused as e:
+        return None if e.code == herdr_pane.CODES['session'] else False
 
 
 if __name__ == '__main__':

@@ -26,8 +26,7 @@ import board_quest
 import board_samples as s
 import board_snapshot as bs
 import board_feeds
-import kf_agent_record
-import kf_state
+import brain_state as kf_state
 import milestone
 import statusboard as sb
 
@@ -203,7 +202,7 @@ class GatherTheWholeBoard(unittest.TestCase):
         os.makedirs(os.path.join(d, 'build', 'wt-1'))
         with open(os.path.join(d, 'build', 'review-1-progress.md'), 'w') as f:
             f.write('- read the PR\n- second pass: two findings\n')
-        kf_agent_record.write(d, {'name': 'review-1', 'ticket': 831, 'report': os.path.join(d, 'build', 'review-1.md'),
+        kf_state.write_agent_record(d, {'name': 'review-1', 'ticket': 831, 'report': os.path.join(d, 'build', 'review-1.md'),
                                   'cwd': os.path.join(d, 'build', 'wt-1'), 'started': '2026-12-03T02:00:00Z'})
         self.clock = [1796264040.0]  # 2026-12-03T02:14:00Z, 8:14 PM US Central
         self.gh = FakeGh()

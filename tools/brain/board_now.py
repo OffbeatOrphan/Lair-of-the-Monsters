@@ -12,8 +12,7 @@ import os
 
 import board_snapshot as bs
 import board_who
-import kf_now
-import kf_state
+import brain_state
 from board_words import NEXT_SAY, e, in_words, say
 
 FIELDS = ('session', 'at', 'doing', 'ticket', 'next', 'waits_on', 'story', 'how', 'paused')
@@ -37,14 +36,14 @@ def read_leads(notes, live):
     one session's two only the newer. Returns (leads, errors): a now-file that cannot be read is skipped and said in one line."""
     found, errors = [], []
     try:
-        names = sorted(os.listdir(kf_now.folder(notes)))
+        names = sorted(os.listdir(brain_state.now_folder(notes)))
     except FileNotFoundError:
         return [], []
     for name in names:
         if not name.endswith('.json'):
             continue
         try:
-            with open(os.path.join(kf_now.folder(notes), name)) as f:
+            with open(os.path.join(brain_state.now_folder(notes), name)) as f:
                 d = json.load(f)
             now = {k: d.get(k) for k in FIELDS}
             if not now['session'] or not now['at']:
@@ -55,7 +54,7 @@ def read_leads(notes, live):
         if now['session'] in live:
             agent = live[now['session']]
             title = window_title(agent)
-            found.append(dict(now, session=kf_now.session_of(agent), **({'called': title} if title else {})))
+            found.append(dict(now, session=brain_state.session_of(agent), **({'called': title} if title else {})))
     leads = {}
     for now in sorted(found, key=lambda n: n['at'], reverse=True):
         leads.setdefault(now['session'], now)
@@ -64,8 +63,8 @@ def read_leads(notes, live):
 
 def read_left(notes):
     """What closed helpers left for the owner and they have not read yet, oldest first (kf-close-panes, #674)."""
-    folder = os.path.join(notes, kf_state.FOR_OWNER)
-    found = [kf_state.read(folder, os.path.basename(p)[:-len('.json')]) for p in glob.glob(os.path.join(glob.escape(folder), '*.json'))]
+    folder = os.path.join(notes, brain_state.FOR_OWNER)
+    found = [brain_state.read(folder, os.path.basename(p)[:-len('.json')]) for p in glob.glob(os.path.join(glob.escape(folder), '*.json'))]
     return sorted((x for x in found if x and not x['read']), key=lambda x: x['at'])
 
 

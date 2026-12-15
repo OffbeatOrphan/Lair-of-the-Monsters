@@ -497,8 +497,9 @@ class RealIO:
         return fixing.GitHub()
 
     def alert(self, line):
-        """The owner told in one line, the usual alert (kf-alert returns at once; its voice runs detached)."""
-        subprocess.run([os.path.expanduser('~/.local/bin/kf-alert'), line], timeout=30, check=False)
+        """Notify the owner in one line when desktop notifications are available."""
+        if shutil.which('notify-send'):
+            subprocess.run(['notify-send', 'Codename: Kaiju', line], timeout=30, check=False)
 
     def secret_values(self):
         """The test copies' secret values (key files, logins, keys), for scrubbing what a check keeps; never shown."""

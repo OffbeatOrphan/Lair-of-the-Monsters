@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# kf-save-notes: commit and push only the notes files you name (tools/brain/kf_save_notes.py has the usage).
-# ~/.local/bin/kf-save-notes is a link to this file in the main checkout.
-exec python3 -I "$(dirname "$(readlink -f "$0")")/kf_save_notes.py" "$@"

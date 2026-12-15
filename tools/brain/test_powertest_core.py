@@ -439,19 +439,6 @@ class TheGuardOnAMerge(Core):
         self.assertEqual(self.guard('git push origin HEAD:main', cwd=self.notes), (False, ''))  # another repo, and GitHub says so
 
 
-class TheMark(Core):
-    def test_our_own_merge_tool_leaves_it_in_the_merge_for_good(self):
-        self.hub['private'] = True
-        self.save_hub()
-        self.switch((START, False), (START + 3600, True))
-        self.clock(START + 7200)
-        folder = self.side_pr(21, {'tools/a.py': 'x\n'}, at=START + 60)
-        done = subprocess.run([f'{self.brain}/kf-merge', '21'], cwd=folder, env=self.env, capture_output=True, text=True, timeout=120)
-        self.assertTrue(self.holds(self.head(folder)), done.stdout + done.stderr)
-        self.assertIn('without Power Test', self.git('log', '-1', '--format=%B', 'main', cwd=self.github))
-        self.assertRegex(done.stdout, r'PR #21 MERGED .*without Power Test')
-
-
 class AfterTheMerge(Core):
     def test_the_label_stays_while_another_change_of_the_ticket_waits(self):
         self.list['line'][1]['after_merge'] = 'The owner listens the next evening'

@@ -14,7 +14,7 @@ notes="${KF_NOTES:-$HOME/kaijuflow-notes}"
 [ -d "$notes/.git" ] || { echo "No git repo at $notes: clone the notes there first: git clone https://github.com/OffbeatOrphan/Lair-Notes $notes" >&2; exit 1; }
 
 dirs=(brain-runs diagnosis/cases)
-exec 9>"$notes/.git/kf-save-notes.lock"
+exec 9>"$notes/.git/backup.lock"
 flock 9
 
 # The stand-in stores no keys; refuse anyway if a key file's value shows up.
@@ -59,27 +59,66 @@ for root, _, files in (x for d in sys.argv[3:] for x in os.walk(os.path.join(not
             sys.exit(f"{os.path.relpath(p, notes)} is {size} bytes, over the {most} a file may have in the private repo; not backing up.")
 PY
 
-# Committed alone, like kf-save-notes' files: whatever else is changed or staged in the notes stays as it was.
-python3 -I - "$(dirname "$(readlink -f "$0")")" "$notes" "${dirs[@]}" <<'PY'
-import os, sys, time
-here, notes, *dirs = sys.argv[1:]
-sys.path.insert(0, here)
-import kf_save_notes as save
-save.TIMEOUT = 1800  # a check's answers take a while to push
+# Committed alone: whatever else is changed or staged in the notes stays as it was.
+python3 -I - "$notes" "${dirs[@]}" <<'PY'
+import os, subprocess, sys, time
+notes, *dirs = sys.argv[1:]
+TIMEOUT = 1800
+
+class GitError(Exception):
+    pass
+
+def git(*args):
+    try:
+        done = subprocess.run(['git', '--literal-pathspecs', *args], cwd=notes, capture_output=True, text=True,
+                              errors='surrogateescape', timeout=TIMEOUT, stdin=subprocess.DEVNULL,
+                              env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise GitError(str(e)) from e
+    if done.returncode:
+        raise GitError((done.stderr.strip() or done.stdout.strip()) or f'git {args[0]} exited {done.returncode}')
+    return done.stdout
+
+def _paths(*args):
+    return set(git(args[0], '-z', *args[1:]).split('\0')) - {''}
+
+def push():
+    git('fetch', '-q', 'origin', 'main')
+    ours, theirs = git('rev-parse', 'HEAD', 'origin/main').split()
+    if int(git('rev-list', '--count', f'{ours}..{theirs}')):
+        try:
+            tree = git('merge-tree', '--write-tree', '--name-only', ours, theirs).strip()
+        except GitError as e:
+            raise GitError(f'another machine changed the same lines; merge origin/main by hand: {e}') from e
+        merged = theirs
+        if int(git('rev-list', '--count', f'{theirs}..{ours}')):
+            merged = git('commit-tree', tree, '-p', ours, '-p', theirs, '-m', "Merge remote-tracking branch 'origin/main'").strip()
+        new = _paths('ls-files') - _paths('ls-tree', '-r', '--name-only', ours)
+        theirs_now = _paths('diff', '--name-only', '--no-renames', '--diff-filter=d', ours, merged)
+        for path in sorted(new):
+            parts = path.split('/')
+            if any('/'.join(parts[:n]) in theirs_now for n in range(1, len(parts))):
+                raise GitError(f'{path} is new here, and another machine pushed a file named as its folder: rename one of them')
+        git('merge', '-q', '--ff-only', merged)
+    if not int(git('rev-list', '--count', 'origin/main..HEAD')):
+        return False
+    git('push', '-q', 'origin', 'HEAD:main')
+    return True
+
 try:
-    branch = save.git(notes, 'rev-parse', '--abbrev-ref', 'HEAD').strip()
+    branch = git('rev-parse', '--abbrev-ref', 'HEAD').strip()
     if branch != 'main':
         sys.exit(f'{notes} is on {branch}, not main (someone may be in the middle of a merge); not backing up.')
-    dirs = [d for d in dirs if os.path.isdir(os.path.join(notes, d)) or save.git(notes, 'ls-files', '--', d)]
+    dirs = [d for d in dirs if os.path.isdir(os.path.join(notes, d)) or git('ls-files', '--', d)]
     if dirs:
-        save.git(notes, 'add', '-A', '--', *dirs)
-    dirs = [d for d in dirs if save.git(notes, 'diff', '--cached', '--name-only', 'HEAD', '--', d)]
+        git('add', '-A', '--', *dirs)
+    dirs = [d for d in dirs if git('diff', '--cached', '--name-only', 'HEAD', '--', d)]
     if dirs:
-        save.git(notes, 'commit', '-q', '--only', '-m', time.strftime('Backup %Y-%m-%dT%H%MZ', time.gmtime()), '--', *dirs)
+        git('commit', '-q', '--only', '-m', time.strftime('Backup %Y-%m-%dT%H%MZ', time.gmtime()), '--', *dirs)
     else:
         print('Nothing new to back up.')
-    save.push(notes)
-except save.GitError as e:
+    push()
+except GitError as e:
     sys.exit(f'Not backed up: {e}')
 PY
 echo "Backed up to $(git -C "$notes" remote get-url origin) at $(git -C "$notes" rev-parse --short HEAD)."

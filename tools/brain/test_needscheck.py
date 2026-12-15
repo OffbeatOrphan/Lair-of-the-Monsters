@@ -13,7 +13,7 @@ import unittest.mock
 import brainrun
 import checkkinds
 import prwatch
-from test_kf_merge import switch_off
+from brain_state import switch_off
 
 PASSED = [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'COMPLETED', 'conclusion': 'SUCCESS'}]
 RUNNING = [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'IN_PROGRESS', 'conclusion': ''}]

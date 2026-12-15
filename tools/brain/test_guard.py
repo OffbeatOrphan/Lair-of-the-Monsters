@@ -23,7 +23,7 @@ import common
 import guard
 import mainguard
 import ownerallow
-from test_kf_merge import switch_off
+from brain_state import switch_off
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAYLOADS = os.path.join(HERE, 'fixtures', '2026-11-15-hook-payloads')
