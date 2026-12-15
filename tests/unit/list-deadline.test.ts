@@ -50,7 +50,7 @@ test('NinjaCentral answers fast with a sure Source: the search answers at its ti
 
 test('NinjaCentral answers fast with a sure Source and DrunkenSlug answers within the list\'s wait: the list holds both', async () => {
   // The owner's indexers answer within about a second of each other: the list waits for them, so it is not the
-  // fastest indexer's alone (2026-12-14: every list was NinjaCentral's, NZBGeek's and altHUB's Sources never shown).
+  // fastest indexer's alone (NZBGeek's and altHUB's Sources were never shown).
   const drunkenSlug = await twoIndexers(ninja(), slug(), LIST_WAITS_FOR_OTHERS_MS / 4);
   const answer = await quiet(() => kaijuSearch(girlfriends, listRuleOf(girlfriends)));
 

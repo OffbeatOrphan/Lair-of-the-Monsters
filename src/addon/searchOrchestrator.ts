@@ -229,7 +229,7 @@ export interface KaijuListAnswer extends KaijuAnswer { late?: Promise<KaijuAnswe
  */
 /** How long the list waits for the other indexers once the answers so far hold a sure Source: long enough for
  *  every indexer that answers in about a second (NinjaCentral answered in 0.25 s, NZBGeek and altHUB in 0.55 s,
- *  DrunkenSlug in up to 1.04 s on 2026-12-14), so the list shows each indexer's Sources, not the fastest one's alone. */
+ *  DrunkenSlug in up to 1.04 s on the owner's ThinkPad), so the list shows each indexer's Sources, not the fastest one's alone. */
 export const LIST_WAITS_FOR_OTHERS_MS = 1000;
 
 export async function kaijuSearch(ctx: SearchContext, rule: Pick<ListRule, 'holdsSure'>): Promise<KaijuListAnswer> {
