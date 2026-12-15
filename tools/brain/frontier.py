@@ -29,7 +29,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import brainreport as br  # noqa: E402
 import caselog  # noqa: E402
-import kf_state  # noqa: E402
+import brain_state as kf_state  # noqa: E402
 from board_quest import milestone_name  # noqa: E402
 from board_words import in_words  # noqa: E402
 

@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 import brainreport as br  # noqa: E402
 import casebook  # noqa: E402
 import evidence  # noqa: E402
-import kf_state  # noqa: E402
+import brain_state as kf_state  # noqa: E402
 
 MAPS = kf_state.LOOSE, kf_state.OFF_ROAD  # the map a ticket goes under, and the next when it is full (GitHub takes 100)
 LABEL = 'ready-for-agent'

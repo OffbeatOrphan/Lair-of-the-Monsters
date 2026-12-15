@@ -35,7 +35,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(REPO, 'tools', 'brain'))  # python3 -I leaves it off
 import apppush  # noqa: E402
 import cleansearch  # noqa: E402
-import kf_results  # noqa: E402
 
 FOLDER = '~/code/' + apppush.APP.partition('/')[2]  # the app's clone, by its repo's name
 APP_NAME = 'Codename: Kaiju'
@@ -117,7 +116,6 @@ EDITS = (
 
 # The copy's tests (#824), run one after another in its folder: `npm run <test>` in a slot of kf-suite-lock, after npm ci.
 TESTS = ('check', 'test:a4', 'test:integration')
-SUITE_LOCK = os.path.join(REPO, 'tools', 'brain', 'kf-suite-lock')
 # What a test reads of the copy, where it is known: (its files, a path ending in / a whole folder; package.json's scripts it
 # runs). A test that reads only files the same as at the Lair's commit, and package.json but for its other scripts, takes
 # that commit's kept pass (kf-merge's run on main, kf_results.py) instead of running. A test not named here always runs:
@@ -339,59 +337,27 @@ def differs(test, lair, folder, repo=None):
 
 
 def taken(test, lair, folder, repo=None):
-    """(the line that takes a kept pass for the copy's `npm run <test>`, None), or (None, why it runs here). The pass is of the
-    Lair's commit `lair`, or of a commit before it on main whose files the test reads are the same: of those commits' kept
-    results, the one that ran last answers, so a fail that ran later than a pass, on any of them, runs it."""
-    repo = repo or REPO
-    if os.environ.get('KF_RESULTS', '1') == '0':
-        return None, 'KF_RESULTS=0'
-    if not kf_results.tested(folder):
-        return None, 'the copy has changes that are not committed'
-    why = differs(test, lair, folder, repo)
-    if why:
-        return None, why
-    command = f'npm run {test}'
-    newest = None  # (when it ran, commit, tree, its result)
-    for line in git(repo, 'log', '--first-parent', f'--max-count={LOOK_BACK}', '--format=%H %T', lair).decode().splitlines():
-        commit, tree = line.split()
-        got = kf_results.kept(tree, command)
-        if not got or newest and got['start'] <= newest[0] or commit != lair and differs(test, commit, folder, repo):
-            continue
-        newest = (got['start'], commit, tree, got)
-    if not newest:
-        return None, f"no pass of it is kept for the Lair's {lair[:7]}, nor for a commit before it on main with the same files"
-    _, commit, tree, got = newest
-    if got['code'] != '0':
-        return None, f"its newest run on the same files, on the Lair's {commit[:7]}, failed"
-    said = kf_results.answer(folder, command, files=tree, why=f"the files it reads are the same as at the Lair's {commit[:7]}")
-    return (said, None) if said else (None, f"its pass on the Lair's {commit[:7]} could not be read")
+    """Kept-pass reuse is disabled; every test runs directly in the clean copy."""
+    return None, 'runs directly in clean copy'
 
 
 def run(argv, folder):
-    """One command in the copy's folder, what it prints shown as it comes; its exit code. KF_REMOTE=0: kf-suite-lock runs it on
-    this computer, since the test machine is sent a commit by a push from the folder, and from the app's clone only the owner
-    pushes (rules.md, "Only the owner pushes to the app's public repo")."""
-    return subprocess.run(argv, cwd=folder, stdin=subprocess.DEVNULL, env={**os.environ, 'KF_REMOTE': '0'}).returncode
+    """One command in the copy's folder, what it prints shown as it comes; its exit code."""
+    return subprocess.run(argv, cwd=folder, stdin=subprocess.DEVNULL, env={**os.environ}).returncode
 
 
 def copy_tests(folder, commit='HEAD', repo=None):
-    """The copy's TESTS: each takes a pass of the Lair's `commit` on the same files, or runs. Returns what did not pass."""
-    repo = repo or REPO
-    lair = git(repo, 'rev-parse', commit).decode().strip()
-    answers = [(test, *taken(test, lair, folder, repo)) for test in TESTS]  # all asked before anything runs in the folder
-    for test, said, why in answers:
-        print(f'  {said}' if said else f'  npm run {test} runs here: {why}', flush=True)
+    """The copy's TESTS: each runs directly in the clean copy. Returns what did not pass."""
     failed, installed = [], False
-    for test, said, _ in answers:
-        if said:
-            continue
+    for test in TESTS:
+        print(f'  npm run {test} runs here', flush=True)
         if not installed:
             for argv in (['npm', 'ci'], ['npm', '--prefix', 'ui', 'ci']):
                 code = run(argv, folder)
                 if code:
                     return failed + [f"{' '.join(argv)} failed (exit {code})"]
             installed = True
-        code = run([SUITE_LOCK, f'npm run {test}'], folder)
+        code = run(['npm', 'run', test], folder)
         if code:
             failed.append(f'npm run {test} failed (exit {code})')
     return failed

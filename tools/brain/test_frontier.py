@@ -12,7 +12,7 @@ import time
 import unittest
 
 import frontier
-import kf_state
+import brain_state as kf_state
 
 
 def sub_issue(number, state='open', assignees=(), labels=('ready-for-agent',), blocked_by=0, title=None, body=None):

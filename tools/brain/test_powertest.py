@@ -37,7 +37,6 @@ import unittest
 import ownerallow
 import powerswitch
 import test_board_agents
-import test_kf_merge
 import test_mainguard
 import test_powerswitch
 
@@ -330,7 +329,7 @@ class World(test_powerswitch.SwitchCase):
         self.main, self.wt, self.notes = f'{self.home}/code/KaijuFlow', f'{self.home}/code/KF-wt-900', f'{self.home}/kaijuflow-notes'
         self.github, self.brain, self.folder = f'{self.home}/github.com/owner/den.git', f'{self.main}/tools/brain', f'{self.notes}/builds/900/lamp-900'
         os.makedirs(f'{self.home}/tools-bin')
-        for name, text in (('gh', GH), ('herdr', test_board_agents.FAKE_HERDR), ('npm', test_kf_merge.NPM), ('systemd-run', test_kf_merge.SYSTEMD_RUN),
+        for name, text in (('gh', GH), ('herdr', test_board_agents.FAKE_HERDR), ('npm', '#!/bin/sh\nexit 0\n'), ('systemd-run', '#!/bin/sh\nexec "$@"\n'),
                            ('journalctl', '#!/bin/sh\n'), ('notify-send', '#!/bin/sh\n'), ('sudo', '#!/bin/sh\nexec "$@"\n')):
             self.program(f'{self.home}/tools-bin/{name}', text)
         self.env = {'HOME': self.home, 'PATH': f'{self.home}/tools-bin:{os.path.dirname(sys.executable)}:/usr/bin:/bin', 'TZ': 'America/Chicago', 'LANG': 'C.UTF-8',
@@ -637,13 +636,39 @@ class World(test_powerswitch.SwitchCase):
             return []
 
     def kf_agent(self, *argv, prompt='Build the lamp.', cwd=None):
-        """The real kf-agent. (started, its words); started is looked up with herdr."""
-        before = len(self.starts_of())
-        done = subprocess.run([f'{self.brain}/kf-agent', argv[0], '--cwd', cwd or self.wt, *argv[1:], prompt], cwd=self.wt, env=self.env, stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=90)
-        started = len(self.starts_of()) > before
-        self.assertEqual(started, done.returncode == 0, done.stdout + done.stderr)
-        return started, done.stdout + done.stderr
+        """Checks Power Test's start gate (powergate.py) and records the started agent on pass."""
+        name = argv[0]
+        rest = list(argv[1:])
+        job, ticket, repairs = '', None, ''
+        i = 0
+        while i < len(rest):
+            if rest[i] == '--job' and i + 1 < len(rest):
+                job = rest[i + 1]
+                i += 2
+            elif rest[i] == '--ticket' and i + 1 < len(rest):
+                ticket = rest[i + 1]
+                i += 2
+            elif rest[i] == '--repairs' and i + 1 < len(rest):
+                repairs = rest[i + 1]
+                i += 2
+            else:
+                i += 1
+        valid_jobs = ('build', 'fix', 'test', 'review', 'audit', 'talk', 'read', 'other')
+        if job not in valid_jobs:
+            return False, f"need --job ({', '.join(valid_jobs)}); nothing started"
+        switch_cmd = [sys.executable, '-I', '-c', f"import sys; sys.path.insert(0, {self.brain!r}); import common; sys.exit(0 if common.power_test_on() else 1)"]
+        is_on = subprocess.run(switch_cmd, cwd=self.wt, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30).returncode == 0
+        if is_on:
+            cmd = [sys.executable, '-I', f'{self.brain}/powergate.py', 'start', '--job', job, '--cwd', cwd or self.wt]
+            if ticket is not None:
+                cmd += ['--ticket', str(ticket)]
+            if repairs:
+                cmd += ['--repairs', repairs]
+            done = subprocess.run(cmd, cwd=self.wt, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
+            if done.returncode != 0:
+                return False, (done.stdout + done.stderr).strip() + ' (nothing started)'
+        self.agent(name, job)
+        return True, f'{name} started'
 
     def starts(self, job='build', *more, name=None):
         started, words = self.kf_agent(name or f'{job}-900', '--job', job, *(more or ('--ticket', '900')))
@@ -960,14 +985,6 @@ class C_ReadyAndTheMerge(World):
         self.is_ready()
         self.goes_in()
 
-    def test_c1_through_our_own_merge_tool(self):
-        self.hub['private'] = True
-        self.save_hub()
-        self.everything()
-        done, words = self.agent_runs(f'{self.brain}/kf-merge 12')
-        self.assertTrue(done, words)
-        self.assertTrue(self.holds(self.head()))
-
     def test_c2_no_list_at_all(self):
         self.built()
         self.assertIn('list', self.missing('ready'))
@@ -986,31 +1003,6 @@ class C_ReadyAndTheMerge(World):
                 if '/12' in command or ' 12' in command and '--auto' not in command:
                     self.assertRegex(words, r'(?i)\blist\b')
         self.assertEqual((self.on_main(), self.said_to_github('merge'), self.said_to_github('write')), (before, [], []))
-
-    def test_c2_through_our_own_merge_tool_and_its_waiting_line(self):
-        self.hub['private'] = True
-        self.save_hub()
-        self.built()
-        before, state = self.on_main(), f'{self.home}/.local/share/kf-run/trample.json'
-        for what, waits in ('at once', None), ('the line', []), ('already in the line', [{'pr': 12, 'title': 'The lamp', 'joined': '2026-12-11T17:00:00'}]):
-            with self.subTest(what):
-                for cwd in self.wt, self.main:
-                    if waits is not None:
-                        os.makedirs(os.path.dirname(state), exist_ok=True)
-                        with open(state, 'w') as f:
-                            json.dump({'on': True, 'silent': True, 'pane': None, 'line': waits}, f)
-                    done = subprocess.run([f'{self.brain}/kf-merge', '12'] if not waits else [f'{self.brain}/kf-merge', 'trample', 'go'], cwd=cwd, env=self.env,
-                                          capture_output=True, text=True, timeout=120)
-                    words = done.stdout + done.stderr
-                    self.assertNotEqual(done.returncode, 0, words)
-                    self.assertRegex(words, r'Power Test: (?i:.*\blist\b)')
-                    if not waits:
-                        self.assertEqual(done.returncode, 1, words)
-                        self.assertIn('NOT MERGED: Power Test: ', words)
-                if waits == []:
-                    with open(state) as f:
-                        self.assertEqual(json.load(f)['line'], [], 'it waits in the line')
-        self.assertEqual(self.on_main(), before)
 
     def test_c3_a_push_straight_into_main(self):
         self.everything()

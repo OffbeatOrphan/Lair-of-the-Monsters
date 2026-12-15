@@ -21,15 +21,49 @@ import time
 import board_now
 import board_snapshot as bs
 import board_who
-import kf_agent_record
-import kf_now
-import kf_wait_agent
-from kf_state import REPO_DIR
+import brain_state
+from brain_state import REPO_DIR
 from board_words import ago, e, first_sentence, iso, plain
 
-HERDR_STATUS = {'working': 'working', 'blocked': 'asking'}  # any other: with a report, what Checker says; else idle
-CHECKED = {kf_wait_agent.FINISHED: 'finished', kf_wait_agent.WORKING: 'working', kf_wait_agent.MISSING: 'missing',
-           kf_wait_agent.STOPPED: 'stopped', kf_wait_agent.QUIET: 'quiet'}
+FINISHED, WORKING, MISSING, STOPPED, QUIET = 0, 1, 3, 4, 5
+STILL_TESTED = "GitHub's tests still run on it"
+
+
+def _read_text(path):
+    try:
+        with open(os.path.expanduser(path), errors='replace') as f:
+            return f.read()
+    except (OSError, TypeError):
+        return ''
+
+
+def _typed(entry):
+    if entry.get('isMeta') or entry.get('isSidechain') or entry.get('isCompactSummary'):
+        return None
+    given = entry.get('attachment') or {}
+    text = given.get('prompt') if given.get('type') == 'queued_command' else \
+        (entry.get('message') or {}).get('content') if entry.get('type') == 'user' else None
+    if isinstance(text, list):
+        text = ' '.join(p.get('text', '') for p in text if p.get('type') == 'text')
+    kind = (given.get('origin') or entry.get('origin') or {}).get('kind')
+    own = kind in ('task-notification', 'auto-continuation') \
+        or re.match(r'<(task-notification|local-command|command-name|bash-)|\[Request interrupted', text or '')
+    return None if own else text or None
+
+
+def default_look(name, report, cmds, wait, since, known):
+    """Lightweight report status check used when no external checker is supplied."""
+    verdict = brain_state.says(_read_text(report))
+    if verdict and verdict[0] == 'DONE':
+        return FINISHED, ['report ends with DONE']
+    if verdict and verdict[0] == 'BLOCKED':
+        return STOPPED, [verdict[1]]
+    return MISSING, ['its report is not finished']
+
+
+HERDR_STATUS = {'working': 'working', 'blocked': 'asking'}
+CHECKED = {FINISHED: 'finished', WORKING: 'working', MISSING: 'missing',
+           STOPPED: 'stopped', QUIET: 'quiet'}
 CANNOT_TELL = 'the board cannot tell if all its work is done'
 PLAIN = (  # the tool's reasons in plain words, the first that fits (`kf-wait-agent <name> --now` says them whole)
     (r'last sign of life', None),
@@ -50,7 +84,7 @@ TRANSCRIPTS = os.path.expanduser('~/.claude/projects')
 def plain_reason(answer):
     """Why an agent is not simply working or finished, short and without the tool's own talk."""
     words = next((w or answer[1][0] for p, w in PLAIN if re.search(p, answer[1][0])), None)
-    return words or ('an error or a usage limit' if answer[0] == kf_wait_agent.STOPPED else CANNOT_TELL)
+    return words or ('an error or a usage limit' if answer[0] == STOPPED else CANNOT_TELL)
 
 
 class Checker:
@@ -59,7 +93,7 @@ class Checker:
     or transcript changed, or every CHECK_EVERY while it is not finished or GitHub still tests it (#878); and by one thread of its own, so the page never
     waits for it (`wait`: the caller does, for one page drawn once)."""
 
-    def __init__(self, look=kf_wait_agent.look, clock=time.time, transcripts=TRANSCRIPTS, wait=False):
+    def __init__(self, look=default_look, clock=time.time, transcripts=TRANSCRIPTS, wait=False):
         self.look, self.clock, self.transcripts, self.wait = look, clock, transcripts, wait
         self.kept, self.known, self.asked, self.queue, self.thread = {}, {}, set(), queue.Queue(), None
 
@@ -73,7 +107,7 @@ class Checker:
         try:
             answer = self.look(name, report, [], False, since, known)
         except Exception as ex:  # noqa: BLE001  (herdr, git or a transcript: never taken as finished)
-            answer = kf_wait_agent.STOPPED, [f'cannot tell: {ex!r}']
+            answer = STOPPED, [f'cannot tell: {ex!r}']
         self.kept[name] = key, self.clock(), answer
 
     def _work(self):
@@ -86,7 +120,7 @@ class Checker:
     def __call__(self, a, report):
         name, key = a['name'], self._key(a, report)
         kept = self.kept.get(name)
-        settled = kept and kept[2][0] == kf_wait_agent.FINISHED and not any(kf_wait_agent.STILL_TESTED in why for why in kept[2][1])
+        settled = kept and kept[2][0] == FINISHED and not any(STILL_TESTED in why for why in kept[2][1])
         if not kept or kept[0] != key or (not settled and self.clock() - kept[1] > CHECK_EVERY):
             if self.wait:
                 self._ask(name, report, key)
@@ -183,7 +217,7 @@ class Asked:
     def _report(line):
         try:
             entry = json.loads(line)
-            report = kf_agent_record.from_prompt(kf_wait_agent.typed(entry) or '')['report']
+            report = brain_state.from_prompt(_typed(entry) or '')['report']
             return [(epoch(entry['timestamp']), report)] if report and os.path.isabs(report) else []
         except (ValueError, KeyError):
             return []
@@ -209,11 +243,11 @@ def agent(a, record, branch=None, check=None, later=()):
         answer = check(a, report) if check else None
         status = CHECKED[answer[0]] if answer else 'checking'
         why = plain_reason(answer) if status in ('missing', 'stopped', 'quiet') else ''
-    return {'name': kf_now.session_of(a) or '', 'called': board_now.window_title(a), 'ticket': ticket, 'doing': doing, 'status': status, 'report': report,
+    return {'name': brain_state.session_of(a) or '', 'called': board_now.window_title(a), 'ticket': ticket, 'doing': doing, 'status': status, 'report': report,
             'progress': max(filter(None, map(read_progress, reports)), key=lambda p: p['updated'], default=None),
             'cwd': a.get('cwd') or '',
             'branch': branch, 'why': why,
-            'commit': (kf_agent_record.says(kf_wait_agent.read(report)) or (None,) * 3)[2] if status == 'finished' else None}
+            'commit': (brain_state.says(_read_text(report)) or (None,) * 3)[2] if status == 'finished' else None}
 
 
 def gather(ctx):
@@ -223,8 +257,8 @@ def gather(ctx):
     leads = {n['session']: n for n in (got[0].get('leads') if got else None) or ()}
     out = []
     for a in (ctx.list_agents().get('result') or {}).get('agents', []):
-        now = leads.get(kf_now.session_of(a))
-        record = kf_agent_record.read(ctx.notes, a['name']) if a.get('name') and not now else None
+        now = leads.get(brain_state.session_of(a))
+        record = brain_state.read_agent_record(ctx.notes, a['name']) if a.get('name') and not now else None
         # a worktree removed after its merge is no checkout any more: its agent stays, known by its record (#651)
         tidied = record and not os.path.isdir(record['cwd'])
         if not (tidied or is_kaijuflow(a.get('cwd') or '', dirs)):

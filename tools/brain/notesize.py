@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
-import kf_state  # noqa: E402
+import brain_state as kf_state  # noqa: E402
 from session_page import LEAD_FILE, section  # noqa: E402
 
 INDEX = 'NEXT_SESSION.md'

@@ -10,7 +10,7 @@ import os
 import subprocess
 import time
 
-import kf_state
+import brain_state as kf_state
 
 BATCHES = os.path.join(kf_state.NOTES, 'batches')
 PLAYED = 'batch.json'  # in the check's folder

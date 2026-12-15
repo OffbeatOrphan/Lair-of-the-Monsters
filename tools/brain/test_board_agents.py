@@ -4,20 +4,17 @@ and progress files. Sample files only: no herdr, no network.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_board_agents.py'
 """
-import concurrent.futures
 import json
 import os
-import stat
-import subprocess
 import tempfile
 import textwrap
 import unittest
 
 import board_agents as ba
 import board_now
-import kf_agent_record as rec
-import kf_wait_agent as kw
-from test_kf_merge import switch_off
+import brain_state
+
+kw = ba
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -55,226 +52,6 @@ FAKE_HERDR = textwrap.dedent('''\
 ''')
 
 
-class KfAgentRecord(unittest.TestCase):
-    """`kf-agent` records each agent's name, ticket and report path when it starts one (#509)."""
-
-    def setUp(self):
-        self.dir = tempfile.TemporaryDirectory()
-        self.home = self.dir.name
-        switch_off(self.home)  # a builder's list and yes, which Power Test asks for while it is on: test_powertest.py
-        self.bin = os.path.join(self.home, 'bin')
-        os.makedirs(self.bin)
-        herdr = os.path.join(self.bin, 'herdr')
-        with open(herdr, 'w') as f:
-            f.write(FAKE_HERDR)
-        os.chmod(herdr, os.stat(herdr).st_mode | stat.S_IXUSR)
-        self.wt = os.path.join(self.home, 'code', 'wt-812')
-        os.makedirs(self.wt)
-        self.notes = os.path.join(self.home, 'kaijuflow-notes')
-
-    def tearDown(self):
-        self.dir.cleanup()
-
-    def kf_agent(self, *argv, job=('--job', 'build'), **more):
-        env = {**os.environ, 'HOME': self.home, 'HERDR_ENV': '1', 'PATH': f'{self.bin}:{os.environ["PATH"]}',
-               'XDG_RUNTIME_DIR': self.home, 'FAKE_HERDR_LOG': os.path.join(self.home, 'herdr.log'), **more}
-        return subprocess.run([os.path.join(HERE, 'kf-agent'), argv[0], *job, *argv[1:]], env=env, capture_output=True, text=True,
-                              timeout=60)
-
-    def test_the_brief_names_the_ticket_and_the_report(self):
-        done = self.kf_agent('build-812', '--cwd', self.wt, 'You are the builder of ticket #812 (spec #800). '
-                             'Report: ~/kaijuflow-notes/build-800/report-812.md (progress file beside it).')
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn('build-812 is working in pane p3', done.stdout)
-        self.assertEqual(rec.read(self.notes, 'build-812'), {
-            'name': 'build-812', 'job': 'build', 'ticket': 812, 'report': os.path.join(self.notes, 'build-800', 'report-812.md'),
-            'cwd': os.path.realpath(self.wt), **{k: rec.read(self.notes, 'build-812')[k] for k in ('started', 'commit', 'lead')}})
-        with open(os.path.join(self.notes, 'agents', '.gitignore')) as f:
-            self.assertEqual(f.read(), '*\n')  # live state, never committed to the notes
-
-    def test_ticket_and_report_given_outright_win(self):
-        done = self.kf_agent('review-831', '--cwd', self.wt, '--ticket', '831', '--report', '/elsewhere/review.md',
-                             'Review ticket #9. Report: /notes/r.md')
-        self.assertEqual(done.returncode, 0, done.stderr)
-        got = rec.read(self.notes, 'review-831')
-        self.assertEqual((got['ticket'], got['report']), (831, '/elsewhere/review.md'))
-
-    def test_the_job_sets_the_effort(self):
-        for job, effort in (('build', 'high'), ('fix', 'high'), ('test', 'high'), ('review', 'high'), ('audit', 'high'), ('talk', 'high'),
-                            ('read', 'medium'), ('other', 'medium')):
-            with self.subTest(job):
-                self.assertEqual(self.started_on('--job', job), ['opus', '--effort', effort])
-        self.assertEqual(self.started_on('--effort', 'max', '--job', 'other'), ['opus', '--effort', 'max'])
-        self.assertEqual(self.started_on('--effort', 'max', '--job', 'audit'), ['opus', '--effort', 'max'])
-
-    def started_on(self, *job):
-        done = self.kf_agent('look-812', '--cwd', self.wt, 'Look.', job=job)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        with open(os.path.join(self.home, 'herdr.log')) as f:
-            start = [c for c in map(json.loads, f) if c[:2] == ['agent', 'start']][-1]
-        return start[start.index('--model') + 1:start.index('--effort') + 2]
-
-    def claude_args(self, *job):
-        """What claude itself was started with: everything after herdr's `--`."""
-        done = self.kf_agent('look-812', '--cwd', self.wt, 'Look.', job=job)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        with open(os.path.join(self.home, 'herdr.log')) as f:
-            start = [c for c in map(json.loads, f) if c[:2] == ['agent', 'start']][-1]
-        return start[start.index('--') + 1:]
-
-    def test_a_builder_starts_slim_with_four_tools_no_mcp_and_its_own_prompt(self):
-        for job in 'build', 'fix':
-            with self.subTest(job):
-                self.assertEqual(self.claude_args('--job', job), [
-                    '--model', 'opus', '--effort', 'high', '--dangerously-skip-permissions',
-                    '--tools', 'Bash,Read,Edit,Write', '--strict-mcp-config',
-                    '--system-prompt-file', os.path.join(HERE, 'worker-system.md')])
-        self.assertTrue(os.path.isfile(os.path.join(HERE, 'worker-system.md')))
-
-    def test_full_gives_a_builder_every_tool(self):
-        for job in 'build', 'fix':
-            with self.subTest(job):
-                self.assertEqual(self.claude_args('--job', job, '--full')[4:], ['--dangerously-skip-permissions'])
-
-    def test_every_other_agent_starts_with_every_tool(self):
-        for job in ('--job', 'review'), ('--job', 'audit'), ('--job', 'talk'), ('--job', 'read'), ('--job', 'other'), \
-                ('--job', 'test'), ('--job', 'other', '--model', 'sonnet', '--effort', 'medium'):  # the last: the status board's fixing agent
-            with self.subTest(job):
-                self.assertEqual(self.claude_args(*job)[4:], ['--dangerously-skip-permissions'])
-
-    def test_no_job_or_an_unknown_one_starts_nothing_and_names_the_jobs(self):
-        for job in (), ('--job', 'paint'):
-            with self.subTest(job):
-                done = self.kf_agent('look-812', '--cwd', self.wt, 'Look.', job=job)
-                self.assertEqual(done.returncode, 1)
-                self.assertIn('--job build|fix|test|review|audit|talk (Opus high) or read|other (Opus medium)', done.stderr)
-                self.assertFalse(os.path.exists(os.path.join(self.home, 'herdr.log')))
-
-    def test_watch_names_the_report(self):
-        self.assertEqual(rec.from_prompt('Fix it.', watch='/n/report-9.md'), {'ticket': None, 'report': '/n/report-9.md'})
-
-    def test_a_brief_without_them_records_none(self):
-        self.assertEqual(rec.from_prompt('Look at the lamp tests and tell me what you find.'),
-                         {'ticket': None, 'report': None})
-
-    def test_an_agent_that_does_not_start_leaves_no_record(self):
-        done = self.kf_agent('build-812', '--cwd', os.path.join(self.home, 'nowhere'), 'Ticket: #812')
-        self.assertEqual(done.returncode, 1)
-        self.assertIsNone(rec.read(self.notes, 'build-812'))
-
-    def test_the_agents_pane_says_kf_agent_started_it(self):
-        # ctx_nudge.py reminds only a lead: a session without KF_AGENT
-        for what, more in ('tab', {}), ('workspace', {'FAKE_HERDR_NO_AGENTS': '1'}):
-            with self.subTest(what):
-                self.assertEqual(self.kf_agent('look-812', '--cwd', self.wt, 'Look.', **more).returncode, 0)
-                made = [c for c in self.herdr_calls() if c[:2] == [what, 'create']][-1]
-                self.assertEqual(made[made.index('--env') + 1], 'KF_AGENT=look-812')
-
-    def herdr_calls(self):
-        with open(os.path.join(self.home, 'herdr.log')) as f:
-            return [json.loads(line) for line in f]
-
-    def test_each_agent_gets_a_tab_of_its_own_in_the_agents_space(self):
-        # never a split: 20 agents stacked in one tab left most of them no row to show (owner's screencast, 2026-12-06)
-        for name in 'build-1', 'build-2':
-            self.assertEqual(self.kf_agent(name, '--cwd', self.wt, 'Look.', FAKE_HERDR_NO_AGENTS='1').returncode, 0)
-        space, tab = [c for c in self.herdr_calls() if c[1] == 'create']  # the space is made once, then found
-        self.assertEqual((space[0], space[space.index('--label') + 1]), ('workspace', 'agents'))
-        self.assertIn(['tab', 'rename', 't4', 'build-1'], self.herdr_calls())
-        self.assertEqual((tab[0], tab[tab.index('--workspace') + 1], tab[tab.index('--label') + 1]), ('tab', 'w1', 'build-2'))
-        for made in space, tab:
-            self.assertIn('--no-focus', made)  # the owner stays where they are
-        self.assertFalse([c for c in self.herdr_calls() if c[:2] == ['pane', 'split']])
-
-    def test_without_its_lock_an_agent_still_starts(self):
-        # the lock only spares a second agents space; it may never stop a helper (review of PR #694)
-        done = self.kf_agent('build-1', '--cwd', self.wt, 'Look.', XDG_RUNTIME_DIR=os.path.join(self.home, 'nowhere'))
-        self.assertEqual(done.returncode, 0, done.stderr)
-
-    def test_an_agents_space_that_closes_meanwhile_is_made_again(self):
-        done = self.kf_agent('build-1', '--cwd', self.wt, 'Look.', FAKE_HERDR_SPACE_GOES='1')
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual([c[0] for c in self.herdr_calls() if c[1] == 'create'], ['tab', 'workspace'])
-
-    def test_two_started_at_once_make_one_agents_space(self):
-        with concurrent.futures.ThreadPoolExecutor() as pool:
-            done = list(pool.map(lambda n: self.kf_agent(n, '--cwd', self.wt, 'Look.', FAKE_HERDR_NO_AGENTS='1'),
-                                 ('build-1', 'build-2', 'build-3')))
-        self.assertEqual([d.returncode for d in done], [0, 0, 0])
-        self.assertEqual(sorted(c[0] for c in self.herdr_calls() if c[1] == 'create'), ['tab', 'tab', 'workspace'])
-
-    def worktree(self, npm='#!/bin/sh\necho "$PWD: npm $*" >> "$HOME/npm.log"\n', name='codename-kaiju'):
-        """self.wt as a new worktree of the app (`name`: its package's, the old one on an older branch), and a made-up npm."""
-        os.makedirs(os.path.join(self.wt, 'ui'))
-        for rel, text in ('package.json', f'{{\n  "name": "{name}"\n}}\n'), ('ui/package-lock.json', '{}'):
-            with open(os.path.join(self.wt, rel), 'w') as f:
-                f.write(text)
-        with open(os.path.join(self.bin, 'npm'), 'w') as f:
-            f.write(npm)
-        os.chmod(os.path.join(self.bin, 'npm'), 0o755)
-
-    def installs(self):
-        try:
-            with open(os.path.join(self.home, 'npm.log')) as f:
-                return f.read().splitlines()
-        except FileNotFoundError:
-            return []
-
-    def test_a_new_worktree_of_an_older_branch_gets_its_packages_too(self):
-        self.worktree(name='kaijuflow')
-        self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
-        self.assertEqual(len(self.installs()), 2)
-
-    def test_a_new_worktree_gets_its_packages(self):
-        self.worktree()
-        self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
-        self.assertEqual(self.installs(), [f'{os.path.realpath(self.wt)}: npm {what}' for what in ('ci', '--prefix ui ci')])
-
-    def has_packages(self, *folders):
-        for rel in folders:
-            os.makedirs(os.path.join(self.wt, rel))
-            with open(os.path.join(self.wt, rel, '.package-lock.json'), 'w') as f:  # npm writes this file last
-                f.write('{}')
-
-    def test_a_worktree_with_its_packages_is_left_alone(self):
-        self.worktree()
-        self.has_packages('node_modules', 'ui/node_modules')
-        self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
-        self.assertEqual(self.installs(), [])
-
-    def test_only_the_folder_without_packages_gets_them(self):
-        # npm ci deletes node_modules first, under any agent already working there
-        self.worktree()
-        self.has_packages('node_modules')
-        self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
-        self.assertEqual(self.installs(), [f'{os.path.realpath(self.wt)}: npm --prefix ui ci'])
-
-    def test_two_agents_started_together_install_once(self):
-        self.worktree(npm='''#!/bin/sh
-            echo "$PWD: npm $*" >> "$HOME/npm.log"
-            sleep 1
-            [ "$1" = ci ] && d=node_modules || d=ui/node_modules
-            mkdir -p $d; echo '{}' > $d/.package-lock.json
-            ''')
-        with concurrent.futures.ThreadPoolExecutor() as pool:
-            both = [pool.submit(self.kf_agent, name, '--cwd', self.wt, 'Review.') for name in ('rev-spec', 'rev-standards')]
-        self.assertEqual([b.result().returncode for b in both], [0, 0])
-        self.assertEqual(len(self.installs()), 2, self.installs())  # the root's and ui/'s, each once
-
-    def test_another_folder_gets_no_packages(self):
-        self.worktree()
-        with open(os.path.join(self.wt, 'package.json'), 'w') as f:
-            f.write('{\n  "name": "other"\n}\n')
-        self.assertEqual(self.kf_agent('build-812', '--cwd', self.wt, 'Build.').returncode, 0)
-        self.assertEqual(self.installs(), [])
-
-    def test_a_failed_install_is_said_and_the_agent_starts(self):
-        self.worktree(npm='#!/bin/sh\nexit 1\n')
-        done = self.kf_agent('build-812', '--cwd', self.wt, 'Build.')
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn('npm ci', done.stderr)
-
-
 class Ctx:
     """What the Gatherer gives a part (statusboard.Gatherer), for one part alone."""
 
@@ -308,8 +85,8 @@ class ActivityFromRecords(unittest.TestCase):
         for name, ticket, report, cwd in (
                 ('build-812', 812, os.path.join(build, 'report-812.md'), self.wt),
                 ('build-801', 801, os.path.join(build, 'report-801.md'), self.wt)):
-            rec.write(self.notes, {'name': name, 'ticket': ticket, 'report': report, 'cwd': cwd,
-                                   'started': '2026-12-03T01:00:00Z'})
+            brain_state.write_agent_record(self.notes, {'name': name, 'ticket': ticket, 'report': report, 'cwd': cwd,
+                                                        'started': '2026-12-03T01:00:00Z'})
         self.listing = {'result': {'agents': [
             herdr('build-812', 'working', self.wt, 'Building #812: the token bucket'),
             herdr('review-831', 'blocked', os.path.join(self.main, 'tools'), 'Reviewing PR #831'),
@@ -579,17 +356,15 @@ class CheckerTest(unittest.TestCase):
         self.assertEqual(answer, kw.STOPPED)
         self.assertIn('cannot tell', why[0])
 
-    def test_it_runs_the_real_look(self):
-        from unittest import mock
+    def test_it_runs_the_default_look(self):
         self.write('Read it.\n\nDONE review-x', 1)
-        with mock.patch.object(kw, 'herdr_agent', lambda name: {'agent_status': 'done', 'cwd': self.dir.name}):
-            answer, why = ba.Checker(transcripts=self.dir.name, wait=True)(dict(self.AGENT, agent_session=None), self.report)
-        self.assertEqual(answer, kw.MISSING)
-        self.assertIn('no transcript of it is at hand', why[0])  # the tool's own words, not a wrong call's "cannot tell"
+        answer, why = ba.Checker(transcripts=self.dir.name, wait=True)(dict(self.AGENT, agent_session=None), self.report)
+        self.assertEqual(answer, kw.FINISHED)
+        self.assertIn('DONE', why[0])
 
-    def test_the_boards_service_asks_the_real_tool(self):
+    def test_the_boards_service_uses_default_look(self):
         import statusboard as sb
-        self.assertIs(sb.service_gatherer().check_agent.look, kw.look)
+        self.assertIs(sb.service_gatherer().check_agent.look, ba.default_look)
 
 
 if __name__ == '__main__':

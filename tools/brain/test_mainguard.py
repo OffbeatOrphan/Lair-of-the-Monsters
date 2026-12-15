@@ -13,7 +13,7 @@ import unittest.mock
 
 import guard
 import mainguard
-from test_kf_merge import switch_off
+from brain_state import switch_off
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GH = '''#!/usr/bin/env python3

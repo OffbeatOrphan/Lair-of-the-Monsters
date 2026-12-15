@@ -92,9 +92,9 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(git(self.notes, 'status', '--porcelain', '-uall'), ' M leads/2.md\nA  leads/3.md\n?? grill-x.md\n')
         self.assertIn('Nothing new', self.backup().stdout)
 
-    def test_it_takes_its_turn_with_kf_save_notes(self):
+    def test_it_takes_its_turn_with_backup_lock(self):
         self.write('brain-runs/titles-played.json', '{}\n')
-        with open(os.path.join(self.notes, '.git', 'kf-save-notes.lock'), 'w') as lock:
+        with open(os.path.join(self.notes, '.git', 'backup.lock'), 'w') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             p = subprocess.Popen(['bash', SCRIPT], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             self.addCleanup(p.stdout.close)
