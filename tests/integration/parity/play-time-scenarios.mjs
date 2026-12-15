@@ -476,8 +476,8 @@ const offered = async (w, id, release) => (await w.list('movie', id)).some(s => 
 export const playTimeScenarios = [
   {
     // A player keeps a list for hours, and its Regeneration group lives as long as the search cache (2.5 h). A press
-    // of the Play entry after both expired searches the title again and plays, not the failure video (2026-12-14:
-    // every press of a list kept from 21:51 played the failure video at 00:21).
+    // of the Play entry after both expired searches the title again and plays, not the failure video (every press
+    // of a list kept 2.5 h played the failure video).
     id: 'a-play-entry-pressed-after-its-list-expired-searches-again-and-plays',
     async run(w) {
       const { id, releases: [rel] } = offerReleases(w, [{ tag: 'expired-rel', on: 'one' }]);
