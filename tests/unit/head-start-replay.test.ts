@@ -302,6 +302,15 @@ test('the kept seat goes to the best scored other copy', () => {
   assert.equal(replayOf(c, 'seat+clues', scored({ 'group not given': -1, 'group GOOD': -5 })).pick?.id, 'C/1');
 });
 
+test('a copy listed but not recorded stands by its own clues too: wanted, passed by, counted', () => {
+  const copies = copiesOf({ 'A/1': bad, 'A/2': {}, 'A/3': { unrecorded: true } });
+  const c: Case = { copies, looks: [[0, ['A/1', 'A/2', 'A/3']]], inFlight: 1 };
+  const score = scored({ 'group GOOD': -5 });
+  assert.equal(replayOf(c, 'seat+clues', score).unknown_wanted, 0);
+  const got = replayTitle(titleOf(c, { clues: { 'A/3': { group: 'GOOD' } } }), 'seat+clues', score);
+  assert.deepEqual([got.unknown_wanted, got.pick?.id], [1, 'A/2']);
+});
+
 test('a late copy joins by its score, behind the copies already tried', () => {
   const copies = copiesOf({ 'A/1': { ...bad, grab: 300 }, 'A/2': bad, 'A/3': bad, 'B/1': bad, 'C/1': {} });
   const all = ['A/1', 'A/2', 'A/3', 'B/1', 'C/1'];

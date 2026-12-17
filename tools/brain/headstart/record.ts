@@ -101,6 +101,9 @@ export function copiesToFetch(whole: RegenerationCandidate[], depths: Record<str
   return out;
 }
 
+/** What an indexer's answer says of a copy. `files_nzb`: counted in its NZB, known only once it was fetched, so no clue to choose by. */
+interface CopyClues { age_days: number | null; group: string | null; files: number | null; size: number | null; also_on: string[]; files_nzb?: number | null }
+
 class Refused extends Error { constructor(message: string, readonly copy?: string) { super(message); } }
 class Swap extends Error {}
 
@@ -209,6 +212,17 @@ async function recordTitle(root: string, job: Job) {
   const raw = new Map<string, any>();
   for (const r of found) for (const o of r.sources ?? [r]) raw.set(o.link, o);
   const { filePattern } = episodeOf(play);
+  // What the search says of every sure copy listed, fetched or not: a rule orders them all by it.
+  const listed: Record<string, CopyClues> = {};
+  for (const c of copiesToFetch(whole, Object.fromEntries(names.map(n => [n, Infinity])), idOf)) {
+    const result = raw.get(c.nzbUrl), group = parseReleaseGroup(c.title);
+    const posted = Date.parse(result?.attributes?.usenetdate ?? '') || Date.parse(result?.pubDate ?? '');
+    const files = parseInt(result?.attributes?.files ?? '', 10);
+    listed[c.id] = {
+      age_days: posted ? Math.max(0, Math.floor((asked - posted) / 86_400_000)) : null, group: group === 'Unknown' ? null : group,
+      files: files > 0 ? files : null, size: result?.size ?? c.candidate.size ?? null, also_on: c.alsoOn,
+    };
+  }
   const recorded: Record<string, unknown> = {};
   const slow: { id: string; asked: number }[] = [];
   const unanswered: Refused[] = [];
@@ -216,14 +230,7 @@ async function recordTitle(root: string, job: Job) {
   for (const c of shuffled(copies, job.seed)) {
     // The app's NZB cache goes by link, and each indexer's link is its own: a copy is never served from another's.
     if (getCachedNzbContent(c.nzbUrl)) throw new Error(`the NZB of ${c.id} was there before it was fetched`);
-    const result = raw.get(c.nzbUrl);
-    const posted = Date.parse(result?.attributes?.usenetdate ?? '') || Date.parse(result?.pubDate ?? '');
-    const said = parseInt(result?.attributes?.files ?? '', 10);
-    const group = parseReleaseGroup(c.title);
-    const clues = {
-      age_days: posted ? Math.max(0, Math.floor((asked - posted) / 86_400_000)) : null, group: group === 'Unknown' ? null : group,
-      files: said > 0 ? said : null as number | null, size: result?.size ?? c.candidate.size ?? null, also_on: c.alsoOn,
-    };
+    const clues: CopyClues = { ...listed[c.id] };
     const copy = { indexer: c.indexer, title: c.title, clues };
     const grabAsked = Date.now() + job.clockOffsetMs, g0 = performance.now();
     try {
@@ -237,7 +244,7 @@ async function recordTitle(root: string, job: Job) {
     }
     const grab = { ms: Math.round(performance.now() - g0), ok: true };
     const nzb = getCachedNzbContent(c.nzbUrl) ?? '';
-    clues.files ??= nzb.match(/<file[\s>]/g)?.length ?? null;
+    clues.files_nzb = nzb.match(/<file[\s>]/g)?.length ?? null;
     const pool = new NntpConnectionPool();
     const c0 = performance.now();
     let check: HealthCheckResult;
@@ -268,7 +275,7 @@ async function recordTitle(root: string, job: Job) {
     asked, slow,
     line: {
       first_answerer: firstAnswerer, download_ms, in_flight: Math.max(1, config.play?.candidateCount ?? 1), length: play.length ?? null,
-      list_ms: Math.round(begin - t0), lists, copies: recorded,
+      list_ms: Math.round(begin - t0), lists, clues: listed, copies: recorded,
     },
   };
 }

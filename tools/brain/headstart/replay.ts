@@ -55,6 +55,8 @@ export interface TitleLine {
   length?: number | null;
   /** What the hunt got: the list, the looks after it, the whole list. One entry: the list waited for everyone. */
   lists: { what: 'list' | 'look' | 'whole'; at: number; candidates: RegenerationCandidate[] }[];
+  /** What the search said of every sure copy listed, recorded or not. */
+  clues?: Record<string, Clues>;
   copies: Record<string, RecordedCopy>;
 }
 
@@ -252,7 +254,7 @@ export function replayTitle(title: TitleLine, rule: Rule, learned?: Learned): Re
   const scoreOf = (c: RegenerationCandidate): number => {
     const order = inNzbOrder(c);
     const s = order.find(x => recorded(x.nzbUrl)) ?? order[0];
-    const clues = recorded(s.nzbUrl)?.clues ?? { size: c.size };
+    const clues = title.clues?.[s.nzbUrl] ?? recorded(s.nzbUrl)?.clues ?? { size: c.size };
     return featuresOf(rule, title.type, s.indexerName ?? '', clues, new Set(indexersOf(c)).size, learned!)
       .reduce((sum, f) => sum + (scores![f] ?? 0), 0);
   };

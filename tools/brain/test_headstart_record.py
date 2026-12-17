@@ -121,11 +121,15 @@ class TheWholePath(Temp):
                 self.assertIsNotNone(c['clues']['age_days'])
                 self.assertTrue(c['clues']['group'])
                 if c['grab']['ok']:
-                    self.assertTrue(c['clues']['files'])
+                    self.assertTrue(c['clues']['files_nzb'])
                     verdicts.add((c['check']['verdict'], c['check']['source_only']))
                 else:
                     self.assertIsNone(c['check'])
                     faults.add(c['grab']['fault'])
+            sure = {s['nzbUrl'] for c in x['lists'][-1]['candidates'] if c['flow'] != 'maybe' for s in c['sources']}
+            self.assertEqual(set(x['clues']), sure)  # of every sure copy listed, fetched or not
+            self.assertGreater(len(sure), len(x['copies']))
+            self.assertTrue(all('files_nzb' not in c for c in x['clues'].values()))
             # the upload all four have: each knows the others have it
             shared = [c for c in x['copies'].values() if c['clues']['also_on']]
             self.assertEqual({len(c['clues']['also_on']) for c in shared}, {3})

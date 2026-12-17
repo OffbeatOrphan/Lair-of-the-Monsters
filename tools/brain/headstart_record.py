@@ -581,7 +581,7 @@ class Recorder:
         return {'v': 1, **{k: title[k] for k in ('id', 'type', 'label', 'kind', 'date')},
                 'recorded_at': datetime.datetime.fromtimestamp(self.io.time(), datetime.timezone.utc).isoformat(timespec='seconds'),
                 'indexers': list(self.names.values()), **{k: line[k] for k in ('first_answerer', 'download_ms', 'in_flight', 'length')},
-                'arrivals': sorted(arrivals, key=lambda a: a['ms']), **{k: line[k] for k in ('list_ms', 'lists', 'copies')}}
+                'arrivals': sorted(arrivals, key=lambda a: a['ms']), **{k: line[k] for k in ('list_ms', 'lists', 'clues', 'copies')}}
 
     # ----------------------------------------------------------------- its program
 
