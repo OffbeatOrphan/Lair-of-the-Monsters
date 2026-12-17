@@ -1,5 +1,5 @@
 // Package server serves NNTP doors for downstream clients (AltMount with its
-// guards, and Kaiju as a plain pass-through) backed by one shared upstream pool.
+// guards, and Codename: Kaiju as a plain pass-through) backed by one shared upstream pool.
 package server
 
 import (

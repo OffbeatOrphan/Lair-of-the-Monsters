@@ -216,7 +216,7 @@ func TestProcessReadySocketModeAndStdinClose(t *testing.T) {
 		t.Fatalf("expected configured=false before PUT /v1/config")
 	}
 
-	// Closing stdin simulates Kaiju exiting.
+	// Closing stdin simulates Codename: Kaiju exiting.
 	if err := proc.stdin.Close(); err != nil {
 		t.Fatal(err)
 	}

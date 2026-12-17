@@ -350,7 +350,7 @@ def workflow_checks(text):
     on = re.search(r'^on:\n((?:[ #].*\n|\n)*)', text, re.M)
     pr = on and re.search(r'^  pull_request:.*\n((?:    .*\n)*)', on[1], re.M)
     branches = pr and re.search(r'^    branches: \[([^\]]*)\]', pr[1], re.M)
-    if not pr or branches and 'main' not in [b.strip() for b in branches[1].split(',')] or re.search(r'^    paths:', pr[1], re.M):
+    if not pr or branches and 'main' not in [b.strip() for b in branches[1].split(',')]:
         return []
     out = []
     for job in re.split(r'^(?=  [\w-]+:\n)', text[re.search(r'^jobs:\n', text, re.M).end():], flags=re.M):
@@ -388,7 +388,6 @@ class RequiredChecksTest(unittest.TestCase):
         self.assertEqual(workflow_checks(ci.replace('[main]', '[release]')), [])
         self.assertEqual(workflow_checks(ci.replace('  pull_request:\n    branches: [main]\n', '')), [])
         self.assertEqual(workflow_checks(ci.replace('  pull_request:\n    branches: [main]\n', '  pull_request:\n')), workflow_checks(ci))
-        self.assertEqual(workflow_checks(ci.replace('    branches: [main]\n', '    branches: [main]\n    paths: [distributor/**]\n')), [])
 
 
 if __name__ == '__main__':

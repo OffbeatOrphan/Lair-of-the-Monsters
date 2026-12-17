@@ -1,4 +1,4 @@
-// Package api is what Kaiju and the Distributor say to each other: JSON over HTTP on a unix socket only Kaiju can open.
+// Package api is what Codename: Kaiju and the Distributor say to each other: JSON over HTTP on a unix socket only Codename: Kaiju can open.
 package api
 
 import (
