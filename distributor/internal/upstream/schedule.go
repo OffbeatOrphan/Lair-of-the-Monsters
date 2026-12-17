@@ -341,14 +341,21 @@ func (p *Pool) holdLocked(n int, whose func(*conn) bool) int {
 	return held
 }
 
-// roomLocked is how many connections may be opened now. After a failed login there is one try at a time, after a pause.
+// roomLocked is how many connections may be opened now. Until a login has led to a good answer, and again after a failed
+// one, there is one try at a time, after a pause for each that failed.
 func (p *Pool) roomLocked() int {
 	if len(p.loginTests) > 0 || time.Now().Before(p.pauseUntil) {
 		return 0
 	}
 	room := p.plan - p.slotsLocked()
-	if p.fails > 0 {
-		room = min(room, 1-p.opening)
+	if !p.works {
+		trying := p.opening
+		for _, c := range p.conns {
+			if !c.proven && c.usable() && len(c.inflight) > 0 && time.Since(c.silentSince()) < provingLimit {
+				trying++
+			}
+		}
+		room = min(room, 1-trying)
 	}
 	return max(0, room)
 }

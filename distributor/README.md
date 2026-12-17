@@ -76,8 +76,11 @@ More than one backend must stay possible: nothing assumes there is only one.
    A new connection is opened before a busy one's pipeline is filled, while the plan allows.
 5. A dropped connection is not the piece's fault: what waited on it goes out again on another, 3 tries in all, then
    Reason "disconnect". A connection with no byte for 30 s while something waits on it counts as dropped.
-6. Only a 430 answer means missing. 400, 480, 481, 482, 502 and the like never do.
-7. A refused login ("too many connections" included) is tried again with a growing wait and shown in `Status().LoginError`.
+6. Only a 430 answer means missing. 400, 480, 481, 482, 502 and the like never do. After one of those five the connection
+   is replaced, and the piece is asked again on another, 3 tries in all; then the asker gets that code.
+7. A login is tried alone until one has worked: after a start, a new provider or login, and a failed login. It has worked
+   once a piece got its first good answer (a 2xx or 430) over it. Refused ("too many connections" included), or ended
+   before that answer, it has failed: it is tried again with a growing wait and shown in `Status().LoginError`.
 8. No log line, error or status holds a login, a password, a host or a Message-ID with its release.
 
 ## The rules toward AltMount v0.4.0 (the `altmount` door)

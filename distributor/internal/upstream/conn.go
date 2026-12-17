@@ -29,10 +29,10 @@ type request struct {
 	stop    func() bool // ends the watch on the caller's context
 
 	// Guarded by the pool's lock.
-	queued    bool
-	cancelled bool
-	tries     int
-	since     time.Time // in the queue since
+	queued bool
+	done   bool      // answered, or its asker has gone: what still comes for it is thrown away
+	tries  int       // connections that ended, or refused to serve, with it unanswered
+	since  time.Time // in the queue since
 }
 
 func (r *request) resolve(a nntp.Answer) {
@@ -58,12 +58,14 @@ type conn struct {
 	retiring  bool // takes no new work, and says QUIT once it has none
 	quitting  bool
 	closed    bool
+	proven    bool      // it gave a good answer: the login really works
 	held      bool      // within one run of the scheduler: no refill, somebody else waits for it
 	idleSince time.Time // when its last answer was through
 	busySince time.Time // when it last got work while it had none
 
 	opened   time.Time
 	lastByte atomic.Int64 // how long after opened the provider last sent something, in nanoseconds
+	unread   atomic.Int64 // requests written and not answered yet
 
 	// What the writer has to do. Taken after the pool's lock, never before it.
 	writeMu   sync.Mutex
@@ -86,6 +88,16 @@ func newConn(p *Pool, id int64, nc net.Conn, br *bufio.Reader) *conn {
 
 func (c *conn) usable() bool { return !c.retiring && !c.closed }
 
+func (c *conn) heard() time.Time { return c.opened.Add(time.Duration(c.lastByte.Load())) }
+
+// silentSince is when the connection that has work last gave a sign of life, or got the work if that was later.
+func (c *conn) silentSince() time.Time {
+	if h := c.heard(); h.After(c.busySince) {
+		return h
+	}
+	return c.busySince
+}
+
 // ahead: the connection is on check-ahead work, which never shares a pipeline with anything else.
 func (c *conn) ahead() bool { return c.urgency[nntp.CheckAhead] > 0 }
 
@@ -95,7 +107,6 @@ func (c *conn) sendLocked(r *request) {
 		c.kind, c.side = r.kind, r.Side
 		c.busySince = time.Now()
 	}
-	r.tries++
 	c.urgency[r.Priority]++
 	c.inflight = append(c.inflight, r)
 	c.tellWriter(func() { c.toWrite = append(c.toWrite, r) })
@@ -103,7 +114,8 @@ func (c *conn) sendLocked(r *request) {
 
 // doneLocked takes the answered request out of the pipeline.
 func (c *conn) doneLocked() {
-	c.urgency[c.inflight[0].Priority]--
+	r := c.inflight[0]
+	c.urgency[r.Priority]--
 	c.inflight = slices.Delete(c.inflight, 0, 1)
 	c.idleSince = time.Now()
 }
@@ -151,6 +163,7 @@ func (c *conn) writeLoop() {
 				buf = append(buf, r.MsgID...)
 				buf = append(buf, ">\r\n"...)
 				r.pending.MarkSent(c.id)
+				c.unread.Add(1)
 			}
 			clear(batch)
 			if _, err := c.nc.Write(buf); err != nil {
@@ -197,8 +210,16 @@ func (c *conn) readAnswers() {
 		if !ok {
 			return // out of step: no answer that follows can be trusted
 		}
+		c.unread.Add(-1)
 		r.pending.Progress()
 		answer := nntp.Answer{Code: code, Conn: c.id}
+		if !c.proven && (answer.Present() || answer.Missing()) { // only this goroutine changes it
+			c.pool.prove(c)
+		}
+		var refused *loginError
+		if code == 400 || code == 480 || code == 481 || code == 482 || code == 502 {
+			refused = refusal(line, code)
+		}
 		if code == 220 || code == 221 || code == 222 {
 			answer.Body, err = readBlock(c.br, int(c.pool.bodySize.Load()), keep, func() {
 				c.lastByte.Store(int64(time.Since(c.opened)))
@@ -211,8 +232,7 @@ func (c *conn) readAnswers() {
 				c.pool.bodySize.Store(int64(n + n/64)) // a film's pieces are all about as long
 			}
 		}
-		c.pool.answered(c, code)
-		if keep {
+		if c.pool.answered(c, r, answer, refused) {
 			r.resolve(answer)
 		}
 	}
@@ -225,11 +245,11 @@ func (c *conn) head() (r *request, keep, goOn bool) {
 	c.pool.mu.Lock()
 	defer c.pool.mu.Unlock()
 	if len(c.inflight) > 0 {
-		if c.inflight[0].pending.Conn() != c.id {
+		if c.unread.Load() == 0 {
 			c.closed = true
 			return nil, false, false
 		}
-		return c.inflight[0], !c.inflight[0].cancelled, true
+		return c.inflight[0], !c.inflight[0].done, true
 	}
 	if !c.quitting {
 		c.closed = true

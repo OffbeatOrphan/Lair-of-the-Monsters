@@ -129,6 +129,7 @@ func TestOnly430IsMissing(t *testing.T) {
 			return stock(a)
 		}}
 		pool := prov.start(t, 1, settings.Default())
+		want := 1
 		for _, code := range []int{400, 423, 430, 480, 481, 482, 502, 503} {
 			before := askAll(pool, 2, "before", nntp.BODY, nntp.Check, kaiju)
 			a := answerOf(pool.Submit(bg, nntp.Request{Verb: nntp.BODY, MsgID: fmt.Sprintf("code-%d", code), Priority: nntp.Check}))
@@ -137,10 +138,9 @@ func TestOnly430IsMissing(t *testing.T) {
 			}
 			wantGood(t, before...)
 			wantGood(t, askAll(pool, 2, "after", nntp.BODY, nntp.Check, kaiju)...)
-			// Only after these two the provider serves nothing more on a connection.
-			want := 2
-			if code >= 480 {
-				want = 3
+			// After these the provider serves nothing more on a connection, and the piece had 3 tries.
+			if code != 423 && code != 430 && code != 503 {
+				want += 3
 			}
 			if _, _, opened := prov.counts(); opened != want {
 				t.Errorf("%d connections opened after the %d, want %d", opened, code, want)
@@ -656,13 +656,14 @@ func TestNonsenseInsteadOfAnAnswerDropsTheConnection(t *testing.T) {
 func TestSilentConnectionIsDropped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		prov := &provider{t: t, reply: func(s *session, a ask) string {
-			if s.conn == 1 {
+			if s.conn == 1 && a.id != "hello-0" {
 				<-s.gone
 				return ""
 			}
 			return stock(a)
 		}}
 		pool := prov.start(t, 1, settings.Default())
+		wantGood(t, askAll(pool, 1, "hello", nntp.STAT, nntp.Check, kaiju)...)
 		start := time.Now()
 		asked := askAll(pool, 1, "p", nntp.STAT, nntp.Check, kaiju)
 		// Another request behind it is no sign of life.
@@ -839,6 +840,7 @@ func TestCloseEndsEverything(t *testing.T) {
 			t.Errorf("before Configure: %+v", a)
 		}
 		pool.Configure(home, 4, with(1, 1))
+		pastFirstLogin(pool)
 		asked := askAll(pool, 10, "p", nntp.BODY, nntp.Prepare, alt)
 		var tested error
 		testEnded := make(chan struct{})
@@ -1371,8 +1373,8 @@ func TestBlockedWriteDropsAfterSilentLimit(t *testing.T) {
 		pool.Configure(home, 1, settings.Default())
 		start := time.Now()
 		wantGood(t, askAll(pool, 1, "p", nntp.BODY, nntp.Prepare, alt)...)
-		if d := time.Since(start); d != 30*time.Second {
-			t.Errorf("blocked write recovered after %v, want 30s", d)
+		if d := time.Since(start); d != silentLimit+firstPause {
+			t.Errorf("blocked write recovered after %v", d)
 		}
 		if st := pool.Status(); st.Drops != 1 {
 			t.Errorf("%d drops, want 1", st.Drops)
@@ -1392,6 +1394,7 @@ func TestLoginTestAndCloseEdgeCases(t *testing.T) {
 				prov.wg.Wait()
 			}()
 			pool.Configure(home, 2, with(1, 1))
+			pastFirstLogin(pool)
 			busy := askAll(pool, 2, "busy", nntp.BODY, nntp.Prepare, alt)
 			synctest.Wait()
 			_, _, openedBefore := prov.counts()

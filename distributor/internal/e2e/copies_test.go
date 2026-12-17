@@ -221,8 +221,8 @@ func TestThreeCopiesWithinThePlan(t *testing.T) {
 // A copy checked alone has as many asks out as Codename: Kaiju's share of the plan holds. The provider never answers
 // them, so they can only pile up.
 func TestCheckFillsItsShare(t *testing.T) {
-	f := newFilm("wide", 800, 500)
-	srv := startProvider(t, fakeprovider.Options{}, f)
+	f, good := newFilm("wide", 800, 500), newFilm("good", 1, 500)
+	srv := startProvider(t, fakeprovider.Options{}, f, good)
 	for _, id := range f.ids {
 		srv.SetFault(id, fakeprovider.Fault{Silent: true})
 	}
@@ -234,6 +234,8 @@ func TestCheckFillsItsShare(t *testing.T) {
 	p.configure(srv.Provider(), plan, set)
 	share, _ := set.Split(plan)
 	want := share * set.StatInflight
+	p.opensGate(copyOf(good)) // logins are opened one by one until one was answered
+	srv.ResetStats()
 
 	ck := p.check(copyOf(f))
 	waitCtx, ended := context.WithCancel(ctx)
