@@ -1,6 +1,8 @@
 name: Measure brain test reads
 # Hand-started job (#953): runs each tools/brain/test_*.py under strace to record which repo files it reads.
-# Download the artifact and commit it as tools/brain/test-reads.json so Small tests can skip unaffected brain tests on PRs.
+# The result tells Small tests which brain tests a PR can skip. For a new test file, copy only its entry from the artifact into
+# tools/brain/test-reads.json. Don't replace the whole file: this job records files a test opens, and the committed list also holds
+# files a test only checks are there, so a straight swap would skip tests a change needs.
 
 on:
   workflow_dispatch:
