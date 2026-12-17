@@ -52,8 +52,24 @@ class HuntTest(Base):
 
     def test_the_gate_ending_first_is_not_shown_as_still_going(self):
         self.hunt.feed(line(title='A', source='x', step='gate_send', yes=300))
+        self.assertNotIn(('s1-1', 'altmount', 'now'), self.steps())
         self.hunt.feed(line(title='A', source='x', step='play_check'))
         self.assertNotIn(('s1-1', 'gate_send', 'now'), self.steps())
+        self.assertIn(('s1-1', 'altmount', 'now'), self.steps())
+
+    def test_health_dropped_copy_does_not_light_up_altmount_and_late_stop_does_not_clobber_winner(self):
+        self.hunt.feed(line(title='Bad', source='x', step='play_check', ok=False, status='blocked'))
+        self.hunt.feed(line(title='Bad', source='x', step='gate_send', ok=True, yes=300))
+        self.assertNotIn(('s1-1', 'altmount', 'now'), self.steps())
+        self.assertNotIn(('s1-1', 'gate_open', 'now'), self.steps())
+        # Winning copy keeps green gate_open even if a duplicate handle emits gate_open ok=False stopped later
+        for step in (dict(step='play_check', status='verified'), dict(step='gate_send', yes=300, ended='send'),
+                     dict(step='import_wait'), dict(step='gate_open', yes=750, ended='open')):
+            self.hunt.feed(line(title='Win', source='x', **step))
+        self.hunt.feed(line(title='Win', source='x', step='played', ref=None))
+        self.hunt.feed(line(title='Win', source='x', step='gate_open', ok=False, yes=300, ended='stopped', reason='stopped'))
+        win_gates = [e['state'] for e in self.events('copy') if e['name'] == 'Win' and e['step'] == 'gate_open']
+        self.assertEqual(win_gates[-1], 'ok')
 
     def test_two_videos_at_once_keep_their_own_copies(self):
         self.hunt.feed(line(title='A', source='x', step='play_check'))

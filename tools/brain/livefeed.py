@@ -286,6 +286,10 @@ class Hunt:
     def _say(self, copy, step, state, **more):
         if copy['done'].get(step) in ('ok', 'no') and state == 'now':
             return
+        if (step == 'gate_open' and state == 'no'
+                and (copy['done'].get('gate_open') == 'ok' or copy['done'].get('playing') == 'ok')
+                and more.get('why') in ('stopped', 'let_go', None)):
+            return
         copy['done'][step] = state
         self.live.write('copy', **{k: copy[k] for k in ('show', 'copy', 'rank', 'name', 'indexer')}, step=step, state=state,
                         **{k: v for k, v in more.items() if v is not None})
@@ -304,14 +308,17 @@ class Hunt:
             if 'nzb' not in done:  # it was checked, so its NZB was there
                 self._say(copy, 'nzb', 'ok')
             self._say(copy, 'health', 'ok' if ok else 'no', ms=ms, why=None if ok else step.get('reason') or step.get('status'))
-            if ok and 'gate_send' not in done:
-                self._say(copy, 'gate_send', 'now')
+            if ok:
+                if 'gate_send' not in done:
+                    self._say(copy, 'gate_send', 'now')
+                elif done.get('gate_send') == 'ok' and 'altmount' not in done:
+                    self._say(copy, 'altmount', 'now')
         elif what == 'unscramble' and not ok:
             self._say(copy, 'altmount', 'no', ms=ms, why=step.get('why') or step.get('result'))
         elif what == 'gate_send':
             self._say(copy, 'gate_send', 'ok' if ok else 'no', ms=ms, yes=step.get('yes'), why=step.get('reason') or (None if ok else step.get('ended')))
-            if ok:
-                if 'altmount' not in done:
+            if ok and done.get('health') != 'no':
+                if done.get('health') == 'ok' and 'altmount' not in done:
                     self._say(copy, 'altmount', 'now')
                 self._say(copy, 'gate_open', 'now')
         elif what == 'gate_open':

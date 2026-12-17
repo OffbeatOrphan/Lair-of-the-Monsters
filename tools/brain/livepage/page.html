@@ -2082,7 +2082,7 @@
         strip.replaceChildren(frag);
       }
 
-      function classifyCopyOutcome(copy) {
+      function classifyCopyOutcome(copy, showSettled) {
         if (copy.steps.playing && copy.steps.playing.state === 'ok') {
           return { key: 'playing', badgeClass: 'badge badge-ok', label: 'Plays' };
         }
@@ -2102,6 +2102,9 @@
             droppedStep: droppedStep,
             why: copy.steps[droppedStep.id].why || 'Failed at ' + droppedStep.label
           };
+        }
+        if (showSettled) {
+          return { key: 'wait', badgeClass: 'badge badge-neutral', label: 'Stopped' };
         }
         for (var j = 0; j < COPY_STEPS.length; j++) {
           var st = copy.steps[COPY_STEPS[j].id];
@@ -2192,10 +2195,19 @@
         } else {
           var sendThr = state.check.send_threshold || 300;
           var gateThr = state.check.gate_threshold || 750;
+          var hasWinner = false;
+          for (var wi = 0; wi < sortedCopies.length; wi++) {
+            var wc = sortedCopies[wi];
+            if (wc.steps.playing && wc.steps.playing.state === 'ok') {
+              hasWinner = true;
+              break;
+            }
+          }
+          var showSettled = Boolean(show.ended || hasWinner);
 
           for (var ci = 0; ci < sortedCopies.length; ci++) {
             var copy = sortedCopies[ci];
-            var outcome = classifyCopyOutcome(copy);
+            var outcome = classifyCopyOutcome(copy, showSettled);
             var card = el('div', 'copy-card');
             card.dataset.outcome = outcome.key;
 
@@ -2210,12 +2222,15 @@
             for (var ki = 0; ki < COPY_STEPS.length; ki++) {
               var def = COPY_STEPS[ki];
               var st = copy.steps[def.id];
+              var rawState = st ? st.state : 'idle';
+              var clearedNow = rawState === 'now' && (showSettled || outcome.key === 'dropped' || outcome.key === 'playing');
+              var cellState = clearedNow ? 'idle' : rawState;
               var cell = el('div', 'step-cell');
-              cell.dataset.state = st ? st.state : 'idle';
+              cell.dataset.state = cellState;
 
               var shead = el('div', 'step-head');
               shead.appendChild(el('span', null, def.label));
-              if (st && st.state === 'now') {
+              if (cellState === 'now') {
                 shead.appendChild(el('span', 'step-dot'));
               }
               cell.appendChild(shead);
@@ -2225,8 +2240,13 @@
               if (def.id === 'gate_send') {
                 if (st) {
                   var y1 = st.yes !== null ? st.yes : 0;
-                  valText = y1 + ' / ' + sendThr;
-                  barPct = Math.min(100, Math.round((y1 / sendThr) * 100));
+                  if (st.state === 'ok' && y1 > 0 && y1 < sendThr) {
+                    valText = y1 + ' (all)';
+                    barPct = 100;
+                  } else {
+                    valText = y1 + ' / ' + sendThr;
+                    barPct = Math.min(100, Math.round((y1 / sendThr) * 100));
+                  }
                 } else {
                   valText = '0 / ' + sendThr;
                   barPct = 0;
@@ -2234,13 +2254,18 @@
               } else if (def.id === 'gate_open') {
                 if (st) {
                   var y2 = st.yes !== null ? st.yes : 0;
-                  valText = y2 + ' / ' + gateThr;
-                  barPct = Math.min(100, Math.round((y2 / gateThr) * 100));
+                  if (st.state === 'ok' && y2 > 0 && y2 < gateThr) {
+                    valText = y2 + ' (all)';
+                    barPct = 100;
+                  } else {
+                    valText = y2 + ' / ' + gateThr;
+                    barPct = Math.min(100, Math.round((y2 / gateThr) * 100));
+                  }
                 } else {
                   valText = '0 / ' + gateThr;
                   barPct = 0;
                 }
-              } else if (st) {
+              } else if (st && !clearedNow) {
                 var stWord = st.state === 'ok' ? 'OK' : st.state === 'no' ? 'Dropped' : 'Now';
                 valText = st.ms !== null ? stWord + ' · ' + formatMs(st.ms) : stWord;
               }
@@ -2266,6 +2291,7 @@
               noteText = show.ended ? 'This copy played.' : 'This copy is playing now.';
               noteTone = 'ok';
             } else if (
+              !showSettled && outcome.key === 'now' &&
               copy.steps.altmount && copy.steps.altmount.state === 'now' &&
               copy.steps.gate_open && copy.steps.gate_open.state === 'now'
             ) {
@@ -2364,9 +2390,19 @@
         var samples = state.connections;
         var latest = samples.length > 0 ? samples[samples.length - 1] : null;
         document.getElementById('m-conn-total').textContent = latest ? String(latest.total) : '--';
-        document.getElementById('m-conn-open').textContent = latest
-          ? (latest.open !== null ? String(latest.open) : 'Unavailable')
-          : '--';
+        var openEl = document.getElementById('m-conn-open');
+        if (latest) {
+          if (latest.open !== null) {
+            openEl.textContent = String(latest.open);
+            openEl.removeAttribute('title');
+          } else {
+            openEl.textContent = '—';
+            openEl.title = 'Distributor internal count is not exposed outside the container';
+          }
+        } else {
+          openEl.textContent = '--';
+          openEl.removeAttribute('title');
+        }
 
         var spanEl = document.getElementById('conn-time-span');
         if (samples.length >= 2) {
