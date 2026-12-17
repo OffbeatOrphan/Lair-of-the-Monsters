@@ -1057,7 +1057,7 @@ class CheckWorld:
 
             def file(self, title, body):
                 world.calls.append(('file ticket', title))
-                return '#401', None
+                return '#401'
         return Tracker()
 
     def now(self):

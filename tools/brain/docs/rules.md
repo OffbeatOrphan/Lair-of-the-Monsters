@@ -163,7 +163,7 @@ A check passes on zero fails, one stopped by the cap rule, by hand or by a failu
 
 After a check, its ticket texts are filed (one per fail and per check miss), `diagnosis.py record <folder>` runs in a worktree and its Casebook changes are committed, `tools/brain/backup.sh` backs it up and the handoff note names it, while fix tickets Diagnosis files during a build wait for the owner.
 
-- **Why:** "Every fail becomes a ticket naming the title" (ADR 0010); the check itself leaves the repo clean; #279's "Building it" keeps fix tickets for the owner under #183.
+- **Why:** "Every fail becomes a ticket naming the title" (ADR 0010); the check itself leaves the repo clean; #279's "Building it" keeps fix tickets for the owner.
 - **Enforced by:** `quickcheck.ticket_texts`; Diagnosis files a proved Codename: Kaiju cause's ticket itself (`fixing.py`, `--tickets-dry-run`); `unreported.py` lists checks the note misses; the rest by hand.
 
 ### A fix is proved by a drill-down
@@ -312,10 +312,10 @@ A fix to a flaky test goes to main in its own small PR as soon as it is found, h
 
 ### Ticket first, order in the tracker
 
-Work gets a ticket before it starts, a Road ticket or spec (in the list the owner approved, or Critical) as a sub-issue of the current Milestone's map so the status board draws it, other work as a sub-issue of a map of the work off the Road ([issue-tracker.md](../../../docs/agents/issue-tracker.md), "Map"), with its order as native blocked-by links, never a list in the body, and a claimed ticket is assigned as the session's first write.
+Work gets a ticket before it starts, a Road ticket or spec (in the list the owner approved, or Critical) as a sub-issue of the current Milestone's map so the status board draws it, other work under no map ([issue-tracker.md](../../../docs/agents/issue-tracker.md), "Map"), with its order as native blocked-by links, never a list in the body, and a claimed ticket is assigned as the session's first write.
 
-- **Why:** "when I say critical I mean that it breaks the way the milestone would function not just something I like or don't like or how would I decide because I right I don't want it to go on forever" and "I'd like to change the milestone to something else" (owner, 2026-12-06, the grilling of #647: the map changes with the Milestone, so the rule names none). Before: "yes to all except don't delete the old docs archive them somewhere and make note, on 9 okay" (owner, 2026-12-03), the yes to question 1 of the sort of open work (`~/kaijuflow-notes/wayfinder-beta/sort-2026-12-03.md`): the board draws the Road from #484's sub-issues and showed no open Road step while every ticket sat under #183. Before that: an order agreed only in chat is lost, and `frontier.py` reads only the tracker.
-- **Enforced by:** `frontier.py` (warns on a "Blocked by" body; `test_frontier.py`); it names the open tickets no map leads to when the owner asks what is next (#619); which map a ticket hangs under: by hand; `kf-now --ticket` claims an open ticket nobody holds (#620; `test_board_now.py`).
+- **Why:** the work off the Road lost its maps on 2026-12-17 (the owner's decision, #1023): 14 open tickets hung under neither and were on no list. Before: "when I say critical I mean that it breaks the way the milestone would function not just something I like or don't like or how would I decide because I right I don't want it to go on forever" and "I'd like to change the milestone to something else" (owner, 2026-12-06, the grilling of #647: the map changes with the Milestone, so the rule names none). Before: "yes to all except don't delete the old docs archive them somewhere and make note, on 9 okay" (owner, 2026-12-03), the yes to question 1 of the sort of open work (`~/kaijuflow-notes/wayfinder-beta/sort-2026-12-03.md`): the board draws the Road from #484's sub-issues and showed no open Road step while every ticket sat under #183. Before that: an order agreed only in chat is lost, and `frontier.py` reads only the tracker.
+- **Enforced by:** `frontier.py` (warns on a "Blocked by" body; `test_frontier.py`); it lists every open ticket that can start, whatever it hangs under (#1023); that a Road ticket hangs under its map: by hand; `kf-now --ticket` claims an open ticket nobody holds (#620; `test_board_now.py`).
 
 ### One home per rule
 
@@ -494,7 +494,7 @@ A session that runs `/mattpocock-skills:wayfinder` runs on Opus 5.5 at high effo
 When the owner says "note to self", what they say after it is an idea for the app's future: it becomes one GitHub issue labelled `idea`, on no map and with no triage label, its body giving the idea in plain words with the date, and it is not worked on until the owner picks it up.
 
 - **Why:** "I'll be able to say note to self, and then after I say note to self, whatever I say after that goes into ideas I have for future things for the app." and, for where: "A GitHub issue each" (owner, 2026-12-02, picked over a line on map #484 and a notes file, since GitHub already holds the plans for after the Beta).
-- **Enforced by:** the status board shows only the current milestone's steps and `side-quest` and `chore` issues, so an `idea` issue is in none of its work (#501); `frontier.py` lists only the maps' sub-issues and leaves `idea` issues out of its loose ends; writing the issue, by hand.
+- **Enforced by:** the status board shows only the current milestone's steps and `side-quest` and `chore` issues, so an `idea` issue is in none of its work (#501); `frontier.py` leaves `idea` issues out of its list (`test_frontier.py`); writing the issue, by hand.
 
 ### The lead session says what it is doing
 

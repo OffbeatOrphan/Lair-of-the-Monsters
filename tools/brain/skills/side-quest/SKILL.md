@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /side-quest
 
-The owner typed this to get a side quest going (GLOSSARY.md, "Side quest"). **The Road wins** unless the owner says otherwise, and **the owner picks**: until they have, read only, but for one thing: the search puts what it found under Available on the board ([Offer](#search), step 4: the label `side-quest`, and a finished Milestone's leftover moved under #646). Offering is not accepting: nothing is claimed, linked, picked or started. [Their own](#their-own) and [Accept](#accept) write nothing before the owner's yes. The owner is not a developer and often talks by voice: plain words, questions as `tools/brain/docs/rules.md`, "Alerts and questions", says.
+The owner typed this to get a side quest going (GLOSSARY.md, "Side quest"). **The Road wins** unless the owner says otherwise, and **the owner picks**: until they have, read only, but for one thing: the search puts what it found under Available on the board ([Offer](#search), step 4: the label `side-quest`, and a finished Milestone's leftover taken out from under its map). Offering is not accepting: nothing is claimed, linked, picked or started. [Their own](#their-own) and [Accept](#accept) write nothing before the owner's yes. The owner is not a developer and often talks by voice: plain words, questions as `tools/brain/docs/rules.md`, "Alerts and questions", says.
 
 Run everything from `~/code/KaijuFlow` until the quest has its own worktree. `sq` below is `python3 -I tools/brain/sidequest.py`; `sq --help` and its docstring say what each command writes.
 
@@ -32,7 +32,7 @@ Something `sq look` could not read counts as a clash of its kind until it can be
 
 ## Search
 
-1. **Gather** every open ticket off the Road: `sq look` (its "Side quests", the saved ones too), `python3 -I tools/brain/frontier.py` (what is left over from a finished Milestone, the "Off the Road" lists, the loose ends), and the titles of the rest (`gh issue list --state open --limit 500 --json number,title,labels`). Left out: a stuck PR (`sq look` lists those apart; never offered, see Clash check), the Road, a paused Milestone's tickets at any depth (they stay its own), maps, what someone is on or the owner already has in line, and `idea`, `chore` and `wontfix`.
+1. **Gather** every open ticket off the Road: `sq look` (its "Side quests", the saved ones too), `python3 -I tools/brain/frontier.py` (the "Off the Road" list, what is left over from a finished Milestone), and the titles of the rest (`gh issue list --state open --limit 500 --json number,title,labels`). Left out: a stuck PR (`sq look` lists those apart; never offered, see Clash check), the Road, a paused Milestone's tickets at any depth (they stay its own), maps, what someone is on or the owner already has in line, and `idea`, `chore` and `wontfix`.
 2. **Sift.** Titles and labels rule out what is plainly too big or on the Road's ground. Of each one left, read the ticket with its comments, the code it names and the merged PRs: drop it when its work is done already, when the clash check finds something, or when it waits on work that is not in this list. Keep the done ones to name at the end.
 3. **Group** what is better picked as one, each group for a reason you can say:
    - **together**: they share one costly step, such as the same check;
@@ -72,10 +72,10 @@ The owner picked by the numbers beside the Available quests in the board's Side 
 3. **Which is it?**
    - **Clear and small:** say back in a line or two what will be built and what they will see. Start on their yes.
    - **Unclear, or a matter of taste:** a short grilling in the chat, at most four questions a round, until you can say it back as above. Then their yes.
-   - **Too big for a side quest:** say so and why, and offer two things: a small piece of it now (name it), or keeping it for a Milestone. Kept: a ticket under #646 saying what they want in plain words, with `needs-triage`, without `side-quest`; the next `/milestone` sorts it.
+   - **Too big for a side quest:** say so and why, and offer two things: a small piece of it now (name it), or keeping it for a Milestone. Kept: a ticket saying what they want in plain words, with `needs-triage`, without `side-quest`; the next `/milestone` sorts it.
 4. **Write the ticket** on their yes, if there is none: what they asked for in plain words, never a quote, with the date; what they will see when it is done, and criteria that can be checked.
    ```sh
-   gh issue create --parent 646 --label side-quest --label ready-for-agent --title "<plain words>" --body-file <file>
+   gh issue create --label side-quest --label ready-for-agent --title "<plain words>" --body-file <file>
    ```
    If the owner said to start despite a clash, the ticket says that too, naming the clash: that clash no longer stops this quest.
 5. [Start](#start) it.
@@ -84,7 +84,7 @@ The owner picked by the numbers beside the Available quests in the board's Side 
 
 1. **A free session.** If this session already leads other work (it is under "At work" in `sq look` with a ticket outside the picked group), leave that work as it is: give the owner `/side-quest #<n>` to type in a new session, and stop.
 2. **Its place and label**, on the owner's word (they picked it, asked for it or typed its number). Look where it hangs (`gh issue view <n> --json parent`, up to the top):
-   - under a finished Milestone's map, a leftover: `gh issue edit <n> --parent 646 --add-label side-quest`;
+   - under a finished Milestone's map, a leftover: `gh issue edit <n> --remove-parent --add-label side-quest`;
    - under the current Milestone's map or a paused one's: it is theirs. Tell the owner so and stop;
    - anywhere else: `gh issue edit <n> --add-label side-quest`, if it has no such label yet.
 3. **Take it:** `sq take <n>`. It claims the ticket and says where a saved one stands. A ticket made or labelled just now may need a second try some seconds later; on any other refusal, tell the owner its reason in one line and stop.

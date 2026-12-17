@@ -94,7 +94,7 @@ class OldInstallPiecesTest(unittest.TestCase):
                     text = f.read()
                 for words in ('Release page', 'Linux', 'Docker already installed', 'install line', 'removal line'):
                     self.assertIn(words, text)
-                self.assertLess(len(text.splitlines()), 40, 'a pointer is a few lines; the full guide is #522')
+                self.assertLess(len(text.splitlines()), 40, 'a pointer is a few lines; the full guide is #1022')
 
 
 if __name__ == '__main__':

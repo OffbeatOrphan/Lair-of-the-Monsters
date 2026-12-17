@@ -181,5 +181,5 @@ A wrong address in a published Version is put right by a higher Version at the o
 ## Working on it
 
 - [CLAUDE.md](CLAUDE.md) points at everything an agent needs; [docs/agents/resume.md](docs/agents/resume.md) is how a session resumes.
-- What can start now: `python3 -I tools/brain/frontier.py` (the current Milestone's tickets, then #183's, with no open blocker).
+- What can start now: `python3 -I tools/brain/frontier.py` (the current Milestone's tickets, then every other open one, with no open blocker).
 - Decisions: [docs/adr](docs/adr/).

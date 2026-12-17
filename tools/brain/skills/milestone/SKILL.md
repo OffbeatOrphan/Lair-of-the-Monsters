@@ -71,7 +71,7 @@ No sort, no grilling.
 
 Questions are still open when the owner has had enough, or one waits on research or a prototype. You switch to the Wayfinder's way yourself, as the Beta's plan was made (#484), and tell the owner in a line; they choose nothing.
 
-1. **The map of questions**, off the Road and off the board: `gh issue create --parent 646 --label spec --title "Questions for <name>"`, its text "Destination" (what they want, in plain words, never a quote), "Decisions so far", "Not yet specified" (what cannot be asked sharply yet) and the path of the plan's lead file.
+1. **The map of questions**, off the Road and off the board: `gh issue create --label spec --title "Questions for <name>"`, its text "Destination" (what they want, in plain words, never a quote), "Decisions so far", "Not yet specified" (what cannot be asked sharply yet) and the path of the plan's lead file.
 2. **One ticket a question** under it, labelled only `wayfinder:grilling`, `wayfinder:research` or `wayfinder:prototype`: the question, what hangs on it, and "Settled by `tools/brain/skills/milestone/SKILL.md`, Too big for one sitting". What waits on another answer is linked `--add-blocked-by`.
 3. **Settle them one at a time**, the first that waits on nothing: claim it; research goes to an agent (`kf-agent ... --job read`, kept in `~/kaijuflow-notes/research/`), the others are talked through here. Then the answer as a comment, the ticket closed, its line in "Decisions so far", and any question that has become sharp gets its ticket.
 

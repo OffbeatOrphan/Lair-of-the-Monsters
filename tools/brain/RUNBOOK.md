@@ -82,7 +82,7 @@ The command a fix ticket names (#272). A fix that goes through [the waiting batc
 
 Other commands: `python3 -I tools/brain/testbed.py settings|status|stop|up`, `python3 -I tools/brain/testbed.py apply <copy>` (step 2), `python3 -I tools/brain/testbed.py indexer add|on|off|remove|list` ([testbed.md](docs/testbed.md#indexers-302)), `python3 -I tools/brain/testbed.py tvdb off|on|status` (the test copy's TVDB key moved aside for a drill-down that plays without TVDB, and back: [testbed.md](docs/testbed.md#tvdb-off-for-a-drill-down-399)).
 
-What to work on next: `python3 -I tools/brain/frontier.py` prints the tickets that can start now, the open sub-issues of the current Milestone's map, then of the work off the Road, with no open blocker and no assignee, in map order, each with all its labels, and warns about loose ends. It reads the tracker and the Case logs, and changes nothing.
+What to work on next: `python3 -I tools/brain/frontier.py` prints the tickets that can start now, with no open blocker and no assignee: the current Milestone's in map order, then every other open one by number, each with all its labels, and warns about paused Case logs nobody holds. It reads the tracker and the Case logs, and changes nothing.
 
 ## Flags that matter
 

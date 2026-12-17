@@ -9,7 +9,7 @@ You look through everything Codename: Kaiju has for one Milestone the owner want
 - The owner's words, first and last: they decide what the Milestone is.
 - GLOSSARY.md: Milestone, Done list, Road, Side quest, Critical.
 - Every open ticket with its comments: `gh issue list --state open --limit 500 --json number,title,body,labels,parent,assignees,comments`. Titles alone settle nothing.
-- `python3 -I tools/brain/milestone.py list`; `python3 -I tools/brain/frontier.py` (what is left over from a finished Milestone, the loose ends); `python3 -I tools/brain/sidequest.py look` (who is at work, the open PRs).
+- `python3 -I tools/brain/milestone.py list`; `python3 -I tools/brain/frontier.py` (every open ticket that can start, what is left over from a finished Milestone); `python3 -I tools/brain/sidequest.py look` (who is at work, the open PRs).
 - What was done and decided before, searched by the words of the wish: closed tickets and specs (`gh issue list --state closed --search "<words>" --limit 50 --json number,title,stateReason`, then each that bears on it, with its comments), `docs/adr/`, `tools/brain/docs/rules.md`, and the grillings (`~/kaijuflow-notes/grill-*.md`).
 - `~/kaijuflow-notes/NEXT_SESSION.md` and `owner-todo.md`: work that may have no ticket. "What I'm working on" is this, the open PRs and what is at work.
 - The code and the merged PRs: what of the wish is built, what is missing, and wherever a ticket may be done already or wrong by now.
@@ -31,7 +31,7 @@ Special cases:
 - A paused Milestone keeps its tickets. One this Milestone needs is **Road, a move from <its Milestone>**; the others are listed by number only, as kept.
 - A ticket a live session is on: say who.
 - An `idea` waits until the owner picks it up: name those that fit this Milestone as questions, the rest by number. A `chore` is the owner's own: by number.
-- The maps (#183, #646, the Milestones') are not work.
+- The Milestones' maps are not work.
 
 ## Report
 

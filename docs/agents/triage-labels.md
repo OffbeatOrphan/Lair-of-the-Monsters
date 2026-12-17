@@ -27,4 +27,4 @@ Edit the "Label in our tracker" column to match whatever vocabulary you actually
 | `idea` | An owner's "note to self" idea for later (rules.md, "Note to self is an idea for later"): on no map, no triage label, not worked on until the owner picks it up |
 | `power-test:after-merge` | Its change is in, or may go in, with a line the owner let in that can only be seen after the merge (power-test.md): stays open until that line has its yes. `powertest.py` puts it on and takes it off |
 
-A `spec` issue is never a ticket itself, so it carries no triage label. Its open sub-issues with no open blocker and no assignee are what can start now (frontier query in `docs/agents/issue-tracker.md`).
+A `spec` issue is never a ticket itself, so it carries no triage label. What can start now is every open ticket with no open blocker and no assignee, the current Milestone's first (`tools/brain/frontier.py`); a spec is built as one.
