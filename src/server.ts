@@ -51,7 +51,7 @@ import { createSetupRoutes } from './routes/setup.js';
 import { createUsenetProviderRoutes } from './routes/usenetProvider.js';
 import { createTitleLookupRoutes } from './routes/titleLookups.js';
 import { testTmdbKey, testTvdbKey } from './lookups/keyTests.js';
-import { clearTvdbToken } from './idResolver.js';
+import { startTvdbTokenRenewals } from './idResolver.js';
 import { getSetupState, markSetupStarted, markSetupFinished } from './setup/setupState.js';
 import { tryIt } from './setup/tryIt.js';
 import { readHelperFile } from './setup/helperFile.js';
@@ -246,11 +246,7 @@ app.use('/api/version', createVersionRoutes({
 
 app.use('/api/lookups', createTitleLookupRoutes({
   getSearchConfig: () => config.searchConfig ?? {},
-  saveSearchConfig: (keys) => {
-    updateSettings({ searchConfig: { ...config.searchConfig, ...keys } });
-    // A new PIN with the same key needs a new login too.
-    if ('tvdbPin' in keys) clearTvdbToken();
-  },
+  saveSearchConfig: (keys) => updateSettings({ searchConfig: { ...config.searchConfig, ...keys } }),
   testTmdb: testTmdbKey,
   testTvdb: testTvdbKey,
 }));
@@ -357,6 +353,9 @@ process.on('SIGINT', () => shutdown('SIGINT'));
   });
   helperRepair.start();
   updating.start();
+
+  // TVDB's login, in the background: no title waits for it.
+  startTvdbTokenRenewals();
 
   try {
     await initAnimeDatabase();

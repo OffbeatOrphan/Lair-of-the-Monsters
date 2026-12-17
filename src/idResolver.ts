@@ -791,72 +791,108 @@ export function getCachedTitleByImdb(imdbId: string): string | undefined {
     ?? idCache.get<string>(`title:tmdb:${imdbId}`);
 }
 
+/** How long after a TVDB login its token is renewed, and after a failed one the login is tried again: fixed values, no
+ *  settings. */
+const TVDB_RENEW_MS = 20 * 3_600_000;
+const TVDB_RETRY_MS = 3_600_000;
+
+/** The TVDB login running now, shared by everyone who needs a token. */
+let tvdbLogin: Promise<string | null> | null = null;
+/** The renewals' next login, while Codename: Kaiju keeps the token fresh (`startTvdbTokenRenewals`). */
+let renewals: { next?: NodeJS.Timeout } | undefined;
+
 /**
- * Clear the cached TVDB bearer token. Called when the user changes their TVDB
- * API key so the next request re-authenticates with the new key instead of
- * using the stale token issued for the old key.
+ * Drop the TVDB token. Called when the TVDB key or PIN changes: the token belongs to the old one. A login still
+ * running with the old one is left behind too (`logInToTvdb`), and while the token is kept fresh a new one is fetched at
+ * once.
  */
 export function clearTvdbToken(): void {
   idCache.del('tvdb:token');
+  tvdbLogin = null;
+  renewTvdbToken();
 }
 
-// Concurrent 401-retry sites all clear and re-fetch the token. Without dedup,
-// each fires its own login. One shared promise across callers prevents the
-// duplicate-login race.
-let inFlightTokenRefresh: Promise<string | null> | null = null;
-
 /**
- * Get a TVDB bearer token, cached for 23 hours. Concurrent callers share a
- * single in-flight login when the cache is empty.
+ * Keep the TVDB token fresh from now on, so no title waits for a login: fetched now, in the background, and renewed
+ * 20 h after each login, or tried again an hour after a failed one. The token in use stays in use until a new one has
+ * come. With no TVDB key nothing is asked. Returns what ends it.
  */
+export function startTvdbTokenRenewals(): () => void {
+  renewals = {};
+  renewTvdbToken();
+  return () => {
+    clearTimeout(renewals?.next);
+    renewals = undefined;
+  };
+}
+
+/** Fetch a new token now, past the kept one, when the token is kept fresh and there is a key. */
+function renewTvdbToken(): void {
+  clearTimeout(renewals?.next);
+  if (renewals && config.searchConfig?.tvdbApiKey) void logInToTvdb();
+}
+
+/** Get a TVDB bearer token: the one kept (23 h), else a login's, which concurrent callers share. */
 export async function getTvdbToken(): Promise<string | null> {
   const cached = idCache.get<string>('tvdb:token');
   if (cached) {
     console.log('🔗 Using cached TVDB token');
     return cached;
   }
+  return logInToTvdb();
+}
 
-  if (inFlightTokenRefresh) {
-    return inFlightTokenRefresh;
+/** Log in to TVDB, or join the login running, and keep its token; the next renewal counts from its end. When the key or
+ *  PIN changed meanwhile its token is not kept, and whoever waited for it gets the new key's. */
+function logInToTvdb(): Promise<string | null> {
+  if (tvdbLogin) return tvdbLogin;
+  const login: Promise<string | null> = askTvdbForToken().then(token => {
+    if (tvdbLogin !== login) return getTvdbToken();
+    tvdbLogin = null;
+    if (token) idCache.set('tvdb:token', token, 82800); // 23 hours
+    if (renewals) {
+      clearTimeout(renewals.next);
+      renewals.next = setTimeout(renewTvdbToken, token ? TVDB_RENEW_MS : TVDB_RETRY_MS);
+      renewals.next.unref();
+    }
+    return token;
+  });
+  tvdbLogin = login;
+  return login;
+}
+
+/** TVDB's answer to a login with the key and PIN set now: its token, or null when it gave none (the log says why). */
+async function askTvdbForToken(): Promise<string | null> {
+  const apiKey = config.searchConfig?.tvdbApiKey;
+  if (!apiKey) {
+    console.warn('⚠️  TVDB API key not configured');
+    return null;
   }
 
-  inFlightTokenRefresh = (async (): Promise<string | null> => {
-    const apiKey = config.searchConfig?.tvdbApiKey;
-    if (!apiKey) {
-      console.warn('⚠️  TVDB API key not configured');
-      return null;
+  try {
+    console.log('🔗 Requesting new TVDB token...');
+    const response = await axios.post('https://api4.thetvdb.com/v4/login', tvdbLoginBody(apiKey, config.searchConfig?.tvdbPin), {
+      timeout: 5000,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+    const token = response.data?.data?.token;
+    if (token) {
+      console.log('🔗 TVDB token obtained successfully');
+      return token;
     }
-
-    try {
-      console.log('🔗 Requesting new TVDB token...');
-      const response = await axios.post('https://api4.thetvdb.com/v4/login', tvdbLoginBody(apiKey, config.searchConfig?.tvdbPin), {
-        timeout: 5000,
-        headers: { 'Content-Type': 'application/json' },
-      });
-
-      const token = response.data?.data?.token;
-      if (token) {
-        idCache.set('tvdb:token', token, 82800); // 23 hours
-        console.log('🔗 TVDB token obtained successfully');
-        return token;
-      }
-      // Never log the response body: it can echo back account details.
-      console.warn(`⚠️  TVDB login failed: no token in response (status ${response.status})`);
-    } catch (error: any) {
-      const status = error.response?.status;
-      if (status) {
-        console.warn(`⚠️  TVDB login failed (status ${status})`);
-      } else {
-        console.warn(`⚠️  TVDB login failed (network error: ${(error as Error).message})`);
-      }
+    // Never log the response body: it can echo back account details.
+    console.warn(`⚠️  TVDB login failed: no token in response (status ${response.status})`);
+  } catch (error: any) {
+    const status = error.response?.status;
+    if (status) {
+      console.warn(`⚠️  TVDB login failed (status ${status})`);
+    } else {
+      console.warn(`⚠️  TVDB login failed (network error: ${(error as Error).message})`);
     }
+  }
 
-    return null;
-  })().finally(() => {
-    inFlightTokenRefresh = null;
-  });
-
-  return inFlightTokenRefresh;
+  return null;
 }
 
 // ── Per-series TVDB episode cache ────────────────────────────────────
