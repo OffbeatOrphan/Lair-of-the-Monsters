@@ -1286,7 +1286,9 @@ const scenarios = [
       });
       const lookup = steps.filter(s => s.step === 'title_lookup'), requests = steps.filter(s => s.step === 'title_request');
       const waits = lookup.filter(s => s.place), whole = lookup.filter(s => !s.place);
-      assert.deepEqual(waits.map(s => [s.place, s.ok]).sort(), [['Cinemeta', true], ['TMDB', true], ['TVDB', false], ['TVDB episodes', false], ['TVDB remakes', false]], JSON.stringify(lookup));
+      assert.deepEqual(Object.fromEntries(waits.map(s => [s.place, s.ok])),
+        { Cinemeta: true, TMDB: true, TVDB: false, 'TVDB episodes': false, 'TVDB remakes': false }, JSON.stringify(lookup));
+      assert.equal(waits.length, 5, 'each place once');
       assert.equal(whole.length, 1);
       assert.equal(lookup.at(-1), whole[0], 'the whole lookup\'s line comes last');
       for (const s of [...waits.filter(s => /^TVDB( episodes)?$/.test(s.place)), whole[0]]) assert.ok(s.ms >= LIMIT_MS - 50 && s.ms < LIMIT_MS + SEARCH_MS, JSON.stringify(s));
