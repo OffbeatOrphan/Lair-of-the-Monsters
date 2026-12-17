@@ -211,8 +211,33 @@ class OffTheRoadTest(unittest.TestCase):
                                       open_issue(700, labels=['spec', 'milestone:paused']), open_issue(701, paused), open_issue(702, (703, 'CLOSED', paused)),
                                       open_issue(570, done))[0], [2])
 
+    def test_one_left_deeper_under_the_road_is_on_the_roads_list(self):  # the map's own sub-issues are one level deep
+        road = (484, 'OPEN', None, ['spec', 'milestone:current'])
+        got, out = self.offered(open_issue(573, (565, 'CLOSED', road, ['spec'])), open_issue(574, (566, 'OPEN', road)), open_issue(575, (567, 'OPEN', road, ['spec'])),
+                                open_issue(590, road), open_issue(730), milestone=484, road=[sub_issue(566), sub_issue(567, labels=['spec']), sub_issue(590)])
+        self.assertEqual(got, [566, 590, 573, 574, 730])
+        self.assertEqual(out.index('Off the Road:') < out.index('#730'), out.index('Off the Road:') > out.index('#574'))
+
+    def test_one_left_under_a_closed_part_of_an_open_spec_is_listed(self):
+        self.assertEqual(self.offered(open_issue(573, (565, 'CLOSED', (370, 'OPEN', None, ['spec']))))[0], [573])
+
+    def test_an_idea_on_the_road_is_not_offered(self):
+        self.assertEqual(self.offered(milestone=484, road=[sub_issue(565, labels=['idea']), sub_issue(566)])[0], [566])
+
+    def test_a_map_of_questions_and_its_tickets_are_no_work(self):  # a Milestone's plan too big for one sitting
+        got, out = self.offered(open_issue(800, labels=['spec', 'wayfinder:map']), open_issue(801, (800, 'OPEN', None, ['spec', 'wayfinder:map'])), open_issue(730))
+        self.assertEqual(got, [730])
+        self.assertNotIn('800', out)
+
+    def test_a_paused_milestone_five_levels_up_is_seen(self):
+        self.assertIn('parent{' * 5, frontier.OPEN_ISSUES.replace(frontier.UP, '').replace(' ', ''))
+
     def test_github_failing_for_the_open_tickets_is_said(self):
         self.assertEqual(run_with_stderr([], FakeGh(open_issues=frontier.GhError('HTTP 502'))), (1, '', 'Cannot read the open tickets: HTTP 502\n'))
+
+    def test_an_answer_without_the_tickets_is_said(self):  # GraphQL's errors come with exit 0
+        self.assertEqual(run_with_stderr([], lambda args: '[]' if 'graphql' not in args else '{"data": null}')[::2],
+                         (1, "Cannot read the open tickets: GitHub's answer is not what was asked (TypeError(\"'NoneType' object is not subscriptable\")).\n"))
 
 
 class PausedCasesTest(unittest.TestCase):

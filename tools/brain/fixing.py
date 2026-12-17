@@ -192,7 +192,7 @@ def report_lines(fixes):
                 said += (f"fix ticket {t['filed']} is open already: add the text of `{t['file']}` (in this check's folder) to "
                          "it as a comment, unless it has that text already")
             elif t['filed']:
-                said += f"fix ticket {t['filed']} filed (`{t['file']}`)" + (f"; {t['error']}" if t.get('error') else '')
+                said += f"fix ticket {t['filed']} filed (`{t['file']}`)"
             elif t.get('twin'):
                 ref = t['twin']['ref']  # open when the check looked; the line may be read after it closed
                 said += (f"not filed: {ref} may be the same (it names `{t['twin']['name']}`). If it is the same bug, end its "
@@ -306,8 +306,7 @@ def record_drill(drill, book=casebook.FOLDER):
 # --------------------------------------------------------------------------- the real tracker
 
 class GitHub:
-    """This repo's GitHub Issues through `gh` (2.46: no `--parent`; a sub-issue is linked through the API,
-    docs/agents/issue-tracker.md)."""
+    """This repo's GitHub Issues through `gh`."""
 
     def __init__(self, run=subprocess.run, cwd=REPO):
         self.run, self.cwd = run, cwd

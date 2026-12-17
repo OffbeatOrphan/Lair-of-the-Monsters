@@ -1,11 +1,11 @@
-"""The frontier: the tickets that can start now, and the loose ends no list shows, read from the tracker (#126, #619).
+"""The frontier: the tickets that can start now, and the paused Case logs nobody holds, read from the tracker (#126, #619).
 
     python3 -I tools/brain/frontier.py [parent]
 
 Prints the open sub-issues with no open blocker and no assignee of the current Milestone (the map the owner labelled
-`milestone:current`, read and never moved), then every other open ticket that can start, wherever it hangs and by its number (the work off
+`milestone:current`, read and never moved; also one deeper under it, left there by a closed ticket), then every other open ticket that can start, wherever it hangs and by its number (the work off
 the Road has no map since #1023): not an `idea`, `chore` or `wontfix`, nothing of a paused Milestone, and nothing under an open
-spec, which is built as one and is named itself. With a parent, that parent's alone, in its sub-issue order. One line each: number, all its labels
+spec, which is built as one and is named itself (a map of questions, `wayfinder:map`, is not). With a parent, that parent's alone, in its sub-issue order. One line each: number, all its labels
 (e.g. `[bug, ready-for-agent]`), title; a `ready-for-human` ticket gets one more line (run in this session by the runbook, the
 owner's go per live step, never a parallel build). Issues labelled `spec` are no tickets: left out, and one warning on stderr
 names any open one that carries a triage label.
@@ -39,12 +39,14 @@ NO_MILESTONE = f'No Milestone is set (only the owner sets one). {OFF_THE_ROAD}'
 LEFT_ON_PURPOSE = 'left-on-purpose.md'  # names the Case logs the owner left unfinished: no ticket is filed for them
 NEAR_FULL = 95  # of the 100 sub-issues GitHub takes
 NOT_WORK = {'idea', 'chore', 'wontfix'}  # nobody starts one: the owner picks up an idea, a chore is theirs
+MAPS = {*kf_state.MILESTONE_LABELS, 'wayfinder:map'}  # the Milestones', and the questions of a plan not settled yet
+ROAD, OFF = 'road', 'off'
 NOT_NAMED = NOT_WORK | {kf_state.PAUSED, kf_state.FINISHED}  # nor named among what a finished Milestone left over (#652)
 UP = 'number title state labels(first:20){nodes{name}}'
 OPEN_ISSUES = ('query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues(states:OPEN,first:100%s){'
                'pageInfo{hasNextPage endCursor} nodes{id number title body labels(first:20){nodes{name}} assignees(first:10){nodes{id}} '
                'issueDependenciesSummary{blockedBy} '
-               'comments(last:100){nodes{body}} parent{' + UP + ' parent{' + UP + ' parent{' + UP + '}}}}}}}')
+               'comments(last:100){nodes{body}} parent{' + ' parent{'.join([UP] * 5) + '}' * 5 + '}}}}')
 # One page is the whole list: GitHub allows at most 100 sub-issues per parent.
 BLOCKED_BY_IN_BODY = re.compile(r'^\s*(#+\s*Blocked by\s*$|Blocked by\s*:)', re.IGNORECASE | re.MULTILINE)
 TRIAGE_LABELS = ('needs-triage', 'needs-info', 'ready-for-agent', 'ready-for-human', 'wontfix')
@@ -107,21 +109,28 @@ def labels_of(issue):
     return {lb['name'] for lb in issue['labels']['nodes']}
 
 
-def off_the_road(issues, road):
-    """The open tickets and specs off the Road, in number order and in the fields sub_issues() gives. Left out: NOT_WORK, the
-    Milestones' maps, and what hangs under the Road's map, a paused or finished Milestone's, or an open spec."""
-    def elsewhere(issue):
-        if issue['number'] == road or labels_of(issue) & (NOT_WORK | set(kf_state.MILESTONE_LABELS)):
-            return True
-        up = issue['parent']
-        while up:
-            if up['number'] == road or labels_of(up) & {kf_state.PAUSED, kf_state.FINISHED} or up['state'] == 'OPEN' and 'spec' in labels_of(up):
-                return True
-            up = up.get('parent')
-        return False
+def place(issue, road):
+    """Where an open ticket or spec is listed: ROAD, under the map `road`; OFF, anywhere else; None when on neither list: NOT_WORK,
+    a map, what hangs under a paused or finished Milestone's, or under an open spec, which is built as one. One left under
+    a closed ticket is not built with the open spec above that, so it is listed (#1023)."""
+    if issue['number'] == road or labels_of(issue) & (NOT_WORK | MAPS):
+        return None
+    up, left = issue['parent'], False
+    while up:
+        if up['number'] == road:
+            return ROAD
+        left = left or up['state'] == 'CLOSED'
+        if labels_of(up) & {kf_state.PAUSED, kf_state.FINISHED} or 'spec' in labels_of(up) and not left:
+            return None
+        up = up.get('parent')
+    return OFF
+
+
+def listed(issues, road, where):
+    """The open issues whose place is `where`, in number order and in the fields sub_issues() gives."""
     return [{'number': i['number'], 'title': i['title'], 'body': i['body'], 'state': 'open', 'labels': i['labels']['nodes'], 'assignees': i['assignees']['nodes'],
              'issue_dependencies_summary': {'blocked_by': i['issueDependenciesSummary']['blockedBy']}}
-            for i in sorted(issues, key=lambda i: i['number']) if not elsewhere(i)]
+            for i in sorted(issues, key=lambda i: i['number']) if place(i, road) == where]
 
 
 def left_over(issue):
@@ -193,7 +202,7 @@ def warn_cases(cases, issues):
 
 def show(parent, issues):
     """The tickets that can start, of one parent or (None) off the Road, and the warnings about them."""
-    ready = [i for i in issues if can_start(i) and not is_spec(i)]
+    ready = [i for i in issues if can_start(i) and not is_spec(i) and not {lb['name'] for lb in i['labels']} & NOT_WORK]
     for i in ready:
         names = [lb['name'] for lb in i['labels']]
         print(f"#{i['number']} [{', '.join(names)}] {i['title']}")
@@ -255,9 +264,10 @@ def main(argv, run_gh=gh, cases=caselog.CASES):
             print(f"{milestone_name(road['title'])} is finished (#{parent}), and no next Milestone is set (only the owner sets one).")
         else:
             print(f"On the Road to the Milestone (#{parent} {road['title']}):")
-            show(parent, under)
+            direct = {i['number'] for i in under}
+            show(parent, under + [i for i in listed(issues, parent, ROAD) if i['number'] not in direct])
         print(OFF_THE_ROAD)
-    show(None, off_the_road(issues, parent))
+    show(None, listed(issues, parent, OFF))
     show_left_over(issues)
     warn_cases(cases, issues)
     return 0
