@@ -11,7 +11,7 @@ import re
 import subprocess
 
 NOTES = os.path.expanduser('~/kaijuflow-notes')
-OFF_ROAD, LOOSE = 183, 646
+OFF_ROAD, LOOSE = 183, 646  # the two old maps of the work off the Road, closed by #1023; tickets still hang under them
 CURRENT, PAUSED, FINISHED = MILESTONE_LABELS = 'milestone:current', 'milestone:paused', 'milestone:finished'
 FOR_OWNER = 'for-owner'
 NOW_FOLDER = 'now'

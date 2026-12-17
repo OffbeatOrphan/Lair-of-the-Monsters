@@ -1,6 +1,8 @@
 name: Measure brain test reads
 # Hand-started job (#953): runs each tools/brain/test_*.py under strace to record which repo files it reads.
-# Download the artifact and commit it as tools/brain/test-reads.json so Small tests can skip unaffected brain tests on PRs.
+# The result tells Small tests which brain tests a PR can skip. For a new test file, copy only its entry from the artifact into
+# tools/brain/test-reads.json. Don't replace the whole file: this job records files a test opens, and the committed list also holds
+# files a test only checks are there, so a straight swap would skip tests a change needs.
 
 on:
   workflow_dispatch:
@@ -24,6 +26,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Install strace
         run: sudo apt-get update && sudo apt-get install -y strace
+      # The old list goes first: test_small_test.py fails on a list with a test file missing, which is why this job gets run.
+      - name: Drop the old list
+        run: rm -f tools/brain/test-reads.json
       - name: Measure reads of each brain test file
         run: python3 -I tools/brain/measure_reads.py --output tools/brain/test-reads.json --jobs 4
       - uses: actions/upload-artifact@v4

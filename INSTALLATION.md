@@ -21,4 +21,4 @@ To go back, follow the copy's `HOW-TO-GO-BACK.txt` (the install shows the same w
 2. Copy the line in `HOW-TO-GO-BACK.txt`. It sets the newer settings aside in a folder named `left-...` and puts the copied ones back, with the old compose file. The old AltMount can't use a database a newer one has changed, so don't skip it.
 3. Copy the install line on the old Version's Release page.
 
-The full guide is #522. The old install guide and upstream's auto-installers are archived in [docs/upstream/install/](docs/upstream/install/README.md).
+The full guide is #1022. The old install guide and upstream's auto-installers are archived in [docs/upstream/install/](docs/upstream/install/README.md).

@@ -23,7 +23,7 @@ Run [the safety check](SKILL.md#the-safety-check) once more, and `ms list`. Some
 - **On the Road:** `gh issue edit <t> --parent <n>`; a new one `gh issue create --parent <n> --label ready-for-agent` (or `ready-for-human`), with criteria that can be checked. Take `side-quest` off. Their order is blocked-by links. A spec moves whole, with its tickets under it.
 - **The first piece is a spec with no tickets:** make them now, as sub-issues of it, by steps 1 to 3 and 5 of the file `ls ~/.claude/plugins/cache/*/mattpocock-skills/*/skills/*/to-tickets/SKILL.md | sort -V | tail -1` names. The yes stands for its step 4; ask the owner only what the spec leaves open.
 - **It builds on top of unmerged work:** say so on its ticket, with the branch it starts from.
-- **Later:** a leftover of a finished Milestone that the sort put there goes under #646; the rest stay where they are.
+- **Later:** a leftover of a finished Milestone that the sort put there comes out from under its map (`gh issue edit <t> --remove-parent`); the rest stay where they are.
 - **Drop:** `gh issue close <t> --reason "not planned" --comment "<why, and that the owner said yes, with the date>"`.
 - **Merge:** copy what only it holds into the other ticket, then `gh issue close <t> --duplicate-of <other> --comment "<the same>"`.
 
