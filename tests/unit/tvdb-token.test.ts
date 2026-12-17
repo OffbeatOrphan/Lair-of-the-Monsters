@@ -9,7 +9,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import axios from 'axios';
 import { configData } from '../../src/config/index.ts';
-import { clearTvdbToken, getTvdbToken, startTvdbTokenRenewals } from '../../src/idResolver.ts';
+import { clearTvdbToken, getTvdbToken, resolveEpisodeCountFromTvdbId, startTvdbTokenRenewals } from '../../src/idResolver.ts';
 import { captureLogs } from './capture-logs.ts';
 
 const HOUR = 3_600_000;
@@ -18,7 +18,19 @@ const logins: string[] = []; // each login's key, as it came
 let answered = 0;
 let down = false;
 let held: (() => void)[] | undefined; // while set, each login's answer waits here
+let onPage: ((token: string, page: number) => number | Promise<number>) | undefined; // a show's episode page was asked: the status it answers
+const pages: string[] = []; // each episode page asked, with its token
 const tvdb = http.createServer((req, res) => {
+  const page = /^\/v4\/series\/\d+\/episodes\/default\?page=(\d)$/.exec(req.url ?? '');
+  if (page) {
+    const token = String(req.headers.authorization).replace('Bearer ', ''), n = Number(page[1]);
+    pages.push(`${n} ${token}`);
+    void Promise.resolve(onPage?.(token, n) ?? 200).then(status => {
+      res.writeHead(status, { 'Content-Type': 'application/json', Connection: 'close' });
+      res.end(JSON.stringify({ data: { episodes: [{ seasonNumber: 1, number: n + 1 }] }, links: { next: n < 2 ? `${tvdbBase}${req.url!.replace(/\d$/, String(n + 1))}` : null } }));
+    });
+    return;
+  }
   const chunks: Buffer[] = [];
   req.on('data', c => chunks.push(c));
   req.on('end', () => {
@@ -52,6 +64,8 @@ beforeEach(() => {
   answered = 0;
   down = false;
   held = undefined;
+  onPage = undefined;
+  pages.length = 0;
 });
 after(() => {
   stop?.();
@@ -205,4 +219,37 @@ test('with no key nothing is asked; a key set later is logged in at once; a remo
     await settled(1);
     assert.equal(await getTvdbToken(), null);
   });
+});
+
+/** The key changes to key-b, as a save in the settings does. */
+const changeKey = () => { useKey('key-b'); clearTvdbToken(); };
+
+test('a key changed while a show\'s episode pages are read: the pages after it are asked with the new key\'s token', async () => {
+  useKey('key-a');
+  await captureLogs(async () => {
+    start();
+    await settled(1);
+    onPage = (_token, page) => { if (page === 0) changeKey(); return 200; };
+    assert.equal((await resolveEpisodeCountFromTvdbId(1, 1, 1))?.count, 3);
+  });
+  assert.deepEqual(pages, ['0 token-1-of-key-a', '1 token-2-of-key-b', '2 token-2-of-key-b']);
+  assert.deepEqual(logins, ['key-a', 'key-b']);
+});
+
+test('TVDB refuses the old key\'s token after the new one has come: the new one is kept and used, with no more login', async () => {
+  useKey('key-a');
+  await captureLogs(async () => {
+    start();
+    await settled(1);
+    onPage = async token => {
+      if (token !== 'token-1-of-key-a') return 200;
+      changeKey();
+      await settled(2);
+      return 401;
+    };
+    assert.equal((await resolveEpisodeCountFromTvdbId(2, 1, 1))?.count, 3);
+    await settled(2);
+    assert.equal(await getTvdbToken(), 'token-2-of-key-b');
+  });
+  assert.deepEqual(logins, ['key-a', 'key-b']);
 });

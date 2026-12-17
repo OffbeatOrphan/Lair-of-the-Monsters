@@ -488,8 +488,7 @@ async function findOnTvdb(
     // If 401 (expired token), clear cache and retry with fresh token
     if (error.response?.status === 401) {
       console.log('🔗 TVDB token expired, refreshing...');
-      idCache.del('tvdb:token');
-      const newToken = await getTvdbToken();
+      const newToken = await replaceTvdbToken(token);
       if (newToken) {
         try {
           const result = await doSearch(newToken);
@@ -684,8 +683,7 @@ export async function fetchTvdbRecordById(
       }
       if (status === 401) {
         console.log('🔗 TVDB token expired, refreshing...');
-        idCache.del('tvdb:token');
-        const newToken = await getTvdbToken();
+        const newToken = await replaceTvdbToken(token);
         if (newToken) {
           try {
             result = await doFetch(newToken);
@@ -815,7 +813,8 @@ export function clearTvdbToken(): void {
 /**
  * Keep the TVDB token fresh from now on, so no title waits for a login: fetched now, in the background, and renewed
  * 20 h after each login, or tried again an hour after a failed one. The token in use stays in use until a new one has
- * come. With no TVDB key nothing is asked. Returns what ends it.
+ * come, for its 23 h at most. With no TVDB key nothing is asked. Returns what ends it, for the tests: the server keeps
+ * at it until it stops.
  */
 export function startTvdbTokenRenewals(): () => void {
   renewals = {};
@@ -840,6 +839,12 @@ export async function getTvdbToken(): Promise<string | null> {
     return cached;
   }
   return logInToTvdb();
+}
+
+/** Another token for one TVDB refused (401): the refused one is dropped, unless a new one has already taken its place. */
+function replaceTvdbToken(refused: string): Promise<string | null> {
+  if (idCache.get<string>('tvdb:token') === refused) idCache.del('tvdb:token');
+  return getTvdbToken();
 }
 
 /** Log in to TVDB, or join the login running, and keep its token; the next renewal counts from its end. When the key or
@@ -931,9 +936,6 @@ interface SeriesEpisodeResult {
  * failed page once; any other error aborts and returns undefined.
  */
 async function fetchTvdbSeriesEpisodesByTvdbId(tvdbId: number, logLabel: string): Promise<TvdbSeriesEpisodeData | undefined> {
-  let token = await getTvdbToken();
-  if (!token) return undefined;
-
   const seasonCounts: Record<number, number> = {};
   const episodes: Record<number, Record<number, { runtime?: number; name?: string; absoluteNumber?: number }>> = {};
   let pageCount = 0;
@@ -947,6 +949,10 @@ async function fetchTvdbSeriesEpisodesByTvdbId(tvdbId: number, logLabel: string)
       return undefined;
     }
 
+    // Each page by the token kept now: the key can change while a long list is read.
+    const token = await getTvdbToken();
+    if (!token) return undefined;
+
     let response: any;
     try {
       response = await axios.get(nextUrl, {
@@ -957,13 +963,11 @@ async function fetchTvdbSeriesEpisodesByTvdbId(tvdbId: number, logLabel: string)
       if (error.response?.status === 401) {
         // Token expired mid-pagination. Refresh and retry this page once.
         console.log('🔗 TVDB token expired mid-pagination, refreshing');
-        idCache.del('tvdb:token');
-        const fresh = await getTvdbToken();
+        const fresh = await replaceTvdbToken(token);
         if (!fresh) return undefined;
-        token = fresh;
         try {
           response = await axios.get(nextUrl, {
-            headers: { Authorization: `Bearer ${token}` },
+            headers: { Authorization: `Bearer ${fresh}` },
             timeout: TVDB_PER_PAGE_TIMEOUT_MS,
           });
         } catch (retryError) {

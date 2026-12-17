@@ -1235,8 +1235,10 @@ const scenarios = [
       assert.deepEqual(held.names.filter(n => / (S02E05|29)$/.test(n)), [`${title} S02E05`], `asked by its name, without the episode details: ${JSON.stringify(held.names)}`);
       assert.deepEqual(idsSince(w.indexer, from), [`tvdbid=${tvdb}`], 'and by its TVDB ID');
       await w.tvdb.source.answered();
-      await new Promise(r => setTimeout(r, 500)); // TVDB's episode list after its login, answered at once
+      // TVDB's episode list is asked after its held login, and answered at once.
       const episodesAsked = () => w.tvdb.asked.filter(a => a === `GET /v4/series/${tvdb}/episodes/default`).length;
+      for (const end = Date.now() + 10_000; episodesAsked() === 0 && Date.now() < end;) await new Promise(r => setTimeout(r, 25));
+      await new Promise(r => setTimeout(r, 300));
       assert.deepEqual([w.tvdb.logins.length - logins, episodesAsked()], [1, 1], 'TVDB kept running: one login, one episode list');
       const next = await timed(w, 'series', id);
       assert.ok(next.ms < SEARCH_MS, `the next list took ${next.ms} ms`);
