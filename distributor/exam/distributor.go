@@ -21,10 +21,7 @@ import (
 
 // DistributorProc runs cmd/kaiju-distributor and talks to its control API over a Unix socket.
 type DistributorProc struct {
-	SocketPath   string
-	AltMountHost string
 	AltMountPort int
-	KaijuAddr    string
 
 	cmd    *exec.Cmd
 	output *lockedBuffer
@@ -63,10 +60,7 @@ func StartDistributor(ctx context.Context, bin, socketPath, altmountHost string)
 	}
 
 	d := &DistributorProc{
-		SocketPath:   socketPath,
-		AltMountHost: altmountHost,
 		AltMountPort: altPort,
-		KaijuAddr:    kaijuAddr,
 		cmd:          cmd,
 		output:       out,
 		done:         make(chan error, 1),
@@ -74,7 +68,9 @@ func StartDistributor(ctx context.Context, bin, socketPath, altmountHost string)
 	}
 	go func() { d.done <- cmd.Wait() }()
 
-	if err := d.waitReady(ctx); err != nil {
+	readyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := d.waitReady(readyCtx); err != nil {
 		d.Stop()
 		return nil, fmt.Errorf("kaiju-distributor not ready: %w", err)
 	}
@@ -103,11 +99,13 @@ func (d *DistributorProc) waitReady(ctx context.Context) error {
 
 // Configure sends PUT /v1/config with the full provider, plan, settings, and backend logins.
 func (d *DistributorProc) Configure(ctx context.Context, cfg api.Config) error {
+	reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
 	raw, err := json.Marshal(cfg)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, "http://distributor/v1/config", bytes.NewReader(raw))
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPut, "http://distributor/v1/config", bytes.NewReader(raw))
 	if err != nil {
 		return err
 	}
@@ -126,7 +124,9 @@ func (d *DistributorProc) Configure(ctx context.Context, cfg api.Config) error {
 
 // Health calls GET /v1/health.
 func (d *DistributorProc) Health(ctx context.Context) (api.Health, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://distributor/v1/health", nil)
+	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, "http://distributor/v1/health", nil)
 	if err != nil {
 		return api.Health{}, err
 	}
@@ -179,7 +179,7 @@ func (s *CheckStream) Close() error {
 	return s.body.Close()
 }
 
-// StartCheck opens POST /v1/copies and returns a live event stream.
+// StartCheck opens POST /v1/copies and returns a live event stream bounded by ctx.
 func (d *DistributorProc) StartCheck(ctx context.Context, cc api.CopyCheck) (*CheckStream, error) {
 	raw, err := json.Marshal(cc)
 	if err != nil {
@@ -206,12 +206,14 @@ func (d *DistributorProc) StartCheck(ctx context.Context, cc api.CopyCheck) (*Ch
 
 // SetPlaying calls POST /v1/copies/{id}/playing.
 func (d *DistributorProc) SetPlaying(ctx context.Context, copyID string, playing bool) error {
+	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	raw, err := json.Marshal(api.Playing{Playing: playing})
 	if err != nil {
 		return err
 	}
 	endpoint := "http://distributor/v1/copies/" + url.PathEscape(copyID) + "/playing"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, endpoint, bytes.NewReader(raw))
 	if err != nil {
 		return err
 	}
@@ -228,29 +230,12 @@ func (d *DistributorProc) SetPlaying(ctx context.Context, copyID string, playing
 	return nil
 }
 
-// Refuse calls POST /v1/copies/{id}/refuse.
-func (d *DistributorProc) Refuse(ctx context.Context, copyID string) error {
-	endpoint := "http://distributor/v1/copies/" + url.PathEscape(copyID) + "/refuse"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, nil)
-	if err != nil {
-		return err
-	}
-	resp, err := d.client.Do(req)
-	if err != nil {
-		return err
-	}
-	body, _ := io.ReadAll(resp.Body)
-	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("POST /v1/copies/%s/refuse: status %d: %s", copyID, resp.StatusCode, string(body))
-	}
-	return nil
-}
-
 // Forget calls DELETE /v1/copies/{id}.
 func (d *DistributorProc) Forget(ctx context.Context, copyID string) error {
+	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	endpoint := "http://distributor/v1/copies/" + url.PathEscape(copyID)
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint, nil)
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodDelete, endpoint, nil)
 	if err != nil {
 		return err
 	}

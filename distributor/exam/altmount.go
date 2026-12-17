@@ -3,6 +3,7 @@
 package exam
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -13,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/textproto"
 	"net/url"
@@ -22,7 +24,10 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
+
+	"kaiju/distributor/exam/films"
 )
 
 // AltMount runs the pinned AltMount container on a Docker --internal network with no route out.
@@ -31,7 +36,6 @@ type AltMount struct {
 	NetworkName   string
 	ContainerName string
 	HostGateway   string
-	ContainerIP   string
 	BaseURL       string
 
 	configDir   string
@@ -46,20 +50,17 @@ type AltMount struct {
 
 // SubmitResult is AltMount's response to POST /api/nzb/streams.
 type SubmitResult struct {
-	StatusCode  int
-	QueueID     string
-	QueueStatus string
-	Cached      bool
-	VideoPath   string
-	RawBody     string
-	Elapsed     time.Duration
+	StatusCode int
+	QueueID    string
+	VideoPath  string
+	RawBody    string
+	Elapsed    time.Duration
 }
 
 // StreamResult is one ranged HTTP read from AltMount's /api/files/stream endpoint.
 type StreamResult struct {
 	StatusCode int
 	Data       []byte
-	TTFB       time.Duration
 	Elapsed    time.Duration
 }
 
@@ -143,7 +144,6 @@ func StartAltMount(ctx context.Context, image string) (*AltMount, error) {
 	if err != nil || ip == "" {
 		return cleanupOnErr(fmt.Errorf("inspect altmount IP: %w: %s", err, stderr))
 	}
-	am.ContainerIP = ip
 	am.BaseURL = "http://" + ip + ":8080"
 
 	if err := am.waitLive(ctx); err != nil {
@@ -242,14 +242,12 @@ func (am *AltMount) bootstrap(ctx context.Context) error {
 	if am.jwt == "" {
 		return fmt.Errorf("altmount login returned no JWT cookie")
 	}
-
-	if err := am.patchSection(ctx, "stremio", map[string]any{"stremio": map[string]any{"enabled": true}}); err != nil {
-		return err
-	}
-	return am.patchSection(ctx, "log", map[string]any{"log": map[string]any{"level": "debug"}})
+	return nil
 }
 
 func (am *AltMount) doJSON(ctx context.Context, method, path string, payload any, withJWT bool) (int, []byte, http.Header, error) {
+	reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
 	var bodyReader io.Reader
 	if payload != nil {
 		raw, err := json.Marshal(payload)
@@ -258,7 +256,7 @@ func (am *AltMount) doJSON(ctx context.Context, method, path string, payload any
 		}
 		bodyReader = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, am.BaseURL+path, bodyReader)
+	req, err := http.NewRequestWithContext(reqCtx, method, am.BaseURL+path, bodyReader)
 	if err != nil {
 		return 0, nil, nil, err
 	}
@@ -469,10 +467,8 @@ func (am *AltMount) SubmitNZB(ctx context.Context, nzb []byte, uploadName string
 		Elapsed:    elapsed,
 	}
 	var parsed struct {
-		QueueID     any    `json:"_queue_item_id"`
-		QueueStatus string `json:"_queue_status"`
-		Cached      bool   `json:"_cached"`
-		Streams     []struct {
+		QueueID any `json:"_queue_item_id"`
+		Streams []struct {
 			URL string `json:"url"`
 		} `json:"streams"`
 	}
@@ -480,8 +476,6 @@ func (am *AltMount) SubmitNZB(ctx context.Context, nzb []byte, uploadName string
 		if parsed.QueueID != nil {
 			res.QueueID = fmt.Sprintf("%v", parsed.QueueID)
 		}
-		res.QueueStatus = parsed.QueueStatus
-		res.Cached = parsed.Cached
 		for _, s := range parsed.Streams {
 			if u, err := url.Parse(s.URL); err == nil {
 				if p := u.Query().Get("path"); p != "" {
@@ -494,12 +488,14 @@ func (am *AltMount) SubmitNZB(ctx context.Context, nzb []byte, uploadName string
 	return res, nil
 }
 
-// StreamRange reads bytes [start, end] inclusive from AltMount's /api/files/stream endpoint.
+// StreamRange reads bytes [start, end] inclusive from AltMount's /api/files/stream endpoint with a 15 s deadline.
 func (am *AltMount) StreamRange(ctx context.Context, mediaPath string, start, end int64) (StreamResult, error) {
+	reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
 	q := url.Values{}
 	q.Set("path", mediaPath)
 	q.Set("download_key", am.downloadKey)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, am.BaseURL+"/api/files/stream?"+q.Encode(), nil)
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, am.BaseURL+"/api/files/stream?"+q.Encode(), nil)
 	if err != nil {
 		return StreamResult{}, err
 	}
@@ -508,74 +504,16 @@ func (am *AltMount) StreamRange(ctx context.Context, mediaPath string, start, en
 	t0 := time.Now()
 	resp, err := am.http.Do(req)
 	if err != nil {
-		return StreamResult{}, err
+		return StreamResult{Elapsed: time.Since(t0)}, err
 	}
 	defer resp.Body.Close()
 
-	var buf bytes.Buffer
-	tmp := make([]byte, 64*1024)
-	var ttfb time.Duration
-	gotFirst := false
-	for {
-		n, rerr := resp.Body.Read(tmp)
-		if n > 0 {
-			if !gotFirst {
-				ttfb = time.Since(t0)
-				gotFirst = true
-			}
-			buf.Write(tmp[:n])
-		}
-		if rerr == io.EOF {
-			break
-		}
-		if rerr != nil {
-			return StreamResult{StatusCode: resp.StatusCode, Data: buf.Bytes(), TTFB: ttfb, Elapsed: time.Since(t0)}, rerr
-		}
-	}
-	elapsed := time.Since(t0)
-	if !gotFirst {
-		ttfb = elapsed
-	}
+	data, readErr := io.ReadAll(resp.Body)
 	return StreamResult{
 		StatusCode: resp.StatusCode,
-		Data:       buf.Bytes(),
-		TTFB:       ttfb,
-		Elapsed:    elapsed,
-	}, nil
-}
-
-// QueueItem is a minimal view of an AltMount queue entry.
-type QueueItem struct {
-	ID          any    `json:"id"`
-	Status      string `json:"status"`
-	StoragePath string `json:"storage_path"`
-}
-
-// ListQueue returns AltMount's current queue items.
-func (am *AltMount) ListQueue(ctx context.Context) ([]QueueItem, error) {
-	st, body, _, err := am.doJSON(ctx, http.MethodGet, "/api/queue?limit=100", nil, true)
-	if err != nil || st != http.StatusOK {
-		return nil, fmt.Errorf("GET /api/queue (%d, %v): %s", st, err, string(body))
-	}
-	var direct struct {
-		Data []QueueItem `json:"data"`
-	}
-	if json.Unmarshal(body, &direct) == nil && direct.Data != nil {
-		return direct.Data, nil
-	}
-	var wrapped struct {
-		Data struct {
-			Items []QueueItem `json:"items"`
-			Queue []QueueItem `json:"queue"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(body, &wrapped); err != nil {
-		return nil, err
-	}
-	if len(wrapped.Data.Items) > 0 {
-		return wrapped.Data.Items, nil
-	}
-	return wrapped.Data.Queue, nil
+		Data:       data,
+		Elapsed:    time.Since(t0),
+	}, readErr
 }
 
 // CleanupQueue cancels (if needed) and removes a queue item and its WebDAV files.
@@ -587,7 +525,10 @@ func (am *AltMount) CleanupQueue(ctx context.Context, queueID string) {
 	var storagePath string
 	if err == nil && st == http.StatusOK {
 		var item struct {
-			Data QueueItem `json:"data"`
+			Data struct {
+				Status      string `json:"status"`
+				StoragePath string `json:"storage_path"`
+			} `json:"data"`
 		}
 		if json.Unmarshal(body, &item) == nil {
 			storagePath = item.Data.StoragePath
@@ -607,84 +548,267 @@ func (am *AltMount) CleanupQueue(ctx context.Context, queueID string) {
 	}
 }
 
-// Logs reads AltMount's structured log file and container stderr/stdout.
+// Logs reads AltMount's structured log file (falling back to docker exec) and fails if no log source can be read.
 func (am *AltMount) Logs(ctx context.Context) ([]string, error) {
 	var lines []string
+	var readFileErr, execErr error
+	gotFile := false
+
 	logPath := filepath.Join(am.configDir, "altmount.log")
 	if raw, err := os.ReadFile(logPath); err == nil {
+		gotFile = true
 		for _, ln := range strings.Split(string(raw), "\n") {
 			if s := strings.TrimSpace(ln); s != "" {
 				lines = append(lines, s)
 			}
 		}
 	} else {
+		readFileErr = err
 		out, _, err := runDocker(ctx, "exec", am.ContainerName, "cat", "/config/altmount.log")
 		if err == nil {
+			gotFile = true
 			for _, ln := range strings.Split(out, "\n") {
+				if s := strings.TrimSpace(ln); s != "" {
+					lines = append(lines, s)
+				}
+			}
+		} else {
+			execErr = err
+		}
+	}
+
+	stdout, stderr, dockerErr := runDocker(ctx, "logs", am.ContainerName)
+	if dockerErr == nil {
+		for _, block := range []string{stdout, stderr} {
+			for _, ln := range strings.Split(block, "\n") {
 				if s := strings.TrimSpace(ln); s != "" {
 					lines = append(lines, s)
 				}
 			}
 		}
 	}
-	stdout, stderr, _ := runDocker(ctx, "logs", am.ContainerName)
-	for _, block := range []string{stdout, stderr} {
-		for _, ln := range strings.Split(block, "\n") {
-			if s := strings.TrimSpace(ln); s != "" {
-				lines = append(lines, s)
-			}
-		}
+	if !gotFile && dockerErr != nil {
+		return nil, fmt.Errorf("read altmount logs failed (file=%v, exec=%v, docker logs=%v)", readFileErr, execErr, dockerErr)
 	}
 	return lines, nil
 }
 
-// AssertNeverDroppedServer inspects AltMount's logs for any 502 or provider drop/disable/cooldown event.
-func (am *AltMount) AssertNeverDroppedServer(ctx context.Context) error {
+type slogEntry struct {
+	level string
+	msg   string
+	err   string
+	raw   string
+}
+
+func parseSlogLine(ln string) (slogEntry, bool) {
+	idx := strings.IndexByte(ln, '{')
+	if idx < 0 {
+		return slogEntry{raw: ln}, false
+	}
+	var m map[string]any
+	if json.Unmarshal([]byte(ln[idx:]), &m) != nil {
+		return slogEntry{raw: ln}, false
+	}
+	str := func(k string) string {
+		if v, ok := m[k]; ok {
+			return fmt.Sprintf("%v", v)
+		}
+		return ""
+	}
+	errText := strings.TrimSpace(strings.Join([]string{str("error"), str("err"), str("reason")}, " "))
+	return slogEntry{
+		level: strings.ToUpper(str("level")),
+		msg:   str("msg"),
+		err:   errText,
+		raw:   ln,
+	}, true
+}
+
+func mentions502(s string) bool {
+	lower := strings.ToLower(s)
+	return strings.Contains(lower, "502 ") ||
+		strings.Contains(lower, "502:") ||
+		strings.Contains(lower, "code=502") ||
+		strings.Contains(lower, "code 502") ||
+		strings.Contains(lower, "status 502") ||
+		strings.Contains(lower, "too many connections")
+}
+
+func isProviderDropMsg(msg string) bool {
+	lower := strings.ToLower(msg)
+	hasProv := strings.Contains(lower, "provider") || strings.Contains(lower, "server") || strings.Contains(lower, "pool")
+	hasDrop := strings.Contains(lower, "drop") ||
+		strings.Contains(lower, "disabl") ||
+		strings.Contains(lower, "unavail") ||
+		strings.Contains(lower, "cooldown") ||
+		strings.Contains(lower, "backoff") ||
+		strings.Contains(lower, "back off") ||
+		strings.Contains(lower, "blacklist") ||
+		strings.Contains(lower, "502")
+	return hasProv && hasDrop
+}
+
+// ProbeDropLog runs a positive control against real pinned AltMount pointed at a 502-answering NNTP stub,
+// returning the exact provider-drop slog msg strings AltMount writes when hit by a 502.
+func ProbeDropLog(ctx context.Context, image string) ([]string, error) {
+	probeAM, err := StartAltMount(ctx, image)
+	if err != nil {
+		return nil, fmt.Errorf("start 502 probe AltMount: %w", err)
+	}
+	defer probeAM.Stop()
+
+	ln, err := net.Listen("tcp", net.JoinHostPort(probeAM.HostGateway, "0"))
+	if err != nil {
+		return nil, fmt.Errorf("listen 502 stub: %w", err)
+	}
+	defer ln.Close()
+	stubPort := ln.Addr().(*net.TCPAddr).Port
+
+	var sent502 atomic.Int64
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go serve502Stub(conn, &sent502)
+		}
+	}()
+
+	if err := probeAM.Configure(ctx, probeAM.HostGateway, stubPort, "probe", "probe", 2); err != nil {
+		return nil, fmt.Errorf("configure 502 probe AltMount: %w", err)
+	}
+	before, err := probeAM.Logs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read probe logs before 502: %w", err)
+	}
+
+	rel, err := films.Build(films.Spec{
+		Kind: films.KindPlainMKV, Name: "Probe.Drop.2026.1080p",
+		Seed: 9901, MediaSize: 4096, PieceSize: 4096,
+	})
+	if err != nil {
+		return nil, err
+	}
+	_, _ = probeAM.SubmitNZB(ctx, rel.NZB, "probe-502.nzb", 5, 0, 0)
+
+	if sent502.Load() == 0 {
+		return nil, fmt.Errorf("502 positive control never received a STAT/BODY request from AltMount")
+	}
+
+	after, err := probeAM.Logs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read probe logs after 502: %w", err)
+	}
+	beforeSet := make(map[string]int, len(before))
+	for _, ln := range before {
+		beforeSet[ln]++
+	}
+	var newLines []string
+	for _, ln := range after {
+		if beforeSet[ln] > 0 {
+			beforeSet[ln]--
+			continue
+		}
+		newLines = append(newLines, ln)
+	}
+
+	seen := make(map[string]bool)
+	var dropMsgs []string
+	saw502Log := false
+	for _, ln := range newLines {
+		ev, ok := parseSlogLine(ln)
+		if !ok {
+			if mentions502(ln) {
+				saw502Log = true
+			}
+			continue
+		}
+		if mentions502(ev.msg) || mentions502(ev.err) {
+			saw502Log = true
+		}
+		if isProviderDropMsg(ev.msg) && !seen[ev.msg] {
+			seen[ev.msg] = true
+			dropMsgs = append(dropMsgs, ev.msg)
+		}
+	}
+	if len(dropMsgs) == 0 && !saw502Log {
+		return nil, fmt.Errorf("502 positive control saw %d 502 replies but matched 0 drop/502 log entries (new lines: %d)",
+			sent502.Load(), len(newLines))
+	}
+	return dropMsgs, nil
+}
+
+func serve502Stub(conn net.Conn, sent502 *atomic.Int64) {
+	defer conn.Close()
+	_, _ = conn.Write([]byte("200 stub ready\r\n"))
+	sc := bufio.NewScanner(conn)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		switch strings.ToUpper(fields[0]) {
+		case "AUTHINFO":
+			if len(fields) >= 2 && strings.ToUpper(fields[1]) == "USER" {
+				_, _ = conn.Write([]byte("381 pass required\r\n"))
+			} else {
+				_, _ = conn.Write([]byte("281 ok\r\n"))
+			}
+		case "CAPABILITIES":
+			_, _ = conn.Write([]byte("101 caps\r\nVERSION 2\r\nREADER\r\nAUTHINFO USER\r\n.\r\n"))
+		case "MODE":
+			_, _ = conn.Write([]byte("200 ok\r\n"))
+		case "DATE":
+			_, _ = conn.Write([]byte("111 20260101000000\r\n"))
+		case "GROUP":
+			_, _ = conn.Write([]byte("211 0 0 0 exam\r\n"))
+		case "QUIT":
+			_, _ = conn.Write([]byte("205 bye\r\n"))
+			return
+		case "STAT", "HEAD", "BODY", "ARTICLE":
+			sent502.Add(1)
+			_, _ = conn.Write([]byte("502 service unavailable\r\n"))
+		default:
+			_, _ = conn.Write([]byte("500 unknown\r\n"))
+		}
+	}
+}
+
+// AssertNeverDroppedServer checks AltMount's logs against both exact drop messages from ProbeDropLog and 502 errors,
+// failing if the log cannot be read or has fewer than 20 lines.
+func (am *AltMount) AssertNeverDroppedServer(ctx context.Context, dropMsgs []string) error {
 	lines, err := am.Logs(ctx)
 	if err != nil {
 		return err
 	}
-	dropSignals := []string{
-		"502 ",
-		"status 502",
-		"code=502",
-		"code 502",
-		"too many connections",
-		"provider disabled",
-		"disabling provider",
-		"provider unavailable",
-		"provider dropped",
-		"marking provider",
-		"provider cooldown",
-		"cooldown",
-		"backing off",
-		"blacklisted",
-		"no providers available",
-		"all providers failed",
+	if len(lines) < 20 {
+		return fmt.Errorf("altmount log too short (%d lines < 20); log may not have been read", len(lines))
+	}
+
+	// Verify the provider pool endpoint is still responsive.
+	st, body, _, err := am.doJSON(ctx, http.MethodGet, "/api/system/pool/metrics", nil, true)
+	if err != nil || st != http.StatusOK {
+		return fmt.Errorf("GET /api/system/pool/metrics failed (%d, %v): %s", st, err, string(body))
+	}
+
+	dropSet := make(map[string]bool, len(dropMsgs))
+	for _, m := range dropMsgs {
+		dropSet[m] = true
 	}
 
 	var hits []string
 	for _, ln := range lines {
-		text := ln
-		if idx := strings.IndexByte(ln, '{'); idx >= 0 {
-			var ev map[string]any
-			if json.Unmarshal([]byte(ln[idx:]), &ev) == nil {
-				// Inspect msg and error fields of JSON slog entries to avoid matching IDs or timestamps.
-				var parts []string
-				for _, k := range []string{"msg", "error", "err", "reason"} {
-					if v, ok := ev[k]; ok {
-						parts = append(parts, fmt.Sprintf("%v", v))
-					}
-				}
-				text = strings.Join(parts, " ")
+		ev, ok := parseSlogLine(ln)
+		if !ok {
+			if mentions502(ln) {
+				hits = append(hits, ln)
 			}
+			continue
 		}
-		lower := strings.ToLower(text)
-		for _, sig := range dropSignals {
-			if strings.Contains(lower, sig) {
-				hits = append(hits, fmt.Sprintf("matched %q in %s", sig, ln))
-				break
-			}
+		if dropSet[ev.msg] || isProviderDropMsg(ev.msg) || mentions502(ev.msg) || mentions502(ev.err) {
+			hits = append(hits, ln)
 		}
 	}
 	if len(hits) > 0 {

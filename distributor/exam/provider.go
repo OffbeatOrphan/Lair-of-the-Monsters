@@ -24,13 +24,10 @@ type ProviderFaults struct {
 
 // ProviderStats is the JSON read from fakeprovider's -stats HTTP endpoint.
 type ProviderStats struct {
-	LiveConnections  int            `json:"live_connections"`
-	PeakConnections  int            `json:"peak_connections"`
-	TotalConnections int            `json:"total_connections"`
-	TotalStats       int            `json:"total_stats"`
-	TotalBodies      int            `json:"total_bodies"`
-	StatCounts       map[string]int `json:"stat_counts"`
-	BodyCounts       map[string]int `json:"body_counts"`
+	PeakConnections int            `json:"peak_connections"`
+	TotalStats      int            `json:"total_stats"`
+	TotalBodies     int            `json:"total_bodies"`
+	BodyCounts      map[string]int `json:"body_counts"`
 }
 
 // FakeProvider runs cmd/fakeprovider as an external process and reads its stats endpoint.
@@ -38,8 +35,6 @@ type FakeProvider struct {
 	Host      string
 	Port      int
 	StatsAddr string
-	User      string
-	Pass      string
 
 	cmd    *exec.Cmd
 	output *lockedBuffer
@@ -112,8 +107,6 @@ func StartFakeProvider(ctx context.Context, bin, filmsDir, user, pass string, fa
 		Host:      "127.0.0.1",
 		Port:      port,
 		StatsAddr: statsAddr,
-		User:      user,
-		Pass:      pass,
 		cmd:       cmd,
 		output:    out,
 		done:      make(chan error, 1),
@@ -121,11 +114,13 @@ func StartFakeProvider(ctx context.Context, bin, filmsDir, user, pass string, fa
 	}
 	go func() { fp.done <- cmd.Wait() }()
 
-	if err := waitTCPReady(ctx, listenAddr, fp.done, fp.output); err != nil {
+	readyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := waitTCPReady(readyCtx, listenAddr, fp.done, fp.output); err != nil {
 		fp.Stop()
 		return nil, fmt.Errorf("fakeprovider NNTP not ready: %w", err)
 	}
-	if err := waitTCPReady(ctx, statsAddr, fp.done, fp.output); err != nil {
+	if err := waitTCPReady(readyCtx, statsAddr, fp.done, fp.output); err != nil {
 		fp.Stop()
 		return nil, fmt.Errorf("fakeprovider stats not ready: %w", err)
 	}
@@ -154,9 +149,11 @@ func waitTCPReady(ctx context.Context, addr string, procDone <-chan error, out *
 
 // Stats queries fakeprovider's -stats HTTP endpoint (trying /stats then /).
 func (fp *FakeProvider) Stats(ctx context.Context) (ProviderStats, error) {
+	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	var lastErr error
 	for _, path := range []string{"/stats", "/"} {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+fp.StatsAddr+path, nil)
+		req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, "http://"+fp.StatsAddr+path, nil)
 		if err != nil {
 			return ProviderStats{}, err
 		}
@@ -184,11 +181,6 @@ func (fp *FakeProvider) Stats(ctx context.Context) (ProviderStats, error) {
 		return st, nil
 	}
 	return ProviderStats{}, lastErr
-}
-
-// Output returns combined stdout/stderr from fakeprovider.
-func (fp *FakeProvider) Output() string {
-	return fp.output.String()
 }
 
 // Stop terminates the fakeprovider process.

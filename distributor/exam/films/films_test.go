@@ -10,6 +10,8 @@ import (
 	"hash/crc32"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -42,8 +44,13 @@ func TestExpectedBytesOracle(t *testing.T) {
 }
 
 func TestYencAndDotStuffRoundTrip(t *testing.T) {
-	// Include every byte 0..255 plus bytes whose yEnc value is '.' ('.' - 42 = 4) at line starts.
-	var payload []byte
+	// Explicit dot-stuffing check on lines starting with '.'.
+	if got, want := DotStuff([]byte(".first\r\n.second\r\n")), []byte("..first\r\n..second\r\n.\r\n"); !bytes.Equal(got, want) {
+		t.Fatalf("DotStuff leading dots: got %q want %q", got, want)
+	}
+
+	// Start with 200 bytes of 4 (which yEnc-encodes to '.') so multiple yEnc lines begin with '.'.
+	payload := bytes.Repeat([]byte{4}, 200)
 	for i := range 256 {
 		payload = append(payload, byte(i))
 	}
@@ -52,27 +59,33 @@ func TestYencAndDotStuffRoundTrip(t *testing.T) {
 	}
 	fileCRC := crc32.ChecksumIEEE(payload)
 	raw := EncodeYencPart(payload, "sample.mkv", 1, 1, 0, int64(len(payload)), &fileCRC)
+	if !bytes.Contains(raw, []byte("\r\n.")) {
+		t.Fatalf("expected raw yEnc to have a line starting with '.'")
+	}
 	stuffed := DotStuff(raw)
 
 	if !bytes.HasSuffix(stuffed, []byte("\r\n.\r\n")) {
 		t.Fatalf("dot-stuffed body missing NNTP terminator")
+	}
+	if !bytes.Contains(stuffed, []byte("\r\n..")) {
+		t.Fatalf("dot-stuffed body did not double leading '.' lines")
 	}
 	// No interior line may be a bare ".".
 	if bytes.Contains(stuffed[:len(stuffed)-3], []byte("\r\n.\r\n")) {
 		t.Fatalf("dot-stuffed body contains unescaped terminator")
 	}
 
-	unstuffed, err := UnDotStuff(stuffed)
+	unstuffed, err := unDotStuff(stuffed)
 	if err != nil {
-		t.Fatalf("UnDotStuff: %v", err)
+		t.Fatalf("unDotStuff: %v", err)
 	}
 	if !bytes.Equal(unstuffed, raw) {
-		t.Fatalf("UnDotStuff did not restore raw yEnc")
+		t.Fatalf("unDotStuff did not restore raw yEnc")
 	}
 
-	decoded, meta, err := DecodeYenc(unstuffed)
+	decoded, meta, err := decodeYenc(unstuffed)
 	if err != nil {
-		t.Fatalf("DecodeYenc: %v", err)
+		t.Fatalf("decodeYenc: %v", err)
 	}
 	if !meta.CRCOK || !meta.SizeOK {
 		t.Fatalf("yEnc check failed: %+v", meta)
@@ -142,13 +155,13 @@ func TestBuildAllKinds(t *testing.T) {
 					if err != nil {
 						t.Fatalf("missing article file %s: %v", mid, err)
 					}
-					raw, err := UnDotStuff(wire)
+					raw, err := unDotStuff(wire)
 					if err != nil {
-						t.Fatalf("UnDotStuff %s: %v", mid, err)
+						t.Fatalf("unDotStuff %s: %v", mid, err)
 					}
-					partBytes, meta, err := DecodeYenc(raw)
+					partBytes, meta, err := decodeYenc(raw)
 					if err != nil {
-						t.Fatalf("DecodeYenc %s: %v", mid, err)
+						t.Fatalf("decodeYenc %s: %v", mid, err)
 					}
 					if !meta.CRCOK || !meta.SizeOK {
 						t.Fatalf("yEnc invalid on %s: %+v", mid, meta)
@@ -666,4 +679,134 @@ func parse7zArchive(arc []byte, password string) (map[string][]byte, error) {
 		runes[i] = rune(binary.LittleEndian.Uint16(rawName[2*i:]))
 	}
 	return map[string][]byte{string(runes): plain}, nil
+}
+
+type yencMeta struct {
+	Name        string
+	Size        int64
+	Part        int
+	Total       int
+	Line        int
+	Begin       int64
+	End         int64
+	YendSize    int64
+	PCRC32      uint32
+	HasPCRC32   bool
+	CRC32       uint32
+	HasCRC32    bool
+	ActualCRC32 uint32
+	CRCOK       bool
+	SizeOK      bool
+}
+
+func unDotStuff(stuffed []byte) ([]byte, error) {
+	if !bytes.HasSuffix(stuffed, []byte("\r\n.\r\n")) && !bytes.Equal(stuffed, []byte(".\r\n")) {
+		return nil, fmt.Errorf("missing NNTP terminator")
+	}
+	body := stuffed[:len(stuffed)-3]
+	out := make([]byte, 0, len(body))
+	for len(body) > 0 {
+		idx := bytes.Index(body, []byte("\r\n"))
+		var line []byte
+		if idx < 0 {
+			line = body
+			body = nil
+		} else {
+			line = body[:idx+2]
+			body = body[idx+2:]
+		}
+		if len(line) >= 2 && line[0] == '.' && line[1] == '.' {
+			line = line[1:]
+		}
+		out = append(out, line...)
+	}
+	return out, nil
+}
+
+func parseYencKV(line string) map[string]string {
+	kv := make(map[string]string)
+	if before, after, ok := strings.Cut(line, " name="); ok {
+		line = before
+		kv["name"] = after
+	}
+	fields := strings.Fields(line)
+	for _, tok := range fields[1:] {
+		if k, v, ok := strings.Cut(tok, "="); ok {
+			kv[k] = v
+		}
+	}
+	return kv
+}
+
+func decodeYenc(raw []byte) ([]byte, yencMeta, error) {
+	var meta yencMeta
+	var enc bytes.Buffer
+	inBody := false
+
+	norm := bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n"))
+	for _, line := range bytes.Split(norm, []byte("\n")) {
+		switch {
+		case bytes.HasPrefix(line, []byte("=ybegin ")):
+			kv := parseYencKV(string(line))
+			meta.Name = kv["name"]
+			meta.Size, _ = strconv.ParseInt(kv["size"], 10, 64)
+			meta.Part, _ = strconv.Atoi(kv["part"])
+			meta.Total, _ = strconv.Atoi(kv["total"])
+			meta.Line, _ = strconv.Atoi(kv["line"])
+			inBody = true
+		case bytes.HasPrefix(line, []byte("=ypart ")):
+			kv := parseYencKV(string(line))
+			meta.Begin, _ = strconv.ParseInt(kv["begin"], 10, 64)
+			meta.End, _ = strconv.ParseInt(kv["end"], 10, 64)
+		case bytes.HasPrefix(line, []byte("=yend")):
+			kv := parseYencKV(string(line))
+			if s, ok := kv["size"]; ok {
+				meta.YendSize, _ = strconv.ParseInt(s, 10, 64)
+			} else {
+				meta.YendSize = -1
+			}
+			if s, ok := kv["pcrc32"]; ok {
+				v, err := strconv.ParseUint(s, 16, 32)
+				if err != nil {
+					return nil, meta, fmt.Errorf("bad pcrc32 %q: %w", s, err)
+				}
+				meta.PCRC32 = uint32(v)
+				meta.HasPCRC32 = true
+			}
+			if s, ok := kv["crc32"]; ok {
+				v, err := strconv.ParseUint(s, 16, 32)
+				if err != nil {
+					return nil, meta, fmt.Errorf("bad crc32 %q: %w", s, err)
+				}
+				meta.CRC32 = uint32(v)
+				meta.HasCRC32 = true
+			}
+			inBody = false
+		case inBody:
+			enc.Write(line)
+		}
+	}
+
+	rawEnc := enc.Bytes()
+	dec := make([]byte, 0, len(rawEnc))
+	for i := 0; i < len(rawEnc); i++ {
+		b := rawEnc[i]
+		if b == '=' {
+			i++
+			if i >= len(rawEnc) {
+				return nil, meta, fmt.Errorf("dangling yEnc escape")
+			}
+			b = rawEnc[i] - 64
+		}
+		dec = append(dec, b-42)
+	}
+
+	meta.ActualCRC32 = crc32.ChecksumIEEE(dec)
+	if meta.HasPCRC32 {
+		meta.CRCOK = meta.PCRC32 == meta.ActualCRC32
+	} else if meta.HasCRC32 && (meta.Total == 0 || meta.Total == 1) {
+		meta.CRCOK = meta.CRC32 == meta.ActualCRC32
+	}
+	meta.SizeOK = meta.YendSize == int64(len(dec))
+	return dec, meta, nil
 }

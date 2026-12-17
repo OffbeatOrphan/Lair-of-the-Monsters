@@ -36,17 +36,18 @@ type PrepareOptions struct {
 
 // PrepareResult summarizes one copy's trip through the gate and AltMount.
 type PrepareResult struct {
-	CopyID              string
-	Outcome             string // gate | bad | slow | incomplete
-	Reason              string
-	SentToAltMount      bool
-	AltMountReady       bool
-	AltMountStatus      int
-	QueueID             string
-	VideoPath           string
-	UploadToReady       time.Duration
-	ReleaseAfterRefusal time.Duration
-	Events              []api.Event
+	CopyID                  string
+	Outcome                 string // gate | bad | slow | incomplete
+	Reason                  string
+	SentToAltMount          bool
+	AltMountReady           bool
+	AltMountStatus          int
+	QueueID                 string
+	VideoPath               string
+	UploadToReady           time.Duration
+	ReleaseAfterRefusal     time.Duration
+	UploadDoneBeforeRefusal bool
+	Events                  []api.Event
 }
 
 // uniqueUploadName replaces underscores and appends a piece-list hash so AltMount v0.4.0 never reuses a different film.
@@ -69,8 +70,10 @@ func (dr *Driver) Prepare(ctx context.Context, rel *films.Release, opts PrepareO
 	if timeoutSec <= 0 {
 		timeoutSec = 60
 	}
+	prepCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutSec+20)*time.Second)
+	defer cancel()
 
-	stream, err := dr.Distributor.StartCheck(ctx, api.CopyCheck{
+	stream, err := dr.Distributor.StartCheck(prepCtx, api.CopyCheck{
 		ID:          copyID,
 		Backend:     "altmount",
 		Pieces:      rel.Pieces,
@@ -109,11 +112,12 @@ func (dr *Driver) Prepare(ctx context.Context, rel *films.Release, opts PrepareO
 			uploadCh = make(chan uploadOutcome, 1)
 			uploadName := uniqueUploadName(rel, copyID)
 			go func() {
-				sub, serr := dr.AltMount.SubmitNZB(ctx, rel.NZB, uploadName, timeoutSec, opts.Season, opts.Episode)
+				sub, serr := dr.AltMount.SubmitNZB(prepCtx, rel.NZB, uploadName, timeoutSec, opts.Season, opts.Episode)
 				uploadCh <- uploadOutcome{sub: sub, err: serr, end: time.Now()}
 			}()
 
 		case api.EventGate:
+			gateTime := time.Now()
 			res.Outcome = api.EventGate
 			if uploadCh == nil {
 				return res, fmt.Errorf("gate opened without prior send event for %s", copyID)
@@ -126,7 +130,11 @@ func (dr *Driver) Prepare(ctx context.Context, rel *films.Release, opts PrepareO
 			res.QueueID = up.sub.QueueID
 			res.VideoPath = up.sub.VideoPath
 			res.AltMountReady = up.sub.StatusCode == 200 && up.sub.VideoPath != ""
-			res.UploadToReady = up.end.Sub(uploadStart)
+			readyTime := gateTime
+			if up.end.After(readyTime) {
+				readyTime = up.end
+			}
+			res.UploadToReady = readyTime.Sub(uploadStart)
 			if !res.AltMountReady {
 				return res, fmt.Errorf("altmount did not return playable path (status=%d body=%s)",
 					up.sub.StatusCode, up.sub.RawBody)
@@ -139,13 +147,12 @@ func (dr *Driver) Prepare(ctx context.Context, rel *films.Release, opts PrepareO
 			res.Reason = ev.Reason
 			if uploadCh != nil {
 				up := <-uploadCh
+				res.UploadDoneBeforeRefusal = !up.end.After(refusalTime)
 				res.ReleaseAfterRefusal = up.end.Sub(refusalTime)
 				res.AltMountStatus = up.sub.StatusCode
 				res.QueueID = up.sub.QueueID
+				res.VideoPath = up.sub.VideoPath
 				res.AltMountReady = up.sub.StatusCode == 200 && up.sub.VideoPath != ""
-				if res.QueueID != "" {
-					dr.AltMount.CleanupQueue(ctx, res.QueueID)
-				}
 			}
 			return res, nil
 

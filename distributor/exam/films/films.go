@@ -62,7 +62,6 @@ type NZBFile struct {
 	ExtraMsgIDs  []string // listed past the end of the file, never posted
 	SegmentBytes []int
 	Data         []byte
-	VolumeIndex  int // -1 for loose files
 }
 
 // Release is a complete made-up Usenet release: NZB, wire-ready dot-stuffed articles, and byte-oracle metadata.
@@ -139,14 +138,13 @@ func Build(spec Spec) (*Release, error) {
 	type postedFile struct {
 		filename string
 		data     []byte
-		volIdx   int
 	}
 	var posted []postedFile
 	var password string
 
 	switch spec.Kind {
 	case KindPlainMKV:
-		posted = append(posted, postedFile{filename: media[0].Filename, data: entries[0].data, volIdx: -1})
+		posted = append(posted, postedFile{filename: media[0].Filename, data: entries[0].data})
 
 	case KindRAR5Even, KindRAR5Odd, KindRAR5SeasonPack, KindRAR5Extras, KindRAR4:
 		format := "rar5"
@@ -163,7 +161,7 @@ func Build(spec Spec) (*Release, error) {
 			if len(vols) > 1 {
 				fname = fmt.Sprintf("%s.part%02d.rar", spec.Name, i+1)
 			}
-			posted = append(posted, postedFile{filename: fname, data: v, volIdx: i})
+			posted = append(posted, postedFile{filename: fname, data: v})
 		}
 
 	case Kind7zPlain, Kind7zPassword:
@@ -177,26 +175,7 @@ func Build(spec Spec) (*Release, error) {
 		if err != nil {
 			return nil, err
 		}
-		if spec.NumVolumes > 1 {
-			step := (len(arc) + spec.NumVolumes - 1) / spec.NumVolumes
-			for i, off := 0, 0; off < len(arc); i, off = i+1, off+step {
-				end := min(off+step, len(arc))
-				posted = append(posted, postedFile{
-					filename: fmt.Sprintf("%s.7z.%03d", spec.Name, i+1),
-					data:     arc[off:end],
-					volIdx:   i,
-				})
-				// Media payload begins at byte 32 inside the 7z stream (after the 32-byte start header).
-				if end < len(arc) {
-					mediaOff := int64(end) - 32
-					if mediaOff > 0 && mediaOff < media[0].Size {
-						media[0].VolumeEdges = append(media[0].VolumeEdges, mediaOff)
-					}
-				}
-			}
-		} else {
-			posted = append(posted, postedFile{filename: spec.Name + ".7z", data: arc, volIdx: 0})
-		}
+		posted = append(posted, postedFile{filename: spec.Name + ".7z", data: arc})
 
 	default:
 		return nil, fmt.Errorf("unknown release kind %q", spec.Kind)
@@ -245,7 +224,6 @@ func Build(spec Spec) (*Release, error) {
 			ExtraMsgIDs:  fileExtras,
 			SegmentBytes: segSizes,
 			Data:         pf.data,
-			VolumeIndex:  pf.volIdx,
 		})
 		pieces = append(pieces, msgids...)
 		firstPieces = append(firstPieces, msgids[0])

@@ -53,11 +53,6 @@ jobs:
         with:
           go-version-file: distributor/go.mod
           cache: false
-      - name: Pull pinned AltMount image from docker-compose.yml
-        run: |
-          img="$(awk '/^  altmount:/{in_am=1; next} in_am && /^  [^ ]/{in_am=0} in_am && /image:/{print $2; exit}' ../docker-compose.yml)"
-          test -n "$img"
-          docker pull "$img"
       - run: go vet -tags exam ./...
       - name: Exam with real AltMount
         run: go test -v -tags exam -count=1 -timeout 12m ./exam/...

@@ -4,9 +4,11 @@ package exam
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -79,6 +81,22 @@ func mustBuildRelease(t *testing.T, spec films.Spec) *films.Release {
 	return rel
 }
 
+func checkProviderPlan(t *testing.T, ctx context.Context, name string, fp *FakeProvider) ProviderStats {
+	t.Helper()
+	st, err := fp.Stats(ctx)
+	if err != nil {
+		t.Errorf("%s fakeprovider stats failed: %v", name, err)
+		return ProviderStats{}
+	}
+	if st.PeakConnections <= 0 {
+		t.Errorf("%s fakeprovider saw 0 peak connections; exam did not reach provider", name)
+	}
+	if st.PeakConnections > examPlan {
+		t.Errorf("%s fakeprovider peak connections %d exceeded plan %d", name, st.PeakConnections, examPlan)
+	}
+	return st
+}
+
 func TestExam(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
@@ -91,6 +109,13 @@ func TestExam(t *testing.T) {
 	}
 	t.Logf("pinned AltMount image: %s", image)
 
+	// Positive control: prove what AltMount v0.4.0 actually logs when hit by a 502 before checking the exam's logs.
+	dropMsgs, err := ProbeDropLog(ctx, image)
+	if err != nil {
+		t.Fatalf("AltMount 502 log positive control failed: %v", err)
+	}
+	t.Logf("502 positive control observed drop msgs: %v", dropMsgs)
+
 	am, err := StartAltMount(ctx, image)
 	if err != nil {
 		t.Fatalf("start AltMount: %v", err)
@@ -98,6 +123,7 @@ func TestExam(t *testing.T) {
 	defer am.Stop()
 
 	// Build all non-fault releases up front and populate the main fakeprovider folder.
+	// plain_mkv is 16 MB so the printed MB/s measures sustained streaming rather than small-file setup.
 	kindReleases := []struct {
 		label   string
 		rel     *films.Release
@@ -109,7 +135,7 @@ func TestExam(t *testing.T) {
 			label: "plain_mkv",
 			rel: mustBuildRelease(t, films.Spec{
 				Kind: films.KindPlainMKV, Name: "Copper.Sky.2026.1080p",
-				Seed: 1001, MediaSize: 2_000_000, PieceSize: 128_000,
+				Seed: 1001, MediaSize: 16_000_000, PieceSize: 256_000,
 			}),
 		},
 		{
@@ -137,14 +163,14 @@ func TestExam(t *testing.T) {
 			label: "7z_plain",
 			rel: mustBuildRelease(t, films.Spec{
 				Kind: films.Kind7zPlain, Name: "Quiet.Kiln.2026.1080p",
-				Seed: 1005, MediaSize: 1_600_000, NumVolumes: 1, PieceSize: 128_000,
+				Seed: 1005, MediaSize: 1_600_000, PieceSize: 128_000,
 			}),
 		},
 		{
 			label: "7z_password",
 			rel: mustBuildRelease(t, films.Spec{
 				Kind: films.Kind7zPassword, Name: "Amber.Bridge.2026.1080p",
-				Seed: 1006, MediaSize: 1_600_000, NumVolumes: 1, PieceSize: 128_000, Password: "exam-secret-7z",
+				Seed: 1006, MediaSize: 1_600_000, PieceSize: 128_000, Password: "exam-secret-7z",
 			}),
 		},
 		{
@@ -164,13 +190,6 @@ func TestExam(t *testing.T) {
 		Seed: 1010, MediaSize: 2_000_000, NumVolumes: 4, PieceSize: 100_000,
 	})
 
-	// Missing-piece release: >300 pieces so the missing piece sits past initial pieces, triggering refusal.
-	missingRel := mustBuildRelease(t, films.Spec{
-		Kind: films.KindRAR5Odd, Name: "Broken.Compass.2026.1080p",
-		Seed: 1011, MediaSize: 3_600_000, NumVolumes: 6, PieceSize: 8_000,
-		MissingIndices: []int{317},
-	})
-
 	twoFilmA := mustBuildRelease(t, films.Spec{
 		Kind: films.KindPlainMKV, Name: "North.Pier.2026.1080p",
 		Seed: 1020, MediaSize: 4_000_000, PieceSize: 128_000,
@@ -185,11 +204,11 @@ func TestExam(t *testing.T) {
 	})
 
 	mainFilmsDir := t.TempDir()
-	allMain := []*films.Release{extrasRel, missingRel, twoFilmA, twoFilmB, skipFilm}
+	allReleases := []*films.Release{extrasRel, twoFilmA, twoFilmB, skipFilm}
 	for _, kr := range kindReleases {
-		allMain = append(allMain, kr.rel)
+		allReleases = append(allReleases, kr.rel)
 	}
-	for _, rel := range allMain {
+	for _, rel := range allReleases {
 		if err := rel.WriteFilms(mainFilmsDir); err != nil {
 			t.Fatalf("write films for %s: %v", rel.Name, err)
 		}
@@ -200,6 +219,8 @@ func TestExam(t *testing.T) {
 		t.Fatalf("start main fakeprovider: %v", err)
 	}
 	defer mainProv.Stop()
+
+	providerPorts := []int{mainProv.Port}
 
 	sockDir := t.TempDir()
 	dist, err := StartDistributor(ctx, distBin, filepath.Join(sockDir, "distributor.sock"), am.HostGateway)
@@ -254,9 +275,9 @@ func TestExam(t *testing.T) {
 		}
 	})
 
-	// 2. Pieces listed past a file's end.
+	// 2. Pieces listed past a file's end must not stall AltMount and must play byte-for-byte.
 	t.Run("ExtrasPastEnd", func(t *testing.T) {
-		prep, err := dr.Prepare(ctx, extrasRel, PrepareOptions{})
+		prep, err := dr.Prepare(ctx, extrasRel, PrepareOptions{TimeoutSec: 15})
 		if err != nil {
 			t.Fatalf("prepare extras release: %v", err)
 		}
@@ -268,6 +289,9 @@ func TestExam(t *testing.T) {
 			_ = dist.Forget(ctx, prep.CopyID)
 			am.CleanupQueue(ctx, prep.QueueID)
 		}()
+		if prep.UploadToReady > 5*time.Second {
+			t.Fatalf("extras release stalled for %v (>5s), suggesting past-end search", prep.UploadToReady)
+		}
 
 		if err := dist.SetPlaying(ctx, prep.CopyID, true); err != nil {
 			t.Fatalf("set playing: %v", err)
@@ -282,9 +306,44 @@ func TestExam(t *testing.T) {
 			prep.UploadToReady.Round(time.Millisecond), mbps, len(extrasRel.Extras))
 	})
 
-	// 3. One missing piece: never played and AltMount lets go of it within 2 s of the refusal.
+	// 3. One missing piece: really sent to AltMount at send, caught by gate (never played),
+	// and AltMount lets go within 2 s of refusal regardless of whether ready or 430 arrives first.
 	t.Run("MissingPiece", func(t *testing.T) {
-		prep, err := dr.Prepare(ctx, missingRel, PrepareOptions{})
+		// ~702 pieces (<= gate_threshold 750, > 2*send_threshold 600): index 1 falls strictly between
+		// send sample indices 0 and 2/3, so send always succeeds and the post-send gate always hits 430.
+		missingRel := mustBuildRelease(t, films.Spec{
+			Kind: films.KindRAR5Odd, Name: "Broken.Compass.2026.1080p",
+			Seed: 1011, MediaSize: 5_600_000, NumVolumes: 6, PieceSize: 8_000,
+			MissingIndices: []int{1},
+		})
+		allReleases = append(allReleases, missingRel)
+		if len(missingRel.Pieces) < 600 || len(missingRel.Pieces) > defaultSet.GateThreshold {
+			t.Fatalf("expected 600..%d pieces for missing-piece layout, got %d", defaultSet.GateThreshold, len(missingRel.Pieces))
+		}
+
+		missingDir := t.TempDir()
+		if err := missingRel.WriteFilms(missingDir); err != nil {
+			t.Fatalf("write missing release: %v", err)
+		}
+		// Delay the missing piece by 0.5 s (typical provider 430 latency) so AltMount has started importing.
+		missingProv, err := StartFakeProvider(ctx, provBin, missingDir, providerUser, providerPass, &ProviderFaults{
+			PerArticleDelaySec: map[string]float64{missingRel.Missing[0]: 0.5},
+		})
+		if err != nil {
+			t.Fatalf("start missing-piece fakeprovider: %v", err)
+		}
+		providerPorts = append(providerPorts, missingProv.Port)
+		defer func() {
+			checkProviderPlan(t, ctx, "missing_piece", missingProv)
+			missingProv.Stop()
+			_ = dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet))
+		}()
+
+		if err := dist.Configure(ctx, makeConfig(missingProv.Host, missingProv.Port, defaultSet)); err != nil {
+			t.Fatalf("reconfigure distributor for missing piece: %v", err)
+		}
+
+		prep, err := dr.Prepare(ctx, missingRel, PrepareOptions{TimeoutSec: 30})
 		if err != nil {
 			t.Fatalf("prepare missing-piece release: %v", err)
 		}
@@ -292,134 +351,41 @@ func TestExam(t *testing.T) {
 			_ = dist.Forget(ctx, prep.CopyID)
 			am.CleanupQueue(ctx, prep.QueueID)
 		}()
+
 		if prep.Outcome != api.EventBad {
 			t.Fatalf("expected bad outcome for missing piece, got %+v", prep)
 		}
-		if prep.AltMountReady {
-			t.Fatalf("missing-piece release must never become playable")
-		}
-		if prep.SentToAltMount {
-			t.Logf("missing_piece: refused after send; AltMount let go in %v", prep.ReleaseAfterRefusal.Round(time.Millisecond))
-			if prep.ReleaseAfterRefusal > 2*time.Second {
-				t.Fatalf("AltMount took %v (>2s) to let go after refusal", prep.ReleaseAfterRefusal)
-			}
-			return
+		if !prep.SentToAltMount {
+			t.Fatalf("missing piece was caught before send; AltMount never received the copy (events=%v)", prep.Events)
 		}
 
-		// Gate caught the missing piece before send; also prove AltMount lets go within 2 s of a live refusal.
-		refusalRel := mustBuildRelease(t, films.Spec{
-			Kind: films.KindRAR5Odd, Name: "Refused.Midflight.2026.1080p",
-			Seed: 1012, MediaSize: 1_200_000, NumVolumes: 4, PieceSize: 64_000,
-		})
-		refusalDir := t.TempDir()
-		if err := refusalRel.WriteFilms(refusalDir); err != nil {
-			t.Fatalf("write refusal release: %v", err)
-		}
-		delays := make(map[string]float64, len(refusalRel.FirstPieces))
-		for _, fp := range refusalRel.FirstPieces {
-			delays[fp] = 1.0
-		}
-		slowProv, err := StartFakeProvider(ctx, provBin, refusalDir, providerUser, providerPass, &ProviderFaults{
-			PerArticleDelaySec: delays,
-		})
-		if err != nil {
-			t.Fatalf("start slow fakeprovider: %v", err)
-		}
-		defer func() {
-			if st, serr := slowProv.Stats(ctx); serr == nil && st.PeakConnections > examPlan {
-				t.Errorf("refusal fakeprovider peak connections %d > plan %d", st.PeakConnections, examPlan)
+		switch {
+		case !prep.AltMountReady && !prep.UploadDoneBeforeRefusal:
+			// Refusal arrived while AltMount was still importing; AltMount must abort within 2 s.
+			t.Logf("missing_piece: refused mid-import; AltMount let go in %v (HTTP %d)",
+				prep.ReleaseAfterRefusal.Round(time.Millisecond), prep.AltMountStatus)
+			if prep.ReleaseAfterRefusal < 0 || prep.ReleaseAfterRefusal > 2*time.Second {
+				t.Fatalf("AltMount took %v to let go after refusal (want 0..2s)", prep.ReleaseAfterRefusal)
 			}
-			slowProv.Stop()
-			_ = dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet))
-		}()
-
-		if err := dist.Configure(ctx, makeConfig(slowProv.Host, slowProv.Port, defaultSet)); err != nil {
-			t.Fatalf("reconfigure distributor for refusal test: %v", err)
-		}
-		copyID := "refuse-live-" + randHex(4)
-		checkCtx, checkCancel := context.WithCancel(ctx)
-		checkStream, err := dist.StartCheck(checkCtx, api.CopyCheck{
-			ID:          copyID,
-			Backend:     "altmount",
-			Pieces:      refusalRel.Pieces,
-			FirstPieces: refusalRel.FirstPieces,
-			Episodes:    1,
-		})
-		if err != nil {
-			checkCancel()
-			t.Fatalf("start check for refusal test: %v", err)
-		}
-		defer func() {
-			checkCancel()
-			_ = checkStream.Close()
-			_ = dist.Forget(ctx, copyID)
-		}()
-
-		// Wait until send fires, then upload to AltMount and refuse as soon as AltMount starts reading.
-		for {
-			ev, err := checkStream.Next()
-			if err != nil {
-				t.Fatalf("check stream before send: %v", err)
+		case !prep.AltMountReady && prep.UploadDoneBeforeRefusal:
+			// AltMount itself hit 430 and failed slightly before the gate's bad event arrived.
+			t.Logf("missing_piece: AltMount already rejected copy before bad event (HTTP %d)", prep.AltMountStatus)
+		default:
+			// AltMount finished importing before the 430 arrived (allowed with 1% sampling + held first pieces).
+			// Driver did not open/play it; probe the middle of volume 0 (not in FirstPieces, so uncached)
+			// and confirm AltMount lets go of the refused copy within 2 s.
+			probeOff := missingRel.Media[0].Size / 12
+			probeStart := time.Now()
+			sr, serr := am.StreamRange(ctx, prep.VideoPath, probeOff, probeOff+4095)
+			probeElapsed := time.Since(probeStart)
+			t.Logf("missing_piece: AltMount answered 200 before 430; refused-path probe ended in %v (status=%d bytes=%d err=%v)",
+				probeElapsed.Round(time.Millisecond), sr.StatusCode, len(sr.Data), serr)
+			if serr == nil && (sr.StatusCode == 200 || sr.StatusCode == 206) && len(sr.Data) > 0 {
+				t.Fatalf("refused copy served %d bytes on uncached offset %d", len(sr.Data), probeOff)
 			}
-			if ev.Type == api.EventSend {
-				break
+			if probeElapsed > 2*time.Second {
+				t.Fatalf("AltMount held refused path for %v (>2s)", probeElapsed)
 			}
-		}
-
-		beforeQ, _ := am.ListQueue(ctx)
-		beforeCount := len(beforeQ)
-
-		subCh := make(chan SubmitResult, 1)
-		subErrCh := make(chan error, 1)
-		go func() {
-			sub, serr := am.SubmitNZB(ctx, refusalRel.NZB, uniqueUploadName(refusalRel, copyID), 30, 0, 0)
-			if serr != nil {
-				subErrCh <- serr
-				return
-			}
-			subCh <- sub
-		}()
-
-		// Wait until AltMount queues the upload (or starts reading from provider) before refusing.
-		waitCtx, waitCancel := context.WithTimeout(ctx, 10*time.Second)
-		tick := time.NewTicker(20 * time.Millisecond)
-		for {
-			q, qerr := am.ListQueue(waitCtx)
-			if qerr == nil && len(q) > beforeCount {
-				break
-			}
-			select {
-			case <-waitCtx.Done():
-				tick.Stop()
-				waitCancel()
-				t.Fatalf("AltMount never queued upload before refusal timeout")
-			case <-tick.C:
-			}
-		}
-		tick.Stop()
-		waitCancel()
-
-		refuseAt := time.Now()
-		if err := dist.Refuse(ctx, copyID); err != nil {
-			t.Fatalf("refuse copy: %v", err)
-		}
-
-		select {
-		case serr := <-subErrCh:
-			t.Fatalf("AltMount submit error after refusal: %v", serr)
-		case sub := <-subCh:
-			elapsed := time.Since(refuseAt)
-			am.CleanupQueue(ctx, sub.QueueID)
-			t.Logf("missing_piece: live refusal -> AltMount let go in %v (HTTP %d)",
-				elapsed.Round(time.Millisecond), sub.StatusCode)
-			if sub.StatusCode == 200 && sub.VideoPath != "" {
-				t.Fatalf("refused copy must not become playable")
-			}
-			if elapsed > 2*time.Second {
-				t.Fatalf("AltMount took %v (>2s) to let go after refusal", elapsed)
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatalf("AltMount did not release refused copy within 10s")
 		}
 	})
 
@@ -429,6 +395,7 @@ func TestExam(t *testing.T) {
 			Kind: films.KindPlainMKV, Name: "Late.Tide.2026.1080p",
 			Seed: 1030, MediaSize: 2_000_000, PieceSize: 128_000,
 		})
+		allReleases = append(allReleases, lateRel)
 		lateDir := t.TempDir()
 		if err := lateRel.WriteFilms(lateDir); err != nil {
 			t.Fatalf("write late release: %v", err)
@@ -444,10 +411,9 @@ func TestExam(t *testing.T) {
 		if err != nil {
 			t.Fatalf("start late fakeprovider: %v", err)
 		}
+		providerPorts = append(providerPorts, lateProv.Port)
 		defer func() {
-			if st, serr := lateProv.Stats(ctx); serr == nil && st.PeakConnections > examPlan {
-				t.Errorf("late fakeprovider peak connections %d > plan %d", st.PeakConnections, examPlan)
-			}
+			checkProviderPlan(t, ctx, "late_pieces", lateProv)
 			lateProv.Stop()
 			_ = dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet))
 		}()
@@ -488,6 +454,7 @@ func TestExam(t *testing.T) {
 			Kind: films.KindPlainMKV, Name: "Split.Cable.2026.1080p",
 			Seed: 1031, MediaSize: 3_000_000, PieceSize: 128_000,
 		})
+		allReleases = append(allReleases, dropRel)
 		dropDir := t.TempDir()
 		if err := dropRel.WriteFilms(dropDir); err != nil {
 			t.Fatalf("write drop release: %v", err)
@@ -499,16 +466,20 @@ func TestExam(t *testing.T) {
 		if err != nil {
 			t.Fatalf("start drop fakeprovider: %v", err)
 		}
+		providerPorts = append(providerPorts, dropProv.Port)
 		defer func() {
-			if st, serr := dropProv.Stats(ctx); serr == nil && st.PeakConnections > examPlan {
-				t.Errorf("drop fakeprovider peak connections %d > plan %d", st.PeakConnections, examPlan)
-			}
+			checkProviderPlan(t, ctx, "dropped_mid_film", dropProv)
 			dropProv.Stop()
 			_ = dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet))
 		}()
 
 		if err := dist.Configure(ctx, makeConfig(dropProv.Host, dropProv.Port, defaultSet)); err != nil {
 			t.Fatalf("reconfigure distributor for mid-film drop: %v", err)
+		}
+
+		beforeHealth, err := dist.Health(ctx)
+		if err != nil {
+			t.Fatalf("read distributor health before drop: %v", err)
 		}
 
 		prep, err := dr.Prepare(ctx, dropRel, PrepareOptions{})
@@ -534,15 +505,25 @@ func TestExam(t *testing.T) {
 		}
 		dr.VerifyRanges(ctx, t, media, prep.VideoPath, 5001)
 
+		afterHealth, err := dist.Health(ctx)
+		if err != nil {
+			t.Fatalf("read distributor health after drop: %v", err)
+		}
+		if afterHealth.Pool.Drops <= beforeHealth.Pool.Drops {
+			t.Fatalf("distributor Pool.Drops did not increase (before=%d, after=%d); drop fault did not fire",
+				beforeHealth.Pool.Drops, afterHealth.Pool.Drops)
+		}
 		st, err := dropProv.Stats(ctx)
 		if err != nil {
 			t.Fatalf("read drop fakeprovider stats: %v", err)
 		}
-		if len(st.BodyCounts) > 0 && st.BodyCounts[dropPiece] < 2 {
-			t.Fatalf("expected retry on dropped piece %s, saw %d BODY requests", dropPiece, st.BodyCounts[dropPiece])
+		if st.BodyCounts[dropPiece] < 2 {
+			t.Fatalf("expected >=2 BODY requests on dropped piece, got %d (body_counts len=%d)",
+				st.BodyCounts[dropPiece], len(st.BodyCounts))
 		}
-		t.Logf("dropped_mid_film: upload->ready=%v, stream=%.2f MB/s, piece_bodies=%d",
-			prep.UploadToReady.Round(time.Millisecond), mbps, st.BodyCounts[dropPiece])
+		t.Logf("dropped_mid_film: upload->ready=%v, stream=%.2f MB/s, drops=%d, piece_bodies=%d",
+			prep.UploadToReady.Round(time.Millisecond), mbps,
+			afterHealth.Pool.Drops-beforeHealth.Pool.Drops, st.BodyCounts[dropPiece])
 	})
 
 	// 6. Two films at once.
@@ -621,16 +602,7 @@ func TestExam(t *testing.T) {
 	})
 
 	// 8. Final invariant: plan never passed at the provider.
-	provStats, err := mainProv.Stats(ctx)
-	if err != nil {
-		t.Fatalf("read main fakeprovider stats: %v", err)
-	}
-	if provStats.PeakConnections == 0 {
-		t.Fatalf("main fakeprovider saw 0 connections; exam did not reach provider")
-	}
-	if provStats.PeakConnections > examPlan {
-		t.Fatalf("provider peak connections %d exceeded plan %d", provStats.PeakConnections, examPlan)
-	}
+	provStats := checkProviderPlan(t, ctx, "main", mainProv)
 	health, err := dist.Health(ctx)
 	if err != nil {
 		t.Fatalf("read distributor health: %v", err)
@@ -642,7 +614,35 @@ func TestExam(t *testing.T) {
 		provStats.PeakConnections, health.Pool.Peak, examPlan, provStats.TotalStats, provStats.TotalBodies)
 
 	// 9. Final invariant: AltMount is never seen to drop its server in its log.
-	if err := am.AssertNeverDroppedServer(ctx); err != nil {
+	if err := am.AssertNeverDroppedServer(ctx, dropMsgs); err != nil {
 		t.Fatalf("%v", err)
+	}
+
+	// 10. Final invariant: Distributor logs never leak logins, passwords, provider hosts, or piece IDs.
+	distOut := dist.Output()
+	forbidden := []string{
+		providerUser, providerPass,
+		altmountUser, altmountPass,
+		kaijuUser, kaijuPass,
+	}
+	for _, port := range providerPorts {
+		forbidden = append(forbidden, fmt.Sprintf("127.0.0.1:%d", port))
+	}
+	for _, tok := range forbidden {
+		if strings.Contains(distOut, tok) {
+			t.Fatalf("distributor output leaked sensitive value %q", tok)
+		}
+	}
+	for _, rel := range allReleases {
+		for _, mid := range rel.Pieces {
+			if strings.Contains(distOut, mid) {
+				t.Fatalf("distributor output leaked piece Message-ID")
+			}
+		}
+		for _, mid := range rel.Extras {
+			if strings.Contains(distOut, mid) {
+				t.Fatalf("distributor output leaked extra Message-ID")
+			}
+		}
 	}
 }
