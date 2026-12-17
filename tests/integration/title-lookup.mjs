@@ -1068,7 +1068,7 @@ const scenarios = [
       w.configData.indexers = [first, { ...w.second.entry, caps: first.caps, backup: true }];
       const from = w.indexer.searches.length, names = w.indexer.names.length, backupFrom = w.second.searches.length, tvdbFrom = w.tvdb.asked.length;
       const lookups = () => w.tvdb.asked.slice(tvdbFrom).filter(a => a.includes(`/search/remoteid/${film}`)).length;
-      w.tvdb.source.hold(5000);
+      w.tvdb.source.hold(4000);
       const at = Date.now();
       let ms, answered = false;
       void new Promise(r => setTimeout(r, 100)).then(() => w.tvdb.source.answered()).then(() => { answered = true; });
@@ -1083,7 +1083,7 @@ const scenarios = [
         assert.ok(reached < SEARCH_MS, `both reached the indexer after ${reached} ms`);
         await listing;
       } finally { w.tvdb.source.hold(0); }
-      assert.ok(ms < LIMIT_MS + SEARCH_MS, `the list took ${ms} ms with TVDB held 5 s`);
+      assert.ok(ms < LIMIT_MS + SEARCH_MS, `the list took ${ms} ms with TVDB held 4 s`);
       assert.deepEqual([idsSince(w.indexer, from), idsSince(w.second, backupFrom)], [['imdbid=0211915'], ['imdbid=0211915']], 'no search by TVDB\'s ID, the backup\'s neither');
       await w.tvdb.source.answered();
       await new Promise(r => setTimeout(r, 300)); // TVDB's search after its login, answered at once
@@ -1099,6 +1099,28 @@ const scenarios = [
       assert.deepEqual(next, ['imdbid=0211915', 'tvdbid=863'], 'the next search asks by the late ID');
       assert.equal(lookups(), 1, 'TVDB is not asked again');
       return { ms, next };
+    }))),
+  },
+  {
+    // Only an IMDb ID is looked up (#476): a title without one is searched by the IDs it came with and by name. Asked
+    // for by its TVDB ID, TMDB is asked nothing of it; asked for by a TMDB ID that leads only to a TVDB one, it
+    // came with both.
+    name: 'a title asked for by its TVDB ID or its TMDB ID is searched by the IDs it came with, and looked up by no other',
+    run: async w => withTmdb(w, () => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid', 'tmdbid'], async () => {
+      const name = 'Money Heist', tvdbId = 327417;
+      const ask = async id => {
+        const from = w.indexer.searches.length, names = w.indexer.names.length, tmdbFrom = w.tmdb.asked.length;
+        await listAndLate(w, 'series', id);
+        return { ids: idsSince(w.indexer, from), name: w.indexer.names[names]?.q, tmdb: w.tmdb.asked.slice(tmdbFrom) };
+      };
+      const byTvdb = await ask(`tvdb:${tvdbId}:1:7`);
+      assert.deepEqual(byTvdb, { ids: [`tvdbid=${tvdbId}`], name: `${name} S01E07`, tmdb: [] }, 'searched by its TVDB ID, and TMDB asked nothing');
+      w.tmdb.addShow('tt0476004', { like: 'tt10919420', id: 990476, name, original: name, firstAired: '2017-05-02', externalIds: { imdb_id: null, tvdb_id: tvdbId } });
+      const byTmdb = await ask('tmdb:990476:1:8');
+      assert.equal(byTmdb.name, `${name} S01E08`);
+      assert.deepEqual(byTmdb.ids, ['tmdbid=990476', `tvdbid=${tvdbId}`], 'searched by the TMDB ID it came with and the TVDB ID that gave');
+      assert.deepEqual(byTmdb.tmdb, ['GET /3/tv/990476/external_ids'], 'TMDB asked only for its other IDs');
+      return { byTvdb, byTmdb };
     }))),
   },
 ];

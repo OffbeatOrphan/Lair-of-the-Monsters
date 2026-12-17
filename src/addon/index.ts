@@ -124,8 +124,9 @@ async function resolveTitleAndBuildSearchCtx(args: {
   animeId: ReturnType<typeof parseAnimeId>;
   animeResolved: ReturnType<typeof resolveAnimeId>;
   tvdbIdFromRequest?: number;
+  tmdbIdFromRequest?: number;
 }): Promise<{ titleInfo: ResolvedTitleInfo; searchCtx: SearchContext }> {
-  const { type, imdbId, season, episode, animeId, animeResolved, tvdbIdFromRequest } = args;
+  const { type, imdbId, season, episode, animeId, animeResolved, tvdbIdFromRequest, tmdbIdFromRequest } = args;
 
   let titleInfo: ResolvedTitleInfo;
   if (animeResolved && !animeResolved.imdbId && animeResolved.title) {
@@ -203,7 +204,7 @@ async function resolveTitleAndBuildSearchCtx(args: {
     titleYear: titleInfo.titleYear,
     episodeAired: titleInfo.episodeAired,
     animeResolvedIds: animeResolved ?? undefined,
-    tvdbIdFromRequest,
+    tvdbIdFromRequest, tmdbIdFromRequest,
     titleIds: titleInfo.ids,
     ...(numbers && (numbers.absolute !== undefined || numbers.own) ? { animeNumbers: numbers } : {}),
     ...(show && way ? { remembered: { show, way } } : {}),
@@ -259,6 +260,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     let episode: number | undefined;
     let animeResolved: ReturnType<typeof resolveAnimeId> = null;
     let tvdbIdFromRequest: number | undefined;
+    let tmdbIdFromRequest: number | undefined;
 
     if (animeId) {
       // Anime ID (kitsu:, mal:, anilist:, anidb:)
@@ -296,10 +298,10 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       imdbId = `tvdb:${numericTvdb}`;
     } else if (id.startsWith('tmdb:')) {
       // Direct TMDB id: tmdb:NNN[:S:E] (emitted by catalog addons that key on
-      // tmdb ids). Indexers can't search TV by tmdb id, and movies resolve
-      // better through the imdb pipeline, so look up the record's external ids
-      // once and delegate: imdb when present (movies + most series), else tvdb
-      // for series.
+      // tmdb ids). Titles resolve better through the imdb pipeline, so look up
+      // the record's external ids once and delegate: imdb when present (movies
+      // + most series), else tvdb for series. The tmdb id itself is kept for the
+      // indexers that search by it.
       const parts = id.split(':');
       const numericTmdb = parseInt(parts[1] ?? '', 10);
       if (!Number.isFinite(numericTmdb) || numericTmdb <= 0) {
@@ -310,6 +312,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         console.warn(`⚠️  tmdb: prefix received but TMDB API key not configured, returning empty`);
         return { streams: [] };
       }
+      tmdbIdFromRequest = numericTmdb;
       // Use !== undefined so '0' (specials season) survives the truthy check.
       season  = parts[2] !== undefined && parts[2] !== '' ? parseInt(parts[2], 10) : undefined;
       episode = parts[3] !== undefined && parts[3] !== '' ? parseInt(parts[3], 10) : undefined;
@@ -418,7 +421,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
 
     // === STEP 1: TITLE RESOLUTION + STEP 2 SEARCH CONTEXT ===
     const { titleInfo, searchCtx } = await resolveTitleAndBuildSearchCtx({
-      type, imdbId, season, episode, animeId, animeResolved, tvdbIdFromRequest,
+      type, imdbId, season, episode, animeId, animeResolved, tvdbIdFromRequest, tmdbIdFromRequest,
     });
 
     const facts = titleFactsOf(titleInfo, searchCtx);

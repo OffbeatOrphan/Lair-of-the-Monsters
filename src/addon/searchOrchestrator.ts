@@ -71,6 +71,8 @@ export interface SearchContext {
   // Numeric TVDB id parsed from the Stremio request when it arrived via the
   // `tvdb:` prefix: indexer searches use it as tvdbid=, with no IMDB id needed.
   tvdbIdFromRequest?: number;
+  /** The same for a `tmdb:` request: a film's TMDB ID for a film, the show's TV one for an episode. */
+  tmdbIdFromRequest?: number;
   /** The TMDB and TVDB IDs the Title lookup got. One it did not get is not looked up here: no search by it. */
   titleIds?: { tmdb?: ExternalId; tvdb?: ExternalId };
   /** An anime episode's numbers: counted straight through, and its own cour's (Anime-Lists). Kaiju Search asks
@@ -294,14 +296,14 @@ export function prefetchIndexerCaps(): Promise<void> {
 type IdOf = (place: 'tmdb' | 'tvdb') => Promise<ExternalId | undefined>;
 
 /**
- * The IDs one search of a title asks by, its backup indexers' searches too: those the title came with (a TVDB ID in
+ * The IDs one search of a title asks by, its backup indexers' searches too: those the title came with (a TVDB or TMDB ID in
  * the request; the anime database's, a film's TMDB ID for a film and the show's TV one for an episode, never a film's),
  * else the Title lookup's. The one lookup left is TVDB's ID of a film, which the Title lookup does not ask for: asked
  * once, when the first indexer needs it.
  */
 function idsOfTitle(ctx: SearchContext): IdOf {
   const film = ctx.type === 'movie', anime = ctx.animeResolvedIds;
-  const tmdb = film ? anime?.tmdbId : anime?.tmdbTvId;
+  const tmdb = (film ? anime?.tmdbId : anime?.tmdbTvId) || (ctx.tmdbIdFromRequest ? String(ctx.tmdbIdFromRequest) : undefined);
   const tvdb = anime?.tvdbId || (ctx.tvdbIdFromRequest ? String(ctx.tvdbIdFromRequest) : undefined);
   const ids = {
     tmdb: tmdb ? { idParam: 'tmdbid', idValue: tmdb } : ctx.titleIds?.tmdb,
