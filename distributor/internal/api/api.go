@@ -85,6 +85,17 @@ type Playing struct {
 	Playing bool `json:"playing"`
 }
 
+// Answered is the answer of GET /v1/copies/{id}: how the backend's asks for the copy's pieces went while it did not play.
+type Answered struct {
+	// Unanswered: it was told to try again later for a piece, or a body that was promised did not come. A copy it failed
+	// says nothing of the copy then, and one it has ready may hold wrong sizes.
+	Unanswered bool `json:"unanswered"`
+	// Late: an answer came after its attempt had ended. It asks again itself, but may give up.
+	Late bool `json:"late"`
+	// Missing: the provider said 430 for one of the copy's own pieces.
+	Missing bool `json:"missing"`
+}
+
 // Notice is one line of GET /v1/notices, which stays open: what check-ahead found in a playing copy.
 type Notice struct {
 	Type    string `json:"type"` // "hole": pieces ahead are missing; "big_hole": settings.BigHolePieces or more in a row

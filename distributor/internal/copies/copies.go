@@ -23,6 +23,11 @@ type State struct {
 	Refused bool
 	// Playing: its requests go first.
 	Playing bool
+	// Unanswered: while it did not play, the backend was left without an answer for one of its pieces: it was told to try
+	// again later, or a body that was promised did not come. What the backend made of the copy then proves nothing of it.
+	Unanswered bool
+	// Late: an answer for one of its pieces came after the backend's attempt had ended, which asks again itself.
+	Late bool
 }
 
 type entry struct {
@@ -146,6 +151,30 @@ func (r *Registry) MarkMissing(msgid string) {
 	if r.owner[msgid] != "" {
 		r.missing[msgid] = true
 	}
+}
+
+// Unanswered and Late note it of the copy the piece belongs to, unless that plays.
+func (r *Registry) Unanswered(msgid string) { r.note(msgid, func(s *State) { s.Unanswered = true }) }
+func (r *Registry) Late(msgid string)       { r.note(msgid, func(s *State) { s.Late = true }) }
+
+func (r *Registry) note(msgid string, change func(*State)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if e := r.copies[r.owner[msgid]]; e != nil && !e.state.Playing {
+		change(&e.state)
+	}
+}
+
+// LacksPiece: the provider said 430 for one of the copy's own pieces.
+func (r *Registry) LacksPiece(id string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for m := range r.missing {
+		if r.owner[m] == id && !r.extra[m] {
+			return true
+		}
+	}
+	return false
 }
 
 // Hold keeps a piece's real bytes (as nntp.Answer.Body) ready for the backend, while its copy is registered; false when

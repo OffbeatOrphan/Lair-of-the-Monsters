@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"net"
@@ -154,14 +155,14 @@ func (d *doorState) ask(ctx context.Context, sl *slot) {
 	switch {
 	case p.State.Refused || p.Missing:
 		sl.rep.status = replyMissing430
-	case sl.verb == nntp.STAT && p.CopyID != "" && p.State.Verified && !p.Extra:
+	case sl.verb == nntp.STAT && vouched(p):
 		sl.rep.status = statusLine(nntp.STAT, sl.msgid)
 	case sl.verb == nntp.BODY && p.Held != nil:
 		sl.rep = reply{status: statusLine(nntp.BODY, sl.msgid), body: p.Held}
 	case p.State.Playing:
-		sl.ask = d.join(sl.verb, sl.msgid, nntp.Playback)
+		sl.ask = d.join(sl.verb, sl.msgid, nntp.Playback, sl.readAt)
 	default:
-		sl.ask = d.join(sl.verb, sl.msgid, nntp.Prepare)
+		sl.ask = d.join(sl.verb, sl.msgid, nntp.Prepare, sl.readAt)
 	}
 }
 
@@ -169,10 +170,24 @@ func (d *doorState) ask(ctx context.Context, sl *slot) {
 func (d *doorState) writeLoop(ctx context.Context, hangUp func(), conn net.Conn, slots <-chan slot) {
 	for sl := range slots {
 		rep, how := d.reply(ctx, sl)
+		d.note(sl, rep, how)
 		if how == written && sl.ask != nil && rep.body == nil {
 			d.taking(sl.ask)
 		}
-		if how != gone && write(conn, rep) != nil {
+		wrote := how == gone || write(conn, rep) == nil
+		if wrote && how == begun {
+			var body []byte
+			if body, how = d.rest(ctx, sl); body != nil {
+				_, err := conn.Write(body)
+				wrote = err == nil
+			} else if how != gone {
+				if how != refused {
+					d.unanswered(sl)
+				}
+				hangUp() // nothing else takes the status line back
+			}
+		}
+		if !wrote {
 			how = gone
 			hangUp()
 		}
@@ -180,6 +195,44 @@ func (d *doorState) writeLoop(ctx context.Context, hangUp func(), conn net.Conn,
 			d.leave(sl.ask, how)
 		}
 	}
+}
+
+// note tells the copy of an answer that says nothing, or that comes after AltMount's attempt ended: before it goes out, so
+// that it is known by the time AltMount gives the copy up for it.
+func (d *doorState) note(sl slot, rep reply, how outcome) {
+	if !d.door.Guards || d.door.Copies == nil || sl.msgid == "" || how == refused {
+		return
+	}
+	late := time.Since(sl.readAt) >= altmountAttemptWindow
+	if late {
+		d.door.Copies.Late(sl.msgid)
+	}
+	// AltMount no longer hears the late answer of a line it asked again since.
+	if how != gone && bytes.Equal(rep.status, replyTempFail436) && !(late && d.askedAgain(sl)) {
+		d.unanswered(sl)
+	}
+}
+
+// unanswered tells the copy that AltMount was left without an answer for this piece. A STAT it asks again itself.
+func (d *doorState) unanswered(sl slot) {
+	if d.door.Copies == nil {
+		return
+	}
+	if sl.verb == nntp.STAT {
+		d.door.Copies.Late(sl.msgid)
+	} else {
+		d.door.Copies.Unanswered(sl.msgid)
+	}
+}
+
+// askedAgain: a later line asks for the same piece.
+func (d *doorState) askedAgain(sl slot) bool {
+	if sl.ask == nil {
+		return false
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return sl.ask.newest.After(sl.readAt)
 }
 
 // write sends the first line in a write of its own (Go sets TCP_NODELAY), then the rest.
@@ -212,7 +265,7 @@ func (d *doorState) reply(ctx context.Context, sl slot) (reply, outcome) {
 }
 
 // wait is a guarded slot's answer as soon as there is one: the provider's, 430 once its copy is refused, or 436 at the
-// silent limit.
+// silent limit. For the BODY of a piece that is vouched for it is the status line alone, just before the quiet zone.
 func (d *doorState) wait(ctx context.Context, sl slot) (reply, outcome) {
 	for {
 		refusals := d.refusals() // before the look at the copy, so no refusal slips in between
@@ -235,8 +288,16 @@ func (d *doorState) wait(ctx context.Context, sl slot) (reply, outcome) {
 			return mapAnswer(sl.verb, sl.msgid, pending.Answer()), written
 		}
 		limit := d.silentLimit(sl.readAt, heard)
+		early := sl.verb == nntp.BODY && vouched(d.piece(sl.msgid))
+		if early {
+			opens, _ := quietZone(d.srv.settings(), sl.readAt)
+			limit = opens.Add(-beforeQuietZone)
+		}
 		left := time.Until(limit)
 		if left <= 0 {
+			if early && !d.askedAgain(sl) {
+				return reply{status: statusLine(nntp.BODY, sl.msgid)}, begun
+			}
 			return reply{status: replyTempFail436}, toldWait
 		}
 		if left > resendLook {
@@ -250,6 +311,37 @@ func (d *doorState) wait(ctx context.Context, sl slot) (reply, outcome) {
 		case <-ctx.Done():
 		}
 		timer.Stop()
+	}
+}
+
+// rest waits for the body of a slot whose status line went out, at most bodyAfterStatus. None: it will not come, and how
+// says why.
+func (d *doorState) rest(ctx context.Context, sl slot) (body []byte, how outcome) {
+	timer := time.NewTimer(bodyAfterStatus)
+	defer timer.Stop()
+	for {
+		refusals := d.refusals()
+		if ctx.Err() != nil {
+			return nil, gone
+		}
+		if d.piece(sl.msgid).State.Refused {
+			return nil, refused
+		}
+		d.mu.Lock()
+		pending := sl.ask.pending
+		done := isClosed(pending.Done())
+		d.mu.Unlock()
+		if done {
+			d.markMissing(sl.msgid, pending.Answer())
+			return mapAnswer(sl.verb, sl.msgid, pending.Answer()).body, written
+		}
+		select {
+		case <-pending.Done():
+		case <-refusals:
+		case <-timer.C:
+			return nil, toldWait
+		case <-ctx.Done():
+		}
 	}
 }
 

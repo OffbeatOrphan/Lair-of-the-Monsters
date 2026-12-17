@@ -577,3 +577,130 @@ func TestStreamingBodyWithShortSilentLimitIsNotCutOffByQuietZone(t *testing.T) {
 		}
 	})
 }
+
+// --- The body of a piece that is vouched for ---
+
+// verified registers a copy past its check.
+func (r *rig) verified(c copies.Copy) {
+	r.reg.Register(c)
+	r.reg.Set(c.ID, func(s *copies.State) { s.Verified = true })
+}
+
+func (r *rig) wantState(id string, unanswered, late bool) {
+	r.t.Helper()
+	if _, st, _ := r.reg.Get(id); st.Unanswered != unanswered || st.Late != late {
+		r.t.Fatalf("%s: unanswered %v late %v, want %v %v", id, st.Unanswered, st.Late, unanswered, late)
+	}
+}
+
+func TestALateBodyOfAVerifiedCopyIsPromisedBeforeTheQuietZone(t *testing.T) {
+	inRig(t, func(r *rig) {
+		r.verified(copies.Copy{ID: "c", Pieces: []string{"p1@x"}, Extras: []string{"e1@x"}})
+		c, start := r.client(), time.Now()
+		c.send(t, "BODY <p1@x>")
+		call := r.up.waitCall(t)
+		call.pending.MarkSent(1)
+		time.AfterFunc(6*time.Second, func() { call.pending.Resolve(body("p1@x")) })
+		c.want(t, "222")
+		if dt := time.Since(start); dt < 1800*time.Millisecond || dt >= 1880*time.Millisecond {
+			t.Fatalf("status line after %v, want just before 1.88 s", dt)
+		}
+		if !bytes.Equal(c.readMultiline(t), testBody("p1@x")) || time.Since(start) != 6*time.Second {
+			t.Fatalf("wrong body, or after %v", time.Since(start))
+		}
+		r.wantState("c", false, false)
+
+		// Nobody vouches for a piece past a file's end.
+		c.send(t, "BODY <e1@x>")
+		c.want(t, "436")
+		r.wantState("c", true, false)
+	})
+}
+
+func TestAPromisedBodyThatDoesNotComeEndsTheConnection(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ends       func(r *rig, call *fakeCall)
+		after      time.Duration
+		unanswered bool
+	}{
+		"never":            {func(*rig, *fakeCall) {}, 9370 * time.Millisecond, true},
+		"the provider 430": {func(_ *rig, c *fakeCall) { c.pending.Resolve(nntp.Answer{Code: 430}) }, 3 * time.Second, true},
+		"no provider":      {func(_ *rig, c *fakeCall) { c.pending.Resolve(nntp.Answer{Reason: "disconnect"}) }, 3 * time.Second, true},
+		"the copy refused": {func(r *rig, _ *fakeCall) { r.reg.Set("c", func(s *copies.State) { s.Refused = true }) }, 3 * time.Second, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inRig(t, func(r *rig) {
+				r.verified(copies.Copy{ID: "c", Pieces: []string{"p1@x"}})
+				c, start := r.client(), time.Now()
+				c.send(t, "BODY <p1@x>")
+				call := r.up.waitCall(t)
+				call.pending.MarkSent(1)
+				time.AfterFunc(3*time.Second, func() { tc.ends(r, call) })
+				c.want(t, "222")
+				if line, err := c.r.ReadString('\n'); err == nil {
+					t.Fatalf("got %q, want the connection closed", line)
+				}
+				if dt := time.Since(start); dt != tc.after {
+					t.Fatalf("closed after %v, want %v", dt, tc.after)
+				}
+				synctest.Wait()
+				r.wantState("c", tc.unanswered, false)
+				if name == "the provider 430" != r.reg.LacksPiece("c") {
+					t.Fatalf("lacks a piece: %v", r.reg.LacksPiece("c"))
+				}
+				// AltMount's next ask gets the truth, and one still under way is joined.
+				again := r.client()
+				again.send(t, "BODY <p1@x>")
+				switch name {
+				case "never":
+					call.pending.Resolve(body("p1@x"))
+					again.wantBody(t, testBody("p1@x"))
+					r.asked("p1@x", 1)
+				case "no provider":
+					r.up.waitCall(t).pending.Resolve(body("p1@x"))
+					again.wantBody(t, testBody("p1@x"))
+				default:
+					again.want(t, "430")
+				}
+			})
+		})
+	}
+}
+
+func TestALineAskedAgainHoldsNothingBack(t *testing.T) {
+	inRig(t, func(r *rig) {
+		r.verified(copies.Copy{ID: "c", Pieces: []string{"p1@x", "p2@x"}})
+		first, start := r.client(), time.Now()
+		first.send(t, "BODY <p1@x>")
+		one := r.up.waitCall(t)
+		first.send(t, "BODY <p2@x>")
+		two := r.up.waitCall(t)
+		one.pending.MarkSent(1)
+		two.pending.MarkSent(2)
+		first.want(t, "222")
+		// AltMount's attempt for the second ends at 2 s, behind the first: it asks again on another connection.
+		time.Sleep(2*time.Second - time.Since(start))
+		next := r.client()
+		next.send(t, "BODY <p2@x>")
+		time.Sleep(time.Second)
+		one.pending.Resolve(body("p1@x"))
+		first.readMultiline(t)
+		first.want(t, "436") // nobody hears it
+		next.want(t, "222")
+		two.pending.Resolve(body("p2@x"))
+		next.readMultiline(t)
+		r.wantState("c", false, true)
+	})
+}
+
+func TestACopyThatPlaysIsNotNoted(t *testing.T) {
+	inRig(t, func(r *rig) {
+		r.verified(copies.Copy{ID: "c", Pieces: []string{"p1@x"}})
+		r.reg.Set("c", func(s *copies.State) { s.Playing = true })
+		c := r.client()
+		c.send(t, "BODY <p1@x>")
+		r.up.waitCall(t).pending.Resolve(nntp.Answer{Reason: "disconnect"})
+		c.want(t, "436")
+		r.wantState("c", false, false)
+	})
+}

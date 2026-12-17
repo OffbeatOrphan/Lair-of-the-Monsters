@@ -1266,3 +1266,36 @@ func TestRefuseAndDeleteEndACopysCheck(t *testing.T) {
 		}
 	}
 }
+
+func TestACopysAnswers(t *testing.T) {
+	th := newHarness(t)
+	th.putConfig(t, validConfigJSON()).Body.Close()
+	get := func(id string) (int, api.Answered) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		th.h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/copies/"+id, nil))
+		var said api.Answered
+		_ = json.Unmarshal(rec.Body.Bytes(), &said)
+		return rec.Code, said
+	}
+	if code, _ := get("a"); code != http.StatusNotFound {
+		t.Fatalf("an unknown copy = %d, want 404", code)
+	}
+	reg := th.regs["altmount"]
+	reg.Register(copies.Copy{ID: "a", Pieces: []string{"a-1", "a-2"}, Extras: []string{"a-x"}})
+	reg.MarkMissing("a-x") // past a file's end: nothing the copy lacks
+	for _, step := range []struct {
+		do   func()
+		want api.Answered
+	}{
+		{func() {}, api.Answered{}},
+		{func() { reg.Late("a-1") }, api.Answered{Late: true}},
+		{func() { reg.Unanswered("a-1") }, api.Answered{Late: true, Unanswered: true}},
+		{func() { reg.MarkMissing("a-2") }, api.Answered{Late: true, Unanswered: true, Missing: true}},
+	} {
+		step.do()
+		if code, said := get("a"); code != http.StatusOK || said != step.want {
+			t.Fatalf("got %d %+v, want %+v", code, said, step.want)
+		}
+	}
+}

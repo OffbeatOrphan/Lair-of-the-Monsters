@@ -23,6 +23,8 @@ const (
 	// A held answer goes out this long after the quiet zone; the 436 that would fall in it, this long before.
 	afterQuietZone  = 5 * time.Millisecond
 	beforeQuietZone = 10 * time.Millisecond
+	// How long after its status line went out a body may take to come. AltMount gives up after 8 s without a byte.
+	bodyAfterStatus = 7500 * time.Millisecond
 	// How long before the silent limit a waiting ask is looked at once more (doorState.lookLocked says why).
 	resendLook     = 250 * time.Millisecond
 	keepTTL        = 30 * time.Second
@@ -230,6 +232,7 @@ type ask struct {
 	key     askKey
 	prio    nntp.Priority
 	waiters int
+	newest  time.Time // when the last line that asks for it was read
 
 	pending *nntp.Pending
 	cancel  context.CancelFunc
@@ -246,6 +249,7 @@ type outcome int
 
 const (
 	written  outcome = iota // its answer went out
+	begun                   // its status line may go out, the body is still to come
 	toldWait                // 436: AltMount asks again, and joins it
 	refused                 // its copy is refused
 	gone                    // the client is gone, or never read the whole answer
@@ -269,6 +273,11 @@ func (d *doorState) markMissing(msgid string, ans nntp.Answer) {
 	}
 }
 
+// vouched: the piece is a verified copy's own and not known missing, so AltMount may be told it is there.
+func vouched(p copies.Piece) bool {
+	return p.CopyID != "" && p.State.Verified && !p.State.Refused && !p.Extra && !p.Missing
+}
+
 func (d *doorState) refusals() <-chan struct{} {
 	if d.door.Copies == nil {
 		return nil
@@ -278,7 +287,7 @@ func (d *doorState) refusals() <-chan struct{} {
 
 // join makes the caller a waiter for a piece: on the ask under way or the answer kept, else on a new ask. One that still
 // waits its turn behind others is raised to the more urgent priority of the two.
-func (d *doorState) join(verb nntp.Verb, msgid string, prio nntp.Priority) *ask {
+func (d *doorState) join(verb nntp.Verb, msgid string, prio nntp.Priority, readAt time.Time) *ask {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	key := askKey{verb: verb, msgid: msgid}
@@ -295,6 +304,9 @@ func (d *doorState) join(verb nntp.Verb, msgid string, prio nntp.Priority) *ask 
 		d.submitLocked(a)
 	}
 	a.waiters++
+	if readAt.After(a.newest) {
+		a.newest = readAt
+	}
 	if a.kept != 0 {
 		a.kept = 0
 		a.expiry.Stop()

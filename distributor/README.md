@@ -109,6 +109,16 @@ Its NNTP client gives an attempt 2 s, then asks the same piece again on another 
 1. Never answer 502: AltMount would drop the server for 30 s. Never stay silent past `silent_provider_sec`: answer
    `436 temporary failure, try again later`. A body that keeps coming is not silence. A 436 that would fall in the quiet
    zone (rule 4) goes out just before it instead.
+   - The BODY of a verified copy's own piece never gets this 436. AltMount does not ask again after one when it reads a
+     part's size: it goes on with the size in the NZB, which is wrong, and the copy fails or plays wrong. So when the body is
+     not here just before the quiet zone, its status line goes out alone (rule 6 says why that may be promised), and the
+     body when it comes. AltMount then waits 8 s for the next byte. When none comes in 7.5 s, or the provider has no body to
+     give, the connection is closed: AltMount asks again on another, or takes it for a failed read.
+   - A line AltMount gave up and asked again since gets 436 at once, so it holds nothing back. Nobody hears it.
+   - The copy remembers it when AltMount was left without an answer (`unanswered`: a 436, or a body that did not come after
+     its status line) or got one after its 2 s (`late`; a STAT's 436 counts as this), unless it plays. `GET /v1/copies/{id}` says
+     so, and whether the provider said 430 for one of its own pieces (`missing`). Codename: Kaiju marks no copy dead
+     that AltMount failed after either, unless `missing`, and plays none as ready that was left `unanswered`.
 2. 430 goes out only for the provider's own 430 (or one remembered), or a refused copy.
 3. The status line (`222 0 <id>\r\n`) goes out in a write of its own, before the body.
 4. Quiet zone: no answer's first byte goes out within `quiet_zone_ms` of 2 s after the request came, whatever the answer
