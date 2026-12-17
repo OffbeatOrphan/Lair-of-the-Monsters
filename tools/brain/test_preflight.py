@@ -16,6 +16,7 @@ import unittest
 from unittest import mock
 
 import brainrun
+import headstart_record
 from test_settings import HOST_IP, SECRET, make_copies, put_altmount_users, rules, tempdir
 
 COMMIT = 'a' * 40
@@ -248,6 +249,13 @@ class PreflightTest(unittest.TestCase):
         self.cfg['full_check'] = True
         put_altmount_users(self.td, [('someone-else', 'another-key')])
         self.assert_stops(self.world(), "AltMount's connection peaks will not be recorded", "set Codename: Kaiju's altmountApiKey")
+
+    def test_a_head_start_recording_that_runs_or_is_paused_stops_a_check(self):
+        root = self.cfg['runs_root'] = tempdir(self)
+        self.assertEqual(run_command(self.cfg, self.world())[0], 0)
+        with headstart_record._the_runs_root(root):  # held all through a recording, its pauses too
+            self.assert_stops(self.world(), 'A Head start recording is running or paused', 'stop it first')
+        self.assertEqual(run_command(self.cfg, self.world())[0], 0)
 
     def test_a_machine_on_battery_stops_a_check(self):
         self.assert_stops(self.world(power='battery'), 'The machine runs on battery', 'plug it in')
