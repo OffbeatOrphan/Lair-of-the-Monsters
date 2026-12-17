@@ -38,7 +38,8 @@ import { createIndexerTableRoutes } from './routes/indexerTable.js';
 import { createSettingsRoutes } from './routes/settings.js';
 import { createPlayApiRoutes, createPlayStreamRoutes } from './routes/play.js';
 import { createHealthCheckRoutes } from './routes/healthCheck.js';
-import { builtInAltmountError, ensureBuiltInAltmount, isAltmountBuiltIn, startBuiltInAltmountSetup } from './backends/altmountSetup.js';
+import { builtInAltmountError, ensureBuiltInAltmount, startBuiltInAltmountSetup } from './backends/altmountSetup.js';
+import { isAltmountBuiltIn } from './backends/altmountBuiltIn.js';
 import { distributor } from './distributor/index.js';
 import { getActiveBackend } from './backends/index.js';
 import { configData, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, NEWEST_VERSION_FILE, appProvider } from './config/index.js';
@@ -153,10 +154,13 @@ app.use('/api', createSettingsRoutes({
 
 app.use('/api/play', createPlayApiRoutes(playDeps));
 
+/** After a provider save: the Distributor gets it, then the built-in AltMount what is its own. */
 const syncProvider = async (): Promise<string> => {
-  const distErr = await distributor.configure();
-  const amErr = await ensureBuiltInAltmount();
-  return distErr || amErr;
+  const refused = await distributor.configure();
+  // AltMount's set-up needs the Distributor's config: it tries again by itself.
+  if (refused) void ensureBuiltInAltmount();
+  const failed = refused || await ensureBuiltInAltmount();
+  return failed && `the ${refused ? 'Distributor' : 'built-in AltMount'} didn't take it: ${failed}`;
 };
 
 app.use('/api/health-check', createHealthCheckRoutes({
@@ -306,7 +310,8 @@ answerRouteErrors(app);
 import fs from 'fs';
 try { fs.unlinkSync(path.join(__dirname, '..', 'config', 'segment-cache.json')); } catch {}
 
-// Graceful shutdown — persist caches and stop the Distributor before exit
+// Graceful shutdown — persist caches and stop the Distributor, for which it waits 3 s at most
+const STOP_WAIT_MS = 3_000;
 let shuttingDown = false;
 const shutdown = (signal: string) => {
   if (shuttingDown) return;
@@ -314,7 +319,8 @@ const shutdown = (signal: string) => {
   console.log(`[shutdown] ${signal} received, saving caches...`);
   stopDailyRefresh();
   saveCacheToDisk();
-  void distributor.stop().catch(() => {}).finally(() => process.exit(0));
+  setTimeout(() => process.exit(0), STOP_WAIT_MS);
+  void distributor.stop().finally(() => process.exit(0));
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));

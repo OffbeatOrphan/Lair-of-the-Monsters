@@ -25,8 +25,9 @@ RUN npm run build
 
 # Stage 3: Build the Distributor binary for the target architecture
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS distributor-builder
-ARG TARGETOS=linux
-ARG TARGETARCH=amd64
+# Docker fills these two in; a default here would win over the target's own
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src/distributor
 COPY distributor/ ./
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /app/kaiju-distributor ./cmd/kaiju-distributor

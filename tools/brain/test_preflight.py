@@ -770,6 +770,7 @@ class BuildInputsTest(unittest.TestCase):
     def test_what_counts_as_a_change_to_the_code_in_the_image(self):
         repo, before = make_repo(self)
         cases = [('src/server.ts', True), ('src/deep/new.ts', True), ('ui/src/App.tsx', True), ('ui/package.json', True),
+                 ('distributor/cmd/kaiju-distributor/main.go', True), ('distributor/go.mod', True),
                  ('package.json', True), ('package-lock.json', True), ('tsconfig.json', True), ('Dockerfile', True),
                  ('.dockerignore', True), ('.gitattributes', True), ('scripts/docker-entrypoint.sh', True),
                  ('docs/note.md', False), ('README.md', False), ('docs/src/note.md', False), ('tools/brain/brainrun.py', False),

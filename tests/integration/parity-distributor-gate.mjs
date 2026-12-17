@@ -1,5 +1,5 @@
 // Parity suite for the Distributor's gate at play time, in the play-time world (parity/play-time-world.mjs) with a fake
-// Distributor (parity/fake-distributor.mjs). Application modules are real; indexer, news server, Distributor and
+// Distributor (parity/fake-gate-distributor.mjs). Application modules are real; indexer, news server, Distributor and
 // Backend are fake.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

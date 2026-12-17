@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { assertBytes } from './bytes.mjs';
 import { LOGIN } from './fake-altmount.mjs';
-import { createFakeDistributor } from './fake-distributor.mjs';
+import { createFakeDistributor } from './fake-gate-distributor.mjs';
 import { entryTitle, isPlayEntry, offered, offerMovie, play, until, withLogs, withSettings } from './play-time-scenarios.mjs';
 
 const SLOW_IMPORT_MS = 15_000;

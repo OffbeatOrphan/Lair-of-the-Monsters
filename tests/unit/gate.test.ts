@@ -22,7 +22,7 @@ import { isSourceFailure, type PreparedVideo } from '../../src/backends/types.ts
 import type { HealthCheckResult } from '../../src/health/types.ts';
 import { parseStepLine } from '../../src/utils/stepTiming.ts';
 import { createFakeAltmount, LOGIN } from '../integration/parity/fake-altmount.mjs';
-import { createFakeDistributor } from '../integration/parity/fake-distributor.mjs';
+import { createFakeDistributor } from '../integration/parity/fake-gate-distributor.mjs';
 import { useFakeNews } from '../integration/parity/fake-nntp.mjs';
 import { captureLogs } from './capture-logs.ts';
 
