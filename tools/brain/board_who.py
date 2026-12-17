@@ -13,7 +13,7 @@ over 100 of GitHub's 5,000 points an hour each time, and the board reads 30 time
 import json
 import re
 
-import kf_state
+import brain_state as kf_state
 from board_snapshot import AGENT_STATUS
 
 ACTIVE = {'working', 'asking', 'checking', 'leading'}  # `checking`: idle, and its report not judged yet

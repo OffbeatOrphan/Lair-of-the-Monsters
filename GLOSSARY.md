@@ -151,6 +151,18 @@ _Avoid_: tile, source (when you mean the link)
 A separate service that takes one Source, prepares it, and serves its video file to the Player. AltMount is Codename: Kaiju's only Backend.
 _Avoid_: streamer, engine, provider (providers are Usenet servers)
 
+**Distributor**:
+Codename: Kaiju's own program between AltMount and the Usenet provider. It holds the one set of connections to the provider, shares them between playback, preparing and checks (playback first), and holds the gate (ADR 0019).
+_Avoid_: proxy, relay, middleman
+
+**Gate**:
+The Distributor's check of one copy, in two steps. At the first (300 pieces found, as set) the copy may be sent to AltMount; at the second (750, for each episode of a whole-season set, and the first piece of every part) it opens and the film may play.
+_Avoid_: filter, lock, threshold (the number, not the gate)
+
+**Door**:
+One of the Distributor's two ways in, each with its own login: AltMount's, and the one for Codename: Kaiju's own checks.
+_Avoid_: port, endpoint, listener
+
 **Player**:
 An app that asks Codename: Kaiju for a title's list and plays its Streams: Stremio, or another app that speaks its addon protocol. "Stremio" is written only where Stremio's own behaviour is meant.
 _Avoid_: Platter (briefly its name on 2026-12-02), client, Stremio (when any Player is meant)

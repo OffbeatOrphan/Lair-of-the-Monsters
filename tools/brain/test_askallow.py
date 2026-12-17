@@ -253,7 +253,7 @@ class KfAskAllowTest(AskCase):
             self.assertIn(tool, enforced_by('The guard'))
 
     def test_the_command_the_agent_types_runs_it(self):
-        done = subprocess.run([os.path.join(HERE, 'kf-ask-allow'), WHY], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        done = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'askallow.py'), 'ask', WHY], capture_output=True, text=True, stdin=subprocess.DEVNULL)
         self.assertEqual(done.returncode, 2)
         self.assertIn(f'{askallow.USAGE}. Nothing was sent to the owner.', done.stdout)
 

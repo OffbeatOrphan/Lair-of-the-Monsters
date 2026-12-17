@@ -37,8 +37,8 @@ import versionfile  # noqa: E402
 REPO = versionfile.REPO
 API = 'https://api.github.com'
 GIT = f'https://github.com/{REPO}.git'
-COMMAND = '~/.local/bin/kf-lookout'
-ALERT = '~/.local/bin/kf-alert'
+COMMAND = os.path.abspath(__file__)
+ALERT = 'notify-send'
 STATE = '~/.local/share/kf-run/lookout.json'
 UNITS = '~/.config/systemd/user'
 DAY = 24 * 3600
@@ -47,7 +47,7 @@ CUT_OFF = 'the look was cut off before its end'
 
 # 15 minutes: a look asks GitHub about a dozen things, and without a login it answers 60 an hour
 TIMER = '''[Unit]
-Description=Run kf-lookout every 15 minutes
+Description=Run lookout every 15 minutes
 
 [Timer]
 OnBootSec=5min
@@ -57,17 +57,16 @@ OnUnitActiveSec=15min
 WantedBy=timers.target
 '''
 SERVICE = '''[Unit]
-Description=kf-lookout: look for anything old or private in the app's public repo after a push and once a day (#755)
+Description=lookout: look for anything old or private in the app's public repo after a push and once a day (#755)
 
 [Service]
 Type=oneshot
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=%h/.local/bin/kf-lookout due
+ExecStart=/usr/bin/python3 -I {command} due
 Nice=19
 TimeoutStartSec=30min
 MemoryMax=4G
 MemorySwapMax=0
-# kf-alert speaks on after this has ended
 KillMode=process
 '''
 
@@ -243,7 +242,7 @@ def save(state):
 
 
 def unit(name):
-    return os.path.expanduser(f'{UNITS}/kf-lookout.{name}')
+    return os.path.expanduser(f'{UNITS}/lookout.{name}')
 
 
 def is_on():
@@ -252,7 +251,7 @@ def is_on():
 
 def alert(text):
     try:
-        subprocess.run([os.path.expanduser(ALERT), text], timeout=30, check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([os.path.expanduser(ALERT), 'Codename: Kaiju', text], timeout=30, check=True, stdout=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as e:
         raise CannotTell(f'The alert did not go out ({type(e).__name__})') from None
 
@@ -327,20 +326,21 @@ def remove_units():
 
 
 def switch_on():
-    if not os.path.exists(os.path.expanduser(COMMAND)):
-        raise CannotTell(f'Not switched on: {COMMAND} is not there. In the main checkout: ln -s "$PWD/tools/brain/kf-lookout" {COMMAND} ; then kf-lookout on')
+    cmd = os.path.expanduser(COMMAND)
+    if not os.path.exists(cmd):
+        raise CannotTell(f'Not switched on: {COMMAND} is not there')
     was_on = is_on()
     code = look_and_tell()
     if load()['tries']:
         print('Not switched on: the first look must be a whole one.' if not was_on else 'It was switched on already, and stays so.')
         return 2
     os.makedirs(os.path.dirname(unit('timer')), exist_ok=True)
-    for name, text in (('service', SERVICE), ('timer', TIMER)):
+    for name, text in (('service', SERVICE.format(command=cmd)), ('timer', TIMER)):
         with open(unit(name), 'w') as f:
             f.write(text)
     try:
         systemctl('daemon-reload')
-        systemctl('enable', '--now', 'kf-lookout.timer')
+        systemctl('enable', '--now', 'lookout.timer')
     except CannotTell as e:
         remove_units()
         raise CannotTell(f'Not switched on: {e}') from None
@@ -355,7 +355,7 @@ def switch_on():
 
 def switch_off():
     if is_on():
-        systemctl('disable', '--now', 'kf-lookout.timer')
+        systemctl('disable', '--now', 'lookout.timer')
         remove_units()
         systemctl('daemon-reload')
     print('The lookout is switched off.')

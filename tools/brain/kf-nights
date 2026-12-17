@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# kf-nights: quiet hours, main's tests run again and again on the test machine at night (tools/brain/kf_nights.py has the
-# usage). ~/.local/bin/kf-nights is a link to this file in the main checkout; the user timer kf-nights.timer runs it.
-exec python3 -I "$(dirname "$(readlink -f "$0")")/kf_nights.py" "$@"

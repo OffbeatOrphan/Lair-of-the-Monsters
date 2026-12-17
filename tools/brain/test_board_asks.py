@@ -12,7 +12,7 @@ import board_asks as ba
 import board_now
 import board_quest_page as bqp
 import board_samples as s
-import kf_state
+import brain_state as kf_state
 from test_board_who import Board, agent, open_node
 from test_statusboard import text_of
 

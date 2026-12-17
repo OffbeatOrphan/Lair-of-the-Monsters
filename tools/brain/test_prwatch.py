@@ -10,7 +10,7 @@ import unittest
 import unittest.mock
 
 import prwatch
-from test_kf_merge import switch_off
+from brain_state import switch_off
 
 GREEN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-11-23-prwatch',
                                     'pr-230-green.json')))  # PR #230 as gh 2.46 printed it, all three checks passed

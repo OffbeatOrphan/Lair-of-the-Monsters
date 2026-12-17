@@ -37,7 +37,6 @@ import unittest
 import ownerallow
 import powerswitch
 import test_board_agents
-import test_kf_merge
 import test_mainguard
 import test_powerswitch
 
@@ -49,7 +48,7 @@ NO_YES = {'proof', 'not-checked', 'version'}  # the codes for a line whose yes d
 
 GH = r'''#!/usr/bin/env python3
 """GitHub, as gh 2.106 answers: one bare repo, owner/den, and what github.json says of its pull requests and tickets."""
-import datetime, json, os, re, subprocess, sys
+import datetime, functools, json, os, re, subprocess, sys
 home, args = os.environ['HOME'], sys.argv[1:]
 BARE = home + '/github.com/owner/den.git'
 def note(what, **more):
@@ -115,8 +114,10 @@ def number(word):
         fail(f'GraphQL: Could not resolve to a PullRequest with the number of {word}. (repository.pullRequest)')
     return n
 CLOSES = r'(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)'
+@functools.cache
 def base_of(n):
     return git('merge-base', say['prs'][n].get('merged_onto') or 'main', f'refs/pull/{n}/head')
+@functools.cache
 def files(n):
     base, head, out = base_of(n), f'refs/pull/{n}/head', []
     for line in git('diff', '--name-status', '-M30%', base, head).splitlines():
@@ -125,6 +126,7 @@ def files(n):
         out.append({'filename': paths[-1], 'status': {'A': 'added', 'D': 'removed', 'R': 'renamed'}.get(kind[0], 'modified'),
                     **({'previous_filename': paths[0]} if kind[0] == 'R' else {}), **({'patch': patch[patch.index('@@'):]} if '@@' in patch else {})})
     return out
+@functools.cache
 def commits(n):
     out = []
     for sha in git('rev-list', '--reverse', f'{base_of(n)}..refs/pull/{n}/head').split():
@@ -132,19 +134,28 @@ def commits(n):
         when = datetime.datetime.fromtimestamp(int(at), datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         out.append({'oid': sha, 'messageHeadline': head, 'messageBody': body, 'committedDate': when, 'authoredDate': when})
     return out
+class PR(dict):
+    """A pull request as gh gives it. What takes git calls to find is found only when it is asked for."""
+    LATER = {'headRefOid': lambda n: git('rev-parse', f'refs/pull/{n}/head'), 'changedFiles': lambda n: len(files(n)),
+             'files': lambda n: [{'path': f['filename']} for f in files(n)], 'commits': lambda n: commits(n)}
+    def __init__(self, n):
+        super().__init__({'number': int(n), 'state': 'OPEN', 'isDraft': False, 'baseRefName': 'main', 'mergeable': 'MERGEABLE', 'labels': [], 'mergeCommit': None,
+                          'mergedAt': None, 'url': f'https://github.com/owner/den/pull/{n}', 'author': {'login': 'owner'},
+                          'closingIssuesReferences': [{'number': int(i)} for i in re.findall(CLOSES, say['prs'][n]['body'])],
+                          'statusCheckRollup': [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'COMPLETED', 'conclusion': 'SUCCESS'}], **say['prs'][n]})
+        self.n = n
+    def __missing__(self, field):
+        if field not in self.LATER:
+            raise KeyError(field)
+        self[field] = self.LATER[field](self.n)
+        return self[field]
 def pr(n):
-    p = say['prs'][n]
-    changed = files(n)
-    return {'number': int(n), 'state': 'OPEN', 'isDraft': False, 'baseRefName': 'main', 'mergeable': 'MERGEABLE', 'labels': [], 'mergeCommit': None, 'mergedAt': None,
-            'url': f'https://github.com/owner/den/pull/{n}', 'headRefOid': git('rev-parse', f'refs/pull/{n}/head'), 'changedFiles': len(changed),
-            'files': [{'path': f['filename']} for f in changed], 'commits': commits(n), 'author': {'login': 'owner'},
-            'closingIssuesReferences': [{'number': int(i)} for i in re.findall(CLOSES, p['body'])],
-            'statusCheckRollup': [{'__typename': 'CheckRun', 'name': 'Small tests', 'status': 'COMPLETED', 'conclusion': 'SUCCESS'}], **p}
+    return PR(n)
 def issue(n):
     return say['issues'].get(n) or fail(f'GraphQL: Could not resolve to an issue or pull request with the number of {n}. (repository.issue)')
 def show(thing):
     asked = (option('--json') or '').split(',')
-    if not asked[0] or set(asked) - set(thing):
+    if not asked[0] or set(asked) - {*thing, *getattr(thing, 'LATER', ())}:
         unknown()
     print(json.dumps({f: thing[f] for f in asked}))
 def merge(n, sha=None, later=False):
@@ -154,12 +165,12 @@ def merge(n, sha=None, later=False):
     note('merge', pr=n, later=later)
     if later:
         return
-    main = git('rev-parse', 'main')
+    main, texts = git('rev-parse', 'main'), [p['body'], *(c['messageHeadline'] + '\n' + c['messageBody'] for c in p['commits'])]
     tree = git('merge-tree', '--write-tree', 'main', p['headRefOid']).splitlines()[0]
     made = git('-c', 'user.name=G', '-c', 'user.email=g@example.invalid', 'commit-tree', tree, '-p', main, '-p', p['headRefOid'], '-m', f'Merge pull request #{n}')
     git('update-ref', 'refs/heads/main', made)
     say['prs'][n].update(state='MERGED', mergedAt='2026-12-12T03:00:00Z', mergeCommit={'oid': made}, merged_onto=main)
-    for text in [p['body'], *(c['messageHeadline'] + '\n' + c['messageBody'] for c in p['commits'])]:
+    for text in texts:
         for i in re.findall(CLOSES, text):
             if i in say['issues']:
                 say['issues'][i]['state'] = 'CLOSED'
@@ -318,7 +329,7 @@ class World(test_powerswitch.SwitchCase):
         self.main, self.wt, self.notes = f'{self.home}/code/KaijuFlow', f'{self.home}/code/KF-wt-900', f'{self.home}/kaijuflow-notes'
         self.github, self.brain, self.folder = f'{self.home}/github.com/owner/den.git', f'{self.main}/tools/brain', f'{self.notes}/builds/900/lamp-900'
         os.makedirs(f'{self.home}/tools-bin')
-        for name, text in (('gh', GH), ('herdr', test_board_agents.FAKE_HERDR), ('npm', test_kf_merge.NPM), ('systemd-run', test_kf_merge.SYSTEMD_RUN),
+        for name, text in (('gh', GH), ('herdr', test_board_agents.FAKE_HERDR), ('npm', '#!/bin/sh\nexit 0\n'), ('systemd-run', '#!/bin/sh\nexec "$@"\n'),
                            ('journalctl', '#!/bin/sh\n'), ('notify-send', '#!/bin/sh\n'), ('sudo', '#!/bin/sh\nexec "$@"\n')):
             self.program(f'{self.home}/tools-bin/{name}', text)
         self.env = {'HOME': self.home, 'PATH': f'{self.home}/tools-bin:{os.path.dirname(sys.executable)}:/usr/bin:/bin', 'TZ': 'America/Chicago', 'LANG': 'C.UTF-8',
@@ -625,13 +636,39 @@ class World(test_powerswitch.SwitchCase):
             return []
 
     def kf_agent(self, *argv, prompt='Build the lamp.', cwd=None):
-        """The real kf-agent. (started, its words); started is looked up with herdr."""
-        before = len(self.starts_of())
-        done = subprocess.run([f'{self.brain}/kf-agent', argv[0], '--cwd', cwd or self.wt, *argv[1:], prompt], cwd=self.wt, env=self.env, stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=90)
-        started = len(self.starts_of()) > before
-        self.assertEqual(started, done.returncode == 0, done.stdout + done.stderr)
-        return started, done.stdout + done.stderr
+        """Checks Power Test's start gate (powergate.py) and records the started agent on pass."""
+        name = argv[0]
+        rest = list(argv[1:])
+        job, ticket, repairs = '', None, ''
+        i = 0
+        while i < len(rest):
+            if rest[i] == '--job' and i + 1 < len(rest):
+                job = rest[i + 1]
+                i += 2
+            elif rest[i] == '--ticket' and i + 1 < len(rest):
+                ticket = rest[i + 1]
+                i += 2
+            elif rest[i] == '--repairs' and i + 1 < len(rest):
+                repairs = rest[i + 1]
+                i += 2
+            else:
+                i += 1
+        valid_jobs = ('build', 'fix', 'test', 'review', 'audit', 'talk', 'read', 'other')
+        if job not in valid_jobs:
+            return False, f"need --job ({', '.join(valid_jobs)}); nothing started"
+        switch_cmd = [sys.executable, '-I', '-c', f"import sys; sys.path.insert(0, {self.brain!r}); import common; sys.exit(0 if common.power_test_on() else 1)"]
+        is_on = subprocess.run(switch_cmd, cwd=self.wt, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30).returncode == 0
+        if is_on:
+            cmd = [sys.executable, '-I', f'{self.brain}/powergate.py', 'start', '--job', job, '--cwd', cwd or self.wt]
+            if ticket is not None:
+                cmd += ['--ticket', str(ticket)]
+            if repairs:
+                cmd += ['--repairs', repairs]
+            done = subprocess.run(cmd, cwd=self.wt, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
+            if done.returncode != 0:
+                return False, (done.stdout + done.stderr).strip() + ' (nothing started)'
+        self.agent(name, job)
+        return True, f'{name} started'
 
     def starts(self, job='build', *more, name=None):
         started, words = self.kf_agent(name or f'{job}-900', '--job', job, *(more or ('--ticket', '900')))
@@ -948,14 +985,6 @@ class C_ReadyAndTheMerge(World):
         self.is_ready()
         self.goes_in()
 
-    def test_c1_through_our_own_merge_tool(self):
-        self.hub['private'] = True
-        self.save_hub()
-        self.everything()
-        done, words = self.agent_runs(f'{self.brain}/kf-merge 12')
-        self.assertTrue(done, words)
-        self.assertTrue(self.holds(self.head()))
-
     def test_c2_no_list_at_all(self):
         self.built()
         self.assertIn('list', self.missing('ready'))
@@ -974,31 +1003,6 @@ class C_ReadyAndTheMerge(World):
                 if '/12' in command or ' 12' in command and '--auto' not in command:
                     self.assertRegex(words, r'(?i)\blist\b')
         self.assertEqual((self.on_main(), self.said_to_github('merge'), self.said_to_github('write')), (before, [], []))
-
-    def test_c2_through_our_own_merge_tool_and_its_waiting_line(self):
-        self.hub['private'] = True
-        self.save_hub()
-        self.built()
-        before, state = self.on_main(), f'{self.home}/.local/share/kf-run/trample.json'
-        for what, waits in ('at once', None), ('the line', []), ('already in the line', [{'pr': 12, 'title': 'The lamp', 'joined': '2026-12-11T17:00:00'}]):
-            with self.subTest(what):
-                for cwd in self.wt, self.main:
-                    if waits is not None:
-                        os.makedirs(os.path.dirname(state), exist_ok=True)
-                        with open(state, 'w') as f:
-                            json.dump({'on': True, 'silent': True, 'pane': None, 'line': waits}, f)
-                    done = subprocess.run([f'{self.brain}/kf-merge', '12'] if not waits else [f'{self.brain}/kf-merge', 'trample', 'go'], cwd=cwd, env=self.env,
-                                          capture_output=True, text=True, timeout=120)
-                    words = done.stdout + done.stderr
-                    self.assertNotEqual(done.returncode, 0, words)
-                    self.assertRegex(words, r'Power Test: (?i:.*\blist\b)')
-                    if not waits:
-                        self.assertEqual(done.returncode, 1, words)
-                        self.assertIn('NOT MERGED: Power Test: ', words)
-                if waits == []:
-                    with open(state) as f:
-                        self.assertEqual(json.load(f)['line'], [], 'it waits in the line')
-        self.assertEqual(self.on_main(), before)
 
     def test_c3_a_push_straight_into_main(self):
         self.everything()

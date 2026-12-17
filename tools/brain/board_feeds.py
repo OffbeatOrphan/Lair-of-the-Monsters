@@ -25,7 +25,7 @@ import re
 import subprocess
 
 from board_words import CENTRAL, clock, e, iso, say, when
-from kf_state import NOTES, REPO_DIR
+from brain_state import NOTES, REPO_DIR
 
 FIXES = os.path.expanduser('~/.local/state/kf-statusboard/fixes.json')  # the board's own state: fixing agents started
 LOGS = os.path.dirname(FIXES)
@@ -190,13 +190,10 @@ class NotStarted(Exception):
 START_WAIT = 120  # seconds kf_agent waits for kf-agent's answer (kf-agent itself waits about 35 s for the first turn)
 
 
-KF_AGENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kf-agent')  # this checkout's, not PATH's
-
-
-def kf_agent(problem, run=subprocess.run, logs=LOGS, repo=REPO_DIR, notes=NOTES, kf_agent=KF_AGENT, env=None):
-    """Start one Sonnet agent through `kf-agent` on a problem (Keeper's start_agent): its brief limited to the board's
-    reading code and logs, put in herdr's agents workspace. Waits for kf-agent's
-    answer (its words go to `logs`) and returns one line saying where it started; NotStarted says why it did not."""
+def kf_agent(problem, run=subprocess.run, logs=LOGS, repo=REPO_DIR, notes=NOTES, kf_agent=None, env=None):
+    """Auto-fix agent launcher; returns NotStarted when no external agent launcher is configured."""
+    if not kf_agent:
+        raise NotStarted('automatic fixing agent is disabled')
     name = problem['agent']
     report = os.path.join(notes, 'board-fixes', f'{name}.md')
     brief = BRIEF.format(feed=problem['feed'], since=clock(problem['since']), error=problem['error'], repo=repo,
@@ -207,14 +204,14 @@ def kf_agent(problem, run=subprocess.run, logs=LOGS, repo=REPO_DIR, notes=NOTES,
     try:
         done = run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=START_WAIT, env=env)
     except subprocess.TimeoutExpired:
-        raise NotStarted(f'kf-agent did not answer in {START_WAIT} s') from None
+        raise NotStarted(f'fixing agent did not answer in {START_WAIT} s') from None
     except OSError as ex:
-        raise NotStarted(f'could not run kf-agent: {ex}') from None
+        raise NotStarted(f'could not run fixing agent: {ex}') from None
     with open(os.path.join(logs, f'{name}.log'), 'w') as log:
         log.write((done.stdout or '') + (done.stderr or ''))
     words = (done.stderr or done.stdout or '').strip().splitlines()
     if done.returncode != 0:
-        raise NotStarted(words[-1] if words else f'kf-agent stopped with {done.returncode}')
+        raise NotStarted(words[-1] if words else f'fixing agent stopped with {done.returncode}')
     pane = re.search(r'in pane (\S+)', done.stdout or '')
     return f'started it in herdr pane {pane.group(1) if pane else "?"}; its report: {report}'
 

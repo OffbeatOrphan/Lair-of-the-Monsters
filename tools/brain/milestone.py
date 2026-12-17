@@ -42,12 +42,11 @@ import board_asks  # noqa: E402
 import board_now  # noqa: E402
 import board_who  # noqa: E402
 import frontier  # noqa: E402
-import kf_agent_record  # noqa: E402
-import kf_state  # noqa: E402
+import brain_state  # noqa: E402
 import sidequest  # noqa: E402
 from board_quest import DONE_HEAD, FINISHED_ON, done_list, done_matches, finished_question, milestone_name  # noqa: E402
 from board_words import CENTRAL  # noqa: E402
-from kf_state import CURRENT, FINISHED, PAUSED  # noqa: E402
+from brain_state import CURRENT, FINISHED, PAUSED  # noqa: E402
 from statusboard import GhError, gh  # noqa: E402
 
 LABELS = {  # what each says on GitHub, and its colour
@@ -343,7 +342,7 @@ def live(list_agents, notes):
         names = board_now.live_sessions(list_agents())
     except Exception as ex:  # noqa: BLE001  (herdr unreadable: a ticket in hand must not be offered to another)
         raise Refused(f'cannot tell which tickets a live session is on, so nothing is changed ({ex})') from ex
-    records = [kf_agent_record.read(notes, n) for n in sorted(names)]
+    records = [brain_state.read_agent_record(notes, n) for n in sorted(names)]
     return board_now.read_leads(notes, names)[0], [dict(r, status='working') for r in records if r]
 
 
@@ -414,7 +413,7 @@ def parser():
     return ap
 
 
-def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_state.NOTES, today=None, gather=sidequest.board):
+def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=brain_state.NOTES, today=None, gather=sidequest.board):
     a, tracker = parser().parse_args(argv), None
     try:
         tracker = Tracker(run_gh)
@@ -437,7 +436,7 @@ def main(argv=None, run_gh=gh, list_agents=board_agents.herdr_agents, notes=kf_s
         return 1
     finally:  # after the last write, also when the run is cut short
         try:
-            kf_state.ask_board(notes)
+            brain_state.ask_board(notes)
         except OSError as ex:
             print(f'milestone.py: the board shows it within 2 minutes, not at once ({ex})', file=sys.stderr)
     return 0

@@ -458,6 +458,22 @@ class ScriptWordsTest(Case):
         for text in (brainrun.STARTED, brainrun.ENDED, brainrun.TITLES):
             self.assertTrue(any(text.strip() in rx.pattern for rx, _, _ in powerpage.PROGRESS_WORDS), text)
 
+    def test_every_app_step_is_shown_or_described_in_about(self):
+        """stepTiming.ts owns the app's step names: each one is either shown in words or described in powerpage.ABOUT."""
+        step_timing = os.path.join(powerpage.HERE, '..', '..', 'src', 'utils', 'stepTiming.ts')
+        block = re.search(r'export const STEP_NAMES = \[(.*?)\] as const;', read(step_timing), re.S)
+        self.assertIsNotNone(block)
+        names = re.findall(r"'(\w+)'", block[1])
+        self.assertIn('gate_send', names)
+        self.assertIn('gate_open', names)
+        for name in names:
+            with self.subTest(step=name):
+                shown = powerpage._app_words({'step': name, 'ok': True, 'ms': 100, 'title': 'A.Film', 'streams': 2, 'way': 'id:imdb'})
+                about = powerpage.ABOUT.get(name, '')
+                self.assertTrue(shown or about, f'{name} has no words in _app_words or ABOUT')
+        self.assertTrue(powerpage.ABOUT['gate_send'])
+        self.assertTrue(powerpage.ABOUT['gate_open'])
+
 
 class ListTest(Case):
     def test_a_list_of_the_wrong_shape_is_one_that_cannot_be_read(self):

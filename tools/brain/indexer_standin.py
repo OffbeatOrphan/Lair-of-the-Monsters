@@ -397,7 +397,8 @@ def fetch_real_timed(url):
         with urllib.request.urlopen(req, timeout=INDEXER_TIMEOUT_S) as r:
             return r.status, r.headers.get('Content-Type', 'application/octet-stream'), r.read(), False
     except urllib.error.HTTPError as e:
-        return e.code, e.headers.get('Content-Type', 'text/plain'), e.read(), False
+        with e:
+            return e.code, e.headers.get('Content-Type', 'text/plain'), e.read(), False
     except (OSError, ValueError) as e:  # network trouble (URLError and timeouts are OSErrors): an error answer, not a crash
         timed_out = isinstance(e, TimeoutError) or isinstance(getattr(e, 'reason', None), TimeoutError)
         return 502, 'text/plain', b'indexer not reachable', timed_out

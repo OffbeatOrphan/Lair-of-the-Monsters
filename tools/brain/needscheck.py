@@ -13,12 +13,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import brainreport as br  # noqa: E402
 import batchgo  # noqa: E402
-import brainrun  # noqa: E402
 import checkkinds  # noqa: E402
+import checkwatch  # noqa: E402
 import quickcheck  # noqa: E402
 
 TITLE_FAILED = 'the title it fixes failed with it'
-RUNS, REPO = brainrun.DEFAULT_RUNS_ROOT, brainrun.REPO
+RUNS = checkwatch.DEFAULT_RUNS_ROOT
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # this checkout, as brainrun.REPO
 
 # What can never change how KaijuFlow plays, checks or searches. Everything else counts, a new folder too: all of src/ (the
 # parts lean on each other), the packages, the Dockerfile, and docker-compose.yml, which names the AltMount it plays through.
@@ -86,7 +87,7 @@ def held(meta, sha, repo):
     try:
         if subprocess.run(['git', '-C', repo, 'merge-base', '--is-ancestor', sha, code], capture_output=True, timeout=60).returncode:
             return False
-        return bool(version) or image == code or brainrun.build_inputs_changed(repo, image, to=code) is False
+        return bool(version) or image == code or checkwatch.build_inputs_changed(repo, image, to=code) is False
     except (OSError, subprocess.TimeoutExpired):
         return False
 

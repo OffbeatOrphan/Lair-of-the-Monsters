@@ -19,7 +19,7 @@ import board_quest
 import board_quest_page as bqp
 import board_snapshot as bs
 import board_who
-import kf_state
+import brain_state as kf_state
 from board_words import NEXT_SAY, e, in_words, purpose, say
 
 ISSUES = 'nodes{number title url body state}'

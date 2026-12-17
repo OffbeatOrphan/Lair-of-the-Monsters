@@ -16,7 +16,7 @@ import board_agents
 import board_now
 import board_snapshot as bs
 import board_who
-import kf_state
+import brain_state as kf_state
 from board_words import NEXT_SAY, in_words, purpose, section_of
 
 # what the main quest says with no map labelled `milestone:current`, and with one that has no step yet (only the owner sets

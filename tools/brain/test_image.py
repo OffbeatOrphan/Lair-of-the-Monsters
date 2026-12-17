@@ -116,8 +116,10 @@ class NodeTest(unittest.TestCase):
     def test_cis_main_check_runs_on_the_node_the_image_ships(self):
         with open(os.path.join(brainrun.REPO, '.github', 'workflows', 'ci.yml')) as f:
             ci = f.read()
-        self.assertIn('run: npm run check', ci)
-        self.assertEqual(re.findall(r'node-version:\s*[\'"]?([^\'"\s]+)', ci), [NODE])
+        self.assertIn('npm run test:unit', ci)
+        versions = re.findall(r'node-version:\s*[\'"]?([^\'"\s]+)', ci)
+        self.assertTrue(versions)
+        self.assertEqual(set(versions), {NODE})
 
 
 DEV_COMPOSE = os.path.join(brainrun.REPO, 'docker-compose.yml')

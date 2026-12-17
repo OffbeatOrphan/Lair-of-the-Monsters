@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# kf-now: the lead session says what it is doing; the status board shows it (tools/brain/kf_now.py has the usage).
-# ~/.local/bin/kf-now is a link to this file in the main checkout.
-exec python3 -I "$(dirname "$(readlink -f "$0")")/kf_now.py" "$@"

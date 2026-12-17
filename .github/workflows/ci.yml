@@ -1,4 +1,7 @@
 name: 'Codename: Kaiju CI'
+# Six jobs side by side (app, release, four brain lanes) plus Small tests, which passes only when all six do (#945).
+# Pull requests run only what the change needs (scripts/small-test.mjs); pushes to main and hand-started runs run everything.
+# .github/required-checks.txt names each job: change the lanes or a name there too (#939, #945).
 
 on:
   pull_request:
@@ -16,39 +19,140 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-unit-test:
-    name: Small tests
+  app:
+    name: 'Small tests: app'
     runs-on: ubuntu-latest
-    timeout-minutes: 40  # npm run check includes check:brain (about 15 minutes on its own)
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 2
-      # A pull request that changes only rule pages runs only the rules check (tools/brain/rules_only.py, #936). Its
-      # checkout is its merge with main, so its first parent is main. A push to main always runs everything.
-      - name: Does this change touch only rule pages?
+      - name: Upstream guard on tracked files (always)
+        run: node scripts/upstream-guard.mjs
+      - name: Does this change need the app job?
         id: scope
         run: |
-          if [ "${{ github.event_name }}" = pull_request ]; then only="$(python3 -I tools/brain/rules_only.py HEAD^1 HEAD)"; else only=no; fi
-          echo "rules_only=$only" | tee -a "$GITHUB_OUTPUT"
-      - name: The rules check alone (npm run check:rules)
-        if: steps.scope.outputs.rules_only == 'yes'
-        run: python3 -I -m unittest discover -s tools/brain -p test_rules_check.py
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            needed="$(node scripts/small-test.mjs needed app HEAD^1 HEAD)"
+          else
+            needed=yes
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
-        if: steps.scope.outputs.rules_only != 'yes'
+        if: steps.scope.outputs.needed != 'no'
         with:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
-        if: steps.scope.outputs.rules_only != 'yes'
-      - name: Install the settings app's dependencies (npm run check builds it)
-        if: steps.scope.outputs.rules_only != 'yes'
+        if: steps.scope.outputs.needed != 'no'
+      - name: Install the settings app's dependencies
+        if: steps.scope.outputs.needed != 'no'
         run: npm ci --prefix ui --no-audit --no-fund
-      - name: Build, unit tests and type-checks (npm run check)
-        if: steps.scope.outputs.rules_only != 'yes'
-        run: npm run check
+      - name: Build, upstream guard on built files, unit tests and type-check
+        if: steps.scope.outputs.needed != 'no'
+        run: npm run build && npm run build:ui && node scripts/upstream-guard.mjs --built && npm run test:unit && npm run typecheck:tests
       - name: Working tree is clean after build and tests
         run: |
           git status --porcelain
           test -z "$(git status --porcelain)"
+
+  release:
+    name: 'Small tests: release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Does this change need the release job?
+        id: scope
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            needed="$(node scripts/small-test.mjs needed release HEAD^1 HEAD)"
+          else
+            needed=yes
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+      - name: Release and Installer checks (check:release)
+        if: steps.scope.outputs.needed != 'no'
+        run: bash release/check.sh
+      - name: Working tree is clean after tests
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+
+  brain:
+    name: 'Small tests: brain (${{ matrix.lane }} of 4)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      # A pull request runs only the brain tests its change needs (scripts/small-test.mjs, #953); a rules-only PR
+      # keeps its short path (tools/brain/rules_only.py, #936, #948). Pushes to main and hand-started runs run everything.
+      - name: Which brain tests does this change need?
+        id: scope
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            only="$(python3 -I tools/brain/rules_only.py HEAD^1 HEAD)"
+            if [ "$only" = yes ]; then
+              files=""
+              lint=no
+            else
+              files="$(node scripts/small-test.mjs lane ${{ matrix.lane }} 4 HEAD^1 HEAD)"
+              lint="$(node scripts/small-test.mjs needed brain-lint HEAD^1 HEAD)"
+            fi
+          else
+            only=no
+            files="$(node scripts/small-test.mjs lane ${{ matrix.lane }} 4)"
+            lint=yes
+          fi
+          echo "rules_only=$only" | tee -a "$GITHUB_OUTPUT"
+          echo "files=$files" | tee -a "$GITHUB_OUTPUT"
+          echo "lint=$lint" | tee -a "$GITHUB_OUTPUT"
+      - name: Only the tests that read rule pages (npm run check:rules)
+        if: matrix.lane == 1 && steps.scope.outputs.rules_only == 'yes'
+        run: python3 -I tools/brain/rules_only.py test
+      - uses: actions/setup-node@v4
+        if: steps.scope.outputs.rules_only != 'yes' && steps.scope.outputs.files != ''
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        if: steps.scope.outputs.rules_only != 'yes' && steps.scope.outputs.files != ''
+      - name: Compile and lint brain tools
+        if: matrix.lane == 1 && steps.scope.outputs.rules_only != 'yes' && steps.scope.outputs.lint == 'yes'
+        run: bash tools/brain/check.sh --lint
+      - name: Run this lane's brain tests
+        if: steps.scope.outputs.rules_only != 'yes' && steps.scope.outputs.files != ''
+        env:
+          FILES: ${{ steps.scope.outputs.files }}
+        run: |
+          echo "$FILES"
+          bash tools/brain/check.sh --files $FILES
+      - name: Working tree is clean after tests
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+
+  small-tests:
+    name: Small tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [app, release, brain]
+    if: always()
+    steps:
+      - name: All six Small-tests jobs passed
+        run: |
+          echo "app=${{ needs.app.result }} release=${{ needs.release.result }} brain=${{ needs.brain.result }}"
+          test "${{ needs.app.result }}" = success
+          test "${{ needs.release.result }}" = success
+          test "${{ needs.brain.result }}" = success

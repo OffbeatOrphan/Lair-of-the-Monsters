@@ -523,3 +523,24 @@ Before any status for the owner, the session reads the live state of the pull re
 
 - **Why:** statuses built from notes alone were wrong: finished work was called stopped and answered questions were listed as still waiting on the owner (owner, 2026-12-09, #718).
 - **Enforced by:** no tool; by hand.
+
+### Notes, labs and reports live in the notes repo
+
+Every note, research file, grilling, lab, benchmark, report, diagnosis and working write-up goes in the private notes repo (`Lair-Notes`, at `~/kaijuflow-notes`) in a clear folder and is committed and pushed there, never left only in temporary chat folders or mixed into the Lair, while app code and permanent docs stay in the Lair and secrets stay out of both repos ([Secrets stay out of both repos](#secrets-stay-out-of-both-repos)).
+
+- **Why:** keeping all notes, labs and reports in one private repo makes everything easy to find, keeps private work out of the code repo and prevents work from being lost when a chat session ends (owner, 2026-12-13).
+- **Enforced by:** no tool; by hand.
+
+### A number told to the owner says what it is
+
+Every number an agent gives the owner as a name, of a pull request, a ticket, a commit, an ADR or a check, in the chat, a question, an alert or a page the owner reads, comes with a few plain words saying what it is, each message anew (#977, the fix for the play button showing the failure video on an old list).
+
+- **Why:** a bare number means nothing to the owner, who would have to look it up or remember it from an earlier message (owner, 2026-12-16, after a status asked about a pull request by its number).
+- **Enforced by:** no tool; by hand.
+
+### The owner's message is answered first
+
+When the owner writes, the lead answers them in its next words, before any more work, and waits for nothing longer than a minute in the foreground: a longer wait runs in the background.
+
+- **Why:** the owner asked three times in a row and got no word, because the lead sat in an eight-minute wait during the release of 0.4.0; without an answer they cannot tell whether anything still goes on or what to do next (owner, 2026-12-17).
+- **Enforced by:** no tool; by hand.
