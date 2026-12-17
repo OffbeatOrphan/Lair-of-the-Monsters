@@ -360,8 +360,9 @@ func (d *doorState) lookLocked(a *ask) time.Time {
 	return time.Time{}
 }
 
-// taking detaches a finished ask from d.asks before its answer is written to the client, so a follow-up request sent
-// right after the client reads the answer cannot race with leave and join the old ask.
+// taking detaches an ask whose answer has no body before that is written out: the client's next ask for the piece is a
+// new one, even when it comes before leave. One with a body stays until it is written out, so that an ask that comes
+// meanwhile has it too.
 func (d *doorState) taking(a *ask) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
