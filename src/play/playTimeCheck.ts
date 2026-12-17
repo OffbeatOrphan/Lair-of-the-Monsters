@@ -17,10 +17,13 @@ import type { HealthCheckResult } from '../health/types.js';
 import type { UsenetProvider } from '../types.js';
 import { logStep, devSwitchOn } from '../utils/stepTiming.js';
 import { sourceFailure } from '../backends/types.js';
+import { distributor } from '../distributor/index.js';
+import { checkWithGate, type GateCopy } from './gate.js';
 
-/** The health-check providers switched on: the only ones a Play-time check asks. */
+/** The health-check providers switched on: the only ones a Play-time check asks, via the Distributor when in use. */
 export function enabledHealthCheckProviders(): UsenetProvider[] {
-  return (globalConfig.healthChecks?.providers ?? []).filter(p => p.enabled);
+  const enabled = (globalConfig.healthChecks?.providers ?? []).filter(p => p.enabled);
+  return distributor.inUse() ? enabled.map(p => distributor.ownDoor(p)) : enabled;
 }
 
 /** The Source to check. */
@@ -32,6 +35,9 @@ export interface SourceToCheck {
   searchExitIp?: string;
   /** The episode selector AltMount is sent: the check samples the file it picks. */
   episodePattern?: string;
+  /** A whole-season pack and its episodes: the gate asks more of its pieces. */
+  isSeasonPack?: boolean;
+  episodesInSeason?: number;
 }
 
 /** True for a result the Backend may be handed (the statuses the health check calls healthy). */
@@ -92,14 +98,16 @@ export class SourceOnlyError extends Error {
  * Returns when it is healthy. Throws a Source failure (it is marked dead) when the
  * check blocks it, a SourceOnlyError when only this indexer's NZB is at fault (its caller marks that Source alone), and a plain error (not dead) when the check could not
  * answer, for example the indexer or the news server did not.
+ * While the Distributor is in use the gate checks it beside (gate.ts): its copy is returned, to prepare.
  */
-export async function requireHealthySource(source: SourceToCheck, logPrefix = ''): Promise<void> {
-  const result = await checkSource(source);
+export async function requireHealthySource(source: SourceToCheck, logPrefix = ''): Promise<GateCopy | undefined> {
+  const { result, gate, dead } = await checkWithGate(source, () => checkSource(source));
   if (isHealthy(result)) {
     console.log(`${logPrefix}✅ Play-time check: healthy (${result.message})`);
-    return;
+    return gate;
   }
   console.log(`${logPrefix}❌ Play-time check: ${result.status} (${result.message}) — not handed to the Backend`);
+  if (dead) throw dead;
   if (result.status === 'blocked') throw result.sourceOnly ? new SourceOnlyError(blockedFailure(result)) : blockedFailure(result);
   throw new Error(`Play-time check could not check the Source: ${result.message}`);
 }
