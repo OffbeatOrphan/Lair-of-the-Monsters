@@ -1003,13 +1003,13 @@
     /* Fixed column widths: Videos table */
     .col-v-idx { width: 44px; }
     .col-v-title { width: auto; }
-    .col-v-role { width: 144px; }
-    .col-v-res { width: 140px; }
+    .col-v-role { width: 136px; }
+    .col-v-res { width: 158px; }
     .col-v-list { width: 78px; }
     .col-v-start { width: 78px; }
     .col-v-watch { width: 84px; }
-    .col-v-frz { width: 72px; }
-    .col-v-note { width: 230px; }
+    .col-v-frz { width: 86px; }
+    .col-v-note { width: 224px; }
 
     /* Fixed column widths: Indexers table */
     .col-i-name { width: auto; }
@@ -1133,9 +1133,18 @@
       }
 
       #dist-badge {
-        width: 158px;
+        width: 148px;
         font-size: 11px;
         padding: 0 6px;
+      }
+
+      .card-title {
+        font-size: 15px;
+      }
+
+      #hunt-summary,
+      #conn-summary {
+        display: none;
       }
 
       .banner-progress-row {
@@ -1150,13 +1159,13 @@
       }
 
       .stage-strip {
-        gap: 4px;
+        gap: 3px;
         overflow-x: hidden;
       }
 
       .stage-pill {
-        font-size: 11px;
-        padding: 0 6px;
+        font-size: 10px;
+        padding: 0 5px;
         height: 22px;
       }
 
@@ -1184,6 +1193,7 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
 
+      .col-v-role,
       .col-v-list,
       .col-v-start,
       .col-v-watch,
@@ -1193,24 +1203,45 @@
         display: none;
       }
 
-      .col-v-idx { width: 34px; }
-      .col-v-role { width: 92px; }
-      .col-v-res { width: 108px; }
+      .col-v-idx { width: 32px; }
+      .col-v-res { width: 138px; }
 
-      .col-i-srch { width: 48px; }
-      .col-i-dl { width: 42px; }
-      .col-i-typ { width: 66px; }
-      .col-i-slow { width: 68px; }
+      .col-i-srch { width: 58px; }
+      .col-i-dl { width: 68px; }
+      .col-i-typ { width: 52px; }
+      .col-i-slow { width: 56px; }
 
-      .data-table th,
+      #indexers-card .data-table th {
+        font-size: 10px;
+        padding: 0 3px;
+      }
+
+      #indexers-card .data-table td {
+        padding: 0 4px;
+      }
+
+      .data-table th {
+        font-size: 11px;
+        padding: 0 5px;
+      }
+
       .data-table td {
-        padding: 0 8px;
+        padding: 0 5px;
       }
 
       .conn-metrics {
         font-size: 12px;
-        grid-template-columns: 84px 136px 64px minmax(0, 1fr);
+        grid-template-columns: 1fr 1.25fr 0.85fr;
         gap: 4px;
+      }
+
+      #conn-time-span {
+        display: none;
+      }
+
+      .chart-legend {
+        gap: 10px;
+        font-size: 11px;
       }
     }
   </style>
@@ -1329,7 +1360,7 @@
             <tr>
               <th scope="col">#</th>
               <th scope="col">Title</th>
-              <th scope="col">Role</th>
+              <th scope="col" class="hide-narrow">Role</th>
               <th scope="col">Result</th>
               <th scope="col" class="num hide-narrow">List</th>
               <th scope="col" class="num hide-narrow">Start</th>
@@ -2539,7 +2570,7 @@
             tr.dataset.waiting = 'true';
             tr.appendChild(el('td', 'num', String(i + 1)));
             tr.appendChild(el('td', null, 'Waiting for video ' + (i + 1)));
-            tr.appendChild(el('td', null, '—'));
+            tr.appendChild(el('td', 'hide-narrow', '—'));
             var tdWait = el('td');
             tdWait.appendChild(el('span', 'badge badge-neutral', 'Waiting'));
             tr.appendChild(tdWait);
@@ -2572,7 +2603,7 @@
             tdTitle.appendChild(titleBtn);
             tr.appendChild(tdTitle);
 
-            tr.appendChild(el('td', null, ROLE_LABELS[sh.role] || sh.role || 'Video'));
+            tr.appendChild(el('td', 'hide-narrow', ROLE_LABELS[sh.role] || sh.role || 'Video'));
 
             var tdRes = el('td');
             if (!sh.ended) {
