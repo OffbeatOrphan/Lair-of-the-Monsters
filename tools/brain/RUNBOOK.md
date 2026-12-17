@@ -62,6 +62,8 @@ timeout 2h python3 -I tools/brain/brainrun.py check --full --rebuild-image > che
 grep -E 'no video|froze|broke|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' check.log
 ```
 
+When launching a check remotely over SSH, detach it (`nohup ... > /tmp/check.log 2>&1 </dev/null &`); `brainrun.py` also ignores `SIGHUP` and broken stdout pipes so a disconnected SSH session cannot abort a check mid-run.
+
 Over an hour: the preflight for a full check (a busy machine does not stop it or hold it up: the report says at its top that the machine was busy, with the load, #612), then the reset with the built-in Distributor on ([The test copies run the Distributor](docs/rules.md#the-test-copies-run-the-distributor)), the 20 new titles, each watched with a skip, and the viewer's browsing between them ([How a title is watched](docs/rules.md#how-a-title-is-watched), [How a full check browses](docs/rules.md#how-a-full-check-browses)), followed by the three [Full check scenes](docs/rules.md#full-check-scenes) on newly drawn titles (the 20-minute long film with browsing and a 3-minute second film beside it, stopping only `kaiju-distributor` in `kaijuflow-test` mid-film, and pressing Best after clearing `play-sessions.json` and `regeneration-groups.json` while stopped to simulate an old list). Its report adds the watch and its freezes, the next-episode plays, the viewer's steps, the Head starts left running, the hard cases replaced, provider connections, Distributor health and all 13 tuning settings, the scene results (noting how old-list expiry was simulated), and a line per 0.4.0 feature (`worked`, `failed`, or `never came up`). After it, the same four steps as a quick check.
 
 ## A drill-down

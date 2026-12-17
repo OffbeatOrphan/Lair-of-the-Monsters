@@ -38,6 +38,7 @@ import argparse
 import contextlib
 import dataclasses
 import datetime
+import errno
 import html
 import ipaddress
 import json
@@ -115,6 +116,77 @@ class Stop(KeyboardInterrupt):
     def __init__(self, signal_name):
         super().__init__(signal_name)
         self.signal_name = signal_name
+
+
+class _PipeSafeStream:
+    """Wraps stdout/stderr during a check so a dropped SSH pipe (BrokenPipeError/EPIPE) never kills the run or child procs."""
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._broken = False
+
+    def _mark_broken(self):
+        self._broken = True
+        try:
+            fd = self._stream.fileno()
+        except Exception:  # noqa: BLE001  (StringIO or mock stream in tests)
+            return
+        if fd in (1, 2):
+            try:
+                dn = os.open(os.devnull, os.O_WRONLY)
+                try:
+                    os.dup2(dn, fd)
+                finally:
+                    os.close(dn)
+            except OSError:
+                pass
+
+    def write(self, data):
+        if self._broken:
+            return len(data)
+        try:
+            return self._stream.write(data)
+        except OSError as e:
+            if isinstance(e, BrokenPipeError) or e.errno == errno.EPIPE:
+                self._mark_broken()
+                return len(data)
+            raise
+
+    def flush(self):
+        if self._broken:
+            return
+        try:
+            self._stream.flush()
+        except OSError as e:
+            if isinstance(e, BrokenPipeError) or e.errno == errno.EPIPE:
+                self._mark_broken()
+                return
+            raise
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
+@contextlib.contextmanager
+def survive_disconnect():
+    """Ignore SIGHUP and swallow BrokenPipeError on stdout/stderr so a dropped SSH client cannot abort a check."""
+    earlier_hup = None
+    if hasattr(signal, 'SIGHUP'):
+        try:
+            earlier_hup = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        except ValueError:
+            earlier_hup = None
+    orig_out, orig_err = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = _PipeSafeStream(orig_out), _PipeSafeStream(orig_err)
+    try:
+        yield
+    finally:
+        sys.stdout, sys.stderr = orig_out, orig_err
+        if earlier_hup is not None:
+            try:
+                signal.signal(signal.SIGHUP, earlier_hup)
+            except ValueError:
+                pass
 
 
 @contextlib.contextmanager
@@ -1728,16 +1800,20 @@ def _write(path, text):
 
 def check_say(io, check):
     """The function a check prints its lines with (#496): each line starts as line_prefix says (the plays done so far out of
-    those planned) and goes to stdout and to the check folder's progress.log at once. A file that cannot be written never
-    stops the check."""
+    those planned) and goes to the check folder's progress.log and stdout at once. Neither a file error nor a broken stdout
+    pipe (e.g. a disconnected SSH session) stops the check."""
     def say(text):
         line = f"{line_prefix(io, len(check['visits']), check.get('planned'))} {text}"
-        print(line, flush=True)
         try:
             with open(os.path.join(check['dir'], PROGRESS), 'a') as f:
                 f.write(line + '\n')
         except OSError:
             pass
+        try:
+            print(line, flush=True)
+        except OSError as e:
+            if not (isinstance(e, BrokenPipeError) or e.errno == errno.EPIPE):
+                raise
     return say
 
 
@@ -2738,16 +2814,17 @@ def stop_command(runs_root, proc='/proc', kill=os.kill, now=time.time):
 def quick_check_command(cfg, io, run=quick_check_all):
     """`check --quick` (and `drill`, run=drill_all): runs the check and prints its verdict line and folder. Exit 0 pass,
     4 a play failed, 2 the cap rule stopped it, 130 stopped by Ctrl-C or SIGTERM, 1 a setup problem or a failure."""
-    try:
-        with sigterm_stops():
-            check = run(cfg, io)
-    except PreflightFailed as e:
-        for p in e.problems:
-            print(p)
-        return 1
-    print(check['headline'])
-    print(f"Folder: {check['dir']}")
-    return check_exit(check)
+    with survive_disconnect():
+        try:
+            with sigterm_stops():
+                check = run(cfg, io)
+        except PreflightFailed as e:
+            for p in e.problems:
+                print(p)
+            return 1
+        print(check['headline'])
+        print(f"Folder: {check['dir']}")
+        return check_exit(check)
 
 
 def drill_command(cfg, io):

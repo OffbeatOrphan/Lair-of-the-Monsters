@@ -325,6 +325,32 @@ class PlayCheckWiringTest(unittest.TestCase):
         self.assertIn('exited with code 2, during Second Film', report)
         self.assertIn('### Quick check fail: Distributor stopped on its own (exited with code 2)', report)
 
+    def test_survive_disconnect_swallows_broken_pipe_and_keeps_writing_progress(self):
+        import brainrun
+        import signal
+        with tempfile.TemporaryDirectory() as td:
+            class BrokenOut:
+                def write(self, data):
+                    raise BrokenPipeError('ssh disconnected')
+
+                def flush(self):
+                    raise BrokenPipeError('ssh disconnected')
+
+            orig = sys.stdout
+            sys.stdout = BrokenOut()
+            try:
+                with brainrun.survive_disconnect():
+                    if hasattr(signal, 'SIGHUP'):
+                        self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+                    print('should not raise on broken pipe', flush=True)
+                    io = type('IO', (), {'now': lambda self: datetime.datetime(2026, 12, 17, 12, 0, tzinfo=datetime.timezone.utc)})()
+                    say = brainrun.check_say(io, {'dir': td, 'visits': [], 'planned': 5})
+                    say('still running after disconnect')
+            finally:
+                sys.stdout = orig
+            with open(os.path.join(td, brainrun.PROGRESS), encoding='utf-8') as f:
+                self.assertIn('still running after disconnect', f.read())
+
 
 def open_read(path):
     with open(path, encoding='utf-8') as f:
