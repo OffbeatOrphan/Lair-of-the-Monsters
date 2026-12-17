@@ -2,23 +2,27 @@
 report's text. The replay itself is the app's own code (headstart/replay.ts), run once per report.
 
 - `split`: half of each kind at random, saved once in the recording's split.json and never moved.
-- `judge`: which rule won, on the judging half only.
+- `judge`: which rule won, on the judging half only, and there on the titles where no rule wanted a copy not recorded.
 - `report`: the report of a recording folder as markdown, for the owner.
 
 The command is headstart.py's.
 """
+import contextlib
 import datetime
 import json
 import math
 import os
 import random
+import shutil
 import statistics
 import subprocess
+import tempfile
 
+import board_words
 from kaijuflow_code import REPO
 
 TODAY = 'today'
-# The rules, simplest first: of two that do about as well the first one here wins.
+# The rules (headstart/replay.ts, RULES, has the same names), simplest first: of two that do about as well the first one here wins.
 RULES = {
     TODAY: "Today's",
     'seat': 'Saved seat',
@@ -53,19 +57,10 @@ def read_recording(folder):
     return list(titles.values())
 
 
-def swapped(folder):
-    """[(label, why)] of the titles swapped for another of their kind (titles.json)."""
-    try:
-        with open(os.path.join(folder, 'titles.json'), encoding='utf-8') as f:
-            drawn = json.load(f)
-    except FileNotFoundError:
-        return []
-    out = []
-    for t in drawn['titles'] if isinstance(drawn, dict) else drawn:
-        why = t.get('swapped') or (t.get('state') == 'swapped' and (t.get('why') or 'no reason kept'))
-        if why:
-            out.append((t.get('label') or t.get('id'), why))
-    return out
+def read_place(folder):
+    """titles.json: how many titles there are to be (`kinds`) and where each stands."""
+    with open(os.path.join(folder, 'titles.json'), encoding='utf-8') as f:
+        return json.load(f)
 
 
 # ── The split ─────────────────────────────────────────────────────────
@@ -155,16 +150,29 @@ def compare(rule, other):
     return {'gain': gain, 'chance': chance, 'beats': all(gain[m] > 0 and chance[m] < CHANCE for m in MEASURES)}
 
 
-def judge(results):
-    """Which rule won on the judging half, over the titles where every rule found a healthy copy: one faster than today's
-    on both measures by more than chance, and never with a lower resolution than today's. Of the winners the simplest,
-    unless a later one beats it by the same test. `results`: the replay's, every rule's line for every title."""
-    by_title = {}
+def by_title(results):
+    """{title id: {rule: its line}}. Raises when the replay's rules are not the ones judged here."""
+    titles = {}
     for r in results:
-        if r['half'] == JUDGE:
-            by_title.setdefault(r['id'], {})[r['rule']] = r
-    judged = [t for t in by_title.values() if all(rule in t and t[rule]['first_healthy_ms'] is not None for rule in RULES)]
-    out = {'titles': [t[TODAY]['id'] for t in judged], 'left_out': len(by_title) - len(judged), 'winner': None, 'rules': {}}
+        titles.setdefault(r['id'], {})[r['rule']] = r
+    for title, t in titles.items():
+        if set(t) != set(RULES):
+            raise RuntimeError(f"the replay gave {title} the rules {', '.join(sorted(t))}, and the judging knows {', '.join(sorted(RULES))}: "
+                               'RULES in headstart/replay.ts and in headstart_judge.py must have the same names')
+    return titles
+
+
+def judge(results, every=False):
+    """Which rule won on the judging half, over the titles judged fairly: no rule wanted a copy not recorded, sure or maybe,
+    before its first healthy one, and every rule found a healthy copy. A winner is faster than today's on both measures by
+    more than chance, and never with a lower resolution than today's; of several the simplest, unless a later one beats it by
+    the same test. `results`: the replay's, every rule's line for every title. `every`: over the titles that wanted one too,
+    which is a guide and no verdict."""
+    half = [t for t in by_title(results).values() if t[TODAY]['half'] == JUDGE]
+    known = [t for t in half if every or not any(r['unknown_wanted'] or r['unknown_maybes'] for r in t.values())]
+    judged = [t for t in known if all(r['first_healthy_ms'] is not None for r in t.values())]
+    out = {'titles': [t[TODAY]['id'] for t in judged], 'half': len(half), 'winner': None, 'rules': {},
+           'left_out': {'not_recorded': len(half) - len(known), 'no_healthy': len(known) - len(judged)}}
     if not judged:
         return out
     times = {rule: [t[rule]['first_healthy_ms'] for t in judged] for rule in RULES}
@@ -185,11 +193,28 @@ def judge(results):
 
 # ── The report ────────────────────────────────────────────────────────
 
+REPLAY_TS = os.path.join('tools', 'brain', 'headstart', 'replay.ts')
+
+
+@contextlib.contextmanager
+def _apps_code():
+    """A copy of the app's code for one replay: the app keeps its files in the config/ folder beside its code, and a report
+    must leave none in the checkout."""
+    with tempfile.TemporaryDirectory(prefix='kaiju-head-start-replay-') as home:
+        shutil.copytree(os.path.join(REPO, 'src'), os.path.join(home, 'src'))
+        os.makedirs(os.path.dirname(os.path.join(home, REPLAY_TS)))
+        shutil.copy(os.path.join(REPO, REPLAY_TS), os.path.join(home, REPLAY_TS))
+        shutil.copy(os.path.join(REPO, 'package.json'), home)
+        os.symlink(os.path.join(REPO, 'node_modules'), os.path.join(home, 'node_modules'))
+        yield home
+
+
 def replay(setup, judged):
     """The replay's answer (headstart/replay.ts, replayAll): what the rules learned from `setup`, every title's results."""
     try:
-        r = subprocess.run(['node', '--import', 'tsx', 'tools/brain/headstart/replay.ts'], cwd=REPO,
-                           input=json.dumps({'setup': setup, 'judge': judged}), capture_output=True, text=True, timeout=900, check=False)
+        with _apps_code() as home:
+            r = subprocess.run(['node', '--import', 'tsx', REPLAY_TS], cwd=home, input=json.dumps({'setup': setup, 'judge': judged}),
+                               capture_output=True, text=True, timeout=900, check=False)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise RuntimeError(f'the replay could not run: {e}') from e
     if r.returncode != 0:
@@ -218,10 +243,19 @@ def _table(head, rows):
     return ['| ' + ' | '.join(head) + ' |', '|' + '---|' * len(head)] + ['| ' + ' | '.join(str(c).replace('|', '/') for c in row) + ' |' for row in rows]
 
 
-def _answer(said, titles):
+def _left_out(said, whole):
+    """How many titles of the judging half the verdict (or so far the numbers) is on, and why not the others."""
+    why = [(said['left_out']['not_recorded'], 'where a rule wanted a copy that was not recorded, so nobody knows how it would have done'),
+           (said['left_out']['no_healthy'], 'without a healthy copy under every rule')]
+    why = [f"{_count(n, 'title')} {what}" for n, what in why if n]
+    return (f"{'Judged on' if whole else 'The rules are timed on'} {len(said['titles'])} of the {_count(said['half'], 'title')} of the judging half, "
+            'the half that set no rule up.' + (f" Left out: {', and '.join(why)}." if why else ''))
+
+
+def _answer(said):
     """The first lines: which rule won, or that none did and what stopped the nearest."""
     if not said['titles']:
-        return ['**Nothing to judge yet:** no title of the judging half has a healthy copy under every rule.']
+        return ['**Nothing to judge yet:** no title of the judging half can be judged fairly.']
     winner = said['winner']
     if winner:
         r = said['rules'][winner]
@@ -260,14 +294,33 @@ def _learned(learned):
     return out
 
 
-def write_up(name, results, learned, saved, swaps):
-    """The report's markdown from the replay's answer."""
-    said = judge(results)
-    by = {}
-    for r in results:
-        by.setdefault(r['id'], {})[r['rule']] = r
+def _put_last(titles):
+    """What became of the titles put at the end of the list, in a sentence."""
+    n = {state: sum(t['state'] == state for t in titles) for state in ('done', 'swapped', 'waiting')}
+    of = lambda state, words: f"{n[state]} {'was' if n[state] == 1 else 'were'} {words}"  # noqa: E731
+    to_come = f" and {n['waiting']} {'is' if n['waiting'] == 1 else 'are'} still to come" if n['waiting'] else ''
+    return (f"Put at the end of the list for one more turn, after three refusals: {len(titles)}. Of those, {of('done', 'recorded after all')}"
+            f"{',' if to_come else ' and'} {of('swapped', 'swapped')}{to_come}.")
+
+
+def _whys(titles):
+    """A line for each reason the titles were swapped for, the most frequent first."""
+    whys = {}
+    for t in titles:
+        whys.setdefault(t['why'], []).append(t['label'])
+    return [f"- {why}: {len(labels)} ({', '.join(labels)})" for why, labels in sorted(whys.items(), key=lambda x: -len(x[1]))]
+
+
+def write_up(name, results, learned, saved, place):
+    """The report's markdown from the replay's answer. `saved`: the split; `place`: titles.json. An unfinished recording's has
+    the numbers and names no winner."""
+    said, by = judge(results), by_title(results)
     judging = {i: t for i, t in by.items() if t[TODAY]['half'] == JUDGE}
-    out = [f'# The Head start test: {name}', '', *_answer(said, by), '',
+    to_be = sum(place['kinds'].values())
+    whole = len(by) >= to_be
+    answer = _answer(said) if whole else [f"**This recording is unfinished: {len(by)} of {_count(to_be, 'title')}.** No rule is named before it is whole, "
+                                          'and every number below can still change.']
+    out = [f'# The Head start test: {name}', '', *answer, '', _left_out(said, whole), '',
            'A Head start is the app trying copies of a title as soon as its list is asked for, before anyone presses play. A copy is healthy when the '
            'Health check, which reads a few pieces of it, finds it playable. The test recorded each title\'s copies once, then replayed every rule on that '
            'same recording. The clock runs from the beginning of the Head start to the first healthy copy.', '']
@@ -277,16 +330,14 @@ def write_up(name, results, learned, saved, swaps):
         rows = []
         for rule, r in said['rules'].items():
             t = r.get('today')
-            rows.append([RULES[rule], _s(r['typical']), _s(r['slow']), *([_gain(t['gain']['typical']), _chance(t['chance']['typical']), _gain(t['gain']['slow']),
-                         _chance(t['chance']['slow']), len(r['lower']), '**wins**' if rule == said['winner'] else 'beats today\'s' if r['wins'] else 'no']
-                        if t else ['', '', '', '', '', ''])])
-        out += _table(['Rule', 'Typical start', 'Slow starts', 'Typical against today', 'By chance', 'Slow starts against today', 'By chance', 'Lower resolutions', 'Result'], rows)
-        out += ['', f"Judged on {_count(len(said['titles']), 'title')}, the half that set no rule up. The typical start is the median: half the titles are faster, half "
-                'slower. The slow starts are the mean of the slowest quarter. "By chance" is how often luck alone would give a gain that large; under '
-                f'{CHANCE:.0%} counts as real. A rule wins when both gains are real and no title gets a lower resolution than today. Of two that do about as '
-                'well, the simpler wins.', '']
-        if said['left_out']:
-            out += [f"{_count(said['left_out'], 'title')} of the judging half {'is' if said['left_out'] == 1 else 'are'} left out: not every rule found a healthy copy.", '']
+            result = '' if not t else '**wins**' if rule == said['winner'] else 'beats today\'s' if r['wins'] else 'no'
+            against = [x for m in MEASURES for x in (_gain(t['gain'][m]), _chance(t['chance'][m]))] + [len(r['lower'])] if t else [''] * 5
+            rows.append([RULES[rule], _s(r['typical']), _s(r['slow']), *against, *([result] if whole else [])])
+        out += _table(['Rule', 'Typical start', 'Slow starts', 'Typical against today', 'By chance', 'Slow starts against today', 'By chance',
+                       'Lower resolutions', *(['Result'] if whole else [])], rows)
+        wins = ' A rule wins when both gains are real and no title gets a lower resolution than today. Of two that do about as well, the simpler wins.'
+        out += ['', 'The typical start is the median: half the titles are faster, half slower. The slow starts are the mean of the slowest quarter. '
+                f'"By chance" is how often luck alone would give a gain that large; under {CHANCE:.0%} counts as real.' + (wins if whole else ''), '']
     out += ['- Saved seat: the first indexer to answer gets two of the three early tries; the third is kept for another indexer\'s copy, and given back when there is none.',
             '- Track record: how quick and how reliable each indexer was, films and episodes apart.',
             '- Clues: a copy\'s age, number of files, size, release group (who made it) and how many indexers have it.', '']
@@ -299,32 +350,33 @@ def write_up(name, results, learned, saved, swaps):
                                                         for kind, ts in sorted(kinds.items())]) if kinds else ['None yet.']
 
     out += ['', '## Copies that were not recorded', '',
-            'Only the top copies of each indexer were recorded. A rule that wanted another one passed it by: it counts as not known, never as failed.', '']
-    wanted = {rule: sum(t[rule]['unknown_wanted'] > 0 for t in judging.values()) for rule in RULES}
-    twins = {rule: sum(t[rule]['other_source_used'] > 0 for t in judging.values()) for rule in RULES}
-    out += _table(['Rule', 'Titles where it wanted one', 'Titles where it took the same upload from another indexer'],
-                  [[RULES[rule], f'{wanted[rule]} of {len(judging)}', f'{twins[rule]} of {len(judging)}'] for rule in RULES])
-    sure = {i for i, t in judging.items() if all(t[rule]['unknown_wanted'] == 0 for rule in RULES)}
-    only = judge([r for r in results if r['id'] in sure])
-    n = _count(len(only['titles']), 'title')
-    out += ['', f"On the {n} where no rule wanted one: " + (
-        'nothing to judge.' if not only['titles'] else
-        ('none won.' if only['winner'] is None else f"{RULES[only['winner']]} wins.") + ' Typical and slow starts: '
-        + ', '.join(f"{RULES[rule]} {_s(r['typical'])} and {_s(r['slow'])}" for rule, r in only['rules'].items()) + '.')]
-    if only['titles'] and only['winner'] != said['winner']:
-        out += ['', '**That is not the answer above:** the copies not recorded may have decided it, or the titles left are too few to show it.']
+            'Only the first copies of each indexer were recorded, in the order the app would try them. A sure copy\'s name fits the title; a maybe\'s fits '
+            'only loosely, so it is played last. A rule that wanted a copy not recorded passed it by: it counts as not known, never as failed. From there on '
+            'the replay can differ from the app, so such a title is left out of the judging.', '']
+    heads = {'unknown_wanted': 'Titles where it wanted a sure one', 'unknown_maybes': 'Titles where it wanted a maybe',
+             'other_source_used': 'Titles where it took the same upload from another indexer'}
+    out += _table(['Rule', *heads.values()],
+                  [[RULES[rule], *(f'{sum(t[rule][what] > 0 for t in judging.values())} of {len(judging)}' for what in heads)] for rule in RULES])
+    guide = judge(results, every=True) if said['left_out']['not_recorded'] else None  # else the same titles again
+    if guide and guide['titles']:
+        best = '' if not whole else ', no rule beats today\'s' if guide['winner'] is None else f", {RULES[guide['winner']]} comes out best"
+        out += ['', f"**A guide, no verdict:** over all {_count(len(guide['titles']), 'title')} with a healthy copy under every rule, those left out above too{best}. "
+                'Typical and slow starts: ' + ', '.join(f"{RULES[rule]} {_s(r['typical'])} and {_s(r['slow'])}" for rule, r in guide['rules'].items()) + '.']
+        if whole and said['titles'] and guide['winner'] != said['winner']:
+            out += ['', '**The two disagree.** The verdict above stands, as only its titles were judged fairly. But either the copies not recorded make '
+                        'the difference, or the titles judged fairly are too few to show it.']
 
     out += ['', '## Titles', '', f"{_count(len(by), 'title')} recorded: {len(by) - len(judging)} set the rules up, {len(judging)} judge them."]
     none = [t[TODAY] for t in by.values() if all(t[rule]['first_healthy_ms'] is None for rule in RULES)]
     out += [f"No healthy copy among the recorded ones: {len(none)}" + (f" ({', '.join(r['id'] for r in none)})." if none else '.')]
-    out += [f"Swapped for another of their kind: {len(swaps)}."]
-    whys = {}
-    for label, why in swaps:
-        whys.setdefault(why, []).append(label)
-    out += [f"- {why}: {len(labels)} ({', '.join(map(str, labels))})" for why, labels in sorted(whys.items(), key=lambda x: -len(x[1]))]
+    put_last = [t for t in place['titles'] if t.get('put_last')]
+    if put_last:
+        out += ['', _put_last(put_last), *_whys([t for t in put_last if t['state'] == 'swapped']), '']
+    swaps = [t for t in place['titles'] if t['state'] == 'swapped' and not t.get('put_last')]
+    out += [f"Swapped for another of their kind{', beside those' if put_last else ''}: {len(swaps)}.", *_whys(swaps)]
     if saved['added_after_report']:
         out += ['', f"**{_count(len(saved['added_after_report']), 'title')} came after a report had already been made from this split** "
-                    f"({saved['reported']}), so these numbers were looked at before the recording was whole."]
+                    f"({board_words.day_clock(saved['reported'])} US Central), so these numbers were looked at before the recording was whole."]
 
     out += ['', '## What the setting-up half taught', '', *_learned(learned)]
     out += ['', '## How far to trust it', '',
@@ -340,7 +392,7 @@ def report(folder):
     saved = split(titles, folder)
     halves = {half: [t for t in titles if saved['half'][t['id']] == half] for half in (SETUP, JUDGE)}
     answer = replay(halves[SETUP], halves[JUDGE])
-    text = write_up(os.path.basename(os.path.abspath(folder)), answer['results'], answer['learned'], saved, swapped(folder))
+    text = write_up(os.path.basename(os.path.abspath(folder)), answer['results'], answer['learned'], saved, read_place(folder))
     if not saved['reported']:
         saved['reported'] = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
         _save_split(folder, saved)
