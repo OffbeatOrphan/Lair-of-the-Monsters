@@ -368,7 +368,7 @@ class Saved:
             elif s.get('nzb'):
                 return _read_bytes(os.path.join(self.folder, s['nzb']))
         for a in self.meta.get('altmount_nzbs') or []:  # else AltMount's copy of its failed import, named after the release
-            if a.get('nzb') and os.path.basename(a.get('from') or '') == release + '.nzb':
+            if a.get('nzb') and re.fullmatch(br.upload_name(release) + r'\.nzb', os.path.basename(a.get('from') or '')):
                 return _read_bytes(os.path.join(self.folder, a['nzb']))
         return None
 

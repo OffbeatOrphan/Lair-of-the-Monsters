@@ -55,6 +55,7 @@ Written up from Case log `check-miss-import-wait-f98e6990` (the notes repo, `dia
 - 2026-12-02, 2026-12-02T135955Z-full-check, Star Wars: Clone Wars S01E04 (evidence/04-star-wars-clone-wars-s01e04): matched `* | import_wait not ok | AltMount returned no ready file for this Source` (rules 2), but its confirming test said no: altmount-episode-name-unread answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-02, 2026-12-02T135955Z-full-check, Rent-a-Girlfriend S01E41 (evidence/08-rent-a-girlfriend-s01e41): matched `* | import_wait not ok | AltMount returned no ready file for this Source` (rules 2), but its confirming test said no: altmount-episode-name-unread answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-02, 2026-12-02T161012Z-drill-down, Rent-a-Girlfriend S01E41 (evidence/01-rent-a-girlfriend-s01e41): matched `* | import_wait not ok | AltMount returned no ready file for this Source` (rules 2), but its confirming test said no: altmount-episode-name-unread answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-17, 2026-12-17T155127Z-quick-check, InuYasha S01E73 (evidence/05-inuyasha-s01e73): matched `* | import_wait not ok | AltMount returned no ready file for this Source` (rules 2), but its confirming test said no: altmount-episode-name-unread answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 

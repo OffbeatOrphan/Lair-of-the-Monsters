@@ -411,6 +411,16 @@ def top_pick(v):
 IMPORT_TAG = re.compile(r'-[0-9a-f]{16}$')  # AltMount names an import after the release, with 16 hex digits after it
 
 
+VIDEO_EXT = re.compile(r'\.(?:mkv|mp4|m4v|avi|ts|m2ts|mts|wmv|mov|webm|mpg|mpeg|vob|iso|flv|divx|xvid|3gp|ogm|rmvb)$', re.I)
+
+
+def upload_name(release):
+    """A pattern for the name AltMount has for one Source, less '.nzb' (altmountUploadName, src/backends/altmount.ts): the
+    release's name, or, for a copy under the Distributor's gate (#989), that name less a video extension, its underscores
+    made dots, and the copy's tag after it ('.kj-52e52ef5')."""
+    return f"(?:{re.escape(VIDEO_EXT.sub('', release).replace('_', '.'))}\\.kj-[0-9a-f]{{8}}|{re.escape(release)})"
+
+
 def _release(name):
     """An import's name as a release name to match: without '.nzb' (NzbDAV) or AltMount's tag, run together (`_norm`)."""
     return _norm(IMPORT_TAG.sub('', str(name or '').removesuffix('.nzb')))

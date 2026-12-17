@@ -72,6 +72,11 @@ def source_steps(evidence, release):
     return [s for s in evidence.steps if s.get('title') == release]
 
 
+def _nzb_of(release):
+    """A pattern for the NZB file AltMount was handed for one Source, its tag read too (brainreport.upload_name)."""
+    return re.compile(br.upload_name(release) + r'\.nzb')
+
+
 def _ts(line):
     try:
         return br.parse_ts(line.split(' ', 1)[0])
@@ -231,7 +236,7 @@ def _source_file_names(evidence, release):
     except OSError:  # evidence.json names an NZB the folder no longer keeps (a capture cut without it)
         bodies = []
     bodies += [_read_kept(evidence, a['nzb']) for a in evidence.meta.get('altmount_nzbs') or []
-               if a.get('nzb') and os.path.basename(a.get('from') or '') == release + '.nzb']
+               if a.get('nzb') and _nzb_of(release).fullmatch(os.path.basename(a.get('from') or ''))]
     bodies = [b for b in bodies if b]
     return {name for b in bodies for name, _ in nzb_files(b)} if bodies else None
 
@@ -729,7 +734,7 @@ def altmount_import(evidence, release):
     """{'queue_id', 'ended' (the last lifecycle line's msg), 'error', 'reasons' (its WARN and ERROR lines, noise left
     out)} of AltMount's import of one Source while it was prepared, or None when its log has no queue line for it."""
     lines = altmount_lines(evidence, release) or []
-    added = [line for line in lines if QUEUED in line and release + '.nzb' in line]
+    added = [line for line in lines if QUEUED in line and _nzb_of(release).search(line)]
     if not added:
         return None
     qid = QUEUE_ID.search(added[-1]).group(1)
@@ -793,7 +798,7 @@ def _stalled(evidence, release, gave_up):
     end_t = br.parse_ts(gave_up['t'])
     start_t = end_t - datetime.timedelta(milliseconds=(gave_up.get('ms') or 0) + 1000)
     lines = evidence.am_lines
-    queued = [i for i, line in enumerate(lines) if QUEUED in line and release + '.nzb' in line
+    queued = [i for i, line in enumerate(lines) if QUEUED in line and _nzb_of(release).search(line)
               and _ts(line) is not None and start_t <= _ts(line) <= end_t]
     if not queued:
         return CANT, [step_text(gave_up), f"AltMount's log has no queue line for {release} before Codename: Kaiju gave up"]
@@ -805,7 +810,7 @@ def _stalled(evidence, release, gave_up):
         if q and q.group(1) == qid and msg in IMPORT_ENDS:
             end = line
             break
-        if QUEUED in line or (PROCESSING in line and release + '.nzb' in line):
+        if QUEUED in line or (PROCESSING in line and _nzb_of(release).search(line)):
             probing = False  # its probe is over, or another item's STATs may follow: none after this are its own
         if probing and any(m in line for m in STAT_STALL):
             stall.append(line)
@@ -882,7 +887,7 @@ def no_e_file(files, season, episode):
 @clue('altmount-episode-name-unread', 'Did AltMount find no file for the requested episode although one of its files '
       'names that season and episode with no E (SSEE, like S0407)?')
 def altmount_episode_name_unread(evidence, failure):
-    pattern = re.escape(NO_EPISODE) + r' nzb_name="?' + re.escape(failure.get('release') or '') + r'"?(?: |$)'
+    pattern = re.escape(NO_EPISODE) + r' nzb_name="?' + br.upload_name(failure.get('release') or '') + r'"?(?: |$)'
     answer, said = _altmount_said(evidence, failure, pattern,
                                   'no media file in the Stremio release matched the requested episode')
     if answer != YES:
@@ -978,8 +983,8 @@ def _no_episode_said(evidence, failure):
         return CANT, [f'{release} has no prepare step, so AltMount was not handed it']
     if not lines:
         return CANT, [f"AltMount's log has no line while {release} was prepared"]
-    quoted = '"' + release.replace('\\', '\\\\').replace('"', '\\"') + '"'  # slog quotes a value with a space
-    named_here = re.compile(r'\bnzb_name=(?:' + re.escape(release) + '|' + re.escape(quoted) + r')(\s|$)')
+    quoted = release.replace('\\', '\\\\').replace('"', '\\"')  # slog quotes a value with a space
+    named_here = re.compile(rf'\bnzb_name=(?:{br.upload_name(release)}|"{br.upload_name(quoted)}")(\s|$)')
     said = [line for line in lines if NO_EPISODE in line and named_here.search(line)]
     if not said:
         return NO, [f"none of AltMount's {len(lines)} lines while {release} was prepared says no media file matched the "
@@ -1050,6 +1055,10 @@ def pack_lacks_episode(evidence, failure):
 
 
 VIDEO = re.compile(rf'\.{MEDIA}$', re.I)
+# `[Erai-raws] InuYasha - 001 [1080p...].mkv`: groups in brackets, the show's name, ` - `, the episode's number alone
+BARE_NUMBER = re.compile(r'^(?:\[[^\]]*\][ ._]*)*(.+?)[ ._]+-[ ._]+0*(\d{1,4})(?:v\d)?(?=[ ._]*[\[(.]|[ ._]|$)')
+CHECK_LIST = ']   files: '  # up to 3 of the files an archive's header names, as the Health check logs them
+ARCHIVE_COUNT = re.compile(r'\] Archive: .*, (\d+) files')  # the line before it: how many the header names
 PASS_RULE = 'health/altmountPassRule'  # KaijuFlow's port of AltMount v0.4.0's matcher, and its pack rule (#346, #461)
 
 
@@ -1082,12 +1091,107 @@ def check_passed_episode_not_in_pack(evidence, failure):
     ssee = no_e_file(videos, season, episode)
     if ssee:
         return NO, facts + [f'{ssee} names {_ep(season, episode)} with no E: the SSEE cause, AltMount\'s']
+    numbered = bare_numbers(videos)
+    if numbered:
+        return NO, facts + [f'the {len(videos)} videos are named by a bare number ({_number_runs(numbered)}): the numbered '
+                            "pack's cause (check-passed-numbered-pack-without-episode)"]
     [lacks] = kaijuflow_code.call(PASS_RULE, 'whyReleaseLacksEpisode', [[videos, season, episode]])
     if lacks and lacks['by'] == 'pack-of-other-episodes':
         return NO, facts + [f"{_files(len(videos))}: {lacks['reason']}; a pack of other episodes, #346's cause: the "
                             "pass rule refuses it when it can read the pack's whole list (not a RAR pack's, #617)"]
     return YES, facts + [f"none of the {br.plural(len(videos), 'video')} AltMount listed is read by its "
                          f"matcher as {_ep(season, episode)}: {', '.join(videos)}"]
+
+
+def bare_numbers(videos):
+    """The numbers of a pack of two or more videos each named `<one show> - <number>` with no season or episode marker, or
+    None when one of them is named otherwise."""
+    if len(videos) < 2:
+        return None
+    shows, numbers = set(), set()
+    for path in videos:
+        name = path.rsplit('/', 1)[-1]
+        m = BARE_NUMBER.match(name)
+        if not m or episodes_named(name):
+            return None
+        shows.add(re.sub(r'[ ._]+', ' ', m.group(1)).casefold())
+        numbers.add(int(m.group(2)))
+    return numbers if len(shows) == 1 else None
+
+
+def _number_runs(numbers):
+    runs = []
+    for n in sorted(numbers):
+        if runs and runs[-1][1] == n - 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    return ', '.join(str(a) if a == b else f'{a} to {b}' for a, b in runs)
+
+
+def _passed_then_no_match(evidence, failure):
+    """(None, facts, the episode asked, AltMount's videos) of a Source the Play-time check passed and AltMount found no
+    file for, or (answer, facts, None, None) when it is not one."""
+    passed = [s for s in _check_lines(evidence, failure.get('release')) if s.get('ok')]
+    if not passed:
+        return NO, [f"the Play-time check did not pass {failure.get('release')}"], None, None
+    said = _no_episode_said(evidence, failure)
+    if not isinstance(said, dict):
+        return (*said, None, None)
+    facts = [step_text(passed[-1]), said['line']]
+    videos = [f for f in said['files'] if VIDEO.search(f)]
+    if not videos:
+        return CANT, facts + [f"none of AltMount's {_files(len(said['files']))} is a video"], None, None
+    return None, facts, said['want'], videos
+
+
+@clue('check-passed-numbered-pack-without-episode', 'Did the Play-time check pass a pack whose videos are named only by a '
+      "bare number (`Show - 001`, no season or episode marker), none of them the requested episode's number?")
+def check_passed_numbered_pack_without_episode(evidence, failure):
+    """Case log check-miss-import-wait-f98e6990: InuYasha's S01 pack holds 001 to 027 and was passed for S01E73, because the
+    pass rule lets files with no episode marker pass. The number asked is the one Codename: Kaiju's own `played` line
+    counts the episode as from the show's start, else the episode itself in season 1."""
+    answer, facts, want, videos = _passed_then_no_match(evidence, failure)
+    if want is None:
+        return answer, facts
+    numbers = bare_numbers(videos)
+    if numbers is None:
+        return NO, facts + [f"not every one of the {br.plural(len(videos), 'video')} AltMount listed is named by a bare number"]
+    asked = {n['episode'] for s in evidence.steps if s.get('step') == 'played' for n in s.get('numbers') or []
+             if n.get('numbering') == 'absolute' and n.get('episode') is not None}
+    if not asked and want[0] == 1:
+        asked = {want[1]}
+    if not asked:
+        return CANT, facts + [f'the videos are numbered {_number_runs(numbers)}, and nothing says which number {_ep(*want)} has']
+    held = sorted(asked & numbers)
+    if held:
+        return NO, facts + [f'{_ep(*want)} is number {held[0]}, which the pack holds ({_number_runs(numbers)})']
+    return YES, facts + [f'the {len(videos)} videos are numbered {_number_runs(numbers)}, and {_ep(*want)} is number '
+                         f"{', '.join(map(str, sorted(asked)))}: the pack does not hold it"]
+
+
+@clue('check-passed-archive-pack-read-in-part', 'Did the Play-time check pass an archived pack of other episodes because '
+      'the file list it read held only some of the files?')
+def check_passed_archive_pack_read_in_part(evidence, failure):
+    """Case log check-miss-import-wait-f98e6990: Slam Dunk's S01 pack is a RAR set of S01E01 to S01E26. The check reads one
+    part's header, whose list named S01E15 alone, and judges an archive's names only when the list is the whole
+    release's (listsWholeRelease), so it passed the pack for S01E43. Codename: Kaiju's own whyReleaseLacksEpisode says
+    whether AltMount's full list would have been refused (ADR 0015: no Python copy)."""
+    answer, facts, want, videos = _passed_then_no_match(evidence, failure)
+    if want is None:
+        return answer, facts
+    [lacks] = kaijuflow_code.call(PASS_RULE, 'whyReleaseLacksEpisode', [[videos, *want]])
+    if not lacks or lacks['by'] != 'pack-of-other-episodes':
+        return NO, facts + [f"the pass rule does not refuse AltMount's list of {br.plural(len(videos), 'video')} as a pack of other episodes"]
+    read = [(before, int(m.group(1)), line) for before, line in zip(evidence.kf_lines, evidence.kf_lines[1:])
+            if CHECK_LIST in line and any(v in line for v in videos) and (m := ARCHIVE_COUNT.search(before))]
+    if not read:
+        return CANT, facts + ["Codename: Kaiju's log has no list of this pack's files from its check"]
+    before, n, line = max(read, key=lambda r: r[1])
+    if n >= len(videos):
+        return NO, facts + [before, f"the check's list held {_files(n)}, no fewer than the pack's {len(videos)} videos"]
+    return YES, facts + [before, line, f"the check's list held {_files(n)} of the pack's {br.plural(len(videos), 'video')}; "
+                         f"{lacks['reason']}"]
 
 
 # --------------------------------------------------------------------------- RAR parts posted out of their names' order (#287)
@@ -1198,7 +1302,7 @@ def _signature_stop(evidence, failure):
     this Source's import at 'RAR signature not found', by its line that names the Source's own NZB (an obfuscated set's
     other lines name only its hashed files)."""
     release = failure.get('release')
-    own = (re.escape(release) + r'\.nzb error=.*?' + re.escape(NO_SIGNATURE)) if release else ''
+    own = (br.upload_name(release) + r'\.nzb error=.*?' + re.escape(NO_SIGNATURE)) if release else ''
     said, facts = _altmount_said(evidence, failure, own, f"rardecode's 'RAR signature not found' for {release}.nzb")
     if said != YES:
         return said, facts, None

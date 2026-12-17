@@ -186,6 +186,54 @@
       "last_seen": "2026-12-03"
     },
     {
+      "id": "check-passed-archive-pack-read-in-part",
+      "file": "check-passed-archive-pack-read-in-part.md",
+      "title": "The Play-time check passes an archived pack of other episodes when the one header it reads names only some of its files",
+      "kind": "check miss",
+      "step": "play_check",
+      "whose": "KaijuFlow",
+      "status": "open",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "check miss | import_wait not ok | AltMount returned no ready file for this Source"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "check-passed-archive-pack-read-in-part",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-17",
+      "last_seen": "2026-12-17"
+    },
+    {
+      "id": "check-passed-numbered-pack",
+      "file": "check-passed-numbered-pack.md",
+      "title": "The Play-time check passes a pack whose videos are named by a bare number, none of them the asked episode's",
+      "kind": "check miss",
+      "step": "play_check",
+      "whose": "KaijuFlow",
+      "status": "fix in progress",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "check miss | import_wait not ok | AltMount returned no ready file for this Source"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "check-passed-numbered-pack-without-episode",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 2,
+      "first_seen": "2026-12-17",
+      "last_seen": "2026-12-17"
+    },
+    {
       "id": "check-passed-pack-lacking-episode",
       "file": "check-passed-pack-lacking-episode.md",
       "title": "KaijuFlow's Play-time check passes a pack in which AltMount's matcher finds no file for the asked episode (one multi-episode file, or videos that name no episode)",
@@ -1216,6 +1264,10 @@
         {
           "clue": "pack-lacks-episode",
           "answer": "yes"
+        },
+        {
+          "clue": "check-passed-archive-pack-read-in-part",
+          "answer": "no"
         }
       ],
       "occurrences": 2,
