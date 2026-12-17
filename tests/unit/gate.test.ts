@@ -18,7 +18,7 @@ import { makePlayContext } from '../../src/play/playContext.ts';
 import { recall, remember } from '../../src/play/sourceMemory.ts';
 import { videoSending } from '../../src/play/playingFile.ts';
 import { cacheNzbContent } from '../../src/health/nzbContentCache.ts';
-import { isSourceFailure, type PreparedVideo } from '../../src/backends/types.ts';
+import { isSourceFailure, sourceFailure, type PreparedVideo } from '../../src/backends/types.ts';
 import type { HealthCheckResult } from '../../src/health/types.ts';
 import { parseStepLine } from '../../src/utils/stepTiming.ts';
 import { createFakeAltmount, LOGIN } from '../integration/parity/fake-altmount.mjs';
@@ -200,9 +200,35 @@ test('a pack of loose files with a missing piece is dead for the wanted episode 
   await captureLogs(() => assert.rejects(getOrCreateStream(source, play(2)), isSourceFailure));
   const { pieces, episodes } = fake.checksOf(source.tag)[0].copy;
   assert.deepEqual(pieces, [1, 2, 3].map(s => `${source.tag}-e2-s${s}@fake`));
-  assert.equal(episodes, 3);
+  assert.equal(episodes, undefined, 'loose episode pack checks one episode only, not whole-season threshold');
   assert.ok(recall(source, play(2)).dead);
   assert.equal(recall(source, play(3)).dead, undefined);
+});
+
+test('an archive season pack still passes episodes to scale the gate threshold across the season', async () => {
+  useDistributor();
+  const tag = `${run}${++n}-archpack`;
+  const title = `Made.Up.Show.S01.1080p.WEB-DL-${tag}`;
+  const nzbUrl = `http://127.0.0.1/synthetic/${tag}.nzb`;
+  const nzb = `<?xml version="1.0" encoding="UTF-8"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">`
+    + [1, 2, 3].map(p =>
+      `<file poster="poster@fake" date="1700000000" subject="[${p}/3] - &quot;Show.S01.part0${p}.rar&quot; yEnc (1/2)">`
+      + `<groups><group>alt.binaries.synthetic</group></groups><segments>`
+      + `<segment bytes="750000" number="1">${tag}-p${p}-s1@fake</segment>`
+      + `<segment bytes="750000" number="2">${tag}-p${p}-s2@fake</segment>`
+      + `</segments></file>`,
+    ).join('') + `</nzb>`;
+  cacheNzbContent(nzbUrl, nzb);
+  let gate: Awaited<ReturnType<typeof checkWithGate>>['gate'];
+  await captureLogs(async () => {
+    ({ gate } = await checkWithGate(
+      { nzbUrl, title, indexerName: 'Parity', isSeasonPack: true, episodesInSeason: 3, episodePattern: 'S01E02' },
+      async () => HEALTHY,
+    ));
+  });
+  assert.ok(gate);
+  assert.equal(fake.checksOf(tag)[0].copy.episodes, 3);
+  await letGo(gate!, 'done');
 });
 
 test('today\'s check asks through the Distributor\'s own door while it is in use', () => {
@@ -312,13 +338,10 @@ async function healthyCopy(name: string) {
   const backend = { async cancel(job: string) { fake.calls.push(`cancel ${job}`); } };
   const video: PreparedVideo = { nzoId: '7', videoPath: `/movies/${source.tag}.mkv`, videoSize: 1 };
   const prepare = (prepared: Promise<PreparedVideo> = Promise.resolve(video), probe = async () => {}) => prepareWithGate(gate!, backend, { source }, {
-    prepare: (_stop, onJob) => { uploadAs(source); onJob('7'); return prepared; }, probe,
+    prepare: (_stop, onJob, gateUpload) => { assert.ok(gateUpload('<nzb></nzb>', { title: source.title })); onJob('7'); return prepared; }, probe,
   });
   return { source, gate: gate!, video, prepare };
 }
-/** The upload as altmount.ts makes it: it asks the gate for the NZB to send. */
-const { gateUpload } = await import('../../src/play/gate.ts');
-const uploadAs = (source: { title: string }) => assert.ok(gateUpload('<nzb></nzb>', { title: source.title }));
 /** Let the promises under way go on (fake time holds no timer of theirs). */
 const turns = async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); };
 
@@ -343,6 +366,58 @@ test('a gate still shut 2 s after AltMount had the copy ready gives way, not dea
   assert.deepEqual(callsFor(idOf(source.tag)), ['check', 'refuse', 'cancel 7', 'forget']);
   const open = steps(logs, 'gate_open');
   assert.deepEqual(open.map(l => [l.ok, l.ended, l.yes]), [[false, 'timeout', 3]]);
+});
+
+test('a gate opening on the same turn as the timeout throws timeout immediately and never probes', async t => {
+  useDistributor();
+  fake.plan(run, (c: Check) => c.send());
+  const { source, prepare } = await healthyCopy('timeout-race');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let probed = false;
+  let error: unknown;
+  await captureLogs(async () => {
+    const done = prepare(undefined, async () => { probed = true; throw sourceFailure('probe 404'); }).catch(err => { error = err; });
+    await turns();
+    // Timer expires and gate resolves { ok: true } before the next microtask runs.
+    t.mock.timers.tick(GATE_WAIT_MS);
+    fake.checksOf(source.tag)[0].open();
+    await done;
+    await turns();
+  });
+  assert.equal(probed, false, 'must never probe a copy after timeout refused/cancelled it');
+  assert.match((error as Error).message, /not open 2 s after/);
+  assert.equal(isSourceFailure(error), false);
+  assert.deepEqual(callsFor(idOf(source.tag)), ['check', 'refuse', 'cancel 7', 'forget']);
+});
+
+test('gate_wait_sec setting changes the gate wait duration and timeout message', async t => {
+  useDistributor();
+  fake.plan(run, (c: Check) => c.send());
+  const prevSettings = configData.distributor?.settings;
+  configData.distributor = { ...configData.distributor, settings: { ...prevSettings, gate_wait_sec: 5 } };
+  try {
+    const { source, prepare } = await healthyCopy('custom-wait');
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let error: unknown;
+    await captureLogs(async () => {
+      const done = prepare(undefined, async () => { throw new Error('probed'); }).catch(err => { error = err; });
+      await turns();
+      t.mock.timers.tick(GATE_WAIT_MS);
+      await turns();
+      assert.equal(error, undefined, 'still waiting past default 2 s');
+      t.mock.timers.tick(5_000 - GATE_WAIT_MS - 1);
+      await turns();
+      assert.equal(error, undefined, 'waits the full 5 s');
+      t.mock.timers.tick(1);
+      await done;
+      await turns();
+    });
+    assert.match((error as Error).message, /not open 5 s after/);
+    assert.equal(isSourceFailure(error), false);
+    assert.deepEqual(callsFor(idOf(source.tag)), ['check', 'refuse', 'cancel 7', 'forget']);
+  } finally {
+    if (configData.distributor) configData.distributor.settings = prevSettings;
+  }
 });
 
 test('a gate that opens within the 2 s plays the copy, its first byte read only then', async t => {
@@ -451,6 +526,36 @@ for (const when of ['under its check', 'after its gate opened'] as const) {
     assert.equal(altmount.submitsFor(ok.tag), 1, 'the next plays');
   });
 }
+
+test('a fast crash and restart after the gate opened does not mark a good copy dead when AltMount or probe fails', async () => {
+  useDistributor();
+  const title = movies('fastrestart', 'ok');
+  const [down, ok] = title.candidates;
+  altmount.slowImports(down.tag, 60_000);
+  await captureLogs(async () => {
+    const playing = hunt(title);
+    await until(() => altmount.queued(down.tag) === 'processing' && fake.checksOf(ok.tag).length === 1, 'AltMount prepares the first');
+    await turns();
+    // Gate already resolved { ok: true }; child crashed and restarted immediately (down stays false).
+    fake.crash();
+    assert.equal(fake.down, false);
+    altmount.giveUp(down.tag);
+    await until(() => altmount.queued(down.tag) !== 'processing', 'AltMount fails it');
+    await playing;
+  });
+  altmount.slowImports(down.tag, 0);
+  assert.equal(recall(down, title.play).dead, undefined);
+  assert.equal(altmount.submitsFor(ok.tag), 1, 'the next plays');
+
+  const { prepare } = await healthyCopy('fastrestart-probe');
+  fake.crash();
+  let err: unknown;
+  await captureLogs(async () => {
+    err = await prepare(undefined, async () => { throw sourceFailure('probe 500'); }).catch(e => e);
+  });
+  assert.equal(isSourceFailure(err), false, 'probe sourceFailure after fast restart does not mark good copy dead');
+  assert.match((err as Error).message, /Distributor stopped/);
+});
 
 // ── One copy in two plays ─────────────────────────────────────────────
 

@@ -46,7 +46,7 @@ test('ordinary plain-video NZB comes back byte-for-byte unchanged', () => {
   ]);
   const out = cleanNzb(nzb, { title: 'Ordinary.Film.2026.1080p' });
   assert.equal(out.nzb, nzb);
-  assert.deepEqual(out.notes, []);
+  assert.equal(out.episodeOnly, false);
   assert.deepEqual(out.extras, []);
   assert.equal(out.dead, undefined);
   assert.match(out.nameTag, /^kj-[0-9a-f]{8}$/);
@@ -72,7 +72,7 @@ test('ordinary multi-part RAR NZB comes back unchanged and lists RAR firstPieces
   ]);
   const out = cleanNzb(nzb, { title: 'Alpha.2026' });
   assert.equal(out.nzb, nzb);
-  assert.deepEqual(out.notes, []);
+  assert.equal(out.episodeOnly, false);
   assert.equal(out.pieces.length, 12);
   // Every part's first, plus part 1's second, plus last part's last (NOT part 2's last).
   assert.deepEqual(out.firstPieces, [
@@ -159,9 +159,17 @@ test('nameTag comes from the pieces alone, differs across uploads, and stays sta
 
   assert.equal(a.nameTag, a2.nameTag);
   assert.notEqual(a.nameTag, b.nameTag);
-  const uploadA = `${altmountUploadName('Some_Title.2026.1080p.mkv').replace(/_/g, '.')}.${a.nameTag}`;
-  const uploadB = `${altmountUploadName('Title.2026.1080p').replace(/_/g, '.')}.${b.nameTag}`;
+  const uploadA = altmountUploadName('Some_Title.2026.1080p.mkv', a.nameTag);
+  const uploadB = altmountUploadName('Title.2026.1080p', b.nameTag);
   assert.equal(uploadA.includes(uploadB), false);
+
+  // An excluded small side archive (Subs.rar) must not change nameTag.
+  const nzbAWithSubs = buildNzb([
+    { subject: '&quot;Some_Title.2026.1080p.mkv&quot; yEnc (1/3)', segments: makeSegs('alpha', 3) },
+    { subject: '&quot;Subs.rar&quot; yEnc (1/1)', segments: makeSegs('subs', 1, 10000) },
+  ]);
+  const aSubs = cleanNzb(nzbAWithSubs, { title: 'Some_Title.2026.1080p.mkv' });
+  assert.equal(aSubs.nameTag, a.nameTag);
 });
 
 test('noise files (par2, nfo, pictures, text, real samples) are stripped while film and comments stay intact', () => {
@@ -183,7 +191,6 @@ test('noise files (par2, nfo, pictures, text, real samples) are stripped while f
   }
   assert.equal(out.pieces.length, 20);
   assert.ok(out.pieces.every(id => id.startsWith('vid-')));
-  assert.ok(out.notes.some(n => /Removed 6 noise files/i.test(n)), out.notes.join('; '));
 });
 
 test('a film or episode with Sample in its own title is kept, and hidden-name films beside Subs.rar are kept', () => {
@@ -234,10 +241,11 @@ test('loose season pack picks only the wanted episode pieces, renames SSEE packs
     'e7-p2@example.invalid',
     'e7-p4@example.invalid',
   ]);
-  assert.ok(ep7.notes.some(n => /Renamed 3 episode files/i.test(n)), ep7.notes.join('; '));
+  assert.equal(ep7.episodeOnly, true);
 
   const ep8 = cleanNzb(pack, { title: 'Signal.S04.1080p', season: 4, episode: 8 });
   assert.equal(ep8.pieces[0], 'e8-p1@example.invalid');
+  assert.equal(ep8.episodeOnly, true);
   assert.equal(ep7.nameTag, ep8.nameTag);
 });
 
@@ -249,16 +257,26 @@ test('whole-season archive keeps all volumes in pieces even when season and epis
   const out = cleanNzb(pack, { title: 'Signal.S01', season: 1, episode: 2 });
   assert.equal(out.nzb, pack);
   assert.equal(out.pieces.length, 6);
+  assert.equal(out.episodeOnly, false);
 });
 
-test('obfuscated single-video AsRequested subject is rewritten, while multi-video releases stay untouched', () => {
+test('obfuscated single-video AsRequested subject is rewritten (even beside Subs.rar), while multi-video releases stay untouched', () => {
   const single = buildNzb([
     { subject: 'Beacon.2026-AsRequested [1/1] &quot;6WMC.mkv&quot; yEnc (1/4)', segments: makeSegs('b', 4) },
   ]);
   const out = cleanNzb(single, { title: 'Beacon.2026-AsRequested' });
   assert.ok(out.nzb.includes('&quot;Beacon.2026-AsRequested.mkv&quot;'));
   assert.equal(out.nzb.includes('6WMC.mkv'), false);
-  assert.ok(out.notes.some(n => n.includes('Beacon.2026-AsRequested.mkv')));
+
+  // S10: a small side archive (Subs.rar) must not block rewriting the single obfuscated video.
+  const singleWithSubs = buildNzb([
+    { subject: 'Beacon.2026-AsRequested [1/1] &quot;6WMC.mkv&quot; yEnc (1/4)', segments: makeSegs('b', 4) },
+    { subject: '&quot;Subs.rar&quot; yEnc (1/1)', segments: makeSegs('sub', 1, 10000) },
+  ]);
+  const outWithSubs = cleanNzb(singleWithSubs, { title: 'Beacon.2026-AsRequested' });
+  assert.ok(outWithSubs.nzb.includes('&quot;Beacon.2026-AsRequested.mkv&quot;'));
+  assert.equal(outWithSubs.nzb.includes('6WMC.mkv'), false);
+  assert.equal(outWithSubs.nameTag, out.nameTag);
 
   const multi = buildNzb([
     { subject: 'Beacon.2026-AsRequested [1/2] &quot;Beacon.2026-AsRequested.mkv&quot; yEnc (1/20)', segments: makeSegs('m1', 20) },
@@ -266,11 +284,10 @@ test('obfuscated single-video AsRequested subject is rewritten, while multi-vide
   ]);
   const outMulti = cleanNzb(multi, { title: 'Beacon.2026-AsRequested' });
   assert.equal(outMulti.nzb, multi);
-  assert.deepEqual(outMulti.notes, []);
 });
 
-test('past-end extras: unknown stays in extras, confirmed missing is trimmed with subject counter updated, present joins pieces', () => {
-  // Odd-sized volume: 3 full chunks, 1 short end chunk, 1 extra listed after it; subject has leading file count too.
+test('past-end extras after a short end chunk or yEnc (1/N) stay in extras and out of pieces/firstPieces', () => {
+  // Odd-sized volume: 3 full chunks, 1 short end chunk, 1 extra listed after it.
   const nzbShortEnd = buildNzb([
     {
       subject: '(1/12) &quot;Harbor.2026.part01.rar&quot; yEnc (1/5)',
@@ -284,35 +301,13 @@ test('past-end extras: unknown stays in extras, confirmed missing is trimmed wit
     },
   ]);
 
-  // Unknown (no pieceMissing): kept in NZB, listed in extras, excluded from pieces and firstPieces.
-  const unknown = cleanNzb(nzbShortEnd, { title: 'Harbor.2026' });
-  assert.equal(unknown.nzb, nzbShortEnd);
-  assert.deepEqual(unknown.extras, ['h5-extra@example.invalid']);
-  assert.deepEqual(unknown.pieces, ['h1@example.invalid', 'h2@example.invalid', 'h3@example.invalid', 'h4@example.invalid']);
-  assert.deepEqual(unknown.firstPieces, ['h1@example.invalid', 'h2@example.invalid', 'h4@example.invalid']);
+  const outShort = cleanNzb(nzbShortEnd, { title: 'Harbor.2026' });
+  assert.equal(outShort.nzb, nzbShortEnd);
+  assert.deepEqual(outShort.extras, ['h5-extra@example.invalid']);
+  assert.deepEqual(outShort.pieces, ['h1@example.invalid', 'h2@example.invalid', 'h3@example.invalid', 'h4@example.invalid']);
+  assert.deepEqual(outShort.firstPieces, ['h1@example.invalid', 'h2@example.invalid', 'h4@example.invalid']);
 
-  // Confirmed missing: segment removed, piece counter (1/5) -> (1/4) while file counter (1/12) stays intact.
-  const trimmed = cleanNzb(nzbShortEnd, {
-    title: 'Harbor.2026',
-    pieceMissing: id => (id === 'h5-extra@example.invalid' ? true : undefined),
-  });
-  assert.equal(trimmed.nzb.includes('h5-extra@example.invalid'), false);
-  assert.ok(trimmed.nzb.includes('(1/12) &quot;Harbor.2026.part01.rar&quot; yEnc (1/4)'), trimmed.nzb);
-  assert.deepEqual(trimmed.extras, []);
-  assert.deepEqual(trimmed.pieces, ['h1@example.invalid', 'h2@example.invalid', 'h3@example.invalid', 'h4@example.invalid']);
-  assert.ok(trimmed.notes.some(n => /Trimmed 1 missing past-end segment/i.test(n)));
-
-  // Confirmed present: kept in NZB, joins pieces, not in extras.
-  const present = cleanNzb(nzbShortEnd, {
-    title: 'Harbor.2026',
-    pieceMissing: id => (id === 'h5-extra@example.invalid' ? false : undefined),
-  });
-  assert.equal(present.nzb, nzbShortEnd);
-  assert.deepEqual(present.extras, []);
-  assert.equal(present.pieces.length, 5);
-});
-
-test('past-end extras past subject (1/N) count are detected, while bogus (1/1) and wrong-high totals are ignored', () => {
+  // Past explicit yEnc (1/N) count: extra segment moves to extras while NZB stays intact.
   const pastCount = buildNzb([
     {
       subject: '&quot;Pier.2026.mkv&quot; yEnc (1/3)',
@@ -324,10 +319,22 @@ test('past-end extras past subject (1/N) count are detected, while bogus (1/1) a
       ],
     },
   ]);
-  const out = cleanNzb(pastCount, { title: 'Pier.2026', pieceMissing: id => (id === 'p4-extra@example.invalid' ? true : undefined) });
-  assert.equal(out.nzb.includes('p4-extra@example.invalid'), false);
-  assert.ok(out.nzb.includes('yEnc (1/3)'));
-  assert.equal(out.pieces.length, 3);
+  const outCount = cleanNzb(pastCount, { title: 'Pier.2026' });
+  assert.equal(outCount.nzb, pastCount);
+  assert.deepEqual(outCount.extras, ['p4-extra@example.invalid']);
+  assert.deepEqual(outCount.pieces, ['p1@example.invalid', 'p2@example.invalid', 'p3@example.invalid']);
+  assert.deepEqual(outCount.firstPieces, ['p1@example.invalid', 'p2@example.invalid', 'p3@example.invalid']);
+
+  // Genuine trailing extras up to cap (5 extras after 45 segments) still classify into extras.
+  const trailingFiveSegs = makeSegs('t5', 50);
+  trailingFiveSegs[44].bytes = 120000;
+  const trailingFive = buildNzb([
+    { subject: '&quot;Pier.Large.2026.mkv&quot; yEnc (1/50)', segments: trailingFiveSegs },
+  ]);
+  const outFive = cleanNzb(trailingFive, { title: 'Pier.Large.2026' });
+  assert.equal(outFive.pieces.length, 45);
+  assert.equal(outFive.extras.length, 5);
+  assert.equal(outFive.extras[0], 't5-p46@example.invalid');
 
   // Bogus yEnc (1/1) on 4 segments: must NOT treat segments 2..4 as extras.
   const bogusOne = buildNzb([
@@ -344,6 +351,160 @@ test('past-end extras past subject (1/N) count are detected, while bogus (1/1) a
   const outHigh = cleanNzb(highTotal, { title: 'High.2026' });
   assert.deepEqual(outHigh.extras, []);
   assert.equal(outHigh.pieces.length, 4);
+});
+
+test('S1: bare file counter (1/10), wrong-low yEnc (1/2), and early short segment on a large file all stay in pieces', () => {
+  // Bare (1/10) without yEnc on a 50-segment file must never be treated as a segment count.
+  const bareCounter = buildNzb([
+    { subject: '&quot;Movie.2026.mkv&quot; (1/10)', segments: makeSegs('bare', 50) },
+  ]);
+  const outBare = cleanNzb(bareCounter, { title: 'Movie.2026' });
+  assert.deepEqual(outBare.extras, []);
+  assert.equal(outBare.pieces.length, 50);
+  assert.equal(outBare.firstPieces[2], 'bare-p50@example.invalid');
+
+  // Wrong-low yEnc (1/2) on a 50-segment file exceeds the extras cap and stays in pieces.
+  const wrongLow = buildNzb([
+    { subject: '&quot;Movie.2026.mkv&quot; yEnc (1/2)', segments: makeSegs('low', 50) },
+  ]);
+  const outLow = cleanNzb(wrongLow, { title: 'Movie.2026' });
+  assert.deepEqual(outLow.extras, []);
+  assert.equal(outLow.pieces.length, 50);
+
+  // Early short segment (index 3 on a 50-segment file) exceeds the extras cap and stays in pieces.
+  const earlyShortSegs = makeSegs('early', 50);
+  earlyShortSegs[3].bytes = 120000;
+  const earlyShort = buildNzb([
+    { subject: '&quot;Movie.2026.mkv&quot; yEnc (1/50)', segments: earlyShortSegs },
+  ]);
+  const outEarly = cleanNzb(earlyShort, { title: 'Movie.2026' });
+  assert.deepEqual(outEarly.extras, []);
+  assert.equal(outEarly.pieces.length, 50);
+});
+
+test('S3 & S7: loose pack sets episodeOnly with angle-bracket posters, single quotes, and daily-show date patterns', () => {
+  // S3: poster with email angle brackets + single-quoted subject + multi-quote tokens.
+  const oddPack = buildNzb([
+    {
+      poster: 'User <u@example.invalid>',
+      quote: "'",
+      subject: '"Release" [1/2] - "Signal.S02E01.1080p.mkv" yEnc (1/4)',
+      segments: makeSegs('s2e1', 4),
+    },
+    {
+      poster: 'User <u@example.invalid>',
+      quote: "'",
+      subject: '"Release" [2/2] - "Signal.S02E02.1080p.mkv" yEnc (1/4)',
+      segments: makeSegs('s2e2', 4),
+    },
+  ]);
+  const outOdd = cleanNzb(oddPack, { title: 'Signal.S02', season: 2, episode: 2 });
+  assert.equal(outOdd.episodeOnly, true);
+  assert.deepEqual(outOdd.pieces, makeSegs('s2e2', 4).map(s => s.id));
+
+  // S7: daily-show date-named loose pack narrows via episodePattern and sets episodeOnly: true.
+  const dailyPack = buildNzb([
+    { subject: '&quot;Daily.Show.2026.12.01.1080p.mkv&quot; yEnc (1/4)', segments: makeSegs('d1', 4) },
+    { subject: '&quot;Daily.Show.2026.12.02.1080p.mkv&quot; yEnc (1/4)', segments: makeSegs('d2', 4) },
+    { subject: '&quot;Daily.Show.2026.12.03.1080p.mkv&quot; yEnc (1/4)', segments: makeSegs('d3', 4) },
+  ]);
+  const outDaily = cleanNzb(dailyPack, {
+    title: 'Daily.Show.2026',
+    season: 31,
+    episode: 140,
+    episodePattern: '(?:S31E140|2026[._ -]12[._ -]02)',
+  });
+  assert.equal(outDaily.episodeOnly, true);
+  assert.deepEqual(outDaily.pieces, makeSegs('d2', 4).map(s => s.id));
+  assert.deepEqual(outDaily.firstPieces, [
+    'd2-p1@example.invalid',
+    'd2-p2@example.invalid',
+    'd2-p4@example.invalid',
+  ]);
+
+  // Date-only episodePattern without season/episode also works.
+  const outDailyNoSe = cleanNzb(dailyPack, {
+    title: 'Daily.Show.2026',
+    episodePattern: '2026[._ -]12[._ -]03',
+  });
+  assert.equal(outDailyNoSe.episodeOnly, true);
+  assert.deepEqual(outDailyNoSe.pieces, makeSegs('d3', 4).map(s => s.id));
+
+  // Malformed regex in episodePattern does not throw and falls back safely.
+  const outBadRegex = cleanNzb(dailyPack, {
+    title: 'Daily.Show.2026',
+    episodePattern: '[unclosed',
+  });
+  assert.equal(outBadRegex.episodeOnly, false);
+  assert.equal(outBadRegex.pieces.length, 12);
+});
+
+test('S5: unrelated small .1/.2 side files beside a valid movie or archive do not mark the NZB dead', () => {
+  const movieWithSide = buildNzb([
+    { subject: '&quot;Dominant.Film.2026.1080p.mkv&quot; yEnc (1/20)', segments: makeSegs('film', 20, 700000) },
+    { subject: '&quot;info.1&quot; yEnc (1/1)', segments: makeSegs('i1', 1, 1000) },
+    { subject: '&quot;info.2&quot; yEnc (1/1)', segments: makeSegs('i2', 1, 1000) },
+  ]);
+  const out = cleanNzb(movieWithSide, { title: 'Dominant.Film.2026' });
+  assert.equal(out.dead, undefined);
+  assert.equal(out.pieces.length, 20);
+  assert.ok(out.pieces.every(id => id.startsWith('film-')));
+
+  const rarWithSide = buildNzb([
+    { subject: '&quot;Dominant.2026.part01.rar&quot; yEnc (1/10)', segments: makeSegs('r1', 10, 700000) },
+    { subject: '&quot;Dominant.2026.part02.rar&quot; yEnc (1/10)', segments: makeSegs('r2', 10, 700000) },
+    { subject: '&quot;backup.1&quot; yEnc (1/1)', segments: makeSegs('b1', 1, 2000) },
+    { subject: '&quot;backup.2&quot; yEnc (1/1)', segments: makeSegs('b2', 1, 2000) },
+  ]);
+  const outRar = cleanNzb(rarWithSide, { title: 'Dominant.2026' });
+  assert.equal(outRar.dead, undefined);
+  assert.equal(outRar.pieces.length, 20);
+});
+
+test('S8: 20-part hash-named RAR5 release promotes parts to volumes and requests 22 firstPieces (not 60)', () => {
+  const hashFiles: SpecFile[] = Array.from({ length: 20 }, (_, i) => {
+    const hash = `a1b2c3d4e5f67890${String(i + 1).padStart(4, '0')}`;
+    return {
+      subject: `&quot;${hash}&quot; yEnc (1/5)`,
+      segments: makeSegs(`h${i + 1}`, 5),
+    };
+  });
+  const nzb = buildNzb(hashFiles);
+  const out = cleanNzb(nzb, { title: 'Hashed.Release.2026' });
+  assert.equal(out.dead, undefined);
+  assert.equal(out.episodeOnly, false);
+  assert.equal(out.pieces.length, 100);
+  // 20 part-firsts + part 1's 2nd + part 20's last = 22 (NOT 20 * 3 = 60).
+  assert.equal(out.firstPieces.length, 22);
+  assert.equal(out.firstPieces[0], 'h1-p1@example.invalid');
+  assert.equal(out.firstPieces[1], 'h1-p2@example.invalid');
+  assert.equal(out.firstPieces[out.firstPieces.length - 1], 'h20-p5@example.invalid');
+});
+
+test('S9: multi-set season pack keeps each archive set contiguous and mixed numbered/unnumbered volumes sort stably', () => {
+  const multiSet = buildNzb([
+    { subject: '&quot;Show.S01E01.part02.rar&quot; yEnc (1/2)', segments: makeSegs('e1p2', 2) },
+    { subject: '&quot;Show.S01E02.part02.rar&quot; yEnc (1/2)', segments: makeSegs('e2p2', 2) },
+    { subject: '&quot;Show.S01E01.part01.rar&quot; yEnc (1/2)', segments: makeSegs('e1p1', 2) },
+    { subject: '&quot;Show.S01E02.part01.rar&quot; yEnc (1/2)', segments: makeSegs('e2p1', 2) },
+  ]);
+  const outMulti = cleanNzb(multiSet, { title: 'Show.S01' });
+  assert.deepEqual(
+    outMulti.pieces.map(id => id.slice(0, 4)),
+    ['e1p1', 'e1p1', 'e1p2', 'e1p2', 'e2p1', 'e2p1', 'e2p2', 'e2p2'],
+  );
+
+  // Mixed numbered and unnumbered volumes: previously cyclic comparator on [order=2, order=null, order=1].
+  const mixed = buildNzb([
+    { subject: '&quot;Bundle.part02.rar&quot; yEnc (1/2)', segments: makeSegs('bp2', 2) },
+    { subject: '&quot;Single.7z&quot; yEnc (1/2)', segments: makeSegs('s7z', 2) },
+    { subject: '&quot;Bundle.part01.rar&quot; yEnc (1/2)', segments: makeSegs('bp1', 2) },
+  ]);
+  const outMixed = cleanNzb(mixed, { title: 'Bundle' });
+  assert.deepEqual(
+    outMixed.pieces.map(id => id.slice(0, 3)),
+    ['bp1', 'bp1', 'bp2', 'bp2', 's7z', 's7z'],
+  );
 });
 
 test('unpadded scrambled parts (.1 to .9) are flagged dead; padded, lone, and .7z splits are not', () => {

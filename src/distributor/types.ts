@@ -58,6 +58,8 @@ export interface Distributor {
   loginTest(p: UsenetProvider & { verifyTlsCertificates?: boolean }): Promise<LoginTestResult>;
   /** Null while it is not up. */
   health(): Promise<DistributorHealth | null>;
+  /** Increments each time the child stops: lets callers tell a fast restart happened even when `health()` is up again. */
+  generation?(): number;
   /** From now on AltMount is told this copy is not there: it gives up at once. Like `playing`, it holds across a
    *  restart of the program, until `forget`. */
   refuse(id: string): Promise<void>;

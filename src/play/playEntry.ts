@@ -502,7 +502,7 @@ export async function playEntryFromCandidates(
         if (r.gate) {
           // Under the Distributor's gate it plays only once AltMount has it ready and the gate opened (gate.ts).
           video = await prepareWithGate(r.gate, backend, { source: list[index], play }, {
-            prepare: (stop, onJob) => backend.prepare(source, { ...options, stop, onJob }),
+            prepare: (stop, onJob, gateUpload) => backend.prepare(source, { ...options, stop, onJob, gateUpload }),
             probe,
           });
         } else {

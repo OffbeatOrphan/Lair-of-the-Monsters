@@ -16,7 +16,8 @@ export function createFakeDistributor({ calls = [], onRefuse, onForget } = {}) {
   let saved;
 
   const fake = {
-    calls, copies, checks, down: false,
+    calls, copies, checks, down: false, restarted: 0,
+    crash() { fake.restarted++; },
     plan(prefix, steps) { plans.unshift({ prefix, steps }); },
     notice(n) { for (const listener of [...listeners]) listener(n); },
     /** The checks of the copies whose pieces start with this prefix. */
@@ -69,6 +70,7 @@ export function createFakeDistributor({ calls = [], onRefuse, onForget } = {}) {
       return startCheck(copy);
     },
     health: async () => (fake.down ? null : { configured: true, open: 1, loginError: '' }),
+    generation: () => fake.restarted,
     async refuse(id) { calls.push(`refuse ${id}`); refuse(id); },
     async playing(id, playing) {
       calls.push(`playing ${id} ${playing}`);

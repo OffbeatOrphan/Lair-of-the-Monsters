@@ -109,6 +109,7 @@ export function createDistributor(): Distributor {
   let loginUnsaved = false;
   let notices: OpenStream | undefined;
   let noticesRetry: NodeJS.Timeout | undefined;
+  let gen = 0;
 
   function keepSecret(...values: (string | undefined)[]): void {
     for (const v of values) if (v && v.length >= 3) secrets.add(v);
@@ -272,6 +273,7 @@ export function createDistributor(): Distributor {
 
   /** No child is up: what waited for it is told, what it was doing is over. */
   function childGone(reason: string): void {
+    gen++;
     ready.clear('the Distributor stopped');
     open.clear('the Distributor stopped');
     taken = '';
@@ -360,6 +362,7 @@ export function createDistributor(): Distributor {
     check,
     loginTest,
     health,
+    generation: () => gen,
     refuse(id): Promise<void> {
       const known = copies.get(id);
       if (known) Object.assign(known, { refused: true, playing: false });

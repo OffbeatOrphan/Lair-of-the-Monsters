@@ -338,7 +338,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   if (gate) {
     // Under the Distributor's gate it plays only once AltMount has it ready and the gate opened (gate.ts).
     video = await prepareWithGate(gate, backend, { source: playSource, play }, {
-      prepare: (stop, onJob) => backend.prepare(fetched, { logPrefix, stop, onJob }),
+      prepare: (stop, onJob, gateUpload) => backend.prepare(fetched, { logPrefix, stop, onJob, gateUpload }),
       probe,
     });
   } else {

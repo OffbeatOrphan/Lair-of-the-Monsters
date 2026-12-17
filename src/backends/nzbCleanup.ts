@@ -2,10 +2,10 @@
  * NZB cleanup before AltMount receives it, plus the piece lists the Distributor needs.
  *
  * Pure and synchronous (no network, no clock): strips noise files, rewrites obfuscated
- * single-video subjects, renames SSEE episode packs via `episodeRename`, trims confirmed-missing
- * past-end segments (leaving unknown ones in `extras`), flags unpadded scrambled parts as dead,
- * computes a content-based `nameTag`, and lists the film's `pieces` and AltMount v0.4.0's
- * prepare `firstPieces`. Untouched parts of the NZB stay byte for byte.
+ * single-video subjects, renames SSEE episode packs via `episodeRename`, lists past-end
+ * segments in `extras`, flags unpadded scrambled parts as dead, computes a content-based
+ * `nameTag`, and lists the film's `pieces` and AltMount v0.4.0's prepare `firstPieces`.
+ * Untouched parts of the NZB stay byte for byte.
  */
 
 import { createHash } from 'node:crypto';
@@ -21,7 +21,7 @@ export interface CleanedNzb {
   pieces: string[];
   extras: string[];
   firstPieces: string[];
-  notes: string[];
+  episodeOnly: boolean;
   dead?: string;
 }
 
@@ -29,7 +29,7 @@ export interface CleanNzbAbout {
   title: string;
   season?: number;
   episode?: number;
-  pieceMissing?: (messageId: string) => boolean | undefined;
+  episodePattern?: string;
 }
 
 type FileRole = 'media' | 'volume' | 'par2' | 'nfo' | 'sample' | 'other';
@@ -37,13 +37,9 @@ type FileRole = 'media' | 'volume' | 'par2' | 'nfo' | 'sample' | 'other';
 interface ScannedFile {
   blockStart: number;
   blockEnd: number;
-  bodyStart: number;
-  bodyEnd: number;
-  hasSkipBlocks: boolean;
   subjectStart: number;
   subjectEnd: number;
   subjectQuote: '"' | "'";
-  rawSubject: string;
   subject: string;
   filename: string;
   msgIds: string[];
@@ -75,7 +71,6 @@ const OLD_RAR_TAIL_RE = /^(.+)\.([s-z])(\d{2})$/;
 const SIDE_ARCHIVE_RE = /(?:^|[ ._-])(?:subs?|vobsubs?|subtitles?|proof|sample)(?:\.(?:7z|zip|rar))?$/i;
 const EXTENSIONLESS_SUBJ_RE = /^([^\s"\[]+?)\s+\[\d+\/\d+\]\s+"([^"]+)"(.*)$/;
 const SUBJECT_YENC_COUNT_RE = /\byEnc\b[^()]*\((\d+)\/(\d+)\)/i;
-const SUBJECT_TRAIL_COUNT_RE = /\((\d+)\/(\d+)\)\s*$/;
 
 /** A video named "sample" that is at least half the size of the film (or median episode) is the title itself, not a clip. */
 const SAMPLE_TITLE_RATIO = 0.5;
@@ -86,6 +81,10 @@ const SHORT_END_RATIO = 0.85;
 /** Full chunks before a short end segment stay within this band around the first segment's encoded size. */
 const UNIFORM_MIN_RATIO = 0.85;
 const UNIFORM_MAX_RATIO = 1.15;
+/** Cap on how many trailing segments may be classified as past-end `extras` so a bad subject count or early short chunk never drops film pieces. */
+const MAX_EXTRA_SEGMENTS = 10;
+/** Shared set key for unnamed/hash-named archive volumes (e.g., multi-part RAR5 sets). */
+const UNNAMED_VOLUME_SET = '\0unnamed';
 
 export function cleanNzb(nzb: string, about: CleanNzbAbout): CleanedNzb {
   const files = scanNzbFiles(nzb);
@@ -95,32 +94,25 @@ export function cleanNzb(nzb: string, about: CleanNzbAbout): CleanedNzb {
   if (dead) {
     return {
       nzb,
-      nameTag: computeNameTag(files, null),
+      nameTag: computeNameTag(files),
       pieces: [],
       extras: [],
       firstPieces: [],
-      notes: [],
+      episodeOnly: false,
       dead,
     };
   }
 
-  const notes: string[] = [];
   const edits: TextEdit[] = [];
 
   // 1. Strip noise <file> entries (.par2, .nfo/pictures/text, real samples) when at least one film file exists.
   const hasFilm = files.some(f => f.role === 'media' || f.role === 'volume');
   const keptFiles: ScannedFile[] = [];
-  let removedPar2 = 0;
-  let removedNfo = 0;
-  let removedSample = 0;
   if (hasFilm) {
     for (const f of files) {
       if (f.role === 'par2' || f.role === 'nfo' || f.role === 'sample') {
         const [start, end] = expandOwnLine(nzb, f.blockStart, f.blockEnd);
         edits.push({ start, end, replacement: '' });
-        if (f.role === 'par2') removedPar2++;
-        else if (f.role === 'nfo') removedNfo++;
-        else removedSample++;
       } else {
         keptFiles.push(f);
       }
@@ -128,36 +120,31 @@ export function cleanNzb(nzb: string, about: CleanNzbAbout): CleanedNzb {
   } else {
     keptFiles.push(...files);
   }
-  const removedTotal = removedPar2 + removedNfo + removedSample;
-  if (removedTotal > 0) {
-    const parts: string[] = [];
-    if (removedPar2 > 0) parts.push(`${removedPar2} par2`);
-    if (removedNfo > 0) parts.push(`${removedNfo} metadata/text`);
-    if (removedSample > 0) parts.push(`${removedSample} sample`);
-    notes.push(`Removed ${removedTotal} noise file${removedTotal === 1 ? '' : 's'} (${parts.join(', ')})`);
-  }
 
-  // 2. Rewrite obfuscated single-video subjects (`Release-AsRequested [1/1] "6WMC.mkv"`).
-  // Track per-file subject replacements so a file that also trims past-end segments gets one combined edit.
-  const pendingSubject = new Map<ScannedFile, string>();
-  const filmFilesAll = keptFiles.filter(f => f.role === 'media' || f.role === 'volume');
-  if (filmFilesAll.length === 1) {
-    const only = filmFilesAll[0];
+  const { filmFiles, isLoosePack } = selectFilmFiles(keptFiles);
+
+  // 2. Rewrite obfuscated single-video subjects (`Release-AsRequested [1/1] "6WMC.mkv"`), ignoring small side archives.
+  if (filmFiles.length === 1) {
+    const only = filmFiles[0];
     const rewritten = rewriteExtensionlessSubjectText(only.subject);
     if (rewritten) {
-      pendingSubject.set(only, rewritten.subject);
+      if (only.subjectStart >= 0 && only.subjectEnd >= only.subjectStart) {
+        edits.push({
+          start: only.subjectStart,
+          end: only.subjectEnd,
+          replacement: escapeAttr(rewritten.subject, only.subjectQuote),
+        });
+      }
       only.subject = rewritten.subject;
       only.filename = rewritten.newName;
-      notes.push(`Rewrote obfuscated subject filename to ${rewritten.newName}`);
     }
   }
 
   // 3. Determine whether loose video episode renaming (S0407 -> S04E07) is needed before selecting active episode.
-  const { filmFiles, isLoosePack } = selectFilmFiles(keptFiles);
   let needLooseRename = false;
   let renamedNames: string[] | undefined;
   if (isLoosePack && about.season !== undefined && about.episode !== undefined) {
-    const looseVideos = keptFiles.filter(f => f.role === 'media');
+    const looseVideos = filmFiles.filter(f => f.role === 'media');
     const names = looseVideos.map(f => f.filename);
     if (whyAltMountCannotFindEpisode(names, about.season, about.episode)) {
       needLooseRename = true;
@@ -169,13 +156,13 @@ export function cleanNzb(nzb: string, about: CleanNzbAbout): CleanedNzb {
   }
 
   // Re-select active film files now that any loose SSEE filenames are normalized.
-  const activeFiles = orderActiveFiles(selectActiveFiles(keptFiles, filmFiles, about));
+  const selected = selectActiveFiles(keptFiles, filmFiles, about);
+  const activeFiles = orderActiveFiles(selected.activeFiles);
+  const episodeOnly = selected.episodeOnly;
 
-  // 4. Detect past-end extras on active film files; trim confirmed-missing ones, list kept unknown ones in `extras`.
-  const keptExtras: string[] = [];
-  let trimmedIds: Set<string> | null = null;
+  // 4. Detect past-end extras on active film files: exclude them from `pieces` and list them in `extras`.
+  const extras: string[] = [];
   const activePiecesByFile = new Map<ScannedFile, string[]>();
-  let totalTrimmed = 0;
 
   for (const f of activeFiles) {
     const extraStart = findPastEndExtraStart(f);
@@ -183,71 +170,9 @@ export function cleanNzb(nzb: string, about: CleanNzbAbout): CleanedNzb {
       activePiecesByFile.set(f, f.msgIds);
       continue;
     }
-
-    const n = f.msgIds.length;
-    const verdicts: Array<boolean | undefined> = [];
-    for (let i = extraStart; i < n; i++) {
-      verdicts.push(about.pieceMissing ? about.pieceMissing(f.msgIds[i]) : undefined);
-    }
-
-    // Only trim a contiguous confirmed-missing suffix from the end so we never punch a hole before a kept segment.
-    let trimFrom = n;
-    for (let i = n - 1; i >= extraStart; i--) {
-      if (verdicts[i - extraStart] === true) {
-        trimFrom = i;
-      } else {
-        break;
-      }
-    }
-
-    const fileTrimmed = n - trimFrom;
-    if (fileTrimmed > 0) {
-      totalTrimmed += fileTrimmed;
-      const toRemove = new Set<string>();
-      trimmedIds ??= new Set<string>();
-      for (let i = trimFrom; i < n; i++) {
-        const mid = f.msgIds[i];
-        toRemove.add(mid);
-        trimmedIds.add(mid);
-      }
-      for (const span of findSegmentSpans(nzb, f.bodyStart, f.bodyEnd, f.hasSkipBlocks, toRemove)) {
-        const [start, end] = expandOwnLine(nzb, span.start, span.end);
-        edits.push({ start, end, replacement: '' });
-      }
-      const remaining = trimFrom;
-      const baseSubject = pendingSubject.get(f) ?? f.subject;
-      const updatedSubject = updateSubjectSegmentCount(baseSubject, remaining);
-      if (updatedSubject !== baseSubject) {
-        pendingSubject.set(f, updatedSubject);
-        f.subject = updatedSubject;
-      }
-    }
-
-    const realPieces: string[] = f.msgIds.slice(0, extraStart);
-    for (let i = extraStart; i < trimFrom; i++) {
-      const verdict = verdicts[i - extraStart];
-      const mid = f.msgIds[i];
-      if (verdict === false) {
-        realPieces.push(mid);
-      } else {
-        keptExtras.push(mid);
-      }
-    }
-    activePiecesByFile.set(f, realPieces);
-  }
-
-  if (totalTrimmed > 0) {
-    notes.push(`Trimmed ${totalTrimmed} missing past-end segment${totalTrimmed === 1 ? '' : 's'}`);
-  }
-
-  // Commit per-file subject replacements cleanly.
-  for (const [f, newSubject] of pendingSubject) {
-    if (f.subjectStart >= 0 && f.subjectEnd >= f.subjectStart) {
-      edits.push({
-        start: f.subjectStart,
-        end: f.subjectEnd,
-        replacement: escapeAttr(newSubject, f.subjectQuote),
-      });
+    activePiecesByFile.set(f, f.msgIds.slice(0, extraStart));
+    for (let i = extraStart; i < f.msgIds.length; i++) {
+      extras.push(f.msgIds[i]);
     }
   }
 
@@ -258,7 +183,6 @@ export function cleanNzb(nzb: string, about: CleanNzbAbout): CleanedNzb {
     const res = renameEpisodeFiles(outNzb, about.season, about.episode, about.title);
     if (res.renamed > 0) {
       outNzb = res.nzb;
-      notes.push(`Renamed ${res.renamed} episode file${res.renamed === 1 ? '' : 's'} to SxxEyy`);
     } else if (renamedNames) {
       // Fallback when subjects used single quotes or multiple quoted tokens that `renameEpisodeFiles` skipped.
       const rescan = scanNzbFiles(outNzb);
@@ -280,7 +204,6 @@ export function cleanNzb(nzb: string, about: CleanNzbAbout): CleanedNzb {
       }
       if (fallbackEdits.length > 0) {
         outNzb = applyEdits(outNzb, fallbackEdits);
-        notes.push(`Renamed ${fallbackEdits.length} episode file${fallbackEdits.length === 1 ? '' : 's'} to SxxEyy`);
       }
     }
   }
@@ -300,15 +223,15 @@ export function cleanNzb(nzb: string, about: CleanNzbAbout): CleanedNzb {
   }
 
   const firstPieces = computeFirstPieces(activeFiles, activePiecesByFile);
-  const nameTag = computeNameTag(keptFiles, trimmedIds);
+  const nameTag = computeNameTag(filmFiles.length > 0 ? filmFiles : keptFiles);
 
   return {
     nzb: outNzb,
     nameTag,
     pieces,
-    extras: keptExtras,
+    extras,
     firstPieces,
-    notes,
+    episodeOnly,
   };
 }
 
@@ -392,13 +315,9 @@ function scanNzbFiles(nzb: string): ScannedFile[] {
       files.push({
         blockStart: lt,
         blockEnd,
-        bodyStart,
-        bodyEnd,
-        hasSkipBlocks: bodyHasSkip,
         subjectStart: subjAttr ? subjAttr.valStart : -1,
         subjectEnd: subjAttr ? subjAttr.valEnd : -1,
         subjectQuote: subjAttr ? subjAttr.quote : '"',
-        rawSubject,
         subject,
         filename,
         msgIds,
@@ -707,59 +626,6 @@ function extractMessageId(nzb: string, start: number, end: number, checkEntities
   return id;
 }
 
-/** Locate exact `<segment ...>...</segment>` ranges for a specific set of Message-IDs being trimmed from one file. */
-function findSegmentSpans(
-  nzb: string,
-  bodyStart: number,
-  bodyEnd: number,
-  hasSkipBlocks: boolean,
-  targetIds: Set<string>,
-): Array<{ start: number; end: number }> {
-  const spans: Array<{ start: number; end: number }> = [];
-  let pos = bodyStart;
-  while (pos < bodyEnd) {
-    const lt = nzb.indexOf('<', pos);
-    if (lt < 0 || lt >= bodyEnd) break;
-    const c1 = nzb.charCodeAt(lt + 1);
-    if (hasSkipBlocks && c1 === 33) {
-      if (nzb.startsWith('<!--', lt)) {
-        const end = nzb.indexOf('-->', lt + 4);
-        pos = end < 0 ? bodyEnd : end + 3;
-        continue;
-      }
-      if (nzb.startsWith('<![CDATA[', lt)) {
-        const end = nzb.indexOf(']]>', lt + 9);
-        pos = end < 0 ? bodyEnd : end + 3;
-        continue;
-      }
-    }
-    if ((c1 === 115 || c1 === 83) && isTagName(nzb, lt + 1, 'segment')) {
-      const openEnd = findTagClose(nzb, lt + 8);
-      if (openEnd < 0 || openEnd >= bodyEnd) break;
-      if (nzb.charCodeAt(openEnd - 1) === 47) {
-        pos = openEnd + 1;
-        continue;
-      }
-      let closeStart = nzb.indexOf('</segment>', openEnd + 1);
-      let closeEnd = closeStart + 10;
-      if (closeStart < 0 || closeStart >= bodyEnd) {
-        const found = findClosingSegmentTag(nzb, openEnd + 1, bodyEnd);
-        if (found.start < 0) break;
-        closeStart = found.start;
-        closeEnd = found.end;
-      }
-      const id = extractMessageId(nzb, openEnd + 1, closeStart, true);
-      if (targetIds.has(id)) {
-        spans.push({ start: lt, end: closeEnd });
-      }
-      pos = closeEnd;
-      continue;
-    }
-    pos = lt + 1;
-  }
-  return spans;
-}
-
 function findClosingSegmentTag(xml: string, start: number, limit: number): { start: number; end: number } {
   let pos = start;
   while (pos < limit) {
@@ -874,11 +740,7 @@ function classifyAllFiles(files: ScannedFile[], title: string): void {
   }
 
   if (otherBytes > mediaBytes + volumeBytes && mediaBytes + volumeBytes > 0) {
-    for (const f of files) {
-      if (f.role === 'other' && f.msgIds.length > 0) {
-        f.role = 'media';
-      }
-    }
+    promoteOtherFiles(files);
   }
 
   const videoCandidates = files.filter(f => f.role === 'media' || f.role === 'sample');
@@ -910,34 +772,53 @@ function classifyAllFiles(files: ScannedFile[], title: string): void {
   }
 
   if (!files.some(f => f.role === 'media' || f.role === 'volume')) {
-    for (const f of files) {
-      if (f.role === 'other' && f.msgIds.length > 0) {
-        f.role = 'media';
-      }
-    }
+    promoteOtherFiles(files);
+  }
+}
+
+/** Promote 2+ hash-named/untyped files with segments to `'volume'` (RAR5 set), or a lone one to `'media'`. */
+function promoteOtherFiles(files: ScannedFile[]): void {
+  const others = files.filter(f => f.role === 'other' && f.msgIds.length > 0);
+  const role: FileRole = others.length >= 2 ? 'volume' : 'media';
+  for (const f of others) {
+    f.role = role;
   }
 }
 
 /**
  * Detect scrambled number-named part sets where any part is numbered with a single digit (.1 to .9).
  * Requires at least two parts sharing a stem (so a lone name ending in `.1` like `Film.DD5.1` is ignored),
- * and excludes split archive stems (`.7z`, `.zip`, `.rar`, `.tar`).
+ * excludes split archive stems (`.7z`, `.zip`, `.rar`, `.tar`), and ignores small unrelated side sets
+ * sitting beside a dominant valid film (`media`/`volume`).
  */
 function findUnpaddedScrambledReason(files: ScannedFile[]): string | undefined {
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, { nums: string[]; files: Set<ScannedFile>; bytes: number }>();
   for (const f of files) {
     const m = UNPADDED_PART_RE.exec(f.filename);
     if (!m) continue;
     const stem = m[1];
     if (UNPADDED_EXCLUDED_STEM.test(stem)) continue;
     const key = stem.toLowerCase();
-    const list = groups.get(key);
-    if (list) list.push(m[2]);
-    else groups.set(key, [m[2]]);
+    const entry = groups.get(key);
+    if (entry) {
+      entry.nums.push(m[2]);
+      entry.files.add(f);
+      entry.bytes += f.totalBytes;
+    } else {
+      groups.set(key, { nums: [m[2]], files: new Set([f]), bytes: f.totalBytes });
+    }
   }
-  for (const nums of groups.values()) {
-    if (nums.length >= 2 && nums.some(n => n.length === 1)) {
-      return 'Scrambled archive parts numbered .1 to .9: volume order cannot be determined';
+  for (const group of groups.values()) {
+    if (group.nums.length >= 2 && group.nums.some(n => n.length === 1) && group.bytes > 0) {
+      let nonGroupFilmBytes = 0;
+      for (const f of files) {
+        if (!group.files.has(f) && (f.role === 'media' || f.role === 'volume')) {
+          nonGroupFilmBytes += f.totalBytes;
+        }
+      }
+      if (group.bytes >= nonGroupFilmBytes) {
+        return 'Scrambled archive parts numbered .1 to .9: volume order cannot be determined';
+      }
     }
   }
   return undefined;
@@ -1008,62 +889,113 @@ function selectFilmFiles(keptFiles: ScannedFile[]): { filmFiles: ScannedFile[]; 
 }
 
 /**
- * Narrow loose video packs to the wanted episode's file when `season` and `episode` are specified;
- * whole-season archives keep all of their volumes.
+ * Narrow loose video packs to the wanted episode's file when `season`/`episode` or `episodePattern`
+ * matches; whole-season archives keep all of their volumes.
  */
-function selectActiveFiles(keptFiles: ScannedFile[], filmFiles: ScannedFile[], about: CleanNzbAbout): ScannedFile[] {
+function selectActiveFiles(
+  keptFiles: ScannedFile[],
+  filmFiles: ScannedFile[],
+  about: CleanNzbAbout,
+): { activeFiles: ScannedFile[]; episodeOnly: boolean } {
   const media = filmFiles.filter(f => f.role === 'media');
   const volumes = filmFiles.filter(f => f.role === 'volume');
-  if (
-    about.season !== undefined &&
-    about.episode !== undefined &&
-    media.length >= 2 &&
-    volumes.length === 0
-  ) {
-    const wanted = media.filter(f => altMountReadsEpisode(f.filename, about.season!, about.episode!));
-    if (wanted.length > 0) return wanted;
+  if (media.length >= 2 && volumes.length === 0) {
+    let wanted: ScannedFile[] = [];
+    if (about.season !== undefined && about.episode !== undefined) {
+      wanted = media.filter(f => altMountReadsEpisode(f.filename, about.season!, about.episode!));
+    }
+    if (wanted.length === 0 && about.episodePattern) {
+      try {
+        const re = new RegExp(about.episodePattern, 'i');
+        wanted = media.filter(f => re.test(f.filename));
+      } catch {
+        // Ignore invalid episodePattern regex.
+      }
+    }
+    if (wanted.length > 0) {
+      return { activeFiles: wanted, episodeOnly: true };
+    }
   }
-  return filmFiles.length > 0 ? filmFiles : keptFiles.filter(f => f.msgIds.length > 0);
+  const activeFiles = filmFiles.length > 0 ? filmFiles : keptFiles.filter(f => f.msgIds.length > 0);
+  return { activeFiles, episodeOnly: false };
 }
 
-/** Order archive volumes in playback/part order using `archivePartOf`, preserving NZB order for loose videos and ties. */
+/**
+ * Group archive volumes by set key (preserving first-seen set order), sort each set in part order
+ * (breaking ties by original index), and emit non-volumes in original order.
+ */
 function orderActiveFiles(activeFiles: ScannedFile[]): ScannedFile[] {
   if (activeFiles.length <= 1) return activeFiles;
-  const hasVolumes = activeFiles.some(f => f.role === 'volume');
-  if (!hasVolumes) return activeFiles;
+  if (!activeFiles.some(f => f.role === 'volume')) return activeFiles;
 
-  return activeFiles
-    .map((file, idx) => ({ file, idx, order: volumeSortOrder(file.filename) }))
-    .sort((a, b) => {
-      if (a.order !== null && b.order !== null && a.order !== b.order) return a.order - b.order;
-      return a.idx - b.idx;
-    })
-    .map(x => x.file);
+  const volumeSets = new Map<string, Array<{ file: ScannedFile; idx: number; order: number | null }>>();
+  const fileKey = new Map<ScannedFile, string>();
+  for (let idx = 0; idx < activeFiles.length; idx++) {
+    const file = activeFiles[idx];
+    if (file.role !== 'volume') continue;
+    const { key, order } = volumeSetAndOrder(file.filename);
+    fileKey.set(file, key);
+    const list = volumeSets.get(key);
+    if (list) list.push({ file, idx, order });
+    else volumeSets.set(key, [{ file, idx, order }]);
+  }
+
+  for (const list of volumeSets.values()) {
+    if (list.length > 1) {
+      list.sort((a, b) => {
+        const oa = a.order ?? Number.POSITIVE_INFINITY;
+        const ob = b.order ?? Number.POSITIVE_INFINITY;
+        if (oa !== ob) return oa - ob;
+        return a.idx - b.idx;
+      });
+    }
+  }
+
+  const emitted = new Set<string>();
+  const ordered: ScannedFile[] = [];
+  for (const file of activeFiles) {
+    if (file.role !== 'volume') {
+      ordered.push(file);
+      continue;
+    }
+    const key = fileKey.get(file)!;
+    if (emitted.has(key)) continue;
+    emitted.add(key);
+    for (const entry of volumeSets.get(key)!) {
+      ordered.push(entry.file);
+    }
+  }
+  return ordered;
 }
 
-function volumeSortOrder(filename: string): number | null {
+function volumeSetAndOrder(filename: string): { key: string; order: number | null } {
   const lower = filename.toLowerCase();
   const part = archivePartOf(lower);
-  if (part) return part.order;
+  if (part) return { key: `set:${part.naming}:${part.set}`, order: part.order };
   const tail = OLD_RAR_TAIL_RE.exec(lower);
   if (tail) {
-    return (tail[2].charCodeAt(0) - 'r'.charCodeAt(0)) * 100 + parseInt(tail[3], 10) + 1;
+    return {
+      key: `set:rar:${tail[1]}`,
+      order: (tail[2].charCodeAt(0) - 'r'.charCodeAt(0)) * 100 + parseInt(tail[3], 10) + 1,
+    };
   }
-  return null;
+  if (isSevenZipName(lower)) return { key: `single:${lower}`, order: null };
+  return { key: UNNAMED_VOLUME_SET, order: null };
 }
 
 /**
  * Find the index in `file.msgIds` (sorted by `number`) where trailing past-end extra segments begin, or -1.
  *
- * Two NZB-visible signals:
- * 1. Segments whose `number` exceeds the subject's declared segment count `(1/N)` (ignoring bogus `(1/1)` on >2 segments).
+ * Two NZB-visible signals (both strictly capped to at most `min(MAX_EXTRA_SEGMENTS, floor(len / 4))` trailing segments):
+ * 1. Segments whose `number` exceeds the subject's explicit `yEnc (1/N)` segment count (ignoring bogus `(1/1)` on >2 segments).
  * 2. Segments listed after a genuinely short final-piece segment (`bytes < 0.85 * chunkBytes`) that follows a uniform full-chunk prefix.
  */
 function findPastEndExtraStart(file: ScannedFile): number {
   const segNumbers = file.segNumbers;
   const segBytes = file.segBytes;
   const len = segNumbers.length;
-  if (len < 2) return -1;
+  const maxExtra = Math.min(MAX_EXTRA_SEGMENTS, Math.floor(len / 4));
+  if (maxExtra < 1) return -1;
 
   let start = -1;
 
@@ -1071,28 +1003,28 @@ function findPastEndExtraStart(file: ScannedFile): number {
   if (declared !== null && !(declared === 1 && len > 2)) {
     for (let i = 0; i < len; i++) {
       if (segNumbers[i] > declared) {
-        if (i > 0) start = i;
+        if (i > 0 && len - i <= maxExtra) start = i;
         break;
       }
     }
   }
 
-  if (len >= 3) {
-    const firstBytes = segBytes[0];
-    if (firstBytes > 0) {
-      const minUniform = firstBytes * UNIFORM_MIN_RATIO;
-      const maxUniform = firstBytes * UNIFORM_MAX_RATIO;
-      const shortLimit = firstBytes * SHORT_END_RATIO;
-      for (let i = 1; i < len - 1; i++) {
-        const b = segBytes[i];
-        if (b > 0 && b < shortLimit) {
-          const afterShort = i + 1;
-          if (start < 0 || afterShort < start) start = afterShort;
-          break;
+  const firstBytes = segBytes[0];
+  if (firstBytes > 0) {
+    const minUniform = firstBytes * UNIFORM_MIN_RATIO;
+    const maxUniform = firstBytes * UNIFORM_MAX_RATIO;
+    const shortLimit = firstBytes * SHORT_END_RATIO;
+    for (let i = 1; i < len - 1; i++) {
+      const b = segBytes[i];
+      if (b > 0 && b < shortLimit) {
+        const afterShort = i + 1;
+        if (len - afterShort <= maxExtra && (start < 0 || afterShort < start)) {
+          start = afterShort;
         }
-        if (b < minUniform || b > maxUniform) {
-          break;
-        }
+        break;
+      }
+      if (b < minUniform || b > maxUniform) {
+        break;
       }
     }
   }
@@ -1101,28 +1033,10 @@ function findPastEndExtraStart(file: ScannedFile): number {
 }
 
 function subjectSegmentCount(subject: string): number | null {
-  const m = SUBJECT_YENC_COUNT_RE.exec(subject) ?? SUBJECT_TRAIL_COUNT_RE.exec(subject);
+  const m = SUBJECT_YENC_COUNT_RE.exec(subject);
   if (!m) return null;
   const total = parseInt(m[2], 10);
   return Number.isFinite(total) && total > 0 ? total : null;
-}
-
-/** Update the subject's segment counter `(a/N)` (after `yEnc`, or at the end) to match `remaining` segments. */
-function updateSubjectSegmentCount(subject: string, remaining: number): string {
-  const yencMatch = SUBJECT_YENC_COUNT_RE.exec(subject);
-  if (yencMatch) {
-    const oldTotal = parseInt(yencMatch[2], 10);
-    if (oldTotal === remaining) return subject;
-    const replacement = yencMatch[0].replace(`(${yencMatch[1]}/${yencMatch[2]})`, `(${yencMatch[1]}/${remaining})`);
-    return subject.slice(0, yencMatch.index) + replacement + subject.slice(yencMatch.index + yencMatch[0].length);
-  }
-  const trailMatch = SUBJECT_TRAIL_COUNT_RE.exec(subject);
-  if (trailMatch) {
-    const oldTotal = parseInt(trailMatch[2], 10);
-    if (oldTotal === remaining) return subject;
-    return subject.slice(0, trailMatch.index) + `(${trailMatch[1]}/${remaining})` + subject.slice(trailMatch.index + trailMatch[0].length);
-  }
-  return subject;
 }
 
 /**
@@ -1186,10 +1100,7 @@ function isSevenZipName(filename: string): boolean {
 function groupVolumesInOrder(volumes: ScannedFile[]): ScannedFile[][] {
   const bySet = new Map<string, ScannedFile[]>();
   for (const f of volumes) {
-    const lower = f.filename.toLowerCase();
-    const part = archivePartOf(lower);
-    const tail = !part ? OLD_RAR_TAIL_RE.exec(lower) : null;
-    const key = part ? part.set : tail ? tail[1] : lower;
+    const { key } = volumeSetAndOrder(f.filename);
     const list = bySet.get(key);
     if (list) list.push(f);
     else bySet.set(key, [f]);
@@ -1198,14 +1109,14 @@ function groupVolumesInOrder(volumes: ScannedFile[]): ScannedFile[][] {
 }
 
 /**
- * Short order-independent content tag derived from every kept film piece in the NZB.
+ * Short order-independent content tag derived from every film piece in the NZB.
  * Uses a 128-bit commutative multiset accumulator (four 32-bit mixed FNV/Murmur lanes summed mod 2^32,
  * finalized with SHA-1) so 200k+ pieces hash in a few milliseconds without sorting or joining megabytes.
  */
-function computeNameTag(keptFiles: ScannedFile[], trimmedIds: Set<string> | null): string {
-  const sources = keptFiles.some(f => f.role === 'media' || f.role === 'volume')
-    ? keptFiles.filter(f => f.role === 'media' || f.role === 'volume')
-    : keptFiles;
+function computeNameTag(files: ScannedFile[]): string {
+  const sources = files.some(f => f.role === 'media' || f.role === 'volume')
+    ? files.filter(f => f.role === 'media' || f.role === 'volume')
+    : files;
 
   let acc0 = 0;
   let acc1 = 0;
@@ -1217,7 +1128,6 @@ function computeNameTag(keptFiles: ScannedFile[], trimmedIds: Set<string> | null
     const ids = sources[fi].msgIds;
     for (let si = 0; si < ids.length; si++) {
       const id = ids[si];
-      if (trimmedIds !== null && trimmedIds.has(id)) continue;
       count++;
       let h1 = 0x811c9dc5 | 0;
       let h2 = 0x9e3779b9 | 0;

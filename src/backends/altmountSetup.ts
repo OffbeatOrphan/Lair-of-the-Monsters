@@ -121,21 +121,40 @@ const digest = (x: unknown) => crypto.createHash('sha256').update(JSON.stringify
 
 interface Reply { status: number; body: any; cookie?: string }
 
-async function request(base: string, method: string, path: string, opts: { body?: unknown; cookie?: string } = {}): Promise<Reply> {
+function jwtFromCookie(setCookie: string | null): string | undefined {
+  return /(?:^|[;,]\s*)JWT=([^;]+)/.exec(setCookie ?? '')?.[1];
+}
+
+async function request(base: string, method: string, path: string, opts: { body?: unknown; cookie?: string; timeoutMs?: number } = {}): Promise<Reply> {
   const headers: Record<string, string> = {};
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (opts.cookie) headers.Cookie = `JWT=${opts.cookie}`;
   let res: Response;
   try {
-    res = await fetch(new URL(path, base), { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    res = await fetch(new URL(path, base), { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), signal: AbortSignal.timeout(opts.timeoutMs ?? REQUEST_TIMEOUT_MS) });
   } catch (err) {
     throw new Error(`AltMount is not reachable at ${base} (${(err as Error).message})`);
   }
   const text = await res.text().catch(() => '');
   let body: any = null;
   try { body = JSON.parse(text); } catch { /* not JSON */ }
-  const cookie = /(?:^|[;,]\s*)JWT=([^;]+)/.exec(res.headers.get('set-cookie') ?? '')?.[1];
-  return { status: res.status, body, cookie };
+  return { status: res.status, body, cookie: jwtFromCookie(res.headers.get('set-cookie')) };
+}
+
+function postLogin(base: string, username: string, password: string, timeoutMs = REQUEST_TIMEOUT_MS): Promise<Reply> {
+  return request(base, 'POST', '/api/auth/login', { body: { username, password }, timeoutMs });
+}
+
+/** Log in to a built-in AltMount and return its JWT cookie, or undefined when unavailable or login fails. */
+export async function loginAltmountJwt(base: string, timeoutMs = REQUEST_TIMEOUT_MS): Promise<string | undefined> {
+  const own = configData.altmountBuiltIn;
+  if (!own?.username || !own.password) return undefined;
+  try {
+    const reply = await postLogin(base, own.username, own.password, timeoutMs);
+    return reply.status >= 200 && reply.status < 300 ? reply.cookie : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const said = (r: Reply) => r.body?.error?.message || r.body?.error?.details || `status ${r.status}`;
@@ -243,7 +262,7 @@ async function setUpOnce(): Promise<void> {
     expectOk(await request(base, 'POST', '/api/auth/register', { body: { username: own.username, password: own.password } }), 'registration');
     console.log('🧩 AltMount: Codename: Kaiju registered its user');
   }
-  const login = await request(base, 'POST', '/api/auth/login', { body: { username: own.username, password: own.password } });
+  const login = await postLogin(base, own.username, own.password);
   if (login.status === 401) {
     throw new Error('AltMount already has a user Codename: Kaiju did not make, and Codename: Kaiju cannot log in to it. Remove AltMount\'s config volume to let Codename: Kaiju set it up again.');
   }
