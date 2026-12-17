@@ -77,6 +77,92 @@ FEATURES_040 = [
 ]
 
 
+def evaluate_features(check, outcomes, steps=(), kf_text=''):
+    """Per-0.4.0-feature verdict (`worked`, `failed`, or `never came up`) for `live.jsonl`, `raw.json` and `report.md` (#1006)."""
+    scenes = {s['id']: s for s in check.get('scenes') or []}
+    all_steps = list(steps) + [s for v in check.get('visits') or [] for s in v.get('steps') or []]
+    crashes = check.get('distributor_crashes') or []
+    conns = check.get('connections')
+    gate_sends = [s for s in all_steps if s.get('step') == 'gate_send']
+    gate_opens = [s for s in all_steps if s.get('step') == 'gate_open']
+    early_lists = [s for s in all_steps if s.get('step') == 'list' and s.get('not_waited_for')]
+    results = {}
+
+    # 1. distributor
+    if crashes:
+        results['distributor'] = ('failed', f"Stopped on its own {len(crashes)} time(s): {crashes[0]['said']}", None)
+    elif check.get('status') == 'ok' and outcomes:
+        results['distributor'] = ('worked', 'AltMount and Kaiju reached Usenet through the Distributor with no unplanned stops.', None)
+    else:
+        results['distributor'] = ('never came up', 'Check did not complete any plays.', None)
+
+    # 2. connection_plan
+    if conns and conns.get('over'):
+        worst = max(conns['over'], key=lambda o: o.get('by') or 0)
+        results['connection_plan'] = ('failed', f"Peak {worst['total']} of {conns['plan']} (+{worst['by']}).", None)
+    elif conns and conns.get('reads', 0) > 0:
+        results['connection_plan'] = ('worked', f"Peak {conns['peak']} of {conns['plan']} across {conns['reads']} reads.", None)
+    else:
+        results['connection_plan'] = ('never came up', 'No external connection readings were recorded.', None)
+
+    # 3. gate_send
+    if gate_sends:
+        ok_n = sum(1 for s in gate_sends if s.get('ok') is not False)
+        no_n = len(gate_sends) - ok_n
+        if ok_n:
+            results['gate_send'] = ('worked', f'{ok_n} copy/copies passed send gate' + (f', {no_n} rejected.' if no_n else '.'), None)
+        else:
+            results['gate_send'] = ('worked', f'Rejected {no_n} copy/copies before AltMount.', None)
+    else:
+        results['gate_send'] = ('never came up', 'No gate_send step line appeared in this check.', None)
+
+    # 4. gate_open
+    if gate_opens:
+        ok_n = sum(1 for s in gate_opens if s.get('ok') is not False)
+        no_n = len(gate_opens) - ok_n
+        if ok_n:
+            results['gate_open'] = ('worked', f'{ok_n} copy/copies opened the gate' + (f', {no_n} stopped.' if no_n else '.'), None)
+        else:
+            results['gate_open'] = ('failed', f'All {no_n} gate_open checks failed.', None)
+    else:
+        results['gate_open'] = ('never came up', 'No gate_open step line appeared in this check.', None)
+
+    # 5. check_ahead
+    if 'big_hole' in kf_text or 'big hole' in kf_text.lower():
+        results['check_ahead'] = ('worked', 'Check-ahead caught a big hole while watching.', None)
+    else:
+        results['check_ahead'] = ('never came up', 'Enabled, but no big hole occurred in this check.', None)
+
+    # 6. priority_share
+    s1 = scenes.get('long_film')
+    if s1:
+        results['priority_share'] = ('worked' if s1['ok'] else 'failed', s1.get('summary') or s1.get('why') or '', None)
+    else:
+        results['priority_share'] = ('never came up', 'Only exercised by a full check (20-minute long film scene).', None)
+
+    # 7. distributor_recovery
+    s2 = scenes.get('distributor_stopped')
+    if s2:
+        results['distributor_recovery'] = ('worked' if s2['ok'] else 'failed', s2.get('summary') or s2.get('why') or '', None)
+    else:
+        results['distributor_recovery'] = ('never came up', 'Only exercised by a full check (Distributor stopped scene).', None)
+
+    # 8. faster_lists
+    if early_lists:
+        results['faster_lists'] = ('worked', f'Sent {len(early_lists)} list(s) without waiting for slower indexers.', None)
+    else:
+        results['faster_lists'] = ('never came up', 'Every indexer answered before the list went out.', None)
+
+    # 9. old_list
+    s3 = scenes.get('old_list')
+    if s3:
+        results['old_list'] = ('worked' if s3['ok'] else 'failed', s3.get('summary') or s3.get('why') or '', None)
+    else:
+        results['old_list'] = ('never came up', 'Only exercised by a full check (old list pressed scene).', None)
+
+    return [{**f, 'result': results[f['id']][0], 'say': results[f['id']][1], 'show': results[f['id']][2]} for f in FEATURES_040]
+
+
 class Live:
     """Writes a check's events. One that cannot be written never stops the check."""
 
@@ -137,6 +223,7 @@ class Hunt:
             ms = round((time.monotonic() - self._stopped_at) * 1000) if self._stopped_at is not None else None
             self._stopped_at = None
             state = 'back' if self.stopping or self.crashes else 'running'
+            self.stopping = False
             return self.live.write('distributor', state=state, **({'ms': ms} if ms is not None else {}))
         if self.stopping:
             return self.live.write('distributor', state='stopped by the check')

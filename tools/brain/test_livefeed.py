@@ -200,7 +200,7 @@ class PlayCheckWiringTest(unittest.TestCase):
         with open(os.path.join(folder, livefeed.LIVE_FILE), encoding='utf-8') as f:
             events = [json.loads(ln) for ln in f]
         types = [e['type'] for e in events]
-        for want in ('check', 'stage', 'distributor', 'show', 'show_step', 'copy', 'show_end', 'indexers', 'end'):
+        for want in ('check', 'stage', 'distributor', 'show', 'show_step', 'copy', 'show_end', 'feature', 'indexers', 'end'):
             self.assertIn(want, types)
         check_ev = next(e for e in events if e['type'] == 'check')
         self.assertEqual(len(check_ev['distributor_settings']), 13)
@@ -212,11 +212,41 @@ class PlayCheckWiringTest(unittest.TestCase):
             raw = json.load(f)
         self.assertIsNotNone(raw['connections'])
         self.assertEqual(len(raw['distributor_settings']), 13)
+        self.assertEqual(len(raw['features']), len(livefeed.FEATURES_040))
         report = open_read(os.path.join(folder, 'report.md'))
         self.assertIn('## Provider connections', report)
         self.assertIn('## Distributor', report)
         self.assertIn('## Distributor tuning', report)
+        self.assertIn('## 0.4.0 features', report)
         self.assertIn('Send threshold (pieces)', report)
+
+    def test_evaluate_features_marks_worked_failed_and_never_came_up(self):
+        check = {
+            'status': 'ok',
+            'connections': {'plan': 100, 'peak': 40, 'reads': 10, 'unread': 0, 'over': []},
+            'distributor_crashes': [],
+            'scenes': [
+                {'id': 'long_film', 'ok': True, 'summary': 'watched 1200 s'},
+                {'id': 'distributor_stopped', 'ok': False, 'why': 'did not resume within 30 s'},
+                {'id': 'old_list', 'ok': True, 'summary': 're-searched'},
+            ],
+            'visits': [],
+        }
+        steps = [
+            {'step': 'gate_send', 'ok': True, 'yes': 300},
+            {'step': 'gate_open', 'ok': True, 'yes': 750},
+            {'step': 'list', 'not_waited_for': ['DrunkenSlug']},
+        ]
+        feats = {f['id']: f for f in livefeed.evaluate_features(check, [{'outcome': 'played'}], steps, '')}
+        self.assertEqual(feats['distributor']['result'], 'worked')
+        self.assertEqual(feats['connection_plan']['result'], 'worked')
+        self.assertEqual(feats['gate_send']['result'], 'worked')
+        self.assertEqual(feats['gate_open']['result'], 'worked')
+        self.assertEqual(feats['check_ahead']['result'], 'never came up')
+        self.assertEqual(feats['priority_share']['result'], 'worked')
+        self.assertEqual(feats['distributor_recovery']['result'], 'failed')
+        self.assertEqual(feats['faster_lists']['result'], 'worked')
+        self.assertEqual(feats['old_list']['result'], 'worked')
 
     def test_over_plan_connections_fails_check_even_with_every_film_right(self):
         import brainrun

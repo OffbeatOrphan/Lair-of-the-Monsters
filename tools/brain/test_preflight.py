@@ -172,7 +172,7 @@ def write_expected(td, entries=None):
 
 
 # What a check has left today in the tests of the other preflight checks (the allowance itself: test_quickcheck.py)
-PLENTY = {slug: {'search': 1000, 'download': 450} for slug in ('ninjacentral', 'drunkenslug', 'althub')}
+PLENTY = {slug: {'search': 2000, 'download': 500} for slug in ('ninjacentral', 'drunkenslug', 'althub')}
 
 
 def make_cfg(td, **kw):

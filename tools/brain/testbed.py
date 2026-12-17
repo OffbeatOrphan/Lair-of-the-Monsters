@@ -54,6 +54,7 @@ CACHE_FILES = ("healthy-nzbs.json", "dead-nzbs.json")
 # The plays the Play entry remembers (its sessions, kept 2 h across restarts): a cold reset removes
 # them, or a cold round would replay a Source the reset AltMount no longer holds (#190).
 SESSIONS_FILE = "play-sessions.json"
+REGEN_GROUPS_FILE = "regeneration-groups.json"
 # Search memory (#387): how each show's played Source was found. A reset removes it as it restores Source memory, or a
 # round would ask a show the way an earlier round's play found it.
 SEARCH_MEMORY_FILE = "search-memory.json"
@@ -121,7 +122,24 @@ def _restore(test_dir, side):
             shutil.copyfile(os.path.join(tpl, name), os.path.join(conf, name))
         _rm(os.path.join(conf, "stats.json"))
         _rm(os.path.join(conf, SESSIONS_FILE))
+        _rm(os.path.join(conf, REGEN_GROUPS_FILE))
         _rm(os.path.join(conf, SEARCH_MEMORY_FILE))
+
+
+def forget_lists(test_dir, runner=_run, wait=wait_ready, log=None):
+    """Makes Kaiju's test copy forget open lists without waiting 2.5 h (#1006): stops only `kaijuflow`, removes
+    play-sessions.json and regeneration-groups.json, starts `kaijuflow` again and waits for HTTP ready."""
+    log = log or (lambda msg: None)
+    if runner(compose_cmd(test_dir, "stop", "kaijuflow")) != 0:
+        raise RuntimeError("docker compose stop kaijuflow failed; lists were not forgotten")
+    conf = os.path.join(test_dir, SIDES["kaijuflow"]["conf"])
+    for name in (SESSIONS_FILE, REGEN_GROUPS_FILE):
+        _rm(os.path.join(conf, name))
+    log("forget lists: removed play-sessions.json and regeneration-groups.json while kaijuflow was stopped")
+    if runner(compose_cmd(test_dir, "up", "kaijuflow")) != 0:
+        raise RuntimeError("docker compose up kaijuflow failed after forgetting lists")
+    wait("kaijuflow")
+    log("forget lists: kaijuflow up")
 
 
 def reset(test_dir, sides=None, runner=_run, wait=wait_ready, log=None):

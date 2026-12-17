@@ -426,7 +426,8 @@ def too_short(visit, played):
 def visit_steps(steps, vid, since):
     """The step lines of one visit that a check keeps (KEPT_STEPS): the indexer pages, the filter count, the Play-time check's and
     the play's, and the search lines that say whether the backups were asked (_says_backups), from `since` (an ISO time)
-    on, its own title's (`ref` the title's id) or with no ref."""
+    on, its own title's (`ref` the title's id) or with no ref (excluding another concurrent title's `played`/`play_failed`
+    lines when two videos run at once, #1006)."""
     lo = br.parse_ts(since)
 
     def from_then(s):
@@ -434,7 +435,12 @@ def visit_steps(steps, vid, since):
             return br.parse_ts(s['t']) >= lo
         except (KeyError, TypeError, ValueError):
             return False
-    return [s for s in steps if (s.get('step') in KEPT_STEPS or _says_backups(s)) and s.get('ref') in (None, vid) and from_then(s)]
+    recent = [s for s in steps if from_then(s)]
+    own = {s.get('title') for s in recent if s.get('step') == 'play_check' and s.get('ref') == vid and s.get('title')}
+    other = {s.get('title') for s in recent if s.get('step') == 'play_check' and s.get('ref') not in (None, vid) and s.get('title')}
+    foreign = other - own
+    return [s for s in recent if (s.get('step') in KEPT_STEPS or _says_backups(s)) and s.get('ref') in (None, vid)
+            and not (s.get('ref') is None and s.get('step') in ('played', 'play_failed') and s.get('title') in foreign)]
 
 
 def asked_names(steps, vid, since):
@@ -597,6 +603,10 @@ def judge(visit, names=lambda: (), indexers=()):
 
 def freeze_text(freeze):
     """A full check's freeze (fullcheck.watch) in words: `froze 40 s into the watch: HTTP 500`, `broke on the skip into the middle: ...`."""
+    if freeze.get('phase') == 'recovery':
+        return freeze['why']
+    if freeze.get('phase') == 'after_recovery':
+        return f"froze {freeze['at_s']} s into the watch (after Distributor recovery): {freeze['why']}"
     where = ('broke on the skip into the middle' if freeze['phase'] == 'skip' and not freeze['at_s']
              else f"froze {freeze['at_s']} s {'after the skip' if freeze['phase'] == 'skip' else 'into the watch'}")
     return f"{where}: {freeze['why']}"
@@ -1061,9 +1071,10 @@ def regenerations_line(outcomes):
 
 def typical_line(outcomes):
     """The typical title to video of a check in one line: the median of the fresh plays with the right video (a
-    full check's next-episode plays left out)."""
+    full check's next-episode plays and post-20-title scenes left out)."""
+    skip_roles = (fullcheck.NEXT_EPISODE, *fullcheck.SCENE_ROLES)
     times = [o['title_to_video'] for o in outcomes if o['outcome'] == PLAYED and o['title_to_video'] is not None
-             and o.get('role') != fullcheck.NEXT_EPISODE]  # a next-episode play starts part warm: its own line (fullcheck)
+             and o.get('role') not in skip_roles]
     if not times:
         return 'None: no play gave the right video.'
     return (f"{_s(statistics.median(times))} (median of {br.plural(len(times), 'play')} with the right video; the list plus "
@@ -1105,6 +1116,16 @@ def distributor_report_lines(crashes):
         when = f" at {c['t']}" if c.get('t') else ''
         during = ', '.join(c.get('showing') or ()) or 'no video'
         lines.append(f"- Stopped on its own{when}: {c['said']}, during {during}.")
+    return lines
+
+
+def features_report_lines(features):
+    """The report's table of 0.4.0 features (`worked`, `failed`, or `never came up`, #1006); [] when absent."""
+    if not features:
+        return []
+    lines = ['## 0.4.0 features', '', '| Feature | Status | Detail |', '|---|---|---|']
+    for f in features:
+        lines.append(f"| {f['name']} | {f['result']} | {f['say']} |")
     return lines
 
 
@@ -1185,6 +1206,8 @@ def render_report(check, outcomes):
         lines += [''] + distributor_report_lines(check.get('distributor_crashes') or [])
     if check.get('distributor_settings'):
         lines += [''] + distributor_tuning_lines(check['distributor_settings'])
+    if check.get('features'):
+        lines += [''] + features_report_lines(check['features'])
     lines += [''] + searchrecord.report_lines(check)
     lines += ['', '## Allowed words offered', ''] + (allowed_word_lines(outcomes) or ['None.'])
     lines += [''] + diagnosis.report_section(check.get('diagnosis'), check.get('diagnosis_error'))

@@ -411,11 +411,15 @@ class FullWorld(CheckWorld):
     gave video (`watches` maps a title's id to the watch it gives; by default the whole watch, no freeze), a list opened
     and left, a search by name, the next episode and replacement draws (`replacements`: {kind: [titles]})."""
 
-    def __init__(self, plays=None, watches=None, replacements=None, seed=7, left_running=()):
+    def __init__(self, plays=None, watches=None, replacements=None, seed=7, left_running=(),
+                 dist_recovery_s=4.5, dist_fail=False, old_list_relist=True):
         self.replacements = {k: [list(t) for t in v] for k, v in (replacements or {}).items()}
         spare = [t for ts in self.replacements.values() for t in ts]
         super().__init__(plays=plays, drawn=TITLES + EXTRAS + spare)
         self.watches, self.seed = watches or {}, seed
+        self.dist_recovery_s, self.dist_fail, self.old_list_relist = dist_recovery_s, dist_fail, old_list_relist
+        self._scene_seq = 900
+        self._scene_plays = plays or {}
         # KaijuFlow's Head start of a list asked for and left: begun by the list, stopped by the next list request
         # (src/play/playEntry.ts, headStart and listAsked), unless its title is in `left_running`
         self.heads, self.left_running = [], set(left_running)
@@ -437,7 +441,14 @@ class FullWorld(CheckWorld):
         if kinds == fc.EXTRA_KINDS:
             return [list(t) for t in EXTRAS]
         (kind, _), = kinds.items()
-        return [self.replacements[kind].pop(0)]
+        if self.replacements.get(kind):
+            return [self.replacements[kind].pop(0)]
+        self._scene_seq += 1
+        n = self._scene_seq
+        t = ['movie', f'tt{n:07d}', f'Scene Film {n}', kind, '2021-06-01']
+        if t[1] not in self.plays:
+            self.plays[t[1]] = self._scene_plays.get(t[1], f'Scene.Film.{n}.2021.1080p.WEB')
+        return [t]
 
     def check_visit(self, kind, vid, pause_s, watch=None, step=None):
         self.list_asked(kind, vid)
@@ -446,12 +457,86 @@ class FullWorld(CheckWorld):
             if step:  # as RealIO.check_visit tells it (fullcheck.watched_press's `started`)
                 step(brainrun.VISIT_STEPS['watch'])
             self.calls.append(('watch', vid, watch))
-            full = watch == fc.WATCHED
-            self.takes(fc.WATCH_S + fc.AFTER_SKIP_S if full else fc.STOP_AFTER_S)
-            got['play']['watch'] = self.watches.get(vid) or {
-                'watched_s': fc.WATCH_S if full else fc.STOP_AFTER_S, 'after_skip_s': fc.AFTER_SKIP_S if full else None,
-                'freeze': None}
+            if watch == fc.LONG_FILM:
+                self.takes(fc.LONG_FILM_S)
+                w = {'watched_s': fc.LONG_FILM_S, 'after_skip_s': None, 'freeze': None}
+            elif watch == fc.SECOND_FILM:
+                self.takes(fc.SECOND_FILM_S)
+                w = {'watched_s': fc.SECOND_FILM_S, 'after_skip_s': None, 'freeze': None}
+            else:
+                full = watch == fc.WATCHED
+                self.takes(fc.WATCH_S + fc.AFTER_SKIP_S if full else fc.STOP_AFTER_S)
+                w = {'watched_s': fc.WATCH_S if full else fc.STOP_AFTER_S,
+                     'after_skip_s': fc.AFTER_SKIP_S if full else None, 'freeze': None}
+            got['play']['watch'] = self.watches.get(vid) or w
         return got
+
+    def stop_distributor(self):
+        self.calls.append(('stop-distributor',))
+        t = br.iso(self.clock)
+        self.emit_log(f'{t} 🧭 Distributor: stopped by SIGKILL')
+        if not self.dist_fail:
+            self.takes(self.dist_recovery_s)
+            self.emit_log(f'{br.iso(self.clock)} 🧭 Distributor: ready')
+
+    def check_visit_distributor_stop(self, kind, vid, pause_s, stop_distributor, step=None):
+        self.list_asked(kind, vid)
+        got = super().check_visit(kind, vid, pause_s, step)
+        if (got.get('play') or {}).get('plays'):
+            if step:
+                step(brainrun.VISIT_STEPS['watch'])
+            self.calls.append(('watch-dist-stop', vid))
+            self.takes(fc.DIST_STOP_BEFORE_S)
+            stop_distributor()
+            if self.dist_fail:
+                self.takes(fc.DIST_RECOVERY_LIMIT_S)
+                got['play']['watch'] = {
+                    'watched_s': fc.DIST_STOP_BEFORE_S, 'after_skip_s': None,
+                    'recovered': False, 'recovery_s': None, 'limit_s': fc.DIST_RECOVERY_LIMIT_S,
+                    'freeze': {'phase': 'recovery', 'at_s': fc.DIST_STOP_BEFORE_S, 'offset': 10,
+                               'why': f'did not resume within {fc.DIST_RECOVERY_LIMIT_S} s after Distributor stop (HTTP 500)'},
+                }
+            else:
+                self.takes(fc.DIST_STOP_AFTER_S)
+                got['play']['watch'] = {
+                    'watched_s': fc.DIST_STOP_BEFORE_S + fc.CHUNK_S + fc.DIST_STOP_AFTER_S,
+                    'after_skip_s': None, 'recovered': True, 'recovery_s': self.dist_recovery_s,
+                    'limit_s': fc.DIST_RECOVERY_LIMIT_S, 'freeze': None,
+                }
+        return got
+
+    def list_only(self, kind, vid):
+        self.calls.append(('list-only', vid))
+        self.list_asked(kind, vid)
+        self.takes(2.0)
+        if self.plays.get(vid) is None:
+            t = br.iso(self.clock)
+            self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'list_filter', 'ok': True, 'results': 0, 'kept': 0, 'ref': vid, 't': t}))
+            return {'list_status': 200, 'list_s': 2.0, 'note': None, 'sources': 0, 'play': None, 'browse_pause_s': 0, 'best': False}, None
+        best = {'name': 'KaijuFlow', 'title': 'Best', 'url': f'http://localhost:1338/u/play/stream/play-entry?vid={vid}'}
+        return {'list_status': 200, 'list_s': 2.0, 'note': None, 'sources': 2, 'play': None, 'browse_pause_s': 0, 'best': True}, best
+
+    def forget_lists(self, log=print):
+        self.calls.append(('forget-lists',))
+        self.takes(3.0)
+
+    def press_stream(self, stream, kind, watch=None, step=None):
+        vid = stream['url'].split('vid=')[-1]
+        if step:
+            step(brainrun.VISIT_STEPS['press'])
+        self.takes(3.0)
+        t = br.iso(self.clock)
+        release = self.plays.get(vid)
+        if self.old_list_relist:
+            self.emit_log(f'{t} ▶️ Play entry pressed after its list expired — searching again')
+            self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'list', 'ok': True, 'again': 'play_entry', 'ref': vid, 't': t}))
+        self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': release, 'ok': True, 'status': 'verified', 't': t}))
+        self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'played', 'title': release, 't': t}))
+        if watch and step:
+            step(brainrun.VISIT_STEPS['watch'])
+        self.takes(fc.WATCH_S + fc.AFTER_SKIP_S)
+        return {'plays': True, 'first_byte_s': 3.0, 'note': None,
+                'watch': {'watched_s': fc.WATCH_S, 'after_skip_s': fc.AFTER_SKIP_S, 'freeze': None}}
 
     def browse(self, kind, vid):
         self.calls.append(('browse', vid))
@@ -477,7 +562,7 @@ class FullWorld(CheckWorld):
 
 
 def full_cfg(case):
-    return dict(check_cfg(case), name='full-check')
+    return dict(check_cfg(case), name='full-check', scene_gap_s=0)
 
 
 def run_full(cfg, world):
@@ -500,27 +585,27 @@ class FullCheckProgressTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         lines = progress_lines(os.path.join(cfg['runs_root'], FOLDER))
         self.assertEqual(lines[:14], [
-            '10:00:00 [0/?] full check started', '10:00:00 [0/?] > draw', '10:00:00 [0/25] titles: 0 of 20 done',
-            '10:00:00 [0/25] > reset',
-            '10:00:20 [0/25] > list: Show 18 S01E02', '10:00:22 [0/25] > Browse pause: Show 18 S01E02',
-            '10:00:27 [0/25] > press of Best: Show 18 S01E02', '10:00:30 [0/25] > watch: Show 18 S01E02',
-            '10:03:00 [0/25] > log wait: Show 18 S01E02',
-            '10:03:00 [1/25] Show 18 S01E02: video list 2.0 s start 3.0 s; watched 120 s, 30 s after the skip',
-            '10:03:00 [1/25] titles: 1 of 20 done',
-            '10:03:00 [1/25] > browse: Show 104 S01E02',
-            '10:03:01 [1/25] opened Show 104 S01E02 and left it: its list had 2 Sources in 1.0 s',
-            '10:03:01 [1/25] > list: Show 16 S01E02'])
-        # the titles drawn, done out of 20: a next episode and a play stopped early are plays, not titles
+            '10:00:00 [0/?] full check started', '10:00:00 [0/?] > draw', '10:00:00 [0/29] titles: 0 of 20 done',
+            '10:00:00 [0/29] > reset',
+            '10:00:20 [0/29] > list: Show 18 S01E02', '10:00:22 [0/29] > Browse pause: Show 18 S01E02',
+            '10:00:27 [0/29] > press of Best: Show 18 S01E02', '10:00:30 [0/29] > watch: Show 18 S01E02',
+            '10:03:00 [0/29] > log wait: Show 18 S01E02',
+            '10:03:00 [1/29] Show 18 S01E02: video list 2.0 s start 3.0 s; watched 120 s, 30 s after the skip',
+            '10:03:00 [1/29] titles: 1 of 20 done',
+            '10:03:00 [1/29] > browse: Show 104 S01E02',
+            '10:03:01 [1/29] opened Show 104 S01E02 and left it: its list had 2 Sources in 1.0 s',
+            '10:03:01 [1/29] > list: Show 16 S01E02'])
+        # the titles drawn, done out of 20: a next episode, a play stopped early and scenes are plays, not titles
         titles = [ln.split(' ', 2)[2] for ln in lines if ' titles: ' in ln]
         self.assertEqual(titles, [f'titles: {n} of 20 done' for n in range(21)])
-        self.assertIn('10:05:41 [2/25] > next episode after: Show 16 S01E02', lines)
-        self.assertIn('10:05:41 [2/25] > list: Show 16 S01E03 (next episode)', lines)
-        self.assertIn('10:21:41 [8/25] > search by name: Film 100', lines)
+        self.assertIn('10:05:41 [2/29] > next episode after: Show 16 S01E02', lines)
+        self.assertIn('10:05:41 [2/29] > list: Show 16 S01E03 (next episode)', lines)
+        self.assertIn('10:21:41 [8/29] > search by name: Film 100', lines)
         stopped = [ln for ln in lines if ln.endswith('(stopped early)')]  # each one's list, then its line
         self.assertEqual(len(stopped), 2 * fc.STOPPED)
-        self.assertRegex(stopped[1], r'^10:56:48 \[22/25\] Film 101: video .*; watched 15 s \(stopped early\)$')
-        self.assertEqual(sum(1 for ln in lines if ' > watch: ' in ln), 25)  # every play gave video, so each was watched
-        self.assertRegex(lines[-1], r'^\S+ \[25/25\] ended: pass, exit 0: ')
+        self.assertRegex(stopped[1], r'^10:56:48 \[22/29\] Film 101: video .*; watched 15 s \(stopped early\)$')
+        self.assertEqual(sum(1 for ln in lines if ' > watch: ' in ln), 29)  # 25 + 4 scene plays
+        self.assertRegex(lines[-1], r'^\S+ \[29/29\] ended: pass, exit 0: ')
         for line in lines:
             self.assertIn(line + '\n', out)
 
@@ -539,7 +624,7 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertEqual(len(stopped), fc.STOPPED)
         # each next episode is looked up for this check, which writes it to the ledger (RealIO.next_episode)
         self.assertEqual([c[2] for c in world.calls if c[0] == 'next'], ['full'] * fc.NEXT_EPISODES)
-        self.assertEqual(len([c for c in world.calls if c[0] == 'browse']), fc.BROWSED + fc.SEARCHED)
+        self.assertEqual(len([c for c in world.calls if c[0] == 'browse']), fc.BROWSED + fc.SEARCHED + fc.LONG_BROWSE_COUNT)
         self.assertEqual(len([c for c in world.calls if c[0] == 'search']), fc.SEARCHED)
         extra_ids = {t[1] for t in EXTRAS}
         played = {c[1] for c in world.calls if c[0] == 'visit'}
@@ -550,11 +635,16 @@ class FullCheckRunTest(unittest.TestCase):
         raw = json.loads(read(folder, 'raw.json'))
         roles = [o.get('role') for o in raw['outcomes']]
         self.assertEqual((roles.count('next episode'), roles.count('stopped early')), (fc.NEXT_EPISODES, fc.STOPPED))
-        self.assertEqual(len(raw['viewer']), fc.BROWSED + fc.SEARCHED)
+        self.assertEqual((roles.count(fc.LONG_FILM), roles.count(fc.SECOND_FILM),
+                          roles.count(fc.DIST_STOPPED), roles.count(fc.OLD_LIST)), (1, 1, 1, 1))
+        self.assertEqual(len(raw['viewer']), fc.BROWSED + fc.SEARCHED + fc.LONG_BROWSE_COUNT)
+        self.assertEqual([s['ok'] for s in raw['scenes']], [True, True, True])
         report = read(folder, 'report.md')
         self.assertTrue(report.startswith('# Full check '))
-        self.assertIn('Pass: 0 fails in 25 titles (25 gave the right video, 0 had nothing to show).', report)
+        self.assertIn('Pass: 0 fails in 29 titles (29 gave the right video, 0 had nothing to show).', report)
         self.assertIn('## Watching', report)
+        self.assertIn('## Scenes after the 20 titles', report)
+        self.assertIn('2.5 h was not waited', report)
         self.assertIn('None: no video froze or broke on the skip.', report)
         # the next-episode plays on their own line, apart from fresh plays' typical speed
         self.assertIn('## Next-episode plays', report)
@@ -569,7 +659,7 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         folder = os.path.join(cfg['runs_root'], FOLDER)
         viewer = json.loads(read(folder, 'raw.json'))['viewer']
-        self.assertEqual([s.get('head_start') for s in viewer], [fc.HEAD_STOPPED] * (fc.BROWSED + fc.SEARCHED))
+        self.assertEqual([s.get('head_start') for s in viewer[:fc.BROWSED + fc.SEARCHED]], [fc.HEAD_STOPPED] * (fc.BROWSED + fc.SEARCHED))
         report = read(folder, 'report.md')
         self.assertIn('its Head start stopped at the next list', report)
         self.assertIn('## Head starts left running', report)
@@ -590,7 +680,7 @@ class FullCheckRunTest(unittest.TestCase):
         from test_quickcheck import progress_lines  # #496: said as it is seen, in progress.log and on stdout
         said = [ln for ln in progress_lines(folder) if ln.endswith(f'{browsed[2]}: its Head start began and the next list did not stop it')]
         self.assertEqual(len(said), 1)
-        self.assertRegex(said[0], r'^\d\d:\d\d:\d\d \[\d+/25\] ')
+        self.assertRegex(said[0], r'^\d\d:\d\d:\d\d \[\d+/29\] ')
         self.assertIn(said[0] + '\n', out)
 
     def test_video_that_froze_fails_the_check_and_its_source_is_a_check_miss_with_a_ticket(self):
@@ -600,7 +690,7 @@ class FullCheckRunTest(unittest.TestCase):
         cfg = full_cfg(self)
         code, out = run_full(cfg, world)
         self.assertEqual(code, brainrun.EXIT_FAILS, out)
-        self.assertIn(f'Fail: 1 of 25 titles failed ({frozen[2]}); 24 gave the right video, 0 had nothing to show.', out)
+        self.assertIn(f'Fail: 1 of 29 titles failed ({frozen[2]}); 28 gave the right video, 0 had nothing to show.', out)
         report = read(cfg['runs_root'], FOLDER, 'report.md')
         self.assertIn(f'- {frozen[2]}: the video froze 60 s into the watch: no bytes in 10 s.', report)
         self.assertIn(f'### Full check fail: {frozen[2]}', report)
@@ -624,7 +714,7 @@ class FullCheckRunTest(unittest.TestCase):
         code, out = run_full(cfg, world)
         self.assertEqual(code, 0, out)
         report = read(cfg['runs_root'], FOLDER, 'report.md')
-        self.assertIn('Pass: 0 fails in 25 titles (25 gave the right video, 0 had nothing to show).', report)
+        self.assertIn('Pass: 0 fails in 29 titles (29 gave the right video, 0 had nothing to show).', report)
         section = report[report.index('## Slow watching'):].split('\n## ')[0]
         self.assertIn(f'more than {fc.SLOW_WATCH} times its planned time', section)
         self.assertIn(f'- {slow[2]}: watched in {2 * planned + 1} s, {planned} s planned.', section)
@@ -664,12 +754,12 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertEqual(json.loads(read(folder, 'meta.json'))['verdict'], 'pass')
         raw = json.loads(read(folder, 'raw.json'))
         self.assertEqual(len([o for o in raw['outcomes'] if o.get('role') == 'next episode']), 0)
-        self.assertEqual(len(raw['outcomes']), 20 + fc.STOPPED)  # every other play still played
+        self.assertEqual(len(raw['outcomes']), 20 + fc.STOPPED + fc.SCENE_PLAYED)  # every other play still played
         skipped = [s for s in raw['viewer'] if s['do'] == 'next']
         self.assertEqual(len(skipped), fc.NEXT_EPISODES)
         report = read(folder, 'report.md')
         self.assertIn(f"- no next episode after {skipped[0]['label']} was looked up: TMDB did not answer (URLError).", report)
-        self.assertIn('Pass: 0 fails in 22 titles (22 gave the right video, 0 had nothing to show).', report)
+        self.assertIn('Pass: 0 fails in 26 titles (26 gave the right video, 0 had nothing to show).', report)
 
     def test_a_hard_case_with_nothing_to_play_is_replaced_by_another_of_its_kind(self):
         spare = ['series', 'tt0000500:3:120', 'Late Show S03E120', 'daily', '2020-02-02']
@@ -760,6 +850,90 @@ class RealWatchTest(unittest.TestCase):
         self.assertTrue(all(url == best['url'] for url, _ in ranges))
         chunk = fc.bitrate(size, 'movie') * fc.CHUNK_S
         self.assertEqual(ranges[1:], [(best['url'], f'{i * chunk}-{(i + 1) * chunk - 1}') for i in range(fc.STOP_AFTER_S // fc.CHUNK_S)])
+
+
+class FullCheckScenesTest(unittest.TestCase):
+    """#1006: the 3 scenes after the 20 titles (long film + second film + browsing, Distributor stopped mid-film, old list)."""
+
+    def test_watch_with_distributor_stop_recovers_within_30_s(self):
+        clock = Clock()
+        stopped = []
+        fail_until = [None]
+
+        def stop_fn():
+            stopped.append(clock.t)
+            fail_until[0] = clock.t + 6
+
+        def read(offset, length, timeout):
+            if fail_until[0] is not None and clock.t < fail_until[0]:
+                clock.t += 2
+                return False, 'HTTP 502'
+            clock.t += 0.5
+            return True, None
+
+        got = fc.watch_with_distributor_stop(read, 4000 * MB, 1 * MB, clock, clock.sleep, stop_fn, before_s=10, limit_s=30, after_s=10)
+        self.assertTrue(got['recovered'])
+        self.assertIsNone(got['freeze'])
+        self.assertLessEqual(got['recovery_s'], 30)
+        self.assertEqual(len(stopped), 1)
+
+    def test_watch_with_distributor_stop_fails_past_30_s(self):
+        clock = Clock()
+        stopped = []
+
+        def read(offset, length, timeout):
+            if stopped:
+                clock.t += timeout
+                return False, 'HTTP 502'
+            clock.t += 0.5
+            return True, None
+
+        got = fc.watch_with_distributor_stop(read, 4000 * MB, 1 * MB, clock, clock.sleep, lambda: stopped.append(1),
+                                             before_s=10, limit_s=30, after_s=10)
+        self.assertFalse(got['recovered'])
+        self.assertIn('did not resume within 30 s', got['freeze']['why'])
+
+    def test_distributor_stop_failing_to_recover_fails_the_full_check(self):
+        cfg = full_cfg(self)
+        code, out = run_full(cfg, FullWorld(dist_fail=True))
+        self.assertEqual(code, brainrun.EXIT_FAILS, out)
+        raw = json.loads(read(cfg['runs_root'], FOLDER, 'raw.json'))
+        dist_scene = next(s for s in raw['scenes'] if s['id'] == 'distributor_stopped')
+        self.assertFalse(dist_scene['ok'])
+        self.assertEqual(raw['distributor_crashes'], [])  # intentional stop is not a crash
+
+    def test_old_list_without_research_fails_the_scene(self):
+        cfg = full_cfg(self)
+        code, out = run_full(cfg, FullWorld(old_list_relist=False))
+        self.assertEqual(code, brainrun.EXIT_FAILS, out)
+        raw = json.loads(read(cfg['runs_root'], FOLDER, 'raw.json'))
+        old_scene = next(s for s in raw['scenes'] if s['id'] == 'old_list')
+        self.assertFalse(old_scene['ok'])
+
+    def test_scene_title_with_nothing_to_play_draws_a_replacement(self):
+        cfg = full_cfg(self)
+        world = FullWorld(plays={'tt0000901': None})  # first scene film (long film) has nothing to play
+        code, out = run_full(cfg, world)
+        self.assertEqual(code, 0, out)
+        raw = json.loads(read(cfg['runs_root'], FOLDER, 'raw.json'))
+        self.assertEqual([s['ok'] for s in raw['scenes']], [True, True, True])
+        self.assertTrue(any(r['label'] == 'Scene Film 901' for r in raw['replaced']))
+
+    def test_forget_lists_stops_kaijuflow_removes_files_and_restarts(self):
+        import testbed
+        td = os.path.join(tempdir(self), 'kaijuflow-test')
+        conf = os.path.join(td, 'config')
+        os.makedirs(conf)
+        for name in (testbed.SESSIONS_FILE, testbed.REGEN_GROUPS_FILE, 'config.json'):
+            with open(os.path.join(conf, name), 'w') as f:
+                f.write('{}')
+        cmds, waited = [], []
+        testbed.forget_lists(td, runner=lambda argv: cmds.append(argv) or 0, wait=waited.append)
+        self.assertEqual((cmds[0][-2:], cmds[1][-3:]), (['stop', 'kaijuflow'], ['up', '-d', 'kaijuflow']))
+        self.assertEqual(waited, ['kaijuflow'])
+        self.assertFalse(os.path.exists(os.path.join(conf, testbed.SESSIONS_FILE)))
+        self.assertFalse(os.path.exists(os.path.join(conf, testbed.REGEN_GROUPS_FILE)))
+        self.assertTrue(os.path.exists(os.path.join(conf, 'config.json')))
 
 
 if __name__ == '__main__':

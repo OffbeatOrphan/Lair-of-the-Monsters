@@ -391,6 +391,55 @@ class RealIO:
             common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), s, kind, watch,
             started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None)), browse_pause_s, self.sleep, step)
 
+    def check_visit_distributor_stop(self, kind, vid, browse_pause_s, stop_distributor, step=no_step):
+        """Scene 2 (#1006): list, pause, press Best, then watch while stopping the Distributor mid-film."""
+        got = common.get(f'{list_base(self.cfg)}/stream/{kind}/{vid}.json', timeout=180, limit=0)
+
+        def play(stream):
+            res = common.play_stream(stream, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds)
+            if not res.get('plays') or not res.get('size'):
+                return res
+            step(VISIT_STEPS['watch'])
+            w = fullcheck.watch_with_distributor_stop(
+                fullcheck.url_reader(stream['url']), res['size'], fullcheck.bitrate(res['size'], kind),
+                time.monotonic, time.sleep, stop_distributor)
+            return {**res, 'watch': w}
+        return check_visit_answer(got, play, browse_pause_s, self.sleep, step)
+
+    def list_only(self, kind, vid):
+        """Scene 3 (#1006): fetches a title's list and returns (list_info, best_stream_or_None)."""
+        got = common.get(f'{list_base(self.cfg)}/stream/{kind}/{vid}.json', timeout=180, limit=0)
+        out, streams = read_list(got)
+        best = next((s for s in streams if is_best_entry(s)), None)
+        out.update(play=None, browse_pause_s=0, best=best is not None)
+        return out, best
+
+    def press_stream(self, stream, kind, watch=None, step=no_step):
+        """Scene 3 (#1006): presses a previously saved Best stream URL and watches it."""
+        step(VISIT_STEPS['press'])
+        return fullcheck.watched_press(
+            common.play_stream(stream, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), stream, kind, watch,
+            started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None))
+
+    def stop_distributor(self):
+        """Scene 2 (#1006): kills ONLY `/app/kaiju-distributor` inside `kaijuflow-test`."""
+        script = (
+            'killed=0; for p in /proc/[0-9]*; do pid="${p#/proc/}"; [ "$pid" = "$$" ] && continue; '
+            "if tr '\\0' ' ' < \"$p/cmdline\" 2>/dev/null | grep -q '/app/[k]aiju-distributor'; then "
+            'kill -9 "$pid" && killed=$((killed + 1)); fi; done; [ "$killed" -gt 0 ]'
+        )
+        r = subprocess.run(['docker', 'exec', KF_CONTAINER, 'sh', '-c', script], capture_output=True, text=True, timeout=15)
+        if r.returncode != 0:
+            raise RuntimeError(f'could not stop kaiju-distributor in {KF_CONTAINER}: {(r.stderr or r.stdout).strip() or f"exit {r.returncode}"}')
+
+    def forget_lists(self, log=print):
+        """Scene 3 (#1006): stops kaijuflow, deletes play-sessions.json and regeneration-groups.json, starts it again
+        and waits for the Distributor."""
+        since = br.iso(self.now())
+        self.testbed.forget_lists(self.cfg['test_dir'], log=log)
+        self.testbed.wait_distributor(self.cfg['test_dir'], lambda: self.logs(KF_CONTAINER, since))
+        log('forget lists: the Distributor is in use again')
+
     def browse(self, kind, vid):
         """A title's list asked for and left (a full check's viewer, run_viewer_step): read_list's answer."""
         return read_list(common.get(f'{list_base(self.cfg)}/stream/{kind}/{vid}.json', timeout=180, limit=0))[0]
@@ -1774,7 +1823,7 @@ def played_log(io, vid, since, wait):
     return read_while(text, lambda text: _search_pending(text, vid, since), SEARCH_WAIT_S)
 
 
-def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=None, watch=None, pool=None, step=no_step):
+def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=None, watch=None, pool=None, step=no_step, visit_fn=None, log_lock=None):
     """One title of a check: its list, the Browse pause, one press of Best; then KaijuFlow's play step lines for it
     (quickcheck.visit_steps), the Releases each indexer's search found (quickcheck.found_by_indexer) and each way of
     searching found (quickcheck.found_by_way, #380), how many of its step lines could not be read (`unread_steps`, #419:
@@ -1795,7 +1844,10 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
     poller = peaks.Poller(pool, io.now, cfg.get('altmount_poll_s', peaks.POLL_S)).start() if pool else None
     try:
         step(VISIT_STEPS['list'])
-        http = io.check_visit(kind, vid, cfg['browse_pause'], *([watch] if watch else []), step=step)
+        if visit_fn is not None:
+            http = visit_fn(kind, vid, cfg['browse_pause'], step)
+        else:
+            http = io.check_visit(kind, vid, cfg['browse_pause'], *([watch] if watch else []), step=step)
     finally:
         altmount_pool = poller.stop() if poller else None
     t1 = io.now()
@@ -1806,10 +1858,11 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
     step(VISIT_STEPS['logs'])
     kf_text = played_log(io, vid, since, wait=bool((http.get('play') or {}).get('plays')))
     be_text = io.logs(ALTMOUNT_CONTAINER, since)
-    for c, text in ((KF_CONTAINER, kf_text), (ALTMOUNT_CONTAINER, be_text)):
-        logbuf.setdefault(c, []).append(f'--- {label} {br.iso(t0)}\n{evidence.scrub(text, secrets)}')
-    if plays is not None:
-        plays.append({'kf_text': kf_text, 'be_text': be_text, 'pool': poller.samples if poller else []})
+    with (log_lock or contextlib.nullcontext()):
+        for c, text in ((KF_CONTAINER, kf_text), (ALTMOUNT_CONTAINER, be_text)):
+            logbuf.setdefault(c, []).append(f'--- {label} {br.iso(t0)}\n{evidence.scrub(text, secrets)}')
+        if plays is not None:
+            plays.append({'kf_text': kf_text, 'be_text': be_text, 'pool': poller.samples if poller else []})
     hi = t1 + datetime.timedelta(seconds=GRACE_S)
     steps, unread = br.read_step_lines(kf_text)
     start_s, waited = http['play'].get('first_byte_s') if (http.get('play') or {}).get('plays') else None, None
@@ -1974,7 +2027,9 @@ def play_check(cfg, io, kind, steps):
                 plan = steps(check)
                 check['titles'] = [list(s['title']) for s in plan if s.get('title')]
                 _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
-                check['planned'] = sum(1 for s in plan if s['do'] in ('play', 'stop', 'next'))  # the plays, a viewer's steps left out
+                check['planned'] = (sum(1 for s in plan if s['do'] in ('play', 'stop', 'next'))
+                                    + (fullcheck.SCENE_PLAYED if kind == FULL_CHECK else 0))  # the plays, a viewer's steps left out
+                check['scenes'] = []
                 check['drawn'], check['titles_done'] = sum(1 for s in plan if s['do'] == 'play'), 0  # the titles drawn (titles_line)
                 say(titles_line(check))
                 plan_conns = _plan_connections(check['settings'], cfg)
@@ -2006,7 +2061,7 @@ def play_check(cfg, io, kind, steps):
                 check['stage'] = 'the plays'
                 live.write('stage', name='titles', say=f"Playing {check['planned']} videos")
 
-                def play(title, watch, role):
+                def play(title, watch, role, visit_fn=None, on_watch_start=None):
                     check['playing'] = {'side': 'kaijuflow', 'phase': 'cold', 'round': None, 'title': title[2]}  # stop_note's shape
                     with live_lock:
                         show_seq[0] += 1
@@ -2020,22 +2075,30 @@ def play_check(cfg, io, kind, steps):
                         say(f"{STEP}{name}: {title[2]}" + (f' ({role})' if role and name == 'list' else ''))
                         if name in LIVE_STEP_MAP:
                             live.write('show_step', show=show_id, step=LIVE_STEP_MAP[name])
+                        if name == VISIT_STEPS['watch'] and on_watch_start:
+                            on_watch_start()
 
                     def on_skip():
                         skip_emitted[0] = True
                         live.write('show_step', show=show_id, step='skip')
                     step.on_skip = on_skip
+                    with live_lock:
+                        after = check['visits'][-1]['t_end'] if check['visits'] else None
+                    play_entry = []
                     try:
-                        v = collect_check_visit(cfg, io, title, logbuf, check['plays'], secrets,
-                                                after=check['visits'][-1]['t_end'] if check['visits'] else None, watch=watch,
-                                                pool=altmount, step=step)
+                        v = collect_check_visit(cfg, io, title, logbuf, play_entry, secrets,
+                                                after=after, watch=watch, pool=altmount, step=step,
+                                                visit_fn=visit_fn, log_lock=live_lock)
                     finally:
                         with live_lock:
                             if title[2] in showing:
                                 showing.remove(title[2])
                     if role:
                         v['role'] = role
-                    check['visits'].append(v)
+                    v['_show_id'] = show_id
+                    with live_lock:
+                        check['visits'].append(v)
+                        check['plays'].extend(play_entry)
                     check['playing'] = None
                     if (v['play'] or {}).get('plays'):  # the title's length, to tell a sample from it (quickcheck.too_short)
                         try:
@@ -2113,6 +2176,8 @@ def play_check(cfg, io, kind, steps):
                         if judged != quickcheck.PLAYED:
                             not_watched_on[title[1]] = ('it failed' if judged == quickcheck.FAIL else 'it had nothing to play'
                                                         + (' and was replaced' if len(check['replaced']) > replaced else ''))
+                if kind == FULL_CHECK:
+                    run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names)
                 _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
             except CapReached as e:
                 check['status'], check['null'] = 'null', {'indexer': e.indexer, 'time': e.time, 'where': e.where}
@@ -2212,6 +2277,182 @@ def start_everyday_after_check(io, check, say):
     if check.get('dir'):
         _append(os.path.join(check['dir'], EVERYDAY_NOTE), f'{line} ({at})\n')
     say(line)
+
+
+def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names):
+    """The 3 scenes after a full check's 20 titles (#1006):
+    1. Long film: 20-minute watch with 2 browsed titles and a 3-minute second film playing beside it.
+    2. Distributor stopped mid-film: kills only kaiju-distributor in kaijuflow-test; must resume within 30 s.
+    3. Old list pressed: forgets play-sessions.json and regeneration-groups.json while stopped, then presses Best.
+    Every scene draws fresh titles never searched before and draws a replacement on nothing to play."""
+    check['stage'] = 'the scenes'
+
+    def draw_one():
+        title = [list(t) for t in io.draw_titles(f"{check['kind']} {check['folder']}", {'popular-film': 1})][0]
+        check['titles'].append(title)
+        _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
+        return title
+
+    def play_with_replace(role, runner):
+        for attempt in range(fullcheck.SCENE_REPLACE_TRIES + 1):
+            try:
+                title = draw_one()
+            except (draw.Refused, pool.TmdbError) as e:
+                return None, None, None, f'could not draw a title: {e}'
+            v = runner(title)
+            o = quickcheck.judge(v, names=lambda t=title: cached_names(t), indexers=check['indexers'])
+            if o['outcome'] == quickcheck.NOTHING and attempt < fullcheck.SCENE_REPLACE_TRIES:
+                check['replaced'].append({'label': title[2], 'kind': title[3], 'by': 'next draw'})
+                check['planned'] += 1
+                continue
+            return title, v, o, None
+        return None, None, None, 'no playable title found'
+
+    # --- Scene 1: Long film (20 min) with browsing and a 3-min second film beside it ---
+    live.write('stage', name='long film', say='Watching a 20-minute film with browsing and a 3-minute second film beside it')
+    say(f'{STEP}scene: long film')
+    beside = {'thread': None, 'browsed': [], 'second': None, 'error': None}
+    gap_s = cfg.get('scene_gap_s', 60)
+
+    def run_beside():
+        try:
+            for idx in range(fullcheck.LONG_BROWSE_COUNT):
+                if gap_s:
+                    io.sleep(gap_s)
+                if idx == 1:
+                    t2, v2, o2, err2 = play_with_replace(
+                        fullcheck.SECOND_FILM, lambda t: play(t, fullcheck.SECOND_FILM, fullcheck.SECOND_FILM))
+                    beside['second'] = (t2, v2, o2, err2)
+                    if gap_s:
+                        io.sleep(gap_s)
+                try:
+                    bt = draw_one()
+                    seen = {'do': 'browse', 'label': bt[2], 'id': bt[1], 't_start': br.iso(io.now()), **io.browse(bt[0], bt[1])}
+                    check['viewer'].append(seen)
+                    beside['browsed'].append(bt[2])
+                    txt = fullcheck.viewer_text(seen)
+                    say(txt)
+                    live.write('viewer', say=txt)
+                except (draw.Refused, pool.TmdbError) as e:
+                    beside['browsed'].append(f'draw failed ({e})')
+        except Exception as e:  # noqa: BLE001
+            beside['error'] = br.scrub_text(f'{type(e).__name__}: {e}')
+
+    def start_beside():
+        if beside['thread'] is None:
+            th = threading.Thread(target=run_beside, daemon=True)
+            beside['thread'] = th
+            th.start()
+
+    t1, v1, o1, err1 = play_with_replace(
+        fullcheck.LONG_FILM, lambda t: play(t, fullcheck.LONG_FILM, fullcheck.LONG_FILM, on_watch_start=start_beside))
+    if beside['thread'] is not None:
+        beside['thread'].join()
+    sec = beside['second']
+    t2, v2, o2, err2 = sec if sec else (None, None, None, 'second film did not run')
+    s1_why = []
+    if err1:
+        s1_why.append(f'long film: {err1}')
+    elif o1['outcome'] != quickcheck.PLAYED:
+        s1_why.append(f"long film {t1[2]}: {o1['why']}")
+    if beside['error']:
+        s1_why.append(f"beside activity: {beside['error']}")
+    elif err2:
+        s1_why.append(f'second film: {err2}')
+    elif o2 and o2['outcome'] != quickcheck.PLAYED:
+        s1_why.append(f"second film {t2[2]}: {o2['why']}")
+    w1 = ((v1 or {}).get('play') or {}).get('watch') or {}
+    w2 = ((v2 or {}).get('play') or {}).get('watch') or {}
+    s1 = {'id': 'long_film', 'name': 'Long film (20 min with browsing and a 3-min second film)',
+          'ok': not s1_why, 'why': '; '.join(s1_why) if s1_why else None,
+          'long_film': t1[2] if t1 else None, 'second_film': t2[2] if t2 else None,
+          'browsed': beside['browsed'],
+          'summary': (f"{t1[2]} watched {w1.get('watched_s', 0)} s; {t2[2]} watched {w2.get('watched_s', 0)} s beside it; "
+                      f"browsed {len(beside['browsed'])} titles" if not s1_why else '; '.join(s1_why))}
+    check['scenes'].append(s1)
+    if not s1['ok']:
+        live.write('fail', show=None, say=f"{s1['name']}: {s1['why']}")
+
+    # --- Scene 2: Distributor stopped mid-film (resumes within 30 s, else fail) ---
+    live.write('stage', name='distributor stopped', say='Stopping the Distributor mid-film; must resume within 30 s')
+    say(f'{STEP}scene: distributor stopped')
+
+    def dist_stop_visit(k, vid, pause_s, step):
+        def do_stop():
+            hunt.mark_stopping(True)
+            io.stop_distributor()
+        try:
+            return io.check_visit_distributor_stop(k, vid, pause_s, do_stop, step=step)
+        finally:
+            hunt.mark_stopping(False)
+
+    td, vd, od, errd = play_with_replace(
+        fullcheck.DIST_STOPPED, lambda t: play(t, None, fullcheck.DIST_STOPPED, visit_fn=dist_stop_visit))
+    wd = ((vd or {}).get('play') or {}).get('watch') or {}
+    recovered = bool(wd.get('recovered'))
+    rec_s = wd.get('recovery_s')
+    d_why = None
+    if errd:
+        d_why = errd
+    elif od['outcome'] != quickcheck.PLAYED:
+        d_why = f"{td[2]}: {od['why']}"
+    elif not recovered or rec_s is None or rec_s > fullcheck.DIST_RECOVERY_LIMIT_S:
+        d_why = f"{td[2]} did not resume within {fullcheck.DIST_RECOVERY_LIMIT_S} s (recovery={rec_s} s)"
+    s2 = {'id': 'distributor_stopped', 'name': 'Distributor stopped mid-film',
+          'ok': d_why is None, 'why': d_why, 'title': td[2] if td else None,
+          'recovery_s': rec_s, 'limit_s': fullcheck.DIST_RECOVERY_LIMIT_S,
+          'summary': (f"{td[2]} resumed in {rec_s} s (limit {fullcheck.DIST_RECOVERY_LIMIT_S} s) and kept playing"
+                      if d_why is None else d_why)}
+    check['scenes'].append(s2)
+    if not s2['ok']:
+        live.write('fail', show=(vd or {}).get('_show_id'), say=f"{s2['name']}: {s2['why']}")
+
+    # --- Scene 3: Old list pressed (forgets play-sessions.json and regeneration-groups.json while stopped) ---
+    live.write('stage', name='old list', say='Pressing an old list after Kaiju forgets it (2.5 h expiry simulated)')
+    say(f'{STEP}scene: old list')
+
+    def old_list_visit(k, vid, pause_s, step):
+        out, best = io.list_only(k, vid)
+        if best is None:
+            return out
+        if pause_s:
+            step(VISIT_STEPS['pause'])
+            io.sleep(pause_s)
+            out['browse_pause_s'] = pause_s
+        hunt.mark_stopping(True)
+        try:
+            io.forget_lists(say)
+        finally:
+            hunt.mark_stopping(False)
+        live.write('distributor', state='running')
+        out['play'] = io.press_stream(best, k, fullcheck.WATCHED, step=step)
+        return out
+
+    to, vo, oo, erro = play_with_replace(
+        fullcheck.OLD_LIST, lambda t: play(t, fullcheck.WATCHED, fullcheck.OLD_LIST, visit_fn=old_list_visit))
+    relisted = False
+    if vo is not None:
+        relisted = any(s.get('step') == 'list' and s.get('again') == 'play_entry' for s in vo.get('steps') or [])
+        if not relisted and check.get('plays'):
+            idx = check['visits'].index(vo) if vo in check['visits'] else -1
+            if 0 <= idx < len(check['plays']):
+                relisted = 'after its list expired' in (check['plays'][idx].get('kf_text') or '')
+    o_why = None
+    if erro:
+        o_why = erro
+    elif oo['outcome'] != quickcheck.PLAYED:
+        o_why = f"{to[2]}: {oo['why']}"
+    elif not relisted:
+        o_why = f"{to[2]} played without re-searching its expired list"
+    sim_note = ('The test copy was made to forget the list (play-sessions.json and regeneration-groups.json were '
+                'removed while Kaiju was stopped; 2.5 h was not waited).')
+    s3 = {'id': 'old_list', 'name': 'Old list pressed',
+          'ok': o_why is None, 'why': o_why, 'title': to[2] if to else None,
+          'relisted': relisted, 'simulated': sim_note,
+          'summary': (f"{to[2]} re-searched its expired list and played the right video" if o_why is None else o_why)}
+    check['scenes'].append(s3)
+    if not s3['ok']:
+        live.write('fail', show=(vo or {}).get('_show_id'), say=f"{s3['name']}: {s3['why']}")
 
 
 def replace_hard_case(io, check, run_dir, v, play, say):
@@ -2336,6 +2577,9 @@ def write_check_ending(cfg, io, check, started, logbuf, live=None, names_cache=N
             except Exception as e:  # noqa: BLE001  (the report and verdict come first)
                 check['drill_error'] = br.scrub_text(f'{type(e).__name__}: {e}')
     check['headline'] = quickcheck.headline(check, check['outcomes'])
+    all_kf = '\n'.join(p.get('kf_text') or '' for p in plays)
+    all_steps = [s for p in plays for s in br.parse_step_lines(p.get('kf_text') or '')]
+    check['features'] = livefeed.evaluate_features(check, check['outcomes'], all_steps, all_kf)
     peaks.write(run_dir, peaks.check_peaks(check))  # beside report.md, for the Connection split (#379, #370)
     if check.get('connections') is not None:
         _write(os.path.join(run_dir, livefeed.CONNECTIONS_FILE),
@@ -2343,6 +2587,8 @@ def write_check_ending(cfg, io, check, started, logbuf, live=None, names_cache=N
     _write(os.path.join(run_dir, 'raw.json'), json.dumps({'status': check['status'], 'visits': check['visits'],
                                                           'outcomes': check['outcomes'], 'viewer': check.get('viewer') or [],
                                                           'replaced': check.get('replaced') or [],
+                                                          'scenes': check.get('scenes') or [],
+                                                          'features': check['features'],
                                                           'connections': check.get('connections'),
                                                           'distributor_crashes': check.get('distributor_crashes') or [],
                                                           'distributor_settings': check.get('distributor_settings') or []}, indent=1))
@@ -2350,6 +2596,8 @@ def write_check_ending(cfg, io, check, started, logbuf, live=None, names_cache=N
                      'folder': searchrecord.folder_bytes(run_dir)}  # before report.md and meta.json (#426)
     _write(os.path.join(run_dir, 'report.md'), quickcheck.render_report(check, check['outcomes']))
     if live is not None:
+        for feat in check['features']:
+            live.write('feature', id=feat['id'], result=feat['result'], say=feat['say'], show=feat.get('show'))
         live.write('indexers', rows=_indexer_live_rows(check, check['outcomes']))
         live.write('end', verdict=check['verdict'] or 'no verdict', headline=check['headline'], seconds=check['seconds'])
     meta = {k: check.get(k) for k in ('kind', 'name', 'status', 'verdict', 'headline', 'started', 'finished', 'seconds', 'commit',

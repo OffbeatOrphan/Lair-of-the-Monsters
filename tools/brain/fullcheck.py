@@ -27,6 +27,12 @@ AFTER_SKIP_S = 30  # seconds read after the skip into the middle
 STALL_LIMIT_S = 10  # a read that brings nothing for this long is a freeze (rules.md, "How a title is watched")
 CHUNK_S = 5  # seconds of video one read asks for
 STOP_AFTER_S = 15  # a play the viewer stops early: seconds watched before another title is picked
+LONG_FILM_S = 20 * 60  # scene 1 (#1006): 20-minute film watched while browsing and playing a second film
+SECOND_FILM_S = 3 * 60  # scene 1 (#1006): 3-minute second film beside the long film
+LONG_BROWSE_COUNT = 2  # scene 1 (#1006): titles browsed during the long film
+DIST_STOP_BEFORE_S = 30  # scene 2 (#1006): seconds watched before stopping the Distributor
+DIST_RECOVERY_LIMIT_S = 30  # scene 2 (#1006): playback must move again within 30 s, else a fail
+DIST_STOP_AFTER_S = 30  # scene 2 (#1006): seconds watched after recovery to confirm smooth playback
 SLOW_WATCH = 2  # a watch that takes more than this many times its planned time is slow watching: a finding, no fail
 LATE_STOP = 3  # a watch is stopped once it has taken this many times its planned time (rules.md, "How a title is watched")
 RUNTIME_MIN = {'movie': 110, 'series': 45}  # a typical runtime: a file's size over it is about its bitrate
@@ -84,6 +90,68 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
     return ended(out)
 
 
+def watch_with_distributor_stop(read, size, rate, clock, sleep, stop_distributor,
+                                before_s=DIST_STOP_BEFORE_S, limit_s=DIST_RECOVERY_LIMIT_S,
+                                after_s=DIST_STOP_AFTER_S, stall_s=STALL_LIMIT_S):
+    """Scene 2 (#1006): watches `before_s` seconds, stops the Distributor mid-film (`stop_distributor()`), then keeps
+    reading from the same offset until bytes arrive again within `limit_s` seconds (else a fail), then watches `after_s`
+    more seconds. Returns a watch dict with `recovered`, `recovery_s`, and `limit_s`."""
+    chunk = max(1, rate * CHUNK_S)
+    began_watch, offset, watched = clock(), 0, 0
+
+    def stream_phase(name, seconds):
+        nonlocal offset, watched
+        began, at = clock(), 0
+        while at < seconds and offset < size:
+            n = min(chunk, size - offset)
+            ok, why = read(offset, n, stall_s)
+            if not ok:
+                return {'phase': name, 'at_s': watched, 'offset': offset, 'why': why}
+            offset += n
+            at += CHUNK_S
+            watched += CHUNK_S
+            ahead = at - (clock() - began)
+            if ahead > 0:
+                sleep(ahead)
+        return None
+
+    freeze = stream_phase('watch', before_s)
+    if freeze:
+        return {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze,
+                'wall_s': round(clock() - began_watch, 1), 'planned_s': before_s + after_s, 'stopped_late': False,
+                'recovered': False, 'recovery_s': None, 'limit_s': limit_s}
+
+    stop_distributor()
+    t_stop = clock()
+    recovered, recovery_s, last_why = False, None, 'no answer'
+    while clock() - t_stop < limit_s and offset < size:
+        rem = max(1, min(stall_s, limit_s - (clock() - t_stop)))
+        n = min(chunk, size - offset)
+        ok, why = read(offset, n, rem)
+        if ok:
+            recovery_s = round(clock() - t_stop, 2)
+            recovered = True
+            offset += n
+            watched += CHUNK_S
+            break
+        last_why = why or 'no bytes'
+        left = limit_s - (clock() - t_stop)
+        if left > 0:
+            sleep(min(1, left))
+
+    if not recovered:
+        freeze = {'phase': 'recovery', 'at_s': watched, 'offset': offset,
+                  'why': f'did not resume within {limit_s} s after Distributor stop ({last_why})'}
+        return {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze,
+                'wall_s': round(clock() - began_watch, 1), 'planned_s': before_s + after_s, 'stopped_late': False,
+                'recovered': False, 'recovery_s': None, 'limit_s': limit_s}
+
+    freeze = stream_phase('after_recovery', after_s)
+    return {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze,
+            'wall_s': round(clock() - began_watch, 1), 'planned_s': before_s + after_s, 'stopped_late': False,
+            'recovered': True, 'recovery_s': recovery_s, 'limit_s': limit_s}
+
+
 def url_reader(url, get=None):
     """The watch's `read` of a played video's address: one ranged read of the whole range (`get`, common.get by
     default, whose timeout bounds each wait for bytes: urlopen's socket timeout). Not ok, with why, when it brought no
@@ -116,12 +184,19 @@ NEXT_EPISODES = 3  # TV plays followed by a play of their next episode
 BROWSED, SEARCHED, STOPPED = 2, 1, 2  # extra titles whose list is opened and left, found by name, or played and stopped
 EXTRA_KINDS = {'popular-film': 3, 'popular-episode': 2}  # the extra titles' kinds: BROWSED + SEARCHED + STOPPED
 WATCHED, STOPPED_EARLY = 'watched', 'stopped early'  # how a play is watched: in full with a skip, or stopped early
+LONG_FILM, SECOND_FILM = 'long film', 'second film'  # scene 1 (#1006)
+DIST_STOPPED, OLD_LIST = 'distributor stopped', 'old list'  # scenes 2 and 3 (#1006)
+SCENE_ROLES = (LONG_FILM, SECOND_FILM, DIST_STOPPED, OLD_LIST)
+SCENE_PLAYED = 4  # long film, second film, distributor stopped, old list
+SCENE_REPLACE_TRIES = 2  # replacements drawn for a scene title with nothing to play
+SCENE_RELIST = 1  # the old-list scene searches its title a second time when pressed after forgetting
 FULL_CHECK = checkkinds.FULL  # the check's kind (meta.json, the report's name)
 NEXT_EPISODE = 'next episode'  # a next-episode play's role (GLOSSARY "Next-episode play"), apart from fresh plays
 # The titles a full check may ask the indexers for at most, for the allowance (quickcheck.need): the 20, the extras,
-# the next episodes and every replacement it may draw.
+# the next episodes, every hard-case replacement, and the 3 scenes after them (4 played, 2 browsed, replacements, relist).
 ALLOWANCE_TITLES = (sum(FULL_KINDS.values()) + sum(EXTRA_KINDS.values()) + NEXT_EPISODES
-                    + len(HARD_KINDS) * REPLACE_TRIES)
+                    + len(HARD_KINDS) * REPLACE_TRIES
+                    + SCENE_PLAYED + LONG_BROWSE_COUNT + SCENE_PLAYED * SCENE_REPLACE_TRIES + SCENE_RELIST)
 # A full check's downloads, charged per title (owner's pick, 2026-12-02; was 10, the owner's pick of 2026-11-30): the
 # Walk grabs about 2.3 NZBs a play (#250: 182 over 80 plays), so 36 titles at 5 is 180, under the 450 + 100 a day; the
 # quick check and a Drill-down keep 30.
@@ -203,7 +278,12 @@ def found_by_name(get, title):
     return {'name': name, 'title': [title[0], tid, title[2], title[3], title[4]], 'same': tid == title[1]}
 
 
-WATCH_MODES = {WATCHED: {}, STOPPED_EARLY: {'watch_s': STOP_AFTER_S, 'after_skip_s': 0}}
+WATCH_MODES = {
+    WATCHED: {},
+    STOPPED_EARLY: {'watch_s': STOP_AFTER_S, 'after_skip_s': 0},
+    LONG_FILM: {'watch_s': LONG_FILM_S, 'after_skip_s': 0},
+    SECOND_FILM: {'watch_s': SECOND_FILM_S, 'after_skip_s': 0},
+}
 
 
 # What KaijuFlow's log says of a browsed title's Head start once the next list was asked for (src/play/playEntry.ts:
@@ -298,6 +378,14 @@ def report_lines(check, outcomes):
               for r in check.get('replaced') or []] or ['None.']
     lines += [f'- {t[2]} (daily) aired {t[4]}: no new daily show had an episode of the last {draw.DAILY_DAYS[1]} days, so an older one '
               'was drawn.' for t in check.get('titles') or [] if draw.is_old_daily(t, check['started'][:10])]
+    if check.get('scenes'):
+        lines += ['', '## Scenes after the 20 titles', '']
+        for sc in check['scenes']:
+            status = 'pass' if sc.get('ok') else 'FAIL'
+            detail = sc.get('summary') or sc.get('why') or ''
+            lines.append(f"- **{sc['name']}** ({status}): {detail}")
+            if sc.get('simulated'):
+                lines.append(f"  - Note: {sc['simulated']}")
     return lines
 
 
