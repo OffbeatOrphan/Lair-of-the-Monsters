@@ -85,6 +85,9 @@ def local_imports(folder=HERE):
                 top = node.module.split('.')[0]
                 if top in mod_to_file and mod_to_file[top] != fname:
                     deps.add(mod_to_file[top])
+        # A test_<name>.py may invoke <name>.py as a subprocess without importing it.
+        if fname.startswith('test_') and fname[5:] in py_files:
+            deps.add(fname[5:])
         graph[fname] = deps
     return graph
 
