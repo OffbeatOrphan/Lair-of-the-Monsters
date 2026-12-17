@@ -359,6 +359,8 @@ async function runFullLiveCase(browser, { width, height, colorScheme, takeMidSho
     );
     const show1Copies = await page.locator('#pulse-hunt .copy-card').count();
     assert.equal(show1Copies, 6, 'Show 1 should display all 6 copies');
+    const show1Steps = await page.locator('#pulse-hunt .show-step-chip').allTextContents();
+    assert.ok(show1Steps.includes('Wait 3 s'), `Show 1 should display Wait 3 s chip, got ${JSON.stringify(show1Steps)}`);
 
     // Verify long-name tooltip on keyboard focus without shifting layout
     const longReleaseEl = page.locator('#pulse-hunt .copy-name').first();
@@ -380,7 +382,7 @@ async function runFullLiveCase(browser, { width, height, colorScheme, takeMidSho
     // Press Escape again to return from pinned finished video to latest
     await page.keyboard.press('Escape');
     await page.waitForFunction(
-      () => document.querySelector('#pulse-hunt .show-pane')?.dataset.showId === 'show-7',
+      () => document.querySelector('#pulse-hunt .show-pane')?.dataset.showId === 'show-19',
       null,
       { timeout: 3000 }
     );
@@ -505,7 +507,7 @@ async function runDisconnectAndPinTest(browser) {
     });
     assert.equal(counts.seenCount, allLines.length, 'Lost or missed events across disconnect');
     assert.equal(counts.lastN, allLines.length, 'Last event n mismatch across disconnect');
-    assert.equal(counts.shows, 7);
+    assert.equal(counts.shows, 19);
     assert.equal(counts.cls, 0, `Non-zero CLS across disconnect/reconnect: ${counts.cls}`);
 
     const boxesAfterReconnect = await measureBoxes(page);
@@ -548,8 +550,72 @@ async function runArticleParityTest(browser, liveTmpDir, liveEndSnap) {
   const axe = await new AxeBuilder({ page }).analyze();
   assert.equal(axe.violations.length, 0, `Article axe violations: ${JSON.stringify(axe.violations)}`);
 
+  // Verify Scene 1 summary readout (accent tone) when clicking show-16
+  await page.locator('#videos-tbody tr[data-show-id="show-16"] button').click();
+  await page.waitForFunction(
+    () => document.querySelector('#pulse-hunt .show-pane')?.dataset.showId === 'show-16',
+    null,
+    { timeout: 3000 }
+  );
+  const scene1Note = await page.evaluate(() => {
+    const n = document.querySelector('#pulse-hunt .show-pane > .copy-note');
+    return n ? { text: n.textContent, tone: n.dataset.tone } : null;
+  });
+  assert.ok(scene1Note && scene1Note.text.includes('Lowest buffer: 14.2 s of 30 s'), `Unexpected Scene 1 summary: ${JSON.stringify(scene1Note)}`);
+  assert.equal(scene1Note.tone, 'accent', 'Clean Scene 1 summary should use accent tone');
+
+  // Verify Wait 0 s chip on show-2
+  await page.locator('#videos-tbody tr[data-show-id="show-2"] button').click();
+  await page.waitForFunction(
+    () => document.querySelector('#pulse-hunt .show-pane')?.dataset.showId === 'show-2',
+    null,
+    { timeout: 3000 }
+  );
+  const show2Steps = await page.locator('#pulse-hunt .show-step-chip').allTextContents();
+  assert.ok(show2Steps.includes('Wait 0 s'), `Show 2 should display Wait 0 s chip, got ${JSON.stringify(show2Steps)}`);
+
   await page.screenshot({ path: path.join(SHOTS_DIR, 'article-1440-dark.png'), fullPage: true });
   await ctx.close();
+}
+
+async function runNoHeadStartAndWarnArticleTest(browser) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'livepage-nohs-'));
+  try {
+    const events = [
+      { n: 1, t: '2026-12-17T10:00:00.000Z', type: 'check', kind: 'full check', version: '0.6.1', planned: 1, plan_connections: 100, send_threshold: 300, gate_threshold: 750, head_start: false, features: [] },
+      { n: 2, t: '2026-12-17T10:00:01.000Z', type: 'show', show: 's1', title: 'Saltwater Observatory (2022)', kind: 'film', role: 'long film' },
+      { n: 3, t: '2026-12-17T10:00:02.000Z', type: 'show_step', show: 's1', step: 'pause', ms: 5000 },
+      { n: 4, t: '2026-12-17T10:00:10.000Z', type: 'show_end', show: 's1', result: 'right video', why: 'Warning: buffer dipped to 4.1 s during busy seek lag', list_ms: 300, start_ms: 2100, watched_s: 600, freezes: 0 },
+      { n: 5, t: '2026-12-17T10:00:11.000Z', type: 'end', verdict: 'pass', headline: '1 of 1 videos played', seconds: 611 },
+    ];
+    fs.writeFileSync(path.join(tmpDir, 'live.jsonl'), events.map((e) => JSON.stringify(e)).join('\n') + '\n', 'utf8');
+    const articlePath = path.join(tmpDir, 'article.html');
+    await runCmd('python3', ['-I', LIVEPAGE_PY, 'article', tmpDir, articlePath]);
+
+    for (const colorScheme of ['light', 'dark']) {
+      for (const width of [1440, 390]) {
+        const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme });
+        const page = await ctx.newPage();
+        await installTelemetry(page);
+        await page.goto(pathToFileURL(articlePath).href, { waitUntil: 'load' });
+        const checkData = await page.evaluate(() => ({
+          title: document.getElementById('check-title').textContent,
+          steps: Array.from(document.querySelectorAll('#pulse-hunt .show-step-chip')).map((e) => e.textContent),
+          noteTone: document.querySelector('#pulse-hunt .show-pane > .copy-note')?.dataset.tone || null,
+          cls: window.__clsScore,
+        }));
+        assert.equal(checkData.title, 'Codename: Kaiju — Full check (no Head start) · Version 0.6.1');
+        assert.ok(checkData.steps.includes('Wait 5 s'), `Expected Wait 5 s, got ${JSON.stringify(checkData.steps)}`);
+        assert.equal(checkData.noteTone, 'warn', 'Warning summary should use warn tone');
+        assert.equal(checkData.cls, 0, `Non-zero CLS (${checkData.cls}) on no-head-start/warn article (${width} ${colorScheme})`);
+        const axe = await new AxeBuilder({ page }).analyze();
+        assert.equal(axe.violations.length, 0, `Axe violations on no-head-start/warn (${width} ${colorScheme}): ${JSON.stringify(axe.violations)}`);
+        await ctx.close();
+      }
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 }
 
 async function main() {
@@ -581,6 +647,9 @@ async function main() {
 
     await runArticleParityTest(browser, firstRun.tmpDir, firstRun.liveEndSnap);
     console.log('PASS standalone article parity + zero external loads');
+
+    await runNoHeadStartAndWarnArticleTest(browser);
+    console.log('PASS head_start=false banner + warn tone + Wait 5 s (light & dark, 1440 & 390)');
 
     const worstCls = Math.max(...results.map((r) => r.cls));
     const slowestEventMs = Math.max(...results.map((r) => r.maxLatencyMs));

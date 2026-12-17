@@ -270,6 +270,51 @@ class PlayCheckWiringTest(unittest.TestCase):
         self.assertEqual(feats['faster_lists']['result'], 'worked')
         self.assertEqual(feats['old_list']['result'], 'worked')
 
+    def test_evaluate_features_priority_share_includes_stress_summary_and_warnings(self):
+        check = {
+            'status': 'ok',
+            'scenes': [{
+                'id': 'long_film', 'ok': True,
+                'summary': 'Lowest buffer: 4.1 s of 30 s · Seek (quiet vs. busy): 0.40 s vs. 4.50 s · Peak: 80 / 100 connections',
+                'lag_warnings': ['player buffer dipped to 4.1 s (below 5 s)'],
+            }],
+            'visits': [],
+        }
+        feats = {f['id']: f for f in livefeed.evaluate_features(check, [{'outcome': 'played'}], [], '')}
+        self.assertEqual(feats['priority_share']['result'], 'worked')
+        self.assertIn('Lowest buffer: 4.1 s of 30 s', feats['priority_share']['say'])
+        self.assertIn('Warning: player buffer dipped to 4.1 s', feats['priority_share']['say'])
+        none_feats = {f['id']: f for f in livefeed.evaluate_features({'status': 'ok', 'scenes': [], 'visits': []}, [], [], '')}
+        self.assertIn('10-minute stress & lag scene', none_feats['priority_share']['say'])
+
+    def test_no_head_start_emits_head_start_false_and_zero_ms_pause_steps(self):
+        from test_quickcheck import CheckWorld, check_cfg, run_check
+        cfg = dict(check_cfg(self), no_head_start=True, conn_poll_s=10.0)
+        world = CheckWorld()
+        code, out = run_check(cfg, world)
+        self.assertEqual(code, 0, out)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        with open(os.path.join(folder, livefeed.LIVE_FILE), encoding='utf-8') as f:
+            events = [json.loads(ln) for ln in f]
+        check_ev = next(e for e in events if e['type'] == 'check')
+        self.assertIs(check_ev['head_start'], False)
+        pauses = [e for e in events if e['type'] == 'show_step' and e['step'] == 'pause']
+        self.assertEqual(len(pauses), 5)
+        self.assertTrue(all(e['ms'] == 0 for e in pauses))
+        # No sleep(5) occurred, and set_head_start(False) ran before reset and restored True after stop_all
+        self.assertEqual([c for c in world.calls if c[0] == 'sleep'], [])
+        set_off = world.calls.index(('set-head-start', False))
+        reset_i = world.calls.index(('reset', ('altmount-kf', 'kaijuflow')))
+        stop_i = world.calls.index(('stop-all',))
+        set_on = world.calls.index(('set-head-start', True))
+        self.assertLess(set_off, reset_i)
+        self.assertLess(stop_i, set_on)
+        meta = json.loads(open_read(os.path.join(folder, 'meta.json')))
+        raw = json.loads(open_read(os.path.join(folder, 'raw.json')))
+        self.assertIs(meta['head_start'], False)
+        self.assertIs(raw['head_start'], False)
+        self.assertIn('# Quick check (no Head start) ', open_read(os.path.join(folder, 'report.md')))
+
     def test_over_plan_connections_fails_check_even_with_every_film_right(self):
         import brainrun
         import quickcheck as qc

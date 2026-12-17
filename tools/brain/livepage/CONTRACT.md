@@ -13,10 +13,10 @@ A check writes `live.jsonl` in its folder, one JSON object a line, only ever add
 
 | type | fields |
 |---|---|
-| `check` | `kind` (`full check`, `quick check`), `version`, `planned` (videos), `plan_connections`, `send_threshold`, `gate_threshold`, `distributor_settings` [{`key`, `label`, `value`, `default`}], `features` [{`id`, `name`, `what`}] |
+| `check` | `kind` (`full check`, `quick check`), `version`, `planned` (videos), `plan_connections`, `send_threshold`, `gate_threshold`, `head_start` (optional boolean, default `true`; `false` labels the check `(no Head start)`), `distributor_settings` [{`key`, `label`, `value`, `default`}], `features` [{`id`, `name`, `what`}] |
 | `stage` | `name` (`reset`, `titles`, `long film`, `distributor stopped`, `old list`, `ending`), `say` |
 | `show` | a video's turn begins: `show` (its id), `title`, `kind`, `role` (`title`, `next episode`, `stopped early`, `long film`, `second film`, `distributor stopped`, `old list`) |
-| `show_step` | `show`, `step` (`list`, `pause`, `press`, `video`, `watch`, `skip`, `done`), `ms`, `sources` (with `list`) |
+| `show_step` | `show`, `step` (`list`, `pause`, `press`, `video`, `watch`, `skip`, `done`), `ms` (for `pause`, the browse wait duration in ms, rendered as `Wait N s`), `sources` (with `list`) |
 | `copy` | one copy Pulse Hunt tries: `show`, `copy` (its id), `rank` (the order tried), `name`, `indexer`, `step`, `state` (`now`, `ok`, `no`), `ms`, `why`, `yes` (pieces found, gate steps). Steps in order: `nzb`, `health`, `gate_send`, `altmount`, `gate_open`, `playing`. `gate_open` and `altmount` overlap. A later line of the same copy and step replaces the earlier. |
 | `show_end` | `show`, `result` (`right video`, `nothing to show`, `fail`), `why`, `list_ms`, `start_ms`, `watched_s`, `freezes` |
 | `connections` | every second: `total` (counted from outside Kaiju), `open` (the Distributor's own count, or null) |

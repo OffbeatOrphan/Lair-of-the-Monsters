@@ -55,28 +55,35 @@ def reader(clock, took=0.5, bad=None):
 
 
 class WatchTest(unittest.TestCase):
-    def test_a_watch_reads_at_about_the_bitrate_for_its_minutes_then_skips_into_the_middle(self):
+    def test_a_watch_reads_at_about_the_bitrate_for_its_seconds_then_seeks_across_three_points(self):
         clock = Clock()
         read = reader(clock)
-        got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep)
+        skips = []
+        got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep, on_skip=lambda: skips.append(clock.t))
         self.assertIsNone(got['freeze'])
-        self.assertEqual((got['watched_s'], got['after_skip_s']), (fc.WATCH_S, fc.AFTER_SKIP_S))
+        total_skip = len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S
+        self.assertEqual((got['watched_s'], got['after_skip_s']), (fc.WATCH_S, total_skip))
+        self.assertEqual(len(skips), 1)  # on_skip fires once before the first seek
+        self.assertEqual([s['pct'] for s in got['seeks']], [30, 65, 90])
+        self.assertTrue(all(s['watched_s'] == fc.AFTER_SKIP_S and s['seek_s'] == 0.5 for s in got['seeks']))
         chunk = fc.CHUNK_S * MB
         offsets = [r[0] for r in read.reads]
         before = fc.WATCH_S // fc.CHUNK_S
+        per_seek = fc.AFTER_SKIP_S // fc.CHUNK_S
         self.assertEqual(offsets[:before], [i * chunk for i in range(before)])  # from the start, one chunk after another
-        self.assertEqual(offsets[before], 2000 * MB)  # the skip: the middle of the file
-        self.assertEqual(len(offsets), before + fc.AFTER_SKIP_S // fc.CHUNK_S)
+        for idx, frac in enumerate(fc.SEEK_FRACTIONS):
+            self.assertEqual(offsets[before + idx * per_seek], int(4000 * MB * frac))
+        self.assertEqual(len(offsets), before + len(fc.SEEK_FRACTIONS) * per_seek)
         self.assertTrue(all(r[1] == chunk and r[2] == fc.STALL_LIMIT_S for r in read.reads))
-        # paced like a player: the whole watch takes its minutes, not the time of the reads alone
-        self.assertAlmostEqual(clock.t, fc.WATCH_S + fc.AFTER_SKIP_S, delta=1)
+        # paced like a player: the whole watch takes its planned 60 s, not the time of the reads alone
+        self.assertAlmostEqual(clock.t, fc.WATCH_S + total_skip, delta=1)
 
     def test_a_read_that_stalls_past_the_limit_is_a_freeze_at_its_second(self):
         clock = Clock()
-        stall_at = 10 * fc.CHUNK_S * MB
+        stall_at = 3 * fc.CHUNK_S * MB
         read = reader(clock, bad=lambda off: (fc.STALL_LIMIT_S + 5, None) if off == stall_at else None)
         got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep)
-        self.assertEqual(got['freeze'], {'phase': 'watch', 'at_s': 10 * fc.CHUNK_S, 'offset': stall_at,
+        self.assertEqual(got['freeze'], {'phase': 'watch', 'at_s': 3 * fc.CHUNK_S, 'offset': stall_at,
                                          'why': f'no bytes in {fc.STALL_LIMIT_S} s'})
         self.assertIsNone(got['after_skip_s'])
 
@@ -94,21 +101,33 @@ class WatchTest(unittest.TestCase):
             return True, None
         got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep)
         self.assertIsNone(got['freeze'])
-        self.assertEqual((got['watched_s'], got['after_skip_s']), (fc.WATCH_S, fc.AFTER_SKIP_S))
+        self.assertEqual((got['watched_s'], got['after_skip_s']),
+                         (fc.WATCH_S, len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S))
 
     def test_a_read_that_errors_after_the_skip_is_a_freeze_on_the_skip(self):
         clock = Clock()
-        read = reader(clock, bad=lambda off: (0.1, 'HTTP 500') if off >= 2000 * MB else None)
+        read = reader(clock, bad=lambda off: (0.1, 'HTTP 500') if off >= 2600 * MB else None)
         got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep)
-        self.assertEqual(got['freeze'], {'phase': 'skip', 'at_s': 0, 'offset': 2000 * MB, 'why': 'HTTP 500'})
+        self.assertEqual(got['freeze'], {'phase': 'skip', 'at_s': 0, 'offset': 2600 * MB, 'why': 'HTTP 500'})
         self.assertEqual(got['watched_s'], fc.WATCH_S)
+        self.assertEqual(got['after_skip_s'], fc.AFTER_SKIP_S)  # 30% seek finished, 65% seek froze
+        self.assertEqual([s['pct'] for s in got['seeks']], [30, 65])
+
+    def test_custom_seeks_like_second_film_mode(self):
+        clock = Clock()
+        read = reader(clock)
+        got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep, **fc.WATCH_MODES[fc.SECOND_FILM])
+        self.assertIsNone(got['freeze'])
+        self.assertEqual((got['watched_s'], got['after_skip_s'], got['planned_s']), (150, 90, 240))
+        self.assertEqual([s['pct'] for s in got['seeks']], [50])
+        self.assertEqual(read.reads[150 // fc.CHUNK_S][0], 2000 * MB)
 
     def test_a_play_stopped_early_reads_its_seconds_and_does_not_skip(self):
         clock = Clock()
         read = reader(clock)
         got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep, watch_s=fc.STOP_AFTER_S, after_skip_s=0)
-        self.assertEqual((got['watched_s'], got['after_skip_s'], got['freeze']), (fc.STOP_AFTER_S, None, None))
-        self.assertTrue(all(r[0] < 2000 * MB for r in read.reads))
+        self.assertEqual((got['watched_s'], got['after_skip_s'], got['freeze'], got['seeks']), (fc.STOP_AFTER_S, None, None, []))
+        self.assertTrue(all(r[0] < 1200 * MB for r in read.reads))
 
     def test_a_short_file_is_read_to_its_end_and_no_further(self):
         clock = Clock()
@@ -119,28 +138,129 @@ class WatchTest(unittest.TestCase):
 
     def test_a_watch_records_its_wall_time_and_its_planned_time(self):
         clock = Clock()
+        planned = fc.WATCH_S + len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S
         got = fc.watch(reader(clock), 4000 * MB, 1 * MB, clock, clock.sleep)
-        self.assertEqual((got['planned_s'], got['stopped_late']), (fc.WATCH_S + fc.AFTER_SKIP_S, False))
-        self.assertAlmostEqual(got['wall_s'], fc.WATCH_S + fc.AFTER_SKIP_S, delta=1)
+        self.assertEqual((got['planned_s'], got['stopped_late']), (planned, False))
+        self.assertAlmostEqual(got['wall_s'], planned, delta=1)
         stopped = fc.watch(reader(clock), 4000 * MB, 1 * MB, clock, clock.sleep, watch_s=fc.STOP_AFTER_S, after_skip_s=0)
         self.assertEqual(stopped['planned_s'], fc.STOP_AFTER_S)
 
     def test_a_watch_is_stopped_at_three_times_its_planned_time_and_marked_so_and_no_freeze(self):
-        # bytes come all along (no stall), 5 s of video every 25 s: a fifth of the bitrate
+        # bytes come all along (no stall), 5 s of video every 36 s: stops in watch phase at 3x planned (180 s)
         clock = Clock()
 
         def read(offset, length, timeout):
-            clock.t += 25
+            clock.t += 36
             return True, None
         got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep)
-        planned = fc.WATCH_S + fc.AFTER_SKIP_S
+        planned = fc.WATCH_S + len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S
         self.assertEqual((got['stopped_late'], got['freeze'], got['after_skip_s']), (True, None, None))
         self.assertEqual(got['wall_s'], fc.LATE_STOP * planned)  # stopped at the first read that would start past it
-        self.assertEqual(got['watched_s'], fc.LATE_STOP * planned // 25 * fc.CHUNK_S)
+        self.assertEqual(got['watched_s'], fc.LATE_STOP * planned // 36 * fc.CHUNK_S)
 
     def test_the_bitrate_is_the_size_over_a_typical_runtime_of_its_type(self):
         self.assertEqual(fc.bitrate(6600 * MB, 'movie'), 6600 * MB // (fc.RUNTIME_MIN['movie'] * 60))
         self.assertEqual(fc.bitrate(2700 * MB, 'series'), 2700 * MB // (fc.RUNTIME_MIN['series'] * 60))
+
+
+class StressWatchTest(unittest.TestCase):
+    """#1009: Scene 1 10-minute stress & lag watch, simulated 30 s buffer, seek latencies and lag warnings."""
+
+    def test_full_600s_stress_scene_runs_all_phases_seeks_and_75s_pause(self):
+        clock = Clock()
+        phases = []
+        skips = []
+        read = reader(clock, took=0.5)
+        got = fc.watch_stress_scene(read, 4000 * MB, 1 * MB, clock, clock.sleep,
+                                    on_phase=lambda p: phases.append((p, round(clock.t, 1))),
+                                    on_skip=lambda: skips.append(round(clock.t, 1)))
+        self.assertIsNone(got['freeze'])
+        self.assertTrue(got['stress'])
+        self.assertEqual([p for p, _ in phases], ['baseline', 'contention', 'pause', 'resume'])
+        self.assertAlmostEqual(phases[1][1], 90.0, delta=1)
+        self.assertAlmostEqual(phases[2][1], 330.0, delta=1)
+        self.assertAlmostEqual(phases[3][1], 405.0, delta=1)
+        self.assertEqual(len(skips), 1)
+        self.assertAlmostEqual(skips[0], 75.0, delta=1)
+        self.assertEqual(got['planned_s'], 600)
+        self.assertEqual(got['watched_s'], 525)
+        self.assertAlmostEqual(got['wall_s'], 600.0, delta=1)
+        self.assertEqual((got['quiet_seek_s'], got['busy_seek_s'], got['resume_seek_s']), (0.5, 0.5, 0.5))
+        self.assertEqual(got['min_buffer_s'], 14.5)
+        self.assertEqual(got['lag_warnings'], [])
+        self.assertIn(75, clock.sleeps)
+        # Seek offsets: 25%, 60%, 85%
+        offsets = [r[0] for r in read.reads]
+        self.assertIn(int(4000 * MB * 0.25), offsets)
+        self.assertIn(int(4000 * MB * 0.60), offsets)
+        self.assertIn(int(4000 * MB * 0.85), offsets)
+
+    def test_stress_scene_scales_proportionally_and_respects_explicit_pause(self):
+        clock = Clock()
+        phases = []
+        got = fc.watch_stress_scene(reader(clock, took=0.2), 4000 * MB, 1 * MB, clock, clock.sleep,
+                                    on_phase=phases.append, total_s=60)
+        self.assertIsNone(got['freeze'])
+        self.assertEqual(phases, ['baseline', 'contention', 'pause', 'resume'])
+        self.assertEqual(got['pause_s'], 8)
+        clock2 = Clock()
+        got2 = fc.watch_stress_scene(reader(clock2, took=0.2), 4000 * MB, 1 * MB, clock2, clock2.sleep,
+                                     total_s=60, pause_s=0)
+        self.assertEqual(got2['pause_s'], 0)
+
+    def test_stress_scene_fails_with_rebuffer_when_simulated_buffer_drains(self):
+        clock = Clock()
+
+        def slow_read(offset, length, timeout):
+            # 8 s per 5 s chunk steadily drains the simulated buffer below 0
+            clock.t += 8.0
+            return True, None
+
+        got = fc.watch_stress_scene(slow_read, 4000 * MB, 1 * MB, clock, clock.sleep, total_s=600)
+        self.assertIsNotNone(got['freeze'])
+        self.assertEqual(got['freeze']['phase'], 'rebuffer')
+        self.assertEqual(got['min_buffer_s'], 0.0)
+
+    def test_stress_scene_fails_on_busy_seek_over_fail_limit(self):
+        clock = Clock()
+        busy_off = int(4000 * MB * 0.60)
+
+        def read(offset, length, timeout):
+            clock.t += 11.5 if offset == busy_off else 0.5
+            return True, None
+
+        got = fc.watch_stress_scene(read, 4000 * MB, 1 * MB, clock, clock.sleep, total_s=60)
+        self.assertIsNotNone(got['freeze'])
+        self.assertEqual(got['freeze']['phase'], 'busy_seek')
+        self.assertEqual(got['busy_seek_s'], 11.5)
+
+    def test_stress_scene_warns_on_buffer_dip_and_slow_busy_seek_without_failing(self):
+        clock = Clock()
+        busy_off = int(4000 * MB * 0.60)
+
+        def read(offset, length, timeout):
+            if offset == busy_off:
+                clock.t += 4.5  # > BUSY_SEEK_WARN_S (4.0) and > 2x quiet_seek_s (0.5)
+            elif offset == 0:
+                clock.t += 11.0  # drops initial 15 s buffer to 4.0 s (< BUFFER_WARN_S 5.0)
+            else:
+                clock.t += 0.5
+            return True, None
+
+        got = fc.watch_stress_scene(read, 4000 * MB, 1 * MB, clock, clock.sleep, total_s=60, pause_s=0)
+        self.assertIsNone(got['freeze'])
+        self.assertEqual(got['min_buffer_s'], 4.0)
+        self.assertEqual(got['busy_seek_s'], 4.5)
+        self.assertEqual(len(got['lag_warnings']), 3)
+
+    def test_stress_summary_formats_plain_english(self):
+        w = {'min_buffer_s': 24.5, 'quiet_seek_s': 0.42, 'busy_seek_s': 1.15, 'lag_warnings': []}
+        self.assertEqual(
+            fc.stress_summary(w, peak=42, plan=100),
+            'Lowest buffer: 24.5 s of 30 s · Seek (quiet vs. busy): 0.42 s vs. 1.15 s · Peak: 42 / 100 connections',
+        )
+        w2 = {**w, 'lag_warnings': ['busy seek took 4.50 s (above 4 s)']}
+        self.assertIn('· Warning: busy seek took 4.50 s (above 4 s)', fc.stress_summary(w2, peak=42, plan=100))
 
 
 class UrlReaderTest(unittest.TestCase):
@@ -227,11 +347,19 @@ class ViewerPlanTest(unittest.TestCase):
     def plan(self, seed=1):
         return fc.viewer_plan(self.titles, self.extras, random.Random(seed))
 
-    def test_twenty_titles_half_popular_half_rare_about_half_episodes_with_every_hard_kind(self):
-        self.assertEqual(len(self.titles), 20)
-        self.assertEqual(sum(n for k, n in fc.FULL_KINDS.items() if k.startswith('popular')), 10)
-        self.assertEqual(sum(1 for t in self.titles if t[0] == 'series'), 10)
+    def test_twelve_titles_half_episodes_with_every_hard_kind_and_42_allowance(self):
+        self.assertEqual(len(self.titles), 12)
+        self.assertEqual(sum(n for k, n in fc.FULL_KINDS.items() if k.startswith('popular')), 4)
+        self.assertEqual(sum(1 for t in self.titles if t[0] == 'series'), 6)
         self.assertTrue(set(fc.HARD_KINDS) <= set(fc.FULL_KINDS))
+        self.assertEqual(fc.ALLOWANCE_TITLES, 42)
+
+    def test_browse_pause_mix_is_assigned_to_play_next_and_stop_steps(self):
+        steps = self.plan(1)
+        play_pauses = [s['pause_s'] for s in steps if s['do'] == 'play']
+        self.assertEqual(sorted(play_pauses), sorted(fc.BROWSE_PAUSES_REGULAR))
+        self.assertTrue(all(s['pause_s'] == 0 for s in steps if s['do'] == 'next'))
+        self.assertTrue(all(s['pause_s'] == 1 for s in steps if s['do'] == 'stop'))
 
     def test_every_drawn_title_is_played_once_and_watched(self):
         for seed in range(20):
@@ -459,15 +587,42 @@ class FullWorld(CheckWorld):
             self.calls.append(('watch', vid, watch))
             if watch == fc.LONG_FILM:
                 self.takes(fc.LONG_FILM_S)
-                w = {'watched_s': fc.LONG_FILM_S, 'after_skip_s': None, 'freeze': None}
+                w = {'watched_s': 525, 'after_skip_s': None, 'freeze': None, 'min_buffer_s': 24.5,
+                     'quiet_seek_s': 0.45, 'busy_seek_s': 0.85, 'resume_seek_s': 0.50, 'pause_s': fc.LONG_PAUSE_S,
+                     'lag_warnings': [], 'stress': True}
             elif watch == fc.SECOND_FILM:
                 self.takes(fc.SECOND_FILM_S)
-                w = {'watched_s': fc.SECOND_FILM_S, 'after_skip_s': None, 'freeze': None}
+                w = {'watched_s': fc.SECOND_FILM_SEEK_AT_S, 'after_skip_s': fc.SECOND_FILM_S - fc.SECOND_FILM_SEEK_AT_S,
+                     'seeks': [{'pct': 50, 'watched_s': fc.SECOND_FILM_S - fc.SECOND_FILM_SEEK_AT_S, 'seek_s': 0.5}],
+                     'freeze': None}
             else:
                 full = watch == fc.WATCHED
-                self.takes(fc.WATCH_S + fc.AFTER_SKIP_S if full else fc.STOP_AFTER_S)
+                total_skip = len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S
+                self.takes(fc.WATCH_S + total_skip if full else fc.STOP_AFTER_S)
                 w = {'watched_s': fc.WATCH_S if full else fc.STOP_AFTER_S,
-                     'after_skip_s': fc.AFTER_SKIP_S if full else None, 'freeze': None}
+                     'after_skip_s': total_skip if full else None,
+                     'seeks': ([{'pct': int(round(f * 100)), 'watched_s': fc.AFTER_SKIP_S, 'seek_s': 0.5}
+                                for f in fc.SEEK_FRACTIONS] if full else []),
+                     'freeze': None}
+            got['play']['watch'] = self.watches.get(vid) or w
+        return got
+
+    def check_visit_stress(self, kind, vid, pause_s, on_phase=None, step=None):
+        self.list_asked(kind, vid)
+        got = super().check_visit(kind, vid, pause_s, step)
+        if (got.get('play') or {}).get('plays'):
+            if step:
+                step(brainrun.VISIT_STEPS['watch'])
+            self.calls.append(('watch-stress', vid))
+            if on_phase:
+                on_phase('baseline')
+                on_phase('contention')
+                on_phase('pause')
+                on_phase('resume')
+            self.takes(fc.LONG_FILM_S)
+            w = {'watched_s': 525, 'after_skip_s': None, 'freeze': None, 'min_buffer_s': 24.5,
+                 'quiet_seek_s': 0.45, 'busy_seek_s': 0.85, 'resume_seek_s': 0.50, 'pause_s': fc.LONG_PAUSE_S,
+                 'lag_warnings': [], 'stress': True}
             got['play']['watch'] = self.watches.get(vid) or w
         return got
 
@@ -534,9 +689,13 @@ class FullWorld(CheckWorld):
         self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'played', 'title': release, 't': t}))
         if watch and step:
             step(brainrun.VISIT_STEPS['watch'])
-        self.takes(fc.WATCH_S + fc.AFTER_SKIP_S)
+        total_skip = len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S
+        self.takes(fc.WATCH_S + total_skip)
         return {'plays': True, 'first_byte_s': 3.0, 'note': None,
-                'watch': {'watched_s': fc.WATCH_S, 'after_skip_s': fc.AFTER_SKIP_S, 'freeze': None}}
+                'watch': {'watched_s': fc.WATCH_S, 'after_skip_s': total_skip,
+                          'seeks': [{'pct': int(round(f * 100)), 'watched_s': fc.AFTER_SKIP_S, 'seek_s': 0.5}
+                                    for f in fc.SEEK_FRACTIONS],
+                          'freeze': None}}
 
     def browse(self, kind, vid):
         self.calls.append(('browse', vid))
@@ -576,7 +735,7 @@ FOLDER = '2026-11-25T100000Z-full-check'
 
 
 class FullCheckProgressTest(unittest.TestCase):
-    """#496: a full check writes its progress file as the quick check does, with its watches and a viewer's steps."""
+    """#496/#1009: a full check writes its progress file as the quick check does, with its watches and a viewer's steps."""
 
     def test_its_progress_file_says_each_watch_and_each_viewers_step_as_it_starts(self):
         from test_quickcheck import progress_lines
@@ -584,34 +743,26 @@ class FullCheckProgressTest(unittest.TestCase):
         code, out = run_full(cfg, FullWorld())
         self.assertEqual(code, 0, out)
         lines = progress_lines(os.path.join(cfg['runs_root'], FOLDER))
-        self.assertEqual(lines[:14], [
-            '10:00:00 [0/?] full check started', '10:00:00 [0/?] > draw', '10:00:00 [0/29] titles: 0 of 20 done',
-            '10:00:00 [0/29] > reset',
-            '10:00:20 [0/29] > list: Show 18 S01E02', '10:00:22 [0/29] > Browse pause: Show 18 S01E02',
-            '10:00:27 [0/29] > press of Best: Show 18 S01E02', '10:00:30 [0/29] > watch: Show 18 S01E02',
-            '10:03:00 [0/29] > log wait: Show 18 S01E02',
-            '10:03:00 [1/29] Show 18 S01E02: video list 2.0 s start 3.0 s; watched 120 s, 30 s after the skip',
-            '10:03:00 [1/29] titles: 1 of 20 done',
-            '10:03:00 [1/29] > browse: Show 104 S01E02',
-            '10:03:01 [1/29] opened Show 104 S01E02 and left it: its list had 2 Sources in 1.0 s',
-            '10:03:01 [1/29] > list: Show 16 S01E02'])
-        # the titles drawn, done out of 20: a next episode, a play stopped early and scenes are plays, not titles
+        self.assertEqual(lines[:4], [
+            '10:00:00 [0/?] full check started', '10:00:00 [0/?] > draw', '10:00:00 [0/19] titles: 0 of 12 done',
+            '10:00:00 [0/19] > reset'])
+        self.assertTrue(any('watched 30 s, 30 s across 3 seeks' in ln for ln in lines))
+        # the titles drawn, done out of 12: a next episode, a play stopped early and scenes are plays, not titles
         titles = [ln.split(' ', 2)[2] for ln in lines if ' titles: ' in ln]
-        self.assertEqual(titles, [f'titles: {n} of 20 done' for n in range(21)])
-        self.assertIn('10:05:41 [2/29] > next episode after: Show 16 S01E02', lines)
-        self.assertIn('10:05:41 [2/29] > list: Show 16 S01E03 (next episode)', lines)
-        self.assertIn('10:21:41 [8/29] > search by name: Film 100', lines)
+        self.assertEqual(titles, [f'titles: {n} of 12 done' for n in range(13)])
+        self.assertEqual(sum(1 for ln in lines if ' > next episode after: ' in ln), fc.NEXT_EPISODES)
+        self.assertEqual(sum(1 for ln in lines if ' > search by name: ' in ln), fc.SEARCHED)
         stopped = [ln for ln in lines if ln.endswith('(stopped early)')]  # each one's list, then its line
         self.assertEqual(len(stopped), 2 * fc.STOPPED)
-        self.assertRegex(stopped[1], r'^10:56:48 \[22/29\] Film 101: video .*; watched 15 s \(stopped early\)$')
-        self.assertEqual(sum(1 for ln in lines if ' > watch: ' in ln), 29)  # 25 + 4 scene plays
-        self.assertRegex(lines[-1], r'^\S+ \[29/29\] ended: pass, exit 0: ')
+        self.assertRegex(stopped[1], r'^\S+ \[\d+/19\] .*: video .*; watched 15 s \(stopped early\)$')
+        self.assertEqual(sum(1 for ln in lines if ' > watch: ' in ln), 19)  # 12 + 2 next + 1 stop + 4 scene plays
+        self.assertRegex(lines[-1], r'^\S+ \[19/19\] ended: pass, exit 0: ')
         for line in lines:
             self.assertIn(line + '\n', out)
 
 
 class FullCheckRunTest(unittest.TestCase):
-    def test_a_full_check_draws_twenty_titles_and_the_extras_watches_each_play_and_browses_between_them(self):
+    def test_a_full_check_draws_twelve_titles_and_the_extras_watches_each_play_and_browses_between_them(self):
         cfg, world = full_cfg(self), FullWorld()
         code, out = run_full(cfg, world)
         self.assertEqual(code, 0, out)
@@ -620,7 +771,7 @@ class FullCheckRunTest(unittest.TestCase):
         watched = [c[1] for c in world.calls if c[0] == 'watch' and c[2] == fc.WATCHED]
         stopped = [c[1] for c in world.calls if c[0] == 'watch' and c[2] == fc.STOPPED_EARLY]
         self.assertEqual(sorted(t[1] for t in TITLES), sorted(v for v in watched if v in {t[1] for t in TITLES}))
-        self.assertEqual(len(watched), 20 + fc.NEXT_EPISODES)  # the next episodes are watched too
+        self.assertEqual(len(watched), 12 + fc.NEXT_EPISODES)  # the next episodes are watched too
         self.assertEqual(len(stopped), fc.STOPPED)
         # each next episode is looked up for this check, which writes it to the ledger (RealIO.next_episode)
         self.assertEqual([c[2] for c in world.calls if c[0] == 'next'], ['full'] * fc.NEXT_EPISODES)
@@ -631,8 +782,9 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertEqual(len(played & extra_ids), fc.STOPPED)  # browsed and searched titles are never played
         folder = os.path.join(cfg['runs_root'], FOLDER)
         meta = json.loads(read(folder, 'meta.json'))
-        self.assertEqual((meta['kind'], meta['verdict']), ('full check', 'pass'))
+        self.assertEqual((meta['kind'], meta['verdict'], meta['head_start']), ('full check', 'pass', True))
         raw = json.loads(read(folder, 'raw.json'))
+        self.assertIs(raw['head_start'], True)
         roles = [o.get('role') for o in raw['outcomes']]
         self.assertEqual((roles.count('next episode'), roles.count('stopped early')), (fc.NEXT_EPISODES, fc.STOPPED))
         self.assertEqual((roles.count(fc.LONG_FILM), roles.count(fc.SECOND_FILM),
@@ -641,15 +793,16 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertEqual([s['ok'] for s in raw['scenes']], [True, True, True])
         report = read(folder, 'report.md')
         self.assertTrue(report.startswith('# Full check '))
-        self.assertIn('Pass: 0 fails in 29 titles (29 gave the right video, 0 had nothing to show).', report)
-        self.assertIn('## Watching', report)
-        self.assertIn('## Scenes after the 20 titles', report)
+        self.assertIn('Pass: 0 fails in 19 titles (19 gave the right video, 0 had nothing to show).', report)
+        self.assertIn('## Watching (30 s from the start at about the bitrate, then seeks to 30%, 65%, 90% for 10 s each', report)
+        self.assertIn('## Scenes after the 12 titles', report)
+        self.assertIn('Lowest buffer: 24.5 s of 30 s · Seek (quiet vs. busy): 0.45 s vs. 0.85 s', report)
         self.assertIn('2.5 h was not waited', report)
         self.assertIn('None: no video froze or broke on the skip.', report)
         # the next-episode plays on their own line, apart from fresh plays' typical speed
         self.assertIn('## Next-episode plays', report)
         self.assertIn(f'5.00 s (median of {fc.NEXT_EPISODES} next-episode plays with the right video', report)
-        self.assertIn('5.00 s (median of 22 plays with the right video', report)  # 20 fresh plays and the 2 stopped early
+        self.assertIn('5.00 s (median of 13 plays with the right video', report)  # 12 fresh plays and the 1 stopped early
         self.assertIn('## The viewer between plays', report)
         self.assertIn('| full-check | pass |', read(cfg['runs_root'], 'INDEX.md'))
 
@@ -680,22 +833,22 @@ class FullCheckRunTest(unittest.TestCase):
         from test_quickcheck import progress_lines  # #496: said as it is seen, in progress.log and on stdout
         said = [ln for ln in progress_lines(folder) if ln.endswith(f'{browsed[2]}: its Head start began and the next list did not stop it')]
         self.assertEqual(len(said), 1)
-        self.assertRegex(said[0], r'^\d\d:\d\d:\d\d \[\d+/29\] ')
+        self.assertRegex(said[0], r'^\d\d:\d\d:\d\d \[\d+/19\] ')
         self.assertIn(said[0] + '\n', out)
 
     def test_video_that_froze_fails_the_check_and_its_source_is_a_check_miss_with_a_ticket(self):
         frozen = TITLES[0]
-        world = FullWorld(watches={frozen[1]: {'watched_s': 60, 'after_skip_s': None,
-                                               'freeze': {'phase': 'watch', 'at_s': 60, 'offset': 1, 'why': 'no bytes in 10 s'}}})
+        world = FullWorld(watches={frozen[1]: {'watched_s': 20, 'after_skip_s': None,
+                                               'freeze': {'phase': 'watch', 'at_s': 20, 'offset': 1, 'why': 'no bytes in 10 s'}}})
         cfg = full_cfg(self)
         code, out = run_full(cfg, world)
         self.assertEqual(code, brainrun.EXIT_FAILS, out)
-        self.assertIn(f'Fail: 1 of 29 titles failed ({frozen[2]}); 28 gave the right video, 0 had nothing to show.', out)
+        self.assertIn(f'Fail: 1 of 19 titles failed ({frozen[2]}); 18 gave the right video, 0 had nothing to show.', out)
         report = read(cfg['runs_root'], FOLDER, 'report.md')
-        self.assertIn(f'- {frozen[2]}: the video froze 60 s into the watch: no bytes in 10 s.', report)
+        self.assertIn(f'- {frozen[2]}: the video froze 20 s into the watch: no bytes in 10 s.', report)
         self.assertIn(f'### Full check fail: {frozen[2]}', report)
         self.assertIn('### Check miss: Film.1.2020.1080p.WEB', report)
-        self.assertIn('and its video then froze 60 s into the watch: no bytes in 10 s', report)
+        self.assertIn('and its video then froze 20 s into the watch: no bytes in 10 s', report)
         fail_ticket = report[report.index(f'### Full check fail: {frozen[2]}'):].split('\n### ')[0]
         self.assertIn('A fail is no video, the wrong title or episode, a video too short to be the title, or video that froze while watched', fail_ticket)
         self.assertIn(f'`python3 -I tools/brain/brainrun.py drill --title {frozen[1]} --full`', fail_ticket)
@@ -704,22 +857,22 @@ class FullCheckRunTest(unittest.TestCase):
 
     def test_slow_watching_is_a_finding_in_its_own_section_not_a_fail(self):
         slow, late = TITLES[0], TITLES[1]
-        planned = fc.WATCH_S + fc.AFTER_SKIP_S
+        planned = fc.WATCH_S + len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S
         world = FullWorld(watches={
-            slow[1]: {'watched_s': fc.WATCH_S, 'after_skip_s': fc.AFTER_SKIP_S, 'freeze': None, 'wall_s': 2 * planned + 1,
-                      'planned_s': planned, 'stopped_late': False},
-            late[1]: {'watched_s': 90, 'after_skip_s': None, 'freeze': None, 'wall_s': 3 * planned, 'planned_s': planned,
+            slow[1]: {'watched_s': fc.WATCH_S, 'after_skip_s': len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S, 'freeze': None,
+                      'wall_s': 2 * planned + 1, 'planned_s': planned, 'stopped_late': False},
+            late[1]: {'watched_s': 25, 'after_skip_s': None, 'freeze': None, 'wall_s': 3 * planned, 'planned_s': planned,
                       'stopped_late': True}})
         cfg = full_cfg(self)
         code, out = run_full(cfg, world)
         self.assertEqual(code, 0, out)
         report = read(cfg['runs_root'], FOLDER, 'report.md')
-        self.assertIn('Pass: 0 fails in 29 titles (29 gave the right video, 0 had nothing to show).', report)
+        self.assertIn('Pass: 0 fails in 19 titles (19 gave the right video, 0 had nothing to show).', report)
         section = report[report.index('## Slow watching'):].split('\n## ')[0]
         self.assertIn(f'more than {fc.SLOW_WATCH} times its planned time', section)
         self.assertIn(f'- {slow[2]}: watched in {2 * planned + 1} s, {planned} s planned.', section)
         self.assertIn(f'- {late[2]}: watched in {3 * planned} s, {planned} s planned; stopped at {fc.LATE_STOP} times its '
-                      'planned time, after 90 s of video.', section)
+                      'planned time, after 25 s of video.', section)
         self.assertEqual(section.count('\n- '), 2)
 
     def test_no_slow_watching_says_none(self):
@@ -730,15 +883,17 @@ class FullCheckRunTest(unittest.TestCase):
     def test_a_next_episode_step_after_a_title_that_had_nothing_to_play_or_failed_is_skipped_and_said(self):
         afters = [s['after'] for s in fc.viewer_plan([list(t) for t in TITLES], [list(t) for t in EXTRAS], random.Random(7))
                   if s['do'] == 'next']
-        empty, failed = afters[0], afters[1]
+        self.assertEqual(len(afters), fc.NEXT_EPISODES)
+        empty = next(a for a in afters if a[3] not in fc.HARD_KINDS)
+        failed = next(a for a in afters if a is not empty)
         world = FullWorld(plays={empty[1]: None, failed[1]: 'Wrong.Show.S01E01.1080p'})
         cfg = full_cfg(self)
         code, out = run_full(cfg, world)
         self.assertEqual(code, brainrun.EXIT_FAILS, out)
-        self.assertEqual([c[1] for c in world.calls if c[0] == 'next'], [afters[2][1]])  # only the third is looked up
+        self.assertEqual([c[1] for c in world.calls if c[0] == 'next'], [])  # both next-episode steps skipped
         folder = os.path.join(cfg['runs_root'], FOLDER)
         raw = json.loads(read(folder, 'raw.json'))
-        self.assertEqual(len([o for o in raw['outcomes'] if o.get('role') == 'next episode']), 1)
+        self.assertEqual(len([o for o in raw['outcomes'] if o.get('role') == 'next episode']), 0)
         report = read(folder, 'report.md')
         self.assertIn(f'- no next episode after {empty[2]} was played: it had nothing to play.', report)
         self.assertIn(f'- no next episode after {failed[2]} was played: it failed.', report)
@@ -754,12 +909,12 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertEqual(json.loads(read(folder, 'meta.json'))['verdict'], 'pass')
         raw = json.loads(read(folder, 'raw.json'))
         self.assertEqual(len([o for o in raw['outcomes'] if o.get('role') == 'next episode']), 0)
-        self.assertEqual(len(raw['outcomes']), 20 + fc.STOPPED + fc.SCENE_PLAYED)  # every other play still played
+        self.assertEqual(len(raw['outcomes']), 12 + fc.STOPPED + fc.SCENE_PLAYED)  # every other play still played
         skipped = [s for s in raw['viewer'] if s['do'] == 'next']
         self.assertEqual(len(skipped), fc.NEXT_EPISODES)
         report = read(folder, 'report.md')
         self.assertIn(f"- no next episode after {skipped[0]['label']} was looked up: TMDB did not answer (URLError).", report)
-        self.assertIn('Pass: 0 fails in 26 titles (26 gave the right video, 0 had nothing to show).', report)
+        self.assertIn('Pass: 0 fails in 17 titles (17 gave the right video, 0 had nothing to show).', report)
 
     def test_a_hard_case_with_nothing_to_play_is_replaced_by_another_of_its_kind(self):
         spare = ['series', 'tt0000500:3:120', 'Late Show S03E120', 'daily', '2020-02-02']
@@ -782,7 +937,7 @@ class FullCheckRunTest(unittest.TestCase):
         at = steps.index(f'> draw a replacement: {DAILY[2]}')
         self.assertEqual(steps[at - 1:at + 2], [f'> log wait: {DAILY[2]}', f'> draw a replacement: {DAILY[2]}', f'> list: {spare[2]}'])
         titles = [ln.split(' ', 2)[2] for ln in progress_lines(folder) if ' titles: ' in ln]
-        self.assertEqual(titles[-1], 'titles: 21 of 21 done')  # the replacement is a title drawn too
+        self.assertEqual(titles[-1], 'titles: 13 of 13 done')  # the replacement is a title drawn too
 
     def test_a_replacement_with_nothing_to_play_is_replaced_again_a_few_times_at_most(self):
         spares = [['series', f'tt000050{i}:3:120', f'Late Show {i} S03E120', 'daily', '2020-02-02'] for i in range(3)]
@@ -797,6 +952,30 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertEqual(code, brainrun.EXIT_FAILS, out)
         self.assertNotIn(('draw', 'full', {'daily': 1}), world.calls)
 
+    def test_full_check_no_head_start_sets_restores_config_uses_zero_pauses_and_emits_stress_summary(self):
+        cfg = dict(full_cfg(self), name='full-check-no-head-start', no_head_start=True)
+        world = FullWorld()
+        code, out = run_full(cfg, world)
+        self.assertEqual(code, 0, out)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-full-check-no-head-start')
+        # Zero browse pauses across all 19 plays
+        self.assertEqual([c for c in world.calls if c[0] == 'sleep'], [])
+        # Config toggled off before reset and restored after stop-all
+        self.assertLess(world.calls.index(('set-head-start', False)), world.calls.index(('reset', tuple(brainrun.ALL_TESTBED))))
+        self.assertLess(world.calls.index(('stop-all',)), world.calls.index(('set-head-start', True)))
+        events = [json.loads(ln) for ln in read(folder, 'live.jsonl').splitlines()]
+        check_ev = next(e for e in events if e['type'] == 'check')
+        self.assertIs(check_ev['head_start'], False)
+        pauses = [e for e in events if e['type'] == 'show_step' and e['step'] == 'pause']
+        self.assertEqual(len(pauses), 19)
+        self.assertTrue(all(e['ms'] == 0 for e in pauses))
+        # Scene 1 show_end includes plain-English stress_summary
+        long_show = next(e['show'] for e in events if e['type'] == 'show' and e['role'] == fc.LONG_FILM)
+        long_ends = [e for e in events if e['type'] == 'show_end' and e['show'] == long_show]
+        self.assertIn('Lowest buffer: 24.5 s of 30 s · Seek (quiet vs. busy): 0.45 s vs. 0.85 s', long_ends[-1]['why'])
+        report = read(folder, 'report.md')
+        self.assertTrue(report.startswith('# Full check (no Head start) '))
+
 
 class FullCommandTest(unittest.TestCase):
     def parsed(self, argv, cmd='check'):
@@ -808,9 +987,12 @@ class FullCommandTest(unittest.TestCase):
 
     def test_check_full_runs_the_full_check_with_the_full_checks_preflight_and_allowance(self):
         cfg = self.parsed(['--full'])
-        self.assertEqual((cfg['name'], cfg['run'], cfg['full_check'], cfg['standing_go'], cfg['check_titles']),
-                         ('full-check', brainrun.full_check_all, True, False, fc.ALLOWANCE_TITLES))
+        self.assertEqual((cfg['name'], cfg['run'], cfg['full_check'], cfg['standing_go'], cfg['check_titles'], cfg['no_head_start']),
+                         ('full-check', brainrun.full_check_all, True, False, fc.ALLOWANCE_TITLES, False))
         self.assertTrue(self.parsed(['--full', '--standing-go'])['standing_go'])
+        nhs = self.parsed(['--full', '--no-head-start'])
+        self.assertEqual((nhs['name'], nhs['no_head_start']), ('full-check-no-head-start', True))
+        self.assertEqual(self.parsed(['--full', '--no-head-start', '--name', 'custom'])['name'], 'custom')
 
     def test_a_check_needs_quick_or_full_and_not_both(self):
         for argv in ([], ['--quick', '--full']):
@@ -845,7 +1027,7 @@ class RealWatchTest(unittest.TestCase):
         with mock.patch.object(common, 'get', side_effect=get), mock.patch.object(brainrun.time, 'sleep'):
             out = real.check_visit('movie', 'tt0000001', 5, fc.STOPPED_EARLY, step=steps.append)
         self.assertEqual(steps, ['Browse pause', 'press of Best', 'watch'])  # as each starts: the progress lines (#496)
-        self.assertEqual(out['play']['watch'], {'watched_s': fc.STOP_AFTER_S, 'after_skip_s': None, 'freeze': None,
+        self.assertEqual(out['play']['watch'], {'watched_s': fc.STOP_AFTER_S, 'after_skip_s': None, 'freeze': None, 'seeks': [],
                                                 'wall_s': 0.0, 'planned_s': fc.STOP_AFTER_S, 'stopped_late': False})
         self.assertTrue(all(url == best['url'] for url, _ in ranges))
         chunk = fc.bitrate(size, 'movie') * fc.CHUNK_S
@@ -853,7 +1035,7 @@ class RealWatchTest(unittest.TestCase):
 
 
 class FullCheckScenesTest(unittest.TestCase):
-    """#1006: the 3 scenes after the 20 titles (long film + second film + browsing, Distributor stopped mid-film, old list)."""
+    """#1006/#1009: the 3 scenes after the 12 titles (10-min stress & lag scene, Distributor stopped mid-film, old list)."""
 
     def test_watch_with_distributor_stop_recovers_within_30_s(self):
         clock = Clock()

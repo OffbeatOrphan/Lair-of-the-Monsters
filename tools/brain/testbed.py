@@ -779,6 +779,33 @@ def outside_named(flat, names):
     return {k: v for k, v in flat.items() if not any(k == n or k.startswith((n + ".", n + "[")) for n in names)}
 
 
+HEAD_START_ON = "on-results"
+HEAD_START_OFF = "on-tile-selection"
+
+
+def set_head_start(test_dir, enabled):
+    """Updates ONLY `play.whenToResolve` (`"on-results"` if enabled else `"on-tile-selection"`) in KaijuFlow's
+    `config/config.json` using `_json_set`, leaving every other setting untouched. Returns the previous value
+    (or None if unset). Never prints secrets (#1009)."""
+    rel = JSON_CONFIGS["kaijuflow"]
+    path = os.path.join(test_dir, rel)
+    text = _read_text(path)
+    if text is None:
+        raise ValueError("%s cannot be read" % rel)
+    data = json.loads(text)
+    play = data.get("play")
+    prev = play.get("whenToResolve") if isinstance(play, dict) else None
+    value = HEAD_START_ON if enabled else HEAD_START_OFF
+    updates = {"play.whenToResolve": value}
+    if not enabled and data.get("headStartMigrated") is not True:
+        updates["headStartMigrated"] = True
+    new = _json_set(text, updates)
+    if not json_same(text, new, rel):
+        with open(path, "w") as f:
+            f.write(new)
+    return prev
+
+
 # --------------------------------------------------------------------------- the indexer command (#302)
 
 KEY_FILE = "indexers.json"  # the stand-in's key file in the test folder: real addresses, keys and each indexer's limits

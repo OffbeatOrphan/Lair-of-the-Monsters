@@ -309,5 +309,49 @@ class KaijuFlowDefaultCap(unittest.TestCase):
         self.assertEqual(testbed.KF_DEFAULT_CONNECTION_CAP, int(m.group(1)))
 
 
+class SetHeadStart(unittest.TestCase):
+    """#1009: set_head_start updates ONLY play.whenToResolve in config/config.json and returns the previous value."""
+
+    def setUp(self):
+        self.bed = Bed()
+        self.addCleanup(self.bed.close)
+
+    def test_toggles_only_when_to_resolve_and_returns_previous_value(self):
+        import json
+        cfg_path = os.path.join(self.bed.dir, "config", "config.json")
+        original = {
+            "play": {"whenToResolve": "on-results", "candidateCount": 3},
+            "searchConfig": {"tmdbApiKey": "super-secret-token"},
+            "keep": True,
+        }
+        write(cfg_path, json.dumps(original, indent=2) + "\n")
+
+        prev = testbed.set_head_start(self.bed.dir, False)
+        self.assertEqual(prev, "on-results")
+        after_off = json.loads(read(cfg_path))
+        self.assertEqual(after_off["play"]["whenToResolve"], "on-tile-selection")
+        self.assertEqual(after_off["play"]["candidateCount"], 3)
+        self.assertEqual(after_off["searchConfig"]["tmdbApiKey"], "super-secret-token")
+        self.assertIs(after_off["keep"], True)
+
+        prev2 = testbed.set_head_start(self.bed.dir, True)
+        self.assertEqual(prev2, "on-tile-selection")
+        after_on = json.loads(read(cfg_path))
+        self.assertEqual(after_on, {**original, "headStartMigrated": True})
+
+    def test_unset_play_section_returns_none_and_creates_setting(self):
+        import json
+        cfg_path = os.path.join(self.bed.dir, "config", "config.json")
+        write(cfg_path, '{"keep": true}\n')
+        self.assertIsNone(testbed.set_head_start(self.bed.dir, False))
+        data = json.loads(read(cfg_path))
+        self.assertEqual(data, {"keep": True, "play": {"whenToResolve": "on-tile-selection"}, "headStartMigrated": True})
+
+    def test_missing_config_raises_value_error(self):
+        os.remove(os.path.join(self.bed.dir, "config", "config.json"))
+        with self.assertRaises(ValueError):
+            testbed.set_head_start(self.bed.dir, False)
+
+
 if __name__ == "__main__":
     unittest.main()

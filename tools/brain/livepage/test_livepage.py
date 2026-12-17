@@ -154,6 +154,26 @@ class TestFakeCheck(unittest.TestCase):
             self.assertTrue(any(ev["show"] is not None for ev in fails))
             self.assertTrue(any(ev["show"] is None for ev in fails))
 
+            check_ev = next(ev for ev in events if ev["type"] == "check")
+            self.assertIs(check_ev.get("head_start"), True)
+            self.assertEqual(check_ev["planned"], 19)
+            shows = [ev for ev in events if ev["type"] == "show"]
+            self.assertEqual(len(shows), 19)
+
+            pause_ms_values = {
+                ev["ms"] for ev in events if ev["type"] == "show_step" and ev["step"] == "pause"
+            }
+            self.assertEqual(pause_ms_values, {0, 1000, 3000, 5000})
+
+            long_film_ends = [
+                ev
+                for ev in events
+                if ev["type"] == "show_end" and ev["show"] == "show-16"
+            ]
+            self.assertEqual(len(long_film_ends), 1)
+            self.assertIn("Lowest buffer:", long_film_ends[0]["why"])
+            self.assertIn("Peak: 96 / 100 connections", long_film_ends[0]["why"])
+
     def test_seed_is_deterministic(self) -> None:
         s1 = fake_check.build_script(seed=7)
         s2 = fake_check.build_script(seed=7)
@@ -315,6 +335,71 @@ class TestArticleBuilder(unittest.TestCase):
             expected_count = len((folder / "live.jsonl").read_text(encoding="utf-8").splitlines())
             self.assertEqual(len(parsed), expected_count)
             self.assertTrue(any("</script>" in ev.get("title", "") for ev in parsed if ev["type"] == "show"))
+
+    def test_article_with_head_start_false(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+            events = [
+                {
+                    "n": 1,
+                    "t": "2026-12-17T10:00:00.000Z",
+                    "type": "check",
+                    "kind": "full check",
+                    "version": "0.6.0",
+                    "planned": 1,
+                    "plan_connections": 100,
+                    "send_threshold": 300,
+                    "gate_threshold": 750,
+                    "head_start": False,
+                    "features": [],
+                },
+                {
+                    "n": 2,
+                    "t": "2026-12-17T10:00:01.000Z",
+                    "type": "show",
+                    "show": "s1",
+                    "title": "Solo Film (2025)",
+                    "kind": "film",
+                    "role": "title",
+                },
+                {
+                    "n": 3,
+                    "t": "2026-12-17T10:00:02.000Z",
+                    "type": "show_step",
+                    "show": "s1",
+                    "step": "pause",
+                    "ms": 0,
+                },
+                {
+                    "n": 4,
+                    "t": "2026-12-17T10:00:05.000Z",
+                    "type": "end",
+                    "verdict": "pass",
+                    "headline": "1 of 1 videos played",
+                    "seconds": 5,
+                },
+            ]
+            (folder / "live.jsonl").write_text(
+                "\n".join(json.dumps(e, ensure_ascii=False) for e in events) + "\n",
+                encoding="utf-8",
+            )
+
+            out_html = folder / "no-head-start.html"
+            livepage.write_article(folder, out_html)
+            html = out_html.read_text(encoding="utf-8")
+
+            m = re.search(
+                r'<script id="livepage-data" type="application/json">(.*?)</script>',
+                html,
+                re.DOTALL,
+            )
+            self.assertIsNotNone(m)
+            assert m is not None
+            parsed = json.loads(m.group(1))
+            self.assertEqual(parsed, events)
+            self.assertIs(parsed[0]["head_start"], False)
+            self.assertIn("(no Head start)", html)
+            self.assertNotRegex(html, r'(?i)<(script|link)\b[^>]*(src|href)\s*=\s*["\']https?://')
 
 
 if __name__ == "__main__":

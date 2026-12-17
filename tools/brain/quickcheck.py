@@ -603,12 +603,21 @@ def judge(visit, names=lambda: (), indexers=()):
 
 def freeze_text(freeze):
     """A full check's freeze (fullcheck.watch) in words: `froze 40 s into the watch: HTTP 500`, `broke on the skip into the middle: ...`."""
-    if freeze.get('phase') == 'recovery':
+    phase = freeze.get('phase')
+    if phase == 'recovery':
         return freeze['why']
-    if freeze.get('phase') == 'after_recovery':
+    if phase == 'after_recovery':
         return f"froze {freeze['at_s']} s into the watch (after Distributor recovery): {freeze['why']}"
-    where = ('broke on the skip into the middle' if freeze['phase'] == 'skip' and not freeze['at_s']
-             else f"froze {freeze['at_s']} s {'after the skip' if freeze['phase'] == 'skip' else 'into the watch'}")
+    if phase == 'rebuffer':
+        return f"rebuffered at {freeze['at_s']} s (player buffer drained): {freeze['why']}"
+    if phase == 'busy_seek':
+        return f"seek under load failed at {freeze['at_s']} s: {freeze['why']}"
+    if phase == 'resume':
+        return f"froze {freeze['at_s']} s into the watch (after pause): {freeze['why']}"
+    if phase == 'pause':
+        return f"froze {freeze['at_s']} s into the watch (during pause): {freeze['why']}"
+    where = ('broke on the skip into the middle' if phase == 'skip' and not freeze['at_s']
+             else f"froze {freeze['at_s']} s {'after the skip' if phase == 'skip' else 'into the watch'}")
     return f"{where}: {freeze['why']}"
 
 
@@ -1071,7 +1080,7 @@ def regenerations_line(outcomes):
 
 def typical_line(outcomes):
     """The typical title to video of a check in one line: the median of the fresh plays with the right video (a
-    full check's next-episode plays and post-20-title scenes left out)."""
+    full check's next-episode plays and post-12-title scenes left out)."""
     skip_roles = (fullcheck.NEXT_EPISODE, *fullcheck.SCENE_ROLES)
     times = [o['title_to_video'] for o in outcomes if o['outcome'] == PLAYED and o['title_to_video'] is not None
              and o.get('role') not in skip_roles]
@@ -1144,7 +1153,8 @@ def render_report(check, outcomes):
     """report.md of a quick check: pass or fail first (and a busy machine), the fails, then slow plays, check misses, Regenerations, nothing to
     play, the typical title to video, the allowed words offered (#286), and a ticket text for each fail and check miss.
     Totals only: no title by title, no comparison with an earlier check."""
-    lines = [f"# {check_name(check)} {check['started']}", '', headline(check, outcomes), '']
+    suffix = ' (no Head start)' if check.get('head_start') is False else ''
+    lines = [f"# {check_name(check)}{suffix} {check['started']}", '', headline(check, outcomes), '']
     if busy(check.get('start_load')):  # #612: it stops no check, so whoever reads the times is told
         lines += [f"The machine was busy when the check started (1-minute load average {check['start_load']:.2f}; {BUSY_LOAD:.2f} or "
                   'more is busy), so its times may be slower than on a quiet one.', '']

@@ -1941,8 +1941,10 @@
         if (t) showTipFor(t);
       });
       document.addEventListener('mouseout', function (ev) {
-        if (tipOwner && (!ev.relatedTarget || !tipOwner.contains(ev.relatedTarget))) {
-          hideTip();
+        if (tipOwner && ev.target && tipOwner.contains(ev.target) && (!ev.relatedTarget || !tipOwner.contains(ev.relatedTarget))) {
+          if (document.activeElement !== tipOwner) {
+            hideTip();
+          }
         }
       });
       document.addEventListener('focusin', function (ev) {
@@ -2946,9 +2948,34 @@
             connStatus = 'finished';
             es.close();
           }
-          if (ev && ev.type === 'connections' && !state.ended) {
-            renderBanner();
-            renderConnections();
+          if (ev && !state.ended) {
+            if (ev.type === 'connections' || ev.type === 'distributor') {
+              renderBanner();
+              renderConnections();
+            } else if (ev.type === 'copy') {
+              renderBanner();
+              renderPulseHunt();
+            } else if (ev.type === 'show_step') {
+              renderBanner();
+              renderPulseHunt();
+              renderVideos();
+            } else if (ev.type === 'viewer') {
+              renderBanner();
+              renderViewer();
+            } else if (ev.type === 'feature') {
+              renderBanner();
+              renderFeatures();
+            } else if (ev.type === 'fail') {
+              renderBanner();
+              renderFails();
+            } else if (ev.type === 'indexers') {
+              renderBanner();
+              renderIndexers();
+            } else if (ev.type === 'stage') {
+              renderBanner();
+            } else {
+              render();
+            }
           } else {
             render();
           }

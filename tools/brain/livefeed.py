@@ -137,9 +137,14 @@ def evaluate_features(check, outcomes, steps=(), kf_text=''):
     # 6. priority_share
     s1 = scenes.get('long_film')
     if s1:
-        results['priority_share'] = ('worked' if s1['ok'] else 'failed', s1.get('summary') or s1.get('why') or '', None)
+        say = s1.get('summary') or s1.get('why') or ''
+        warns = s1.get('lag_warnings') or []
+        if warns and 'Warning:' not in say:
+            note = f"Warning: {'; '.join(warns)}"
+            say = f"{say} · {note}" if say else note
+        results['priority_share'] = ('worked' if s1['ok'] else 'failed', say, None)
     else:
-        results['priority_share'] = ('never came up', 'Only exercised by a full check (20-minute long film scene).', None)
+        results['priority_share'] = ('never came up', 'Only exercised by a full check (10-minute stress & lag scene).', None)
 
     # 7. distributor_recovery
     s2 = scenes.get('distributor_stopped')

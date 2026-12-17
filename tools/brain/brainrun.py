@@ -2,8 +2,8 @@
 
     python3 -I tools/brain/brainrun.py check --quick [--name quick-check] [--runs-root DIR] [--ledger FILE] [--key-file PATH]
            [--cases DIR] [--rebuild-image] [--fix]   (the quick check, #270: 5 new titles, live, one cold press of Best each; exit 0 pass, 4 fail)
-    python3 -I tools/brain/brainrun.py check --full [--standing-go] [same options]   (the full check, #271: 20 new titles,
-           each watched with a skip into the middle, with a viewer's browsing between plays; the owner's go each time)
+    python3 -I tools/brain/brainrun.py check --full [--standing-go] [--no-head-start] [same options]   (the full check, #271/#1009:
+           12 new titles, each watched 60 s with three seeks, with a viewer's browsing between plays; the owner's go each time)
     python3 -I tools/brain/brainrun.py drill --title <imdb id> [--episode S01E02] [--entry ID ...] [--casebook DIR]
            [--cases DIR] [--tickets-dry-run] [--rebuild-image] [--fix] [--full]   (the Drill-down, #272: one failed title again, as a
            quick check plays it, watched as a full check watches with --full; its suspected causes marked proved fixed or
@@ -454,6 +454,9 @@ class RealIO:
     def stop_all(self):
         self._compose('stop')
 
+    def set_head_start(self, enabled):
+        """Updates ONLY `play.whenToResolve` in KaijuFlow's test config (#1009)."""
+        return self.testbed.set_head_start(self.cfg['test_dir'], enabled)
 
     def check_visit(self, kind, vid, browse_pause_s, watch=None, step=no_step):
         """One title's list and press of Best (check_visit_answer), the press watched when `watch` (a full check's,
@@ -461,7 +464,16 @@ class RealIO:
         got = common.get(f'{list_base(self.cfg)}/stream/{kind}/{vid}.json', timeout=180, limit=0)
         return check_visit_answer(got, lambda s: fullcheck.watched_press(
             common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), s, kind, watch,
-            started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None)), browse_pause_s, self.sleep, step)
+            started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None),
+            on_phase=getattr(step, 'on_phase', None)), browse_pause_s, self.sleep, step)
+
+    def check_visit_stress(self, kind, vid, browse_pause_s, on_phase=None, step=no_step):
+        """Scene 1 (#1009): list, pause, press Best, then run the 10-minute stress & lag watch."""
+        got = common.get(f'{list_base(self.cfg)}/stream/{kind}/{vid}.json', timeout=180, limit=0)
+        return check_visit_answer(got, lambda s: fullcheck.watched_press(
+            common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), s, kind, fullcheck.LONG_FILM,
+            started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None),
+            on_phase=on_phase), browse_pause_s, self.sleep, step)
 
     def check_visit_distributor_stop(self, kind, vid, browse_pause_s, stop_distributor, step=no_step):
         """Scene 2 (#1006): list, pause, press Best, then watch while stopping the Distributor mid-film."""
@@ -1899,7 +1911,8 @@ def played_log(io, vid, since, wait):
     return read_while(text, lambda text: _search_pending(text, vid, since), SEARCH_WAIT_S)
 
 
-def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=None, watch=None, pool=None, step=no_step, visit_fn=None, log_lock=None):
+def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=None, watch=None, pool=None, step=no_step,
+                        visit_fn=None, log_lock=None, pause_s=None):
     """One title of a check: its list, the Browse pause, one press of Best; then KaijuFlow's play step lines for it
     (quickcheck.visit_steps), the Releases each indexer's search found (quickcheck.found_by_indexer) and each way of
     searching found (quickcheck.found_by_way, #380), how many of its step lines could not be read (`unread_steps`, #419:
@@ -1918,12 +1931,13 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
     kind, vid, label = title[:3]
     t0 = io.now()
     poller = peaks.Poller(pool, io.now, cfg.get('altmount_poll_s', peaks.POLL_S)).start() if pool else None
+    pause = cfg['browse_pause'] if pause_s is None else pause_s
     try:
         step(VISIT_STEPS['list'])
         if visit_fn is not None:
-            http = visit_fn(kind, vid, cfg['browse_pause'], step)
+            http = visit_fn(kind, vid, pause, step)
         else:
-            http = io.check_visit(kind, vid, cfg['browse_pause'], *([watch] if watch else []), step=step)
+            http = io.check_visit(kind, vid, pause, *([watch] if watch else []), step=step)
     finally:
         altmount_pool = poller.stop() if poller else None
     t1 = io.now()
@@ -1972,9 +1986,9 @@ def quick_check_all(cfg, io):
 
 
 def full_check_all(cfg, io):
-    """The full check (#271): play_check on 20 new titles (fullcheck.FULL_KINDS), each watched with a skip, and the
-    extra titles a viewer opens, searches for or stops early (EXTRA_KINDS), all drawn and written to the ledger first,
-    in a viewer's order (fullcheck.viewer_plan)."""
+    """The full check (#271, #1009): play_check on 12 new titles (fullcheck.FULL_KINDS), each watched 60 s with three
+    seeks, and the extra titles a viewer opens, searches for or stops early (EXTRA_KINDS), all drawn and written to the
+    ledger first, in a viewer's order (fullcheck.viewer_plan)."""
     def steps(check):
         name = f"{FULL_CHECK} {check['folder']}"
         titles = io.draw_titles(name, fullcheck.FULL_KINDS)
@@ -2054,11 +2068,14 @@ def play_check(cfg, io, kind, steps):
         raise
     check = {'kind': kind, 'name': cfg['name'], 'status': 'ok', 'started': br.iso(started), 'dir': run_dir,
              'folder': os.path.basename(run_dir), 'titles': [], 'visits': [], 'null': None, 'stopped': None, 'error': None,
-             'indexers': list(cfg['indexers']), 'browse_pause_s': cfg['browse_pause'], 'settings': {}, 'commit': None,
+             'indexers': list(cfg['indexers']), 'browse_pause_s': 0 if cfg.get('no_head_start') else cfg['browse_pause'],
+             'head_start': not bool(cfg.get('no_head_start')),
+             'settings': {}, 'commit': None,
              'head': None, 'dirty': None, 'altmount': None, 'start_load': round(seen['load'], 2) if 'load' in seen else None,
              'machine': seen.get('machine'), 'tvdb': seen.get('tvdb'), 'stage': 'the draw', 'playing': None, 'viewer': [], 'replaced': [],
              'version': seen.get('version')}  # the Version the preflight judged the test image by (#558)
     logbuf, handle, failure, restore_signals = {}, None, None, lambda: None
+    prev_head_start, head_start_changed = None, False
     check['plays'] = []  # both containers' lines and AltMount's pool reads per visit, for the evidence folders (never in raw.json)
     say = check_say(io, check)
     live = livefeed.Live(run_dir, io.now)
@@ -2116,7 +2133,13 @@ def play_check(cfg, io, kind, steps):
                 send_th, gate_th = _distributor_thresholds(check['distributor_settings'])
                 live.write('check', kind=kind, version=(check['version']['version'] if check.get('version') else None),
                            planned=check['planned'], plan_connections=plan_conns, send_threshold=send_th, gate_threshold=gate_th,
+                           head_start=check['head_start'],
                            distributor_settings=check['distributor_settings'], features=livefeed.FEATURES_040)
+                if cfg.get('no_head_start'):
+                    prev_head_start = io.set_head_start(False)
+                    head_start_changed = True
+                    check['settings'] = io.snapshot()
+                    _write(os.path.join(run_dir, 'settings.json'), json.dumps(check['settings'], indent=1, sort_keys=True))
                 check['stage'] = 'the reset'
                 live.write('stage', name='reset', say='Resetting test copies and verifying the Distributor')
                 say(f'{STEP}{RESET}')
@@ -2141,7 +2164,8 @@ def play_check(cfg, io, kind, steps):
                 check['stage'] = 'the plays'
                 live.write('stage', name='titles', say=f"Playing {check['planned']} videos")
 
-                def play(title, watch, role, visit_fn=None, on_watch_start=None):
+                def play(title, watch, role, visit_fn=None, on_watch_start=None, pause_s=None):
+                    step_pause_s = 0 if cfg.get('no_head_start') else (cfg['browse_pause'] if pause_s is None else pause_s)
                     with live_lock:
                         check['playing'] = {'side': 'kaijuflow', 'phase': 'cold', 'round': None, 'title': title[2]}  # stop_note's shape
                         show_seq[0] += 1
@@ -2151,10 +2175,19 @@ def play_check(cfg, io, kind, steps):
                     live.write('show', show=show_id, title=title[2], kind=('episode' if title[0] == 'series' else 'film'),
                                role=role or 'title')
                     skip_emitted = [False]
+                    pause_emitted = [False]
 
                     def step(name):  # the visit's steps as they start (#496): its list, the Browse pause, the press, the watch
                         say(f"{STEP}{name}: {title[2]}" + (f' ({role})' if role and name == 'list' else ''))
-                        if name in LIVE_STEP_MAP:
+                        if name == VISIT_STEPS['pause']:
+                            pause_emitted[0] = True
+                            live.write('show_step', show=show_id, step='pause', ms=int(step_pause_s * 1000))
+                        elif name == VISIT_STEPS['press']:
+                            if not pause_emitted[0]:
+                                pause_emitted[0] = True
+                                live.write('show_step', show=show_id, step='pause', ms=0)
+                            live.write('show_step', show=show_id, step='press')
+                        elif name in LIVE_STEP_MAP:
                             live.write('show_step', show=show_id, step=LIVE_STEP_MAP[name])
                         if name == VISIT_STEPS['watch'] and on_watch_start:
                             on_watch_start()
@@ -2169,7 +2202,7 @@ def play_check(cfg, io, kind, steps):
                     try:
                         v = collect_check_visit(cfg, io, title, logbuf, play_entry, secrets,
                                                 after=after, watch=watch, pool=altmount, step=step,
-                                                visit_fn=visit_fn, log_lock=live_lock)
+                                                visit_fn=visit_fn, log_lock=live_lock, pause_s=step_pause_s)
                     finally:
                         with live_lock:
                             if title[2] in showing:
@@ -2250,18 +2283,21 @@ def play_check(cfg, io, kind, steps):
                             live.write('check', planned=check['planned'])
                             continue
                         check['titles'].append(list(title))
-                    v = play(title, step.get('watch'), STEP_ROLES.get(step['do']))
+                    v = play(title, step.get('watch'), STEP_ROLES.get(step['do']), pause_s=step.get('pause_s'))
                     head_starts_after(io, left, say)
                     left = []
                     if kind == FULL_CHECK and step['do'] == 'play':
                         replaced = len(check['replaced'])
-                        replace_hard_case(io, check, run_dir, v, lambda new: play(new, step.get('watch'), None), say, live=live)
+                        replace_hard_case(io, check, run_dir, v,
+                                          lambda new: play(new, step.get('watch'), None, pause_s=step.get('pause_s')),
+                                          say, live=live)
                         judged = quickcheck.judge(v, indexers=check['indexers'])['outcome']
                         if judged != quickcheck.PLAYED:
                             not_watched_on[title[1]] = ('it failed' if judged == quickcheck.FAIL else 'it had nothing to play'
                                                         + (' and was replaced' if len(check['replaced']) > replaced else ''))
                 if kind == FULL_CHECK:
-                    run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names, live_lock)
+                    run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names, live_lock,
+                                    conn_counter=conn_counter, plan_conns=plan_conns)
                 _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
             except CapReached as e:
                 check['status'], check['null'] = 'null', {'indexer': e.indexer, 'time': e.time, 'where': e.where}
@@ -2286,7 +2322,14 @@ def play_check(cfg, io, kind, steps):
                             check['null'] = {'indexer': late.get('indexer', 'unknown'), 'time': late.get('time', '?'),
                                              'where': 'indexer stand-in LIMIT_REACHED.json, after the last title'}
                 finally:
-                    io.stop_all()
+                    try:
+                        io.stop_all()
+                    finally:
+                        if head_start_changed:
+                            try:
+                                io.set_head_start(prev_head_start != testbed.HEAD_START_OFF)
+                            except Exception as e:  # noqa: BLE001
+                                say(f'warning: could not restore play.whenToResolve after check ({type(e).__name__}: {e})')
         except KeyboardInterrupt as e:  # (#554 second review) a stop in the last seconds, while the test copies were being
             # stopped (the inner finally): kept as the owner's stop, so the ending is written and the everyday KaijuFlow started
             restore_signals = check_stopped(io, check, e)
@@ -2363,19 +2406,24 @@ def start_everyday_after_check(io, check, say):
     say(line)
 
 
-def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names, live_lock):
-    """The 3 scenes after a full check's 20 titles (#1006):
-    1. Long film: 20-minute watch with 2 browsed titles and a 3-minute second film playing beside it.
+def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names, live_lock,
+                    conn_counter=None, plan_conns=None):
+    """The 3 scenes after a full check's 12 titles (#1006, #1009):
+    1. 10-minute stress & lag scene: baseline + quiet seek (25%), contention with overlapping 4-minute second film (50% seek)
+       and 3 rapid browses (+5 s, +20 s, +160 s) + busy seek (60%), 75 s pause, resume + seek (85%).
     2. Distributor stopped mid-film: kills only kaiju-distributor in kaijuflow-test; must resume within 30 s.
     3. Old list pressed: forgets play-sessions.json and regeneration-groups.json while stopped, then presses Best.
     Every scene draws fresh titles never searched before and draws a replacement on nothing to play."""
     check['stage'] = 'the scenes'
 
+    draw_lock = threading.Lock()
+
     def draw_one():
-        title = [list(t) for t in io.draw_titles(f"{check['kind']} {check['folder']}", {'popular-film': 1})][0]
-        with live_lock:
-            check['titles'].append(title)
-            _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
+        with draw_lock:
+            title = [list(t) for t in io.draw_titles(f"{check['kind']} {check['folder']}", {'popular-film': 1})][0]
+            with live_lock:
+                check['titles'].append(title)
+                _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
         return title
 
     def play_with_replace(role, runner):
@@ -2403,28 +2451,37 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
             return title, v, o, None
         return None, None, None, 'no playable title found'
 
-    # --- Scene 1: Long film (20 min) with browsing and a 3-min second film beside it ---
-    live.write('stage', name='long film', say='Watching a 20-minute film with browsing and a 3-minute second film beside it')
+    # --- Scene 1: 10-minute stress & lag scene (#1009) ---
+    live.write('stage', name='long film',
+               say='10-minute stress & lag scene: baseline, overlapping second film & rapid browses, 75 s pause, resume')
     say(f'{STEP}scene: long film')
     beside = {'thread': None, 'browsed': [], 'second': None, 'error': None, 'cap': None}
     cancel_beside = threading.Event()
-    gap_s = cfg.get('scene_gap_s', 60)
+    gap_s = cfg.get('scene_gap_s')
+    browse_deltas = (5, 15, 140) if gap_s is None else tuple(d * (gap_s / 60.0) for d in (5, 15, 140))
+
+    def run_second():
+        try:
+            beside['second'] = play_with_replace(
+                fullcheck.SECOND_FILM,
+                lambda t: play(t, fullcheck.SECOND_FILM, fullcheck.SECOND_FILM,
+                               pause_s=fullcheck.SCENE_PAUSES[fullcheck.SECOND_FILM]))
+        except CapReached as e:
+            beside['cap'] = e
+            cancel_beside.set()
+        except Exception as e:  # noqa: BLE001
+            beside['error'] = br.scrub_text(f'{type(e).__name__}: {e}')
 
     def run_beside():
+        second_thread = threading.Thread(target=run_second, daemon=True)
+        second_thread.start()
         try:
             for idx in range(fullcheck.LONG_BROWSE_COUNT):
-                if gap_s and cancel_beside.wait(gap_s):
-                    return
+                wait_s = browse_deltas[idx] if idx < len(browse_deltas) else browse_deltas[-1]
+                if wait_s > 0 and cancel_beside.wait(wait_s):
+                    break
                 if cancel_beside.is_set():
-                    return
-                if idx == 1:
-                    t2, v2, o2, err2 = play_with_replace(
-                        fullcheck.SECOND_FILM, lambda t: play(t, fullcheck.SECOND_FILM, fullcheck.SECOND_FILM))
-                    beside['second'] = (t2, v2, o2, err2)
-                    if gap_s and cancel_beside.wait(gap_s):
-                        return
-                if cancel_beside.is_set():
-                    return
+                    break
                 try:
                     bt = draw_one()
                     seen = {'do': 'browse', 'label': bt[2], 'id': bt[1], 't_start': br.iso(io.now()), **io.browse(bt[0], bt[1])}
@@ -2438,8 +2495,11 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
                     beside['browsed'].append(f'draw failed ({e})')
         except CapReached as e:
             beside['cap'] = e
+            cancel_beside.set()
         except Exception as e:  # noqa: BLE001
             beside['error'] = br.scrub_text(f'{type(e).__name__}: {e}')
+        finally:
+            second_thread.join(timeout=10 if cancel_beside.is_set() else None)
 
     def start_beside():
         if beside['thread'] is None:
@@ -2447,14 +2507,28 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
             beside['thread'] = th
             th.start()
 
+    def on_phase(phase):
+        if phase == 'contention':
+            start_beside()
+
+    def stress_visit(k, vid, pause_s, step):
+        if hasattr(io, 'check_visit_stress'):
+            return io.check_visit_stress(k, vid, pause_s, on_phase=on_phase, step=step)
+        step.on_phase = on_phase
+        return io.check_visit(k, vid, pause_s, fullcheck.LONG_FILM, step=step)
+
     try:
         t1, v1, o1, err1 = play_with_replace(
-            fullcheck.LONG_FILM, lambda t: play(t, fullcheck.LONG_FILM, fullcheck.LONG_FILM, on_watch_start=start_beside))
+            fullcheck.LONG_FILM,
+            lambda t: play(t, fullcheck.LONG_FILM, fullcheck.LONG_FILM, visit_fn=stress_visit,
+                           pause_s=fullcheck.SCENE_PAUSES[fullcheck.LONG_FILM]))
     except BaseException:
         cancel_beside.set()
         if beside['thread'] is not None:
-            beside['thread'].join()
+            beside['thread'].join(timeout=10)
         raise
+    if err1 or (o1 and o1['outcome'] != quickcheck.PLAYED):
+        cancel_beside.set()
     if beside['thread'] is not None:
         beside['thread'].join()
     if beside['cap'] is not None:
@@ -2474,13 +2548,38 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
         s1_why.append(f"second film {t2[2]}: {o2['why']}")
     w1 = ((v1 or {}).get('play') or {}).get('watch') or {}
     w2 = ((v2 or {}).get('play') or {}).get('watch') or {}
-    s1 = {'id': 'long_film', 'name': 'Long film (20 min with browsing and a 3-min second film)',
+    conn_peak = None
+    if conn_counter is not None:
+        with conn_counter._lock:
+            conn_peak = conn_counter.peak
+    s1_stress = fullcheck.stress_summary(w1, peak=conn_peak, plan=plan_conns)
+    if s1_why:
+        s1_summary = '; '.join(s1_why) + (f' ({s1_stress})' if s1_stress else '')
+    elif s1_stress:
+        s1_summary = s1_stress
+    else:
+        s1_summary = (f"{t1[2]} watched {w1.get('watched_s', 0)} s; {t2[2]} watched {w2.get('watched_s', 0)} s beside it; "
+                      f"browsed {len(beside['browsed'])} titles")
+    s1 = {'id': 'long_film',
+          'name': 'Stress & lag scene (10 min with overlapping second film, rapid browses & 75 s pause)',
           'ok': not s1_why, 'why': '; '.join(s1_why) if s1_why else None,
           'long_film': t1[2] if t1 else None, 'second_film': t2[2] if t2 else None,
           'browsed': beside['browsed'],
-          'summary': (f"{t1[2]} watched {w1.get('watched_s', 0)} s; {t2[2]} watched {w2.get('watched_s', 0)} s beside it; "
-                      f"browsed {len(beside['browsed'])} titles" if not s1_why else '; '.join(s1_why))}
+          'lag_warnings': list(w1.get('lag_warnings') or []),
+          'min_buffer_s': w1.get('min_buffer_s'),
+          'quiet_seek_s': w1.get('quiet_seek_s'),
+          'busy_seek_s': w1.get('busy_seek_s'),
+          'resume_seek_s': w1.get('resume_seek_s'),
+          'summary': s1_summary}
     check['scenes'].append(s1)
+    s1_show_id = check.get('_show_ids', {}).get(id(v1)) if v1 is not None else None
+    if s1_show_id and s1_summary:
+        w1_s = ((w1.get('watched_s') or 0) + (w1.get('after_skip_s') or 0)) if w1 else None
+        live.write('show_end', show=s1_show_id, result=('right video' if s1['ok'] else 'fail'),
+                   why=s1_summary,
+                   list_ms=round(v1['list_s'] * 1000) if v1.get('list_s') is not None else None,
+                   start_ms=round(o1['start_s'] * 1000) if o1 and o1.get('start_s') is not None else None,
+                   watched_s=w1_s, freezes=(1 if w1.get('freeze') else 0) if w1 else 0)
     if not s1['ok']:
         live.write('fail', show=None, say=f"{s1['name']}: {s1['why']}")
 
@@ -2498,7 +2597,9 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
             hunt.mark_stopping(False, now=io.now)
 
     td, vd, od, errd = play_with_replace(
-        fullcheck.DIST_STOPPED, lambda t: play(t, None, fullcheck.DIST_STOPPED, visit_fn=dist_stop_visit))
+        fullcheck.DIST_STOPPED,
+        lambda t: play(t, None, fullcheck.DIST_STOPPED, visit_fn=dist_stop_visit,
+                       pause_s=fullcheck.SCENE_PAUSES[fullcheck.DIST_STOPPED]))
     wd = ((vd or {}).get('play') or {}).get('watch') or {}
     recovered = bool(wd.get('recovered'))
     rec_s = wd.get('recovery_s')
@@ -2540,7 +2641,9 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
         return out
 
     to, vo, oo, erro = play_with_replace(
-        fullcheck.OLD_LIST, lambda t: play(t, fullcheck.WATCHED, fullcheck.OLD_LIST, visit_fn=old_list_visit))
+        fullcheck.OLD_LIST,
+        lambda t: play(t, fullcheck.WATCHED, fullcheck.OLD_LIST, visit_fn=old_list_visit,
+                       pause_s=fullcheck.SCENE_PAUSES[fullcheck.OLD_LIST]))
     relisted = False
     if vo is not None:
         relisted = any(s.get('step') == 'list' and s.get('again') == 'play_entry' for s in vo.get('steps') or [])
@@ -2628,7 +2731,9 @@ def watched_line(watched):
     """A watch (fullcheck.watch) in a few words for the play's log line."""
     if watched.get('freeze'):
         return 'the video ' + quickcheck.freeze_text(watched['freeze'])
-    skip = f", {watched['after_skip_s']} s after the skip" if watched.get('after_skip_s') else ''
+    seeks = watched.get('seeks') or []
+    skip = (f", {watched['after_skip_s']} s across {len(seeks)} seeks" if watched.get('after_skip_s') and len(seeks) > 1
+            else f", {watched['after_skip_s']} s after the skip" if watched.get('after_skip_s') else '')
     slow = (f" in {watched['wall_s']:g} s, {watched['planned_s']} s planned"
             + (' (stopped late)' if watched.get('stopped_late') else '') if fullcheck.slow_watching(watched) else '')
     return f"watched {watched['watched_s']} s{skip}{slow}"
@@ -2697,7 +2802,8 @@ def write_check_ending(cfg, io, check, started, logbuf, live=None, names_cache=N
     if check.get('connections') is not None:
         _write(os.path.join(run_dir, livefeed.CONNECTIONS_FILE),
                json.dumps({**check['connections'], 'samples': check.get('connection_samples') or []}, indent=1))
-    _write(os.path.join(run_dir, 'raw.json'), json.dumps({'status': check['status'], 'visits': check['visits'],
+    _write(os.path.join(run_dir, 'raw.json'), json.dumps({'status': check['status'], 'head_start': check.get('head_start', True),
+                                                          'visits': check['visits'],
                                                           'outcomes': check['outcomes'], 'viewer': check.get('viewer') or [],
                                                           'replaced': check.get('replaced') or [],
                                                           'scenes': check.get('scenes') or [],
@@ -2715,7 +2821,7 @@ def write_check_ending(cfg, io, check, started, logbuf, live=None, names_cache=N
         live.write('end', verdict=check['verdict'] or 'no verdict', headline=check['headline'], seconds=check['seconds'])
     meta = {k: check.get(k) for k in ('kind', 'name', 'status', 'verdict', 'headline', 'started', 'finished', 'seconds', 'commit',
                                       'head', 'dirty', 'altmount', 'titles', 'indexers', 'null', 'stopped', 'error', 'browse_pause_s',
-                                      'start_load', 'machine', 'tvdb', 'size')}
+                                      'head_start', 'start_load', 'machine', 'tvdb', 'size')}
     if check['kind'] == drill.KIND:  # #401: which one named the title (null: an earlier evidence folder did)
         meta['named_by'] = check.get('named_by')
     if check.get('version'):  # #558: the Version the check ran on, its commit and both fingerprints
@@ -2851,9 +2957,12 @@ def build_parser():
     ap.add_argument('--episode', help='drill only: the episode of a show, written S01E02')
     ap.add_argument('--entry', action='append', default=[],
                     help='drill only: a Casebook entry to mark besides the ones proved on the title before (repeatable)')
-    ap.add_argument('--full', action='store_true', help="check: the full check, 20 new titles played live and watched, with a "
-                    "viewer's browsing (#271; the owner's go each time); drill: watch the play as the full check does; "
+    ap.add_argument('--full', action='store_true', help="check: the full check, 12 new titles played live and watched, with a "
+                    "viewer's browsing (#271, #1009; the owner's go each time); drill: watch the play as the full check does; "
                     "preflight: the full check's preflight")
+    ap.add_argument('--no-head-start', dest='no_head_start', action='store_true',
+                    help='check: disable Head start (play.whenToResolve=on-tile-selection) and set Browse '
+                    'pause to 0 s for the check, restoring config after (#1009)')
     ap.add_argument('--fix', action='store_true', help='preflight, check --quick and drill: run the safe fixes first (the expected '
                     'settings, the image rebuild, the key file made private, an indexer switched on or off to match the key '
                     'file), then the preflight again (#303); never power, addresses, DNS or the allowance')
@@ -2906,7 +3015,7 @@ def main(argv):
     ap = build_parser()
     a = ap.parse_args(argv)
     if a.cmd == 'check' and a.quick == a.full:
-        ap.error('--quick or --full is needed, one of them: the quick check (5 titles) or the full check (20 titles, '
+        ap.error('--quick or --full is needed, one of them: the quick check (5 titles) or the full check (12 titles, '
                  "watched; the owner's go each time)")
     if a.cmd == 'drill':
         if not a.drill_title:
@@ -2936,7 +3045,7 @@ def main(argv):
                key_file=a.key_file, standin_port=testbed.STANDIN_PORT, cases=a.cases, tickets_dry_run=a.tickets_dry_run,
                casebook=a.casebook, ledger=a.ledger or os.path.join(a.runs_root, 'titles-played.json'), fix=a.fix,
                standing_go=a.standing_go, full_check=a.cmd in ('preflight', 'check') and a.full, version=a.version,
-               stop_everyday=a.stop_everyday)
+               stop_everyday=a.stop_everyday, no_head_start=a.no_head_start)
     if a.cmd == 'usage':
         print('\n'.join(allowance.usage_lines(cfg)))
         return 0
@@ -2948,7 +3057,8 @@ def main(argv):
                    check_titles=1, drill_full=a.full)
         return drill_command(cfg, RealIO(cfg))
     if a.full:  # the owner's go each time, or a standing go that names it (rules.md, "When to check, and who says go")
-        cfg.update(name=a.name or 'full-check', check_titles=fullcheck.ALLOWANCE_TITLES)
+        default_name = 'full-check-no-head-start' if a.no_head_start else 'full-check'
+        cfg.update(name=a.name or default_name, check_titles=fullcheck.ALLOWANCE_TITLES)
         return quick_check_command(cfg, RealIO(cfg), full_check_all)
     return quick_check_command(cfg, RealIO(cfg))
 
