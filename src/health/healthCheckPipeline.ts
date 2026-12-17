@@ -366,7 +366,7 @@ async function checkNzb(
           if (!answered && !(err instanceof ArticleAnswerError && err.missing)) unanswered = true;
         }
       }
-      // As for the samples: what a provider could not answer says nothing of the Source (ADR 0004).
+      // As for the samples: what a provider could not answer says nothing of the Source.
       if (!archiveInfo && unanswered) throw new Error('The archive header could not be read from every provider');
     }
 

@@ -13,7 +13,7 @@ import { connectToUsenet, closeGracefully, NntpConnectionPool, NEEDS_LOGIN } fro
 
 /**
  * Check which articles exist on a Usenet connection.
- * Only a 430 says an article is missing (ADR 0004: a provider that could not answer says nothing of the Source). Any other
+ * Only a 430 says an article is missing: a provider that could not answer says nothing of the Source. Any other
  * answer but 223, and a connection that fails, closes or stays silent before the last answer, rejects.
  */
 export async function checkArticlesDetailed(

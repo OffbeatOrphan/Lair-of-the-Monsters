@@ -107,7 +107,7 @@ IMAGE = 'kaijuflow:test'  # the test image a check plays on (brainrun.build_imag
 # The build inputs: every path the Dockerfile copies into the image (test_preflight.py holds the two in line), the Dockerfile,
 # and the two files that can change what a build gets to see (the image is built from `git archive HEAD`, see brainrun.build_image).
 BUILD_INPUTS = ('Dockerfile', '.dockerignore', '.gitattributes', 'package.json', 'package-lock.json', 'tsconfig.json',
-                'src', 'ui', 'scripts/docker-entrypoint.sh')
+                'src', 'ui', 'distributor', 'scripts/docker-entrypoint.sh')
 
 
 def build_inputs_changed(repo, since, run=subprocess.run, to='HEAD'):

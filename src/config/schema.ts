@@ -22,8 +22,8 @@ export const NEWEST_VERSION_FILE = path.join(path.dirname(CONFIG_FILE), 'newest-
 /** The "playing" file, beside config.json: there while a video is being sent (src/play/playingFile.ts). */
 export const PLAYING_FILE = path.join(path.dirname(CONFIG_FILE), 'playing');
 
-/** The Distributor's numbers, those that were set (the others are its own, distributor/internal/settings). Their page in the
- *  app is #930. */
+/** The Distributor's numbers, those that were set (the others are its own, distributor/internal/settings). They have no page in the
+ *  app yet. */
 export interface DistributorSettings {
   kaiju_share_pct?: number;
   altmount_share_pct?: number;
