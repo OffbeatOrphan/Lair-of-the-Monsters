@@ -3,10 +3,13 @@
     python3 -I tools/brain/headstart.py forecast                     titles, requests and days by the key file's limits; asks nothing
     python3 -I tools/brain/headstart.py record <name>                record, or go on with, <runs root>/<name>; needs the owner's go
     python3 -I tools/brain/headstart.py report <name>                replay the five rules on a recording and judge them; asks nothing
-    python3 -I tools/brain/headstart.py dry-run [--folder DIR]       the whole path over stand-ins on this machine; asks nothing
+    python3 -I tools/brain/headstart.py dry-run [--folder DIR] [--depth N]
+                                                                     the whole path over stand-ins on this machine; asks nothing
 
 `record` asks TMDB, the indexers and the Usenet provider (headstart_record.py). Ctrl-C (or SIGTERM) stops it cleanly; the
-same command goes on where it was. `report` writes <runs root>/<name>/report.md and prints it (headstart_judge.py).
+same command goes on where it was. How many copies of each indexer it fetches: DEPTH, there. A dry run can try another number
+for every indexer but DrunkenSlug (--depth), on the same stand-ins. `report` writes <runs root>/<name>/report.md and prints it
+(headstart_judge.py).
 Format of a recording: docs/formats.md, "The Head start recording". The steps: RUNBOOK.md, "The Head start recording".
 """
 import argparse
@@ -23,6 +26,7 @@ import headstart_record  # noqa: E402
 
 DEFAULT_RUNS_ROOT = os.path.expanduser('~/kaijuflow-notes/brain-runs')
 REPORT = 'report.md'
+DRY_UPLOADS, DRY_MAYBES = 9, 2  # what each stand-in indexer has of a title, whatever the depth: so two depths can be compared
 
 
 def write_report(folder):
@@ -44,13 +48,15 @@ def forecast_lines(limits):
     return out + [f"About {f['days']} days of allowance; {limits[slug]['name']}'s {allowance.KIND_NAMES[kind]} decide."]
 
 
-def dry_run(folder, say=print, each=2):
+def dry_run(folder, say=print, each=2, depth=None):
     """Records `each` titles of every kind over the stand-in world, with a limit, a refusal and a swap on the way, then
-    replays and judges them. Returns the report's text."""
+    replays and judges them. `depth`: how many copies of each indexer but DrunkenSlug; DEPTH's without it. Returns the report's text."""
     sys.path.insert(0, os.path.join(HERE, 'headstart'))
     import standins
     with standins.world(folder, dict.fromkeys(headstart_record.KINDS, each), limit={'slug': 'ninjacentral', 'search': 16},
-                        error={'slug': 'nzbgeek', 'search': 8}, alone=[2], say=say) as w:
+                        error={'slug': 'nzbgeek', 'search': 8}, alone=[2], say=say, uploads=DRY_UPLOADS, maybes=DRY_MAYBES) as w:
+        if depth:
+            w.cfg['depth'] = {s: n if s == 'drunkenslug' else depth for s, n in headstart_record.DEPTH.items()}
         headstart_record.record(w.cfg, w.io)
         strays = w.strays()
         if strays:
@@ -70,6 +76,8 @@ def build_parser():
         p.add_argument('--runs-root', default=DEFAULT_RUNS_ROOT)
     p = sub.add_parser('dry-run', help='the whole path over stand-ins')
     p.add_argument('--folder', help='kept after; without it a temporary folder, removed')
+    p.add_argument('--depth', type=int, choices=range(1, DRY_UPLOADS + 1), metavar='N',
+                   help=f'copies of each indexer but DrunkenSlug, 1 to {DRY_UPLOADS}; without it what a recording has')
     return ap
 
 
@@ -80,7 +88,7 @@ def main(argv):
             if a.folder and os.path.isdir(a.folder) and os.listdir(a.folder):
                 raise headstart_record.Refused(f'{a.folder} is not empty: the dry run needs a folder of its own.')
             with tempfile.TemporaryDirectory(prefix='head-start-dry-run-') as tmp:
-                print(dry_run(a.folder or tmp, say=lambda line: print(line, flush=True)))
+                print(dry_run(a.folder or tmp, say=lambda line: print(line, flush=True), depth=a.depth))
             return 0
         cfg = {'test_dir': a.test_dir, 'runs_root': a.runs_root}
         if a.cmd == 'forecast':

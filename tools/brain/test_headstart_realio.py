@@ -24,7 +24,8 @@ class TheWayOut(unittest.TestCase):
     def test_a_check_or_a_drill_down_that_runs_is_seen(self):
         for running, commands in ((True, ['bash', 'python3 -I tools/brain/brainrun.py check --quick']),
                                   (True, ['/usr/bin/python3 -I /home/x/tools/brain/brainrun.py drill tt1']),
-                                  (False, ['python3 -I tools/brain/brainrun.py preflight', 'vim tools/brain/brainrun.py', 'python3 -I tools/brain/headstart.py record x']),
+                                  (False, ['python3 -I tools/brain/brainrun.py preflight', 'vim tools/brain/brainrun.py']),
+                                  (False, ['python3 -I tools/brain/headstart.py record x']),
                                   (False, [])):
             with self.subTest(commands), mock.patch.object(checkwatch, 'processes', lambda c=commands: [(str(n), line) for n, line in enumerate(c)]):
                 self.assertIs(hr.RealIO().check_running(), running)

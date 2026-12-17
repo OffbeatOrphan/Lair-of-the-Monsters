@@ -116,15 +116,16 @@ def test_copy(news):
 
 @contextlib.contextmanager
 def world(folder, kinds, name='recording', limit=None, error=None, alone=(), delays=None, limits=None, seed=1, say=None, everyday=None,
-          news_down=0):
-    """Starts the world in `folder` (made when missing) and gives its World: `cfg` and `io` for record(). What goes wrong:
-    `limit` {'slug', 'search' or 'download': n}, `error` {'slug', 'search': n} `alone` [n, ...] and `news_down` n as standins.mjs says."""
+          news_down=0, uploads=4, maybes=0):
+    """Starts the world in `folder` (made when missing) and gives its World: `cfg` and `io` for record(). What the indexers have:
+    `uploads` n of a title each, `maybes` n of them. What goes wrong: `limit` {'slug', 'search' or 'download': n}, `error`
+    {'slug', 'search': n}, `alone` [n, ...] and `news_down` n. All as standins.mjs says."""
     test_dir, strays = os.path.join(folder, 'test-copy'), os.path.join(folder, 'strays')
     private = os.path.join(folder, 'private')
     os.makedirs(private, exist_ok=True)
     today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     settings = {'keys': KEYS, 'tmdbKey': TMDB_KEY, 'delays': {**DELAYS, **(delays or {})}, 'limit': limit, 'error': error,
-                'alone': list(alone), 'today': today, 'newsDown': news_down}
+                'alone': list(alone), 'today': today, 'newsDown': news_down, 'uploads': uploads, 'maybes': maybes}
     proc = subprocess.Popen(['node', os.path.join(HERE, 'standins.mjs'), json.dumps(settings)], stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, text=True)
     try:

@@ -5,21 +5,29 @@
 //   limit      {slug, search | download: n}     its n-th such request gets "limit reached", once
 //   error      {slug, search: n}                its n-th search gets HTTP 500, once
 //   alone      [n, ...]                          the n-th titles searched for are on one indexer only
+//   uploads    n (4; at most 10)                 how many uploads of a title each indexer has
+//   maybes     n (0)                             so many of an indexer's uploads are maybes (below)
 //   newsDown   n                                the news server refuses the first n logins
 //   today      YYYY-MM-DD                        the day the daily shows' episodes lead up to
 // Prints one line, {indexers: {slug: port}, hosts: {host: port}, news: port}, and ends when its stdin does.
 // GET /_seen on an indexer tells what it was asked: {searches, downloads, titles}.
 //
 // The titles are made up: CATALOG of them per kind of draw.py, TMDB id and IMDb id from the kind and the number. Each
-// indexer has four uploads of a title, one of them the same upload on all four; what is wrong with an upload goes by its
+// indexer has `uploads` uploads of a title, one of them the same upload on all four; what is wrong with an upload goes by its
 // number (faultOf): most are healthy, some have a password, a piece missing on the news server, a hole in one indexer's
 // NZB, an NZB that is no XML, or a link that is gone.
+//
+// A maybe's name has its tags before the year or the episode, or no year, and only a search by name finds it (one found by
+// ID too would be sure). Each indexer's last `maybes` uploads are maybes. Of a third of the titles the first indexer knows no
+// ID, lacks the shared upload and has one sure upload, the rest maybes: a list it sends out has maybes among its first
+// tries. Half of the maybes hold a video whose name does fit: their check makes them sure.
 import fs from 'node:fs';
 import http from 'node:http';
 import { startFakeNntp } from '../../../tests/integration/parity/fake-nntp.mjs';
 
 const set = JSON.parse(process.argv[2]);
 const CATALOG = 60, PAGE = 20;
+const OWN = (set.uploads ?? 4) - 1; // of a title's uploads on an indexer, those only it has
 const FIRST = ['Amber', 'Bitter', 'Copper', 'Distant', 'Eastern', 'Fallen', 'Golden', 'Hollow', 'Iron', 'Jagged', 'Kindred', 'Lonely', 'Marble', 'Northern', 'Outer', 'Paper', 'Quiet', 'Rusty', 'Silver', 'Twisted'];
 const SECOND = ['Harbor', 'Meadow', 'Lantern', 'Orchard', 'Compass', 'Bridge', 'Canyon', 'Feather', 'Garden', 'Island', 'Mirror', 'Window', 'Valley', 'Saddle', 'Ribbon', 'Pebble', 'Thunder', 'Whistle', 'Anchor', 'Blanket', 'Candle', 'Dagger', 'Engine', 'Forest'];
 const KINDS = [
@@ -111,11 +119,24 @@ const FAULTS = ['healthy', 'password', 'healthy', 'missing', 'healthy', 'gone', 
 /** What is wrong with a title's upload `n` (0: the one every indexer has, healthy). */
 const faultOf = (t, n) => (n === 0 ? 'healthy' : FAULTS[(t.id + n) % FAULTS.length]);
 
-const nameOf = (t, episode, n) => `${t.name.replace(/ /g, '.')}.${t.tv ? `S01E${String(episode).padStart(2, '0')}` : t.year}.${n % 3 === 0 ? '2160p' : '1080p'}.WEB-DL.DDP5.1.H.264-${GROUPS[n]}`;
+/** The upload with this place on an indexer: 0 is on every indexer, the others on this one. */
+const uploadOf = (place, i) => (i === 0 ? 0 : place * OWN + i);
+/** Whether the first indexer knows the title by its name alone, with one sure upload of it. */
+const unknownToFirst = t => set.maybes > 0 && t.id % 3 === 0;
+const isMaybe = (t, n) => {
+  if (!set.maybes || n === 0) return false;
+  const place = Math.floor((n - 1) / OWN), i = (n - 1) % OWN + 1;
+  return place === 0 && unknownToFirst(t) ? i > 1 : i > OWN - set.maybes;
+};
+
+const sureName = (t, episode, n) => `${t.name.replace(/ /g, '.')}.${t.tv ? `S01E${String(episode).padStart(2, '0')}` : t.year}.${tagsOf(n)}-${GROUPS[n % GROUPS.length]}`;
+const tagsOf = n => `${n % 3 === 0 ? '2160p' : '1080p'}.WEB-DL.DDP5.1.H.264`;
+const nameOf = (t, episode, n) => (isMaybe(t, n)
+  ? `${t.name.replace(/ /g, '.')}.${tagsOf(n)}${t.tv ? `.S01E${String(episode).padStart(2, '0')}` : ''}-${GROUPS[n % GROUPS.length]}` : sureName(t, episode, n));
 
 function nzbOf(t, episode, n, fault) {
   const name = nameOf(t, episode, n), id = k => `${t.imdb}-${episode ?? 0}-${n}-${k}@standin`;
-  const file = fault === 'password' ? `${name}.rar` : `${name}.mkv`;
+  const file = fault === 'password' ? `${name}.rar` : `${n % 2 ? name : sureName(t, episode, n)}.mkv`;
   const ids = fault === 'password' ? [1] : [1, 2, 3];
   for (const k of ids) news.articles.set(id(k), fault === 'password' ? encrypted : Buffer.alloc(200, 0x41 + k));
   if (fault === 'missing') news.articles.delete(id(2));
@@ -155,10 +176,11 @@ function indexer(slug, place) {
     const t = q.get('imdbid') ? byImdb.get(`tt${q.get('imdbid').replace(/^tt/, '')}`) : titles.find(o => asked?.startsWith(o.name.toLowerCase()));
     if (t && !order.includes(t.imdb)) order.push(t.imdb);
     const episode = Number(q.get('ep') ?? /S01E(\d+)/i.exec(q.get('q') ?? '')?.[1] ?? 0);
-    const has = !t || Number(q.get('offset') ?? 0) > 0 || (t.tv && !episode) || (set.alone?.includes(order.indexOf(t.imdb) + 1) && place > 0) ? []
-      : [0, 1, 2, 3].map(i => (i === 0 ? 0 : place * 3 + i)); // upload 0 is on every indexer, the others on this one
+    const byName = !q.get('imdbid'), alone = place === 0 && t && unknownToFirst(t);
+    const has = !t || Number(q.get('offset') ?? 0) > 0 || (t.tv && !episode) || (set.alone?.includes(order.indexOf(t.imdb) + 1) && place > 0) || (alone && !byName) ? []
+      : [...Array(OWN + 1).keys()].slice(alone ? 1 : 0).map(i => uploadOf(place, i)).filter(n => byName || !isMaybe(t, n));
     const items = has.map(n => `<item><title>${nameOf(t, episode, n)}</title><link>http://127.0.0.1:${port}/getnzb/${t.id}-${episode}-${n}?apikey=${set.keys[slug]}</link>` +
-      `<pubDate>${new Date(Date.parse(set.today) - (n + 3) * 86_400_000).toUTCString()}</pubDate><newznab:attr name="size" value="${(t.tv ? 2 : 8) * 1e9 + (n || 14) * 5e7}"/>` +
+      `<pubDate>${new Date(Date.parse(set.today) - (n + 3) * 86_400_000).toUTCString()}</pubDate><newznab:attr name="size" value="${(t.tv ? 2 : 8) * 1e9 + (n || 4 * OWN + 2) * 5e7}"/>` +
       `<newznab:attr name="category" value="${t.tv ? 5040 : 2040}"/>${n % 2 ? '<newznab:attr name="files" value="60"/>' : ''}</item>`).join('');
     return xml(`<rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response offset="0" total="${has.length}"/>${items}</channel></rss>`);
   };
