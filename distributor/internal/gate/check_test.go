@@ -283,6 +283,28 @@ func TestACopyRefusedOrForgottenDuringItsCheckGetsNoMoreEvents(t *testing.T) {
 			}
 		})
 	})
+	t.Run("refused when the last yes ties with the slow clock", func(t *testing.T) {
+		for range 20 {
+			synctest.Test(t, func(t *testing.T) {
+				reg := register("c", makePieces("c", 10))
+				n := 0
+				up := newFakeUpstream(func(ask *recordedAsk) {
+					n++
+					if n < 10 {
+						after(0, 1, ask, okAnswer(ask.req))
+						return
+					}
+					time.Sleep(5 * time.Second)
+					reg.Set("c", func(s *copies.State) { s.Refused = true })
+					ask.resolve(okAnswer(ask.req))
+				})
+				wantTypes(t, start(newGate(up, nil), reg, "c"))
+				if _, st, _ := reg.Get("c"); st.Verified {
+					t.Fatal("marked verified after refusal")
+				}
+			})
+		}
+	})
 }
 
 // Two copies of one upload: the pieces are the later one's, and gone with it.
