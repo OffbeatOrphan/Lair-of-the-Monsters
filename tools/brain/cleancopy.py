@@ -40,7 +40,7 @@ FOLDER = '~/code/' + apppush.APP.partition('/')[2]  # the app's clone, by its re
 APP_NAME = 'Codename: Kaiju'
 
 # A path ending in / is a whole folder. The longest entry that fits a file decides.
-APP = ('src/', 'ui/', 'tests/', 'installer/', 'release/', 'scripts/', '.github/workflows/', 'docs/assets/', 'docs/upstream/UPSTREAM.md',
+APP = ('src/', 'ui/', 'distributor/', 'tests/', 'installer/', 'release/', 'scripts/', '.github/workflows/', 'docs/assets/', 'docs/upstream/UPSTREAM.md',
        'docs/upstream/icons/pwa-512x512.png',  # tests/unit/upstream-guard.test.ts reads its bytes
        '.dockerignore', '.env.example', '.gitignore', 'DEVELOPING.md', 'Dockerfile', 'INSTALLATION.md', 'LICENSE', 'README.md', 'SETUP.md',
        'docker-compose.yml', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.test.json')

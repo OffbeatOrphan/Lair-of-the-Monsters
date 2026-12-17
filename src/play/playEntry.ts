@@ -20,12 +20,14 @@ import { logPlayFailed } from '../utils/stepTiming.js';
 import { grabRelease, markSourceAlone, refusedBy, linkGone } from './releaseGrab.js';
 import { mergeLate, placesOf, shiftPlaces } from './lateSources.js';
 import { getActiveBackend, PrepareCancelledError } from '../backends/index.js';
+import { isBadGrab } from '../backends/nzbGrab.js';
 import { sourceFailure, isSourceFailure, GoesLastError } from '../backends/types.js';
 import { selectTimeoutMs, formatTimeoutSeconds, type TimeoutSet } from './timeoutDefaults.js';
 import type { RegenerationCandidate, ReleaseSource, StreamData } from './types.js';
 import type { PlayConfig } from '../types.js';
 import { formatBytes } from '../parsers/metadataParsers.js';
 import { blockedFailure, checkSource, isHealthy, enabledHealthCheckProviders } from './playTimeCheck.js';
+import { checkWithGate, prepareWithGate, type GateCopy } from './gate.js';
 import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, type WalkDecision, type WalkEvent } from './walk.js';
 import { isGemini } from './gemini.js';
 import { episodeOf, type PlayContext } from './playContext.js';
@@ -288,7 +290,6 @@ const nothingToPlay = (message: string) => Object.assign(new Error(message), { w
 interface SourceRun {
   /** The Release's Source whose NZB the grab fetched: the one checked and handed to the Backend. */
   source?: ReleaseSource;
-  nzoId?: string;
   cancelled?: boolean;
   containerType?: string;
   grabError?: Error;
@@ -296,6 +297,8 @@ interface SourceRun {
   grabbedOf?: number;
   video?: StreamData;
   prepareError?: Error;
+  /** Its copy under the Distributor's gate, once its check was healthy. */
+  gate?: GateCopy;
   /** The name lookup in the hunt: `lookedUp`, its odd name was looked up before its grab; `namedSure`, the lookup
    *  made it sure; `skipped`, its name is another title's, so it is never grabbed. */
   lookedUp?: boolean;
@@ -353,6 +356,8 @@ export async function playEntryFromCandidates(
   // check answers an error, so nothing is handed over and the play shows the failure video.
   const providers = enabledHealthCheckProviders();
   let pool = providers.length > 0 ? new NntpConnectionPool() : undefined;
+  // Aborted when the hunt ends, played or not: every copy under the Distributor's gate but the one it plays is let go.
+  const gates = new AbortController();
 
   try {
     // Opted-out indexers are not walked. Search Flow: the sure Sources are tried first, then the maybe ones.
@@ -414,11 +419,11 @@ export async function playEntryFromCandidates(
 
     // The Play-time check of a grabbed Source. While the checks are stopped (an Unscramble retry) it waits;
     // a check stopped under way is run again from the start once they go on, so the Walk only sees it take longer.
-    const checking = new Map<number, object>(); // index -> its check under way
+    const checking = new Map<number, AbortController>(); // index -> its check under way
     let held: number[] | null = null; // checks waiting while stopped
     const check = (index: number): void => {
       if (held) { held.push(index); return; }
-      const mine = {};
+      const mine = new AbortController();
       checking.set(index, mine);
       const verdict = (event: WalkEvent) => {
         if (checking.get(index) !== mine) return; // stopped: run again later
@@ -427,9 +432,11 @@ export async function playEntryFromCandidates(
       };
       // The check samples the file AltMount is told to play: the episode selector it is sent.
       const used = pool;
-      checkSource({ ...played(index), episodePattern: filePattern }, used)
-        .then(result => {
+      const source = { ...played(index), episodePattern: filePattern, isSeasonPack: list[index].isSeasonPack, episodesInSeason };
+      checkWithGate(source, () => checkSource(source, used), AbortSignal.any([mine.signal, gates.signal]))
+        .then(({ result, gate }) => {
           if (checking.get(index) !== mine) return;
+          runOf(index).gate = gate;
           runOf(index).containerType = result.containerType;
           // Search Flow's extra proof: a maybe whose NZB's video file fits the title is sure from now on. Its
           // list's Source is marked (a later Walk of the list, the played line), and this Walk hands it over as sure, in
@@ -460,6 +467,7 @@ export async function playEntryFromCandidates(
     const stopChecks = (): (() => void) => {
       if (held) return () => {};
       held = [...checking.keys()];
+      for (const stopped of checking.values()) stopped.abort();
       checking.clear();
       if (held.length > 0) console.log(`${tag} ⏸️ Checks stopped for an Unscramble retry: ${held.map(i => `#${i + 1}`).join(', ')}`);
       pool?.stop();
@@ -476,24 +484,32 @@ export async function playEntryFromCandidates(
       const c = played(index);
       const r = runOf(index);
       const logPrefix = `${tag} [prepare #${index + 1}] `;
+      const source = { nzbUrl: c.nzbUrl, title: c.title, contentType, episodePattern: filePattern, episodesInSeason, isSeasonPack: c.isSeasonPack, indexerName: c.indexerName, searchExitIp: c.searchExitIp };
+      const options = {
+        logPrefix,
+        timeoutMs: selectTimeoutMs(activeSet, contentType, c.isSeasonPack === true),
+        pollIntervalMs: 250,
+        isCancelled: () => r.cancelled === true,
+        stopChecks,
+        stop: controller.signal,
+        // A Scrambled RAR set's length, read after Unscramble: one clearly too short is given back and goes last.
+        goesLast: (length: number) => walk.goesLast(index, length),
+      };
+      const probe = (video: StreamData) => backend.probe(video, { logPrefix, title: c.title, source: c.indexerName });
       try {
         logPrepareStart(logPrefix, c.title);
-        const video = await backend.prepare(
-          { nzbUrl: c.nzbUrl, title: c.title, contentType, episodePattern: filePattern, episodesInSeason, isSeasonPack: c.isSeasonPack, indexerName: c.indexerName, searchExitIp: c.searchExitIp },
-          {
-            logPrefix,
-            timeoutMs: selectTimeoutMs(activeSet, contentType, c.isSeasonPack === true),
-            pollIntervalMs: 250,
-            onJob: jobId => { r.nzoId = jobId; },
-            isCancelled: () => r.cancelled === true,
-            stopChecks,
-            stop: controller.signal,
-            // A Scrambled RAR set's length, read after Unscramble: one clearly too short is given back and goes last.
-            goesLast: length => walk.goesLast(index, length),
-          },
-        );
-        if (r.cancelled) return;
-        await backend.probe(video, { logPrefix, title: c.title, source: c.indexerName });
+        let video: StreamData;
+        if (r.gate) {
+          // Under the Distributor's gate it plays only once AltMount has it ready and the gate opened (gate.ts).
+          video = await prepareWithGate(r.gate, backend, { source: list[index], play }, {
+            prepare: (stop, onJob, gateUpload) => backend.prepare(source, { ...options, stop, onJob, gateUpload }),
+            probe,
+          });
+        } else {
+          video = await backend.prepare(source, options);
+          if (r.cancelled) return;
+          await probe(video);
+        }
         if (r.cancelled) return;
         remember({ source: { ...c, sources: undefined }, play, ready: video });
         r.video = video;
@@ -506,7 +522,6 @@ export async function playEntryFromCandidates(
           post({ type: 'tooShort', index, length: err.length });
           return;
         }
-        if (r.nzoId) backend.cancel(r.nzoId, 'pipeline failure').catch(() => {});
         r.prepareError = err as Error;
         console.log(`${logPrefix}❌ Failed: ${(err as Error).message}`);
         console.log(`${tag} ❌ Prepare failed for ${name(index)}`);
@@ -589,10 +604,9 @@ export async function playEntryFromCandidates(
           return;
         }
         case 'cancel': {
-          // Stopped: AltMount cannot stop an import it has begun, but Codename: Kaiju hands it nothing more.
-          const r = runOf(d.index);
-          r.cancelled = true;
-          if (r.nzoId) backend.cancel(r.nzoId, 'stopped').catch(() => {});
+          // Stopped: Codename: Kaiju hands AltMount nothing more, and an import AltMount has begun goes on, but for a
+          // copy under the gate (`gates`).
+          runOf(d.index).cancelled = true;
           return;
         }
         case 'park':
@@ -600,6 +614,7 @@ export async function playEntryFromCandidates(
           return;
         case 'settle': {
           const c = list[d.index];
+          gates.abort();
           deferred.hunt = { source: played(d.index), skipped: walk.skippedAbove(d.index) };
           if (d.via === 'library') {
             const data = hits.get(d.index)!;
@@ -654,7 +669,10 @@ export async function playEntryFromCandidates(
           else if (d.cause === 'check') remember({ source: c, play, dead: sourceFailure('Health check: blocked'), everyEpisode: true });
           // A pack blocked on its wanted episode is remembered for that episode only, as a prepare failure is.
           else if (d.cause === 'check-episode') remember({ source: c, play, dead: sourceFailure('Health check: blocked', false, true) });
-          else remember({ source: { ...c, size: runOf(d.index).video?.videoSize || c.size }, play, dead: runOf(d.index).prepareError! });
+          else {
+            const dead = runOf(d.index).prepareError!;
+            remember({ source: { ...c, size: runOf(d.index).video?.videoSize || c.size }, play, dead, everyEpisode: isBadGrab(dead) });
+          }
           return;
         }
       }
@@ -738,6 +756,7 @@ export async function playEntryFromCandidates(
     if (!controller.signal.aborted) console.error(`${tag} Error:`, err);
     sessionReject(err instanceof Error ? err : new Error(String(err)));
   } finally {
+    gates.abort();
     pool?.destroyAll();
     activeSessions.delete(sessionKey);
     claimedSessions.delete(sessionKey);

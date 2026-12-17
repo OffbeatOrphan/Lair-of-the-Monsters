@@ -23,6 +23,7 @@ import { getDeliveryLog, WebDav404Error, isPlayEntryActive } from './utils.js';
 import { episodeOf, episodeForTile, playContextOfTile, type PlayContext } from './playContext.js';
 import { claimSession, getSessionPromise, getSessionBackups, playEntryFromCandidates, walkFoundNothing, type PlayBackupStream } from './playEntry.js';
 import { requireHealthySource, SourceOnlyError } from './playTimeCheck.js';
+import { hasBigHole, prepareWithGate, type GateCopy } from './gate.js';
 import { WalkLimits, WALK_MAX_GRABS } from './walk.js';
 import { grabRelease, markSourceAlone, refusedBy } from './releaseGrab.js';
 import { encodeTileEnvelope, parseTilePayload } from './redirectHelpers.js';
@@ -306,13 +307,14 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   // The grab sorts the indexer's answer as the Play entry's Walk does; the check and the Backend use its NZB.
   // A Release: the Source whose NZB was fetched is the one checked and handed over.
   let fetched: BackendSource;
+  let gate: GateCopy | undefined;
   for (;;) {
     const grabbed = await grabForWalk(playSource, walk, play, logPrefix);
     fetched = { ...source, nzbUrl: grabbed.nzbUrl, indexerName: grabbed.indexerName, searchExitIp: grabbed.searchExitIp ?? searchExitIp };
     // Play-time check: a Source is checked before the Backend gets it, never handed over unchecked.
     // It is the only health check, so it runs whatever the Regeneration setting.
     try {
-      await requireHealthySource(fetched, logPrefix);
+      gate = await requireHealthySource(fetched, logPrefix);
       break;
     } catch (err) {
       if (!(err instanceof SourceOnlyError)) throw err;
@@ -323,14 +325,25 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
     }
   }
 
-  const video = await backend.prepare(fetched, { logPrefix });
-
   // Step 4: Verify the video is actually servable (first byte).
-  try {
-    await backend.probe(video, { logPrefix, title, source: fetched.indexerName });
-  } catch (err) {
-    markVideoPathBroken(video.videoPath);
-    throw err;
+  const probe = async (v: StreamData): Promise<void> => {
+    try {
+      await backend.probe(v, { logPrefix, title, source: fetched.indexerName });
+    } catch (err) {
+      markVideoPathBroken(v.videoPath);
+      throw err;
+    }
+  };
+  let video: StreamData;
+  if (gate) {
+    // Under the Distributor's gate it plays only once AltMount has it ready and the gate opened (gate.ts).
+    video = await prepareWithGate(gate, backend, { source: playSource, play }, {
+      prepare: (stop, onJob, gateUpload) => backend.prepare(fetched, { logPrefix, stop, onJob, gateUpload }),
+      probe,
+    });
+  } else {
+    video = await backend.prepare(fetched, { logPrefix });
+    await probe(video);
   }
 
   const totalElapsed = Math.round((Date.now() - budgetStart) / 1000);
@@ -639,7 +652,7 @@ export async function handleStream(
       const cached = recentDeliveries.get(key);
       if (cached
         && Date.now() - cached.timestamp < DEDUP_CACHE_TTL_MS
-        && !isVideoPathBroken(cached.streamData.videoPath)
+        && !isVideoPathBroken(cached.streamData.videoPath) && !hasBigHole(cached.streamData.videoPath)
         && await backend.stillPrepared(cached.streamData.videoPath)) {
         // Serve dupes / seeks / probes using the cached videoPath — no re-prep,
         // no library check, no submission. If the file is gone we fall through
@@ -701,7 +714,7 @@ export async function handleStream(
         // when /v has just observed a 4xx/5xx (PROPFIND lies for evicted content
         // whose directory entry persists). Falls through to Play entry backups / fresh
         // resolution if either signal says the file is gone.
-        if (isVideoPathBroken(streamData.videoPath) || !await backend.stillPrepared(streamData.videoPath)) {
+        if (isVideoPathBroken(streamData.videoPath) || hasBigHole(streamData.videoPath) || !await backend.stillPrepared(streamData.videoPath)) {
           throw new Error('Primary path no longer available');
         }
 
