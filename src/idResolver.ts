@@ -16,45 +16,11 @@ import { tvdbLoginBody } from './lookups/keyTests.js';
 // Cache resolved IDs for 24 hours
 const idCache = new NodeCache({ stdTTL: 86400 });
 
-/**
- * Resolve an IMDB ID to an external service ID for use as a Newznab search parameter.
- * Returns { idParam, idValue } on success, or null on failure (caller should fall back to IMDB).
- */
-export async function resolveExternalId(
-  imdbId: string,
-  type: 'movie' | 'series',
-  targetService: 'tmdb' | 'tvdb'
-): Promise<{ idParam: string; idValue: string } | null> {
-  const cacheKey = `id:${imdbId}:${targetService}`;
-  const cached = idCache.get<{ idParam: string; idValue: string }>(cacheKey);
-  if (cached) {
-    console.log(`🔗 ID cache hit: ${imdbId} → ${targetService} = ${cached.idValue}`);
-    return cached;
-  }
+/** A title's ID at another place, as a Newznab search takes it. */
+export interface ExternalId { idParam: string; idValue: string }
 
-  try {
-    let result: { idParam: string; idValue: string } | null = null;
-
-    switch (targetService) {
-      case 'tmdb':
-        result = await resolveTmdbId(imdbId, type);
-        break;
-      case 'tvdb':
-        result = await resolveTvdbId(imdbId, type);
-        break;
-    }
-
-    if (result) {
-      idCache.set(cacheKey, result);
-      console.log(`🔗 Resolved ${imdbId} → ${targetService} = ${result.idValue}`);
-    }
-
-    return result;
-  } catch (error) {
-    console.warn(`⚠️  Failed to resolve ${targetService} ID for ${imdbId}:`, (error as Error).message);
-    return null;
-  }
-}
+/** The ID a lookup of the title already got from TMDB or TVDB (the Title lookup's, or an earlier one's); asks nobody. */
+export const knownExternalId = (imdbId: string, place: 'tmdb' | 'tvdb'): ExternalId | undefined => idCache.get<ExternalId>(`id:${imdbId}:${place}`);
 
 /** A title's original title on TMDB and the language it is in (ISO 639-1, as TMDB gives it: `es`, `ko`). */
 export interface TmdbOriginal { title: string; language?: string }
@@ -66,7 +32,6 @@ const originalOf = (title: unknown, language: unknown): TmdbOriginal | undefined
 
 /**
  * Shared TMDB /find lookup — returns both the numeric ID and the canonical title.
- * Used by resolveTmdbId() (for ID resolution) and resolveTitleFromTmdb() (for title resolution).
  */
 async function findOnTmdb(
   imdbId: string,
@@ -104,30 +69,6 @@ async function findOnTmdb(
 
   console.warn(`⚠️  No TMDB ${type} result found for ${imdbId}`);
   return null;
-}
-
-/**
- * TMDB: Find by IMDB ID — returns the numeric TMDB ID for Newznab search params.
- * Also caches the canonical title as a side effect for resolveTitleFromTmdb().
- * Supports both v3 API key (query param) and v4 Read Access Token (Bearer header).
- */
-async function resolveTmdbId(
-  imdbId: string,
-  type: 'movie' | 'series'
-): Promise<{ idParam: string; idValue: string } | null> {
-  const result = await findOnTmdb(imdbId, type);
-  if (!result) return null;
-
-  // Cache the canonical title and year as side effects (avoids a second API call in resolveTitleFromTmdb)
-  if (result.title) {
-    idCache.set(`title:tmdb:${imdbId}`, result.title);
-  }
-  if (result.year) {
-    idCache.set(`year:tmdb:${imdbId}`, result.year);
-  }
-  if (result.original) idCache.set(`original:tmdb:${imdbId}`, result.original);
-
-  return { idParam: 'tmdbid', idValue: result.id.toString() };
 }
 
 /**
@@ -183,9 +124,6 @@ export async function resolveTmdbExternalIds(
  * TMDB titles match what release groups actually use, improving text search accuracy.
  * For TV shows, use resolveTitleFromTvdb() instead.
  *
- * If resolveTmdbId() was already called (for ID-based search), the title will be
- * in cache and this returns instantly with no extra API call.
- *
  * Returns null if TMDB API key isn't configured or the lookup fails.
  */
 export async function resolveTitleFromTmdb(
@@ -210,11 +148,8 @@ export async function resolveTitleFromTmdb(
     }
     if (result.original) idCache.set(`original:tmdb:${imdbId}`, result.original);
 
-    // Also cache the ID as a bonus (avoids a duplicate API call if ID resolution happens later)
-    const idCacheKey = `id:${imdbId}:tmdb`;
-    if (!idCache.has(idCacheKey)) {
-      idCache.set(idCacheKey, { idParam: 'tmdbid', idValue: result.id.toString() });
-    }
+    // The ID Kaiju Search asks by (knownExternalId)
+    idCache.set(`id:${imdbId}:tmdb`, { idParam: 'tmdbid', idValue: result.id.toString() });
 
     console.log(`🎯 TMDB title resolved: ${imdbId} → "${result.title}"`);
     return { title: result.title, year: result.year, original: result.original };
@@ -439,7 +374,7 @@ export async function detectRemake(title: string): Promise<boolean> {
 
 /**
  * Shared TVDB /search/remoteid lookup — returns both the numeric ID and the canonical title.
- * Used by resolveTvdbId() (for ID resolution) and resolveTitleFromTvdb() (for title resolution).
+ * Used by resolveFilmTvdbId() (a film's ID) and resolveTitleFromTvdb() (a show's title and ID).
  * Requires bearer token auth.
  */
 async function findOnTvdb(
@@ -758,33 +693,22 @@ export async function fetchTvdbRecordById(
 }
 
 /**
- * TVDB: Search by remote IMDB ID — returns the numeric TVDB ID for Newznab search params.
- * Also caches the canonical title as a side effect for resolveTitleFromTvdb().
+ * A film's TVDB ID, which the Title lookup does not ask for: TVDB's search by IMDb ID, its answer cached
+ * (knownExternalId), with the film's name and year beside it. Null when TVDB does not know it, has no key or fails.
  */
-async function resolveTvdbId(
-  imdbId: string,
-  type: 'movie' | 'series'
-): Promise<{ idParam: string; idValue: string } | null> {
-  const result = await findOnTvdb(imdbId, type);
+export async function resolveFilmTvdbId(imdbId: string): Promise<ExternalId | null> {
+  const result = await findOnTvdb(imdbId, 'movie');
   if (!result) return null;
-
-  // Cache the canonical title and year as side effects
-  if (result.title) {
-    idCache.set(`title:${imdbId}`, result.title);
-  }
-  if (result.year) {
-    idCache.set(`year:tvdb:${imdbId}`, result.year);
-  }
-
-  return { idParam: 'tvdbid', idValue: result.id.toString() };
+  if (result.title) idCache.set(`title:${imdbId}`, result.title);
+  if (result.year) idCache.set(`year:tvdb:${imdbId}`, result.year);
+  const id: ExternalId = { idParam: 'tvdbid', idValue: result.id.toString() };
+  idCache.set(`id:${imdbId}:tvdb`, id);
+  return id;
 }
 
 /**
  * Resolve the canonical title for an IMDB ID via TVDB.
  * Primarily used for TV shows where TVDB titles closely match what release groups use.
- *
- * If resolveTvdbId() was already called (for ID-based search), the title will be
- * in cache and this returns instantly with no extra API call.
  *
  * Returns null if TVDB API key isn't configured or the lookup fails.
  */
@@ -820,11 +744,8 @@ export async function resolveTitleFromTvdb(
     // Cache native title (empty-string sentinel for known-no-substitution).
     idCache.set(nativeTitleCacheKey, result.nativeTitle ?? '');
 
-    // Also cache the ID as a bonus
-    const idCacheKey = `id:${imdbId}:tvdb`;
-    if (!idCache.has(idCacheKey)) {
-      idCache.set(idCacheKey, { idParam: 'tvdbid', idValue: result.id.toString() });
-    }
+    // The ID Kaiju Search asks by (knownExternalId)
+    idCache.set(`id:${imdbId}:tvdb`, { idParam: 'tvdbid', idValue: result.id.toString() });
 
     console.log(`🎯 TVDB title resolved: ${imdbId} → "${result.title}"`);
     return { title: result.title, year: result.year, aliases: result.aliases, nativeTitle: result.nativeTitle };

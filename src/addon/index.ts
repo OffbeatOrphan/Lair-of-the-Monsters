@@ -145,6 +145,7 @@ async function resolveTitleAndBuildSearchCtx(args: {
       episodeName: undefined,
       hasRemake: undefined,
       titleYear: undefined,
+      ids: {},
     };
     // Synthetic path has no imdbId, so resolveTitle's eager TVDB call doesn't
     // fire. When animeResolved gives us a TVDB ID directly, fetch the same
@@ -203,6 +204,7 @@ async function resolveTitleAndBuildSearchCtx(args: {
     episodeAired: titleInfo.episodeAired,
     animeResolvedIds: animeResolved ?? undefined,
     tvdbIdFromRequest,
+    titleIds: titleInfo.ids,
     ...(numbers && (numbers.absolute !== undefined || numbers.own) ? { animeNumbers: numbers } : {}),
     ...(show && way ? { remembered: { show, way } } : {}),
   };

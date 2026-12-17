@@ -1027,6 +1027,36 @@ const scenarios = [
       return { ids };
     })),
   },
+  {
+    // A slow TVDB costs its 2 s once (#476): the search goes out without its ID and does not ask for it again, the
+    // backup indexers' neither; its late ID is used by the title's next request.
+    name: 'a show with TVDB held past its 2 s is searched without its TVDB ID, which the next request uses',
+    run: async w => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
+      const show = 'tt0476002', name = 'Codename Kaiju Slow Harbor';
+      const episodes = [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-09-0${e}` }));
+      w.cinemeta.addShow(show, { name, year: '2026', episodes });
+      w.tvdb.addShow(show, name, episodes);
+      const [first] = w.configData.indexers;
+      w.configData.indexers = [first, { ...w.second.entry, caps: first.caps, backup: true }];
+      const from = w.indexer.searches.length, backupFrom = w.second.searches.length, tvdbFrom = w.tvdb.asked.length;
+      w.tvdb.source.hold(4000);
+      let held;
+      try { held = await timed(w, 'series', `${show}:1:1`); } finally { w.tvdb.source.hold(0); }
+      assert.ok(held.ms < LIMIT_MS + SEARCH_MS, `the list took ${held.ms} ms with TVDB held 4 s`);
+      assert.deepEqual(idsSince(w.indexer, from), ['imdbid=0476002'], 'searched without TVDB\'s ID');
+      assert.deepEqual(idsSince(w.second, backupFrom), ['imdbid=0476002'], 'the backup too');
+      await w.tvdb.source.answered();
+      await new Promise(r => setTimeout(r, 500)); // TVDB's requests after the held ones, answered at once
+      const lookups = w.tvdb.asked.slice(tvdbFrom).filter(a => a.includes(`/search/remoteid/${show}`));
+      assert.equal(lookups.length, 2, `TVDB looked the show up for the title lookup alone, its name and its episodes: ${JSON.stringify(lookups)}`);
+      const nextFrom = w.indexer.searches.length, nextBackup = w.second.searches.length;
+      await listAndLate(w, 'series', `${show}:1:2`);
+      const next = idsSince(w.indexer, nextFrom);
+      assert.deepEqual(next.map(i => i.split('=')[0]), ['imdbid', 'tvdbid'], `the next episode is searched by TVDB's ID: ${JSON.stringify(next)}`);
+      assert.deepEqual(idsSince(w.second, nextBackup), next, 'the backup is asked by the same IDs');
+      return { held, next };
+    })),
+  },
 ];
 
 try {
