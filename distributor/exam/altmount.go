@@ -1,5 +1,3 @@
-//go:build exam
-
 package exam
 
 import (
@@ -376,10 +374,15 @@ func (am *AltMount) Configure(ctx context.Context, providerHost string, provider
 		}
 		am.providerID = resp.Data.ID
 	}
+	// POST ignores stream_inflight_requests in v0.4.0, and a PATCH takes it only together with another field of the
+	// provider: one save with another inflight_requests, then one with the right one, as the app does.
 	prov["id"] = am.providerID
-	// POST /api/providers ignores stream_inflight_requests in v0.4.0; PATCH /api/config/providers persists it.
-	if err := am.patchSection(ctx, "providers", map[string]any{"providers": []any{prov}}); err != nil {
-		return err
+	want := prov["inflight_requests"]
+	for _, inflight := range []any{11, want} {
+		prov["inflight_requests"] = inflight
+		if err := am.patchSection(ctx, "providers", map[string]any{"providers": []any{prov}}); err != nil {
+			return err
+		}
 	}
 
 	// Read back to verify the provider and key settings took effect.

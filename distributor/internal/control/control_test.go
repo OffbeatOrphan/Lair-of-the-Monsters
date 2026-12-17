@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -163,9 +164,7 @@ func newHarness(t *testing.T, backends ...string) *testHarness {
 	})
 	ts := httptest.NewServer(h)
 	t.Cleanup(func() {
-		if c, ok := h.(interface{ Close() }); ok {
-			c.Close()
-		}
+		_ = h.(io.Closer).Close()
 		ts.Close()
 	})
 	return &testHarness{
@@ -246,9 +245,13 @@ func TestHealthBeforeAndAfterConfigAndLogRedaction(t *testing.T) {
 	}
 
 	cfgResp := th.putConfig(t, validConfigJSON())
+	var told api.Configured
+	if err := json.NewDecoder(cfgResp.Body).Decode(&told); err != nil {
+		t.Fatal(err)
+	}
 	cfgResp.Body.Close()
-	if cfgResp.StatusCode != http.StatusNoContent {
-		t.Fatalf("PUT /v1/config status = %d, want 204", cfgResp.StatusCode)
+	if cfgResp.StatusCode != http.StatusOK || told.AltMountConnections != 8 {
+		t.Fatalf("PUT /v1/config = %d %+v, want 200 and 8 of the 20 connections", cfgResp.StatusCode, told)
 	}
 
 	if th.pool.configCalls != 1 || th.server.configCalls != 1 || th.gate.configCalls != 1 {
@@ -295,7 +298,7 @@ func TestConfigWholeOrNothingValidation(t *testing.T) {
 		{"missing host", `{"provider":{"host":"","port":563},"plan_connections":10}`},
 		{"port zero", `{"provider":{"host":"h","port":0},"plan_connections":10}`},
 		{"port too high", `{"provider":{"host":"h","port":70000},"plan_connections":10}`},
-		{"plan too small", `{"provider":{"host":"h","port":563},"plan_connections":1}`},
+		{"no plan", `{"provider":{"host":"h","port":563},"plan_connections":0}`},
 		{"plan wrong type", `{"provider":{"host":"h","port":563},"plan_connections":"ten"}`},
 		{"bad send_threshold", `{"provider":{"host":"h","port":563},"plan_connections":10,"settings":{"send_threshold":50}}`},
 		{"shares over 100", `{"provider":{"host":"h","port":563},"plan_connections":10,"settings":{"kaiju_share_pct":70,"altmount_share_pct":40}}`},
@@ -319,8 +322,8 @@ func TestConfigWholeOrNothingValidation(t *testing.T) {
 	// Apply a valid config (with omitted settings to verify defaults apply), then send an invalid update.
 	okResp := th.putConfig(t, `{"provider":{"host":"h","port":563},"plan_connections":12}`)
 	okResp.Body.Close()
-	if okResp.StatusCode != http.StatusNoContent {
-		t.Fatalf("valid config without settings status = %d, want 204", okResp.StatusCode)
+	if okResp.StatusCode != http.StatusOK {
+		t.Fatalf("valid config without settings status = %d, want 200", okResp.StatusCode)
 	}
 	if th.pool.lastSet != settings.Default() {
 		t.Fatalf("expected default settings, got %+v", th.pool.lastSet)
@@ -1042,5 +1045,175 @@ func TestMultipleBackends(t *testing.T) {
 	}
 	if health2.Copies != 1 || health2.Playing {
 		t.Fatalf("health after delete = %+v, want Copies=1 Playing=false", health2)
+	}
+}
+
+func TestAltMountIsToldItsShareOfThePlanTwoAtLeast(t *testing.T) {
+	th := newHarness(t)
+	for _, tc := range []struct {
+		plan, altmountPct, want int
+	}{{1, 40, 2}, {2, 40, 2}, {5, 40, 2}, {12, 40, 4}, {60, 40, 24}, {60, 20, 12}} {
+		resp := th.putConfig(t, fmt.Sprintf(
+			`{"provider":{"host":"h","port":563},"plan_connections":%d,"settings":{"altmount_share_pct":%d}}`, tc.plan, tc.altmountPct))
+		var got api.Configured
+		err := json.NewDecoder(resp.Body).Decode(&got)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode != http.StatusOK || got.AltMountConnections != tc.want {
+			t.Fatalf("plan %d: %d %+v %v, want %d", tc.plan, resp.StatusCode, got, err, tc.want)
+		}
+		if th.pool.lastPlan != tc.plan {
+			t.Fatalf("the pool got plan %d, want %d", th.pool.lastPlan, tc.plan)
+		}
+	}
+}
+
+// post sends a JSON body and reads the whole answer.
+func (th *testHarness) post(t *testing.T, path, body string) (int, string) {
+	t.Helper()
+	resp, err := th.ts.Client().Post(th.ts.URL+path, "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	answer, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, string(answer)
+}
+
+func TestARestoredCopyStandsAsItDidAndIsNotChecked(t *testing.T) {
+	th := newHarness(t)
+	th.gate.checkFn = func(context.Context, *copies.Registry, string, func(api.Event)) {
+		t.Error("a restored copy must not be checked")
+	}
+	ahead := make(chan string, 4)
+	th.gate.aheadFn = func(ctx context.Context, _ *copies.Registry, id string, _ func(api.Notice)) {
+		ahead <- id
+		<-ctx.Done()
+	}
+	const body = `{"id":%q,"backend":"altmount","pieces":["%s-1"],"extras":["%s-x"],"restore":{%s}}`
+	if code, _ := th.post(t, "/v1/copies", fmt.Sprintf(body, "a", "a", "a", "")); code != http.StatusConflict {
+		t.Fatalf("restore before a config = %d, want 409", code)
+	}
+	th.putConfig(t, validConfigJSON()).Body.Close()
+
+	for _, tc := range []struct {
+		id, standing string
+		want         copies.State
+	}{
+		{"plain", ``, copies.State{}},
+		{"verified", `"verified":true`, copies.State{Verified: true}},
+		{"refused", `"verified":true,"refused":true,"playing":true`, copies.State{Verified: true, Refused: true}},
+		{"playing", `"verified":true,"playing":true`, copies.State{Verified: true, Playing: true}},
+	} {
+		code, answer := th.post(t, "/v1/copies", fmt.Sprintf(body, tc.id, tc.id, tc.id, tc.standing))
+		if code != http.StatusNoContent || answer != "" {
+			t.Fatalf("restore %s = %d %q, want 204", tc.id, code, answer)
+		}
+		c, got, ok := th.regs["altmount"].Get(tc.id)
+		if !ok || got != tc.want || len(c.Pieces) != 1 || len(c.Extras) != 1 {
+			t.Fatalf("%s: %+v %+v, want %+v", tc.id, c, got, tc.want)
+		}
+	}
+	// Only the playing one is checked ahead; saying it plays again starts no second one.
+	if id := <-ahead; id != "playing" {
+		t.Fatalf("check ahead of %q", id)
+	}
+	if code, _ := th.post(t, "/v1/copies/playing/playing", `{"playing":true}`); code != http.StatusNoContent {
+		t.Fatalf("playing = %d", code)
+	}
+	_ = th.h.(io.Closer).Close()
+	if len(ahead) != 0 {
+		t.Fatalf("check ahead of %q as well", <-ahead)
+	}
+}
+
+func TestACopyRegisteredAnewEndsItsOldCheckFirst(t *testing.T) {
+	th := newHarness(t)
+	th.putConfig(t, validConfigJSON()).Body.Close()
+	reg := th.regs["altmount"]
+	started := make(chan struct{}, 8)
+	var under atomic.Int32
+	th.gate.checkFn = func(ctx context.Context, _ *copies.Registry, id string, emit func(api.Event)) {
+		if under.Add(1) != 1 {
+			t.Error("two checks of one copy at once")
+		}
+		defer under.Add(-1)
+		c, _, _ := reg.Get(id)
+		started <- struct{}{}
+		if c.Pieces[0] != "new" {
+			<-ctx.Done()
+			// Slow to end: the copy must still be the old one.
+			for range 1000 {
+				runtime.Gosched()
+			}
+			if c, _, _ := reg.Get(id); c.Pieces[0] != "old" {
+				t.Error("the new copy was registered under the old check")
+			}
+			emit(api.Event{Type: api.EventSend})
+			return
+		}
+		emit(api.Event{Type: api.EventGate})
+	}
+	old := make(chan string)
+	go func() {
+		_, answer := th.post(t, "/v1/copies", `{"id":"c","backend":"altmount","pieces":["old"]}`)
+		old <- answer
+	}()
+	<-started
+	var wg sync.WaitGroup
+	for range 4 { // and several at once still take turns
+		wg.Go(func() {
+			if _, answer := th.post(t, "/v1/copies", `{"id":"c","backend":"altmount","pieces":["new"]}`); answer != "" && !strings.Contains(answer, "gate") {
+				t.Errorf("the new check answered %q", answer)
+			}
+		})
+	}
+	wg.Wait()
+	if answer := <-old; answer != "" {
+		t.Fatalf("the old check still said %q", answer)
+	}
+
+	// A restored copy takes the place of one under check in the same way.
+	for len(started) > 0 {
+		<-started
+	}
+	go func() {
+		_, answer := th.post(t, "/v1/copies", `{"id":"c","backend":"altmount","pieces":["old"]}`)
+		old <- answer
+	}()
+	<-started
+	if code, _ := th.post(t, "/v1/copies", `{"id":"c","backend":"altmount","pieces":["new"],"restore":{"verified":true}}`); code != http.StatusNoContent {
+		t.Fatalf("restore = %d, want 204", code)
+	}
+	<-old
+}
+
+func TestRefuseAndDeleteEndACopysCheck(t *testing.T) {
+	for _, call := range []struct{ method, path string }{{http.MethodPost, "/v1/copies/c/refuse"}, {http.MethodDelete, "/v1/copies/c"}} {
+		th := newHarness(t)
+		th.putConfig(t, validConfigJSON()).Body.Close()
+		started := make(chan struct{})
+		th.gate.checkFn = func(ctx context.Context, _ *copies.Registry, _ string, emit func(api.Event)) {
+			close(started)
+			<-ctx.Done()
+			emit(api.Event{Type: api.EventGate})
+		}
+		answer := make(chan string)
+		go func() {
+			_, a := th.post(t, "/v1/copies", `{"id":"c","backend":"altmount","pieces":["p"]}`)
+			answer <- a
+		}()
+		<-started
+		req, _ := http.NewRequest(call.method, th.ts.URL+call.path, nil)
+		resp, err := th.ts.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if a := <-answer; a != "" {
+			t.Fatalf("%s: the check still said %q", call.path, a)
+		}
 	}
 }

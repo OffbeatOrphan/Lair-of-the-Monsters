@@ -36,6 +36,7 @@ type fakeUpstream struct {
 	liveByCopy map[string]int
 	peakByCopy map[string]int
 	ownerOf    func(msgid string) string
+	plan       int
 }
 
 func newFakeUpstream(handler func(ask *recordedAsk)) *fakeUpstream {
@@ -109,7 +110,7 @@ func (u *fakeUpstream) Submit(ctx context.Context, req nntp.Request) *nntp.Pendi
 	return p
 }
 
-func (u *fakeUpstream) Status() nntp.PoolStatus { return nntp.PoolStatus{} }
+func (u *fakeUpstream) Status() nntp.PoolStatus { return nntp.PoolStatus{Plan: u.plan} }
 
 func (u *fakeUpstream) snapshotAsks() []*recordedAsk {
 	u.mu.Lock()
@@ -1353,8 +1354,8 @@ func TestFairnessBetweenConcurrentCopies(t *testing.T) {
 		up.ownerOf = func(msgid string) string { return copyOf[msgid] }
 
 		set := settings.Default()
-		set.StatInflight = 5 // bounded window per copy = 4 * 5 = 20
-		set.SendThreshold = 300
+		set.StatInflight = 5    // 4 * 5 = 20 waiting in all, for all three together
+		set.SendThreshold = 150 // and the rest after "send", which must take turns as well
 		set.GateThreshold = 300
 		set.SlowCopy = 10
 		set.RetryLate = 10
@@ -1399,6 +1400,13 @@ func TestFairnessBetweenConcurrentCopies(t *testing.T) {
 			servedTotal++
 			synctest.Wait()
 
+			// A check that started alone gives the others their part as its answers come.
+			up.mu.Lock()
+			if servedTotal >= 60 && up.liveSTAT > 20 {
+				t.Errorf("%d asks wait after %d answers, want 20 at most for all three", up.liveSTAT, servedTotal)
+			}
+			up.mu.Unlock()
+
 			if servedTotal == 120 {
 				for _, cid := range copyIDs {
 					if servedByCopy[cid] < 20 {
@@ -1409,15 +1417,6 @@ func TestFairnessBetweenConcurrentCopies(t *testing.T) {
 		}
 
 		wg.Wait()
-
-		// Each copy must never have more than 4 * StatInflight (= 20) asks waiting at once.
-		up.mu.Lock()
-		for _, cid := range copyIDs {
-			if peak := up.peakByCopy[cid]; peak > 20 {
-				t.Errorf("copy %s peak waiting asks = %d, want <= 20", cid, peak)
-			}
-		}
-		up.mu.Unlock()
 
 		for _, cid := range copyIDs {
 			evs := results[cid]
@@ -1571,11 +1570,7 @@ func TestAheadSkipsCheckedFileOrderHolesBigHoleMarksMissingNeverRefuses(t *testi
 				t.Fatalf("gate checked %d pieces, want 10", len(checkedByGate))
 			}
 
-			// Find the unasked pieces in file order so we can craft exact runs:
-			// - Notice pieces checked by gate sit at indices like 0, 3, 6, 10, 13, 16, 19, 23, 26, 29.
-			// - Between index 0 and 3: indices 1, 2 (run of 2 -> hole only).
-			// - Across checked piece 3: indices 4, 5 (separate run of 2 -> hole only, NOT merged with 1,2!).
-			// - Index 7, 8, 9: wait — let's inspect which indices are unasked!
+			// The gate checked the pieces 0, 3, 6, 10, 13, 16, 19, 23, 26 and 29.
 			var unaskedIdx []int
 			for i, m := range pieces {
 				if !checkedByGate[m] {
@@ -1586,10 +1581,7 @@ func TestAheadSkipsCheckedFileOrderHolesBigHoleMarksMissingNeverRefuses(t *testi
 				t.Fatalf("unasked = %d, want 20", len(unaskedIdx))
 			}
 
-			// Make pieces 1,2 missing (run of 2 before checked piece 3) and 4,5 missing (run of 2 after checked piece 3).
-			// Also find a 3-piece contiguous unasked run (e.g. indices 7,8,9 -> BigHolePieces=3 -> hole + big_hole!).
-			// Let's construct missingSet cleanly from actual checkedByGate!
-			// Pick 2 consecutive unasked indices before a checked index and 2 after it to test run-breaking across checked.
+			// Two runs of 2 with the checked piece 3 between them, and one of 3 (BigHolePieces).
 			missingIdx := []int{1, 2, 4, 5, 7, 8, 9}
 			for _, idx := range missingIdx {
 				if checkedByGate[pieces[idx]] {
@@ -1600,7 +1592,7 @@ func TestAheadSkipsCheckedFileOrderHolesBigHoleMarksMissingNeverRefuses(t *testi
 			if !checkedByGate[pieces[3]] {
 				t.Fatalf("test assumption violated: index 3 was not checked by gate")
 			}
-			// Also inject a 502 on index 11 (unasked) surrounded by missing 12 to prove 502 is never missing.
+			// Piece 11 is answered 502, beside nothing missing: that is never missing.
 			err502Set[pieces[11]] = true
 
 			reg.Set("play", func(s *copies.State) { s.Playing = true })
@@ -1610,16 +1602,18 @@ func TestAheadSkipsCheckedFileOrderHolesBigHoleMarksMissingNeverRefuses(t *testi
 
 			var notices []api.Notice
 			done := make(chan struct{})
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
 			go func() {
 				defer close(done)
-				g.Ahead(context.Background(), reg, "play", func(n api.Notice) {
+				g.Ahead(ctx, reg, "play", func(n api.Notice) {
 					notices = append(notices, n)
 				})
 			}()
 
 			synctest.Wait()
 
-			// Resolve pending Ahead asks IN REVERSE ORDER within each batch to prove Ahead reorders results to file order!
+			// Each batch is answered in reverse order: the notices come in file order all the same.
 			for {
 				mu.Lock()
 				batch := aheadPending
@@ -1641,6 +1635,7 @@ func TestAheadSkipsCheckedFileOrderHolesBigHoleMarksMissingNeverRefuses(t *testi
 				}
 				synctest.Wait()
 			}
+			cancel() // piece 11 would be asked for ever
 			<-done
 
 			// Verify few asks waiting (<= 4).

@@ -1,5 +1,3 @@
-//go:build exam
-
 package exam
 
 import (
@@ -12,20 +10,45 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
-	"os/exec"
 	"time"
 
 	"kaiju/distributor/internal/api"
+	"kaiju/distributor/internal/nntp"
+	"kaiju/distributor/internal/settings"
 )
+
+const (
+	examPlan     = 12
+	providerUser = "exam-provider"
+	providerPass = "exam-provider-pass"
+	altmountUser = "exam-altmount"
+	altmountPass = "exam-altmount-pass"
+	kaijuUser    = "exam-kaiju"
+	kaijuPass    = "exam-kaiju-pass"
+)
+
+func makeConfig(provHost string, provPort int, set settings.Settings) api.Config {
+	return api.Config{
+		Provider: nntp.Provider{
+			Host:     provHost,
+			Port:     provPort,
+			Username: providerUser,
+			Password: providerPass,
+		},
+		Plan:     examPlan,
+		Settings: set,
+		Backends: map[string]api.Login{
+			"altmount": {Username: altmountUser, Password: altmountPass},
+			"kaiju":    {Username: kaijuUser, Password: kaijuPass},
+		},
+	}
+}
 
 // DistributorProc runs cmd/kaiju-distributor and talks to its control API over a Unix socket.
 type DistributorProc struct {
 	AltMountPort int
 
-	cmd    *exec.Cmd
-	output *lockedBuffer
-	done   chan error
+	*process
 	client *http.Client
 }
 
@@ -40,15 +63,8 @@ func StartDistributor(ctx context.Context, bin, socketPath, altmountHost string)
 		return nil, fmt.Errorf("pick kaiju door port: %w", err)
 	}
 
-	out := &lockedBuffer{}
-	cmd := exec.Command(bin,
-		"-socket", socketPath,
-		"-altmount", altAddr,
-		"-kaiju", kaijuAddr,
-	)
-	cmd.Stdout = out
-	cmd.Stderr = out
-	if err := cmd.Start(); err != nil {
+	proc, err := startProcess(bin, "-socket", socketPath, "-altmount", altAddr, "-kaiju", kaijuAddr)
+	if err != nil {
 		return nil, fmt.Errorf("start kaiju-distributor: %w", err)
 	}
 
@@ -61,12 +77,9 @@ func StartDistributor(ctx context.Context, bin, socketPath, altmountHost string)
 
 	d := &DistributorProc{
 		AltMountPort: altPort,
-		cmd:          cmd,
-		output:       out,
-		done:         make(chan error, 1),
+		process:      proc,
 		client:       &http.Client{Transport: transport},
 	}
-	go func() { d.done <- cmd.Wait() }()
 
 	readyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -88,8 +101,8 @@ func (d *DistributorProc) waitReady(ctx context.Context) error {
 			return nil
 		}
 		select {
-		case err := <-d.done:
-			return fmt.Errorf("exited early (%v): %s", err, d.output.String())
+		case <-d.done:
+			return d.exited()
 		case <-ctx.Done():
 			return fmt.Errorf("%w (last health: %v; output: %s)", ctx.Err(), err, d.output.String())
 		case <-tick.C:
@@ -97,29 +110,31 @@ func (d *DistributorProc) waitReady(ctx context.Context) error {
 	}
 }
 
-// Configure sends PUT /v1/config with the full provider, plan, settings, and backend logins.
-func (d *DistributorProc) Configure(ctx context.Context, cfg api.Config) error {
+// Configure sends PUT /v1/config with the full provider, plan, settings, and backend logins, and gives what AltMount is
+// to be told.
+func (d *DistributorProc) Configure(ctx context.Context, cfg api.Config) (api.Configured, error) {
+	var told api.Configured
 	reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	raw, err := json.Marshal(cfg)
 	if err != nil {
-		return err
+		return told, err
 	}
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPut, "http://distributor/v1/config", bytes.NewReader(raw))
 	if err != nil {
-		return err
+		return told, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := d.client.Do(req)
 	if err != nil {
-		return err
+		return told, err
 	}
 	body, _ := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("PUT /v1/config: status %d: %s", resp.StatusCode, string(body))
+	if resp.StatusCode != http.StatusOK {
+		return told, fmt.Errorf("PUT /v1/config: status %d: %s", resp.StatusCode, string(body))
 	}
-	return nil
+	return told, json.Unmarshal(body, &told)
 }
 
 // Health calls GET /v1/health.
@@ -254,18 +269,4 @@ func (d *DistributorProc) Forget(ctx context.Context, copyID string) error {
 // Output returns combined stdout/stderr from kaiju-distributor.
 func (d *DistributorProc) Output() string {
 	return d.output.String()
-}
-
-// Stop terminates the kaiju-distributor process.
-func (d *DistributorProc) Stop() {
-	if d.cmd == nil || d.cmd.Process == nil {
-		return
-	}
-	_ = d.cmd.Process.Signal(os.Interrupt)
-	select {
-	case <-d.done:
-	case <-time.After(2 * time.Second):
-		_ = d.cmd.Process.Kill()
-		<-d.done
-	}
 }

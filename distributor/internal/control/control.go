@@ -11,9 +11,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 
@@ -54,27 +55,15 @@ type copyKey struct {
 	id      string
 }
 
-type aheadRun struct {
+// checkRun is a check under way: done is closed once it ended.
+type checkRun struct {
 	cancel context.CancelFunc
+	done   chan struct{}
 }
 
 type handler struct {
-	pool interface {
-		nntp.Upstream
-		Configure(nntp.Provider, int, settings.Settings)
-		LoginTest(context.Context, nntp.Provider) (int, error)
-	}
-	server interface {
-		Configure(settings.Settings, map[string]api.Login)
-	}
-	gate interface {
-		Configure(settings.Settings)
-		Check(ctx context.Context, reg *copies.Registry, id string, emit func(api.Event))
-		Ahead(ctx context.Context, reg *copies.Registry, id string, notice func(api.Notice))
-	}
-	copies       map[string]*copies.Registry
+	Deps
 	backendNames []string
-	log          *slog.Logger
 	mux          *http.ServeMux
 	hub          *noticeHub
 
@@ -88,42 +77,26 @@ type handler struct {
 	configured  bool
 	curSettings settings.Settings
 	tracked     map[copyKey]struct{}
-	ahead       map[copyKey]*aheadRun
+	checks      map[copyKey]*checkRun
+	ahead       map[copyKey]context.CancelFunc
 	wg          sync.WaitGroup
 }
 
-// New returns the HTTP handler for the Distributor's control socket.
+// New returns the HTTP handler for the Distributor's control socket. It is an io.Closer as well: Close ends the checks
+// ahead and every open answer, and waits for the checks ahead.
 func New(d Deps) http.Handler {
-	log := d.Log
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
-	regs := make(map[string]*copies.Registry, len(d.Copies))
-	names := make([]string, 0, len(d.Copies))
-	for name, reg := range d.Copies {
-		if reg == nil {
-			continue
-		}
-		regs[name] = reg
-		names = append(names, name)
-	}
-	sort.Strings(names)
-
 	baseCtx, baseCancel := context.WithCancel(context.Background())
 	h := &handler{
-		pool:         d.Pool,
-		server:       d.Server,
-		gate:         d.Gate,
-		copies:       regs,
-		backendNames: names,
-		log:          log,
+		Deps:         d,
+		backendNames: slices.Sorted(maps.Keys(d.Copies)),
 		mux:          http.NewServeMux(),
 		hub:          newNoticeHub(),
 		baseCtx:      baseCtx,
 		baseCancel:   baseCancel,
 		curSettings:  settings.Default(),
 		tracked:      make(map[copyKey]struct{}),
-		ahead:        make(map[copyKey]*aheadRun),
+		checks:       make(map[copyKey]*checkRun),
+		ahead:        make(map[copyKey]context.CancelFunc),
 	}
 
 	h.mux.HandleFunc("PUT /v1/config", h.handleConfig)
@@ -138,22 +111,13 @@ func New(d Deps) http.Handler {
 	return h
 }
 
-// Close cancels active check-ahead runs, notice streams, and checks, then waits for check-ahead goroutines to exit.
-func (h *handler) Close() {
+func (h *handler) Close() error {
 	h.stateMu.Lock()
-	if h.closed {
-		h.stateMu.Unlock()
-		return
-	}
-	h.closed = true
-	for k, run := range h.ahead {
-		run.cancel()
-		delete(h.ahead, k)
-	}
+	h.closed = true // no check ahead starts from here on
 	h.stateMu.Unlock()
-
 	h.baseCancel()
 	h.wg.Wait()
+	return nil
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -195,25 +159,21 @@ func (h *handler) handleConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	logins := make(map[string]api.Login, len(cfg.Backends))
-	for k, v := range cfg.Backends {
-		logins[k] = v
-	}
-
 	h.cfgMu.Lock()
 	defer h.cfgMu.Unlock()
 
-	h.pool.Configure(cfg.Provider, cfg.Plan, cfg.Settings)
-	h.server.Configure(cfg.Settings, logins)
-	h.gate.Configure(cfg.Settings)
+	h.Pool.Configure(cfg.Provider, cfg.Plan, cfg.Settings)
+	h.Server.Configure(cfg.Settings, cfg.Backends)
+	h.Gate.Configure(cfg.Settings)
 
 	h.stateMu.Lock()
 	h.configured = true
 	h.curSettings = cfg.Settings
 	h.stateMu.Unlock()
 
-	h.log.Info("config applied", "plan", cfg.Plan, "backends", len(logins))
-	w.WriteHeader(http.StatusNoContent)
+	h.Log.Info("config applied", "plan", cfg.Plan, "backends", len(cfg.Backends))
+	_, altmount := cfg.Settings.Split(cfg.Plan)
+	writeJSON(w, http.StatusOK, api.Configured{AltMountConnections: max(2, altmount)})
 }
 
 func (h *handler) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -221,7 +181,7 @@ func (h *handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 	configured := h.configured
 	copyCount := 0
 	for k := range h.tracked {
-		if reg := h.copies[k.backend]; reg != nil {
+		if reg := h.Copies[k.backend]; reg != nil {
 			if _, _, ok := reg.Get(k.id); ok {
 				copyCount++
 			}
@@ -231,7 +191,7 @@ func (h *handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 	playing := false
 	for _, name := range h.backendNames {
-		if h.copies[name].Playing() {
+		if h.Copies[name].Playing() {
 			playing = true
 			break
 		}
@@ -239,7 +199,7 @@ func (h *handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, api.Health{
 		Configured: configured,
-		Pool:       h.pool.Status(),
+		Pool:       h.Pool.Status(),
 		Playing:    playing,
 		Copies:     copyCount,
 	})
@@ -256,7 +216,7 @@ func (h *handler) handleLoginTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	code, err := h.pool.LoginTest(r.Context(), pr)
+	code, err := h.Pool.LoginTest(r.Context(), pr)
 	if err != nil {
 		writeJSON(w, http.StatusOK, api.LoginTest{
 			OK:      false,
@@ -296,8 +256,15 @@ func (h *handler) handleCopies(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Re-registering an existing ID stops any prior check-ahead for it.
-	h.stopAhead(copyKey{backend: req.Backend, id: req.ID})
+	checkCtx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	stopBase := context.AfterFunc(h.baseCtx, cancel)
+	defer stopBase()
+
+	// What still runs for an older copy of this ID ends first: its check would mark the new one verified.
+	key := copyKey{backend: req.Backend, id: req.ID}
+	defer h.takeCheck(key, cancel)()
+	h.stopAhead(key)
 	reg.Register(copies.Copy{
 		ID:          req.ID,
 		Pieces:      req.Pieces,
@@ -306,8 +273,20 @@ func (h *handler) handleCopies(w http.ResponseWriter, r *http.Request) {
 		Episodes:    episodes,
 	})
 	h.stateMu.Lock()
-	h.tracked[copyKey{backend: req.Backend, id: req.ID}] = struct{}{}
+	h.tracked[key] = struct{}{}
 	h.stateMu.Unlock()
+
+	if was := req.Restore; was != nil {
+		playing := was.Playing && !was.Refused
+		reg.Set(req.ID, func(s *copies.State) {
+			*s = copies.State{Verified: was.Verified, Refused: was.Refused, Playing: playing}
+		})
+		if playing {
+			h.startAheadOnce(key, reg)
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -315,33 +294,57 @@ func (h *handler) handleCopies(w http.ResponseWriter, r *http.Request) {
 	rc := http.NewResponseController(w)
 	_ = rc.Flush()
 
-	checkCtx, cancel := context.WithCancel(r.Context())
-	defer cancel()
-	stopBase := context.AfterFunc(h.baseCtx, cancel)
-	defer stopBase()
+	h.Gate.Check(checkCtx, reg, req.ID, func(ev api.Event) {
+		if checkCtx.Err() == nil && writeLine(w, rc, ev) != nil {
+			cancel()
+		}
+	})
+}
 
-	var writeMu sync.Mutex
-	emit := func(ev api.Event) {
-		line, err := json.Marshal(ev)
-		if err != nil {
-			return
+// takeCheck makes the caller's check the one for this copy, once the one under way has ended; what it gives says that
+// the caller's has ended.
+func (h *handler) takeCheck(key copyKey, cancel context.CancelFunc) (ended func()) {
+	run := &checkRun{cancel: cancel, done: make(chan struct{})}
+	for {
+		h.stateMu.Lock()
+		old := h.checks[key]
+		if old == nil {
+			h.checks[key] = run
 		}
-		line = append(line, '\n')
-		writeMu.Lock()
-		defer writeMu.Unlock()
-		if checkCtx.Err() != nil {
-			return
+		h.stateMu.Unlock()
+		if old == nil {
+			break
 		}
-		if _, err := w.Write(line); err != nil {
-			cancel()
-			return
-		}
-		if err := rc.Flush(); err != nil {
-			cancel()
-		}
+		old.cancel()
+		<-old.done
 	}
+	return func() {
+		h.stateMu.Lock()
+		delete(h.checks, key)
+		h.stateMu.Unlock()
+		close(run.done)
+	}
+}
 
-	h.gate.Check(checkCtx, reg, req.ID, emit)
+func (h *handler) stopCheck(key copyKey) {
+	h.stateMu.Lock()
+	run := h.checks[key]
+	h.stateMu.Unlock()
+	if run != nil {
+		run.cancel()
+	}
+}
+
+// writeLine sends one JSON value on a line of its own, at once.
+func writeLine(w http.ResponseWriter, rc *http.ResponseController, v any) error {
+	line, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	if _, err := w.Write(append(line, '\n')); err != nil {
+		return err
+	}
+	return rc.Flush()
 }
 
 func (h *handler) handleRefuse(w http.ResponseWriter, r *http.Request) {
@@ -360,13 +363,15 @@ func (h *handler) handleRefuse(w http.ResponseWriter, r *http.Request) {
 			s.Refused = true
 			s.Playing = false
 		})
-		h.stopAhead(copyKey{backend: m.backend, id: id})
+		key := copyKey{backend: m.backend, id: id}
+		h.stopCheck(key)
+		h.stopAhead(key)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *handler) handlePlaying(w http.ResponseWriter, r *http.Request) {
-	var body struct {
+	var body struct { // api.Playing, but a field left out is told apart from false
 		Playing *bool `json:"playing"`
 	}
 	if status, msg := decodeJSON(w, r, &body); status != 0 {
@@ -423,6 +428,7 @@ func (h *handler) handleDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, m := range matches {
 		key := copyKey{backend: m.backend, id: id}
+		h.stopCheck(key)
 		h.stopAhead(key)
 		m.reg.Forget(id)
 		h.stateMu.Lock()
@@ -453,15 +459,7 @@ func (h *handler) handleNotices(w http.ResponseWriter, r *http.Request) {
 			if h.baseCtx.Err() != nil {
 				return
 			}
-			line, err := json.Marshal(n)
-			if err != nil {
-				continue
-			}
-			line = append(line, '\n')
-			if _, err := w.Write(line); err != nil {
-				return
-			}
-			if err := rc.Flush(); err != nil {
+			if writeLine(w, rc, n) != nil {
 				return
 			}
 		}
@@ -479,7 +477,7 @@ func (h *handler) findCopy(id string) []copyMatch {
 	}
 	var out []copyMatch
 	for _, name := range h.backendNames {
-		reg := h.copies[name]
+		reg := h.Copies[name]
 		if _, _, ok := reg.Get(id); ok {
 			out = append(out, copyMatch{backend: name, reg: reg})
 		}
@@ -499,24 +497,24 @@ func (h *handler) startAheadOnce(key copyKey, reg *copies.Registry) {
 	}
 	ctx, cancel := context.WithCancel(h.baseCtx)
 	// Keep the entry until playing=false, refuse, or DELETE so repeated playing=true calls start Ahead only once.
-	h.ahead[key] = &aheadRun{cancel: cancel}
+	h.ahead[key] = cancel
 	h.wg.Add(1)
 	h.stateMu.Unlock()
 
 	go func() {
 		defer h.wg.Done()
 		defer cancel()
-		h.gate.Ahead(ctx, reg, key.id, h.hub.broadcast)
+		h.Gate.Ahead(ctx, reg, key.id, h.hub.broadcast)
 	}()
 }
 
 func (h *handler) stopAhead(key copyKey) {
 	h.stateMu.Lock()
-	run := h.ahead[key]
+	cancel := h.ahead[key]
 	delete(h.ahead, key)
 	h.stateMu.Unlock()
-	if run != nil {
-		run.cancel()
+	if cancel != nil {
+		cancel()
 	}
 }
 
@@ -524,8 +522,8 @@ func validateConfig(cfg api.Config) error {
 	if err := validateProvider(cfg.Provider); err != nil {
 		return err
 	}
-	if cfg.Plan < 2 {
-		return fmt.Errorf("plan_connections must be at least 2, got %d", cfg.Plan)
+	if cfg.Plan < 1 {
+		return fmt.Errorf("plan_connections must be at least 1, got %d", cfg.Plan)
 	}
 	if err := cfg.Settings.Validate(); err != nil {
 		return err
@@ -555,7 +553,7 @@ func (h *handler) validateCopyCheck(req api.CopyCheck) (*copies.Registry, int, e
 	if strings.TrimSpace(req.Backend) == "" {
 		return nil, 0, errors.New("backend is required")
 	}
-	reg := h.copies[req.Backend]
+	reg := h.Copies[req.Backend]
 	if reg == nil {
 		return nil, 0, errors.New("unknown backend")
 	}

@@ -1,5 +1,3 @@
-//go:build exam
-
 package exam
 
 import (

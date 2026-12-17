@@ -15,18 +15,7 @@ import (
 
 	"kaiju/distributor/exam/films"
 	"kaiju/distributor/internal/api"
-	"kaiju/distributor/internal/nntp"
 	"kaiju/distributor/internal/settings"
-)
-
-const (
-	examPlan     = 12
-	providerUser = "exam-provider"
-	providerPass = "exam-provider-pass"
-	altmountUser = "exam-altmount"
-	altmountPass = "exam-altmount-pass"
-	kaijuUser    = "exam-kaiju"
-	kaijuPass    = "exam-kaiju-pass"
 )
 
 func buildBinaries(t *testing.T) (distBin, provBin string) {
@@ -53,23 +42,6 @@ func buildBinaries(t *testing.T) (distBin, provBin string) {
 		}
 	}
 	return distBin, provBin
-}
-
-func makeConfig(provHost string, provPort int, set settings.Settings) api.Config {
-	return api.Config{
-		Provider: nntp.Provider{
-			Host:     provHost,
-			Port:     provPort,
-			Username: providerUser,
-			Password: providerPass,
-		},
-		Plan:     examPlan,
-		Settings: set,
-		Backends: map[string]api.Login{
-			"altmount": {Username: altmountUser, Password: altmountPass},
-			"kaiju":    {Username: kaijuUser, Password: kaijuPass},
-		},
-	}
 }
 
 func mustBuildRelease(t *testing.T, spec films.Spec) *films.Release {
@@ -230,11 +202,11 @@ func TestExam(t *testing.T) {
 	defer dist.Stop()
 
 	defaultSet := settings.Default()
-	if err := dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet)); err != nil {
+	told, err := dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet))
+	if err != nil {
 		t.Fatalf("configure distributor: %v", err)
 	}
-	_, altShare := defaultSet.Split(examPlan)
-	if err := am.Configure(ctx, am.HostGateway, dist.AltMountPort, altmountUser, altmountPass, max(4, altShare)); err != nil {
+	if err := am.Configure(ctx, am.HostGateway, dist.AltMountPort, altmountUser, altmountPass, told.AltMountConnections); err != nil {
 		t.Fatalf("configure AltMount: %v", err)
 	}
 
@@ -336,10 +308,10 @@ func TestExam(t *testing.T) {
 		defer func() {
 			checkProviderPlan(t, ctx, "missing_piece", missingProv)
 			missingProv.Stop()
-			_ = dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet))
+			_, _ = dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet))
 		}()
 
-		if err := dist.Configure(ctx, makeConfig(missingProv.Host, missingProv.Port, defaultSet)); err != nil {
+		if _, err := dist.Configure(ctx, makeConfig(missingProv.Host, missingProv.Port, defaultSet)); err != nil {
 			t.Fatalf("reconfigure distributor for missing piece: %v", err)
 		}
 
@@ -415,10 +387,10 @@ func TestExam(t *testing.T) {
 		defer func() {
 			checkProviderPlan(t, ctx, "late_pieces", lateProv)
 			lateProv.Stop()
-			_ = dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet))
+			_, _ = dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet))
 		}()
 
-		if err := dist.Configure(ctx, makeConfig(lateProv.Host, lateProv.Port, defaultSet)); err != nil {
+		if _, err := dist.Configure(ctx, makeConfig(lateProv.Host, lateProv.Port, defaultSet)); err != nil {
 			t.Fatalf("reconfigure distributor for late pieces: %v", err)
 		}
 
@@ -470,10 +442,10 @@ func TestExam(t *testing.T) {
 		defer func() {
 			checkProviderPlan(t, ctx, "dropped_mid_film", dropProv)
 			dropProv.Stop()
-			_ = dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet))
+			_, _ = dist.Configure(ctx, makeConfig(mainProv.Host, mainProv.Port, defaultSet))
 		}()
 
-		if err := dist.Configure(ctx, makeConfig(dropProv.Host, dropProv.Port, defaultSet)); err != nil {
+		if _, err := dist.Configure(ctx, makeConfig(dropProv.Host, dropProv.Port, defaultSet)); err != nil {
 			t.Fatalf("reconfigure distributor for mid-film drop: %v", err)
 		}
 

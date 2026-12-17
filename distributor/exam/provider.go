@@ -1,18 +1,12 @@
-//go:build exam
-
 package exam
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"os"
-	"os/exec"
-	"sync"
 	"time"
 )
 
@@ -36,37 +30,8 @@ type FakeProvider struct {
 	Port      int
 	StatsAddr string
 
-	cmd    *exec.Cmd
-	output *lockedBuffer
-	done   chan error
-	http   *http.Client
-}
-
-type lockedBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *lockedBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *lockedBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
-
-func freeTCPAddr(host string) (string, int, error) {
-	ln, err := net.Listen("tcp", net.JoinHostPort(host, "0"))
-	if err != nil {
-		return "", 0, err
-	}
-	defer ln.Close()
-	addr := ln.Addr().(*net.TCPAddr)
-	return net.JoinHostPort(host, fmt.Sprintf("%d", addr.Port)), addr.Port, nil
+	*process
+	http *http.Client
 }
 
 // StartFakeProvider launches the fakeprovider binary bound to 127.0.0.1 so AltMount cannot reach it directly.
@@ -95,11 +60,8 @@ func StartFakeProvider(ctx context.Context, bin, filmsDir, user, pass string, fa
 		args = append(args, "-faults", string(raw))
 	}
 
-	out := &lockedBuffer{}
-	cmd := exec.Command(bin, args...)
-	cmd.Stdout = out
-	cmd.Stderr = out
-	if err := cmd.Start(); err != nil {
+	proc, err := startProcess(bin, args...)
+	if err != nil {
 		return nil, fmt.Errorf("start fakeprovider: %w", err)
 	}
 
@@ -107,27 +69,24 @@ func StartFakeProvider(ctx context.Context, bin, filmsDir, user, pass string, fa
 		Host:      "127.0.0.1",
 		Port:      port,
 		StatsAddr: statsAddr,
-		cmd:       cmd,
-		output:    out,
-		done:      make(chan error, 1),
+		process:   proc,
 		http:      &http.Client{Timeout: 5 * time.Second},
 	}
-	go func() { fp.done <- cmd.Wait() }()
 
 	readyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	if err := waitTCPReady(readyCtx, listenAddr, fp.done, fp.output); err != nil {
+	if err := waitTCPReady(readyCtx, listenAddr, proc); err != nil {
 		fp.Stop()
 		return nil, fmt.Errorf("fakeprovider NNTP not ready: %w", err)
 	}
-	if err := waitTCPReady(readyCtx, statsAddr, fp.done, fp.output); err != nil {
+	if err := waitTCPReady(readyCtx, statsAddr, proc); err != nil {
 		fp.Stop()
 		return nil, fmt.Errorf("fakeprovider stats not ready: %w", err)
 	}
 	return fp, nil
 }
 
-func waitTCPReady(ctx context.Context, addr string, procDone <-chan error, out *lockedBuffer) error {
+func waitTCPReady(ctx context.Context, addr string, p *process) error {
 	tick := time.NewTicker(25 * time.Millisecond)
 	defer tick.Stop()
 	dialer := net.Dialer{Timeout: 200 * time.Millisecond}
@@ -138,10 +97,10 @@ func waitTCPReady(ctx context.Context, addr string, procDone <-chan error, out *
 			return nil
 		}
 		select {
-		case err := <-procDone:
-			return fmt.Errorf("process exited early (%v): %s", err, out.String())
+		case <-p.done:
+			return p.exited()
 		case <-ctx.Done():
-			return fmt.Errorf("%w (last dial: %v; output: %s)", ctx.Err(), err, out.String())
+			return fmt.Errorf("%w (last dial: %v; output: %s)", ctx.Err(), err, p.output.String())
 		case <-tick.C:
 		}
 	}
@@ -181,18 +140,4 @@ func (fp *FakeProvider) Stats(ctx context.Context) (ProviderStats, error) {
 		return st, nil
 	}
 	return ProviderStats{}, lastErr
-}
-
-// Stop terminates the fakeprovider process.
-func (fp *FakeProvider) Stop() {
-	if fp.cmd == nil || fp.cmd.Process == nil {
-		return
-	}
-	_ = fp.cmd.Process.Signal(os.Interrupt)
-	select {
-	case <-fp.done:
-	case <-time.After(2 * time.Second):
-		_ = fp.cmd.Process.Kill()
-		<-fp.done
-	}
 }
