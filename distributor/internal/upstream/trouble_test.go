@@ -303,3 +303,22 @@ func TestAConnectionThatServesNothingMoreIsReplaced(t *testing.T) {
 		})
 	}
 }
+
+func TestAnAnswerToAnotherPieceIsNotTaken(t *testing.T) {
+	for _, verb := range []nntp.Verb{nntp.STAT, nntp.BODY} {
+		synctest.Test(t, func(t *testing.T) {
+			prov := &provider{t: t, reply: func(s *session, a ask) string {
+				if s.conn == 1 && a.id == "p-1" {
+					a.id = "p-0" // out of step from here on
+				}
+				return stock(a)
+			}}
+			pool := prov.start(t, 1, settings.Default())
+			asked := askAll(pool, 4, "p", verb, nntp.Prepare, alt)
+			wantGood(t, asked...)
+			if _, _, opened := prov.counts(); opened != 2 || asked[1].Conn() == 1 {
+				t.Errorf("%s: %d connections opened, p-1 answered on %d", verb, opened, asked[1].Conn())
+			}
+		})
+	}
+}

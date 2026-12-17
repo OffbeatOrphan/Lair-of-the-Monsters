@@ -75,7 +75,7 @@ More than one backend must stay possible: nothing assumes there is only one.
    connection at once; a check-ahead request never shares a pipeline with another kind.
    A new connection is opened before a busy one's pipeline is filled, while the plan allows.
 5. A dropped connection is not the piece's fault: what waited on it goes out again on another, 3 tries in all, then
-   Reason "disconnect".
+   Reason "disconnect". An answer that names another piece means the connection is out of step: it is dropped too.
 6. Only a 430 answer means missing. 400, 480, 481, 482, 502 and the like never do. After one of those five the connection
    is replaced, and the piece is asked again on another, 3 tries in all; then the asker gets that code.
 7. A login is tried alone until one has worked: after a start, a new provider or login, and a failed login. It has worked

@@ -2,6 +2,7 @@ package upstream
 
 import (
 	"bufio"
+	"bytes"
 	"net"
 	"slices"
 	"sync"
@@ -224,6 +225,9 @@ func (c *conn) readAnswers() {
 		if !ok {
 			return // out of step: no answer that follows can be trusted
 		}
+		if !belongs(line, r.MsgID) {
+			return
+		}
 		c.unread.Add(-1)
 		r.pending.Progress()
 		answer := nntp.Answer{Code: code, Conn: c.id}
@@ -250,6 +254,20 @@ func (c *conn) readAnswers() {
 			r.resolve(answer)
 		}
 	}
+}
+
+// belongs: the line names this piece, or none. An answer to another piece would go to the wrong asker, and so would
+// every later one on the connection.
+func belongs(line []byte, msgid string) bool {
+	if line[0] != '2' {
+		return true
+	}
+	words := bytes.Fields(line)
+	if len(words) < 3 {
+		return true
+	}
+	id, named := bytes.CutPrefix(words[2], []byte("<"))
+	return !named || string(bytes.TrimSuffix(id, []byte(">"))) == msgid
 }
 
 // head is the request the next answer belongs to, and whether anybody still wants it. Without one (or before the first
