@@ -303,6 +303,8 @@ RECIPE_CAPTURES = [
     ('provider-slow-fast-fail-stats', IMPORT_STALL, CLOSER_NTB, READ_ERROR, HHWEB),  # HHWEB's import was refused, not slow
     ('misnamed-rar-parts-name-order', IRON_GIANT, POF, READ_ERROR, HHWEB),
     ('check-passed-pack-lacking-episode', STAR_WARS_ONE_FILE, IVY, WIRE_S0407, CTRLHD),  # The Wire's is the SSEE cause
+    ('check-passed-numbered-pack', INUYASHA, ERAI, SLAM_DUNK, SLAM_IVY),
+    ('check-passed-archive-pack-read-in-part', SLAM_DUNK, SLAM_IVY, INUYASHA, ERAI),
     ('damaged-rar-post-set-excluded', LION_KING, LION_4K4U, IRON_GIANT, POF),  # PoF's articles are all there
     ('damaged-7z-post-part-dropped', MONTY, MONTY_7Z, IRON_GIANT, POF),
     ('yearless-maybe-film-judged-strictly', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure

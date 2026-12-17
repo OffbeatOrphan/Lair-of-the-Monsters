@@ -717,10 +717,11 @@ class TwoCausesTest(TwoCauses):
 
 class LeadsRuledOutTest(TwoCauses):
     """The checks diagnose with the Casebook but the two causes' own entries (each would find its occurrences, which then
-    join no Case log): yearless-pack-of-another-show, whose sign fits, is tried on each occurrence and ruled out."""
+    join no Case log) and the two later causes of the same sign: yearless-pack-of-another-show, whose sign fits, is tried on each occurrence and ruled out."""
     def setUp(self):
         self.entries = [e for e in diagnosis.load_index(casebook_copy(self))
-                        if e['id'] not in ('altmount-ssee-episode-names', 'check-passed-pack-lacking-episode')]
+                        if e['id'] not in ('altmount-ssee-episode-names', 'check-passed-pack-lacking-episode',
+                                           'check-passed-numbered-pack', 'check-passed-archive-pack-read-in-part')]
         super().setUp()
 
     def test_each_causes_entry_rules_out_the_lead_as_tried_on_its_own_occurrences(self):
