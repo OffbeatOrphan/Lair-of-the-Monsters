@@ -159,7 +159,8 @@ app.use('/api/distributor-settings', createDistributorSettingsRoutes({
     configData.distributor = { ...configData.distributor, settings };
     saveConfigFile(configData);
   }),
-  configure: () => distributor.configure(),
+  // AltMount is told its share of the connections too.
+  configure: async () => (distributor.inUse() ? syncProvider() : ''),
   inUse: () => distributor.inUse(),
 }));
 
