@@ -1,6 +1,7 @@
-"""The guard's part that keeps every way but kf-merge off main once the repo is private (#756): GitHub's free lock on main
-is only there while a repo is public. appguard.py gives it each `git` and `gh` call as it reads them: the line's variables in
-(`b=main; ... HEAD:$b`), and the wrapper (`sudo`, `bash -c`) and git alias (`-c alias.p=push`, a saved one) around them gone.
+"""The guard's part that keeps every way but kf-merge off main once the repo is private (#756), where GitHub runs no tests by
+itself. While it is public main has no lock on GitHub either: the gate is prwatch.py's GREEN on the list of required checks
+(docs/agents/testing.md, "The required checks"). appguard.py gives it each `git` and `gh` call as it reads them: the line's
+variables in (`b=main; ... HEAD:$b`), and the wrapper (`sudo`, `bash -c`) and git alias (`-c alias.p=push`, a saved one) around them gone.
 When appguard.py fails on a call, it gives the words as written.
 
 Refused, when GitHub says the repo is private: a `git push` that reaches main (by name, `HEAD:main`, deleting it, `--all`, `:`,
@@ -29,7 +30,7 @@ import common
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SECONDS = 5  # for one answer of git or gh; the guard has 20 in all
-REFUSE = ('The repo is private, so GitHub has no lock on main: the only way onto it is `tools/brain/kf-merge <pr number>` (in the background), '
+REFUSE = ('The repo is private, so GitHub runs no tests on its pull requests: the only way onto main is `tools/brain/kf-merge <pr number>` (in the background), '
           'which runs every test on the exact commit first.')
 NOT_STRAIGHT = ('Power Test: nothing goes straight into main, whatever it holds. Push your own branch, open a pull request, and merge that '
                 'when `prwatch.py <n>` says it is ready.')

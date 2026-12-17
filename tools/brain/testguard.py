@@ -1,7 +1,7 @@
 """The guard's part that keeps full test runs off the laptops while GitHub does them (#878): decided by the owner on 2026-12-11,
-since GitHub runs the same tests for every pull request and main's lock lets nothing merge before they pass. stopguard.py
-gives it each command as it reads it: wrappers (`kf-suite-lock "..."`, `timeout`), shells, `npx`, `ssh` and `kf-remote-test`
-around it gone, the line's variables in.
+since GitHub runs the same tests for every pull request and nothing merges before they pass (prwatch.py's GREEN on the list
+of required checks; main has no lock on GitHub). stopguard.py gives it each command as it reads it: wrappers
+(`kf-suite-lock "..."`, `timeout`), shells, `npx`, `ssh` and `kf-remote-test` around it gone, the line's variables in.
 
 Refused while the repo is public, on this computer and the test machine:
 - `npm run check`, `npm run check:brain` and `npm run test:integration` with no suite named, however npm is told (`-s`, `--prefix`,

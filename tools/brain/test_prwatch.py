@@ -107,7 +107,7 @@ class PrWatchTest(unittest.TestCase):
         code, lines = run(['230'], FakeGh(GREEN))
         self.assertEqual((code, lines), (0, ['PR #230 GREEN at b025f27']))
 
-    # #757: in a private repo the workflows start by hand only, and GitHub keeps its free lock for public ones.
+    # #757: in a private repo the workflows start by hand only.
     def test_a_private_repos_pr_waits_for_no_tests_and_is_ready_for_kf_merge(self):
         none = dict(GREEN, statusCheckRollup=[])
         no_lock = prwatch.GhError('Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)')
