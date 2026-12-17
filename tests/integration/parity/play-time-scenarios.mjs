@@ -475,6 +475,26 @@ const offered = async (w, id, release) => (await w.list('movie', id)).some(s => 
 
 export const playTimeScenarios = [
   {
+    // A player keeps a list for hours, and its Regeneration group lives as long as the search cache (2.5 h). A press
+    // of the Play entry after both expired searches the title again and plays, not the failure video (every press
+    // of a list kept 2.5 h played the failure video).
+    id: 'a-play-entry-pressed-after-its-list-expired-searches-again-and-plays',
+    async run(w) {
+      const { id, releases: [rel] } = offerReleases(w, [{ tag: 'expired-rel', on: 'one' }]);
+      const streams = await w.list('movie', id);
+      assert.ok(isPlayEntry(streams[0]), 'the list starts with the Play entry');
+      const first = await play(streams[0].url); // watched once: the title's Walk has ended
+      assert.equal(first.status, 200, 'The Play entry plays the first time');
+      const { clearSearchCache } = await w.load('addon/index');
+      clearSearchCache(); // hours later: the list's search, its Regeneration group and its session expired
+      const { result: r, lines } = await withLogs(() => play(streams[0].url));
+      assert.equal(r.status, 200, 'The Play entry plays');
+      assertBytes(r.body, rel.media, 'The Play entry plays the Release\'s video');
+      assert.ok(lines.some(l => l.includes('Play entry pressed after its list expired')), 'it searched the title again');
+      assert.ok(!lines.some(l => l.includes('serving failure video')), 'no failure video');
+    },
+  },
+  {
     // A Release on two indexers is one entry of the Walk: The Play entry grabs its NZB from one
     // indexer, checks it once and hands it to AltMount once; its other Source is never fetched.
     id: 'a-release-on-two-indexers-is-grabbed-and-checked-once',
