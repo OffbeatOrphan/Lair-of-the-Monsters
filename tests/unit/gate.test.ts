@@ -390,6 +390,36 @@ test('a gate opening on the same turn as the timeout throws timeout immediately 
   assert.deepEqual(callsFor(idOf(source.tag)), ['check', 'refuse', 'cancel 7', 'forget']);
 });
 
+test('AltMount fails a copy whose gate is not open yet: the gate says whether it was the copy, within its 2 s', async t => {
+  const failed = () => sourceFailure('AltMount could not prepare the Source (500): NZB file contains no valid files');
+  const cases: [string, (c: Check) => void, { dead: boolean; says: RegExp }][] = [
+    ['opens', c => c.open(), { dead: true, says: /no valid files/ }],
+    ['finds a piece missing', c => c.bad(), { dead: true, says: /Gate: missing_430/ }],
+    ['ends incomplete', c => c.incomplete(), { dead: false, says: /before its pieces were proved there/ }],
+    ['says nothing', () => t.mock.timers.tick(GATE_WAIT_MS), { dead: false, says: /before its pieces were proved there/ }],
+  ];
+  for (const [name, then, { dead, says }] of cases) {
+    useDistributor();
+    fake.plan(run, (c: Check) => c.send());
+    const { source, prepare } = await healthyCopy('failed');
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let error: unknown;
+    await captureLogs(async () => {
+      const done = prepare(Promise.reject(failed())).catch(err => { error = err; });
+      await turns();
+      assert.equal(error, undefined, `${name}: the gate is asked first`);
+      then(fake.checksOf(source.tag)[0]);
+      await done;
+      await turns();
+    });
+    t.mock.timers.reset();
+    assert.equal(isSourceFailure(error), dead, name);
+    assert.match((error as Error).message, says);
+    assert.deepEqual(callsFor(idOf(source.tag)), ['check', 'refuse', 'cancel 7', 'forget'], name);
+    fake.remove();
+  }
+});
+
 test('gate_wait_sec setting changes the gate wait duration and timeout message', async t => {
   useDistributor();
   fake.plan(run, (c: Check) => c.send());
