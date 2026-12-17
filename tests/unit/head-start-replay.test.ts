@@ -16,7 +16,7 @@ import type { RegenerationCandidate } from '../../src/play/types.ts';
 import { createFakeAltmount, LOGIN } from '../integration/parity/fake-altmount.mjs';
 import { useFakeNews } from '../integration/parity/fake-nntp.mjs';
 import { captureLogs } from './capture-logs.ts';
-import { replayTitle, type RecordedCopy, type TitleLine } from '../../tools/brain/headstart/replay.ts';
+import { learn, replayAll, replayTitle, RULES, type Learned, type RecordedCopy, type Rule, type TitleLine } from '../../tools/brain/headstart/replay.ts';
 
 // ── A made-up recording ───────────────────────────────────────────────
 
@@ -158,3 +158,197 @@ for (const [name, c] of Object.entries(CASES)) {
     assert.equal(replay.unknown_wanted, 0);
   });
 }
+
+// ── What the recording does not hold ──────────────────────────────────
+
+const film = (name: string, resolution = '1080p') => `Film.2026.${resolution}.WEB-DL-${name}`;
+/** The recording's copies, 100 ms for each NZB and each check unless said, named by their ids. */
+const copiesOf = (spec: Record<string, Partial<Copy> & { resolution?: string }>): Copies =>
+  Object.fromEntries(Object.entries(spec).map(([id, c]) => [id, { release: film(id.replace('/', ''), c.resolution), ...c }]));
+const bad = { verdict: 'blocked' as const };
+
+test('a copy the recording does not hold is passed by and counted, never failed', () => {
+  const copies = copiesOf({ 'A/1': { unrecorded: true }, 'A/2': bad, 'A/3': {}, 'A/4': { unrecorded: true } });
+  const replay = replayTitle(titleOf({ copies, looks: [[0, ['A/1', 'A/2', 'A/3', 'A/4']]], inFlight: 1 }), 'today');
+  assert.deepEqual(replay, {
+    first_healthy_ms: 400, handed_over_ms: 400, tried: 2, unknown_wanted: 1, unknown_maybes: 0, other_source_used: 0,
+    pick: { id: 'A/3', title: film('A3'), indexer: 'A', resolution: '1080p', resolution_rank: 2 },
+  }, 'A/4, below the healthy one, was never wanted');
+});
+
+test('a maybe the recording does not hold is counted apart', () => {
+  const copies = copiesOf({ 'A/1': {}, 'A/2': { unrecorded: true } });
+  const replay = replayTitle(titleOf({ copies, looks: [[0, ['A/1', 'A/2']]], marks: { 'A/2': { flow: 'maybe' } } }), 'today');
+  assert.deepEqual([replay.pick?.id, replay.unknown_wanted, replay.unknown_maybes], ['A/1', 0, 1]);
+});
+
+test('a Release whose first Source is not recorded comes from its recorded one, and is counted', () => {
+  const copies = copiesOf({ 'A/1': { unrecorded: true }, 'B/1': {} });
+  const replay = replayTitle(titleOf({ copies, looks: [[0, [['A/1', 'B/1']]]] }), 'today');
+  assert.deepEqual([replay.pick?.id, replay.other_source_used, replay.unknown_wanted], ['B/1', 1, 0]);
+});
+
+test('a Release whose recorded Source failed while another is not recorded is a copy not known, not a bad one', () => {
+  const copies = copiesOf({ 'A/1': { fault: 'gone' }, 'B/1': { unrecorded: true }, 'A/2': {} });
+  const replay = replayTitle(titleOf({ copies, looks: [[0, [['A/1', 'B/1'], 'A/2']]] }), 'today');
+  assert.deepEqual([replay.pick?.id, replay.unknown_wanted], ['A/2', 1]);
+});
+
+test('no recorded copy is healthy: no clock, no copy', () => {
+  const replay = replayTitle(titleOf({ copies: copiesOf({ 'A/1': bad, 'A/2': { fault: 'bad' } }), looks: [[0, ['A/1', 'A/2']]] }), 'today');
+  assert.deepEqual([replay.first_healthy_ms, replay.handed_over_ms, replay.pick, replay.tried], [null, null, null, 2]);
+});
+
+test('the NZB of a Release is fetched from the indexer with the fastest recent downloads', () => {
+  const title = titleOf({ copies: copiesOf({ 'A/1': {}, 'B/1': {} }), looks: [[0, [['A/1', 'B/1']]]] }, { download_ms: { A: 900, B: 300 } });
+  assert.equal(replayTitle(title, 'today').pick?.id, 'B/1');
+});
+
+test('a ready copy waits 15 s for the NZB above it, and an indexer too slow is asked no more', () => {
+  const copies = copiesOf({ 'A/1': { grab: 30_000, fault: 'slow' }, 'A/2': {}, 'B/1': {} });
+  const replay = replayTitle(titleOf({ copies, looks: [[0, ['A/1', 'B/1', 'A/2']]], inFlight: 2 }), 'today');
+  assert.deepEqual([replay.pick?.id, replay.first_healthy_ms, replay.handed_over_ms], ['B/1', 200, 15_000]);
+  const only = replayTitle(titleOf({ copies: { 'A/1': copies['A/1'], 'A/2': copies['A/2'], 'B/1': copies['B/1'] }, looks: [[0, ['A/1', 'A/2', 'B/1']]], inFlight: 1 }), 'today');
+  assert.deepEqual([only.pick?.id, only.first_healthy_ms, only.tried], ['B/1', 30_200, 2], 'A/2 is passed by: A refused');
+});
+
+// ── The kept seat ─────────────────────────────────────────────────────
+
+const replayOf = (c: Case, rule: Rule, learned?: Learned) => replayTitle(titleOf(c), rule, learned);
+
+test('the third try is kept for another indexer\'s copy: taken when it comes, the best sorted one', () => {
+  const c: Case = {
+    copies: copiesOf({ 'A/1': bad, 'A/2': bad, 'A/3': bad, 'A/4': bad, 'A/5': bad, 'A/6': bad, 'B/1': {}, 'B/2': {} }), firstAnswerer: 'A',
+    looks: [[0, ['A/1', 'A/2', 'A/3', 'A/4', 'A/5', 'A/6']], [100, ['A/1', 'A/2', 'A/3', 'A/4', 'A/5', 'A/6', 'B/1', 'B/2']], [5000, ['A/1', 'A/2', 'A/3', 'A/4', 'A/5', 'A/6', 'B/1', 'B/2']]],
+  };
+  const today = replayOf(c, 'today'), seat = replayOf(c, 'seat');
+  assert.deepEqual([today.pick?.id, today.first_healthy_ms], ['B/1', 600], 'after A\'s six');
+  assert.deepEqual([seat.pick?.id, seat.first_healthy_ms], ['B/1', 300], 'at the look, beside A\'s two');
+});
+
+test('the kept seat is not for a Release the first answerer has too', () => {
+  const c: Case = {
+    copies: copiesOf({ 'A/1': bad, 'A/2': bad, 'A/3': bad, 'B/3': bad, 'B/1': {} }), firstAnswerer: 'A',
+    looks: [[0, ['A/1', 'A/2', ['A/3', 'B/3'], 'B/1']]],
+  };
+  assert.equal(replayOf(c, 'seat').first_healthy_ms, 200);
+  assert.equal(replayOf(c, 'today').first_healthy_ms, 400);
+});
+
+test('the kept seat is given back once the list is whole and no other indexer has a copy', () => {
+  const c: Case = {
+    copies: copiesOf({ 'A/1': bad, 'A/2': bad, 'A/3': {} }), firstAnswerer: 'A',
+    looks: [[0, ['A/1', 'A/2', 'A/3']], [50, ['A/1', 'A/2', 'A/3']], [150, ['A/1', 'A/2', 'A/3']]],
+  };
+  assert.equal(replayOf(c, 'today').first_healthy_ms, 200);
+  assert.equal(replayOf(c, 'seat').first_healthy_ms, 350, 'shut until 150');
+});
+
+test('no first answerer: the third try goes to the best copy the indexer of the two does not have', () => {
+  const c: Case = { copies: copiesOf({ 'A/1': bad, 'A/2': bad, 'A/3': bad, 'B/1': {} }), looks: [[0, ['A/1', 'A/2', 'A/3', 'B/1']]] };
+  assert.equal(replayOf(c, 'today').first_healthy_ms, 400);
+  assert.equal(replayOf(c, 'seat').first_healthy_ms, 200);
+});
+
+test('two indexers\' copies are tried already: the third try goes in list order', () => {
+  const c: Case = { copies: copiesOf({ 'A/1': bad, 'B/1': bad, 'A/2': {}, 'C/1': { check: 500 } }), looks: [[0, ['A/1', 'B/1', 'A/2', 'C/1']]] };
+  assert.deepEqual([replayOf(c, 'seat').pick?.id, replayOf(c, 'seat').first_healthy_ms], ['A/2', 200]);
+});
+
+test('once the kept seat was used, all goes on in list order', () => {
+  const c: Case = { copies: copiesOf({ 'A/1': bad, 'A/2': bad, 'A/3': {}, 'B/1': bad, 'B/2': {} }), firstAnswerer: 'A', looks: [[0, ['A/1', 'A/2', 'A/3', 'B/1', 'B/2']]] };
+  assert.equal(replayOf(c, 'seat').pick?.id, 'A/3');
+});
+
+test('the kept seat wanted a copy not recorded: counted, and the next one takes it', () => {
+  const c: Case = { copies: copiesOf({ 'A/1': bad, 'A/2': bad, 'A/3': bad, 'B/1': { unrecorded: true }, 'B/2': {} }), looks: [[0, ['A/1', 'A/2', 'A/3', 'B/1', 'B/2']]] };
+  const seat = replayOf(c, 'seat');
+  assert.deepEqual([seat.pick?.id, seat.first_healthy_ms, seat.unknown_wanted], ['B/2', 200, 1]);
+});
+
+test('the kept seat never goes to a lower resolution than the copy it would go before', () => {
+  const c: Case = {
+    copies: copiesOf({ 'A/1': { ...bad, resolution: '2160p' }, 'A/2': { ...bad, resolution: '2160p' }, 'A/3': { resolution: '2160p', grab: 300 }, 'B/1': {} }),
+    looks: [[0, ['A/1', 'A/2', 'A/3', 'B/1']]],
+  };
+  const seat = replayOf(c, 'seat');
+  assert.deepEqual([seat.pick?.id, seat.first_healthy_ms], [replayOf(c, 'today').pick?.id, 400], 'A/3 took the seat given back; B/1 came in as A/1 failed');
+});
+
+// ── The rules with a score ────────────────────────────────────────────
+
+/** What a rule learned, by hand. */
+const scored = (ms: Record<string, number>): Learned => ({ titles: 0, copies: 0, try_ms: 0, bins: { age: [], files: [], size: { movie: [], series: [] } }, groups: ['GOOD'],
+  ms: { 'seat+record': ms, 'seat+clues': ms, 'seat+record+clues': ms } });
+
+test('the copies not reached stand by score within their resolution; maybes and packs listed last keep their places', () => {
+  const copies = copiesOf({ 'A/1': { resolution: '2160p', check: 500 }, 'A/2': { ...bad }, 'A/3': { ...bad }, 'B/1': {}, 'B/2': {} });
+  const c: Case = { copies, looks: [[0, ['A/1', 'A/2', 'A/3', 'B/1', 'B/2']]], inFlight: 1, marks: { 'B/2': { listedLast: true } } };
+  const ms = { 'B, films': -1000 };
+  assert.equal(replayOf(c, 'seat+record', scored(ms)).pick?.id, 'A/1', 'the 2160p one stays first, however B scores');
+  copies['A/1'].verdict = 'blocked';
+  assert.deepEqual([replayOf(c, 'seat+record', scored(ms)).pick?.id, replayOf(c, 'seat+record', scored(ms)).tried], ['B/1', 2]);
+  assert.equal(replayOf(c, 'seat', scored(ms)).tried, 4, 'the seat alone looks at no score');
+  copies['B/1'].verdict = 'blocked';
+  assert.deepEqual([replayOf(c, 'seat+record', scored(ms)).pick?.id, replayOf(c, 'seat+record', scored(ms)).tried], ['B/2', 5], 'the pack listed last stays last');
+});
+
+test('the kept seat goes to the best scored other copy', () => {
+  const copies = copiesOf({ 'A/1': bad, 'A/2': bad, 'A/3': bad, 'B/1': bad, 'C/1': {} });
+  const c: Case = { copies, looks: [[0, ['A/1', 'A/2', 'A/3', 'B/1', 'C/1']]] };
+  assert.equal(replayOf(c, 'seat').first_healthy_ms, 400);
+  assert.equal(replayOf(c, 'seat+record', scored({ 'A, films': -9, 'C, films': -5 })).first_healthy_ms, 200);
+  copies['C/1'].clues = { group: 'GOOD' };
+  assert.equal(replayOf(c, 'seat+clues', scored({ 'group not given': -1, 'group GOOD': -5 })).pick?.id, 'C/1');
+});
+
+test('a late copy joins by its score, behind the copies already tried', () => {
+  const copies = copiesOf({ 'A/1': { ...bad, grab: 300 }, 'A/2': bad, 'A/3': bad, 'B/1': bad, 'C/1': {} });
+  const all = ['A/1', 'A/2', 'A/3', 'B/1', 'C/1'];
+  const c: Case = { copies, inFlight: 1, looks: [[0, ['A/1', 'A/2', 'A/3']], [100, all], [200, all]] };
+  const replay = replayOf(c, 'seat+record', scored({ 'C, films': -5 }));
+  assert.deepEqual([replay.pick?.id, replay.tried], ['C/1', 2]);
+});
+
+// ── What the rules learn ──────────────────────────────────────────────
+
+/** A setting-up title: A is quick, B slow with gone links, a GOOD release healthy and a POOR one blocked. */
+const lesson = (i: number): TitleLine => ({ ...titleOf({
+  copies: {
+    'A/1': { release: `${film('GOOD')}`, grab: 300, check: 400, clues: { group: 'GOOD', age_days: 10, files: 40, size: 5e9 } },
+    'A/2': { release: `${film('POOR')}`, grab: 300, check: 400, ...bad, clues: { group: 'POOR', age_days: 900, files: 1, size: 9e9 } },
+    'B/1': { release: `${film('GOOD')}`, grab: 1500, check: 400, clues: { group: 'GOOD', age_days: 10, files: 40, size: 5e9, also_on: ['A'] } },
+    'B/2': { release: `${film('OTHER')}`, grab: 1500, fault: 'gone', clues: {} },
+  }, looks: [[0, ['A/1', 'A/2', 'B/1', 'B/2']]],
+}), id: `tt${i}` });
+
+test('the rules learn the quicker indexer and the better copies, in ms, within each title', () => {
+  const learned = learn([1, 2, 3, 4, 5, 6, 7, 8].map(lesson));
+  assert.deepEqual([learned.titles, learned.copies, learned.try_ms, learned.groups], [8, 32, 1200, ['GOOD', 'OTHER', 'POOR'].filter(g => g !== 'OTHER')]);
+  const record = learned.ms['seat+record']!, clues = learned.ms['seat+clues']!;
+  assert.ok(record['A, films'] < record['B, films'] - 1000, JSON.stringify(record));
+  assert.ok(clues['group GOOD'] < clues['group POOR'], JSON.stringify(clues));
+  assert.ok(!Object.keys(record).some(f => f.startsWith('group')) && !Object.keys(clues).some(f => f.startsWith('A, ')), 'each rule sees its own features only');
+  assert.ok('B, films' in learned.ms['seat+record+clues']! && 'group not given' in learned.ms['seat+record+clues']!);
+  assert.equal(learned.ms.today, undefined);
+});
+
+test('a title where everything is slow says nothing of its indexer', () => {
+  const slow = (i: number): TitleLine => ({ ...titleOf({ copies: copiesOf({ 'C/1': { grab: 9000 }, 'C/2': { grab: 9000 } }), looks: [[0, ['C/1', 'C/2']]] }), id: `slow${i}` });
+  assert.equal(learn([slow(1), slow(2)]).ms['seat+record']!['C, films'], 0);
+});
+
+test('only the setting-up half teaches the rules, and both halves are replayed under every rule', () => {
+  const setup = [1, 2, 3].map(lesson);
+  const one = replayAll({ setup, judge: [lesson(8)] });
+  const other = replayAll({ setup, judge: [{ ...lesson(9), copies: recordingOf(copiesOf({ 'A/1': bad, 'A/2': { grab: 1 }, 'B/1': { grab: 1 }, 'B/2': { grab: 1 } })) }] });
+  assert.deepEqual(other.learned, one.learned);
+  assert.deepEqual(one.learned, learn(setup));
+  assert.equal(one.results.length, 4 * RULES.length);
+  assert.deepEqual(one.results.filter(r => r.half === 'judge').map(r => r.rule), [...RULES]);
+});
+
+test('nothing recorded to learn from: every rule still replays', () => {
+  const { results } = replayAll({ setup: [], judge: [lesson(1)] });
+  assert.ok(results.every(r => r.pick?.id === 'A/1'));
+});
