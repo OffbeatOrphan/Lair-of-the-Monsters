@@ -34,10 +34,10 @@ The `kaijuflow:test` image is built from the repository's clean commit and rebui
 
 ### Connection caps
 
-Codename: Kaiju's health-check cap plus its AltMount's 25 connections stay at or under the provider's limit of 100.
+With the built-in Distributor on, Codename: Kaiju's provider plan of 100 (`expected-settings.json`, AltMount opening none of its own) is the pool cap, and provider connections counted every second from outside Codename: Kaiju across both containers' `/proc/<pid>/net/tcp` and `tcp6` (with `docker exec cat` fallback) never go even 1 connection over the plan.
 
-- **Why:** the Newshosting plan (owner, 2026-11-09, `testbed.PROVIDER_LIMIT`); 25 is the 2026-11-13 baseline's setting.
-- **Enforced by:** `brainrun.preflight` check 4 (the sum); AltMount's 25 by hand (`expected-settings.json` names no AltMount setting).
+- **Why:** the Usenet plan (`testbed.PROVIDER_LIMIT`, `expected-settings.json`); with the Distributor (#1006, ADR 0019), Codename: Kaiju and AltMount share one pool under that plan, and counting from outside catches any connection opened past it.
+- **Enforced by:** `brainrun.preflight` check 4 (`testbed.connection_caps`, `expected-settings.json` holding `healthChecks.providers[*].connections`: 100); `livefeed.Connections` and `livefeed.ContainerConnections` (`test_livefeed.py`, `test_preflight.py`, `test_testbed.py`).
 
 ### The Dell and the ThinkPad
 
@@ -64,7 +64,7 @@ Every indexer address in Codename: Kaiju's test copy is the stand-in's, and the 
 
 ### The allowance
 
-The preflight refuses a check unless every switched-on indexer has the check's searches left today (25 per title, plus one for its preflight search and one for Codename: Kaiju's caps fetch) and together they have its downloads (30 per title for a quick check or a Drill-down, 5 per title for a full check), counted against the daily limits in the key file, a full check's titles being every title it may ask for (its 20, the extra titles, the next episodes and the replacements it may draw: 36). A backup indexer (ADR 0014) must have a fifth of the check's searches and of its downloads left itself, plus its preflight search and caps fetch, and is left out of the others' downloads.
+The preflight refuses a check unless every switched-on indexer has the check's searches left today (25 per title, plus one for its preflight search and one for Codename: Kaiju's caps fetch) and together they have its downloads (30 per title for a quick check or a Drill-down, 5 per title for a full check), counted against the daily limits in the key file, a full check's titles being every title it may ask for (its 20, the extra titles, the next episodes, the full-check scenes' titles and the replacements it may draw; `fullcheck.ALLOWANCE_TITLES`). A backup indexer (ADR 0014) must have a fifth of the check's searches and of its downloads left itself, plus its preflight search and caps fetch, and is left out of the others' downloads.
 
 - **Why:** every title is searched on every indexer, while the Walk's 30 grabs are shared, taken from whichever indexer has the Source (owner's pick on #286, 2026-11-24, when an indexer with 100 downloads a day joined one with 450); a full check's 36 titles at 30 would need 1080, and the Walk grabs about 2.3 NZBs a play (#250: 182 over 80 plays), so 5 per title (180) fits the 450 + 100 a day (owner's pick, 2026-12-02; it was 10, 360, the owner's pick of 2026-11-30), and a backup indexer, asked only when the others found no sure Source, is budgeted a fifth of the titles (owner's pick, 2026-12-02, #448), and the first "limit reached" stops a check with no verdict, so a rare overrun costs one check, not a ban; KaijuFlow asks each indexer `t=caps` once (#297), which the stand-in counts as a search (owner's picks, 2026-11-30); a title's 25 searches are one more than the titles that ask most, one request per query: an anime episode past its first season with 3 other names and a cour of its own that nothing is found for asks 24, 4 by ID, its 4 names each in its season and counted straight through (8), its own cour's name, 2 packs, and its 3 other names again with their 2 packs each (9), its Search memory way being one of its names or numbers, never a query of its own; a foreign show asks 24 too, with Search memory's way counted straight through, and a film 11 (#388, from #384–#387's searches; TMDB's requests are no indexer's), so a full check may need 902, within the 1000 searches a day of the indexer with fewer; a page past a query's first, or a show with 3 or more short TVDB aliases, can ask more, a rare overrun costing one check as above, and a title asked so far took 16 at most (Weekly Idol, Drill-down of 2026-12-01).
 - **Enforced by:** `brainrun.preflight` check 11 (`allowance.left`, `quickcheck.NEED_PER_TITLE` from `quickcheck.SEARCHES_OF_A_TITLE`, `brainrun.CAPS_SEARCHES`, `fullcheck.ALLOWANCE_TITLES`, `fullcheck.DOWNLOAD_PER_TITLE`, `brainrun.BACKUP_PART`; `test_allowance.py`, `test_preflight.py`, `test_quickcheck.py`, `test_search_ping.py`, `test_fullcheck.py`; the name queries counted in `tests/integration/title-lookup.mjs`); `brainrun.py usage` shows Used, Limit and Left.
@@ -100,6 +100,13 @@ A check resets the two test copies once, after drawing its titles and before its
 
 - **Why:** each title is new, so each play is cold (#268).
 - **Enforced by:** `brainrun.play_check` (`test_quickcheck.py`, `test_fullcheck.py`, `test_drill.py`).
+
+### The test copies run the Distributor
+
+Both quick checks and full checks run with the built-in Distributor on (`ALTMOUNT_BUILT_IN=true` and the `codename-kaiju` alias in `tools/brain/compose.test.yaml`, no copied `altmount.db` on reset, provider plan of 100 in `tools/brain/expected-settings.json`), and if the Distributor is not in use after reset, the check refuses to play.
+
+- **Why:** the test copies must run the Distributor as an installed Codename: Kaiju does so checks test the shared pool and gate rather than an unproxied AltMount (#1006, ADR 0019).
+- **Enforced by:** `tools/brain/compose.test.yaml`, `tools/brain/expected-settings.json`, `testbed.reset` (no copied `altmount.db`), `testbed.wait_distributor` (`testbed.distributor_problem`, `brainrun.RealIO.reset`; `test_testbed.py`).
 
 ## Checks and verdicts
 
@@ -138,26 +145,33 @@ Between its plays a full check opens 2 other titles' lists and leaves them, find
 - **Why:** a check browses, searches, picks the next episode and changes its mind as a viewer does, so the Head start is started and stopped as in real use, and hard cases are never set up to fail (#268 stories 5, 12 and 14); the 2 browsed, 1 by name, 2 stopped at 15 s, 3 next episodes and 2 replacement tries are the owner's picks (2026-11-30), as #271 built them; a full check takes about 50 min, and a daily show's episode is one that aired 2 to 21 days ago (an older one only when no new show has one): "yes to all 3" (owner, 2026-12-06, #612).
 - **Enforced by:** `fullcheck.viewer_plan`, `replacement`, `REPLACE_TRIES`, `head_start`; `brainrun.full_check_all`, `play_check`, `run_viewer_step`, `head_starts_after` (`test_fullcheck.py`).
 
+### Full check scenes
+
+After its 20 titles and browsing, a full check runs three scenes on newly drawn titles (never searched before, replaced if nothing to play, and counted in `fullcheck.ALLOWANCE_TITLES`): a 20-minute watch of a long film while browsing other titles and playing a second film beside it for 3 minutes; stopping only the `kaiju-distributor` process in `kaijuflow-test` mid-film on its own film, where playback must move again within 30 s or fail; and fetching a fresh title's list, clearing `play-sessions.json` and `regeneration-groups.json` while the test copy is stopped (instead of waiting 2.5 h, noted in the report), then pressing Best, which must search again and play.
+
+- **Why:** to test long concurrent playback, mid-film Distributor recovery, and expired-list re-search in real use (#1006, ADR 0019).
+- **Enforced by:** `fullcheck.ALLOWANCE_TITLES`, `quickcheck.check_fails` (`test_fullcheck.py`, `test_quickcheck.py`).
+
 ### What is a fail
 
-A title fails when no video came while some Source passed, was tried or was left unchecked, when no list or no Play entry came, when the video is the wrong title or episode or its release is not named, or when the video is far too short to be the title, or in a full check when it froze or broke on the skip, and a new allowed word joins the match only once a release a check played shows it, through review, in both copies of the rule and the shared table.
+A title fails when no video came while some Source passed, was tried or was left unchecked, when no list or no Play entry came, when the video is the wrong title or episode or its release is not named, or when the video is far too short to be the title, or in a full check when it froze or broke on the skip; a check also fails (even if every video played) when provider connections go even 1 over the plan (noted with when, which title, and by how much), when the Distributor stops on its own without being stopped by the check (noted with when, which title, and what happened), or when a full-check scene fails; and a new allowed word joins the match only once a release a check played shows it, through review, in both copies of the rule and the shared table.
 
-- **Why:** "yes to all 3" (owner, 2026-12-06), to a video under a tenth of the title's length being a fail and to this wording (#611: a check passed UNABOMBER, which had played its sample); "a fail is a fail" (owner, 2026-11-24); a wrong title tests KaijuFlow's name search, Kaiju Search (ADR 0010, #285).
-- **Enforced by:** `quickcheck.judge`, `right_title`, `too_short`, `FILM_TAGS`, `SHOW_TAGS`, `odd_word`, `freeze_text`, `clues.release_of` (a maybe film, #359) (`test_quickcheck.py`, `test_fullcheck.py`, the shared table `tests/fixtures/release-names/table.tsv`); allowed words by review.
+- **Why:** "yes to all 3" (owner, 2026-12-06), to a video under a tenth of the title's length being a fail and to this wording (#611: a check passed UNABOMBER, which had played its sample); "a fail is a fail" (owner, 2026-11-24); a wrong title tests KaijuFlow's name search, Kaiju Search (ADR 0010, #285); going over the plan or an unplanned Distributor stop breaks the Distributor guarantees (#1006, ADR 0019).
+- **Enforced by:** `quickcheck.judge`, `quickcheck.check_fails`, `quickcheck.verdict`, `right_title`, `too_short`, `FILM_TAGS`, `SHOW_TAGS`, `odd_word`, `freeze_text`, `clues.release_of` (a maybe film, #359), `livefeed.Connections`, `livefeed.Hunt` (`test_quickcheck.py`, `test_fullcheck.py`, `test_livefeed.py`, the shared table `tests/fixtures/release-names/table.tsv`); allowed words by review.
 
 ### What is reported but is not a fail
 
-A slow play (right video after 60 s), a start over 20 s, with what it waited on, a check miss (a Source the health check passed that AltMount refused, or that froze while watched), a Regeneration, a next-episode play's speed (on its own line, apart from the typical title to video) and nothing to play (every Source checked said no, or every switched-on indexer down) are reported and never fail a title, a title one indexer missed is judged on the list the others gave, and no extra test second-guesses a Source's reason.
+A slow play (right video after 60 s), a start over 20 s, with what it waited on, a check miss (a Source the health check passed that AltMount refused, or that froze while watched), a Regeneration, a next-episode play's speed (on its own line, apart from the typical title to video), nothing to play (every Source checked said no, or every switched-on indexer down), and any 0.4.0 feature marked `never came up` are reported and never fail a title or check, a title one indexer missed is judged on the list the others gave, and no extra test second-guesses a Source's reason.
 
-- **Why:** "yes to all 3" (owner, 2026-12-06), to listing a start over 20 s here (#612); "a slow play is not a fail intnernallty but externally to a user it is a given up" (owner, 2026-11-24); "really no Source" is shown, not assumed (#268 story 13); one indexer's outage is not blamed on a title that had Sources (spec #298, #304).
-- **Enforced by:** `quickcheck.judge`, `_empty_list`, `SLOW_PLAY_S`, `SLOW_START_S`, `slow_start_text`, `typical_line`; `fullcheck.next_episode_line` (`test_quickcheck.py`, `test_fullcheck.py`).
+- **Why:** "yes to all 3" (owner, 2026-12-06), to listing a start over 20 s here (#612); "a slow play is not a fail intnernallty but externally to a user it is a given up" (owner, 2026-11-24); "really no Source" is shown, not assumed (#268 story 13); one indexer's outage is not blamed on a title that had Sources (spec #298, #304); a feature that did not arise during a check is not a failure (#1006).
+- **Enforced by:** `quickcheck.judge`, `_empty_list`, `SLOW_PLAY_S`, `SLOW_START_S`, `slow_start_text`, `typical_line`; `fullcheck.next_episode_line`; `livefeed.FEATURES_040` (`test_quickcheck.py`, `test_fullcheck.py`, `test_livefeed.py`).
 
 ### The verdict and the report
 
-A check passes on zero fails, one stopped by the cap rule, by hand or by a failure has no verdict, and its `report.md` gives verdict and fails first, then totals and the indexer table, with no per-title table and no comparison with an earlier check.
+A check passes on zero fails, one stopped by the cap rule, by hand or by a failure has no verdict, and its `report.md` gives verdict and fails first (including any connections over the plan, unplanned Distributor stops, or failed scenes), then totals, the indexer table, provider connections, Distributor health, all 13 effective Distributor tuning settings (value and default), and a line per 0.4.0 feature (`worked`, `failed`, or `never came up`), with no per-title table and no comparison with an earlier check.
 
-- **Why:** "the top prioirty is zero failed plays because thats the whole point of the health checking systems" (owner, 2026-11-24); titles differ from check to check, so speed differences are noise (ADR 0010).
-- **Enforced by:** `quickcheck.verdict`, `headline`, `render_report`, `fullcheck.report_lines`; `brainrun.quick_check_command` (exit codes; `test_quickcheck.py`, `test_fullcheck.py`).
+- **Why:** "the top prioirty is zero failed plays because thats the whole point of the health checking systems" (owner, 2026-11-24); titles differ from check to check, so speed differences are noise (ADR 0010); connections, tuning settings, and per-feature status document Distributor behavior (#1006).
+- **Enforced by:** `quickcheck.verdict`, `quickcheck.check_fails`, `headline`, `render_report`, `connections_report_lines`, `distributor_report_lines`, `distributor_tuning_lines`, `livefeed.distributor_settings_rows`, `livefeed.FEATURES_040`, `fullcheck.report_lines`; `brainrun.quick_check_command` (exit codes; `test_quickcheck.py`, `test_fullcheck.py`, `test_livefeed.py`).
 
 ### After a check
 

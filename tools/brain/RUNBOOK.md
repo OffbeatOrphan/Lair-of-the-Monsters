@@ -2,7 +2,7 @@
 
 KaijuFlow is tested by real-use checks ([ADR 0010](../../docs/adr/0010-testing-plays-as-a-real-viewer-watches.md)): new titles every time, the live indexers, one cold press of Best per title. This page gives the steps. Every rule they follow is in [docs/rules.md](docs/rules.md), linked here by its name; this page restates none.
 
-**The rules a check runs under:** [When to check, and who says go](docs/rules.md#when-to-check-and-who-says-go), [Indexers change only through the indexer command](docs/rules.md#indexers-change-only-through-the-indexer-command), [Every indexer request goes through the stand-in, untouched](docs/rules.md#every-indexer-request-goes-through-the-stand-in-untouched), [The allowance](docs/rules.md#the-allowance), [Connection caps](docs/rules.md#connection-caps), [How a title is played](docs/rules.md#how-a-title-is-played), [The verdict and the report](docs/rules.md#the-verdict-and-the-report), [After a check](docs/rules.md#after-a-check), [The guard](docs/rules.md#the-guard), [Retired commands stay retired](docs/rules.md#retired-commands-stay-retired) (the archived recording path: [archive/README.md](archive/README.md)).
+**The rules a check runs under:** [When to check, and who says go](docs/rules.md#when-to-check-and-who-says-go), [Indexers change only through the indexer command](docs/rules.md#indexers-change-only-through-the-indexer-command), [Every indexer request goes through the stand-in, untouched](docs/rules.md#every-indexer-request-goes-through-the-stand-in-untouched), [The allowance](docs/rules.md#the-allowance), [Connection caps](docs/rules.md#connection-caps), [The test copies run the Distributor](docs/rules.md#the-test-copies-run-the-distributor), [How a title is played](docs/rules.md#how-a-title-is-played), [Full check scenes](docs/rules.md#full-check-scenes), [The verdict and the report](docs/rules.md#the-verdict-and-the-report), [After a check](docs/rules.md#after-a-check), [The guard](docs/rules.md#the-guard), [Retired commands stay retired](docs/rules.md#retired-commands-stay-retired) (the archived recording path: [archive/README.md](archive/README.md)).
 
 Every command runs from the repo root. Long ones use this one filter:
 
@@ -27,7 +27,7 @@ timeout 1h python3 -I tools/brain/brainrun.py check --quick --rebuild-image > ch
 grep -E 'no video|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' check.log
 ```
 
-1 to 2 minutes, plus an image build when one is needed: the preflight for a check, then the new titles played on the live indexers ([New titles every time](docs/rules.md#new-titles-every-time), [One reset per check](docs/rules.md#one-reset-per-check), [How a title is played](docs/rules.md#how-a-title-is-played)). Add `--fix` to run the preflight's safe fixes first. Then, in order:
+1 to 2 minutes, plus an image build when one is needed: the preflight for a check, then the test copies reset with the built-in Distributor on (refusing to play if the Distributor is not in use) and the new titles played on the live indexers ([New titles every time](docs/rules.md#new-titles-every-time), [One reset per check](docs/rules.md#one-reset-per-check), [The test copies run the Distributor](docs/rules.md#the-test-copies-run-the-distributor), [How a title is played](docs/rules.md#how-a-title-is-played)). While it runs, provider connections are counted every second from outside Codename: Kaiju ([Connection caps](docs/rules.md#connection-caps)), and `report.md` records the connection peak, Distributor health, all 13 effective Distributor tuning settings, and per-feature 0.4.0 status (`worked`, `failed`, or `never came up`). Add `--fix` to run the preflight's safe fixes first. Then, in order:
 
 1. Read the folder's `report.md` and file its ticket texts (one per fail and check miss). Diagnosis files the fix ticket of a proved KaijuFlow cause by itself (`fix-tickets/` in the folder; the report's Diagnosis section names it, #288); `--tickets-dry-run` writes the text only. Hold each ticket against the Milestone's Done list ([issue-tracker.md](../../docs/agents/issue-tracker.md), "A problem found on the way").
 2. In a worktree, `python3 -I tools/brain/diagnosis.py record <folder>` puts the check's occurrences, comebacks and filed tickets on the Casebook; commit them for review.
@@ -62,7 +62,7 @@ timeout 2h python3 -I tools/brain/brainrun.py check --full --rebuild-image > che
 grep -E 'no video|froze|broke|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' check.log
 ```
 
-About 50 minutes: the preflight for a full check (a busy machine does not stop it or hold it up: the report says at its top that the machine was busy, with the load, #612), then the 20 new titles, each watched with a skip, and the viewer's browsing between them ([How a title is watched](docs/rules.md#how-a-title-is-watched), [How a full check browses](docs/rules.md#how-a-full-check-browses)). Its report adds the watch and its freezes, the next-episode plays, the viewer's steps, the Head starts left running and the hard cases replaced. After it, the same four steps as a quick check.
+Over an hour: the preflight for a full check (a busy machine does not stop it or hold it up: the report says at its top that the machine was busy, with the load, #612), then the reset with the built-in Distributor on ([The test copies run the Distributor](docs/rules.md#the-test-copies-run-the-distributor)), the 20 new titles, each watched with a skip, and the viewer's browsing between them ([How a title is watched](docs/rules.md#how-a-title-is-watched), [How a full check browses](docs/rules.md#how-a-full-check-browses)), followed by the three [Full check scenes](docs/rules.md#full-check-scenes) on newly drawn titles (the 20-minute long film with browsing and a 3-minute second film beside it, stopping only `kaiju-distributor` in `kaijuflow-test` mid-film, and pressing Best after clearing `play-sessions.json` and `regeneration-groups.json` while stopped to simulate an old list). Its report adds the watch and its freezes, the next-episode plays, the viewer's steps, the Head starts left running, the hard cases replaced, provider connections, Distributor health and all 13 tuning settings, the scene results (noting how old-list expiry was simulated), and a line per 0.4.0 feature (`worked`, `failed`, or `never came up`). After it, the same four steps as a quick check.
 
 ## A drill-down
 
@@ -105,6 +105,20 @@ What to work on next: `python3 -I tools/brain/frontier.py` prints the tickets th
 ## What spends indexer requests
 
 A quick check, a full check, a drill-down and the preflight, through the stand-in on the live indexers; how many each may spend is [The allowance](docs/rules.md#the-allowance). `usage` spends none.
+
+## The live page
+
+Watch a running check live from `live.jsonl` ([contract](livepage/CONTRACT.md), [formats](docs/formats.md#the-live-page-livepagepy)):
+
+```
+python3 -I tools/brain/livepage/livepage.py serve <check folder>
+```
+
+It binds `127.0.0.1:8492` (`--port` picks another) and may start before `live.jsonl` exists. To build a standalone single-file HTML article from `live.jsonl` once a check ends:
+
+```
+python3 -I tools/brain/livepage/livepage.py article <check folder> <out.html>
+```
 
 ## Publish the page
 

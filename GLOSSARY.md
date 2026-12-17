@@ -288,7 +288,7 @@ The first Source in a side's list for a title. Two top picks are the same Source
 _Avoid_: first result, winner
 
 **Fail**:
-A showing that gives no video: the viewer presses Pulse Hunt or an entry and gets an error, the failure video or a refusal. A video of the wrong title or episode is a fail too, so is one far too short to be the title (a sample), and in a full check so is video that freezes or breaks on a seek (a jump into the middle) while it is watched. Video after a Regeneration is a start, not a fail, and so is slow video (a Slow showing). Speed never makes up for a fail; fails come first, then fast. Fails are counted as showings, and a count names the titles too ("2 titles failed · 4 of 40 showings"); the rule is in `tools/brain/docs/rules.md` ("What is a fail"; a check passes on zero fails, "The verdict and the report").
+A showing that gives no video: the viewer presses Pulse Hunt or an entry and gets an error, the failure video or a refusal. A video of the wrong title or episode is a fail too, so is one far too short to be the title (a sample), and in a full check so is video that freezes or breaks on a seek (a jump into the middle) while it is watched. Even if every video played, a check also fails when provider connections counted from outside Codename: Kaiju go even 1 over the plan, when the Distributor stops on its own without being stopped by the check, or when a Full check's scene fails (each noted with when, which title, and what happened or by how much); a 0.4.0 feature marked `never came up` is not a fail. Video after a Regeneration is a start, not a fail, and so is slow video (a Slow showing). Speed never makes up for a fail; fails come first, then fast. Fails are counted as showings, and a count names the titles too ("2 titles failed · 4 of 40 showings"); the rule is in `tools/brain/docs/rules.md` ("What is a fail"; a check passes on zero fails, "The verdict and the report").
 _Avoid_: miss (a check miss is a Source the Health check passed that the Backend then refused, counted apart), error
 
 **Nothing to show**:
@@ -300,11 +300,11 @@ A check that plays the way a viewer watches: new titles each time, the live inde
 _Avoid_: speed test, tuning test (both replay a Recording), soak test
 
 **Quick check**:
-A real-use check of 5 new titles, cold, ended as soon as each video starts: a fast look at how a change does. Run with `brainrun.py check --quick`; its rules are in `tools/brain/docs/rules.md` ("Checks and verdicts").
+A real-use check of 5 new titles, cold, ended as soon as each video starts: a fast look at how a change does. It runs with the built-in Distributor on (refusing to play if it is not in use after reset), counts provider connections every second from outside Codename: Kaiju, and records the 13 Distributor tuning settings and 0.4.0 feature status. Run with `brainrun.py check --quick`; its rules are in `tools/brain/docs/rules.md` ("Checks and verdicts", "The test copies run the Distributor", "Connection caps").
 _Avoid_: smoke test, short run (a short run replays a Recording)
 
 **Full check**:
-A real-use check of 20 new titles (half popular, half rare or older, about half TV episodes with some Next-episode showings), each watched for a few minutes with a seek into the middle, with a viewer's browsing between showings: the one that shows Codename: Kaiju really works. Run with `brainrun.py check --full`; its rules are in `tools/brain/docs/rules.md` ("How a title is watched", "How a full check browses").
+A real-use check of 20 new titles (half popular, half rare or older, about half TV episodes with some Next-episode showings), each watched for a few minutes with a seek into the middle, with a viewer's browsing between showings, followed by three Distributor scenes on newly drawn titles (a 20-minute long film while browsing and playing a second film beside it for 3 minutes, stopping the Distributor mid-film with playback moving again within 30 s, and pressing Pulse Hunt on an old list whose session was cleared so it searches again and plays): the one that shows Codename: Kaiju really works. Run with `brainrun.py check --full`; its rules are in `tools/brain/docs/rules.md` ("How a title is watched", "How a full check browses", "Full check scenes", "The test copies run the Distributor", "Connection caps").
 _Avoid_: long run, soak test
 
 **Drill-down**:
