@@ -116,7 +116,7 @@ const showTvdbIdOf = (imdbId: string, tvdbIdFromRequest: number | undefined, ani
  * provided directly. See the inline comments in the anime branch for the
  * Cinemeta-cumulative caveat.
  */
-async function resolveTitleAndBuildSearchCtx(args: {
+export async function resolveTitleAndBuildSearchCtx(args: {
   type: string;
   imdbId: string;
   season: number | undefined;
