@@ -1,4 +1,4 @@
-"""Tests that hold the workflows to a safety rule (#944, from the GitHub tests audit #933): every job a pull request starts
+"""Tests that hold the workflows to a safety rule: every job a pull request starts
 runs only in the owner's repo, never in a fork's. The publishing workflow's own: test_publishversion.py.
 
     python3 -I -m unittest discover -s release -p 'test_workflows.py'

@@ -711,7 +711,7 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertEqual(runs, ['python3 release/publishversion.py tag', 'python3 release/publishversion.py draft',
                                 'python3 release/publishversion.py publish'])
 
-    def test_it_runs_each_action_by_a_full_commit_with_its_tag_beside_it(self):  # #944: a tag moved upstream runs nothing here
+    def test_it_runs_each_action_by_a_full_commit_with_its_tag_beside_it(self):  # a tag moved upstream runs nothing here
         uses = re.findall(r'(?m)^\s+(?:- )?uses: (.+)$', self.text)
         self.assertTrue(uses)
         for line in uses:
