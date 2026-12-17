@@ -105,9 +105,26 @@ What to work on next: `python3 -I tools/brain/frontier.py` prints the tickets th
 - stop --by-owner: 0 the check was stopped; 1 no check runs, or one could not be stopped (the sentence says how).
 - A retired command run without `--revive`: 5, with one line saying it is retired by ADR 0010.
 
+## The Head start recording
+
+The recorded test of #1035: it records each title's copies once, then replays five ways of choosing the early tries on that recording. **The owner's go first**: it uses every indexer's whole daily allowance, for a day or two.
+
+```
+python3 -I tools/brain/headstart.py forecast                  # what it will ask of each indexer, and how many days; asks nothing
+python3 -I tools/brain/headstart.py record head-start-1       # record, or go on with, ~/kaijuflow-notes/brain-runs/head-start-1
+python3 -I tools/brain/headstart.py report head-start-1       # replay, judge, write report.md there; asks nothing
+python3 -I tools/brain/headstart.py dry-run                   # the whole path over stand-ins, about a minute; asks nothing
+```
+
+- Run `record` in a terminal that stays open (a herdr pane), from a checkout that stays on one commit with `npm ci` done: the recorder runs that checkout's code, not the test image, and needs neither test container. Closing the terminal stops it.
+- **Pause:** Ctrl-C. Nothing is left running, the title under way is dropped, finished ones are kept. **Carry on:** the same command. When an allowance runs out or an indexer refuses, it waits by itself and says until when.
+- While it runs or waits, a check's preflight refuses to start; to run a check, pause it. The everyday app stays up, but a play there shares the allowance and the Usenet connections, so it can bring a pause sooner and make a copy look slower.
+- The test copy's settings are only read: the recorder works on a private copy of them in which no indexer is a backup.
+- Run `report` once the recording is done: the halves are fixed at its first run, and the report says so when titles were recorded after one.
+
 ## What spends indexer requests
 
-A quick check, a full check, a drill-down and the preflight, through the stand-in on the live indexers; how many each may spend is [The allowance](docs/rules.md#the-allowance). `usage` spends none.
+A quick check, a full check, a drill-down, the preflight and [the Head start recording](#the-head-start-recording), through the stand-in on the live indexers; how many each may spend is [The allowance](docs/rules.md#the-allowance). `usage` spends none.
 
 ## The live page
 
