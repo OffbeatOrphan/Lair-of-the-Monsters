@@ -200,3 +200,25 @@ func TestAheadAsksOnlyWhatTheLastCheckDidNot(t *testing.T) {
 		t.Fatalf("after a second check %d pieces asked ahead, want %d", n, 800-len(asked))
 	}
 }
+
+func TestForgottenCopyIsClearedFromChecked(t *testing.T) {
+	pieces := makePieces("c", 10)
+	reg := register("c", pieces)
+	up := newFakeUpstream(func(ask *recordedAsk) { ask.resolve(okAnswer(ask.req)) })
+	g := newGate(up, nil)
+
+	g.Check(context.Background(), reg, "c", func(api.Event) {})
+	reg.Forget("c")
+
+	// Another copy's check prunes forgotten copies from what the gate remembered.
+	reg.Register(copies.Copy{ID: "other", Pieces: makePieces("other", 1), Episodes: 1})
+	g.Check(context.Background(), reg, "other", func(api.Event) {})
+
+	// Re-registered without a check, the copy has nothing remembered and every piece is asked ahead.
+	reg.Register(copies.Copy{ID: "c", Pieces: pieces, Episodes: 1})
+	before := len(up.snapshotAsks())
+	g.Ahead(context.Background(), reg, "c", func(api.Notice) {})
+	if got := len(up.snapshotAsks()) - before; got != len(pieces) {
+		t.Fatalf("asked %d pieces after forget and re-register, want %d", got, len(pieces))
+	}
+}

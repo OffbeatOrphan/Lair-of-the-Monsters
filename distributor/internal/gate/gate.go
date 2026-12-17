@@ -147,7 +147,16 @@ func (g *Gate) Check(ctx context.Context, reg *copies.Registry, id string, emit 
 	if !c.ask(sendSample, nil, time.After(set.SlowCopy.D())) {
 		return
 	}
-	reg.Set(id, func(s *copies.State) { s.Verified = true })
+	verified := false
+	reg.Set(id, func(s *copies.State) {
+		if !s.Refused {
+			s.Verified = true
+			verified = true
+		}
+	})
+	if !verified {
+		return
+	}
 	c.say(api.EventSend, "")
 	if !c.ask(rest, dedup(cp.FirstPieces), nil) {
 		return
