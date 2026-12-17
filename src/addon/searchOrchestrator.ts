@@ -215,10 +215,8 @@ export interface KaijuAnswer { indexer: any[]; backup?: BackupAsked; askBackups?
  *  when the whole answer was in by then: `late` has it). */
 export interface KaijuListAnswer extends KaijuAnswer { late?: Promise<KaijuAnswer>; looks?: Promise<any[] | undefined>[]; notWaitedFor?: string[] }
 
-/** When the Head start looks at what came since the list went out; the list itself waits for nothing. Measured on 30
- *  titles and four indexers: the first search held the copy the sort puts first for 30% of them; a switch at these two
- *  looks makes it about 77%, for about 0.15 s more of waiting on average over the times of 244 real hunts. Looking at
- *  every answer costs too much: one look runs the list's whole order, 47 ms at the median and 241 ms at the 90th percentile. */
+/** When the Head start looks at what came since the list went out; the list itself waits for nothing. Two
+ *  looks, not one per answer: a look runs the list's whole order, 47 ms at the median and 241 ms at the 90th percentile. */
 export const LATE_LOOKS_MS = [1000, 2000];
 
 /**

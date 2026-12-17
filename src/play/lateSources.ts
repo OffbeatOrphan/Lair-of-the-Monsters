@@ -31,13 +31,6 @@ export function placesOf(whole: readonly RegenerationCandidate[]): (c: Regenerat
   return c => places.get(candidateKey(c)) ?? -1;
 }
 
-/** Whether the first sure Source of `whole` (in the hunt's order) not remembered dead is one `held` does not hold: the
- *  viewer's sort puts it before every one the list went out with. */
-export function goesFirst(whole: readonly RegenerationCandidate[], held: readonly RegenerationCandidate[], isDead: (c: RegenerationCandidate) => boolean): boolean {
-  const first = whole.find(c => c.flow !== 'maybe' && !isDead(c));
-  return first !== undefined && !held.some(c => candidateKey(c) === candidateKey(first));
-}
-
 /** Move the entries of a map keyed by list place along by `count` from place `at` on (late Sources put in at `at`). */
 export function shiftPlaces<V>(byPlace: Map<number, V>, at: number, count: number): void {
   const moved = [...byPlace].map(([index, v]): [number, V] => [index >= at ? index + count : index, v]);

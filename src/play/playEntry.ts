@@ -18,7 +18,7 @@ import { logPrepareStart } from './streamCache.js';
 import { remember, recall, sourcesOf } from './sourceMemory.js';
 import { logPlayFailed } from '../utils/stepTiming.js';
 import { grabRelease, markSourceAlone, refusedBy, linkGone } from './releaseGrab.js';
-import { goesFirst, mergeLate, placesOf, shiftPlaces } from './lateSources.js';
+import { mergeLate, placesOf, shiftPlaces } from './lateSources.js';
 import { getActiveBackend, PrepareCancelledError } from '../backends/index.js';
 import { sourceFailure, isSourceFailure, GoesLastError } from '../backends/types.js';
 import { selectTimeoutMs, formatTimeoutSeconds, type TimeoutSet } from './timeoutDefaults.js';
@@ -304,19 +304,14 @@ interface SourceRun {
 }
 
 
-/** How long after the list's Walk began a better late Source may still start it again: past the last of Kaiju Search's
- *  looks (LATE_LOOKS_MS, where the measurement is). */
-const SWITCH_FOR_MS = 2500;
-
 /**
  * The Play entry's Walk for a play (its play context): the Head start's, or a press's that walks on its own. `more`: the
  * whole list's candidates, when the list went out before a slower indexer answered. Until it comes the Walk is
  * open; then the candidates it does not hold join it, the sure ones after what it reached, each in the whole list's
  * order and before the maybes it has not, the maybes last; a candidate it holds takes the late one's fields but its mark (a Release with its late
  * Sources). The late ones get no library pre-check.
- * A late sure Source the viewer's sort puts before every one the list went out with starts the Walk again from it, so
- * the Play entry plays the copy the sort wants, not whatever the quickest search found: only until `switchUntil`
- * (SWITCH_FOR_MS after the first Walk began), while nobody has pressed it and nothing is handed to the Backend.
+ * A late sure Source the viewer's sort puts first does not start the Walk again: played side by side on 9 titles, that
+ * made the median start 7.8 s instead of 1.6 s, for the same resolution each time.
  */
 export async function playEntryFromCandidates(
   play: PlayContext,
@@ -324,7 +319,6 @@ export async function playEntryFromCandidates(
   settings: PlayConfig,
   more?: Promise<RegenerationCandidate[]>,
   looks: Promise<RegenerationCandidate[]>[] = [],
-  switchUntil = Date.now() + SWITCH_FOR_MS,
 ): Promise<void> {
   const { sessionKey, type: contentType, episodesInSeason } = play;
   if (activeSessions.has(sessionKey)) return;
@@ -354,8 +348,6 @@ export async function playEntryFromCandidates(
   sessionPromises.set(sessionKey, deferred);
 
   const tag = `▶️ Play entry [${sessionKey}]`;
-  // What the Walk starts again from, when a better late Source came: the list by then, and what is still to come.
-  let again: { list: RegenerationCandidate[]; more?: Promise<RegenerationCandidate[]>; looks?: Promise<RegenerationCandidate[]>[] } | undefined;
   // The Play-time check: every Source is checked before the Backend gets it, whatever the
   // health-check switches say. With no enabled provider every
   // check answers an error, so nothing is handed over and the play shows the failure video.
@@ -705,20 +697,9 @@ export async function playEntryFromCandidates(
     for (const d of walk.start()) run(d);
     if (walk.done) finish();
     if (more) {
-      const cameLate = (whole: RegenerationCandidate[], stillToCome?: Pick<NonNullable<typeof again>, 'more' | 'looks'>) => {
-        if (walk.done) return;
-        if (Date.now() <= switchUntil && !claimedSessions.has(sessionKey) && !walk.handedOver
-          && goesFirst(sureFirst(eligible(whole)), list, c => recall(c, play).dead !== undefined)) {
-          console.log(`${tag} 🔁 A Source the sort puts first came from a slower search: starting again from it`);
-          again = { list: whole, ...stillToCome };
-          controller.abort();
-          return;
-        }
-        takeLate(whole);
-      };
-      looks.forEach((look, i) => look.then(whole => cameLate(whole, { more, looks: looks.slice(i + 1) }))
-        .catch(err => console.error(`${tag} Late Sources not taken:`, err)));
-      more.then(whole => cameLate(whole)).catch(err => console.error(`${tag} Late Sources not taken:`, err))
+      const notTaken = (err: unknown) => console.error(`${tag} Late Sources not taken:`, err);
+      for (const look of looks) look.then(whole => takeLate(whole)).catch(notTaken);
+      more.then(whole => takeLate(whole)).catch(notTaken)
         .finally(() => { if (!walk.done) post({ type: 'closed' }); });
     }
     await finished;
@@ -783,6 +764,4 @@ export async function playEntryFromCandidates(
       cleanupTimers.set(sessionKey, timer);
     }
   }
-  // In the same turn the stopped session ended, so a press never finds the title without one.
-  if (again && deferred.resolvedData === undefined) await playEntryFromCandidates(play, again.list, settings, again.more, again.looks, switchUntil);
 }

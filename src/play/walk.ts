@@ -231,11 +231,6 @@ export class Walk {
   /** The first Source of the list the Walk has not reached: late Sources go at or after it. */
   get reached(): number { return this.next; }
 
-  /** A Source was handed to the Backend, or plays: what the Walk will play is being made ready. */
-  get handedOver(): boolean {
-    return this.played !== null || this.members.some(m => m.prepare === 'preparing' || m.prepare === 'done');
-  }
-
   /** The first decisions: fill the Walk from the top of the list. */
   start(): WalkDecision[] {
     const out: WalkDecision[] = [];

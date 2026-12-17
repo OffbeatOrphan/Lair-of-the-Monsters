@@ -719,49 +719,25 @@ export const playTimeScenarios = [
   },
   {
     // The list goes out with the fast indexer's 1080p Source; the slow one's 2160p Source, which the sort puts first,
-    // comes a moment later. Nobody has pressed yet and the first Source's check is not done: the hunt starts again
-    // from the better one, and the Play entry plays it.
-    id: 'a-better-late-source-is-played-when-nobody-has-pressed-yet',
+    // comes while the first one's check is under way. It joins the hunt, which is not started again: the Play entry
+    // plays the Source it had.
+    id: 'a-better-late-source-does-not-start-the-hunt-again',
     async run(w) {
-      const { id, slow: [better] } = offerFastAndSlow(w, 'better', [{ tag: 'better-fast', resolution: '1080p' }], [{ tag: 'better-slow' }]);
+      const { id, fast: [first] } = offerFastAndSlow(w, 'better', [{ tag: 'better-fast', resolution: '1080p' }], [{ tag: 'better-slow' }]);
       const letGo = hold(w.second); // held until the list is out
-      w.news.slow('better-fast-', 6000); // its check outlasts the looks
+      w.news.slow('better-fast-', 3000);
       try {
         await withIndexer(w, w.second.entry, async () => {
           await withLogs(async lines => {
             const streams = await w.list('movie', id);
             letGo();
-            await until(() => lines.some(l => l.includes('A Source the sort puts first came')), 'the hunt starts again');
+            await until(() => lines.some(l => l.includes('late Source(s) from a slower indexer joined the Walk')), 'the better one joins');
             const r = await play(streams[0].url);
             assert.equal(r.status, 200, 'The Play entry plays');
-            assertBytes(r.body, better.media, 'The Play entry plays the Source the sort puts first');
+            assertBytes(r.body, first.media, 'The Play entry plays the Source the hunt had');
           });
         });
       } finally { letGo(); w.news.slow('better-fast-', 0); }
-    },
-  },
-  {
-    // The same, but the Play entry was pressed before the better Source came: the hunt is not started again, and the press
-    // plays the Source it has.
-    id: 'a-better-late-source-does-not-hold-up-a-press',
-    async run(w) {
-      const { id, fast: [first] } = offerFastAndSlow(w, 'pressed', [{ tag: 'pressed-fast', resolution: '1080p' }], [{ tag: 'pressed-slow' }]);
-      const letGo = hold(w.second);
-      w.news.slow('pressed-fast-', 3000);
-      try {
-        await withIndexer(w, w.second.entry, async () => {
-          await withLogs(async lines => {
-            const streams = await w.list('movie', id);
-            const playing = play(streams[0].url);
-            await until(() => lines.some(l => l.includes('pressed: a play now')), 'the press');
-            letGo();
-            const r = await playing;
-            assert.equal(r.status, 200, 'The Play entry plays');
-            assertBytes(r.body, first.media, 'The press plays the Source the hunt had');
-            assert.ok(!lines.some(l => l.includes('A Source the sort puts first came')), 'the hunt was not started again');
-          });
-        });
-      } finally { letGo(); w.news.slow('pressed-fast-', 0); }
     },
   },
   {

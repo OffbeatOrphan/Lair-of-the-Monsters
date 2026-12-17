@@ -479,6 +479,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     }
 
     if (answer.late) {
+      console.log(`⏩ The list for ${type} ${imdbId} goes out while a search is still out: ${answer.indexer.length} indexer Release(s) so far`);
       // Late Sources: every indexer's answer, kept for the next list request of this title (cached; until then
       // pendingLate, for a list served from the cache meanwhile), given to the running Walk and to the list's Regeneration
       // group (the list's entries keep their places).
