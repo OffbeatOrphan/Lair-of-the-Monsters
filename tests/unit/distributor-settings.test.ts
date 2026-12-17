@@ -170,9 +170,9 @@ test('PUT accepts boundary values matching settings.go exactly', async () => {
       check_ahead: false,
       big_hole_pieces: 1,
     };
-    const r1 = await call('PUT', '', lowBounds);
-    assert.equal(r1.status, 200, r1.text);
-    assert.deepEqual(r1.json.settings, lowBounds);
+    const lowRes = await call('PUT', '', lowBounds);
+    assert.equal(lowRes.status, 200, lowRes.text);
+    assert.deepEqual(lowRes.json.settings, lowBounds);
 
     const highBounds = {
       kaiju_share_pct: 99,
@@ -189,9 +189,9 @@ test('PUT accepts boundary values matching settings.go exactly', async () => {
       check_ahead: true,
       big_hole_pieces: 100,
     };
-    const r2 = await call('PUT', '', highBounds);
-    assert.equal(r2.status, 200, r2.text);
-    assert.deepEqual(r2.json.settings, highBounds);
+    const highRes = await call('PUT', '', highBounds);
+    assert.equal(highRes.status, 200, highRes.text);
+    assert.deepEqual(highRes.json.settings, highBounds);
   });
 });
 
