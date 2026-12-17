@@ -1276,18 +1276,20 @@ func TestCheckAheadDoesNotSharePipelineWithCheck(t *testing.T) {
 	})
 }
 
-func TestCheckAheadNotOnDoesNotHangOnPlanOfOne(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		prov := &provider{t: t}
-		pool := prov.start(t, 1, settings.Default())
-		first := answerOf(askAll(pool, 1, "ahead", nntp.STAT, nntp.CheckAhead, kaiju)[0])
-		start := time.Now()
-		again := pool.Submit(bg, nntp.Request{Verb: nntp.STAT, MsgID: "ahead-again", Priority: nntp.CheckAhead, Side: kaiju, NotOn: first.Conn})
-		wantGood(t, again)
-		if again.Conn() == first.Conn || time.Since(start) != 0 {
-			t.Errorf("asked again on conn %d (first %d) after %v", again.Conn(), first.Conn, time.Since(start))
-		}
-	})
+func TestCheckAheadNotOnDoesNotHangOnASmallPlan(t *testing.T) {
+	for _, plan := range []int{1, 2, 3} {
+		synctest.Test(t, func(t *testing.T) {
+			prov := &provider{t: t}
+			pool := prov.start(t, plan, settings.Default())
+			first := answerOf(askAll(pool, 1, "ahead", nntp.STAT, nntp.CheckAhead, kaiju)[0])
+			start := time.Now()
+			again := pool.Submit(bg, nntp.Request{Verb: nntp.STAT, MsgID: "ahead-again", Priority: nntp.CheckAhead, Side: kaiju, NotOn: first.Conn})
+			wantGood(t, again)
+			if again.Conn() == first.Conn || time.Since(start) != 0 {
+				t.Errorf("plan %d: asked again on conn %d (first %d) after %v", plan, again.Conn(), first.Conn, time.Since(start))
+			}
+		})
+	}
 }
 
 func TestSilentAndRefusedLogins(t *testing.T) {

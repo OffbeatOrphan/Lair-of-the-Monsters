@@ -66,7 +66,9 @@ func (p *Pool) scheduleLocked() {
 	waiting := t.waiting[0] + t.waiting[1]
 	p.openLackingLocked(waiting+t.behind, p.roomLocked())
 	if waiting > 0 {
-		p.makeWayLocked(t, nntp.Playback, nntp.Check)
+		if t.idle > 0 && t.coming <= 0 && p.slotsLocked() >= p.plan && p.fails == 0 {
+			p.makeWayLocked(nntp.Playback, nntp.Check)
+		}
 		return
 	}
 
@@ -81,8 +83,8 @@ func (p *Pool) scheduleLocked() {
 	aheadWaiting := p.waitingLocked(nntp.CheckAhead)
 	spare := max(1, p.plan-1) - p.slotsLocked()
 	p.openLackingLocked(aheadWaiting+t.behind, min(spare, p.roomLocked()))
-	if aheadWaiting > 0 && p.plan == 1 {
-		p.makeWayLocked(t, nntp.CheckAhead, nntp.CheckAhead)
+	if room := max(1, p.plan-1); aheadWaiting > 0 && t.idle > 0 && p.slotsLocked()-t.idle < room && p.slotsLocked() >= room && p.fails == 0 {
+		p.makeWayLocked(nntp.CheckAhead, nntp.CheckAhead)
 	}
 }
 
@@ -375,10 +377,7 @@ func (p *Pool) openLackingLocked(wanted, room int) {
 
 // makeWayLocked helps a request that may not go out on the one connection that is free, when no other can be opened
 // beside it: that one is closed for a new one.
-func (p *Pool) makeWayLocked(t *turn, from, to nntp.Priority) {
-	if t.idle == 0 || t.coming > 0 || p.slotsLocked() < p.plan || p.fails > 0 {
-		return
-	}
+func (p *Pool) makeWayLocked(from, to nntp.Priority) {
 	for prio := from; prio <= to; prio++ {
 		for _, side := range p.queue[prio] {
 			for _, q := range side {
