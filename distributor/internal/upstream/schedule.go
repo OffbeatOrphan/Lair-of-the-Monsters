@@ -59,6 +59,9 @@ func (p *Pool) scheduleLocked() {
 	t := p.newTurnLocked()
 	for prio := nntp.Playback; prio < nntp.CheckAhead; prio++ {
 		p.serveLocked(t, prio)
+		if prio == nntp.Playback {
+			p.holdExcessLocked(t)
+		}
 	}
 	waiting := t.waiting[0] + t.waiting[1]
 	p.openLackingLocked(waiting+t.behind, p.roomLocked())
@@ -111,7 +114,13 @@ func (p *Pool) newTurnLocked() *turn {
 		}
 	}
 	p.setRightsLocked(t)
+	p.holdExcessLocked(t)
+	return t
+}
 
+// holdExcessLocked keeps excess connections of a borrowing side from being refilled when the other side waits for its
+// share, taking non-playback connections before any playing film.
+func (p *Pool) holdExcessLocked(t *turn) {
 	// How many connections each side may insist on holding from the other right now: its normal share, raised only for
 	// connections its playback actually uses or waits for.
 	var insist [2]int
@@ -125,8 +134,6 @@ func (p *Pool) newTurnLocked() *turn {
 		}
 	}
 
-	// A side that waits for what is its right gets it from the other: those of its connections that finish first get no
-	// more work, taking non-playback connections before any playing film.
 	for side := range t.waiting {
 		o := 1 - side
 		lacks := min(t.waiting[side], insist[side]-t.busy[side]) - t.idle - t.coming
@@ -137,7 +144,6 @@ func (p *Pool) newTurnLocked() *turn {
 		held += p.holdLocked(need-held, func(c *conn) bool { return c.side == nntp.Side(o) })
 		t.coming += held
 	}
-	return t
 }
 
 func (p *Pool) setRightsLocked(t *turn) {
@@ -271,8 +277,15 @@ func (p *Pool) sendLocked(t *turn, c *conn, r *request) {
 	r.queued = false
 	if r.Priority != nntp.CheckAhead {
 		t.waiting[r.Side]--
+		if r.Priority == nntp.Playback {
+			t.playWaiting[r.Side]--
+		}
 	}
+	wasPlay := c.urgency[nntp.Playback] > 0
 	c.sendLocked(r)
+	if !wasPlay && c.urgency[nntp.Playback] > 0 {
+		t.playBusy[c.side]++
+	}
 }
 
 // idleLocked is a connection without work that this request may use. It is the first in the list each time, so the ones
@@ -293,14 +306,13 @@ func (p *Pool) pipelineLocked(t *turn, r *request) *conn {
 		limit = p.set.StatInflight
 	}
 	ahead := r.Priority == nntp.CheckAhead
-	// When a side holds connections past its normal share because playback borrowed them while the other side waits for
-	// its share, less urgent work may not pipeline behind playback and keep those connections longer.
-	keepPlayPure := !ahead && r.Priority > nntp.Playback && t.busy[r.Side] > t.right[r.Side] &&
-		t.waiting[1-r.Side] > 0 && t.busy[1-r.Side] < t.right[1-r.Side]
+	// Less urgent work never pipelines behind Playback: a playing film's connection stays ready for its next piece
+	// rather than getting clogged behind Prepare and forcing Playback to borrow the other side's share.
+	noBehindPlay := !ahead && r.Priority > nntp.Playback
 	return p.leastBusyLocked(func(c *conn) bool {
 		n := len(c.inflight)
 		return n > 0 && n < limit && c.usable() && !c.held && c.kind == r.kind && c.ahead() == ahead &&
-			(ahead || c.side == r.Side) && (!keepPlayPure || c.urgency[nntp.Playback] == 0) && c.id != r.NotOn
+			(ahead || c.side == r.Side) && (!noBehindPlay || c.urgency[nntp.Playback] == 0) && c.id != r.NotOn
 	})
 }
 
