@@ -1,4 +1,4 @@
-// Package settings holds the Distributor's and the gate's numbers: one place, with the values the lab ended on.
+// Package settings holds the Distributor's and the gate's numbers: one place, with the values the tests ended on.
 package settings
 
 import (
@@ -41,7 +41,7 @@ type Settings struct {
 	BigHolePieces int  `json:"big_hole_pieces"`
 }
 
-// Default is the lab's last set of values.
+// Default is the set of values the tests ended on.
 func Default() Settings {
 	return Settings{
 		KaijuSharePct: 60, AltMountSharePct: 40,
