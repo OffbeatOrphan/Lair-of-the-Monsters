@@ -167,7 +167,9 @@ try {
     assert.equal((await api('/api/lookups/tvdb', { method: 'POST', body: JSON.stringify({ key: TVDB_KEY, pin: '  ' }) })).status, 200);
     const r = await api('/api/lookups/tvdb', { method: 'POST', body: JSON.stringify({ key: TVDB_SUBSCRIBER.key, pin: TVDB_SUBSCRIBER.pin }) });
     assert.deepEqual(r, { status: 200, json: { ok: true, message: 'Key works' } });
-    assert.deepEqual(tvdb.logins.slice(before), [{ apikey: TVDB_KEY }, { apikey: TVDB_KEY }, { apikey: TVDB_SUBSCRIBER.key, pin: TVDB_SUBSCRIBER.pin }]);
+    // Each save's test and, after a changed key or PIN, Codename: Kaiju's own new login (tvdb-login.mjs counts them).
+    const sent = [...new Set(tvdb.logins.slice(before).map((b) => JSON.stringify(b)))].sort();
+    assert.deepEqual(sent, [{ apikey: TVDB_KEY }, { apikey: TVDB_SUBSCRIBER.key, pin: TVDB_SUBSCRIBER.pin }].map((b) => JSON.stringify(b)).sort());
     const bad = await api('/api/lookups/tvdb', { method: 'POST', body: JSON.stringify({ key: 'wrong', pin: '1' }) });
     assert.deepEqual(bad, { status: 422, json: { ok: false, message: 'TVDB refused this key and PIN. Check both; a PIN goes only with a subscriber key.' } });
     assert.deepEqual((await api('/api/lookups')).json.tvdb, { saved: true, hasPin: true }, 'a failed test keeps the saved key');

@@ -145,9 +145,10 @@ function sourceSwitch(listen) {
  * Start Codename: Kaiju's real modules (from `root`/dist) with the fakes around them. Returns the world the scenarios take:
  * { root, kaiju, backend, news, indexer, second, refusing, limited, tvdb, cinemeta, tmdb, anilist, animeLists, tvmaze, list, config,
  * configData, stats, nzbFixture, load }; `load(path)` imports a module of Codename: Kaiju's (`archive/unscramble`) for a
- * number it exports.
+ * number it exports. `anime`: synthetic anime added to the offline lists (parity/fake-anime-lists.mjs, `added`), which
+ * load at startup.
  */
-export async function createPlayTimeWorld({ root, listen }) {
+export async function createPlayTimeWorld({ root, listen, anime }) {
   const load = p => import(root + '/dist/' + p + '.js');
   // Codename: Kaiju's address goes into the stream list's links (the request's baseUrl), so it listens first.
   let app;
@@ -195,7 +196,7 @@ export async function createPlayTimeWorld({ root, listen }) {
   const tmdbSource = sourceSwitch(listen);
   const tmdb = Object.assign(await createFakeTmdb(tmdbSource.listen, fixture('tmdb/proof-titles.json')), { source: tmdbSource });
   const anilist = await createFakeAnilist(listen, fixture('anilist/proof-titles.json'));
-  const animeLists = await createFakeAnimeLists(listen, `${root}/fixtures/anime-lists`);
+  const animeLists = await createFakeAnimeLists(listen, `${root}/fixtures/anime-lists`, anime);
   // TVmaze, which Codename: Kaiju asks nothing: an ID for any show, as its lookup by IMDb id answers one it knows.
   const tvmaze = { asked: [] };
   const tvmazeUrl = await listen((req, res) => {

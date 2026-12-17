@@ -169,6 +169,16 @@ const idsSince = (indexer, from) => indexer.searches.slice(from).flatMap(s => Ob
 /** The title lookup's fixed limit per source: 2 s. A list waits no longer than it, plus the search's own time. */
 const LIMIT_MS = 2000, SEARCH_MS = 800;
 
+/** Three anime the offline lists know by name and TVDB ID and by no IMDb ID, each in its second season on TVDB (no
+ *  captured entry is so). The fake TVDB does not know the last. */
+const NO_IMDB = {
+  slow: { kitsu: 990001, tvdb: 991001, season: 2, title: 'Codename Kaiju Tide Runner' },
+  down: { kitsu: 990002, tvdb: 991002, season: 2, title: 'Codename Kaiju Dune Runner' },
+  unknown: { kitsu: 990003, tvdb: 991003, season: 2, title: 'Codename Kaiju Cave Runner' },
+};
+/** The episodes of two seasons of 24 and 12, as TVDB lists them: S02E05 is the 29th counted straight through. */
+const TWO_SEASONS = [24, 12].flatMap((count, i) => Array.from({ length: count }, (_, e) => ({ season: i + 1, episode: e + 1, aired: `2026-0${i + 1}-${String(e + 1).padStart(2, '0')}` })));
+
 const scenarios = [
   {
     // The seam every title lookup test goes through. Codename: Kaiju is unchanged: it downloads the lists
@@ -1207,10 +1217,57 @@ const scenarios = [
       return { held, ids };
     })),
   },
+  {
+    // An anime with no IMDb ID is named by the offline lists at once; only its episode details come from TVDB. A TVDB
+    // past the 2 s, its login and its episode list together, is not waited for: the search goes out by the anime's
+    // name and TVDB ID. The late details are kept, and the same episode asked again is searched again with them (by its
+    // number counted straight through, which only they give).
+    name: 'an anime with no IMDb ID waits 2 s at most for TVDB\'s episode details, and the next request uses the late ones',
+    run: async w => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
+      const { kitsu, tvdb, title } = NO_IMDB.slow, id = `kitsu:${kitsu}:5`;
+      w.tvdb.addShowById(tvdb, title, TWO_SEASONS);
+      (await w.load('idResolver')).clearTvdbToken(); // the login is part of the wait
+      const from = w.indexer.searches.length, logins = w.tvdb.logins.length;
+      w.tvdb.source.hold(4000);
+      let held;
+      try { held = await timed(w, 'series', id); } finally { w.tvdb.source.hold(0); }
+      assert.ok(held.ms < LIMIT_MS + SEARCH_MS, `the list took ${held.ms} ms with TVDB held 4 s`);
+      assert.deepEqual(held.names.filter(n => / (S02E05|29)$/.test(n)), [`${title} S02E05`], `asked by its name, without the episode details: ${JSON.stringify(held.names)}`);
+      assert.deepEqual(idsSince(w.indexer, from), [`tvdbid=${tvdb}`], 'and by its TVDB ID');
+      await w.tvdb.source.answered();
+      await new Promise(r => setTimeout(r, 500)); // TVDB's episode list after its login, answered at once
+      const episodesAsked = () => w.tvdb.asked.filter(a => a === `GET /v4/series/${tvdb}/episodes/default`).length;
+      assert.deepEqual([w.tvdb.logins.length - logins, episodesAsked()], [1, 1], 'TVDB kept running: one login, one episode list');
+      const next = await timed(w, 'series', id);
+      assert.ok(next.ms < SEARCH_MS, `the next list took ${next.ms} ms`);
+      assert.ok(next.names.includes(`${title} S02E05`), `the same episode is searched again: ${JSON.stringify(next.names)}`);
+      assert.ok(next.names.includes(`${title} 29`), `with TVDB's late details: ${JSON.stringify(next.names)}`);
+      assert.equal(episodesAsked(), 1, 'TVDB is not asked again');
+      return { held, next };
+    })),
+  },
+  {
+    // A TVDB that is down, or that does not know the show, only leaves its details out.
+    name: 'an anime with no IMDb ID is searched by its name and its TVDB ID when TVDB is down or does not know it',
+    run: async w => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
+      const ask = async ({ kitsu, tvdb, title }) => {
+        const from = w.indexer.searches.length;
+        const seen = await timed(w, 'series', `kitsu:${kitsu}:5`);
+        assert.ok(seen.ms < SEARCH_MS, `the list took ${seen.ms} ms`);
+        assert.ok(seen.names.includes(`${title} S02E05`), JSON.stringify(seen.names));
+        assert.deepEqual(idsSince(w.indexer, from), [`tvdbid=${tvdb}`]);
+        return seen;
+      };
+      w.tvdb.source.down();
+      let down;
+      try { down = await ask(NO_IMDB.down); } finally { w.tvdb.source.up(); }
+      return { down, unknown: await ask(NO_IMDB.unknown) };
+    })),
+  },
 ];
 
 try {
-  const w = await createPlayTimeWorld({ root, listen });
+  const w = await createPlayTimeWorld({ root, listen, anime: Object.values(NO_IMDB) });
   const results = [];
   for (const s of scenarios) {
     try { results.push({ name: s.name, status: 'pass', seen: await s.run(w) }); } catch (e) { results.push({ name: s.name, status: 'fail', error: String(e?.stack || e) }); }
