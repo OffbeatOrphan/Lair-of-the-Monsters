@@ -1,0 +1,321 @@
+"""Tests for tools/brain/livepage (fake_check.py and livepage.py)."""
+
+from __future__ import annotations
+
+import http.client
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+
+LIVEPAGE_DIR = Path(__file__).resolve().parent
+if str(LIVEPAGE_DIR) not in sys.path:
+    sys.path.insert(0, str(LIVEPAGE_DIR))
+
+import fake_check  # noqa: E402
+import livepage  # noqa: E402
+
+
+ISO_UTC_MS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
+
+
+def _read_sse_events(resp: http.client.HTTPResponse, count: int) -> list[tuple[int, dict]]:
+    """Read `count` SSE data events from an open HTTPResponse."""
+    results: list[tuple[int, dict]] = []
+    cur_id: int | None = None
+    cur_data: list[str] = []
+    while len(results) < count:
+        raw = resp.fp.readline()
+        if not raw:
+            break
+        line = raw.decode("utf-8").rstrip("\r\n")
+        if line == "":
+            if cur_data:
+                assert cur_id is not None
+                results.append((cur_id, json.loads("\n".join(cur_data))))
+                cur_id = None
+                cur_data = []
+        elif line.startswith(":"):
+            continue
+        elif line.startswith("id: "):
+            cur_id = int(line[4:])
+        elif line.startswith("data: "):
+            cur_data.append(line[6:])
+    return results
+
+
+class TestFakeCheck(unittest.TestCase):
+    def test_covers_every_contract_event_and_edge_case(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            out = fake_check.write_fake_check(Path(td), speed=0, seed=1)
+            lines = out.read_text(encoding="utf-8").splitlines()
+            self.assertGreater(len(lines), 40)
+
+            events = [json.loads(line) for line in lines]
+            for i, ev in enumerate(events, start=1):
+                self.assertEqual(ev["n"], i)
+                self.assertRegex(ev["t"], ISO_UTC_MS_RE)
+
+            types = {ev["type"] for ev in events}
+            expected_types = {
+                "check",
+                "stage",
+                "show",
+                "show_step",
+                "copy",
+                "show_end",
+                "connections",
+                "distributor",
+                "viewer",
+                "feature",
+                "fail",
+                "indexers",
+                "end",
+            }
+            self.assertEqual(types, expected_types)
+
+            stages = {ev["name"] for ev in events if ev["type"] == "stage"}
+            self.assertEqual(
+                stages,
+                {"reset", "titles", "long film", "distributor stopped", "old list", "ending"},
+            )
+
+            roles = {ev["role"] for ev in events if ev["type"] == "show"}
+            self.assertEqual(
+                roles,
+                {
+                    "title",
+                    "next episode",
+                    "stopped early",
+                    "long film",
+                    "second film",
+                    "distributor stopped",
+                    "old list",
+                },
+            )
+
+            show_steps = {ev["step"] for ev in events if ev["type"] == "show_step"}
+            self.assertEqual(
+                show_steps,
+                {"list", "pause", "press", "video", "watch", "skip", "done"},
+            )
+
+            dropped_steps = {
+                ev["step"] for ev in events if ev["type"] == "copy" and ev.get("state") == "no"
+            }
+            self.assertEqual(
+                dropped_steps,
+                {"nzb", "health", "gate_send", "altmount", "gate_open", "playing"},
+            )
+
+            end_results = {ev["result"] for ev in events if ev["type"] == "show_end"}
+            self.assertEqual(end_results, {"right video", "nothing to show", "fail"})
+
+            active: set[str] = set()
+            max_concurrent = 0
+            for ev in events:
+                if ev["type"] == "show":
+                    active.add(ev["show"])
+                    max_concurrent = max(max_concurrent, len(active))
+                elif ev["type"] == "show_end":
+                    active.discard(ev["show"])
+            self.assertGreaterEqual(max_concurrent, 2)
+
+            dist_states = [ev["state"] for ev in events if ev["type"] == "distributor"]
+            self.assertIn("running", dist_states)
+            self.assertIn("stopped by the check", dist_states)
+            self.assertIn("back", dist_states)
+            self.assertTrue(
+                any(ev["type"] == "connections" and ev["open"] is None for ev in events)
+            )
+
+            feat_results = {ev["result"] for ev in events if ev["type"] == "feature"}
+            self.assertEqual(feat_results, {"worked", "failed", "never came up"})
+
+            titles = [ev["title"] for ev in events if ev["type"] == "show"]
+            self.assertTrue(any("</script>" in t for t in titles))
+            self.assertTrue(any(len(t) > 90 for t in titles))
+            copy_names = [ev["name"] for ev in events if ev["type"] == "copy"]
+            self.assertTrue(any(len(c) > 100 for c in copy_names))
+            indexer_names = [
+                row["name"]
+                for ev in events
+                if ev["type"] == "indexers"
+                for row in ev["rows"]
+            ]
+            self.assertTrue(any(len(n) > 50 for n in indexer_names))
+
+            fails = [ev for ev in events if ev["type"] == "fail"]
+            self.assertTrue(any(ev["show"] is not None for ev in fails))
+            self.assertTrue(any(ev["show"] is None for ev in fails))
+
+    def test_seed_is_deterministic(self) -> None:
+        s1 = fake_check.build_script(seed=7)
+        s2 = fake_check.build_script(seed=7)
+        s3 = fake_check.build_script(seed=8)
+        self.assertEqual(s1, s2)
+        self.assertNotEqual(s1, s3)
+
+
+class TestLivePageServer(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name)
+        self.server = livepage.LivePageServer(self.folder, port=0)
+        self.host, self.port = self.server.server_address
+        self.thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=3)
+        self.tmp.cleanup()
+
+    def test_binds_loopback_and_serves_page(self) -> None:
+        self.assertEqual(self.host, "127.0.0.1")
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=3)
+        try:
+            conn.request("GET", "/")
+            resp = conn.getresponse()
+            body = resp.read().decode("utf-8")
+            self.assertEqual(resp.status, 200)
+            self.assertIn("text/html", resp.getheader("Content-Type", ""))
+            self.assertIn('id="livepage-data"', body)
+        finally:
+            conn.close()
+
+    def test_starts_before_file_exists_and_streams_appended_lines(self) -> None:
+        jsonl = self.folder / "live.jsonl"
+        self.assertFalse(jsonl.exists())
+
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=5)
+        try:
+            conn.request("GET", "/events")
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 200)
+            self.assertIn("text/event-stream", resp.getheader("Content-Type", ""))
+
+            # Write line 1 after the SSE stream is already open
+            ev1 = {"n": 1, "t": "2026-12-17T10:00:00.000Z", "type": "stage", "name": "reset", "say": "Starting"}
+            jsonl.write_text(json.dumps(ev1) + "\n", encoding="utf-8")
+
+            got1 = _read_sse_events(resp, 1)
+            self.assertEqual(got1, [(1, ev1)])
+
+            # Append a partial line, then finish it, and measure arrival latency
+            ev2 = {"n": 2, "t": "2026-12-17T10:00:01.000Z", "type": "viewer", "say": "Browsing"}
+            raw2 = json.dumps(ev2)
+            with jsonl.open("a", encoding="utf-8") as fh:
+                fh.write(raw2[:10])
+                fh.flush()
+                time.sleep(0.12)
+                t_written = time.monotonic()
+                fh.write(raw2[10:] + "\n")
+                fh.flush()
+
+            got2 = _read_sse_events(resp, 1)
+            elapsed_ms = (time.monotonic() - t_written) * 1000.0
+            self.assertEqual(got2, [(2, ev2)])
+            self.assertLess(elapsed_ms, 250.0)
+        finally:
+            conn.close()
+
+    def test_last_event_id_resumes_strictly_after_given_line(self) -> None:
+        jsonl = self.folder / "live.jsonl"
+        events = [
+            {"n": i, "t": f"2026-12-17T10:00:0{i}.000Z", "type": "viewer", "say": f"step {i}"}
+            for i in range(1, 6)
+        ]
+        jsonl.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+
+        conn = http.client.HTTPConnection(self.host, self.port, timeout=5)
+        try:
+            conn.request("GET", "/events", headers={"Last-Event-ID": "3"})
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 200)
+            got = _read_sse_events(resp, 2)
+            self.assertEqual(got, [(4, events[3]), (5, events[4])])
+        finally:
+            conn.close()
+
+
+class TestArticleBuilder(unittest.TestCase):
+    def test_article_embeds_and_escapes_script_tag_and_line_separators(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+            tricky_title = "Tricky </script><img src=x onerror=1> \u2028 line \u2029 end"
+            events = [
+                {"n": 1, "t": "2026-12-17T10:00:00.000Z", "type": "check", "kind": "quick check", "version": "0.1", "planned": 1, "plan_connections": 10, "send_threshold": 300, "gate_threshold": 750, "features": []},
+                {"n": 2, "t": "2026-12-17T10:00:01.000Z", "type": "show", "show": "s1", "title": tricky_title, "kind": "film", "role": "title"},
+            ]
+            (folder / "live.jsonl").write_text(
+                "\n".join(json.dumps(e, ensure_ascii=False) for e in events) + "\n",
+                encoding="utf-8",
+            )
+
+            out_html = folder / "out" / "report.html"
+            res = subprocess.run(
+                [sys.executable, "-I", str(LIVEPAGE_DIR / "livepage.py"), "article", str(folder), str(out_html)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0)
+            html = out_html.read_text(encoding="utf-8")
+
+            # Extract the embedded JSON block
+            m = re.search(
+                r'<script id="livepage-data" type="application/json">(.*?)</script>',
+                html,
+                re.DOTALL,
+            )
+            self.assertIsNotNone(m)
+            assert m is not None
+            embedded = m.group(1)
+
+            # Must not contain raw <, U+2028, or U+2029 inside embedded JSON
+            self.assertNotIn("<", embedded)
+            self.assertNotIn("\u2028", embedded)
+            self.assertNotIn("\u2029", embedded)
+            self.assertIn(r"\u003c/script>", embedded)
+            self.assertIn(r"\u2028", embedded)
+            self.assertIn(r"\u2029", embedded)
+
+            # JSON.parse recovers exact original values
+            parsed = json.loads(embedded)
+            self.assertEqual(parsed, events)
+            self.assertEqual(parsed[1]["title"], tricky_title)
+
+            # Self-contained: no external script/stylesheet URLs
+            self.assertNotRegex(html, r'(?i)<(script|link)\b[^>]*(src|href)\s*=\s*["\']https?://')
+
+    def test_article_from_fake_check_contains_all_events(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            folder = Path(td)
+            fake_check.write_fake_check(folder, speed=0, seed=3)
+            out_html = folder / "article.html"
+            livepage.write_article(folder, out_html)
+            html = out_html.read_text(encoding="utf-8")
+            m = re.search(
+                r'<script id="livepage-data" type="application/json">(.*?)</script>',
+                html,
+                re.DOTALL,
+            )
+            self.assertIsNotNone(m)
+            assert m is not None
+            embedded = m.group(1)
+            self.assertNotIn("<", embedded)
+            parsed = json.loads(embedded)
+            expected_count = len((folder / "live.jsonl").read_text(encoding="utf-8").splitlines())
+            self.assertEqual(len(parsed), expected_count)
+            self.assertTrue(any("</script>" in ev.get("title", "") for ev in parsed if ev["type"] == "show"))
+
+
+if __name__ == "__main__":
+    unittest.main()

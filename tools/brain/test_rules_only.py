@@ -77,7 +77,7 @@ class TheShortPathsTests(unittest.TestCase):
             self.assertEqual(json.load(f)['scripts']['check:rules'], 'python3 -I tools/brain/rules_only.py test')
         with open(os.path.join(repo, '.github/workflows/ci.yml')) as f:
             ci = f.read()
-        self.assertIn("        if: steps.scope.outputs.rules_only == 'yes'\n        run: python3 -I tools/brain/rules_only.py test\n", ci)
+        self.assertIn("        if: matrix.lane == 1 && steps.scope.outputs.rules_only == 'yes'\n        run: python3 -I tools/brain/rules_only.py test\n", ci)
 
     def run_in(self, files):
         folder = tempfile.mkdtemp()
