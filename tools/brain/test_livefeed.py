@@ -84,6 +84,18 @@ class HuntTest(Base):
         self.hunt.feed('anything else')
         self.assertEqual(self.events(), [])
 
+    def test_copies_without_ref_use_hunting_fallback_for_no_head_start(self):
+        hunt = livefeed.Hunt(self.live, {'tt1': 's1'}.get, hunting=lambda: 's1')
+        for step in (dict(step='nzb_fetch', ref=None), dict(step='play_check', ref=None, status='verified'),
+                     dict(step='gate_send', ref=None, yes=300, ended='send'),
+                     dict(step='import_wait', ref=None), dict(step='gate_open', ref=None, yes=750, ended='open'),
+                     dict(step='played', ref=None)):
+            hunt.feed(line(title='ColdCopy', source='altHUB', **step))
+        self.assertEqual([s[1:] for s in self.steps()], [
+            ('nzb', 'ok'), ('health', 'ok'), ('gate_send', 'now'), ('gate_send', 'ok'),
+            ('altmount', 'now'), ('gate_open', 'now'), ('altmount', 'ok'), ('gate_open', 'ok'), ('playing', 'ok')])
+        self.assertEqual({e['show'] for e in self.events('copy')}, {'s1'})
+
     def test_the_distributor_stopping_by_itself_is_a_crash_and_by_the_check_is_not(self):
         said = '2026-12-17T12:00:00Z 🧭 Distributor: '
         t0 = datetime.datetime(2026, 12, 17, 12, 0, 0, tzinfo=datetime.timezone.utc)

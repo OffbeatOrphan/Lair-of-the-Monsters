@@ -2079,13 +2079,17 @@ def play_check(cfg, io, kind, steps):
     check['plays'] = []  # both containers' lines and AltMount's pool reads per visit, for the evidence folders (never in raw.json)
     say = check_say(io, check)
     live = livefeed.Live(run_dir, io.now)
-    live_lock, active_shows, showing, show_seq, names_cache = threading.Lock(), {}, [], [0], {}
+    live_lock, active_shows, showing, hunting_shows, show_seq, names_cache = threading.Lock(), {}, [], [], [0], {}
     log_follower, conn_counter = None, None
     secrets = ()
 
     def current_showing():
         with live_lock:
             return list(showing)
+
+    def current_hunting():
+        with live_lock:
+            return hunting_shows[-1] if hunting_shows else None
 
     def show_of(ref):
         with live_lock:
@@ -2104,7 +2108,7 @@ def play_check(cfg, io, kind, steps):
             names_cache[key] = got
         return got
 
-    hunt = livefeed.Hunt(live, show_of, showing=current_showing)
+    hunt = livefeed.Hunt(live, show_of, showing=current_showing, hunting=current_hunting)
     try:  # every exit from here on starts again what the preflight stopped (#560), a stop in the last seconds too
         say(f'{kind} {STARTED}')
         try:
@@ -2172,6 +2176,7 @@ def play_check(cfg, io, kind, steps):
                         show_id = f's{show_seq[0]}'
                         active_shows[title[1]] = show_id
                         showing.append(title[2])
+                        hunting_shows.append(show_id)
                     live.write('show', show=show_id, title=title[2], kind=('episode' if title[0] == 'series' else 'film'),
                                role=role or 'title')
                     skip_emitted = [False]
@@ -2189,8 +2194,12 @@ def play_check(cfg, io, kind, steps):
                             live.write('show_step', show=show_id, step='press')
                         elif name in LIVE_STEP_MAP:
                             live.write('show_step', show=show_id, step=LIVE_STEP_MAP[name])
-                        if name == VISIT_STEPS['watch'] and on_watch_start:
-                            on_watch_start()
+                        if name == VISIT_STEPS['watch']:
+                            with live_lock:
+                                if show_id in hunting_shows:
+                                    hunting_shows.remove(show_id)
+                            if on_watch_start:
+                                on_watch_start()
 
                     def on_skip():
                         skip_emitted[0] = True
@@ -2207,6 +2216,8 @@ def play_check(cfg, io, kind, steps):
                         with live_lock:
                             if title[2] in showing:
                                 showing.remove(title[2])
+                            if show_id in hunting_shows:
+                                hunting_shows.remove(show_id)
                     if role:
                         v['role'] = role
                     with live_lock:

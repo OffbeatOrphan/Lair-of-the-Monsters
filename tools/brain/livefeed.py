@@ -192,8 +192,8 @@ class Hunt:
     """Codename: Kaiju's log, line by line, as `copy` and `distributor` events. `show_of(ref)` gives the show a title's
     Stremio id belongs to, or None (a title only browsed: its copies are not shown)."""
 
-    def __init__(self, live, show_of, showing=lambda: []):
-        self.live, self.show_of, self.showing = live, show_of, showing
+    def __init__(self, live, show_of, showing=lambda: [], hunting=lambda: None):
+        self.live, self.show_of, self.showing, self.hunting = live, show_of, showing, hunting
         self._lock = threading.Lock()
         self.copies = {}  # (show, source, release) -> {'copy', 'rank', 'done': {step: state}}
         self.tried = {}  # show -> how many copies
@@ -277,7 +277,12 @@ class Hunt:
         release, source = step.get('title'), step.get('source')
         if not release:
             return None
-        show = self.show_of(step['ref']) if step.get('ref') else self.by_release.get((source, release))
+        if step.get('ref'):
+            show = self.show_of(step['ref'])
+        else:
+            show = self.by_release.get((source, release))
+            if show is None:
+                show = self.hunting()
         if show is None:
             return None
         self.by_release[(source, release)] = show
