@@ -1,5 +1,5 @@
 // What the health check takes for a missing article: only a provider's own 430, and only when no provider was unable to
-// answer (ADR 0004: a provider in trouble says nothing of the Source). Real sockets on loopback.
+// answer: a provider in trouble says nothing of the Source. Real sockets on loopback.
 // Run: node --import tsx --test tests/unit/article-checker.test.ts
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';

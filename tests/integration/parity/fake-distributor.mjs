@@ -67,13 +67,13 @@ const server = http.createServer(async (req, res) => {
         send({ kind: 'check_closed', reqId, copyId: json && json.id });
       }
     });
-    send({ kind: 'check_request', reqId, body: json });
+    send({ kind: 'check_request', reqId, json });
     return;
   }
 
   const reqId = String(nextReqId++);
   pendingReplies.set(reqId, res);
-  send({ kind: 'http_request', reqId, method, url, body: json });
+  send({ kind: 'http_request', reqId, method, url, json });
 });
 
 let buf = '';
@@ -159,7 +159,7 @@ process.stdin.on('end', () => {
 });
 `;
 
-/** @typedef {{ kind: string, [key: string]: any }} Message what a child said, `kind` first */
+/** @typedef {{ kind: string, [key: string]: any }} Message what a child said, `kind` first; `json`: what it was sent */
 /** @typedef {{ msg: Message, send: (cmd: Record<string, unknown>) => void, gone: Promise<void> }} Heard a message, and its child */
 
 export class FakeDistributor {
@@ -231,7 +231,7 @@ export class FakeDistributor {
 
   /** The next check of this copy. @param {string} id */
   check(id) {
-    return this.waitFor('check_request', m => m.body.id === id);
+    return this.waitFor('check_request', m => m.json.id === id);
   }
 
   async close() {

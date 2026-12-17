@@ -145,7 +145,7 @@ test('a start: the flags, a private socket folder, the config, AltMount\'s saved
   assert.deepEqual(msg.argv, ['-socket', msg.socketPath, '-altmount', ':1190', '-kaiju', '127.0.0.1:1191']);
   assert.equal(fs.statSync(path.dirname(msg.socketPath)).mode & 0o777, 0o700, 'only this user can open the socket\'s folder');
 
-  const sent = (await fake.call('PUT', '/v1/config')).msg.body;
+  const sent = (await fake.call('PUT', '/v1/config')).msg.json;
   assert.deepEqual(sent.provider, { host: provider.host, port: 563, tls: true, verify_tls: false, username: provider.username, password: provider.password });
   assert.equal(sent.plan_connections, 30);
   assert.deepEqual(sent.settings, { quiet_zone_ms: 95 }, 'only the numbers that were set: the others are the program\'s own');
@@ -166,8 +166,8 @@ test('a start: the flags, a private socket folder, the config, AltMount\'s saved
   setProvider({ connections: undefined });
   assert.equal(await dist.configure(), '');
   const configs = fake.heard.filter(m => m.url === '/v1/config');
-  assert.deepEqual(configs.map(m => m.body.plan_connections), [30, 20]);
-  assert.deepEqual(configs[1].body.backends, sent.backends, 'the same logins');
+  assert.deepEqual(configs.map(m => m.json.plan_connections), [30, 20]);
+  assert.deepEqual(configs[1].json.backends, sent.backends, 'the same logins');
   assert.equal(dist.altmountDoor()!.connections, 8);
 
   const again = createDistributor();
@@ -180,7 +180,7 @@ test('a check\'s events: split anywhere, send before the gate, bad, slow and inc
 
   const c1 = dist.check({ id: 'copy-1', pieces: ['m1', 'm2', 'm3'], extras: ['e1'], firstPieces: ['m1'], episodes: 2 });
   const r1 = await fake.check('copy-1');
-  assert.deepEqual(r1.msg.body, { id: 'copy-1', backend: 'altmount', pieces: ['m1', 'm2', 'm3'], extras: ['e1'], first_pieces: ['m1'], episodes: 2 });
+  assert.deepEqual(r1.msg.json, { id: 'copy-1', backend: 'altmount', pieces: ['m1', 'm2', 'm3'], extras: ['e1'], first_pieces: ['m1'], episodes: 2 });
   let gateSettled = false;
   void c1.gate.then(() => { gateSettled = true; });
   const write = (h: typeof r1, chunk: string) => h.send({ cmd: 'check_write', reqId: h.msg.reqId, chunk });
@@ -311,7 +311,7 @@ test('a config.json that cannot be saved: the login works from memory, is said i
   setProvider();
   diskFull = true;
   await up();
-  const login = (await fake.call('PUT', '/v1/config')).msg.body.backends.altmount;
+  const login = (await fake.call('PUT', '/v1/config')).msg.json.backends.altmount;
   assert.equal(dist.altmountDoor()!.password, login.password);
   assert.ok(lines.some(l => /login could not be saved/.test(l)));
   assert.equal(onDisk, undefined);
@@ -324,7 +324,7 @@ test('a config.json that cannot be saved: the login works from memory, is said i
 test('a crash: the check under way ends stopped, the next child gets the same config, then the copies as they stood, then new checks', async () => {
   setProvider();
   const first = await up();
-  const config1 = (await fake.call('PUT', '/v1/config')).msg.body;
+  const config1 = (await fake.call('PUT', '/v1/config')).msg.json;
   const notices: DistributorNotice[] = [];
   dist.onNotice(() => { throw new Error('a listener that fails'); });
   let heardNotice!: () => void;
@@ -361,20 +361,20 @@ test('a crash: the check under way ends stopped, the next child gets the same co
   const second = await fake.waitFor('started');
   assert.notEqual(second.msg.pid, first.msg.pid);
   assert.notEqual(second.msg.socketPath, first.msg.socketPath);
-  assert.deepEqual((await fake.call('PUT', '/v1/config')).msg.body, config1);
+  assert.deepEqual((await fake.call('PUT', '/v1/config')).msg.json, config1);
   const restored = [];
   for (let i = 0; i < 4; i++) restored.push(await fake.call('POST', '/v1/copies'));
-  assert.deepEqual(Object.fromEntries(restored.map(r => [r.msg.body.id, r.msg.body.restore])), {
+  assert.deepEqual(Object.fromEntries(restored.map(r => [r.msg.json.id, r.msg.json.restore])), {
     plays: { verified: true, refused: false, playing: true },
     refused: { verified: true, refused: true, playing: false },
     bad: { verified: false, refused: true, playing: false },
     running: { verified: true, refused: false, playing: false },
   });
-  assert.deepEqual({ ...restored[0].msg.body, restore: undefined },
+  assert.deepEqual({ ...restored[0].msg.json, restore: undefined },
     { id: 'plays', backend: 'altmount', pieces: ['plays-p1', 'plays-p2'], extras: ['plays-x'], episodes: 3, restore: undefined });
   await aFewTurns();
-  assert.ok(!fake.heard.some(m => m.body?.id === 'late'), 'no new check before the copies are back');
-  for (const r of restored) r.send({ cmd: 'reply', reqId: r.msg.reqId, status: r.msg.body.id === 'bad' ? 500 : 204 });
+  assert.ok(!fake.heard.some(m => m.json?.id === 'late'), 'no new check before the copies are back');
+  for (const r of restored) r.send({ cmd: 'reply', reqId: r.msg.reqId, status: r.msg.json.id === 'bad' ? 500 : 204 });
   const lateAsked = await fake.check('late');
   lateAsked.send({ cmd: 'check_end', reqId: lateAsked.msg.reqId, chunk: event('gate', 1, 1) });
   assert.equal(why(await late.gate), 'ok');
@@ -406,7 +406,7 @@ test('refuse and playing: a copy the program lost is registered as it stands, on
   const r = await fake.call('POST', '/v1/copies/known/refuse');
   r.send({ cmd: 'reply', reqId: r.msg.reqId, status: 404, body: { error: 'copy not found' } });
   const again = await fake.call('POST', '/v1/copies');
-  assert.deepEqual(again.msg.body.restore, { verified: false, refused: true, playing: false });
+  assert.deepEqual(again.msg.json.restore, { verified: false, refused: true, playing: false });
   again.send({ cmd: 'reply', reqId: again.msg.reqId, status: 204 });
   await refused;
 });
@@ -447,7 +447,7 @@ test('a call that gets no answer fails after 5 s; a check and the notices have n
   long.send({ cmd: 'check_head', reqId: long.msg.reqId });
 
   const playing = dist.playing('long', true);
-  assert.deepEqual((await fake.call('POST', '/v1/copies/long/playing')).msg.body, { playing: true });
+  assert.deepEqual((await fake.call('POST', '/v1/copies/long/playing')).msg.json, { playing: true });
   mock.timers.tick(5_000);
   await assert.rejects(playing, /did not answer in time/);
   await fake.call('PUT', '/v1/config');
@@ -542,13 +542,13 @@ test('a login test: any provider, before there is a config, with the form\'s cer
   dist.start();
   const tested = dist.loginTest({ ...unsaved, verifyTlsCertificates: false });
   const r = await fake.call('POST', '/v1/login-test');
-  assert.deepEqual(r.msg.body, { host: 'news.new.example', port: 119, tls: false, verify_tls: false, username: 'new-user', password: 'new-password' });
+  assert.deepEqual(r.msg.json, { host: 'news.new.example', port: 119, tls: false, verify_tls: false, username: 'new-user', password: 'new-password' });
   r.send({ cmd: 'reply', reqId: r.msg.reqId, status: 200, body: { ok: true, code: 281 } });
   assert.deepEqual(await tested, { ok: true, message: '', code: 281 });
 
   fake.replies.set('POST /v1/login-test', { status: 200, body: { ok: false, code: 481, message: 'new-user was rejected' } });
   assert.deepEqual(await dist.loginTest(unsaved), { ok: false, message: '[redacted] was rejected', code: 481 });
-  assert.equal(fake.heard.at(-1)!.body.verify_tls, true, 'the saved switch');
+  assert.equal(fake.heard.at(-1)!.json.verify_tls, true, 'the saved switch');
   fake.replies.set('POST /v1/login-test', { status: 200, body: { ok: false, message: 'connection refused' } });
   assert.deepEqual(await dist.loginTest(unsaved), { ok: false, message: 'connection refused', code: 0 });
   fake.replies.set('POST /v1/login-test', { status: 400, body: { error: 'provider.port must be in 1..65535' } });
@@ -569,7 +569,7 @@ test('health: what the pool says, and null when it does not answer', async () =>
 test('no log line, error or reason holds a login or the provider\'s host', async () => {
   const provider = setProvider();
   const started = await up();
-  const { backends } = (await fake.call('PUT', '/v1/config')).msg.body;
+  const { backends } = (await fake.call('PUT', '/v1/config')).msg.json;
   const all = [provider.host, provider.username, provider.password, ...Object.values(backends).flatMap((l: any) => [l.username, l.password])];
   const leaky = all.join(' ');
   const said = logged(/leaky/);

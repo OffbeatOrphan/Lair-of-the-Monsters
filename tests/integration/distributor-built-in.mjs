@@ -84,7 +84,7 @@ try {
     await startServer(program.env);
     first = await program.waitFor('started');
     const asked = await program.call('PUT', '/v1/config');
-    const { provider, plan_connections, backends } = asked.msg.body;
+    const { provider, plan_connections, backends } = asked.msg.json;
     assert.deepEqual([provider.host, provider.username, provider.password, plan_connections], [PROVIDER.host, PROVIDER.username, PROVIDER.password, 30]);
     login = backends.altmount;
     await listenOn(am.handler, amPort);
@@ -104,11 +104,11 @@ try {
     program.replies.set('PUT /v1/config', { status: 200, body: { altmount_connections: 16 } });
     const r = await call('POST', '/api/usenet/provider', { host: 'news2.synthetic.invalid', port: 563, useTLS: true, username: 'synthetic-user', password: 'synthetic-pass-2', connections: 40 });
     assert.deepEqual([r.status, r.json.ok, r.json.warning], [200, true, undefined], JSON.stringify(r.json));
-    const heard = url => program.heard.filter(m => m.url === url).at(-1).body;
-    const tested = heard('/v1/login-test'), body = heard('/v1/config');
+    const heard = url => program.heard.filter(m => m.url === url).at(-1).json;
+    const tested = heard('/v1/login-test'), config = heard('/v1/config');
     assert.deepEqual([tested.host, tested.password], ['news2.synthetic.invalid', 'synthetic-pass-2']);
-    assert.deepEqual([body.provider.host, body.provider.password, body.plan_connections], ['news2.synthetic.invalid', 'synthetic-pass-2', 40]);
-    assert.deepEqual(body.backends.altmount, login, 'AltMount\'s login stays');
+    assert.deepEqual([config.provider.host, config.provider.password, config.plan_connections], ['news2.synthetic.invalid', 'synthetic-pass-2', 40]);
+    assert.deepEqual(config.backends.altmount, login, 'AltMount\'s login stays');
     assert.equal(am.state.providers[0].max_connections, 16, 'AltMount has its new share when the save answers');
     const { provider } = (await call('GET', '/api/status?fresh=1')).json.connections;
     assert.deepEqual([provider.tone, provider.detail], ['ok', 'news2.synthetic.invalid']);
