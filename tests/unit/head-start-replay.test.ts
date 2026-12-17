@@ -26,6 +26,8 @@ interface Copy {
   grab?: number; fault?: 'gone' | 'bad' | 'slow';
   check?: number; verdict?: 'healthy' | 'blocked'; hole?: boolean;
   clues?: RecordedCopy['clues'];
+  /** The video file its NZB names, which fits the title asked for (TITLE): a maybe is sure once checked. */
+  video?: string;
   /** Not in the recording. */
   unrecorded?: boolean;
 }
@@ -40,7 +42,7 @@ function release(copies: Copies, ids: string[], size: number, link: (id: string)
 const recordingOf = (copies: Copies): TitleLine['copies'] => Object.fromEntries(Object.entries(copies).filter(([, c]) => !c.unrecorded).map(([id, c]) => [id, {
   indexer: indexerOf(id), title: c.release, clues: c.clues ?? {},
   grab: c.fault ? { ms: c.grab ?? 100, ok: false, fault: c.fault } : { ms: c.grab ?? 100, ok: true },
-  check: c.fault ? null : { ms: c.check ?? 100, verdict: c.hole ? 'blocked' : c.verdict ?? 'healthy', ...(c.hole ? { source_only: true } : {}) },
+  check: c.fault ? null : { ms: c.check ?? 100, verdict: c.hole ? 'blocked' : c.verdict ?? 'healthy', ...(c.hole ? { source_only: true } : {}), ...(c.video ? { sure: true } : {}) },
 }]));
 
 /** Each look: when it came, and its Releases (each by its Sources' ids) in the sort's order. */
@@ -84,6 +86,8 @@ const indexer = await listen((req, res) => {
 });
 after(async () => { for (const s of servers) { s.closeAllConnections(); s.close(); } await news.close(); });
 
+/** The title every case asks for. */
+const TITLE = { type: 'movie' as const, name: 'Film', year: '2026' };
 let n = 0;
 const run = Math.random().toString(36).slice(2, 8); // the Source memory outlives a test run
 
@@ -93,7 +97,7 @@ async function both(c: Case) {
   const tagOf = (release: string) => `${title}-${release.replace(/\W/g, '')}`;
   for (const [id, copy] of Object.entries(c.copies)) {
     const tag = tagOf(copy.release);
-    const from = altmount.addMovie(tag, copy.release, Buffer.from('synthetic video bytes'), { dead: copy.verdict === 'blocked' });
+    const from = altmount.addMovie(tag, copy.release, Buffer.from('synthetic video bytes'), { dead: copy.verdict === 'blocked', file: copy.video ?? `${n}.mkv` });
     let nzb = await fetch(from, { headers: { 'x-fake-copy': '1' } }).then(r => r.text());
     if (copy.hole) nzb = nzb.replace(/<segment [^>]*number="2">[^<]*<\/segment>/, ''); // the NZB leaves out an article
     news.slow(`${tag}-s1@`, (copy.check ?? 100) / 2); // the check asks for the first article twice
@@ -105,13 +109,25 @@ async function both(c: Case) {
   const link = (id: string) => `${indexer}/${title}/${id}`;
   const lists = listsOf(c, link);
   const at = (ms: number, candidates: RegenerationCandidate[]) => new Promise<RegenerationCandidate[]>(r => setTimeout(() => r(candidates), ms));
-  const play = makePlayContext({ manifestKey: 'test', type: 'movie', imdbId: `tt${title}` });
+  const play = makePlayContext({ manifestKey: 'test', type: 'movie', imdbId: `tt${title}`, flow: TITLE });
   const settings = { ...config.play!, candidateCount: line.in_flight, healthCheckIndexers: undefined } as unknown as Parameters<typeof playEntryFromCandidates>[2];
   const whole = lists.length > 1 ? at(lists.at(-1)!.at, lists.at(-1)!.candidates) : undefined;
   const logs = await captureLogs(() => playEntryFromCandidates(play, lists[0].candidates, settings, whole, lists.slice(1, -1).map(l => at(l.at, l.candidates))));
   const played = getSessionHunt(play.sessionKey)?.source.nzbUrl;
   return { app: played?.slice(`${indexer}/${title}/`.length), logs, replay: replayTitle(line, 'today') };
 }
+
+const maybe = { flow: 'maybe' as const };
+/** One sure copy and two slow maybes fill the tries; then a sure copy comes, and its quick Gemini. `maybes`: what the recording has of them. */
+const slowMaybes = (i: number, maybes: Partial<Copy> = {}): Case => ({
+  copies: {
+    [`A${i}/1`]: { release: 'Film.2026.2160p.WEB-DL.H265-ONE', grab: 200, check: 200, verdict: 'blocked' },
+    [`A${i}/2`]: { release: 'Films.2160p.WEB-DL.H265-TWO', grab: 2500, ...maybes }, [`A${i}/3`]: { release: 'Films.2160p.WEB-DL.H265-THREE', grab: 2500, ...maybes },
+    [`B${i}/1`]: { release: 'Film.2026.2160p.WEB-DL.H265-FOUR', grab: 400, check: 400 }, [`B${i}/2`]: { release: 'Film.2026.2160p.WEB-DL.H265-FIVE', grab: 20, check: 20 },
+  },
+  looks: [[0, [`A${i}/1`, `A${i}/2`, `A${i}/3`]], [60, [`A${i}/1`, `B${i}/1`, `B${i}/2`, `A${i}/2`, `A${i}/3`]]],
+  sizes: { [`B${i}/1`]: 10e9, [`B${i}/2`]: 9e9 }, marks: { [`A${i}/2`]: maybe, [`A${i}/3`]: maybe },
+});
 
 const CASES: Record<string, Case & { plays: string }> = {
   'the first copy is healthy': {
@@ -149,15 +165,42 @@ const CASES: Record<string, Case & { plays: string }> = {
     copies: { 'A8/1': { release: 'Film.2026.1080p.WEB-DL-ONE', grab: 20, fault: 'gone' }, 'B8/1': { release: 'Film.2026.1080p.WEB-DL-ONE', grab: 20 } },
     looks: [[0, ['A8/1']], [150, [['A8/1', 'B8/1']]], [250, [['A8/1', 'B8/1']]]], plays: 'B8/1',
   },
+  'maybes hold the early tries a late sure copy would have taken': { ...slowMaybes(9), plays: 'B9/1' },
+  'a healthy maybe waits for the whole list, and a late sure copy goes first': {
+    copies: { 'A10/1': { release: 'Films.1080p.WEB-DL-ONE', grab: 20, check: 20 }, 'B10/1': { release: 'Film.2026.1080p.WEB-DL-TWO' } },
+    looks: [[0, ['A10/1']], [300, ['A10/1', 'B10/1']]], marks: { 'A10/1': maybe }, plays: 'B10/1',
+  },
+  'a maybe its check made sure waits for nobody': {
+    copies: { 'A11/1': { release: 'Films.1080p.WEB-DL-ONE', grab: 20, check: 20, video: 'Film.2026.1080p.WEB-DL-ONE.mkv' }, 'B11/1': { release: 'Film.2026.1080p.WEB-DL-TWO' } },
+    looks: [[0, ['A11/1']], [300, ['A11/1', 'B11/1']]], marks: { 'A11/1': maybe }, plays: 'A11/1',
+  },
+  'no sure copy is healthy: a maybe plays': {
+    copies: { 'A12/1': { release: 'Film.2026.1080p.WEB-DL-ONE', verdict: 'blocked' }, 'A12/2': { release: 'Films.1080p.WEB-DL-TWO', grab: 20, check: 20 } },
+    looks: [[0, ['A12/1', 'A12/2']]], marks: { 'A12/2': maybe }, plays: 'A12/2',
+  },
+  'a copy not recorded that nobody reaches changes nothing': {
+    copies: { 'A13/1': { release: 'Film.2026.1080p.WEB-DL-ONE' }, 'A13/2': { release: 'Film.2026.1080p.WEB-DL-TWO' }, 'A13/3': { release: 'Film.2026.1080p.WEB-DL-THREE', unrecorded: true } },
+    looks: [[0, ['A13/1', 'A13/2', 'A13/3']]], inFlight: 2, plays: 'A13/1',
+  },
+  'the NZB above is not here after 15 s (in real time)': {
+    copies: { 'A14/1': { release: 'Film.2026.2160p.WEB-DL-ONE', grab: 16_000 }, 'B14/1': { release: 'Film.2026.1080p.WEB-DL-TWO' } },
+    looks: [[0, ['A14/1', 'B14/1']]], plays: 'B14/1',
+  },
 };
 for (const [name, c] of Object.entries(CASES)) {
   test(`today's replay picks the copy the app's hunt picks: ${name}`, async () => {
     const { app, logs, replay } = await both(c);
     assert.equal(app, c.plays, logs);
     assert.equal(replay.pick?.id, app);
-    assert.equal(replay.unknown_wanted, 0);
+    assert.deepEqual([replay.unknown_wanted, replay.unknown_maybes], [0, 0], 'a title to judge by');
   });
 }
+
+test('the same maybes not recorded: the replay may pick another copy than the app, and says which title not to judge by', async () => {
+  const { app, logs, replay } = await both(slowMaybes(15, { unrecorded: true }));
+  assert.equal(app, 'B15/1', logs);
+  assert.deepEqual([replay.pick?.id, replay.unknown_wanted, replay.unknown_maybes], ['B15/2', 0, 2]);
+});
 
 // ── What the recording does not hold ──────────────────────────────────
 
@@ -180,6 +223,12 @@ test('a maybe the recording does not hold is counted apart', () => {
   const copies = copiesOf({ 'A/1': {}, 'A/2': { unrecorded: true } });
   const replay = replayTitle(titleOf({ copies, looks: [[0, ['A/1', 'A/2']]], marks: { 'A/2': { flow: 'maybe' } } }), 'today');
   assert.deepEqual([replay.pick?.id, replay.unknown_wanted, replay.unknown_maybes], ['A/1', 0, 1]);
+});
+
+test('a copy not recorded of an indexer that refused is passed by in the app too: nobody wanted it', () => {
+  const copies = copiesOf({ 'A/1': { grab: 30_000, fault: 'slow' }, 'A/2': { unrecorded: true }, 'B/1': {} });
+  const title = titleOf({ copies, looks: [[0, ['A/1', 'A/2', 'B/1']]], inFlight: 1 });
+  assert.deepEqual([replayTitle(title, 'today').pick?.id, replayTitle(title, 'today').unknown_wanted], ['B/1', 0]);
 });
 
 test('a Release whose first Source is not recorded comes from its recorded one, and is counted', () => {
@@ -273,6 +322,15 @@ test('the kept seat never goes to a lower resolution than the copy it would go b
   };
   const seat = replayOf(c, 'seat');
   assert.deepEqual([seat.pick?.id, seat.first_healthy_ms], [replayOf(c, 'today').pick?.id, 400], 'A/3 took the seat given back; B/1 came in as A/1 failed');
+});
+
+test('two maybes of the first answerer are tried beside its sure copy: the kept seat waits for another indexer\'s sure one', () => {
+  const c: Case = {
+    copies: copiesOf({ 'A/1': bad, 'A/2': { grab: 2500 }, 'A/3': { grab: 2500 }, 'B/1': {} }), firstAnswerer: 'A', marks: { 'A/2': maybe, 'A/3': maybe },
+    looks: [[0, ['A/1', 'A/2', 'A/3']], [50, ['A/1', 'B/1', 'A/2', 'A/3']]],
+  };
+  assert.deepEqual([replayOf(c, 'today').pick?.id, replayOf(c, 'today').first_healthy_ms], ['B/1', 400], 'once A/1 failed');
+  assert.deepEqual([replayOf(c, 'seat').pick?.id, replayOf(c, 'seat').first_healthy_ms], ['B/1', 250], 'at the look');
 });
 
 // ── The rules with a score ────────────────────────────────────────────

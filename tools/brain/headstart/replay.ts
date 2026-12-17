@@ -7,7 +7,9 @@
  * - A rule only changes the order copies stand in, and how many are tried at once. Who is handed over is the Walk's.
  * - Every NZB and every check takes its recorded time. Side by side they would slow each other down; the replay does not
  *   model that, so its times are an estimate.
- * - A copy the recording does not hold is UNKNOWN: passed by and counted (`unknown_wanted`), never failed.
+ * - A maybe recorded is tried, held and proved sure as the Walk has it; a rule never moves one.
+ * - A copy the recording does not hold is UNKNOWN: passed by and counted (`unknown_wanted`, `unknown_maybes`), never failed.
+ *   From then on the replay may differ from the app's hunt, so headstart_judge.py judges no rule by such a title.
  * - The copies a rule learns from are the setting-up half's only: `learn` sees what it is given, and the command line
  *   gives it that half.
  *
@@ -55,7 +57,7 @@ export interface TitleLine {
   length?: number | null;
   /** What the hunt got: the list, the looks after it, the whole list. One entry: the list waited for everyone. */
   lists: { what: 'list' | 'look' | 'whole'; at: number; candidates: RegenerationCandidate[] }[];
-  /** What the search said of every sure copy listed, recorded or not. */
+  /** What the search said of every copy listed, maybes too, recorded or not. */
   clues?: Record<string, Clues>;
   copies: Record<string, RecordedCopy>;
 }
@@ -100,7 +102,7 @@ export interface Replay {
   /** Sure copies the rule wanted before the first healthy one that the recording does not hold (a Release whose recorded
    *  Sources all failed while it has another is one of them). */
   unknown_wanted: number;
-  /** The same of the maybes: the recording holds none, and a maybe is played only after every sure copy. */
+  /** The same of the maybes: each would have held one of the early tries. */
   unknown_maybes: number;
   /** Grabs that took a Release's recorded Source where the app would have begun with one not recorded. */
   other_source_used: number;
@@ -132,6 +134,8 @@ export function replayTitle(title: TitleLine, rule: Rule, learned?: Learned): Re
   const releaseIsDead = (c: RegenerationCandidate) => sourcesOf(c).some(s => releaseDead.has(s.nzbUrl)) || sourcesOf(c).every(s => isDead(s.nzbUrl));
   const isUnknown = (c: RegenerationCandidate) => !sourcesOf(c).some(s => recorded(s.nzbUrl));
   const passedBy = (c: RegenerationCandidate) => releaseIsDead(c) || isUnknown(c);
+  /** The app would pass it by as well: dead, or every indexer that has it refused. */
+  const isOut = (c: RegenerationCandidate) => releaseIsDead(c) || indexersOf(c).every(i => walk.skips(i));
   const inNzbOrder = (c: RegenerationCandidate) => nzbOrder<RegenerationCandidate | ReleaseSource>(sourcesOf(c),
     { downloadMs: indexer => title.download_ms[indexer], listed: title.indexers });
 
@@ -168,7 +172,7 @@ export function replayTitle(title: TitleLine, rule: Rule, learned?: Learned): Re
 
   let noted = 0; // the list's places looked at for unknown copies the Walk passed by
   const decide = (decisions: WalkDecision[]) => {
-    for (; noted < walk.reached; noted++) if (isUnknown(list[noted])) want(list[noted]);
+    for (; noted < walk.reached; noted++) if (isUnknown(list[noted]) && !isOut(list[noted])) want(list[noted]);
     for (const d of decisions) {
       if (over) return;
       if (d.type === 'grab') grab(d.index);
@@ -300,7 +304,7 @@ export function replayTitle(title: TitleLine, rule: Rule, learned?: Learned): Re
       for (let i = walk.reached; i < list.length && list[i].flow !== 'maybe'; i++) {
         const c = list[i];
         if (i > next && !sameRun(list[next], c)) break;
-        if (indexersOf(c).includes(lead) || releaseIsDead(c)) continue;
+        if (indexersOf(c).includes(lead) || isOut(c)) continue;
         if (isUnknown(c)) { want(c); continue; }
         list.splice(i, 1);
         list.splice(next, 0, c);
