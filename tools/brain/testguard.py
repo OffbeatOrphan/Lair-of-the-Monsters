@@ -37,8 +37,9 @@ REFUSE = ('A full test run happens on GitHub, not on the laptops, while the repo
           'commands"). Here, run only the tests of what you changed: one file (`python3 -I -m unittest discover -s tools/brain -p '
           "'test_<name>.py'`, `node --import tsx --test tests/unit/<name>.test.ts`), or integration suites by name "
           '(`kf-suite-lock "npm run test:integration -- <suite>"`). For the rest, push and open a draft pull request to main '
-          '(`gh pr create --draft --base main`): GitHub runs every test on it. Live tests (checks, Drill-downs) still run here. If the repo has '
-          f'just gone private, delete {REMEMBERED} and run it again.')
+          '(`gh pr create --draft --base main`): GitHub runs every test on it. Live tests (checks, Drill-downs) still run here.')
+AGE = ('GitHub said {} that the repo is public; it is asked again after {} minutes. If it has just gone private, delete {} and '
+       'run it again.')  # after REFUSE, with the answer's age (#943)
 FULL = {'check', 'check:brain'}  # npm scripts that are a full run whatever follows them
 SUITES = 'test:integration'  # and this one with no suite named
 MANAGERS = {'npm', 'pnpm', 'yarn', 'bun'}
@@ -46,7 +47,7 @@ RUN = {'run', 'run-script', 'rum', 'urn'}  # npm's own names for `run`
 FOLDER = {'--prefix', '-C', '--dir', '--cwd'}  # their options for another folder
 NPM_VALUES = FOLDER | {'--workspace', '-w', '--loglevel', '--cache', '--userconfig', '--script-shell', '--filter'}
 OURS = re.compile(r'(?:codename-kaiju|kaijuflow)\b')
-FRESH = 3 * 3600  # an answer this new is not asked again
+FRESH = 10 * 60  # an answer this new is not asked again (#943: the repo can go public or private any time)
 HELD = 24 * 3600  # one this old still counts when GitHub does not answer
 
 
@@ -55,17 +56,32 @@ def private(now=False):
     REMEMBERED, so a full run does not ask GitHub each time. `now`: only what GitHub says now counts (kf_wait_agent.py).
     KF_TEST_REPO, a GitHub address, names the repo in place of this checkout's origin: for tests run from a checkout
     without one, as the test machine's slots are (#941)."""
+    return answer(now)[0]
+
+
+def answer(now=False):
+    """(`private`'s answer, how many seconds ago GitHub gave it: 0 when asked now, None when there is none)."""
     repo = mainguard.slug(os.environ.get('KF_TEST_REPO')) or mainguard.remote(mainguard.HERE)
     if not repo:
-        return None
+        return None, None
     kept, age = remembered(repo)
     if age is not None and age < FRESH and not now:
-        return kept
+        return kept, age
     name, is_private = mainguard.Main().github(repo)
     if name:
         remember(repo, is_private)
-        return is_private
-    return kept if age is not None and age < HELD and not now else None
+        return is_private, 0
+    return (kept, age) if age is not None and age < HELD and not now else (None, None)
+
+
+def ago(seconds):
+    """How long ago, in words: 'just now', '1 minute ago', '7 minutes ago', '5 hours ago'."""
+    minutes = int(seconds // 60)
+    if minutes < 1:
+        return 'just now'
+    if minutes < 120:
+        return f"{minutes} minute{'' if minutes == 1 else 's'} ago"
+    return f'{minutes // 60} hours ago'
 
 
 def remembered(repo):
@@ -96,8 +112,12 @@ def remember(repo, is_private):
 
 
 def refusal(words, cwd):
-    """REFUSE when the command `words`, run from `cwd`, is a full test run and the repo is public; else None."""
-    return REFUSE if full_run(words, cwd) and private() is False else None
+    """REFUSE, with how old the answer that the repo is public is, when the command `words`, run from `cwd`, is a full test
+    run and the repo is public; else None."""
+    if not full_run(words, cwd):
+        return None
+    is_private, age = answer()
+    return f'{REFUSE} {AGE.format(ago(age), FRESH // 60, REMEMBERED)}' if is_private is False else None
 
 
 def full_run(words, cwd):

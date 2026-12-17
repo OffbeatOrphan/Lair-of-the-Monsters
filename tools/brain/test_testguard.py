@@ -160,16 +160,29 @@ class PrivateRepoTest(TestGuardCase):
         self.github(private=False)  # and "cannot tell" is not remembered
         self.refuses('npm run check')
 
-    def test_github_is_asked_once_in_some_hours(self):
+    # #943: the answer was kept for 3 hours, so for hours after the repo went public or private the guard went by the old one.
+    def test_github_is_asked_again_after_ten_minutes(self):
         self.refuses('npm run check', 'npm run check:brain', 'npm run test:integration')
         self.assertEqual(self.asked(), 1)
         self.github(private=True)
-        self.forget(2 * 3600)
+        self.forget(9 * 60)
         self.refuses('npm run check')
-        self.assertIn(f'delete {testguard.REMEMBERED}', self.judge('npm run check'))  # gone private since
-        self.forget(4 * 3600)
+        self.assertEqual(self.asked(), 1)
+        self.forget(11 * 60)
         self.allows('npm run check')
         self.assertEqual(self.asked(), 2)
+
+    def test_the_refusal_says_how_old_its_answer_is(self):
+        said = self.judge('npm run check')
+        self.assertIn('GitHub said just now that the repo is public; it is asked again after 10 minutes. If it has just gone private, '
+                      f'delete {testguard.REMEMBERED} and run it again.', said)
+        for ago, words in ((60, '1 minute ago'), (7 * 60 + 30, '7 minutes ago')):
+            with self.subTest(words):
+                self.forget(ago)
+                self.assertIn(f'GitHub said {words} that the repo is public;', self.judge('npm run check'))
+        self.silent()
+        self.forget(5 * 3600 + 60)  # GitHub does not answer: the older answer still counts
+        self.assertIn('GitHub said 5 hours ago that the repo is public;', self.judge('npm run check'))
 
     def test_an_older_answer_counts_for_a_day_while_github_is_silent(self):
         self.refuses('npm run check')

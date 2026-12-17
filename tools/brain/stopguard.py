@@ -373,7 +373,7 @@ class Stop:
         inner = Stop(self.app, own or self.own, around, [] if tests_only else self.asks, tests_only)
         for command in shellread.commands(text)[0]:
             refused = inner.refusal(command, cwd)
-            if refused and (refused == testguard.REFUSE or not tests_only):
+            if refused and (refused.startswith(testguard.REFUSE) or not tests_only):
                 return refused
             written = [appguard.unquote(w) for w in appguard.raw_words(command.text)]
             if written[:1] == ['cd'] and written[1:2] not in ([], ['-']):  # what follows runs there
