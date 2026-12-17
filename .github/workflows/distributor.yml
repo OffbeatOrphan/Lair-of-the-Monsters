@@ -3,10 +3,10 @@ name: Distributor test
 on:
   pull_request:
     branches: [main]
-    paths: ['distributor/**', '.github/workflows/distributor.yml']
+    paths: ['distributor/**', 'docker-compose.yml', '.github/workflows/distributor.yml']
   push:
     branches: [main, 'distributor', 'distributor-*']
-    paths: ['distributor/**', '.github/workflows/distributor.yml']
+    paths: ['distributor/**', 'docker-compose.yml', '.github/workflows/distributor.yml']
   workflow_dispatch:
 
 permissions:
@@ -37,3 +37,27 @@ jobs:
       - run: go vet ./...
       - name: Tests, three times over, with the race detector
         run: go test -race -count=3 -timeout 10m ./...
+
+  altmount:
+    name: Distributor with AltMount
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: distributor
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: distributor/go.mod
+          cache: false
+      - name: Pull pinned AltMount image from docker-compose.yml
+        run: |
+          img="$(awk '/^  altmount:/{in_am=1; next} in_am && /^  [^ ]/{in_am=0} in_am && /image:/{print $2; exit}' ../docker-compose.yml)"
+          test -n "$img"
+          docker pull "$img"
+      - run: go vet -tags exam ./...
+      - name: Exam with real AltMount
+        run: go test -v -tags exam -count=1 -timeout 12m ./exam/...
