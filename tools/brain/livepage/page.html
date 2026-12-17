@@ -799,6 +799,14 @@
       color: var(--accent-text);
     }
 
+    .copy-note[data-tone="warn"] {
+      color: var(--warn);
+      background: var(--warn-soft);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-weight: 600;
+    }
+
     /* Connections chart card */
     .conn-body {
       padding: 12px 16px;
@@ -1578,7 +1586,8 @@
             planned: 0,
             plan_connections: null,
             send_threshold: 300,
-            gate_threshold: 750
+            gate_threshold: 750,
+            head_start: true
           },
           currentStage: null,
           stageSay: '',
@@ -1649,6 +1658,7 @@
             if (typeof event.plan_connections === 'number') state.check.plan_connections = event.plan_connections;
             if (typeof event.send_threshold === 'number') state.check.send_threshold = event.send_threshold;
             if (typeof event.gate_threshold === 'number') state.check.gate_threshold = event.gate_threshold;
+            if (typeof event.head_start === 'boolean') state.check.head_start = event.head_start;
             if (Array.isArray(event.distributor_settings)) {
               state.distributorSettings = event.distributor_settings.slice();
             }
@@ -1979,6 +1989,7 @@
       function renderBanner() {
         var titleEl = document.getElementById('check-title');
         var kindLabel = titleCaseKind(state.check.kind);
+        if (state.check.head_start === false) kindLabel += ' (no Head start)';
         var titleText = 'Codename: Kaiju — ' + kindLabel + (state.check.version ? ' · Version ' + state.check.version : '');
         titleEl.textContent = titleText;
         titleEl.setAttribute('title', titleText);
@@ -2159,6 +2170,8 @@
           if (sinfo) {
             if (sk === 'list' && typeof sinfo.sources === 'number') {
               chipText += ' (' + sinfo.sources + ')';
+            } else if (sk === 'pause' && sinfo.ms !== null && sinfo.ms !== undefined) {
+              chipText = 'Wait ' + Math.round(sinfo.ms / 1000) + ' s';
             } else if (sinfo.ms !== null && sinfo.ms !== undefined) {
               chipText += ' ' + formatMs(sinfo.ms);
             }
@@ -2178,7 +2191,14 @@
         pane.appendChild(stepBar);
 
         if (show.ended && show.why) {
-          var whyTone = show.result === 'fail' ? 'danger' : 'accent';
+          var whyTone;
+          if (show.result === 'fail') {
+            whyTone = 'danger';
+          } else if (/warn|lag|slow|buffer dipped/i.test(show.why)) {
+            whyTone = 'warn';
+          } else {
+            whyTone = 'accent';
+          }
           var endWhy = makeClipText('div', 'copy-note', show.why, true);
           endWhy.dataset.tone = whyTone;
           pane.appendChild(endWhy);
