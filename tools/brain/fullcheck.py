@@ -1,9 +1,9 @@
 """The full check's own pieces (#271, spec #268, ADR 0010): the watch, the viewer's steps between plays, the replacement
 draw of a hard-case title with nothing to play, the next episode and the search by name.
 
-A full check (`brainrun.py check --full`) plays 20 new titles as the quick check plays a title (quickcheck.py judges
-each, and writes report.md), and then watches each play for a few minutes at about its bitrate with one skip into the
-middle; between plays it browses as a viewer does. This module holds what it decides, with its I/O passed in (a read,
+A full check (`brainrun.py check --full`) plays 12 new titles as the quick check plays a title (quickcheck.py judges
+each, and writes report.md), and then watches each play for 60 s at about its bitrate with three seeks (30%, 65%, 90%);
+between plays it browses as a viewer does. This module holds what it decides, with its I/O passed in (a read,
 a clock, TMDB's `get`), so the tests can feed it anything. The rules: tools/brain/docs/rules.md, "How a title is
 watched" and "How a full check browses".
 """
@@ -22,11 +22,25 @@ import quickcheck  # noqa: E402
 
 # --------------------------------------------------------------------------- the watch
 
-WATCH_S = 120  # seconds of video read from the start (rules.md, "How a title is watched")
-AFTER_SKIP_S = 30  # seconds read after the skip into the middle
+WATCH_S = 30  # seconds of video read from the start (rules.md, "How a title is watched")
+SEEK_FRACTIONS = (0.30, 0.65, 0.90)  # three seeks across the file after the initial watch (#1009)
+AFTER_SKIP_S = 10  # seconds read after each seek (30 s start + 3x10 s seeks = 60 s total)
 STALL_LIMIT_S = 10  # a read that brings nothing for this long is a freeze (rules.md, "How a title is watched")
 CHUNK_S = 5  # seconds of video one read asks for
 STOP_AFTER_S = 15  # a play the viewer stops early: seconds watched before another title is picked
+LONG_FILM_S = 10 * 60  # scene 1 (#1009): 10-minute stress & lag scene
+SECOND_FILM_S = 4 * 60  # scene 1 (#1009): 4-minute second film beside the long film
+SECOND_FILM_SEEK_AT_S = 150  # scene 1 (#1009): seek to 50% at 2:30 into Film B (4:00 of Scene 1)
+LONG_PAUSE_S = 75  # scene 1 (#1009): 75 s pause past upstream idleLimit=60 s
+LONG_BROWSE_COUNT = 3  # scene 1 (#1009): rapid browses during contention
+BUFFER_START_S = 15.0  # scene 1 (#1009): simulated player buffer level at start / after seek / after pause
+BUFFER_CAP_S = 30.0  # scene 1 (#1009): simulated player buffer capacity
+BUFFER_WARN_S = 5.0  # scene 1 (#1009): warn when simulated buffer dips below this
+BUSY_SEEK_WARN_S = 4.0  # scene 1 (#1009): warn when busy seek exceeds this
+BUSY_SEEK_FAIL_S = 10.0  # scene 1 (#1009): fail when busy seek exceeds this
+DIST_STOP_BEFORE_S = 30  # scene 2 (#1006): seconds watched before stopping the Distributor
+DIST_RECOVERY_LIMIT_S = 30  # scene 2 (#1006): playback must move again within 30 s, else a fail
+DIST_STOP_AFTER_S = 30  # scene 2 (#1006): seconds watched after recovery to confirm smooth playback
 SLOW_WATCH = 2  # a watch that takes more than this many times its planned time is slow watching: a finding, no fail
 LATE_STOP = 3  # a watch is stopped once it has taken this many times its planned time (rules.md, "How a title is watched")
 RUNTIME_MIN = {'movie': 110, 'series': 45}  # a typical runtime: a file's size over it is about its bitrate
@@ -38,48 +52,292 @@ def bitrate(size, title_type):
     return size // (RUNTIME_MIN.get(title_type, RUNTIME_MIN['movie']) * 60)
 
 
-def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SKIP_S, stall_s=STALL_LIMIT_S):
+def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SKIP_S, stall_s=STALL_LIMIT_S,
+          on_skip=None, seeks=None):
     """A viewer watching a video: `watch_s` seconds from the start, read CHUNK_S seconds at a time at about `rate` bytes
-    a second (paced by `sleep`, as a player keeps pace), then one skip into the middle and `after_skip_s` seconds from
-    there (none when 0). `read(offset, length, timeout)` -> (ok, why) reads one range, not ok when it brought nothing for
-    `stall_s` seconds (url_reader: the timeout bounds each wait for bytes, not the whole read) or went wrong; `clock()`
-    gives seconds. A read that is not ok is a freeze, and the watch ends there; a steady stream slower than the bitrate
-    is not (the watch only runs late), but a watch is stopped before a read that would start LATE_STOP times its planned
-    time (`watch_s` + `after_skip_s`) after it began: {'watched_s', 'after_skip_s' (None without a skip, or a freeze or
-    a stop before it), 'freeze': None or {'phase': 'watch' | 'skip', 'at_s' (seconds into the phase), 'offset', 'why'},
-    'wall_s' (the watch's own time), 'planned_s', 'stopped_late'}."""
+    a second (paced by `sleep`, as a player keeps pace), then seeks to each fraction in `seeks` (default SEEK_FRACTIONS:
+    30%, 65%, 90%) and reads `after_skip_s` seconds at each (none when `after_skip_s == 0`). `read(offset, length,
+    timeout)` -> (ok, why) reads one range, not ok when it brought nothing for `stall_s` seconds (url_reader: the
+    timeout bounds each wait for bytes, not the whole read) or went wrong; `clock()` gives seconds. A read that is not
+    ok is a freeze, and the watch ends there; a steady stream slower than the bitrate is not (the watch only runs late),
+    but a watch is stopped before a read that would start LATE_STOP times its planned time after it began."""
     chunk = max(1, rate * CHUNK_S)
-    planned, began_watch = watch_s + after_skip_s, clock()
+    seek_points = (SEEK_FRACTIONS if seeks is None else tuple(seeks)) if after_skip_s > 0 else ()
+    planned, began_watch = watch_s + len(seek_points) * after_skip_s, clock()
     late = []
 
     def phase(name, start, seconds):
-        began, at, offset = clock(), 0, start
+        began, at, offset, first_s = clock(), 0, start, None
         while at < seconds and offset < size:
             if clock() - began_watch >= LATE_STOP * planned:
                 late.append(True)
-                return at, None
+                return at, None, first_s
             n = min(chunk, size - offset)
+            t0 = clock()
             ok, why = read(offset, n, stall_s)
+            dt = clock() - t0
+            if first_s is None:
+                first_s = round(dt, 3)
             if not ok:
-                return at, {'phase': name, 'at_s': at, 'offset': offset, 'why': why}
+                return at, {'phase': name, 'at_s': at, 'offset': offset, 'why': why}, first_s
             offset += n
             at += CHUNK_S
             ahead = at - (clock() - began)
             if ahead > 0:
                 sleep(ahead)
-        return at, None
+        return at, None, first_s
 
     def ended(out):
         return dict(out, wall_s=round(clock() - began_watch, 1), planned_s=planned, stopped_late=bool(late))
 
-    watched, freeze = phase('watch', 0, watch_s)
-    out = {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze}
-    if freeze or late or not after_skip_s:
+    watched, freeze, _ = phase('watch', 0, watch_s)
+    out = {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze, 'seeks': []}
+    if freeze or late or not seek_points:
         return ended(out)
-    out['after_skip_s'], out['freeze'] = phase('skip', size // 2, after_skip_s)
-    if late:
-        out['after_skip_s'] = out['after_skip_s'] or None  # stopped before a read after the skip: no skip watched
+    if on_skip:
+        on_skip()
+    total_skip = 0
+    for frac in seek_points:
+        got_s, freeze, first_s = phase('skip', int(size * frac), after_skip_s)
+        total_skip += got_s
+        if not (late and got_s == 0 and first_s is None):
+            out['seeks'].append({'pct': int(round(frac * 100)), 'watched_s': got_s, 'seek_s': first_s})
+        if freeze:
+            out['freeze'] = freeze
+            break
+        if late:
+            break
+    out['after_skip_s'] = (total_skip or None) if late else total_skip
     return ended(out)
+
+
+def watch_stress_scene(read, size, rate, clock, sleep, on_phase=None, on_skip=None,
+                       total_s=LONG_FILM_S, pause_s=None, stall_s=STALL_LIMIT_S):
+    """Scene 1 (#1009): 10-minute stress & lag watch with 4 phases (scaled proportionally if `total_s != 600`):
+      - 0:00–1:30 (90 s, 15%) baseline, quiet seek to 25% at 1:15 (75 s)
+      - 1:30–5:30 (240 s, 40%) contention (`on_phase('contention')`), busy seek to 60% at 3:00 (90 s into contention)
+      - 5:30–6:45 (75 s) pause (`on_phase('pause')`), sleep `pause_s` (past upstream idleLimit=60 s)
+      - 6:45–10:00 (195 s, 32.5%) resume (`on_phase('resume')`), seek to 85% at 8:30 (105 s into resume)
+    Tracks a simulated 30 s player buffer (start 15 s, cap 30 s, reset to 15 s after each seek and after pause).
+    Fails on rebuffer (`buf_low <= 0`), read error/stall, or busy seek > BUSY_SEEK_FAIL_S."""
+    chunk = max(1, rate * CHUNK_S)
+    if total_s == LONG_FILM_S:
+        baseline_s, contention_s, resume_s = 90, 240, 195
+        pause_dur = LONG_PAUSE_S if pause_s is None else pause_s
+        q_before, b_before, r_before = 75, 90, 105
+    else:
+        scale = total_s / float(LONG_FILM_S)
+        baseline_s = max(CHUNK_S, int(round(total_s * 0.15 / CHUNK_S)) * CHUNK_S)
+        contention_s = max(CHUNK_S, int(round(total_s * 0.40 / CHUNK_S)) * CHUNK_S)
+        resume_s = max(CHUNK_S, int(round(total_s * 0.325 / CHUNK_S)) * CHUNK_S)
+        pause_dur = max(0, round(LONG_PAUSE_S * scale)) if pause_s is None else pause_s
+
+        def _split(dur, frac):
+            if dur <= CHUNK_S:
+                return 0
+            return min(dur - CHUNK_S, max(CHUNK_S, int(round(dur * frac / CHUNK_S)) * CHUNK_S))
+
+        q_before = _split(baseline_s, 75 / 90)
+        b_before = _split(contention_s, 0.375)
+        r_before = _split(resume_s, 105 / 195)
+
+    planned = baseline_s + contention_s + pause_dur + resume_s
+    began_watch = clock()
+    offset = 0
+    watched = 0
+    buf = BUFFER_START_S
+    min_buffer_s = BUFFER_START_S
+    seek_times = {'quiet': None, 'busy': None, 'resume': None}
+    seeks = []
+    skip_called = False
+    late = []
+
+    def stream_segment(phase_name, seconds, seek_to=None, seek_label=None):
+        nonlocal offset, watched, buf, min_buffer_s, skip_called
+        if seek_to is not None:
+            if not skip_called and on_skip:
+                skip_called = True
+                on_skip()
+            offset = int(size * seek_to)
+            buf = BUFFER_START_S
+        began, at, first_chunk = clock(), 0, True
+        while at < seconds and offset < size:
+            if clock() - began_watch >= LATE_STOP * planned:
+                late.append(True)
+                return None
+            n = min(chunk, size - offset)
+            t0 = clock()
+            ok, why = read(offset, n, stall_s)
+            dt = clock() - t0
+            if not ok:
+                err_phase = 'busy_seek' if (first_chunk and seek_label == 'busy') else phase_name
+                return {'phase': err_phase, 'at_s': watched, 'offset': offset, 'why': why}
+            if first_chunk and seek_label:
+                seek_times[seek_label] = round(dt, 3)
+                seeks.append({'pct': int(round(seek_to * 100)), 'label': seek_label, 'seek_s': round(dt, 3)})
+                if seek_label == 'busy' and dt > BUSY_SEEK_FAIL_S:
+                    return {'phase': 'busy_seek', 'at_s': watched, 'offset': offset,
+                            'why': f'busy seek took {dt:.2f} s (limit {BUSY_SEEK_FAIL_S:g} s)'}
+            buf_low = buf - dt
+            min_buffer_s = min(min_buffer_s, max(0.0, buf_low))
+            if buf_low <= 0:
+                return {'phase': 'rebuffer', 'at_s': watched, 'offset': offset,
+                        'why': f'buffer drained (read took {dt:.1f} s)'}
+            buf = min(BUFFER_CAP_S, buf_low + CHUNK_S)
+            first_chunk = False
+            offset += n
+            at += CHUNK_S
+            watched += CHUNK_S
+            ahead = at - (clock() - began)
+            if ahead > 0:
+                sleep(ahead)
+        return None
+
+    def finish(freeze):
+        qs, bs, rs = seek_times['quiet'], seek_times['busy'], seek_times['resume']
+        min_buf = round(min_buffer_s, 1)
+        lag_warnings = []
+        if min_buf < BUFFER_WARN_S:
+            lag_warnings.append(f'player buffer dipped to {min_buf:.1f} s (below {BUFFER_WARN_S:g} s)')
+        if bs is not None and bs > BUSY_SEEK_WARN_S:
+            lag_warnings.append(f'busy seek took {bs:.2f} s (above {BUSY_SEEK_WARN_S:g} s)')
+        if qs is not None and bs is not None and qs > 0 and bs > 2.0 * qs and bs > 2.0:
+            lag_warnings.append(f'busy seek ({bs:.2f} s) was more than 2x slower than quiet seek ({qs:.2f} s)')
+        return {
+            'watched_s': watched, 'after_skip_s': None, 'freeze': freeze, 'seeks': seeks,
+            'wall_s': round(clock() - began_watch, 1), 'planned_s': planned, 'stopped_late': bool(late),
+            'min_buffer_s': min_buf, 'quiet_seek_s': qs, 'busy_seek_s': bs,
+            'resume_seek_s': rs, 'pause_s': pause_dur, 'lag_warnings': lag_warnings, 'stress': True,
+        }
+
+    # Phase 1: Baseline (0:00-1:30), quiet seek to 25% at 1:15
+    if on_phase:
+        on_phase('baseline')
+    for phase_name, dur, seek_to, seek_label in (
+        ('watch', q_before, None, None),
+        ('skip', baseline_s - q_before, 0.25, 'quiet'),
+    ):
+        if dur > 0 or seek_to is not None:
+            freeze = stream_segment(phase_name, dur, seek_to=seek_to, seek_label=seek_label)
+            if freeze or late:
+                return finish(freeze)
+
+    # Phase 2: Contention (1:30-5:30), busy seek to 60% at 3:00
+    if on_phase:
+        on_phase('contention')
+    for phase_name, dur, seek_to, seek_label in (
+        ('watch', b_before, None, None),
+        ('skip', contention_s - b_before, 0.60, 'busy'),
+    ):
+        if dur > 0 or seek_to is not None:
+            freeze = stream_segment(phase_name, dur, seek_to=seek_to, seek_label=seek_label)
+            if freeze or late:
+                return finish(freeze)
+
+    # Phase 3: Pause (5:30-6:45, 75 s past upstream idleLimit=60 s)
+    if on_phase:
+        on_phase('pause')
+    if pause_dur > 0:
+        sleep(pause_dur)
+
+    # Phase 4: Resume (6:45-10:00), seek to 85% at 8:30
+    if on_phase:
+        on_phase('resume')
+    buf = BUFFER_START_S
+    for phase_name, dur, seek_to, seek_label in (
+        ('resume', r_before, None, None),
+        ('resume', resume_s - r_before, 0.85, 'resume'),
+    ):
+        if dur > 0 or seek_to is not None:
+            freeze = stream_segment(phase_name, dur, seek_to=seek_to, seek_label=seek_label)
+            if freeze or late:
+                return finish(freeze)
+
+    return finish(None)
+
+
+def stress_summary(watch_result, peak=None, plan=None):
+    """Plain-English summary of Scene 1's 10-minute stress & lag watch (#1009)."""
+    w = watch_result or {}
+    parts = []
+    min_buf = w.get('min_buffer_s')
+    if min_buf is not None:
+        parts.append(f"Lowest buffer: {min_buf:.1f} s of {int(BUFFER_CAP_S)} s")
+    qs, bs = w.get('quiet_seek_s'), w.get('busy_seek_s')
+    if qs is not None or bs is not None:
+        q_txt = f"{qs:.2f} s" if qs is not None else 'n/a'
+        b_txt = f"{bs:.2f} s" if bs is not None else 'n/a'
+        parts.append(f"Seek (quiet vs. busy): {q_txt} vs. {b_txt}")
+    if peak is not None and plan is not None:
+        parts.append(f"Peak: {peak} / {plan} connections")
+    text = ' · '.join(parts)
+    warnings = w.get('lag_warnings') or []
+    if warnings:
+        note = f"Warning: {'; '.join(warnings)}"
+        text = f"{text} · {note}" if text else note
+    return text
+
+
+def watch_with_distributor_stop(read, size, rate, clock, sleep, stop_distributor,
+                                before_s=DIST_STOP_BEFORE_S, limit_s=DIST_RECOVERY_LIMIT_S,
+                                after_s=DIST_STOP_AFTER_S, stall_s=STALL_LIMIT_S):
+    """Scene 2 (#1006): watches `before_s` seconds, stops the Distributor mid-film (`stop_distributor()`), then keeps
+    reading from the same offset until bytes arrive again within `limit_s` seconds (else a fail), then watches `after_s`
+    more seconds. Returns a watch dict with `recovered`, `recovery_s`, and `limit_s`."""
+    chunk = max(1, rate * CHUNK_S)
+    began_watch, offset, watched = clock(), 0, 0
+
+    def stream_phase(name, seconds):
+        nonlocal offset, watched
+        began, at = clock(), 0
+        while at < seconds and offset < size:
+            n = min(chunk, size - offset)
+            ok, why = read(offset, n, stall_s)
+            if not ok:
+                return {'phase': name, 'at_s': watched, 'offset': offset, 'why': why}
+            offset += n
+            at += CHUNK_S
+            watched += CHUNK_S
+            ahead = at - (clock() - began)
+            if ahead > 0:
+                sleep(ahead)
+        return None
+
+    freeze = stream_phase('watch', before_s)
+    if freeze:
+        return {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze,
+                'wall_s': round(clock() - began_watch, 1), 'planned_s': before_s + after_s, 'stopped_late': False,
+                'recovered': False, 'recovery_s': None, 'limit_s': limit_s}
+
+    stop_distributor()
+    t_stop = clock()
+    recovered, recovery_s, last_why = False, None, 'no answer'
+    while clock() - t_stop < limit_s and offset < size:
+        rem = max(1, min(stall_s, limit_s - (clock() - t_stop)))
+        n = min(chunk, size - offset)
+        ok, why = read(offset, n, rem)
+        if ok:
+            recovery_s = round(clock() - t_stop, 2)
+            recovered = True
+            offset += n
+            watched += CHUNK_S
+            break
+        last_why = why or 'no bytes'
+        left = limit_s - (clock() - t_stop)
+        if left > 0:
+            sleep(min(1, left))
+
+    if not recovered:
+        freeze = {'phase': 'recovery', 'at_s': watched, 'offset': offset,
+                  'why': f'did not resume within {limit_s} s after Distributor stop ({last_why})'}
+        return {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze,
+                'wall_s': round(clock() - began_watch, 1), 'planned_s': before_s + after_s, 'stopped_late': False,
+                'recovered': False, 'recovery_s': None, 'limit_s': limit_s}
+
+    freeze = stream_phase('after_recovery', after_s)
+    return {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze,
+            'wall_s': round(clock() - began_watch, 1), 'planned_s': before_s + after_s, 'stopped_late': False,
+            'recovered': True, 'recovery_s': recovery_s, 'limit_s': limit_s}
 
 
 def url_reader(url, get=None):
@@ -105,21 +363,30 @@ def url_reader(url, get=None):
 
 # --------------------------------------------------------------------------- the titles and the viewer's steps
 
-# The 20 titles' kinds (draw.KINDS): 10 popular, 10 rare or older with one of each hard search kind, 10 of them episodes.
-FULL_KINDS = {'popular-film': 5, 'popular-episode': 5, 'rare-film': 3, 'rare-episode': 3,
+# The 12 titles' kinds (draw.KINDS): 4 popular, 8 rare/older/hard with one of each hard search kind, 6 of them episodes (#1009).
+FULL_KINDS = {'popular-film': 2, 'popular-episode': 2, 'rare-film': 2, 'rare-episode': 2,
               'foreign': 1, 'anime': 1, 'remake': 1, 'daily': 1}
 HARD_KINDS = ('foreign', 'anime', 'remake', 'daily')  # a hard case with nothing to play is replaced by one of its kind
 REPLACE_TRIES = 2  # replacements drawn for one hard-case title at most, before its nothing to play stands
-NEXT_EPISODES = 3  # TV plays followed by a play of their next episode
-BROWSED, SEARCHED, STOPPED = 2, 1, 2  # extra titles whose list is opened and left, found by name, or played and stopped
-EXTRA_KINDS = {'popular-film': 3, 'popular-episode': 2}  # the extra titles' kinds: BROWSED + SEARCHED + STOPPED
-WATCHED, STOPPED_EARLY = 'watched', 'stopped early'  # how a play is watched: in full with a skip, or stopped early
+NEXT_EPISODES = 2  # TV plays followed by a play of their next episode
+BROWSED, SEARCHED, STOPPED = 2, 1, 1  # extra titles whose list is opened and left, found by name, or played and stopped
+EXTRA_KINDS = {'popular-film': 2, 'popular-episode': 2}  # the extra titles' kinds: BROWSED + SEARCHED + STOPPED (4)
+BROWSE_PAUSES_REGULAR = (1, 1, 1, 1, 1, 1, 3, 3, 3, 3, 5, 5)  # realistic Browse pause mix across 12 titles (#1009)
+WATCHED, STOPPED_EARLY = 'watched', 'stopped early'  # how a play is watched: in full with seeks, or stopped early
+LONG_FILM, SECOND_FILM = 'long film', 'second film'  # scene 1 (#1006, #1009)
+DIST_STOPPED, OLD_LIST = 'distributor stopped', 'old list'  # scenes 2 and 3 (#1006)
+SCENE_ROLES = (LONG_FILM, SECOND_FILM, DIST_STOPPED, OLD_LIST)
+SCENE_PAUSES = {LONG_FILM: 3, SECOND_FILM: 1, DIST_STOPPED: 1, OLD_LIST: 0}  # Browse pauses for scenes (#1009)
+SCENE_PLAYED = 4  # long film, second film, distributor stopped, old list
+SCENE_REPLACE_TRIES = 2  # replacements drawn for a scene title with nothing to play
+SCENE_RELIST = 1  # the old-list scene searches its title a second time when pressed after forgetting
 FULL_CHECK = checkkinds.FULL  # the check's kind (meta.json, the report's name)
 NEXT_EPISODE = 'next episode'  # a next-episode play's role (GLOSSARY "Next-episode play"), apart from fresh plays
-# The titles a full check may ask the indexers for at most, for the allowance (quickcheck.need): the 20, the extras,
-# the next episodes and every replacement it may draw.
+# The titles a full check may ask the indexers for at most, for the allowance (quickcheck.need): the 12, the 4 extras,
+# the 2 next episodes, every hard-case replacement (8), and the 3 scenes after them (4 played, 3 browsed, 8 replacements, 1 relist) = 42.
 ALLOWANCE_TITLES = (sum(FULL_KINDS.values()) + sum(EXTRA_KINDS.values()) + NEXT_EPISODES
-                    + len(HARD_KINDS) * REPLACE_TRIES)
+                    + len(HARD_KINDS) * REPLACE_TRIES
+                    + SCENE_PLAYED + LONG_BROWSE_COUNT + SCENE_PLAYED * SCENE_REPLACE_TRIES + SCENE_RELIST)
 # A full check's downloads, charged per title (owner's pick, 2026-12-02; was 10, the owner's pick of 2026-11-30): the
 # Walk grabs about 2.3 NZBs a play (#250: 182 over 80 plays), so 36 titles at 5 is 180, under the 450 + 100 a day; the
 # quick check and a Drill-down keep 30.
@@ -127,11 +394,12 @@ DOWNLOAD_PER_TITLE = 5
 
 
 def viewer_plan(titles, extras, rng):
-    """The full check's steps, a viewer's evening: each drawn title played once and watched (`play`, in a random order),
-    NEXT_EPISODES of the TV plays followed by their next episode (`next`, `after` the title), and the extra titles:
-    BROWSED whose list is opened and left (`browse`, its Head start begun and stopped by the next list), SEARCHED found
-    by name first (`search`), and STOPPED played and stopped early (`stop`), each just before a play, so another title
-    is picked right after a stop. Steps are dicts: {'do', 'title' or 'after', 'watch' for a play}."""
+    """The full check's steps, a viewer's evening: each drawn title played once and watched (`play`, in a random order,
+    with shuffled BROWSE_PAUSES_REGULAR as `pause_s`), NEXT_EPISODES of the TV plays followed by their next episode
+    (`next`, `after` the title, `pause_s`: 0), and the extra titles: BROWSED whose list is opened and left (`browse`,
+    its Head start begun and stopped by the next list), SEARCHED found by name first (`search`), and STOPPED played and
+    stopped early (`stop`, `pause_s`: 1), each just before a play, so another title is picked right after a stop. Steps
+    are dicts: {'do', 'title' or 'after', 'watch' and 'pause_s' for a play}."""
     order = list(titles)
     rng.shuffle(order)
     tv = [t for t in order if t[0] == 'series']
@@ -140,14 +408,18 @@ def viewer_plan(titles, extras, rng):
     rng.shuffle(extras)
     roles = ['stop'] * STOPPED + ['browse'] * BROWSED + ['search'] * SEARCHED
     before = dict(zip(rng.sample(range(len(order)), min(len(extras), len(order))), zip(roles, extras)))
+    n = len(order)
+    pauses = (list(BROWSE_PAUSES_REGULAR) * ((n // len(BROWSE_PAUSES_REGULAR)) + 1))[:n]
+    rng.shuffle(pauses)
     steps = []
     for i, title in enumerate(order):
         if i in before:
             do, extra = before[i]
-            steps.append({'do': do, 'title': extra, **({'watch': STOPPED_EARLY} if do == 'stop' else {})})
-        steps.append({'do': 'play', 'title': title, 'watch': WATCHED})
+            extra_fields = {'watch': STOPPED_EARLY, 'pause_s': 1} if do == 'stop' else {}
+            steps.append({'do': do, 'title': extra, **extra_fields})
+        steps.append({'do': 'play', 'title': title, 'watch': WATCHED, 'pause_s': pauses[i]})
         if title[1] in nexts:
-            steps.append({'do': 'next', 'after': title, 'watch': WATCHED})
+            steps.append({'do': 'next', 'after': title, 'watch': WATCHED, 'pause_s': 0})
     return steps
 
 
@@ -201,7 +473,12 @@ def found_by_name(get, title):
     return {'name': name, 'title': [title[0], tid, title[2], title[3], title[4]], 'same': tid == title[1]}
 
 
-WATCH_MODES = {WATCHED: {}, STOPPED_EARLY: {'watch_s': STOP_AFTER_S, 'after_skip_s': 0}}
+WATCH_MODES = {
+    WATCHED: {},
+    STOPPED_EARLY: {'watch_s': STOP_AFTER_S, 'after_skip_s': 0},
+    LONG_FILM: {'watch_s': LONG_FILM_S, 'after_skip_s': 0},
+    SECOND_FILM: {'watch_s': SECOND_FILM_SEEK_AT_S, 'after_skip_s': SECOND_FILM_S - SECOND_FILM_SEEK_AT_S, 'seeks': (0.50,)},
+}
 
 
 # What KaijuFlow's log says of a browsed title's Head start once the next list was asked for (src/play/playEntry.ts:
@@ -225,17 +502,23 @@ def head_start(kf_text, kind, vid):
     return HEAD_STOPPED if 'stopped' in seen else HEAD_ENDED if 'ended' in seen else HEAD_LEFT_RUNNING
 
 
-def watched_press(play, stream, title_type, mode, read=url_reader, clock=None, sleep=None, started=None):
+def watched_press(play, stream, title_type, mode, read=url_reader, clock=None, sleep=None, started=None,
+                  on_skip=None, on_phase=None):
     """A press of Best (`play`, common.play_stream's result for `stream`) then watched as `mode` says (WATCHED: the
-    whole watch with its skip; STOPPED_EARLY: STOP_AFTER_S seconds, no skip), when it gave video: the press's result
-    with the watch's in 'watch'. A press with no video is not watched. `started()` is called as the watch starts (#496:
-    the check's progress line)."""
+    whole watch with its seeks; STOPPED_EARLY: STOP_AFTER_S seconds, no seek; LONG_FILM: 10-minute stress & lag scene),
+    when it gave video: the press's result with the watch's in 'watch'. A press with no video is not watched.
+    `started()` is called as the watch starts (#496: the check's progress line)."""
     if not mode or not play.get('plays') or not play.get('size'):
         return play
     if started:
         started()
-    got = watch(read(stream['url']), play['size'], bitrate(play['size'], title_type), clock or time.monotonic,
-                sleep or time.sleep, **WATCH_MODES[mode])
+    clk, slp = clock or time.monotonic, sleep or time.sleep
+    if mode == LONG_FILM:
+        got = watch_stress_scene(read(stream['url']), play['size'], bitrate(play['size'], title_type), clk, slp,
+                                 on_phase=on_phase, on_skip=on_skip)
+    else:
+        got = watch(read(stream['url']), play['size'], bitrate(play['size'], title_type), clk, slp,
+                    on_skip=on_skip, **WATCH_MODES[mode])
     return {**play, 'watch': got}
 
 
@@ -273,8 +556,9 @@ def report_lines(check, outcomes):
     watched = [o for o in outcomes if o.get('watch')]
     frozen = [o for o in watched if o['watch'].get('freeze')]
     stopped = [o for o in watched if o.get('role') == STOPPED_EARLY]
-    lines = [f'## Watching ({WATCH_S} s from the start at about the bitrate, then a skip into the middle and {AFTER_SKIP_S} s '
-             f'more; a read with nothing for {STALL_LIMIT_S} s is a freeze)', '',
+    seeks_str = ', '.join(f'{int(round(f * 100))}%' for f in SEEK_FRACTIONS)
+    lines = [f'## Watching ({WATCH_S} s from the start at about the bitrate, then seeks to {seeks_str} for {AFTER_SKIP_S} s '
+             f'each; a read with nothing for {STALL_LIMIT_S} s is a freeze)', '',
              f"{len(watched) - len(stopped)} plays watched; {len(stopped)} stopped early after {STOP_AFTER_S} s, as a viewer "
              'who picks another title.']
     lines += [f"- {o['label']}: {quickcheck.freeze_text(o['watch']['freeze'])}." for o in frozen] or [
@@ -296,6 +580,14 @@ def report_lines(check, outcomes):
               for r in check.get('replaced') or []] or ['None.']
     lines += [f'- {t[2]} (daily) aired {t[4]}: no new daily show had an episode of the last {draw.DAILY_DAYS[1]} days, so an older one '
               'was drawn.' for t in check.get('titles') or [] if draw.is_old_daily(t, check['started'][:10])]
+    if check.get('scenes'):
+        lines += ['', f'## Scenes after the {sum(FULL_KINDS.values())} titles', '']
+        for sc in check['scenes']:
+            status = 'pass' if sc.get('ok') else 'FAIL'
+            detail = sc.get('summary') or sc.get('why') or ''
+            lines.append(f"- **{sc['name']}** ({status}): {detail}")
+            if sc.get('simulated'):
+                lines.append(f"  - Note: {sc['simulated']}")
     return lines
 
 

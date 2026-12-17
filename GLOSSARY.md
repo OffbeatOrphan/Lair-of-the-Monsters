@@ -272,7 +272,7 @@ The sides that are played together, title by title in turn, through every round,
 _Avoid_: batch, phase (cold or warm is the phase)
 
 **Browse pause**:
-The fixed wait in a check between a title's list arriving and its showing, standing for a viewer reading the page before pressing Pulse Hunt, so work begun when the list is asked for shows in the start. Not part of title to video. The rule is in `tools/brain/docs/rules.md` ("How a title is played").
+The wait in a check between a title's list arriving and its showing, standing for a viewer reading the page before pressing Pulse Hunt, so work begun when the list is asked for shows in the start: fixed at 5 s in a Quick check, a realistic mix weighted toward faster clicks in a Full check (0 s on next episodes; across the 12 base titles, 6 at 1 s, 4 at 3 s, and 2 at 5 s; scenes use 3 s for the long film, 1 s for the second film and Distributor-stopped film, and 0 s for the old list), and 0 s on every title in a Full check (no Head start). Not part of title to video. The rule is in `tools/brain/docs/rules.md` ("How a title is played").
 _Avoid_: think time, settle (the settle was the pause after a play, retired with `--settle`)
 
 **CPU probe**:
@@ -288,7 +288,7 @@ The first Source in a side's list for a title. Two top picks are the same Source
 _Avoid_: first result, winner
 
 **Fail**:
-A showing that gives no video: the viewer presses Pulse Hunt or an entry and gets an error, the failure video or a refusal. A video of the wrong title or episode is a fail too, so is one far too short to be the title (a sample), and in a full check so is video that freezes or breaks on a seek (a jump into the middle) while it is watched. Video after a Regeneration is a start, not a fail, and so is slow video (a Slow showing). Speed never makes up for a fail; fails come first, then fast. Fails are counted as showings, and a count names the titles too ("2 titles failed · 4 of 40 showings"); the rule is in `tools/brain/docs/rules.md` ("What is a fail"; a check passes on zero fails, "The verdict and the report").
+A showing that gives no video: the viewer presses Pulse Hunt or an entry and gets an error, the failure video or a refusal. A video of the wrong title or episode is a fail too, so is one far too short to be the title (a sample), and in a full check so is video that freezes or breaks on a seek while it is watched. Even if every video played, a check also fails when provider connections counted from outside Codename: Kaiju go even 1 over the plan, when the Distributor stops on its own without being stopped by the check, or when a Full check's scene fails (each noted with when, which title, and what happened or by how much); a 0.4.0 feature marked `never came up` is not a fail. Video after a Regeneration is a start, not a fail, and so is slow video (a Slow showing). Speed never makes up for a fail; fails come first, then fast. Fails are counted as showings, and a count names the titles too ("2 titles failed · 4 of 40 showings"); the rule is in `tools/brain/docs/rules.md` ("What is a fail"; a check passes on zero fails, "The verdict and the report").
 _Avoid_: miss (a check miss is a Source the Health check passed that the Backend then refused, counted apart), error
 
 **Nothing to show**:
@@ -300,12 +300,16 @@ A check that plays the way a viewer watches: new titles each time, the live inde
 _Avoid_: speed test, tuning test (both replay a Recording), soak test
 
 **Quick check**:
-A real-use check of 5 new titles, cold, ended as soon as each video starts: a fast look at how a change does. Run with `brainrun.py check --quick`; its rules are in `tools/brain/docs/rules.md` ("Checks and verdicts").
+A real-use check of 5 new titles, cold, ended as soon as each video starts: a fast look at how a change does. It runs with the built-in Distributor on (refusing to play if it is not in use after reset), counts provider connections every second from outside Codename: Kaiju, and records the 13 Distributor tuning settings and 0.4.0 feature status. Run with `brainrun.py check --quick`; its rules are in `tools/brain/docs/rules.md` ("Checks and verdicts", "The test copies run the Distributor", "Connection caps").
 _Avoid_: smoke test, short run (a short run replays a Recording)
 
 **Full check**:
-A real-use check of 20 new titles (half popular, half rare or older, about half TV episodes with some Next-episode showings), each watched for a few minutes with a seek into the middle, with a viewer's browsing between showings: the one that shows Codename: Kaiju really works. Run with `brainrun.py check --full`; its rules are in `tools/brain/docs/rules.md` ("How a title is watched", "How a full check browses").
+A real-use check of 12 new base titles (2 popular films, 2 popular episodes, 2 rare or older films, 2 rare or older episodes, and 1 each of foreign/alternate name, anime, remake's namesake, and daily show) plus viewer extras (2 Next-episode showings, 1 showing stopped early at 15 s, 2 browsed lists, and 1 search by name), using a realistic Browse pause mix weighted toward faster clicks and a 60 s multi-seek watch per title (30 s from the start in 5 s reads, then 3 seeks at about 30%, 65%, and 90% reading 10 s at each spot), followed by three Distributor scenes on newly drawn titles (a 10-minute stress and lag scene with 2 played films, 3 browsed titles, peak contention seeks, a 75 s idle pause, resume, and a simulated 30 s video player buffer; stopping the Distributor mid-film with playback moving again within 30 s; and pressing Pulse Hunt on an old list whose session was cleared so it searches again and plays): the one that shows Codename: Kaiju really works. Run with `brainrun.py check --full`; its rules are in `tools/brain/docs/rules.md` ("How a title is played", "How a title is watched", "How a full check browses", "Full check scenes", "The test copies run the Distributor", "Connection caps").
 _Avoid_: long run, soak test
+
+**Full check (no Head start)**:
+A Full check run with Head start switched off (`play.whenToResolve` set to `on-tile-selection` for the check and restored automatically when it ends) and a 0 s Browse pause on every title, measuring cold-press playback without Head start's background checks and prepares. Run with `brainrun.py check --full --no-head-start`; its rules are in `tools/brain/docs/rules.md` ("How a title is played", "How a title is watched", "How a full check browses", "Full check scenes", "The test copies run the Distributor", "Connection caps").
+_Avoid_: cold full check, click-only check
 
 **Drill-down**:
 Playing one failed title again, live, with its fix in, to prove the fix: a single title, not a new check. It is played once: before the fix is merged, right after the Quick check of every change that waits for one, or after the merge for a fix that went in without that (#667). It plays the title as a Quick check plays one, keeps its evidence folder however it went, runs the suspected cause's confirming test on it, and marks the Casebook entry *proved fixed* (it played with no failure, or had nothing to play where the entry counts that as a pass) or *reopened* (a failure appeared). The command a fix ticket names: `brainrun.py drill --title <imdb id> [--episode S01E02]`.

@@ -80,14 +80,14 @@ def rules(films=3000, episodes=1000):
 HEAD_START_ON = {'whenToResolve': 'on-results'}
 
 
-def make_copies(case, base=None, enabled=('ninjacentral', 'drunkenslug'), disabled=('althub',), caps=(12, 25),
+def make_copies(case, base=None, enabled=('ninjacentral', 'drunkenslug'), disabled=('althub',), caps=(100, 25),
                 url=lambda slug: 'http://host.docker.internal:1340/%s/api' % slug, key_mode=0o600, key_slugs=None,
                 altkf_off=(), backup_host='backup.example', kf_rules=None, kf_head_start=True, host_ip=HOST_IP,
                 altmount_url='http://%s:8087' % HOST_IP, altkf_url=None, backups=()):
     """A fake kaijuflow-test folder: KaijuFlow and its AltMount, the one setup (#187), plus the key file. KaijuFlow holds
     the sort and filter rules of rules() unless others are given (kf_rules: what goes into the config; {} for none), and its
-    Head start is on (play.whenToResolve, #206) unless kf_head_start is False (Best on a press). caps: KaijuFlow's and its AltMount's
-    connection caps (KaijuFlow's None: its config names none); altkf_off: indexers its AltMount has switched off. host_ip:
+    Head start is on (play.whenToResolve, #206) unless kf_head_start is False (Best on a press). caps: the plan KaijuFlow's provider
+    names, which the Distributor keeps to (None: it names none), and AltMount's own (#1006: not counted); altkf_off: indexers its AltMount has switched off. host_ip:
     HOST_IP in the folder's .env, beside a secret; altmount_url: KaijuFlow's altmountUrl (None leaves either out);
     backups: the indexers KaijuFlow holds as backups (#448: their Backup switch on)."""
     base = base or tempdir(case)
@@ -99,8 +99,8 @@ def make_copies(case, base=None, enabled=('ninjacentral', 'drunkenslug'), disabl
             'indexers': [{'name': NAMES[s], 'url': url(s), 'apiKey': SECRET, 'enabled': s in enabled, 'maxPages': 3, 'timeout': 15,
                           **({'backup': True} if s in backups else {})}
                          for s in list(enabled) + list(disabled)],
-            'healthChecks': {**({} if cap is None else {'maxTotalConnections': cap}),
-                             'providers': [{'name': 'p', 'host': 'h', 'username': SECRET, 'password': SECRET}]},
+            'healthChecks': {'providers': [{'name': 'p', 'host': 'h', 'username': SECRET, 'password': SECRET,
+                                            **({} if cap is None else {'connections': cap})}]},
             'searchConfig': {'seasonPackAdditionalPages': 2, 'seriesPackAdditionalPages': 2},
             'cacheTTL': 9000, 'altmountApiKey': SECRET, 'devDiagnostics': True,  # the dev switch (#280)
             'play': HEAD_START_ON if kf_head_start else {'whenToResolve': 'on-tile-selection'},
@@ -137,29 +137,21 @@ class ReaderTest(unittest.TestCase):
     def test_caps_sum_per_copy_and_no_secret_anywhere(self):
         td = make_copies(self)
         rep = testbed.settings_report(td, limit=100)
-        self.assertEqual(rep['caps'], {'kaijuflow': 12, 'altmount-kf': 25})
-        self.assertEqual(rep['total'], 37)
+        self.assertEqual(rep['caps'], {'kaijuflow': 100, 'altmount-kf': 0})  # one pool, the Distributor's (#1006)
+        self.assertEqual(rep['total'], 100)
         self.assertEqual(rep['limit'], 100)
         self.assertNotIn(SECRET, json.dumps(rep))
         self.assertNotIn(SECRET, testbed.render_settings(rep))
 
-    def test_kaijuflows_cap_is_its_total_connection_cap_and_its_default_when_unnamed(self):
-        # #191: the worker count (maxConnections) went with the list-time check; the cap every check shares stays.
-        self.assertEqual(testbed.settings_report(make_copies(self, caps=(9, 25)), limit=100)['caps']['kaijuflow'], 9)
+    def test_the_cap_is_the_plan_the_distributor_keeps_to_and_its_default_when_unnamed(self):
+        self.assertEqual(testbed.settings_report(make_copies(self, caps=(30, 25)), limit=100)['caps']['kaijuflow'], 30)
         rep = testbed.settings_report(make_copies(self, caps=(None, 25)), limit=100)
-        self.assertEqual(rep['caps']['kaijuflow'], 8)  # KaijuFlow's default (src/health/nntpConnection.ts)
-        self.assertEqual(rep['total'], 33)
+        self.assertEqual(rep['caps']['kaijuflow'], testbed.DEFAULT_PLAN)
+        self.assertEqual(rep['total'], testbed.DEFAULT_PLAN)
 
-    def test_every_entry_on_the_main_providers_host_counts_backup_flag_or_not(self):
-        td = make_copies(self, backup_host='news.example')  # the backup entries use the same Usenet host as the main provider
-        rep = testbed.settings_report(td, limit=100)
-        self.assertEqual(rep['caps']['altmount-kf'], 25 + 99)
-
-    def test_an_entry_on_another_host_is_shown_beside_and_not_counted(self):
-        td = make_copies(self)  # backup entries on backup.example
-        rep = testbed.settings_report(td, limit=100)
-        self.assertEqual(rep['caps']['altmount-kf'], 25)
-        self.assertIn('max 25 (+ other host max 99, own limit)', testbed.render_settings(rep))
+    def test_altmount_opens_none_of_its_own(self):
+        rep = testbed.settings_report(make_copies(self, backup_host='news.example'), limit=100)
+        self.assertEqual(rep['caps']['altmount-kf'], 0)
 
     def test_enabled_indexers_are_slugs_from_each_copys_own_config(self):
         rep = testbed.settings_report(make_copies(self))
@@ -197,8 +189,8 @@ class CommandTest(unittest.TestCase):
         self.assertNotIn(SECRET, text)
         self.assertIn('| Setting | Codename: Kaiju', text)
         self.assertIn('drunkenslug, ninjacentral', text)
-        self.assertIn('Total: 37 of 100', text)
-        self.assertIn('Codename: Kaiju 12', text)
+        self.assertIn('Total: 100 of 100', text)
+        self.assertIn('Codename: Kaiju 100', text)
 
     def test_per_indexer_rows_list_only_switched_on_indexers(self):
         _code, text = self.run_cmd(make_copies(self))
@@ -207,7 +199,7 @@ class CommandTest(unittest.TestCase):
 
     def test_limit_option_changes_the_verdict_sentence(self):
         _code, text = self.run_cmd(make_copies(self), '--limit', '30')
-        self.assertIn('Total: 37 of 30', text)
+        self.assertIn('Total: 100 of 30', text)
         self.assertIn('over the provider limit', text)
 
     def test_snapshot_of_the_runner_is_the_readers_output(self):

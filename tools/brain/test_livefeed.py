@@ -1,0 +1,418 @@
+"""livefeed.py: what a check writes for its live page (#1006)."""
+import datetime
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import livefeed  # noqa: E402
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def line(**step):
+    return '2026-12-17T03:08:38.844Z [KAIJU-STEP] ' + json.dumps({'ok': True, 'ms': 5, 'ref': 'tt1', **step})
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.live = livefeed.Live(tmp.name, lambda: datetime.datetime(2026, 12, 17, 12, 0, 0, 123456, datetime.timezone.utc))
+        self.hunt = livefeed.Hunt(self.live, {'tt1': 's1', 'tt2': 's2'}.get)
+
+    def events(self, type_=None):
+        if not os.path.exists(self.live.path):
+            return []
+        with open(self.live.path, encoding='utf-8') as f:
+            got = [json.loads(x) for x in f]
+        return [e for e in got if type_ in (None, e['type'])]
+
+    def steps(self):
+        return [(e['copy'], e['step'], e['state']) for e in self.events('copy')]
+
+
+class HuntTest(Base):
+    def test_a_copy_goes_from_its_nzb_to_playing(self):
+        for step in (dict(step='play_check', status='verified'), dict(step='gate_send', yes=300, ended='send'),
+                     dict(step='import_wait'), dict(step='gate_open', yes=750, ended='open')):
+            self.hunt.feed(line(title='A', source='x', **step))
+        self.hunt.feed(line(title='A', source='x', step='played', ref=None))  # a played line names no title
+        self.assertEqual([s[1:] for s in self.steps()], [
+            ('nzb', 'ok'), ('health', 'ok'), ('gate_send', 'now'), ('gate_send', 'ok'), ('altmount', 'now'),
+            ('gate_open', 'now'), ('altmount', 'ok'), ('gate_open', 'ok'), ('playing', 'ok')])
+        self.assertEqual([e.get('yes') for e in self.events('copy') if e['state'] == 'ok' and 'gate' in e['step']], [300, 750])
+
+    def test_a_dropped_copy_says_why(self):
+        self.hunt.feed(line(title='A', source='x', step='gate_send', ok=False, yes=12, ended='bad', reason='missing_430'))
+        last = self.events('copy')[-1]
+        self.assertEqual((last['state'], last['why'], last['yes']), ('no', 'missing_430', 12))
+
+    def test_the_gate_ending_first_is_not_shown_as_still_going(self):
+        self.hunt.feed(line(title='A', source='x', step='gate_send', yes=300))
+        self.assertNotIn(('s1-1', 'altmount', 'now'), self.steps())
+        self.hunt.feed(line(title='A', source='x', step='play_check'))
+        self.assertNotIn(('s1-1', 'gate_send', 'now'), self.steps())
+        self.assertIn(('s1-1', 'altmount', 'now'), self.steps())
+
+    def test_health_dropped_copy_does_not_light_up_altmount_and_late_stop_does_not_clobber_winner(self):
+        self.hunt.feed(line(title='Bad', source='x', step='play_check', ok=False, status='blocked'))
+        self.hunt.feed(line(title='Bad', source='x', step='gate_send', ok=True, yes=300))
+        self.assertNotIn(('s1-1', 'altmount', 'now'), self.steps())
+        self.assertNotIn(('s1-1', 'gate_open', 'now'), self.steps())
+        # Winning copy keeps green gate_open even if a duplicate handle emits gate_open ok=False stopped later
+        for step in (dict(step='play_check', status='verified'), dict(step='gate_send', yes=300, ended='send'),
+                     dict(step='import_wait'), dict(step='gate_open', yes=750, ended='open')):
+            self.hunt.feed(line(title='Win', source='x', **step))
+        self.hunt.feed(line(title='Win', source='x', step='played', ref=None))
+        self.hunt.feed(line(title='Win', source='x', step='gate_open', ok=False, yes=300, ended='stopped', reason='stopped'))
+        win_gates = [e['state'] for e in self.events('copy') if e['name'] == 'Win' and e['step'] == 'gate_open']
+        self.assertEqual(win_gates[-1], 'ok')
+
+    def test_two_videos_at_once_keep_their_own_copies(self):
+        self.hunt.feed(line(title='A', source='x', step='play_check'))
+        self.hunt.feed(line(title='B', source='x', step='play_check', ref='tt2'))
+        self.hunt.feed(line(title='A', source='y', step='play_check'))
+        self.assertEqual([(e['show'], e['rank']) for e in self.events('copy') if e['step'] == 'health'],
+                         [('s1', 1), ('s2', 1), ('s1', 2)])
+
+    def test_a_browsed_title_and_a_broken_line_are_left_out(self):
+        self.hunt.feed(line(title='A', source='x', step='play_check', ref='tt9'))
+        self.hunt.feed('[KAIJU-STEP] {"step": ')
+        self.hunt.feed('anything else')
+        self.assertEqual(self.events(), [])
+
+    def test_copies_without_ref_use_hunting_fallback_for_no_head_start(self):
+        hunt = livefeed.Hunt(self.live, {'tt1': 's1'}.get, hunting=lambda: 's1')
+        for step in (dict(step='nzb_fetch', ref=None), dict(step='play_check', ref=None, status='verified'),
+                     dict(step='gate_send', ref=None, yes=300, ended='send'),
+                     dict(step='import_wait', ref=None), dict(step='gate_open', ref=None, yes=750, ended='open'),
+                     dict(step='played', ref=None)):
+            hunt.feed(line(title='ColdCopy', source='altHUB', **step))
+        self.assertEqual([s[1:] for s in self.steps()], [
+            ('nzb', 'ok'), ('health', 'ok'), ('gate_send', 'now'), ('gate_send', 'ok'),
+            ('altmount', 'now'), ('gate_open', 'now'), ('altmount', 'ok'), ('gate_open', 'ok'), ('playing', 'ok')])
+        self.assertEqual({e['show'] for e in self.events('copy')}, {'s1'})
+
+    def test_the_distributor_stopping_by_itself_is_a_crash_and_by_the_check_is_not(self):
+        said = '2026-12-17T12:00:00Z 🧭 Distributor: '
+        t0 = datetime.datetime(2026, 12, 17, 12, 0, 0, tzinfo=datetime.timezone.utc)
+        self.hunt.showing = lambda: ['A Film']
+        self.hunt.feed(said + 'ready')
+        self.hunt.mark_stopping(True, now=lambda: t0)
+        self.hunt.feed(said + 'stopped by SIGKILL')
+        self.hunt.feed(said + 'ready')
+        self.hunt.mark_stopping(False, now=lambda: t0)
+        # Late-arriving stop line inside the planned grace window is still not a crash
+        self.hunt.feed('2026-12-17T12:00:02Z 🧭 Distributor: stopped by SIGTERM')
+        self.assertEqual(self.hunt.crashes, [])
+        self.hunt.feed('2026-12-17T12:01:00Z 🧭 Distributor: exited with code 2')
+        self.assertEqual([e['state'] for e in self.events('distributor')],
+                         ['running', 'stopped by the check', 'back', 'stopped by the check', 'crashed'])
+        self.assertEqual(self.hunt.crashes, [{'t': '2026-12-17T12:00:00.123Z', 'said': 'exited with code 2', 'showing': ['A Film']}])
+        self.assertIn('exited with code 2', self.events('fail')[0]['say'])
+        self.assertIn('A Film', self.events('fail')[0]['say'])
+
+    def test_the_distributors_words_are_the_apps(self):
+        with open(os.path.join(REPO, 'src/distributor/program.ts'), encoding='utf-8') as f:
+            program = f.read()
+        for words in ("log('ready')", '`stopped by ${signal}`', '`exited with code ${code}`'):
+            self.assertIn(words, program)
+        with open(os.path.join(REPO, 'src/distributor/index.ts'), encoding='utf-8') as f:
+            self.assertIn('🧭 Distributor: ${', f.read())
+
+    def test_distributor_tuning_settings_match_the_apps_defaults(self):
+        with open(os.path.join(REPO, 'src/config/distributorSettings.ts'), encoding='utf-8') as f:
+            ts = f.read()
+        self.assertEqual(len(livefeed.DISTRIBUTOR_SETTINGS), 13)
+        for key, _label, default in livefeed.DISTRIBUTOR_SETTINGS:
+            want = 'true' if default is True else 'false' if default is False else str(default)
+            self.assertRegex(ts, rf'\b{key}:\s*{want}\b')
+        rows = livefeed.distributor_settings_rows({'distributor.settings.send_threshold': 400})
+        by_key = {r['key']: r for r in rows}
+        self.assertEqual((by_key['send_threshold']['value'], by_key['send_threshold']['default']), (400, 300))
+        self.assertEqual(by_key['gate_threshold']['value'], 750)
+
+
+HEAD = '  sl  local_address rem_address   st\n'
+
+
+def tcp(port, state='01'):
+    return f'   0: 0100007F:9DC9 01020304:{port:04X} {state} 00000000:00000000\n'
+
+
+class ConnectionsTest(Base):
+    def test_only_open_connections_to_a_provider_count(self):
+        table = HEAD + tcp(563) + tcp(563) + tcp(563, '06') + tcp(1190) + tcp(8080) + tcp(443)
+        self.assertEqual(livefeed.provider_connections([table, HEAD + tcp(119)]), 3)
+
+    def test_one_over_the_plan_is_noted_with_by_how_much_and_during_what(self):
+        seen = iter([{'kaiju': 100, 'altmount': 0}, {'kaiju': 100, 'altmount': 1}, None])
+        counted = livefeed.Connections(self.live, lambda: next(seen), 100, showing=lambda: ['A Film'])
+        for _ in range(3):
+            counted.sample()
+        self.assertEqual(counted.over, [{'t': '2026-12-17T12:00:00.123Z', 'total': 101, 'by': 1, 'showing': ['A Film']}])
+        self.assertEqual((counted.peak, counted.unread), (101, 1))
+        self.assertIn('1 over the plan of 100, during A Film', self.events('fail')[0]['say'])
+
+    def test_container_connections_reads_proc_and_falls_back_to_docker_exec_on_permission_error(self):
+        files = {'/proc/11/net/tcp': HEAD + tcp(563) + tcp(563), '/proc/11/net/tcp6': HEAD,
+                 '/proc/22/net/tcp': HEAD + tcp(119), '/proc/22/net/tcp6': HEAD}
+        reader = livefeed.ContainerConnections({'kaiju': 'kf', 'altmount': 'am'},
+                                               inspect_pid={'kf': 11, 'am': 22}.get,
+                                               read_file=files.__getitem__,
+                                               exec_cat=lambda c, p: None)
+        self.assertEqual(reader(), {'kaiju': 2, 'altmount': 1})
+
+        # PermissionError switches permanently to docker exec cat
+        exec_calls = []
+
+        def deny(path):
+            raise PermissionError(path)
+
+        def exec_cat(container, path):
+            exec_calls.append((container, path))
+            return HEAD + tcp(563) if container == 'kf' and path.endswith(('tcp', 'tcp+tcp6')) else HEAD
+        fallback = livefeed.ContainerConnections({'kaiju': 'kf', 'altmount': 'am'},
+                                                 inspect_pid={'kf': 11, 'am': 22}.get,
+                                                 read_file=deny, exec_cat=exec_cat)
+        self.assertEqual(fallback(), {'kaiju': 1, 'altmount': 0})
+        self.assertTrue(exec_calls)
+
+
+class LogFollowerTest(unittest.TestCase):
+    def test_follower_streams_and_deduplicates_on_reconnect(self):
+        import io
+        runs = [
+            ['2026-12-17T12:00:01.000Z line1\n', '2026-12-17T12:00:02.000Z line2\n'],
+            ['2026-12-17T12:00:02.000Z line2\n', '2026-12-17T12:00:03.000Z line3\n'],
+        ]
+        got = []
+
+        class FakeProc:
+            def __init__(self, lines):
+                self.stdout = io.StringIO(''.join(lines))
+
+            def terminate(self):
+                pass
+
+            def wait(self, timeout=None):
+                return 0
+
+            def kill(self):
+                pass
+
+        idx = [0]
+
+        def popen(cmd, **kw):
+            i = idx[0]
+            idx[0] += 1
+            if i < len(runs):
+                return FakeProc(runs[i])
+            follower._stop.set()
+            return FakeProc([])
+
+        follower = livefeed.LogFollower('kaijuflow-test', '2026-12-17T12:00:00Z', got.append, popen=popen, retry_s=0.01)
+        follower.start()
+        follower._thread.join(timeout=2)
+        self.assertEqual([x.strip().split(' ', 1)[1] for x in got], ['line1', 'line2', 'line3'])
+
+
+class PlayCheckWiringTest(unittest.TestCase):
+    def test_play_check_writes_live_jsonl_connections_and_distributor_tuning(self):
+        from test_quickcheck import CheckWorld, check_cfg, run_check
+        cfg = dict(check_cfg(self), conn_poll_s=0.01)
+        world = CheckWorld()
+        world.conn_counts = lambda: {'kaiju': 12, 'altmount': 0}
+        code, out = run_check(cfg, world)
+        self.assertEqual(code, 0, out)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        with open(os.path.join(folder, livefeed.LIVE_FILE), encoding='utf-8') as f:
+            events = [json.loads(ln) for ln in f]
+        types = [e['type'] for e in events]
+        for want in ('check', 'stage', 'distributor', 'show', 'show_step', 'copy', 'show_end', 'feature', 'indexers', 'end'):
+            self.assertIn(want, types)
+        check_ev = next(e for e in events if e['type'] == 'check')
+        self.assertEqual(len(check_ev['distributor_settings']), 13)
+        self.assertEqual(check_ev['send_threshold'], 300)
+        self.assertEqual(check_ev['gate_threshold'], 750)
+        show_kinds = {e['kind'] for e in events if e['type'] == 'show'}
+        self.assertEqual(show_kinds, {'film', 'episode'})
+        self.assertEqual(events[-1]['type'], 'end')
+        self.assertEqual(events[-1]['verdict'], 'pass')
+        with open(os.path.join(folder, 'raw.json'), encoding='utf-8') as f:
+            raw = json.load(f)
+        self.assertIsNotNone(raw['connections'])
+        self.assertEqual(len(raw['distributor_settings']), 13)
+        self.assertEqual(len(raw['features']), len(livefeed.FEATURES_040))
+        report = open_read(os.path.join(folder, 'report.md'))
+        self.assertIn('## Provider connections', report)
+        self.assertIn('## Distributor', report)
+        self.assertIn('## Distributor tuning', report)
+        self.assertIn('## 0.4.0 features', report)
+        self.assertIn('Send threshold (pieces)', report)
+
+    def test_evaluate_features_marks_worked_failed_and_never_came_up(self):
+        check = {
+            'status': 'ok',
+            'connections': {'plan': 100, 'peak': 40, 'reads': 10, 'unread': 0, 'over': []},
+            'distributor_crashes': [],
+            'scenes': [
+                {'id': 'long_film', 'ok': True, 'summary': 'watched 1200 s'},
+                {'id': 'distributor_stopped', 'ok': False, 'why': 'did not resume within 30 s'},
+                {'id': 'old_list', 'ok': True, 'summary': 're-searched'},
+            ],
+            'visits': [],
+        }
+        steps = [
+            {'step': 'gate_send', 'ok': True, 'yes': 300},
+            {'step': 'gate_open', 'ok': True, 'yes': 750},
+            {'step': 'list', 'not_waited_for': ['DrunkenSlug']},
+        ]
+        feats = {f['id']: f for f in livefeed.evaluate_features(check, [{'outcome': 'played'}], steps, '')}
+        self.assertEqual(feats['distributor']['result'], 'worked')
+        self.assertEqual(feats['connection_plan']['result'], 'worked')
+        self.assertEqual(feats['gate_send']['result'], 'worked')
+        self.assertEqual(feats['gate_open']['result'], 'worked')
+        self.assertEqual(feats['check_ahead']['result'], 'never came up')
+        self.assertEqual(feats['priority_share']['result'], 'worked')
+        self.assertEqual(feats['distributor_recovery']['result'], 'failed')
+        self.assertEqual(feats['faster_lists']['result'], 'worked')
+        self.assertEqual(feats['old_list']['result'], 'worked')
+
+    def test_evaluate_features_priority_share_includes_stress_summary_and_warnings(self):
+        check = {
+            'status': 'ok',
+            'scenes': [{
+                'id': 'long_film', 'ok': True,
+                'summary': 'Lowest buffer: 4.1 s of 30 s · Seek (quiet vs. busy): 0.40 s vs. 4.50 s · Peak: 80 / 100 connections',
+                'lag_warnings': ['player buffer dipped to 4.1 s (below 5 s)'],
+            }],
+            'visits': [],
+        }
+        feats = {f['id']: f for f in livefeed.evaluate_features(check, [{'outcome': 'played'}], [], '')}
+        self.assertEqual(feats['priority_share']['result'], 'worked')
+        self.assertIn('Lowest buffer: 4.1 s of 30 s', feats['priority_share']['say'])
+        self.assertIn('Warning: player buffer dipped to 4.1 s', feats['priority_share']['say'])
+        none_feats = {f['id']: f for f in livefeed.evaluate_features({'status': 'ok', 'scenes': [], 'visits': []}, [], [], '')}
+        self.assertIn('10-minute stress & lag scene', none_feats['priority_share']['say'])
+
+    def test_no_head_start_emits_head_start_false_and_zero_ms_pause_steps(self):
+        from test_quickcheck import CheckWorld, check_cfg, run_check
+        cfg = dict(check_cfg(self), no_head_start=True, conn_poll_s=10.0)
+        world = CheckWorld()
+        code, out = run_check(cfg, world)
+        self.assertEqual(code, 0, out)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        with open(os.path.join(folder, livefeed.LIVE_FILE), encoding='utf-8') as f:
+            events = [json.loads(ln) for ln in f]
+        check_ev = next(e for e in events if e['type'] == 'check')
+        self.assertIs(check_ev['head_start'], False)
+        pauses = [e for e in events if e['type'] == 'show_step' and e['step'] == 'pause']
+        self.assertEqual(len(pauses), 5)
+        self.assertTrue(all(e['ms'] == 0 for e in pauses))
+        # No sleep(5) occurred, and set_head_start(False) ran before reset and restored True after stop_all
+        self.assertEqual([c for c in world.calls if c[0] == 'sleep'], [])
+        set_off = world.calls.index(('set-head-start', False))
+        reset_i = world.calls.index(('reset', ('altmount-kf', 'kaijuflow')))
+        stop_i = world.calls.index(('stop-all',))
+        set_on = world.calls.index(('set-head-start', True))
+        self.assertLess(set_off, reset_i)
+        self.assertLess(stop_i, set_on)
+        meta = json.loads(open_read(os.path.join(folder, 'meta.json')))
+        raw = json.loads(open_read(os.path.join(folder, 'raw.json')))
+        self.assertIs(meta['head_start'], False)
+        self.assertIs(raw['head_start'], False)
+        self.assertIn('# Quick check (no Head start) ', open_read(os.path.join(folder, 'report.md')))
+
+    def test_over_plan_connections_fails_check_even_with_every_film_right(self):
+        import brainrun
+        import quickcheck as qc
+        from test_quickcheck import CheckWorld, check_cfg, run_check
+        cfg = dict(check_cfg(self), limit=100, conn_poll_s=0.005)
+        world = CheckWorld()
+        called = [0]
+
+        def spike():
+            called[0] += 1
+            return {'kaiju': 100, 'altmount': 2 if called[0] == 1 else 0}
+        world.conn_counts = spike
+        # Make one visit sleep slightly so the poller fires during a real title
+        orig_visit = world.check_visit
+
+        def slow_visit(kind, vid, pause_s, step=None):
+            import time
+            time.sleep(0.02)
+            return orig_visit(kind, vid, pause_s, step)
+        world.check_visit = slow_visit
+        code, out = run_check(cfg, world)
+        self.assertEqual(code, brainrun.EXIT_FAILS, out)
+        self.assertIn('Fail: provider connections went over the plan (peak 102 of 100, +2', out)
+        self.assertIn('5 gave the right video', out)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        report = open_read(os.path.join(folder, 'report.md'))
+        self.assertIn('## Fails', report)
+        self.assertIn('Provider connections went over the plan at ', report)
+        self.assertIn('102 of 100 (+2)', report)
+        self.assertIn('### Quick check fail: provider connections went over the plan (+2)', report)
+        raw = json.loads(open_read(os.path.join(folder, 'raw.json')))
+        self.assertEqual(qc.verdict(raw, raw['outcomes']), 'fail')
+
+    def test_distributor_crash_fails_check_even_with_every_film_right(self):
+        import brainrun
+        from test_quickcheck import CheckWorld, check_cfg, run_check
+        cfg = dict(check_cfg(self), conn_poll_s=10.0)
+        world = CheckWorld()
+        orig_visit = world.check_visit
+
+        def crashing_visit(kind, vid, pause_s, step=None):
+            if vid == 'tt0000002':
+                world.emit_log('2026-11-25T10:00:35.000Z 🧭 Distributor: exited with code 2')
+            return orig_visit(kind, vid, pause_s, step)
+        world.check_visit = crashing_visit
+        code, out = run_check(cfg, world)
+        self.assertEqual(code, brainrun.EXIT_FAILS, out)
+        self.assertIn('Fail: the Distributor stopped on its own (exited with code 2 during Second Film)', out)
+        self.assertIn('5 gave the right video', out)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        report = open_read(os.path.join(folder, 'report.md'))
+        self.assertIn('Distributor stopped on its own at ', report)
+        self.assertIn('exited with code 2, during Second Film', report)
+        self.assertIn('### Quick check fail: Distributor stopped on its own (exited with code 2)', report)
+
+    def test_survive_disconnect_swallows_broken_pipe_and_keeps_writing_progress(self):
+        import brainrun
+        import signal
+        with tempfile.TemporaryDirectory() as td:
+            class BrokenOut:
+                def write(self, data):
+                    raise BrokenPipeError('ssh disconnected')
+
+                def flush(self):
+                    raise BrokenPipeError('ssh disconnected')
+
+            orig = sys.stdout
+            sys.stdout = BrokenOut()
+            try:
+                with brainrun.survive_disconnect():
+                    if hasattr(signal, 'SIGHUP'):
+                        self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+                    print('should not raise on broken pipe', flush=True)
+                    io = type('IO', (), {'now': lambda self: datetime.datetime(2026, 12, 17, 12, 0, tzinfo=datetime.timezone.utc)})()
+                    say = brainrun.check_say(io, {'dir': td, 'visits': [], 'planned': 5})
+                    say('still running after disconnect')
+            finally:
+                sys.stdout = orig
+            with open(os.path.join(td, brainrun.PROGRESS), encoding='utf-8') as f:
+                self.assertIn('still running after disconnect', f.read())
+
+
+def open_read(path):
+    with open(path, encoding='utf-8') as f:
+        return f.read()
+
+
+if __name__ == '__main__':
+    unittest.main()

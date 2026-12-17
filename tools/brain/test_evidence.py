@@ -148,7 +148,7 @@ class FailedPlayEvidenceTest(unittest.TestCase):
         raw = json.loads(read(self.folder, 'raw.json'))
         self.assertEqual([o.get('evidence') for o in raw['outcomes']], ['evidence/01-the-witcher-s01e01', None, None, None, None])
         self.assertNotIn('evidence', raw['visits'][1])  # a play that went fine keeps only what a check keeps today
-        self.assertEqual(sorted(os.listdir(self.folder)), ['answers', 'diagnosis.json', 'evidence', 'logs', 'meta.json', 'peaks.json', 'progress.log', 'raw.json', 'report.md',
+        self.assertEqual(sorted(os.listdir(self.folder)), ['answers', 'connections.json', 'diagnosis.json', 'evidence', 'live.jsonl', 'logs', 'meta.json', 'peaks.json', 'progress.log', 'raw.json', 'report.md',
                                                            'search-record.json', 'settings.json',
                                                            'titles.json'])
 

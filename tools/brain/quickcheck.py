@@ -426,7 +426,8 @@ def too_short(visit, played):
 def visit_steps(steps, vid, since):
     """The step lines of one visit that a check keeps (KEPT_STEPS): the indexer pages, the filter count, the Play-time check's and
     the play's, and the search lines that say whether the backups were asked (_says_backups), from `since` (an ISO time)
-    on, its own title's (`ref` the title's id) or with no ref."""
+    on, its own title's (`ref` the title's id) or with no ref (excluding another concurrent title's `played`/`play_failed`
+    lines when two videos run at once, #1006)."""
     lo = br.parse_ts(since)
 
     def from_then(s):
@@ -434,7 +435,12 @@ def visit_steps(steps, vid, since):
             return br.parse_ts(s['t']) >= lo
         except (KeyError, TypeError, ValueError):
             return False
-    return [s for s in steps if (s.get('step') in KEPT_STEPS or _says_backups(s)) and s.get('ref') in (None, vid) and from_then(s)]
+    recent = [s for s in steps if from_then(s)]
+    own = {s.get('title') for s in recent if s.get('step') == 'play_check' and s.get('ref') == vid and s.get('title')}
+    other = {s.get('title') for s in recent if s.get('step') == 'play_check' and s.get('ref') not in (None, vid) and s.get('title')}
+    foreign = other - own
+    return [s for s in recent if (s.get('step') in KEPT_STEPS or _says_backups(s)) and s.get('ref') in (None, vid)
+            and not (s.get('ref') is None and s.get('step') in ('played', 'play_failed') and s.get('title') in foreign)]
 
 
 def asked_names(steps, vid, since):
@@ -597,8 +603,21 @@ def judge(visit, names=lambda: (), indexers=()):
 
 def freeze_text(freeze):
     """A full check's freeze (fullcheck.watch) in words: `froze 40 s into the watch: HTTP 500`, `broke on the skip into the middle: ...`."""
-    where = ('broke on the skip into the middle' if freeze['phase'] == 'skip' and not freeze['at_s']
-             else f"froze {freeze['at_s']} s {'after the skip' if freeze['phase'] == 'skip' else 'into the watch'}")
+    phase = freeze.get('phase')
+    if phase == 'recovery':
+        return freeze['why']
+    if phase == 'after_recovery':
+        return f"froze {freeze['at_s']} s into the watch (after Distributor recovery): {freeze['why']}"
+    if phase == 'rebuffer':
+        return f"rebuffered at {freeze['at_s']} s (player buffer drained): {freeze['why']}"
+    if phase == 'busy_seek':
+        return f"seek under load failed at {freeze['at_s']} s: {freeze['why']}"
+    if phase == 'resume':
+        return f"froze {freeze['at_s']} s into the watch (after pause): {freeze['why']}"
+    if phase == 'pause':
+        return f"froze {freeze['at_s']} s into the watch (during pause): {freeze['why']}"
+    where = ('broke on the skip into the middle' if phase == 'skip' and not freeze['at_s']
+             else f"froze {freeze['at_s']} s {'after the skip' if phase == 'skip' else 'into the watch'}")
     return f"{where}: {freeze['why']}"
 
 
@@ -869,11 +888,49 @@ def judged(check):
     return [v for v in check.get('visits') or [] if not v.get('cut_by_limit')]
 
 
+def check_fails(check):
+    """Check-level fails beyond individual titles (#1006): provider connections over the plan, unplanned Distributor
+    crashes, and failed Full-check scenes. Returns [{'kind', 'short', 'detail'}]."""
+    out = []
+    conns = check.get('connections') or {}
+    over = conns.get('over') or []
+    if over:
+        plan = conns.get('plan')
+        worst = max(over, key=lambda o: o.get('by') or 0)
+        during = ', '.join(worst.get('showing') or ()) or 'no video'
+        when = f" at {worst['t']}" if worst.get('t') else ''
+        out.append({
+            'kind': 'connections',
+            'short': f"provider connections went over the plan (peak {worst['total']} of {plan}, +{worst['by']} during {during})",
+            'detail': (f"Provider connections went over the plan{when}: {worst['total']} of {plan} (+{worst['by']}), "
+                       f"during {during}" + (f' ({len(over)} readings over the plan)' if len(over) > 1 else '')),
+        })
+    crashes = check.get('distributor_crashes') or []
+    if crashes:
+        first = crashes[0]
+        during = ', '.join(first.get('showing') or ()) or 'no video'
+        when = f" at {first['t']}" if first.get('t') else ''
+        out.append({
+            'kind': 'distributor',
+            'short': f"the Distributor stopped on its own ({first['said']} during {during})",
+            'detail': (f"Distributor stopped on its own{when}: {first['said']}, during {during}"
+                       + (f' ({len(crashes)} unplanned stops)' if len(crashes) > 1 else '')),
+        })
+    for scene in check.get('scenes') or []:
+        if scene.get('ok') is False:
+            out.append({
+                'kind': 'scene',
+                'short': f"{scene['name']} failed ({scene.get('why') or 'failed'})",
+                'detail': f"{scene['name']}: {scene.get('why') or 'failed'}",
+            })
+    return out
+
+
 def verdict(check, outcomes):
     """'pass', 'fail' or None (no verdict: the check did not finish, the cap rule stopped it, or it failed)."""
     if check.get('status') != 'ok':
         return None
-    return 'fail' if any(o['outcome'] == FAIL for o in outcomes) else 'pass'
+    return 'fail' if any(o['outcome'] == FAIL for o in outcomes) or bool(check_fails(check)) else 'pass'
 
 
 def _s(x):
@@ -900,9 +957,15 @@ def headline(check, outcomes):
     if v is None:
         return no_verdict_text(check) + (f' Until then {gave}.' if outcomes else '')
     fails = [o for o in outcomes if o['outcome'] == FAIL]
+    extra = [f['short'] for f in check_fails(check)]
     if v == 'pass':
         return f"Pass: 0 fails in {br.plural(len(outcomes), 'title')} ({gave})."
-    return f"Fail: {len(fails)} of {br.plural(len(outcomes), 'title')} failed (" + '; '.join(o['label'] for o in fails) + f'); {gave}.'
+    if fails and not extra:
+        return f"Fail: {len(fails)} of {br.plural(len(outcomes), 'title')} failed (" + '; '.join(o['label'] for o in fails) + f'); {gave}.'
+    if extra and not fails:
+        return f"Fail: {'; '.join(extra)} ({br.plural(len(outcomes), 'title')}: {gave})."
+    return (f"Fail: {len(fails)} of {br.plural(len(outcomes), 'title')} failed ("
+            + '; '.join(o['label'] for o in fails) + f"); {'; '.join(extra)}; {gave}.")
 
 
 def busy(load):
@@ -957,6 +1020,25 @@ def ticket_texts(check, outcomes):
                         f"refused it: {m['reason'] or 'no reason given'}. The play {'still came, after a Regeneration' if o['video'] else 'gave no video'}.\n\n"
                         'A check miss counts even when a Regeneration saved the play (tools/brain/docs/rules.md, "What is reported but is not a fail"). '
                         'The fix is proven by a drill-down on this title.'))
+    conns = check.get('connections') or {}
+    over = conns.get('over') or []
+    if over:
+        plan = conns.get('plan')
+        worst = max(over, key=lambda o: o.get('by') or 0)
+        lines = [f"- {o.get('t') or '?'}: {o['total']} of {plan} (+{o['by']}), during {', '.join(o.get('showing') or ()) or 'no video'}"
+                 for o in over]
+        out.append((f"{name} fail: provider connections went over the plan (+{worst['by']})",
+                    f"{where}: provider connections counted from outside Codename: Kaiju exceeded the plan of {plan} "
+                    f"(peak {worst['total']}, +{worst['by']}).\n\n" + '\n'.join(lines)))
+    for crash in check.get('distributor_crashes') or []:
+        during = ', '.join(crash.get('showing') or ()) or 'no video'
+        when = f" at {crash['t']}" if crash.get('t') else ''
+        out.append((f"{name} fail: Distributor stopped on its own ({crash['said']})",
+                    f"{where}: the Distributor stopped unexpectedly{when} ({crash['said']}) during {during}."))
+    for scene in check.get('scenes') or []:
+        if scene.get('ok') is False:
+            out.append((f"{name} fail: {scene['name']}",
+                        f"{where}: scene **{scene['name']}** failed: {scene.get('why') or 'failed'}."))
     return out
 
 
@@ -998,9 +1080,10 @@ def regenerations_line(outcomes):
 
 def typical_line(outcomes):
     """The typical title to video of a check in one line: the median of the fresh plays with the right video (a
-    full check's next-episode plays left out)."""
+    full check's next-episode plays and post-12-title scenes left out)."""
+    skip_roles = (fullcheck.NEXT_EPISODE, *fullcheck.SCENE_ROLES)
     times = [o['title_to_video'] for o in outcomes if o['outcome'] == PLAYED and o['title_to_video'] is not None
-             and o.get('role') != fullcheck.NEXT_EPISODE]  # a next-episode play starts part warm: its own line (fullcheck)
+             and o.get('role') not in skip_roles]
     if not times:
         return 'None: no play gave the right video.'
     return (f"{_s(statistics.median(times))} (median of {br.plural(len(times), 'play')} with the right video; the list plus "
@@ -1013,11 +1096,65 @@ def slow_start_text(o):
     return f"- {o['label']}: video {_s(o['start_s'])} after the press. " + (f'It waited on: {waits}.' if waits else 'What it waited on was not kept.')
 
 
+def connections_report_lines(connections):
+    """The report's section for the per-second provider connection count from outside Kaiju (#1006); [] when absent."""
+    if not connections:
+        return []
+    plan, peak, reads, unread = connections.get('plan'), connections.get('peak', 0), connections.get('reads', 0), connections.get('unread', 0)
+    over = connections.get('over') or []
+    lines = ['## Provider connections (counted every second from outside Codename: Kaiju)', '']
+    tail = f'; {unread} unread' if unread else ''
+    lines.append(f'Peak {peak} of {plan} plan connections ({br.plural(reads, "read")}{tail}).')
+    if over:
+        for o in over:
+            when = f" at {o['t']}" if o.get('t') else ''
+            during = ', '.join(o.get('showing') or ()) or 'no video'
+            lines.append(f"- Over the plan{when}: {o['total']} connections ({o['by']} over {plan}), during {during}.")
+    else:
+        lines.append('Never went over the plan.')
+    return lines
+
+
+def distributor_report_lines(crashes):
+    """The report's section for the Distributor's health during the check (#1006)."""
+    lines = ['## Distributor', '']
+    if not crashes:
+        lines.append('Stayed running throughout the check (no unplanned stops).')
+        return lines
+    for c in crashes:
+        when = f" at {c['t']}" if c.get('t') else ''
+        during = ', '.join(c.get('showing') or ()) or 'no video'
+        lines.append(f"- Stopped on its own{when}: {c['said']}, during {during}.")
+    return lines
+
+
+def features_report_lines(features):
+    """The report's table of 0.4.0 features (`worked`, `failed`, or `never came up`, #1006); [] when absent."""
+    if not features:
+        return []
+    lines = ['## 0.4.0 features', '', '| Feature | Status | Detail |', '|---|---|---|']
+    for f in features:
+        lines.append(f"| {f['name']} | {f['result']} | {f['say']} |")
+    return lines
+
+
+def distributor_tuning_lines(rows):
+    """The report's table of the 13 Distributor tuning settings (#1006); [] when absent."""
+    if not rows:
+        return []
+    lines = ['## Distributor tuning', '', '| Setting | Value | Default |', '|---|---|---|']
+    for r in rows:
+        changed = ' (changed)' if r['value'] != r['default'] else ''
+        lines.append(f"| {r['label']} | {r['value']}{changed} | {r['default']} |")
+    return lines
+
+
 def render_report(check, outcomes):
     """report.md of a quick check: pass or fail first (and a busy machine), the fails, then slow plays, check misses, Regenerations, nothing to
     play, the typical title to video, the allowed words offered (#286), and a ticket text for each fail and check miss.
     Totals only: no title by title, no comparison with an earlier check."""
-    lines = [f"# {check_name(check)} {check['started']}", '', headline(check, outcomes), '']
+    suffix = ' (no Head start)' if check.get('head_start') is False else ''
+    lines = [f"# {check_name(check)}{suffix} {check['started']}", '', headline(check, outcomes), '']
     if busy(check.get('start_load')):  # #612: it stops no check, so whoever reads the times is told
         lines += [f"The machine was busy when the check started (1-minute load average {check['start_load']:.2f}; {BUSY_LOAD:.2f} or "
                   'more is busy), so its times may be slower than on a quiet one.', '']
@@ -1041,8 +1178,11 @@ def render_report(check, outcomes):
         lines += searchrecord.report_lines(check)
         return '\n'.join(lines) + '\n'
     fails = [o for o in outcomes if o['outcome'] == FAIL]
-    if fails:
-        lines += ['## Fails', ''] + [f"- {o['label']}: {o['why']}." for o in fails] + ['']
+    extra_fails = check_fails(check)
+    if fails or extra_fails:
+        lines += (['## Fails', '']
+                  + [f"- {o['label']}: {o['why']}." for o in fails]
+                  + [f"- {f['detail']}." for f in extra_fails] + [''])
     slow = [o for o in outcomes if o['slow']]
     lines += [f'## Slow plays (video later than {SLOW_PLAY_S} s after the press)', '']
     lines += [f"- {o['label']}: video {_s(o['start_s'])} after the press." for o in slow] or ['None.']
@@ -1070,6 +1210,14 @@ def render_report(check, outcomes):
     lines += ['', '## Indexers', ''] + indexer_lines(check, outcomes)
     lines += ['', '## Found by', ''] + way_lines(check, outcomes)
     lines += [''] + peaks.report_lines(peaks.check_peaks(check))
+    if check.get('connections') is not None:
+        lines += [''] + connections_report_lines(check['connections'])
+    if check.get('connections') is not None or check.get('distributor_crashes'):
+        lines += [''] + distributor_report_lines(check.get('distributor_crashes') or [])
+    if check.get('distributor_settings'):
+        lines += [''] + distributor_tuning_lines(check['distributor_settings'])
+    if check.get('features'):
+        lines += [''] + features_report_lines(check['features'])
     lines += [''] + searchrecord.report_lines(check)
     lines += ['', '## Allowed words offered', ''] + (allowed_word_lines(outcomes) or ['None.'])
     lines += [''] + diagnosis.report_section(check.get('diagnosis'), check.get('diagnosis_error'))
