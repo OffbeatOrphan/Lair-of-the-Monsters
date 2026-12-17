@@ -46,7 +46,7 @@ class AltmountPool:
     token stay in memory: never printed, never written."""
 
     def __init__(self, base, username, password):
-        self.base, self._login, self._token = base.rstrip('/'), {'username': username, 'password': password}, None
+        self.base, self._login, self._token, self._lock = base.rstrip('/'), {'username': username, 'password': password}, None, threading.Lock()
 
     def _request(self, path, body=None):
         headers = {'Content-Type': 'application/json'} if body is not None else {}
@@ -68,16 +68,17 @@ class AltmountPool:
             raise RuntimeError('AltMount login gave no token')
 
     def read(self):
-        if not self._token:
-            self._log_in()
-        try:
-            _, body = self._request(METRICS_PATH)
-        except urllib.error.HTTPError as e:
-            e.close()
-            if e.code != 401:
-                raise
-            self._log_in()  # the token ran out, or AltMount restarted with the reset
-            _, body = self._request(METRICS_PATH)
+        with self._lock:
+            if not self._token:
+                self._log_in()
+            try:
+                _, body = self._request(METRICS_PATH)
+            except urllib.error.HTTPError as e:
+                e.close()
+                if e.code != 401:
+                    raise
+                self._log_in()  # the token ran out, or AltMount restarted with the reset
+                _, body = self._request(METRICS_PATH)
         data = body.get('data', body) if isinstance(body, dict) else {}
         providers = (data or {}).get('providers') or []
         return (sum(int(p.get('used_connections') or 0) for p in providers),
@@ -178,7 +179,8 @@ def preflight_note(test_dir):
     pool, why = find_pool(test_dir)
     if pool is None:
         return why and f"AltMount's connection peaks will not be recorded: {why}."
-    if isinstance(pool, SignedPool) and not altmount_user(os.path.join(test_dir, TEMPLATE_DB), pool._api_key):
+    tpl_db = os.path.join(test_dir, TEMPLATE_DB)
+    if isinstance(pool, SignedPool) and os.path.exists(tpl_db) and not altmount_user(tpl_db, pool._api_key):
         return ("AltMount's connection peaks will not be recorded: "
                 f"{TEMPLATE_DB.replace(os.sep, '/')}, the AltMount database the reset puts back, holds no user with Codename: Kaiju's "
                 "AltMount API key (altmountApiKey): set Codename: Kaiju's altmountApiKey to its user's API key (AltMount's web UI shows it).")

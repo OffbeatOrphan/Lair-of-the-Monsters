@@ -29,6 +29,12 @@
    "settings": {
     "indexers[DrunkenSlug].backup": true
    }
+  },
+  {
+   "copies": ["kaijuflow"],
+   "settings": {
+    "healthChecks.providers[*].connections": 100
+   }
   }
  ]
 }

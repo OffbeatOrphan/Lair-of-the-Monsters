@@ -936,6 +936,20 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(qc.headline(check, []), 'No verdict: ninjacentral said its limit was reached at 2026-11-25T10:03:00Z, so the '
                                                  'check stopped (the cap rule).')
 
+    def test_report_title_marks_no_head_start_and_freeze_text_covers_stress_phases(self):
+        text = qc.render_report(check_record(head_start=False), [outcome('A')])
+        self.assertTrue(text.startswith('# Quick check (no Head start) 2026-11-25T10:00:00.000Z\n'))
+        normal = qc.render_report(check_record(head_start=True), [outcome('A')])
+        self.assertTrue(normal.startswith('# Quick check 2026-11-25T10:00:00.000Z\n'))
+        self.assertEqual(qc.freeze_text({'phase': 'rebuffer', 'at_s': 200, 'why': 'buffer drained'}),
+                         'rebuffered at 200 s (player buffer drained): buffer drained')
+        self.assertEqual(qc.freeze_text({'phase': 'busy_seek', 'at_s': 180, 'why': 'busy seek took 11.20 s'}),
+                         'seek under load failed at 180 s: busy seek took 11.20 s')
+        self.assertEqual(qc.freeze_text({'phase': 'resume', 'at_s': 410, 'why': 'HTTP 502'}),
+                         'froze 410 s into the watch (after pause): HTTP 502')
+        self.assertEqual(qc.freeze_text({'phase': 'pause', 'at_s': 330, 'why': 'timeout'}),
+                         'froze 330 s into the watch (during pause): timeout')
+
 
 
 def table_release(release):
@@ -1021,6 +1035,8 @@ class CheckWorld:
         self.plays = {t[1]: t[2].replace(' ', '.') + ('.' + t[4][:4] if t[0] == 'movie' else '') + '.1080p.WEB' for t in drawn}
         self.plays.update(plays or {})
         self.log, self.up, self.store, self.marker_ = [], True, None, None
+        self._log_listeners = []
+        self.conn_counts = None  # optional callable returning {'kaiju': int, 'altmount': int} or None
         self.refuse_draw, self.other_names, self.marker_on_stop = refuse_draw, other_names or {}, None
         # a press whose played line Docker stores only after the visit ends, a press with no played line (#295)
         self.late_played, self.no_played, self.stored_at = set(), set(), {}
@@ -1130,6 +1146,12 @@ class CheckWorld:
         self.calls.append(('stop-all',))
         self.up = False
 
+    def set_head_start(self, enabled):
+        self.calls.append(('set-head-start', enabled))
+        prev = getattr(self, '_head_start_mode', testbed.HEAD_START_ON)
+        self._head_start_mode = testbed.HEAD_START_ON if enabled else testbed.HEAD_START_OFF
+        return prev
+
     def check_visit(self, kind, vid, pause_s, step=None):
         self.calls.append(('visit', vid))
         self.takes(0.01)  # the list request reaches KaijuFlow a moment after the check sends it
@@ -1170,26 +1192,51 @@ class CheckWorld:
                 late = self.late_search[vid]
                 search_line(self.clock + datetime.timedelta(seconds=late if late is not None else 3600))
             if release == 'limit':
-                self.log.append(f'{t} Failed to download NZB from ninjacentral: 429 Too Many Requests')
+                self.emit_log(f'{t} Failed to download NZB from ninjacentral: 429 Too Many Requests')
                 return {'plays': False, 'first_byte_s': 3.0, 'note': 'failure video'}
             if release is None:
                 for rel in ('A', 'B'):
-                    self.log.append(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': rel, 'ok': False,
-                                                                    'status': 'blocked', 't': t}))
+                    self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': rel, 'ok': False,
+                                                                     'status': 'blocked', 't': t}))
                 return {'plays': False, 'first_byte_s': 3.0, 'note': 'failure video'}
-            self.log.append(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': release, 'ok': True,
-                                                            'status': 'verified', 't': t_list}))
+            self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': release, 'ok': True,
+                                                             'status': 'verified', 't': t_list}))
             if vid in self.no_played:  # video came, and KaijuFlow's log never holds a played line for it
                 return {'plays': True, 'first_byte_s': 3.0, 'note': None}
             line = f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'played', 'title': release, 't': t})
             if vid in self.late_played:  # Docker stores the line 17 ms after the press ends (#295, Girlfriends S04E04)
                 self.stored_at[line] = self.clock + datetime.timedelta(milliseconds=17)
-            self.log.append(line)
+            self.emit_log(line)
             return {'plays': True, 'first_byte_s': 3.0, 'note': None}
         return brainrun.check_visit_answer(got, press, pause_s, self.sleep, step)
 
     def dev_field(self):
         return {'dev': True} if self.dev else {}
+
+    def emit_log(self, line):
+        """Appends a Kaiju log line and notifies any active log follower (#1006)."""
+        self.log.append(line)
+        for fn in list(self._log_listeners):
+            fn(line)
+
+    def follow_logs(self, container, since, on_line):
+        if container not in testbed.TEST_CONTAINERS:
+            raise ValueError('not a test container: ' + container)
+        self.calls.append(('follow-logs', container))
+        self._log_listeners.append(on_line)
+        world = self
+
+        class Handle:
+            def stop(self):
+                if on_line in world._log_listeners:
+                    world._log_listeners.remove(on_line)
+        return Handle()
+
+    def provider_connections(self):
+        return self.conn_counts() if self.conn_counts else {'kaiju': 0, 'altmount': 0}
+
+    def distributor_open(self):
+        return None
 
     def logs(self, container, since):
         if container not in testbed.TEST_CONTAINERS:
@@ -1991,12 +2038,12 @@ class CheckPreflightTest(unittest.TestCase):
                       'and the check may need 180', text)
 
     def test_the_full_checks_preflight_alone_asks_for_the_full_checks_allowance(self):
-        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (901, 100)})  # 36 titles x 25 + 2 = 902 searches (#388)
+        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1051, 100)})  # 42 titles x 25 + 2 = 1052 searches (#1009)
         full = dict(self.cfg, full_check=True)
         code, text = run_command(full, FakeWorld(full))
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 901 searches left today, and the check may need 902', text)
-        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (902, 100)})
+        self.assertIn('drunkenslug has 1051 searches left today, and the check may need 1052', text)
+        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1052, 100)})
         code, text = run_command(full, FakeWorld(full))
         self.assertEqual(code, 0, text)
 
@@ -2011,28 +2058,28 @@ class CheckPreflightTest(unittest.TestCase):
         return run_command(full, FakeWorld(full))
 
     def test_a_backup_indexer_needs_a_fifth_of_the_checks_searches(self):
-        # #448 (owner's pick, 2026-12-02): a backup is asked only on a miss, so it is budgeted for a fifth of the check's
-        # titles: 36 x 25 / 5 = 180 searches, + 2 for the preflight's search and the caps fetch
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (181, 100)})
+        # #448 / #1009: a backup is asked only on a miss, so it is budgeted for a fifth of the check's
+        # titles: 42 x 25 / 5 = 210 searches, + 2 for the preflight's search and the caps fetch
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (211, 100)})
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 181 searches left today, and the check may need 182 of it as a backup indexer', text)
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (182, 100)})
+        self.assertIn('drunkenslug has 211 searches left today, and the check may need 212 of it as a backup indexer', text)
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (212, 100)})
         self.assertEqual(code, 0, text)
 
     def test_a_backup_indexer_needs_a_fifth_of_the_checks_downloads_and_the_others_hold_them_all(self):
-        # a fifth of 36 titles at 5 = 36 downloads for the backup; the others keep today's budget, all 180 between them
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 35)})
+        # a fifth of 42 titles at 5 = 42 downloads for the backup; the others keep today's budget, all 210 between them
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 41)})
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 35 downloads left today, and the check may need 36 of it as a backup indexer', text)
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 100)}, used=450 - 179)
+        self.assertIn('drunkenslug has 41 downloads left today, and the check may need 42 of it as a backup indexer', text)
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 100)}, used=450 - 209)
         self.assertEqual(code, 1, text)
-        self.assertIn('ninjacentral has 179 downloads left today, and the check may need 180', text)
+        self.assertIn('ninjacentral has 209 downloads left today, and the check may need 210', text)
         self.assertNotIn('between them', text)
 
     def test_every_indexer_a_backup_is_every_indexer_asked_at_once(self):
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (901, 100)}, backups=('ninjacentral', 'drunkenslug'))
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1051, 100)}, backups=('ninjacentral', 'drunkenslug'))
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 901 searches left today, and the check may need 902', text)
+        self.assertIn('drunkenslug has 1051 searches left today, and the check may need 1052', text)
         self.assertNotIn('as a backup', text)
 
     def test_a_drill_down_asks_for_one_titles_allowance(self):

@@ -78,11 +78,16 @@ class Bed:
 
 
 class Runner:
-    def __init__(self):
-        self.calls = []
+    def __init__(self, bed=None):
+        self.calls, self.bed, self.found_database = [], bed, None
 
     def __call__(self, argv):
         self.calls.append(list(argv))
+        if self.bed and 'up' in argv and argv[-1] == 'altmount-kf':  # AltMount makes its database when it finds none
+            path = self.bed.dir + "/altmount-kf/config/altmount.db"
+            self.found_database = os.path.exists(path)
+            if not self.found_database:
+                make_altmount_db(path)
         return 0
 
 
@@ -134,9 +139,14 @@ class Reset(unittest.TestCase):
         self.assertIn("kaijuflow", text)
 
     def test_reset_all_leaves_every_backend_empty(self):
-        runner = Runner()
+        runner = Runner(self.bed)
         testbed.reset(self.bed.dir, runner=runner, wait=lambda s: None)
         self.assertEqual(testbed.check_empty(self.bed.dir, http=http_empty), [])
+
+    def test_altmount_starts_with_no_database_as_on_a_new_install(self):
+        runner = Runner(self.bed)  # so Codename: Kaiju can make its own user in it (#1006)
+        testbed.reset(self.bed.dir, runner=runner, wait=lambda s: None)
+        self.assertIs(runner.found_database, False)
 
     def test_reset_stops_each_service_before_touching_files_and_starts_it_after(self):
         runner = Runner()
@@ -150,7 +160,7 @@ class Reset(unittest.TestCase):
         self.assertLess(stop_i, up_i)
 
     def test_reset_touches_only_the_named_side(self):
-        runner = Runner()
+        runner = Runner(self.bed)
         testbed.reset(self.bed.dir, sides=["altmount-kf"], runner=runner, wait=lambda s: None)
         problems = "\n".join(testbed.check_empty(self.bed.dir, http=http_empty))
         self.assertNotIn("altmount-kf", problems)
@@ -159,7 +169,7 @@ class Reset(unittest.TestCase):
             self.assertNotIn("kaijuflow", call)
 
     def test_reset_keeps_settings_and_login_files(self):
-        testbed.reset(self.bed.dir, runner=Runner(), wait=lambda s: None)
+        testbed.reset(self.bed.dir, runner=Runner(self.bed), wait=lambda s: None)
         d = self.bed.dir
         self.assertIn("wu", read(d + "/altmount-kf/config/config.yaml"))
         self.assertEqual(read(d + "/config/config.json"), '{"keep": true}')
@@ -177,7 +187,7 @@ class Reset(unittest.TestCase):
         self.assertEqual(sorted(c[-1] for c in runner.calls if c[-2] == "stop"), ["altmount-kf", "kaijuflow"])
 
     def test_reset_removes_imported_files_and_blobs(self):
-        testbed.reset(self.bed.dir, runner=Runner(), wait=lambda s: None)
+        testbed.reset(self.bed.dir, runner=Runner(self.bed), wait=lambda s: None)
         d = self.bed.dir
         self.assertFalse(os.path.exists(d + "/altmount-kf/config/.nzbs/a/x.nzb"))
         self.assertFalse(os.path.exists(d + "/altmount-kf/config/metadata/movies/item.meta"))
@@ -196,11 +206,55 @@ class Reset(unittest.TestCase):
             testbed.reset(self.bed.dir, sides=["usenet-ultimate"], runner=Runner(), wait=lambda s: None)
 
 
+class DistributorInUse(unittest.TestCase):
+    """#1006: a check plays only once AltMount reaches Usenet through the Distributor alone."""
+    LOG = "x AltMount is set up (built in)\n"
+
+    def setUp(self):
+        self.bed = Bed()
+        self.addCleanup(self.bed.close)
+
+    def providers(self, *hosts):
+        write(self.bed.dir + "/altmount-kf/config/config.yaml", "providers:\n" + "".join(
+            "    - id: p%d\n      host: %s\n      max_connections: 100\n      enabled: true\n      is_backup_provider: false\n" % (i, h)
+            for i, h in enumerate(hosts)))
+
+    def wait(self, log):
+        now = [0]
+        testbed.wait_distributor(self.bed.dir, lambda: log, timeout=5, clock=lambda: now[0],
+                                 sleep=lambda s: now.__setitem__(0, now[0] + s))
+
+    def test_the_distributor_alone_passes(self):
+        self.providers("codename-kaiju")
+        self.wait(self.LOG)
+
+    def test_not_set_up_is_refused(self):
+        self.providers("codename-kaiju")
+        with self.assertRaisesRegex(RuntimeError, "the Distributor is not in use.*has not set its AltMount up"):
+            self.wait("")
+
+    def test_the_real_provider_left_in_altmount_is_refused_and_not_named(self):
+        for hosts in (["news.example.test"], ["codename-kaiju", "news.example.test"], []):
+            self.providers(*hosts)
+            with self.assertRaises(RuntimeError) as e:
+                self.wait(self.LOG)
+            self.assertNotIn("example.test", str(e.exception))
+
+    def test_the_test_copy_is_set_up_as_an_installed_one(self):
+        text = read(testbed.COMPOSE_FILE)
+        self.assertIn('ALTMOUNT_BUILT_IN: "true"', text)
+        self.assertIn("aliases: [%s]" % testbed.DOOR_HOST, text)
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(testbed.COMPOSE_FILE)))
+        self.assertIn("DEFAULT_ALTMOUNT_HOST = '%s'" % testbed.DOOR_HOST, read(repo + "/src/distributor/index.ts"))
+        self.assertIn(testbed.SET_UP_LINE, read(repo + "/src/backends/altmountSetup.ts"))
+        self.assertIn("DEFAULT_PLAN_CONNECTIONS = %d;" % testbed.DEFAULT_PLAN, read(repo + "/src/backends/altmountBuiltIn.ts"))
+
+
 class CheckEmpty(unittest.TestCase):
     def setUp(self):
         self.bed = Bed()
         self.addCleanup(self.bed.close)
-        testbed.reset(self.bed.dir, runner=Runner(), wait=lambda s: None)
+        testbed.reset(self.bed.dir, runner=Runner(self.bed), wait=lambda s: None)
 
     def test_clean_beds_pass(self):
         self.assertEqual(testbed.check_empty(self.bed.dir, http=http_empty), [])
@@ -253,6 +307,50 @@ class KaijuFlowDefaultCap(unittest.TestCase):
             m = re.search(r"export const DEFAULT_HEALTH_CHECK_CONNECTION_CAP = (\d+);", f.read())
         self.assertIsNotNone(m, "KaijuFlow's default cap is no longer where the brain tools look for it")
         self.assertEqual(testbed.KF_DEFAULT_CONNECTION_CAP, int(m.group(1)))
+
+
+class SetHeadStart(unittest.TestCase):
+    """#1009: set_head_start updates ONLY play.whenToResolve in config/config.json and returns the previous value."""
+
+    def setUp(self):
+        self.bed = Bed()
+        self.addCleanup(self.bed.close)
+
+    def test_toggles_only_when_to_resolve_and_returns_previous_value(self):
+        import json
+        cfg_path = os.path.join(self.bed.dir, "config", "config.json")
+        original = {
+            "play": {"whenToResolve": "on-results", "candidateCount": 3},
+            "searchConfig": {"tmdbApiKey": "super-secret-token"},
+            "keep": True,
+        }
+        write(cfg_path, json.dumps(original, indent=2) + "\n")
+
+        prev = testbed.set_head_start(self.bed.dir, False)
+        self.assertEqual(prev, "on-results")
+        after_off = json.loads(read(cfg_path))
+        self.assertEqual(after_off["play"]["whenToResolve"], "on-tile-selection")
+        self.assertEqual(after_off["play"]["candidateCount"], 3)
+        self.assertEqual(after_off["searchConfig"]["tmdbApiKey"], "super-secret-token")
+        self.assertIs(after_off["keep"], True)
+
+        prev2 = testbed.set_head_start(self.bed.dir, True)
+        self.assertEqual(prev2, "on-tile-selection")
+        after_on = json.loads(read(cfg_path))
+        self.assertEqual(after_on, {**original, "headStartMigrated": True})
+
+    def test_unset_play_section_returns_none_and_creates_setting(self):
+        import json
+        cfg_path = os.path.join(self.bed.dir, "config", "config.json")
+        write(cfg_path, '{"keep": true}\n')
+        self.assertIsNone(testbed.set_head_start(self.bed.dir, False))
+        data = json.loads(read(cfg_path))
+        self.assertEqual(data, {"keep": True, "play": {"whenToResolve": "on-tile-selection"}, "headStartMigrated": True})
+
+    def test_missing_config_raises_value_error(self):
+        os.remove(os.path.join(self.bed.dir, "config", "config.json"))
+        with self.assertRaises(ValueError):
+            testbed.set_head_start(self.bed.dir, False)
 
 
 if __name__ == "__main__":

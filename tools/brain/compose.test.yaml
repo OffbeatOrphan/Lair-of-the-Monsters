@@ -24,11 +24,14 @@ services:
     environment:
       BASE_URL: http://${HOST_IP:?set HOST_IP in the test folder .env}:1338
       PORT: "1337"
+      # As an installed Codename: Kaiju: it owns its AltMount, so the Distributor and its gate are in use (#1006)
+      ALTMOUNT_BUILT_IN: "true"
     ports: ["1338:1337"]
     volumes: ["${TEST_DIR:?}/config:/app/config"]
     restart: "no"
     mem_limit: 2g
-    networks: [net]
+    # The name AltMount is given for the Distributor's door (DEFAULT_ALTMOUNT_HOST, src/distributor/index.ts)
+    networks: { net: { aliases: [codename-kaiju] } }
     logging: *logging
 
   # KaijuFlow's own AltMount (8087), by tag and fingerprint: the same AltMount as docker-compose.yml (#557)

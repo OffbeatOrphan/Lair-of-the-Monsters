@@ -54,6 +54,7 @@ CACHE_FILES = ("healthy-nzbs.json", "dead-nzbs.json")
 # The plays the Play entry remembers (its sessions, kept 2 h across restarts): a cold reset removes
 # them, or a cold round would replay a Source the reset AltMount no longer holds (#190).
 SESSIONS_FILE = "play-sessions.json"
+REGEN_GROUPS_FILE = "regeneration-groups.json"
 # Search memory (#387): how each show's played Source was found. A reset removes it as it restores Source memory, or a
 # round would ask a show the way an earlier round's play found it.
 SEARCH_MEMORY_FILE = "search-memory.json"
@@ -114,14 +115,31 @@ def _restore(test_dir, side):
             _rm(os.path.join(conf, name))
         _empty_dir(os.path.join(conf, "metadata"))
         _empty_dir(os.path.join(conf, "segment-cache"))
-        shutil.copyfile(os.path.join(tpl, "altmount.db"), os.path.join(conf, "altmount.db"))
+        # No database: AltMount makes an empty one, and Codename: Kaiju its user in it, as on a new install (#1006)
     else:
         for name in CACHE_FILES:
             _rm(os.path.join(conf, name))
             shutil.copyfile(os.path.join(tpl, name), os.path.join(conf, name))
         _rm(os.path.join(conf, "stats.json"))
         _rm(os.path.join(conf, SESSIONS_FILE))
+        _rm(os.path.join(conf, REGEN_GROUPS_FILE))
         _rm(os.path.join(conf, SEARCH_MEMORY_FILE))
+
+
+def forget_lists(test_dir, runner=_run, wait=wait_ready, log=None):
+    """Makes Kaiju's test copy forget open lists without waiting 2.5 h (#1006): stops only `kaijuflow`, removes
+    play-sessions.json and regeneration-groups.json, starts `kaijuflow` again and waits for HTTP ready."""
+    log = log or (lambda msg: None)
+    if runner(compose_cmd(test_dir, "stop", "kaijuflow")) != 0:
+        raise RuntimeError("docker compose stop kaijuflow failed; lists were not forgotten")
+    conf = os.path.join(test_dir, SIDES["kaijuflow"]["conf"])
+    for name in (SESSIONS_FILE, REGEN_GROUPS_FILE):
+        _rm(os.path.join(conf, name))
+    log("forget lists: removed play-sessions.json and regeneration-groups.json while kaijuflow was stopped")
+    if runner(compose_cmd(test_dir, "up", "kaijuflow")) != 0:
+        raise RuntimeError("docker compose up kaijuflow failed after forgetting lists")
+    wait("kaijuflow")
+    log("forget lists: kaijuflow up")
 
 
 def reset(test_dir, sides=None, runner=_run, wait=wait_ready, log=None):
@@ -140,6 +158,34 @@ def reset(test_dir, sides=None, runner=_run, wait=wait_ready, log=None):
             raise RuntimeError("docker compose up %s failed" % s)
         wait(s)
         log("reset %s: up" % s)
+
+
+SET_UP_LINE = "AltMount is set up (built in)"  # src/backends/altmountSetup.ts, once every step of it worked
+DOOR_HOST = "codename-kaiju"  # the Distributor's door as AltMount knows it (compose.test.yaml's alias)
+
+
+def distributor_problem(test_dir, kf_log):
+    """Why the Distributor is not what AltMount reaches Usenet through, or None when it is (#1006): Codename: Kaiju's log
+    since its start says AltMount is set up, and AltMount's one provider is the Distributor's door."""
+    if SET_UP_LINE not in kf_log:
+        return "Codename: Kaiju has not set its AltMount up"
+    text = _read_text(os.path.join(test_dir, CONFIG_FILES["altmount-kf"])) or ""
+    hosts = [r["host"] for r in provider_rows(br.flatten_yaml(text))]
+    if hosts != [DOOR_HOST]:  # never the hosts themselves: one is the provider's
+        return "AltMount has %d Usenet providers and not the Distributor alone" % len(hosts)
+    return None
+
+
+def wait_distributor(test_dir, read_log, timeout=90, clock=time.monotonic, sleep=time.sleep):
+    """Waits until the Distributor is in use (distributor_problem); RuntimeError with the reason when it is not in time."""
+    end = clock() + timeout
+    while True:
+        problem = distributor_problem(test_dir, read_log())
+        if problem is None:
+            return
+        if clock() >= end:
+            raise RuntimeError("the Distributor is not in use, so nothing was played: %s after %d s" % (problem, timeout))
+        sleep(1)
 
 
 def default_http(method, url, headers=None):
@@ -248,6 +294,7 @@ def check_empty(test_dir, sides=None, http=default_http):
 
 STANDIN_PORT = 1340
 PROVIDER_LIMIT = 100  # NewsHosting plan, owner 2026-11-09
+DEFAULT_PLAN = 20  # the plan when the provider names none (DEFAULT_PLAN_CONNECTIONS, src/backends/altmountBuiltIn.ts)
 KF_DEFAULT_CONNECTION_CAP = 8  # KaijuFlow's health-check cap when its config names none (DEFAULT_HEALTH_CHECK_CONNECTION_CAP, src/health/nntpConnection.ts; test_testbed ties the two)
 STANDIN_HOST = "host.docker.internal"
 # One table of the sides in the settings table, in column order: title (column head), short name, and the JSON config
@@ -432,15 +479,15 @@ def counted_rows(rows):
 def connection_caps(settings):
     """NewsHosting connections each test copy may open: {side: int or None when it cannot be read}.
 
-    KaijuFlow: its health-check cap (healthChecks.maxTotalConnections, every check and provider together; KaijuFlow's
-    default when the config names none). AltMount: its enabled providers, every entry on the main provider's Usenet host
-    counted, backup flag or not; an entry on another host is shown beside and not counted.
+    Everything goes through the Distributor (#1006), whose pool never goes over the plan: Codename: Kaiju's cap is its
+    provider's `connections` (DEFAULT_PLAN when its config names none), and AltMount opens none of its own.
     """
     kf = settings.get("kaijuflow") or {}
-    caps = {"kaijuflow": _int(kf.get("healthChecks.maxTotalConnections", KF_DEFAULT_CONNECTION_CAP)) if kf else None}
+    plans = [n for k, v in kf.items() if re.match(r"healthChecks\.providers\[[^\]]+\]\.connections$", k)
+             for n in (_int(v),) if n and n > 0]
+    caps = {"kaijuflow": (plans[0] if plans else DEFAULT_PLAN) if kf else None}
     for side in YAML_CONFIGS:
-        mine, _other = counted_rows(provider_rows(settings.get(side, {})))
-        caps[side] = sum(r["max"] for r in mine) if mine and None not in [r["max"] for r in mine] else None
+        caps[side] = 0 if settings.get(side) else None
     return caps
 
 
@@ -730,6 +777,33 @@ def apply_expected(test_dir, side, expected_path=None, stamp=None):
 def outside_named(flat, names):
     """The settings of a flat map that are not at or below one of `names`."""
     return {k: v for k, v in flat.items() if not any(k == n or k.startswith((n + ".", n + "[")) for n in names)}
+
+
+HEAD_START_ON = "on-results"
+HEAD_START_OFF = "on-tile-selection"
+
+
+def set_head_start(test_dir, enabled):
+    """Updates ONLY `play.whenToResolve` (`"on-results"` if enabled else `"on-tile-selection"`) in KaijuFlow's
+    `config/config.json` using `_json_set`, leaving every other setting untouched. Returns the previous value
+    (or None if unset). Never prints secrets (#1009)."""
+    rel = JSON_CONFIGS["kaijuflow"]
+    path = os.path.join(test_dir, rel)
+    text = _read_text(path)
+    if text is None:
+        raise ValueError("%s cannot be read" % rel)
+    data = json.loads(text)
+    play = data.get("play")
+    prev = play.get("whenToResolve") if isinstance(play, dict) else None
+    value = HEAD_START_ON if enabled else HEAD_START_OFF
+    updates = {"play.whenToResolve": value}
+    if not enabled and data.get("headStartMigrated") is not True:
+        updates["headStartMigrated"] = True
+    new = _json_set(text, updates)
+    if not json_same(text, new, rel):
+        with open(path, "w") as f:
+            f.write(new)
+    return prev
 
 
 # --------------------------------------------------------------------------- the indexer command (#302)
