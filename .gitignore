@@ -37,3 +37,4 @@ __pycache__/
 # TypeScript incremental build info
 *.tsbuildinfo
 ui/.shots/
+tools/brain/livepage/.shots/
