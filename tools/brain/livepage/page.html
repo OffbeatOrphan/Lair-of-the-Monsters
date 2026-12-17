@@ -1563,6 +1563,7 @@
       function titleCaseKind(kind) {
         if (kind === 'full check') return 'Full check';
         if (kind === 'quick check') return 'Quick check';
+        if (kind === 'drill-down') return 'Drill-down';
         return kind ? String(kind) : 'Check';
       }
 
@@ -2120,7 +2121,7 @@
         var h3 = makeClipText('h3', 'show-pane-title', show.title, true);
         var sub = el('div', 'show-pane-sub');
         var roleLabel = ROLE_LABELS[show.role] || show.role || 'Video';
-        var kindLabel = show.kind === 'episode' ? 'Episode' : 'Film';
+        var kindLabel = (show.kind === 'episode' || show.kind === 'series' || /episode|anime|daily/i.test(String(show.kind || ''))) ? 'Episode' : 'Film';
         sub.appendChild(el('span', null, roleLabel + ' · ' + kindLabel));
         if (show.sources !== null) {
           sub.appendChild(el('span', null, '· ' + show.sources + ' sources in list'));
@@ -2434,19 +2435,28 @@
             return samples.length === 1 ? padL + plotW / 2 : padL + (idx / denom) * plotW;
           };
 
-          // Mark gaps where Distributor open === null
-          for (var k = 0; k < samples.length; k++) {
-            if (samples[k].open === null) {
-              var gx = xOf(k);
-              var bw = Math.max(12, plotW / Math.max(samples.length, 6));
-              frag.appendChild(svgEl('rect', {
-                x: Math.max(padL, gx - bw / 2),
-                y: padT,
-                width: Math.min(bw, W - padR - Math.max(padL, gx - bw / 2)),
-                height: plotH,
-                fill: 'var(--warn-soft)',
-                opacity: 0.75
-              }));
+          // Mark gaps where Distributor open === null only when some readings have open counts (coalesced into runs)
+          var hasAnyOpen = samples.some(function (s) { return typeof s.open === 'number'; });
+          if (hasAnyOpen) {
+            var runStart = -1;
+            for (var k = 0; k <= samples.length; k++) {
+              var isNull = k < samples.length && samples[k].open === null;
+              if (isNull && runStart === -1) {
+                runStart = k;
+              } else if (!isNull && runStart !== -1) {
+                var bw = Math.max(12, plotW / Math.max(samples.length, 6));
+                var x1 = Math.max(padL, xOf(runStart) - bw / 2);
+                var x2 = Math.min(W - padR, xOf(k - 1) + bw / 2);
+                frag.appendChild(svgEl('rect', {
+                  x: x1,
+                  y: padT,
+                  width: Math.max(1, x2 - x1),
+                  height: plotH,
+                  fill: 'var(--warn-soft)',
+                  opacity: 0.75
+                }));
+                runStart = -1;
+              }
             }
           }
 
@@ -2880,7 +2890,12 @@
             connStatus = 'finished';
             es.close();
           }
-          render();
+          if (ev && ev.type === 'connections' && !state.ended) {
+            renderBanner();
+            renderConnections();
+          } else {
+            render();
+          }
           // Record last applied event n on documentElement for automated tests
           document.documentElement.dataset.lastEventN = String(state.lastEventN);
         };

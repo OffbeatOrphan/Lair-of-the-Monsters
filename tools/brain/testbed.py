@@ -483,7 +483,8 @@ def connection_caps(settings):
     provider's `connections` (DEFAULT_PLAN when its config names none), and AltMount opens none of its own.
     """
     kf = settings.get("kaijuflow") or {}
-    plans = [_int(v) for k, v in kf.items() if re.match(r"healthChecks\.providers\[[^\]]+\]\.connections$", k)]
+    plans = [n for k, v in kf.items() if re.match(r"healthChecks\.providers\[[^\]]+\]\.connections$", k)
+             for n in (_int(v),) if n and n > 0]
     caps = {"kaijuflow": (plans[0] if plans else DEFAULT_PLAN) if kf else None}
     for side in YAML_CONFIGS:
         caps[side] = 0 if settings.get(side) else None

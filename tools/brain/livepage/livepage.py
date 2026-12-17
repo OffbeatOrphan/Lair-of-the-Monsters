@@ -149,6 +149,7 @@ class LivePageHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _serve_events(self) -> None:
+        self.close_connection = True
         last_id = _parse_last_event_id(self.headers.get("Last-Event-ID"))
 
         self.send_response(200)

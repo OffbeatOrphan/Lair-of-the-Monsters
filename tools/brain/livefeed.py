@@ -6,6 +6,7 @@
 - Connections: counts, every second, the connections to the provider from outside the app, in both containers' own
   network tables, so one AltMount opened past the Distributor counts too.
 """
+import datetime
 import json
 import os
 import re
@@ -194,13 +195,42 @@ class Hunt:
         self.by_release = {}  # (source, release) -> the show that tried it last: a `played` line names no title
         self.stopping = False  # the check itself stops the Distributor now
         self._stopped_at = None  # monotonic timestamp when check stopped Distributor (for recovery ms)
+        self._planned_start = None  # UTC datetime when current planned stop began
+        self._planned_windows = []  # [(start_dt, end_dt)] with grace window for async log delivery
         self.crashes = []  # [{'t', 'said', 'showing'}]
         self.distributor_lines = []  # every Distributor log line seen
 
-    def mark_stopping(self, on=True, clock=time.monotonic):
+    def mark_stopping(self, on=True, clock=time.monotonic, now=None):
+        self._now_fn = now or getattr(self, '_now_fn', lambda: datetime.datetime.now(datetime.timezone.utc))
+        utc_now = self._now_fn()
         with self._lock:
-            self.stopping = on
-            self._stopped_at = clock() if on else None
+            if on:
+                self.stopping = True
+                self._stopped_at = clock()
+                self._planned_start = utc_now - datetime.timedelta(seconds=2)
+            else:
+                if self._planned_start is not None:
+                    self._planned_windows.append((self._planned_start, utc_now + datetime.timedelta(seconds=5)))
+                    self._planned_start = None
+                self.stopping = False
+                self._stopped_at = None
+
+    def _line_ts(self, line):
+        m = TS_PREFIX.match(line)
+        if not m:
+            return None
+        try:
+            return datetime.datetime.fromisoformat(m.group(1).replace('Z', '+00:00'))
+        except ValueError:
+            return None
+
+    def _in_planned_window(self, line):
+        if self.stopping:
+            return True
+        ts = self._line_ts(line)
+        if ts is None or not self._planned_windows:
+            return False
+        return any(lo <= ts <= hi for lo, hi in self._planned_windows)
 
     def feed(self, line):
         with self._lock:
@@ -208,7 +238,7 @@ class Hunt:
                 self.distributor_lines.append(line.rstrip('\n'))
             m = DISTRIBUTOR_LINE.search(line)
             if m:
-                return self._distributor(m.group(1))
+                return self._distributor(m.group(1), line)
             m = STEP_LINE.search(line)
             if not m:
                 return None
@@ -218,14 +248,18 @@ class Hunt:
                 return None
             return self._step(step) if isinstance(step, dict) else None
 
-    def _distributor(self, said):
+    def _distributor(self, said, line=''):
         if said == 'ready':
             ms = round((time.monotonic() - self._stopped_at) * 1000) if self._stopped_at is not None else None
             self._stopped_at = None
-            state = 'back' if self.stopping or self.crashes else 'running'
+            state = 'back' if self._in_planned_window(line) or self.crashes else 'running'
+            if self._planned_start is not None:
+                end_ts = self._line_ts(line) or getattr(self, '_now_fn', lambda: datetime.datetime.now(datetime.timezone.utc))()
+                self._planned_windows.append((self._planned_start, end_ts + datetime.timedelta(seconds=5)))
+                self._planned_start = None
             self.stopping = False
             return self.live.write('distributor', state=state, **({'ms': ms} if ms is not None else {}))
-        if self.stopping:
+        if self._in_planned_window(line):
             return self.live.write('distributor', state='stopped by the check')
         now_showing = list(self.showing())
         t = self.live.write('distributor', state='crashed', say=said)
@@ -277,6 +311,8 @@ class Hunt:
         elif what == 'gate_send':
             self._say(copy, 'gate_send', 'ok' if ok else 'no', ms=ms, yes=step.get('yes'), why=step.get('reason') or (None if ok else step.get('ended')))
             if ok:
+                if 'altmount' not in done:
+                    self._say(copy, 'altmount', 'now')
                 self._say(copy, 'gate_open', 'now')
         elif what == 'gate_open':
             self._say(copy, 'gate_open', 'ok' if ok else 'no', ms=ms, yes=step.get('yes'), why=step.get('reason') or (None if ok else step.get('ended')))
@@ -306,6 +342,7 @@ class Connections:
     def __init__(self, live, count, plan, showing=lambda: [], open_=lambda: None, every=1.0):
         self.live, self.count, self.plan, self.showing, self.open_, self.every = live, count, plan, showing, open_, every
         self.samples, self.over, self.unread, self.peak = [], [], 0, 0
+        self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
 
@@ -315,17 +352,19 @@ class Connections:
         except Exception:  # noqa: BLE001  (a container starting or stopping: counted unread, said in the report)
             seen = None
         if seen is None:
-            self.unread += 1
+            with self._lock:
+                self.unread += 1
             return
         total = sum(seen.values())
-        self.peak = max(self.peak, total)
         t = self.live.write('connections', total=total, open=self.open_())
-        self.samples.append({'t': t, 'total': total, **seen})
-        if total > self.plan:
-            showing = list(self.showing())
-            self.over.append({'t': t, 'total': total, 'by': total - self.plan, 'showing': showing})
-            self.live.write('fail', show=None, say=f'{total} connections to the provider, {total - self.plan} over the plan of '
-                            f"{self.plan}, during {', '.join(showing) or 'no video'}")
+        with self._lock:
+            self.peak = max(self.peak, total)
+            self.samples.append({'t': t, 'total': total, **seen})
+            if total > self.plan:
+                showing = list(self.showing())
+                self.over.append({'t': t, 'total': total, 'by': total - self.plan, 'showing': showing})
+                self.live.write('fail', show=None, say=f'{total} connections to the provider, {total - self.plan} over the plan of '
+                                f"{self.plan}, during {', '.join(showing) or 'no video'}")
 
     def _run(self):
         while not self._stop.wait(self.every):
@@ -338,7 +377,8 @@ class Connections:
     def stop(self):
         self._stop.set()
         self._thread.join(self.every + 5)
-        return {'plan': self.plan, 'peak': self.peak, 'reads': len(self.samples), 'unread': self.unread, 'over': self.over}
+        with self._lock:
+            return {'plan': self.plan, 'peak': self.peak, 'reads': len(self.samples), 'unread': self.unread, 'over': list(self.over)}
 
 
 def _default_pid(container):
@@ -358,20 +398,24 @@ def _default_read(path):
 
 
 def _default_exec_cat(container, path):
+    if path == '/proc/net/tcp+tcp6':
+        r = subprocess.run(['docker', 'exec', container, 'sh', '-c', 'cat /proc/net/tcp /proc/net/tcp6 2>/dev/null'],
+                           capture_output=True, text=True, timeout=5)
+        return r.stdout if r.returncode == 0 else None
     r = subprocess.run(['docker', 'exec', container, 'cat', path], capture_output=True, text=True, timeout=5)
     return r.stdout if r.returncode == 0 else None
 
 
 class ContainerConnections:
     """Reads open provider connections for each container ({key: container_name}) from `/proc/<pid>/net/tcp` and `tcp6`,
-    falling back to `docker exec <container> cat` when `/proc` cannot be read. Returns {key: count} or None if a container
+    falling back per container to `docker exec` when `/proc` cannot be read. Returns {key: count} or None if a container
     is unavailable."""
 
     def __init__(self, containers, inspect_pid=_default_pid, read_file=_default_read, exec_cat=_default_exec_cat):
         self.containers = dict(containers)
         self._pid_fn, self._read_fn, self._exec_fn = inspect_pid, read_file, exec_cat
         self._pids = {}
-        self._use_exec = False
+        self._use_exec = set()
 
     def _tables_from_proc(self, key, container):
         pid = self._pids.get(key)
@@ -402,6 +446,9 @@ class ContainerConnections:
         return [tcp, tcp6], False
 
     def _tables_from_exec(self, container):
+        both = self._exec_fn(container, '/proc/net/tcp+tcp6')
+        if both is not None:
+            return [both]
         tcp = self._exec_fn(container, '/proc/net/tcp')
         if tcp is None:
             return None
@@ -412,11 +459,11 @@ class ContainerConnections:
         out = {}
         for key, container in self.containers.items():
             tables = None
-            if not self._use_exec:
+            if key not in self._use_exec:
                 tables, need_exec = self._tables_from_proc(key, container)
                 if need_exec:
-                    self._use_exec = True
-            if self._use_exec:
+                    self._use_exec.add(key)
+            if key in self._use_exec:
                 tables = self._tables_from_exec(container)
             if tables is None:
                 return None
@@ -447,7 +494,10 @@ class LogFollower:
                 continue
             with self._lock:
                 self._proc = proc
+                stopping_now = self._stop.is_set()
             try:
+                if stopping_now:
+                    break
                 if proc.stdout:
                     for line in proc.stdout:
                         m = TS_PREFIX.match(line)

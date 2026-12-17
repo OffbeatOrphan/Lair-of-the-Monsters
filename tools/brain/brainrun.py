@@ -2000,12 +2000,16 @@ def play_check(cfg, io, kind, steps):
 
     def cached_names(title):
         key = title[1]
-        if key not in names_cache:
-            try:
-                names_cache[key] = io.title_names(title)
-            except Exception:  # noqa: BLE001  (TMDB down: judge says the other names could not be read)
-                names_cache[key] = None
-        return names_cache[key]
+        with live_lock:
+            if key in names_cache:
+                return names_cache[key]
+        try:
+            got = io.title_names(title)
+        except Exception:  # noqa: BLE001  (TMDB down: judge says the other names could not be read)
+            got = None
+        with live_lock:
+            names_cache[key] = got
+        return got
 
     hunt = livefeed.Hunt(live, show_of, showing=current_showing)
     try:  # every exit from here on starts again what the preflight stopped (#560), a stop in the last seconds too
@@ -2062,13 +2066,14 @@ def play_check(cfg, io, kind, steps):
                 live.write('stage', name='titles', say=f"Playing {check['planned']} videos")
 
                 def play(title, watch, role, visit_fn=None, on_watch_start=None):
-                    check['playing'] = {'side': 'kaijuflow', 'phase': 'cold', 'round': None, 'title': title[2]}  # stop_note's shape
                     with live_lock:
+                        check['playing'] = {'side': 'kaijuflow', 'phase': 'cold', 'round': None, 'title': title[2]}  # stop_note's shape
                         show_seq[0] += 1
                         show_id = f's{show_seq[0]}'
                         active_shows[title[1]] = show_id
                         showing.append(title[2])
-                    live.write('show', show=show_id, title=title[2], kind=title[3], role=role or 'title')
+                    live.write('show', show=show_id, title=title[2], kind=('episode' if title[0] == 'series' else 'film'),
+                               role=role or 'title')
                     skip_emitted = [False]
 
                     def step(name):  # the visit's steps as they start (#496): its list, the Browse pause, the press, the watch
@@ -2095,11 +2100,12 @@ def play_check(cfg, io, kind, steps):
                                 showing.remove(title[2])
                     if role:
                         v['role'] = role
-                    v['_show_id'] = show_id
                     with live_lock:
                         check['visits'].append(v)
                         check['plays'].extend(play_entry)
-                    check['playing'] = None
+                        check.setdefault('_show_ids', {})[id(v)] = show_id
+                        check['playing'] = ({'side': 'kaijuflow', 'phase': 'cold', 'round': None, 'title': showing[-1]}
+                                            if showing else None)
                     if (v['play'] or {}).get('plays'):  # the title's length, to tell a sample from it (quickcheck.too_short)
                         try:
                             v['runtime_min'] = io.title_runtime(title)
@@ -2151,6 +2157,7 @@ def play_check(cfg, io, kind, steps):
                         check['viewer'].append(skipped)
                         live.write('viewer', say=fullcheck.viewer_text(skipped))
                         check['planned'] -= 1
+                        live.write('check', planned=check['planned'])
                         continue
                     if step['do'] == 'next':
                         say(f"{STEP}{VIEWER_STEPS['next']}: {step['after'][2]}")
@@ -2164,6 +2171,7 @@ def play_check(cfg, io, kind, steps):
                             check['viewer'].append(skipped)
                             live.write('viewer', say=fullcheck.viewer_text(skipped))
                             check['planned'] -= 1
+                            live.write('check', planned=check['planned'])
                             continue
                         check['titles'].append(list(title))
                     v = play(title, step.get('watch'), STEP_ROLES.get(step['do']))
@@ -2171,13 +2179,13 @@ def play_check(cfg, io, kind, steps):
                     left = []
                     if kind == FULL_CHECK and step['do'] == 'play':
                         replaced = len(check['replaced'])
-                        replace_hard_case(io, check, run_dir, v, lambda new: play(new, step.get('watch'), None), say)
+                        replace_hard_case(io, check, run_dir, v, lambda new: play(new, step.get('watch'), None), say, live=live)
                         judged = quickcheck.judge(v, indexers=check['indexers'])['outcome']
                         if judged != quickcheck.PLAYED:
                             not_watched_on[title[1]] = ('it failed' if judged == quickcheck.FAIL else 'it had nothing to play'
                                                         + (' and was replaced' if len(check['replaced']) > replaced else ''))
                 if kind == FULL_CHECK:
-                    run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names)
+                    run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names, live_lock)
                 _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
             except CapReached as e:
                 check['status'], check['null'] = 'null', {'indexer': e.indexer, 'time': e.time, 'where': e.where}
@@ -2279,7 +2287,7 @@ def start_everyday_after_check(io, check, say):
     say(line)
 
 
-def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names):
+def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names, live_lock):
     """The 3 scenes after a full check's 20 titles (#1006):
     1. Long film: 20-minute watch with 2 browsed titles and a 3-minute second film playing beside it.
     2. Distributor stopped mid-film: kills only kaiju-distributor in kaijuflow-test; must resume within 30 s.
@@ -2289,21 +2297,32 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
 
     def draw_one():
         title = [list(t) for t in io.draw_titles(f"{check['kind']} {check['folder']}", {'popular-film': 1})][0]
-        check['titles'].append(title)
-        _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
+        with live_lock:
+            check['titles'].append(title)
+            _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
         return title
 
     def play_with_replace(role, runner):
+        pending_replace = None
         for attempt in range(fullcheck.SCENE_REPLACE_TRIES + 1):
             try:
                 title = draw_one()
             except (draw.Refused, pool.TmdbError) as e:
+                if pending_replace is not None:
+                    with live_lock:
+                        check['replaced'].append({'label': pending_replace[2], 'kind': pending_replace[3], 'by': None, 'why': str(e)})
                 return None, None, None, f'could not draw a title: {e}'
+            if pending_replace is not None:
+                with live_lock:
+                    check['replaced'].append({'label': pending_replace[2], 'kind': pending_replace[3], 'by': title[2]})
+                pending_replace = None
             v = runner(title)
             o = quickcheck.judge(v, names=lambda t=title: cached_names(t), indexers=check['indexers'])
             if o['outcome'] == quickcheck.NOTHING and attempt < fullcheck.SCENE_REPLACE_TRIES:
-                check['replaced'].append({'label': title[2], 'kind': title[3], 'by': 'next draw'})
-                check['planned'] += 1
+                pending_replace = title
+                with live_lock:
+                    check['planned'] += 1
+                    live.write('check', planned=check['planned'])
                 continue
             return title, v, o, None
         return None, None, None, 'no playable title found'
@@ -2311,30 +2330,38 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
     # --- Scene 1: Long film (20 min) with browsing and a 3-min second film beside it ---
     live.write('stage', name='long film', say='Watching a 20-minute film with browsing and a 3-minute second film beside it')
     say(f'{STEP}scene: long film')
-    beside = {'thread': None, 'browsed': [], 'second': None, 'error': None}
+    beside = {'thread': None, 'browsed': [], 'second': None, 'error': None, 'cap': None}
+    cancel_beside = threading.Event()
     gap_s = cfg.get('scene_gap_s', 60)
 
     def run_beside():
         try:
             for idx in range(fullcheck.LONG_BROWSE_COUNT):
-                if gap_s:
-                    io.sleep(gap_s)
+                if gap_s and cancel_beside.wait(gap_s):
+                    return
+                if cancel_beside.is_set():
+                    return
                 if idx == 1:
                     t2, v2, o2, err2 = play_with_replace(
                         fullcheck.SECOND_FILM, lambda t: play(t, fullcheck.SECOND_FILM, fullcheck.SECOND_FILM))
                     beside['second'] = (t2, v2, o2, err2)
-                    if gap_s:
-                        io.sleep(gap_s)
+                    if gap_s and cancel_beside.wait(gap_s):
+                        return
+                if cancel_beside.is_set():
+                    return
                 try:
                     bt = draw_one()
                     seen = {'do': 'browse', 'label': bt[2], 'id': bt[1], 't_start': br.iso(io.now()), **io.browse(bt[0], bt[1])}
-                    check['viewer'].append(seen)
+                    with live_lock:
+                        check['viewer'].append(seen)
                     beside['browsed'].append(bt[2])
                     txt = fullcheck.viewer_text(seen)
                     say(txt)
                     live.write('viewer', say=txt)
                 except (draw.Refused, pool.TmdbError) as e:
                     beside['browsed'].append(f'draw failed ({e})')
+        except CapReached as e:
+            beside['cap'] = e
         except Exception as e:  # noqa: BLE001
             beside['error'] = br.scrub_text(f'{type(e).__name__}: {e}')
 
@@ -2344,10 +2371,18 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
             beside['thread'] = th
             th.start()
 
-    t1, v1, o1, err1 = play_with_replace(
-        fullcheck.LONG_FILM, lambda t: play(t, fullcheck.LONG_FILM, fullcheck.LONG_FILM, on_watch_start=start_beside))
+    try:
+        t1, v1, o1, err1 = play_with_replace(
+            fullcheck.LONG_FILM, lambda t: play(t, fullcheck.LONG_FILM, fullcheck.LONG_FILM, on_watch_start=start_beside))
+    except BaseException:
+        cancel_beside.set()
+        if beside['thread'] is not None:
+            beside['thread'].join()
+        raise
     if beside['thread'] is not None:
         beside['thread'].join()
+    if beside['cap'] is not None:
+        raise beside['cap']
     sec = beside['second']
     t2, v2, o2, err2 = sec if sec else (None, None, None, 'second film did not run')
     s1_why = []
@@ -2379,12 +2414,12 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
 
     def dist_stop_visit(k, vid, pause_s, step):
         def do_stop():
-            hunt.mark_stopping(True)
+            hunt.mark_stopping(True, now=io.now)
             io.stop_distributor()
         try:
             return io.check_visit_distributor_stop(k, vid, pause_s, do_stop, step=step)
         finally:
-            hunt.mark_stopping(False)
+            hunt.mark_stopping(False, now=io.now)
 
     td, vd, od, errd = play_with_replace(
         fullcheck.DIST_STOPPED, lambda t: play(t, None, fullcheck.DIST_STOPPED, visit_fn=dist_stop_visit))
@@ -2405,7 +2440,7 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
                       if d_why is None else d_why)}
     check['scenes'].append(s2)
     if not s2['ok']:
-        live.write('fail', show=(vd or {}).get('_show_id'), say=f"{s2['name']}: {s2['why']}")
+        live.write('fail', show=check.get('_show_ids', {}).get(id(vd)), say=f"{s2['name']}: {s2['why']}")
 
     # --- Scene 3: Old list pressed (forgets play-sessions.json and regeneration-groups.json while stopped) ---
     live.write('stage', name='old list', say='Pressing an old list after Kaiju forgets it (2.5 h expiry simulated)')
@@ -2419,11 +2454,11 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
             step(VISIT_STEPS['pause'])
             io.sleep(pause_s)
             out['browse_pause_s'] = pause_s
-        hunt.mark_stopping(True)
+        hunt.mark_stopping(True, now=io.now)
         try:
             io.forget_lists(say)
         finally:
-            hunt.mark_stopping(False)
+            hunt.mark_stopping(False, now=io.now)
         live.write('distributor', state='running')
         out['play'] = io.press_stream(best, k, fullcheck.WATCHED, step=step)
         return out
@@ -2452,10 +2487,10 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
           'summary': (f"{to[2]} re-searched its expired list and played the right video" if o_why is None else o_why)}
     check['scenes'].append(s3)
     if not s3['ok']:
-        live.write('fail', show=(vo or {}).get('_show_id'), say=f"{s3['name']}: {s3['why']}")
+        live.write('fail', show=check.get('_show_ids', {}).get(id(vo)), say=f"{s3['name']}: {s3['why']}")
 
 
-def replace_hard_case(io, check, run_dir, v, play, say):
+def replace_hard_case(io, check, run_dir, v, play, say, live=None):
     """A full check's drawn title played (`v`, its visit): while it is a hard case with nothing to play, another title
     of its kind is drawn and played in its place (`play(title)` -> its visit), REPLACE_TRIES times at most
     (fullcheck.replacement). Each replacement goes into the check's titles, titles.json, its plays planned and its
@@ -2475,6 +2510,8 @@ def replace_hard_case(io, check, run_dir, v, play, say):
         _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
         check['planned'] += 1
         check['drawn'] += 1
+        if live is not None:
+            live.write('check', planned=check['planned'])
         v = play(new)
 
 

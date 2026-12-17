@@ -41,8 +41,8 @@ class HuntTest(Base):
             self.hunt.feed(line(title='A', source='x', **step))
         self.hunt.feed(line(title='A', source='x', step='played', ref=None))  # a played line names no title
         self.assertEqual([s[1:] for s in self.steps()], [
-            ('nzb', 'ok'), ('health', 'ok'), ('gate_send', 'now'), ('gate_send', 'ok'), ('gate_open', 'now'),
-            ('altmount', 'ok'), ('gate_open', 'ok'), ('playing', 'ok')])
+            ('nzb', 'ok'), ('health', 'ok'), ('gate_send', 'now'), ('gate_send', 'ok'), ('altmount', 'now'),
+            ('gate_open', 'now'), ('altmount', 'ok'), ('gate_open', 'ok'), ('playing', 'ok')])
         self.assertEqual([e.get('yes') for e in self.events('copy') if e['state'] == 'ok' and 'gate' in e['step']], [300, 750])
 
     def test_a_dropped_copy_says_why(self):
@@ -70,15 +70,19 @@ class HuntTest(Base):
 
     def test_the_distributor_stopping_by_itself_is_a_crash_and_by_the_check_is_not(self):
         said = '2026-12-17T12:00:00Z 🧭 Distributor: '
+        t0 = datetime.datetime(2026, 12, 17, 12, 0, 0, tzinfo=datetime.timezone.utc)
         self.hunt.showing = lambda: ['A Film']
         self.hunt.feed(said + 'ready')
-        self.hunt.mark_stopping(True)
+        self.hunt.mark_stopping(True, now=lambda: t0)
         self.hunt.feed(said + 'stopped by SIGKILL')
         self.hunt.feed(said + 'ready')
-        self.hunt.mark_stopping(False)
+        self.hunt.mark_stopping(False, now=lambda: t0)
+        # Late-arriving stop line inside the planned grace window is still not a crash
+        self.hunt.feed('2026-12-17T12:00:02Z 🧭 Distributor: stopped by SIGTERM')
         self.assertEqual(self.hunt.crashes, [])
-        self.hunt.feed(said + 'exited with code 2')
-        self.assertEqual([e['state'] for e in self.events('distributor')], ['running', 'stopped by the check', 'back', 'crashed'])
+        self.hunt.feed('2026-12-17T12:01:00Z 🧭 Distributor: exited with code 2')
+        self.assertEqual([e['state'] for e in self.events('distributor')],
+                         ['running', 'stopped by the check', 'back', 'stopped by the check', 'crashed'])
         self.assertEqual(self.hunt.crashes, [{'t': '2026-12-17T12:00:00.123Z', 'said': 'exited with code 2', 'showing': ['A Film']}])
         self.assertIn('exited with code 2', self.events('fail')[0]['say'])
         self.assertIn('A Film', self.events('fail')[0]['say'])
@@ -142,7 +146,7 @@ class ConnectionsTest(Base):
 
         def exec_cat(container, path):
             exec_calls.append((container, path))
-            return HEAD + tcp(563) if container == 'kf' and path.endswith('tcp') else HEAD
+            return HEAD + tcp(563) if container == 'kf' and path.endswith(('tcp', 'tcp+tcp6')) else HEAD
         fallback = livefeed.ContainerConnections({'kaiju': 'kf', 'altmount': 'am'},
                                                  inspect_pid={'kf': 11, 'am': 22}.get,
                                                  read_file=deny, exec_cat=exec_cat)
@@ -206,6 +210,8 @@ class PlayCheckWiringTest(unittest.TestCase):
         self.assertEqual(len(check_ev['distributor_settings']), 13)
         self.assertEqual(check_ev['send_threshold'], 300)
         self.assertEqual(check_ev['gate_threshold'], 750)
+        show_kinds = {e['kind'] for e in events if e['type'] == 'show'}
+        self.assertEqual(show_kinds, {'film', 'episode'})
         self.assertEqual(events[-1]['type'], 'end')
         self.assertEqual(events[-1]['verdict'], 'pass')
         with open(os.path.join(folder, 'raw.json'), encoding='utf-8') as f:
