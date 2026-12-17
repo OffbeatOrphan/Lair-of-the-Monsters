@@ -7,8 +7,8 @@ in Codename: Kaiju (TypeScript). It uses the Go standard library only.
 
 ```
 AltMount ──NNTP :1190──▶ server (altmount door) ─┐
-Kaiju's own checks ──NNTP 127.0.0.1:1191──▶ server (kaiju door) ─┼─▶ upstream pool ──TLS──▶ provider
-Kaiju ──HTTP, unix socket──▶ control ──▶ gate ───┘
+Codename: Kaiju's own checks ──NNTP 127.0.0.1:1191──▶ server (kaiju door) ─┼─▶ upstream pool ──TLS──▶ provider
+Codename: Kaiju ──HTTP, unix socket──▶ control ──▶ gate ───┘
 ```
 
 ## The parts
@@ -20,7 +20,7 @@ Kaiju ──HTTP, unix socket──▶ control ──▶ gate ───┘
 | `internal/server` | The NNTP doors and AltMount v0.4.0's guards | `server.New(up nntp.Upstream, log *slog.Logger) *Server` |
 | `internal/gate` | The check of a copy, its first pieces, checking ahead | `gate.New(up nntp.Upstream, log *slog.Logger) *Gate` |
 | `internal/control` | The HTTP socket | `control.New(d control.Deps) http.Handler` |
-| `cmd/kaiju-distributor` | Starts them, stops with Kaiju | flags only |
+| `cmd/kaiju-distributor` | Starts them, stops with Codename: Kaiju | flags only |
 | `internal/fakeprovider` | A Usenet server with faults, for tests | `fakeprovider.Start(t, ...)` |
 
 ### The exact shapes
@@ -123,5 +123,6 @@ Its NNTP client gives an attempt 2 s, then asks the same piece again on another 
 
 ## Tests
 
-`go test ./...` in this folder is quick and needs no network. GitHub runs it with the race detector, and the real AltMount
-v0.4.0 against the fake provider (`.github/workflows/distributor.yml`). Test time with `testing/synctest` where it fits.
+`go test ./...` in this folder is quick and needs no network, and `go test -race -tags e2e ./...` runs the whole-program
+tests (with `go vet -tags e2e ./...`). GitHub runs both with the race detector, and the real AltMount v0.4.0 against the
+fake provider (`.github/workflows/distributor.yml`). Test time with `testing/synctest` where it fits.

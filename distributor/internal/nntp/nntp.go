@@ -13,8 +13,8 @@ type Priority int
 
 const (
 	Playback   Priority = iota // a playing film's pieces
-	Prepare                    // what AltMount reads to prepare a copy, and the first pieces Kaiju hands it
-	Check                      // Kaiju's own checks
+	Prepare                    // what AltMount reads to prepare a copy, and the first pieces Codename: Kaiju hands it
+	Check                      // Codename: Kaiju's own checks
 	CheckAhead                 // the rest of a playing film, on spare connections only
 )
 

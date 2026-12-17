@@ -13,7 +13,7 @@ type Seconds float64
 // D is the length as a time.Duration.
 func (s Seconds) D() time.Duration { return time.Duration(float64(s) * float64(time.Second)) }
 
-// Settings are the numbers that may be tuned. Kaiju sends them whole; a field it leaves out keeps its default.
+// Settings are the numbers that may be tuned. Codename: Kaiju sends them whole; a field it leaves out keeps its default.
 type Settings struct {
 	// KaijuSharePct and AltMountSharePct split the plan when both sides want more than there is. An idle share is lent.
 	KaijuSharePct    int `json:"kaiju_share_pct"`
@@ -27,7 +27,7 @@ type Settings struct {
 	GateThreshold int `json:"gate_threshold"`
 	// SlowCopy is how long a copy may take to reach SendThreshold before it gives way (not dead).
 	SlowCopy Seconds `json:"slow_copy_sec"`
-	// GateWait is how long the gate may stay shut after AltMount is ready. Kaiju keeps this clock.
+	// GateWait is how long the gate may stay shut after AltMount is ready. Codename: Kaiju keeps this clock.
 	GateWait Seconds `json:"gate_wait_sec"`
 	// RetryLate: a STAT on the wire this long is asked again on another connection, the first answer wins.
 	RetryLate Seconds `json:"retry_late_sec"`

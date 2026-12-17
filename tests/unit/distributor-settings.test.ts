@@ -8,7 +8,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import express from 'express';
 import { changeConfig, CONFIG_FILE, configData, saveConfigFile } from '../../src/config/index.ts';
-import { DISTRIBUTOR_SETTINGS_DEFAULTS } from '../../src/config/distributorSettings.ts';
+import {
+  DISTRIBUTOR_SETTINGS_DEFAULTS,
+  DISTRIBUTOR_SETTINGS_KEYS,
+  parseDistributorSettings,
+} from '../../src/config/distributorSettings.ts';
 import { createDistributorSettingsRoutes } from '../../src/routes/distributorSettings.ts';
 
 const SECRET_LOGIN = { username: 'am-secret-user-01', password: 'super-secret-altmount-password-99' };
@@ -303,4 +307,119 @@ test('reset to defaults via DELETE and via PUT {} clears overrides to {} while p
     assert.deepEqual(configData.distributor?.settings, {});
     assert.deepEqual(configData.distributor?.altmountLogin, SECRET_LOGIN);
   });
+});
+
+interface GoField {
+  goName: string;
+  goType: 'int' | 'Seconds' | 'bool';
+  jsonKey: string;
+}
+
+interface GoRange {
+  jsonKey: string;
+  loExpr: string;
+  hiExpr: string;
+}
+
+function readGoSettings(): {
+  fields: GoField[];
+  defaults: Record<string, number | boolean>;
+  ranges: GoRange[];
+} {
+  const goSource = fs.readFileSync(
+    new URL('../../distributor/internal/settings/settings.go', import.meta.url),
+    'utf8',
+  );
+
+  const structMatch = goSource.match(/type Settings struct \{([\s\S]*?)\n\}/);
+  assert.ok(structMatch, 'type Settings struct found in settings.go');
+  const fields: GoField[] = [];
+  for (const m of structMatch[1].matchAll(/^\s+(\w+)\s+(int|Seconds|bool)\s+`json:"(\w+)"`/gm)) {
+    fields.push({ goName: m[1], goType: m[2] as GoField['goType'], jsonKey: m[3] });
+  }
+  assert.ok(fields.length > 0, 'Settings struct fields parsed from settings.go');
+  const byGoName = new Map(fields.map((f) => [f.goName, f]));
+
+  const defaultMatch = goSource.match(/func Default\(\) Settings \{\s*return Settings\{([\s\S]*?)\n\t\}\s*\n\}/);
+  assert.ok(defaultMatch, 'Default() Settings found in settings.go');
+  const defaults: Record<string, number | boolean> = {};
+  for (const m of defaultMatch[1].matchAll(/(\w+)\s*:\s*(true|false|-?\d+(?:\.\d+)?)/g)) {
+    const field = byGoName.get(m[1]);
+    assert.ok(field, `Default() field ${m[1]} exists in Settings struct`);
+    defaults[field.jsonKey] = m[2] === 'true' ? true : m[2] === 'false' ? false : Number(m[2]);
+  }
+
+  const validateMatch = goSource.match(/func \(s Settings\) Validate\(\) error \{([\s\S]*?)\n\}/);
+  assert.ok(validateMatch, 'Validate() error found in settings.go');
+  const ranges: GoRange[] = [];
+  for (const m of validateMatch[1].matchAll(/in\("(\w+)",\s*float64\(s\.\w+\),\s*([^,]+),\s*([^)]+\)?)\)/g)) {
+    ranges.push({ jsonKey: m[1], loExpr: m[2].trim(), hiExpr: m[3].trim() });
+  }
+  assert.ok(ranges.length > 0, 'Validate() ranges parsed from settings.go');
+
+  return { fields, defaults, ranges };
+}
+
+test('settings.go fields, defaults, and ranges match src/config/distributorSettings.ts', () => {
+  const { fields, defaults, ranges } = readGoSettings();
+
+  assert.deepEqual(
+    fields.map((f) => f.jsonKey),
+    [...DISTRIBUTOR_SETTINGS_KEYS],
+    'field list and order match settings.go',
+  );
+  assert.deepEqual(DISTRIBUTOR_SETTINGS_DEFAULTS, defaults, 'defaults match settings.go Default()');
+
+  const fieldByKey = new Map(fields.map((f) => [f.jsonKey, f]));
+  const numericKeys = fields.filter((f) => f.goType !== 'bool').map((f) => f.jsonKey);
+  assert.deepEqual(
+    [...ranges.map((r) => r.jsonKey)].sort(),
+    [...numericKeys].sort(),
+    'every numeric field in settings.go has a Validate() range',
+  );
+
+  for (const { jsonKey, loExpr, hiExpr } of ranges) {
+    const field = fieldByKey.get(jsonKey);
+    assert.ok(field && field.goType !== 'bool', `${jsonKey} is a numeric Settings field`);
+    const lo = Number(loExpr);
+    assert.ok(Number.isFinite(lo), `${jsonKey} lower bound "${loExpr}" is a number`);
+    const eps = field.goType === 'int' ? 1 : 0.001;
+    const belowLo = Number((lo - eps).toFixed(6));
+
+    if (/^-?\d+(?:\.\d+)?$/.test(hiExpr)) {
+      const hi = Number(hiExpr);
+      const aboveHi = Number((hi + eps).toFixed(6));
+      const base: Record<string, number> = {};
+      if (jsonKey === 'kaiju_share_pct') base.altmount_share_pct = 1;
+      if (jsonKey === 'gate_threshold') base.send_threshold = Math.min(defaults.send_threshold as number, lo);
+
+      assert.doesNotThrow(() => parseDistributorSettings({ ...base, [jsonKey]: lo }), `${jsonKey} accepts Go min ${lo}`);
+      assert.doesNotThrow(() => parseDistributorSettings({ ...base, [jsonKey]: hi }), `${jsonKey} accepts Go max ${hi}`);
+      assert.throws(() => parseDistributorSettings({ ...base, [jsonKey]: belowLo }), `${jsonKey} rejects below Go min ${belowLo}`);
+      assert.throws(() => parseDistributorSettings({ ...base, [jsonKey]: aboveHi }), `${jsonKey} rejects above Go max ${aboveHi}`);
+
+      if (field.goType === 'int') {
+        assert.throws(() => parseDistributorSettings({ ...base, [jsonKey]: lo + 0.5 }), `${jsonKey} rejects fractional value`);
+      } else if (lo + 0.05 <= hi) {
+        assert.doesNotThrow(() => parseDistributorSettings({ ...base, [jsonKey]: Number((lo + 0.05).toFixed(6)) }), `${jsonKey} accepts decimal value`);
+      }
+    } else if (hiExpr === 'float64(100-s.KaijuSharePct)') {
+      assert.doesNotThrow(() => parseDistributorSettings({ kaiju_share_pct: 50, [jsonKey]: lo }), `${jsonKey} accepts Go min ${lo}`);
+      assert.throws(() => parseDistributorSettings({ kaiju_share_pct: 50, [jsonKey]: belowLo }), `${jsonKey} rejects below Go min ${belowLo}`);
+      for (const kaijuShare of [25, 60, 99]) {
+        const hi = 100 - kaijuShare;
+        assert.doesNotThrow(() => parseDistributorSettings({ kaiju_share_pct: kaijuShare, [jsonKey]: hi }), `${jsonKey} accepts ${hi} when kaiju_share_pct=${kaijuShare}`);
+        assert.throws(() => parseDistributorSettings({ kaiju_share_pct: kaijuShare, [jsonKey]: hi + 1 }), `${jsonKey} rejects ${hi + 1} when kaiju_share_pct=${kaijuShare}`);
+      }
+    } else if (hiExpr === 'float64(s.GateThreshold)') {
+      assert.doesNotThrow(() => parseDistributorSettings({ gate_threshold: 500, [jsonKey]: lo }), `${jsonKey} accepts Go min ${lo}`);
+      assert.throws(() => parseDistributorSettings({ gate_threshold: 500, [jsonKey]: belowLo }), `${jsonKey} rejects below Go min ${belowLo}`);
+      for (const gateThreshold of [300, 750, 2000]) {
+        assert.doesNotThrow(() => parseDistributorSettings({ gate_threshold: gateThreshold, [jsonKey]: gateThreshold }), `${jsonKey} accepts ${gateThreshold} when gate_threshold=${gateThreshold}`);
+        assert.throws(() => parseDistributorSettings({ gate_threshold: gateThreshold, [jsonKey]: gateThreshold + 1 }), `${jsonKey} rejects ${gateThreshold + 1} when gate_threshold=${gateThreshold}`);
+      }
+    } else {
+      assert.fail(`unrecognized Go upper bound expression for ${jsonKey}: ${hiExpr}`);
+    }
+  }
 });

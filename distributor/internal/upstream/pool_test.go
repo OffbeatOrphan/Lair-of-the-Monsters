@@ -372,12 +372,12 @@ func TestUrgentWorkIsNotShutOutByFullPipelines(t *testing.T) {
 func TestSidesLendAndTakeBack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		prov := &provider{t: t, reply: slow(50 * time.Millisecond)}
-		pool := prov.start(t, 10, settings.Default()) // 6 for Kaiju, 4 for AltMount
+		pool := prov.start(t, 10, settings.Default()) // 6 for Codename: Kaiju, 4 for AltMount
 		split := func(when string, wantKaiju, wantAlt int) {
 			t.Helper()
 			synctest.Wait()
 			if k, a := len(prov.pipelines("kaiju")), len(prov.pipelines("alt")); k != wantKaiju || a != wantAlt {
-				t.Errorf("%s: %d connections for Kaiju and %d for AltMount, want %d and %d", when, k, a, wantKaiju, wantAlt)
+				t.Errorf("%s: %d connections for Codename: Kaiju and %d for AltMount, want %d and %d", when, k, a, wantKaiju, wantAlt)
 			}
 		}
 		altCtx, altStop := context.WithCancel(bg)
@@ -386,7 +386,7 @@ func TestSidesLendAndTakeBack(t *testing.T) {
 		time.Sleep(time.Second + time.Millisecond)
 		split("AltMount alone", 0, 10)
 
-		// Less urgent as they are, Kaiju's checks get their share once the pipelines of 4 have run dry.
+		// Less urgent as they are, Codename: Kaiju's checks get their share once the pipelines of 4 have run dry.
 		kaijuCtx, kaijuStop := context.WithCancel(bg)
 		defer kaijuStop()
 		askAlways(kaijuCtx, pool, 200, "kaiju", nntp.STAT, nntp.Check, kaiju)
@@ -397,14 +397,14 @@ func TestSidesLendAndTakeBack(t *testing.T) {
 
 		altStop()
 		time.Sleep(time.Second)
-		split("Kaiju alone", 10, 0)
+		split("Codename: Kaiju alone", 10, 0)
 
 		kaijuStop()
 		time.Sleep(time.Second)
 		split("nobody", 0, 0)
 		_, _, before := prov.counts()
 		again := askAll(pool, 10, "alt-again", nntp.BODY, nntp.Prepare, alt)
-		split("Kaiju's idle connections", 0, 10)
+		split("Codename: Kaiju's idle connections", 0, 10)
 		wantGood(t, again...)
 		if _, _, opened := prov.counts(); opened != before {
 			t.Errorf("%d connections were opened for work the idle ones could take", opened-before)
@@ -427,7 +427,7 @@ func TestPlaybackMayTakeAllButOne(t *testing.T) {
 		time.Sleep(time.Second)
 		synctest.Wait()
 		if k, film := len(prov.pipelines("kaiju")), len(prov.pipelines("alt-film")); k != 1 || film != 9 {
-			t.Errorf("%d connections for Kaiju and %d for the film, want 1 and 9", k, film)
+			t.Errorf("%d connections for Codename: Kaiju and %d for the film, want 1 and 9", k, film)
 		}
 		if st := pool.Status(); st.Playback != 9 || st.Check != 1 || st.Busy != 10 {
 			t.Errorf("status %+v", st)
@@ -447,7 +447,7 @@ func TestFilmTakesNoMoreThanItNeeds(t *testing.T) {
 		time.Sleep(2 * time.Second)
 		synctest.Wait()
 		if k := len(prov.pipelines("kaiju")); k != 6 {
-			t.Errorf("%d connections for Kaiju, want its share of 6: a film does not lend its place to other work", k)
+			t.Errorf("%d connections for Codename: Kaiju, want its share of 6: a film does not lend its place to other work", k)
 		}
 	})
 }
@@ -468,7 +468,7 @@ func TestPlanOfOneIsShared(t *testing.T) {
 		}
 		// By turns, a pipeline of 10 STATs and one of 4 pieces.
 		if k, a := count["kaiju"], count["alt"]; k < 200 || a < 100 {
-			t.Errorf("asked %d for Kaiju and %d for AltMount", k, a)
+			t.Errorf("asked %d for Codename: Kaiju and %d for AltMount", k, a)
 		}
 		if code, err := pool.LoginTest(ctx, home); code != 281 || err != nil {
 			t.Errorf("login test: %d, %v", code, err)
@@ -814,7 +814,7 @@ func TestOthersGoOnWhenWhatTheyWaitedForIsCancelled(t *testing.T) {
 		askAll(pool, 1, "alt-later", nntp.STAT, nntp.Prepare, alt)
 		synctest.Wait()
 		if prov.timesAsked("alt-later-0") != 0 {
-			t.Error("AltMount kept the one connection though Kaiju waited for its turn")
+			t.Error("AltMount kept the one connection though Codename: Kaiju waited for its turn")
 		}
 		cancel()
 		synctest.Wait()
@@ -1063,17 +1063,17 @@ func TestPlaybackTakesIdleConnectionAheadOfCheckWithBusyPrepare(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := &gate{}
 		prov := &provider{t: t, reply: g.reply}
-		pool := prov.start(t, 10, with(1, 1)) // 6 for Kaiju, 4 for AltMount
+		pool := prov.start(t, 10, with(1, 1)) // 6 for Codename: Kaiju, 4 for AltMount
 		prep := askAll(pool, 4, "alt-prep", nntp.BODY, nntp.Prepare, alt)
 		checks := askAll(pool, 6, "kaiju", nntp.STAT, nntp.Check, kaiju)
 		synctest.Wait()
 
-		// Both sides now wait: Kaiju for more checks, AltMount for playback while its own share is busy on prepare.
+		// Both sides now wait: Codename: Kaiju for more checks, AltMount for playback while its own share is busy on prepare.
 		queuedChecks := askAll(pool, 5, "kaiju-wait", nntp.STAT, nntp.Check, kaiju)
 		film := askAll(pool, 1, "film", nntp.BODY, nntp.Playback, alt)
 		synctest.Wait()
 
-		// One of Kaiju's connections finishes: playback must take it ahead of Kaiju's queued checks.
+		// One of Codename: Kaiju's connections finishes: playback must take it ahead of Codename: Kaiju's queued checks.
 		g.letGo("kaiju-0")
 		synctest.Wait()
 		if prov.timesAsked("film-0") != 1 || prov.timesAsked("kaiju-wait-0") != 0 {
@@ -1107,15 +1107,15 @@ func TestPipelinedPlaybackDoesNotGivePrepareKaijusShare(t *testing.T) {
 			t.Fatalf("film pipelines %v, want [4 4]", got)
 		}
 
-		// Queue both sides while plan=2 is full, then grow the plan to 10 (Kaiju 6, AltMount 4): those 8 pipelined
-		// pieces use 2 connections, so AltMount's prepare may only take 2 more and Kaiju must get its full share of 6.
+		// Queue both sides while plan=2 is full, then grow the plan to 10 (Codename: Kaiju 6, AltMount 4): those 8 pipelined
+		// pieces use 2 connections, so AltMount's prepare may only take 2 more and Codename: Kaiju must get its full share of 6.
 		prep := askAll(pool, 10, "alt-prep", nntp.BODY, nntp.Prepare, alt)
 		checks := askAll(pool, 10, "kaiju", nntp.STAT, nntp.Check, kaiju)
 		synctest.Wait()
 		pool.Configure(home, 10, with(4, 1))
 		synctest.Wait()
 		if k := len(prov.pipelines("kaiju")); k != 6 {
-			t.Errorf("%d connections for Kaiju, want 6 (alt-prep has %d)", k, len(prov.pipelines("alt-prep")))
+			t.Errorf("%d connections for Codename: Kaiju, want 6 (alt-prep has %d)", k, len(prov.pipelines("alt-prep")))
 		}
 
 		for i := range 8 {
@@ -1133,19 +1133,19 @@ func TestReclaimingShareHoldsPrepareBeforePlayback(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := &gate{}
 		prov := &provider{t: t, reply: g.reply}
-		pool := prov.start(t, 10, with(4, 10)) // 6 for Kaiju, 4 for AltMount
+		pool := prov.start(t, 10, with(4, 10)) // 6 for Codename: Kaiju, 4 for AltMount
 		// AltMount borrows all 10: 1 playback STAT connection (depth 1) and 9 prepare BODY connections (depth 2 each).
 		film0 := askAll(pool, 1, "film", nntp.STAT, nntp.Playback, alt)
 		prep := askAll(pool, 18, "alt-prep", nntp.BODY, nntp.Prepare, alt)
 		synctest.Wait()
 
-		// Kaiju asks for its share of 6: the pool must hold 6 prepare connections, not the shallower playback connection.
+		// Codename: Kaiju asks for its share of 6: the pool must hold 6 prepare connections, not the shallower playback connection.
 		checks := askAll(pool, 6, "kaiju", nntp.STAT, nntp.Check, kaiju)
 		synctest.Wait()
 		film1 := askAll(pool, 1, "film-more", nntp.STAT, nntp.Playback, alt)
 		synctest.Wait()
 		if prov.timesAsked("film-more-0") != 1 {
-			t.Error("playback connection was held while prepare connections were available to give back to Kaiju")
+			t.Error("playback connection was held while prepare connections were available to give back to Codename: Kaiju")
 		}
 
 		g.letGo("film-0", "film-more-0")
