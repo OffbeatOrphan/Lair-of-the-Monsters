@@ -196,7 +196,7 @@ export async function createPlayTimeWorld({ root, listen }) {
   const tmdb = Object.assign(await createFakeTmdb(tmdbSource.listen, fixture('tmdb/proof-titles.json')), { source: tmdbSource });
   const anilist = await createFakeAnilist(listen, fixture('anilist/proof-titles.json'));
   const animeLists = await createFakeAnimeLists(listen, `${root}/fixtures/anime-lists`);
-  // TVmaze, which Codename: Kaiju asks nothing (#476): an ID for any show, as its lookup by IMDb id answers one it knows.
+  // TVmaze, which Codename: Kaiju asks nothing: an ID for any show, as its lookup by IMDb id answers one it knows.
   const tvmaze = { asked: [] };
   const tvmazeUrl = await listen((req, res) => {
     tvmaze.asked.push(`${req.method} ${req.url}`);

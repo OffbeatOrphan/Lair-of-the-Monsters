@@ -1013,7 +1013,7 @@ const scenarios = [
     },
   },
   {
-    // TVmaze is taken out (#476): it found nothing the other ways did not, and every new show waited for it.
+    // TVmaze is taken out: it found nothing the other ways did not, and every new show waited for it.
     name: 'an indexer that lists tvmazeid is asked by its other IDs, and TVmaze is asked nothing',
     run: async w => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid', 'tvmazeid'], async () => {
       const show = 'tt0476001', name = 'Codename Kaiju Maze Harbor', episodes = [{ season: 1, episode: 1, aired: '2026-09-01' }];
@@ -1028,7 +1028,7 @@ const scenarios = [
     })),
   },
   {
-    // A slow TVDB costs its 2 s once (#476): the search goes out without its ID and does not ask for it again, the
+    // A slow TVDB costs its 2 s once: the search goes out without its ID and does not ask for it again, the
     // backup indexers' neither; its late ID is used by the title's next request.
     name: 'a show with TVDB held past its 2 s is searched without its TVDB ID, which the next request uses',
     run: async w => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
@@ -1058,7 +1058,7 @@ const scenarios = [
     })),
   },
   {
-    // The one lookup left: a film's TVDB ID, which the title lookup does not ask for (#476). It holds only the search
+    // The one lookup left: a film's TVDB ID, which the title lookup does not ask for. It holds only the search
     // by that ID, for at most 2 s, and the ID that comes later is used by the film's next search; the backup's
     // searches take the same answer.
     name: 'a film with TVDB held is searched by IMDb ID and by name at once, and by its TVDB ID in a later search',
@@ -1102,7 +1102,7 @@ const scenarios = [
     }))),
   },
   {
-    // Only an IMDb ID is looked up (#476): a title without one is searched by the IDs it came with and by name. Asked
+    // Only an IMDb ID is looked up: a title without one is searched by the IDs it came with and by name. Asked
     // for by its TVDB ID, TMDB is asked nothing of it; asked for by a TMDB ID that leads only to a TVDB one, it
     // came with both.
     name: 'a title asked for by its TVDB ID or its TMDB ID is searched by the IDs it came with, and looked up by no other',
@@ -1124,7 +1124,7 @@ const scenarios = [
     }))),
   },
   {
-    // A slow TMDB costs its 2 s once too (#476): neither the search by its ID nor the episode's length asks it again for
+    // A slow TMDB costs its 2 s once too: neither the search by its ID nor the episode's length asks it again for
     // the show in the same request.
     name: 'a show with TMDB held past its 2 s waits for it once, and TMDB is asked for the show once',
     run: async w => withTmdb(w, () => withIds(w, ['imdbid', 'tmdbid'], async () => {
@@ -1148,7 +1148,7 @@ const scenarios = [
     })),
   },
   {
-    // An ID is used as soon as a place gave it (#476), though the name beside it came too late: TVDB finds a Korean
+    // An ID is used as soon as a place gave it, though the name beside it came too late: TVDB finds a Korean
     // show at once and is slow with its English name.
     name: 'a show whose TVDB ID came in time is searched by it, though its English name came late',
     run: async w => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {

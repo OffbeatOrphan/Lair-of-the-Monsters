@@ -152,7 +152,7 @@ test('the ID search asks with every ID the indexer supports; an indexer whose ca
   ], 'found by two IDs, listed once per indexer');
 });
 
-// Only an IMDb ID is looked up (#476): an anime film the lists give no IMDb ID is searched by the IDs it came with and by name.
+// Only an IMDb ID is looked up: an anime film the lists give no IMDb ID is searched by the IDs it came with and by name.
 test('a film with no IMDb ID is searched by its TMDB ID and by name, and TVDB is not asked for it', async () => {
   const asked: Asked[] = [], tvdb: string[] = [];
   const url = await listen(fakeIndexer('Ninja', ['imdbid', 'tmdbid', 'tvdbid'], { tmdbid: [BOTH] }, [NAME_ONLY], asked));
