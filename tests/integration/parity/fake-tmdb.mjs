@@ -73,14 +73,15 @@ export async function createFakeTmdb(listen, captures) {
     }
     return json(200, reply);
   });
-  /** A show TMDB knows under `imdbId`: the captured show found under `like`'s IMDb id, as `id` with these names. */
-  const addShow = (imdbId, { like, id, name, original, firstAired, alternatives = [] }) => {
+  /** A show TMDB knows under `imdbId`: the captured show found under `like`'s IMDb id, as `id` with these names; `externalIds`:
+   *  its other IDs TMDB gives, where they differ (`{ imdb_id: null }`: TMDB knows no IMDb ID of it). */
+  const addShow = (imdbId, { like, id, name, original, firstAired, alternatives = [], externalIds = {} }) => {
     const hit = found.get(like).tv_results[0];
     const own = { id, name, original_name: original, first_air_date: firstAired };
     found.set(imdbId, { ...FOUND_NOTHING, tv_results: [{ ...hit, ...own }] });
     details.set(`tv/${id}`, { ...details.get(`tv/${hit.id}`), ...own });
     parts.set(`tv/${id}/alternative_titles`, { results: alternatives.map(title => ({ iso_3166_1: 'JP', title, type: '' })) });
-    parts.set(`tv/${id}/external_ids`, { ...parts.get(`tv/${hit.id}/external_ids`), imdb_id: imdbId });
+    parts.set(`tv/${id}/external_ids`, { ...parts.get(`tv/${hit.id}/external_ids`), imdb_id: imdbId, ...externalIds });
   };
   /** Episode `episode` of season `season` of the show TMDB knows as `id` (addShow's): its details, its `runtime` in
    *  minutes (null: TMDB has none, as for an episode not yet aired). */

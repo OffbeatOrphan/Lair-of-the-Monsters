@@ -51,7 +51,7 @@ export interface IndexerTable {
   lookups: { tmdb: Tone; tvdb: Tone };
 }
 
-const WAY_NAMES: Record<Exclude<SearchWay, 'text'>, string> = { imdb: 'IMDb', tmdb: 'TMDB', tvdb: 'TVDB', tvmaze: 'TVmaze' };
+const WAY_NAMES: Record<Exclude<SearchWay, 'text'>, string> = { imdb: 'IMDb', tmdb: 'TMDB', tvdb: 'TVDB' };
 
 /** What Kaiju Search asks the indexer by, for films and shows together (`idWaysOf`), then by name. */
 export function askedBy(ix: Pick<UsenetIndexer, 'caps'>): string {

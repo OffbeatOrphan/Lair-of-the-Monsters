@@ -2001,9 +2001,9 @@ class CheckPreflightTest(unittest.TestCase):
         self.assertIn('drunkenslug has 126 searches left today, and the check may need 127', text)
 
     def test_a_title_is_charged_the_searches_its_other_names_and_numbers_ask(self):
-        # #388: an anime episode past its first season asks each indexer by 4 IDs, by its name and 3 other names in its
+        # #388: an anime episode past its first season asks each indexer by 3 IDs, by its name and 3 other names in its
         # season and counted straight through, by its own cour's name, for 2 packs, and when nothing is found its 3 other
-        # names again, each with its 2 packs: 24 searches (its Search memory way is one of these, r2-11), charged at the
+        # names again, each with its 2 packs: 23 searches (its Search memory way is one of these, r2-11), charged at the
         # owner's 25, so one title with the preflight's and the caps fetch's is 27 (the integration world counts the 20
         # name queries, title-lookup.mjs)
         drill = dict(self.cfg, check_titles=1)
