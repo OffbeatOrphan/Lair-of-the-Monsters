@@ -8,7 +8,6 @@ import contextlib
 import io
 import json
 import os
-import shlex
 import subprocess
 import sys
 import time
@@ -17,8 +16,6 @@ from unittest import mock
 
 import batchcheck
 import batchgo
-import board_asks
-import board_samples
 import brainrun
 import test_needscheck
 from test_everyday import EverydayCheckWorld
@@ -176,24 +173,18 @@ class AskTest(Case):
         self.assertIn('Best starts sooner (PR #1)', self.out)
         self.assertNotIn('refactor', self.out)
 
-    def test_the_printed_commands_put_the_question_on_the_board(self):
+    def test_the_printed_question_lists_the_changes_and_check_command(self):
         self.change(1, title="Best's `Walk` costs $HOME")
         self.change(2, title='Search asks once')
         self.ask()
-        lines = [shlex.split(x) for x in self.out.splitlines() if x.strip().startswith(('kf-ask ', 'kf-now '))]
-        self.assertEqual([x[0] for x in lines], ['kf-ask', 'kf-now'])
-        self.assertLessEqual(len(lines[0][1]), 40)
-        now = {'session': 'lead', 'at': '2026-12-03T02:14:00Z', 'doing': lines[1][1], 'ticket': None, 'next': '',
-               'waits_on': 'owner', 'story': '', 'how': lines[1][lines[1].index('--how') + 1], 'paused': None}
-        strip = board_asks.strip_html(dict(board_samples.SNAPSHOT, now=now, leads=[], feeds={}))
-        for words in ('Waits on you', 'Walk', 'costs $HOME (PR #1)', 'Search asks once (PR #2)', '80 seconds', '<code>go</code>'):
-            self.assertIn(words, strip)
+        for words in ('Best\'s `Walk` costs $HOME (PR #1)', 'Search asks once (PR #2)', '80 seconds', 'batchcheck.py check '):
+            self.assertIn(words, self.out)
 
     def test_nothing_ready_asks_nothing(self):
         self.change(3, checks=test_needscheck.FAILED)
         self.assertIsNone(self.ask())
         self.assertIn('No change is ready for a quick check', self.out)
-        self.assertNotIn('kf-ask', self.out)
+        self.assertNotIn('batchcheck.py check ', self.out)
 
     def test_a_list_that_cannot_be_worked_out_asks_nothing(self):
         self.change(1)

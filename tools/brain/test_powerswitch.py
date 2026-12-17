@@ -423,7 +423,7 @@ class WithoutTheGuardTest(SwitchCase):
         self.assertRegex(self.run_alone(), OFF_SINCE)
 
     def test_the_owners_command(self):
-        """`powertest` in ~/.local/bin is a link to this repo's `tools/brain/powertest`, as `kf-agent`'s is."""
+        """`powertest` in ~/.local/bin is a link to this repo's `tools/brain/powertest`."""
         os.makedirs(f'{self.home}/.local/bin')
         os.symlink(os.path.join(HERE, 'powertest'), f'{self.home}/.local/bin/powertest')
         done = subprocess.run([f'{self.home}/.local/bin/powertest'], capture_output=True, text=True, timeout=60, cwd=self.home,

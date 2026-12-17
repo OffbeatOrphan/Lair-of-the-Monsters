@@ -2,7 +2,7 @@
 
 One page per build on claude.ai (#884), private to the owner. Everything on it comes from the build's folder (`~/kaijuflow-notes/builds/<ticket>/<branch>/`): never type on the page, and never write its documents by hand. Any session can carry on with it from here. `PP` below is `python3 -I tools/brain/powerpage.py`, `B` is `<ticket> <branch>`.
 
-You need the claude.ai artifact tools. A helper gets them with `kf-agent --full`.
+You need the claude.ai artifact tools.
 
 ## Make the page (once, before the building starts)
 

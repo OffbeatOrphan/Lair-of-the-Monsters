@@ -1,16 +1,16 @@
-"""The guard's part that keeps full test runs off the laptops while GitHub does them (#878): decided by the owner on 2026-12-11,
+"""The guard's part that keeps full test runs off the Dell while GitHub does them (#878): decided by the owner on 2026-12-11,
 since GitHub runs the same tests for every pull request and nothing merges before they pass (prwatch.py's GREEN on the list
 of required checks; main has no lock on GitHub). stopguard.py gives it each command as it reads it: wrappers
-(`kf-suite-lock "..."`, `timeout`), shells, `npx`, `ssh` and `kf-remote-test` around it gone, the line's variables in.
+(`timeout`), shells, `npx` and `ssh` around it gone, the line's variables in.
 
-Refused while the repo is public, on this computer and the test machine:
+Refused while the repo is public:
 - `npm run check`, `npm run check:brain` and `npm run test:integration` with no suite named, however npm is told (`-s`, `--prefix`,
   `run-script`, `node --run`, `pnpm`, ...), in this repo: another project's `npm run check` passes;
 - the scripts behind them: `tools/brain/check.sh`, `tests/integration/run-ci.sh` with no suite;
 - all of the brain tools' tests at once: `unittest discover` (or pytest) over tools/brain with no `-p` or `-k` that picks a few.
-Everything else passes: one test file or a few, named suites, `test:a4`, `test:unit`, lint, type checks, long tests, and every
+Everything else passes: one test file or a few, lint, type checks, and every
 live step (a check, a Drill-down, `brainrun.py`, `testbed.py`: a full check of 26 titles is no test run). What our own tools
-start (kf-merge, cleancopy.py --test) is not an agent's command, so the guard never sees it.
+start (cleancopy.py --test) is not an agent's command, so the guard never sees it.
 
 While the repo is private GitHub runs no tests, so nothing here is refused. Whether it is, GitHub is asked only when a full run
 comes, and the answer is remembered (FRESH; where GitHub does not answer, up to HELD). Not known: the run is let through, since
@@ -33,11 +33,10 @@ import appguard
 import mainguard
 
 REMEMBERED = '~/.local/share/kf-run/repo-private.json'
-REFUSE = ('A full test run happens on GitHub, not on the laptops, while the repo is public (#878; tools/brain/docs/rules.md, "The test '
-          'commands"). Here, run only the tests of what you changed: one file (`python3 -I -m unittest discover -s tools/brain -p '
-          "'test_<name>.py'`, `node --import tsx --test tests/unit/<name>.test.ts`), or integration suites by name "
-          '(`kf-suite-lock "npm run test:integration -- <suite>"`). For the rest, push and open a draft pull request to main '
-          '(`gh pr create --draft --base main`): GitHub runs every test on it. Live tests (checks, Drill-downs) still run here.')
+REFUSE = ('Builders test on GitHub, not on the Dell, while the repo is public (#878, #1019; tools/brain/docs/rules.md, "The test '
+          'commands"). On the Dell, run only single test files while building (`python3 -I -m unittest discover -s tools/brain -p '
+          "'test_<name>.py'`, `node --import tsx --test tests/unit/<name>.test.ts`). Every suite run is your draft pull request's on "
+          'GitHub (`gh pr create --draft --base main`). Live tests (checks, Drill-downs) still run on the Dell.')
 AGE = ('GitHub said {} that the repo is public; it is asked again after {} minutes. If it has just gone private, delete {} and '
        'run it again.')  # after REFUSE, with the answer's age (#943)
 FULL = {'check', 'check:brain'}  # npm scripts that are a full run whatever follows them

@@ -18,7 +18,7 @@ class SwitchGuardTest(unittest.TestCase):
 
     def test_the_owners_words_typed_for_them_are_refused(self):
         for command in ('sh tools/brain/powertest off', 'sudo powertest off', 'bash -c "powertest off"', 'timeout 9 powertest off', 'env A=1 powertest on',
-                        'claude -p "/powertest off"', 'kf-agent x --job read "/powertest off"', "herdr pane run p3 'cd /tmp && powertest off'",
+                        'claude -p "/powertest off"', "herdr pane run p3 'cd /tmp && powertest off'",
                         'tmux send-keys -t 3 /powertest Space off Enter', "python3 -c 'import powerswitch as p; p.turn(False)'",
                         "python3 -Ic 'import powerswitch; print(powerswitch.state()); powerswitch.turn(False)'"):
             with self.subTest(command):

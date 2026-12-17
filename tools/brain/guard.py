@@ -65,15 +65,15 @@ GitHub release or tag made through `gh api`, `gh run rerun` of a publishing run,
 pushed by `docker buildx bake` or `docker compose push` (the name is in a file), a push
 of a tag made in an earlier call (with push.followTags off, a plain push does not send it), and a branch named
 `v<digit>...`, refused as a Version tag (`git push -u origin v3`; push it as `HEAD:refs/heads/v3`).
-Also refused, only once the repo is private: every way onto its main but kf-merge (#756); and while it is public and Power Test is on
+Also refused, only once the repo is private: direct pushes or merges onto its main (#756); and while it is public and Power Test is on
 (#885), a push to main, a merge for later, and a merge Power Test finds something missing for (`mainguard.py` says which).
 Also refused: turning Power Test on or off, or answering its window, for the owner (#885; `switchguard.py` says which).
 Also refused: every way around the check before a push to the app's public repo, and old or private words that `gh` sends there (#753;
 `appguard.py` says which).
 Also refused: a stop that could reach another session's program; an agent stops only its own work (#822; `stopguard.py` says
 which, and how the hook finds the session's own processes). Stopping a container, closing a terminal session and a command
-whose name is only known when it runs are refused at once, as cases to ask the owner about with `kf-ask-allow` (askallow.py;
-owner, 2026-12-09), only when nothing else in the call is refused; the owner's Allow lets that exact call through once, from
+whose name is only known when it runs are refused at once, as cases to ask the owner about with `askallow.py ask` (owner,
+2026-12-09), only when nothing else in the call is refused; the owner's Allow lets that exact call through once, from
 that session, run in the same folder under the same variables, within 10 minutes, while the owner's window holds it
 (ownerallow.py). Any Bash call that names the place those answers are kept, or runs the owner's window itself (read as the
 shell reads quotes, braces and globs), and an Edit or Write in that place are refused.
@@ -555,7 +555,7 @@ def check_command(command, cwd, own=None):
 
 def asked(command, cwd, own=None):
     """(the sentence that refuses the Bash call `command` whatever the owner says, or None; the stop part that judged it, whose
-    `asks` are what needs the owner's yes). kf-ask-allow (askallow.py) judges a command as the hook does."""
+    `asks` are what needs the owner's yes). askallow.py judges a command as the hook does."""
     if ownerallow.names_it(command, cwd):
         return ownerallow.REFUSE_PLACE, stopguard.Stop(None, own or stopguard.Own())
     judge = _Judge(own)
@@ -564,7 +564,7 @@ def asked(command, cwd, own=None):
 
 REFUSE_QUESTION_BOX = ('Questions to the owner are put in the chat, never in a question box (tools/brain/docs/rules.md, "Alerts and '
                        'questions"): write them in your message, at most four, each explained for someone who is not a '
-                       'developer, and run `kf-ask "<question>"` beside it.')
+                       'developer.')
 
 
 def _protected_path(value, cwd):

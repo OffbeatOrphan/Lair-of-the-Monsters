@@ -1,5 +1,5 @@
 """Power Test's core (#885): the list of a change, its record, and what is still missing before it may start, be called ready or
-go in. `powergate.py` asks it for the tools that refuse (kf-agent, prwatch.py, kf-merge, the guard), powerpage.py for the page (#884).
+go in. `powergate.py` asks it for the tools that refuse (prwatch.py, the guard), powerpage.py for the page (#884).
 The way of working: docs/agents/power-test.md. The switch and the owner's window: powerswitch.py.
 
     powertest.py new <ticket>                     an empty list for this branch, to be filled in
@@ -77,7 +77,7 @@ run = ""                   # the test's file, or how it is run
 never_failed = ""          # only for a live test no check of ours ever saw fail: why
 '''
 
-# What an agent may add by hand; the rest of the events come from this program and kf-agent.
+# What an agent may add by hand; the rest of the events come from this program.
 BY_HAND = ('said', 'round', 'tests-made', 'fail-seen', 'review-said', 'run', 'run-end', 'step', 'result', 'page', 'sent', 'work', 'started', 'released')
 NEEDS = {'said': ('who', 'words'), 'round': ('round', 'changed'), 'tests-made': ('commit', 'tests'), 'fail-seen': ('test', 'commit', 'how', 'saw'), 'review-said': ('about', 'answer'),
          'run': ('run', 'commit'), 'run-end': ('run', 'how'), 'result': ('run', 'line', 'answer')}
@@ -141,7 +141,7 @@ def record(where):
 
 
 def add(where, what, **fields):
-    """Puts one event into the record, and gives it back. Who wrote it comes from kf-agent's record, never from `fields`."""
+    """Puts one event into the record, and gives it back. Who wrote it comes from the agent record, never from `fields`."""
     return _write(where, {'what': what, **fields})
 
 
@@ -174,7 +174,7 @@ def _same(said):
 
 
 def _agent(name):
-    """kf-agent's record of an agent, {} when there is none."""
+    """The record of an agent, {} when there is none."""
     try:
         with open(os.path.join(notes(), 'agents', re.sub(r'[^A-Za-z0-9._-]', '_', name) + '.json'), encoding='utf-8') as f:  # kf_state.path_of's name
             got = json.load(f)

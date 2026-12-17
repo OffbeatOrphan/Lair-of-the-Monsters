@@ -47,12 +47,11 @@ class FullRunTest(TestGuardCase):
     def test_the_three_full_runs_are_refused_and_the_way_is_named(self):
         self.refuses('npm run check', 'npm run check:brain', 'npm run test:integration')
         said = self.judge('npm run check')
-        for words in ("-p 'test_<name>.py'", 'npm run test:integration -- <suite>', 'gh pr create --draft --base main', 'Live tests'):
+        for words in ("-p 'test_<name>.py'", 'tests/unit/<name>.test.ts', 'gh pr create --draft --base main', 'Live tests'):
             self.assertIn(words, said)
 
     def test_through_the_usual_ways(self):
-        self.refuses('kf-suite-lock "npm run check"', 'kf-suite-lock npm run check:brain', "kf-suite-lock 'npm run test:integration' 2>&1 | tail -5",
-                     'KF_REMOTE=0 kf-suite-lock "npm run check > /x/check.log 2>&1"', "bash -c 'npm run check'", 'sh -lc "npm run check:brain"',
+        self.refuses("bash -c 'npm run check'", 'sh -lc "npm run check:brain"',
                      f'npm --prefix {self.fix} run check', f'npm run check --prefix={self.fix}', 'npm run -s check', 'npm -s run check:brain',
                      'npm run --silent test:integration', 'npm run-script check', 'node --run check', 'node --run=check:brain', 'pnpm check',
                      'yarn run check', "npx -c 'npm run check'", 'npm exec -- npm run check', 'timeout 3600 npm run check', 'nohup npm run check &',
@@ -63,15 +62,10 @@ class FullRunTest(TestGuardCase):
                      f'git worktree add {self.home}/new && cd {self.home}/new && npm run check')
 
     def test_on_the_test_machine(self):
-        self.refuses('kf-remote-test origin/main -- npm run check', "kf-remote-test HEAD -- 'npm run test:integration'",
-                     'kf-remote-test --if-free HEAD -- npm run check:brain', "ssh vm 'cd slots/kf-remote && npm run check'",
-                     'kf-long-test --probe /x HEAD -- npm run check', "kf-long-test --probe /x HEAD -- 'node x.mjs & kill $!; npm run check'",
-                     "kf-long-test --probe /x HEAD -- bash -c 'pkill x; npm run check:brain'")
-        self.allows('kf-remote-test HEAD -- npm run test:integration -- ui-setup', 'kf-remote-test --state',
-                    'kf-remote-test HEAD -- npm run test:a4')
+        self.refuses("ssh vm 'cd slots/remote && npm run check'")
 
     def test_the_scripts_behind_them(self):
-        self.refuses('bash tools/brain/check.sh', './tools/brain/check.sh', 'kf-suite-lock "bash tools/brain/check.sh"', 'bash -x tools/brain/check.sh',
+        self.refuses('bash tools/brain/check.sh', './tools/brain/check.sh', 'bash -x tools/brain/check.sh',
                      'cd tools/brain && ./check.sh', f'sh {self.fix}/tools/brain/check.sh 2>&1', 'source tools/brain/check.sh',
                      'bash -euo pipefail tools/brain/check.sh', 'env -C tools/brain bash check.sh', 'env --chdir=tools/brain ./check.sh',
                      '"$(git rev-parse --show-toplevel)"/tools/brain/check.sh', 'bash tests/integration/run-ci.sh',
@@ -84,10 +78,10 @@ class FullRunTest(TestGuardCase):
                      'python3 -m unittest discover tools/brain', "python3 -m unittest discover tools/brain 'test*.py'",
                      "python3 -Im unittest discover --start-directory=tools/brain --pattern='*.py' -v", 'cd tools/brain && python3 -I -m unittest',
                      'cd tools/brain && python3 -m unittest discover -q', 'python3 -m unittest tools/brain/test_*.py',
-                     'kf-suite-lock "python3 -I -m unittest discover -s tools/brain"', 'python3 -m pytest tools/brain', 'pytest -q tools/brain/',
+                     'python3 -m pytest tools/brain', 'pytest -q tools/brain/',
                      f'python3.12 -m unittest discover -s {self.fix}/tools/brain/', 'python3 -W ignore -m unittest discover -s tools/brain',
                      'python3 -X dev -I -m unittest discover -s tools/brain')
-        self.allows("python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'", "python3 -I -m unittest discover -s tools/brain -p 'test_kf_*.py'",
+        self.allows("python3 -I -m unittest discover -s tools/brain -p 'test_guard.py'", "python3 -I -m unittest discover -s tools/brain -p 'test_board_*.py'",
                     'python3 -I -m unittest discover -s tools/brain -ptest_guard.py -k test_x', 'python3 -I -m unittest discover -s tools/brain -k test_one_name',
                     'cd tools/brain && python3 -m unittest -q test_apppush test_appguard', "python3 -I -m unittest discover -s release -p 'test_*.py'",
                     'python3 -m unittest tools/brain/test_guard.py', 'python3 -m unittest discover -s installer', 'pytest tools/brain/test_guard.py',
@@ -99,17 +93,16 @@ class FullRunTest(TestGuardCase):
 
 class AllowedTest(TestGuardCase):
     def test_quick_tests_lint_and_type_checks(self):
-        self.allows('npm run test:integration -- ui-setup', 'kf-suite-lock "npm run test:integration -- ui-setup ui-try"', 'npm run test:integration ui-setup',
-                    'for s in ui-setup ui-try; do npm run test:integration -- $s; done', 'npm run test:a4', 'kf-suite-lock "npm run test:a4"',
+        self.allows('npm run test:integration -- ui-setup', 'npm run test:integration ui-setup',
+                    'for s in ui-setup ui-try; do npm run test:integration -- $s; done', 'npm run test:a4',
                     'npm run test:unit', 'npm run build', 'npm run build:ui', 'npm run typecheck:tests', 'npm run check:upstream', 'npm run check:release',
                     'npm --prefix ui run check:colours', 'npm run', 'npm run check --help', 'npm ci && npm --prefix ui ci', 'npx tsc --noEmit -p .',
-                    'node --import tsx --test tests/unit/search-flow.test.ts', 'ruff check tools/brain', 'pipx run ruff==0.6.9 check tools/brain',
-                    'kf-long-test long-film HEAD', 'kf-long-test --probe /x HEAD -- node --import tsx probe.ts')
+                    'node --import tsx --test tests/unit/search-flow.test.ts', 'ruff check tools/brain', 'pipx run ruff==0.6.9 check tools/brain')
         self.assertEqual(self.asked(), 0)  # GitHub is asked only when a full run comes
 
     def test_every_live_step(self):
         """A full check is a live check of 26 titles, and no test run."""
-        self.allows('python3 -I tools/brain/brainrun.py check --full', 'python3 -I tools/brain/brainrun.py check --quick', 'kf-suite-lock "python3 -I tools/brain/brainrun.py check --full"', 'python3 -I tools/brain/brainrun.py preflight',
+        self.allows('python3 -I tools/brain/brainrun.py check --full', 'python3 -I tools/brain/brainrun.py check --quick', 'python3 -I tools/brain/brainrun.py preflight',
                     'python3 -I tools/brain/batchcheck.py run', 'python3 -I tools/brain/fullcheck.py', 'python3 -I tools/brain/quickcheck.py 12',
                     'python3 -I tools/brain/drill.py "Pan\'s Labyrinth"', 'python3 -I tools/brain/diagnosis.py check', 'python3 -I tools/brain/testbed.py apply',
                     'python3 -I tools/brain/indexer_standin.py', 'nohup python3 -I tools/brain/brainrun.py check --full > /x/check.log 2>&1 &',
@@ -121,20 +114,19 @@ class AllowedTest(TestGuardCase):
         self.allows(*[c for c in commands if not c.startswith(('DONE', 'BLOCKED'))])
 
     def test_our_own_tools(self):
-        self.allows('kf-merge 12', 'tools/brain/kf-merge trample go', 'python3 -I tools/brain/cleancopy.py --test', 'kf-wait-agent --check',
-                    'kf-suite-lock --slot-names')
+        self.allows('python3 -I tools/brain/cleancopy.py --test')
 
     def test_text_that_only_mentions_a_full_run(self):
         self.allows('git commit -m "no more npm run check here; bash tools/brain/check.sh"', "grep -rn 'npm run check' docs", 'echo npm run check',
                     'rg "npm run test:integration" tools/brain/check.sh', "cat > notes.md <<'EOF'\nnpm run check\nEOF",
                     "gh pr create --draft --base main --body \"$(cat <<'EOF'\nnpm run check && npm run check:brain\nEOF\n)\"",
-                    "git commit -F - <<'EOF'\nnpm run check\nEOF", 'ls # npm run check', "kf-ask \"shall I run 'npm run check'?\"",
+                    "git commit -F - <<'EOF'\nnpm run check\nEOF", 'ls # npm run check', "echo \"shall I run 'npm run check'?\"",
                     "herdr agent prompt w1:p2 'never run npm run check'", "tail -f /x/log | grep 'npm run check'", 'man npm run check',
                     "python3 - <<'EOF'\nprint('npm run check')\nEOF")
 
     def test_another_projects_npm_run_check(self):
         self.allows('npm run check', cwd=f'{self.home}/cat')
-        self.allows(f'cd {self.home}/cat && npm run check', f'npm --prefix {self.home}/cat run check', f'kf-suite-lock "cd {self.home}/cat && npm run check"',
+        self.allows(f'cd {self.home}/cat && npm run check', f'npm --prefix {self.home}/cat run check',
                     f"bash -c 'cd {self.home}/cat; npm run check'")
         self.refuses(f'npm --prefix {self.fix} run check', cwd=f'{self.home}/cat')
 
@@ -152,7 +144,7 @@ class PrivateRepoTest(TestGuardCase):
 
     def test_while_the_repo_is_private_full_runs_pass(self):
         self.github(private=True)
-        self.allows('npm run check', 'kf-suite-lock "npm run test:integration"', 'bash tools/brain/check.sh')
+        self.allows('npm run check', 'bash tools/brain/check.sh')
 
     def test_a_full_run_passes_when_nobody_can_tell(self):
         self.silent()
@@ -200,7 +192,7 @@ class PrivateRepoTest(TestGuardCase):
                 self.write(path, text)
                 self.refuses('npm run check')
 
-    # #941: test_kf_wait_agent runs kf-wait-agent from the real checkout, whose address the test machine's slots lack (they
+    # #941: a test run from a checkout whose origin is missing uses KF_TEST_REPO (the test machine's slots lack one).
     # are made with `git init`): its test names the repo itself, and GitHub (its stand-in) is asked about that one.
     def test_a_test_names_the_repo_when_the_checkout_has_no_github_address(self):
         self.github(private=True)

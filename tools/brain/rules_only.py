@@ -4,8 +4,8 @@
     python3 -I tools/brain/rules_only.py test              runs those few tests (`npm run check:rules`)
 
 Such a pull request runs only those tests: the rules check, the briefs' and the live docs'. GitHub's Small tests run them
-alone, and its A4 test and Big app test pass without running (.github/workflows); kf-merge's short path runs them alone
-too (kf_merge.py, through `npm run check:rules`). A push to main still runs everything, so whatever the short path misses
+alone, and its A4 test and Big app test pass without running (.github/workflows); locally `npm run check:rules` runs them
+alone too. A push to main still runs everything, so whatever the short path misses
 is caught right after the merge. The list of pages and the list of tests have their one home here. Known limit (#790's
 review): nothing stops a later test from reading one of these pages; then add it to TESTS, or take the page off the list.
 """

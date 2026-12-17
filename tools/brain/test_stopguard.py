@@ -51,7 +51,7 @@ class StopCase(GuardCase):
             with self.subTest(command=command):
                 refused = self.bash(command)
                 self.assertIsNotNone(refused)
-                self.assertIn(f'kf-ask-allow "<what you want to do and why, in plain words>" -- {shlex.quote(command)}', refused)
+                self.assertIn(f'python3 -I tools/brain/askallow.py ask "<what you want to do and why, in plain words>" -- {shlex.quote(command)}', refused)
                 self.assertIn('carry on with other work', refused)
 
     def assertPasses(self, *commands):
@@ -62,10 +62,10 @@ class StopCase(GuardCase):
 
 class ByNameTest(StopCase):
     def test_the_line_that_stopped_every_sessions_check_on_2026_12_09_is_refused(self):
-        self.assertRefused("""pkill -f 'kf-suite-lock npm run check' -u "$(id -u)\"""")
+        self.assertRefused("""pkill -f 'npm run check' -u "$(id -u)\"""")
 
     def test_every_stop_by_name_is_refused(self):
-        self.assertRefused('pkill -f kf-merge', 'pkill -9 node', 'killall node', 'killall5 -15', 'skill -KILL -u brain',
+        self.assertRefused('pkill -f brainrun', 'pkill -9 node', 'killall node', 'killall5 -15', 'skill -KILL -u brain',
                            'snice +5 -u brain', '/usr/bin/pkill node', 'busybox pkill node', 'pkill --signal TERM -x sleep')
 
     def test_through_every_wrapper_and_shell_the_guard_reads(self):
@@ -73,7 +73,7 @@ class ByNameTest(StopCase):
                            'command pkill node', 'exec pkill node', 'setsid pkill node', 'nice -n 5 pkill node',
                            'echo node | xargs pkill', 'echo node | xargs -I{} pkill -f {}', 'find . -exec pkill {} \\;',
                            "bash -c 'pkill node'", "timeout 5 bash -c 'pkill node'", "sudo -u brain sh -lc 'killall node'",
-                           "eval 'pkill node'", 'eval pkill node', 'kf-suite-lock "pkill -f vitest"', "env -S 'pkill node'",
+                           "eval 'pkill node'", 'eval pkill node', "env -S 'pkill node'",
                            '"pk"ill node', '\\pkill node', 'p=pkill; $p node', 'ls && pkill node', '(pkill node)',
                            'x=$(pkill node)', 'echo `pkill node`', "watch -n 1 'pkill node'", 'if true; then pkill node; fi',
                            'bash <<EOF\npkill node\nEOF', "bash <<< 'pkill node'", "flock /tmp/x.lock pkill node")
@@ -81,13 +81,13 @@ class ByNameTest(StopCase):
 
     def test_a_wrappers_flag_never_hides_the_stop_after_it(self):
         # each flag here takes no value, though another wrapper's same letter does (`sudo -p <prompt>`, `nice -n <n>`)
-        self.assertRefused("time -p pkill -f 'kf-suite-lock npm run check'", 'setsid -f pkill -f kf-suite-lock', 'setsid -w pkill x',
-                           'setsid -c kill 1', 'strace -f killall node', 'sudo -E pkill x', 'sudo -n pkill -f kf-suite-lock',
+        self.assertRefused("time -p pkill -f 'npm run check'", 'setsid -f pkill -f brainrun', 'setsid -w pkill x',
+                           'setsid -c kill 1', 'strace -f killall node', 'sudo -E pkill x', 'sudo -n pkill -f brainrun',
                            'sudo -n shutdown now', 'sudo -k kill 1', 'doas -n kill 1', 'ionice -t pkill x', 'unshare -r pkill x',
-                           'unshare -u pkill node', 'systemd-run --user pkill -f kf-merge', 'systemd-run --user -t pkill x',
-                           'systemd-run --user -P kill 1', 'systemd-run --user systemctl --user stop kf-merge.service', 'watch -t pkill x',
+                           'unshare -u pkill node', 'systemd-run --user pkill -f brainrun', 'systemd-run --user -t pkill x',
+                           'systemd-run --user -P kill 1', 'systemd-run --user systemctl --user stop brain.service', 'watch -t pkill x',
                            'watch -p kill 1', 'command -p kill 1', 'command -p pkill node', 'exec -c kill 1', 'time -p kill 1',
-                           'ionice -t systemctl --user stop kf-merge', "time -p bash -c 'pkill x'", "setsid -f python3 -c 'import os; os.kill(1, 9)'")
+                           'ionice -t systemctl --user stop brain', "time -p bash -c 'pkill x'", "setsid -f python3 -c 'import os; os.kill(1, 9)'")
 
     def test_a_wrapper_that_takes_no_value_still_lets_its_command_pass(self):
         self.assertPasses('setsid -f sleep 9', 'time -p ls', 'sudo -n true', 'systemd-run --user -t ls', 'timeout -s KILL 5 sleep 1',
@@ -99,7 +99,7 @@ class ByNameTest(StopCase):
                            'pkexec pkill x', 'chroot / pkill x', 'flatpak-spawn --host pkill x', 'sshpass -p x ssh vm pkill node',
                            "uv run python -c 'import os; os.kill(1, 9)'", "npx tsx -e 'process.kill(1)'",
                            "npm exec -- node -e 'process.kill(1)'", 'uv run pkill x', 'npx kill-port 3000')
-        self.assertPasses('uv run python -I tools/brain/kf_pretest.py', 'npx tsx --test tests/unit/x.test.ts', 'npm run check:brain',
+        self.assertPasses('uv run python -I tools/brain/prwatch.py', 'npx tsx --test tests/unit/x.test.ts', 'npm run check:brain',
                           "su -c 'ls' brain", 'nsenter -t 1 -m ls')
 
     def test_the_text_npx_gives_a_shell_is_read_too(self):
@@ -115,16 +115,16 @@ class ByNameTest(StopCase):
                            'function f\n{\npkill node\n}')
 
     def test_reading_processes_passes(self):
-        self.assertPasses('ps aux', 'ps -ef | grep kf-suite-lock', 'pgrep -f kf-suite-lock', 'pgrep -a node', 'top -bn1',
+        self.assertPasses('ps aux', 'ps -ef | grep brainrun', 'pgrep -f brainrun', 'pgrep -a node', 'top -bn1',
                           'htop --version', 'pstree -p', 'pidof node', 'cat /proc/1/stat', 'grep -n pkill tools/brain/guard.py',
                           'git commit -m "never pkill or killall"', 'echo "kill it with pkill"', 'man pkill', 'pkill --help',
                           'killall --version', 'which pkill', 'command -v pkill', 'type kill', "rg 'kill \\$' tools",
-                          '"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent x; herdr agent list',
-                          '$(git rev-parse --show-toplevel)/tools/run.sh && systemctl --user status kf-pretest.timer')
+                          '"$(git rev-parse --show-toplevel)"/tools/brain/prwatch.py 1; herdr agent list',
+                          '$(git rev-parse --show-toplevel)/tools/run.sh && systemctl --user status brain.timer')
 
     def test_a_command_whose_name_is_only_known_when_it_runs_is_a_case_to_ask_the_owner(self):
         # owner, 2026-12-09: refused, as a case to ask the owner about, on any line, whatever else it names
-        self.assertAsks('$(which systemctl) --user stop kf-pretest.timer', '$(which herdr) pane close w7:p3',
+        self.assertAsks('$(which systemctl) --user stop brain.timer', '$(which herdr) pane close w7:p3',
                         "printf 'systemctl --user stop x\\n' | bash", "printf 'herdr tab close w7:t3' | sh",
                         '${X-pkill} node', '${K:-kill} 1', '${K:=pkill} x', 'read k <<< pk; ${k}ill -f x', 'p=$(printf pk); ${p}ill x',
                         'echo cGtpbGwgbm9kZQ== | base64 -d | bash', '$cmd args', '"$KF_NO_SUCH_PY" -m pytest; gh issue close 5',
@@ -142,9 +142,9 @@ class ByNameTest(StopCase):
                           'unbuffer npm test', 'code="print(1)"; python3 -c "$code"')
 
     def test_a_program_whose_own_name_is_written_out_passes_whatever_its_folder(self):
-        self.assertPasses('"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent rev1 && gh pr close 3',
-                          '$(git rev-parse --show-toplevel)/tools/brain/kf-wait-agent x', '"$HOME"/.local/bin/kf-wait-agent x',
-                          '${d}/kf-wait-agent x', 'p=ls; $p -l', "bash -c 'echo $USER'", 'source ~/.bashrc', 'bash x.sh',
+        self.assertPasses('"$(git rev-parse --show-toplevel)"/tools/brain/prwatch.py 1 && gh pr close 3',
+                          '$(git rev-parse --show-toplevel)/tools/brain/prwatch.py 1', '"$HOME"/.local/bin/herdr agent list',
+                          '${d}/prwatch.py 1', 'p=ls; $p -l', "bash -c 'echo $USER'", 'source ~/.bashrc', 'bash x.sh',
                           'bash <<EOF\nls\nEOF', "bash <<< 'ls'", 'x=$(git log -1); echo "$x"')
         self.assertRefused('S=systemctl; $S --user stop x', 'p=pkill; $p node', '$(mktemp -d)/pkill node', 'bash -c "pkill $x"')
 
@@ -217,9 +217,9 @@ class ByNumberTest(StopCase):
 
     def test_a_variable_bound_again_on_the_line_is_only_known_when_it_runs(self):
         own = self.its_child
-        self.assertRefused('sleep 600 & pid=$!; for pid in $(pgrep -f kf-suite-lock); do kill $pid; done',
-                           'sleep 600 & pid=$!; pgrep -f kf-suite-lock | while read pid; do kill $pid; done',
-                           f'pid={own}; while read pid; do kill $pid; done < <(pgrep -f kf-suite)',
+        self.assertRefused('sleep 600 & pid=$!; for pid in $(pgrep -f brainrun); do kill $pid; done',
+                           'sleep 600 & pid=$!; pgrep -f brainrun | while read pid; do kill $pid; done',
+                           f'pid={own}; while read pid; do kill $pid; done < <(pgrep -f brainrun)',
                            f'pid={own}; IFS= read -r pid < pids; kill $pid', f'pid={own}; mapfile -t pid < <(pgrep x); kill $pid',
                            f'pid={own}; readarray pid < pids; kill $pid', f'pid={own}; printf -v pid %s "$(pgrep x)"; kill $pid',
                            f'pid={own}; let pid=1; kill $pid', f'pid={own}; (( pid = 1 )); kill $pid', f'pid={own}; ((pid++)); kill $pid',
@@ -257,34 +257,34 @@ class UnitTest(StopCase):
 
     def setUp(self):
         super().setUp()
-        procs = FakeProcs(self, {100: (1, 'tmux.scope'), 200: (100, 'kf-suite-200-1.scope'), 201: (200, 'kf-suite-200-1.scope'),
-                                 300: (1, 'kf-suite-300-1.scope'), 400: (100, 'mixed.scope'), 401: (1, 'mixed.scope'),
+        procs = FakeProcs(self, {100: (1, 'tmux.scope'), 200: (100, 'suite-200-1.scope'), 201: (200, 'suite-200-1.scope'),
+                                 300: (1, 'suite-300-1.scope'), 400: (100, 'mixed.scope'), 401: (1, 'mixed.scope'),
                                  500: (1, 'kf-statusboard.service')})
         self.own = stopguard.Own(root=100, session='lead-session', proc=procs.path)
 
     def test_stopping_a_unit_of_the_sessions_own_passes(self):
-        self.assertPasses('systemctl --user stop kf-suite-200-1.scope', 'systemctl --user kill -s KILL kf-suite-200-1.scope',
-                          'systemctl --user kill --signal=TERM kf-suite-200-1.scope', 'systemctl --user restart kf-suite-200-1.scope',
-                          'systemctl --user --no-block stop kf-suite-200-1.scope')
+        self.assertPasses('systemctl --user stop suite-200-1.scope', 'systemctl --user kill -s KILL suite-200-1.scope',
+                          'systemctl --user kill --signal=TERM suite-200-1.scope', 'systemctl --user restart suite-200-1.scope',
+                          'systemctl --user --no-block stop suite-200-1.scope')
 
     def test_stopping_another_unit_is_refused(self):
-        self.assertRefused('systemctl --user stop kf-suite-300-1.scope', 'systemctl --user stop mixed.scope',
-                           'systemctl --user stop kf-suite-200-1.scope kf-suite-300-1.scope', "systemctl --user stop 'kf-suite-*'",
-                           'systemctl --user kill kf-suite-300-1.scope', 'systemctl --user restart kf-statusboard',
-                           'systemctl --user stop kf-pretest.timer', 'systemctl --user stop kf-merge-9.scope',
-                           'systemctl --user disable --now kf-pretest.timer', 'systemctl --user mask --now kf-wake.timer',
+        self.assertRefused('systemctl --user stop suite-300-1.scope', 'systemctl --user stop mixed.scope',
+                           'systemctl --user stop suite-200-1.scope suite-300-1.scope', "systemctl --user stop 'suite-*'",
+                           'systemctl --user kill suite-300-1.scope', 'systemctl --user restart kf-statusboard',
+                           'systemctl --user stop brain-check.timer', 'systemctl --user stop merge-9.scope',
+                           'systemctl --user disable --now brain-check.timer', 'systemctl --user mask --now brain-wake.timer',
                            'systemctl --user try-restart kf-statusboard.service', 'systemctl --user reload-or-restart x.service',
-                           'systemctl --user freeze kf-suite-300-1.scope', 'systemctl --user stop', 'systemctl --user isolate default.target',
-                           'systemctl stop docker', 'sudo systemctl kill kf-suite-300-1.scope', 'systemctl --user stop "$unit"',
-                           'systemctl --user stop $(systemctl --user list-units --plain "kf-suite*" | cut -d" " -f1)',
-                           'systemctl -H thinkpad --user stop kf-suite-200-1.scope', 'systemctl --user exit', 'systemctl poweroff',
+                           'systemctl --user freeze suite-300-1.scope', 'systemctl --user stop', 'systemctl --user isolate default.target',
+                           'systemctl stop docker', 'sudo systemctl kill suite-300-1.scope', 'systemctl --user stop "$unit"',
+                           'systemctl --user stop $(systemctl --user list-units --plain "suite*" | cut -d" " -f1)',
+                           'systemctl -H thinkpad --user stop suite-200-1.scope', 'systemctl --user exit', 'systemctl poweroff',
                            'systemctl reboot', 'systemctl suspend', 'shutdown -h now', 'reboot', 'poweroff', 'halt',
                            'loginctl terminate-user brain', 'loginctl kill-session 3', 'telinit 6', 'systemctl --user reload kf-statusboard')
 
     def test_grouped_options_never_hide_the_verb(self):
-        self.assertRefused('systemctl --user -qs 9 kill kf-suite-300-1.scope', 'systemctl --user -at service stop kf-suite-300-1.scope',
-                           'systemctl --user -qH thinkpad stop kf-suite-200-1.scope', 'systemctl -qs9 --user kill kf-suite-300-1.scope')
-        self.assertPasses('systemctl --user -qs 9 kill kf-suite-200-1.scope', 'systemctl --user -at service list-units')
+        self.assertRefused('systemctl --user -qs 9 kill suite-300-1.scope', 'systemctl --user -at service stop suite-300-1.scope',
+                           'systemctl --user -qH thinkpad stop suite-200-1.scope', 'systemctl -qs9 --user kill suite-300-1.scope')
+        self.assertPasses('systemctl --user -qs 9 kill suite-200-1.scope', 'systemctl --user -at service list-units')
 
     def test_starting_a_target_that_stops_everything_is_refused(self):
         self.assertRefused('systemctl --user start exit.target', 'systemctl --user start -- exit.target', 'systemctl start poweroff.target',
@@ -294,13 +294,13 @@ class UnitTest(StopCase):
                            'systemctl --user reload-or-restart exit', 'systemctl --user start --job-mode=isolate default.target',
                            'systemctl --user start --job-mode isolate default.target', 'systemctl --user start --job-mode=replace-irreversibly x',
                            'systemctl --user start x.service --job-mode=flush', 'systemctl --user isolate x', 'systemctl --user start poweroff')
-        self.assertPasses('systemctl --user start kf-close-panes.service', 'systemctl --user start --job-mode=replace kf-pretest.service')
+        self.assertPasses('systemctl --user start brain-helper.service', 'systemctl --user start --job-mode=replace brain-check.service')
 
     def test_reading_units_passes(self):
-        self.assertPasses('systemctl --user status kf-suite-300-1.scope', 'systemctl --user list-units --type=scope',
-                          'systemctl --user is-active kf-pretest.timer', 'systemctl --user show -p ControlGroup kf-statusboard',
-                          'systemctl --user cat kf-pretest.timer', 'systemctl --user list-timers', 'journalctl --user -u kf-pretest',
-                          'loginctl list-sessions', 'shutdown --help', 'systemctl --user start kf-close-panes.service')
+        self.assertPasses('systemctl --user status suite-300-1.scope', 'systemctl --user list-units --type=scope',
+                          'systemctl --user is-active brain-check.timer', 'systemctl --user show -p ControlGroup kf-statusboard',
+                          'systemctl --user cat brain-check.timer', 'systemctl --user list-timers', 'journalctl --user -u brain-check',
+                          'loginctl list-sessions', 'shutdown --help', 'systemctl --user start brain-helper.service')
 
 
 class FuserTest(StopCase):
@@ -386,7 +386,7 @@ def herdr_json(kind, items):
 
 
 class HerdrReadTest(StopCase):
-    """Own reads herdr and kf-agent's records itself: a stand-in `herdr` on PATH answers as herdr does, and a record file
+    """Own reads herdr and agent records itself: a stand-in `herdr` on PATH answers as herdr does, and a record file
     names the helper's lead."""
 
     def setUp(self):
@@ -426,10 +426,9 @@ class RemoteTest(StopCase):
         pid = self.child().pid  # the session's own here: still not a PID there
         self.assertRefused("ssh -i ~/.ssh/kf_vm_ed25519 -p 2222 brain@192.168.4.34 'pkill -f vitest'",
                            'ssh vm pkill -f vitest', f'ssh vm kill {pid}', "ssh vm 'kill $(pgrep node)'",
-                           "ssh vm 'systemctl --user stop kf-remote-1.scope'", "ssh -o BatchMode=yes vm 'bash -c \"killall node\"'",
+                           "ssh vm 'systemctl --user stop remote-1.scope'", "ssh -o BatchMode=yes vm 'bash -c \"killall node\"'",
                            'ssh vm <<EOF\npkill node\nEOF', "echo 'pkill node' | ssh vm", "ssh vm 'sudo reboot'",
-                           f'kf-remote-test origin/main -- kill {pid}', 'kf-remote-test --if-free HEAD -- pkill -f vitest',
-                           "tools/brain/kf-remote-test HEAD -- 'npm test; killall node'", 'ssh -O exit vm', 'ssh -O stop vm')
+                           'ssh -O exit vm', 'ssh -O stop vm')
         self.assertAsks("echo 'pkill node' | ssh vm bash", "echo 'pkill node' | timeout 5 bash -c 'bash -s'")  # a shell fed a pipe
 
     def test_sshs_options_after_the_host_never_hide_the_command(self):
@@ -440,16 +439,9 @@ class RemoteTest(StopCase):
                            "mosh --ssh='ssh -p 22' vm pkill x")
         self.assertPasses('ssh vm -t uptime', 'ssh vm -- ls -t', "ssh vm -p 22 'ps aux'", 'ssh vm -O check', 'mosh vm -- uptime')
 
-    def test_a_long_tests_probe_is_not_judged_for_stops(self):
-        """It stops what it started itself, in a run of its own; only a full test run is looked for in it (test_testguard.py)."""
-        self.assertPasses("kf-long-test --probe /x HEAD -- 'node --import tsx probe.ts & p=$!; sleep 5; kill $p'", "kf-long-test --probe /x HEAD -- 'CMD=$(cat c); $CMD'",
-                          "kf-long-test --probe /x HEAD -- 'timeout 60 node server.mjs; pkill -f server.mjs'", "kf-long-test --probe /x HEAD -- 'docker stop x'",
-                          "kf-long-test --probe /x HEAD -- bash -c 'pkill x'")
-        self.assertRefused("kf-long-test --probe /x HEAD -- 'sleep 1' ; pkill x")
-
     def test_reading_or_running_there_passes(self):
-        self.assertPasses("ssh vm 'ps aux | grep vitest'", 'ssh vm pgrep -a node', 'kf-remote-test origin/main -- npm run check',
-                          'kf-remote-test --state', "ssh vm 'sleep 9 & kill $!'", 'ssh vm uptime', "ssh vm 'systemctl --user status'")
+        self.assertPasses("ssh vm 'ps aux | grep vitest'", 'ssh vm pgrep -a node',
+                          "ssh vm 'sleep 9 & kill $!'", 'ssh vm uptime', "ssh vm 'systemctl --user status'")
 
 
 class ProgramTest(StopCase):
@@ -492,7 +484,7 @@ class ProgramTest(StopCase):
 class OtherWaysTest(StopCase):
     """Ways to stop that are no stopping command: a cgroup's kill file, systemd over D-Bus, a limit, a shell fed a substitution."""
 
-    SCOPE = '/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/kf-suite-x.scope'
+    SCOPE = '/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/suite-x.scope'
 
     def test_writing_a_cgroups_kill_or_freeze_file_is_refused(self):
         self.assertRefused(f'echo 1 > {self.SCOPE}/cgroup.kill', f'echo 1 >{self.SCOPE}/cgroup.freeze', f'echo 1 | tee {self.SCOPE}/cgroup.kill',
@@ -502,11 +494,11 @@ class OtherWaysTest(StopCase):
 
     def test_stopping_units_over_dbus_is_refused(self):
         self.assertRefused('busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager '
-                           'KillUnit ssi kf-suite-x.scope all 9',
+                           'KillUnit ssi suite-x.scope all 9',
                            'busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager '
-                           'StopUnit ss kf-merge.service replace',
+                           'StopUnit ss brain.service replace',
                            'gdbus call --session --dest org.freedesktop.systemd1 --object-path /org/freedesktop/systemd1 '
-                           '--method org.freedesktop.systemd1.Manager.StopUnit kf-merge.service replace',
+                           '--method org.freedesktop.systemd1.Manager.StopUnit brain.service replace',
                            'dbus-send --session --dest=org.freedesktop.systemd1 /org/freedesktop/systemd1 '
                            'org.freedesktop.systemd1.Manager.KillUnit string:x.scope string:all int32:9',
                            'busctl --user call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager '
@@ -537,7 +529,7 @@ class OtherWaysTest(StopCase):
 
 class AskOwnerTest(StopCase):
     """Stopping a container or closing a terminal session is refused at once, as a case to ask the owner about (owner,
-    2026-12-09): the refusal names `kf-ask-allow` and the exact command; nothing waits and no box is shown from the hook."""
+    2026-12-09): the refusal names `askallow.py ask` and the exact command; nothing waits and no box is shown from the hook."""
 
     def setUp(self):
         super().setUp()
@@ -574,7 +566,7 @@ class AskOwnerTest(StopCase):
     def test_another_refusal_on_the_line_is_given_without_asking(self):
         refused = self.bash('docker stop x; pkill node')
         self.assertIn("another session's program", refused)
-        self.assertNotIn('kf-ask-allow', refused)
+        self.assertNotIn('askallow.py ask', refused)
 
     def test_reading_containers_and_terminal_sessions_asks_nothing(self):
         self.assertPasses('docker ps', 'docker logs -f kaijuflow', 'docker compose ps', 'docker compose logs app', 'docker inspect x',
@@ -594,7 +586,7 @@ class AskOwnerTest(StopCase):
         with unittest.mock.patch.object(stopguard.Own, 'herdr', staticmethod(lambda: [])):
             code, said = run_hook(payload)
         self.assertEqual(code, 2)
-        self.assertIn("kf-ask-allow", said)
+        self.assertIn("askallow.py ask", said)
         self.assertFalse(os.path.exists(self.log))
 
 

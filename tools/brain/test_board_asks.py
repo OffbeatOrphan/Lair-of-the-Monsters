@@ -47,7 +47,7 @@ class WaitsOnYou(unittest.TestCase):
 
 
 class LeftForTheOwner(unittest.TestCase):
-    """What a closed helper left for the owner, its lead gone (kf-close-panes, #674)."""
+    """What a closed helper left for the owner, its lead gone (#674)."""
     LEFT = {'name': 'fix-812', 'ticket': 812, 'at': s.NOW['at'], 'text': 'The lamp is teal.\n\n- Keep it <teal>, or blue?', 'read': None}
 
     def test_the_board_reads_it_from_the_notes_until_it_is_read(self):
@@ -65,7 +65,7 @@ class LeftForTheOwner(unittest.TestCase):
         html = ba.waits_html(snap)
         self.assertIn('The lamp is teal.\n\n- Keep it &lt;teal&gt;, or blue?', html)
         self.assertEqual(' '.join(text_of(html).split()), 'Waits on you From fix-812 (#812), a helper that has finished The lamp is teal. '
-                         '- Keep it <teal>, or blue? Once read, say in any session, with your answer if it asks something: kf-close-panes --read fix-812')
+                         '- Keep it <teal>, or blue? Once read, remove ~/kaijuflow-notes/for-owner/fix-812.json (with your answer in any session if it asks something).')
         self.assertEqual(ba.strip_html(snap), '')
 
 

@@ -353,9 +353,9 @@ def waits_html(snap):
     stopped = waits(snap)  # then what only the owner can start: it stops no work, so no strip and no magenta (#620)
     w = stopped + _about_the_milestone(snap) + [x for x in (snap.get('quest') or {}).get('owner_starts') or [] if x['what'] not in [i['what'] for i in stopped]]
     items = ''.join(f'<li><b>{e(i["what"])}</b><span class="say">{say(i["say"])}</span></li>' for i in w)
-    for x in snap.get('left') or []:  # the words of a closed helper whose lead is gone (kf-close-panes, #674)
+    for x in snap.get('left') or []:  # the words of a closed helper whose lead is gone (#674)
         which = f"{x['name']} (#{x['ticket']})" if x['ticket'] else x['name']
-        done = f"Once read, say in any session, with your answer if it asks something: `kf-close-panes --read {x['name']}`"
+        done = f"Once read, remove ~/kaijuflow-notes/for-owner/{x['name']}.json (with your answer in any session if it asks something)."
         items += f'<li><b>From {e(which)}, a helper that has finished</b><div class="left">{e(x["text"])}</div><span class="say">{say(done)}</span></li>'
     body = f'<ul class="compact">{items}</ul>' if items else '<div class="muted">Nothing right now.</div>'
     return (f'<section id="waits" class="box{" you" if stopped else ""}"><div class="kicker">Waits on you</div>{body}</section>'

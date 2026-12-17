@@ -21,7 +21,7 @@ One snapshot is a dict:
     errors       [str]                        a problem a part reports itself, one line each (a feed the board
                                               cannot read is in `feeds`, said in its own section)
 
-NowFile (written by `kf-now`, one per session, #505):
+NowFile (one per session, #505):
     session      the session's name (herdr's), or its pane's id          at        ISO UTC time written
     called       only for a session with no name: its title in the terminal, what the page calls it (board_who.called)
     doing        what it is doing                       ticket    int or None: the ticket (or spec) it is on
@@ -29,7 +29,7 @@ NowFile (written by `kf-now`, one per session, #505):
     story        "How you got here", one sentence       how       "What to do": the words or command to type
     paused       what the owner paused, or None ("paused by you: say go to carry on")
 
-Left (written by `kf-close-panes` when a helper's lead is gone, #674): name; ticket (int or None); at (ISO); text (its words,
+Left (left when a helper's lead is gone, #674): name; ticket (int or None); at (ISO); text (its words,
     whole); read (None until the owner has read it)
 
 Quest (the map labelled `milestone:current`, #506):
@@ -57,9 +57,9 @@ Step:   kind 'step'; number (int, or None for a piece not a ticket yet); title (
 Barrier: kind 'barrier'; holder {'number', 'title'} (the step whose being done lifts it); lifted (bool);
         closed_at (ISO or None: when the holder closed, for the one-time animation within 24 hours); items [Item]
 
-Agent (#509; `kf-agent`'s record joined with herdr; only agents in the KaijuFlow repo, its worktrees or the notes,
+Agent (#509; agent record joined with herdr; only agents in the KaijuFlow repo, its worktrees or the notes,
 never the newest lead session, whose now-file is `now`):
-    name (or its pane's id); called (the title of one with no name, or ''); ticket (int or None: from its kf-agent record only, never its title); doing (what it is doing); status (one of AGENT_STATUS: 'working' and
+    name (or its pane's id); called (the title of one with no name, or ''); ticket (int or None: from its agent record only, never its title); doing (what it is doing); status (one of AGENT_STATUS: 'working' and
     'asking' (blocked) from herdr; an agent with a report is else judged by kf_wait_agent.py (#607, #620): 'finished',
     'missing', 'stopped', 'quiet', 'working' between turns, 'checking' until judged; one without is 'idle'; another live
     lead is 'leading'); why (the first reason of that answer in plain words, or ''); branch (its worktree's, or None); commit (a finished one's, from its report's DONE line, or None); report (its report

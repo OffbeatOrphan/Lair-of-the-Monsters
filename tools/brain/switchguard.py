@@ -17,7 +17,7 @@ PROGRAMS = ('powertest', 'powerswitch.py')
 SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'source', '.'}
 WRAPPERS = {'env', 'command', 'exec', 'time', 'nohup', 'sudo', 'doas', 'timeout', 'nice', 'ionice', 'setsid', 'stdbuf', 'systemd-run', 'xargs', 'script'}
 PYTHON = re.compile(r'(?:python|pypy)[\d.]*')
-TYPERS = {'herdr', 'tmux', 'screen', 'claude', 'kf-agent', 'xdotool', 'ydotool', 'wtype'}  # what can type into a session, or start one with a prompt
+TYPERS = {'herdr', 'tmux', 'screen', 'claude', 'xdotool', 'ydotool', 'wtype'}  # what can type into a session, or start one with a prompt
 # What code may use of powerswitch: the two questions. Taken out of the code, its name may not be left.
 READS = re.compile(r'\bimport\s+powerswitch\b(?!\s*(?:as\b|,))|\bfrom\s+powerswitch\s+import\s+(?:state|was_off)(?:\s*,\s*(?:state|was_off))*\s*(?=$|[;\n])'
                    r'|\bpowerswitch\.(?:state|was_off)\b')

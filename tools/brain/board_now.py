@@ -1,7 +1,7 @@
-"""The status board's now-file part (#501; #505 builds it out): the lead session's now-file (written by `kf-now`,
+"""The status board's now-file part (#501; #505 builds it out): the lead session's now-file (in ~/kaijuflow-notes/now/,
 rules.md "The lead session says what it is doing") and the current objective box it heads the main quest with.
 
-Snapshot facts: `leads`, every live lead's NowFile, and `now`, the newest or None (board_snapshot.py): the newest now-file (`kf-now`, kf_now.py, one per
+Snapshot facts: `leads`, every live lead's NowFile, and `now`, the newest or None (board_snapshot.py): the newest now-file (one per
 session in `<notes>/now/`) whose session herdr still lists. With none, the objective falls back to the paths' (the
 quest's `objective`); the box does not say whether a session leads (review-owner-2-1).
 """
@@ -20,8 +20,8 @@ FIELDS = ('session', 'at', 'doing', 'ticket', 'next', 'waits_on', 'story', 'how'
 
 def live_sessions(listing):
     """{its name, and its pane's id: the agent} of the sessions herdr lists: a named one's now-file is under the pane's id when it
-    got its name later, or `kf-now` could not read herdr. herdr gives no closed pane's id out again; a new session in a pane
-    still open has the now-file of the one before it until its own first `kf-now`."""
+    got its name later, or herdr could not be read. herdr gives no closed pane's id out again; a new session in a pane
+    still open has the now-file of the one before it until it writes its own."""
     return {key: a for a in (listing.get('result') or {}).get('agents', []) for key in (a.get('pane_id'), a.get('name')) if key}
 
 
@@ -62,7 +62,7 @@ def read_leads(notes, live):
 
 
 def read_left(notes):
-    """What closed helpers left for the owner and they have not read yet, oldest first (kf-close-panes, #674)."""
+    """What closed helpers left for the owner and they have not read yet, oldest first (#674)."""
     folder = os.path.join(notes, brain_state.FOR_OWNER)
     found = [brain_state.read(folder, os.path.basename(p)[:-len('.json')]) for p in glob.glob(os.path.join(glob.escape(folder), '*.json'))]
     return sorted((x for x in found if x and not x['read']), key=lambda x: x['at'])

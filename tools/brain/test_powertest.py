@@ -7,7 +7,7 @@ the change. An agent's command is first judged by the guard, through the command
 "Refused" is looked up afterwards: what herdr was asked to start, and what main holds on GitHub. The stand-ins:
 - GitHub is a bare repo plus `gh` (GH, below). It knows only the calls written there and fails a test that needs another one;
 - the owner, their window and the clock are test_powerswitch.SwitchCase's; herdr is test_board_agents.FAKE_HERDR; npm and
-  systemd-run, for kf-merge, are test_kf_merge's;
+  systemd-run;
 - `self.pt(<name>, ...)` calls a function of powertest.py in a process of its own (DRIVER), whose home is the stand-in.
 
 What these tests hold powertest.py to, beyond `folder`, `missing`, `add` and `results`:
@@ -466,7 +466,7 @@ class World(test_powerswitch.SwitchCase):
         driver.stdout.close()
 
     def agent(self, name, job):
-        """The record kf-agent keeps of an agent it started."""
+        """The record kept of an agent."""
         os.makedirs(f'{self.notes}/agents', exist_ok=True)
         with open(f'{self.notes}/agents/{name}.json', 'w') as f:
             json.dump({'name': name, 'job': job, 'ticket': 900, 'report': None, 'cwd': self.wt, 'started': iso(self.time()), 'commit': None, 'lead': None}, f)
@@ -717,11 +717,10 @@ class A_Starting(World):
     def test_a3_the_side_quest_instructions_hand_over_no_pull_requests_number(self):
         with open(os.path.join(HERE, 'skills', 'side-quest', 'SKILL.md')) as f:
             text = f.read()
-        told = [p for p in text.split('\n') if '--ticket <' in p]
-        self.assertTrue(told, 'the instructions start no agent with a ticket number any more')
+        told = [p for p in text.split('\n') if '`<ticket>`' in p]
+        self.assertTrue(told, 'the instructions name no ticket for a stuck PR fix any more')
         for part in told:
-            for name in re.findall(r'--ticket (<[^>]+>)', part):
-                self.assertNotRegex(part, rf"`?{name}`?,? (?:is |being )?(?:the |a )?(?:PR|pull request)(?:'s)? number")
+            self.assertNotRegex(part, r"`?<ticket>`?,? (?:is |being )?(?:the |a )?(?:PR|pull request)(?:'s)? number")
 
     def test_a4_a_part_left_out(self):
         self.ready_to_build()
@@ -750,7 +749,7 @@ class A_Starting(World):
         self.clicked()
         self.does_not_start(r'Power Test: .*(?i:the tests are not there)')
         self.starts('test', name='tester-901')
-        self.make_tests(by='tester-901')  # its job is the one kf-agent wrote down
+        self.make_tests(by='tester-901')  # its job is the one recorded
         self.assertEqual(self.missing('start'), {})
         self.starts('build')
 
@@ -1092,7 +1091,7 @@ class C_ReadyAndTheMerge(World):
                 (['docs/a.md', 'docs/agents/testing.md', 'tools/brain/docs/formats.md', 'GLOSSARY.md', 'tools/brain/README.md', 'tools/brain/RUNBOOK.md'], '', True),
                 (['tools/brain/casebook/a.md'], '', True), (['tools/brain/casebook/a.md', 'tools/brain/casebook/index.json'], '', True),
                 (['tools/brain/casebook/index.json'], '', False), (['docs/agents/power-test.md'], '', False), (['docs/agents/builder-brief.md'], '', False),
-                (['docs/agents/review-brief.md'], '', False), (['CLAUDE.md'], '', False), (['tools/brain/skills/trample/SKILL.md'], '', False),
+                (['docs/agents/review-brief.md'], '', False), (['CLAUDE.md'], '', False), (['tools/brain/skills/milestone/SKILL.md'], '', False),
                 (['.claude/skills/a/SKILL.md'], '', False), (['docs/a.py'], '', False), (['src/a.md'], '', False), (['docs/a.md', 'src/a.ts'], '', False), ([], '', False),
                 (['tools/brain/docs/rules.md'], '@@ -1 +1 @@\n-Suites take turns\n+Suites take short turns\n', True),
                 (['tools/brain/docs/rules.md'], '@@ -1 +1 @@\n-Power Test asks for a list\n+A list is nice to have\n', False),

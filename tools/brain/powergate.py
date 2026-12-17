@@ -1,11 +1,11 @@
-"""How the tools ask Power Test whether something may start or go in (#885): kf-agent before a build or a fix, the guard
+"""How the tools ask Power Test whether something may start or go in (#885): the guard
 (mainguard.py) before a merge, prwatch.py before it says ready, kf_merge.py before it tests and before it merges.
 
 What is missing is worked out by powertest.py, run as a program of its own (`powertest.py gate '<JSON>'`) with SECONDS at most and
 never imported, so a broken one can break no tool: it counts as "can't tell", which refuses. Every tool reads the switch first
 (common.power_test_on()) and loads this file only when Power Test is on.
 
-    powergate.py start --job build --cwd DIR [--ticket N] [--repairs REPORT]     for kf-agent: exit 0, 1 (refused) or 2 (can't tell)
+    powergate.py start --job build --cwd DIR [--ticket N] [--repairs REPORT]     exit 0, 1 (refused) or 2 (can't tell)
 
 Asked and answered, one line of JSON each: `{"stage": "start", "job", "ticket", "branch", "repairs"}` or `{"stage": "pr", "pr",
 "sha"}`; `{"code": 0, "words": "", "mark": ""}`, code 1 for refused and 2 for can't tell.

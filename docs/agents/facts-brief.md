@@ -4,10 +4,10 @@ Before a grilling with the owner, one helper gathers the facts on one page, so t
 
 ## For the lead
 
-1. Save the owner's words in the grilling's file, `~/kaijuflow-notes/grill-<slug>.md`, then start one helper, before you read code, logs or tickets yourself:
-   ``kf-agent facts-<slug> --job read --report ~/kaijuflow-notes/facts-<slug>.md 'Follow docs/agents/facts-brief.md. The grilling: ~/kaijuflow-notes/grill-<slug>.md. Report: ~/kaijuflow-notes/facts-<slug>.md. Its last line is `DONE facts`.'``
-2. Wait with `kf-wait-agent facts-<slug>` in the background, and tell the owner the questions come after it.
-3. Read the page whole, once: it is the one report made for that (`kf-wait-agent facts-<slug> --now --full`). A fact that turns up missing during the grilling goes to the same helper (`herdr agent prompt facts-<slug> "..."`).
+1. Save the owner's words in the grilling's file, `~/kaijuflow-notes/grill-<slug>.md`, then start one read-only helper before you read code, logs or tickets yourself, with the brief:
+   `Follow docs/agents/facts-brief.md. The grilling: ~/kaijuflow-notes/grill-<slug>.md. Report: ~/kaijuflow-notes/facts-<slug>.md. Its last line is DONE facts.`
+2. Wait for the helper to finish, and tell the owner the questions come after it.
+3. Read the page whole, once: it is the one report made for that (`~/kaijuflow-notes/facts-<slug>.md`). A fact that turns up missing during the grilling goes to the same helper (`herdr agent prompt facts-<slug> "..."`).
 
 `/milestone` has its own helper for this, the sort.
 

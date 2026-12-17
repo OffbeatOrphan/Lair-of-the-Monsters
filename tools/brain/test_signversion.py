@@ -1,4 +1,4 @@
-"""Tests for `kf-sign` (#703, spec #574, "The signature"): the owner's keys, and the signature on a Version's draft.
+"""Tests for `signversion.py` (#703, spec #574, "The signature"): the owner's keys, and the signature on a Version's draft.
 
 The command runs as the owner runs it: in a terminal (a pty), with the password typed at its question. Around it: a
 throwaway home folder, a copy of the tools whose rescue.py holds the test's keys, and a `gh` standing in for GitHub that
@@ -31,7 +31,7 @@ from test_cleansearch import stand_in_home, stand_in_search, tar  # noqa: E402
 
 MAIN, SPARE = 'correct horse battery staple', 'another four words here'  # throwaway passwords
 QUESTION = re.compile(rb"(?:New|The same|key's) password: ")
-# `gh`, as kf-sign uses it: a Release is the folder $GH_RELEASES/<tag>, a draft while it holds the file `.draft`.
+# `gh`, as signversion.py uses it: a Release is the folder $GH_RELEASES/<tag>, a draft while it holds the file `.draft`.
 GH = '''#!/usr/bin/python3 -I
 import json, os, shutil, sys
 args = sys.argv[1:]
@@ -61,7 +61,7 @@ else:
     sys.exit(f'a gh command the stand-in does not know: {args}')
 '''
 
-# `docker`, as kf-sign uses it: the registry is the folder $GH_RELEASES/images, an image there what `docker save` writes of it.
+# `docker`, as signversion.py uses it: the registry is the folder $GH_RELEASES/images, an image there what `docker save` writes of it.
 DOCKER = '''#!/usr/bin/python3 -I
 import os, shutil, sys
 args = sys.argv[1:]
@@ -119,7 +119,7 @@ class SignCase(unittest.TestCase):
             f.write(test_signature.rescue_program(*keys))
 
     def locked_key(self, which, password):
-        """A key file as `kf-sign make` leaves it, but locked the quick way: its public line."""
+        """A key file as `signversion.py make` leaves it, but locked the quick way: its public line."""
         key = test_signature.ThrowawayKey()
         os.makedirs(self.keys, exist_ok=True)
         subprocess.run(['openssl', 'pkcs8', '-topk8', '-scrypt', '-passout', 'pass:' + password, '-out',
@@ -134,7 +134,7 @@ class SignCase(unittest.TestCase):
         return found
 
     def sign(self, *args, typed=(), **env):
-        """(exit code, all the terminal showed) of `kf-sign <args>`, with each of `typed` typed at the next question for a
+        """(exit code, all the terminal showed) of `signversion.py <args>`, with each of `typed` typed at the next question for a
         password; None is Ctrl+C."""
         pid, terminal = pty.fork()
         if pid == 0:
@@ -148,7 +148,7 @@ class SignCase(unittest.TestCase):
             while True:
                 if not select.select([terminal], [], [], max(0, until - time.monotonic()))[0]:
                     os.kill(pid, 9)
-                    self.fail(f'kf-sign still waits: {shown.decode()}')
+                    self.fail(f'signversion.py still waits: {shown.decode()}')
                 try:
                     more = os.read(terminal, 4096)
                 except OSError:  # Linux: the other end is closed
@@ -171,7 +171,7 @@ class SignCase(unittest.TestCase):
 
 
 class MakeTest(SignCase):
-    """`kf-sign make main` and `kf-sign make spare`."""
+    """`signversion.py make main` and `signversion.py make spare`."""
 
     def test_both_keys_are_made_locked_and_their_signatures_accepted(self):
         for which, password in (('main', MAIN), ('spare', SPARE)):
@@ -247,11 +247,11 @@ class PlaceTest(SignCase):
         for args in ([], ['make'], ['make', 'third'], ['v0.1'], ['0.1.1', 'other'], ['--help']):
             code, said = self.sign(*args)
             self.assertEqual(code, 2, said)
-            self.assertIn('kf-sign make main', said)
+            self.assertIn('signversion.py make main', said)
 
 
 class VersionTest(SignCase):
-    """`kf-sign <number>`, between GitHub's build and the publish."""
+    """`signversion.py <number>`, between GitHub's build and the publish."""
 
     def setUp(self):
         super().setUp()
@@ -356,7 +356,7 @@ class VersionTest(SignCase):
         shutil.rmtree(self.kept('0.1.1'))
         code, said = self.sign('0.1.1', typed=['wrong', '', SPARE])
         self.assertEqual(code, 1, said)
-        self.assertIn('kf-sign 0.1.1 spare', said)
+        self.assertIn('signversion.py 0.1.1 spare', said)
         self.assertFalse(os.path.exists(self.kept('0.1.1')))
         self.assertEqual(self.on(draft), BUILT)
 
@@ -455,7 +455,7 @@ class VersionTest(SignCase):
         self.assertEqual(self.attach('0.2.0'), '')
 
     def test_a_session_searches_a_draft_before_the_owner_is_asked(self):
-        """`kf-sign search`: no terminal, no password, from inside Claude Code."""
+        """`signversion.py search`: no terminal, no password, from inside Claude Code."""
         self.release('0.2.0')
         self.release('0.2.1', body='mothrawing')
         for number, code, words in (('0.2.0', 0, 'Nothing old or private was found'), ('0.2.1', 1, 'its notes:1: the old name')):

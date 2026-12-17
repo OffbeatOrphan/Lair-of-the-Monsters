@@ -12,7 +12,7 @@ import zoneinfo
 
 import brain_state as kf_state
 
-iso = kf_state.iso  # an epoch as a UTC ISO time: the board's, kf-now's and kf-agent's one
+iso = kf_state.iso  # an epoch as a UTC ISO time: shared across the board and state files
 
 NEXT_SAY = 'Type `/milestone` and what you want next, or `/milestone` alone for ideas.'  # with no Milestone set, or a finished one (#652)
 CENTRAL = zoneinfo.ZoneInfo('America/Chicago')

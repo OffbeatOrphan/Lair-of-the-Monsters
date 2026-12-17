@@ -189,11 +189,7 @@ def ask(a, run_gh, git, runs_root, batches, clock):
                       f'cause is known. Leave the suspect out ({TOOL} ask --without <PR>), or, when the cause is known, say it: --cause "<why>".')
     git.run('update-ref', REFS + copy, copy)
     batchgo.write(batch, batches)
-    doing = 'may I stop your everyday Codename: Kaiju for about 80 seconds' + (' (and once more for each title a change fixes)' if titles else '') + \
-        ', to check these waiting changes together: ' + '; '.join(named(c) for c in inside)
-    print('\n'.join([f'Batch {batch["id"]}. Put this in the chat:', '', *question(batch, left), '', 'Beside it (add your own --ticket and --next):',
-                     '  kf-ask ' + shlex.quote('May I stop Codename: Kaiju for a check?'),
-                     '  ' + shlex.join(['kf-now', doing, '--waits-on', 'owner', '--how', 'Say `go` in the lead session.']),
+    print('\n'.join([f'Batch {batch["id"]}. Put this in the chat:', '', *question(batch, left), '',
                      'Only once the owner says go to this question:', f'  {TOOL} check {batch["id"]} --owner-said "<the owner\'s words>"']))
     return 0
 

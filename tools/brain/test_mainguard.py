@@ -70,7 +70,7 @@ class MainGuardCase(unittest.TestCase):
     def refuses(self, *commands, cwd=None):
         for command in commands:
             with self.subTest(command):
-                self.assertIn('kf-merge', self.judge(command, cwd) or '')
+                self.assertIn('private', self.judge(command, cwd) or '')
 
     def allows(self, *commands, cwd=None):
         for command in commands:
@@ -151,7 +151,7 @@ class PrivateTest(MainGuardCase):
                     'gh api repos/owner/den/git/refs/heads/main', 'gh api repos/owner/den/merges -f base=spec-9 -f head=fix-9',
                     'gh api repos/owner/den/contents/a.md', 'gh api -X PUT repos/owner/den/contents/a.md -f branch=fix-9 -f content=eA==',
                     'gh api -X PATCH repos/owner/den/git/refs/heads/fix-9 -f sha=abc', "gh api graphql -f query='{ viewer { login } }'",
-                    'gh issue comment 5 --body "then gh pr merge 12"', 'tools/brain/kf-merge 12')
+                    'gh issue comment 5 --body "then gh pr merge 12"')
 
     def test_another_repos_main_is_its_own(self):
         self.allows('git push', 'git push origin main', 'gh pr merge 3 --merge', cwd=self.notes)
@@ -169,7 +169,7 @@ class PrivateTest(MainGuardCase):
         call = {'tool_name': 'Bash', 'tool_input': {'command': 'git push origin HEAD:main'}, 'cwd': self.fix}
         done = subprocess.run([sys.executable, '-I', f'{self.ours}/tools/brain/guard.py'], input=json.dumps(call), capture_output=True, text=True)
         self.assertEqual(done.returncode, 2, done.stderr)
-        self.assertIn('kf-merge', done.stderr)
+        self.assertIn('private', done.stderr)
 
 
 class NotPrivateTest(MainGuardCase):

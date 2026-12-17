@@ -2,7 +2,7 @@
 # Back up what checks write in ~/kaijuflow-notes, the check folders with the ledger
 # (brain-runs/) and the Case logs (diagnosis/cases/), to the private notes repo
 # OffbeatOrphan/Lair-Notes (#114; the folder keeps its old name). Last step of every real-use check. Every other note
-# is its own session's to save (kf-save-notes, whose lock this takes; #664). It needs no
+# is its own session's to save (#664). It needs no
 # recording store and touches no recording (#312: the old recordings were deleted).
 # Secrets (~/kaijuflow-test/*.json) never go in; they live in the owner's
 # password manager. A check's kept search answers (answers/*.gz, #426) are

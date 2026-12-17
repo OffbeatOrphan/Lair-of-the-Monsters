@@ -1,6 +1,6 @@
 """The owner's Allow answers (owner, 2026-12-09): what lets a command the guard refuses for the owner's yes through.
 
-A request (askallow.py, `kf-ask-allow`) is the asking session, the exact command (the whole Bash call), the folder it runs
+A request (askallow.py) is the asking session, the exact command (the whole Bash call), the folder it runs
 in and the variables that change what it reaches (REACH: `COMPOSE_PROJECT_NAME`, `DOCKER_HOST`, `TMUX`, ...). Its id ends
 with a seal of these four (request_id), and systemd starts the owner's window as `askallow.py window <id>`, so the window's
 own process words say which request it is for; the window shows a request only when its seal matches.
@@ -13,7 +13,7 @@ refuses. It believes an Allow only while the window's process named in it (held(
 - is there, started when it says, with no Claude Code among its parents and no session's id in its environment;
 - is the system's Python (`/usr/bin/python3...`) run with `-I` on this repo's own `tools/brain/askallow.py` (in any of
   its checkouts), as `window <id>` for the Allow's own request, and the Allow's four match that id's seal;
-- runs in its own systemd unit, `kf-ask-allow-<id>.service`, as `kf-ask-allow` has systemd start it;
+- runs in its own systemd unit, `kf-ask-allow-<id>.service`, as `askallow.py` has systemd start it;
 - holds the Allow's file open: a window the owner has not answered holds nothing, so it vouches for nothing.
 It takes the file away as it lets the command through, so a second use finds nothing. Agents cannot write here: the guard
 refuses a Bash call that names the place or runs the window itself, read as the shell would read its quotes, braces and
@@ -37,9 +37,9 @@ import time
 import stopguard
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PLACE = '~/.local/share/kf-run/owner-allowed'  # asks/ (kf-ask-allow's requests), allowed/ (the window's Allows)
+PLACE = '~/.local/share/kf-run/owner-allowed'  # asks/ (askallow.py's requests), allowed/ (the window's Allows)
 REFUSE_PLACE = ("That is where the owner's Allow answers are kept. Only the owner's window writes there (owner, 2026-12-09). To "
-                'ask the owner, run: kf-ask-allow "<what you want to do and why, in plain words>" -- \'<the exact command>\'')
+                'ask the owner, run: python3 -I tools/brain/askallow.py ask "<what you want to do and why, in plain words>" -- \'<the exact command>\'')
 LOG = '~/.local/share/kf-run/ask-allow.log'
 PROC = '/proc'
 ALLOWED_SECONDS = stopguard.ALLOWED_MINUTES * 60

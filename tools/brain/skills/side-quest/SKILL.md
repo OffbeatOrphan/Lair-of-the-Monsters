@@ -28,7 +28,7 @@ Run before offering a quest, before starting one, and at each checkpoint while b
 
 Something `sq look` could not read counts as a clash of its kind until it can be read. *Done when* each of the four has a "no, because" or names the step it clashes with.
 
-**A stuck PR is no side quest.** `sq look` lists those off the Road apart. When one says "No one is on it" and the machine is not busy (2), start an agent on its branch, without asking the owner: `kf-agent fix-<n> --job fix --ticket <ticket> --cwd <a worktree on its branch>`. `<n>` is the PR's number; `<ticket>` is the ticket it was made for (its text says `Closes #...` or `Part of #...`; with none there, ask the owner). Power Test goes by that ticket: the fix needs its list, or `--repairs <the review's report>` when it repairs what a review found. The board then says who is fixing it.
+**A stuck PR is no side quest.** `sq look` lists those off the Road apart. When one says "No one is on it" and the machine is not busy (2), start a fixing agent on its branch in a worktree, without asking the owner. `<n>` is the PR's number; `<ticket>` is the ticket it was made for (its text says `Closes #...` or `Part of #...`; with none there, ask the owner). Power Test goes by that ticket: the fix needs its list, or the review's report when it repairs what a review found. The board then says who is fixing it.
 
 ## Search
 
@@ -89,18 +89,17 @@ The owner picked by the numbers beside the Available quests in the board's Side 
    - anywhere else: `gh issue edit <n> --add-label side-quest`, if it has no such label yet.
 3. **Take it:** `sq take <n>`. It claims the ticket and says where a saved one stands. A ticket made or labelled just now may need a second try some seconds later; on any other refusal, tell the owner its reason in one line and stop.
    - **"Waits on #x" or "Next in line, after #x":** tell the owner what it waits on and ask "Start it anyway?", unless they have already said so of this very step. On their yes, say so on the ticket in plain words with the date (`gh issue comment <n>`), then `sq take <n> --anyway`: that step no longer stops this quest. Never `--anyway` without their word.
-4. **Say so:** `kf-now "<what you are doing>" --ticket <n> --how "Nothing to type."`, again at each step.
-5. **Its worktree**, `~/code/KF-wt-side-<n>` on branch `side-<n>`. `sq save` pushes only a branch of that name.
+4. **Its worktree**, `~/code/KF-wt-side-<n>` on branch `side-<n>`. `sq save` pushes only a branch of that name.
    - New: `git fetch origin`, then `git worktree add ~/code/KF-wt-side-<n> -b side-<n> origin/main`.
    - Saved: use the worktree if it is still there, else `git worktree add ~/code/KF-wt-side-<n> side-<n>`; then merge `origin/main` in.
-6. **Build it** as `docs/agents/builder-brief.md` says (its steps and tests; you are the lead, so `kf-now`, the PR and the merge are yours). Commit and push after every green slice.
-7. **Checkpoint** before each slice, each test run, each live step and the merge: run `sq look`. Anything new on the Road since the last one gets the clash check. A clash the owner has not accepted → [Save](#save), at once.
-8. **Finish:** one review (`docs/agents/review-brief.md`), the PR with `Closes #<n>`, watched with `prwatch.py` and merged on green. Then `kf-now clear`, and tell the owner in a line or two what they got.
+5. **Build it** as `docs/agents/builder-brief.md` says (its steps and tests; you are the lead, so the PR and the merge are yours). Commit and push after every green slice.
+6. **Checkpoint** before each slice, each test run, each live step and the merge: run `sq look`. Anything new on the Road since the last one gets the clash check. A clash the owner has not accepted → [Save](#save), at once.
+7. **Finish:** one review (`docs/agents/review-brief.md`), the PR with `Closes #<n>`, watched with `prwatch.py` and merged on green. Then tell the owner in a line or two what they got.
 
 **A picked group runs to its end**, in this session:
 
 - **In order:** the rest are those `sq look` shows next in line behind this quest, also when an earlier session picked them. Note them before the merge closes it; right after, the next one: clash check, then Start.
-- **Side by side:** `sq take` each, then one builder each (`kf-agent <name> --job build --ticket <n> --cwd <its worktree>`, `docs/agents/builder-brief.md`); you review and merge.
+- **Side by side:** `sq take` each, then one builder each in its worktree (`docs/agents/builder-brief.md`); you review and merge.
 - **Together:** the same, but the step they share waits until each is ready for it, and is done once for all.
 
 Then stop and tell the owner what they got; the next quest is theirs to pick.

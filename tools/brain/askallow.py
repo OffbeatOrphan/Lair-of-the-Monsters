@@ -1,9 +1,9 @@
 """Asking the owner about a command the guard refused for their yes (owner, 2026-12-09). Nothing waits.
 
-    kf-ask-allow "<what you want to do and why, in plain words>" -- '<the exact command>'
+    python3 -I tools/brain/askallow.py ask "<what you want to do and why, in plain words>" -- '<the exact command>'
 
 The guard (guard.py, stopguard.py) refuses at once a container's stop, a terminal session's close and a command whose name
-is only known when it runs, and names this. `kf-ask-allow`, run by the agent from its own pane:
+is only known when it runs, and names this. Run by the agent from its own pane:
 - sends nothing to the owner without a reason in plain words (at least three words, not the command again), nor for a
   command the guard lets through as it is or refuses whatever the owner says, nor for one already asked and still open;
 - finds who asks from the processes above it, never from a variable on the agent's line: its pane is the HERDR_PANE_ID
@@ -14,7 +14,7 @@ is only known when it runs, and names this. `kf-ask-allow`, run by the agent fro
   the Allow place (ownerallow.py), logs it, has systemd start the owner's window (`askallow.py window <request>`, by full
   path, in its own unit, with systemd's own environment: none of the agent's) and returns at once. The agent carries on.
 The window shows only a request that still matches its id's seal, and works out itself, never from the request's file:
-who asks (herdr, the kf-agent record) and what the command would affect (docker and tmux by full path, under the request's
+who asks (herdr, the agent record) and what the command would affect (docker and tmux by full path, under the request's
 variables), and the pane its answer goes to. It shows the owner a notification on the Dell's screen; clicking it opens one
 window: who asks, what it wants to do in its own words, what this would affect, the exact command, and Allow, Refuse,
 Suggest another way... (window()). On Allow it writes the Allow and holds it open while it may be used (ownerallow.py).
@@ -31,7 +31,7 @@ agent runs from a file, which the guard does not read, can do what the owner's o
 - change systemd's own environment (`systemctl --user set-environment DISPLAY=...`) so the window shows on another screen,
   where a desktop tool (`xdotool`, `ydotool`) could press Allow; on the Dell's own screen too, while the window shows.
 And, whatever the agent means:
-- the folder and the variables bound to an Allow are those kf-ask-allow saw; the guard compares them with its own
+- the folder and the variables bound to an Allow are those askallow.py saw; the guard compares them with its own
   environment (Claude Code's). A variable the shell's start-up files set for the agent's commands is not in it: the Allow
   then never passes (the safe side), and a variable they set the same way for both is not seen by either;
 - what the window reads to say what a command affects (a compose file's `name:`, a container's labels, the Docker settings
@@ -57,12 +57,12 @@ import stopguard  # noqa: E402
 import testbed  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-USAGE = 'kf-ask-allow "<what you want to do and why, in plain words>" -- \'<the exact command>\''
+USAGE = 'python3 -I tools/brain/askallow.py ask "<what you want to do and why, in plain words>" -- \'<the exact command>\''
 # The programs by their full paths, never one an agent puts first on its PATH.
 SYSTEMD_RUN, DOCKER, TMUX = '/usr/bin/systemd-run', '/usr/bin/docker', '/usr/bin/tmux'
 HERDR = '~/.local/bin/herdr'  # the owner's herdr: its server starts every agent's pane
 PROC = '/proc'
-caller = os.getppid  # the process that ran kf-ask-allow: the agent's Bash call
+caller = os.getppid  # the process that ran askallow.py: the agent's Bash call
 NOTIFY, ZENITY, GDBUS = '/usr/bin/python3', '/usr/bin/zenity', '/usr/bin/gdbus'  # why not notify-send: powerswitch.show()
 NOTICE_SECONDS = 30 * 60  # the notification waits this long for a click; then: no answer
 WINDOW_SECONDS = 5 * 60  # the open window waits this long for a button; then: no answer
@@ -91,7 +91,7 @@ def main(argv=None, cwd=None):
 
 
 def ask(args, cwd):
-    """kf-ask-allow: puts the question to the owner and returns at once. 0: asked (or nothing to ask), 2: not sent, 1: no window."""
+    """Puts the question to the owner and returns at once. 0: asked (or nothing to ask), 2: not sent, 1: no window."""
     if '--' not in args or not args[args.index('--') + 1:]:
         print(f'Give what you want to do and why, then the exact command: {USAGE}. {NOT_SENT}')
         return 2
@@ -185,7 +185,7 @@ def program_of(path):
 
 def who(session):
     """(the agent's name or None, who asks in plain words, its herdr pane or None): its name, its ticket or job and its lead
-    (the kf-agent record, herdr's names), found by its session."""
+    (the agent record, herdr's names), found by its session."""
     panes = stopguard.Own.herdr() or []
     mine = next((p for p in panes if session and p['session'] == session), None)
     name, pane = mine and mine.get('name'), mine and mine['pane_id']

@@ -1,5 +1,4 @@
-"""Whether the handoff note is saved and small enough to hand over (#669): `kf-next` runs it, the notes fetched, and starts
-nothing when it says no.
+"""Whether the handoff note is saved and small enough to hand over (#669), the notes fetched.
 
     notesize.py "<task>"
 
@@ -62,24 +61,24 @@ def main(task):
     stops = False
     for name in unsaved():
         if name != INDEX and mine is not None and name not in mine:
-            print(f"kf-next: warning: {name} is not committed and pushed; it is another lead's to save", file=sys.stderr)
+            print(f"notesize: warning: {name} is not committed and pushed; it is another lead's to save", file=sys.stderr)
             continue
         stops = True
-        print(f'kf-next: {name} is not committed and pushed to origin/main: save it with kf-save-notes' + (
+        print(f'notesize: {name} is not committed and pushed to origin/main: commit and push it in ~/kaijuflow-notes' + (
             '' if name == INDEX or mine is not None else NAME_YOURS), file=sys.stderr)
     for name, text in notes.items():
         size = len(text)
         if size <= LIMIT:
             continue
         if name != INDEX and mine is not None and name not in mine:
-            print(f"kf-next: warning: {name} is {size:,} characters (over {LIMIT:,}); it is another lead's to trim", file=sys.stderr)
+            print(f"notesize: warning: {name} is {size:,} characters (over {LIMIT:,}); it is another lead's to trim", file=sys.stderr)
             continue
         stops = True
         parts = biggest(text)
-        print(f'kf-next: {name} is {size:,} characters, over its limit of {LIMIT:,}: cut {size - LIMIT:,}.'
+        print(f'notesize: {name} is {size:,} characters, over its limit of {LIMIT:,}: cut {size - LIMIT:,}.'
               + (f' Biggest parts: {parts}.' if parts else ''), file=sys.stderr)
         if name != INDEX and mine is None:
-            print(f'kf-next: {name}{NAME_YOURS}', file=sys.stderr)
+            print(f'notesize: {name}{NAME_YOURS}', file=sys.stderr)
     return int(stops)
 
 

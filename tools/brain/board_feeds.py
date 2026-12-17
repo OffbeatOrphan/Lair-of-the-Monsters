@@ -11,7 +11,7 @@ by itself and notes it; a fix only the owner can make goes to the strip; an unkn
   (board_asks.waits): "Type `! gh auth login` in a session." Nothing else is tried.
 - **Not the board's**: GitHub's own trouble (OUTSIDE: its 5xx answers, its rate limit, no network) is said and waited
   out; no fix, no agent.
-- **An unknown cause** that lasts AGENT_AFTER starts one Sonnet agent through `kf-agent` (kf_agent), its brief limited
+- **An unknown cause** that lasts AGENT_AFTER starts one Sonnet agent, its brief limited
   to the board's reading code and logs, at most once per problem in AGENT_EVERY, recorded in the board's own state
   (FIXES, a JSON file outside both repos), so a restarted board does not start another.
 
@@ -184,10 +184,10 @@ BRIEF = (
 
 
 class NotStarted(Exception):
-    """kf-agent could not start the fixing agent; its words say why."""
+    """The fixing agent could not be started; its words say why."""
 
 
-START_WAIT = 120  # seconds kf_agent waits for kf-agent's answer (kf-agent itself waits about 35 s for the first turn)
+START_WAIT = 120  # seconds to wait for the fixing agent to start
 
 
 def kf_agent(problem, run=subprocess.run, logs=LOGS, repo=REPO_DIR, notes=NOTES, kf_agent=None, env=None):

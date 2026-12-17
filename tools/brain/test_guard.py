@@ -712,7 +712,7 @@ class HookTest(GuardCase):
                                                  'options': [{'label': 'Yes', 'description': 'x'}, {'label': 'No', 'description': 'y'}]}]}}
         code, err = run_hook(payload)
         self.assertEqual(code, 2)
-        for part in ('in the chat', 'at most four', 'not a developer', 'kf-ask "<question>"', 'Alerts and questions'):
+        for part in ('in the chat', 'at most four', 'not a developer', 'Alerts and questions'):
             self.assertIn(part, err)
 
     def test_the_project_settings_wire_it_to_the_tools_it_judges(self):
@@ -739,7 +739,7 @@ class SettingsHookTest(GuardCase):
             self.commands = {h['matcher']: h['hooks'][0]['command'] for h in json.load(f)['hooks']['PreToolUse']}
         kept = ownerallow.place('allowed', 'x.json')
         self.refused = {  # for each tool: a call the guard refuses, and words of its refusal
-            'Bash': ({'command': 'pkill -f kf-suite-lock'}, "another session's program"),
+            'Bash': ({'command': 'pkill -f brainrun'}, "another session's program"),
             'Read': ({'file_path': f'{self.td}/indexers.json'}, 'read-settings'),
             'Grep': ({'pattern': 'x', 'path': self.td}, 'read-settings'),
             'Edit': ({'file_path': kept}, "the owner's Allow answers"),

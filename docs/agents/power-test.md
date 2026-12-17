@@ -1,6 +1,6 @@
 # Power Test
 
-How every change of Codename: Kaiju is planned, tested and shown to the owner, so that they can see a test looked for the right thing without reading the code (#885). The tools hold it: `kf-agent` starts no builder, and `prwatch.py`, `kf-merge` and the guard let nothing in, while something is missing. They say what. What is missing is worked out by `tools/brain/powertest.py`; nobody writes "ready" anywhere.
+How every change of Codename: Kaiju is planned, tested and shown to the owner, so that they can see a test looked for the right thing without reading the code (#885). The tools hold it: `prwatch.py` and the guard let nothing in while something is missing. They say what. What is missing is worked out by `tools/brain/powertest.py`; nobody writes "ready" anywhere.
 
 **Needs no list:** only notes and proof records (`only_notes()` in `powertest.py` is the one list of them), and what was opened while Power Test was off; that goes in marked "without Power Test". Only the owner turns it on or off, with `/powertest`. A tool that refuses wrongly: tell the lead, who tells the owner. Never look for a way around it.
 
@@ -45,7 +45,7 @@ Where an event takes only certain words (`answer`, `about`, `how`), they are wri
 
 ## What each agent is told
 
-Start each with `kf-agent` and its job; give it the owner's request, the list and its part below.
+Start each agent for its job; give it the owner's request, the list and its part below.
 
 **The Questioner** (`--job read`). For each line: how could this look true and still be broken? Say how it would happen, step by step, not only that a test may be wrong. Write each question down as `said`. When you find nothing, say what you looked at. In the last round ask instead: what can be dropped or made simpler without letting a real problem through? At the end hand over, for each of your lines, a test in words: what to do, and what proves it.
 

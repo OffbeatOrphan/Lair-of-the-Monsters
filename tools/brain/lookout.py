@@ -1,12 +1,12 @@
 """The lookout (#755): looks, as a stranger without a login, at everything public in the app's repo, and alerts the owner when the
 clean test (cleansearch.py) finds anything old or private there.
 
-    kf-lookout          look now
-    kf-lookout on       look, then switch on the timer that runs `kf-lookout due` every 15 minutes. Only when the repo is public
-    kf-lookout due      look when something was pushed since the last whole look, or that is a day old
-    kf-lookout off      switch the timer off
+    python3 -I tools/brain/lookout.py          look now
+    python3 -I tools/brain/lookout.py on       look, then switch on the timer that runs `lookout.py due` every 15 minutes. Only when the repo is public
+    python3 -I tools/brain/lookout.py due      look when something was pushed since the last whole look, or that is a day old
+    python3 -I tools/brain/lookout.py off      switch the timer off
 
-Exit 0: all of it was looked at, and nothing was found. 1: finds; the owner is alerted (kf-alert), about the same finds once a day.
+Exit 0: all of it was looked at, and nothing was found. 1: finds; the owner is alerted (notify-send), about the same finds once a day.
 2: cannot tell: GitHub did not answer, or there is no public repo. That is never "nothing found". It is tried again at the next
 `due`, and the owner is alerted when a day has gone by without a whole look. Until it is switched on it never alerts.
 
@@ -260,7 +260,7 @@ def tell_finds(state, finds):
     """Alerts the owner, about the same finds once a day."""
     if finds and is_on() and (state.get('told') != finds or time.time() - state.get('told_at', 0) >= DAY):
         more = f', and {len(finds) - 1} more' if len(finds) > 1 else ''
-        alert(f"The lookout found something in the app's public repo: {finds[0][:200]}{more}. The command kf-lookout shows all of it.")
+        alert(f"The lookout found something in the app's public repo: {finds[0][:200]}{more}. Run `python3 -I tools/brain/lookout.py` to see all of it.")
         state.update(told=finds, told_at=time.time())
 
 
@@ -298,7 +298,7 @@ def look_and_tell(only_due=False):
     if why:
         print(f"Cannot tell{' about the rest' if finds else ''}: {state['why']}. That is no clean answer.")
     if not is_on():
-        print('The lookout is not switched on: it raises no alert and does not look by itself (kf-lookout on).')
+        print('The lookout is not switched on: it raises no alert and does not look by itself (python3 -I tools/brain/lookout.py on).')
     try:
         tell_finds(state, finds)
         if why:

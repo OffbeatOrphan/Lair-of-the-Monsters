@@ -85,7 +85,7 @@ BLIND = re.compile(r'\$[\w{(@*]|`')  # what is only known when it runs
 SETTERS = {'export', 'declare', 'typeset', 'readonly', 'local'}
 WRAPPERS = {'env', 'command', 'builtin', 'exec', 'eval', 'time', 'nohup', 'sudo', 'doas', 'timeout', 'nice', 'ionice', 'chrt', 'taskset', 'stdbuf',
             'setsid', 'flock', 'xargs', 'parallel', 'watch', 'script', 'strace', 'unshare', 'systemd-run', 'systemd-inhibit', 'busybox', 'chronic',
-            'kf-suite-lock', 'find', 'unbuffer'}
+            'find', 'unbuffer'}
 SHELLS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'fish'}  # each runs its `-c` text, a file it is given or what comes on stdin (guard.py's too)
 # The wrappers' options whose value is the next word (`sudo -u brain`, `xargs -I {}`, `timeout -s KILL`); `-I{}` holds its own.
 VALUE_OPTIONS = set('''-u -U -g -C -D -h -p -r -t -T -n -s -k -L -P -d -a -I -E -f -o -c -w -S --user --group --chdir --unset --split-string --signal
@@ -111,7 +111,7 @@ WRAPPER_VALUES = {name: set(options.split()) for name, options in {
                    '--working-directory --on-active --on-boot --on-startup --on-unit-active --on-unit-inactive --on-calendar '
                    '--on-clock-change --on-timezone-change --timer-property --path-property --socket-property --service-type --capsule',
     'systemd-inhibit': '--what --who --why --mode'}.items()}
-TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', 'kf-suite-lock', *SHELLS}  # a command line as one word
+TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', *SHELLS}  # a command line as one word
 OWNERS_KEY = re.compile(r'(?<![\w.-])ck-owner(?![\w.-])')
 SWITCH = re.compile(r'powertest|powerswitch')  # Power Test's switch (#885), by its command or its file
 SOURCES = {'source', '.', *SHELLS}  # each runs a file it is given

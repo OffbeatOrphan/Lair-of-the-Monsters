@@ -2,7 +2,7 @@
 that says it asks `on` here: the main quest's steps (board_quest), the stuck PRs, the side quests and Waits on you
 (board_asks).
 
-Someone is on it when a live lead's now-file or an agent's kf-agent record names its ticket or an open ticket under it,
+Someone is on it when a live lead's now-file or an agent's record names its ticket or an open ticket under it,
 or, for a PR, when an agent's worktree is on its branch or a lead's now-file names the branch. An agent counts while it
 works or asks; what "finished" means is kf_wait_agent.py's answer (board_agents.Checker), never the word DONE. An
 assignee alone is a claim: "claimed, waiting", not "being worked on".

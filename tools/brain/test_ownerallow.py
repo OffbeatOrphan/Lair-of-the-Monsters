@@ -66,7 +66,7 @@ class AllowCase(GuardCase):
             f.write(f'0::/user.slice/user-1000.slice/user@1000.service/app.slice/{unit or "kf-ask-allow-" + request + ".service"}\n')
 
     def request(self, session='agent-session', command=COMMAND, cwd=HERE, env=None):
-        """What kf-ask-allow asks: the session, the exact command, its folder and the variables that change what it reaches."""
+        """What askallow.py asks: the session, the exact command, its folder and the variables that change what it reaches."""
         env = ownerallow.reach(os.environ) if env is None else env
         return {'id': ownerallow.request_id(session, command, cwd, env), 'session': session, 'command': command, 'cwd': cwd, 'env': env}
 
@@ -85,7 +85,7 @@ class AllowCase(GuardCase):
     def assertAsks(self, command=COMMAND, session='agent-session', cwd=HERE):
         refused = self.bash(command, session, cwd)
         self.assertIsNotNone(refused)
-        self.assertIn('kf-ask-allow', refused)
+        self.assertIn('askallow.py ask', refused)
 
     def logged(self):
         with open(ownerallow.LOG) as f:
@@ -257,7 +257,7 @@ class AgentsCannotWriteItTest(AllowCase):
                                'cd ~/.local/share/kf-run && mkdir -p owner-allowed/allowed', 'ls ~/.local/share/kf-run/owner-allowed',
                                'python3 -I tools/brain/askallow.py window r1', "systemd-run --user python3 -I '/x/askallow.py' window r1",
                                'f=owner-allowed; touch ~/.local/share/kf-run/$f/allowed/x')
-        self.assertIsNone(self.bash('kf-ask-allow "Stop the test copy to rebuild its image" -- ls'))
+        self.assertIsNone(self.bash('python3 -I tools/brain/askallow.py ask "Stop the test copy to rebuild its image" -- ls'))
         for command in ('cat ~/.local/share/kf-run/ask-allow.log', 'grep -n window tools/brain/askallow.py', 'ls ~/.local/share/kf-run/',
                         "python3 -I -m unittest discover -s tools/brain -p 'test_askallow.py'"):
             with self.subTest(command=command):

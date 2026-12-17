@@ -3,12 +3,12 @@
 It replaced the `/kf` skill (owner, 2026-12-06: "i want to get rid of /kf now"), whose steps cost a session about 14k
 tokens. Under LIMIT characters: the Milestone (GitHub; whether it is finished, or has no Done list yet) and the index's Goal;
 each open lead's "Next command" line with its file; the names alone of those paused with their Milestone (#654); what waits
-on the owner (live sessions' `kf-now`, the other "Next command" lines, `owner-todo.md`); how far the checkout is behind
+on the owner (live sessions' now-files, the other "Next command" lines, `owner-todo.md`); how far the checkout is behind
 origin/main; that Power Test is off, while it is (#885). What a session does with it: docs/agents/resume.md.
 
 Registered in the main checkout's .claude/settings.local.json only, like ctx_nudge.py, and for the same sessions: the cwd
-is exactly ~/code/KaijuFlow and `kf-agent` did not start it (KF_AGENT). Only a start or a /clear gets the page: a session
-resumed or compacted has had it. One that `kf-compact` compacted gets its own notes back instead (kf_compact.hand_back, #672). It changes no file of the checkout or the notes (`git fetch` only moves origin/main).
+is exactly ~/code/KaijuFlow and KF_AGENT is not set. Only a start or a /clear gets the page: a session
+resumed or compacted has had it. It changes no file of the checkout or the notes (`git fetch` only moves origin/main).
 GitHub, git and herdr are asked side by side and each gets a few seconds; one that does not answer is said on the page
 (offline), and any error prints nothing: a start is never held up or failed.
 
@@ -113,7 +113,7 @@ def milestone(answer):
 
 
 def sessions_waiting(answer):
-    """What the live sessions say waits on the owner (`kf-now`); herdr's silence is said."""
+    """What the live sessions say waits on the owner (now-files); herdr's silence is said."""
     try:
         live = board_now.live_sessions(json.loads(answer))
     except (TypeError, ValueError, AttributeError):

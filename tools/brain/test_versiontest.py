@@ -300,7 +300,7 @@ class VersionTestCase(unittest.TestCase):
         return self.path(f'releases/{tag}')
 
     def signed_draft(self, number):
-        """A draft signed by the owner, the signature kept on brain as `kf-sign` leaves it."""
+        """A draft signed by the owner, the signature kept on brain as `signversion.py` leaves it."""
         draft = self.release(number, draft=True)
         with open(os.path.join(draft, versionfile.FILE), 'rb') as f:
             signature = self.key.sign(f.read())

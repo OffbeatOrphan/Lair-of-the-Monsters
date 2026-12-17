@@ -1,5 +1,5 @@
 """The guard's part that lets an agent stop only its own work (#822): the programs its own session started, and nothing else
-on the Dell (owner, 2026-12-09, after one builder's `pkill -f 'kf-suite-lock npm run check'` stopped every session's check;
+on the Dell (owner, 2026-12-09, after one builder's `pkill -f 'npm run check'` stopped every session's check;
 asked to be foolproof: when the guard cannot tell whether a stop could reach another session's program, it refuses it).
 guard.py gives it each simple command, in order, after appguard.py, whose reading of the line it shares: the line's
 variables, the wrappers before a command (`sudo`, `timeout`, `xargs`, `env`, `eval`, ...), a shell's `-c` text.
@@ -22,7 +22,7 @@ that run another (`nsenter`, `runuser`, `su -c`, `sg`, `pkexec`, `chroot`, `sshp
   judged as a kill of that PID.
 - `fuser -k`; `systemctl` (`--user` or not; grouped options read as getopt reads them: `-qs 9`) `stop`, `kill`, `restart`,
   `reload` and their like, `freeze`, `disable|mask --now`, of a unit that is not the session's own: one with processes, every
-  one of them its own (a `kf-suite-...` scope its own `kf-suite-lock` started); a pattern, a unit only known when it runs, or
+  one of them its own (a scope its own session started); a pattern, a unit only known when it runs, or
   one on another machine (`-H`, `-M`) is not. And what stops everything: `systemctl isolate|exit|poweroff|reboot|suspend|...`,
   `start|restart` of `exit.target`, `shutdown.target`, `poweroff.target` and their like, `--job-mode=isolate|flush|
   replace-irreversibly`, `shutdown`, `reboot`, `poweroff`, `halt`, `telinit`, `init <n>`, `loginctl kill-*|terminate-*`; the
@@ -32,17 +32,14 @@ that run another (`nsenter`, `runuser`, `su -c`, `sg`, `pkexec`, `chroot`, `sshp
 - herdr: `pane close`, `tab close`, `agent send-keys` and `pane send-keys` (Escape or Ctrl-C stops an agent), and text typed by
   `pane run`, `pane send-text` or `agent prompt` that holds a control key (Ctrl-C, Ctrl-Z, Escape, ...) or a line that ends a
   shell or a Claude (`exit`, `/exit`, `/quit`, `logout`), aimed at a pane that is not the session's own: its own pane, or a
-  helper's that it started (`kf-agent`'s record names the session as its lead; rules.md, "Finished agents' panes close at
+  helper's that it started (its agent record names the session as its lead; rules.md, "Finished agents' panes close at
   once"); a tab or a workspace (`worktree remove --workspace`), only when every pane in it is. herdr is read when such a
   command comes; a pane it does not list, or herdr not read, is not its own. Text `pane run` or `pane send-text` types into
   any pane is judged as a command line too. Always: `workspace close`, `session stop|delete`, `server stop`, `update
   --handoff`, and a command for another herdr session or machine (`--session`, `--remote`).
-- On the ThinkPad's test machine (`ssh <host> '<cmd>'`, ssh's options before or after the host until `--`, `autossh`, `rsh`,
-  `mosh`, a heredoc, here-string or pipe into ssh, `kf-remote-test <rev> -- <cmd>`): the same forms, judged as on a machine
-  where no PID, unit or pane can be read, so only the shell's own (`kill %1`, `kill $!`) pass. A slot's own run there cannot
-  be told from another's: an agent stops its run by stopping its own `kf-remote-test` here, which stops the run there too.
-  Not judged for stops: the command of a diagnosing agent's probe (`kf-long-test --probe ... -- <cmd>`), which may stop what it
-  started; only a full test run is looked for in it.
+- On another machine (`ssh <host> '<cmd>'`, ssh's options before or after the host until `--`, `autossh`, `rsh`,
+  `mosh`, a heredoc, here-string or pipe into ssh): the same forms, judged as on a machine
+  where no PID, unit or pane can be read, so only the shell's own (`kill %1`, `kill $!`) pass.
   Also `ssh -O exit|stop` in any place, which ends a connection other commands may share.
 - A program's code (`python3 -c`, `-Ic`, `-c'...'`, `node -e|-pe|--eval=`, `perl -lne`, `php -r`, an awk program, `gdb -ex`;
   a heredoc, here-string, `<( )` or pipe it reads) that names a way to stop a process (`os.kill`, `process.kill`, `killpg`,
@@ -55,14 +52,14 @@ given text that is all one substitution or variable (`bash -c "$(cat x)"`, `bash
 pipe (`... | base64 -d | bash`, `curl ... | sh`, `... | ssh vm bash`), a program given code that is all one substitution
 or variable, or a `<( )` file (`python3 -c "$code"`, `node -e "$(cat x.js)"`, `python3 <(curl x)`; refused when its code
 names a stop), and `unbuffer $cmd` (`unbuffer` is read as a wrapper, appguard.py). A program whose own name is written out passes
-whatever its folder (`"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent`), and a variable the line sets plainly
+whatever its folder (`"$(git rev-parse --show-toplevel)"/tools/brain/prwatch.py`), and a variable the line sets plainly
 is read (`p=pkill; $p x` is a stop by name). The refusal (REFUSE_ASK) is given only when nothing else in the call is refused,
-and names `kf-ask-allow "<why>" -- '<the whole call>'` (askallow.py), which asks the owner without waiting; their Allow lets
+and names `python3 -I tools/brain/askallow.py ask "<why>" -- '<the whole call>'`, which asks the owner without waiting; their Allow lets
 that exact call through once, from that session, within ALLOWED_MINUTES (ownerallow.py; guard.check_command). Reading
 (`docker ps`, `docker logs`, `tmux ls`) asks nothing.
 Reading processes always passes: `ps`, `pgrep` alone, `top`, `pidof`, /proc, `systemctl status`, `herdr pane read`, a search
-for a stop's name (`git ls-files | xargs grep -n kill`). What the tools do in their own code (kf-merge, kf-pretest,
-kf-suite-lock stopping their children, brainrun's stop of the everyday copy, testbed.py) is unchanged: the guard sees only
+for a stop's name (`git ls-files | xargs grep -n kill`). What the tools do in their own code (brainrun's stop of the everyday
+copy, testbed.py) is unchanged: the guard sees only
 an agent's commands. A fault here refuses the call (guard.py).
 
 Known limits (a guardrail against slips, not a sandbox); what cannot be judged from a command's text:
@@ -76,8 +73,8 @@ Known limits (a guardrail against slips, not a sandbox); what cannot be judged f
 - a program the session started that left its family and does not hold the session's id in its environment (started with
   `env -i`, by `systemd-run --user` without `--scope`, a daemon, or before a change of the session's id) is not counted as its
   own: its stop is refused, the safe side;
-- a helper whose `kf-agent` record names no lead (started outside herdr, or before #674) cannot be closed by its lead through
-  herdr: `kf-close-panes` closes it, or the owner;
+- a helper whose agent record names no lead (started outside herdr, or before #674) cannot be closed by its lead through
+  herdr: the owner closes it;
 - not judged: a stop inside a container (`docker exec <c> kill 1`), `docker compose up` recreating a container, `zellij`,
   `tmux send-keys C-c` into another tmux session, `systemctl set-property` (a lower memory limit can stop a unit), and a
   prompt that asks another pane's agent in words to stop (`herdr agent prompt <pane> 'please stop'`);
@@ -105,11 +102,11 @@ REFUSE = ("This could stop another session's program as well as your own: an age
           'own session started (#822). Stop your own run by its PID (`kill <pid>` of a process your session started, `kill %1`, '
           '`kill $!`) or by its background task; for anything else, ask the owner.')
 
-# What needs the owner's yes (owner, 2026-12-09), by kind: refused at once; the agent may ask with kf-ask-allow (askallow.py).
+# What needs the owner's yes (owner, 2026-12-09), by kind: refused at once; the agent may ask with askallow.py.
 ASKED = {'container': 'Stopping a container', 'terminal': 'Closing a terminal session',
          'unseen': "A command whose name is only known when it runs (the guard cannot see what it will run)"}
 REFUSE_ASK = ("{what} needs the owner's yes (owner, 2026-12-09), so the guard refuses it at once. To ask the owner, run:\n"
-              '  kf-ask-allow "<what you want to do and why, in plain words>" -- {command}\n'
+              '  python3 -I tools/brain/askallow.py ask "<what you want to do and why, in plain words>" -- {command}\n'
               'Nothing waits for the answer: carry on with other work meanwhile. If the owner allows it, you are told in this '
               'pane; then run this exact command again, once, within {minutes} minutes.{plainly}')
 PLAINLY = (' The other way named here: write the command out plainly. Writing it so, its program by its own name, so the guard can '
@@ -158,7 +155,7 @@ HERDR_ALL = {('workspace', 'close'), ('session', 'stop'), ('session', 'delete'),
 RECORDS = '~/kaijuflow-notes/agents'  # kf_agent_record.py's folder, written out: a guard that cannot start refuses every call
 SESSION_VARIABLE = 'CLAUDE_CODE_SESSION_ID'  # Claude Code puts the session's id in every Bash call's environment
 SECONDS = 5  # for one answer of herdr; the guard has 20 in all
-REMOTES = {'ssh', 'autossh', 'rsh', 'mosh', 'kf-remote-test'}  # what they run is run on another machine
+REMOTES = {'ssh', 'autossh', 'rsh', 'mosh'}  # what they run is run on another machine
 SSH_VALUES = set('-B -b -c -D -E -e -F -I -i -J -L -l -m -O -o -p -Q -R -S -W -w'.split())  # ssh's options that take a value
 # A program given its code on the line, by each program's letters read as getopt reads them (`python3 -Ic`, `perl -lne`,
 # `node -pe`, `-c'...'`): (the letters whose value is code, the letters whose value is something else). Its value is the rest
@@ -236,7 +233,7 @@ class Own:
         return self.read_panes
 
     def lead_of(self, name):
-        """The session that started the helper `name` with `kf-agent` (its record's lead), or None."""
+        """The session that started the helper `name` (its agent record's lead), or None."""
         if self.leads is not None:
             return self.leads.get(name)
         try:
@@ -361,7 +358,7 @@ class Stop:
             if refused:
                 return refused
         for text in [w for w in wrappers if spaced(w)] + ([' '.join(words)] if words and spaced(words[0]) else []):
-            refused = self.line(text, cwd, whole)  # `env -S '<cmd>'`, `eval '<cmd>'`, `kf-suite-lock "<cmd>"`, `watch '<cmd>'`
+            refused = self.line(text, cwd, whole)  # `env -S '<cmd>'`, `eval '<cmd>'`, `watch '<cmd>'`
             if refused:
                 return refused
         return self.words(words, cwd, whole, heredocs)
@@ -421,8 +418,6 @@ class Stop:
             if kind == 'stdin' and not heredocs:
                 return self.ask('unseen', words)  # what it runs comes from a pipe: `... | base64 -d | bash`, `curl ... | sh`
             return None
-        if name == 'kf-long-test' and '--' in words:  # a diagnosing agent's probe: it may stop what it started, on the test machine
-            return self.line(' '.join(words[words.index('--') + 1:]), cwd, whole, tests_only=True)
         if name in REMOTES:
             return self.remote(name, words[1:], cwd, whole, heredocs)
         if name in WRITERS and any(os.path.basename(w.partition('=')[2] if w.startswith('of=') else w) in KILL_FILES for w in words[1:]):
@@ -477,29 +472,26 @@ class Stop:
         return None
 
     def remote(self, name, args, cwd, whole, heredocs):
-        """`ssh <host> [<cmd>]` or `kf-remote-test <rev> -- <cmd>`: what runs on the other machine, judged as there."""
-        if name == 'kf-remote-test':
-            texts = [' '.join(args[args.index('--') + 1:])] if '--' in args else []
-        else:
-            host, rest, ended, i = None, [], False, 0
-            while i < len(args):  # ssh reads its options after the host too, until a `--` (ssh.c: `goto again`)
-                arg = args[i]
-                if not ended and arg == '--':
-                    ended, i = True, i + 1
-                elif not ended and re.match(r'-.', arg):
-                    value, i = ssh_value(name, arg, args[i + 1:i + 2]), i + 1
-                    if value is not None and value[1]:
-                        i += 1  # the value is the next word
-                    if value is not None and value[0] == '-O' and value[2] in ('exit', 'stop'):
-                        return REFUSE  # ends the shared connection under every command that uses it
-                elif host is None:
-                    host, i = arg, i + 1
-                else:
-                    rest = args[i:]
-                    break
-            texts = [' '.join(rest)] if rest else heredocs
-            if not rest and not heredocs and may_stop(whole):
-                return REFUSE  # a shell there fed from a pipe, on a line that may stop something
+        """`ssh <host> [<cmd>]`: what runs on the other machine, judged as there."""
+        host, rest, ended, i = None, [], False, 0
+        while i < len(args):  # ssh reads its options after the host too, until a `--` (ssh.c: `goto again`)
+            arg = args[i]
+            if not ended and arg == '--':
+                ended, i = True, i + 1
+            elif not ended and re.match(r'-.', arg):
+                value, i = ssh_value(name, arg, args[i + 1:i + 2]), i + 1
+                if value is not None and value[1]:
+                    i += 1  # the value is the next word
+                if value is not None and value[0] == '-O' and value[2] in ('exit', 'stop'):
+                    return REFUSE  # ends the shared connection under every command that uses it
+            elif host is None:
+                host, i = arg, i + 1
+            else:
+                rest = args[i:]
+                break
+        texts = [' '.join(rest)] if rest else heredocs
+        if not rest and not heredocs and may_stop(whole):
+            return REFUSE  # a shell there fed from a pipe, on a line that may stop something
         for text in texts:
             refused = self.line(text, cwd, whole, Own.elsewhere())
             if refused:
@@ -574,7 +566,7 @@ class Stop:
 
     def permission(self, command):
         """Once the whole Bash call `command` is judged and nothing in it refused: the sentence that refuses it for the
-        owner's yes, or None. Nothing waits: the agent asks with kf-ask-allow, and an Allow passes it once (ownerallow.py)."""
+        owner's yes, or None. Nothing waits: the agent asks with askallow.py, and an Allow passes it once (ownerallow.py)."""
         if not self.asks:
             return None
         kinds = list(dict.fromkeys(kind for kind, _, _ in self.asks))
@@ -648,7 +640,7 @@ RUN_TIME = re.compile(r'\s*(?:\$\w+|\$[@*#?$!]|\$\{[^}]*\}|\$\(.*\)|`.*`)\s*', r
 def unseen_name(word):
     """Whether the program the word `word` (unquoted, its known variables put in) runs is only known when it runs: its name,
     after the last `/` outside a `$( )`, `${ }` or backticks, holds one (`$cmd`, `${k}ill`, `$(which x)`). A folder only known
-    when it runs (`"$(git rev-parse --show-toplevel)"/tools/brain/kf-wait-agent`) leaves the name known."""
+    when it runs (`"$(git rev-parse --show-toplevel)"/tools/brain/prwatch.py`) leaves the name known."""
     slashes = [i for i in outside(word) if word[i] == '/']
     return bool(appguard.BLIND.search(word[slashes[-1] + 1 if slashes else 0:]))
 

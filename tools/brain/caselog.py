@@ -684,7 +684,7 @@ def _add(d, cid, write):
         if write.get('kind') not in ASKS:
             raise Refused('a Case log comes to the owner only for what only they can give: a live go or a login (kind)')
         item = _note(log, 'asks', {'kind': write['kind'], 'what': _text(write, 'what', 'an ask says what is needed')}, 'agent')
-        line = f"ask {item['n']} written: tell the owner in one line (kf-alert)"
+        line = f"ask {item['n']} written: tell the owner in one line"
     elif kind == 'pause':
         if len(log['hypotheses']) < 2:
             raise Refused(f"keep several hypotheses at once: this Case log has {len(log['hypotheses'])}")
@@ -1498,8 +1498,8 @@ def _json(r):
 
 def start_agent(cases, ids, run_dir, run=subprocess.run, popen=subprocess.Popen, env=None, name=None, cwd=REPO):
     """Starts the diagnosing agent and returns where it runs. Inside herdr (HERDR_ENV=1): a claude agent in a tab of its
-    own in the `agents` workspace (made when missing), as kf-agent's are, prompted with the routine; outside it,
-    `claude -p` detached, its output in <cases>/<name>.log. Either way it has KF_AGENT=<name>, as kf-agent's agents do:
+    own in the `agents` workspace (made when missing), prompted with the routine; outside it,
+    `claude -p` detached, its output in <cases>/<name>.log. Either way it has KF_AGENT=<name>:
     it is no lead, so the lead's hooks (session_page.py, ctx_nudge.py) leave it alone."""
     env = os.environ if env is None else env
     name = name or 'diag-' + datetime.datetime.now().strftime('%m%d-%H%M%S')
@@ -1526,7 +1526,7 @@ def start_agent(cases, ids, run_dir, run=subprocess.run, popen=subprocess.Popen,
             r = run(['herdr', 'agent', 'wait', name, '--until', 'working', '--until', 'blocked', '--until', 'done',
                      '--timeout', TOOK_MS], capture_output=True, text=True, timeout=60, check=False)
             return r.returncode == 0
-        if not took():  # the prompt sat in the input box: Enter sends it (as kf-next does)
+        if not took():  # the prompt sat in the input box: Enter sends it
             herdr('agent', 'send-keys', name, 'enter')
             if not took():
                 raise OSError(f'herdr agent {name} did not take the prompt (not working {int(TOOK_MS) // 1000} s after '

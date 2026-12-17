@@ -1,4 +1,4 @@
-"""Tests for askallow.py: `kf-ask-allow`, which asks the owner about a command the guard refused for their yes, and the
+"""Tests for askallow.py, which asks the owner about a command the guard refused for their yes, and the
 owner's window (owner, 2026-12-09). Stand-ins for systemd-run, docker, notify-send, zenity and herdr; a temporary home,
 so the Allow place and the log are never the real ones.
 
@@ -159,7 +159,7 @@ class AskCase(GuardCase):
         os.chmod(path, 0o755)
 
     def ask(self, *args, cwd=HERE):
-        """kf-ask-allow <args>: (exit code, what it printed)."""
+        """askallow.py ask <args>: (exit code, what it printed)."""
         before = set(self.request_files())
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
@@ -234,7 +234,7 @@ class KfAskAllowTest(AskCase):
                                                                           askallow.WINDOW_SECONDS + askallow.TELL_SECONDS)
         hours, minutes = divmod(longest // 60, 60)
         with open(os.path.join(HERE, 'README.md'), encoding='utf-8') as f:
-            row = next(line for line in f if line.startswith('| `kf-ask-allow'))
+            row = next(line for line in f if line.startswith('| `askallow.py'))
         self.assertIn(f'up to about {hours} h {minutes} min', row)
 
     def test_the_rules_name_what_enforces_them(self):
@@ -285,7 +285,7 @@ class KfAskAllowTest(AskCase):
         self.assertIn("another session's program", said)
         self.assertEqual((self.requests(), self.started()), ([], None))
         for said in (self.ask(WHY, '--')[1], self.ask(WHY)[1]):
-            self.assertIn('kf-ask-allow "<what you want to do and why, in plain words>" -- \'<the exact command>\'', said)
+            self.assertIn('python3 -I tools/brain/askallow.py ask "<what you want to do and why, in plain words>" -- \'<the exact command>\'', said)
 
     def test_the_same_question_is_not_put_twice_while_it_is_open(self):
         self.ask(WHY, '--', 'docker stop kaijuflow-test')

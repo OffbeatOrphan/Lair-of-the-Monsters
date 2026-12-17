@@ -1,5 +1,5 @@
 """lookout.py, the lookout over everything public (#755): a planted word raises an alert, wherever it is; no answer is never "nothing
-found". Real git against a folder that stands in for GitHub, a web server that answers as its API does, a made-up kf-alert and
+found". Real git against a folder that stands in for GitHub, a web server that answers as its API does, a made-up alert and
 systemctl. The words are made up (test_cleansearch.py)."""
 import contextlib
 import io
