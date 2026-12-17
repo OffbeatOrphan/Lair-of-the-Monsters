@@ -26,8 +26,8 @@ export const tmdbIdOf = (id: number | string): ExternalId => ({ idParam: 'tmdbid
 export const tvdbIdOf = (id: number | string): ExternalId => ({ idParam: 'tvdbid', idValue: String(id) });
 
 /** Keep the ID a place found the title under, as soon as it is known: a name or runtime that fails or comes late after it
- *  loses no ID. */
-const keepId = (imdbId: string, place: keyof TitleIds, id: ExternalId): void => { idCache.set(`id:${imdbId}:${place}`, id); };
+ *  loses no ID. Kept twice as long as the names (24 h), so a name still known never stands without its ID. */
+const keepId = (imdbId: string, place: keyof TitleIds, id: ExternalId): void => { idCache.set(`id:${imdbId}:${place}`, id, 2 * 86400); };
 
 /** The IDs the lookups of a title got so far from TMDB and TVDB (the Title lookup's, or an earlier one's); asks nobody. */
 export const knownIds = (imdbId: string): TitleIds => ({ tmdb: idCache.get<ExternalId>(`id:${imdbId}:tmdb`), tvdb: idCache.get<ExternalId>(`id:${imdbId}:tvdb`) });
