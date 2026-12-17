@@ -341,10 +341,11 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     // === SHARED: the Head start: the Play entry's check and prepare begin when the list is asked for ===
     // On-tile-selection turns it off: the Play entry's Walk waits for its press (the lobby in streamHandler.ts).
     const headStartOn = () => isPlayEntryActive() && !!config.play && config.play.whenToResolve !== 'on-tile-selection';
-    // `more`: the whole list's candidates, when a slower indexer is still to answer.
-    const startHeadStart = (regenerationCandidates: any[] | undefined, play: PlayContext, more?: Promise<RegenerationCandidate[]>) => {
+    // `more`: the whole list's candidates, when a slower search is still out; `looks`: those that had come
+    // at each look just after the list.
+    const startHeadStart = (regenerationCandidates: any[] | undefined, play: PlayContext, more?: Promise<RegenerationCandidate[]>, looks?: Promise<RegenerationCandidate[]>[]) => {
       // Head start: the list goes out now; the Play entry's check and prepare begin in the background.
-      if (headStartOn()) timeStepSync({ step: 'head_start' }, () => headStart(play, regenerationCandidates ?? [], config.play!, more));
+      if (headStartOn()) timeStepSync({ step: 'head_start' }, () => headStart(play, regenerationCandidates ?? [], config.play!, more, looks));
     };
 
     // === SHARED: what the list keeps (one rule, `listRuleForTitle`), and the list built from it ===
@@ -490,7 +491,8 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         return undefined;
       }).finally(() => { if (pendingLate.get(cacheKey) === pending) pendingLate.delete(cacheKey); });
       pendingLate.set(cacheKey, pending);
-      startHeadStart(regenerationCandidates, play, lateCandidates(pending, rule, regenerationGroupId, regenerationCandidates));
+      startHeadStart(regenerationCandidates, play, lateCandidates(pending, rule, regenerationGroupId, regenerationCandidates),
+        answer.looks?.map(look => lateCandidates(look, rule, regenerationGroupId, regenerationCandidates)));
     } else {
       startHeadStart(regenerationCandidates, play);
     }
