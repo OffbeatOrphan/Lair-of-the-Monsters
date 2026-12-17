@@ -555,6 +555,26 @@ test('a login test: any provider, before there is a config, with the form\'s cer
   assert.deepEqual(await dist.loginTest(unsaved), { ok: false, message: 'provider.port must be in 1..65535' });
 });
 
+test('a deleted provider: the program starts again without its login, and takes the next one', async () => {
+  setProvider();
+  const first = await up();
+  await fake.call('PUT', '/v1/config');
+  configData.healthChecks!.providers = [];
+  assert.equal(await dist.configure(), '');
+  assert.equal(dist.altmountDoor(), null);
+  const second = await fake.waitFor('started');
+  assert.notEqual(second.msg.pid, first.msg.pid);
+  await fake.waitFor('notices_open');
+  assert.equal(await dist.configure(), '');
+  assert.equal(fake.heard.filter(m => m.url === '/v1/config').length, 1, 'the new child is told of no provider');
+  assert.equal(why(await dist.check({ id: 'a', pieces: ['p'] }).gate), 'stopped');
+
+  setProvider({ host: 'news.next-usenet.example' });
+  assert.equal(await dist.configure(), '');
+  assert.equal((await fake.call('PUT', '/v1/config')).msg.json.provider.host, 'news.next-usenet.example');
+  assert.equal(dist.altmountDoor()!.connections, 12);
+});
+
 test('health: what the pool says, and null when it does not answer', async () => {
   setProvider();
   await up();

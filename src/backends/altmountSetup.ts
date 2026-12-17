@@ -26,6 +26,7 @@ import { DEFAULT_PLAN_CONNECTIONS, isAltmountBuiltIn } from './altmountBuiltIn.j
 const REQUEST_TIMEOUT_MS = 15_000;
 const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 30_000;
+const LOGIN_AGAIN_MS = 200;
 /** How often a provider save that waits for a film looks whether it ended. */
 const FILM_LOOK_MS = 5_000;
 
@@ -145,15 +146,15 @@ function postLogin(base: string, username: string, password: string, timeoutMs =
   return request(base, 'POST', '/api/auth/login', { body: { username, password }, timeoutMs });
 }
 
-/** Log in to a built-in AltMount and return its JWT cookie, or undefined when unavailable or login fails. */
+/** Log in to a built-in AltMount, twice when the first does not go through, and return its JWT cookie, or undefined. */
 export async function loginAltmountJwt(base: string, timeoutMs = REQUEST_TIMEOUT_MS): Promise<string | undefined> {
   const own = configData.altmountBuiltIn;
   if (!own?.username || !own.password) return undefined;
-  try {
-    const reply = await postLogin(base, own.username, own.password, timeoutMs);
-    return reply.status >= 200 && reply.status < 300 ? reply.cookie : undefined;
-  } catch {
-    return undefined;
+  for (let tries = 1; ; tries++) {
+    const reply = await postLogin(base, own.username, own.password, timeoutMs).catch(() => undefined);
+    if (reply && reply.status >= 200 && reply.status < 300) return reply.cookie;
+    if (tries === 2 || reply?.status === 401) return undefined; // a login it rejects stays rejected
+    await new Promise(r => setTimeout(r, LOGIN_AGAIN_MS));
   }
 }
 
