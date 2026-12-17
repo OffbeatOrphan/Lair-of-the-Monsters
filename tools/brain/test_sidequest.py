@@ -15,8 +15,7 @@ import unittest
 from unittest import mock
 
 import board_samples as s
-import kf_now
-import kf_state
+import brain_state as kf_state
 import sidequest
 import statusboard as sb
 from test_statusboard import section, text_of
@@ -126,7 +125,7 @@ class SideQuests(unittest.TestCase):
         return self.git('ls-remote', self.origin, f'refs/heads/{branch}').partition('\t')[0]
 
     def lead(self, session, ticket):
-        kf_now.write(self.notes, session, {'session': session, 'at': '2026-12-03T02:10:00Z', 'ticket': ticket, 'doing': 'Work',
+        kf_state.write_now(self.notes, session, {'session': session, 'at': '2026-12-03T02:10:00Z', 'ticket': ticket, 'doing': 'Work',
                                            'next': '', 'how': '', 'story': '', 'waits_on': None, 'paused': None})
 
     def herdr(self):
@@ -194,7 +193,7 @@ class Save(SideQuests):
         self.lead('lead-9', 850)
         self.lead('lead-7', 812)
         self.run_it('save', '850', self.LEFT)
-        self.assertEqual((kf_now.read(self.notes, 'lead-9'), kf_now.read(self.notes, 'lead-7')['ticket']), (None, 812))
+        self.assertEqual((kf_state.read_now(self.notes, 'lead-9'), kf_state.read_now(self.notes, 'lead-7')['ticket']), (None, 812))
 
     def test_saved_again_the_newest_words_stand_alone_and_the_same_words_write_nothing(self):
         self.run_it('save', '850', 'the first half is left')
@@ -238,7 +237,7 @@ class Save(SideQuests):
         self.assertIn('Pick it up: /side-quest #850', self.box())
         self.gh.cut = False
         self.run_it('save', '850', self.LEFT)
-        self.assertIsNone(kf_now.read(self.notes, 'lead-9'))
+        self.assertIsNone(kf_state.read_now(self.notes, 'lead-9'))
 
     def refused(self, said, *argv):
         self.lead('lead-9', 850)
@@ -246,7 +245,7 @@ class Save(SideQuests):
         code, _, err = self.run_it(*(argv or ('save', '850', self.LEFT)))
         self.assertEqual((code, self.gh.issues, len(err.splitlines())), (1, held, 1))
         self.assertIn(said, err)
-        self.assertEqual(kf_now.read(self.notes, 'lead-9')['ticket'], 850)
+        self.assertEqual(kf_state.read_now(self.notes, 'lead-9')['ticket'], 850)
 
     def test_work_not_committed_is_refused(self):
         with open(os.path.join(self.tree, 'new.txt'), 'w') as f:
@@ -345,7 +344,7 @@ class Take(SideQuests):
         self.session = 'w7:pAR'
         self.assertEqual(self.run_it('take', '850')[0], 0)
         self.run_it('save', '850', 'the tests are left')
-        self.assertIsNone(kf_now.read(self.notes, 'w7:pAR'))
+        self.assertIsNone(kf_state.read_now(self.notes, 'w7:pAR'))
 
     def test_a_session_named_since_it_took_its_quest_takes_it_again(self):
         self.gh.issues[850].update(assignees=[ME], body='')

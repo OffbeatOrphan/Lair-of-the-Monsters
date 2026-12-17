@@ -20,6 +20,15 @@ Kept elsewhere, as they were:
 - **Old run folders**: `~/kaijuflow-notes/brain-runs/archive/` (#144), and the timed runs of 2026-11-13 to 2026-11-24 in the runs root.
 - **Shared parts still in use**: the stand-in (`../indexer_standin.py`; a check runs it in record mode, its replay mode was the Recording's), the run report and step-line readers (`../brainreport.py`), `../runs.py`, and the live preflight's steps (`brainrun.image_problems`, `key_file_problems`, `load_problems`, ...), from which `retired_run.preflight` puts together the record and run preflights.
 
+## The split's one-time tools (#954)
+
+Archived when the split was done (#760 and #763 closed on 2026-12-09), with their tests; nothing live uses them, and they need no `--revive`:
+
+| File | What it was |
+|---|---|
+| `settingsmove.py` | The settings' move to Codename: Kaiju on the same laptop (#760, the split's step 3): `sudo python3 -I tools/brain/archive/settingsmove.py status` · `move` · `back`. `back` is still the way back to the old KaijuFlow settings: Codename: Kaiju off, KaijuFlow on again with its own settings, which the move never changed. |
+| `splitsave.py` | Everything saved before the split, and the last look right before the day (#763, the split's steps 5 and 7): `python3 -I tools/brain/archive/splitsave.py save [--to DIR]` · `verify DIR [--load]` · `lastlook DIR`. Its two saves stay where they are, in `~/kaijuflow-saved/`; `verify` still checks one against its fingerprints. |
+
 ## Bringing a command back
 
 Each retired command stops with one line, `... is retired by ADR 0010 ...`, exit code 5, and touches nothing (`../retired.py`). Only on the owner's word, add `--revive`:

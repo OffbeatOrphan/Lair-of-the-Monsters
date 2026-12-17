@@ -35,32 +35,44 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(REPO, 'tools', 'brain'))  # python3 -I leaves it off
 import apppush  # noqa: E402
 import cleansearch  # noqa: E402
-import kf_results  # noqa: E402
 
 FOLDER = '~/code/' + apppush.APP.partition('/')[2]  # the app's clone, by its repo's name
 APP_NAME = 'Codename: Kaiju'
 
 # A path ending in / is a whole folder. The longest entry that fits a file decides.
-APP = ('src/', 'ui/', 'tests/', 'installer/', 'release/', 'scripts/', '.github/workflows/', 'docs/assets/', 'docs/upstream/UPSTREAM.md',
+APP = ('src/', 'ui/', 'distributor/', 'tests/', 'installer/', 'release/', 'scripts/', '.github/workflows/', 'docs/assets/', 'docs/upstream/UPSTREAM.md',
        'docs/upstream/icons/pwa-512x512.png',  # tests/unit/upstream-guard.test.ts reads its bytes
        '.dockerignore', '.env.example', '.gitignore', 'DEVELOPING.md', 'Dockerfile', 'INSTALLATION.md', 'LICENSE', 'README.md', 'SETUP.md',
        'docker-compose.yml', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.test.json')
 LAIR = ('tools/', 'docs/', '.claude/', 'CLAUDE.md', 'GLOSSARY.md',
-        '.github/workflows/altmount-watch.yml')  # it makes tickets, which are the Lair's
+        '.github/workflows/altmount-watch.yml',  # it makes tickets, which are the Lair's
+        '.github/workflows/measure-brain-reads.yml',  # measures tools/brain tests, which are the Lair's (#953)
+        '.github/required-checks.txt')  # the checks a PR to main must pass; the app has main's lock instead (#939)
 
 # (file, what is there now, what the app has instead). In a Markdown file, DROP takes a whole `## ` section out.
 DROP = object()
 EDITS = (
     ('package.json', '    "check:brain": "bash tools/brain/check.sh",\n', ''),
     ('package.json', ' && npm run check:brain"', '"'),
-    ('.github/workflows/ci.yml', '  # npm run check includes check:brain (about 15 minutes on its own)\n', '  # npm run check is long: the build and all the small tests\n'),
-    # A rule-pages-only pull request's short path reads the Lair's tools (#936); the app runs everything
-    ('package.json', '    "check:rules": "python3 -I -m unittest discover -s tools/brain -p test_rules_check.py",\n', ''),
-    ('.github/workflows/ci.yml', re.compile(r'      # A pull request that changes only rule pages runs only the rules check.*?test_rules_check\.py\n', re.S), ''),
-    ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
-    ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
-    ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
-    ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
+    # The public app has no brain tools or rules-only short path: app and release run side by side, then Small tests (#945, #953)
+    ('package.json', '    "check:rules": "python3 -I tools/brain/rules_only.py test",\n', ''),
+    ('.github/workflows/ci.yml', '# Six jobs side by side (app, release, four brain lanes) plus Small tests, which passes only when all six do (#945).\n',
+     '# Two jobs side by side (app, release) plus Small tests, which passes only when both do.\n'),
+    ('.github/workflows/ci.yml', '# .github/required-checks.txt names each job: change the lanes or a name there too (#939, #945).\n', ''),
+    ('.github/workflows/ci.yml', re.compile(r'\n  brain:\n.*?(?=\n  small-tests:\n)', re.S), ''),
+    ('.github/workflows/ci.yml', '    needs: [app, release, brain]\n', '    needs: [app, release]\n'),
+    ('.github/workflows/ci.yml', '      - name: All six Small-tests jobs passed\n', '      - name: Both Small-tests jobs passed\n'),
+    ('.github/workflows/ci.yml', '          echo "app=${{ needs.app.result }} release=${{ needs.release.result }} brain=${{ needs.brain.result }}"\n',
+     '          echo "app=${{ needs.app.result }} release=${{ needs.release.result }}"\n'),
+    ('.github/workflows/ci.yml', '          test "${{ needs.brain.result }}" = success\n', ''),
+    ('scripts/small-test.mjs', '//                                                               or our own tools changed, else "yes"\n',
+     '//                                                               changed, else "yes"\n'),
+    ('scripts/small-test.mjs', re.compile(r'//   node scripts/small-test\.mjs needed brain .*?lane n of <of> runs\n', re.S), ''),
+    ('scripts/small-test.mjs', '|docs|tools|\\.claude)\\/', '|docs)\\/'),
+    ('scripts/small-test.mjs', '/^(docs|release|installer|tools)\\//', '/^(docs|release|installer)\\//'),
+    ('scripts/small-test.mjs', re.compile(r'// Lair only: brain tools\n.*?// End Lair only\n', re.S), ''),
+    ('scripts/small-test.mjs', 'needed <app|release|brain|brain-lint> <base> <head> | lane <n> <of> [<base> <head>]',
+     'needed <app|release> <base> <head>'),
     ('.github/workflows/a4-isolated.yml', re.compile(r'      # A pull request that changes only rule pages passes without running.*?GITHUB_OUTPUT"\n', re.S), ''),
     ('.github/workflows/a4-isolated.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
     ('.github/workflows/a4-isolated.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
@@ -69,6 +81,8 @@ EDITS = (
     ('.github/workflows/a4-isolated.yml', "        if: always() && steps.scope.outputs.rules_only != 'yes'\n", '        if: always()\n'),
     ('.github/workflows/a4-isolated.yml', "steps.scope.outputs.rules_only != 'yes' && steps.a4.outcome", 'steps.a4.outcome'),
     ('.github/workflows/integration-isolated.yml', re.compile(r'          # A pull request that changes only rule pages.*?needed=no; fi\n', re.S), ''),
+    # The list is the Lair's: the app has main's lock instead
+    ('.github/workflows/integration-isolated.yml', '# .github/required-checks.txt names each lane: change the lanes or the name there too (#939).\n', ''),
     ('scripts/upstream-guard.mjs', re.compile(r"  \{ path: 'tools/brain/test_testbed\.py'.*?\n  \{ path: 'tools/brain/compose\.test\.yaml'.*?\n.*?\n", re.S),
      ''),  # the Lair's own files, which are not in the app
     ('README.md', ' The decisions behind it are in [docs/adr](docs/adr/).', ''),
@@ -114,7 +128,6 @@ EDITS = (
 
 # The copy's tests (#824), run one after another in its folder: `npm run <test>` in a slot of kf-suite-lock, after npm ci.
 TESTS = ('check', 'test:a4', 'test:integration')
-SUITE_LOCK = os.path.join(REPO, 'tools', 'brain', 'kf-suite-lock')
 # What a test reads of the copy, where it is known: (its files, a path ending in / a whole folder; package.json's scripts it
 # runs). A test that reads only files the same as at the Lair's commit, and package.json but for its other scripts, takes
 # that commit's kept pass (kf-merge's run on main, kf_results.py) instead of running. A test not named here always runs:
@@ -336,59 +349,27 @@ def differs(test, lair, folder, repo=None):
 
 
 def taken(test, lair, folder, repo=None):
-    """(the line that takes a kept pass for the copy's `npm run <test>`, None), or (None, why it runs here). The pass is of the
-    Lair's commit `lair`, or of a commit before it on main whose files the test reads are the same: of those commits' kept
-    results, the one that ran last answers, so a fail that ran later than a pass, on any of them, runs it."""
-    repo = repo or REPO
-    if os.environ.get('KF_RESULTS', '1') == '0':
-        return None, 'KF_RESULTS=0'
-    if not kf_results.tested(folder):
-        return None, 'the copy has changes that are not committed'
-    why = differs(test, lair, folder, repo)
-    if why:
-        return None, why
-    command = f'npm run {test}'
-    newest = None  # (when it ran, commit, tree, its result)
-    for line in git(repo, 'log', '--first-parent', f'--max-count={LOOK_BACK}', '--format=%H %T', lair).decode().splitlines():
-        commit, tree = line.split()
-        got = kf_results.kept(tree, command)
-        if not got or newest and got['start'] <= newest[0] or commit != lair and differs(test, commit, folder, repo):
-            continue
-        newest = (got['start'], commit, tree, got)
-    if not newest:
-        return None, f"no pass of it is kept for the Lair's {lair[:7]}, nor for a commit before it on main with the same files"
-    _, commit, tree, got = newest
-    if got['code'] != '0':
-        return None, f"its newest run on the same files, on the Lair's {commit[:7]}, failed"
-    said = kf_results.answer(folder, command, files=tree, why=f"the files it reads are the same as at the Lair's {commit[:7]}")
-    return (said, None) if said else (None, f"its pass on the Lair's {commit[:7]} could not be read")
+    """Kept-pass reuse is disabled; every test runs directly in the clean copy."""
+    return None, 'runs directly in clean copy'
 
 
 def run(argv, folder):
-    """One command in the copy's folder, what it prints shown as it comes; its exit code. KF_REMOTE=0: kf-suite-lock runs it on
-    this computer, since the test machine is sent a commit by a push from the folder, and from the app's clone only the owner
-    pushes (rules.md, "Only the owner pushes to the app's public repo")."""
-    return subprocess.run(argv, cwd=folder, stdin=subprocess.DEVNULL, env={**os.environ, 'KF_REMOTE': '0'}).returncode
+    """One command in the copy's folder, what it prints shown as it comes; its exit code."""
+    return subprocess.run(argv, cwd=folder, stdin=subprocess.DEVNULL, env={**os.environ}).returncode
 
 
 def copy_tests(folder, commit='HEAD', repo=None):
-    """The copy's TESTS: each takes a pass of the Lair's `commit` on the same files, or runs. Returns what did not pass."""
-    repo = repo or REPO
-    lair = git(repo, 'rev-parse', commit).decode().strip()
-    answers = [(test, *taken(test, lair, folder, repo)) for test in TESTS]  # all asked before anything runs in the folder
-    for test, said, why in answers:
-        print(f'  {said}' if said else f'  npm run {test} runs here: {why}', flush=True)
+    """The copy's TESTS: each runs directly in the clean copy. Returns what did not pass."""
     failed, installed = [], False
-    for test, said, _ in answers:
-        if said:
-            continue
+    for test in TESTS:
+        print(f'  npm run {test} runs here', flush=True)
         if not installed:
             for argv in (['npm', 'ci'], ['npm', '--prefix', 'ui', 'ci']):
                 code = run(argv, folder)
                 if code:
                     return failed + [f"{' '.join(argv)} failed (exit {code})"]
             installed = True
-        code = run([SUITE_LOCK, f'npm run {test}'], folder)
+        code = run(['npm', 'run', test], folder)
         if code:
             failed.append(f'npm run {test} failed (exit {code})')
     return failed

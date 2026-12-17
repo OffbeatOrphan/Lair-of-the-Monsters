@@ -2,7 +2,7 @@
 
 Run: python3 -m unittest discover -s tools/brain -p 'test_*.py'  (CI runs it). No real indexer is contacted.
 """
-import http.server, json, os, re, shutil, sys, tempfile, threading, time, unittest, urllib.error, urllib.request
+import gc, http.server, json, os, re, shutil, sys, tempfile, threading, time, unittest, urllib.error, urllib.request, warnings
 from urllib.parse import urlparse, parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -80,7 +80,8 @@ def fetch(url):
         with urllib.request.urlopen(url, timeout=10) as r:
             return r.status, r.read()
     except urllib.error.HTTPError as e:
-        return e.code, e.read()
+        with e:
+            return e.code, e.read()
 
 
 class StandinTest(unittest.TestCase):
@@ -139,7 +140,7 @@ class StandinTest(unittest.TestCase):
         blob = b''.join(self.crawl(base))
         for root, _, files in os.walk(self.store):
             for f in files:
-                blob += open(os.path.join(root, f), 'rb').read()
+                blob += indexer_standin.rd(os.path.join(root, f), 'rb')
         blob += '\n'.join(s.state.log_lines).encode()
         self.assertNotIn(REAL_KEY.encode(), blob)
         self.assertNotIn(b'dummy', blob)
@@ -206,8 +207,8 @@ class StandinTest(unittest.TestCase):
         self.assertIn(b'limit', body.lower())  # the side sees the indexer's own answer
         marker = os.path.join(self.store, 'LIMIT_REACHED.json')
         self.assertTrue(os.path.exists(marker))
-        self.assertEqual(json.load(open(marker))['indexer'], 'fake')
-        self.assertNotIn(REAL_KEY.encode(), open(marker, 'rb').read())
+        self.assertEqual(json.loads(indexer_standin.rd(marker))['indexer'], 'fake')
+        self.assertNotIn(REAL_KEY.encode(), indexer_standin.rd(marker, 'rb'))
         self.assertTrue(any(line.startswith('LIMIT_REACHED indexer=fake ') for line in s.state.log_lines))
         self.assertTrue(s.state.limit_reached)
         status = json.loads(fetch(f'{base}/_standin/status')[1])
@@ -269,7 +270,7 @@ class StandinTest(unittest.TestCase):
         stored = b''
         for root, _, files in os.walk(self.store):
             for f in files:
-                stored += open(os.path.join(root, f), 'rb').read()
+                stored += indexer_standin.rd(os.path.join(root, f), 'rb')
         self.assertNotIn(REAL_KEY.encode(), stored)
 
     def test_json_limit_error_is_detected(self):
@@ -368,9 +369,9 @@ class StandinTest(unittest.TestCase):
             for f in files:
                 if f.endswith('.meta.json'):
                     path = os.path.join(root, f)
-                    meta = json.load(open(path))
+                    meta = json.loads(indexer_standin.rd(path))
                     meta.pop('ms', None)  # what a recording made before this change looks like
-                    json.dump(meta, open(path, 'w'))
+                    indexer_standin.wr(path, json.dumps(meta))
         shutil.rmtree(os.path.join(self.store, 'list-a', 'fake', 'indexer.json'), True)
         s, base = self.standin('replay', port=port)
         took, replayed = self.timed_crawl(base)
@@ -414,7 +415,7 @@ class StandinTest(unittest.TestCase):
     def test_dropped_parameter_setting_holds_no_key(self):
         s, base = self.standin('record', cfg=self.drop_cfg())
         fetch(f'{base}/fake/api?t=search&q=x&o=json&apikey=dummy')
-        saved = open(os.path.join(self.store, 'list-a', 'fake', 'indexer.json')).read()
+        saved = indexer_standin.rd(os.path.join(self.store, 'list-a', 'fake', 'indexer.json'))
         self.assertEqual(json.loads(saved), {'drop_params': ['o']})
         self.assertNotIn(REAL_KEY, saved)
 
@@ -447,6 +448,15 @@ class StandinTest(unittest.TestCase):
         for root, _, files in os.walk(self.store):
             out += [f for f in files if f.endswith('.body')]
         return out
+
+    def test_an_error_answer_from_the_indexer_leaves_no_connection_open(self):
+        FakeIndexer.force_status = 503
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always', ResourceWarning)
+            got = indexer_standin.fetch_real_timed(f'http://127.0.0.1:{self.fake.server_port}/api?t=search&q=a')
+            gc.collect()
+        self.assertEqual(got, (503, 'text/plain', b'trouble', False))
+        self.assertEqual([str(w.message) for w in caught if w.category is ResourceWarning], [])
 
     def test_server_errors_are_passed_on_not_stored_and_asked_again_later(self):
         s, base = self.standin('record')
@@ -512,7 +522,7 @@ class StandinTest(unittest.TestCase):
                 indexer_standin.make_server(cfg, self.store, 'record', 'list-a', port=0, bind='127.0.0.1')
         self.assertEqual(indexer_standin.setting_conflicts(self.drop_cfg(), self.store, 'list-a'), [])
         self.assertEqual(indexer_standin.setting_conflicts(self.cfg, self.store, 'list-new'), [])
-        saved = json.load(open(os.path.join(self.store, 'list-a', 'fake', 'indexer.json')))
+        saved = json.loads(indexer_standin.rd(os.path.join(self.store, 'list-a', 'fake', 'indexer.json')))
         self.assertEqual(saved, {'drop_params': ['o']})  # nothing deleted, nothing asked again
 
 

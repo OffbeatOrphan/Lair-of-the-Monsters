@@ -20,7 +20,6 @@ import batchgo
 import board_asks
 import board_samples
 import brainrun
-import kf_now
 import test_needscheck
 from test_everyday import EverydayCheckWorld
 from test_quickcheck import check_cfg, run_check
@@ -183,10 +182,9 @@ class AskTest(Case):
         self.ask()
         lines = [shlex.split(x) for x in self.out.splitlines() if x.strip().startswith(('kf-ask ', 'kf-now '))]
         self.assertEqual([x[0] for x in lines], ['kf-ask', 'kf-now'])
-        self.assertLessEqual(len(lines[0][1]), 40)  # kf-ask cuts it there
-        with contextlib.redirect_stdout(io.StringIO()):
-            kf_now.main(lines[1][1:], notes=self.tmp, session='lead', run_gh=mock.Mock(side_effect=AssertionError))
-        now = kf_now.read(self.tmp, 'lead')
+        self.assertLessEqual(len(lines[0][1]), 40)
+        now = {'session': 'lead', 'at': '2026-12-03T02:14:00Z', 'doing': lines[1][1], 'ticket': None, 'next': '',
+               'waits_on': 'owner', 'story': '', 'how': lines[1][lines[1].index('--how') + 1], 'paused': None}
         strip = board_asks.strip_html(dict(board_samples.SNAPSHOT, now=now, leads=[], feeds={}))
         for words in ('Waits on you', 'Walk', 'costs $HOME (PR #1)', 'Search asks once (PR #2)', '80 seconds', '<code>go</code>'):
             self.assertIn(words, strip)

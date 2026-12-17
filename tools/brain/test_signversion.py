@@ -100,8 +100,7 @@ class SignCase(unittest.TestCase):
         for folder in (self.home, self.releases, self.path('bin'), self.path('repo/tools/brain'), self.path('repo/installer'), self.path('repo/release')):
             os.makedirs(folder)
         shutil.copy(os.path.join(REPO, 'release', 'versionfile.py'), self.path('repo/release'))
-        for name in ('kf-sign', 'signversion.py'):
-            shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
+        shutil.copy(os.path.join(HERE, 'signversion.py'), self.path('repo/tools/brain'))
         stand_in_search(self.path('repo'))
         stand_in_home(self.home)
         self.put_keys_in()
@@ -141,7 +140,7 @@ class SignCase(unittest.TestCase):
         if pid == 0:
             try:
                 os.chdir('/')
-                os.execve(self.path('repo/tools/brain/kf-sign'), ['kf-sign', *args], {**self.env, **env})
+                os.execve(sys.executable, [sys.executable, '-I', self.path('repo/tools/brain/signversion.py'), *args], {**self.env, **env})
             finally:
                 os._exit(127)
         shown, answered, typed, until = b'', 0, list(typed), time.monotonic() + 60
@@ -188,7 +187,7 @@ class MakeTest(SignCase):
         self.assertEqual(sorted(os.listdir(self.keys)), ['kaijuflow-main.key', 'kaijuflow-main.public',
                                                          'kaijuflow-spare.key', 'kaijuflow-spare.public'])
         # the lines a session reads, with no terminal and from inside Claude Code
-        r = subprocess.run([self.path('repo/tools/brain/kf-sign'), 'public'], env={**self.env, 'CLAUDECODE': '1'},
+        r = subprocess.run([sys.executable, '-I', self.path('repo/tools/brain/signversion.py'), 'public'], env={**self.env, 'CLAUDECODE': '1'},
                            capture_output=True, text=True, start_new_session=True)
         self.assertEqual(r.returncode, 0, r)
         lines = dict(line.split(': ') for line in r.stdout.splitlines())
@@ -237,7 +236,7 @@ class PlaceTest(SignCase):
             code, said = self.sign(*args, CLAUDECODE='1')
             self.assertEqual(code, 1, said)
             self.assertIn('terminal window of your own', said)
-            r = subprocess.run([self.path('repo/tools/brain/kf-sign'), *args], env=self.env, input=MAIN + '\n' + MAIN + '\n',
+            r = subprocess.run([sys.executable, '-I', self.path('repo/tools/brain/signversion.py'), *args], env=self.env, input=MAIN + '\n' + MAIN + '\n',
                                capture_output=True, text=True, start_new_session=True)
             self.assertEqual(r.returncode, 1, r)
             self.assertIn('terminal window of your own', r.stderr)
@@ -460,7 +459,7 @@ class VersionTest(SignCase):
         self.release('0.2.0')
         self.release('0.2.1', body='mothrawing')
         for number, code, words in (('0.2.0', 0, 'Nothing old or private was found'), ('0.2.1', 1, 'its notes:1: the old name')):
-            r = subprocess.run([self.path('repo/tools/brain/kf-sign'), 'search', number], env={**self.env, 'CLAUDECODE': '1'},
+            r = subprocess.run([sys.executable, '-I', self.path('repo/tools/brain/signversion.py'), 'search', number], env={**self.env, 'CLAUDECODE': '1'},
                                capture_output=True, text=True, start_new_session=True)
             self.assertEqual(r.returncode, code, r)
             self.assertIn(words, r.stdout + r.stderr)

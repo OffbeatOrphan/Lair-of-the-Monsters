@@ -180,6 +180,9 @@ class Laptop:
         r = run(sys.executable, '-I', os.path.join(HERE, 'codename_kaiju.py'), 'install', 'v' + number, cwd=self.home)
         if r.returncode != 0:
             raise Stop(f'Codename: Kaiju {number} could not be installed:\n{r.stdout[-2000:]}')
+        # Older published installers (0.2.0, 0.3.0) start the helper before writing rescue.py; restarting once install
+        # finishes avoids the 0.2s race where the first check misses rescue.py and sleeps 6 hours.
+        run('systemctl', 'restart', HELPER_UNIT)
         wait(10, lambda: self.ask('setup'), lambda: f'Codename: Kaiju {number} did not take a login')
         self.mark('before')
 

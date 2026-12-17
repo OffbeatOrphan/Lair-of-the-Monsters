@@ -40,22 +40,18 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 READING = 60_000
 PAUSE = 100_000
 NOW = 150_000
-STOP_READING = ("Context is {k}k tokens. Stop reading files, logs and long tickets yourself: from here on send a helper "
-                "(`kf-agent <name> --job read ...`, its report opening with a summary of at most 15 lines) and read only "
-                "the summary `kf-wait-agent` prints. Carry on with your task: this is no reason to hand off, and it needs "
+STOP_READING = ("Context is {k}k tokens. Stop reading files, logs and long tickets yourself: delegate reads to a "
+                "subagent and read only its summary. Carry on with your task: this is no reason to hand off, and it needs "
                 "no reply.")
-HOW = ("the same job goes on: compact (docs/agents/resume.md \"Compacting a lead\": save your lead file, "
-       "`kf-compact {ticket}`, end your turn). The job is finished and a plan already gives the go for the next: hand off "
-       "(\"Fresh session\", `kf-next`). Finished and the next step needs the owner: put it to them with `kf-ask`. ")
-QUESTION = ("Never with a question to the owner open: put it again in one line as the last thing they see, with `kf-ask` "
-            "beside it, and this waits.")
+HOW = ("the same job goes on: save your lead notes and run `/compact`. The job is finished: hand off in a fresh session "
+       "or ask the owner for the next step. ")
+QUESTION = "Never compact while a question to the owner is still open."
 AT_PAUSE = "Context is {k}k tokens. Is this a good pause (a step done, nothing half finished)? Then " + HOW + (
     "Not a good pause: carry on, and do it at the next one. ") + QUESTION
 AT_ONCE = ("Context is {k}k tokens, and this is the first safe moment: no good pause is needed any more. Do it now: " + HOW
-           + "No lead file, or it refuses: say so in one line and carry on. " + QUESTION)
-AFTER_OWNER = ("Context is {k}k tokens. First do what this message asks. Then, {when}, compact with `kf-compact` (the same "
-               "job goes on) or hand off with `kf-next` (it is finished, and a plan gives the go), unless docs/agents/resume.md "
-               "\"Never at\" holds. This note needs no reply.")
+           + QUESTION)
+AFTER_OWNER = ("Context is {k}k tokens. First do what this message asks. Then, {when}, save notes and run `/compact` "
+               "(if the same job goes on) or start a fresh session (if it is finished). This note needs no reply.")
 
 
 def context_size(transcript_path):
@@ -125,11 +121,6 @@ def stop_reading(payload):
 
 def after_owner(payload):
     """The line the lead gets beside the owner's message, or None."""
-    prompt = str(payload.get('prompt'))
-    if prompt.startswith('kf-'):  # may be a tool's own message
-        import kf_compact
-        if kf_compact.by_tools(payload.get('transcript_path') or '')(prompt):
-            return None
     tokens = context_size(payload.get('transcript_path') or '')
     step = step_of(tokens)
     when = 'at the first safe moment' if step else 'at the next good pause'
@@ -148,15 +139,12 @@ def reason(payload):
             last = int(f.read().strip())
     except (OSError, ValueError):
         last = -1
-    if step >= 0:
-        import kf_compact  # here: the hook runs after every tool call, and only a big lead's stop needs it
-        moment = kf_compact.at_stop(payload['session_id'], payload['transcript_path'])
-        if not moment or payload.get('stop_hook_active') or (step <= last and not (step == 1 and moment['ticket'])):
-            return None  # nothing written: the ask still comes
+    if step >= 0 and (payload.get('stop_hook_active') or step <= last):
+        return None
     if step != last:
         with open(state, 'w') as f:
             f.write(str(step))
-    return None if step < 0 else (AT_ONCE if step else AT_PAUSE).format(k=tokens // 1000, ticket=moment['ticket'] or '<ticket>')
+    return None if step < 0 else (AT_ONCE if step else AT_PAUSE).format(k=tokens // 1000)
 
 
 def answer(payload):

@@ -77,7 +77,7 @@ echo reset >> $T/calls; pkill -9 -f $T/machine/; rm -rf $T/on $T/machine; echo b
     'ssh': '''#!/bin/sh
 [ -e $T/on ] || { echo "Connection refused" >&2; exit 255; }
 cd $T/machine$(getent passwd $(id -un) | cut -d: -f6)
-exec env KF_STAND_IN_ROOT=$T/machine KF_STAND_IN_MINUTE=0.4 PATH=$T/inside:/usr/bin:/bin HOME=$PWD sh -c "$*"
+exec env KF_STAND_IN_ROOT=$T/machine KF_STAND_IN_MINUTE=0.2 PATH=$T/inside:/usr/bin:/bin HOME=$PWD sh -c "$*"
 ''',
     'password': 'the machine\'s password\n',
 }
@@ -186,7 +186,7 @@ def update(version, helper, rescue, again):
     for part in ('config', 'altmount'):
         shutil.copytree(f'{FOLDER}/{part}', f'{copy}/{part}')
     run(version)
-    time.sleep(1.5)  # its check
+    time.sleep(0.6)  # its check
     if running() or fault == 'failure not seen':
         if fault != 'old helper stays':
             put(PLACE + '/codename_kaiju.py', helper)
@@ -219,7 +219,7 @@ def helper_and_app():
             assert asked.strip() == 'update to ' + found[0]['version'], asked
             update(*found, False)
             if json.load(open(CONFIG + '/update-result.json'))['state'] != 'updated':
-                time.sleep(0.5)
+                time.sleep(0.2)
                 update(*found, True)
 
 assert sys.argv[1] == 'install', sys.argv

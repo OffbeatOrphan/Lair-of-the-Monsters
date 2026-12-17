@@ -53,7 +53,7 @@ import everydayuse  # noqa: E402
 from board_words import clock, e, iso  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
-from kf_state import NOTES, REPO_DIR, board_asked  # noqa: E402
+from brain_state import NOTES, REPO_DIR, board_asked  # noqa: E402
 RUNS = os.path.join(NOTES, 'brain-runs')
 PORT = 8479
 TRACKER_EVERY = 120  # seconds between gh calls (#501: GitHub every 2 minutes)

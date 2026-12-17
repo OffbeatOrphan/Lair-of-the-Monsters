@@ -1,9 +1,0 @@
-# Installed by hand in ~/.config/systemd/user/ (#805): runs tools/brain/kf_results.py prune, which keeps KEEP_OUTPUT_DAYS.
-[Unit]
-Description=kf-results-prune: delete the kept test runs' old output copies, their result lines stay (#805)
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/python3 -I %h/code/KaijuFlow/tools/brain/kf_results.py prune
-Nice=19
-IOSchedulingClass=idle

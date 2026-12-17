@@ -208,7 +208,7 @@ A command of the replayed Recording, archived by #273, runs only when the owner 
 While the repo is public, agents run only quick tests on the laptops (the test files of what they changed, lint, type checks, and the integration suites that fit, by name: `npm run test:integration -- <suite> ...`) and every full run (`npm run check`, `npm run check:brain`, a whole `npm run test:integration`) is GitHub's, on a draft pull request to main that every branch gets at its first push, a spec's ticket's too, and whose tests main's lock asks for before any merge; while it is private, where GitHub runs none, a builder runs `npm run check` and `npm run test:a4` before its DONE and `kf-merge` runs all three in full on the exact commit before every merge; a change to only notes, rules or brain tools skips the integration run in both; and live tests (checks, Drill-downs, every step that uses real indexers or Usenet) are no test runs and stay here, run when their own rules ask, by whoever runs them today.
 
 - **Why:** decided by the owner on 2026-12-11 (#878): every builder ran about 22 minutes of tests here that GitHub ran again on its pull request, where nothing merges before they pass; a tool blocks it, not only this rule. The one full run on GitHub, with the lock, is the owner's decision of 2026-12-06 (#514); a change once broke two A4 cases that only its pull request's tests caught (#343).
-- **Enforced by:** the guard, which refuses an agent's full run while the repo is public (`testguard.py`, `test_testguard.py`); `kf-wait-agent`, which asks GitHub about a builder's commit (`test_kf_wait_agent.py`); GitHub's lock on main (branch protection: `Small tests`, `A4 test` and each `Big app test` lane must pass); `scripts/big-test.mjs` (`tests/unit/big-test.test.ts`); while the repo is private: `kf-merge` (`test_kf_merge.py`); which suites fit: by hand.
+- **Enforced by:** the guard, which refuses an agent's full run while the repo is public (`testguard.py`, `test_testguard.py`); `kf-wait-agent`, which asks GitHub about a builder's commit (`test_kf_wait_agent.py`); GitHub's lock on main (branch protection: `Small tests`, `A4 test`, each `Big app test` lane, `Distributor test` and `Distributor with AltMount` must pass); `scripts/big-test.mjs` (`tests/unit/big-test.test.ts`); while the repo is private: `kf-merge` (`test_kf_merge.py`); which suites fit: by hand.
 
 ### The test runners' conditions
 
@@ -522,4 +522,25 @@ Whatever an agent tells the owner, in the chat, a question, an alert or a page t
 Before any status for the owner, the session reads the live state of the pull requests and tickets in play from GitHub, compares it with the notes, says which notes were out of date and brings them up to date, and lists as waiting on the owner only what the owner has not answered in that conversation.
 
 - **Why:** statuses built from notes alone were wrong: finished work was called stopped and answered questions were listed as still waiting on the owner (owner, 2026-12-09, #718).
+- **Enforced by:** no tool; by hand.
+
+### Notes, labs and reports live in the notes repo
+
+Every note, research file, grilling, lab, benchmark, report, diagnosis and working write-up goes in the private notes repo (`Lair-Notes`, at `~/kaijuflow-notes`) in a clear folder and is committed and pushed there, never left only in temporary chat folders or mixed into the Lair, while app code and permanent docs stay in the Lair and secrets stay out of both repos ([Secrets stay out of both repos](#secrets-stay-out-of-both-repos)).
+
+- **Why:** keeping all notes, labs and reports in one private repo makes everything easy to find, keeps private work out of the code repo and prevents work from being lost when a chat session ends (owner, 2026-12-13).
+- **Enforced by:** no tool; by hand.
+
+### A number told to the owner says what it is
+
+Every number an agent gives the owner as a name, of a pull request, a ticket, a commit, an ADR or a check, in the chat, a question, an alert or a page the owner reads, comes with a few plain words saying what it is, each message anew (#977, the fix for the play button showing the failure video on an old list).
+
+- **Why:** a bare number means nothing to the owner, who would have to look it up or remember it from an earlier message (owner, 2026-12-16, after a status asked about a pull request by its number).
+- **Enforced by:** no tool; by hand.
+
+### The owner's message is answered first
+
+When the owner writes, the lead answers them in its next words, before any more work, and waits for nothing longer than a minute in the foreground: a longer wait runs in the background.
+
+- **Why:** the owner asked three times in a row and got no word, because the lead sat in an eight-minute wait during the release of 0.4.0; without an answer they cannot tell whether anything still goes on or what to do next (owner, 2026-12-17).
 - **Enforced by:** no tool; by hand.

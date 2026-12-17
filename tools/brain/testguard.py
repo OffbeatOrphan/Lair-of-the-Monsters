@@ -53,13 +53,15 @@ HELD = 24 * 3600  # one this old still counts when GitHub does not answer
 
 def private(now=False):
     """Whether the repo (the one this file is in) is private: True, False, or None when nobody can tell. An answer is kept in
-    REMEMBERED, so a full run does not ask GitHub each time. `now`: only what GitHub says now counts (kf_wait_agent.py)."""
+    REMEMBERED, so a full run does not ask GitHub each time. `now`: only what GitHub says now counts (kf_wait_agent.py).
+    KF_TEST_REPO, a GitHub address, names the repo in place of this checkout's origin: for tests run from a checkout
+    without one, as the test machine's slots are (#941)."""
     return answer(now)[0]
 
 
 def answer(now=False):
     """(`private`'s answer, how many seconds ago GitHub gave it: 0 when asked now, None when there is none)."""
-    repo = mainguard.remote(mainguard.HERE)
+    repo = mainguard.slug(os.environ.get('KF_TEST_REPO')) or mainguard.remote(mainguard.HERE)
     if not repo:
         return None, None
     kept, age = remembered(repo)

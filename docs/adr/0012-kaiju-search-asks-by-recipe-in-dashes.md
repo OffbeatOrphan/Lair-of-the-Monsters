@@ -1,5 +1,13 @@
 # Kaiju Search asks by a championed recipe, in dashes
 
+**Dropped** (2026-12-17): the recipes are not built, and spec #425 with its tickets is closed, not planned. Kaiju Search keeps asking every ingredient at once. What changed since the decision:
+
+- **Searches are not short.** An indexer asked every ingredient gets about 8 searches a title (199 for 26 titles in the full check of 2026-12-10), far under the daily limits in use.
+- **The list no longer waits for every search.** It goes out on the first sure match of any one search (#980), so asking in pinches would save the list little time.
+- **The cost of building it stayed the same:** Hollywood, the Bake-offs and their cooks, and the release's own watch.
+
+Worth a new look if viewers with small daily limits run short of searches; the simple form first: by name only when the IDs found no sure Source. What checks already keep (#426) stays. The rest of this page is the decision as it was made.
+
 Kaiju Search will no longer ask every way at once. Each soup (a kind of title: anime series, anime film, foreign series, foreign film, series, film, daily soup) gets a recipe: its ways in dashes. Dash 1 is always asked. Each later dash is asked only when the dashes before it found no sure Source. The recipes the release uses are the Cookbook's. A recipe gets into the Cookbook only by winning a Bake-off, judged by Hollywood on stored indexer answers from titles played asking every way. This replaces the "all at once" of #285. Decided by the owner on 2026-12-01, in the grilling `~/kaijuflow-notes/grill-search-recipes.md`, after the after run of spec #369 (#389).
 
 The owner's words: "how am I supposed to know? Because the results didn't really seem like it gave me enough information to make that choice … my intuition tells me that keeping everything is probably not the right way to do it, but cutting things that I don't know if they're going to be helpful or not … is also another thing altogether"; "it's kind of like cooking, you know, like seasoning … this is more like, you know, how do we season the soup".

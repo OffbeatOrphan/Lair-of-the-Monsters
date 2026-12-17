@@ -39,8 +39,7 @@ import board_now  # noqa: E402
 import board_snapshot as bs  # noqa: E402
 import board_who  # noqa: E402
 import everydayuse  # noqa: E402
-import kf_now  # noqa: E402
-import kf_state  # noqa: E402
+import brain_state  # noqa: E402
 from prwatch import REFUSED  # noqa: E402
 from statusboard import Gatherer, GhError, gh  # noqa: E402
 
@@ -128,9 +127,9 @@ def push(number, cwd):
 
 def drop_now(number, notes):
     """No now-file names the ticket any more, so the board does not show it going on."""
-    where = kf_now.folder(notes)
+    where = brain_state.now_folder(notes)
     for name in os.listdir(where) if os.path.isdir(where) else ():
-        if name.endswith('.json') and (kf_state.read(where, name[:-len('.json')]) or {}).get('ticket') == number:
+        if name.endswith('.json') and (brain_state.read(where, name[:-len('.json')]) or {}).get('ticket') == number:
             os.remove(os.path.join(where, name))
 
 
@@ -257,18 +256,18 @@ def parser():
     sub = ap.add_subparsers(dest='do', required=True)
     sub.add_parser('look', help='what a clash with the Road is judged from; changes no ticket')
     tk = sub.add_parser('take', help='claim it, to start it or pick it up again')
-    tk.add_argument('number', type=kf_state.ticket)
+    tk.add_argument('number', type=brain_state.ticket)
     tk.add_argument('--anyway', action='store_true', help='one that waits on another too: only once the owner said to start it')
     for name, said in (('pick', 'the owner picked these to run after another: the board shows them next in line'),
                        ('unpick', 'the owner dropped these from the line')):
-        sub.add_parser(name, help=said).add_argument('number', nargs='+', type=kf_state.ticket)
+        sub.add_parser(name, help=said).add_argument('number', nargs='+', type=brain_state.ticket)
     sv = sub.add_parser('save', help='push it and give it up, with where it stands on its ticket')
-    sv.add_argument('number', type=kf_state.ticket)
+    sv.add_argument('number', type=brain_state.ticket)
     sv.add_argument('left', type=words, help='what is left, in plain words')
     return ap
 
 
-def main(argv=None, run_gh=gh, gather=board, notes=kf_state.NOTES, cwd=None, session=kf_now.herdr_session):
+def main(argv=None, run_gh=gh, gather=board, notes=brain_state.NOTES, cwd=None, session=brain_state.herdr_session):
     a = parser().parse_args(argv)
     seen = RefusedChecks(run_gh)
     try:
@@ -280,7 +279,7 @@ def main(argv=None, run_gh=gh, gather=board, notes=kf_state.NOTES, cwd=None, ses
         return 1
     finally:  # after the last write, also when the run is cut short
         try:
-            kf_state.ask_board(notes)
+            brain_state.ask_board(notes)
         except OSError as ex:
             print(f'sidequest.py: the board shows it within 2 minutes, not at once ({ex})', file=sys.stderr)
     return 0

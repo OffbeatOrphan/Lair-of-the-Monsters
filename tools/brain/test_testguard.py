@@ -8,10 +8,11 @@ import os
 import re
 import time
 import unittest
+import unittest.mock
 
 import board_feeds
 import testguard
-from test_mainguard import MainGuardCase
+from test_mainguard import OURS, MainGuardCase
 
 
 class TestGuardCase(MainGuardCase):
@@ -198,6 +199,19 @@ class PrivateRepoTest(TestGuardCase):
             with self.subTest(text):
                 self.write(path, text)
                 self.refuses('npm run check')
+
+    # #941: test_kf_wait_agent runs kf-wait-agent from the real checkout, whose address the test machine's slots lack (they
+    # are made with `git init`): its test names the repo itself, and GitHub (its stand-in) is asked about that one.
+    def test_a_test_names_the_repo_when_the_checkout_has_no_github_address(self):
+        self.github(private=True)
+        self.git('remote', 'set-url', 'origin', f'{self.home}/elsewhere.git', cwd=self.ours)
+        self.assertIsNone(testguard.private(now=True))
+        with unittest.mock.patch.dict(os.environ, KF_TEST_REPO=f'https://github.com/{OURS}.git'):
+            self.assertIs(testguard.private(now=True), True)
+            self.assertEqual(self.asked(), 1)
+            self.write(f'{self.home}/github.json', json.dumps({'owner/other': {'full_name': 'Owner/Other', 'private': False}}))
+            with unittest.mock.patch.dict(os.environ, KF_TEST_REPO='https://github.com/Owner/Other'):
+                self.assertIs(testguard.private(now=True), False)
 
 
 if __name__ == '__main__':

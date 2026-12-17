@@ -35,7 +35,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import batchgo  # noqa: E402
 import brainrun  # noqa: E402
-import kf_state  # noqa: E402
+import brain_state as kf_state  # noqa: E402
 import needscheck  # noqa: E402
 import prwatch  # noqa: E402
 from board_words import purpose  # noqa: E402
