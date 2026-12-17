@@ -45,6 +45,7 @@ APP = ('src/', 'ui/', 'distributor/', 'tests/', 'installer/', 'release/', 'scrip
        '.dockerignore', '.env.example', '.gitignore', 'DEVELOPING.md', 'Dockerfile', 'INSTALLATION.md', 'LICENSE', 'README.md', 'SETUP.md',
        'docker-compose.yml', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.test.json')
 LAIR = ('tools/', 'docs/', '.claude/', 'CLAUDE.md', 'GLOSSARY.md',
+        'scripts/small-test.mjs',  # brain test lanes (#945)
         '.github/workflows/altmount-watch.yml',  # it makes tickets, which are the Lair's
         '.github/required-checks.txt')  # the checks a PR to main must pass; the app has main's lock instead (#939)
 
@@ -53,14 +54,24 @@ DROP = object()
 EDITS = (
     ('package.json', '    "check:brain": "bash tools/brain/check.sh",\n', ''),
     ('package.json', ' && npm run check:brain"', '"'),
-    ('.github/workflows/ci.yml', '  # npm run check includes check:brain (about 15 minutes on its own)\n', '  # npm run check is long: the build and all the small tests\n'),
-    # A rule-pages-only pull request's short path reads the Lair's tools (#936); the app runs everything
+    # The public app has no brain tools or rules-only short path: app and release run side by side, then Small tests (#945)
     ('package.json', '    "check:rules": "python3 -I tools/brain/rules_only.py test",\n', ''),
-    ('.github/workflows/ci.yml', re.compile(r'      # A pull request that changes only rule pages runs only the tests that read them.*?rules_only\.py test\n', re.S), ''),
+    ('.github/workflows/ci.yml', '# Six jobs side by side (app, release, four brain lanes) plus Small tests, which passes only when all six do (#945).\n',
+     '# Two jobs side by side (app, release) plus Small tests, which passes only when both do.\n'),
+    ('.github/workflows/ci.yml', '# .github/required-checks.txt names each job: change the lanes or a name there too (#939, #945).\n', ''),
+    ('.github/workflows/ci.yml', re.compile(r'      # A pull request that changes only rule pages skips the app job.*?GITHUB_OUTPUT"\n', re.S), ''),
     ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
     ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
     ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
     ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
+    ('.github/workflows/ci.yml', re.compile(r'      # A pull request that changes only rule pages skips the release job.*?GITHUB_OUTPUT"\n', re.S), ''),
+    ('.github/workflows/ci.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
+    ('.github/workflows/ci.yml', re.compile(r'\n  brain:\n.*?(?=\n  small-tests:\n)', re.S), ''),
+    ('.github/workflows/ci.yml', '    needs: [app, release, brain]\n', '    needs: [app, release]\n'),
+    ('.github/workflows/ci.yml', '      - name: All six Small-tests jobs passed\n', '      - name: Both Small-tests jobs passed\n'),
+    ('.github/workflows/ci.yml', '          echo "app=${{ needs.app.result }} release=${{ needs.release.result }} brain=${{ needs.brain.result }}"\n',
+     '          echo "app=${{ needs.app.result }} release=${{ needs.release.result }}"\n'),
+    ('.github/workflows/ci.yml', '          test "${{ needs.brain.result }}" = success\n', ''),
     ('.github/workflows/a4-isolated.yml', re.compile(r'      # A pull request that changes only rule pages passes without running.*?GITHUB_OUTPUT"\n', re.S), ''),
     ('.github/workflows/a4-isolated.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
     ('.github/workflows/a4-isolated.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
