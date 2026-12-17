@@ -28,19 +28,19 @@ import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { setRelist } from '../play/streamHandler.js';
 import { clearRegenerationGroups, addToRegenerationGroup, clearTimeoutEntries, headStart, listAsked, isPlayEntryActive, clearResolvedSessions, offerBackups, clearBackupAsks, type RegenerationCandidate } from '../play/index.js';
 import { sessionKeyOf, type PlayContext } from '../play/playContext.js';
-import { resolveTitle, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from './titleResolver.js';
+import { resolveTitle, resolveNamedAnime, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from './titleResolver.js';
 import { within } from '../lookups/nameLookup.js';
 import { kaijuSearch, backupFields, type BackupFields, type SearchContext } from './searchOrchestrator.js';
 import { listRuleForTitle, titleFactsOf, type ListRule, type TitleFacts, type TitleRule } from './listRule.js';
 import { waysOf } from './kaijuSearch.js';
 import { buildStreams } from './streamBuilder.js';
 import { showOf, rememberedWay } from '../play/searchMemory.js';
-import { noOtherNames, withRemembered } from '../anime/otherNames.js';
+import { withRemembered } from '../anime/otherNames.js';
 import { requestContext } from '../requestContext.js';
 import { parseAnimeId, resolveAnimeId } from '../anime/animeIdResolver.js';
 import { isDatabaseLoaded, lookupByImdbId } from '../anime/animeDatabase.js';
 import { animeNumbers } from '../anime/animeNumbering.js';
-import { resolveEpisodeCountFromTvdbId, resolveTmdbExternalIds, resolveEpisodeRuntimeFromTmdb } from '../idResolver.js';
+import { resolveTmdbExternalIds, resolveEpisodeRuntimeFromTmdb } from '../idResolver.js';
 
 // Create cache for search results
 // Use stdTTL: 0 (no expiry) and manage TTL per-entry via cache.set() so runtime changes take effect
@@ -111,10 +111,8 @@ const showTvdbIdOf = (imdbId: string, tvdbIdFromRequest: number | undefined, ani
  * Resolve title metadata and assemble the SearchContext used by all downstream
  * searchers (the indexers).
  *
- * Anime via Kitsu/MAL/AniList/AniDB without IMDB mappings uses a synthetic
- * titleInfo (no Cinemeta lookup) and only augments via TVDB when a TVDB ID is
- * provided directly. See the inline comments in the anime branch for the
- * Cinemeta-cumulative caveat.
+ * Anime via Kitsu/MAL/AniList/AniDB without IMDB mappings is named by the offline
+ * anime lists, with TVDB's episode details alone (`resolveNamedAnime`).
  */
 async function resolveTitleAndBuildSearchCtx(args: {
   type: string;
@@ -130,43 +128,7 @@ async function resolveTitleAndBuildSearchCtx(args: {
 
   let titleInfo: ResolvedTitleInfo;
   if (animeResolved && !animeResolved.imdbId && animeResolved.title) {
-    titleInfo = {
-      title: animeResolved.title,
-      cinemetaTitle: animeResolved.title,
-      year: animeResolved.year,
-      country: 'Japan',
-      genres: ['Animation'],
-      isAnime: true,
-      episodesInSeason: undefined,
-      priorSeasonsEpisodeCount: undefined,
-      absoluteEpisodeNumber: undefined,
-      tvdbPriorSeasonsCount: undefined,
-      otherNames: noOtherNames(true),
-      runtime: undefined,
-      episodeName: undefined,
-      hasRemake: undefined,
-      titleYear: undefined,
-      ids: {},
-    };
-    // Synthetic path has no imdbId, so resolveTitle's eager TVDB call doesn't
-    // fire. When animeResolved gives us a TVDB ID directly, fetch the same
-    // series data so anime via Kitsu/MAL/AniList/AniDB without IMDB mappings
-    // gets full feature parity (absolute-fallback chain, bitrate display,
-    // season-pack episode-size estimation). Cinemeta cumulative tier is
-    // structurally unavailable on this path (no imdbId to query).
-    if (animeResolved.tvdbId && season !== undefined) {
-      const tvdbIdNum = parseInt(animeResolved.tvdbId, 10);
-      if (Number.isFinite(tvdbIdNum) && tvdbIdNum > 0) {
-        const tvdbResult = await resolveEpisodeCountFromTvdbId(tvdbIdNum, season, episode);
-        if (tvdbResult) {
-          titleInfo.episodesInSeason = tvdbResult.count;
-          if (tvdbResult.runtime) titleInfo.runtime = tvdbResult.runtime;
-          if (tvdbResult.episodeName) titleInfo.episodeName = tvdbResult.episodeName;
-          if (tvdbResult.absoluteNumber) titleInfo.absoluteEpisodeNumber = tvdbResult.absoluteNumber;
-          if (tvdbResult.priorSeasonsCount !== undefined) titleInfo.tvdbPriorSeasonsCount = tvdbResult.priorSeasonsCount;
-        }
-      }
-    }
+    titleInfo = await resolveNamedAnime({ ...animeResolved, title: animeResolved.title });
   } else {
     titleInfo = await resolveTitle(type, imdbId, season, episode, tvdbIdFromRequest);
     if (animeId) {
