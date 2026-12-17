@@ -65,7 +65,7 @@ class LeftForTheOwner(unittest.TestCase):
         html = ba.waits_html(snap)
         self.assertIn('The lamp is teal.\n\n- Keep it &lt;teal&gt;, or blue?', html)
         self.assertEqual(' '.join(text_of(html).split()), 'Waits on you From fix-812 (#812), a helper that has finished The lamp is teal. '
-                         '- Keep it <teal>, or blue? Once read, remove ~/kaijuflow-notes/for-owner/fix-812.json (with your answer in any session if it asks something).')
+                         '- Keep it <teal>, or blue? Once read, tell any session to clear this note (with your answer if it asks something).')
         self.assertEqual(ba.strip_html(snap), '')
 
 

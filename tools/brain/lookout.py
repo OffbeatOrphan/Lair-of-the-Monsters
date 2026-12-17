@@ -260,7 +260,7 @@ def tell_finds(state, finds):
     """Alerts the owner, about the same finds once a day."""
     if finds and is_on() and (state.get('told') != finds or time.time() - state.get('told_at', 0) >= DAY):
         more = f', and {len(finds) - 1} more' if len(finds) > 1 else ''
-        alert(f"The lookout found something in the app's public repo: {finds[0][:200]}{more}. Run `python3 -I tools/brain/lookout.py` to see all of it.")
+        alert(f"The lookout found something in the app's public repo: {finds[0][:200]}{more}. Ask a session to run the public-repo check to see all of it.")
         state.update(told=finds, told_at=time.time())
 
 

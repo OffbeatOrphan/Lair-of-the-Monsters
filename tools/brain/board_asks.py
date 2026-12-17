@@ -355,7 +355,7 @@ def waits_html(snap):
     items = ''.join(f'<li><b>{e(i["what"])}</b><span class="say">{say(i["say"])}</span></li>' for i in w)
     for x in snap.get('left') or []:  # the words of a closed helper whose lead is gone (#674)
         which = f"{x['name']} (#{x['ticket']})" if x['ticket'] else x['name']
-        done = f"Once read, remove ~/kaijuflow-notes/for-owner/{x['name']}.json (with your answer in any session if it asks something)."
+        done = "Once read, tell any session to clear this note (with your answer if it asks something)."
         items += f'<li><b>From {e(which)}, a helper that has finished</b><div class="left">{e(x["text"])}</div><span class="say">{say(done)}</span></li>'
     body = f'<ul class="compact">{items}</ul>' if items else '<div class="muted">Nothing right now.</div>'
     return (f'<section id="waits" class="box{" you" if stopped else ""}"><div class="kicker">Waits on you</div>{body}</section>'

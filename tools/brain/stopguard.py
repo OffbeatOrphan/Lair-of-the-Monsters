@@ -105,8 +105,10 @@ REFUSE = ("This could stop another session's program as well as your own: an age
 # What needs the owner's yes (owner, 2026-12-09), by kind: refused at once; the agent may ask with askallow.py.
 ASKED = {'container': 'Stopping a container', 'terminal': 'Closing a terminal session',
          'unseen': "A command whose name is only known when it runs (the guard cannot see what it will run)"}
+ASK_TOOL = 'python3 -I tools/brain/askallow.py ask'
+ASK_USAGE = f'{ASK_TOOL} "<what you want to do and why, in plain words>" -- \'<the exact command>\''
 REFUSE_ASK = ("{what} needs the owner's yes (owner, 2026-12-09), so the guard refuses it at once. To ask the owner, run:\n"
-              '  python3 -I tools/brain/askallow.py ask "<what you want to do and why, in plain words>" -- {command}\n'
+              f'  {ASK_TOOL} "<what you want to do and why, in plain words>" -- {{command}}\n'
               'Nothing waits for the answer: carry on with other work meanwhile. If the owner allows it, you are told in this '
               'pane; then run this exact command again, once, within {minutes} minutes.{plainly}')
 PLAINLY = (' The other way named here: write the command out plainly. Writing it so, its program by its own name, so the guard can '

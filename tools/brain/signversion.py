@@ -47,6 +47,7 @@ SHORTEST = 16  # letters in a password: the locked file will be in a cloud, wher
 # In the image, the folders of Node's and Linux's files and the packages: any other folder is ours
 OTHERS = (*(f'{top}/*' for top in ('bin', 'etc', 'home', 'lib', 'opt', 'root', 'sbin', 'tmp', 'usr', 'var')), 'app/node_modules/*')
 SHOWN = 20  # finds
+TOOL = 'python3 -I tools/brain/signversion.py'
 USAGE = __doc__.split('\n\n')[1]
 
 
@@ -162,7 +163,7 @@ def public():
             with open(key_path(which, 'public')) as f:
                 print(f'{which}: {f.read().strip()}')
         else:
-            print(f'The {which} key is not made yet (python3 -I tools/brain/signversion.py make {which}).', file=sys.stderr)
+            print(f'The {which} key is not made yet ({TOOL} make {which}).', file=sys.stderr)
 
 
 def gh(*args):
@@ -258,9 +259,9 @@ def kept_signature(number, data):
         with open(kept(number, SIGNATURE_FILE), 'rb') as f:
             signature = f.read()
     except FileNotFoundError:
-        raise Stop(f'Codename: Kaiju {number} is not signed yet. The owner signs it: ck-owner python3 -I tools/brain/signversion.py {number}') from None
+        raise Stop(f'Codename: Kaiju {number} is not signed yet. The owner signs it: ck-owner {TOOL} {number}') from None
     if not rescue.signed(data, signature):
-        raise Stop(f'The draft of Codename: Kaiju {number} changed since it was signed. Sign it again: ck-owner python3 -I tools/brain/signversion.py {number}')
+        raise Stop(f'The draft of Codename: Kaiju {number} changed since it was signed. Sign it again: ck-owner {TOOL} {number}')
     return signature
 
 
@@ -304,7 +305,7 @@ def sign_version(number, which):
             break
         print('That password does not open this key.' + (' Try again, or press Ctrl+C to stop.' if left else ''))
     else:
-        raise Stop(f'To use your {OTHER[which]} key instead: ck-owner python3 -I tools/brain/signversion.py {number}{" spare" if which == "main" else ""}')
+        raise Stop(f'To use your {OTHER[which]} key instead: ck-owner {TOOL} {number}{" spare" if which == "main" else ""}')
     if not rescue.signed(data, signature):
         raise Stop(f'Codename: Kaiju does not know this key: the public line of your {which} key is not in installer/rescue.py\n'
                    'here. Tell the session.')

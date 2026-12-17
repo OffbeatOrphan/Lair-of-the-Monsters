@@ -39,7 +39,7 @@ import stopguard
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLACE = '~/.local/share/kf-run/owner-allowed'  # asks/ (askallow.py's requests), allowed/ (the window's Allows)
 REFUSE_PLACE = ("That is where the owner's Allow answers are kept. Only the owner's window writes there (owner, 2026-12-09). To "
-                'ask the owner, run: python3 -I tools/brain/askallow.py ask "<what you want to do and why, in plain words>" -- \'<the exact command>\'')
+                f'ask the owner, run: {stopguard.ASK_USAGE}')
 LOG = '~/.local/share/kf-run/ask-allow.log'
 PROC = '/proc'
 ALLOWED_SECONDS = stopguard.ALLOWED_MINUTES * 60

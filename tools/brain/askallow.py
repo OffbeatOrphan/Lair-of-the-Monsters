@@ -57,7 +57,7 @@ import stopguard  # noqa: E402
 import testbed  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-USAGE = 'python3 -I tools/brain/askallow.py ask "<what you want to do and why, in plain words>" -- \'<the exact command>\''
+USAGE = stopguard.ASK_USAGE
 # The programs by their full paths, never one an agent puts first on its PATH.
 SYSTEMD_RUN, DOCKER, TMUX = '/usr/bin/systemd-run', '/usr/bin/docker', '/usr/bin/tmux'
 HERDR = '~/.local/bin/herdr'  # the owner's herdr: its server starts every agent's pane

@@ -8,8 +8,9 @@ Refused while the repo is public:
   `run-script`, `node --run`, `pnpm`, ...), in this repo: another project's `npm run check` passes;
 - the scripts behind them: `tools/brain/check.sh`, `tests/integration/run-ci.sh` with no suite;
 - all of the brain tools' tests at once: `unittest discover` (or pytest) over tools/brain with no `-p` or `-k` that picks a few.
-Everything else passes: one test file or a few, lint, type checks, and every
-live step (a check, a Drill-down, `brainrun.py`, `testbed.py`: a full check of 26 titles is no test run). What our own tools
+Everything else passes the guard: one test file or a few, named suites, `test:a4`, `test:unit`, lint, type checks, and every
+live step (a check, a Drill-down, `brainrun.py`, `testbed.py`: a full check of 26 titles is no test run); by rule, builders
+run only single test files on the Dell and leave every suite run to GitHub. What our own tools
 start (cleancopy.py --test) is not an agent's command, so the guard never sees it.
 
 While the repo is private GitHub runs no tests, so nothing here is refused. Whether it is, GitHub is asked only when a full run
