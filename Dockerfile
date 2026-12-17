@@ -23,7 +23,15 @@ COPY tsconfig.json ./
 COPY src/ ./src/
 RUN npm run build
 
-# Stage 3: Production runtime
+# Stage 3: Build the Distributor binary for the target architecture
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS distributor-builder
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
+WORKDIR /src/distributor
+COPY distributor/ ./
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /app/kaiju-distributor ./cmd/kaiju-distributor
+
+# Stage 4: Production runtime
 FROM node:24-alpine AS runtime
 ARG VERSION=
 LABEL org.opencontainers.image.title="Codename: Kaiju"
@@ -40,6 +48,9 @@ COPY --from=backend-builder /app/dist ./dist
 
 # Copy built UI
 COPY --from=ui-builder /app/ui/dist ./ui/dist
+
+# Copy built Distributor binary
+COPY --from=distributor-builder /app/kaiju-distributor /app/kaiju-distributor
 
 # Create config directory (config.json is created at runtime by entrypoint)
 RUN mkdir -p /app/config

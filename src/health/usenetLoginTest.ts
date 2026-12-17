@@ -7,6 +7,9 @@
 
 import * as net from 'net';
 import * as tls from 'tls';
+import { config, appProvider } from '../config/index.js';
+import { distributor } from '../distributor/index.js';
+import type { UsenetProvider } from '../types.js';
 import { NO_LOGIN_READ, noLoginAnswer, tlsConnectOptions } from './nntpConnection.js';
 
 export interface UsenetLogin {
@@ -51,12 +54,33 @@ function describe(err: NodeJS.ErrnoException, s: UsenetLogin): string {
   return `Couldn't connect to ${where}: ${err.message}`;
 }
 
+function matchesSavedProvider(s: UsenetLogin, saved: UsenetProvider): boolean {
+  const savedVerify = config.healthChecks?.verifyTlsCertificates !== false;
+  const wantVerify = s.verifyTlsCertificates === undefined ? savedVerify : s.verifyTlsCertificates;
+  return s.host === saved.host
+    && s.port === (saved.port || 563)
+    && s.useTLS === (saved.useTLS !== false)
+    && s.username === (saved.username ?? '')
+    && s.password === (saved.password ?? '')
+    && wantVerify === savedVerify;
+}
+
 export function testUsenetLogin(s: UsenetLogin): Promise<LoginResult> {
+  const saved = distributor.inUse() ? appProvider(config.healthChecks?.providers ?? []) : undefined;
+  const viaDoor = !!(saved && matchesSavedProvider(s, saved));
+  const target: UsenetLogin = viaDoor
+    ? (() => {
+      const d = distributor.ownDoor(saved!);
+      return { host: d.host, port: d.port, useTLS: d.useTLS, username: d.username, password: d.password };
+    })()
+    : s;
   return new Promise(resolve => {
     let done = false;
     let stage: 'greeting' | 'read' | 'user' | 'pass' = 'greeting';
     let buffer = '';
-    const socket: net.Socket = s.useTLS ? tls.connect({ ...tlsConnectOptions(s.host, s.port), ...(s.verifyTlsCertificates === undefined ? {} : { rejectUnauthorized: s.verifyTlsCertificates }) }) : net.connect({ host: s.host, port: s.port });
+    const socket: net.Socket = target.useTLS
+      ? tls.connect({ ...tlsConnectOptions(target.host, target.port), ...(target.verifyTlsCertificates === undefined ? {} : { rejectUnauthorized: target.verifyTlsCertificates }) })
+      : net.connect({ host: target.host, port: target.port });
     const finish = (r: LoginResult) => {
       if (done) return;
       done = true;
@@ -64,7 +88,7 @@ export function testUsenetLogin(s: UsenetLogin): Promise<LoginResult> {
       if (r.ok && socket.writable) socket.end('QUIT\r\n'); else socket.destroy();
       resolve(r);
     };
-    const timer = setTimeout(() => finish({ ok: false, message: `${s.host}:${s.port} didn't answer within ${TIMEOUT_MS / 1000} seconds. Check the server address, port and TLS.` }), TIMEOUT_MS);
+    const timer = setTimeout(() => finish({ ok: false, message: `${target.host}:${target.port} didn't answer within ${TIMEOUT_MS / 1000} seconds. Check the server address, port and TLS.` }), TIMEOUT_MS);
 
     socket.on('data', (data: Buffer) => {
       buffer += data.toString('latin1');
@@ -74,20 +98,27 @@ export function testUsenetLogin(s: UsenetLogin): Promise<LoginResult> {
         const code = line.slice(0, 3);
         if (stage === 'greeting') {
           if (code !== '200' && code !== '201') return finish({ ok: false, message: `The server refused the connection: "${line.trim()}".` });
-          stage = s.username ? 'user' : 'read';
-          socket.write(s.username ? `AUTHINFO USER ${s.username}\r\n` : `${NO_LOGIN_READ}\r\n`);
+          stage = target.username ? 'user' : 'read';
+          socket.write(target.username ? `AUTHINFO USER ${target.username}\r\n` : `${NO_LOGIN_READ}\r\n`);
         } else if (stage === 'read') {
           const answer = noLoginAnswer(line);
-          if (answer === 'reads') return finish({ ok: true, message: 'Connected (the server asked for no login)' });
+          if (answer === 'reads') return finish({ ok: true, message: viaDoor ? 'Connected' : 'Connected (the server asked for no login)' });
+          if (viaDoor) return finish({ ok: false, message: `Login failed: the server answered "${line.trim()}".` });
           return finish({ ok: false, rejected: answer === 'needs-login', message: answer === 'needs-login'
             ? 'This server needs a login: enter the username and password from your provider\'s welcome email.'
             : `The server refused to serve without a login ("${line.trim()}"). Enter the username and password from your provider's welcome email.` });
         } else if (code === '281') {
+          if (viaDoor) {
+            // The Distributor's door accepted our local login; send a read so its upstream pool proves the real provider answers.
+            stage = 'read';
+            socket.write(`${NO_LOGIN_READ}\r\n`);
+            continue;
+          }
           return finish({ ok: true, message: 'Connected' });
         } else if (code === '381' && stage === 'user') {
           stage = 'pass';
-          socket.write(`AUTHINFO PASS ${s.password}\r\n`);
-        } else if ((code === '481' || code === '482') && !OUT_OF_CONNECTIONS.test(line)) {
+          socket.write(`AUTHINFO PASS ${target.password}\r\n`);
+        } else if ((code === '481' || code === '482') && !viaDoor && !OUT_OF_CONNECTIONS.test(line)) {
           return finish({ ok: false, rejected: true, unclear: !WRONG_LOGIN.test(line), message: stage === 'pass'
             ? 'Login failed: the server rejected the password. Check the username and password.'
             : 'Login failed: the server rejected the username.' });
@@ -98,7 +129,7 @@ export function testUsenetLogin(s: UsenetLogin): Promise<LoginResult> {
         }
       }
     });
-    socket.on('error', (err: NodeJS.ErrnoException) => finish({ ok: false, message: describe(err, s) }));
-    socket.on('close', () => finish({ ok: false, message: `${s.host}:${s.port} closed the connection before the login finished. Check the port and whether TLS should be on.` }));
+    socket.on('error', (err: NodeJS.ErrnoException) => finish({ ok: false, message: describe(err, target) }));
+    socket.on('close', () => finish({ ok: false, message: `${target.host}:${target.port} closed the connection before the login finished. Check the port and whether TLS should be on.` }));
   });
 }

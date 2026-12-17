@@ -10,6 +10,7 @@
 import { config, getIndexers, appProvider } from '../config/index.js';
 import { getActiveBackend } from '../backends/index.js';
 import { isAltmountBuiltIn } from '../backends/altmountSetup.js';
+import { distributor } from '../distributor/index.js';
 import { connectToUsenet, closeGracefully } from '../health/nntpConnection.js';
 import { fetchIndexerCaps } from '../parsers/newznabClient.js';
 import { getIndexerStats } from '../statsTracker.js';
@@ -60,7 +61,8 @@ async function checkProvider(): Promise<Connections['provider']> {
   const p = appProvider(config.healthChecks?.providers ?? []);
   if (!p) return { tone: 'off', state: 'Not set up', detail: 'Codename: Kaiju needs your Usenet provider to read releases.' };
   try {
-    const socket = await connectToUsenet(p, AbortSignal.timeout(PROVIDER_TIMEOUT_MS), { proveRead: true });
+    const target = distributor.inUse() ? distributor.ownDoor(p) : p;
+    const socket = await connectToUsenet(target, AbortSignal.timeout(PROVIDER_TIMEOUT_MS), { proveRead: true });
     closeGracefully(socket);
     return { tone: 'ok', state: 'Connected', detail: p.host };
   } catch (err) {
