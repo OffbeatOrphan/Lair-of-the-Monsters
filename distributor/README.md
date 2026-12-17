@@ -131,8 +131,11 @@ Its NNTP client gives an attempt 2 s, then asks the same piece again on another 
   pieces, the first and the last among them, and asks `send_threshold` of them first, spread the same way.
 - `send` goes out at exactly `send_threshold` yes (or all, when there are fewer), and marks the copy verified. Not there
   in `slow_copy_sec`: `slow`.
-- Then the rest is asked while the first pieces are fetched at `Prepare` priority, 8 at a time, and held for AltMount.
-- `gate` needs every asked piece there and every first piece held.
+- Then the rest is asked, and every first piece with it, which `yes` and `asked` do not count.
+- `gate` needs all of these there. It does not wait for a first piece's bytes: a set of 400 to 500 parts has up to 500 MB
+  of them, and AltMount is ready after it has read what it needs, long before all would be here.
+- Until the check ends first pieces are fetched too, at `Prepare` priority, 8 at a time, and held for AltMount. The 430 of
+  one of them counts like any other; one that fails otherwise AltMount asks for itself.
 - A 430 anywhere: the copy is refused, then `bad`. Any other failure: `incomplete`, never `bad`.
 - A STAT on the wire longer than `retry_late_sec` is asked again on another connection; the first yes or 430 wins, and any
   other answer waits for the other ask. The time counts from when it went out, not while it waits its turn.

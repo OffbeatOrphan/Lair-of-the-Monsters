@@ -65,7 +65,7 @@ type Standing struct {
 // Event types of a copy's check, in the order they can come: at most one "send", then one that ends it.
 const (
 	EventSend       = "send"       // SendThreshold pieces are there: hand the copy to AltMount
-	EventGate       = "gate"       // the end: GateThreshold pieces are there and every first piece is held: it may play
+	EventGate       = "gate"       // the end: GateThreshold pieces and every first piece are there: it may play
 	EventBad        = "bad"        // the end: the provider said 430 for a piece: dead. The copy is refused already
 	EventSlow       = "slow"       // the end: not at SendThreshold in SlowCopy: gives way, not dead
 	EventIncomplete = "incomplete" // the end: the provider could not answer: gives way, not dead

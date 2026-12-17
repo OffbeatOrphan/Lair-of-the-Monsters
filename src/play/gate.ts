@@ -356,7 +356,7 @@ export async function prepareWithGate(
       uploads.delete(upload);
       throw first.err;
     }
-    // AltMount fails a copy the same way when the provider went silent under it. Every piece there and the first ones held
+    // AltMount fails a copy the same way when the provider went silent under it. An open gate
     // proves it was the copy, so a gate not open yet has its say first, no longer than for a ready copy.
     const proof = isSourceFailure(first.err) ? await within(copy.gate, waitMs) : undefined;
     if (proof && !proof.ok && proof.why === 'bad') throw shut(proof);

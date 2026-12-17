@@ -124,6 +124,9 @@ func TestDeadCopies(t *testing.T) {
 			f := newFilm(tc.name, 750, 500)
 			f.addTo(srv)
 			srv.SetFault(f.ids[tc.missing], tc.fault)
+			if tc.fault.BodyMissing { // another answer keeps the gate shut until the body's is here
+				srv.SetFault(f.ids[1], fakeprovider.Fault{Delay: 400 * time.Millisecond})
+			}
 			types, last := p.check(copyOf(f, 0, 300)).ends()
 			if types != tc.events || last.Reason != tc.reason {
 				t.Fatalf("events %q, the last %+v; want %q for %s", types, last, tc.events, tc.reason)

@@ -29,7 +29,7 @@ export interface CopyCheck {
   id: string;
   /** Settles when enough pieces are there to hand the copy to AltMount, or the check ended before. */
   send: Promise<CheckVerdict>;
-  /** Settles when the gate may open (every asked piece there, the first pieces held), or the check ended before. */
+  /** Settles when the gate may open (every asked piece and every first piece there), or the check ended before. */
   gate: Promise<CheckVerdict>;
   /** Stop checking. The copy stays registered until `forget`. */
   stop(): void;

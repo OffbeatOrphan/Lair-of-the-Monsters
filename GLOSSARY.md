@@ -156,7 +156,7 @@ Codename: Kaiju's own program between AltMount and the Usenet provider. It holds
 _Avoid_: proxy, relay, middleman
 
 **Gate**:
-The Distributor's check of one copy, in two steps. At the first (300 pieces found, as set) the copy may be sent to AltMount; at the second (750, for each episode of a whole-season set, and the film's first pieces in hand) it opens and the film may play.
+The Distributor's check of one copy, in two steps. At the first (300 pieces found, as set) the copy may be sent to AltMount; at the second (750, for each episode of a whole-season set, and the first piece of every part) it opens and the film may play.
 _Avoid_: filter, lock, threshold (the number, not the gate)
 
 **Door**:
