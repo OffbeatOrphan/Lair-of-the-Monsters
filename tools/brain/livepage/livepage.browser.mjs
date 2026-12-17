@@ -43,6 +43,7 @@ const BOX_IDS = [
   'fails-card',
   'viewer-card',
   'indexers-card',
+  'tuning-card',
 ];
 
 function getFreePort() {

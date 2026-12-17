@@ -172,6 +172,9 @@
     #indexers-card {
       height: 276px;
     }
+    #tuning-card {
+      height: 440px;
+    }
 
     /* Verdict & Progress Banner */
     .banner-inner {
@@ -1018,6 +1021,11 @@
     .col-i-typ { width: 110px; }
     .col-i-slow { width: 110px; }
 
+    /* Fixed column widths: Distributor tuning table */
+    .col-t-name { width: auto; }
+    .col-t-val { width: 150px; }
+    .col-t-def { width: 110px; }
+
     /* Log lists (Fails & Viewer) */
     .log-row {
       padding: 10px 16px;
@@ -1087,6 +1095,9 @@
       }
       #indexers-card {
         height: 268px;
+      }
+      #tuning-card {
+        height: 440px;
       }
 
       .banner-inner {
@@ -1210,6 +1221,8 @@
       .col-i-dl { width: 68px; }
       .col-i-typ { width: 52px; }
       .col-i-slow { width: 56px; }
+      .col-t-val { width: 92px; }
+      .col-t-def { width: 64px; }
 
       #indexers-card .data-table th {
         font-size: 10px;
@@ -1433,6 +1446,33 @@
         </table>
       </div>
     </section>
+
+    <!-- Distributor tuning -->
+    <section class="card" id="tuning-card" aria-labelledby="tuning-heading">
+      <div class="card-head">
+        <div class="card-title-group">
+          <h2 class="card-title" id="tuning-heading">Distributor tuning</h2>
+          <span class="card-summary" id="tuning-summary">Waiting for settings</span>
+        </div>
+      </div>
+      <div class="card-body" id="tuning-body" tabindex="0">
+        <table class="data-table" aria-label="Distributor tuning settings">
+          <colgroup>
+            <col class="col-t-name">
+            <col class="col-t-val">
+            <col class="col-t-def">
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Setting</th>
+              <th scope="col" class="num">Value</th>
+              <th scope="col" class="num">Default</th>
+            </tr>
+          </thead>
+          <tbody id="tuning-tbody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <div id="full-name-tip" role="tooltip" data-open="false" aria-hidden="true"></div>
@@ -1553,6 +1593,7 @@
           featuresById: Object.create(null),
           fails: [],
           indexers: [],
+          distributorSettings: [],
           ended: false,
           end: null
         };
@@ -1607,6 +1648,9 @@
             if (typeof event.plan_connections === 'number') state.check.plan_connections = event.plan_connections;
             if (typeof event.send_threshold === 'number') state.check.send_threshold = event.send_threshold;
             if (typeof event.gate_threshold === 'number') state.check.gate_threshold = event.gate_threshold;
+            if (Array.isArray(event.distributor_settings)) {
+              state.distributorSettings = event.distributor_settings.slice();
+            }
             if (Array.isArray(event.features)) {
               for (var i = 0; i < event.features.length; i++) {
                 var f = event.features[i];
@@ -2737,6 +2781,43 @@
         body.scrollTop = prevScroll;
       }
 
+      function renderTuning() {
+        var body = document.getElementById('tuning-body');
+        var prevScroll = body.scrollTop;
+        var tbody = document.getElementById('tuning-tbody');
+        var summary = document.getElementById('tuning-summary');
+        var rows = state.distributorSettings || [];
+        var frag = document.createDocumentFragment();
+        if (rows.length === 0) {
+          summary.textContent = 'Waiting for settings';
+          for (var p = 0; p < 13; p++) {
+            var pr = el('tr');
+            pr.appendChild(el('td', null, '—'));
+            pr.appendChild(el('td', 'num', '—'));
+            pr.appendChild(el('td', 'num', '—'));
+            frag.appendChild(pr);
+          }
+        } else {
+          var changed = 0;
+          for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            var diff = row.value !== row.default;
+            if (diff) changed += 1;
+            var r = el('tr');
+            var tdName = el('td');
+            tdName.appendChild(makeClipText('span', null, row.label || row.key || '', true));
+            r.appendChild(tdName);
+            var valText = String(row.value) + (diff ? ' (changed)' : '');
+            r.appendChild(el('td', 'num', valText));
+            r.appendChild(el('td', 'num', String(row.default)));
+            frag.appendChild(r);
+          }
+          summary.textContent = rows.length + ' settings' + (changed ? ' (' + changed + ' changed)' : ' (all default)');
+        }
+        tbody.replaceChildren(frag);
+        body.scrollTop = prevScroll;
+      }
+
       function render() {
         renderBanner();
         renderPulseHunt();
@@ -2746,6 +2827,7 @@
         renderFails();
         renderViewer();
         renderIndexers();
+        renderTuning();
       }
 
       // ---------- Boot: Embedded Article vs Live SSE ----------

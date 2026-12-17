@@ -16,6 +16,7 @@ import signal
 import sys
 import threading
 import time
+import webbrowser
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -211,7 +212,7 @@ class LivePageHandler(BaseHTTPRequestHandler):
                 stop_event.wait(poll_interval)
 
 
-def run_serve(check_folder: Path, port: int = 8492) -> int:
+def run_serve(check_folder: Path, port: int = 8492, open_browser: bool = False) -> int:
     server = LivePageServer(check_folder=check_folder, port=port)
     actual_port = server.server_address[1]
 
@@ -222,7 +223,10 @@ def run_serve(check_folder: Path, port: int = 8492) -> int:
     signal.signal(signal.SIGTERM, _handle_signal)
     signal.signal(signal.SIGINT, _handle_signal)
 
-    print(f"http://{HOST}:{actual_port}/", flush=True)
+    url = f"http://{HOST}:{actual_port}/"
+    print(url, flush=True)
+    if open_browser:
+        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
     try:
         server.serve_forever(poll_interval=0.2)
     finally:
@@ -238,6 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     p_serve = sub.add_parser("serve", help="Serve the live page over 127.0.0.1 with SSE")
     p_serve.add_argument("folder", type=Path, help="Check folder holding live.jsonl")
     p_serve.add_argument("--port", type=int, default=8492, help="Local port (default: 8492)")
+    p_serve.add_argument("--open", dest="open_browser", action="store_true", help="Open the live page in the default browser")
 
     p_article = sub.add_parser("article", help="Build a standalone single-file HTML article")
     p_article.add_argument("folder", type=Path, help="Check folder holding live.jsonl")
@@ -245,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.command == "serve":
-        return run_serve(args.folder, port=args.port)
+        return run_serve(args.folder, port=args.port, open_browser=args.open_browser)
     if args.command == "article":
         write_article(args.folder, args.out_html)
         return 0
