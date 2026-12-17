@@ -238,6 +238,8 @@ class Standin:
         self.srv = srv = indexer_standin.make_server({'indexers': keys}, store, 'record', 'start', port=0, bind='127.0.0.1')
         self.state = srv.state
         self.state.clock, self.state.log = clock, self._line
+        # A title's searches come all at once, and Python lets five wait: the rest would come a second late, and be timed so.
+        srv.socket.listen(128)
         srv.handle_error = lambda *a: None  # an app that stopped waiting closed its connection
         serve = srv.process_request_thread
 

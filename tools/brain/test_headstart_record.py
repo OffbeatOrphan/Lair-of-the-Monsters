@@ -1,5 +1,6 @@
 """Tests for headstart_record.py, the recorder of the Head start test (#1035): over the stand-in world (headstart/standins.py), and
 its pauses on their own. Nothing here reaches the internet or the real notes and test copies."""
+import concurrent.futures
 import datetime
 import json
 import multiprocessing
@@ -11,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, 'headstart')]
@@ -128,7 +130,7 @@ class TheWholePath(Temp):
             shared = [c for c in x['copies'].values() if c['clues']['also_on']]
             self.assertEqual({len(c['clues']['also_on']) for c in shared}, {3})
         self.assertEqual(faults, {'gone'})
-        self.assertEqual(verdicts, {('healthy', False), ('blocked', False), ('blocked', True)})
+        self.assertEqual(verdicts, {('healthy', False), ('blocked', False), ('blocked', True), ('error', False)})  # error: the NZB that is no XML
         self.assertEqual(lines[0]['download_ms'], {})
         self.assertEqual(set(lines[-1]['download_ms']), set(lines[0]['indexers']))
 
@@ -157,6 +159,14 @@ class TheWholePath(Temp):
         self.assertEqual([x['at'] for x in lists], sorted(x['at'] for x in lists))
         self.assertAlmostEqual(lists[1]['at'], 1000, delta=250)
         self.assertFalse(any(c['indexerName'] == 'NZBGeek' for c in lists[1]['candidates']))
+
+
+    def test_a_news_server_that_does_not_answer_is_no_failed_copy(self):
+        w = self.world({'popular-film': 1}, news_down=2)  # a video's length is read first, and may fail
+        self.assertEqual(hr.record(w.cfg, w.io), 'done')
+        self.assertEqual([round(p / 60) for p in w.io.pauses], [10])
+        self.assertTrue(any('the Health check of a copy gave no answer' in s for s in w.io.said), w.io.said)
+        self.assertEqual(len(w.lines()[0]['copies']), 10)
 
 
 def _record(cfg, io):
@@ -362,6 +372,18 @@ class OneTry(Temp):
         self.assertEqual(self.recorder(early, 'ERROR nzbgeek nzb abc -> 502 from=127.0.0.1 t=90').not_slow('NZBGeek', 50, True),
                          'NZBGeek did not answer a download')
         self.assertIsNone(self.recorder(early).not_slow('NZBGeek', 50, False))  # still coming after a minute more
+
+
+class TheStandin(Temp):
+    def test_many_requests_at_once_are_all_heard_at_once(self):
+        s = hr.Standin({}, os.path.join(self.dir, 'store'), os.path.join(self.dir, 'log'), time.time)
+        self.addCleanup(s.close)
+        port = s.srv.server_port
+        with concurrent.futures.ThreadPoolExecutor(64) as many:
+            began = time.monotonic()
+            got = list(many.map(lambda _: urllib.request.urlopen(f'http://127.0.0.1:{port}/_standin/status', timeout=9).status, range(256)))
+        self.assertEqual(set(got), {200})
+        self.assertLess(time.monotonic() - began, 0.9)  # one that found no room would come a second late
 
 
 class Beside(Temp):

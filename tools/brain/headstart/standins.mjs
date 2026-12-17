@@ -5,6 +5,7 @@
 //   limit      {slug, search | download: n}     its n-th such request gets "limit reached", once
 //   error      {slug, search: n}                its n-th search gets HTTP 500, once
 //   alone      [n, ...]                          the n-th titles searched for are on one indexer only
+//   newsDown   n                                the news server refuses the first n logins
 //   today      YYYY-MM-DD                        the day the daily shows' episodes lead up to
 // Prints one line, {indexers: {slug: port}, hosts: {host: port}, news: port}, and ends when its stdin does.
 // GET /_seen on an indexer tells what it was asked: {searches, downloads, titles}.
@@ -12,7 +13,7 @@
 // The titles are made up: CATALOG of them per kind of draw.py, TMDB id and IMDb id from the kind and the number. Each
 // indexer has four uploads of a title, one of them the same upload on all four; what is wrong with an upload goes by its
 // number (faultOf): most are healthy, some have a password, a piece missing on the news server, a hole in one indexer's
-// NZB, or a link that is gone.
+// NZB, an NZB that is no XML, or a link that is gone.
 import fs from 'node:fs';
 import http from 'node:http';
 import { startFakeNntp } from '../../../tests/integration/parity/fake-nntp.mjs';
@@ -102,10 +103,11 @@ function cinemeta(req, res) {
 // ---------------------------------------------------------------------------------------------- the copies
 
 const news = await startFakeNntp();
+if (set.newsDown) news.answerLogins(...Array(set.newsDown).fill('481 Authentication failed'));
 const encrypted = fs.readFileSync(new URL('../../../tests/fixtures/archives/rar5-encrypted.rar', import.meta.url));
 const GROUPS = ['NTb', 'FLUX', 'SPARKS', 'AMIABLE', 'CtrlHD', 'TEPES', 'playWEB', 'DON', 'EbP', 'HONE', 'KOGi', 'EDITH', 'SMURF'];
 const SLUGS = Object.keys(set.keys);
-const FAULTS = ['healthy', 'password', 'healthy', 'missing', 'healthy', 'gone', 'healthy', 'hole'];
+const FAULTS = ['healthy', 'password', 'healthy', 'missing', 'healthy', 'gone', 'healthy', 'hole', 'broken'];
 /** What is wrong with a title's upload `n` (0: the one every indexer has, healthy). */
 const faultOf = (t, n) => (n === 0 ? 'healthy' : FAULTS[(t.id + n) % FAULTS.length]);
 
@@ -120,7 +122,7 @@ function nzbOf(t, episode, n, fault) {
   const listedIds = fault === 'hole' ? [1, 3] : ids;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><head><meta type="name">${name}</meta></head>\n` +
     `<file poster="p@standin" date="1700000000" subject="[1/1] - &quot;${file}&quot; yEnc (1/${ids.length})"><groups><group>alt.binaries.standin</group></groups>` +
-    `<segments>${listedIds.map(k => `<segment bytes="750000" number="${k}">${id(k)}</segment>`).join('')}</segments></file></nzb>\n`;
+    `<segments>${listedIds.map(k => `<segment bytes="750000" number="${k}">${id(k)}</segment>`).join('')}</segments>${fault === 'broken' ? '' : '</file>'}</nzb>\n`;
 }
 
 // ---------------------------------------------------------------------------------------------- the indexers
