@@ -21,6 +21,7 @@ concurrency:
 jobs:
   app:
     name: 'Small tests: app'
+    if: github.repository_owner == 'OffbeatOrphan'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -59,6 +60,7 @@ jobs:
 
   release:
     name: 'Small tests: release'
+    if: github.repository_owner == 'OffbeatOrphan'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -85,6 +87,7 @@ jobs:
 
   brain:
     name: 'Small tests: brain (${{ matrix.lane }} of 4)'
+    if: github.repository_owner == 'OffbeatOrphan'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -148,7 +151,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [app, release, brain]
-    if: always()
+    if: always() && github.repository_owner == 'OffbeatOrphan'
     steps:
       - name: All six Small-tests jobs passed
         run: |
