@@ -21,12 +21,20 @@ type turn struct {
 	busy        [2]int // connections working for it
 	waiting     [2]int // its requests in the queue
 	awaiting    [2]int // those of them left there for a coming connection
+	preparing   [2]int // connections with Prepare work and no playback
+	owed        [2]int // 1 when the side plays and its Prepare has work but no such connection: the next one is for that
 }
 
 // mayTake: a side may have one of these free connections when that leaves the other side what it waits for by right.
 // Playback may take up to playMax (all but one connection when only this side plays) even if this side's own share is
 // occupied by less urgent work.
 func (t *turn) mayTake(side nntp.Side, prio nntp.Priority, free int) bool {
+	if prio == nntp.Prepare && t.owed[side] > 0 {
+		return true
+	}
+	if free -= t.owed[0] + t.owed[1]; free <= 0 {
+		return false
+	}
 	if t.busy[side]+t.awaiting[side] < t.right[side] {
 		return true
 	}
@@ -37,6 +45,9 @@ func (t *turn) mayTake(side nntp.Side, prio nntp.Priority, free int) bool {
 	}
 	return free > max(0, min(t.waiting[o]-t.awaiting[o], otherRight-t.busy[o]-t.awaiting[o]))
 }
+
+// planToPrepare is the smallest plan in which a playing film leaves a connection to Prepare.
+const planToPrepare = 4
 
 type outcome int
 
@@ -66,7 +77,9 @@ func (p *Pool) scheduleLocked() {
 	waiting := t.waiting[0] + t.waiting[1]
 	p.openLackingLocked(waiting+t.behind, p.roomLocked())
 	if waiting > 0 {
-		p.makeWayLocked(t, nntp.Playback, nntp.Check)
+		if t.idle > 0 && t.coming <= 0 && p.slotsLocked() >= p.plan && p.fails == 0 {
+			p.makeWayLocked(nntp.Playback, nntp.Check)
+		}
 		return
 	}
 
@@ -81,8 +94,8 @@ func (p *Pool) scheduleLocked() {
 	aheadWaiting := p.waitingLocked(nntp.CheckAhead)
 	spare := max(1, p.plan-1) - p.slotsLocked()
 	p.openLackingLocked(aheadWaiting+t.behind, min(spare, p.roomLocked()))
-	if aheadWaiting > 0 && p.plan == 1 {
-		p.makeWayLocked(t, nntp.CheckAhead, nntp.CheckAhead)
+	if room := max(1, p.plan-1); aheadWaiting > 0 && t.idle > 0 && p.slotsLocked()-t.idle < room && p.slotsLocked() >= room && p.fails == 0 {
+		p.makeWayLocked(nntp.CheckAhead, nntp.CheckAhead)
 	}
 }
 
@@ -98,10 +111,16 @@ func (p *Pool) newTurnLocked() *turn {
 			}
 		}
 	}
+	now := time.Now()
 	for _, c := range p.conns {
 		c.held = false
+		limit := p.set.SilentProvider
+		if c.kind == kindStat {
+			limit = p.set.RetryLate
+		}
+		c.late = len(c.inflight) > 0 && now.Sub(c.silentSince()) >= limit.D()
 		switch {
-		case !c.usable():
+		case !c.usable() || c.late:
 		case len(c.inflight) == 0:
 			t.idle++
 		case c.ahead():
@@ -110,10 +129,22 @@ func (p *Pool) newTurnLocked() *turn {
 			t.busy[c.side]++
 			if c.urgency[nntp.Playback] > 0 {
 				t.playBusy[c.side]++
+			} else if c.urgency[nntp.Prepare] > 0 {
+				t.preparing[c.side]++
 			}
 		}
 	}
 	p.setRightsLocked(t)
+	for s := range t.owed {
+		plays := t.playBusy[s]+t.playWaiting[s] > 0
+		if p.plan < planToPrepare || !plays || t.preparing[s] > 0 || len(p.queue[nntp.Prepare][s][kindStat])+len(p.queue[nntp.Prepare][s][kindPiece]) == 0 {
+			continue
+		}
+		t.owed[s] = 1
+		if t.idle+t.coming == 0 {
+			t.coming += p.holdLocked(1, func(c *conn) bool { return c.side == nntp.Side(s) })
+		}
+	}
 	p.holdExcessLocked(t)
 	return t
 }
@@ -136,7 +167,7 @@ func (p *Pool) holdExcessLocked(t *turn) {
 
 	for side := range t.waiting {
 		o := 1 - side
-		lacks := min(t.waiting[side], insist[side]-t.busy[side]) - t.idle - t.coming
+		lacks := min(t.waiting[side], insist[side]-t.busy[side]) - max(0, t.idle+t.coming-t.owed[0]-t.owed[1])
 		need := min(lacks, t.busy[o]-insist[o])
 		held := p.holdLocked(need, func(c *conn) bool {
 			return c.side == nntp.Side(o) && c.urgency[nntp.Playback] == 0
@@ -200,12 +231,12 @@ func (p *Pool) serveLocked(t *turn, prio nntp.Priority) {
 			// Nor can the rest of its line go out, unless the one connection it may not use is what it lacks. Its side's work
 			// of the other kind, if less urgent or asked later, makes way.
 			n := 1
-			if r.NotOn == 0 {
+			if r.NotOn == 0 && len(r.on) == 0 {
 				stuck[side][k] = true
 				n = len(q) - next[side][k]
 			}
 			if prio != nntp.CheckAhead {
-				p.holdLocked(n, func(c *conn) bool { return c.side == side && c.kind != k && c.id != r.NotOn })
+				p.holdLocked(n, func(c *conn) bool { return c.side == side && c.kind != k && !c.barred(r) })
 			}
 			if stuck[side][k] {
 				continue
@@ -262,6 +293,9 @@ func (p *Pool) placeLocked(t *turn, r *request) outcome {
 	if t.coming > 0 && t.mayTake(r.Side, r.Priority, t.coming) {
 		t.coming--
 		t.awaiting[r.Side]++
+		if r.Priority == nntp.Prepare {
+			t.owed[r.Side] = 0
+		}
 		return awaits
 	}
 	if r.kind != kindStat {
@@ -279,12 +313,17 @@ func (p *Pool) sendLocked(t *turn, c *conn, r *request) {
 		t.waiting[r.Side]--
 		if r.Priority == nntp.Playback {
 			t.playWaiting[r.Side]--
+		} else if r.Priority == nntp.Prepare {
+			t.owed[r.Side] = 0
 		}
 	}
 	wasPlay := c.urgency[nntp.Playback] > 0
 	c.sendLocked(r)
 	if !wasPlay && c.urgency[nntp.Playback] > 0 {
 		t.playBusy[c.side]++
+		if c.urgency[nntp.Prepare] > 0 {
+			t.preparing[c.side]--
+		}
 	}
 }
 
@@ -292,7 +331,7 @@ func (p *Pool) sendLocked(t *turn, c *conn, r *request) {
 // that are not needed reach idleLimit.
 func (p *Pool) idleLocked(r *request) *conn {
 	for _, c := range p.conns {
-		if c.usable() && len(c.inflight) == 0 && c.id != r.NotOn {
+		if c.usable() && len(c.inflight) == 0 && !c.barred(r) {
 			return c
 		}
 	}
@@ -309,10 +348,13 @@ func (p *Pool) pipelineLocked(t *turn, r *request) *conn {
 	// Less urgent work never pipelines behind Playback: a playing film's connection stays ready for its next piece
 	// rather than getting clogged behind Prepare and forcing Playback to borrow the other side's share.
 	noBehindPlay := !ahead && r.Priority > nntp.Playback
+	// And playback leaves Prepare its last connection.
+	lastToPrepare := r.Priority == nntp.Playback && p.plan >= planToPrepare && t.preparing[r.Side] == 1
 	return p.leastBusyLocked(func(c *conn) bool {
 		n := len(c.inflight)
-		return n > 0 && n < limit && c.usable() && !c.held && c.kind == r.kind && c.ahead() == ahead &&
-			(ahead || c.side == r.Side) && (!noBehindPlay || c.urgency[nntp.Playback] == 0) && c.id != r.NotOn
+		return n > 0 && n < limit && c.usable() && !c.late && !c.held && c.kind == r.kind && c.ahead() == ahead &&
+			(ahead || c.side == r.Side) && (!noBehindPlay || c.urgency[nntp.Playback] == 0) &&
+			(!lastToPrepare || c.urgency[nntp.Playback] > 0 || c.urgency[nntp.Prepare] == 0) && !c.barred(r)
 	})
 }
 
@@ -331,7 +373,7 @@ func (p *Pool) holdLocked(n int, whose func(*conn) bool) int {
 	held := 0
 	for ; held < n; held++ {
 		c := p.leastBusyLocked(func(c *conn) bool {
-			return c.usable() && !c.held && len(c.inflight) > 0 && !c.ahead() && whose(c)
+			return c.usable() && !c.late && !c.held && len(c.inflight) > 0 && !c.ahead() && whose(c)
 		})
 		if c == nil {
 			break
@@ -341,14 +383,21 @@ func (p *Pool) holdLocked(n int, whose func(*conn) bool) int {
 	return held
 }
 
-// roomLocked is how many connections may be opened now. After a failed login there is one try at a time, after a pause.
+// roomLocked is how many connections may be opened now. Until a login has led to a good answer, and again after a failed
+// one, there is one try at a time, after a pause for each that failed.
 func (p *Pool) roomLocked() int {
 	if len(p.loginTests) > 0 || time.Now().Before(p.pauseUntil) {
 		return 0
 	}
 	room := p.plan - p.slotsLocked()
-	if p.fails > 0 {
-		room = min(room, 1-p.opening)
+	if !p.works {
+		trying := p.opening
+		for _, c := range p.conns {
+			if !c.proven && c.usable() && len(c.inflight) > 0 && time.Since(c.silentSince()) < provingLimit {
+				trying++
+			}
+		}
+		room = min(room, 1-trying)
 	}
 	return max(0, room)
 }
@@ -362,10 +411,7 @@ func (p *Pool) openLackingLocked(wanted, room int) {
 
 // makeWayLocked helps a request that may not go out on the one connection that is free, when no other can be opened
 // beside it: that one is closed for a new one.
-func (p *Pool) makeWayLocked(t *turn, from, to nntp.Priority) {
-	if t.idle == 0 || t.coming > 0 || p.slotsLocked() < p.plan || p.fails > 0 {
-		return
-	}
+func (p *Pool) makeWayLocked(from, to nntp.Priority) {
 	for prio := from; prio <= to; prio++ {
 		for _, side := range p.queue[prio] {
 			for _, q := range side {

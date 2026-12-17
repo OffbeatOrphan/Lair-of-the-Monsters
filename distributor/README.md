@@ -70,15 +70,30 @@ More than one backend must stay possible: nothing assumes there is only one.
    Within one priority, first come first served.
 3. Each side may use the whole pool while the other is idle, and gets its share back (`settings.Split`) as soon as it
    asks: idle connections of the borrower go over at once, busy ones after their current answer. Playback may take
-   everything but one connection.
+   everything but one connection. On a plan of 4 or more one connection also stays with the playing side's Prepare
+   whenever that has work, so a second film still opens.
 4. Requests are pipelined: `piece_inflight` BODY or `stat_inflight` STAT on one connection, never mixed on one
    connection at once; a check-ahead request never shares a pipeline with another kind.
    A new connection is opened before a busy one's pipeline is filled, while the plan allows.
 5. A dropped connection is not the piece's fault: what waited on it goes out again on another, 3 tries in all, then
-   Reason "disconnect". A connection with no byte for 30 s while something waits on it counts as dropped.
-6. Only a 430 answer means missing. 400, 480, 481, 482, 502 and the like never do.
-7. A refused login ("too many connections" included) is tried again with a growing wait and shown in `Status().LoginError`.
+   Reason "disconnect". An answer that names another piece means the connection is out of step: it is dropped too.
+6. Only a 430 answer means missing. 400, 480, 481, 482, 502 and the like never do. After one of those five the connection
+   is replaced, and the piece is asked again on another, 3 tries in all; then the asker gets that code.
+7. A login is tried alone until one has worked: after a start, a new provider or login, and a failed login. It has worked
+   once a piece got its first good answer (a 2xx or 430) over it. Refused ("too many connections" included), or ended
+   before that answer, it has failed: it is tried again with a growing wait and shown in `Status().LoginError`.
 8. No log line, error or status holds a login, a password, a host or a Message-ID with its release.
+9. A connection with no byte for `silent_provider_sec` while something waits on it is overdue:
+   - What waits on it is asked again at once on another connection, at the same priority, and once more when that one is
+     overdue too: on 3 connections at a time at most. The first good answer goes to everyone who waits, the others are
+     read and thrown away.
+   - It gets no new work until it speaks again. For STATs that holds from `retry_late_sec` on.
+   - Connections without work that were last heard before it went silent are closed: after a pause all may have died, and
+     that must cost one such wait, not one each.
+   - Are all of the plan's connections overdue (on a plan of 2 or more), the one longest silent gives way to a new one.
+     When the new one gets an answer, the others still silent are closed too; when an old one does, they were only slow.
+   - Silent for 10 s, it is closed and replaced. A healthy provider can take 7 to 8 s to look an old piece up, so closing
+     sooner would cost it good connections; AltMount gives a piece up after 15 s, so later would be too late.
 
 ## The rules toward AltMount v0.4.0 (the `altmount` door)
 
@@ -93,7 +108,7 @@ Its NNTP client gives an attempt 2 s, then asks the same piece again on another 
    and wherever it came from (the provider, memory, a held piece). One that would is held until just past it; only the
    436 of rule 1 goes before it.
 5. The same piece asked again while the first ask is still on its way to the provider waits for the same answer: one
-   request upstream, at the more urgent priority of the two. A body that came but was not written out, for whatever reason,
+   request to the pool (which asks again itself when a connection is silent), at the more urgent priority of the two. A body that came but was not written out, for whatever reason,
    is kept 30 s for AltMount's next ask, then dropped from memory.
 6. A STAT of a verified copy's own piece is answered 223 at once, without asking. Never for an extra (past a file's end),
    nor for a piece known missing: those get the truth.
@@ -119,6 +134,7 @@ Its NNTP client gives an attempt 2 s, then asks the same piece again on another 
   copy checked alone goes as fast as the share allows.
 - Check ahead: once the copy plays, every piece not asked yet is asked in file order at `CheckAhead` priority. A piece
   that got no answer is asked again and never ends a run of missing ones; one silent piece holds back no other's notice.
+- A new reader of the notices hears the last big hole of every copy that plays first: it may have been told to nobody.
 - A copy refused, forgotten or registered anew while it is checked: its check ends without another event.
 
 ## Tests

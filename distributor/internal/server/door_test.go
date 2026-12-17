@@ -236,6 +236,19 @@ func TestABodyHeldWhenAltMountGivesUpIsThereForItsNextAsk(t *testing.T) {
 	})
 }
 
+func TestABodyStillBeingWrittenIsThereForTheNextAsk(t *testing.T) {
+	inRig(t, func(r *rig) {
+		c := r.client()
+		c.send(t, "BODY <p@x>")
+		r.up.waitCall(t).pending.Resolve(body("p@x"))
+		c.want(t, "222") // and it reads no further
+		c2 := r.client()
+		c2.send(t, "BODY <p@x>")
+		c2.wantBody(t, testBody("p@x"))
+		r.asked("p@x", 1)
+	})
+}
+
 func TestBodiesWaitingBehindASlowOneAreKeptWhenAltMountGivesUp(t *testing.T) {
 	inRig(t, func(r *rig) {
 		c := r.client()
