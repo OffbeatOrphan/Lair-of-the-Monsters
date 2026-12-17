@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
+	"time"
 
 	"kaiju/distributor/internal/api"
 	"kaiju/distributor/internal/control"
@@ -854,6 +855,54 @@ func (b *blockingResponseWriter) Write(p []byte) (int, error) {
 }
 
 func (b *blockingResponseWriter) Flush() {}
+
+func TestANewReaderHearsTheBigHoleOfACopyThatPlays(t *testing.T) {
+	th := newHarness(t)
+	th.putConfig(t, validConfigJSON()).Body.Close()
+	told := make(chan struct{})
+	th.gate.aheadFn = func(ctx context.Context, _ *copies.Registry, id string, notice func(api.Notice)) {
+		notice(api.Notice{Type: "hole", Copy: id, Missing: 1, At: 3, Of: 100})
+		notice(api.Notice{Type: "big_hole", Copy: id, Missing: 5, At: 3, Of: 100})
+		told <- struct{}{}
+		<-ctx.Done()
+	}
+	post := func(path, body string) {
+		t.Helper()
+		resp, err := th.ts.Client().Post(th.ts.URL+path, "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+	}
+	for _, id := range []string{"stopped", "plays"} {
+		post("/v1/copies", `{"id":"`+id+`","backend":"altmount","pieces":["p1"]}`)
+		post("/v1/copies/"+id+"/playing", `{"playing":true}`)
+		<-told // while nobody listens
+	}
+	post("/v1/copies/stopped/playing", `{"playing":false}`)
+
+	for range 2 { // every new reader
+		resp, err := th.ts.Client().Get(th.ts.URL + "/v1/notices")
+		if err != nil {
+			t.Fatal(err)
+		}
+		first := make(chan string, 1)
+		go func() {
+			line, _ := bufio.NewReader(resp.Body).ReadString('\n')
+			first <- line
+		}()
+		select {
+		case line := <-first:
+			if !strings.Contains(line, `"big_hole"`) || !strings.Contains(line, `"plays"`) {
+				t.Errorf("a new reader heard %q first", line)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("a new reader heard nothing")
+		}
+		resp.Body.Close()
+	}
+}
 
 func TestNoticesFanOutAndSlowReaderIsolation(t *testing.T) {
 	th := newHarness(t)

@@ -119,6 +119,7 @@ Its NNTP client gives an attempt 2 s, then asks the same piece again on another 
   copy checked alone goes as fast as the share allows.
 - Check ahead: once the copy plays, every piece not asked yet is asked in file order at `CheckAhead` priority. A piece
   that got no answer is asked again and never ends a run of missing ones; one silent piece holds back no other's notice.
+- A new reader of the notices hears the last big hole of every copy that plays first: it may have been told to nobody.
 - A copy refused, forgotten or registered anew while it is checked: its check ends without another event.
 
 ## Tests
