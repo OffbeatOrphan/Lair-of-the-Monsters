@@ -20,7 +20,6 @@ READS_FILE = os.path.join(HERE, 'test-reads.json')
 
 # Seconds a slow brain test file takes on GitHub (#937's audit); any other counts as OTHER. Only the balance hangs on these.
 SECONDS = {
-    'test_powertest.py': 129,
     'test_versiontest.py': 91,
     'test_cleancopy.py': 84,
 }

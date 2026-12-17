@@ -4,7 +4,7 @@ It replaced the `/kf` skill (owner, 2026-12-06: "i want to get rid of /kf now"),
 tokens. Under LIMIT characters: the Milestone (GitHub; whether it is finished, or has no Done list yet) and the index's Goal;
 each open lead's "Next command" line with its file; the names alone of those paused with their Milestone (#654); what waits
 on the owner (live sessions' `kf-now`, the other "Next command" lines, `owner-todo.md`); how far the checkout is behind
-origin/main; that Power Test is off, while it is (#885). What a session does with it: docs/agents/resume.md.
+origin/main. What a session does with it: docs/agents/resume.md.
 
 Registered in the main checkout's .claude/settings.local.json only, like ctx_nudge.py, and for the same sessions: the cwd
 is exactly ~/code/KaijuFlow and `kf-agent` did not start it (KF_AGENT). Only a start or a /clear gets the page: a session
@@ -26,7 +26,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 import board_now  # noqa: E402
 import board_who  # noqa: E402
 import ctx_nudge  # noqa: E402
-import common  # noqa: E402
 import brain_state  # noqa: E402
 from board_quest import done_list  # noqa: E402
 
@@ -141,16 +140,7 @@ def paused(lines):
     return clip('Paused with their Milestone, start none of them (only the owner goes back, with `/milestone`): ' + '; '.join(names), 300)
 
 
-def power_test():
-    """The line that says Power Test is off (#885), or '' while it is on."""
-    if common.power_test_on():
-        return ''
-    import powerswitch  # it has just answered
-    return (f"Power Test is off since {powerswitch.state()['since']}: a build starts and a change goes in without its list, tests or yes. "
-            'Tell the owner so in your first report; only they turn it on, with /powertest on.')
-
-
-def fit(milestone_says, goal, checkout_says, leads, waits, todos, paused_says='', power_says=''):
+def fit(milestone_says, goal, checkout_says, leads, waits, todos, paused_says=''):
     """The page, its lines shortened until it is under LIMIT; then the last of owner-todo.md are counted, not listed, and
     then the longest of the index's lines are left out, whole, and counted."""
     def page(wide, narrow, shown, leads_in, waits_in):
@@ -161,7 +151,7 @@ def fit(milestone_says, goal, checkout_says, leads, waits, todos, paused_says=''
         waiting = lines(waits, waits_in, 'read ~/kaijuflow-notes/NEXT_SESSION.md and the status board') + [
             f'- {clip(x, narrow)}' for x in todos[:shown]] + ([f'- {more} more in ~/kaijuflow-notes/owner-todo.md'] if more else [])
         return '\n'.join([
-            HEAD, '', *([power_says] if power_says else []), f'Milestone: {milestone_says}', f'Goal: {clip(goal, 160)}', f'Checkout: {checkout_says}', '',
+            HEAD, '', f'Milestone: {milestone_says}', f'Goal: {clip(goal, 160)}', f'Checkout: {checkout_says}', '',
             "Open leads, each with its Next command (the handoff note's index):",
             *(lines(leads, leads_in, 'read ~/kaijuflow-notes/NEXT_SESSION.md') or ['- none']), *([paused_says] if paused_says else []), '',
             'Waits on the owner (remind them in your first report):', *(waiting or ['- nothing written down'])])
@@ -195,7 +185,7 @@ def build(repo):
                checkout(repo, fetched.result() is not None),
                [x for x in lines if LEAD_FILE.search(x)],
                sessions_waiting(herdr.result()) + [x for x in lines if not LEAD_FILE.search(x)],
-               todo(read(os.path.join(brain_state.NOTES, 'owner-todo.md')) or ''), paused(held) if held else '', power_test())
+               todo(read(os.path.join(brain_state.NOTES, 'owner-todo.md')) or ''), paused(held) if held else '')
 
 
 def main():

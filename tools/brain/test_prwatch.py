@@ -10,7 +10,6 @@ import unittest
 import unittest.mock
 
 import prwatch
-from brain_state import switch_off
 
 GREEN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-11-23-prwatch',
                                     'pr-230-green.json')))  # PR #230 as gh 2.46 printed it, all three checks passed
@@ -98,7 +97,6 @@ class PrWatchTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        switch_off(tmp.name)  # with Power Test on, a change asks for its list too: test_powertest.py
         home = unittest.mock.patch.dict(os.environ, HOME=tmp.name)
         home.start()
         self.addCleanup(home.stop)
