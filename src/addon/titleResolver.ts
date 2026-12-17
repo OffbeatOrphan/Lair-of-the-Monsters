@@ -134,6 +134,10 @@ async function askSource<T>(source: string, key: string, deadline: number, ask: 
 export const lookUpFilmTvdbId = (imdbId: string): Promise<ExternalId | undefined> =>
   askSource('TVDB', `movie:${imdbId}`, Date.now() + LOOKUP_LIMIT_MS, () => resolveFilmTvdbId(imdbId));
 
+/** TVDB's details of a show's season and episode, by its TVDB ID. */
+const askTvdbEpisodes = (tvdbId: number, season: number, episode: number | undefined, deadline: number, missed: Missed) =>
+  askSource('TVDB episodes', `tvdb:${tvdbId}:${season}:${episode}`, deadline, () => resolveEpisodeCountFromTvdbId(tvdbId, season, episode), missed);
+
 interface CinemetaFacts { title: string; year?: string; country?: string; genres?: string[]; episodesInSeason?: number; priorSeasonsEpisodeCount?: number; runtime?: number }
 
 /** Cinemeta's meta for a title (Stremio's own, no key), or null when it has none. */
@@ -282,7 +286,7 @@ export async function resolveTitle(
     const [record, epData] = await Promise.all([
       askSource('TVDB', `tvdb:${kind}:${tvdbIdHint}`, deadline, () => fetchTvdbRecordById(tvdbIdHint, kind), missed),
       type === 'series' && season !== undefined
-        ? askSource('TVDB episodes', `tvdb:${tvdbIdHint}:${season}:${episode}`, deadline, () => resolveEpisodeCountFromTvdbId(tvdbIdHint, season, episode), missed)
+        ? askTvdbEpisodes(tvdbIdHint, season, episode, deadline, missed)
         : Promise.resolve(undefined),
     ]);
     if (!record) {
@@ -605,6 +609,36 @@ export async function resolveTitle(
     titleYear,
     episodeAired,
     ids: knownIds(imdbId),
+    ...lateFactsOf(missed),
+  };
+}
+
+/**
+ * The Title lookup of an anime the offline lists name but know no IMDb ID of: its name and year are theirs, and only
+ * TVDB is asked, by the TVDB ID they give, for its episode details, within the same limit a source has. Its late
+ * details are kept for the title's next request; a TVDB that fails or does not know the show leaves them out. Cinemeta's
+ * episode counts cannot be had here, as it is asked by IMDb ID.
+ */
+export async function resolveNamedAnime(anime: { title: string; year?: string; tvdbId?: string; season?: number; episode?: number }): Promise<ResolvedTitleInfo> {
+  const { title, year, season, episode } = anime;
+  const deadline = Date.now() + LOOKUP_LIMIT_MS;
+  const missed: Missed = { sources: new Set(), answers: [] };
+  const tvdbId = anime.tvdbId ? parseInt(anime.tvdbId, 10) : NaN;
+  const details = tvdbId > 0 && season !== undefined ? await askTvdbEpisodes(tvdbId, season, episode, deadline, missed) : undefined;
+  return {
+    title,
+    cinemetaTitle: title,
+    year,
+    country: 'Japan',
+    genres: ['Animation'],
+    isAnime: true,
+    otherNames: noOtherNames(true),
+    episodesInSeason: details?.count,
+    runtime: details?.runtime,
+    episodeName: details?.episodeName,
+    absoluteEpisodeNumber: details?.absoluteNumber,
+    tvdbPriorSeasonsCount: details?.priorSeasonsCount,
+    ids: {},
     ...lateFactsOf(missed),
   };
 }
