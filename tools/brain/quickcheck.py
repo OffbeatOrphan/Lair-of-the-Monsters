@@ -1013,6 +1013,36 @@ def slow_start_text(o):
     return f"- {o['label']}: video {_s(o['start_s'])} after the press. " + (f'It waited on: {waits}.' if waits else 'What it waited on was not kept.')
 
 
+def connections_report_lines(connections):
+    """The report's section for the per-second provider connection count from outside Kaiju (#1006); [] when absent."""
+    if not connections:
+        return []
+    plan, peak, reads, unread = connections.get('plan'), connections.get('peak', 0), connections.get('reads', 0), connections.get('unread', 0)
+    over = connections.get('over') or []
+    lines = ['## Provider connections (counted every second from outside Codename: Kaiju)', '']
+    tail = f'; {unread} unread' if unread else ''
+    lines.append(f'Peak {peak} of {plan} plan connections ({br.plural(reads, "read")}{tail}).')
+    if over:
+        for o in over:
+            when = f" at {o['t']}" if o.get('t') else ''
+            during = ', '.join(o.get('showing') or ()) or 'no video'
+            lines.append(f"- Over the plan{when}: {o['total']} connections ({o['by']} over {plan}), during {during}.")
+    else:
+        lines.append('Never went over the plan.')
+    return lines
+
+
+def distributor_tuning_lines(rows):
+    """The report's table of the 13 Distributor tuning settings (#1006); [] when absent."""
+    if not rows:
+        return []
+    lines = ['## Distributor tuning', '', '| Setting | Value | Default |', '|---|---|---|']
+    for r in rows:
+        changed = ' (changed)' if r['value'] != r['default'] else ''
+        lines.append(f"| {r['label']} | {r['value']}{changed} | {r['default']} |")
+    return lines
+
+
 def render_report(check, outcomes):
     """report.md of a quick check: pass or fail first (and a busy machine), the fails, then slow plays, check misses, Regenerations, nothing to
     play, the typical title to video, the allowed words offered (#286), and a ticket text for each fail and check miss.
@@ -1070,6 +1100,10 @@ def render_report(check, outcomes):
     lines += ['', '## Indexers', ''] + indexer_lines(check, outcomes)
     lines += ['', '## Found by', ''] + way_lines(check, outcomes)
     lines += [''] + peaks.report_lines(peaks.check_peaks(check))
+    if check.get('connections') is not None:
+        lines += [''] + connections_report_lines(check['connections'])
+    if check.get('distributor_settings'):
+        lines += [''] + distributor_tuning_lines(check['distributor_settings'])
     lines += [''] + searchrecord.report_lines(check)
     lines += ['', '## Allowed words offered', ''] + (allowed_word_lines(outcomes) or ['None.'])
     lines += [''] + diagnosis.report_section(check.get('diagnosis'), check.get('diagnosis_error'))

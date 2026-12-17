@@ -9,14 +9,72 @@
 import json
 import os
 import re
+import subprocess
 import threading
+import time
 
 LIVE_FILE = 'live.jsonl'
+CONNECTIONS_FILE = 'connections.json'
+DISTRIBUTOR_LOG = 'distributor.log'
 PROVIDER_PORTS = (119, 563)  # Usenet's own; never 443, where the app asks TMDB and TVDB
 ESTABLISHED = '01'  # /proc/net/tcp's state of an open connection
+SEND_THRESHOLD = 300  # distributor/internal/settings/settings.go: SendThreshold
+GATE_THRESHOLD = 750  # distributor/internal/settings/settings.go: GateThreshold
+# All 13 Distributor tuning settings (src/config/distributorSettings.ts; tied by test_livefeed.py).
+DISTRIBUTOR_SETTINGS = (
+    ('kaiju_share_pct', 'Kaiju connection share (%)', 60),
+    ('altmount_share_pct', 'AltMount connection share (%)', 40),
+    ('piece_inflight', 'Body requests per connection', 4),
+    ('stat_inflight', 'Stat requests per connection', 10),
+    ('send_threshold', 'Send threshold (pieces)', SEND_THRESHOLD),
+    ('gate_threshold', 'Gate threshold (pieces)', GATE_THRESHOLD),
+    ('slow_copy_sec', 'Slow copy timeout (seconds)', 4.5),
+    ('gate_wait_sec', 'Gate wait timeout (seconds)', 2),
+    ('retry_late_sec', 'Late check retry (seconds)', 0.5),
+    ('silent_provider_sec', 'Silent provider timeout (seconds)', 2),
+    ('quiet_zone_ms', 'Quiet zone (ms)', 120),
+    ('check_ahead', 'Check ahead while playing', True),
+    ('big_hole_pieces', 'Big hole threshold (pieces)', 5),
+)
+
+
+def distributor_settings_rows(kf_settings):
+    """The 13 effective Distributor tuning settings from Kaiju's flattened settings dict (`check['settings']['kaijuflow']`),
+    merged onto the app's defaults: [{'key', 'label', 'value', 'default'}]."""
+    kf = kf_settings or {}
+    rows = []
+    for key, label, default in DISTRIBUTOR_SETTINGS:
+        val = kf.get(f'distributor.settings.{key}')
+        rows.append({'key': key, 'label': label, 'value': default if val is None else val, 'default': default})
+    return rows
+
+
 STEP_LINE = re.compile(r'\[KAIJU-STEP\] (\{.*\})\s*$')
 DISTRIBUTOR_LINE = re.compile(r'🧭 Distributor: (ready|exited with code \S+|stopped by \S+|failed to start.*|not ready in .*)\s*$')
 COPY_STEPS = ('nzb', 'health', 'gate_send', 'altmount', 'gate_open', 'playing')
+TS_PREFIX = re.compile(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s')
+
+# 0.4.0 features shown on the live page and in report.md (release/notes/0.4.0.md, #1006).
+FEATURES_040 = [
+    {'id': 'distributor', 'name': 'The Distributor',
+     'what': 'AltMount and Kaiju both reach the Usenet provider through one local Go program.'},
+    {'id': 'connection_plan', 'name': 'Never over the plan',
+     'what': 'Provider connections counted from outside Kaiju never exceed the plan.'},
+    {'id': 'gate_send', 'name': 'Two-stage gate (send at 300)',
+     'what': 'Checks 300 spread pieces before sending a cleaned NZB to AltMount.'},
+    {'id': 'gate_open', 'name': 'Two-stage gate (open at 750)',
+     'what': 'Checks up to 750 spread pieces and holds first pieces before playing.'},
+    {'id': 'check_ahead', 'name': 'Check-ahead while watching',
+     'what': 'Scans unchecked pieces on spare connections while a film plays and marks big holes dead after.'},
+    {'id': 'priority_share', 'name': 'Playing films come first',
+     'what': 'A long playing film stays smooth while browsing and while a second film opens beside it.'},
+    {'id': 'distributor_recovery', 'name': 'Distributor recovery',
+     'what': 'When the Distributor stops mid-film, Kaiju starts it again and playback resumes within 30 s.'},
+    {'id': 'faster_lists', 'name': 'Faster lists',
+     'what': 'A list goes out as soon as one search finds a confirmed match, without waiting for slower indexers.'},
+    {'id': 'old_list', 'name': 'Playing from an older list',
+     'what': 'Pressing play on a list Kaiju no longer remembers searches again automatically and plays.'},
+]
 
 
 class Live:
@@ -35,40 +93,59 @@ class Live:
                     f.write(line + '\n')
             except OSError:
                 pass
+            return t
 
 
 class Hunt:
     """Codename: Kaiju's log, line by line, as `copy` and `distributor` events. `show_of(ref)` gives the show a title's
     Stremio id belongs to, or None (a title only browsed: its copies are not shown)."""
 
-    def __init__(self, live, show_of):
-        self.live, self.show_of = live, show_of
+    def __init__(self, live, show_of, showing=lambda: []):
+        self.live, self.show_of, self.showing = live, show_of, showing
+        self._lock = threading.Lock()
         self.copies = {}  # (show, source, release) -> {'copy', 'rank', 'done': {step: state}}
         self.tried = {}  # show -> how many copies
         self.by_release = {}  # (source, release) -> the show that tried it last: a `played` line names no title
         self.stopping = False  # the check itself stops the Distributor now
-        self.crashes = []
+        self._stopped_at = None  # monotonic timestamp when check stopped Distributor (for recovery ms)
+        self.crashes = []  # [{'t', 'said', 'showing'}]
+        self.distributor_lines = []  # every Distributor log line seen
+
+    def mark_stopping(self, on=True, clock=time.monotonic):
+        with self._lock:
+            self.stopping = on
+            self._stopped_at = clock() if on else None
 
     def feed(self, line):
-        m = DISTRIBUTOR_LINE.search(line)
-        if m:
-            return self._distributor(m.group(1))
-        m = STEP_LINE.search(line)
-        if not m:
-            return None
-        try:
-            step = json.loads(m.group(1))
-        except ValueError:
-            return None
-        return self._step(step) if isinstance(step, dict) else None
+        with self._lock:
+            if '🧭 Distributor:' in line:
+                self.distributor_lines.append(line.rstrip('\n'))
+            m = DISTRIBUTOR_LINE.search(line)
+            if m:
+                return self._distributor(m.group(1))
+            m = STEP_LINE.search(line)
+            if not m:
+                return None
+            try:
+                step = json.loads(m.group(1))
+            except ValueError:
+                return None
+            return self._step(step) if isinstance(step, dict) else None
 
     def _distributor(self, said):
         if said == 'ready':
-            return self.live.write('distributor', state='back' if self.stopping or self.crashes else 'running')
+            ms = round((time.monotonic() - self._stopped_at) * 1000) if self._stopped_at is not None else None
+            self._stopped_at = None
+            state = 'back' if self.stopping or self.crashes else 'running'
+            return self.live.write('distributor', state=state, **({'ms': ms} if ms is not None else {}))
         if self.stopping:
             return self.live.write('distributor', state='stopped by the check')
-        self.crashes.append(said)
-        return self.live.write('distributor', state='crashed', say=said)
+        now_showing = list(self.showing())
+        t = self.live.write('distributor', state='crashed', say=said)
+        self.crashes.append({'t': t, 'said': said, 'showing': now_showing})
+        self.live.write('fail', show=None, say=f"the Distributor stopped on its own ({said}) during "
+                        f"{', '.join(now_showing) or 'no video'}")
+        return t
 
     def _copy(self, step):
         release, source = step.get('title'), step.get('source')
@@ -155,12 +232,13 @@ class Connections:
             return
         total = sum(seen.values())
         self.peak = max(self.peak, total)
-        self.samples.append({'total': total, **seen})
-        self.live.write('connections', total=total, open=self.open_())
+        t = self.live.write('connections', total=total, open=self.open_())
+        self.samples.append({'t': t, 'total': total, **seen})
         if total > self.plan:
-            self.over.append({'total': total, 'by': total - self.plan, 'showing': list(self.showing())})
+            showing = list(self.showing())
+            self.over.append({'t': t, 'total': total, 'by': total - self.plan, 'showing': showing})
             self.live.write('fail', show=None, say=f'{total} connections to the provider, {total - self.plan} over the plan of '
-                            f"{self.plan}, during {', '.join(self.over[-1]['showing']) or 'no video'}")
+                            f"{self.plan}, during {', '.join(showing) or 'no video'}")
 
     def _run(self):
         while not self._stop.wait(self.every):
@@ -174,3 +252,157 @@ class Connections:
         self._stop.set()
         self._thread.join(self.every + 5)
         return {'plan': self.plan, 'peak': self.peak, 'reads': len(self.samples), 'unread': self.unread, 'over': self.over}
+
+
+def _default_pid(container):
+    r = subprocess.run(['docker', 'inspect', '-f', '{{.State.Pid}}', container], capture_output=True, text=True, timeout=5)
+    if r.returncode != 0:
+        return None
+    try:
+        pid = int(r.stdout.strip())
+    except ValueError:
+        return None
+    return pid if pid > 0 else None
+
+
+def _default_read(path):
+    with open(path, encoding='utf-8', errors='replace') as f:
+        return f.read()
+
+
+def _default_exec_cat(container, path):
+    r = subprocess.run(['docker', 'exec', container, 'cat', path], capture_output=True, text=True, timeout=5)
+    return r.stdout if r.returncode == 0 else None
+
+
+class ContainerConnections:
+    """Reads open provider connections for each container ({key: container_name}) from `/proc/<pid>/net/tcp` and `tcp6`,
+    falling back to `docker exec <container> cat` when `/proc` cannot be read. Returns {key: count} or None if a container
+    is unavailable."""
+
+    def __init__(self, containers, inspect_pid=_default_pid, read_file=_default_read, exec_cat=_default_exec_cat):
+        self.containers = dict(containers)
+        self._pid_fn, self._read_fn, self._exec_fn = inspect_pid, read_file, exec_cat
+        self._pids = {}
+        self._use_exec = False
+
+    def _tables_from_proc(self, key, container):
+        pid = self._pids.get(key)
+        if not pid:
+            pid = self._pids[key] = self._pid_fn(container)
+        if not pid:
+            return None, False
+        try:
+            tcp = self._read_fn(f'/proc/{pid}/net/tcp')
+        except FileNotFoundError:
+            pid = self._pids[key] = self._pid_fn(container)
+            if not pid:
+                return None, False
+            try:
+                tcp = self._read_fn(f'/proc/{pid}/net/tcp')
+            except PermissionError:
+                return None, True
+            except OSError:
+                return None, False
+        except PermissionError:
+            return None, True
+        except OSError:
+            return None, False
+        try:
+            tcp6 = self._read_fn(f'/proc/{pid}/net/tcp6')
+        except OSError:
+            tcp6 = ''
+        return [tcp, tcp6], False
+
+    def _tables_from_exec(self, container):
+        tcp = self._exec_fn(container, '/proc/net/tcp')
+        if tcp is None:
+            return None
+        tcp6 = self._exec_fn(container, '/proc/net/tcp6') or ''
+        return [tcp, tcp6]
+
+    def __call__(self):
+        out = {}
+        for key, container in self.containers.items():
+            tables = None
+            if not self._use_exec:
+                tables, need_exec = self._tables_from_proc(key, container)
+                if need_exec:
+                    self._use_exec = True
+            if self._use_exec:
+                tables = self._tables_from_exec(container)
+            if tables is None:
+                return None
+            out[key] = provider_connections(tables)
+        return out
+
+
+class LogFollower:
+    """Follows `docker logs -f --timestamps --since <since> <container>` in a thread and feeds each line to `on_line`.
+    Reconnects if the container restarts before `stop()` is called."""
+
+    def __init__(self, container, since, on_line, popen=subprocess.Popen, retry_s=0.5):
+        self.container, self._since, self._on_line, self._popen, self._retry_s = container, since, on_line, popen, retry_s
+        self._stop = threading.Event()
+        self._proc = None
+        self._lock = threading.Lock()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def _run(self):
+        since, seen_at = self._since, set()
+        while not self._stop.is_set():
+            cmd = ['docker', 'logs', '-f', '--timestamps', '--since', since, self.container]
+            try:
+                proc = self._popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+            except OSError:
+                if self._stop.wait(self._retry_s):
+                    break
+                continue
+            with self._lock:
+                self._proc = proc
+            try:
+                if proc.stdout:
+                    for line in proc.stdout:
+                        m = TS_PREFIX.match(line)
+                        if m:
+                            ts = m.group(1)
+                            if ts == since and line in seen_at:
+                                continue
+                            if ts != since:
+                                since, seen_at = ts, {line}
+                            else:
+                                seen_at.add(line)
+                        try:
+                            self._on_line(line)
+                        except Exception:  # noqa: BLE001
+                            pass
+                        if self._stop.is_set():
+                            break
+            finally:
+                with self._lock:
+                    self._proc = None
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=2)
+                except Exception:  # noqa: BLE001
+                    try:
+                        proc.kill()
+                    except Exception:  # noqa: BLE001
+                        pass
+            if not self._stop.is_set():
+                self._stop.wait(self._retry_s)
+
+    def start(self):
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop.set()
+        with self._lock:
+            proc = self._proc
+        if proc:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+        self._thread.join(timeout=5)

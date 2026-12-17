@@ -76,6 +76,7 @@ import evidence  # noqa: E402
 import fullcheck  # noqa: E402
 import fixing  # noqa: E402
 import indexer_standin  # noqa: E402
+import livefeed  # noqa: E402
 import nntp  # noqa: E402
 import peaks  # noqa: E402
 import pool  # noqa: E402
@@ -388,7 +389,7 @@ class RealIO:
         got = common.get(f'{list_base(self.cfg)}/stream/{kind}/{vid}.json', timeout=180, limit=0)
         return check_visit_answer(got, lambda s: fullcheck.watched_press(
             common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), s, kind, watch,
-            started=lambda: step(VISIT_STEPS['watch'])), browse_pause_s, self.sleep, step)
+            started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None)), browse_pause_s, self.sleep, step)
 
     def browse(self, kind, vid):
         """A title's list asked for and left (a full check's viewer, run_viewer_step): read_list's answer."""
@@ -519,6 +520,22 @@ class RealIO:
             raise ValueError('not a test container: ' + container)
         r = subprocess.run(['docker', 'logs', '--timestamps', '--since', since, container], capture_output=True, text=True, timeout=60)
         return r.stdout + r.stderr
+
+    def follow_logs(self, container, since, on_line):
+        """Follows a test container's log as it is written (`docker logs -f`, #1006)."""
+        if container not in self.testbed.TEST_CONTAINERS:
+            raise ValueError('not a test container: ' + container)
+        return livefeed.LogFollower(container, since, on_line).start()
+
+    def provider_connections(self):
+        """Open provider connections in both test containers, counted from `/proc/<pid>/net/tcp` and `tcp6` (#1006)."""
+        if not hasattr(self, '_conn_reader'):
+            self._conn_reader = livefeed.ContainerConnections({'kaiju': KF_CONTAINER, 'altmount': ALTMOUNT_CONTAINER})
+        return self._conn_reader()
+
+    def distributor_open(self):
+        """The Distributor's own open-connection count, or None when not exposed outside the container (#1006)."""
+        return None
 
 
 def build_image(commit, repo, popen=subprocess.Popen, run=subprocess.run):
@@ -1848,6 +1865,34 @@ def drill_all(cfg, io):
     return play_check(cfg, io, drill.KIND, title)
 
 
+def _plan_connections(settings, cfg):
+    """The Usenet provider's plan connections from Kaiju's flattened settings, else cfg['limit'] / PROVIDER_LIMIT."""
+    kf = (settings or {}).get('kaijuflow') or {}
+    for k, v in kf.items():
+        if re.match(r'healthChecks\.providers\[[^\]]+\]\.connections$', k) and isinstance(v, int) and v > 0:
+            return v
+    return cfg.get('limit', testbed.PROVIDER_LIMIT)
+
+
+def _distributor_thresholds(rows):
+    """(send_threshold, gate_threshold) from livefeed.distributor_settings_rows."""
+    by_key = {r['key']: r['value'] for r in rows}
+    return by_key.get('send_threshold', livefeed.SEND_THRESHOLD), by_key.get('gate_threshold', livefeed.GATE_THRESHOLD)
+
+
+def _indexer_live_rows(check, outcomes):
+    """Indexer rows in the live-page contract's shape (`ms` instead of `s`)."""
+    return [{'name': r['indexer'], 'searches': r['searches'], 'downloads': r['downloads'],
+             'typical_ms': round(r['typical_s'] * 1000) if r['typical_s'] is not None else None,
+             'slowest_ms': round(r['slowest_s'] * 1000) if r['slowest_s'] is not None else None}
+            for r in quickcheck.indexer_rows(check, outcomes)]
+
+
+LIVE_RESULT = {quickcheck.PLAYED: 'right video', quickcheck.NOTHING: 'nothing to show', quickcheck.FAIL: 'fail'}
+LIVE_STEP_MAP = {VISIT_STEPS['list']: 'list', VISIT_STEPS['pause']: 'pause',
+                 VISIT_STEPS['press']: 'press', VISIT_STEPS['watch']: 'watch'}
+
+
 def play_check(cfg, io, kind, steps):
     """A real-use check of `kind` (the quick check, the full check, a Drill-down): the preflight for a check, a run
     folder, its steps (`steps(check)`, plays() or fullcheck.viewer_plan; its titles are the steps'), the test copies reset, the stand-in in record mode on the check's own empty store (so every answer
@@ -1887,6 +1932,29 @@ def play_check(cfg, io, kind, steps):
     logbuf, handle, failure, restore_signals = {}, None, None, lambda: None
     check['plays'] = []  # both containers' lines and AltMount's pool reads per visit, for the evidence folders (never in raw.json)
     say = check_say(io, check)
+    live = livefeed.Live(run_dir, io.now)
+    live_lock, active_shows, showing, show_seq, names_cache = threading.Lock(), {}, [], [0], {}
+    log_follower, conn_counter = None, None
+    secrets = ()
+
+    def current_showing():
+        with live_lock:
+            return list(showing)
+
+    def show_of(ref):
+        with live_lock:
+            return active_shows.get(ref)
+
+    def cached_names(title):
+        key = title[1]
+        if key not in names_cache:
+            try:
+                names_cache[key] = io.title_names(title)
+            except Exception:  # noqa: BLE001  (TMDB down: judge says the other names could not be read)
+                names_cache[key] = None
+        return names_cache[key]
+
+    hunt = livefeed.Hunt(live, show_of, showing=current_showing)
     try:  # every exit from here on starts again what the preflight stopped (#560), a stop in the last seconds too
         say(f'{kind} {STARTED}')
         try:
@@ -1895,6 +1963,7 @@ def play_check(cfg, io, kind, steps):
                     everyday_stopped_for_check(check, stopped, say)
                 secrets = io.secret_values()
                 check['settings'] = io.snapshot()
+                check['distributor_settings'] = livefeed.distributor_settings_rows((check['settings'] or {}).get('kaijuflow'))
                 check['head'], check['dirty'] = io.git_info()
                 batch = batchgo.played(check['head'], (cfg.get('drill_title'), cfg.get('drill_episode')), cfg.get('batches', batchgo.BATCHES))
                 if batch and not check['version']:  # (#667) the waiting changes this check plays, for drill.mark and diagnosis.record
@@ -1908,7 +1977,13 @@ def play_check(cfg, io, kind, steps):
                 check['planned'] = sum(1 for s in plan if s['do'] in ('play', 'stop', 'next'))  # the plays, a viewer's steps left out
                 check['drawn'], check['titles_done'] = sum(1 for s in plan if s['do'] == 'play'), 0  # the titles drawn (titles_line)
                 say(titles_line(check))
+                plan_conns = _plan_connections(check['settings'], cfg)
+                send_th, gate_th = _distributor_thresholds(check['distributor_settings'])
+                live.write('check', kind=kind, version=(check['version']['version'] if check.get('version') else None),
+                           planned=check['planned'], plan_connections=plan_conns, send_threshold=send_th, gate_threshold=gate_th,
+                           distributor_settings=check['distributor_settings'], features=livefeed.FEATURES_040)
                 check['stage'] = 'the reset'
+                live.write('stage', name='reset', say='Resetting test copies and verifying the Distributor')
                 say(f'{STEP}{RESET}')
                 io.reset(ALL_TESTBED, say)
                 check['altmount'] = io.altmount_image()  # after the reset, which starts the copy (#287: what changed)
@@ -1916,19 +1991,48 @@ def play_check(cfg, io, kind, steps):
                     problem = altmount_version_problem(check['version']['version'], check['version'], io)
                     if problem:
                         raise VersionRefused(problem)
+                live.write('distributor', state='running')
+                after_reset = br.iso(io.now())
                 altmount = io.altmount_pool()  # read while each play runs (#379): one login for the check
                 io.open_check_store(run_dir)
                 handle = io.start_standin(os.path.join(run_dir, 'logs', 'standin.log'), mode='record')
+                if hasattr(io, 'follow_logs'):
+                    log_follower = io.follow_logs(KF_CONTAINER, after_reset, hunt.feed)
+                if hasattr(io, 'provider_connections'):
+                    conn_counter = livefeed.Connections(
+                        live, io.provider_connections, plan_conns, showing=current_showing,
+                        open_=getattr(io, 'distributor_open', lambda: None),
+                        every=cfg.get('conn_poll_s', 1.0)).start()
                 check['stage'] = 'the plays'
+                live.write('stage', name='titles', say=f"Playing {check['planned']} videos")
 
                 def play(title, watch, role):
                     check['playing'] = {'side': 'kaijuflow', 'phase': 'cold', 'round': None, 'title': title[2]}  # stop_note's shape
+                    with live_lock:
+                        show_seq[0] += 1
+                        show_id = f's{show_seq[0]}'
+                        active_shows[title[1]] = show_id
+                        showing.append(title[2])
+                    live.write('show', show=show_id, title=title[2], kind=title[3], role=role or 'title')
+                    skip_emitted = [False]
 
                     def step(name):  # the visit's steps as they start (#496): its list, the Browse pause, the press, the watch
                         say(f"{STEP}{name}: {title[2]}" + (f' ({role})' if role and name == 'list' else ''))
-                    v = collect_check_visit(cfg, io, title, logbuf, check['plays'], secrets,
-                                            after=check['visits'][-1]['t_end'] if check['visits'] else None, watch=watch,
-                                            pool=altmount, step=step)
+                        if name in LIVE_STEP_MAP:
+                            live.write('show_step', show=show_id, step=LIVE_STEP_MAP[name])
+
+                    def on_skip():
+                        skip_emitted[0] = True
+                        live.write('show_step', show=show_id, step='skip')
+                    step.on_skip = on_skip
+                    try:
+                        v = collect_check_visit(cfg, io, title, logbuf, check['plays'], secrets,
+                                                after=check['visits'][-1]['t_end'] if check['visits'] else None, watch=watch,
+                                                pool=altmount, step=step)
+                    finally:
+                        with live_lock:
+                            if title[2] in showing:
+                                showing.remove(title[2])
                     if role:
                         v['role'] = role
                     check['visits'].append(v)
@@ -1940,6 +2044,22 @@ def play_check(cfg, io, kind, steps):
                             v['runtime_min'], v['runtime_error'] = None, br.scrub_text(f'{type(e).__name__}: {e}')
                     got = v['play'] or {}
                     watched = got.get('watch')
+                    if v.get('list_s') is not None:
+                        live.write('show_step', show=show_id, step='list', ms=round(v['list_s'] * 1000), sources=v.get('sources') or 0)
+                    if got.get('plays') and got.get('first_byte_s') is not None:
+                        live.write('show_step', show=show_id, step='video', ms=round(got['first_byte_s'] * 1000))
+                    if watched and not skip_emitted[0] and watched.get('after_skip_s') is not None:
+                        live.write('show_step', show=show_id, step='skip')
+                    live.write('show_step', show=show_id, step='done')
+                    live_outcome = quickcheck.judge(v, names=lambda: cached_names(title), indexers=check['indexers'])
+                    watched_s = ((watched.get('watched_s') or 0) + (watched.get('after_skip_s') or 0)) if watched else None
+                    live.write('show_end', show=show_id, result=LIVE_RESULT[live_outcome['outcome']],
+                               why=live_outcome['why'] or None,
+                               list_ms=round(v['list_s'] * 1000) if v.get('list_s') is not None else None,
+                               start_ms=round(live_outcome['start_s'] * 1000) if live_outcome.get('start_s') is not None else None,
+                               watched_s=watched_s, freezes=(1 if watched.get('freeze') else 0) if watched else 0)
+                    if live_outcome['outcome'] == quickcheck.FAIL:
+                        live.write('fail', show=show_id, say=f"{title[2]}: {live_outcome['why']}")
                     say(f"{title[2]}: {'video' if got.get('plays') else 'no video'} list {v['list_s']} s start {got.get('first_byte_s')} s"
                         + (f"; {watched_line(watched)}" if watched else '') + (f' ({role})' if role else ''))
                     if not role:  # a drawn title's play (or its replacement's), not a next episode's or one stopped early
@@ -1959,11 +2079,14 @@ def play_check(cfg, io, kind, steps):
                             left = [(seen, opened)] if opened else []
                         check['viewer'].append(seen)
                         say(fullcheck.viewer_text(seen))
+                        live.write('viewer', say=fullcheck.viewer_text(seen))
                         continue
                     title = step.get('title')
                     if step['do'] == 'next' and step['after'][1] in not_watched_on:  # a viewer would not pick its next episode
-                        check['viewer'].append({'do': 'next', 'label': step['after'][2], 'found': None,
-                                                'skipped': not_watched_on[step['after'][1]]})
+                        skipped = {'do': 'next', 'label': step['after'][2], 'found': None,
+                                   'skipped': not_watched_on[step['after'][1]]}
+                        check['viewer'].append(skipped)
+                        live.write('viewer', say=fullcheck.viewer_text(skipped))
                         check['planned'] -= 1
                         continue
                     if step['do'] == 'next':
@@ -1973,8 +2096,10 @@ def play_check(cfg, io, kind, steps):
                         except pool.TmdbError as e:  # TMDB down: the step is said not done, the check goes on
                             title, error = None, str(e)
                         if not title:
-                            check['viewer'].append({'do': 'next', 'label': step['after'][2], 'found': None,
-                                                    **({'error': error} if error else {})})
+                            skipped = {'do': 'next', 'label': step['after'][2], 'found': None,
+                                       **({'error': error} if error else {})}
+                            check['viewer'].append(skipped)
+                            live.write('viewer', say=fullcheck.viewer_text(skipped))
                             check['planned'] -= 1
                             continue
                         check['titles'].append(list(title))
@@ -1997,6 +2122,13 @@ def play_check(cfg, io, kind, steps):
                 restore_signals = check_stopped(io, check, e)
             finally:
                 try:
+                    if conn_counter:
+                        check['connections'] = conn_counter.stop()
+                        check['connection_samples'] = list(conn_counter.samples)
+                    if log_follower:
+                        log_follower.stop()
+                    check['distributor_crashes'] = list(hunt.crashes)
+                    check['distributor_log'] = list(hunt.distributor_lines)
                     if handle:
                         handle.stop()
                         late = io.marker()  # a limit after the last title's check (a late grab of the Walk) still stops it
@@ -2017,8 +2149,9 @@ def play_check(cfg, io, kind, steps):
             failure = e
         ended = None
         try:
+            live.write('stage', name='ending', say='Writing report and verdict')
             say(f'{STEP}{ENDING}')
-            write_check_ending(cfg, io, check, started, logbuf)
+            write_check_ending(cfg, io, check, started, logbuf, live=live, names_cache=names_cache, secrets=secrets)
             ended = ended_line(check_result(check), check_exit(check), check['headline'])
         finally:
             say(ended or ended_line('failed', 1, 'its ending could not be written'))
@@ -2147,7 +2280,7 @@ def watched_line(watched):
     return f"watched {watched['watched_s']} s{skip}{slow}"
 
 
-def write_check_ending(cfg, io, check, started, logbuf):
+def write_check_ending(cfg, io, check, started, logbuf, live=None, names_cache=None, secrets=()):
     """The ending of every check, finished or not: the logs, report.md (quickcheck.render_report), raw.json (the visits
     and each one's outcome), meta.json and the INDEX.md row. A check names no recording, so no run is ever judged
     against it (runs.previous)."""
@@ -2156,8 +2289,15 @@ def write_check_ending(cfg, io, check, started, logbuf):
     check['finished'], check['seconds'] = br.iso(finished), round((finished - started).total_seconds(), 3)
     for c, parts in logbuf.items():
         _write(os.path.join(run_dir, 'logs', c + '.log'), '\n'.join(parts) + '\n')
+    dist_lines = check.get('distributor_log') or [
+        ln for part in logbuf.get(KF_CONTAINER, ()) for ln in part.splitlines() if '🧭 Distributor:' in ln]
+    if dist_lines:
+        _write(os.path.join(run_dir, 'logs', livefeed.DISTRIBUTOR_LOG),
+               evidence.scrub('\n'.join(dist_lines) + '\n', secrets))
 
     def names(title):
+        if names_cache is not None and title[1] in names_cache:
+            return names_cache[title[1]]
         try:
             return io.title_names(title)
         except Exception:  # noqa: BLE001  (TMDB down: judge says the other names could not be read)
@@ -2197,12 +2337,21 @@ def write_check_ending(cfg, io, check, started, logbuf):
                 check['drill_error'] = br.scrub_text(f'{type(e).__name__}: {e}')
     check['headline'] = quickcheck.headline(check, check['outcomes'])
     peaks.write(run_dir, peaks.check_peaks(check))  # beside report.md, for the Connection split (#379, #370)
+    if check.get('connections') is not None:
+        _write(os.path.join(run_dir, livefeed.CONNECTIONS_FILE),
+               json.dumps({**check['connections'], 'samples': check.get('connection_samples') or []}, indent=1))
     _write(os.path.join(run_dir, 'raw.json'), json.dumps({'status': check['status'], 'visits': check['visits'],
                                                           'outcomes': check['outcomes'], 'viewer': check.get('viewer') or [],
-                                                          'replaced': check.get('replaced') or []}, indent=1))
+                                                          'replaced': check.get('replaced') or [],
+                                                          'connections': check.get('connections'),
+                                                          'distributor_crashes': check.get('distributor_crashes') or [],
+                                                          'distributor_settings': check.get('distributor_settings') or []}, indent=1))
     check['size'] = {'answers': searchrecord.folder_bytes(os.path.join(run_dir, searchrecord.ANSWERS)),
                      'folder': searchrecord.folder_bytes(run_dir)}  # before report.md and meta.json (#426)
     _write(os.path.join(run_dir, 'report.md'), quickcheck.render_report(check, check['outcomes']))
+    if live is not None:
+        live.write('indexers', rows=_indexer_live_rows(check, check['outcomes']))
+        live.write('end', verdict=check['verdict'] or 'no verdict', headline=check['headline'], seconds=check['seconds'])
     meta = {k: check.get(k) for k in ('kind', 'name', 'status', 'verdict', 'headline', 'started', 'finished', 'seconds', 'commit',
                                       'head', 'dirty', 'altmount', 'titles', 'indexers', 'null', 'stopped', 'error', 'browse_pause_s',
                                       'start_load', 'machine', 'tvdb', 'size')}

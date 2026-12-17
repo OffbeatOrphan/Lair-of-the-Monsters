@@ -38,7 +38,7 @@ def bitrate(size, title_type):
     return size // (RUNTIME_MIN.get(title_type, RUNTIME_MIN['movie']) * 60)
 
 
-def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SKIP_S, stall_s=STALL_LIMIT_S):
+def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SKIP_S, stall_s=STALL_LIMIT_S, on_skip=None):
     """A viewer watching a video: `watch_s` seconds from the start, read CHUNK_S seconds at a time at about `rate` bytes
     a second (paced by `sleep`, as a player keeps pace), then one skip into the middle and `after_skip_s` seconds from
     there (none when 0). `read(offset, length, timeout)` -> (ok, why) reads one range, not ok when it brought nothing for
@@ -76,6 +76,8 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
     out = {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze}
     if freeze or late or not after_skip_s:
         return ended(out)
+    if on_skip:
+        on_skip()
     out['after_skip_s'], out['freeze'] = phase('skip', size // 2, after_skip_s)
     if late:
         out['after_skip_s'] = out['after_skip_s'] or None  # stopped before a read after the skip: no skip watched
@@ -225,7 +227,7 @@ def head_start(kf_text, kind, vid):
     return HEAD_STOPPED if 'stopped' in seen else HEAD_ENDED if 'ended' in seen else HEAD_LEFT_RUNNING
 
 
-def watched_press(play, stream, title_type, mode, read=url_reader, clock=None, sleep=None, started=None):
+def watched_press(play, stream, title_type, mode, read=url_reader, clock=None, sleep=None, started=None, on_skip=None):
     """A press of Best (`play`, common.play_stream's result for `stream`) then watched as `mode` says (WATCHED: the
     whole watch with its skip; STOPPED_EARLY: STOP_AFTER_S seconds, no skip), when it gave video: the press's result
     with the watch's in 'watch'. A press with no video is not watched. `started()` is called as the watch starts (#496:
@@ -235,7 +237,7 @@ def watched_press(play, stream, title_type, mode, read=url_reader, clock=None, s
     if started:
         started()
     got = watch(read(stream['url']), play['size'], bitrate(play['size'], title_type), clock or time.monotonic,
-                sleep or time.sleep, **WATCH_MODES[mode])
+                sleep or time.sleep, on_skip=on_skip, **WATCH_MODES[mode])
     return {**play, 'watch': got}
 
 

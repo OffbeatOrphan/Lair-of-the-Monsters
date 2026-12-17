@@ -70,15 +70,18 @@ class HuntTest(Base):
 
     def test_the_distributor_stopping_by_itself_is_a_crash_and_by_the_check_is_not(self):
         said = '2026-12-17T12:00:00Z 🧭 Distributor: '
+        self.hunt.showing = lambda: ['A Film']
         self.hunt.feed(said + 'ready')
-        self.hunt.stopping = True
+        self.hunt.mark_stopping(True)
         self.hunt.feed(said + 'stopped by SIGKILL')
         self.hunt.feed(said + 'ready')
-        self.hunt.stopping = False
+        self.hunt.mark_stopping(False)
         self.assertEqual(self.hunt.crashes, [])
         self.hunt.feed(said + 'exited with code 2')
         self.assertEqual([e['state'] for e in self.events('distributor')], ['running', 'stopped by the check', 'back', 'crashed'])
-        self.assertEqual(self.hunt.crashes, ['exited with code 2'])
+        self.assertEqual(self.hunt.crashes, [{'t': '2026-12-17T12:00:00.123Z', 'said': 'exited with code 2', 'showing': ['A Film']}])
+        self.assertIn('exited with code 2', self.events('fail')[0]['say'])
+        self.assertIn('A Film', self.events('fail')[0]['say'])
 
     def test_the_distributors_words_are_the_apps(self):
         with open(os.path.join(REPO, 'src/distributor/program.ts'), encoding='utf-8') as f:
@@ -87,6 +90,18 @@ class HuntTest(Base):
             self.assertIn(words, program)
         with open(os.path.join(REPO, 'src/distributor/index.ts'), encoding='utf-8') as f:
             self.assertIn('🧭 Distributor: ${', f.read())
+
+    def test_distributor_tuning_settings_match_the_apps_defaults(self):
+        with open(os.path.join(REPO, 'src/config/distributorSettings.ts'), encoding='utf-8') as f:
+            ts = f.read()
+        self.assertEqual(len(livefeed.DISTRIBUTOR_SETTINGS), 13)
+        for key, _label, default in livefeed.DISTRIBUTOR_SETTINGS:
+            want = 'true' if default is True else 'false' if default is False else str(default)
+            self.assertRegex(ts, rf'\b{key}:\s*{want}\b')
+        rows = livefeed.distributor_settings_rows({'distributor.settings.send_threshold': 400})
+        by_key = {r['key']: r for r in rows}
+        self.assertEqual((by_key['send_threshold']['value'], by_key['send_threshold']['default']), (400, 300))
+        self.assertEqual(by_key['gate_threshold']['value'], 750)
 
 
 HEAD = '  sl  local_address rem_address   st\n'
@@ -106,9 +121,102 @@ class ConnectionsTest(Base):
         counted = livefeed.Connections(self.live, lambda: next(seen), 100, showing=lambda: ['A Film'])
         for _ in range(3):
             counted.sample()
-        self.assertEqual(counted.over, [{'total': 101, 'by': 1, 'showing': ['A Film']}])
+        self.assertEqual(counted.over, [{'t': '2026-12-17T12:00:00.123Z', 'total': 101, 'by': 1, 'showing': ['A Film']}])
         self.assertEqual((counted.peak, counted.unread), (101, 1))
         self.assertIn('1 over the plan of 100, during A Film', self.events('fail')[0]['say'])
+
+    def test_container_connections_reads_proc_and_falls_back_to_docker_exec_on_permission_error(self):
+        files = {'/proc/11/net/tcp': HEAD + tcp(563) + tcp(563), '/proc/11/net/tcp6': HEAD,
+                 '/proc/22/net/tcp': HEAD + tcp(119), '/proc/22/net/tcp6': HEAD}
+        reader = livefeed.ContainerConnections({'kaiju': 'kf', 'altmount': 'am'},
+                                               inspect_pid={'kf': 11, 'am': 22}.get,
+                                               read_file=files.__getitem__,
+                                               exec_cat=lambda c, p: None)
+        self.assertEqual(reader(), {'kaiju': 2, 'altmount': 1})
+
+        # PermissionError switches permanently to docker exec cat
+        exec_calls = []
+
+        def deny(path):
+            raise PermissionError(path)
+
+        def exec_cat(container, path):
+            exec_calls.append((container, path))
+            return HEAD + tcp(563) if container == 'kf' and path.endswith('tcp') else HEAD
+        fallback = livefeed.ContainerConnections({'kaiju': 'kf', 'altmount': 'am'},
+                                                 inspect_pid={'kf': 11, 'am': 22}.get,
+                                                 read_file=deny, exec_cat=exec_cat)
+        self.assertEqual(fallback(), {'kaiju': 1, 'altmount': 0})
+        self.assertTrue(exec_calls)
+
+
+class LogFollowerTest(unittest.TestCase):
+    def test_follower_streams_and_deduplicates_on_reconnect(self):
+        import io
+        runs = [
+            ['2026-12-17T12:00:01.000Z line1\n', '2026-12-17T12:00:02.000Z line2\n'],
+            ['2026-12-17T12:00:02.000Z line2\n', '2026-12-17T12:00:03.000Z line3\n'],
+        ]
+        got = []
+
+        class FakeProc:
+            def __init__(self, lines):
+                self.stdout = io.StringIO(''.join(lines))
+
+            def terminate(self):
+                pass
+
+            def wait(self, timeout=None):
+                return 0
+
+            def kill(self):
+                pass
+
+        idx = [0]
+
+        def popen(cmd, **kw):
+            i = idx[0]
+            idx[0] += 1
+            if i < len(runs):
+                return FakeProc(runs[i])
+            follower._stop.set()
+            return FakeProc([])
+
+        follower = livefeed.LogFollower('kaijuflow-test', '2026-12-17T12:00:00Z', got.append, popen=popen, retry_s=0.01)
+        follower.start()
+        follower._thread.join(timeout=2)
+        self.assertEqual([x.strip().split(' ', 1)[1] for x in got], ['line1', 'line2', 'line3'])
+
+
+class PlayCheckWiringTest(unittest.TestCase):
+    def test_play_check_writes_live_jsonl_connections_and_distributor_tuning(self):
+        from test_quickcheck import CheckWorld, check_cfg, run_check
+        cfg = dict(check_cfg(self), conn_poll_s=0.01)
+        world = CheckWorld()
+        world.conn_counts = lambda: {'kaiju': 12, 'altmount': 0}
+        code, out = run_check(cfg, world)
+        self.assertEqual(code, 0, out)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        with open(os.path.join(folder, livefeed.LIVE_FILE), encoding='utf-8') as f:
+            events = [json.loads(ln) for ln in f]
+        types = [e['type'] for e in events]
+        for want in ('check', 'stage', 'distributor', 'show', 'show_step', 'copy', 'show_end', 'indexers', 'end'):
+            self.assertIn(want, types)
+        check_ev = next(e for e in events if e['type'] == 'check')
+        self.assertEqual(len(check_ev['distributor_settings']), 13)
+        self.assertEqual(check_ev['send_threshold'], 300)
+        self.assertEqual(check_ev['gate_threshold'], 750)
+        self.assertEqual(events[-1]['type'], 'end')
+        self.assertEqual(events[-1]['verdict'], 'pass')
+        with open(os.path.join(folder, 'raw.json'), encoding='utf-8') as f:
+            raw = json.load(f)
+        self.assertIsNotNone(raw['connections'])
+        self.assertEqual(len(raw['distributor_settings']), 13)
+        with open(os.path.join(folder, 'report.md'), encoding='utf-8') as f:
+            report = f.read()
+        self.assertIn('## Provider connections', report)
+        self.assertIn('## Distributor tuning', report)
+        self.assertIn('Send threshold (pieces)', report)
 
 
 if __name__ == '__main__':

@@ -13,7 +13,7 @@ A check writes `live.jsonl` in its folder, one JSON object a line, only ever add
 
 | type | fields |
 |---|---|
-| `check` | `kind` (`full check`, `quick check`), `version`, `planned` (videos), `plan_connections`, `send_threshold`, `gate_threshold`, `features` [{`id`, `name`, `what`}] |
+| `check` | `kind` (`full check`, `quick check`), `version`, `planned` (videos), `plan_connections`, `send_threshold`, `gate_threshold`, `distributor_settings` [{`key`, `label`, `value`, `default`}], `features` [{`id`, `name`, `what`}] |
 | `stage` | `name` (`reset`, `titles`, `long film`, `distributor stopped`, `old list`, `ending`), `say` |
 | `show` | a video's turn begins: `show` (its id), `title`, `kind`, `role` (`title`, `next episode`, `stopped early`, `long film`, `second film`, `distributor stopped`, `old list`) |
 | `show_step` | `show`, `step` (`list`, `pause`, `press`, `video`, `watch`, `skip`, `done`), `ms`, `sources` (with `list`) |
@@ -31,7 +31,7 @@ A check writes `live.jsonl` in its folder, one JSON object a line, only ever add
 - **Locked.** Every box has its place and size from the first paint, whatever the data: room for `planned` videos from the start, long names cut with the full name on hover and focus, tables with fixed columns and rows. Nothing is inserted above something already shown. A list longer than its box scrolls inside it and never moves the reader's own scroll. The measured layout shift over a whole check is 0.
 - **At once.** An event is on the page within 250 ms of its line being written. No reload, no polling by the page. A lost connection says so in a reserved place and comes back by itself with nothing lost or doubled.
 - **Pulse Hunt at work**, the main box: the video now, and its copies from the top down, each with its six steps, the gate's as `yes` of `send_threshold` and of `gate_threshold`, and why a copy was dropped. With two videos at once, both. Any finished video can be opened again by a click, and the page stays there until the reader goes back to live.
-- Also: how far it is; connections over time with the plan as a line; each feature's line (waiting, worked, failed, never came up); fails; every video; what the viewer did; indexers; at the end the verdict on top, in a place kept for it.
+- Also: how far it is; connections over time with the plan as a line; the Distributor's 13 tuning settings (value and default, fixed 13-row table); each feature's line (waiting, worked, failed, never came up); fails; every video; what the viewer did; indexers; at the end the verdict on top, in a place kept for it.
 - Plain words for a reader who is no developer. Every state in words too, never colour alone. Times shown in 12-hour US Central. Light and dark; 1440 and 390 wide; no sideways scroll. Motion only where something is under way, none with reduced motion. No gradients, glows or emoji headings.
 - With the `end` line the same page reads as an article: what this Version does, what was tested, every result, what was not tested.
 

@@ -1021,6 +1021,8 @@ class CheckWorld:
         self.plays = {t[1]: t[2].replace(' ', '.') + ('.' + t[4][:4] if t[0] == 'movie' else '') + '.1080p.WEB' for t in drawn}
         self.plays.update(plays or {})
         self.log, self.up, self.store, self.marker_ = [], True, None, None
+        self._log_listeners = []
+        self.conn_counts = None  # optional callable returning {'kaiju': int, 'altmount': int} or None
         self.refuse_draw, self.other_names, self.marker_on_stop = refuse_draw, other_names or {}, None
         # a press whose played line Docker stores only after the visit ends, a press with no played line (#295)
         self.late_played, self.no_played, self.stored_at = set(), set(), {}
@@ -1170,26 +1172,51 @@ class CheckWorld:
                 late = self.late_search[vid]
                 search_line(self.clock + datetime.timedelta(seconds=late if late is not None else 3600))
             if release == 'limit':
-                self.log.append(f'{t} Failed to download NZB from ninjacentral: 429 Too Many Requests')
+                self.emit_log(f'{t} Failed to download NZB from ninjacentral: 429 Too Many Requests')
                 return {'plays': False, 'first_byte_s': 3.0, 'note': 'failure video'}
             if release is None:
                 for rel in ('A', 'B'):
-                    self.log.append(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': rel, 'ok': False,
-                                                                    'status': 'blocked', 't': t}))
+                    self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': rel, 'ok': False,
+                                                                     'status': 'blocked', 't': t}))
                 return {'plays': False, 'first_byte_s': 3.0, 'note': 'failure video'}
-            self.log.append(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': release, 'ok': True,
-                                                            'status': 'verified', 't': t_list}))
+            self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'play_check', 'ref': vid, 'title': release, 'ok': True,
+                                                             'status': 'verified', 't': t_list}))
             if vid in self.no_played:  # video came, and KaijuFlow's log never holds a played line for it
                 return {'plays': True, 'first_byte_s': 3.0, 'note': None}
             line = f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'played', 'title': release, 't': t})
             if vid in self.late_played:  # Docker stores the line 17 ms after the press ends (#295, Girlfriends S04E04)
                 self.stored_at[line] = self.clock + datetime.timedelta(milliseconds=17)
-            self.log.append(line)
+            self.emit_log(line)
             return {'plays': True, 'first_byte_s': 3.0, 'note': None}
         return brainrun.check_visit_answer(got, press, pause_s, self.sleep, step)
 
     def dev_field(self):
         return {'dev': True} if self.dev else {}
+
+    def emit_log(self, line):
+        """Appends a Kaiju log line and notifies any active log follower (#1006)."""
+        self.log.append(line)
+        for fn in list(self._log_listeners):
+            fn(line)
+
+    def follow_logs(self, container, since, on_line):
+        if container not in testbed.TEST_CONTAINERS:
+            raise ValueError('not a test container: ' + container)
+        self.calls.append(('follow-logs', container))
+        self._log_listeners.append(on_line)
+        world = self
+
+        class Handle:
+            def stop(self):
+                if on_line in world._log_listeners:
+                    world._log_listeners.remove(on_line)
+        return Handle()
+
+    def provider_connections(self):
+        return self.conn_counts() if self.conn_counts else {'kaiju': 0, 'altmount': 0}
+
+    def distributor_open(self):
+        return None
 
     def logs(self, container, since):
         if container not in testbed.TEST_CONTAINERS:
