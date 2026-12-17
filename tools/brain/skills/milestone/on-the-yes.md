@@ -10,7 +10,7 @@ Run [the safety check](SKILL.md#the-safety-check) once more, and `ms list`. Some
 
 1. The one before is finished by the plan: `ms tick` the lines the owner's word proves, then `ms finish "<name>"`. Without a Done list, write the one the plan shows first (`ms done-list`).
 2. `ms start "<name>"`, or `ms back <n>`. `<n>` from here on is the number of its map. `ms start` also takes the label `side-quest` off the side quests that are only offered (Available) and prints which; accepted ones keep it, and the tickets stay open. Tell the owner which.
-3. **The index** (`NEXT_SESSION.md`): its Goal names the new Milestone and what became of the one before. Each "Next command" line of a paused one's open work stays, its bold name now starting `Paused with <name>: `, as in ``- **Paused with the Beta: #574, the Updater**: `...`: `leads/574.md`.``: the start page then offers it to no new session. Going back to it, or giving that work a new place, takes those words off again. Work is a Milestone's when its ticket is under that map, at any depth. `kf-save-notes "<what changed>" NEXT_SESSION.md`.
+3. **The index** (`NEXT_SESSION.md`): its Goal names the new Milestone and what became of the one before. Each "Next command" line of a paused one's open work stays, its bold name now starting `Paused with <name>: `, as in ``- **Paused with the Beta: #574, the Updater**: `...`: `leads/574.md`.``: the start page then offers it to no new session. Going back to it, or giving that work a new place, takes those words off again. Work is a Milestone's when its ticket is under that map, at any depth. Commit and push `NEXT_SESSION.md` in `~/kaijuflow-notes`.
 4. **Each session and agent of the safety check**, but this one; a lead tells its own agents. One with no name goes by its `pane_id`:
    ```sh
    herdr agent prompt <session> "The owner switched the Milestone to <name>; <the one before> is <paused|finished>. For you: <its word, and why>. Do what ~/code/KaijuFlow/docs/agents/resume.md says under 'When the Milestone is switched'."
@@ -38,16 +38,14 @@ A ticket a live session is on keeps its claim and its worktree; tell that sessio
    ```sh
    until [ "$(gh issue view <x> --json state,assignees -q '.state == "CLOSED" or (.assignees | length == 0)')" = true ]; do sleep 60; done
    ```
-   Work with no ticket, or one nobody claimed: wait for its agent (`kf-wait-agent <agent>`) instead.
+   Work with no ticket, or one nobody claimed: wait for its agent to finish instead.
    Given up but not closed: its work is not in `main`. Hold the piece against its branch again: no clash, take the link off; a clash the plan did not settle goes to the owner, with the two choices of the safety check.
-3. **End the plan's notes:** `leads/milestone-<slug>.md` and its index line go; the first piece gets its own "Next command" line, and the Goal says the Road is approved. Save them with `kf-save-notes` (the removed file named too).
+3. **End the plan's notes:** `leads/milestone-<slug>.md` and its index line go; the first piece gets its own "Next command" line, and the Goal says the Road is approved. Commit and push the changes (including the removed file) in `~/kaijuflow-notes`.
 4. **Start it**, and tell the owner which piece started and where:
    - a live session is on it already: it carries on there;
    - it needs the owner (`ready-for-human`, a grilling): begin it here, with them;
-   - a ticket: `kf-now clear`, then `kf-next "work on #<t>"`;
-   - a spec: the same with `kf-next --raw "/mattpocock-skills:implement-spec #<t>"`.
-
-   `kf-next` closes this pane: add `--stay`, and leave out `kf-now clear`, when this session still leads other work. If it refuses, put right what it names and run it again.
+   - a ticket: start a session on `work on #<t>`;
+   - a spec: start a session on `/mattpocock-skills:implement-spec #<t>`.
 
 *Done when* the first piece is being worked on, or waits for something the owner has been told.
 

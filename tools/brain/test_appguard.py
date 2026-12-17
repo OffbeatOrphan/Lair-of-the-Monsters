@@ -82,7 +82,7 @@ class AppGuardCase(PushCase):
         for command in commands:
             with self.subTest(command):
                 said = self.judge(command, cwd)
-                self.assertIn('kf-ask-allow', said)
+                self.assertIn('askallow.py ask', said)
                 self.assertNotIn("app's public repo", said)
 
 

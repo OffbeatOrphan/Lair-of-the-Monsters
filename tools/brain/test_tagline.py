@@ -28,7 +28,7 @@ class WayInTest(unittest.TestCase):
             clone + '--delete version-0.1.0'])
 
     def test_each_command_on_a_draft_has_the_owners_key(self):
-        for command in (r'kf-sign (?:search )?\d', r'python3 -I \S*versiontest\.py \d', r'gh release edit'):
+        for command in (r'python3 -I tools/brain/signversion\.py (?:search )?\d', r'python3 -I \S*versiontest\.py \d', r'gh release edit'):
             before = re.findall(rf'(\S+) {command}|[`(]{command}', self.made)
             self.assertTrue(before, command)
             self.assertEqual({word.strip('`(') for word in before}, {'ck-owner'}, command)
@@ -43,7 +43,7 @@ class WayInTest(unittest.TestCase):
     def test_a_copy_made_again_is_looked_at_again_and_a_find_takes_the_branch_away(self):
         way = self.made.split('**The way in')[1].split('**The owner tags it.**')[0]
         again = next(p for p in way.split('\n\n') if 'push -f' in p)
-        self.assertIn('`kf-lookout` again', again)
+        self.assertIn('`python3 -I tools/brain/lookout.py` again', again)
         find = next(p for p in way.split('\n') if 'With a find' in p)
         self.assertIn('line 4', find)
         self.assertIn('closes the pull request', find)

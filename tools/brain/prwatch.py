@@ -21,16 +21,16 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
     PR #230 CANNOT TELL at b025f27: this key may not read its check results on GitHub
                                           exit 6: GitHub reads check runs only with `checks=read`, which the agents'
                                           fine-grained key cannot have (#810); never GREEN or READY. In a private repo it
-                                          adds that kf-merge runs its tests before it merges, the gate there
+                                          adds that GitHub runs no tests on its pull requests
 
 "Every check" is every one main's copy of `.github/required-checks.txt` names for a PR to main (read once; main has no
 lock on GitHub, #939), not only those GitHub lists at that moment: it leaves a check out while its job is rerun, which once
 gave a GREEN too early (#590). One left out counts as running. An open PR is not GREEN either while GitHub is still working out whether it clashes.
 
 In a private repo (#757) GitHub runs no tests by itself and main has no lock, so there is nothing to wait for but a run someone
-started by hand: kf-merge runs every test before it merges. In place of GREEN, exit 0:
+started by hand. In place of GREEN, exit 0:
 
-    PR #230 READY at b025f27: the repo is private, so kf-merge runs its tests and merges it (tools/brain/kf-merge 230)
+    PR #230 READY at b025f27: the repo is private, so GitHub runs no tests on its pull requests
 
 `--now` says GREEN, RED, CONFLICT, CANNOT TELL or "needs a quick check first" as above, or "PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for
 a4-isolated" with exit 0: Claude Code shows any other exit as an error, as it did `gh pr checks`'s 8 (#683). When
@@ -239,7 +239,7 @@ def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private):
         but = why if why.startswith(needscheck.TITLE_FAILED) else f'no passed quick check held this commit ({why})'
         return f"PR #{pr} needs a quick check first at {sha}{draft}: {'' if private else 'its tests passed, but '}{but}", 5
     if private:
-        return f'PR #{pr} READY at {sha}{draft}: the repo is private, so kf-merge runs its tests and merges it (tools/brain/kf-merge {pr})', 0
+        return f'PR #{pr} READY at {sha}{draft}: the repo is private, so GitHub runs no tests on its pull requests', 0
     return f'PR #{pr} GREEN at {sha}{draft}', 0
 
 
@@ -308,7 +308,7 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
             start = clock()
         head = sha
         if v[0] == 'unreadable':  # it never becomes readable: nothing to wait for
-            then = f'; kf-merge runs its tests before it merges it (tools/brain/kf-merge {pr})' if locks.get(PRIVATE) is True else ''
+            then = '; the repo is private, so GitHub runs no tests on its pull requests' if locks.get(PRIVATE) is True else ''
             print(f'PR #{pr} CANNOT TELL at {sha}{draft}: {UNREAD}{then}', flush=True)
             return 6
         if v[0] == 'green' and answer.get('mergeable') == 'UNKNOWN' and answer.get('state') == 'OPEN':

@@ -156,7 +156,7 @@ class Objective(unittest.TestCase):
         self.assertNotIn('No session is leading', box)
 
     def test_the_lead_says_what_comes_next_and_who_that_waits_on(self):
-        # #512 review, Spec 4 (#501 story 46): kf-now's --next and --waits-on, under what it is doing
+        # #512 review, Spec 4 (#501 story 46): now-file's next and waits_on, under what it is doing
         box = text_of(bn.objective_html(s.snapshot()))
         self.assertIn('Building the token bucket. Next: review the token bucket; it waits on an agent. How you got here', box)
         for waits, said in (('owner', 'Next: review the token bucket; it waits on you.'),

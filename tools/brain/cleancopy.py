@@ -12,7 +12,7 @@ Exit 0: made, nothing old or private and no broken link is in it, and it has the
 
 --test runs the copy's TESTS in its folder, one after another. A test named in READS whose files are all the same as at a commit
 of main where it passed (its first parents, back from the copy's commit) takes that kept pass (kf_results.py) instead of
-running, and says so; any other runs: npm ci, then kf-suite-lock. check always runs: the copy edits files it reads.
+running, and says so; any other runs: npm ci, then npm run <test>. check always runs: the copy edits files it reads.
 
 One commit per Version, by the public stand-in author, with the Version's name as its text and the time in UTC. It goes on top of
 what was pushed (origin/main as the folder last saw it); a copy not pushed yet is replaced, so a copy with finds never stays in the
@@ -126,11 +126,11 @@ EDITS = (
 )
 
 
-# The copy's tests (#824), run one after another in its folder: `npm run <test>` in a slot of kf-suite-lock, after npm ci.
+# The copy's tests (#824), run one after another in its folder: `npm run <test>`, after npm ci.
 TESTS = ('check', 'test:a4', 'test:integration')
 # What a test reads of the copy, where it is known: (its files, a path ending in / a whole folder; package.json's scripts it
 # runs). A test that reads only files the same as at the Lair's commit, and package.json but for its other scripts, takes
-# that commit's kept pass (kf-merge's run on main, kf_results.py) instead of running. A test not named here always runs:
+# that commit's kept pass instead of running. A test not named here always runs:
 # check reads the edited files and its script differs, test:integration reads too much to name.
 # What npm ci reads at the root besides package.json: node_modules is made from them.
 NPM_CI = ('package-lock.json', 'npm-shrinkwrap.json', '.npmrc')

@@ -1,5 +1,4 @@
-"""Tests for the status board's Agent activity part (#501, #509): `kf-agent`'s record (kf_agent_record.py, written by
-the real `kf-agent` against a fake herdr) and board_agents.py, which joins herdr's agents with their records, reports
+"""Tests for the status board's Agent activity part (#501, #509): agent records and board_agents.py, which joins herdr's agents with their records, reports
 and progress files. Sample files only: no herdr, no network.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_board_agents.py'
@@ -20,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 FAKE_HERDR = textwrap.dedent('''\
     #!/usr/bin/env python3
-    """A made-up herdr for kf-agent's test: logs each call and answers as herdr does. Seen on the real one, 2026-12-06:
+    """A made-up herdr for agent tests: logs each call and answers as herdr does. Seen on the real one, 2026-12-06:
     `tab create` and `workspace create` both take --env KEY=VALUE and --no-focus, and answer with the new tab and its
     root_pane; a new workspace's first tab is called 1 until `tab rename`."""
     import json, os, sys
@@ -104,7 +103,7 @@ class ActivityFromRecords(unittest.TestCase):
         with open(os.path.join(folder, name), 'w') as f:
             f.write(text)
 
-    answer = (kw.FINISHED, ['board-801 abc1234 is on GitHub'])  # kf-wait-agent's, for an idle agent with a report
+    answer = (kw.FINISHED, ['board-801 abc1234 is on GitHub'])  # for an idle agent with a report
 
     def ctx(self):
         return Ctx(self.listing, self.notes, {self.main: 'main', self.wt: 'board-812'}, last=self.lead,
@@ -121,7 +120,7 @@ class ActivityFromRecords(unittest.TestCase):
         self.assertEqual(got['build-812']['progress']['last'], 'Slice 2 of 4: the refill test passes')
         self.assertEqual(got['review-831']['status'], 'asking')  # herdr's blocked
         self.assertIsNone(got['review-831']['progress'])  # its name matches a progress file, but no record names it
-        self.assertEqual(got['build-801']['status'], 'finished')  # kf-wait-agent says so
+        self.assertEqual(got['build-801']['status'], 'finished')
         self.assertEqual((got['build-801']['commit'], got['build-812']['commit']), ('abc1234', None))  # its report's DONE line (#656)
         self.assertEqual((got['build-812']['branch'], got['review-831']['branch']), ('board-812', 'main'))
         self.assertEqual(got['build-801']['report'], os.path.join(self.notes, 'build-800', 'report-801.md'))
@@ -162,7 +161,7 @@ class ActivityFromRecords(unittest.TestCase):
         asked = []
         ctx = self.ctx()
         ctx.check_agent = lambda a, report: asked.append(os.path.basename(report)) or self.answer
-        ba.gather(ctx)  # its start: what kf-agent recorded (--report) stands
+        ba.gather(ctx)  # its start: what the agent record (--report) says stands
         self.prompted('build-801', ('2026-12-03T01:50:00Z', 'user', f'Repair it. Report: {build}/fixup.md'))
         ba.gather(ctx)
         self.assertEqual(asked, ['report-801.md', 'fixup.md'])
@@ -171,7 +170,7 @@ class ActivityFromRecords(unittest.TestCase):
         self.assertNotIn('other-1', [a['name'] for a in self.gather()])
 
     def test_the_word_done_is_not_believed(self):
-        # #620: build-801's report ends in DONE; what the board says is what kf-wait-agent (#607) found
+        # #620: build-801's report ends in DONE; what the board says is what the status check found
         for answer, status, words in (
                 ((kw.MISSING, ['board-801 is not on GitHub', 'x']), 'missing', 'says finished, but something is missing'),
                 ((kw.STOPPED, ['API Error: connection lost']), 'stopped', 'stopped'),
@@ -273,7 +272,7 @@ class ActivityFromRecords(unittest.TestCase):
 
 
 class CheckerTest(unittest.TestCase):
-    """The board reads every 10 s; kf-wait-agent's look takes up to a second an agent (git asks GitHub), so it is asked
+    """The board reads every 10 s; checking an agent takes up to a second (git asks GitHub), so it is asked
     only when something changed, and off the board's own thread."""
 
     def setUp(self):

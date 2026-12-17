@@ -1,11 +1,11 @@
-"""kf-sign: the owner's two keys, and the owner's signature on a Version (#703, spec #574, ADR 0017).
+"""signversion.py: the owner's two keys, and the owner's signature on a Version (#703, spec #574, ADR 0017).
 
-    kf-sign make main      make the main key (once)
-    kf-sign make spare     make the spare key (once)
-    ck-owner kf-sign 0.1.1          sign Version 0.1.1, after GitHub built its draft and before it is published
-    ck-owner kf-sign 0.1.1 spare    the same, with the spare key
-    ck-owner kf-sign search 0.1.1   only look for anything old or private in its draft, as each signing does first
-    kf-sign public         show the keys' public lines, for KEYS in installer/rescue.py (not secret; a session runs it)
+    python3 -I tools/brain/signversion.py make main              make the main key (once)
+    python3 -I tools/brain/signversion.py make spare             make the spare key (once)
+    ck-owner python3 -I tools/brain/signversion.py 0.1.1         sign Version 0.1.1, after GitHub built its draft and before it is published
+    ck-owner python3 -I tools/brain/signversion.py 0.1.1 spare   the same, with the spare key
+    ck-owner python3 -I tools/brain/signversion.py search 0.1.1  only look for anything old or private in its draft, as each signing does first
+    python3 -I tools/brain/signversion.py public                 show the keys' public lines, for KEYS in installer/rescue.py (not secret; a session runs it)
 
 The owner types the first four, in a terminal window of their own: each asks for a password, and refuses inside Claude
 Code or without a terminal. The search asks for none, so the owner can type it in the session, with `!` before it. `ck-owner`
@@ -47,11 +47,12 @@ SHORTEST = 16  # letters in a password: the locked file will be in a cloud, wher
 # In the image, the folders of Node's and Linux's files and the packages: any other folder is ours
 OTHERS = (*(f'{top}/*' for top in ('bin', 'etc', 'home', 'lib', 'opt', 'root', 'sbin', 'tmp', 'usr', 'var')), 'app/node_modules/*')
 SHOWN = 20  # finds
+TOOL = 'python3 -I tools/brain/signversion.py'
 USAGE = __doc__.split('\n\n')[1]
 
 
 class Stop(Exception):
-    """kf-sign stops here; the message says why, and `after` what that leaves."""
+    """signversion.py stops here; the message says why, and `after` what that leaves."""
 
     def __init__(self, message, after='Nothing was changed.'):
         super().__init__(message)
@@ -162,7 +163,7 @@ def public():
             with open(key_path(which, 'public')) as f:
                 print(f'{which}: {f.read().strip()}')
         else:
-            print(f'The {which} key is not made yet (kf-sign make {which}).', file=sys.stderr)
+            print(f'The {which} key is not made yet ({TOOL} make {which}).', file=sys.stderr)
 
 
 def gh(*args):
@@ -258,9 +259,9 @@ def kept_signature(number, data):
         with open(kept(number, SIGNATURE_FILE), 'rb') as f:
             signature = f.read()
     except FileNotFoundError:
-        raise Stop(f'Codename: Kaiju {number} is not signed yet. The owner signs it: ck-owner kf-sign {number}') from None
+        raise Stop(f'Codename: Kaiju {number} is not signed yet. The owner signs it: ck-owner {TOOL} {number}') from None
     if not rescue.signed(data, signature):
-        raise Stop(f'The draft of Codename: Kaiju {number} changed since it was signed. Sign it again: ck-owner kf-sign {number}')
+        raise Stop(f'The draft of Codename: Kaiju {number} changed since it was signed. Sign it again: ck-owner {TOOL} {number}')
     return signature
 
 
@@ -304,7 +305,7 @@ def sign_version(number, which):
             break
         print('That password does not open this key.' + (' Try again, or press Ctrl+C to stop.' if left else ''))
     else:
-        raise Stop(f'To use your {OTHER[which]} key instead: ck-owner kf-sign {number}{" spare" if which == "main" else ""}')
+        raise Stop(f'To use your {OTHER[which]} key instead: ck-owner {TOOL} {number}{" spare" if which == "main" else ""}')
     if not rescue.signed(data, signature):
         raise Stop(f'Codename: Kaiju does not know this key: the public line of your {which} key is not in installer/rescue.py\n'
                    'here. Tell the session.')

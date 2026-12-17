@@ -380,7 +380,7 @@ class GoBack(Milestones):
         self.assertIn('Still claimed, a live session is on it: #574, #575 ("Work on the lamps")\n', out)
 
     def test_a_named_session_is_live_by_its_panes_id_too_and_only_its_newer_now_file_counts(self):
-        # #656 review: renamed after its last kf-now; or named, but its kf-now could not read herdr and filed under the pane
+        # #656 review: renamed after its last now-file; or named, but herdr could not be read and it filed under the pane
         def says(session, ticket, at):
             kf_state.write_now(self.notes.name, session, {'session': session, 'at': f'2026-12-06T{at}:00Z', 'ticket': ticket})
         self.live = [('w7:pAR', 'side-quests')]

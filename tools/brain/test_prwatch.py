@@ -104,7 +104,7 @@ class PrWatchTest(unittest.TestCase):
             for argv in (['230'], ['230', '--now']):
                 slept = []
                 self.assertEqual(run(argv, FakeGh(answer, lock=no_lock, private=True), slept), (0, [
-                    'PR #230 READY at b025f27: the repo is private, so kf-merge runs its tests and merges it (tools/brain/kf-merge 230)']))
+                    'PR #230 READY at b025f27: the repo is private, so GitHub runs no tests on its pull requests']))
                 self.assertEqual(slept, [])
         self.assertEqual(run(['230'], FakeGh(RUNNING, RED, lock=no_lock, private=True))[0], 1)
         self.assertEqual(run(['230'], FakeGh(dict(none, mergeable='CONFLICTING'), private=True))[0], 4)
@@ -118,7 +118,7 @@ class PrWatchTest(unittest.TestCase):
     # #810: the agents' key is fine-grained, and GitHub lets no such key read check runs.
     def test_checks_the_key_may_not_read_are_cannot_tell_never_green(self):
         no_lock = prwatch.GhError('Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)')
-        for private, then in ((False, ''), (True, '; kf-merge runs its tests before it merges it (tools/brain/kf-merge 230)')):
+        for private, then in ((False, ''), (True, '; the repo is private, so GitHub runs no tests on its pull requests')):
             for argv in (['230'], ['230', '--now']):
                 with self.subTest(private=private, argv=argv):
                     slept = []

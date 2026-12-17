@@ -1,4 +1,4 @@
-"""The guard's part that keeps every way but kf-merge off main once the repo is private (#756), where GitHub runs no tests by
+"""The guard's part that keeps direct pushes and merges off main once the repo is private (#756), where GitHub runs no tests by
 itself. While it is public main has no lock on GitHub either: the gate is prwatch.py's GREEN on the list of required checks
 (docs/agents/testing.md, "The required checks"). appguard.py gives it each `git` and `gh` call as it reads them: the line's
 variables in (`b=main; ... HEAD:$b`), and the wrapper (`sudo`, `bash -c`) and git alias (`-c alias.p=push`, a saved one) around them gone.
@@ -22,8 +22,8 @@ import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SECONDS = 5  # for one answer of git or gh; the guard has 20 in all
-REFUSE = ('The repo is private, so GitHub runs no tests on its pull requests: the only way onto main is `tools/brain/kf-merge <pr number>` (in the background), '
-          'which runs every test on the exact commit first.')
+REFUSE = ('The repo is private, so GitHub runs no tests on its pull requests: direct pushes and merges onto main are refused '
+          'until tests pass on the exact commit.')
 MERGE_VALUES = {'-b', '--body', '-F', '--body-file', '-t', '--subject', '-A', '--author-email', '--match-head-commit'}
 PUSH_VALUES = {'-o', '--push-option', '--repo', '--receive-pack', '--exec'}
 # `gh api`'s options that take a value; gh reads `-iX PUT` as `--include -X PUT`. appguard.py reads `gh api` with it too.

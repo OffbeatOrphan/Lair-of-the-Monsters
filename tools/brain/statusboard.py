@@ -5,7 +5,7 @@ date: it reads herdr, the processes and the notes folder every 10 s and the trac
 milestone.py ran (#656) (one GraphQL call,
 and at most two small ones: the tickets under the Road's specs, board_quest._specs, and the tickets its pieces wait on that are on no path, board_quest._extra); the open tab swaps in new
 contents in place, keeping its scroll. Its only AI use: when a feed fails for a cause it does not know, it starts one
-Sonnet fixing agent (`kf-agent`, a herdr pane) at most once a problem a day, recorded in
+Sonnet fixing agent (a herdr pane) at most once a problem a day, recorded in
 ~/.local/state/kf-statusboard/fixes.json (board_feeds.py).
 
     python3 -I tools/brain/statusboard.py serve [--port 8479] [--open]   # serve on http://127.0.0.1:8479/
@@ -184,8 +184,8 @@ class Gatherer:
 
 
 def service_gatherer(wait=False):
-    """The Gatherer the service runs: fixing agents started through kf-agent, recorded in the board's own state, and
-    agents judged by kf-wait-agent (`wait`: for a page drawn once)."""
+    """The Gatherer the service runs: fixing agents recorded in the board's own state, and
+    agents judged by `wait` (for a page drawn once)."""
     return Gatherer(fixes=board_feeds.FIXES, start_agent=board_feeds.kf_agent, check_agent=board_agents.Checker(wait=wait),
                     docker=everydayuse.docker)
 

@@ -1,8 +1,8 @@
 """The lead's hook: past 60k tokens, tell it once to stop reading; past 100k, have it compact or hand off (#673).
 
 A long KaijuFlow lead re-sends its whole history every turn (context-1203/context-base-report.md, Part 2). Claude Code's own
-compacting is off (the owner's choice, #618: it hit a diagnosing agent mid-work), so a lead does it with `kf-compact`, its
-notes saved first, or hands a finished job on with `kf-next`. One set of numbers:
+compacting is off (the owner's choice, #618: it hit a diagnosing agent mid-work), so a lead compacts with its
+notes saved first, or hands a finished job on. One set of numbers:
 
 - **PostToolUse, past READING (60k):** the lead is told, in the middle of its turn and once per session, to stop reading
   and send a helper (#668; the owner, 2026-12-06: "everything yes"). When no tool call comes first, the owner's next
@@ -20,7 +20,7 @@ A stop is blocked only at a safe moment (kf_compact.at_stop): no live check, mer
 or compact on its way. When it cannot tell, it does nothing, and the next stop is looked at afresh. Background watchers do
 not hold it back: a lead nearly always has one (#618).
 Registered in the main checkout's .claude/settings.local.json only (owner's "ok", 2026-12-03). Only a lead: the session's
-cwd is exactly ~/code/KaijuFlow (builder worktrees read that file too) and `kf-agent` did not start it (it sets KF_AGENT
+cwd is exactly ~/code/KaijuFlow (builder worktrees read that file too) and KF_AGENT is not set
 in its agents' panes). Never a block when stop_hook_active is true (its own block just ran), and any error lets the
 session go on.
 State: ~/.cache/kf-ctx-nudge/<session_id>, the last of the two it asked at (-1 none, 0 PAUSE, 1 NOW; a compact re-arms
@@ -91,7 +91,7 @@ def step_of(tokens):
 
 
 def is_lead(payload):
-    """A session in the main checkout that kf-agent did not start."""
+    """A session in the main checkout without KF_AGENT set."""
     return (not os.environ.get('KF_AGENT')
             and payload.get('cwd') == os.path.join(os.path.expanduser('~'), 'code', 'KaijuFlow'))
 

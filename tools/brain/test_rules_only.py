@@ -64,7 +64,7 @@ class TheCommand(unittest.TestCase):
 
 class TheShortPathsTests(unittest.TestCase):
     """The tests that read the rule pages (#948): the rules check, the briefs' and the live docs'. Their one list is
-    rules_only.TESTS; `rules_only.py test` runs it, on GitHub and through `npm run check:rules` in kf-merge."""
+    rules_only.TESTS; `rules_only.py test` runs it, on GitHub and locally through `npm run check:rules`."""
 
     def test_the_list_is_the_tests_that_read_rule_pages(self):
         self.assertEqual(rules_only.TESTS, ('test_rules_check.py', 'test_briefs.py', 'test_live_docs.py'))

@@ -168,7 +168,7 @@ class Keeping(unittest.TestCase):
 
     def test_a_starter_that_fails_is_recorded_and_not_retried_that_day(self):
         def broken(problem):
-            raise OSError('kf-agent: herdr workspace list failed')
+            raise OSError('herdr workspace list failed')
         keep = bf.Keeper(clock=lambda: self.now[0], state=self.state, start_agent=broken)
         src = Fake()
         src.fail = KeyError('nodes')
@@ -179,7 +179,7 @@ class Keeping(unittest.TestCase):
                 pass
             self.now[0] += 300
         got = keep.fact()['the PRs']['agent']
-        self.assertEqual((got['said'], got['started']), ('OSError: kf-agent: herdr workspace list failed', False))
+        self.assertEqual((got['said'], got['started']), ('OSError: herdr workspace list failed', False))
         with open(self.state) as f:
             self.assertEqual(len(json.load(f)), 1)
 

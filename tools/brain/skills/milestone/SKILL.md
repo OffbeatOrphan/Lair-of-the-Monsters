@@ -24,15 +24,13 @@ Run everything from `~/code/KaijuFlow`. `ms` below is `python3 -I tools/brain/mi
 
 ## The plan's notes
 
-In `~/kaijuflow-notes`, named by a short `<slug>` of the plan's name (`next-version`): the map, and so its number, comes only after the yes. Pull before writing (`git -C ~/kaijuflow-notes pull --ff-only`); after each step and each round of answers, `kf-save-notes "<what changed>" <file> ...` with the files you wrote (it pushes only those).
+In `~/kaijuflow-notes`, named by a short `<slug>` of the plan's name (`next-version`): the map, and so its number, comes only after the yes. Pull before writing (`git -C ~/kaijuflow-notes pull --ff-only`); after each step and each round of answers, commit and push only the files you wrote in `~/kaijuflow-notes`.
 
 - `leads/milestone-<slug>.md`: the step you are at and what is left of it.
 - `grill-milestone-<slug>.md`: the owner's words as given, with the date, each round's questions and answers, and the plan as it stands.
 - Their line under "Next command" in `NEXT_SESSION.md`: ``- **Planning <name>** (only the owner starts it): type `/milestone`: `leads/milestone-<slug>.md`.``
 
-Say where you are with `kf-now "Planning <name>" --how "Nothing to type."` at each step, and whenever you ask, `kf-now "Planning <name>" --waits-on owner --how "Answer the questions in this session."`; a session that already leads other work adds that work's `--ticket`.
-
-**Getting full:** save the notes (`kf-save-notes`) and carry on in this conversation. After a compact, read this page and both files again. `/milestone` is the owner's alone to type, so a plan is never handed to `kf-next`; if this session is lost, `/milestone` alone in a new one picks the plan up from the notes, with nothing to repeat.
+**Getting full:** commit and push your notes in `~/kaijuflow-notes` and carry on in this conversation. After a compact, read this page and both files again. `/milestone` is the owner's alone to type; if this session is lost, `/milestone` alone in a new one picks the plan up from the notes, with nothing to repeat.
 
 ### A half-way plan
 
@@ -42,7 +40,7 @@ Every `/milestone` looks for one first, whatever follows it: `leads/milestone-*.
 - **Nothing after `/milestone`:** say where it stopped. It has the yes of today: carry on with [on-the-yes.md](on-the-yes.md) at once. The yes of an earlier day, and nothing switched yet: ask the last question again first. No yes: offer to carry on planning.
 - **A new wish or number:** ask whether the old plan goes into this one or is dropped. One already switched to is the current Milestone: say what of it is not written in yet.
 - **"Wait":** strike out its yes in the grilling's file; the notes stay.
-- **Dropped, on their word:** strike out its yes, close its map of questions, take away its lead file and index line, and save both with `kf-save-notes` (the removed file named too).
+- **Dropped, on their word:** strike out its yes, close its map of questions, take away its lead file and index line, and commit and push both changes in `~/kaijuflow-notes`.
 
 ## They name work
 
@@ -58,11 +56,9 @@ No sort, no grilling.
 
 **Their first explanation starts it, in that same turn**, whether it came after `/milestone` or as a later message: search, then questions, then the plan, each going by itself into the next. Never ask "is that all?" or wait for a "that's all". Start the search before you answer anything they asked in it, and answer in the same reply. What they add while it runs goes in the grilling's file and into the questions; it holds nothing up.
 
-1. **Look first.** Save their words in the grilling's file, make the folder `~/kaijuflow-notes/milestone-<slug>/`, tell the owner the questions come after the search, and start it:
-   ```sh
-   kf-agent sort-<slug> --job audit --report ~/kaijuflow-notes/milestone-<slug>/sort.md "Follow ~/code/KaijuFlow/tools/brain/skills/milestone/sort-brief.md for the Milestone <name>. The owner's words: ~/kaijuflow-notes/grill-milestone-<slug>.md. Report: ~/kaijuflow-notes/milestone-<slug>/sort.md"
-   ```
-   Wait with `kf-wait-agent sort-<slug> ~/kaijuflow-notes/milestone-<slug>/sort.md --review` in the background. Read its summary, `## Decided already`, `## No ticket yet` and `## Ask the owner`; the ticket lists are for the plan.
+1. **Look first.** Save their words in the grilling's file, make the folder `~/kaijuflow-notes/milestone-<slug>/`, tell the owner the questions come after the search, and start a read-only sorting helper with the brief:
+   `Follow ~/code/KaijuFlow/tools/brain/skills/milestone/sort-brief.md for the Milestone <name>. The owner's words: ~/kaijuflow-notes/grill-milestone-<slug>.md. Report: ~/kaijuflow-notes/milestone-<slug>/sort.md`
+   Wait for it to finish, then read its summary, `## Decided already`, `## No ticket yet` and `## Ask the owner`; the ticket lists are for the plan.
 2. **Then ask, in this same conversation.** Run the skills `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling` on what the search could not find out: what they want, and how they will know it is done. Four questions a round at most, whatever the grilling skill says; each with what the answer changes for them, and your suggestion. Nothing left to ask: go straight to the plan. A new or changed word waits in the grilling's file until the yes, then goes into GLOSSARY.md by a PR.
 
 *Done when* every question that could change the plan is answered. Then [The plan](#the-plan).
@@ -73,7 +69,7 @@ Questions are still open when the owner has had enough, or one waits on research
 
 1. **The map of questions**, off the Road and off the board: `gh issue create --label spec --label wayfinder:map --title "Questions for <name>"`, its text "Destination" (what they want, in plain words, never a quote), "Decisions so far", "Not yet specified" (what cannot be asked sharply yet) and the path of the plan's lead file.
 2. **One ticket a question** under it, labelled only `wayfinder:grilling`, `wayfinder:research` or `wayfinder:prototype`: the question, what hangs on it, and "Settled by `tools/brain/skills/milestone/SKILL.md`, Too big for one sitting". What waits on another answer is linked `--add-blocked-by`.
-3. **Settle them one at a time**, the first that waits on nothing: claim it; research goes to an agent (`kf-agent ... --job read`, kept in `~/kaijuflow-notes/research/`), the others are talked through here. Then the answer as a comment, the ticket closed, its line in "Decisions so far", and any question that has become sharp gets its ticket.
+3. **Settle them one at a time**, the first that waits on nothing: claim it; research goes to a read-only agent (kept in `~/kaijuflow-notes/research/`), the others are talked through here. Then the answer as a comment, the ticket closed, its line in "Decisions so far", and any question that has become sharp gets its ticket.
 
 *Done when* every question is closed and "Not yet specified" is empty. Then [The plan](#the-plan). After the yes, close the map of questions with a comment.
 
@@ -111,7 +107,7 @@ One plan in the chat, short enough to take in by ear, for both ways:
 4. **What done means, as a proposal**: about three to six lines, each something a check, a log, a test or the owner's own look can prove ("A film starts on the TV within 10 seconds", not "playback is good"). Trace each first: the tickets that get it there, and the one whose work proves it. What no ticket holds becomes a new ticket, a question to the owner, or something to tell them. With a Version in it, its bar is asked for, never proposed (rules.md, "Only the owner publishes a Version").
 5. **What happens to the current Milestone and to everything at work**: the safety check's words and reasons, with whatever goes differently from the default first.
 
-Save it in the grilling's file, each line with the exact write it needs, and `kf-save-notes` it.
+Save it in the grilling's file, each line with the exact write it needs, and commit and push it in `~/kaijuflow-notes`.
 
 ### The yes
 

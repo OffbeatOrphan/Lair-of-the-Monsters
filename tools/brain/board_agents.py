@@ -1,5 +1,5 @@
 """The status board's Agent activity part (#501, #509): every KaijuFlow agent, what it is doing and its status
-(working, asking you, finished), from herdr's agent list joined with `kf-agent`'s record (kf_agent_record.py). Whether an
+(working, asking you, finished), from herdr's agent list joined with its agent record. Whether an
 agent has finished is kf_wait_agent.py's answer (#607), never the word DONE in its report (#620).
 
 Only agents whose folder is the KaijuFlow repo, one of its worktrees or the notes show; every live lead too, the newest included,
@@ -65,7 +65,7 @@ HERDR_STATUS = {'working': 'working', 'blocked': 'asking'}
 CHECKED = {FINISHED: 'finished', WORKING: 'working', MISSING: 'missing',
            STOPPED: 'stopped', QUIET: 'quiet'}
 CANNOT_TELL = 'the board cannot tell if all its work is done'
-PLAIN = (  # the tool's reasons in plain words, the first that fits (`kf-wait-agent <name> --now` says them whole)
+PLAIN = (  # the tool's reasons in plain words, the first that fits
     (r'last sign of life', None),
     (r'^BLOCKED', 'it has a question for the lead'),
     (r'cannot|could not', CANNOT_TELL),
@@ -77,7 +77,7 @@ PLAIN = (  # the tool's reasons in plain words, the first that fits (`kf-wait-ag
     (r'its report', 'its report is not finished'),
     (r'still', 'something it started still runs'))
 CHECK_EVERY = 120  # seconds before an answer other than "finished" (or one GitHub still tests) is asked again with nothing changed
-START = 120  # seconds after its kf-agent record in which an agent gets its first prompt
+START = 120  # seconds after its agent record in which an agent gets its first prompt
 TRANSCRIPTS = os.path.expanduser('~/.claude/projects')
 
 
@@ -88,7 +88,7 @@ def plain_reason(answer):
 
 
 class Checker:
-    """What kf-wait-agent says of an agent herdr sees idle: (answer, reasons), or None until it is known. One look takes
+    """Status of an agent herdr sees idle: (answer, reasons), or None until it is known. One look takes
     up to a second (git asks GitHub) and the board reads every 10 s, so an agent is looked at only when its state, report
     or transcript changed, or every CHECK_EVERY while it is not finished or GitHub still tests it (#878); and by one thread of its own, so the page never
     waits for it (`wait`: the caller does, for one page drawn once)."""
@@ -190,7 +190,7 @@ def read_progress(report):
 
 class Asked:
     """The reports an agent's later prompts ask for ("Report: <path>.md"), read from its transcript: an agent sent back for
-    repairs writes to another report than its kf-agent record names (#651). A transcript grows to many MB and the board
+    repairs writes to another report than its agent record names (#651). A transcript grows to many MB and the board
     reads every 10 s, so only what was added since the last look is read."""
 
     def __init__(self):
@@ -237,7 +237,7 @@ def agent(a, record, branch=None, check=None, later=()):
     doing = a.get('terminal_title_stripped') or ''
     reports = [r for r in ((record or {}).get('report'), *later) if r]
     report = reports[-1] if reports else None
-    ticket = (record or {}).get('ticket')  # from its kf-agent record only, never its title (#501 stories 43, 47)
+    ticket = (record or {}).get('ticket')  # from its agent record only, never its title (#501 stories 43, 47)
     status, why = HERDR_STATUS.get(a.get('agent_status') or '', 'idle'), ''
     if status == 'idle' and report:
         answer = check(a, report) if check else None
@@ -279,7 +279,7 @@ ST = {'working': ('st-working', bs.WORKING), 'asking': ('st-you', bs.NEEDS_YOU),
 
 def shown(a):
     """Whether Agent activity lists an agent: working, asking or finished; idle only while building (it has a report
-    to write, from its kf-agent record) (#512, item 8). The snapshot keeps every agent: the main quest reads which
+    to write, from its agent record) (#512, item 8). The snapshot keeps every agent: the main quest reads which
     session sits on a step."""
     return a['status'] != 'idle' or bool(a.get('report'))
 
