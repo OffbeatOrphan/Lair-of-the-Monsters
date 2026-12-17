@@ -88,6 +88,7 @@ func TestGoodCopyPlaysByteForByte(t *testing.T) {
 // wantsAllRefused: every piece of a dead copy is answered 430 at AltMount's door, and the provider is not asked.
 func wantsAllRefused(t *testing.T, p *program, srv *fakeprovider.Server, f *film) {
 	t.Helper()
+	p.idle() // what the check had asked for when the copy was refused is still counted
 	before := srv.Stats().ByVerb["BODY"]
 	if err := p.client().fetch(p.ctx, "BODY", f.ids, func(i int, a answer) error {
 		if a.code != 430 {
