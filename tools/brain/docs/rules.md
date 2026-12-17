@@ -530,3 +530,10 @@ Every note, research file, grilling, lab, benchmark, report, diagnosis and worki
 
 - **Why:** keeping all notes, labs and reports in one private repo makes everything easy to find, keeps private work out of the code repo and prevents work from being lost when a chat session ends (owner, 2026-12-13).
 - **Enforced by:** no tool; by hand.
+
+### A number told to the owner says what it is
+
+Every number an agent gives the owner as a name, of a pull request, a ticket, a commit, an ADR or a check, in the chat, a question, an alert or a page the owner reads, comes with a few plain words saying what it is, each message anew (#977, the fix for the play button showing the failure video on an old list).
+
+- **Why:** a bare number means nothing to the owner, who would have to look it up or remember it from an earlier message (owner, 2026-12-16, after a status asked about a pull request by its number).
+- **Enforced by:** no tool; by hand.
