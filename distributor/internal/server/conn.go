@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"net"
 	"strings"
-	"sync"
 	"time"
 
 	"kaiju/distributor/internal/nntp"
+	"kaiju/distributor/internal/settings"
 )
 
 var (
@@ -21,478 +21,287 @@ var (
 	replyModeReader   = []byte("200 reader mode\r\n")
 	replyCapabilities = []byte("101 capabilities\r\nVERSION 2\r\nREADER\r\nAUTHINFO USER\r\n.\r\n")
 	replyMissing430   = []byte("430 no such article\r\n")
+	replyNoLogin480   = []byte("480 authentication required\r\n")
 	replyTempFail436  = []byte("436 temporary failure, try again later\r\n")
 	replyUnknownCmd   = []byte("500 command not recognized\r\n")
 	replySyntaxErr    = []byte("501 syntax error\r\n")
 )
 
+// reply is one answer: its first line, written on its own, and the lines after it. body may be shared: never written to.
 type reply struct {
-	status    []byte
-	body      []byte // immutable Answer.Body or held bytes; written straight without copying
-	quietZone bool   // eligible for AltMount's 2 s quiet-zone hold
-	keepAns   *nntp.Answer
+	status []byte
+	body   []byte
 }
 
-type replySlot struct {
-	done   chan struct{}
-	readAt time.Time
-	msgid  string
-	verb   nntp.Verb
-	rep    reply
-}
-
-func (r *replySlot) resolve(rep reply) {
-	r.rep = rep
-	close(r.done)
-}
-
-func readySlot(status []byte) *replySlot {
-	s := &replySlot{done: make(chan struct{})}
-	s.resolve(reply{status: status})
-	return s
+// slot is one command's place in the order of answers: rep is known at once, or it waits for the provider.
+type slot struct {
+	readAt  time.Time
+	verb    nntp.Verb
+	msgid   string
+	rep     reply
+	ask     *ask          // a guarded door's
+	pending *nntp.Pending // the plain door's
 }
 
 func (s *Server) serveConn(conn net.Conn, ds *doorState) {
-	defer func() { _ = conn.Close() }()
+	ctx, cancel := context.WithCancel(s.ctx)
+	hangUp := func() {
+		cancel()
+		_ = conn.Close()
+	}
+	defer hangUp()
 
 	if _, err := conn.Write(replyGreeting); err != nil {
 		return
 	}
 
-	connCtx, connCancel := context.WithCancel(s.ctx)
-	defer connCancel()
-
-	replies := make(chan *replySlot, pipelineBuffer)
+	slots := make(chan slot, pipelineBuffer)
 	writerDone := make(chan struct{})
 	go func() {
 		defer close(writerDone)
-		s.writeLoop(connCtx, connCancel, conn, ds, replies)
+		ds.writeLoop(ctx, hangUp, conn, slots)
 	}()
+	if quit := s.readLoop(ctx, conn, ds, slots); !quit {
+		hangUp() // at once: a client that only stopped sending could hold the writer
+	}
+	close(slots)
+	<-writerDone
+}
 
-	var connWG sync.WaitGroup
-	enqueue := func(slot *replySlot) bool {
-		select {
-		case replies <- slot:
-			return true
-		case <-connCtx.Done():
+// readLoop turns each line into a slot, in order. It ends when the client is gone, or true at its QUIT.
+func (s *Server) readLoop(ctx context.Context, conn net.Conn, ds *doorState, slots chan<- slot) (quit bool) {
+	br := bufio.NewReaderSize(conn, 8192)
+	var user string
+	var hasUser, loggedIn bool
+	for {
+		line, err := br.ReadString('\n')
+		if err != nil {
 			return false
 		}
-	}
+		sl := slot{readAt: time.Now()}
+		cmd, rest := splitFirstWord(strings.TrimRight(line, "\r\n"))
+		cmd = strings.ToUpper(cmd)
+		arg, pass := splitFirstWord(rest)
 
-	br := bufio.NewReaderSize(conn, 8192)
-	var authUser string
-	var hasUser bool
-	gracefulQuit := false
-
-	for {
-		raw, err := br.ReadString('\n')
-		if len(raw) == 0 && err != nil {
-			break
-		}
-		readAt := time.Now()
-		line := strings.TrimRight(raw, "\r\n")
-		verb, rest := splitFirstWord(line)
-		if verb == "" {
-			if err != nil {
-				break
-			}
+		switch cmd {
+		case "":
 			continue
-		}
 
-		switch strings.ToUpper(verb) {
 		case "QUIT":
-			enqueue(readySlot(replyBye))
-			gracefulQuit = true
-			goto doneReading
+			sl.rep.status = replyBye
+			quit = true
 
 		case "AUTHINFO":
-			sub, arg := splitFirstWord(rest)
-			switch strings.ToUpper(sub) {
+			switch strings.ToUpper(arg) {
 			case "USER":
-				authUser = arg
-				hasUser = true
-				if !enqueue(readySlot(replyUserOK)) {
-					goto doneReading
-				}
+				user, hasUser = pass, true
+				sl.rep.status = replyUserOK
 			case "PASS":
-				ok := hasUser && s.checkLogin(ds.door.Name, authUser, arg)
-				authUser = ""
-				hasUser = false
-				resp := replyAuthFailed
-				if ok {
-					resp = replyAuthOK
-				}
-				if !enqueue(readySlot(resp)) {
-					goto doneReading
+				loggedIn = hasUser && s.checkLogin(ds.door.Name, user, pass)
+				user, hasUser = "", false
+				sl.rep.status = replyAuthFailed
+				if loggedIn {
+					sl.rep.status = replyAuthOK
 				}
 			default:
-				if !enqueue(readySlot(replyUnknownCmd)) {
-					goto doneReading
-				}
+				sl.rep.status = replyUnknownCmd
 			}
 
 		case "CAPABILITIES":
-			if !enqueue(readySlot(replyCapabilities)) {
-				goto doneReading
-			}
+			sl.rep.status = replyCapabilities
 
 		case "MODE":
-			sub, _ := splitFirstWord(rest)
-			resp := replyUnknownCmd
-			if strings.EqualFold(sub, "READER") {
-				resp = replyModeReader
-			}
-			if !enqueue(readySlot(resp)) {
-				goto doneReading
+			sl.rep.status = replyUnknownCmd
+			if strings.EqualFold(arg, "READER") {
+				sl.rep.status = replyModeReader
 			}
 
 		case "DATE":
-			line := fmt.Sprintf("111 %s\r\n", time.Now().UTC().Format("20060102150405"))
-			if !enqueue(readySlot([]byte(line))) {
-				goto doneReading
-			}
+			sl.rep.status = fmt.Appendf(nil, "111 %s\r\n", sl.readAt.UTC().Format("20060102150405"))
 
-		case "GROUP":
-			group, _ := splitFirstWord(rest)
-			if group == "" {
-				if !enqueue(readySlot(replySyntaxErr)) {
-					goto doneReading
-				}
-			} else {
-				line := fmt.Sprintf("211 0 0 0 %s\r\n", group)
-				if !enqueue(readySlot([]byte(line))) {
-					goto doneReading
-				}
-			}
-
-		case "STAT", "HEAD", "BODY", "ARTICLE":
-			arg, _ := splitFirstWord(rest)
+		case "GROUP", "STAT", "HEAD", "BODY", "ARTICLE":
 			msgid := strings.Trim(arg, "<>")
-			if msgid == "" {
-				if !enqueue(readySlot(replySyntaxErr)) {
-					goto doneReading
-				}
-			} else {
-				nv := nntp.Verb(strings.ToUpper(verb))
-				slot := &replySlot{
-					done:   make(chan struct{}),
-					readAt: readAt,
-					msgid:  msgid,
-					verb:   nv,
-				}
-				if !enqueue(slot) {
-					goto doneReading
-				}
-				if ds.door.Guards {
-					s.startGuarded(connCtx, &connWG, ds, slot)
-				} else {
-					s.startPlain(connCtx, &connWG, ds, slot)
-				}
+			switch {
+			case !loggedIn:
+				sl.rep.status = replyNoLogin480
+			case msgid == "":
+				sl.rep.status = replySyntaxErr
+			case cmd == "GROUP":
+				sl.rep.status = fmt.Appendf(nil, "211 0 0 0 %s\r\n", arg)
+			default:
+				sl.verb, sl.msgid = nntp.Verb(cmd), msgid
+				ds.ask(ctx, &sl)
 			}
 
 		default:
-			if !enqueue(readySlot(replyUnknownCmd)) {
-				goto doneReading
-			}
+			sl.rep.status = replyUnknownCmd
 		}
 
-		if err != nil {
-			break
-		}
-	}
-
-doneReading:
-	if !gracefulQuit {
-		connCancel()
-	}
-	close(replies)
-	<-writerDone
-	connCancel()
-	connWG.Wait()
-}
-
-func (s *Server) startPlain(connCtx context.Context, wg *sync.WaitGroup, ds *doorState, slot *replySlot) {
-	reqCtx, reqCancel := context.WithCancel(connCtx)
-	p := s.up.Submit(reqCtx, nntp.Request{
-		Verb:     slot.verb,
-		MsgID:    slot.msgid,
-		Priority: nntp.Check,
-		Side:     ds.door.Side,
-	})
-
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		defer reqCancel()
-		ans := nntp.Wait(connCtx, p)
-		if connCtx.Err() != nil {
-			return
-		}
-		slot.resolve(mapAnswer(slot.verb, slot.msgid, ans, false))
-	}()
-}
-
-func (s *Server) startGuarded(connCtx context.Context, wg *sync.WaitGroup, ds *doorState, slot *replySlot) {
-	p := ds.piece(slot.msgid)
-	if p.State.Refused || p.Missing {
-		slot.resolve(reply{status: replyMissing430})
-		return
-	}
-	if slot.verb == nntp.STAT && p.CopyID != "" && p.State.Verified && !p.Extra {
-		slot.resolve(reply{status: statusLine(nntp.STAT, slot.msgid)})
-		return
-	}
-	if slot.verb == nntp.BODY && p.Held != nil {
-		slot.resolve(reply{status: statusLine(nntp.BODY, slot.msgid), body: p.Held})
-		return
-	}
-
-	prio := nntp.Prepare
-	if p.CopyID != "" && p.State.Playing {
-		prio = nntp.Playback
-	}
-
-	cached, ok, in := ds.acquireInflight(slot.verb, slot.msgid, prio)
-	if ok {
-		if cached.Missing() {
-			ds.markMissing(slot.msgid)
-		}
-		slot.resolve(mapAnswer(slot.verb, slot.msgid, cached, true))
-		return
-	}
-
-	silent := s.settings().SilentProvider.D()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		ans, reason := s.waitForInflight(connCtx, ds, in, slot.readAt, silent)
-		ds.leaveInflight(in, reason)
-		switch reason {
-		case leaveDisconnect:
-			return
-		case leaveRefused:
-			slot.resolve(reply{status: replyMissing430})
-		case leaveTimeout:
-			slot.resolve(reply{status: replyTempFail436})
-		case leaveDelivered:
-			if ans.Missing() {
-				ds.markMissing(slot.msgid)
-			}
-			slot.resolve(mapAnswer(slot.verb, slot.msgid, ans, true))
-		}
-	}()
-}
-
-func (s *Server) waitForInflight(connCtx context.Context, ds *doorState, in *inflightReq, readAt time.Time, silent time.Duration) (nntp.Answer, leaveReason) {
-	p := in.pending
-
-	// Fast path if already resolved.
-	select {
-	case <-p.Done():
-		if connCtx.Err() != nil {
-			return nntp.Answer{}, leaveDisconnect
-		}
-		if ds.isRefused(in.key.msgid) {
-			return nntp.Answer{}, leaveRefused
-		}
-		return p.Answer(), leaveDelivered
-	default:
-	}
-
-	sentCh := p.Sent()
-	var sentObserved bool
-	var sentConn int64
-	var sentAt time.Time
-	select {
-	case <-sentCh:
-		sentObserved = true
-		sentCh = nil
-		sentConn = p.Conn()
-		sentAt = p.LastActivity()
-	default:
-	}
-
-	deadline := readAt.Add(silent)
-	timer := time.NewTimer(max(0, time.Until(deadline)))
-	defer timer.Stop()
-
-	var refuseCh <-chan time.Time
-	if ds.door.Copies != nil {
-		tk := time.NewTicker(refusalPollInterval)
-		defer tk.Stop()
-		refuseCh = tk.C
-	}
-
-	for {
-		select {
-		case <-p.Done():
-			if connCtx.Err() != nil {
-				return nntp.Answer{}, leaveDisconnect
-			}
-			if ds.isRefused(in.key.msgid) {
-				return nntp.Answer{}, leaveRefused
-			}
-			return p.Answer(), leaveDelivered
-
-		case <-connCtx.Done():
-			return nntp.Answer{}, leaveDisconnect
-
-		case <-sentCh:
-			sentObserved = true
-			sentCh = nil
-			sentConn = p.Conn()
-			sentAt = p.LastActivity()
-
-		case <-refuseCh:
-			if ds.isRefused(in.key.msgid) {
-				return nntp.Answer{}, leaveRefused
-			}
-			if sentObserved {
-				if c := p.Conn(); c != sentConn {
-					sentConn = c
-					sentAt = p.LastActivity()
-				}
-			}
-
-		case <-timer.C:
-			if ds.isRefused(in.key.msgid) {
-				return nntp.Answer{}, leaveRefused
-			}
-			now := time.Now()
-			act := p.LastActivity()
-			conn := p.Conn()
-			hasProgress := false
-			if !sentObserved {
-				// Sent() never closed; non-zero activity can only come from Progress().
-				hasProgress = !act.IsZero()
-			} else if conn == sentConn {
-				// Activity advancing after MarkSent on the same connection means Progress().
-				hasProgress = act.After(sentAt)
-			} else {
-				sentConn = conn
-				sentAt = act
-			}
-			if hasProgress && in.key.verb != nntp.STAT {
-				if next := act.Add(silent); next.After(now) {
-					timer.Reset(next.Sub(now))
-					continue
-				}
-			}
-			return nntp.Answer{}, leaveTimeout
-		}
-	}
-}
-
-func (s *Server) writeLoop(connCtx context.Context, connCancel context.CancelFunc, conn net.Conn, ds *doorState, replies <-chan *replySlot) {
-	for slot := range replies {
-		select {
-		case <-slot.done:
-		case <-connCtx.Done():
-			return
-		}
-		if connCtx.Err() != nil {
-			return
-		}
-
-		rep := slot.rep
-		if ds.door.Guards && slot.msgid != "" && ds.isRefused(slot.msgid) {
-			rep = reply{status: replyMissing430}
-		}
-
-		if ds.door.Guards && rep.quietZone {
-			if !s.holdQuietZone(connCtx, ds, slot, &rep) {
-				return
-			}
-		}
-
-		// Status line goes out in a write of its own before the body (TCP_NODELAY is Go's default).
-		if _, err := conn.Write(rep.status); err != nil {
-			if ds.door.Guards && rep.keepAns != nil {
-				ds.keepAfterWriteError(slot.verb, slot.msgid, *rep.keepAns)
-			}
-			connCancel()
-			_ = conn.Close()
-			return
-		}
-		if rep.body != nil {
-			if _, err := conn.Write(rep.body); err != nil {
-				if ds.door.Guards && rep.keepAns != nil {
-					ds.keepAfterWriteError(slot.verb, slot.msgid, *rep.keepAns)
-				}
-				connCancel()
-				_ = conn.Close()
-				return
-			}
-		}
-	}
-}
-
-// holdQuietZone delays an answer whose first byte would land within quiet_zone_ms of
-// AltMount's 2 s attempt window until just past it. Returns false if connCtx ended.
-func (s *Server) holdQuietZone(connCtx context.Context, ds *doorState, slot *replySlot, rep *reply) bool {
-	half := time.Duration(s.settings().QuietZoneMS) * time.Millisecond
-	if half <= 0 {
-		return true
-	}
-	now := time.Now()
-	elapsed := now.Sub(slot.readAt)
-	if elapsed < altmountAttemptWindow-half || elapsed > altmountAttemptWindow+half {
-		return true
-	}
-	target := slot.readAt.Add(altmountAttemptWindow + half + quietZoneMargin)
-	wait := target.Sub(now)
-	if wait <= 0 {
-		return true
-	}
-
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-
-	var refuseCh <-chan time.Time
-	if ds.door.Copies != nil && slot.msgid != "" {
-		tk := time.NewTicker(refusalPollInterval)
-		defer tk.Stop()
-		refuseCh = tk.C
-	}
-
-	for {
-		select {
-		case <-timer.C:
-			if slot.msgid != "" && ds.isRefused(slot.msgid) {
-				*rep = reply{status: replyMissing430}
-			}
+		slots <- sl // the writer takes them all, also once the client is gone
+		if quit {
 			return true
-		case <-refuseCh:
-			if ds.isRefused(slot.msgid) {
-				*rep = reply{status: replyMissing430}
-				return true
-			}
-		case <-connCtx.Done():
-			return false
 		}
 	}
 }
 
-func mapAnswer(verb nntp.Verb, msgid string, ans nntp.Answer, guarded bool) reply {
-	if ans.Present() {
-		if verb == nntp.STAT {
-			return reply{status: statusLine(verb, msgid), quietZone: guarded}
-		}
-		if ans.Body == nil {
-			return reply{status: replyTempFail436}
-		}
-		rep := reply{status: statusLine(verb, msgid), body: ans.Body, quietZone: guarded}
-		if guarded && verb == nntp.BODY {
-			a := ans
-			rep.keepAns = &a
-		}
-		return rep
+// ask gets a slot its answer: from memory, or from the provider.
+func (d *doorState) ask(ctx context.Context, sl *slot) {
+	if !d.door.Guards {
+		sl.pending = d.srv.up.Submit(ctx, nntp.Request{Verb: sl.verb, MsgID: sl.msgid, Priority: nntp.Check, Side: d.door.Side})
+		return
 	}
-	if ans.Missing() {
+	p := d.piece(sl.msgid)
+	switch {
+	case p.State.Refused || p.Missing:
+		sl.rep.status = replyMissing430
+	case sl.verb == nntp.STAT && p.CopyID != "" && p.State.Verified && !p.Extra:
+		sl.rep.status = statusLine(nntp.STAT, sl.msgid)
+	case sl.verb == nntp.BODY && p.Held != nil:
+		sl.rep = reply{status: statusLine(nntp.BODY, sl.msgid), body: p.Held}
+	case p.State.Playing:
+		sl.ask = d.join(sl.verb, sl.msgid, nntp.Playback)
+	default:
+		sl.ask = d.join(sl.verb, sl.msgid, nntp.Prepare)
+	}
+}
+
+// writeLoop answers the slots in order. Once the client is gone it only gives up what is left of them.
+func (d *doorState) writeLoop(ctx context.Context, hangUp func(), conn net.Conn, slots <-chan slot) {
+	for sl := range slots {
+		rep, how := d.reply(ctx, sl)
+		if how != gone && write(conn, rep) != nil {
+			how = gone
+			hangUp()
+		}
+		if sl.ask != nil {
+			d.leave(sl.ask, how)
+		}
+	}
+}
+
+// write sends the first line in a write of its own (Go sets TCP_NODELAY), then the rest.
+func write(conn net.Conn, rep reply) error {
+	if _, err := conn.Write(rep.status); err != nil || rep.body == nil {
+		return err
+	}
+	_, err := conn.Write(rep.body)
+	return err
+}
+
+// reply waits until a slot's answer is known and may go out.
+func (d *doorState) reply(ctx context.Context, sl slot) (reply, outcome) {
+	if !d.door.Guards {
+		if sl.pending != nil {
+			sl.rep = mapAnswer(sl.verb, sl.msgid, nntp.Wait(ctx, sl.pending))
+		}
+		if ctx.Err() != nil {
+			return reply{}, gone
+		}
+		return sl.rep, written
+	}
+	for {
+		rep, how := d.wait(ctx, sl)
+		if how == gone || !d.holdQuietZone(ctx, sl.readAt) {
+			return rep, how
+		}
+		// Time passed: the copy may be refused by now, or the answer here.
+	}
+}
+
+// wait is a guarded slot's answer as soon as there is one: the provider's, 430 once its copy is refused, or 436 at the
+// silent limit.
+func (d *doorState) wait(ctx context.Context, sl slot) (reply, outcome) {
+	for {
+		refusals := d.refusals() // before the look at the copy, so no refusal slips in between
+		if ctx.Err() != nil {
+			return reply{}, gone
+		}
+		if sl.msgid != "" && d.piece(sl.msgid).State.Refused {
+			return reply{status: replyMissing430}, refused
+		}
+		if sl.ask == nil {
+			return sl.rep, written
+		}
+
+		d.mu.Lock()
+		pending, heard := sl.ask.pending, d.lookLocked(sl.ask)
+		done := isClosed(pending.Done()) // under the lock: one given up for a more urgent request is no answer
+		d.mu.Unlock()
+		if done {
+			d.markMissing(sl.msgid, pending.Answer()) // before AltMount knows, so its next ask finds it
+			return mapAnswer(sl.verb, sl.msgid, pending.Answer()), written
+		}
+		limit := d.silentLimit(sl.readAt, heard)
+		left := time.Until(limit)
+		if left <= 0 {
+			return reply{status: replyTempFail436}, toldWait
+		}
+		if left > resendLook {
+			left -= resendLook
+		}
+		timer := time.NewTimer(left)
+		select {
+		case <-pending.Done():
+		case <-refusals:
+		case <-timer.C:
+		case <-ctx.Done():
+		}
+		timer.Stop()
+	}
+}
+
+// silentLimit is when a line read at readAt is answered 436, when the provider's last byte came at heard: never in the
+// quiet zone, but just before it.
+func (d *doorState) silentLimit(readAt, heard time.Time) time.Time {
+	from := readAt
+	if heard.After(from) {
+		from = heard
+	}
+	set := d.srv.settings()
+	limit := from.Add(set.SilentProvider.D())
+	if opens, shuts := quietZone(set, readAt); !limit.Before(opens) && limit.Before(shuts) {
+		return opens.Add(-beforeQuietZone)
+	}
+	return limit
+}
+
+// quietZone is when no answer to a line read at readAt may start to go out: around the end of AltMount's attempt.
+func quietZone(set settings.Settings, readAt time.Time) (opens, shuts time.Time) {
+	end := readAt.Add(altmountAttemptWindow)
+	half := time.Duration(set.QuietZoneMS) * time.Millisecond
+	if half == 0 {
+		return end, end
+	}
+	return end.Add(-half), end.Add(half + afterQuietZone)
+}
+
+// holdQuietZone waits until the quiet zone is past when it is open now; false when it is not.
+func (d *doorState) holdQuietZone(ctx context.Context, readAt time.Time) bool {
+	opens, shuts := quietZone(d.srv.settings(), readAt)
+	now := time.Now()
+	if now.Before(opens) || !now.Before(shuts) {
+		return false
+	}
+	timer := time.NewTimer(shuts.Sub(now))
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+	return true
+}
+
+// mapAnswer is what a provider's answer becomes: never a 502, and 430 only for its own 430.
+func mapAnswer(verb nntp.Verb, msgid string, ans nntp.Answer) reply {
+	switch {
+	case !answers(verb, ans):
+		return reply{status: replyTempFail436}
+	case ans.Missing():
 		return reply{status: replyMissing430}
+	case verb == nntp.STAT:
+		return reply{status: statusLine(verb, msgid)}
 	}
-	// Never 502, never unconfirmed 430.
-	return reply{status: replyTempFail436}
+	return reply{status: statusLine(verb, msgid), body: ans.Body}
 }
 
 func statusLine(verb nntp.Verb, msgid string) []byte {
@@ -502,8 +311,6 @@ func statusLine(verb nntp.Verb, msgid string) []byte {
 		code = 220
 	case nntp.HEAD:
 		code = 221
-	case nntp.BODY:
-		code = 222
 	case nntp.STAT:
 		code = 223
 	}

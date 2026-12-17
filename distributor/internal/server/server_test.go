@@ -92,11 +92,6 @@ func (f *fakeUpstream) waitCall(t *testing.T) *fakeCall {
 	}
 }
 
-func (f *fakeUpstream) waitCallSync(t *testing.T) *fakeCall {
-	t.Helper()
-	return <-f.notify
-}
-
 // nntpClient talks NNTP over a net.Conn (loopback TCP or net.Pipe).
 type nntpClient struct {
 	conn     net.Conn
@@ -189,11 +184,25 @@ func openTestServer(t *testing.T, up nntp.Upstream, d Door) (*Server, net.Addr) 
 	return srv, addr
 }
 
-func configureDefault(srv *Server) {
-	srv.Configure(settings.Default(), map[string]api.Login{
-		"altmount": {Username: "alt-user", Password: "alt-pass"},
-		"kaiju":    {Username: "kj-user", Password: "kj-pass"},
-	})
+var testLogins = map[string]api.Login{
+	"altmount":   {Username: "alt-user", Password: "alt-pass"},
+	"altmount-a": {Username: "alt-user", Password: "alt-pass"},
+	"altmount-b": {Username: "alt-user", Password: "alt-pass"},
+	"kaiju":      {Username: "kj-user", Password: "kj-pass"},
+}
+
+func configureDefault(srv *Server) { srv.Configure(settings.Default(), testLogins) }
+
+// dialIn and wrapIn are a client past its login on an altmount door.
+func dialIn(t *testing.T, addr net.Addr) *nntpClient { return dialNNTP(t, addr).in(t) }
+func wrapIn(t *testing.T, conn net.Conn) *nntpClient { return wrapNNTP(t, conn).in(t) }
+
+func (c *nntpClient) in(t *testing.T) *nntpClient {
+	t.Helper()
+	if got := c.login(t, "alt-user", "alt-pass"); !strings.HasPrefix(got, "281 ") {
+		t.Fatalf("login = %q, want 281", got)
+	}
+	return c
 }
 
 // --- Authentication & Configure ---
@@ -309,6 +318,7 @@ func TestRule1Never502OnBothDoors(t *testing.T) {
 			configureDefault(srv)
 
 			c := dialNNTP(t, addr)
+			c.login(t, testLogins[name].Username, testLogins[name].Password)
 			for i := range poolAnswers {
 				c.send(t, fmt.Sprintf("BODY <piece-%d@example.test>", i))
 				got := c.readLine(t)
@@ -328,7 +338,7 @@ func TestRule1SilentProviderLimitAndStreamingProgress(t *testing.T) {
 		set := settings.Default()
 		set.SilentProvider = 2.0
 		set.QuietZoneMS = 0
-		srv.Configure(set, map[string]api.Login{"altmount": {Username: "u", Password: "p"}})
+		srv.Configure(set, testLogins)
 
 		ds := newDoorState(srv, Door{Name: "altmount", Side: nntp.AltMountSide, Guards: true})
 		sConn, cConn := net.Pipe()
@@ -336,12 +346,12 @@ func TestRule1SilentProviderLimitAndStreamingProgress(t *testing.T) {
 		if !srv.startConn(sConn, ds) {
 			t.Fatal("startConn failed")
 		}
-		cli := wrapNNTP(t, cConn)
+		cli := wrapIn(t, cConn)
 
 		// Case A: silent provider (even with MarkSent halfway through) triggers 436 at 2.0 s from line read.
 		t0 := time.Now()
 		cli.send(t, "BODY <silent-1@example.test>")
-		call1 := up.waitCallSync(t)
+		call1 := up.waitCall(t)
 
 		go func() {
 			time.Sleep(1 * time.Second)
@@ -362,7 +372,7 @@ func TestRule1SilentProviderLimitAndStreamingProgress(t *testing.T) {
 		wantBody := testBody("streaming")
 		t1 := time.Now()
 		cli.send(t, "BODY <stream-1@example.test>")
-		call2 := up.waitCallSync(t)
+		call2 := up.waitCall(t)
 
 		go func() {
 			call2.pending.MarkSent(2)
@@ -389,7 +399,7 @@ func TestRule1SilentProviderLimitAndStreamingProgress(t *testing.T) {
 		// Case C: a body that reports Progress() once then stalls for silent_provider_sec gets 436.
 		t2 := time.Now()
 		cli.send(t, "BODY <stall-1@example.test>")
-		call3 := up.waitCallSync(t)
+		call3 := up.waitCall(t)
 		go func() {
 			call3.pending.MarkSent(3)
 			time.Sleep(1 * time.Second)
@@ -434,7 +444,7 @@ func TestRule2Confirmed430MarkMissingAndRefusal(t *testing.T) {
 		Name: "altmount", Listen: "127.0.0.1:0", Side: nntp.AltMountSide, Guards: true, Copies: reg,
 	})
 	configureDefault(srv)
-	c := dialNNTP(t, addr)
+	c := dialIn(t, addr)
 
 	// Registered piece: provider 430 is remembered via MarkMissing; repeat does not hit upstream.
 	c.send(t, "STAT <reg-miss@example.test>")
@@ -541,7 +551,7 @@ func TestRule3StatusLineOwnWriteAndZeroCopyBody(t *testing.T) {
 		t.Fatal("startConn failed")
 	}
 
-	cli := wrapNNTP(t, cPipe)
+	cli := wrapIn(t, cPipe)
 
 	// Upstream BODY: status line in its own Write, body passed straight from Answer.Body.
 	cli.send(t, "BODY <p-up@example.test>")
@@ -570,7 +580,8 @@ func TestRule3StatusLineOwnWriteAndZeroCopyBody(t *testing.T) {
 
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	// writes[0] is greeting, [1] status, [2] body, [3] held status, [4] held body, [5] bye.
+	// After the greeting and the login: [1] status, [2] body, [3] held status, [4] held body, [5] bye.
+	rec.writes, rec.writePtrs = rec.writes[2:], rec.writePtrs[2:]
 	if len(rec.writes) < 5 {
 		t.Fatalf("expected >=5 writes, got %d", len(rec.writes))
 	}
@@ -607,7 +618,7 @@ func TestRule4QuietZone(t *testing.T) {
 			set := settings.Default()
 			set.SilentProvider = 5.0
 			set.QuietZoneMS = quietMS
-			srv.Configure(set, map[string]api.Login{"altmount": {Username: "u", Password: "p"}})
+			srv.Configure(set, testLogins)
 			ds := newDoorState(srv, Door{Name: "altmount", Side: nntp.AltMountSide, Guards: true})
 
 			sPipe, cPipe := net.Pipe()
@@ -615,7 +626,7 @@ func TestRule4QuietZone(t *testing.T) {
 			if !srv.startConn(sPipe, ds) {
 				t.Fatal("startConn failed")
 			}
-			cli := wrapNNTP(t, cPipe)
+			cli := wrapIn(t, cPipe)
 
 			t0 := time.Now()
 			cli.send(t, "BODY <qz@example.test>")
@@ -671,7 +682,7 @@ func TestRule4QuietZone(t *testing.T) {
 		set := settings.Default()
 		set.SilentProvider = 5.0
 		set.QuietZoneMS = 120
-		srv.Configure(set, map[string]api.Login{"altmount": {Username: "u", Password: "p"}})
+		srv.Configure(set, testLogins)
 		ds := newDoorState(srv, Door{Name: "altmount", Side: nntp.AltMountSide, Guards: true})
 
 		sPipe, cPipe := net.Pipe()
@@ -679,7 +690,7 @@ func TestRule4QuietZone(t *testing.T) {
 		if !srv.startConn(sPipe, ds) {
 			t.Fatal("startConn failed")
 		}
-		cli := wrapNNTP(t, cPipe)
+		cli := wrapIn(t, cPipe)
 
 		t0 := time.Now()
 		cli.sendRaw(t, "BODY <pipe-1@example.test>\r\nBODY <pipe-2@example.test>\r\n")
@@ -703,7 +714,7 @@ func TestRule4QuietZone(t *testing.T) {
 		_ = cli.readLine(t)
 	})
 
-	// Copy refused during quiet-zone hold: answers 430 at once instead of waiting past 2.12 s.
+	// Copy refused while its answer is held: the 430 waits for the end of the zone too.
 	synctest.Test(t, func(t *testing.T) {
 		reg := copies.NewRegistry()
 		reg.Register(copies.Copy{ID: "c1", Pieces: []string{"qz-ref@example.test"}})
@@ -718,7 +729,7 @@ func TestRule4QuietZone(t *testing.T) {
 		set := settings.Default()
 		set.SilentProvider = 5.0
 		set.QuietZoneMS = 120
-		srv.Configure(set, map[string]api.Login{"altmount": {Username: "u", Password: "p"}})
+		srv.Configure(set, testLogins)
 		ds := newDoorState(srv, Door{Name: "altmount", Side: nntp.AltMountSide, Guards: true, Copies: reg})
 
 		sPipe, cPipe := net.Pipe()
@@ -726,7 +737,7 @@ func TestRule4QuietZone(t *testing.T) {
 		if !srv.startConn(sPipe, ds) {
 			t.Fatal("startConn failed")
 		}
-		cli := wrapNNTP(t, cPipe)
+		cli := wrapIn(t, cPipe)
 
 		t0 := time.Now()
 		cli.send(t, "BODY <qz-ref@example.test>")
@@ -739,8 +750,8 @@ func TestRule4QuietZone(t *testing.T) {
 		if !strings.HasPrefix(line, "430 ") {
 			t.Fatalf("refused during quiet zone got %q, want 430", line)
 		}
-		if dt >= 2100*time.Millisecond {
-			t.Fatalf("refused during quiet zone took %v, expected immediate 430", dt)
+		if dt <= 2120*time.Millisecond {
+			t.Fatalf("430 went out at %v, inside the quiet zone", dt)
 		}
 		cli.send(t, "QUIT")
 		_ = cli.readLine(t)
@@ -756,8 +767,8 @@ func TestRule5CoalescingConcurrentAndAfter436(t *testing.T) {
 	configureDefault(srv)
 
 	// Part 1 (loopback): two concurrent asks for the same piece -> single upstream Submit.
-	c1 := dialNNTP(t, addr)
-	c2 := dialNNTP(t, addr)
+	c1 := dialIn(t, addr)
+	c2 := dialIn(t, addr)
 
 	c1.send(t, "BODY <shared@example.test>")
 	call := up.waitCall(t)
@@ -807,7 +818,7 @@ func TestRule5CoalescingConcurrentAndAfter436(t *testing.T) {
 		set := settings.Default()
 		set.SilentProvider = 1.0
 		set.QuietZoneMS = 0
-		srv2.Configure(set, map[string]api.Login{"altmount": {Username: "u", Password: "p"}})
+		srv2.Configure(set, testLogins)
 		ds := newDoorState(srv2, Door{Name: "altmount", Side: nntp.AltMountSide, Guards: true})
 
 		s1, p1 := net.Pipe()
@@ -816,8 +827,8 @@ func TestRule5CoalescingConcurrentAndAfter436(t *testing.T) {
 		defer p2.Close()
 		srv2.startConn(s1, ds)
 		srv2.startConn(s2, ds)
-		cli1 := wrapNNTP(t, p1)
-		cli2 := wrapNNTP(t, p2)
+		cli1 := wrapIn(t, p1)
+		cli2 := wrapIn(t, p2)
 
 		// Present piece: attempt 1 times out with 436 at 1.0 s; retry on cli2 coalesces and gets 222 at 1.5 s.
 		cli1.send(t, "BODY <late-ok@example.test>")
@@ -873,13 +884,13 @@ func TestRule5DisconnectCancelsOrKeepsBodyAnd30sTTL(t *testing.T) {
 			if !srv.startConn(sp, ds) {
 				t.Fatal("startConn failed")
 			}
-			return wrapNNTP(t, cp), cp
+			return wrapIn(t, cp), cp
 		}
 
 		// 1. STAT dropped with no other waiter -> upstream cancelled immediately.
 		c1, p1 := connect()
 		c1.send(t, "STAT <drop-stat@example.test>")
-		statCall := up.waitCallSync(t)
+		statCall := up.waitCall(t)
 		statCall.pending.MarkSent(1)
 		_ = p1.Close()
 		synctest.Wait()
@@ -890,7 +901,7 @@ func TestRule5DisconnectCancelsOrKeepsBodyAnd30sTTL(t *testing.T) {
 		// 2. Queued BODY (not yet sent) dropped with no other waiter -> upstream cancelled.
 		c2, p2 := connect()
 		c2.send(t, "BODY <drop-queued@example.test>")
-		qCall := up.waitCallSync(t)
+		qCall := up.waitCall(t)
 		_ = p2.Close()
 		synctest.Wait()
 		if qCall.ctx.Err() == nil {
@@ -902,7 +913,7 @@ func TestRule5DisconnectCancelsOrKeepsBodyAnd30sTTL(t *testing.T) {
 		c3b, p3b := connect()
 		defer p3b.Close()
 		c3a.send(t, "STAT <shared-drop@example.test>")
-		sharedCall := up.waitCallSync(t)
+		sharedCall := up.waitCall(t)
 		c3b.send(t, "STAT <shared-drop@example.test>")
 		synctest.Wait()
 		_ = p3a.Close()
@@ -919,7 +930,7 @@ func TestRule5DisconnectCancelsOrKeepsBodyAnd30sTTL(t *testing.T) {
 		bodyA := testBody("kept-hit")
 		c4, p4 := connect()
 		c4.send(t, "BODY <coming-hit@example.test>")
-		hitCall := up.waitCallSync(t)
+		hitCall := up.waitCall(t)
 		hitCall.pending.MarkSent(2)
 		_ = p4.Close()
 		synctest.Wait()
@@ -948,7 +959,7 @@ func TestRule5DisconnectCancelsOrKeepsBodyAnd30sTTL(t *testing.T) {
 		bodyB := testBody("kept-expire")
 		c6, p6 := connect()
 		c6.send(t, "BODY <coming-exp@example.test>")
-		expCall := up.waitCallSync(t)
+		expCall := up.waitCall(t)
 		expCall.pending.MarkSent(3)
 		_ = p6.Close()
 		synctest.Wait()
@@ -957,7 +968,7 @@ func TestRule5DisconnectCancelsOrKeepsBodyAnd30sTTL(t *testing.T) {
 
 		time.Sleep(31 * time.Second)
 		c5.send(t, "BODY <coming-exp@example.test>")
-		expCall2 := up.waitCallSync(t)
+		expCall2 := up.waitCall(t)
 		expCall2.pending.Resolve(nntp.Answer{Code: 222, MsgID: "coming-exp@example.test", Body: bodyB})
 		if st := c5.readLine(t); !strings.HasPrefix(st, "222 ") {
 			t.Fatalf("expired retry status = %q, want 222", st)
@@ -982,7 +993,7 @@ func TestRule5LateKeptBoundedTo64OldestFirst(t *testing.T) {
 			if !srv.startConn(sp, ds) {
 				t.Fatal("startConn failed")
 			}
-			return wrapNNTP(t, cp), cp
+			return wrapIn(t, cp), cp
 		}
 
 		// Produce 65 late-kept bodies in strict order 0..64.
@@ -990,7 +1001,7 @@ func TestRule5LateKeptBoundedTo64OldestFirst(t *testing.T) {
 			msgid := fmt.Sprintf("kept-%02d@example.test", i)
 			c, p := connect()
 			c.send(t, fmt.Sprintf("BODY <%s>", msgid))
-			call := up.waitCallSync(t)
+			call := up.waitCall(t)
 			call.pending.MarkSent(1)
 			_ = p.Close()
 			synctest.Wait()
@@ -1019,7 +1030,7 @@ func TestRule5LateKeptBoundedTo64OldestFirst(t *testing.T) {
 		// #0 (oldest) was evicted -> triggers a 2nd upstream Submit.
 		msgid0 := "kept-00@example.test"
 		probe.send(t, fmt.Sprintf("BODY <%s>", msgid0))
-		call0 := up.waitCallSync(t)
+		call0 := up.waitCall(t)
 		if call0.req.MsgID != msgid0 {
 			t.Fatalf("expected evicted oldest %s upstream, got %s", msgid0, call0.req.MsgID)
 		}
@@ -1059,7 +1070,7 @@ func TestRule6VerifiedStatInstantYesTruthForExtrasAndMissing(t *testing.T) {
 		Name: "altmount", Listen: "127.0.0.1:0", Side: nntp.AltMountSide, Guards: true, Copies: reg,
 	})
 	configureDefault(srv)
-	c := dialNNTP(t, addr)
+	c := dialIn(t, addr)
 
 	// Before Verified: own piece hits upstream.
 	c.send(t, "STAT <own-ok@example.test>")
@@ -1125,7 +1136,7 @@ func TestRule7HeldFirstPiece(t *testing.T) {
 		Name: "altmount", Listen: "127.0.0.1:0", Side: nntp.AltMountSide, Guards: true, Copies: reg,
 	})
 	configureDefault(srv)
-	c := dialNNTP(t, addr)
+	c := dialIn(t, addr)
 
 	c.send(t, "BODY <first@example.test>")
 	if st := c.readLine(t); st != "222 0 <first@example.test>\r\n" {
@@ -1173,8 +1184,8 @@ func TestRule8PriorityPlaybackVsPrepareAndMultiBackendIsolation(t *testing.T) {
 	}
 	configureDefault(srv)
 
-	cA := dialNNTP(t, addrA)
-	cB := dialNNTP(t, addrB)
+	cA := dialIn(t, addrA)
+	cB := dialIn(t, addrB)
 
 	cases := []struct {
 		client *nntpClient
@@ -1210,7 +1221,7 @@ func TestRule9PipeliningInOrderConcurrentUpstream(t *testing.T) {
 	srv, addr := openTestServer(t, up, Door{Name: "altmount", Listen: "127.0.0.1:0", Side: nntp.AltMountSide, Guards: true})
 	configureDefault(srv)
 
-	c := dialNNTP(t, addr)
+	c := dialIn(t, addr)
 	c.sendRaw(t, "BODY <p1@example.test>\r\nBODY <p2@example.test>\r\nSTAT <p3@example.test>\r\n")
 
 	// All three must reach upstream BEFORE the first is answered.
@@ -1415,6 +1426,7 @@ func TestKaijuDoorPlainPassThrough(t *testing.T) {
 
 	// Dropping client connection cancels upstream request immediately (even for BODY with MarkSent).
 	cDrop := dialNNTP(t, addr)
+	cDrop.login(t, "kj-user", "kj-pass")
 	cDrop.send(t, "BODY <drop-me@example.test>")
 	dropCall := up.waitCall(t)
 	dropCall.pending.MarkSent(9)
