@@ -17,10 +17,12 @@ import type { HealthCheckResult } from '../health/types.js';
 import type { UsenetProvider } from '../types.js';
 import { logStep, devSwitchOn } from '../utils/stepTiming.js';
 import { sourceFailure } from '../backends/types.js';
+import { distributor } from '../distributor/index.js';
 
-/** The health-check providers switched on: the only ones a Play-time check asks. */
+/** The health-check providers switched on: the only ones a Play-time check asks, via the Distributor when in use. */
 export function enabledHealthCheckProviders(): UsenetProvider[] {
-  return (globalConfig.healthChecks?.providers ?? []).filter(p => p.enabled);
+  const enabled = (globalConfig.healthChecks?.providers ?? []).filter(p => p.enabled);
+  return distributor.inUse() ? enabled.map(p => distributor.ownDoor(p)) : enabled;
 }
 
 /** The Source to check. */
