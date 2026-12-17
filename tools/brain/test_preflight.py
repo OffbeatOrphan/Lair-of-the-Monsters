@@ -653,7 +653,7 @@ class ExpectedSettingsFileTest(unittest.TestCase):
 
     def test_the_committed_file_holds_the_plan_the_distributor_keeps_to(self):
         self.assertEqual(brainrun.load_expected_settings()[4]['settings'],
-                         {'healthChecks.providers[*].connections': testbed.PROVIDER_LIMIT})
+                         {'healthChecks.providers[*].connections': brainrun.testbed.PROVIDER_LIMIT})
 
     def test_the_committed_file_holds_kaijuflows_head_start_on(self):
         entry = brainrun.load_expected_settings()[1]  # #185: a Regeneration counts as played, so KaijuFlow plays as at home
