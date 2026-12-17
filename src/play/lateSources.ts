@@ -31,6 +31,28 @@ export function placesOf(whole: readonly RegenerationCandidate[]): (c: Regenerat
   return c => places.get(candidateKey(c)) ?? -1;
 }
 
+/**
+ * Where a Walk's late Sources go: `fresh` (mergeLate's) put in `list`, the sure ones after what the Walk `reached`, each
+ * in the whole list's order (`place`) and before the maybes it has not, the maybes last. The sure ones go a run at a
+ * time: those that go before the same Source of the list are put in together. `insert` puts them in the list at `at`
+ * (never called with none); the Walk may reach further with each, so `reached` is asked again.
+ */
+export function placeLate(list: readonly RegenerationCandidate[], fresh: readonly RegenerationCandidate[], place: (c: RegenerationCandidate) => number,
+  reached: () => number, insert: (at: number, late: RegenerationCandidate[]) => void): void {
+  const sure = fresh.filter(c => c.flow !== 'maybe');
+  for (let from = reached(); sure.length > 0;) {
+    from = Math.max(from, reached());
+    while (from < list.length && list[from].flow !== 'maybe' && place(list[from]) < place(sure[0])) from++;
+    const next = from < list.length && list[from].flow !== 'maybe' ? place(list[from]) : Infinity;
+    const after = sure.findIndex(c => place(c) > next);
+    const run = sure.splice(0, Math.max(1, after < 0 ? sure.length : after));
+    insert(from, run);
+    from += run.length;
+  }
+  const maybes = fresh.filter(c => c.flow === 'maybe');
+  if (maybes.length > 0) insert(list.length, maybes);
+}
+
 /** Move the entries of a map keyed by list place along by `count` from place `at` on (late Sources put in at `at`). */
 export function shiftPlaces<V>(byPlace: Map<number, V>, at: number, count: number): void {
   const moved = [...byPlace].map(([index, v]): [number, V] => [index >= at ? index + count : index, v]);
