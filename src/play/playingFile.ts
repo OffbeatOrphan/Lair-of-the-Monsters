@@ -50,6 +50,9 @@ export function videoSending(): () => void {
   };
 }
 
+/** Whether this Codename: Kaiju is sending a video now: unlike the file, nothing of an earlier start counts. */
+export const videoBeingSent = (): boolean => sending > 0;
+
 /** Whether a video is playing: the file is there and fresh. One left over from a crash stops counting by itself. */
 export function videoPlaying(): boolean {
   const st = fs.lstatSync(PLAYING_FILE, { throwIfNoEntry: false });

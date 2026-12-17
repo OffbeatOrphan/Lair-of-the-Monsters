@@ -9,7 +9,7 @@
  * Unchecked Source: a Source this check did not find healthy is not handed over.
  */
 
-import { config as globalConfig } from '../config/index.js';
+import { appProvider, config as globalConfig } from '../config/index.js';
 import { userAgent } from '../userAgent.js';
 import { performHealthCheck } from '../health/healthCheckPipeline.js';
 import { connectionPeak, type NntpConnectionPool } from '../health/nntpConnection.js';
@@ -19,10 +19,13 @@ import { logStep, devSwitchOn } from '../utils/stepTiming.js';
 import { sourceFailure } from '../backends/types.js';
 import { distributor } from '../distributor/index.js';
 
-/** The health-check providers switched on: the only ones a Play-time check asks, via the Distributor when in use. */
+/** The health-check providers switched on: the only ones a Play-time check asks. While the Distributor is in use, its door
+ *  alone: it serves Codename: Kaiju's one provider, so a backup would ask the same place again. */
 export function enabledHealthCheckProviders(): UsenetProvider[] {
-  const enabled = (globalConfig.healthChecks?.providers ?? []).filter(p => p.enabled);
-  return distributor.inUse() ? enabled.map(p => distributor.ownDoor(p)) : enabled;
+  const providers = globalConfig.healthChecks?.providers ?? [];
+  if (!distributor.inUse()) return providers.filter(p => p.enabled);
+  const served = appProvider(providers);
+  return served ? [distributor.ownDoor(served)] : [];
 }
 
 /** The Source to check. */

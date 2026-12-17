@@ -22,6 +22,8 @@ export const NEWEST_VERSION_FILE = path.join(path.dirname(CONFIG_FILE), 'newest-
 /** The "playing" file, beside config.json: there while a video is being sent (src/play/playingFile.ts). */
 export const PLAYING_FILE = path.join(path.dirname(CONFIG_FILE), 'playing');
 
+/** The Distributor's numbers, those that were set (the others are its own, distributor/internal/settings). Their page in the
+ *  app is #930. */
 export interface DistributorSettings {
   kaiju_share_pct?: number;
   altmount_share_pct?: number;
@@ -50,12 +52,13 @@ export interface ConfigData {
   altmountCategory?: string;
   /**
    * The built-in AltMount's login Codename: Kaiju made on first start, the id of the provider it wrote
-   * there and a digest of what it wrote (AltMount never returns a provider's password). Never sent to the UI.
+   * there and a digest of what it wrote (AltMount never returns a provider's password). `settingsSig`: a digest of AltMount's
+   * own settings as last written and read back (the Distributor in use). Never sent to the UI.
    */
-  altmountBuiltIn?: { username: string; password: string; providerId?: string; providerSig?: string };
+  altmountBuiltIn?: { username: string; password: string; providerId?: string; providerSig?: string; settingsSig?: string };
   /**
-   * The Distributor's saved login for AltMount (kept here because AltMount keeps its own copy) and any tuned
-   * numbers. Never sent to the UI.
+   * The Distributor's login for AltMount, never sent to the UI (kept here because AltMount keeps its own copy), and its
+   * numbers.
    */
   distributor?: {
     altmountLogin?: { username: string; password: string };
