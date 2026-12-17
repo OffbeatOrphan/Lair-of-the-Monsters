@@ -1,4 +1,4 @@
-// A film is not anime only because Japan is one of its countries (#1011):
+// A film is not anime only because Japan is one of its countries:
 // The Super Mario Bros. Movie (tt6718170: United States, Japan, France; Animation; TMDB original_language "en")
 // must be searched as a film (no AniList query, no anime name searches), while a real anime unknown to the
 // offline anime lists still counts as anime (via TMDB original_language "ja", or Cinemeta primary country "Japan"

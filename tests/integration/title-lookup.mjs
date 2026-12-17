@@ -1002,7 +1002,7 @@ const scenarios = [
     },
   },
   {
-    // A film is not anime only because Japan is one of its countries (#1011): The Super Mario Bros. Movie (tt6718170;
+    // A film is not anime only because Japan is one of its countries: The Super Mario Bros. Movie (tt6718170;
     // United States, Japan, France; Animation; TMDB original language English) is searched as a film — no AniList
     // lookup and no anime name searches for its TMDB alternative titles.
     name: 'a film with Japan among its countries (The Super Mario Bros. Movie) is searched as a film, not anime',
@@ -1023,7 +1023,7 @@ const scenarios = [
     }),
   },
   {
-    // A real anime film that the offline anime lists do not know still counts as anime (#1011): AniList is asked by
+    // A real anime film that the offline anime lists do not know still counts as anime: AniList is asked by
     // TMDB's Japanese original title and its romaji name is asked alongside the main name.
     name: 'a real anime film the offline lists do not know still counts as anime',
     run: async w => withTmdb(w, async () => {
