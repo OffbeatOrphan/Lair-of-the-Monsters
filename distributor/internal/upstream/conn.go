@@ -31,6 +31,7 @@ type request struct {
 	// Guarded by the pool's lock.
 	queued bool
 	done   bool      // answered, or its asker has gone: what still comes for it is thrown away
+	on     []*conn   // those it waits on: more than one when it was asked again because they went silent
 	tries  int       // connections that ended, or refused to serve, with it unanswered
 	since  time.Time // in the queue since
 }
@@ -59,6 +60,7 @@ type conn struct {
 	quitting  bool
 	closed    bool
 	proven    bool      // it gave a good answer: the login really works
+	late      bool      // within one run of the scheduler: silent for too long to be given more
 	held      bool      // within one run of the scheduler: no refill, somebody else waits for it
 	idleSince time.Time // when its last answer was through
 	busySince time.Time // when it last got work while it had none
@@ -70,7 +72,7 @@ type conn struct {
 	// What the writer has to do. Taken after the pool's lock, never before it.
 	writeMu   sync.Mutex
 	toWrite   []*request
-	sayQuit   bool
+	quitIn    time.Duration // say QUIT, and give the provider so long to hang up; 0: not yet
 	stopWrite bool
 	wake      chan struct{}
 	written   chan struct{} // closed when the writer has ended
@@ -98,6 +100,9 @@ func (c *conn) silentSince() time.Time {
 	return c.busySince
 }
 
+// barred: the request may not go out on this connection.
+func (c *conn) barred(r *request) bool { return c.id == r.NotOn || slices.Contains(r.on, c) }
+
 // ahead: the connection is on check-ahead work, which never shares a pipeline with anything else.
 func (c *conn) ahead() bool { return c.urgency[nntp.CheckAhead] > 0 }
 
@@ -107,6 +112,7 @@ func (c *conn) sendLocked(r *request) {
 		c.kind, c.side = r.kind, r.Side
 		c.busySince = time.Now()
 	}
+	r.on = append(r.on, c)
 	c.urgency[r.Priority]++
 	c.inflight = append(c.inflight, r)
 	c.tellWriter(func() { c.toWrite = append(c.toWrite, r) })
@@ -117,16 +123,24 @@ func (c *conn) doneLocked() {
 	r := c.inflight[0]
 	c.urgency[r.Priority]--
 	c.inflight = slices.Delete(c.inflight, 0, 1)
+	c.leftLocked(r)
 	c.idleSince = time.Now()
+}
+
+func (c *conn) leftLocked(r *request) {
+	r.on = slices.DeleteFunc(r.on, func(o *conn) bool { return o == c })
 }
 
 // retireLocked lets the connection finish what it has, then say goodbye. Its place in the plan is free once the
 // provider has hung up.
-func (c *conn) retireLocked() {
+func (c *conn) retireLocked() { c.retireInLocked(quitTimeout) }
+
+// retireInLocked gives the provider so long to hang up after the goodbye.
+func (c *conn) retireInLocked(hangUp time.Duration) {
 	c.retiring = true
 	if len(c.inflight) == 0 && !c.quitting {
 		c.quitting = true
-		c.tellWriter(func() { c.sayQuit = true })
+		c.tellWriter(func() { c.quitIn = hangUp })
 	}
 }
 
@@ -150,7 +164,7 @@ func (c *conn) writeLoop() {
 		if !stop {
 			batch, c.toWrite = c.toWrite, batch[:0]
 		}
-		quit := c.sayQuit
+		quitIn := c.quitIn
 		c.writeMu.Unlock()
 		if stop {
 			return
@@ -171,8 +185,8 @@ func (c *conn) writeLoop() {
 				return
 			}
 		}
-		if quit {
-			_ = c.nc.SetDeadline(time.Now().Add(quitTimeout))
+		if quitIn > 0 {
+			_ = c.nc.SetDeadline(time.Now().Add(quitIn))
 			_, _ = c.nc.Write([]byte("QUIT\r\n"))
 			return
 		}

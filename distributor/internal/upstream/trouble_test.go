@@ -3,6 +3,7 @@ package upstream
 import (
 	"context"
 	"fmt"
+	"net"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -25,6 +26,126 @@ func silentOn(which func(conn int) bool) func(*session, ask) string {
 		time.Sleep(100 * time.Millisecond)
 		return stock(a)
 	}
+}
+
+func TestAPieceOnASilentConnectionIsAskedAgain(t *testing.T) {
+	for silent, want := range map[int]time.Duration{1: 2100 * time.Millisecond, 2: 4100 * time.Millisecond} {
+		synctest.Test(t, func(t *testing.T) {
+			prov := &provider{t: t, reply: silentOn(func(conn int) bool { return conn <= silent })}
+			pool := prov.start(t, 10, settings.Default())
+			start := time.Now()
+			p := askAll(pool, 1, "p", nntp.BODY, nntp.Playback, alt)[0]
+			wantGood(t, p)
+			if d := time.Since(start); d != want {
+				t.Errorf("%d silent: answered after %v, want %v", silent, d, want)
+			}
+			if n := prov.timesAsked("p-0"); n != silent+1 {
+				t.Errorf("%d silent: asked %d times", silent, n)
+			}
+			time.Sleep(10 * time.Second)
+			if st := pool.Status(); st.Drops != silent || st.Busy != 0 {
+				t.Errorf("%d silent: %+v, want them closed", silent, st)
+			}
+		})
+	}
+}
+
+func TestAPieceWaitsOnThreeConnectionsAtMost(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		prov := &provider{t: t, reply: silentOn(func(int) bool { return true })}
+		pool := prov.start(t, 10, settings.Default())
+		askAll(pool, 1, "p", nntp.BODY, nntp.Playback, alt)
+		time.Sleep(9 * time.Second)
+		conns := map[int]bool{}
+		for _, a := range prov.asked() {
+			conns[a.conn] = true
+		}
+		if len(prov.asked()) != 3 || len(conns) != 3 {
+			t.Errorf("asked %v, want it on 3 connections", prov.asked())
+		}
+	})
+}
+
+// After a pause every connection may be dead, and none says so.
+func TestDeadConnectionsCostOneWait(t *testing.T) {
+	for _, pieces := range []int{1, 4, 40} {
+		synctest.Test(t, func(t *testing.T) {
+			var died atomic.Bool
+			prov := &provider{t: t, reply: silentOn(func(conn int) bool { return died.Load() && conn <= 10 })}
+			pool := prov.start(t, 10, settings.Default())
+			pool.dial = func(ctx context.Context, pr nntp.Provider) (net.Conn, error) {
+				time.Sleep(time.Millisecond) // the provider sees a connection closed before it sees the next one
+				return prov.dial(ctx, pr)
+			}
+			wantGood(t, askAll(pool, 10, "before", nntp.BODY, nntp.Playback, alt)...)
+			time.Sleep(20 * time.Second)
+			died.Store(true)
+			start := time.Now()
+			wantGood(t, askAll(pool, pieces, "after", nntp.BODY, nntp.Playback, alt)...)
+			if d := time.Since(start); d > 5*time.Second {
+				t.Errorf("%d pieces took %v", pieces, d)
+			}
+			if _, peak, _ := prov.counts(); peak > 10 {
+				t.Errorf("%d connections on a plan of 10", peak)
+			}
+		})
+	}
+}
+
+func TestASlowProviderKeepsItsConnections(t *testing.T) {
+	t.Run("every answer takes 3 s", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			prov := &provider{t: t, reply: slow(3 * time.Second)}
+			pool := prov.start(t, 4, settings.Default())
+			for round := range 3 {
+				wantGood(t, askAll(pool, 4, fmt.Sprint("p", round), nntp.BODY, nntp.Playback, alt)...)
+			}
+			if st := pool.Status(); st.Drops > 6 {
+				t.Errorf("%d connections given up for 12 pieces, want half of them at most", st.Drops)
+			}
+		})
+	})
+	t.Run("one old piece takes 8 s to look up", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			prov := &provider{t: t, reply: func(_ *session, a ask) string {
+				if a.id == "gone-0" {
+					time.Sleep(8 * time.Second)
+				}
+				return stock(a)
+			}}
+			pool := prov.start(t, 4, settings.Default())
+			a := answerOf(askAll(pool, 1, "gone", nntp.BODY, nntp.Playback, alt)[0])
+			if !a.Missing() || pool.Status().Drops != 0 {
+				t.Errorf("%+v, status %+v", a, pool.Status())
+			}
+		})
+	})
+}
+
+func TestNothingIsAskedBehindASilentConnection(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var silent atomic.Bool
+		prov := &provider{t: t, reply: func(s *session, a ask) string {
+			if silent.Load() && s.conn <= 2 {
+				<-s.gone
+				return ""
+			}
+			time.Sleep(40 * time.Millisecond)
+			return stock(a)
+		}}
+		pool := prov.start(t, 4, settings.Default())
+		wantGood(t, askAll(pool, 40, "before", nntp.STAT, nntp.Check, kaiju)...)
+		silent.Store(true)
+		askAll(pool, 4, "lone", nntp.STAT, nntp.Check, kaiju) // one on each, so the silent have the shortest pipelines
+		time.Sleep(600 * time.Millisecond)                    // retry_late_sec is 0.5 s
+		before := len(prov.asked())
+		wantGood(t, askAll(pool, 16, "check", nntp.STAT, nntp.Check, kaiju)...)
+		for _, a := range prov.asked()[before:] {
+			if a.conn <= 2 {
+				t.Errorf("%s was asked behind a silent connection", a.id)
+			}
+		}
+	})
 }
 
 // The first piece asked may be one the provider takes long over: that must not hold up every other.

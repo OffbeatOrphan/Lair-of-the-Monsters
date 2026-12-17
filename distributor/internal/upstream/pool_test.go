@@ -249,7 +249,7 @@ func TestSmallerPlanHoldsWithLoginsUnderWay(t *testing.T) {
 			t.Fatalf("status %+v, want 4 working and 6 logging in", st)
 		}
 		pool.Configure(home, 3, settings.Default())
-		time.Sleep(2 * time.Second)
+		time.Sleep(1500 * time.Millisecond)
 		synctest.Wait()
 		if live, _, _ := prov.counts(); live != 4 {
 			t.Errorf("%d connections, want the 4 with work", live)
@@ -667,10 +667,10 @@ func TestSilentConnectionIsDropped(t *testing.T) {
 		start := time.Now()
 		asked := askAll(pool, 1, "p", nntp.STAT, nntp.Check, kaiju)
 		// Another request behind it is no sign of life.
-		time.Sleep(20 * time.Second)
+		time.Sleep(7 * time.Second)
 		asked = append(asked, askAll(pool, 1, "q", nntp.STAT, nntp.Check, kaiju)...)
 		wantGood(t, asked...)
-		if d := time.Since(start); d != 30*time.Second {
+		if d := time.Since(start); d != 10*time.Second {
 			t.Errorf("dropped after %v", d)
 		}
 		if st := pool.Status(); st.Drops != 1 {
@@ -684,17 +684,17 @@ func TestSlowBodyIsNotSilent(t *testing.T) {
 		prov := &provider{t: t, reply: func(s *session, a ask) string {
 			_, _ = s.nc.Write([]byte("222 0 <p-0>\r\n.."))
 			for range 5 {
-				time.Sleep(20 * time.Second)
+				time.Sleep(8 * time.Second)
 				_, _ = s.nc.Write([]byte("x"))
 			}
 			return "\r\n.\r\n"
 		}}
 		pool := prov.start(t, 1, settings.Default())
 		p := askAll(pool, 1, "p", nntp.BODY, nntp.Prepare, alt)[0]
-		time.Sleep(70 * time.Second)
+		time.Sleep(28 * time.Second)
 		synctest.Wait()
-		if d := time.Since(p.LastActivity()); d != 10*time.Second {
-			t.Errorf("last activity %v ago, want 10 s", d)
+		if d := time.Since(p.LastActivity()); d != 4*time.Second {
+			t.Errorf("last activity %v ago, want 4 s", d)
 		}
 		if a := answerOf(p); string(a.Body) != "..xxxxx\r\n.\r\n" {
 			t.Errorf("%+v", a)

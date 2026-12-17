@@ -98,10 +98,16 @@ func (p *Pool) newTurnLocked() *turn {
 			}
 		}
 	}
+	now := time.Now()
 	for _, c := range p.conns {
 		c.held = false
+		limit := p.set.SilentProvider
+		if c.kind == kindStat {
+			limit = p.set.RetryLate
+		}
+		c.late = len(c.inflight) > 0 && now.Sub(c.silentSince()) >= limit.D()
 		switch {
-		case !c.usable():
+		case !c.usable() || c.late:
 		case len(c.inflight) == 0:
 			t.idle++
 		case c.ahead():
@@ -200,12 +206,12 @@ func (p *Pool) serveLocked(t *turn, prio nntp.Priority) {
 			// Nor can the rest of its line go out, unless the one connection it may not use is what it lacks. Its side's work
 			// of the other kind, if less urgent or asked later, makes way.
 			n := 1
-			if r.NotOn == 0 {
+			if r.NotOn == 0 && len(r.on) == 0 {
 				stuck[side][k] = true
 				n = len(q) - next[side][k]
 			}
 			if prio != nntp.CheckAhead {
-				p.holdLocked(n, func(c *conn) bool { return c.side == side && c.kind != k && c.id != r.NotOn })
+				p.holdLocked(n, func(c *conn) bool { return c.side == side && c.kind != k && !c.barred(r) })
 			}
 			if stuck[side][k] {
 				continue
@@ -292,7 +298,7 @@ func (p *Pool) sendLocked(t *turn, c *conn, r *request) {
 // that are not needed reach idleLimit.
 func (p *Pool) idleLocked(r *request) *conn {
 	for _, c := range p.conns {
-		if c.usable() && len(c.inflight) == 0 && c.id != r.NotOn {
+		if c.usable() && len(c.inflight) == 0 && !c.barred(r) {
 			return c
 		}
 	}
@@ -311,8 +317,8 @@ func (p *Pool) pipelineLocked(t *turn, r *request) *conn {
 	noBehindPlay := !ahead && r.Priority > nntp.Playback
 	return p.leastBusyLocked(func(c *conn) bool {
 		n := len(c.inflight)
-		return n > 0 && n < limit && c.usable() && !c.held && c.kind == r.kind && c.ahead() == ahead &&
-			(ahead || c.side == r.Side) && (!noBehindPlay || c.urgency[nntp.Playback] == 0) && c.id != r.NotOn
+		return n > 0 && n < limit && c.usable() && !c.late && !c.held && c.kind == r.kind && c.ahead() == ahead &&
+			(ahead || c.side == r.Side) && (!noBehindPlay || c.urgency[nntp.Playback] == 0) && !c.barred(r)
 	})
 }
 
@@ -331,7 +337,7 @@ func (p *Pool) holdLocked(n int, whose func(*conn) bool) int {
 	held := 0
 	for ; held < n; held++ {
 		c := p.leastBusyLocked(func(c *conn) bool {
-			return c.usable() && !c.held && len(c.inflight) > 0 && !c.ahead() && whose(c)
+			return c.usable() && !c.late && !c.held && len(c.inflight) > 0 && !c.ahead() && whose(c)
 		})
 		if c == nil {
 			break
