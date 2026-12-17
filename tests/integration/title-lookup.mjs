@@ -1063,7 +1063,7 @@ const scenarios = [
     // searches take the same answer.
     name: 'a film with TVDB held is searched by IMDb ID and by name at once, and by its TVDB ID in a later search',
     run: async w => withTmdb(w, () => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
-      const film = 'tt0457430'; // Pan's Labyrinth, TVDB's film 1074
+      const film = 'tt0211915'; // Amelie, TVDB's film 863
       const [first] = w.configData.indexers;
       w.configData.indexers = [first, { ...w.second.entry, caps: first.caps, backup: true }];
       const from = w.indexer.searches.length, names = w.indexer.names.length, backupFrom = w.second.searches.length, tvdbFrom = w.tvdb.asked.length;
@@ -1077,14 +1077,14 @@ const scenarios = [
         // Both searches reach the indexer while TVDB is still held, well before the lookup's limit.
         while (Date.now() - at < LIMIT_MS && !(idsSince(w.indexer, from).length && w.indexer.names.length > names)) await new Promise(r => setTimeout(r, 25));
         const reached = Date.now() - at;
-        assert.deepEqual(idsSince(w.indexer, from), ['imdbid=0457430'], 'searched by IMDb ID before TVDB answered');
+        assert.deepEqual(idsSince(w.indexer, from), ['imdbid=0211915'], 'searched by IMDb ID before TVDB answered');
         assert.ok(w.indexer.names.length > names, 'and by name');
         assert.equal(answered, false, 'TVDB had not answered');
         assert.ok(reached < SEARCH_MS, `both reached the indexer after ${reached} ms`);
         await listing;
       } finally { w.tvdb.source.hold(0); }
       assert.ok(ms < LIMIT_MS + SEARCH_MS, `the list took ${ms} ms with TVDB held 5 s`);
-      assert.deepEqual([idsSince(w.indexer, from), idsSince(w.second, backupFrom)], [['imdbid=0457430'], ['imdbid=0457430']], 'no search by TVDB\'s ID, the backup\'s neither');
+      assert.deepEqual([idsSince(w.indexer, from), idsSince(w.second, backupFrom)], [['imdbid=0211915'], ['imdbid=0211915']], 'no search by TVDB\'s ID, the backup\'s neither');
       await w.tvdb.source.answered();
       await new Promise(r => setTimeout(r, 300)); // TVDB's search after its login, answered at once
       assert.equal(lookups(), 1, 'TVDB looked the film up once, for both indexers');
@@ -1096,7 +1096,7 @@ const scenarios = [
       w.configData.indexers = [first];
       await listAndLate(w, 'movie', film);
       const next = idsSince(w.indexer, saved);
-      assert.deepEqual(next, ['imdbid=0457430', 'tvdbid=1074'], 'the next search asks by the late ID');
+      assert.deepEqual(next, ['imdbid=0211915', 'tvdbid=863'], 'the next search asks by the late ID');
       assert.equal(lookups(), 1, 'TVDB is not asked again');
       return { ms, next };
     }))),

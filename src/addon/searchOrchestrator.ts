@@ -402,14 +402,14 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
           const tasks: Promise<any[]>[] = [];
           for (let i = 0; i < methodArr.length; i++) {
             const method = methodArr[i];
-            // The search by an ID waits for that ID alone, and no other search for it.
-            const externalId = async () => (method === 'tmdb' || method === 'tvdb' ? idOf(method) : undefined);
+            // The search by a TMDB or TVDB ID waits for that ID alone; every other search goes out at once, in its order.
+            const byId = (search: (id?: ExternalId) => Promise<any[]>) => (method === 'tmdb' || method === 'tvdb' ? idOf(method).then(search) : search());
 
             const way = method === 'text' ? nameWay(title, type === 'movie' ? undefined : 'season') : idWay(method as Exclude<SearchWay, 'text'>);
             if (type === 'movie') {
-              tasks.push(withSubBuffer(`movie ${method} search`, async () => searcher.searchMovie(imdbId, title, year, country, await externalId(), method, additionalTitles, titleYear)).then(r => foundBy(r, way)));
+              tasks.push(withSubBuffer(`movie ${method} search`, () => byId(id => searcher.searchMovie(imdbId, title, year, country, id, method, additionalTitles, titleYear))).then(r => foundBy(r, way)));
             } else if (type === 'series' && season !== undefined && episode !== undefined) {
-              tasks.push(withSubBuffer(`TV ${method} search S${season}E${episode}`, async () => searcher.searchTVShow(imdbId, title, season, episode, episodesInSeason, year, country, await externalId(), method, additionalTitles, titleYear, { includePacks: false })).then(r => foundBy(r, way)));
+              tasks.push(withSubBuffer(`TV ${method} search S${season}E${episode}`, () => byId(id => searcher.searchTVShow(imdbId, title, season, episode, episodesInSeason, year, country, id, method, additionalTitles, titleYear, { includePacks: false }))).then(r => foundBy(r, way)));
             }
 
             if (method === 'text' && askAll && additionalTitles.length > 0) {
