@@ -124,6 +124,9 @@ func TestDeadCopies(t *testing.T) {
 			f := newFilm(tc.name, 750, 500)
 			f.addTo(srv)
 			srv.SetFault(f.ids[tc.missing], tc.fault)
+			if tc.fault.BodyMissing { // another answer keeps the gate shut until the body's is here
+				srv.SetFault(f.ids[1], fakeprovider.Fault{Delay: 400 * time.Millisecond})
+			}
 			types, last := p.check(copyOf(f, 0, 300)).ends()
 			if types != tc.events || last.Reason != tc.reason {
 				t.Fatalf("events %q, the last %+v; want %q for %s", types, last, tc.events, tc.reason)
@@ -320,9 +323,9 @@ func TestPlaybackGoesBeforeChecks(t *testing.T) {
 	t.Logf("the slowest piece took %v, the provider's own 200 ms among it", slowest.Round(time.Millisecond))
 }
 
-// A piece the provider answers only after AltMount's 2 s: AltMount asks again and joins it, and the provider is asked once
+// A piece the provider answers only after AltMount's 2 s: AltMount has it at its first ask, and the provider is asked once
 // more at most, on another connection.
-func TestLatePieceIsAskedOnceMore(t *testing.T) {
+func TestLatePieceComesAtTheFirstAsk(t *testing.T) {
 	ctx := deadline(t)
 	f := newFilm("late", 40, 4096)
 	srv := startProvider(t, fakeprovider.Options{}, f)
@@ -334,10 +337,10 @@ func TestLatePieceIsAskedOnceMore(t *testing.T) {
 		srv.SetFault(f.ids[i], fakeprovider.Fault{Delay: 3 * time.Second, Times: 1})
 	}
 	answers := p.readAll(f)
-	if answers[7].tries < 2 && answers[21].tries < 2 && answers[33].tries < 2 {
-		t.Error("no piece was asked again, so nothing was tested")
-	}
 	for _, i := range late {
+		if answers[i].tries != 1 {
+			t.Errorf("AltMount asked %d times for late piece %d, want 1", answers[i].tries, i)
+		}
 		if n := srv.Stats().Count("BODY", f.ids[i]); n < 1 || n > 2 {
 			t.Errorf("the provider was asked %d times for late piece %d, want 2 at most", n, i)
 		}
