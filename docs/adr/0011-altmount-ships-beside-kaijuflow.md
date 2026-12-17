@@ -12,3 +12,5 @@ KaijuFlow plays only through AltMount (ADR 0001, ADR 0009), and a stranger can't
 - KaijuFlow owns AltMount's first-start setup: registering its user, reading its key, writing its `config.yaml` (providers, `stremio.enabled`). AltMount's API never returns a provider's password, so the provider login is entered once in KaijuFlow and written to both.
 - Moving the pinned AltMount version is KaijuFlow's job, done after a check passes on the new version. A new AltMount version is told to the owner by itself, as a `chore` issue on the status board (#640, `tools/brain/altmountwatch.py`); nothing moves the pin by itself.
 - Pointing KaijuFlow at an AltMount the user already runs is put off (not decided).
+
+**Amended 2026-12-17** (#913). Codename: Kaiju's image now holds a Go program of its own, the Distributor (ADR 0019), which the Why above counted against building AltMount in. The reason still holds for AltMount: it stays its own image, unpatched and pinned. With the Distributor in use, the provider's login is no longer written to AltMount, which gets the Distributor's address and a login of its own instead.

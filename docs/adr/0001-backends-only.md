@@ -8,3 +8,5 @@ KaijuFlow never reads video from Usenet itself: it finds and checks Sources, the
 - Exactly one Backend is active at a time, chosen in settings; running several at once with fallback between them is a later idea, not a requirement.
 
 **Amended 2026-11-20** (spec #183, #188). AltMount is KaijuFlow's only Backend: NzbDAV, its settings and its features were removed in #188, InfiniDysk was never built, and there is no Backend choice in settings (an old config naming NzbDAV is read as AltMount). The decision itself stands: KaijuFlow never reads video from Usenet itself and streams through the Backend slot (`src/backends/`). Parity is now measured against the fake AltMount (`tests/integration/parity/`), not against NzbDAV; a second Backend would come back through the same slot and reach Parity there first.
+
+**Amended 2026-12-17** (#913, decided in #924). Codename: Kaiju may stand between the Backend and Usenet, as the Distributor: every piece AltMount asks for goes through it, and Codename: Kaiju's own checks share its connections. The Backend still prepares the film and serves it; the Distributor passes articles on unchanged and never builds a video (ADR 0019).

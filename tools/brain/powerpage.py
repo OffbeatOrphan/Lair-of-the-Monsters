@@ -240,6 +240,8 @@ ABOUT = {
     'first_byte': 'the first piece of the video arrived',
     'stream_reconnect': 'the video was picked up again after a break',
     'stream_end': 'the video stopped being sent',
+    'gate_send': "the Distributor checked enough of a copy's pieces to send it on",
+    'gate_open': "the Distributor's gate check of a copy finished",
 }
 
 

@@ -95,6 +95,9 @@ func TestAltMountIsMadeToTakeStreamInflight(t *testing.T) {
 	if !taken {
 		t.Fatalf("stream_inflight_requests was not taken: no save changed another field with it: %v", saved)
 	}
+	if len(saved) != 1 {
+		t.Fatalf("the list was written %d times, want once: %v", len(saved), saved)
+	}
 	if last["inflight_requests"] != 10.0 || last["stream_inflight_requests"] != 10.0 || last["max_connections"] != 4.0 {
 		t.Fatalf("AltMount is left with %v", last)
 	}

@@ -1,10 +1,10 @@
-// Package copies keeps what the Distributor knows about each copy Kaiju told it of, apart for each backend: which pieces
+// Package copies keeps what the Distributor knows about each copy Codename: Kaiju told it of, apart for each backend: which pieces
 // are its own, whether it passed its check, was refused, or plays, and the real pieces held ready for the backend.
 package copies
 
 import "sync"
 
-// Copy is one copy as Kaiju registered it.
+// Copy is one copy as Codename: Kaiju registered it.
 type Copy struct {
 	ID string
 	// Pieces are the Message-IDs of the film, in file order. Extras are pieces listed past a file's end: never vouched for.

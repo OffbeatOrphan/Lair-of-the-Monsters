@@ -1,8 +1,8 @@
-// Distributor Tuning section on the Playback page: exposes all 13 DistributorSettings numbers,
+// Distributor tuning section on the Playback page: exposes all 13 Distributor settings,
 // validates against the same ranges as distributor/internal/settings/settings.go, and supports
-// saving or resetting overrides back to defaults.
-import { useEffect, useId, useState, type FormEvent } from 'react';
-import { Button, FormFooter, StateLine, TextField, type SaveResult } from '@/components/form';
+// saving, resetting to defaults, and undoing a reset.
+import { useEffect, useState, type FormEvent } from 'react';
+import { Button, FormFooter, StateLine, TextField, Toggle, type SaveResult } from '@/components/form';
 import {
   loadDistributorSettings,
   resetDistributorSettings,
@@ -29,7 +29,8 @@ const CONNECTION_FIELDS: readonly NumericFieldSpec[] = [
   {
     key: 'kaiju_share_pct',
     label: 'Codename: Kaiju connection share (%)',
-    hint: (d) => `Default: ${d.kaiju_share_pct} (1–99; combined with AltMount ≤ 100%)`,
+    hint: (d) =>
+      `Default: ${d.kaiju_share_pct} (1–99; combined with AltMount ≤ 100%). Higher speeds up checks when both are busy; lower leaves more connections for preparing and playing.`,
     integer: true,
     min: 1,
     max: 99,
@@ -38,7 +39,8 @@ const CONNECTION_FIELDS: readonly NumericFieldSpec[] = [
   {
     key: 'altmount_share_pct',
     label: 'AltMount connection share (%)',
-    hint: (d) => `Default: ${d.altmount_share_pct} (1–99; combined with Codename: Kaiju ≤ 100%)`,
+    hint: (d) =>
+      `Default: ${d.altmount_share_pct} (1–99; combined with Codename: Kaiju ≤ 100%). Higher speeds up preparing and playing when both are busy; lower leaves more connections for checks.`,
     integer: true,
     min: 1,
     max: 99,
@@ -46,8 +48,9 @@ const CONNECTION_FIELDS: readonly NumericFieldSpec[] = [
   },
   {
     key: 'piece_inflight',
-    label: 'Body requests per connection',
-    hint: (d) => `Default: ${d.piece_inflight} (1–20; BODY requests in flight per connection)`,
+    label: 'Piece downloads per connection',
+    hint: (d) =>
+      `Default: ${d.piece_inflight} (1–20). Video pieces downloaded at once on one connection. Higher improves speed on fast providers; lower reduces stalls on stricter providers.`,
     integer: true,
     min: 1,
     max: 20,
@@ -55,8 +58,9 @@ const CONNECTION_FIELDS: readonly NumericFieldSpec[] = [
   },
   {
     key: 'stat_inflight',
-    label: 'Stat requests per connection',
-    hint: (d) => `Default: ${d.stat_inflight} (1–100; STAT checks in flight per connection)`,
+    label: 'Piece checks per connection',
+    hint: (d) =>
+      `Default: ${d.stat_inflight} (1–100). Piece checks running at once on one connection. Higher finishes checks faster; lower eases load on providers that throttle bursts.`,
     integer: true,
     min: 1,
     max: 100,
@@ -68,7 +72,8 @@ const THRESHOLD_FIELDS: readonly NumericFieldSpec[] = [
   {
     key: 'send_threshold',
     label: 'Send threshold (pieces)',
-    hint: (d) => `Default: ${d.send_threshold} (100 to gate threshold; verified pieces before sending to AltMount)`,
+    hint: (d) =>
+      `Default: ${d.send_threshold} (100 to gate threshold). Verified pieces needed before sending a copy to AltMount. Higher avoids preparing bad copies; lower sends copies to AltMount sooner.`,
     integer: true,
     min: 100,
     max: 2000,
@@ -77,7 +82,8 @@ const THRESHOLD_FIELDS: readonly NumericFieldSpec[] = [
   {
     key: 'gate_threshold',
     label: 'Gate threshold (pieces)',
-    hint: (d) => `Default: ${d.gate_threshold} (300–2000; verified pieces before opening the gate)`,
+    hint: (d) =>
+      `Default: ${d.gate_threshold} (300–2000). Verified pieces needed before opening the gate to play. Higher catches more incomplete copies before playback; lower lets playback start sooner.`,
     integer: true,
     min: 300,
     max: 2000,
@@ -89,7 +95,8 @@ const TIMEOUT_FIELDS: readonly NumericFieldSpec[] = [
   {
     key: 'slow_copy_sec',
     label: 'Slow copy timeout (seconds)',
-    hint: (d) => `Default: ${d.slow_copy_sec} (1–10; time to reach send threshold before yielding)`,
+    hint: (d) =>
+      `Default: ${d.slow_copy_sec} (1–10). Time a copy gets to reach the send threshold before giving way to the next one. Higher waits longer for slow providers; lower moves on sooner.`,
     integer: false,
     min: 1,
     max: 10,
@@ -98,7 +105,8 @@ const TIMEOUT_FIELDS: readonly NumericFieldSpec[] = [
   {
     key: 'gate_wait_sec',
     label: 'Gate wait timeout (seconds)',
-    hint: (d) => `Default: ${d.gate_wait_sec} (1–10; max time the gate stays shut after AltMount is ready)`,
+    hint: (d) =>
+      `Default: ${d.gate_wait_sec} (1–10). Maximum time the gate stays shut after AltMount is ready. Higher gives the full check more time to finish; lower moves to another copy sooner.`,
     integer: false,
     min: 1,
     max: 10,
@@ -107,7 +115,8 @@ const TIMEOUT_FIELDS: readonly NumericFieldSpec[] = [
   {
     key: 'retry_late_sec',
     label: 'Late check retry (seconds)',
-    hint: (d) => `Default: ${d.retry_late_sec} (0.1–10; retry a slow STAT on another connection)`,
+    hint: (d) =>
+      `Default: ${d.retry_late_sec} (0.1–10). Wait before asking another connection for a slow piece check. Higher avoids extra retries on high-latency links; lower recovers from a slow connection faster.`,
     integer: false,
     min: 0.1,
     max: 10,
@@ -116,7 +125,8 @@ const TIMEOUT_FIELDS: readonly NumericFieldSpec[] = [
   {
     key: 'silent_provider_sec',
     label: 'Silent provider timeout (seconds)',
-    hint: (d) => `Default: ${d.silent_provider_sec} (0.2–30; time without provider bytes before answering 436)`,
+    hint: (d) =>
+      `Default: ${d.silent_provider_sec} (0.2–30). Wait with no bytes from the provider before telling AltMount to try again. Higher tolerates brief pauses; lower triggers a retry sooner.`,
     integer: false,
     min: 0.2,
     max: 30,
@@ -125,7 +135,8 @@ const TIMEOUT_FIELDS: readonly NumericFieldSpec[] = [
   {
     key: 'quiet_zone_ms',
     label: 'Quiet zone (ms)',
-    hint: (d) => `Default: ${d.quiet_zone_ms} (0–500; buffer before AltMount's 2 s attempt limit)`,
+    hint: (d) =>
+      `Default: ${d.quiet_zone_ms} (0–500). Margin held around AltMount's 2-second attempt window so late replies do not collide with a retry. Higher widens the safety margin; lower sends replies sooner.`,
     integer: true,
     min: 0,
     max: 500,
@@ -136,7 +147,8 @@ const TIMEOUT_FIELDS: readonly NumericFieldSpec[] = [
 const BIG_HOLE_FIELD: NumericFieldSpec = {
   key: 'big_hole_pieces',
   label: 'Big hole threshold (pieces)',
-  hint: (d) => `Default: ${d.big_hole_pieces} (1–100; consecutive missing pieces counted as a big hole)`,
+  hint: (d) =>
+    `Default: ${d.big_hole_pieces} (1–100). Consecutive missing pieces counted as a big hole while checking ahead. Higher ignores larger gaps; lower flags a copy as broken after fewer missing pieces.`,
   integer: true,
   min: 1,
   max: 100,
@@ -239,12 +251,12 @@ function SectionGroup({ title, children }: { title: string; children: React.Reac
 }
 
 export function DistributorTuning() {
-  const checkAheadId = useId();
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
   const [draft, setDraft] = useState<DraftValues | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
   const [busyText, setBusyText] = useState('Saving…');
+  const [undoSettings, setUndoSettings] = useState<DistributorSettings | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -278,6 +290,7 @@ export function DistributorTuning() {
 
   const setNumeric = (key: NumericKey, value: string) => {
     setDraft((prev) => (prev ? { ...prev, [key]: value } : prev));
+    setUndoSettings(null);
     if (errors[key]) {
       setErrors((prev) => {
         const next = { ...prev };
@@ -314,6 +327,7 @@ export function DistributorTuning() {
       return;
     }
 
+    setUndoSettings(null);
     setBusyText('Saving…');
     setResult({ phase: 'busy' });
     try {
@@ -327,6 +341,7 @@ export function DistributorTuning() {
   };
 
   const onReset = async () => {
+    const previous = Object.keys(load.state.overrides).length > 0 ? load.state.settings : null;
     setErrors({});
     setBusyText('Resetting…');
     setResult({ phase: 'busy' });
@@ -334,7 +349,24 @@ export function DistributorTuning() {
       const updated = await resetDistributorSettings();
       setLoad({ phase: 'ready', state: updated });
       setDraft(toDraft(updated.settings));
+      setUndoSettings(previous);
       setResult({ phase: 'done', ok: true, text: 'Reset to defaults', warning: updated.warning });
+    } catch (err) {
+      setResult({ phase: 'done', ok: false, text: (err as Error).message });
+    }
+  };
+
+  const onUndo = async () => {
+    if (!undoSettings) return;
+    setErrors({});
+    setBusyText('Restoring…');
+    setResult({ phase: 'busy' });
+    try {
+      const restored = await saveDistributorSettings(undoSettings);
+      setLoad({ phase: 'ready', state: restored });
+      setDraft(toDraft(restored.settings));
+      setUndoSettings(null);
+      setResult({ phase: 'done', ok: true, text: 'Restored previous settings', warning: restored.warning });
     } catch (err) {
       setResult({ phase: 'done', ok: false, text: (err as Error).message });
     }
@@ -348,7 +380,7 @@ export function DistributorTuning() {
         </p>
       )}
 
-      <SectionGroup title="Connection split and pipelining">
+      <SectionGroup title="Connection split and requests">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {CONNECTION_FIELDS.map(renderField)}
         </div>
@@ -366,27 +398,19 @@ export function DistributorTuning() {
         </div>
       </SectionGroup>
 
-      <SectionGroup title="Check-ahead while playing">
+      <SectionGroup title="Check ahead while playing">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex min-w-0 flex-col justify-center gap-1.5">
-            <label htmlFor={checkAheadId} className="inline-flex cursor-pointer items-center gap-2.5 text-[13px] font-semibold">
-              <input
-                id={checkAheadId}
-                type="checkbox"
-                checked={draft.check_ahead}
-                onChange={(e) => {
-                  const checked = e.target.checked;
-                  setDraft((prev) => (prev ? { ...prev, check_ahead: checked } : prev));
-                  if (result.phase === 'done') setResult({ phase: 'idle' });
-                }}
-                aria-describedby={`${checkAheadId}-hint`}
-                className="size-4 shrink-0 cursor-pointer accent-accent"
-              />
-              <span>Check ahead while playing</span>
-            </label>
-            <p id={`${checkAheadId}-hint`} className="m-0 text-[13px] text-text-muted">
-              Default: {defaults.check_ahead ? 'On' : 'Off'} — keeps checking the rest of the video while it plays
-            </p>
+          <div className="flex min-w-0 flex-col justify-center">
+            <Toggle
+              label="Check ahead while playing"
+              note={`Default: ${defaults.check_ahead ? 'On' : 'Off'}. Keeps checking upcoming pieces on spare connections while you watch; turn off to reduce background checks during playback.`}
+              checked={draft.check_ahead}
+              onChange={(checked) => {
+                setDraft((prev) => (prev ? { ...prev, check_ahead: checked } : prev));
+                setUndoSettings(null);
+                if (result.phase === 'done') setResult({ phase: 'idle' });
+              }}
+            />
           </div>
           {renderField(BIG_HOLE_FIELD)}
         </div>
@@ -397,8 +421,13 @@ export function DistributorTuning() {
           Save
         </Button>
         <Button kind="secondary" type="button" onClick={onReset} disabled={busy}>
-          Reset to Defaults
+          Reset to defaults
         </Button>
+        {undoSettings && (
+          <Button kind="quiet" type="button" onClick={onUndo} disabled={busy}>
+            Undo<span className="sr-only"> reset to defaults</span>
+          </Button>
+        )}
       </FormFooter>
     </form>
   );

@@ -347,6 +347,10 @@ async function checkNzb(
                 endSocket = undefined;
               }
               warn(`[7z] End metadata fetch failed: ${(err as Error).message}`);
+              // This provider could not answer for the archive: the next one is asked, as for the header.
+              archiveInfo = null;
+              answered = false;
+              throw err;
             }
           }
 

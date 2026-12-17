@@ -4,6 +4,7 @@
 // Run: node --import tsx --test tests/unit/distributor-setup.test.ts
 import { test, after, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -166,7 +167,7 @@ test('in use: AltMount gets the door as its only provider and its own settings w
   assert.equal(configData.altmountBuiltIn!.providerId, id);
   assert.deepEqual(provider, {
     host: 'codename-kaiju', port: 1190, username: 'altmount-door', password: 'door-password-1',
-    max_connections: 12, min_connections_alive: 2, inflight_requests: 10, stat_inflight_requests: 100, stream_inflight_requests: 10,
+    max_connections: 12, min_connections_alive: 0, inflight_requests: 10, stat_inflight_requests: 100, stream_inflight_requests: 10,
     tls: false, insecure_tls: false, enabled: true, is_backup_provider: false, quota_bytes: 0, max_article_age_days: 0,
   });
   assert.equal(state.activeStreamInflight, 10, 'AltMount\'s pool was rebuilt with it');
@@ -252,24 +253,51 @@ test('the change-over from a real provider: in its place, nothing beside it, als
 
   failing = 'GET /api/config'; // the planned pass fails too, the one after it works
   assert.equal((await w.planned(1_000)).err, '');
-  assert.deepEqual(w.fake.state.providers.map(p => [p.id, p.host, p.tls]), [['provider_real', 'codename-kaiju', false]]);
+  const logins = () => w.fake.state.providers.map(p => [p.id, p.host, p.tls, p.username, p.password]);
+  const door = [['provider_real', 'codename-kaiju', false, 'altmount-door', 'door-password-1']];
+  assert.deepEqual(logins(), door);
   assert.equal(w.fake.state.activeStreamInflight, 10);
   // A build made before this one kept the id and a digest of the real provider.
   Object.assign(w.fake.state.providers[0], real);
   Object.assign(configData.altmountBuiltIn!, { providerId: 'provider_real', providerSig: 'of the real one' });
   assert.equal((await w.pass()).err, '');
-  assert.deepEqual(w.fake.state.providers.map(p => [p.id, p.host]), [['provider_real', 'codename-kaiju']]);
+  assert.deepEqual(logins(), door);
+});
+
+test('a door an earlier build wrote without its password is written again, once', async t => {
+  const w = await world(t, { inUse: true });
+  assert.equal((await w.pass()).err, '');
+  const [provider] = w.fake.state.providers;
+  const { id, ...written } = provider;
+  // As that build left it: everything right but the password, and its digest of the door kept.
+  Object.assign(provider, { password: 'real-password', min_connections_alive: 2 });
+  configData.altmountBuiltIn!.providerSig = crypto.createHash('sha256').update(JSON.stringify({ ...written, min_connections_alive: 2 })).digest('hex');
+  assert.deepEqual((await w.pass()).wrote, [`PUT /api/providers/${id}`, 'PATCH /api/config/providers']);
+  assert.deepEqual(w.fake.state.providers.map(p => [p.username, p.password]), [['altmount-door', 'door-password-1']]);
+  assert.deepEqual((await w.pass()).wrote, []);
+});
+
+test('back to a Version without the Distributor: its one write gives AltMount the real provider again, also on a small plan', async t => {
+  const w = await world(t, { inUse: true });
+  assert.equal((await w.pass()).err, '');
+  t.mock.method(distributor, 'inUse', () => false);
+  Object.assign(configData.healthChecks!.providers[0], { connections: 8 });
+  const { err, wrote } = await w.pass();
+  assert.equal(err, '');
+  assert.deepEqual(wrote, [`PUT /api/providers/${w.fake.state.providers[0].id}`]);
+  assert.deepEqual(w.fake.state.providers.map(p => [p.host, p.port, p.tls, p.username, p.password, p.max_connections]),
+    [['news.example.invalid', 563, true, 'real-user', 'real-password', 1]]);
 });
 
 test('a read-back names what AltMount did not keep, never a login; a wrong setting keeps no provider back and adds none', async t => {
-  let dropped = '';
+  let dropped: RegExp | undefined;
   const w = await world(t, { inUse: true, wrap: handler => (req, res) => {
-    if (`${req.method} ${req.url}` !== dropped) return handler(req, res);
+    if (!dropped || !`${req.method} ${req.url}`.match(dropped)) return handler(req, res);
     req.resume(); // says yes and does nothing
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ data: {}, success: true }));
   } });
-  dropped = 'PATCH /api/config/streaming';
+  dropped = /^PATCH .*streaming$/;
   const first = await w.pass();
   assert.equal(first.err, 'AltMount did not keep what it was given: streaming.max_prefetch, streaming.read_timeout_seconds');
   assert.equal(configData.altmountBuiltIn!.settingsSig, undefined);
@@ -278,13 +306,13 @@ test('a read-back names what AltMount did not keep, never a login; a wrong setti
   assert.match((await w.pass()).err, /streaming\.max_prefetch/);
   assert.deepEqual([w.fake.state.providers.length, w.fake.state.poolRebuilds], [1, rebuilds], 'the provider is not written again');
 
-  dropped = 'PATCH /api/config/providers';
+  dropped = /^(PATCH|PUT) .*providers/;
   w.fake.state.providers[0].username = 'real-user';
   w.fake.state.providers[0].host = 'news.example.invalid';
   const second = await w.pass();
   assert.match(second.err, /provider\.host, provider\.username$/);
   for (const secret of ['real-user', 'news.example.invalid', 'door-password-1', 'altmount-door']) assert.ok(!(second.err + second.logs).includes(secret), secret);
-  dropped = '';
+  dropped = undefined;
   assert.equal((await w.pass()).err, '');
   assert.equal(w.fake.state.providers[0].host, 'codename-kaiju');
 });
