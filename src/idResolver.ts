@@ -67,6 +67,12 @@ const originalOf = (title: unknown, language: unknown): TmdbOriginal | undefined
     ? { title, ...(typeof language === 'string' && language ? { language } : {}) }
     : undefined;
 
+/** TMDB genre ID for Animation. */
+const TMDB_ANIMATION_GENRE_ID = 16;
+
+const isAnimationGenres = (genreIds: unknown): boolean | undefined =>
+  Array.isArray(genreIds) ? genreIds.includes(TMDB_ANIMATION_GENRE_ID) : undefined;
+
 /**
  * Shared TMDB /find lookup — returns both the numeric ID and the canonical title.
  * Used by resolveTmdbId() (for ID resolution) and resolveTitleFromTmdb() (for title resolution).
@@ -74,7 +80,7 @@ const originalOf = (title: unknown, language: unknown): TmdbOriginal | undefined
 async function findOnTmdb(
   imdbId: string,
   type: 'movie' | 'series'
-): Promise<{ id: number; title: string; year?: string; original?: TmdbOriginal } | null> {
+): Promise<{ id: number; title: string; year?: string; original?: TmdbOriginal; isAnimation?: boolean } | null> {
   const apiKey = config.searchConfig?.tmdbApiKey;
   if (!apiKey) {
     console.warn('⚠️  TMDB API key not configured');
@@ -98,11 +104,19 @@ async function findOnTmdb(
   if (type === 'movie' && data.movie_results?.length > 0) {
     const movie = data.movie_results[0];
     const year = movie.release_date?.match(/^\d{4}/)?.[0];
-    return { id: movie.id, title: movie.title, year, original: originalOf(movie.original_title, movie.original_language) };
+    return {
+      id: movie.id, title: movie.title, year,
+      original: originalOf(movie.original_title, movie.original_language),
+      isAnimation: isAnimationGenres(movie.genre_ids),
+    };
   } else if (type === 'series' && data.tv_results?.length > 0) {
     const show = data.tv_results[0];
     const year = show.first_air_date?.match(/^\d{4}/)?.[0];
-    return { id: show.id, title: show.name, year, original: originalOf(show.original_name, show.original_language) };
+    return {
+      id: show.id, title: show.name, year,
+      original: originalOf(show.original_name, show.original_language),
+      isAnimation: isAnimationGenres(show.genre_ids),
+    };
   }
 
   console.warn(`⚠️  No TMDB ${type} result found for ${imdbId}`);
@@ -129,6 +143,7 @@ async function resolveTmdbId(
     idCache.set(`year:tmdb:${imdbId}`, result.year);
   }
   if (result.original) idCache.set(`original:tmdb:${imdbId}`, result.original);
+  if (result.isAnimation !== undefined) idCache.set(`isAnimation:tmdb:${imdbId}`, result.isAnimation);
 
   return { idParam: 'tmdbid', idValue: result.id.toString() };
 }
@@ -194,13 +209,17 @@ export async function resolveTmdbExternalIds(
 export async function resolveTitleFromTmdb(
   imdbId: string,
   type: 'movie' | 'series'
-): Promise<{ title: string; year?: string; original?: TmdbOriginal } | null> {
+): Promise<{ title: string; year?: string; original?: TmdbOriginal; isAnimation?: boolean } | null> {
   const titleCacheKey = `title:tmdb:${imdbId}`;
   const cachedTitle = idCache.get<string>(titleCacheKey);
   if (cachedTitle) {
     const cachedYear = idCache.get<string>(`year:tmdb:${imdbId}`);
     console.log(`🎯 TMDB title cache hit: ${imdbId} → "${cachedTitle}"`);
-    return { title: cachedTitle, year: cachedYear, original: idCache.get<TmdbOriginal>(`original:tmdb:${imdbId}`) };
+    return {
+      title: cachedTitle, year: cachedYear,
+      original: idCache.get<TmdbOriginal>(`original:tmdb:${imdbId}`),
+      isAnimation: idCache.get<boolean>(`isAnimation:tmdb:${imdbId}`),
+    };
   }
 
   try {
@@ -212,6 +231,7 @@ export async function resolveTitleFromTmdb(
       idCache.set(`year:tmdb:${imdbId}`, result.year);
     }
     if (result.original) idCache.set(`original:tmdb:${imdbId}`, result.original);
+    if (result.isAnimation !== undefined) idCache.set(`isAnimation:tmdb:${imdbId}`, result.isAnimation);
 
     // Also cache the ID as a bonus (avoids a duplicate API call if ID resolution happens later)
     const idCacheKey = `id:${imdbId}:tmdb`;
@@ -220,7 +240,7 @@ export async function resolveTitleFromTmdb(
     }
 
     console.log(`🎯 TMDB title resolved: ${imdbId} → "${result.title}"`);
-    return { title: result.title, year: result.year, original: result.original };
+    return { title: result.title, year: result.year, original: result.original, isAnimation: result.isAnimation };
   } catch (error) {
     console.warn(`⚠️  Failed to resolve TMDB title for ${imdbId}:`, (error as Error).message);
     return null;

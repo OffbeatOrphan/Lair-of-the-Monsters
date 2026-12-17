@@ -1001,6 +1001,47 @@ const scenarios = [
       return seen;
     },
   },
+  {
+    // A film is not anime only because Japan is one of its countries (#1011): The Super Mario Bros. Movie (tt6718170;
+    // United States, Japan, France; Animation; TMDB original language English) is searched as a film — no AniList
+    // lookup and no anime name searches for its TMDB alternative titles.
+    name: 'a film with Japan among its countries (The Super Mario Bros. Movie) is searched as a film, not anime',
+    run: async w => withTmdb(w, async () => {
+      const id = 'tt6718170', title = 'The Super Mario Bros. Movie';
+      w.cinemeta.add(id, { name: title, year: '2023', country: 'United States, Japan, France', genres: ['Animation', 'Adventure', 'Comedy'] });
+      w.tmdb.addFilm(id, {
+        like: 'tt5311514', id: 502356, title, original: title, language: 'en', released: '2023-04-05', runtime: 93,
+        genreIds: [16, 12, 35],
+        alternatives: ['Super Mario Movie', 'Super Mario Bros.', 'Super Mario Bros.: La pel·licula'],
+      });
+      w.indexer.offer(id, [{ title: 'The.Super.Mario.Bros.Movie.2023.2160p.WEB-DL.H265-GRP', link: w.indexer.nzbLink('mario-1011'), size: 12 * 1024 ** 3 }]);
+      const anilistFrom = w.anilist.asked.length;
+      const seen = await searched(w, 'movie', id);
+      assert.deepEqual(w.anilist.asked.slice(anilistFrom), [], 'AniList is not asked for a non-anime film');
+      assert.deepEqual(seen.names, ['The Super Mario Bros. Movie 2023'], `no anime name searches: ${JSON.stringify(seen.names)}`);
+      return seen;
+    }),
+  },
+  {
+    // A real anime film that the offline anime lists do not know still counts as anime (#1011): AniList is asked by
+    // TMDB's Japanese original title and its romaji name is asked alongside the main name.
+    name: 'a real anime film the offline lists do not know still counts as anime',
+    run: async w => withTmdb(w, async () => {
+      const id = 'tt0410103', title = 'Codename Kaiju Distant Sky', romaji = 'Kaijuu Tooi Sora', native = 'カイジュウ遠い空';
+      w.cinemeta.add(id, { name: title, year: '2026', country: 'Japan', genres: ['Animation', 'Fantasy'] });
+      w.tmdb.addFilm(id, { like: 'tt5311514', id: 990103, title, original: native, language: 'ja', released: '2026-07-10', runtime: 108, genreIds: [16, 14] });
+      w.anilist.copy(21519, 990103, { title: { romaji, english: title, native }, startDate: { year: 2026, month: 7, day: 10 }, seasonYear: 2026, synonyms: [], relations: { edges: [] } });
+      const undo = w.anilist.answerSearch(native, [990103]);
+      offerNamed(w, `${romaji} 2026`, [`${romaji.replaceAll(' ', '.')}.2026.1080p.BluRay.x264-GRP`]);
+      const anilistFrom = w.anilist.asked.length;
+      let seen;
+      try { seen = await searched(w, 'movie', id); } finally { undo(); }
+      assert.ok(w.anilist.asked.slice(anilistFrom).some(a => a.variables?.search === native), `AniList asked by TMDB's original title: ${JSON.stringify(w.anilist.asked.slice(anilistFrom))}`);
+      assert.ok(seen.names.includes(`${title} 2026`), `asked by main name: ${JSON.stringify(seen.names)}`);
+      assert.ok(seen.names.includes(`${romaji} 2026`), `asked by AniList's romaji: ${JSON.stringify(seen.names)}`);
+      return seen;
+    }),
+  },
 ];
 
 try {
