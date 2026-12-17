@@ -17,11 +17,12 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 
-# Matches strace lines for openat / openat2 / newfstatat / statx with a quoted path argument.
-STRACE_PATH = re.compile(
-    r'^\d+\s+(?:openat2?|newfstatat|statx)\([^,]+,\s*"((?:[^"\\]|\\.)*)"'
+# Matches strace -y lines for openat / openat2, capturing optional dirfd path (<...>) and the quoted path argument.
+STRACE_OPEN = re.compile(
+    r'^\d+\s+openat2?\((?:AT_FDCWD|\d+)(?:<([^>]*)>)?,\s*"((?:[^"\\]|\\.)*)"'
 )
 STRACE_FAILED = re.compile(r'\)\s*=\s*-1\s+E(?:NOENT|NOTDIR|ACCES|LOOP)\b')
+IGNORED_SEGMENTS = frozenset({'__pycache__', 'node_modules'})
 
 
 def unescape_strace(raw):
@@ -30,7 +31,7 @@ def unescape_strace(raw):
 
 
 def parse_strace_lines(lines, repo=REPO):
-    """Extract sorted repo-relative file/dir paths (or ['*'] if repo .git/index is read) from strace output."""
+    """Extract sorted repo-relative file/dir paths (or ['*'] if repo .git is read) from strace output."""
     repo_real = os.path.realpath(repo)
     prefix = repo_real.rstrip('/') + '/'
     paths = set()
@@ -39,43 +40,53 @@ def parse_strace_lines(lines, repo=REPO):
     for line in lines:
         if STRACE_FAILED.search(line):
             continue
-        m = STRACE_PATH.search(line)
+        m = STRACE_OPEN.search(line)
         if not m:
             continue
-        raw = unescape_strace(m.group(1))
+        dirfd_path, raw = m.group(1), unescape_strace(m.group(2))
         if not raw or raw == '.':
             continue
-        full = raw if os.path.isabs(raw) else os.path.normpath(os.path.join(repo_real, raw))
-        if full == repo_real:
-            continue
-        if not full.startswith(prefix):
+        if os.path.isabs(raw):
+            full = os.path.normpath(raw)
+        else:
+            base = dirfd_path if dirfd_path else repo_real
+            full = os.path.normpath(os.path.join(base, raw))
+        if full == repo_real or not full.startswith(prefix):
             continue
         rel = full[len(prefix):]
-        if rel in ('.git/index', '.git/HEAD') or rel.startswith('.git/refs/') or rel.startswith('.git/objects/'):
-            whole_repo = True
+        parts = rel.split('/')
+        if parts[0] == '.git':
+            if rel in ('.git/index', '.git/HEAD') or rel.startswith(('.git/refs/', '.git/objects/')):
+                whole_repo = True
             continue
-        if rel.startswith(('.git/', 'node_modules/', 'ui/node_modules/', '__pycache__/')):
+        if any(seg in IGNORED_SEGMENTS for seg in parts) or rel.endswith('.pyc'):
             continue
-        if '/__pycache__/' in rel or rel.endswith('.pyc'):
+        if not os.path.exists(full):
             continue
-        if os.path.isdir(full) and not rel.endswith('/'):
+        if os.path.isdir(full):
             rel = rel + '/'
         paths.add(rel)
 
     if whole_repo:
-        paths.add('*')
+        return ['*']
     return sorted(paths)
 
 
 def measure_one(test_file, repo=REPO):
-    """Run one tools/brain/test_*.py under strace and return (test_file, sorted_reads, returncode)."""
+    """Run one tools/brain/test_*.py under strace -y and return (test_file, sorted_reads, returncode)."""
     with tempfile.NamedTemporaryFile(prefix='kf-strace-', suffix='.log', delete=False) as tf:
         trace_path = tf.name
+    runner = (
+        "import sys, unittest; "
+        "sys.path.insert(0, 'tools/brain'); "
+        "suite = unittest.defaultTestLoader.loadTestsFromName(sys.argv[1][:-3]); "
+        "sys.exit(0 if unittest.TextTestRunner().run(suite).wasSuccessful() else 1)"
+    )
     try:
         cmd = [
-            'strace', '-f', '-e', 'trace=openat,openat2,newfstatat,statx',
+            'strace', '-f', '-y', '-e', 'trace=openat,openat2',
             '-o', trace_path,
-            sys.executable, '-I', '-m', 'unittest', 'discover', '-s', 'tools/brain', '-p', test_file,
+            sys.executable, '-I', '-c', runner, test_file,
         ]
         r = subprocess.run(cmd, cwd=repo, capture_output=True, text=True)
         with open(trace_path, encoding='utf-8', errors='replace') as fh:

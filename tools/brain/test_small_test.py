@@ -177,19 +177,26 @@ class MeasureReadsParserTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, repo, True)
         os.makedirs(os.path.join(repo, 'docs', 'agents'))
         os.makedirs(os.path.join(repo, 'tools', 'brain'))
+        for rel in ('Dockerfile', 'DEVELOPING.md', 'tools/brain/rules_only.py'):
+            with open(os.path.join(repo, rel), 'w', encoding='utf-8') as f:
+                f.write('x\n')
         lines = [
-            f'100 openat(AT_FDCWD, "{repo}/Dockerfile", O_RDONLY|O_CLOEXEC) = 3',
-            f'100 openat(AT_FDCWD, "{repo}/docs/agents", O_RDONLY|O_DIRECTORY) = 4',
-            '100 newfstatat(AT_FDCWD, "tools/brain/rules_only.py", {st_mode=S_IFREG}, 0) = 0',
-            f'100 openat(AT_FDCWD, "{repo}/missing.txt", O_RDONLY) = -1 ENOENT (No such file or directory)',
-            f'100 openat(AT_FDCWD, "{repo}/node_modules/tsx/index.js", O_RDONLY) = 5',
-            f'100 openat(AT_FDCWD, "{repo}/tools/brain/__pycache__/x.pyc", O_RDONLY) = 6',
-            '100 openat(AT_FDCWD, "/tmp/scratch.txt", O_RDONLY) = 7',
-            f'100 openat(AT_FDCWD, "{repo}", O_RDONLY|O_DIRECTORY) = 8',
-            f'100 openat(AT_FDCWD, "{repo}/.git/index", O_RDONLY) = 9',
+            f'100 openat(AT_FDCWD<{repo}>, "{repo}/Dockerfile", O_RDONLY|O_CLOEXEC) = 3',
+            f'100 openat(AT_FDCWD<{repo}>, "{repo}/tools/brain/../../DEVELOPING.md", O_RDONLY) = 3',
+            f'100 openat(AT_FDCWD<{repo}>, "{repo}/docs/agents", O_RDONLY|O_DIRECTORY) = 4',
+            f'100 openat(AT_FDCWD<{repo}>, "tools/brain/rules_only.py", O_RDONLY) = 4',
+            f'100 openat(AT_FDCWD<{repo}>, "{repo}/missing.txt", O_RDONLY) = -1 ENOENT (No such file or directory)',
+            f'100 openat(AT_FDCWD<{repo}>, "{repo}/node_modules", O_RDONLY|O_DIRECTORY) = 5',
+            f'100 openat(AT_FDCWD<{repo}>, "{repo}/tools/brain/__pycache__", O_RDONLY|O_DIRECTORY) = 6',
+            '100 openat(AT_FDCWD</tmp/standin>, ".git/index", O_RDONLY) = 7',
+            f'100 openat(AT_FDCWD<{repo}>, "{repo}", O_RDONLY|O_DIRECTORY) = 8',
         ]
         got = measure_reads.parse_strace_lines(lines, repo=repo)
-        self.assertEqual(got, ['*', 'Dockerfile', 'docs/agents/', 'tools/brain/rules_only.py'])
+        self.assertEqual(got, ['DEVELOPING.md', 'Dockerfile', 'docs/agents/', 'tools/brain/rules_only.py'])
+
+        # Reading the real repo's .git/index collapses to ['*'].
+        whole = measure_reads.parse_strace_lines([*lines, f'100 openat(AT_FDCWD<{repo}>, ".git/index", O_RDONLY) = 9'], repo=repo)
+        self.assertEqual(whole, ['*'])
 
 
 if __name__ == '__main__':
