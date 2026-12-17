@@ -362,18 +362,57 @@ class FullCheckPeaksTest(Fake):
         played = []
         world.setup(self.fake, cfg['test_dir'], busy={}, conns={})
         original = world.check_visit
+        orig_dist = world.check_visit_distributor_stop
+        orig_press = world.press_stream
 
-        def visit(kind, vid, pause_s, *rest, step=None):
+        def record_peak(vid):
             played.append(vid)
             world.busy[vid] = 5 + len(played) % 7
             world.conns[vid] = 1 + len(played) % 5
+
+        def visit(kind, vid, pause_s, *rest, step=None):
+            record_peak(vid)
             return original(kind, vid, pause_s, *rest, step=step)
+
+        def visit_dist(kind, vid, pause_s, stop_fn, step=None):
+            record_peak(vid)
+            t_start = world.clock
+            world.fake.used = world.busy[vid]
+            got = orig_dist(kind, vid, pause_s, stop_fn, step=step)
+            time.sleep(0.1)
+            world.fake.used = IDLE
+            t = t_start + datetime.timedelta(seconds=0.5)
+            world.log.append(f'{br.iso(t)} [KAIJU-STEP] ' + json.dumps({
+                'step': 'play_check', 'ref': vid, 'title': 'Other.Source', 'ok': True, 'status': 'verified',
+                'conns': world.conns[vid], 'conns_cap': 8, 'ms': 400, 't': br.iso(t)}))
+            return got
+
+        def visit_press(stream, kind, watch=None, step=None):
+            vid = stream['url'].split('vid=')[-1]
+            record_peak(vid)
+            t_start = world.clock
+            world.fake.used = world.busy[vid]
+            got = orig_press(stream, kind, watch=watch, step=step)
+            time.sleep(0.1)
+            world.fake.used = IDLE
+            t = t_start + datetime.timedelta(seconds=0.5)
+            world.log.append(f'{br.iso(t)} [KAIJU-STEP] ' + json.dumps({
+                'step': 'play_check', 'ref': vid, 'title': 'Other.Source', 'ok': True, 'status': 'verified',
+                'conns': world.conns[vid], 'conns_cap': 8, 'ms': 400, 't': br.iso(t)}))
+            return got
+
         world.check_visit = visit
+        world.check_visit_distributor_stop = visit_dist
+        world.press_stream = visit_press
         code, out = run_full(cfg, world)
         self.assertEqual(code, 0, out)
         saved = json.loads(read(os.path.join(cfg['runs_root'], FULL_FOLDER, peaks.PEAKS_FILE)))
         self.assertEqual([p['id'] for p in saved['plays']], played, 'every play, in order')
-        self.assertEqual([p['altmount']['peak'] for p in saved['plays']], [world.busy[v] for v in played])
+        # long film (25) and second film (26) overlap on the shared fake AltMount pool, so both observe the higher peak
+        expected_busy = [world.busy[v] for v in played]
+        both = max(expected_busy[25], expected_busy[26])
+        expected_busy[25] = expected_busy[26] = both
+        self.assertEqual([p['altmount']['peak'] for p in saved['plays']], expected_busy)
         self.assertEqual([p['kaijuflow']['peak'] for p in saved['plays']], [world.conns[v] for v in played])
         self.assertEqual(saved['overall']['altmount'], {'peak': max(world.busy.values()), 'max': MAX})
         self.assertIn('## Connection peaks', read(os.path.join(cfg['runs_root'], FULL_FOLDER, 'report.md')))
