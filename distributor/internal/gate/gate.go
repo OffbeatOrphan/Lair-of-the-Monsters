@@ -5,8 +5,10 @@ package gate
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"kaiju/distributor/internal/api"
@@ -16,9 +18,9 @@ import (
 )
 
 const (
-	firstPieceConcurrency = 8
-	statWindowMult        = 4
-	maxAheadInflight      = 4
+	firstPiecesAtOnce = 8
+	// All checks together keep at least this many connections' worth of STATs waiting, however small the plan.
+	leastConnections = 4
 )
 
 type copyKey struct {
@@ -28,8 +30,9 @@ type copyKey struct {
 
 // Gate runs piece checks and check-ahead against one shared upstream pool.
 type Gate struct {
-	up  nntp.Upstream
-	log *slog.Logger
+	up     nntp.Upstream
+	log    *slog.Logger
+	checks atomic.Int32 // under way
 
 	mu      sync.Mutex
 	set     settings.Settings
@@ -77,596 +80,291 @@ func (g *Gate) resetChecked(reg *copies.Registry, id string) {
 	g.checked[copyKey{reg: reg, id: id}] = make(map[string]struct{})
 }
 
-func (g *Gate) markChecked(reg *copies.Registry, id string, msgids ...string) {
-	if len(msgids) == 0 {
-		return
-	}
+func (g *Gate) markChecked(reg *copies.Registry, id, msgid string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	key := copyKey{reg: reg, id: id}
-	m := g.checked[key]
-	if m == nil {
-		m = make(map[string]struct{}, len(msgids))
-		g.checked[key] = m
+	if g.checked[key] == nil {
+		g.checked[key] = make(map[string]struct{})
 	}
-	for _, mid := range msgids {
-		m[mid] = struct{}{}
-	}
+	g.checked[key][msgid] = struct{}{}
 }
 
 func (g *Gate) snapshotChecked(reg *copies.Registry, id string) map[string]struct{} {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.pruneCheckedLocked()
-	src := g.checked[copyKey{reg: reg, id: id}]
-	out := make(map[string]struct{}, len(src))
-	for mid := range src {
-		out[mid] = struct{}{}
-	}
-	return out
+	return maps.Clone(g.checked[copyKey{reg: reg, id: id}])
 }
 
-type statResult struct {
-	msgid string
-	ans   nntp.Answer
+// check is one copy's check under way.
+type check struct {
+	g     *Gate
+	ctx   context.Context
+	reg   *copies.Registry
+	id    string
+	set   settings.Settings
+	emit  func(api.Event)
+	start time.Time
+
+	share      int // the STATs all checks together may keep waiting
+	yes, asked int
 }
 
-type aheadResult struct {
-	idx int
-	ans nntp.Answer
-}
-
-// Check runs the two-phase gate check on the copy registered under id. emit is called from Check's goroutine in order,
-// ending with exactly one terminal event unless ctx ends first, in which case in-flight asks are cancelled and nothing
-// more is emitted.
+// Check runs the gate's check on the copy registered under id: SendThreshold pieces, then "send", then the rest of
+// GateThreshold and the first pieces, then "gate". emit is called from Check's goroutine, with one event that ends it.
+// Without one it ends when ctx does, and when the copy is refused or forgotten meanwhile.
 func (g *Gate) Check(ctx context.Context, reg *copies.Registry, id string, emit func(api.Event)) {
 	if ctx.Err() != nil {
 		return
 	}
-	start := time.Now()
 	set := g.settings()
-
-	sendEvent := func(ev api.Event) {
-		if ctx.Err() != nil || emit == nil {
-			return
-		}
-		ev.MS = time.Since(start).Milliseconds()
-		g.log.Debug("gate event", "copy", id, "type", ev.Type, "yes", ev.Yes, "asked", ev.Asked, "ms", ev.MS, "reason", ev.Reason)
-		emit(ev)
-	}
-
-	if reg == nil {
-		sendEvent(api.Event{Type: api.EventIncomplete, Reason: "not_registered"})
-		return
-	}
+	kaiju, _ := set.Split(g.up.Status().Plan)
+	c := &check{g: g, ctx: ctx, reg: reg, id: id, set: set, emit: emit, start: time.Now(),
+		share: max(leastConnections, kaiju) * set.StatInflight}
 	cp, _, ok := reg.Get(id)
 	if !ok {
-		sendEvent(api.Event{Type: api.EventIncomplete, Reason: "not_registered"})
+		c.tell(api.EventIncomplete, "not_registered")
 		return
 	}
-
+	g.checks.Add(1)
+	defer g.checks.Add(-1)
 	g.resetChecked(reg, id)
 
-	pieces := dedup(cp.Pieces)
-	firstPieces := dedup(cp.FirstPieces)
-
-	episodes := max(1, cp.Episodes)
-	gateTarget := min(len(pieces), set.GateThreshold*episodes)
-	sendTarget := min(gateTarget, set.SendThreshold)
-
-	gateSample := pickSample(pieces, gateTarget)
-	sendSample := pickSample(gateSample, sendTarget)
-	sendSet := make(map[string]struct{}, len(sendSample))
+	gateSample := pickSample(dedup(cp.Pieces), set.GateThreshold*max(1, cp.Episodes))
+	sendSample := pickSample(gateSample, set.SendThreshold)
+	inSend := make(map[string]bool, len(sendSample))
 	for _, m := range sendSample {
-		sendSet[m] = struct{}{}
+		inSend[m] = true
 	}
-	tailSample := make([]string, 0, len(gateSample)-len(sendSample))
+	var rest []string
 	for _, m := range gateSample {
-		if _, inSend := sendSet[m]; !inSend {
-			tailSample = append(tailSample, m)
+		if !inSend[m] {
+			rest = append(rest, m)
 		}
 	}
 
-	statWindow := max(1, statWindowMult*set.StatInflight)
-	retryLate := set.RetryLate.D()
-
-	var yes, asked int
-	confirmed := make([]string, 0, len(gateSample)+len(firstPieces))
-	flushConfirmed := func() {
-		if len(confirmed) > 0 {
-			g.markChecked(reg, id, confirmed...)
-			confirmed = confirmed[:0]
-		}
-	}
-	defer flushConfirmed()
-
-	// Phase 1: check sendSample within SlowCopy.
-	if len(sendSample) > 0 {
-		p1Ctx, cancelP1 := context.WithCancel(ctx)
-		limit := min(statWindow, len(sendSample))
-		results := make(chan statResult, limit)
-		var wg sync.WaitGroup
-		next, inFlight := 0, 0
-
-		launch := func() {
-			for inFlight < limit && next < len(sendSample) {
-				mid := sendSample[next]
-				next++
-				inFlight++
-				asked++
-				reqCtx, cancelReq := context.WithCancel(p1Ctx)
-				p := g.up.Submit(reqCtx, nntp.Request{
-					Verb:     nntp.STAT,
-					MsgID:    mid,
-					Priority: nntp.Check,
-					Side:     nntp.KaijuSide,
-				})
-				wg.Add(1)
-				go func(m string, pend *nntp.Pending, cancel context.CancelFunc) {
-					defer wg.Done()
-					results <- statResult{msgid: m, ans: g.waitStat(p1Ctx, m, pend, cancel, retryLate)}
-				}(mid, p, cancelReq)
-			}
-		}
-
-		slowTimer := time.NewTimer(set.SlowCopy.D())
-		stopPhase1 := func() {
-			slowTimer.Stop()
-			cancelP1()
-			wg.Wait()
-		}
-
-		launch()
-
-		for inFlight > 0 {
-			select {
-			case <-ctx.Done():
-				stopPhase1()
-				return
-			case <-slowTimer.C:
-				stopPhase1()
-				sendEvent(api.Event{Type: api.EventSlow, Yes: yes, Asked: asked, Reason: "slow_copy"})
-				return
-			case res := <-results:
-				inFlight--
-				if ctx.Err() != nil {
-					stopPhase1()
-					return
-				}
-				if res.ans.Present() {
-					yes++
-					confirmed = append(confirmed, res.msgid)
-					launch()
-					continue
-				}
-				stopPhase1()
-				if res.ans.Missing() {
-					reg.MarkMissing(res.msgid)
-					reg.Set(id, func(s *copies.State) { s.Refused = true })
-					sendEvent(api.Event{Type: api.EventBad, Yes: yes, Asked: asked, Reason: "missing_430"})
-					return
-				}
-				sendEvent(api.Event{Type: api.EventIncomplete, Yes: yes, Asked: asked, Reason: incompleteReason(res.ans)})
-				return
-			}
-		}
-		stopPhase1()
-	}
-
-	if ctx.Err() != nil {
+	if !c.ask(sendSample, nil, time.After(set.SlowCopy.D())) {
 		return
 	}
-	flushConfirmed()
 	reg.Set(id, func(s *copies.State) { s.Verified = true })
-	sendEvent(api.Event{Type: api.EventSend, Yes: yes, Asked: asked})
-	if ctx.Err() != nil {
+	c.say(api.EventSend, "")
+	if !c.ask(rest, dedup(cp.FirstPieces), nil) {
 		return
 	}
-
-	// Phase 2: check the remaining gate sample while fetching and holding the first pieces.
-	if len(tailSample) > 0 || len(firstPieces) > 0 {
-		p2Ctx, cancelP2 := context.WithCancel(ctx)
-		statLimit := min(statWindow, len(tailSample))
-		firstLimit := min(firstPieceConcurrency, len(firstPieces))
-		statResults := make(chan statResult, max(1, statLimit))
-		firstResults := make(chan statResult, max(1, firstLimit))
-		var wg sync.WaitGroup
-
-		tailNext, tailInFlight := 0, 0
-		firstNext, firstInFlight := 0, 0
-
-		launchTail := func() {
-			for tailInFlight < statLimit && tailNext < len(tailSample) {
-				mid := tailSample[tailNext]
-				tailNext++
-				tailInFlight++
-				asked++
-				reqCtx, cancelReq := context.WithCancel(p2Ctx)
-				p := g.up.Submit(reqCtx, nntp.Request{
-					Verb:     nntp.STAT,
-					MsgID:    mid,
-					Priority: nntp.Check,
-					Side:     nntp.KaijuSide,
-				})
-				wg.Add(1)
-				go func(m string, pend *nntp.Pending, cancel context.CancelFunc) {
-					defer wg.Done()
-					statResults <- statResult{msgid: m, ans: g.waitStat(p2Ctx, m, pend, cancel, retryLate)}
-				}(mid, p, cancelReq)
-			}
-		}
-
-		launchFirst := func() {
-			for firstInFlight < firstLimit && firstNext < len(firstPieces) {
-				mid := firstPieces[firstNext]
-				firstNext++
-				firstInFlight++
-				p := g.up.Submit(p2Ctx, nntp.Request{
-					Verb:     nntp.BODY,
-					MsgID:    mid,
-					Priority: nntp.Prepare,
-					Side:     nntp.KaijuSide,
-				})
-				wg.Add(1)
-				go func(m string, pend *nntp.Pending) {
-					defer wg.Done()
-					firstResults <- statResult{msgid: m, ans: nntp.Wait(p2Ctx, pend)}
-				}(mid, p)
-			}
-		}
-
-		stopPhase2 := func() {
-			cancelP2()
-			wg.Wait()
-		}
-
-		launchTail()
-		launchFirst()
-
-		for tailInFlight > 0 || firstInFlight > 0 {
-			select {
-			case <-ctx.Done():
-				stopPhase2()
-				return
-			case res := <-statResults:
-				tailInFlight--
-				if ctx.Err() != nil {
-					stopPhase2()
-					return
-				}
-				if res.ans.Present() {
-					yes++
-					confirmed = append(confirmed, res.msgid)
-					launchTail()
-					continue
-				}
-				stopPhase2()
-				if res.ans.Missing() {
-					reg.MarkMissing(res.msgid)
-					reg.Set(id, func(s *copies.State) { s.Refused = true })
-					sendEvent(api.Event{Type: api.EventBad, Yes: yes, Asked: asked, Reason: "missing_430"})
-					return
-				}
-				sendEvent(api.Event{Type: api.EventIncomplete, Yes: yes, Asked: asked, Reason: incompleteReason(res.ans)})
-				return
-			case res := <-firstResults:
-				firstInFlight--
-				if ctx.Err() != nil {
-					stopPhase2()
-					return
-				}
-				if res.ans.Present() && res.ans.Body != nil {
-					reg.Hold(res.msgid, res.ans.Body)
-					confirmed = append(confirmed, res.msgid)
-					launchFirst()
-					continue
-				}
-				stopPhase2()
-				if res.ans.Missing() {
-					reg.MarkMissing(res.msgid)
-					reg.Set(id, func(s *copies.State) { s.Refused = true })
-					sendEvent(api.Event{Type: api.EventBad, Yes: yes, Asked: asked, Reason: "first_piece_430"})
-					return
-				}
-				sendEvent(api.Event{Type: api.EventIncomplete, Yes: yes, Asked: asked, Reason: incompleteReason(res.ans)})
-				return
-			}
-		}
-		stopPhase2()
-	}
-
-	if ctx.Err() != nil {
-		return
-	}
-	flushConfirmed()
-	sendEvent(api.Event{Type: api.EventGate, Yes: yes, Asked: asked})
+	c.say(api.EventGate, "")
 }
 
-// waitStat waits for a STAT pending request, hedging on another connection once it has been on the wire longer than
-// retryLate. If one of the two resolves without an NNTP answer (Code 0), it waits for the other.
-func (g *Gate) waitStat(ctx context.Context, msgid string, p1 *nntp.Pending, cancel1 context.CancelFunc, retryLate time.Duration) nntp.Answer {
-	defer cancel1()
+// stands: the copy is registered and not refused.
+func (c *check) stands() bool {
+	_, st, ok := c.reg.Get(c.id)
+	return ok && !st.Refused
+}
 
-	select {
-	case <-p1.Done():
-		return p1.Answer()
-	default:
+// say sends an event, unless the copy was refused or forgotten meanwhile.
+func (c *check) say(typ, reason string) {
+	if c.stands() {
+		c.tell(typ, reason)
 	}
+}
 
-	if retryLate <= 0 {
-		return nntp.Wait(ctx, p1)
+func (c *check) tell(typ, reason string) {
+	if c.ctx.Err() != nil {
+		return
 	}
+	ev := api.Event{Type: typ, Yes: c.yes, Asked: c.asked, MS: time.Since(c.start).Milliseconds(), Reason: reason}
+	c.g.log.Debug("gate event", "copy", c.id, "type", ev.Type, "yes", ev.Yes, "asked", ev.Asked, "ms", ev.MS, "reason", ev.Reason)
+	c.emit(ev)
+}
 
-	select {
-	case <-p1.Done():
-		return p1.Answer()
-	case <-ctx.Done():
-		return nntp.Answer{Reason: "cancelled"}
-	case <-p1.Sent():
+// window is how many STATs this check may keep waiting now: an even part of what all checks may.
+func (c *check) window() int { return max(1, c.share/int(c.g.checks.Load())) }
+
+// ask STATs the pieces and fetches and holds the first pieces. True when every one is there; else the check is at its
+// end, and has said so.
+func (c *check) ask(pieces, firsts []string, slow <-chan time.Time) bool {
+	type result struct {
+		msgid string
+		first bool
+		ans   nntp.Answer
+	}
+	results := make(chan result, len(pieces)+len(firsts))
+	ctx, cancel := context.WithCancel(c.ctx)
+	var wg sync.WaitGroup
+	stop := func() {
+		cancel()
+		wg.Wait()
+	}
+	defer stop()
+
+	var out, firstsOut int
+	var missing, failed string // why, once a piece is not there or could not be had
+	take := func(r result) {
+		if r.first {
+			firstsOut--
+		} else {
+			out--
+		}
+		switch {
+		case r.ans.Missing():
+			c.reg.MarkMissing(r.msgid)
+			missing = "missing_430"
+			if r.first {
+				missing = "first_piece_430"
+			}
+		case !r.ans.Present() || r.first && r.ans.Body == nil:
+			failed = "provider_error"
+			if r.ans.Code == 0 && r.ans.Reason != "" {
+				failed = r.ans.Reason
+			}
+		case r.first && !c.reg.Hold(r.msgid, r.ans.Body):
+			failed = "first_piece_not_held"
+		default:
+			if !r.first {
+				c.yes++
+			}
+			c.g.markChecked(c.reg, c.id, r.msgid)
+		}
 	}
 
 	for {
+		refusals := c.reg.Refusals() // before the look, so none slips in between
+		if c.ctx.Err() != nil || !c.stands() {
+			return false
+		}
+		for ; out < c.window() && len(pieces) > 0; pieces = pieces[1:] {
+			out++
+			c.asked++
+			msgid := pieces[0]
+			wait := c.g.stat(ctx, msgid, nntp.Check, c.set.RetryLate.D())
+			wg.Go(func() { results <- result{msgid: msgid, ans: wait()} })
+		}
+		for ; firstsOut < firstPiecesAtOnce && len(firsts) > 0; firsts = firsts[1:] {
+			firstsOut++
+			msgid := firsts[0]
+			p := c.g.up.Submit(ctx, nntp.Request{Verb: nntp.BODY, MsgID: msgid, Priority: nntp.Prepare, Side: nntp.KaijuSide})
+			wg.Go(func() { results <- result{msgid: msgid, first: true, ans: nntp.Wait(ctx, p)} })
+		}
+		if out+firstsOut == 0 {
+			return true
+		}
+
+		late := false
 		select {
-		case <-p1.Done():
-			return p1.Answer()
 		case <-ctx.Done():
-			return nntp.Answer{Reason: "cancelled"}
+			return false
+		case <-refusals:
+			continue
+		case <-slow:
+			late = true
+		case r := <-results:
+			take(r)
+		}
+		if !late && missing == "" && failed == "" {
+			continue
+		}
+
+		// The end. Answers that came in the same instant count too, a 430 most of all.
+		stop()
+		close(results)
+		for r := range results {
+			if r.ans.Reason != "cancelled" {
+				take(r)
+			}
+		}
+		switch {
+		case missing != "":
+			c.bad(missing)
+		case failed != "":
+			c.say(api.EventIncomplete, failed)
+		case out+len(pieces) == 0:
+			return true // the last yes came just in time
 		default:
+			c.say(api.EventSlow, "slow_copy")
 		}
-
-		wait := retryLate
-		if sentAt := p1.LastActivity(); !sentAt.IsZero() {
-			wait = retryLate - time.Since(sentAt)
-		}
-		if wait <= 0 {
-			break
-		}
-
-		timer := time.NewTimer(wait)
-		select {
-		case <-p1.Done():
-			timer.Stop()
-			return p1.Answer()
-		case <-ctx.Done():
-			timer.Stop()
-			return nntp.Answer{Reason: "cancelled"}
-		case <-timer.C:
-		}
+		return false
 	}
+}
 
-	ctx2, cancel2 := context.WithCancel(ctx)
-	defer cancel2()
-	p2 := g.up.Submit(ctx2, nntp.Request{
-		Verb:     nntp.STAT,
-		MsgID:    msgid,
-		Priority: nntp.Check,
-		Side:     nntp.KaijuSide,
-		NotOn:    p1.Conn(),
+// bad refuses the copy, then says so, unless someone else refused or forgot it first.
+func (c *check) bad(reason string) {
+	mine := false
+	c.reg.Set(c.id, func(s *copies.State) {
+		mine = !s.Refused
+		s.Refused = true
 	})
-
-	select {
-	case <-ctx.Done():
-		return nntp.Answer{Reason: "cancelled"}
-	case <-p1.Done():
-		a1 := p1.Answer()
-		if a1.Code != 0 {
-			return a1
-		}
-		return nntp.Wait(ctx, p2)
-	case <-p2.Done():
-		a2 := p2.Answer()
-		if a2.Code != 0 {
-			return a2
-		}
-		return nntp.Wait(ctx, p1)
+	if mine {
+		c.tell(api.EventBad, reason)
 	}
 }
 
-// Ahead checks every piece of a playing copy that has not been asked yet, in file order at CheckAhead priority.
-// It marks missing pieces via reg.MarkMissing, reports a "hole" notice once per contiguous missing run and a "big_hole"
-// notice once when a run reaches BigHolePieces, and never refuses the copy.
-func (g *Gate) Ahead(ctx context.Context, reg *copies.Registry, id string, notice func(api.Notice)) {
-	if ctx.Err() != nil || reg == nil {
-		return
+// stat asks for a piece now; the function it gives waits for the answer. Once the ask has been on the wire for late, the
+// piece is asked again on another connection: the first yes or 430 wins, any other answer waits for the other ask.
+func (g *Gate) stat(ctx context.Context, msgid string, prio nntp.Priority, late time.Duration) func() nntp.Answer {
+	ctx, giveUp := context.WithCancel(ctx)
+	submit := func(notOn int64) *nntp.Pending {
+		return g.up.Submit(ctx, nntp.Request{Verb: nntp.STAT, MsgID: msgid, Priority: prio, Side: nntp.KaijuSide, NotOn: notOn})
 	}
-	set := g.settings()
-	if !set.CheckAhead {
-		return
-	}
-	cp, _, ok := reg.Get(id)
-	if !ok || len(cp.Pieces) == 0 {
-		return
-	}
-
-	alreadyPresent := g.snapshotChecked(reg, id)
-	total := len(cp.Pieces)
-	limit := min(maxAheadInflight, max(1, set.StatInflight))
-	bigHole := max(1, set.BigHolePieces)
-
-	aheadCtx, cancelAhead := context.WithCancel(ctx)
-	results := make(chan aheadResult, limit)
-	var wg sync.WaitGroup
-
-	seen := make(map[string]struct{}, total)
-	for mid := range alreadyPresent {
-		seen[mid] = struct{}{}
-	}
-
-	pending := make(map[int]nntp.Answer, limit)
-	submitted := make(map[int]bool, limit)
-
-	nextSubmit, nextProcess, inFlight := 0, 0, 0
-	var missing, runLen, runStart int
-	var bigReported bool
-
-	emitNotice := func(typ string) {
-		if ctx.Err() != nil || notice == nil {
-			return
-		}
-		notice(api.Notice{
-			Type:    typ,
-			Copy:    id,
-			Missing: missing,
-			At:      runStart,
-			Of:      total,
-		})
-	}
-
-	launch := func() {
-		for inFlight < limit && nextSubmit < total {
-			idx := nextSubmit
-			mid := cp.Pieces[idx]
-			nextSubmit++
-			if _, ok := seen[mid]; ok {
-				continue
-			}
-			seen[mid] = struct{}{}
-			submitted[idx] = true
-			inFlight++
-			p := g.up.Submit(aheadCtx, nntp.Request{
-				Verb:     nntp.STAT,
-				MsgID:    mid,
-				Priority: nntp.CheckAhead,
-				Side:     nntp.KaijuSide,
-			})
-			wg.Add(1)
-			go func(pos int, pend *nntp.Pending) {
-				defer wg.Done()
-				results <- aheadResult{idx: pos, ans: nntp.Wait(aheadCtx, pend)}
-			}(idx, p)
-		}
-	}
-
-	advance := func() bool {
-		for nextProcess < nextSubmit {
-			if ctx.Err() != nil {
-				return false
-			}
-			if !submitted[nextProcess] {
-				if _, wasPresent := alreadyPresent[cp.Pieces[nextProcess]]; wasPresent {
-					runLen = 0
-					bigReported = false
-				}
-				nextProcess++
-				continue
-			}
-			ans, ready := pending[nextProcess]
-			if !ready {
-				return true
-			}
-			delete(pending, nextProcess)
-			delete(submitted, nextProcess)
-			mid := cp.Pieces[nextProcess]
-			if ans.Present() {
-				alreadyPresent[mid] = struct{}{}
-				g.markChecked(reg, id, mid)
-				runLen = 0
-				bigReported = false
-			} else if ans.Missing() {
-				reg.MarkMissing(mid)
-				missing++
-				runLen++
-				if runLen == 1 {
-					runStart = nextProcess
-					bigReported = false
-					emitNotice("hole")
-				}
-				if runLen >= bigHole && !bigReported {
-					bigReported = true
-					emitNotice("big_hole")
-				}
-			} else {
-				runLen = 0
-				bigReported = false
-			}
-			nextProcess++
-		}
-		return true
-	}
-
-	stopAhead := func() {
-		cancelAhead()
-		wg.Wait()
-	}
-
-	launch()
-	if !advance() {
-		stopAhead()
-		return
-	}
-
-	for inFlight > 0 {
+	one := submit(0)
+	return func() nntp.Answer {
+		defer giveUp()
 		select {
+		case <-one.Done():
+			return one.Answer()
 		case <-ctx.Done():
-			stopAhead()
-			return
-		case res := <-results:
-			inFlight--
-			if ctx.Err() != nil {
-				stopAhead()
-				return
+			return nntp.Wait(ctx, one)
+		case <-one.Sent():
+		}
+		for { // again when it went out again on another connection meanwhile
+			left := time.Until(one.LastActivity().Add(late))
+			if left <= 0 {
+				break
 			}
-			pending[res.idx] = res.ans
-			if !advance() {
-				stopAhead()
-				return
-			}
-			launch()
-			if !advance() {
-				stopAhead()
-				return
+			select {
+			case <-one.Done():
+				return one.Answer()
+			case <-ctx.Done():
+				return nntp.Wait(ctx, one)
+			case <-time.After(left):
 			}
 		}
-	}
-	stopAhead()
-}
 
-func incompleteReason(ans nntp.Answer) string {
-	if ans.Code == 0 && ans.Reason != "" {
-		return ans.Reason
+		first, other := one, submit(one.Conn())
+		select {
+		case <-first.Done():
+		case <-other.Done():
+			first, other = other, first
+		case <-ctx.Done():
+		}
+		if ans := nntp.Wait(ctx, first); ans.Present() || ans.Missing() {
+			return ans
+		}
+		return nntp.Wait(ctx, other)
 	}
-	return "provider_error"
 }
 
 func dedup(in []string) []string {
-	if len(in) == 0 {
-		return nil
-	}
-	seen := make(map[string]struct{}, len(in))
+	seen := make(map[string]bool, len(in))
 	out := make([]string, 0, len(in))
 	for _, s := range in {
-		if _, ok := seen[s]; ok {
-			continue
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
 		}
-		seen[s] = struct{}{}
-		out = append(out, s)
 	}
 	return out
 }
 
-// pickSample chooses count items spread evenly over msgids, including the first and last when count >= 2.
+// pickSample chooses count (2 or more) of the pieces spread evenly, the first and the last among them; all when there
+// are no more than that.
 func pickSample(msgids []string, count int) []string {
 	n := len(msgids)
-	if count <= 0 || n == 0 {
-		return nil
-	}
 	if count >= n {
-		out := make([]string, n)
-		copy(out, msgids)
-		return out
+		return msgids
 	}
-	if count == 1 {
-		return []string{msgids[0]}
-	}
-	out := make([]string, 0, count)
-	last := -1
-	for i := range count {
-		idx := int(math.Round(float64(i) * float64(n-1) / float64(count-1)))
-		if idx <= last {
-			idx = last + 1
-		}
-		out = append(out, msgids[idx])
-		last = idx
+	out := make([]string, count)
+	for i := range out {
+		out[i] = msgids[int(math.Round(float64(i)*float64(n-1)/float64(count-1)))]
 	}
 	return out
 }

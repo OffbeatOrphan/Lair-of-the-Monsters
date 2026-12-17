@@ -61,6 +61,9 @@ type Server struct {
 
 // New creates a Server backed by up. Logins are refused with 481 until Configure is called.
 func New(up nntp.Upstream, log *slog.Logger) *Server {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Server{
 		up:     up,
