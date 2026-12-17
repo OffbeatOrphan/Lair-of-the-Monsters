@@ -731,8 +731,8 @@ class LeadsRuledOutTest(TwoCauses):
         self.assertEqual(self.entry('wire-ssee', '--cause', '1')[0], 0)
         self.assertEqual(self.entry('passed-not-in-pack', '--cause', '2')[0], 0)
         lead = ('- looked like yearless-pack-of-another-show (`* | import_wait not ok | AltMount returned no ready file for '
-                'this Source`); its confirming test: ruled out: pack-lacks-episode answered no (wanted yes) (Case log '
-                f'`{self.id}`).')
+                'this Source`); its confirming test: ruled out: pack-lacks-episode answered no (wanted yes), '
+                f'check-passed-archive-pack-read-in-part answered no (wanted no) (Case log `{self.id}`).')
         for e in ('wire-ssee', 'passed-not-in-pack'):
             with self.subTest(entry=e):  # each tried once on the cause's own occurrences, not on the other's
                 ruled = casebook.read_entry(os.path.join(self.book, e + '.md'))[1]['Ruled out'].split('\n')

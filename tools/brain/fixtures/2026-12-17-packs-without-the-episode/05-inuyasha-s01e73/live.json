@@ -1,0 +1,29 @@
+{
+ "t": "2026-12-17T15:52:37.871Z",
+ "clues": {
+  "articles-missing": {
+   "InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws": {
+    "answer": "can't tell",
+    "facts": [
+     "the Clue failed: gaierror: [Errno -3] Temporary failure in name resolution"
+    ]
+   }
+  },
+  "rar-volume-start-unsigned": {
+   "InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws": {
+    "answer": "no",
+    "facts": [
+     "none of AltMount's 37 lines while InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws was prepared says rardecode's 'RAR signature not found' for InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws.nzb"
+    ]
+   }
+  },
+  "segment-crc-bad": {
+   "InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws": {
+    "answer": "can't tell",
+    "facts": [
+     "the Clue failed: gaierror: [Errno -3] Temporary failure in name resolution"
+    ]
+   }
+  }
+ }
+}

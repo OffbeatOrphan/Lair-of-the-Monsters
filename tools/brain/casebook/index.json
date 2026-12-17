@@ -1216,6 +1216,10 @@
         {
           "clue": "pack-lacks-episode",
           "answer": "yes"
+        },
+        {
+          "clue": "check-passed-archive-pack-read-in-part",
+          "answer": "no"
         }
       ],
       "occurrences": 2,
