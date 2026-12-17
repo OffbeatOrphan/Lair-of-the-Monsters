@@ -74,11 +74,12 @@ async function timed(w, type, id) {
   return { ...seen, ms: Date.now() - at };
 }
 
-/** Run `fn` with the dev switch on, its console lines caught: { result, steps } (the `[KAIJU-STEP]` lines as objects). */
-async function withSteps(w, fn) {
+/** Run `fn` with the dev switch on (or as `dev` says), its console lines caught: { result, steps } (the `[KAIJU-STEP]`
+ *  lines as objects). */
+async function withSteps(w, fn, dev = true) {
   const lines = [], saved = { log: console.log, dev: w.configData.devDiagnostics };
   console.log = (...a) => { lines.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); };
-  w.configData.devDiagnostics = true;
+  w.configData.devDiagnostics = dev;
   try {
     const result = await fn();
     await new Promise(r => setImmediate(r));
@@ -1264,6 +1265,47 @@ const scenarios = [
       let down;
       try { down = await ask(NO_IMDB.down); } finally { w.tvdb.source.up(); }
       return { down, unknown: await ask(NO_IMDB.unknown) };
+    })),
+  },
+  {
+    // What a list waited for: with the dev switch on, a line per place the lookup asked (how long it was waited for,
+    // not ok when it missed its limit), one per request to it (a late one too), and one for the whole lookup.
+    name: 'with the dev switch on, the step lines say what the title lookup waited for; with it off there are none',
+    run: async w => withTmdb(w, () => withTvdb(w, async () => {
+      const show = 'tt0476037', name = 'Codename Kaiju Waiting Harbor', episodes = [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-10-0${e}` }));
+      w.cinemeta.addShow(show, { name, year: '2026', episodes });
+      w.tmdb.addShow(show, { like: 'tt10919420', id: 991037, name, original: name, firstAired: '2026-10-01' });
+      w.tvdb.addShow(show, name, episodes);
+      (await w.load('idResolver')).clearTvdbToken(); // TVDB's login is one of its requests
+      const ref = `${show}:1:1`;
+      const { steps } = await withSteps(w, async () => {
+        w.tvdb.source.hold(4000);
+        try { await listAndLate(w, 'series', ref); } finally { w.tvdb.source.hold(0); }
+        await w.tvdb.source.answered();
+        await new Promise(r => setTimeout(r, 500)); // TVDB's requests after its held login
+      });
+      const lookup = steps.filter(s => s.step === 'title_lookup'), requests = steps.filter(s => s.step === 'title_request');
+      const waits = lookup.filter(s => s.place), whole = lookup.filter(s => !s.place);
+      assert.deepEqual(waits.map(s => [s.place, s.ok]).sort(), [['Cinemeta', true], ['TMDB', true], ['TVDB', false], ['TVDB episodes', false], ['TVDB remakes', false]], JSON.stringify(lookup));
+      assert.equal(whole.length, 1);
+      assert.equal(lookup.at(-1), whole[0], 'the whole lookup\'s line comes last');
+      for (const s of [...waits.filter(s => /^TVDB( episodes)?$/.test(s.place)), whole[0]]) assert.ok(s.ms >= LIMIT_MS - 50 && s.ms < LIMIT_MS + SEARCH_MS, JSON.stringify(s));
+      for (const s of waits.filter(s => s.ok)) assert.ok(s.ms < SEARCH_MS, JSON.stringify(s));
+      const asked = (place, ask) => requests.filter(s => s.place === place && s.ask === ask);
+      for (const [place, ask] of [['Cinemeta', 'title'], ['TMDB', 'title'], ['TVDB', 'login'], ['TVDB', 'title'], ['TVDB', 'episodes']]) {
+        assert.ok(asked(place, ask).length > 0, `${place} ${ask}: ${JSON.stringify(requests)}`);
+      }
+      assert.ok(asked('TVDB', 'login')[0].ms >= 3900, 'a late request says how long it took');
+      assert.equal(asked('TVDB', 'episodes')[0].page, 1);
+      for (const s of [...lookup, ...requests]) {
+        assert.equal(s.ref, ref);
+        assert.ok(!('source' in s), 'a place is not an indexer');
+        assert.doesNotMatch(JSON.stringify(s), /https?:|synthetic-/, 'no address, key or token');
+      }
+      const off = (await withSteps(w, () => listAndLate(w, 'series', `${show}:1:2`), false)).steps;
+      assert.ok(off.some(s => s.step === 'list'), 'the list was searched');
+      assert.deepEqual(off.filter(s => /^title_/.test(s.step)), [], 'none with the dev switch off');
+      return { lookup, requests };
     })),
   },
 ];
