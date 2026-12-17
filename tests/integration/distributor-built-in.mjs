@@ -119,6 +119,18 @@ try {
     program.replies.set('PUT /v1/config', { status: 200, body: { altmount_connections: 16 } });
   });
 
+  await step('a changed connection share reaches the program and AltMount at once, and so does a reset', async () => {
+    const share = async (method, body, connections) => {
+      program.replies.set('PUT /v1/config', { status: 200, body: { altmount_connections: connections } });
+      const r = await call(method, '/api/distributor-settings', body);
+      assert.deepEqual([r.status, r.json.warning], [200, undefined], JSON.stringify(r.json));
+      assert.deepEqual([am.state.providers[0].max_connections, am.state.providers[0].password], [connections, login.password]);
+      return program.heard.filter(m => m.url === '/v1/config').at(-1).json.settings;
+    };
+    assert.deepEqual(await share('PUT', { altmount_share_pct: 30 }, 12), { altmount_share_pct: 30 });
+    assert.deepEqual(await share('DELETE', undefined, 16), {});
+  });
+
   await step('SIGTERM ends the program with Codename: Kaiju and takes its socket folder', async () => {
     const { code } = await stopServer();
     assert.equal(code, 0);

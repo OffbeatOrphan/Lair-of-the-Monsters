@@ -10,7 +10,7 @@
  * - writes Codename: Kaiju's Usenet provider (`POST /api/providers`, then `PUT /api/providers/:id` when it changes).
  *   AltMount never returns a provider's password, so Codename: Kaiju keeps a digest of what it last wrote to tell a change.
  * While the Distributor is in use (src/distributor/) the last two steps are others: AltMount gets its own settings
- * (ALTMOUNT_SECTIONS), each section whole with the fields Codename: Kaiju does not set as AltMount showed them, and as its only
+ * (ALTMOUNT_SECTIONS), each section with the fields Codename: Kaiju does not set as AltMount showed them, and as its only
  * provider the Distributor's door, never beside an earlier real one. Both are read back. A provider save drops AltMount's
  * connections, so it waits while a video is being sent.
  * Every step reads first and writes only what differs, so a second start changes nothing.
@@ -26,6 +26,7 @@ import { DEFAULT_PLAN_CONNECTIONS, isAltmountBuiltIn } from './altmountBuiltIn.j
 const REQUEST_TIMEOUT_MS = 15_000;
 const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 30_000;
+const LOGIN_AGAIN_MS = 200;
 /** How often a provider save that waits for a film looks whether it ended. */
 const FILM_LOOK_MS = 5_000;
 
@@ -145,15 +146,15 @@ function postLogin(base: string, username: string, password: string, timeoutMs =
   return request(base, 'POST', '/api/auth/login', { body: { username, password }, timeoutMs });
 }
 
-/** Log in to a built-in AltMount and return its JWT cookie, or undefined when unavailable or login fails. */
+/** Log in to a built-in AltMount, twice when the first does not go through, and return its JWT cookie, or undefined. */
 export async function loginAltmountJwt(base: string, timeoutMs = REQUEST_TIMEOUT_MS): Promise<string | undefined> {
   const own = configData.altmountBuiltIn;
   if (!own?.username || !own.password) return undefined;
-  try {
-    const reply = await postLogin(base, own.username, own.password, timeoutMs);
-    return reply.status >= 200 && reply.status < 300 ? reply.cookie : undefined;
-  } catch {
-    return undefined;
+  for (let tries = 1; ; tries++) {
+    const reply = await postLogin(base, own.username, own.password, timeoutMs).catch(() => undefined);
+    if (reply && reply.status >= 200 && reply.status < 300) return reply.cookie;
+    if (tries === 2 || reply?.status === 401) return undefined; // a login it rejects stays rejected
+    await new Promise(r => setTimeout(r, LOGIN_AGAIN_MS));
   }
 }
 
@@ -164,11 +165,17 @@ function expectOk(r: Reply, what: string): any {
   return r.body?.data;
 }
 
+/** How the door is written to AltMount, part of its digest: raised when a set-up already made must write it again, for what
+ *  a read-back cannot prove. 2: the password with it. */
+const DOOR_WRITTEN = 2;
+
 /** The Distributor's door as AltMount's provider. */
 const doorProvider = ({ host, port, username, password, connections }: NonNullable<ReturnType<typeof distributor.altmountDoor>>) => ({
   host, port, username, password,
   max_connections: connections,
-  min_connections_alive: 2,
+  // AltMount's 0 means 2, or max_connections when that is less. A plain 2 would be kept, and would refuse a later provider
+  // with 1 connection, as an older Version gives a small plan.
+  min_connections_alive: 0,
   inflight_requests: 10,
   stat_inflight_requests: 100,
   stream_inflight_requests: 10,
@@ -206,23 +213,25 @@ async function setUpForDistributor(base: string, cookie: string, am: any, own: O
   let wroteProvider = false;
   if (wanted) {
     const held: Record<string, any>[] = am?.providers ?? [];
-    const providerSig = digest(wanted);
+    const providerSig = digest({ door: DOOR_WRITTEN, ...wanted });
     const current = held.length === 1 && held[0].id === own.providerId && own.providerSig === providerSig
       && differences(held[0], wanted, true).length === 0;
     if (!current && videoBeingSent()) {
       console.log('🧩 AltMount: its provider is written once no video is being sent');
       passAfterFilm();
     } else if (!current) {
+      // AltMount v0.4.0 takes a password only in these two calls: in the list below it keeps the one it has for the id.
+      // It takes stream_inflight_requests only in the list, and only together with a change of another field: so these two
+      // write one other number first. The list replaces the whole of AltMount's: any other provider goes.
       let id = (held.find(p => p.id === own.providerId) ?? held[0])?.id;
-      if (!id) {
-        id = expectOk(await request(base, 'POST', '/api/providers', { cookie, body: wanted }), 'provider write')?.id;
+      const body = { ...wanted, inflight_requests: wanted.inflight_requests + 1 };
+      if (id) {
+        expectOk(await request(base, 'PUT', `/api/providers/${encodeURIComponent(id)}`, { cookie, body }), 'provider update');
+      } else {
+        id = expectOk(await request(base, 'POST', '/api/providers', { cookie, body }), 'provider write')?.id;
         if (!id) throw new Error('AltMount provider write returned no id');
       }
-      // AltMount v0.4.0 takes stream_inflight_requests only here, and only together with a change of another field: so
-      // twice, the first time with one other number. The whole list is replaced: an earlier real provider goes.
-      for (const inflight_requests of [wanted.inflight_requests + 1, wanted.inflight_requests]) {
-        await patch('providers', { providers: [{ ...wanted, inflight_requests, id }] }, 'provider update');
-      }
+      await patch('providers', { providers: [{ ...wanted, id }] }, 'provider update');
       Object.assign(own, { providerId: id, providerSig });
       saveConfigFile(configData);
       wroteProvider = true;

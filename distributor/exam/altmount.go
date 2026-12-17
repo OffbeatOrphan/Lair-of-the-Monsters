@@ -290,7 +290,9 @@ func (am *AltMount) patchSection(ctx context.Context, section string, payload ma
 	return nil
 }
 
-// Configure sets AltMount's settings and points its only NNTP provider at the Distributor's door.
+// Configure sets AltMount's settings and points its only NNTP provider at the Distributor's door, with the calls the app's
+// altmountSetup.ts makes, in its order: the settings, the provider by POST, or by PUT when there is one already
+// (providerID), then the whole list by PATCH.
 func (am *AltMount) Configure(ctx context.Context, providerHost string, providerPort int, user, pass string, maxConns int) error {
 	if maxConns < 2 {
 		maxConns = 2
@@ -347,8 +349,8 @@ func (am *AltMount) Configure(ctx context.Context, providerHost string, provider
 		"username":                 user,
 		"password":                 pass,
 		"max_connections":          maxConns,
-		"min_connections_alive":    2, // 0 secretly means 2 in AltMount v0.4.0
-		"inflight_requests":        10,
+		"min_connections_alive":    0,  // means 2 in AltMount v0.4.0
+		"inflight_requests":        11, // the PATCH below says 10
 		"stat_inflight_requests":   100,
 		"stream_inflight_requests": 10,
 		"tls":                      false,
@@ -359,30 +361,15 @@ func (am *AltMount) Configure(ctx context.Context, providerHost string, provider
 		"max_article_age_days":     0,
 	}
 
-	if am.providerID == "" {
-		st, body, _, err := am.doJSON(ctx, http.MethodPost, "/api/providers", prov, true)
-		if err != nil || (st != http.StatusOK && st != http.StatusCreated) {
-			return fmt.Errorf("POST /api/providers (%d, %v): %s", st, err, string(body))
-		}
-		var resp struct {
-			Data struct {
-				ID string `json:"id"`
-			} `json:"data"`
-		}
-		if err := json.Unmarshal(body, &resp); err != nil || resp.Data.ID == "" {
-			return fmt.Errorf("parse provider id: %v (%s)", err, string(body))
-		}
-		am.providerID = resp.Data.ID
+	// v0.4.0 takes a password only here: in the PATCH it keeps the one it has for the id. It takes stream_inflight_requests
+	// only in the PATCH, and only together with another field of the provider: so inflight_requests changes with it.
+	if err := am.writeProvider(ctx, prov); err != nil {
+		return err
 	}
-	// POST ignores stream_inflight_requests in v0.4.0, and a PATCH takes it only together with another field of the
-	// provider: one save with another inflight_requests, then one with the right one, as the app does.
 	prov["id"] = am.providerID
-	want := prov["inflight_requests"]
-	for _, inflight := range []any{11, want} {
-		prov["inflight_requests"] = inflight
-		if err := am.patchSection(ctx, "providers", map[string]any{"providers": []any{prov}}); err != nil {
-			return err
-		}
+	prov["inflight_requests"] = 10
+	if err := am.patchSection(ctx, "providers", map[string]any{"providers": []any{prov}}); err != nil {
+		return err
 	}
 
 	// Read back to verify the provider and key settings took effect.
@@ -411,6 +398,28 @@ func (am *AltMount) Configure(ctx context.Context, providerHost string, provider
 	if !cfgResp.Data.Stremio.Enabled {
 		return fmt.Errorf("altmount stremio did not remain enabled")
 	}
+	return nil
+}
+
+// writeProvider gives AltMount this provider in the place of the one it has (providerID), or as a new one.
+func (am *AltMount) writeProvider(ctx context.Context, prov map[string]any) error {
+	method, path := http.MethodPost, "/api/providers"
+	if am.providerID != "" {
+		method, path = http.MethodPut, path+"/"+url.PathEscape(am.providerID)
+	}
+	st, body, _, err := am.doJSON(ctx, method, path, prov, true)
+	if err != nil || (st != http.StatusOK && st != http.StatusCreated) {
+		return fmt.Errorf("%s %s (%d, %v): %s", method, path, st, err, string(body))
+	}
+	var resp struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil || resp.Data.ID == "" {
+		return fmt.Errorf("parse provider id: %v (%s)", err, string(body))
+	}
+	am.providerID = resp.Data.ID
 	return nil
 }
 

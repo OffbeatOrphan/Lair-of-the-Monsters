@@ -160,6 +160,7 @@ export function createDistributor(): Distributor {
   /** Sends the saved provider, plan and numbers, unless the child now up has just these. */
   async function sendConfig(): Promise<string> {
     const provider = savedProvider();
+    if (!provider && taken) startWithout();
     if (!inUse() || !provider) return '';
     if (!program.running) return NOT_RUNNING;
     const body = {
@@ -204,6 +205,15 @@ export function createDistributor(): Distributor {
       }
       return message;
     }
+  }
+
+  /** The provider was deleted: a new child knows no login, and takes none until there is a provider again. */
+  function startWithout(): void {
+    log('no provider any more, starting again without one');
+    altmountConnections = null;
+    void program.stop();
+    childGone('distributor_stopped');
+    program.start();
   }
 
   function configure(): Promise<string> {

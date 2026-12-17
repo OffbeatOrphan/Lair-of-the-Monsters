@@ -78,6 +78,24 @@ test('cancel stops on the first 403 from DELETE without retrying 10 times', asyn
   assert.ok(elapsed < 1000, `expected fast exit on 403 DELETE, took ${elapsed}ms`);
 });
 
+for (const [label, status, logins] of [['fails once', 503, 2], ['rejects the login', 401, 1]] as const) {
+  test(`a cancel whose login ${label} ${logins === 2 ? 'logs in once more and takes the job out' : 'does not send it again'}`, async () => {
+    configData.altmountBuiltIn = { username: 'codename-kaiju', password: 'pw' };
+    let asked = 0;
+    handler = (req, res) => {
+      if (req.url === '/api/auth/login') {
+        if (++asked === 1) res.writeHead(status); else res.writeHead(200, { 'Set-Cookie': 'JWT=tok; Path=/; HttpOnly' });
+        return res.end('{}');
+      }
+      res.writeHead(req.headers.cookie === 'JWT=tok' ? 200 : 401);
+      res.end('{}');
+    };
+    await createAltmountBackend({ url: baseUrl, apiKey: 'k' }).cancel('78');
+    assert.equal(asked, logins);
+    assert.equal(requests.some(r => r.method === 'DELETE'), logins === 2);
+  });
+}
+
 for (const [label, status, body] of [
   ['401 plain text', 401, 'Unauthorized'],
   ['500 HTML error page', 500, '<html><body>Internal Server Error</body></html>'],

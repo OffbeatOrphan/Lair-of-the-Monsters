@@ -319,7 +319,7 @@ async function faultOf(copy: GateCopy, err: unknown): Promise<unknown> {
  * has it ready and the gate opened, `gate_wait_sec` (default GATE_WAIT_MS) at most after ready; then `probe` reads its first byte, and it is
  * kept as ready for the player's streams (streamOpened) and a replay. A gate that says `bad` while AltMount prepares
  * refuses the copy and fails the prepare at once, dead, without waiting for AltMount; any other end lets the copy go and
- * fails it, not dead. `prepare` gets a signal that stops its work before the upload, reports AltMount's job, and receives
+ * fails it, not dead. AltMount's own failure of a copy is the copy's only once the gate opened too, waited for as long. `prepare` gets a signal that stops its work before the upload, reports AltMount's job, and receives
  * the `gateUpload` callback supplying the cleaned NZB and upload tag.
  */
 export async function prepareWithGate(
@@ -344,6 +344,7 @@ export async function prepareWithGate(
   upload.settled = answered.then(() => {}, () => {});
   const { uploads } = copy.registration!;
   uploads.add(upload);
+  const waitMs = gateWaitMs();
   const first = await Promise.race([
     answered.then(video => ({ video }), (err: unknown) => ({ err })),
     copy.gate.then(v => (v.ok ? new Promise<never>(() => {}) : { shut: v })),
@@ -355,11 +356,17 @@ export async function prepareWithGate(
       uploads.delete(upload);
       throw first.err;
     }
+    // AltMount fails a copy the same way when the provider went silent under it. Every piece there and the first ones held
+    // proves it was the copy, so a gate not open yet has its say first, no longer than for a ready copy.
+    const proof = isSourceFailure(first.err) ? await within(copy.gate, waitMs) : undefined;
+    if (proof && !proof.ok && proof.why === 'bad') throw shut(proof);
     void letGo(copy, 'prepare failed');
+    if (isSourceFailure(first.err) && !proof?.ok) {
+      throw new Error(`Gate: AltMount failed the copy before its pieces were proved there, it gives way (${(first.err as Error).message})`);
+    }
     throw await faultOf(copy, first.err);
   }
   const { video } = first;
-  const waitMs = gateWaitMs();
   const gate = await within(copy.gate, waitMs);
   if (gate === undefined) {
     void letGo(copy, 'timeout');

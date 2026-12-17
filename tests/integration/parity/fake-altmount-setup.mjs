@@ -3,10 +3,13 @@
 // Replies keep the layout of the real v0.4.0 replies captured (tests/fixtures/backends/altmount-v0.4.0-setup-*.json):
 // every reply is `{ data, success: true }` or `{ error: { code, details, message }, success: false }`;
 // the login's token comes only as a `JWT` cookie, and only that cookie unlocks the config and provider routes;
-// `PATCH /api/config/<section>` reads `{ <section>: {...} }` and replaces the whole section (a bare body changes nothing);
+// `PATCH /api/config/<section>` reads `{ <section>: {...} }` over what is there: a field left out stays (a bare body changes
+// nothing);
 // `import.failed_item_retention_hours` and `providers[].stream_inflight_requests` are omitted from GET /api/config JSON;
 // `POST /api/providers` ignores `stream_inflight_requests`, and `PATCH /api/config/providers` rebuilds the pool only when
-// a watched provider field also changes; a provider reply never carries the password, only `password_set`.
+// a watched provider field also changes; a provider reply never carries the password, only `password_set`. Only POST and
+// PUT take a password: that PATCH ignores it, and each provider keeps the one stored for its id (none for a new id).
+// min_connections_alive over max_connections is refused, also when the call names only one of them.
 // Synthetic users and keys only.
 import crypto from 'node:crypto';
 
@@ -16,7 +19,8 @@ const POST_PROVIDER_FIELDS = [
   'inflight_requests', 'stat_inflight_requests', 'tls', 'insecure_tls', 'enabled',
   'is_backup_provider', 'quota_bytes', 'max_article_age_days',
 ];
-const PATCH_PROVIDER_FIELDS = ['id', ...POST_PROVIDER_FIELDS, 'stream_inflight_requests'];
+const PATCH_PROVIDER_FIELDS = ['id', ...POST_PROVIDER_FIELDS.filter(k => k !== 'password'), 'stream_inflight_requests'];
+const refusedProvider = p => ((p.min_connections_alive ?? 0) > p.max_connections ? 'min_connections_alive must be between 0 and max_connections' : '');
 const WATCHED_FIELDS = [
   'host', 'port', 'username', 'password', 'max_connections', 'min_connections_alive',
   'inflight_requests', 'stat_inflight_requests', 'tls', 'insecure_tls', 'enabled',
@@ -150,8 +154,9 @@ export function createAltmountSetupFake() {
         if (SECTIONS.has(sec)) {
           const next = body[sec];
           if (next && typeof next === 'object' && !Array.isArray(next)) {
-            if (JSON.stringify(next) !== JSON.stringify(state[sec])) {
-              state[sec] = { ...next };
+            const merged = { ...state[sec], ...next };
+            if (JSON.stringify(merged) !== JSON.stringify(state[sec])) {
+              state[sec] = merged;
               mutated();
             }
           }
@@ -166,10 +171,12 @@ export function createAltmountSetupFake() {
         }
         if (sec === 'providers') {
           if (Array.isArray(body.providers)) {
-            const next = body.providers.map(entry => ({
-              id: entry.id || `provider_${state.nextProviderId++}`,
-              ...pick(entry, PATCH_PROVIDER_FIELDS),
-            }));
+            const next = body.providers.map(entry => {
+              const id = entry.id || `provider_${state.nextProviderId++}`;
+              return { ...pick(entry, PATCH_PROVIDER_FIELDS), id, password: state.providers.find(p => p.id === id)?.password ?? '' };
+            });
+            const refused = next.map(refusedProvider).find(Boolean);
+            if (refused) return err(res, 400, 'VALIDATION_ERROR', 'Configuration validation failed', refused);
             const watchedChanged = next.length !== state.providers.length
               || next.some((p, i) => WATCHED_FIELDS.some(k => p[k] !== state.providers[i]?.[k]));
             state.providers = next;
@@ -195,7 +202,9 @@ export function createAltmountSetupFake() {
         const p = state.providers.find(x => x.id === m[1]);
         const body = await readBody(req);
         if (!p) return err(res, 404, 'NOT_FOUND', 'Provider not found');
-        Object.assign(p, pick(body, POST_PROVIDER_FIELDS));
+        const next = { ...p, ...pick(body, POST_PROVIDER_FIELDS) };
+        if (refusedProvider(next)) return err(res, 400, 'VALIDATION_ERROR', 'Configuration validation failed', refusedProvider(next));
+        Object.assign(p, next);
         state.poolRebuilds++;
         mutated();
         return ok(res, providerReply(p));

@@ -36,7 +36,11 @@ type FakeProvider struct {
 
 // StartFakeProvider launches the fakeprovider binary bound to 127.0.0.1 so AltMount cannot reach it directly.
 func StartFakeProvider(ctx context.Context, bin, filmsDir, user, pass string, faults *ProviderFaults) (*FakeProvider, error) {
-	listenAddr, port, err := freeTCPAddr("127.0.0.1")
+	return startFakeProviderOn(ctx, "127.0.0.1", bin, filmsDir, user, pass, faults)
+}
+
+func startFakeProviderOn(ctx context.Context, host, bin, filmsDir, user, pass string, faults *ProviderFaults) (*FakeProvider, error) {
+	listenAddr, port, err := freeTCPAddr(host)
 	if err != nil {
 		return nil, fmt.Errorf("pick fakeprovider port: %w", err)
 	}
@@ -66,7 +70,7 @@ func StartFakeProvider(ctx context.Context, bin, filmsDir, user, pass string, fa
 	}
 
 	fp := &FakeProvider{
-		Host:      "127.0.0.1",
+		Host:      host,
 		Port:      port,
 		StatsAddr: statsAddr,
 		process:   proc,
