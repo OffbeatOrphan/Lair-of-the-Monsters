@@ -9,7 +9,7 @@
 
 import axios from 'axios';
 import NodeCache from 'node-cache';
-import { resolveTitleFromTmdb, resolveTvAlternativeTitlesFromTmdb, resolveTitleFromTvdb, resolveEpisodeCountFromTvdb, resolveEpisodeCountFromTvdbId, resolveRuntimeFromTmdb, getCachedPremiereYear, getCachedAlternativeTitles, detectRemake, fetchTvdbRecordById, knownExternalId, type ExternalId } from '../idResolver.js';
+import { resolveTitleFromTmdb, resolveTvAlternativeTitlesFromTmdb, resolveTitleFromTvdb, resolveEpisodeCountFromTvdb, resolveEpisodeCountFromTvdbId, resolveRuntimeFromTmdb, getCachedPremiereYear, getCachedAlternativeTitles, detectRemake, fetchTvdbRecordById, knownExternalId, resolveFilmTvdbId, type ExternalId } from '../idResolver.js';
 import { isStylizedTitle } from '../parsers/titleMatching.js';
 import { isAnimeByImdbId, lookupByImdbId, lookupByTvdbId, getKitsuImdbEntries, getManamiByMalId, getManamiByKitsuId } from '../anime/animeDatabase.js';
 import { rankOtherNames, rankForeignNames, isReleaseName, inLatinLetters, noOtherNames, spelling, ASKED_OTHER_NAMES, type OtherName, type OtherNames, type NameAsk } from '../anime/otherNames.js';
@@ -128,6 +128,11 @@ async function askSource<T>(source: string, key: string, deadline: number, ask: 
     clearTimeout(timer);
   }
 }
+
+/** A film's TVDB ID, which the Title lookup does not ask for: Kaiju Search asks it here, within the same limit a source
+ *  has; an ID that comes later is kept for the film's next search. */
+export const lookUpFilmTvdbId = (imdbId: string): Promise<ExternalId | undefined> =>
+  askSource('TVDB', `movie:${imdbId}`, Date.now() + LOOKUP_LIMIT_MS, () => resolveFilmTvdbId(imdbId));
 
 interface CinemetaFacts { title: string; year?: string; country?: string; genres?: string[]; episodesInSeason?: number; priorSeasonsEpisodeCount?: number; runtime?: number }
 

@@ -9,7 +9,8 @@ import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { UsenetSearcher } from '../parsers/usenetSearcher.js';
 import { withBuffer, flushBuffer, withSubBuffer, slog, type LogEntry } from '../parsers/searchLogger.js';
 import { trackQuery } from '../statsTracker.js';
-import { resolveFilmTvdbId, type ExternalId } from '../idResolver.js';
+import { lookUpFilmTvdbId } from './titleResolver.js';
+import type { ExternalId } from '../idResolver.js';
 import { UsenetIndexer, type IndexerCaps } from '../types.js';
 import { waysOf, idWaysOf, foundBy, foundByName, nameWay, ownCourWay, idWay, withNames, asking, isMemoryWay, mergeFound, mergeReleases, logSearchLines, logStrictAlone, type AskedIndexer, type MemoryAsked, type SearchWay, type RememberedWay } from './kaijuSearch.js';
 import { namesAsked, type OtherNames } from '../anime/otherNames.js';
@@ -295,7 +296,8 @@ type IdOf = (place: 'tmdb' | 'tvdb') => Promise<ExternalId | undefined>;
 /**
  * The IDs one search of a title asks by, its backup indexers' searches too: those the title came with (a TVDB ID in
  * the request; the anime database's, a film's TMDB ID for a film and the show's TV one for an episode, never a film's),
- * else the Title lookup's. The one lookup left is TVDB's ID of a film, which the Title lookup does not ask for.
+ * else the Title lookup's. The one lookup left is TVDB's ID of a film, which the Title lookup does not ask for: asked
+ * once, when the first indexer needs it.
  */
 function idsOfTitle(ctx: SearchContext): IdOf {
   const film = ctx.type === 'movie', anime = ctx.animeResolvedIds;
@@ -305,7 +307,8 @@ function idsOfTitle(ctx: SearchContext): IdOf {
     tmdb: tmdb ? { idParam: 'tmdbid', idValue: tmdb } : ctx.titleIds?.tmdb,
     tvdb: tvdb ? { idParam: 'tvdbid', idValue: tvdb } : ctx.titleIds?.tvdb,
   };
-  return async place => ids[place] ?? (film && place === 'tvdb' ? await resolveFilmTvdbId(ctx.imdbId) ?? undefined : undefined);
+  let filmTvdb: Promise<ExternalId | undefined> | undefined;
+  return async place => ids[place] ?? (film && place === 'tvdb' ? filmTvdb ??= lookUpFilmTvdbId(ctx.imdbId) : undefined);
 }
 
 /** The ID ways an indexer is asked this time: those its caps list that the title has (IMDb needs a tt id). */
@@ -344,8 +347,6 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
   if (askAll && neededMethods.has('text') && additionalTitles.length > 0) {
     console.log(`🎌 Other-names search: "${title}" + ${additionalTitles.map(t => `"${t}"`).join(', ')}`);
   }
-
-  for (const i of enabledIndexers) asked.push({ source: i.name, ids: await idsAsked(kind, i.caps, imdbId, idOf), ...(byName ? {} : { byName: false as const }) });
 
   // Indexers that timed out during the main search pass. Scoped to this single
   // indexerSearch invocation so the text-fallback and alt-title retries can
@@ -401,13 +402,14 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
           const tasks: Promise<any[]>[] = [];
           for (let i = 0; i < methodArr.length; i++) {
             const method = methodArr[i];
-            const externalId = method === 'tmdb' || method === 'tvdb' ? await idOf(method) : undefined;
+            // The search by an ID waits for that ID alone, and no other search for it.
+            const externalId = async () => (method === 'tmdb' || method === 'tvdb' ? idOf(method) : undefined);
 
             const way = method === 'text' ? nameWay(title, type === 'movie' ? undefined : 'season') : idWay(method as Exclude<SearchWay, 'text'>);
             if (type === 'movie') {
-              tasks.push(withSubBuffer(`movie ${method} search`, () => searcher.searchMovie(imdbId, title, year, country, externalId, method, additionalTitles, titleYear)).then(r => foundBy(r, way)));
+              tasks.push(withSubBuffer(`movie ${method} search`, async () => searcher.searchMovie(imdbId, title, year, country, await externalId(), method, additionalTitles, titleYear)).then(r => foundBy(r, way)));
             } else if (type === 'series' && season !== undefined && episode !== undefined) {
-              tasks.push(withSubBuffer(`TV ${method} search S${season}E${episode}`, () => searcher.searchTVShow(imdbId, title, season, episode, episodesInSeason, year, country, externalId, method, additionalTitles, titleYear, { includePacks: false })).then(r => foundBy(r, way)));
+              tasks.push(withSubBuffer(`TV ${method} search S${season}E${episode}`, async () => searcher.searchTVShow(imdbId, title, season, episode, episodesInSeason, year, country, await externalId(), method, additionalTitles, titleYear, { includePacks: false })).then(r => foundBy(r, way)));
             }
 
             if (method === 'text' && askAll && additionalTitles.length > 0) {
@@ -524,6 +526,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
       tell();
       return whole;
     })));
+  for (const i of enabledIndexers) asked.push({ source: i.name, ids: await idsAsked(kind, i.caps, imdbId, idOf), ...(byName ? {} : { byName: false as const }) });
   for (const whole of answers) for (const r of whole) accumulate(r.indexerName, r.lines);
   // The whole answer: what the list went out with first, in the order it came, then the rest in the indexers' order,
   // each indexer's searches in the order they were asked.
