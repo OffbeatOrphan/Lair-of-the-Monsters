@@ -360,6 +360,16 @@ func (d *doorState) lookLocked(a *ask) time.Time {
 	return time.Time{}
 }
 
+// taking detaches a finished ask from d.asks before its answer is written to the client, so a follow-up request sent
+// right after the client reads the answer cannot race with leave and join the old ask.
+func (d *doorState) taking(a *ask) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.asks[a.key] == a {
+		delete(d.asks, a.key)
+	}
+}
+
 // leave ends one connection's wait for an ask.
 func (d *doorState) leave(a *ask, how outcome) {
 	d.mu.Lock()
@@ -371,6 +381,9 @@ func (d *doorState) leave(a *ask, how outcome) {
 		d.dropLocked(a)
 	case a.waiters > 0:
 	case isClosed(a.pending.Done()):
+		if d.asks[a.key] == nil {
+			d.asks[a.key] = a
+		}
 		d.keepLocked(a)
 	case how == toldWait, how == gone && coming:
 	default:
