@@ -40,6 +40,9 @@ export interface DistributorNotice { type: 'hole' | 'big_hole'; copy: string; mi
 /** What the Distributor says of itself (GET /v1/health): `loginError` is the provider's last refusal of the login. */
 export interface DistributorHealth { configured: boolean; open: number; loginError: string }
 
+/** `code` is the provider's NNTP code, 0 when it gave none; left out when the program itself could not be asked. */
+export interface LoginTestResult { ok: boolean; message: string; code?: number }
+
 export interface Distributor {
   /** True when every film goes through it: the program is in this image and Codename: Kaiju owns its AltMount. */
   inUse(): boolean;
@@ -50,8 +53,9 @@ export interface Distributor {
   /** The provider, plan or numbers changed: send them. Resolves to the error in words, or ''. */
   configure(): Promise<string>;
   check(copy: CopyToCheck): CopyCheck;
-  /** Try a provider's login, saved or not, inside the plan. Never rejects; `message` in plain words when not ok. */
-  loginTest(p: UsenetProvider): Promise<{ ok: boolean; message: string }>;
+  /** Try a provider's login, saved or not, inside the plan. Never rejects; `message` in plain words when not ok.
+   *  `verifyTlsCertificates`: as the form has it, the saved setting when left out. */
+  loginTest(p: UsenetProvider & { verifyTlsCertificates?: boolean }): Promise<LoginTestResult>;
   /** Null while it is not up. */
   health(): Promise<DistributorHealth | null>;
   /** From now on AltMount is told this copy is not there: it gives up at once. Like `playing`, it holds across a
