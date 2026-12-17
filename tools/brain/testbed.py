@@ -114,7 +114,7 @@ def _restore(test_dir, side):
             _rm(os.path.join(conf, name))
         _empty_dir(os.path.join(conf, "metadata"))
         _empty_dir(os.path.join(conf, "segment-cache"))
-        shutil.copyfile(os.path.join(tpl, "altmount.db"), os.path.join(conf, "altmount.db"))
+        # No database: AltMount makes an empty one, and Codename: Kaiju its user in it, as on a new install (#1006)
     else:
         for name in CACHE_FILES:
             _rm(os.path.join(conf, name))
@@ -140,6 +140,34 @@ def reset(test_dir, sides=None, runner=_run, wait=wait_ready, log=None):
             raise RuntimeError("docker compose up %s failed" % s)
         wait(s)
         log("reset %s: up" % s)
+
+
+SET_UP_LINE = "AltMount is set up (built in)"  # src/backends/altmountSetup.ts, once every step of it worked
+DOOR_HOST = "codename-kaiju"  # the Distributor's door as AltMount knows it (compose.test.yaml's alias)
+
+
+def distributor_problem(test_dir, kf_log):
+    """Why the Distributor is not what AltMount reaches Usenet through, or None when it is (#1006): Codename: Kaiju's log
+    since its start says AltMount is set up, and AltMount's one provider is the Distributor's door."""
+    if SET_UP_LINE not in kf_log:
+        return "Codename: Kaiju has not set its AltMount up"
+    text = _read_text(os.path.join(test_dir, CONFIG_FILES["altmount-kf"])) or ""
+    hosts = [r["host"] for r in provider_rows(br.flatten_yaml(text))]
+    if hosts != [DOOR_HOST]:  # never the hosts themselves: one is the provider's
+        return "AltMount has %d Usenet providers and not the Distributor alone" % len(hosts)
+    return None
+
+
+def wait_distributor(test_dir, read_log, timeout=90, clock=time.monotonic, sleep=time.sleep):
+    """Waits until the Distributor is in use (distributor_problem); RuntimeError with the reason when it is not in time."""
+    end = clock() + timeout
+    while True:
+        problem = distributor_problem(test_dir, read_log())
+        if problem is None:
+            return
+        if clock() >= end:
+            raise RuntimeError("the Distributor is not in use, so nothing was played: %s after %d s" % (problem, timeout))
+        sleep(1)
 
 
 def default_http(method, url, headers=None):
@@ -248,6 +276,7 @@ def check_empty(test_dir, sides=None, http=default_http):
 
 STANDIN_PORT = 1340
 PROVIDER_LIMIT = 100  # NewsHosting plan, owner 2026-11-09
+DEFAULT_PLAN = 20  # the plan when the provider names none (DEFAULT_PLAN_CONNECTIONS, src/backends/altmountBuiltIn.ts)
 KF_DEFAULT_CONNECTION_CAP = 8  # KaijuFlow's health-check cap when its config names none (DEFAULT_HEALTH_CHECK_CONNECTION_CAP, src/health/nntpConnection.ts; test_testbed ties the two)
 STANDIN_HOST = "host.docker.internal"
 # One table of the sides in the settings table, in column order: title (column head), short name, and the JSON config
@@ -432,15 +461,14 @@ def counted_rows(rows):
 def connection_caps(settings):
     """NewsHosting connections each test copy may open: {side: int or None when it cannot be read}.
 
-    KaijuFlow: its health-check cap (healthChecks.maxTotalConnections, every check and provider together; KaijuFlow's
-    default when the config names none). AltMount: its enabled providers, every entry on the main provider's Usenet host
-    counted, backup flag or not; an entry on another host is shown beside and not counted.
+    Everything goes through the Distributor (#1006), whose pool never goes over the plan: Codename: Kaiju's cap is its
+    provider's `connections` (DEFAULT_PLAN when its config names none), and AltMount opens none of its own.
     """
     kf = settings.get("kaijuflow") or {}
-    caps = {"kaijuflow": _int(kf.get("healthChecks.maxTotalConnections", KF_DEFAULT_CONNECTION_CAP)) if kf else None}
+    plans = [_int(v) for k, v in kf.items() if re.match(r"healthChecks\.providers\[[^\]]+\]\.connections$", k)]
+    caps = {"kaijuflow": (plans[0] if plans else DEFAULT_PLAN) if kf else None}
     for side in YAML_CONFIGS:
-        mine, _other = counted_rows(provider_rows(settings.get(side, {})))
-        caps[side] = sum(r["max"] for r in mine) if mine and None not in [r["max"] for r in mine] else None
+        caps[side] = 0 if settings.get(side) else None
     return caps
 
 

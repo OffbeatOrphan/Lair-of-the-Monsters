@@ -469,19 +469,19 @@ class PreflightTest(unittest.TestCase):
         self.assertNotIn(SECRET, text)
 
     def test_caps_over_the_provider_limit_stop(self):
-        td = make_copies(self, caps=(12, 100))
+        td = make_copies(self, caps=(101, 25))
         self.cfg = make_cfg(td)
-        self.assert_stops(self.world(), '112', 'limit of 100')
+        self.assert_stops(self.world(), '101', 'limit of 100')
 
     def test_caps_exactly_at_the_limit_pass(self):
-        td = make_copies(self, caps=(12, 88))
+        td = make_copies(self, caps=(100, 88))
         self.cfg = make_cfg(td)
         code, text = run_command(self.cfg, self.world())
         self.assertEqual(code, 0, text)
 
     def test_limit_is_settable(self):
         self.cfg['limit'] = 30
-        self.assert_stops(self.world(), '37', 'limit of 30')
+        self.assert_stops(self.world(), '100', 'limit of 30')
 
     def test_port_in_use_stops(self):
         self.assert_stops(self.world(free=False), 'port 1340', 'in use')
@@ -642,13 +642,18 @@ class ExpectedSettingsFileTest(unittest.TestCase):
 
     def committed(self):
         entries = brainrun.load_expected_settings()
-        # the one setup (#187); the third entry is the dev switch (#280), the fourth DrunkenSlug as the backup (#448)
-        self.assertEqual([e['copies'] for e in entries], [['kaijuflow']] * 4)
+        # the one setup (#187); the third entry is the dev switch (#280), the fourth DrunkenSlug as the backup (#448),
+        # the fifth the plan the Distributor keeps to (#1006)
+        self.assertEqual([e['copies'] for e in entries], [['kaijuflow']] * 5)
         return entries[0]['settings']
 
     def test_the_committed_file_makes_drunkenslug_the_backup(self):
         # owner's pick, 2026-12-02 (#448): #369's full check runs with DrunkenSlug as the backup indexer
         self.assertEqual(brainrun.load_expected_settings()[3]['settings'], {'indexers[DrunkenSlug].backup': True})
+
+    def test_the_committed_file_holds_the_plan_the_distributor_keeps_to(self):
+        self.assertEqual(brainrun.load_expected_settings()[4]['settings'],
+                         {'healthChecks.providers[*].connections': testbed.PROVIDER_LIMIT})
 
     def test_the_committed_file_holds_kaijuflows_head_start_on(self):
         entry = brainrun.load_expected_settings()[1]  # #185: a Regeneration counts as played, so KaijuFlow plays as at home

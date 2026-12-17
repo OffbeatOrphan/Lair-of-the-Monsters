@@ -189,7 +189,7 @@ class ApplyCommittedFileTest(unittest.TestCase):
         self.assertNotIn(SECRET, out)
         code, text = run_command(cfg, FakeWorld(cfg, allowance=PLENTY))
         self.assertEqual(code, 0, text)
-        self.assertEqual(testbed.settings_report(self.td)['caps']['kaijuflow'], 12)  # the rest of the copy still reads
+        self.assertEqual(testbed.settings_report(self.td)['caps']['kaijuflow'], 100)  # the rest of the copy still reads
         # #369's full check runs with DrunkenSlug as the backup (owner's pick, 2026-12-02, #448)
         self.assertEqual([r['name'] for r in testbed.settings_report(self.td)['indexers']['kaijuflow'] if r['backup']], ['DrunkenSlug'])
 

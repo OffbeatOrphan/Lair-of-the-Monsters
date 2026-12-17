@@ -82,7 +82,7 @@ class EveryRefusalNamesItsFixTest(unittest.TestCase):
     def test_the_settings_of_the_test_copies(self):
         cfg = make_cfg(make_copies(self, kf_rules=rules(films=4000)))
         self.stops(cfg, Fixing(cfg), 'python3 -I tools/brain/testbed.py apply kaijuflow', '--fix')
-        cfg = make_cfg(make_copies(self, caps=(12, 100)))
+        cfg = make_cfg(make_copies(self, caps=(101, 25)))
         self.stops(cfg, Fixing(cfg), 'python3 -I tools/brain/testbed.py settings')
         cfg = make_cfg(make_copies(self, url=lambda s: 'https://real.example/api'))
         self.stops(cfg, Fixing(cfg), "Codename: Kaiju's indexer settings")

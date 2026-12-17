@@ -366,10 +366,14 @@ class RealIO:
         return len(self.standin_lines())
 
     def reset(self, sides, log=print):
+        since = br.iso(self.now())
         self.testbed.reset(self.cfg['test_dir'], sides, log=log)
         problems = self.testbed.check_empty(self.cfg['test_dir'], sides)
         if problems:
             raise RuntimeError('a test Backend is not empty after reset: ' + '; '.join(problems[:3]))
+        if 'kaijuflow' in sides:
+            self.testbed.wait_distributor(self.cfg['test_dir'], lambda: self.logs(KF_CONTAINER, since))
+            log('the Distributor is in use: AltMount reaches Usenet through it alone')
 
     def _compose(self, verb, *services):
         return self.testbed._run(self.testbed.compose_cmd(self.cfg['test_dir'], verb, *services))
