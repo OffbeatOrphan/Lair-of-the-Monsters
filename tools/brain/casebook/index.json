@@ -216,7 +216,7 @@
       "kind": "check miss",
       "step": "play_check",
       "whose": "KaijuFlow",
-      "status": "open",
+      "status": "fix in progress",
       "match": [
         {
           "rules": 3,

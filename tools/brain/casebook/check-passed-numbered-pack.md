@@ -4,14 +4,14 @@ title: The Play-time check passes a pack whose videos are named by a bare number
 kind: check miss
 step: play_check
 whose: KaijuFlow
-status: open
+status: fix in progress
 match:
   - rules: 3
     sign: check miss | import_wait not ok | AltMount returned no ready file for this Source
 confirm:
   - clue: check-passed-numbered-pack-without-episode
     answer: yes
-fix: none yet
+fix: "#1030 (fix ticket filed by Diagnosis)"
 seen:
   - check: 2026-12-17T155127Z-quick-check
     title: InuYasha S01E73
@@ -65,3 +65,4 @@ None yet.
 ## History
 
 - 2026-12-17: written up from Case log `check-miss-import-wait-f98e6990` (proved) by the diagnosing agent (#287).
+- 2026-12-17: fix ticket #1030 filed by Diagnosis, proved in 2026-12-17T155127Z-quick-check, InuYasha S01E73 (evidence/05-inuyasha-s01e73). (Diagnosis, #288)

@@ -48,6 +48,7 @@ Its Case log holds 3 other causes under the same fingerprint, each told apart by
 - looked like check-passed-pack-lacking-episode (`check miss | import_wait not ok | AltMount returned no ready file for this Source`); its confirming test: ruled out: check-passed-episode-not-in-pack answered no (wanted yes) (Case log `check-miss-import-wait-f98e6990`).
 - looked like altmount-ssee-episode-names (`* | import_wait not ok | AltMount returned no ready file for this Source`); its confirming test: ruled out: altmount-episode-name-unread answered no (wanted yes) (Case log `check-miss-import-wait-f98e6990`).
 - looked like yearless-pack-of-another-show (`* | import_wait not ok | AltMount returned no ready file for this Source`); its confirming test: ruled out: pack-lacks-episode answered no (wanted yes) (Case log `check-miss-import-wait-f98e6990`).
+- 2026-12-17, 2026-12-17T155127Z-quick-check, InuYasha S01E73 (evidence/05-inuyasha-s01e73): matched `check miss | import_wait not ok | AltMount returned no ready file for this Source` (rules 3), but its confirming test said no: check-passed-archive-pack-read-in-part answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 
