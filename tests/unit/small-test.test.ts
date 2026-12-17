@@ -3,16 +3,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const SCRIPT = join(REPO, 'scripts/small-test.mjs');
 const WORKFLOW = readFileSync(join(REPO, '.github/workflows/ci.yml'), 'utf8');
 /** Folders whose changes skip the app job, as scripts/small-test.mjs names them. */
-const APP_SKIPPED = readFileSync(SCRIPT, 'utf8').match(/appSkipped = path => \/\^\(([\w|]+)\)\\\/\//)![1].split('|');
+const APP_SKIPPED = readFileSync(SCRIPT, 'utf8').match(/APP_SKIP_DIR = \/\^\(([\w|]+)\)\\\/\//)![1].split('|');
 
 function run(cwd: string, ...args: string[]) {
   const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8' });
@@ -40,6 +40,45 @@ function neededAfter(part: 'app' | 'release', change: (dir: string) => void, bas
   }
 }
 
+/** Static repo-relative file paths read by tests/unit/*.ts via URL('../..', ...), join(REPO, ...), or path.resolve(...). */
+function unitTestRepoReads(): string[] {
+  const found = new Set<string>();
+  const dir = join(REPO, 'tests/unit');
+  for (const name of readdirSync(dir).filter(f => f.endsWith('.ts')).sort()) {
+    const text = readFileSync(join(dir, name), 'utf8');
+    for (const m of text.matchAll(/new URL\(['"]\.\.\/\.\.\/([^'"]+)['"],\s*import\.meta\.url\)/g)) found.add(m[1]);
+    for (const m of text.matchAll(/join\(\s*REPO\s*,\s*['"]([^'"]+)['"]\s*\)/g)) found.add(m[1]);
+    for (const m of text.matchAll(/path\.resolve\(\s*['"]([^'"]+)['"]\s*\)/g)) found.add(m[1]);
+  }
+  return [...found]
+    .map(p => posix.normalize(p))
+    .filter(p => !p.startsWith('..') && existsSync(join(REPO, p)) && statSync(join(REPO, p)).isFile())
+    .sort();
+}
+
+/** Static repo-relative file paths read by release/*.py and installer/*.py via os.path.join(REPO, ...) or os.path.join(HERE, '..', ...). */
+function releaseRepoReads(): string[] {
+  const found = new Set<string>();
+  for (const folder of ['release', 'installer']) {
+    const dir = join(REPO, folder);
+    for (const name of readdirSync(dir).filter(f => f.endsWith('.py')).sort()) {
+      const text = readFileSync(join(dir, name), 'utf8');
+      for (const m of text.matchAll(/os\.path\.join\(\s*REPO\s*,([^)]+)\)/g)) {
+        const parts = [...m[1].matchAll(/['"]([^'"]+)['"]/g)].map(s => s[1]);
+        if (parts.length > 0 && m[1].split(',').length === parts.length) found.add(posix.join(...parts));
+      }
+      for (const m of text.matchAll(/os\.path\.join\(\s*HERE\s*,\s*['"]\.\.['"]\s*,([^)]+)\)/g)) {
+        const parts = [...m[1].matchAll(/['"]([^'"]+)['"]/g)].map(s => s[1]);
+        if (parts.length > 0 && m[1].split(',').length === parts.length) found.add(posix.join(...parts));
+      }
+    }
+  }
+  return [...found]
+    .map(p => posix.normalize(p))
+    .filter(p => !p.startsWith('..') && existsSync(join(REPO, p)) && statSync(join(REPO, p)).isFile())
+    .sort();
+}
+
 test('app job skips changes to only docs, root *.md, release/, installer/ (and skipped folders)', () => {
   for (const folder of ['docs', 'release', 'installer']) {
     assert.ok(APP_SKIPPED.includes(folder), APP_SKIPPED.join(' '));
@@ -50,7 +89,8 @@ test('app job skips changes to only docs, root *.md, release/, installer/ (and s
 });
 
 for (const path of ['src/b.ts', 'ui/src/App.tsx', 'ui/README.md', 'package.json', 'package-lock.json',
-  'tests/unit/a.test.ts', 'scripts/small-test.mjs', 'Dockerfile', '.github/workflows/ci.yml', 'somewhere/unplaced.txt']) {
+  'tests/unit/a.test.ts', 'scripts/small-test.mjs', 'Dockerfile', '.github/workflows/ci.yml',
+  'DEVELOPING.md', 'docs/upstream/icons/pwa-512x512.png', 'somewhere/unplaced.txt']) {
   test(`app job runs on ${path}, also beside a doc`, () => {
     assert.equal(neededAfter('app', dir => { put(dir, path); put(dir, 'docs/b.md'); }), 'yes');
   });
@@ -62,7 +102,8 @@ test('app job runs when app code is moved into docs/', () => {
 
 for (const path of ['release/publishversion.py', 'installer/codename_kaiju.py', 'tests/integration/parity/steplines.py',
   'package.json', 'package-lock.json', 'ui/package.json', 'ui/package-lock.json',
-  '.github/workflows/ci.yml', 'scripts/small-test.mjs', 'somewhere/unplaced.txt']) {
+  '.github/workflows/ci.yml', 'docker-compose.yml', 'scripts/docker-entrypoint.sh',
+  'scripts/small-test.mjs', 'somewhere/unplaced.txt']) {
   test(`release job runs on ${path}`, () => {
     assert.equal(neededAfter('release', dir => put(dir, path)), 'yes');
   });
@@ -74,6 +115,24 @@ for (const path of ['src/server.ts', 'ui/src/App.tsx', 'docs/note.md', 'README.m
     assert.equal(neededAfter('release', dir => put(dir, path)), 'no');
   });
 }
+
+test('every repo file statically read by tests/unit/*.ts starts the app job', () => {
+  const reads = unitTestRepoReads();
+  assert.ok(reads.includes('DEVELOPING.md'), reads.join(', '));
+  assert.ok(reads.includes('docs/upstream/icons/pwa-512x512.png'), reads.join(', '));
+  for (const file of reads) {
+    assert.equal(neededAfter('app', dir => put(dir, file)), 'yes', `app job would skip ${file}`);
+  }
+});
+
+test('every repo file statically read by release/*.py and installer/*.py starts the release job', () => {
+  const reads = releaseRepoReads();
+  assert.ok(reads.includes('docker-compose.yml'), reads.join(', '));
+  assert.ok(reads.includes('scripts/docker-entrypoint.sh'), reads.join(', '));
+  for (const file of reads) {
+    assert.equal(neededAfter('release', dir => put(dir, file)), 'yes', `release job would skip ${file}`);
+  }
+});
 
 test('in doubt both app and release run: no base, unknown base, empty diff', () => {
   const note = (dir: string) => put(dir, 'docs/b.md');

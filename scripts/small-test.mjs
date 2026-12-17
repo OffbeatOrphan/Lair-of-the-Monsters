@@ -19,12 +19,17 @@ const KNOWN_ROOT = new Set([
 ]);
 const knownPath = path => KNOWN_DIR.test(path) || KNOWN_ROOT.has(path) || /^[^/]+\.md$/.test(path);
 
-const appSkipped = path => /^(docs|release|installer|tools)\//.test(path) || /^[^/]+\.md$/.test(path);
+// Files outside their own folders that app or release tests read directly.
+const APP_READS = new Set(['DEVELOPING.md', 'docs/upstream/icons/pwa-512x512.png']);
+const RELEASE_READS = new Set(['docker-compose.yml', 'scripts/docker-entrypoint.sh', 'scripts/small-test.mjs']);
+
+const APP_SKIP_DIR = /^(docs|release|installer|tools)\//;
+const appSkipped = path => !APP_READS.has(path) && (APP_SKIP_DIR.test(path) || /^[^/]+\.md$/.test(path));
 const releaseTriggers = path =>
   /^(release|installer|\.github)\//.test(path)
   || /^tests\/integration\/parity\/[^/]+\.py$/.test(path)
   || /^(?:ui\/)?package(?:-lock)?\.json$/.test(path)
-  || path === 'scripts/small-test.mjs';
+  || RELEASE_READS.has(path);
 
 function changedFiles(base, head) {
   if (!base || !head) return null;
