@@ -105,6 +105,7 @@ func New(d Deps) http.Handler {
 	h.mux.HandleFunc("POST /v1/copies", h.handleCopies)
 	h.mux.HandleFunc("POST /v1/copies/{id}/refuse", h.handleRefuse)
 	h.mux.HandleFunc("POST /v1/copies/{id}/playing", h.handlePlaying)
+	h.mux.HandleFunc("GET /v1/copies/{id}", h.handleCopy)
 	h.mux.HandleFunc("DELETE /v1/copies/{id}", h.handleDelete)
 	h.mux.HandleFunc("GET /v1/notices", h.handleNotices)
 
@@ -413,6 +414,23 @@ func (h *handler) handlePlaying(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *handler) handleCopy(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	matches := h.findCopy(id)
+	if len(matches) == 0 {
+		writeError(w, http.StatusNotFound, "copy not found")
+		return
+	}
+	var said api.Answered
+	for _, m := range matches {
+		_, st, _ := m.reg.Get(id)
+		said.Unanswered = said.Unanswered || st.Unanswered
+		said.Late = said.Late || st.Late
+		said.Missing = said.Missing || m.reg.LacksPiece(id)
+	}
+	writeJSON(w, http.StatusOK, said)
 }
 
 func (h *handler) handleDelete(w http.ResponseWriter, r *http.Request) {
