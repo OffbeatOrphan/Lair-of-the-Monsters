@@ -298,9 +298,9 @@ Kaiju Search asks an indexer by names in Latin letters only, never by a native-s
 
 ### Code review is Matt Pocock's
 
-A code review runs `/mattpocock-skills:code-review` (its two agents on Opus high unless the owner names another model or effort), never the built-in `/code-review`, and notes and briefs name every skill in full.
+A code review runs `/mattpocock-skills:code-review` (its two agents on Opus high unless the owner names another model or effort, or on Gemini 4 Neon when the owner's Claude allowance is low), never the built-in `/code-review`, and notes and briefs name every skill in full.
 
-- **Why:** "For number 1, let's not go that far. Let's just say that the S rule, is that it always uses map pocock skills code review and not the built-in one." and "For number 1, use it on high, Opus high, unless I specify otherwise." (owner, 2026-12-02, the retro of #394: the handoff note said "the `code-review` skill", so the session started the built-in one).
+- **Why:** a review should not wait for the Claude allowance to reset, and Neon runs on the owner's Google one (owner, 2026-12-17, #1035). Before: "For number 1, let's not go that far. Let's just say that the S rule, is that it always uses map pocock skills code review and not the built-in one." and "For number 1, use it on high, Opus high, unless I specify otherwise." (owner, 2026-12-02, the retro of #394: the handoff note said "the `code-review` skill", so the session started the built-in one).
 - **Enforced by:** no tool; by hand.
 
 ### Who writes the code
