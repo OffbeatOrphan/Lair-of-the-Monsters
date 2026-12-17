@@ -20,6 +20,12 @@ type Login struct {
 	Password string `json:"password"`
 }
 
+// Configured is the answer of PUT /v1/config, 200: what AltMount is to be told.
+type Configured struct {
+	// AltMountConnections is how many connections AltMount opens to its door: its share of the plan, 2 at least.
+	AltMountConnections int `json:"altmount_connections"`
+}
+
 // Health is the answer of GET /v1/health.
 type Health struct {
 	Configured bool            `json:"configured"`
@@ -44,6 +50,16 @@ type CopyCheck struct {
 	Extras      []string `json:"extras,omitempty"`
 	FirstPieces []string `json:"first_pieces,omitempty"`
 	Episodes    int      `json:"episodes,omitempty"`
+	// Restore registers the copy as it stood before the Distributor was started again, without checking it: 204.
+	Restore *Standing `json:"restore,omitempty"`
+}
+
+// Standing is what Codename: Kaiju remembers of a copy for a Distributor that was started again. Playing starts the
+// check ahead, as POST /v1/copies/{id}/playing does.
+type Standing struct {
+	Verified bool `json:"verified,omitempty"`
+	Refused  bool `json:"refused,omitempty"`
+	Playing  bool `json:"playing,omitempty"`
 }
 
 // Event types of a copy's check, in the order they can come: at most one "send", then one that ends it.

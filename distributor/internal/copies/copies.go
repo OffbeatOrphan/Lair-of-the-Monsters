@@ -38,10 +38,11 @@ type Registry struct {
 	extra   map[string]bool
 	missing map[string]bool
 	held    map[string][]byte
+	refused chan struct{}
 }
 
 func NewRegistry() *Registry {
-	return &Registry{copies: map[string]*entry{}, owner: map[string]string{}, extra: map[string]bool{}, missing: map[string]bool{}, held: map[string][]byte{}}
+	return &Registry{copies: map[string]*entry{}, owner: map[string]string{}, extra: map[string]bool{}, missing: map[string]bool{}, held: map[string][]byte{}, refused: make(chan struct{})}
 }
 
 // Register adds a copy, or puts a new one in the place of one with the same ID. A piece two copies share is the later one's.
@@ -92,8 +93,20 @@ func (r *Registry) Set(id string, change func(*State)) bool {
 	if e == nil {
 		return false
 	}
+	was := e.state.Refused
 	change(&e.state)
+	if e.state.Refused && !was {
+		close(r.refused)
+		r.refused = make(chan struct{})
+	}
 	return true
+}
+
+// Refusals is closed at the next refusal of any copy: look again at what you wait for, and ask for a new one first.
+func (r *Registry) Refusals() <-chan struct{} {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.refused
 }
 
 // Get is a copy and its standing.
@@ -135,13 +148,16 @@ func (r *Registry) MarkMissing(msgid string) {
 	}
 }
 
-// Hold keeps a piece's real bytes (as nntp.Answer.Body) ready for the backend, while its copy is registered.
-func (r *Registry) Hold(msgid string, body []byte) {
+// Hold keeps a piece's real bytes (as nntp.Answer.Body) ready for the backend, while its copy is registered; false when
+// no copy holds the piece.
+func (r *Registry) Hold(msgid string, body []byte) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.owner[msgid] != "" {
-		r.held[msgid] = body
+	if r.owner[msgid] == "" {
+		return false
 	}
+	r.held[msgid] = body
+	return true
 }
 
 // Playing: some copy plays.

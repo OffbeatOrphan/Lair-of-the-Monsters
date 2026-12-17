@@ -37,6 +37,9 @@ export interface CopyCheck {
 
 export interface DistributorNotice { type: 'hole' | 'big_hole'; copy: string; missing: number; at: number; of: number }
 
+/** What the Distributor says of itself (GET /v1/health): `loginError` is the provider's last refusal of the login. */
+export interface DistributorHealth { configured: boolean; open: number; loginError: string }
+
 export interface Distributor {
   /** True when every film goes through it: the program is in this image and Codename: Kaiju owns its AltMount. */
   inUse(): boolean;
@@ -47,12 +50,18 @@ export interface Distributor {
   /** The provider, plan or numbers changed: send them. Resolves to the error in words, or ''. */
   configure(): Promise<string>;
   check(copy: CopyToCheck): CopyCheck;
-  /** From now on AltMount is told this copy is not there: it gives up at once. */
+  /** Try a provider's login, saved or not, inside the plan. Never rejects; `message` in plain words when not ok. */
+  loginTest(p: UsenetProvider): Promise<{ ok: boolean; message: string }>;
+  /** Null while it is not up. */
+  health(): Promise<DistributorHealth | null>;
+  /** From now on AltMount is told this copy is not there: it gives up at once. Like `playing`, it holds across a
+   *  restart of the program, until `forget`. */
   refuse(id: string): Promise<void>;
   playing(id: string, playing: boolean): Promise<void>;
   forget(id: string): Promise<void>;
-  /** The login and address AltMount is given instead of the provider's. */
-  altmountDoor(): { host: string; port: number; username: string; password: string; connections: number };
+  /** The login and address AltMount is given instead of the provider's; null until `configure` worked once (the program
+   *  says how many connections). */
+  altmountDoor(): { host: string; port: number; username: string; password: string; connections: number } | null;
   /** The provider Codename: Kaiju's own health checks use: the Distributor's own door, with the real provider's name and id. */
   ownDoor(real: UsenetProvider): UsenetProvider;
   onNotice(listener: (n: DistributorNotice) => void): () => void;

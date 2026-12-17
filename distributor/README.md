@@ -65,7 +65,7 @@ More than one backend must stay possible: nothing assumes there is only one.
 
 ## The rules toward the provider
 
-1. Never more connections than the plan, the login test and retiring ones counted.
+1. Never more connections than the plan, the login test and retiring ones counted. A plan of 1 works: everyone shares it.
 2. Order: playback, prepare, check, check ahead. Check ahead uses only what nobody else wants and steps back at once.
    Within one priority, first come first served.
 3. Each side may use the whole pool while the other is idle, and gets its share back (`settings.Split`) as soon as it
@@ -85,19 +85,23 @@ More than one backend must stay possible: nothing assumes there is only one.
 Its NNTP client gives an attempt 2 s, then asks the same piece again on another connection.
 
 1. Never answer 502: AltMount would drop the server for 30 s. Never stay silent past `silent_provider_sec`: answer
-   `436 temporary failure, try again later`. A body that keeps coming is not silence.
+   `436 temporary failure, try again later`. A body that keeps coming is not silence. A 436 that would fall in the quiet
+   zone (rule 4) goes out just before it instead.
 2. 430 goes out only for the provider's own 430 (or one remembered), or a refused copy.
 3. The status line (`222 0 <id>\r\n`) goes out in a write of its own, before the body.
-4. Quiet zone: an answer whose first byte would go out within `quiet_zone_ms` of 2 s after the request came is held until
-   just past it.
+4. Quiet zone: no answer's first byte goes out within `quiet_zone_ms` of 2 s after the request came, whatever the answer
+   and wherever it came from (the provider, memory, a held piece). One that would is held until just past it; only the
+   436 of rule 1 goes before it.
 5. The same piece asked again while the first ask is still on its way to the provider waits for the same answer: one
-   request upstream. An answer that came after AltMount gave up is kept 30 s for its next ask.
+   request upstream, at the more urgent priority of the two. A body that came but was not written out, for whatever reason,
+   is kept 30 s for AltMount's next ask, then dropped from memory.
 6. A STAT of a verified copy's own piece is answered 223 at once, without asking. Never for an extra (past a file's end),
    nor for a piece known missing: those get the truth.
 7. A held first piece is answered from what is held.
 8. A request is `Playback` when its copy plays, else `Prepare`. A piece no copy holds: `Prepare`.
 9. AltMount may pipeline; answers go out in the order asked.
 10. It speaks: greeting 200, AUTHINFO USER/PASS, CAPABILITIES, MODE READER, DATE, GROUP, STAT, HEAD, BODY, ARTICLE, QUIT.
+    On both doors GROUP, STAT, HEAD, BODY and ARTICLE without a login are answered 480.
 
 ## The gate
 
@@ -108,10 +112,14 @@ Its NNTP client gives an attempt 2 s, then asks the same piece again on another 
 - Then the rest is asked while the first pieces are fetched at `Prepare` priority, 8 at a time, and held for AltMount.
 - `gate` needs every asked piece there and every first piece held.
 - A 430 anywhere: the copy is refused, then `bad`. Any other failure: `incomplete`, never `bad`.
-- A STAT on the wire longer than `retry_late_sec` is asked again on another connection; the first answer wins. The time
-  counts from when it went out, not while it waits its turn.
-- Several copies checked at once take turns: none starves the others.
-- Check ahead: once the copy plays, every piece not asked yet is asked in file order at `CheckAhead` priority.
+- A STAT on the wire longer than `retry_late_sec` is asked again on another connection; the first yes or 430 wins, and any
+  other answer waits for the other ask. The time counts from when it went out, not while it waits its turn.
+- Several copies checked at once take turns: none starves the others. Together they keep enough asks waiting to fill
+  Codename: Kaiju's share of the plan (its connections x `stat_inflight`), shared evenly among the checks under way, so a
+  copy checked alone goes as fast as the share allows.
+- Check ahead: once the copy plays, every piece not asked yet is asked in file order at `CheckAhead` priority. A piece
+  that got no answer is asked again and never ends a run of missing ones; one silent piece holds back no other's notice.
+- A copy refused, forgotten or registered anew while it is checked: its check ends without another event.
 
 ## Tests
 

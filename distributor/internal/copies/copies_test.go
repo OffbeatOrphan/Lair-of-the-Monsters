@@ -41,3 +41,23 @@ func TestNothingIsKeptOfAPieceNoCopyHolds(t *testing.T) {
 		t.Fatalf("got %+v", p)
 	}
 }
+
+func TestARefusalWakesWhoWaits(t *testing.T) {
+	r := NewRegistry()
+	r.Register(Copy{ID: "a"})
+	c := r.Refusals()
+	r.Set("a", func(s *State) { s.Verified = true })
+	select {
+	case <-c:
+		t.Fatal("woken by something else than a refusal")
+	default:
+	}
+	r.Set("a", func(s *State) { s.Refused = true })
+	<-c
+	r.Set("a", func(s *State) { s.Refused = true })
+	select {
+	case <-r.Refusals():
+		t.Fatal("a copy already refused is no new refusal")
+	default:
+	}
+}
