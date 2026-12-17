@@ -1,6 +1,7 @@
 package upstream
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -1053,5 +1054,408 @@ func TestNothingPrivateIsSaid(t *testing.T) {
 				}
 			}
 		}
+	})
+}
+
+// --- strict review regressions & edge cases ---
+
+func TestPlaybackTakesIdleConnectionAheadOfCheckWithBusyPrepare(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := &gate{}
+		prov := &provider{t: t, reply: g.reply}
+		pool := prov.start(t, 10, with(1, 1)) // 6 for Kaiju, 4 for AltMount
+		prep := askAll(pool, 4, "alt-prep", nntp.BODY, nntp.Prepare, alt)
+		checks := askAll(pool, 6, "kaiju", nntp.STAT, nntp.Check, kaiju)
+		synctest.Wait()
+
+		// Both sides now wait: Kaiju for more checks, AltMount for playback while its own share is busy on prepare.
+		queuedChecks := askAll(pool, 5, "kaiju-wait", nntp.STAT, nntp.Check, kaiju)
+		film := askAll(pool, 1, "film", nntp.BODY, nntp.Playback, alt)
+		synctest.Wait()
+
+		// One of Kaiju's connections finishes: playback must take it ahead of Kaiju's queued checks.
+		g.letGo("kaiju-0")
+		synctest.Wait()
+		if prov.timesAsked("film-0") != 1 || prov.timesAsked("kaiju-wait-0") != 0 {
+			t.Errorf("film asked %d times, queued check asked %d times (want 1 and 0)",
+				prov.timesAsked("film-0"), prov.timesAsked("kaiju-wait-0"))
+		}
+
+		g.letGo("film-0")
+		for i := range 4 {
+			g.letGo(fmt.Sprintf("alt-prep-%d", i))
+		}
+		for i := 1; i < 6; i++ {
+			g.letGo(fmt.Sprintf("kaiju-%d", i))
+		}
+		for i := range 5 {
+			g.letGo(fmt.Sprintf("kaiju-wait-%d", i))
+		}
+		wantGood(t, append(append(append(prep, checks...), queuedChecks...), film...)...)
+	})
+}
+
+func TestPipelinedPlaybackDoesNotGivePrepareKaijusShare(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := &gate{}
+		prov := &provider{t: t, reply: g.reply}
+		pool := prov.start(t, 2, with(4, 1))
+		// Pack 8 playback pieces onto 2 connections (4 each).
+		film := askAll(pool, 8, "film", nntp.BODY, nntp.Playback, alt)
+		synctest.Wait()
+		if got := prov.pipelines("film"); !slices.Equal(got, []int{4, 4}) {
+			t.Fatalf("film pipelines %v, want [4 4]", got)
+		}
+
+		// Queue both sides while plan=2 is full, then grow the plan to 10 (Kaiju 6, AltMount 4): those 8 pipelined
+		// pieces use 2 connections, so AltMount's prepare may only take 2 more and Kaiju must get its full share of 6.
+		prep := askAll(pool, 10, "alt-prep", nntp.BODY, nntp.Prepare, alt)
+		checks := askAll(pool, 10, "kaiju", nntp.STAT, nntp.Check, kaiju)
+		synctest.Wait()
+		pool.Configure(home, 10, with(4, 1))
+		synctest.Wait()
+		if k := len(prov.pipelines("kaiju")); k != 6 {
+			t.Errorf("%d connections for Kaiju, want 6 (alt-prep has %d)", k, len(prov.pipelines("alt-prep")))
+		}
+
+		for i := range 8 {
+			g.letGo(fmt.Sprintf("film-%d", i))
+		}
+		for i := range 10 {
+			g.letGo(fmt.Sprintf("alt-prep-%d", i))
+			g.letGo(fmt.Sprintf("kaiju-%d", i))
+		}
+		wantGood(t, append(append(film, prep...), checks...)...)
+	})
+}
+
+func TestReclaimingShareHoldsPrepareBeforePlayback(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := &gate{}
+		prov := &provider{t: t, reply: g.reply}
+		pool := prov.start(t, 10, with(4, 10)) // 6 for Kaiju, 4 for AltMount
+		// AltMount borrows all 10: 1 playback STAT connection (depth 1) and 9 prepare BODY connections (depth 2 each).
+		film0 := askAll(pool, 1, "film", nntp.STAT, nntp.Playback, alt)
+		prep := askAll(pool, 18, "alt-prep", nntp.BODY, nntp.Prepare, alt)
+		synctest.Wait()
+
+		// Kaiju asks for its share of 6: the pool must hold 6 prepare connections, not the shallower playback connection.
+		checks := askAll(pool, 6, "kaiju", nntp.STAT, nntp.Check, kaiju)
+		synctest.Wait()
+		film1 := askAll(pool, 1, "film-more", nntp.STAT, nntp.Playback, alt)
+		synctest.Wait()
+		if prov.timesAsked("film-more-0") != 1 {
+			t.Error("playback connection was held while prepare connections were available to give back to Kaiju")
+		}
+
+		g.letGo("film-0", "film-more-0")
+		for i := range 18 {
+			g.letGo(fmt.Sprintf("alt-prep-%d", i))
+		}
+		for i := range 6 {
+			g.letGo(fmt.Sprintf("kaiju-%d", i))
+		}
+		wantGood(t, append(append(append(film0, film1...), prep...), checks...)...)
+	})
+}
+
+func TestCancelNeverReturnsPresentWithNilBody(t *testing.T) {
+	prov := &provider{t: t}
+	pool := New(slog.New(slog.DiscardHandler))
+	defer pool.Close()
+	pool.Configure(prov.listen(false), 2, with(4, 4))
+
+	for i := range 200 {
+		ctx, cancel := context.WithCancel(bg)
+		id := fmt.Sprintf("race-%d", i)
+		p := pool.Submit(ctx, nntp.Request{Verb: nntp.BODY, MsgID: id, Priority: nntp.Prepare, Side: alt})
+		follow := pool.Submit(bg, nntp.Request{Verb: nntp.BODY, MsgID: fmt.Sprintf("after-%d", i), Priority: nntp.Prepare, Side: alt})
+		cancel()
+		a := answerOf(p)
+		switch {
+		case a.Reason == "cancelled" && a.Code == 0 && a.Body == nil:
+		case a.Code == 222 && string(a.Body) == pieceOf(id):
+		default:
+			t.Fatalf("after cancel: got corrupt answer %+v", a)
+		}
+		wantGood(t, follow)
+	}
+	if st := pool.Status(); st.Drops != 0 {
+		t.Errorf("%d drops", st.Drops)
+	}
+}
+
+func TestRefusedSubmitWithCancelledContextIsDeterministic(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(bg)
+		cancel()
+		prov := &provider{t: t}
+		pool := prov.pool(t)
+
+		if a := answerOf(pool.Submit(ctx, nntp.Request{Verb: nntp.STAT, MsgID: "a"})); a.Reason != "closed" {
+			t.Errorf("unconfigured with cancelled ctx: %+v, want closed", a)
+		}
+		pool.Configure(home, 1, settings.Default())
+		if a := answerOf(pool.Submit(bg, nntp.Request{Verb: nntp.STAT, MsgID: "a\r\nb"})); a.Code != 501 {
+			t.Errorf("bad msgid: %+v, want 501", a)
+		}
+		pool.Close()
+		if a := answerOf(pool.Submit(ctx, nntp.Request{Verb: nntp.STAT, MsgID: "a"})); a.Reason != "closed" {
+			t.Errorf("closed with cancelled ctx: %+v, want closed", a)
+		}
+	})
+}
+
+func TestUnsolicitedIdleLineBeforeWriteDoesNotAnswerOrDrop(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		prov := &provider{t: t}
+		pool := prov.start(t, 1, settings.Default())
+		wantGood(t, askAll(pool, 1, "warm", nntp.STAT, nntp.Check, kaiju)...)
+		synctest.Wait()
+
+		// Directly verify head() rejects an unsolicited line arriving before inflight[0] has been written to c.
+		pool.mu.Lock()
+		c := pool.conns[0]
+		unwritten := &request{Request: nntp.Request{Verb: nntp.BODY, MsgID: "fresh"}, kind: kindPiece, pending: nntp.NewPending()}
+		c.inflight = append(c.inflight, unwritten)
+		pool.mu.Unlock()
+		if r, _, goOn := c.head(); r != nil || goOn {
+			t.Fatalf("head() accepted unsolicited line before write: r=%v, goOn=%v", r, goOn)
+		}
+		// Restore clean state before letting the connection close naturally.
+		pool.mu.Lock()
+		c.inflight = nil
+		pool.mu.Unlock()
+		_ = c.nc.Close()
+		synctest.Wait()
+		if st := pool.Status(); st.Drops != 0 {
+			t.Errorf("%d drops, want 0", st.Drops)
+		}
+	})
+
+	// End-to-end: provider sends an unsolicited 400 idle goodbye and hangs up while a request is submitted.
+	prov := &provider{t: t}
+	pool := New(slog.New(slog.DiscardHandler))
+	defer pool.Close()
+	pool.Configure(prov.listen(false), 1, settings.Default())
+	for i := range 20 {
+		wantGood(t, askAll(pool, 1, fmt.Sprintf("warm-%d", i), nntp.STAT, nntp.Check, kaiju)...)
+		prov.mu.Lock()
+		sessions := slices.Clone(prov.sessions)
+		prov.mu.Unlock()
+		for _, s := range sessions {
+			_, _ = s.nc.Write([]byte("400 idle too long\r\n"))
+			s.hangUp()
+		}
+		a := answerOf(pool.Submit(bg, nntp.Request{Verb: nntp.BODY, MsgID: fmt.Sprintf("after-%d", i), Priority: nntp.Prepare, Side: alt}))
+		if !a.Present() && a.Code != 400 {
+			t.Fatalf("round %d: unexpected answer %+v", i, a)
+		}
+	}
+}
+
+func TestCheckAheadDoesNotSharePipelineWithCheck(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g := &gate{}
+		prov := &provider{t: t, reply: g.reply}
+		pool := prov.start(t, 3, with(4, 10))
+		// provider.read fails the test if any ahead-* piece ever shares a pipeline with a non-ahead piece.
+		ahead := askAll(pool, 6, "ahead", nntp.STAT, nntp.CheckAhead, kaiju)
+		synctest.Wait()
+		checks := askAll(pool, 12, "check", nntp.STAT, nntp.Check, kaiju)
+		synctest.Wait()
+		for i := range 6 {
+			g.letGo(fmt.Sprintf("ahead-%d", i))
+		}
+		for i := range 12 {
+			g.letGo(fmt.Sprintf("check-%d", i))
+		}
+		wantGood(t, append(checks, ahead...)...)
+	})
+}
+
+func TestCheckAheadNotOnDoesNotHangOnPlanOfOne(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		prov := &provider{t: t}
+		pool := prov.start(t, 1, settings.Default())
+		first := answerOf(askAll(pool, 1, "ahead", nntp.STAT, nntp.CheckAhead, kaiju)[0])
+		start := time.Now()
+		again := pool.Submit(bg, nntp.Request{Verb: nntp.STAT, MsgID: "ahead-again", Priority: nntp.CheckAhead, Side: kaiju, NotOn: first.Conn})
+		wantGood(t, again)
+		if again.Conn() == first.Conn || time.Since(start) != 0 {
+			t.Errorf("asked again on conn %d (first %d) after %v", again.Conn(), first.Conn, time.Since(start))
+		}
+	})
+}
+
+func TestSilentAndRefusedLogins(t *testing.T) {
+	t.Run("silent greeting", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			prov := &provider{t: t}
+			prov.greeting = func(int) string {
+				time.Sleep(15 * time.Second)
+				return "200 late\r\n"
+			}
+			pool := prov.pool(t)
+			start := time.Now()
+			if _, err := pool.LoginTest(bg, home); err == nil || time.Since(start) != 10*time.Second {
+				t.Errorf("silent greeting ended after %v: %v", time.Since(start), err)
+			}
+		})
+	})
+
+	t.Run("silent password", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			prov := &provider{t: t}
+			prov.password = func(int) string {
+				time.Sleep(15 * time.Second)
+				return "281 late\r\n"
+			}
+			pool := prov.pool(t)
+			start := time.Now()
+			if _, err := pool.LoginTest(bg, home); err == nil || time.Since(start) != 10*time.Second {
+				t.Errorf("silent password ended after %v: %v", time.Since(start), err)
+			}
+		})
+	})
+
+	t.Run("greeting refusal and anonymous login", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			var refuse atomic.Bool
+			refuse.Store(true)
+			prov := &provider{t: t}
+			prov.greeting = func(int) string {
+				if refuse.Load() {
+					return "502 Too many connections\r\n"
+				}
+				return "200 welcome\r\n"
+			}
+			pool := prov.start(t, 2, settings.Default())
+			a := answerOf(askAll(pool, 1, "p", nntp.STAT, nntp.Check, kaiju)[0])
+			if a.Reason != "login" || pool.Status().LoginError != "too many connections are open on this account" {
+				t.Errorf("greeting refusal: %+v, status %+v", a, pool.Status())
+			}
+
+			refuse.Store(false)
+			anon := home
+			anon.Username, anon.Password = "", ""
+			pool.Configure(anon, 1, settings.Default())
+			wantGood(t, askAll(pool, 1, "anon", nntp.STAT, nntp.Check, kaiju)...)
+		})
+	})
+}
+
+func TestBlockedWriteDropsAfterSilentLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		prov := &provider{t: t}
+		pool := prov.pool(t)
+		var dials atomic.Int32
+		pool.dial = func(ctx context.Context, pr nntp.Provider) (net.Conn, error) {
+			if dials.Add(1) == 1 {
+				client, server := net.Pipe()
+				prov.wg.Go(func() {
+					defer server.Close()
+					in := bufio.NewReader(server)
+					_, _ = server.Write([]byte("200 hi\r\n"))
+					_, _ = in.ReadString('\n')
+					_, _ = server.Write([]byte("381 go on\r\n"))
+					_, _ = in.ReadString('\n')
+					_, _ = server.Write([]byte("281 welcome\r\n"))
+					// Stop reading completely so the client's write blocks until silentLimit closes the socket.
+					<-pool.ctx.Done()
+				})
+				return client, nil
+			}
+			return prov.dial(ctx, pr)
+		}
+		pool.Configure(home, 1, settings.Default())
+		start := time.Now()
+		wantGood(t, askAll(pool, 1, "p", nntp.BODY, nntp.Prepare, alt)...)
+		if d := time.Since(start); d != 30*time.Second {
+			t.Errorf("blocked write recovered after %v, want 30s", d)
+		}
+		if st := pool.Status(); st.Drops != 1 {
+			t.Errorf("%d drops, want 1", st.Drops)
+		}
+	})
+}
+
+func TestLoginTestAndCloseEdgeCases(t *testing.T) {
+	t.Run("cancelled and zero plan", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			g := &gate{}
+			prov := &provider{t: t, reply: g.reply}
+			pool := New(nil) // nil logger must not panic
+			pool.dial = prov.dial
+			defer func() {
+				pool.Close()
+				prov.wg.Wait()
+			}()
+			pool.Configure(home, 2, with(1, 1))
+			busy := askAll(pool, 2, "busy", nntp.BODY, nntp.Prepare, alt)
+			synctest.Wait()
+			_, _, openedBefore := prov.counts()
+
+			// An already-cancelled LoginTest on a full pool must not retire a working connection.
+			cancelled, cancel := context.WithCancel(bg)
+			cancel()
+			if _, err := pool.LoginTest(cancelled, home); err == nil {
+				t.Error("cancelled LoginTest succeeded")
+			}
+			synctest.Wait()
+			if _, _, opened := prov.counts(); opened != openedBefore {
+				t.Errorf("cancelled LoginTest retired a connection (%d -> %d)", openedBefore, opened)
+			}
+
+			// A waiting LoginTest must not hang when Configure drops the plan to 0.
+			waitDone := make(chan error, 1)
+			go func() {
+				_, err := pool.LoginTest(bg, home)
+				waitDone <- err
+			}()
+			synctest.Wait()
+			pool.Configure(home, 0, with(1, 1))
+			if err := <-waitDone; err == nil {
+				t.Error("LoginTest succeeded after plan dropped to 0")
+			}
+
+			g.letGo("busy-0", "busy-1")
+			wantGood(t, busy...)
+		})
+	})
+
+	t.Run("close interrupts blocked quit without leaking goroutines", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			var wg sync.WaitGroup
+			inQuit := make(chan struct{})
+			pool := New(nil)
+			pool.dial = func(ctx context.Context, pr nntp.Provider) (net.Conn, error) {
+				client, server := net.Pipe()
+				wg.Go(func() {
+					defer server.Close()
+					in := bufio.NewReader(server)
+					_, _ = server.Write([]byte("200 hi\r\n"))
+					_, _ = in.ReadString('\n')
+					_, _ = server.Write([]byte("381 go on\r\n"))
+					_, _ = in.ReadString('\n')
+					_, _ = server.Write([]byte("502 Too many connections\r\n"))
+					// Read QUIT, then stay open so pool.quit blocks in io.Copy until Close() interrupts it.
+					_, _ = in.ReadString('\n')
+					close(inQuit)
+					<-pool.ctx.Done()
+				})
+				return client, nil
+			}
+			pool.Configure(home, 1, settings.Default())
+			askAll(pool, 1, "refused", nntp.STAT, nntp.Check, kaiju)
+			<-inQuit
+			synctest.Wait()
+			start := time.Now()
+			pool.Close()
+			wg.Wait()
+			if d := time.Since(start); d != 0 {
+				t.Errorf("Close waited %v on a blocked quit", d)
+			}
+		})
 	})
 }

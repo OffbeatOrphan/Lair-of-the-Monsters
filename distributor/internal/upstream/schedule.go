@@ -9,23 +9,33 @@ import (
 // turn is one run of the scheduler: what there is to give away, and what each side has and wants. Check ahead counts
 // for neither side, as it only gets what both leave.
 type turn struct {
+	plan   int
 	idle   int // connections without work
 	coming int // connections that will be: being opened, still to open, or only finishing what they have
 	behind int // requests put behind another one in this run, for want of a connection of their own
 
-	right    [2]int // connections a side may insist on while the other wants more too
-	busy     [2]int // connections working for it
-	waiting  [2]int // its requests in the queue
-	awaiting [2]int // those of them left there for a coming connection
+	right       [2]int // connections a side may insist on for non-playback work while the other wants more too
+	playMax     [2]int // connections a side's playback may take while the other wants work
+	playBusy    [2]int // connections currently carrying at least one playback request for this side
+	playWaiting [2]int // playback requests in the queue for this side
+	busy        [2]int // connections working for it
+	waiting     [2]int // its requests in the queue
+	awaiting    [2]int // those of them left there for a coming connection
 }
 
 // mayTake: a side may have one of these free connections when that leaves the other side what it waits for by right.
-func (t *turn) mayTake(side nntp.Side, free int) bool {
+// Playback may take up to playMax (all but one connection when only this side plays) even if this side's own share is
+// occupied by less urgent work.
+func (t *turn) mayTake(side nntp.Side, prio nntp.Priority, free int) bool {
 	if t.busy[side]+t.awaiting[side] < t.right[side] {
 		return true
 	}
 	o := 1 - side
-	return free > max(0, min(t.waiting[o]-t.awaiting[o], t.right[o]-t.busy[o]-t.awaiting[o]))
+	otherRight := t.right[o]
+	if prio == nntp.Playback {
+		otherRight = min(otherRight, t.plan-t.playMax[side])
+	}
+	return free > max(0, min(t.waiting[o]-t.awaiting[o], otherRight-t.busy[o]-t.awaiting[o]))
 }
 
 type outcome int
@@ -53,7 +63,7 @@ func (p *Pool) scheduleLocked() {
 	waiting := t.waiting[0] + t.waiting[1]
 	p.openLackingLocked(waiting+t.behind, p.roomLocked())
 	if waiting > 0 {
-		p.makeWayLocked(t)
+		p.makeWayLocked(t, nntp.Playback, nntp.Check)
 		return
 	}
 
@@ -65,19 +75,22 @@ func (p *Pool) scheduleLocked() {
 	}
 	t.behind = 0
 	p.serveLocked(t, nntp.CheckAhead)
+	aheadWaiting := p.waitingLocked(nntp.CheckAhead)
 	spare := max(1, p.plan-1) - p.slotsLocked()
-	p.openLackingLocked(p.waitingLocked(nntp.CheckAhead)+t.behind, min(spare, p.roomLocked()))
+	p.openLackingLocked(aheadWaiting+t.behind, min(spare, p.roomLocked()))
+	if aheadWaiting > 0 && p.plan == 1 {
+		p.makeWayLocked(t, nntp.CheckAhead, nntp.CheckAhead)
+	}
 }
 
 func (p *Pool) newTurnLocked() *turn {
-	t := &turn{coming: p.opening + p.roomLocked()}
-	var playing [2]int // playback's requests, in the queue or on a connection
+	t := &turn{plan: p.plan, coming: p.opening + p.roomLocked()}
 	for side := range t.waiting {
 		for prio := nntp.Playback; prio < nntp.CheckAhead; prio++ {
 			for _, q := range p.queue[prio][side] {
 				t.waiting[side] += len(q)
 				if prio == nntp.Playback {
-					playing[side] += len(q)
+					t.playWaiting[side] += len(q)
 				}
 			}
 		}
@@ -92,23 +105,47 @@ func (p *Pool) newTurnLocked() *turn {
 			t.coming++
 		default:
 			t.busy[c.side]++
-			playing[c.side] += c.urgency[nntp.Playback]
+			if c.urgency[nntp.Playback] > 0 {
+				t.playBusy[c.side]++
+			}
 		}
 	}
-	p.setRightsLocked(t, playing)
+	p.setRightsLocked(t)
+
+	// How many connections each side may insist on holding from the other right now: its normal share, raised only for
+	// connections its playback actually uses or waits for.
+	var insist [2]int
+	for s := range insist {
+		insist[s] = max(t.right[s], min(t.playBusy[s]+t.playWaiting[s], t.playMax[s]))
+	}
+	for s := range insist {
+		o := 1 - s
+		if insist[s] > t.right[s] {
+			insist[o] = min(insist[o], p.plan-insist[s])
+		}
+	}
 
 	// A side that waits for what is its right gets it from the other: those of its connections that finish first get no
-	// more work.
+	// more work, taking non-playback connections before any playing film.
 	for side := range t.waiting {
 		o := 1 - side
-		lacks := min(t.waiting[side], t.right[side]-t.busy[side]) - t.idle - t.coming
-		t.coming += p.holdLocked(min(lacks, t.busy[o]-t.right[o]), func(c *conn) bool { return c.side == nntp.Side(o) })
+		lacks := min(t.waiting[side], insist[side]-t.busy[side]) - t.idle - t.coming
+		need := min(lacks, t.busy[o]-insist[o])
+		held := p.holdLocked(need, func(c *conn) bool {
+			return c.side == nntp.Side(o) && c.urgency[nntp.Playback] == 0
+		})
+		held += p.holdLocked(need-held, func(c *conn) bool { return c.side == nntp.Side(o) })
+		t.coming += held
 	}
 	return t
 }
 
-func (p *Pool) setRightsLocked(t *turn, playing [2]int) {
+func (p *Pool) setRightsLocked(t *turn) {
 	t.right[nntp.KaijuSide], t.right[nntp.AltMountSide] = p.set.Split(p.plan)
+	playing := [2]bool{
+		t.playBusy[0]+t.playWaiting[0] > 0,
+		t.playBusy[1]+t.playWaiting[1] > 0,
+	}
 	if p.plan == 1 {
 		// One connection for both: they take turns, a pipeline each.
 		t.right = [2]int{}
@@ -117,17 +154,18 @@ func (p *Pool) setRightsLocked(t *turn, playing [2]int) {
 			side = 1 - side
 		}
 		for s := range playing {
-			if playing[s] > 0 && playing[1-s] == 0 {
+			if playing[s] && !playing[1-s] {
 				side = nntp.Side(s)
 			}
 		}
 		t.right[side] = 1
+		t.playMax = t.right
 		return
 	}
+	t.playMax = t.right
 	for s := range playing {
-		if playing[s] > 0 && playing[1-s] == 0 {
-			t.right[s] = max(t.right[s], min(playing[s], p.plan-1))
-			t.right[1-s] = min(t.right[1-s], p.plan-t.right[s])
+		if playing[s] && !playing[1-s] {
+			t.playMax[s] = p.plan - 1
 		}
 	}
 }
@@ -187,7 +225,7 @@ func (p *Pool) serveLocked(t *turn, prio nntp.Priority) {
 
 func (p *Pool) placeLocked(t *turn, r *request) outcome {
 	ahead := r.Priority == nntp.CheckAhead
-	mayTake := t.mayTake(r.Side, t.idle)
+	mayTake := t.mayTake(r.Side, r.Priority, t.idle)
 	if ahead {
 		// Spare connections only: one always stays free for who comes next.
 		mayTake = p.plan == 1 || p.slotsLocked()-t.idle < p.plan-1
@@ -206,7 +244,7 @@ func (p *Pool) placeLocked(t *turn, r *request) outcome {
 	// STATs are small: one behind another goes out at once, and a new connection is opened all the same. A piece behind
 	// another waits for all of it, so it rather waits for a coming connection.
 	if ahead || r.kind == kindStat {
-		if c := p.pipelineLocked(r); c != nil {
+		if c := p.pipelineLocked(t, r); c != nil {
 			p.sendLocked(t, c, r)
 			t.behind++
 			return sent
@@ -215,13 +253,13 @@ func (p *Pool) placeLocked(t *turn, r *request) outcome {
 	if ahead {
 		return blocked
 	}
-	if t.coming > 0 && t.mayTake(r.Side, t.coming) {
+	if t.coming > 0 && t.mayTake(r.Side, r.Priority, t.coming) {
 		t.coming--
 		t.awaiting[r.Side]++
 		return awaits
 	}
 	if r.kind != kindStat {
-		if c := p.pipelineLocked(r); c != nil {
+		if c := p.pipelineLocked(t, r); c != nil {
 			p.sendLocked(t, c, r)
 			return sent
 		}
@@ -249,16 +287,20 @@ func (p *Pool) idleLocked(r *request) *conn {
 }
 
 // pipelineLocked is the connection with the shortest pipeline that this request may join.
-func (p *Pool) pipelineLocked(r *request) *conn {
+func (p *Pool) pipelineLocked(t *turn, r *request) *conn {
 	limit := p.set.PieceInflight
 	if r.kind == kindStat {
 		limit = p.set.StatInflight
 	}
 	ahead := r.Priority == nntp.CheckAhead
+	// When a side holds connections past its normal share because playback borrowed them while the other side waits for
+	// its share, less urgent work may not pipeline behind playback and keep those connections longer.
+	keepPlayPure := !ahead && r.Priority > nntp.Playback && t.busy[r.Side] > t.right[r.Side] &&
+		t.waiting[1-r.Side] > 0 && t.busy[1-r.Side] < t.right[1-r.Side]
 	return p.leastBusyLocked(func(c *conn) bool {
 		n := len(c.inflight)
 		return n > 0 && n < limit && c.usable() && !c.held && c.kind == r.kind && c.ahead() == ahead &&
-			(ahead || c.side == r.Side) && c.id != r.NotOn
+			(ahead || c.side == r.Side) && (!keepPlayPure || c.urgency[nntp.Playback] == 0) && c.id != r.NotOn
 	})
 }
 
@@ -308,11 +350,11 @@ func (p *Pool) openLackingLocked(wanted, room int) {
 
 // makeWayLocked helps a request that may not go out on the one connection that is free, when no other can be opened
 // beside it: that one is closed for a new one.
-func (p *Pool) makeWayLocked(t *turn) {
+func (p *Pool) makeWayLocked(t *turn, from, to nntp.Priority) {
 	if t.idle == 0 || t.coming > 0 || p.slotsLocked() < p.plan || p.fails > 0 {
 		return
 	}
-	for prio := nntp.Playback; prio < nntp.CheckAhead; prio++ {
+	for prio := from; prio <= to; prio++ {
 		for _, side := range p.queue[prio] {
 			for _, q := range side {
 				for _, r := range q {
@@ -341,8 +383,10 @@ func (p *Pool) waitingLocked(prio nntp.Priority) int {
 // serveLoginTestsLocked gives login tests their place. When the plan is full, a connection is retired for each.
 func (p *Pool) serveLoginTestsLocked() {
 	for len(p.loginTests) > 0 && (!p.configured || p.slotsLocked() < p.plan) {
-		close(p.loginTests[0])
+		w := p.loginTests[0]
 		p.loginTests = p.loginTests[1:]
+		w.granted = true
+		close(w.turn)
 		p.testing++
 		p.countLocked()
 	}

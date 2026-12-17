@@ -60,6 +60,7 @@ func (p *Pool) login(ctx context.Context, pr nntp.Provider) (_ net.Conn, _ *bufi
 	})
 	br := bufio.NewReaderSize(nc, readBufSize)
 	code, failed = authenticate(ctx, nc, br, pr)
+	loggedIn := failed == nil
 	if !unwatch() {
 		<-interrupted
 		if failed == nil {
@@ -69,8 +70,8 @@ func (p *Pool) login(ctx context.Context, pr nntp.Provider) (_ net.Conn, _ *bufi
 	if failed == nil {
 		return nc, br, code, nil
 	}
-	// The provider counts a connection it refused, or one given up halfway, until it has closed it.
-	if failed.refused || errors.Is(ctx.Err(), context.Canceled) {
+	// The provider counts a connection it accepted, refused, or saw given up halfway until it has closed it.
+	if loggedIn || failed.refused || errors.Is(ctx.Err(), context.Canceled) {
 		p.quit(nc, br)
 	}
 	_ = nc.Close()
@@ -161,7 +162,20 @@ func unreachable(ctx context.Context, err error) *loginError {
 
 // quit says goodbye on a connection without work, and waits until the provider has hung up or the pool is closed.
 func (p *Pool) quit(nc net.Conn, br *bufio.Reader) {
-	defer context.AfterFunc(p.ctx, func() { _ = nc.Close() })()
+	if p.ctx.Err() != nil {
+		_ = nc.Close()
+		return
+	}
+	stopped := make(chan struct{})
+	unwatch := context.AfterFunc(p.ctx, func() {
+		_ = nc.Close()
+		close(stopped)
+	})
+	defer func() {
+		if !unwatch() {
+			<-stopped
+		}
+	}()
 	_ = nc.SetDeadline(time.Now().Add(quitTimeout))
 	_, _ = nc.Write([]byte("QUIT\r\n"))
 	_, _ = io.Copy(io.Discard, br)
