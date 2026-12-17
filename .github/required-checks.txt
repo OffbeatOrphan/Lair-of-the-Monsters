@@ -4,6 +4,12 @@
 # A job renamed, added or taken away, or a lane more or less, changes this list in the same commit:
 # tools/brain/test_prwatch.py (RequiredChecksTest) fails until it names exactly the jobs a pull request to main runs.
 Small tests
+Small tests: app
+Small tests: release
+Small tests: brain (1 of 4)
+Small tests: brain (2 of 4)
+Small tests: brain (3 of 4)
+Small tests: brain (4 of 4)
 A4 test
 Big app test (1 of 4)
 Big app test (2 of 4)
