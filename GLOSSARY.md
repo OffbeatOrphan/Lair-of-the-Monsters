@@ -355,6 +355,10 @@ _Avoid_: fair run, same settings
 The indexer answers stored once so that every run can replay them and no run asks the real indexer. It counts only after its proof replay missed nothing. The recordings themselves were deleted on 2026-11-24 (#312); the kaijuflow-notes history keeps them.
 _Avoid_: cache, snapshot
 
+**Head start recording** (#1035):
+A one-off measurement, never a check: for each title drawn, when every indexer's search answer came and how its first Sources' NZB download and Health check went, kept once so that five rules for the Head start's first tries can be replayed on the same titles and compared. Its files and its code use three words in a sense of their own: a **recording** is this one, not the retired Recording; a **copy** is a Source (one indexer's NZB of a title); a **clue** is what a search answer says of a Source before it is fetched (age, group, number of files, size, the other indexers that have it), not Diagnosis's Clue.
+_Avoid_: Recording (the retired one), speed test
+
 **Stand-in**:
 The small stand-in indexer on port 1340 that every test copy talks to. In a real-use check it passes every request to the live indexer and keeps the answers in the check's own store, so the cap rule and the allowance count the check (its replay of a Recording is retired by ADR 0010).
 _Avoid_: mock, proxy
