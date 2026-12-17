@@ -718,6 +718,29 @@ export const playTimeScenarios = [
     },
   },
   {
+    // The list goes out with the fast indexer's 1080p Source; the slow one's 2160p Source, which the sort puts first,
+    // comes while the first one's check is under way. It joins the hunt, which is not started again: the Play entry
+    // plays the Source it had.
+    id: 'a-better-late-source-does-not-start-the-hunt-again',
+    async run(w) {
+      const { id, fast: [first] } = offerFastAndSlow(w, 'better', [{ tag: 'better-fast', resolution: '1080p' }], [{ tag: 'better-slow' }]);
+      const letGo = hold(w.second); // held until the list is out
+      w.news.slow('better-fast-', 3000);
+      try {
+        await withIndexer(w, w.second.entry, async () => {
+          await withLogs(async lines => {
+            const streams = await w.list('movie', id);
+            letGo();
+            await until(() => lines.some(l => l.includes('late Source(s) from a slower indexer joined the Walk')), 'the better one joins');
+            const r = await play(streams[0].url);
+            assert.equal(r.status, 200, 'The Play entry plays');
+            assertBytes(r.body, first.media, 'The Play entry plays the Source the hunt had');
+          });
+        });
+      } finally { letGo(); w.news.slow('better-fast-', 0); }
+    },
+  },
+  {
     // The entries-per-resolution limit counts Releases: with a limit of 2 and the top two Releases on both
     // indexers, the list holds those two Releases, not one Release twice. (The per-quality and total limits went with
     // the other filter settings.)
@@ -1658,7 +1681,12 @@ export const playTimeScenarios = [
       try {
         await withTvdb(w, async () => {
           const ways = async (id, name) => {
-            const { result: streams, lines } = await withLogs(() => w.list('series', `${id}:1:2`));
+            // The lines are written once every search is in, which can be after the list went out.
+            const { result: streams, lines } = await withLogs(async seen => {
+              const out = await w.list('series', `${id}:1:2`);
+              await until(() => stepsOf(seen).some(s => s.step === 'search' && s.source === 'Parity' && s.title === name), 'the search lines');
+              return out;
+            });
             const found = stepsOf(lines).filter(s => s.step === 'search' && s.source === 'Parity' && s.title === name)
               .map(s => [s.way, s.results.filter(r => r.flow !== 'dropped').map(r => r.release)]);
             return { streams, found };
@@ -3197,8 +3225,15 @@ async function assertWaits(w, type, id, [top, ...below]) {
   try {
     await withLogs(async lines => {
       const streams = await w.list(type, id);
-      const order = streams.filter(s => !isPlayEntry(s)).map(entryTitle);
-      assert.deepEqual(order, [top, ...below].map(s => s.title), 'the stuck one is listed first');
+      // The list goes out on the first sure Source of any search: what the indexer's other searches find is on the next one.
+      const all = [top, ...below].map(s => s.title);
+      const titles = list => list.filter(s => !isPlayEntry(s)).map(entryTitle);
+      let order = titles(streams);
+      if (order.length < all.length) {
+        await until(() => lines.some(l => l.includes(`Late answer for ${type} ${id.split(':')[0]}:`)), 'the rest of the searches');
+        order = titles(await w.list(type, id));
+      }
+      assert.deepEqual(order, all, 'the stuck one is listed first');
       const pressed = play(streams[0].url);
       await until(() => below.every(b => stepsOf(lines).some(s => s.step === 'play_check' && s.title === b.title && s.ok)), 'the lower Sources found healthy');
       await new Promise(r => setTimeout(r, 500)); // a hand-over comes within milliseconds of the check

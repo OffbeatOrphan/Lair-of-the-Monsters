@@ -18,7 +18,7 @@ import { logPrepareStart } from './streamCache.js';
 import { remember, recall, sourcesOf } from './sourceMemory.js';
 import { logPlayFailed } from '../utils/stepTiming.js';
 import { grabRelease, markSourceAlone, refusedBy, linkGone } from './releaseGrab.js';
-import { mergeLate, shiftPlaces } from './lateSources.js';
+import { mergeLate, placesOf, shiftPlaces } from './lateSources.js';
 import { getActiveBackend, PrepareCancelledError } from '../backends/index.js';
 import { sourceFailure, isSourceFailure, GoesLastError } from '../backends/types.js';
 import { selectTimeoutMs, formatTimeoutSeconds, type TimeoutSet } from './timeoutDefaults.js';
@@ -242,12 +242,12 @@ export function listAsked(sessionKey: string): void {
  * Head start: a title's stream list was asked for, so the Play entry's check and prepare begin now in the
  * background (listAsked has stopped the one before). A title whose Play entry already runs or is done keeps that
  * session (a press joins it). `more`: the whole list's candidates, when a slower indexer is still to answer;
- * its new ones join the Walk when they come.
+ * its new ones join the Walk when they come. `looks`: those that had come at each look just after the list.
  */
-export function headStart(play: PlayContext, candidates: RegenerationCandidate[], settings: PlayConfig, more?: Promise<RegenerationCandidate[]>): void {
+export function headStart(play: PlayContext, candidates: RegenerationCandidate[], settings: PlayConfig, more?: Promise<RegenerationCandidate[]>, looks?: Promise<RegenerationCandidate[]>[]): void {
   if ((candidates.length === 0 && !more) || sessionPromises.has(play.sessionKey)) return;
   console.log(`▶️ Play entry [${play.sessionKey}] Head start: checking its Sources before a press${more ? ' (more to come from a slower indexer)' : ''}`);
-  playEntryFromCandidates(play, candidates, settings, more)
+  playEntryFromCandidates(play, candidates, settings, more, looks)
     .catch(err => console.error('❌ Play entry error (Head start):', err));
 }
 
@@ -307,15 +307,18 @@ interface SourceRun {
 /**
  * The Play entry's Walk for a play (its play context): the Head start's, or a press's that walks on its own. `more`: the
  * whole list's candidates, when the list went out before a slower indexer answered. Until it comes the Walk is
- * open; then the candidates it does not hold join it, the sure ones after what it reached and before the maybes it
- * has not, the maybes last; a candidate it holds takes the late one's fields but its mark (a Release with its late
+ * open; then the candidates it does not hold join it, the sure ones after what it reached, each in the whole list's
+ * order and before the maybes it has not, the maybes last; a candidate it holds takes the late one's fields but its mark (a Release with its late
  * Sources). The late ones get no library pre-check.
+ * A late sure Source the viewer's sort puts first does not start the Walk again: played side by side on 9 titles, that
+ * made the median start 7.8 s instead of 1.6 s, for the same resolution each time.
  */
 export async function playEntryFromCandidates(
   play: PlayContext,
   candidates: RegenerationCandidate[],
   settings: PlayConfig,
   more?: Promise<RegenerationCandidate[]>,
+  looks: Promise<RegenerationCandidate[]>[] = [],
 ): Promise<void> {
   const { sessionKey, type: contentType, episodesInSeason } = play;
   if (activeSessions.has(sessionKey)) return;
@@ -668,16 +671,25 @@ export async function playEntryFromCandidates(
     };
     const takeLate = (whole: RegenerationCandidate[], from = 'a slower indexer') => {
       if (walk.done) return;
-      const fresh = mergeLate(list, sureFirst(eligible(whole)));
+      const ordered = sureFirst(eligible(whole));
+      const place = placesOf(ordered);
+      const fresh = mergeLate(list, ordered);
       for (const c of fresh) lookUpIn(c); // their odd names' lookups start as they join
       // A late copy of a Release the Walk grabbed joined its Sources (here, or already in the list's Regeneration group,
       // whose candidates these are): one whose links were all gone is grabbed again.
       for (const [index, r] of runs) {
         if (r.grabbedOf !== undefined && sourcesOf(list[index]).length > r.grabbedOf) post({ type: 'joined', index });
       }
+      // The sure ones, a run at a time: those that go before the same Source of the list are put in together.
       const sure = fresh.filter(c => c.flow !== 'maybe');
-      const firstMaybe = list.findIndex((c, i) => i >= walk.reached && c.flow === 'maybe');
-      insert(firstMaybe < 0 ? list.length : firstMaybe, sure);
+      for (let from = walk.reached; sure.length > 0;) {
+        from = Math.max(from, walk.reached);
+        while (from < list.length && list[from].flow !== 'maybe' && place(list[from]) < place(sure[0])) from++;
+        const next = from < list.length && list[from].flow !== 'maybe' ? place(list[from]) : Infinity;
+        const run = sure.splice(0, Math.max(1, sure.findIndex(c => place(c) > next) < 0 ? sure.length : sure.findIndex(c => place(c) > next)));
+        insert(from, run);
+        from += run.length;
+      }
       insert(list.length, fresh.filter(c => c.flow === 'maybe'));
       if (fresh.length > 0) console.log(`${tag} ➕ ${fresh.length} late Source(s) from ${from} joined the Walk`);
     };
@@ -685,7 +697,9 @@ export async function playEntryFromCandidates(
     for (const d of walk.start()) run(d);
     if (walk.done) finish();
     if (more) {
-      more.then(whole => takeLate(whole)).catch(err => console.error(`${tag} Late Sources not taken:`, err))
+      const notTaken = (err: unknown) => console.error(`${tag} Late Sources not taken:`, err);
+      for (const look of looks) look.then(whole => takeLate(whole)).catch(notTaken);
+      more.then(whole => takeLate(whole)).catch(notTaken)
         .finally(() => { if (!walk.done) post({ type: 'closed' }); });
     }
     await finished;
