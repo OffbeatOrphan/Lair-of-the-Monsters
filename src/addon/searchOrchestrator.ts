@@ -299,7 +299,7 @@ type IdOf = (place: 'tmdb' | 'tvdb') => Promise<ExternalId | undefined>;
  * The IDs one search of a title asks by, its backup indexers' searches too: those the title came with (a TVDB or TMDB ID in
  * the request; the anime database's, a film's TMDB ID for a film and the show's TV one for an episode, never a film's),
  * else the Title lookup's. The one lookup left is TVDB's ID of a film, which the Title lookup does not ask for: asked
- * once, when the first indexer needs it.
+ * once, when the first indexer needs it, and only by an IMDb ID.
  */
 function idsOfTitle(ctx: SearchContext): IdOf {
   const film = ctx.type === 'movie', anime = ctx.animeResolvedIds;
@@ -309,8 +309,9 @@ function idsOfTitle(ctx: SearchContext): IdOf {
     tmdb: tmdb ? { idParam: 'tmdbid', idValue: tmdb } : ctx.titleIds?.tmdb,
     tvdb: tvdb ? { idParam: 'tvdbid', idValue: tvdb } : ctx.titleIds?.tvdb,
   };
+  const looksUpTvdb = film && ctx.imdbId.startsWith('tt');
   let filmTvdb: Promise<ExternalId | undefined> | undefined;
-  return async place => ids[place] ?? (film && place === 'tvdb' ? filmTvdb ??= lookUpFilmTvdbId(ctx.imdbId) : undefined);
+  return async place => ids[place] ?? (looksUpTvdb && place === 'tvdb' ? filmTvdb ??= lookUpFilmTvdbId(ctx.imdbId) : undefined);
 }
 
 /** The ID ways an indexer is asked this time: those its caps list that the title has (IMDb needs a tt id). */

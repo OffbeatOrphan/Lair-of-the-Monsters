@@ -7,6 +7,7 @@ import { test, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
+import axios from 'axios';
 import { configData } from '../../src/config/index.ts';
 import { indexerSearch, kaijuSearch, type SearchContext } from '../../src/addon/searchOrchestrator.ts';
 import { listRuleOf, withListRule } from './list-rule-of.ts';
@@ -149,6 +150,23 @@ test('the ID search asks with every ID the indexer supports; an indexer whose ca
   assert.deepEqual(results.map(r => `${r.indexerName}: ${r.title}`).sort(), [
     `Both: ${BOTH}`, `Both: ${NAME_ONLY}`, `Plain: ${BOTH}`, `Plain: ${NAME_ONLY}`,
   ], 'found by two IDs, listed once per indexer');
+});
+
+// Only an IMDb ID is looked up (#476): an anime film the lists give no IMDb ID is searched by the IDs it came with and by name.
+test('a film with no IMDb ID is searched by its TMDB ID and by name, and TVDB is not asked for it', async () => {
+  const asked: Asked[] = [], tvdb: string[] = [];
+  const url = await listen(fakeIndexer('Ninja', ['imdbid', 'tmdbid', 'tvdbid'], { tmdbid: [BOTH] }, [NAME_ONLY], asked));
+  configData.searchConfig = { tvdbApiKey: 'k' };
+  configData.indexers = [{ name: 'Ninja', url, apiKey: 'k', enabled: true, caps: { movieSearchParams: ['q', 'imdbid', 'tmdbid', 'tvdbid'], tvSearchParams: ['q'] } }];
+  const watch = axios.interceptors.request.use(cfg => {
+    if (!cfg.url?.includes('thetvdb.com')) return cfg;
+    tvdb.push(cfg.url);
+    throw new Error('TVDB is not reached from this test');
+  });
+  try { await quiet(() => indexerSearch(...withListRule({ ...matrix, imdbId: 'kitsu:1234', animeResolvedIds: { tmdbId: '603' } }))); } finally { axios.interceptors.request.eject(watch); }
+  assert.deepEqual(asked.filter(a => a.t === 'movie').map(a => a.ids), [{ tmdbid: '603' }]);
+  assert.ok(asked.some(a => a.t === 'search'), 'and by name');
+  assert.deepEqual(tvdb, [], 'TVDB asked nothing');
 });
 
 // Caps replies as indexers sent them (tests/fixtures/indexer-caps/README.md): DrunkenSlug's and NinjaCentral's `t=caps`,

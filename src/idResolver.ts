@@ -234,7 +234,7 @@ export async function resolveRuntimeFromTmdb(imdbId: string): Promise<number | u
  * An episode's own length on TMDB in seconds (the runtime of `/tv/{id}/season/{s}/episode/{e}`), the one a Source
  * clearly shorter goes last against, asked while the search runs. Undefined when TMDB has no number for that very
  * episode (none given, or no such episode), has no key or fails: no length check then. The show's TMDB id is the one
- * its /find recorded, else /find is asked.
+ * the Title lookup got; without one TMDB is not asked again for it.
  */
 export async function resolveEpisodeRuntimeFromTmdb(imdbId: string, season: number, episode: number): Promise<number | undefined> {
   const cacheKey = `episodeRuntime:tmdb:${imdbId}:${season}:${episode}`;
@@ -243,7 +243,7 @@ export async function resolveEpisodeRuntimeFromTmdb(imdbId: string, season: numb
   const apiKey = config.searchConfig?.tmdbApiKey;
   if (!apiKey || !/^tt\d+$/.test(imdbId)) return undefined;
   try {
-    const id = idCache.get<{ idValue: string }>(`id:${imdbId}:tmdb`)?.idValue ?? (await findOnTmdb(imdbId, 'series'))?.id;
+    const id = knownExternalId(imdbId, 'tmdb')?.idValue;
     if (!id) return undefined;
     const isReadAccessToken = apiKey.length > 40 || apiKey.startsWith('eyJ');
     const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}/season/${season}/episode/${episode}`, {
