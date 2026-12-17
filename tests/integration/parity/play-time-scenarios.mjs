@@ -25,7 +25,7 @@ let nextImdb = 1000001;
  * 'mid-stream-drops': its stream breaks halfway through its first read, then before any byte on its next `drops - 1`).
  * Returns { id, sources: [{ tag, title, media }] }.
  */
-function offerMovie({ backend, indexer }, specs) {
+export function offerMovie({ backend, indexer }, specs) {
   const id = `tt${nextImdb++}`;
   const items = specs.map((spec, i) => {
     const title = `Codename.Kaiju.PlayTime.${spec.tag}.2026.${spec.release ?? '2160p.WEB-DL.H265-GRP'}`;
@@ -182,13 +182,13 @@ async function assertDeadForThisEpisodeOnly(w, id, pack) {
   assert.ok((await titles(id.replace(/:2$/, ':3'))).includes(pack.title), 'another episode\'s list still offers the pack');
 }
 
-async function play(url, range, timeoutMs = 30000) {
+export async function play(url, range, timeoutMs = 30000) {
   const res = await fetch(url, { headers: range ? { Range: range } : {}, signal: AbortSignal.timeout(timeoutMs) });
   return { status: res.status, headers: res.headers, body: Buffer.from(await res.arrayBuffer()) };
 }
 
 /** Run fn(lines) and collect what Codename: Kaiju logs meanwhile (its console.log lines). */
-async function withLogs(fn) {
+export async function withLogs(fn) {
   const lines = [];
   const saved = console.log;
   console.log = (...a) => { lines.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); };
@@ -196,7 +196,7 @@ async function withLogs(fn) {
 }
 
 /** Wait until test passes (a log line, or the fakes' state), or fail after 20 s naming what. */
-async function until(test, what) {
+export async function until(test, what) {
   const deadline = Date.now() + 20000;
   while (!test()) {
     if (Date.now() > deadline) throw new Error(`${what} not within 20 s`);
@@ -258,7 +258,7 @@ async function withTuning(w, vars, fn) {
 
 /** Run fn with these play settings on top of the suite's (the tuning numbers through their env, with the dev switch on),
  *  then put the suite's back. */
-async function withSettings(w, patch, fn) {
+export async function withSettings(w, patch, fn) {
   const env = {}, saved = w.configData.play, rest = {};
   for (const [k, v] of Object.entries(patch)) { if (TUNING_ENV[k]) env[TUNING_ENV[k]] = v; else rest[k] = v; }
   w.configData.play = { ...saved, ...rest };
@@ -323,11 +323,11 @@ function readPlay(lines, visit) {
 const FIRST_BYTE_400 = 'First byte failed (status 400); the Source is kept';
 
 // Found by its address, not its name.
-const isPlayEntry = s => String(s.url).includes('/play/stream/play-entry');
+export const isPlayEntry = s => String(s.url).includes('/play/stream/play-entry');
 /** The Play entry's name in a player. */
 const PLAY_ENTRY_NAME = 'Pulse Hunt';
 /** The release name a list entry plays (from its tile envelope). */
-const entryTitle = s => JSON.parse(Buffer.from(new URL(s.url).searchParams.get('t'), 'base64url').toString()).title;
+export const entryTitle = s => JSON.parse(Buffer.from(new URL(s.url).searchParams.get('t'), 'base64url').toString()).title;
 
 /** How long the slow indexer takes to answer a search in the list deadline's scenarios. */
 const SLOW_INDEXER_MS = 1500;
@@ -471,7 +471,7 @@ async function entryPlays(w, id, clicked, release = clicked) {
 }
 
 /** Whether a title's list offers this Release. */
-const offered = async (w, id, release) => (await w.list('movie', id)).some(s => !isPlayEntry(s) && entryTitle(s) === release.title);
+export const offered = async (w, id, release) => (await w.list('movie', id)).some(s => !isPlayEntry(s) && entryTitle(s) === release.title);
 
 export const playTimeScenarios = [
   {
