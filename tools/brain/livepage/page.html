@@ -206,10 +206,17 @@
     }
 
     .banner-meta {
-      display: flex;
+      display: grid;
+      grid-template-columns: 224px 118px;
       align-items: center;
       gap: 10px;
       flex-shrink: 0;
+    }
+
+    #conn-badge {
+      width: 224px;
+      justify-content: flex-start;
+      padding: 0 12px;
     }
 
     .time-readout {
@@ -218,16 +225,22 @@
       font-variant-numeric: tabular-nums;
       color: var(--text-muted);
       white-space: nowrap;
-      min-width: 112px;
+      width: 118px;
       text-align: right;
     }
 
     .banner-verdict-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: 98px minmax(0, 1fr) 260px;
       align-items: center;
       gap: 12px;
       height: 32px;
       min-width: 0;
+    }
+
+    #verdict-badge {
+      width: 98px;
+      justify-content: center;
     }
 
     .verdict-headline {
@@ -238,7 +251,6 @@
       overflow: hidden;
       text-overflow: ellipsis;
       min-width: 0;
-      flex: 1 1 auto;
     }
 
     .article-recap {
@@ -247,7 +259,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      flex-shrink: 1;
+      text-align: right;
       min-width: 0;
     }
 
@@ -513,7 +525,12 @@
 
     /* Pulse Hunt main box */
     #btn-back-live {
-      min-width: 112px;
+      width: 124px;
+    }
+
+    #dist-badge {
+      width: 214px;
+      justify-content: center;
     }
 
     .hunt-body {
@@ -790,25 +807,24 @@
     }
 
     .conn-metrics {
-      display: flex;
+      display: grid;
+      grid-template-columns: 92px 150px 76px minmax(0, 1fr);
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
       height: 28px;
       font-size: 13px;
       font-variant-numeric: tabular-nums;
     }
 
-    .conn-metric-pair {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      min-width: 0;
-      overflow: hidden;
-    }
-
     .metric-item {
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    #conn-time-span {
+      text-align: right;
     }
 
     .metric-label {
@@ -1091,18 +1107,35 @@
 
       .banner-meta {
         width: 100%;
-        justify-content: space-between;
+        grid-template-columns: minmax(0, 1fr) 108px;
+      }
+
+      #conn-badge {
+        width: 100%;
+      }
+
+      .time-readout {
+        width: 108px;
       }
 
       .banner-verdict-row {
         height: 42px;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 6px;
+        grid-template-columns: 88px minmax(0, 1fr);
+        gap: 8px;
+      }
+
+      #verdict-badge {
+        width: 88px;
       }
 
       .article-recap {
         display: none;
+      }
+
+      #dist-badge {
+        width: 158px;
+        font-size: 11px;
+        padding: 0 6px;
       }
 
       .banner-progress-row {
@@ -1176,11 +1209,8 @@
 
       .conn-metrics {
         font-size: 12px;
-        gap: 6px;
-      }
-
-      .conn-metric-pair {
-        gap: 8px;
+        grid-template-columns: 84px 136px 64px minmax(0, 1fr);
+        gap: 4px;
       }
     }
   </style>
@@ -1228,7 +1258,7 @@
         </div>
         <button type="button" class="btn" id="btn-back-live" disabled>Following live</button>
       </div>
-      <div class="card-body hunt-body" id="hunt-body">
+      <div class="card-body hunt-body" id="hunt-body" tabindex="0">
         <div class="hunt-empty" id="hunt-empty">Waiting for the first video to start its hunt...</div>
       </div>
     </section>
@@ -1245,11 +1275,9 @@
         </div>
         <div class="card-body conn-body">
           <div class="conn-metrics">
-            <div class="conn-metric-pair">
-              <span class="metric-item"><span class="metric-label">Outside:</span><span class="metric-num" id="m-conn-total">--</span></span>
-              <span class="metric-item"><span class="metric-label">Distributor:</span><span class="metric-num" id="m-conn-open">--</span></span>
-              <span class="metric-item"><span class="metric-label">Plan:</span><span class="metric-num" id="m-conn-plan">--</span></span>
-            </div>
+            <span class="metric-item"><span class="metric-label">Outside:</span><span class="metric-num" id="m-conn-total">--</span></span>
+            <span class="metric-item"><span class="metric-label">Distributor:</span><span class="metric-num" id="m-conn-open">--</span></span>
+            <span class="metric-item"><span class="metric-label">Plan:</span><span class="metric-num" id="m-conn-plan">--</span></span>
             <span class="card-summary" id="conn-time-span">US Central</span>
           </div>
           <div class="chart-wrap">
@@ -1270,7 +1298,7 @@
             <span class="card-summary" id="feat-summary">Waiting for check plan</span>
           </div>
         </div>
-        <div class="card-body" id="feat-body">
+        <div class="card-body" id="feat-body" tabindex="0">
           <ul class="list-rows" id="feat-list"></ul>
         </div>
       </section>
@@ -1284,7 +1312,7 @@
           <span class="card-summary" id="videos-summary">Room reserved for planned videos</span>
         </div>
       </div>
-      <div class="card-body" id="videos-body">
+      <div class="card-body" id="videos-body" tabindex="0">
         <table class="data-table" aria-label="Every video in this check">
           <colgroup>
             <col class="col-v-idx">
@@ -1324,7 +1352,7 @@
             <span class="card-summary" id="fails-summary">None recorded</span>
           </div>
         </div>
-        <div class="card-body" id="fails-body">
+        <div class="card-body" id="fails-body" tabindex="0">
           <div class="empty-msg" id="fails-empty">No fails recorded.</div>
           <ul class="list-rows" id="fails-list"></ul>
         </div>
@@ -1337,7 +1365,7 @@
             <span class="card-summary" id="viewer-summary">No actions yet</span>
           </div>
         </div>
-        <div class="card-body" id="viewer-body">
+        <div class="card-body" id="viewer-body" tabindex="0">
           <div class="empty-msg" id="viewer-empty">No viewer activity yet.</div>
           <ul class="list-rows" id="viewer-list"></ul>
         </div>
@@ -1352,7 +1380,7 @@
           <span class="card-summary" id="indexers-summary">Waiting for totals</span>
         </div>
       </div>
-      <div class="card-body" id="indexers-body">
+      <div class="card-body" id="indexers-body" tabindex="0">
         <table class="data-table" aria-label="Indexer summary">
           <colgroup>
             <col class="col-i-name">
