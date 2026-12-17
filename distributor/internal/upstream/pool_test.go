@@ -426,10 +426,10 @@ func TestPlaybackMayTakeAllButOne(t *testing.T) {
 		askAlways(playCtx, pool, 60, "alt-prepare", nntp.BODY, nntp.Prepare, alt)
 		time.Sleep(time.Second)
 		synctest.Wait()
-		if k, film := len(prov.pipelines("kaiju")), len(prov.pipelines("alt-film")); k != 1 || film != 9 {
-			t.Errorf("%d connections for Kaiju and %d for the film, want 1 and 9", k, film)
+		if k, film := len(prov.pipelines("kaiju")), len(prov.pipelines("alt-film")); k != 1 || film != 8 {
+			t.Errorf("%d connections for Kaiju and %d for the film, want 1 and 8", k, film)
 		}
-		if st := pool.Status(); st.Playback != 9 || st.Check != 1 || st.Busy != 10 {
+		if st := pool.Status(); st.Playback != 8 || st.Prepare != 1 || st.Check != 1 || st.Busy != 10 {
 			t.Errorf("status %+v", st)
 		}
 	})

@@ -21,12 +21,20 @@ type turn struct {
 	busy        [2]int // connections working for it
 	waiting     [2]int // its requests in the queue
 	awaiting    [2]int // those of them left there for a coming connection
+	preparing   [2]int // connections with Prepare work and no playback
+	owed        [2]int // 1 when the side plays and its Prepare has work but no such connection: the next one is for that
 }
 
 // mayTake: a side may have one of these free connections when that leaves the other side what it waits for by right.
 // Playback may take up to playMax (all but one connection when only this side plays) even if this side's own share is
 // occupied by less urgent work.
 func (t *turn) mayTake(side nntp.Side, prio nntp.Priority, free int) bool {
+	if prio == nntp.Prepare && t.owed[side] > 0 {
+		return true
+	}
+	if free -= t.owed[0] + t.owed[1]; free <= 0 {
+		return false
+	}
 	if t.busy[side]+t.awaiting[side] < t.right[side] {
 		return true
 	}
@@ -37,6 +45,9 @@ func (t *turn) mayTake(side nntp.Side, prio nntp.Priority, free int) bool {
 	}
 	return free > max(0, min(t.waiting[o]-t.awaiting[o], otherRight-t.busy[o]-t.awaiting[o]))
 }
+
+// planToPrepare is the smallest plan in which a playing film leaves a connection to Prepare.
+const planToPrepare = 4
 
 type outcome int
 
@@ -118,10 +129,22 @@ func (p *Pool) newTurnLocked() *turn {
 			t.busy[c.side]++
 			if c.urgency[nntp.Playback] > 0 {
 				t.playBusy[c.side]++
+			} else if c.urgency[nntp.Prepare] > 0 {
+				t.preparing[c.side]++
 			}
 		}
 	}
 	p.setRightsLocked(t)
+	for s := range t.owed {
+		plays := t.playBusy[s]+t.playWaiting[s] > 0
+		if p.plan < planToPrepare || !plays || t.preparing[s] > 0 || len(p.queue[nntp.Prepare][s][kindStat])+len(p.queue[nntp.Prepare][s][kindPiece]) == 0 {
+			continue
+		}
+		t.owed[s] = 1
+		if t.idle+t.coming == 0 {
+			t.coming += p.holdLocked(1, func(c *conn) bool { return c.side == nntp.Side(s) })
+		}
+	}
 	p.holdExcessLocked(t)
 	return t
 }
@@ -144,7 +167,7 @@ func (p *Pool) holdExcessLocked(t *turn) {
 
 	for side := range t.waiting {
 		o := 1 - side
-		lacks := min(t.waiting[side], insist[side]-t.busy[side]) - t.idle - t.coming
+		lacks := min(t.waiting[side], insist[side]-t.busy[side]) - max(0, t.idle+t.coming-t.owed[0]-t.owed[1])
 		need := min(lacks, t.busy[o]-insist[o])
 		held := p.holdLocked(need, func(c *conn) bool {
 			return c.side == nntp.Side(o) && c.urgency[nntp.Playback] == 0
@@ -270,6 +293,9 @@ func (p *Pool) placeLocked(t *turn, r *request) outcome {
 	if t.coming > 0 && t.mayTake(r.Side, r.Priority, t.coming) {
 		t.coming--
 		t.awaiting[r.Side]++
+		if r.Priority == nntp.Prepare {
+			t.owed[r.Side] = 0
+		}
 		return awaits
 	}
 	if r.kind != kindStat {
@@ -287,12 +313,17 @@ func (p *Pool) sendLocked(t *turn, c *conn, r *request) {
 		t.waiting[r.Side]--
 		if r.Priority == nntp.Playback {
 			t.playWaiting[r.Side]--
+		} else if r.Priority == nntp.Prepare {
+			t.owed[r.Side] = 0
 		}
 	}
 	wasPlay := c.urgency[nntp.Playback] > 0
 	c.sendLocked(r)
 	if !wasPlay && c.urgency[nntp.Playback] > 0 {
 		t.playBusy[c.side]++
+		if c.urgency[nntp.Prepare] > 0 {
+			t.preparing[c.side]--
+		}
 	}
 }
 
@@ -317,10 +348,13 @@ func (p *Pool) pipelineLocked(t *turn, r *request) *conn {
 	// Less urgent work never pipelines behind Playback: a playing film's connection stays ready for its next piece
 	// rather than getting clogged behind Prepare and forcing Playback to borrow the other side's share.
 	noBehindPlay := !ahead && r.Priority > nntp.Playback
+	// And playback leaves Prepare its last connection.
+	lastToPrepare := r.Priority == nntp.Playback && p.plan >= planToPrepare && t.preparing[r.Side] == 1
 	return p.leastBusyLocked(func(c *conn) bool {
 		n := len(c.inflight)
 		return n > 0 && n < limit && c.usable() && !c.late && !c.held && c.kind == r.kind && c.ahead() == ahead &&
-			(ahead || c.side == r.Side) && (!noBehindPlay || c.urgency[nntp.Playback] == 0) && !c.barred(r)
+			(ahead || c.side == r.Side) && (!noBehindPlay || c.urgency[nntp.Playback] == 0) &&
+			(!lastToPrepare || c.urgency[nntp.Playback] > 0 || c.urgency[nntp.Prepare] == 0) && !c.barred(r)
 	})
 }
 

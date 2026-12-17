@@ -70,7 +70,8 @@ More than one backend must stay possible: nothing assumes there is only one.
    Within one priority, first come first served.
 3. Each side may use the whole pool while the other is idle, and gets its share back (`settings.Split`) as soon as it
    asks: idle connections of the borrower go over at once, busy ones after their current answer. Playback may take
-   everything but one connection.
+   everything but one connection. On a plan of 4 or more one connection also stays with the playing side's Prepare
+   whenever that has work, so a second film still opens.
 4. Requests are pipelined: `piece_inflight` BODY or `stat_inflight` STAT on one connection, never mixed on one
    connection at once; a check-ahead request never shares a pipeline with another kind.
    A new connection is opened before a busy one's pipeline is filled, while the plan allows.

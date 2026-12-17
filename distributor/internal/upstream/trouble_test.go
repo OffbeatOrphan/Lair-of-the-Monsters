@@ -322,3 +322,32 @@ func TestAnAnswerToAnotherPieceIsNotTaken(t *testing.T) {
 		})
 	}
 }
+
+// --- a film and what prepares beside it ---
+
+func TestPreparingGoesOnBesideAFilm(t *testing.T) {
+	for _, plan := range []int{4, 10, 50} {
+		synctest.Test(t, func(t *testing.T) {
+			prov := &provider{t: t, reply: slow(100 * time.Millisecond)}
+			pool := prov.start(t, plan, settings.Default())
+			ctx, stop := context.WithCancel(bg)
+			defer stop()
+			askAlways(ctx, pool, 6*plan, "film", nntp.BODY, nntp.Playback, alt)
+			askAlways(ctx, pool, 100, "check", nntp.STAT, nntp.Check, kaiju)
+			time.Sleep(time.Second)
+			for round := range 5 { // one piece after the other, as a second film is opened
+				start := time.Now()
+				wantGood(t, askAll(pool, 1, fmt.Sprint("second", round), nntp.BODY, nntp.Prepare, alt)...)
+				if d := time.Since(start); d > time.Second {
+					t.Errorf("plan %d: a piece to prepare waited %v", plan, d)
+				}
+			}
+			askAlways(ctx, pool, 40, "second", nntp.BODY, nntp.Prepare, alt)
+			time.Sleep(2 * time.Second)
+			synctest.Wait()
+			if film, second := len(prov.pipelines("film")), len(prov.pipelines("second")); second != 1 || film < plan-2 {
+				t.Errorf("plan %d: %d connections for the film and %d to prepare, want %d and 1", plan, film, second, plan-2)
+			}
+		})
+	}
+}
