@@ -33,10 +33,9 @@ def show(summary, body):
     # ended, or begun anew, the desktop gives its numbers out again: a click on ours would be another notice's
     Gio.bus_watch_name_on_connection(bus, name, Gio.BusNameWatcherFlags.NONE, None, lambda *_: loop.quit())
     loop.run()
-    return 0
 
 
 if __name__ == '__main__':
     if len(sys.argv) != 3:
         sys.exit('Usage: shownotice.py <summary> <body>')
-    sys.exit(show(*sys.argv[1:]))
+    show(*sys.argv[1:])

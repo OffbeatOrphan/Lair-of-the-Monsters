@@ -5,9 +5,7 @@ import io
 import json
 import os
 import re
-import tempfile
 import unittest
-import unittest.mock
 
 import prwatch
 
@@ -94,13 +92,6 @@ def run(argv, fake, slept=None, git=no_git):
 
 
 class PrWatchTest(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        home = unittest.mock.patch.dict(os.environ, HOME=tmp.name)
-        home.start()
-        self.addCleanup(home.stop)
-
     def test_green_says_ready_at_once_and_exits_0(self):
         code, lines = run(['230'], FakeGh(GREEN))
         self.assertEqual((code, lines), (0, ['PR #230 GREEN at b025f27']))

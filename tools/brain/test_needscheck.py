@@ -8,7 +8,6 @@ import os
 import subprocess
 import tempfile
 import unittest
-import unittest.mock
 
 import brainrun
 import checkkinds
@@ -66,9 +65,6 @@ class Case(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        home = unittest.mock.patch.dict(os.environ, HOME=tmp.name)
-        home.start()
-        self.addCleanup(home.stop)
         self.repo, self.runs = os.path.join(tmp.name, 'repo'), os.path.join(tmp.name, 'runs')
         os.makedirs(self.repo)
         os.makedirs(self.runs)
