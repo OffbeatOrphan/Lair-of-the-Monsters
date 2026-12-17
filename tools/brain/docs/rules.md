@@ -537,3 +537,10 @@ Every number an agent gives the owner as a name, of a pull request, a ticket, a 
 
 - **Why:** a bare number means nothing to the owner, who would have to look it up or remember it from an earlier message (owner, 2026-12-16, after a status asked about a pull request by its number).
 - **Enforced by:** no tool; by hand.
+
+### The owner's message is answered first
+
+When the owner writes, the lead answers them in its next words, before any more work, and waits for nothing longer than a minute in the foreground: a longer wait runs in the background.
+
+- **Why:** the owner asked three times in a row and got no word, because the lead sat in an eight-minute wait during the release of 0.4.0; without an answer they cannot tell whether anything still goes on or what to do next (owner, 2026-12-17).
+- **Enforced by:** no tool; by hand.
