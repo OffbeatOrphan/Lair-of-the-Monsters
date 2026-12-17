@@ -15,6 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { userAgent } from '../userAgent.js';
+import { timeTitleRequest } from '../utils/stepTiming.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STORE_FILE = path.join(__dirname, '..', '..', 'config', 'anime-db', 'anilist-seasons.json');
@@ -65,11 +66,11 @@ function keep(key: string, value: number | AnilistEntry | null): void {
 }
 
 async function ask(query: string, variables: Record<string, unknown>): Promise<any> {
-  const response = await axios.post(ANILIST_URL, { query, variables }, {
+  const response = await timeTitleRequest('AniList', 'season', () => axios.post(ANILIST_URL, { query, variables }, {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': userAgent() },
     timeout: 5000,
     validateStatus: s => s === 200 || s === 404,
-  });
+  }));
   return response.data?.data;
 }
 

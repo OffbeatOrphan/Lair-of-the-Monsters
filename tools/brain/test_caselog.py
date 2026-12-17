@@ -73,6 +73,23 @@ class OpensACaseLogTest(unittest.TestCase):
         self.assertEqual(summary['cases'], [{'id': name, 'status': 'open', 'occurrences': 1, 'new': True}])
         self.assertIn('open Case logs: 1', '\n'.join(diagnosis.report_section(summary)))
 
+    def test_a_slow_title_lookup_is_not_the_step_that_went_wrong(self):
+        # The title lookup's lines (#1037) say what the list waited for, the play's path none of them
+        folder = os.path.join(tempdir(self), os.path.basename(INDEXER_DOWN))
+        shutil.copytree(INDEXER_DOWN, folder)
+        steps = os.path.join(folder, 'steps.jsonl')
+        with open(steps) as f:
+            lines = f.read()
+        slow = [{'step': step, 'place': 'TVDB', 'ms': 2001, 'ok': False, 't': '2026-11-24T06:00:46.900Z', 'ref': 'tt1375666', 'dev': True}
+                for step in ('title_request', 'title_lookup')]
+        with open(steps, 'w') as f:
+            f.write(''.join(json.dumps(s) + '\n' for s in slow) + lines)
+        root, run_dir, cases, summary = after(self, (folder,))
+        [log] = logs(cases).values()
+        says = log['observations'][0]['says']
+        self.assertIn('the first step whose output is wrong: indexer_page not ok', says)
+        self.assertNotIn('title_', says)
+
     def test_a_proved_failure_opens_none_and_a_suspected_one_does(self):
         root, run_dir, cases, summary = after(self, (READ_ERROR, TWO_REFUSALS))
         [log] = logs(cases).values()  # HHWEB is found twice; SiC-AsRequested's look-alike has no confirming test
