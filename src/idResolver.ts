@@ -19,8 +19,18 @@ const idCache = new NodeCache({ stdTTL: 86400 });
 /** A title's ID at another place, as a Newznab search takes it. */
 export interface ExternalId { idParam: string; idValue: string }
 
-/** The ID a lookup of the title already got from TMDB or TVDB (the Title lookup's, or an earlier one's); asks nobody. */
-export const knownExternalId = (imdbId: string, place: 'tmdb' | 'tvdb'): ExternalId | undefined => idCache.get<ExternalId>(`id:${imdbId}:${place}`);
+/** A title's TMDB and TVDB IDs, as far as they are known. */
+export interface TitleIds { tmdb?: ExternalId; tvdb?: ExternalId }
+
+export const tmdbIdOf = (id: number | string): ExternalId => ({ idParam: 'tmdbid', idValue: String(id) });
+export const tvdbIdOf = (id: number | string): ExternalId => ({ idParam: 'tvdbid', idValue: String(id) });
+
+/** Keep the ID a place found the title under, as soon as it is known: a name or runtime that fails or comes late after it
+ *  loses no ID. */
+const keepId = (imdbId: string, place: keyof TitleIds, id: ExternalId): void => { idCache.set(`id:${imdbId}:${place}`, id); };
+
+/** The IDs the lookups of a title got so far from TMDB and TVDB (the Title lookup's, or an earlier one's); asks nobody. */
+export const knownIds = (imdbId: string): TitleIds => ({ tmdb: idCache.get<ExternalId>(`id:${imdbId}:tmdb`), tvdb: idCache.get<ExternalId>(`id:${imdbId}:tvdb`) });
 
 /** A title's original title on TMDB and the language it is in (ISO 639-1, as TMDB gives it: `es`, `ko`). */
 export interface TmdbOriginal { title: string; language?: string }
@@ -59,10 +69,12 @@ async function findOnTmdb(
 
   if (type === 'movie' && data.movie_results?.length > 0) {
     const movie = data.movie_results[0];
+    keepId(imdbId, 'tmdb', tmdbIdOf(movie.id));
     const year = movie.release_date?.match(/^\d{4}/)?.[0];
     return { id: movie.id, title: movie.title, year, original: originalOf(movie.original_title, movie.original_language) };
   } else if (type === 'series' && data.tv_results?.length > 0) {
     const show = data.tv_results[0];
+    keepId(imdbId, 'tmdb', tmdbIdOf(show.id));
     const year = show.first_air_date?.match(/^\d{4}/)?.[0];
     return { id: show.id, title: show.name, year, original: originalOf(show.original_name, show.original_language) };
   }
@@ -147,9 +159,6 @@ export async function resolveTitleFromTmdb(
       idCache.set(`year:tmdb:${imdbId}`, result.year);
     }
     if (result.original) idCache.set(`original:tmdb:${imdbId}`, result.original);
-
-    // The ID Kaiju Search asks by (knownExternalId)
-    idCache.set(`id:${imdbId}:tmdb`, { idParam: 'tmdbid', idValue: result.id.toString() });
 
     console.log(`🎯 TMDB title resolved: ${imdbId} → "${result.title}"`);
     return { title: result.title, year: result.year, original: result.original };
@@ -243,7 +252,7 @@ export async function resolveEpisodeRuntimeFromTmdb(imdbId: string, season: numb
   const apiKey = config.searchConfig?.tmdbApiKey;
   if (!apiKey || !/^tt\d+$/.test(imdbId)) return undefined;
   try {
-    const id = knownExternalId(imdbId, 'tmdb')?.idValue;
+    const id = knownIds(imdbId).tmdb?.idValue;
     if (!id) return undefined;
     const isReadAccessToken = apiKey.length > 40 || apiKey.startsWith('eyJ');
     const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}/season/${season}/episode/${episode}`, {
@@ -374,7 +383,8 @@ export async function detectRemake(title: string): Promise<boolean> {
 
 /**
  * Shared TVDB /search/remoteid lookup — returns both the numeric ID and the canonical title.
- * Used by resolveFilmTvdbId() (a film's ID) and resolveTitleFromTvdb() (a show's title and ID).
+ * Used by resolveFilmTvdbId() (a film's ID), resolveTitleFromTvdb() (a show's title) and resolveEpisodeCountFromTvdb()
+ * (its episodes).
  * Requires bearer token auth.
  */
 async function findOnTvdb(
@@ -395,6 +405,7 @@ async function findOnTvdb(
       for (const result of results) {
         const record = result[tvdbType];
         if (record?.id) {
+          keepId(imdbId, 'tvdb', tvdbIdOf(record.id));
           const year = record.year ? String(record.year) : record.firstAired?.match(/^\d{4}/)?.[0];
           let title: string = record.name || '';
           const originalLang: string | undefined = record.originalLanguage;
@@ -694,16 +705,14 @@ export async function fetchTvdbRecordById(
 
 /**
  * A film's TVDB ID, which the Title lookup does not ask for: TVDB's search by IMDb ID, its answer cached
- * (knownExternalId), with the film's name and year beside it. Null when TVDB does not know it, has no key or fails.
+ * (knownIds), with the film's name and year beside it. Null when TVDB does not know it, has no key or fails.
  */
 export async function resolveFilmTvdbId(imdbId: string): Promise<ExternalId | null> {
   const result = await findOnTvdb(imdbId, 'movie');
   if (!result) return null;
   if (result.title) idCache.set(`title:${imdbId}`, result.title);
   if (result.year) idCache.set(`year:tvdb:${imdbId}`, result.year);
-  const id: ExternalId = { idParam: 'tvdbid', idValue: result.id.toString() };
-  idCache.set(`id:${imdbId}:tvdb`, id);
-  return id;
+  return tvdbIdOf(result.id);
 }
 
 /**
@@ -743,9 +752,6 @@ export async function resolveTitleFromTvdb(
     idCache.set(aliasesCacheKey, result.aliases ?? []);
     // Cache native title (empty-string sentinel for known-no-substitution).
     idCache.set(nativeTitleCacheKey, result.nativeTitle ?? '');
-
-    // The ID Kaiju Search asks by (knownExternalId)
-    idCache.set(`id:${imdbId}:tvdb`, { idParam: 'tvdbid', idValue: result.id.toString() });
 
     console.log(`🎯 TVDB title resolved: ${imdbId} → "${result.title}"`);
     return { title: result.title, year: result.year, aliases: result.aliases, nativeTitle: result.nativeTitle };

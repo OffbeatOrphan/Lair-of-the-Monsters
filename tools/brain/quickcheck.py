@@ -32,7 +32,7 @@ QUICK_KINDS = {'popular-film': 2, 'rare-film': 1, 'popular-episode': 1, 'rare-ep
 SLOW_PLAY_S = 60  # video later than this after the press is a slow play (GLOSSARY "Slow play")
 SLOW_START_S = 20  # a start over this is listed with what it waited on, never a fail (owner, #612)
 PLAY_TIMEOUT_S = 300  # how long the press is waited on: a slow play still shows, a play that never starts ends as a fail
-# The searches one title can ask of each indexer (#388): the owner's 25 ("rise to match"), two more than the titles that
+# The searches one title can ask of each indexer (#388): the owner's 25, two more than the titles that
 # ask most, 23, one request per query (24 until TVmaze was taken out, #476). An anime episode past its first season with 3 other names and a cour of its own
 # that nothing is found for (KaijuFlow's searchOrchestrator; the integration world counts its 20 name queries,
 # tests/integration/title-lookup.mjs): its Search memory way is one of its 3 other names or its numbers, never a query

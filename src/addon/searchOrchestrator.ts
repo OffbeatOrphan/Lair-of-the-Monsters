@@ -10,7 +10,7 @@ import { UsenetSearcher } from '../parsers/usenetSearcher.js';
 import { withBuffer, flushBuffer, withSubBuffer, slog, type LogEntry } from '../parsers/searchLogger.js';
 import { trackQuery } from '../statsTracker.js';
 import { lookUpFilmTvdbId } from './titleResolver.js';
-import type { ExternalId } from '../idResolver.js';
+import { tmdbIdOf, tvdbIdOf, type ExternalId, type TitleIds } from '../idResolver.js';
 import { UsenetIndexer, type IndexerCaps } from '../types.js';
 import { waysOf, idWaysOf, foundBy, foundByName, nameWay, ownCourWay, idWay, withNames, asking, isMemoryWay, mergeFound, mergeReleases, logSearchLines, logStrictAlone, type AskedIndexer, type MemoryAsked, type SearchWay, type RememberedWay } from './kaijuSearch.js';
 import { namesAsked, type OtherNames } from '../anime/otherNames.js';
@@ -73,8 +73,9 @@ export interface SearchContext {
   tvdbIdFromRequest?: number;
   /** The same for a `tmdb:` request: a film's TMDB ID for a film, the show's TV one for an episode. */
   tmdbIdFromRequest?: number;
-  /** The TMDB and TVDB IDs the Title lookup got. One it did not get is not looked up here: no search by it. */
-  titleIds?: { tmdb?: ExternalId; tvdb?: ExternalId };
+  /** The TMDB and TVDB IDs the Title lookup got. One it asked for and did not get is not looked up here: no search by
+   *  it (TVDB's of a film, which it does not ask for, is: `idsOfTitle`). */
+  titleIds?: TitleIds;
   /** An anime episode's numbers: counted straight through, and its own cour's (Anime-Lists). Kaiju Search asks
    *  by them from its first search, and Search Flow takes a release that fits one as sure. */
   animeNumbers?: AnimeNumbers;
@@ -293,7 +294,7 @@ export function prefetchIndexerCaps(): Promise<void> {
 }
 
 /** A title's TMDB or TVDB ID for its searches, or none. */
-type IdOf = (place: 'tmdb' | 'tvdb') => Promise<ExternalId | undefined>;
+type IdOf = (place: keyof TitleIds) => Promise<ExternalId | undefined>;
 
 /**
  * The IDs one search of a title asks by, its backup indexers' searches too: those the title came with (a TVDB or TMDB ID in
@@ -303,20 +304,23 @@ type IdOf = (place: 'tmdb' | 'tvdb') => Promise<ExternalId | undefined>;
  */
 function idsOfTitle(ctx: SearchContext): IdOf {
   const film = ctx.type === 'movie', anime = ctx.animeResolvedIds;
-  const tmdb = (film ? anime?.tmdbId : anime?.tmdbTvId) || (ctx.tmdbIdFromRequest ? String(ctx.tmdbIdFromRequest) : undefined);
-  const tvdb = anime?.tvdbId || (ctx.tvdbIdFromRequest ? String(ctx.tvdbIdFromRequest) : undefined);
-  const ids = {
-    tmdb: tmdb ? { idParam: 'tmdbid', idValue: tmdb } : ctx.titleIds?.tmdb,
-    tvdb: tvdb ? { idParam: 'tvdbid', idValue: tvdb } : ctx.titleIds?.tvdb,
+  const tmdb = (film ? anime?.tmdbId : anime?.tmdbTvId) || ctx.tmdbIdFromRequest;
+  const tvdb = anime?.tvdbId || ctx.tvdbIdFromRequest;
+  const ids: TitleIds = {
+    tmdb: tmdb ? tmdbIdOf(tmdb) : ctx.titleIds?.tmdb,
+    tvdb: tvdb ? tvdbIdOf(tvdb) : ctx.titleIds?.tvdb,
   };
   const looksUpTvdb = film && ctx.imdbId.startsWith('tt');
   let filmTvdb: Promise<ExternalId | undefined> | undefined;
   return async place => ids[place] ?? (looksUpTvdb && place === 'tvdb' ? filmTvdb ??= lookUpFilmTvdbId(ctx.imdbId) : undefined);
 }
 
+/** Whether a way asks by an ID of another place than IMDb, which a title may lack. */
+const isLookedUpId = (way: SearchWay): way is keyof TitleIds => way === 'tmdb' || way === 'tvdb';
+
 /** The ID ways an indexer is asked this time: those its caps list that the title has (IMDb needs a tt id). */
 async function idsAsked(kind: 'movie' | 'tv', caps: IndexerCaps | undefined, imdbId: string, idOf: IdOf): Promise<SearchWay[]> {
-  const has = await Promise.all(idWaysOf(kind, caps).map(async w => ({ w, has: w === 'tmdb' || w === 'tvdb' ? !!await idOf(w) : imdbId.startsWith('tt') })));
+  const has = await Promise.all(idWaysOf(kind, caps).map(async w => ({ w, has: isLookedUpId(w) ? !!await idOf(w) : imdbId.startsWith('tt') })));
   return has.filter(x => x.has).map(x => x.w);
 }
 
@@ -406,7 +410,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
           for (let i = 0; i < methodArr.length; i++) {
             const method = methodArr[i];
             // The search by a TMDB or TVDB ID waits for that ID alone; every other search goes out at once, in its order.
-            const byId = (search: (id?: ExternalId) => Promise<any[]>) => (method === 'tmdb' || method === 'tvdb' ? idOf(method).then(search) : search());
+            const byId = (search: (id?: ExternalId) => Promise<any[]>) => (isLookedUpId(method) ? idOf(method).then(search) : search());
 
             const way = method === 'text' ? nameWay(title, type === 'movie' ? undefined : 'season') : idWay(method as Exclude<SearchWay, 'text'>);
             if (type === 'movie') {

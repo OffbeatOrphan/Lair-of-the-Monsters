@@ -9,7 +9,7 @@
 
 import axios from 'axios';
 import NodeCache from 'node-cache';
-import { resolveTitleFromTmdb, resolveTvAlternativeTitlesFromTmdb, resolveTitleFromTvdb, resolveEpisodeCountFromTvdb, resolveEpisodeCountFromTvdbId, resolveRuntimeFromTmdb, getCachedPremiereYear, getCachedAlternativeTitles, detectRemake, fetchTvdbRecordById, knownExternalId, resolveFilmTvdbId, type ExternalId } from '../idResolver.js';
+import { resolveTitleFromTmdb, resolveTvAlternativeTitlesFromTmdb, resolveTitleFromTvdb, resolveEpisodeCountFromTvdb, resolveEpisodeCountFromTvdbId, resolveRuntimeFromTmdb, getCachedPremiereYear, getCachedAlternativeTitles, detectRemake, fetchTvdbRecordById, knownIds, resolveFilmTvdbId, type ExternalId, type TitleIds } from '../idResolver.js';
 import { isStylizedTitle } from '../parsers/titleMatching.js';
 import { isAnimeByImdbId, lookupByImdbId, lookupByTvdbId, getKitsuImdbEntries, getManamiByMalId, getManamiByKitsuId } from '../anime/animeDatabase.js';
 import { rankOtherNames, rankForeignNames, isReleaseName, inLatinLetters, noOtherNames, spelling, ASKED_OTHER_NAMES, type OtherName, type OtherNames, type NameAsk } from '../anime/otherNames.js';
@@ -58,7 +58,7 @@ export interface ResolvedTitleInfo {
   episodeAired?: string;
   /** The title's TMDB and TVDB IDs, as far as the places asked gave them: Kaiju Search asks by them and looks none of
    *  them up again. A place that missed its limit, failed or does not know the title gives none. */
-  ids: { tmdb?: ExternalId; tvdb?: ExternalId };
+  ids: TitleIds;
   /** When a source of this lookup missed its limit: resolves once each has answered or failed, true when one
    *  brought facts, which are kept for the title's next request; a list asked without them is then searched again. */
   lateFacts?: Promise<boolean>;
@@ -592,7 +592,7 @@ export async function resolveTitle(
     hasRemake,
     titleYear,
     episodeAired,
-    ids: { tmdb: knownExternalId(imdbId, 'tmdb'), tvdb: knownExternalId(imdbId, 'tvdb') },
+    ids: knownIds(imdbId),
     ...lateFactsOf(missed),
   };
 }

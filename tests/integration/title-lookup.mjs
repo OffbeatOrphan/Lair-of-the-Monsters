@@ -1147,6 +1147,25 @@ const scenarios = [
       return { held, finds };
     })),
   },
+  {
+    // An ID is used as soon as a place gave it (#476), though the name beside it came too late: TVDB finds a Korean
+    // show at once and is slow with its English name.
+    name: 'a show whose TVDB ID came in time is searched by it, though its English name came late',
+    run: async w => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
+      const show = 'tt0476006', name = 'Codename Kaiju Translated Harbor', episodes = [{ season: 1, episode: 1, aired: '2026-09-21' }];
+      w.cinemeta.addShow(show, { name, year: '2026', episodes });
+      w.tvdb.addShow(show, `${name} Lights`, episodes, { name: '느린 항구', language: 'kor' });
+      const from = w.indexer.searches.length;
+      w.tvdb.holdTranslation(3000);
+      let held;
+      try { held = await timed(w, 'series', `${show}:1:1`); } finally { w.tvdb.holdTranslation(0); }
+      assert.ok(held.ms < LIMIT_MS + SEARCH_MS, `the list took ${held.ms} ms`);
+      assert.equal(held.names[0], `${name} S01E01`, 'asked by Cinemeta\'s name, TVDB\'s came late');
+      const ids = idsSince(w.indexer, from);
+      assert.deepEqual(ids.map(i => i.split('=')[0]), ['imdbid', 'tvdbid'], JSON.stringify(ids));
+      return { held, ids };
+    })),
+  },
 ];
 
 try {

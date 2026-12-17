@@ -10,7 +10,7 @@
 // captured show or film answers 500 naming it: capture it.
 // Contract: { url, key, addShow(imdbId, name, episodes[{ season, episode, aired, absolute? }], native?, aliases?), addTranslation(imdbId, language, name), addNamesake(name, year)
 // (TVDB's search by name finds another show of that name), holdSearch(ms) (its search by name answers that late; 0 at
-// once), hide(imdbId) (TVDB finds no show
+// once), holdTranslation(ms) (an added show's English name likewise), hide(imdbId) (TVDB finds no show
 // under it, captured or added, until the returned undo), asked[], searched[] (each search by name's query), logins[] (each login's body) }. TVDB_SUBSCRIBER is a subscriber key that logs in only with its PIN.
 
 const TOKEN = 'synthetic-tvdb-token';
@@ -65,6 +65,7 @@ export async function createFakeTvdb(listen, captures = {}) {
   const logins = []; // each login's body, as sent
   let nextId = 900001;
   let searchHoldMs = 0; // holdSearch
+  let translationHoldMs = 0; // holdTranslation
   const url = await listen(async (req, res) => {
     // Codename: Kaiju can go away mid-request (a suite stops it with SIGKILL): an unanswered read must not end the suite.
     const chunks = [];
@@ -113,6 +114,7 @@ export async function createFakeTvdb(listen, captures = {}) {
     // An added show in another language: its English name, as TVDB translates it.
     const english = /^\/v4\/series\/(\d+)\/translations\/eng$/.exec(path);
     if (english && byId.get(Number(english[1]))?.native) {
+      if (translationHoldMs > 0) await new Promise(r => setTimeout(r, translationHoldMs));
       return json(200, { status: 'success', data: { name: byId.get(Number(english[1])).name, overview: null, language: 'eng', aliases: [] } });
     }
     const eps = /^\/v4\/series\/(\d+)\/episodes\/default$/.exec(path);
@@ -158,5 +160,7 @@ export async function createFakeTvdb(listen, captures = {}) {
     },
     /** TVDB's search by name (remake detection) answers `ms` late from now on; 0, at once. */
     holdSearch(ms) { searchHoldMs = ms; },
+    /** An added show's English name answers `ms` late from now on; 0, at once. */
+    holdTranslation(ms) { translationHoldMs = ms; },
   };
 }
