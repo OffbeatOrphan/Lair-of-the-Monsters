@@ -22,12 +22,17 @@ import (
 const (
 	maxTries  = 3
 	waitLimit = 30 * time.Second // a request in the queue without a connection
-	// silentLimit closes a connection without a byte while something waits on it. A healthy provider may need 7 to 8 s to
-	// look an old piece up, and AltMount gives a piece up after 15 s.
-	silentLimit  = 10 * time.Second
+	// silentLimit closes a connection without a byte while something waits on it. A slow provider may need over 10 s to look
+	// an old piece up, and AltMount gives a piece up after 15 s: this leaves 3 s to ask it again.
+	silentLimit  = 12 * time.Second
 	provingLimit = time.Second // a new login without an answer so long no longer keeps the next one waiting
-	askedAtOnce  = 3           // connections a piece waits on at most: the first, and two more while those before are silent
 	idleLimit    = 60 * time.Second
+	sleptLimit   = idleLimit + 10*time.Second // without work so long, by the clock on the wall, only when the machine slept
+
+	extraShare   = 5                      // one in so many of the plan's connections, at most, is on an extra ask
+	shortSilence = 100 * time.Millisecond // no silence so short makes a provider slow
+	slowFor      = 30 * time.Second       // how long it counts that the provider took long for an answer
+	freshLimit   = 10 * time.Second       // a connection without work, not heard from for so long, may be dead: it gets no extra ask
 	firstPause   = 250 * time.Millisecond // after a failed login; it doubles up to lastPause
 	lastPause    = 30 * time.Second
 )
@@ -62,8 +67,9 @@ type Pool struct {
 	loginTests  []*loginWaiter                            // waiting for a place; turn is closed when they have it or cannot get it
 	lastRefused bool                                      // the last login failed because the provider said no
 	works       bool                                      // a login led to a good answer, and none has failed since
-	probing     int64                                     // not 0: every connection up to this ID was silent, and one gave way to a new one
-	foundDead   int64                                     // not 0: the new one was answered, so those up to this ID are dead if still silent
+	extras      int                                       // extra asks on a connection now
+	slowest     time.Duration                             // the longest silence that ended in an answer lately
+	slowestAt   time.Time                                 // when it ended
 
 	// Every place in the plan is one of these.
 	conns   []*conn
@@ -112,7 +118,6 @@ func (p *Pool) Configure(pr nntp.Provider, plan int, s settings.Settings) {
 		p.genCtx, p.genCancel = context.WithCancel(p.ctx)
 		p.fails, p.pauseUntil = 0, time.Time{}
 		p.loginError, p.lastRefused, p.works = "", false, false
-		p.probing, p.foundDead = 0, 0
 		surplus = len(p.conns)
 	} else {
 		surplus = p.testing - plan // one still logging in is let go when it finds no place
@@ -227,11 +232,29 @@ func (p *Pool) prove(c *conn) {
 		return
 	}
 	p.fails, p.pauseUntil, p.loginError, p.lastRefused, p.works = 0, time.Time{}, "", false, true
-	if p.probing != 0 && c.id > p.probing {
-		p.probing, p.foundDead = 0, p.probing
-		p.lookAgain()
-	}
 	p.scheduleLocked()
+}
+
+// spokeAgain: the provider answers on a connection that was silent. If for long, it is slow and the connection was not dead.
+func (p *Pool) spokeAgain(c *conn, now time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(c.inflight) == 0 {
+		return
+	}
+	if silent := now.Sub(c.silentSince()); silent >= p.slowest || now.Sub(p.slowestAt) > slowFor {
+		p.slowest, p.slowestAt = silent, now
+	}
+}
+
+// patienceLocked is how long a connection may be silent before it counts as late: limit, or longer than the provider took
+// lately. What a provider that is only slow has not answered yet is no better asked elsewhere, where it takes a connection
+// from other pieces.
+func (p *Pool) patienceLocked(limit settings.Seconds) time.Duration {
+	if p.slowest >= limit.D() && time.Since(p.slowestAt) <= slowFor {
+		return p.slowest + time.Second
+	}
+	return limit.D()
 }
 
 // answered takes the request just answered off its connection, which then gets new work. refused: with this answer the
@@ -240,9 +263,6 @@ func (p *Pool) answered(c *conn, r *request, a nntp.Answer, refused *loginError)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	c.doneLocked()
-	if c.id <= p.probing {
-		p.probing = 0 // they are only slow
-	}
 	if refused != nil && !c.proven && !c.retiring {
 		p.loginFailedLocked(refused)
 	}
@@ -259,7 +279,6 @@ func (p *Pool) answered(c *conn, r *request, a nntp.Answer, refused *loginError)
 	case refused != nil && p.tryAgainLocked(r):
 	default:
 		final, r.done = true, true
-		p.dequeueLocked(r)
 	}
 	p.scheduleLocked()
 	return final
@@ -269,12 +288,9 @@ func (p *Pool) answered(c *conn, r *request, a nntp.Answer, refused *loginError)
 func (p *Pool) tryAgainLocked(r *request) bool {
 	if r.tries >= maxTries {
 		r.done = true
-		p.dequeueLocked(r)
 		return false
 	}
-	if !r.queued {
-		p.enqueueLocked(r)
-	}
+	p.enqueueLocked(r)
 	return true
 }
 
@@ -569,16 +585,13 @@ func (p *Pool) checkTimes() time.Time {
 						return false
 					}
 					r.queued = false
-					if len(r.on) == 0 {
-						r.done = true
-						expired = append(expired, r)
-					}
+					r.done = true
+					expired = append(expired, r)
 					return true
 				})
 			}
 		}
 	}
-	var overdue []*conn
 	for _, c := range p.conns {
 		switch {
 		case c.closed || c.quitting:
@@ -587,20 +600,14 @@ func (p *Pool) checkTimes() time.Time {
 			if !c.proven {
 				over(since.Add(provingLimit))
 			}
-			if late := over(since.Add(p.set.SilentProvider.D())); over(since.Add(silentLimit)) || late && c.id <= p.foundDead {
+			over(since.Add(p.patienceLocked(p.set.SilentProvider))) // what waits on it is asked again then
+			if over(since.Add(silentLimit)) {
 				c.closed = true
 				silent = append(silent, c)
-			} else if late {
-				overdue = append(overdue, c)
 			}
 		case over(c.idleSince.Add(idleLimit)):
 			c.retireLocked()
 		}
-	}
-	p.foundDead = 0
-	if c := p.overdueLocked(overdue, now); c != nil {
-		c.closed = true
-		silent = append(silent, c)
 	}
 	if !p.pauseUntil.IsZero() && over(p.pauseUntil) {
 		p.pauseUntil = time.Time{}
@@ -615,40 +622,4 @@ func (p *Pool) checkTimes() time.Time {
 		_ = c.nc.Close() // its reader hands the requests back
 	}
 	return next
-}
-
-// overdueLocked acts on the connections that have been silent longer than a provider may be. What waits on them is asked
-// again on others. Those without work, not heard from since, are given up too: after a pause they may all have died, and
-// to find that out one by one would cost the asker this wait for each. When none is left that is not silent, the one
-// longest silent gives way to a new one, and is returned; prove tells what comes of it. A plan of 1 has nothing to compare
-// with, and waits for silentLimit.
-func (p *Pool) overdueLocked(overdue []*conn, now time.Time) (givesWay *conn) {
-	if len(overdue) == 0 {
-		return nil
-	}
-	first := slices.MinFunc(overdue, func(a, b *conn) int { return a.silentSince().Compare(b.silentSince()) })
-	limit := now.Add(-p.set.SilentProvider.D())
-	for _, c := range overdue {
-		for _, r := range c.inflight {
-			stillGood := func(o *conn) bool { return o.silentSince().After(limit) }
-			if !r.done && !r.queued && len(r.on) < askedAtOnce && !slices.ContainsFunc(r.on, stillGood) {
-				p.enqueueLocked(r)
-			}
-		}
-	}
-	working := len(p.conns) - len(overdue)
-	for _, c := range p.conns {
-		if c.usable() && len(c.inflight) == 0 && c.heard().Before(first.silentSince()) {
-			c.retireInLocked(suspectQuitTimeout)
-			working--
-		}
-	}
-	if working > 0 || p.probing != 0 || p.plan == 1 {
-		return nil
-	}
-	p.probing = p.lastID
-	if len(overdue) < p.plan {
-		return nil // there is room for a new one, or will be
-	}
-	return first
 }

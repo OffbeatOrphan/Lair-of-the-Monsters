@@ -79,21 +79,28 @@ More than one backend must stay possible: nothing assumes there is only one.
    Reason "disconnect". An answer that names another piece means the connection is out of step: it is dropped too.
 6. Only a 430 answer means missing. 400, 480, 481, 482, 502 and the like never do. After one of those five the connection
    is replaced, and the piece is asked again on another, 3 tries in all; then the asker gets that code.
-7. A login is tried alone until one has worked: after a start, a new provider or login, and a failed login. It has worked
+7. A login is tried alone until one has worked: after a start, a new provider or login, and a failed login. (One that
+   waits for its first answer for over 1 s was not refused: then 2 may be tried, then 4, and so on.) It has worked
    once a piece got its first good answer (a 2xx or 430) over it. Refused ("too many connections" included), or ended
    before that answer, it has failed: it is tried again with a growing wait and shown in `Status().LoginError`.
 8. No log line, error or status holds a login, a password, a host or a Message-ID with its release.
-9. A connection with no byte for `silent_provider_sec` while something waits on it is overdue:
-   - What waits on it is asked again at once on another connection, at the same priority, and once more when that one is
-     overdue too: on 3 connections at a time at most. The first good answer goes to everyone who waits, the others are
-     read and thrown away.
-   - It gets no new work until it speaks again. For STATs that holds from `retry_late_sec` on.
-   - Connections without work that were last heard before it went silent are closed: after a pause all may have died, and
-     that must cost one such wait, not one each.
-   - Are all of the plan's connections overdue (on a plan of 2 or more), the one longest silent gives way to a new one.
-     When the new one gets an answer, the others still silent are closed too; when an old one does, they were only slow.
-   - Silent for 10 s, it is closed and replaced. A healthy provider can take 7 to 8 s to look an old piece up, so closing
-     sooner would cost it good connections; AltMount gives a piece up after 15 s, so later would be too late.
+9. A connection that has work is closed for an error, a refusal, or 12 s without a byte, and for nothing else: what looks
+   dead may be slow, and closing it throws its work away and costs a login. A slow provider can take over 10 s to look an
+   old piece up. AltMount gives a piece up after 15 s, so 12 s leave time to ask it once more.
+10. A connection with no byte for `silent_provider_sec` while something waits on it is overdue (for STATs, it gets no new
+    work from `retry_late_sec` on). It gets no new work until it speaks again, and what waits on it is asked on another
+    connection too, an extra ask. The first good answer goes to everyone who waits, the others are read and thrown away.
+    - Of a provider that is only slow, extra asks help nobody and take connections from other pieces. So when an answer
+      took longer than these limits in the last 30 s, a connection is overdue 1 s after the longest such time.
+    - At most a fifth of the plan is on extra asks at once, so there are none on a plan under 5, and one at most until a
+      login has worked. They go out after every first ask of the same priority, playback's before the others'. Check ahead
+      has none.
+    - The tries of rule 5 count extra asks too: a piece is asked on 3 connections in all, whatever happens.
+11. Connections without work may have died in a pause without a sign:
+    - An extra ask never takes one not heard from for 10 s. It takes a new one, and when the plan is full the one unheard
+      longest is closed to make room.
+    - One not heard from for over a minute, by the clock on the wall, gets no work and is closed: the machine slept. That
+      holds on every plan.
 
 ## The rules toward AltMount v0.4.0 (the `altmount` door)
 

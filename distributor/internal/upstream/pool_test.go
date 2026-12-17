@@ -670,7 +670,7 @@ func TestSilentConnectionIsDropped(t *testing.T) {
 		time.Sleep(7 * time.Second)
 		asked = append(asked, askAll(pool, 1, "q", nntp.STAT, nntp.Check, kaiju)...)
 		wantGood(t, asked...)
-		if d := time.Since(start); d != 10*time.Second {
+		if d := time.Since(start); d != silentLimit {
 			t.Errorf("dropped after %v", d)
 		}
 		if st := pool.Status(); st.Drops != 1 {

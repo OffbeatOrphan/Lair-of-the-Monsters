@@ -66,9 +66,10 @@ func TestAPieceWaitsOnThreeConnectionsAtMost(t *testing.T) {
 	})
 }
 
-// After a pause every connection may be dead, and none says so.
+// After a pause every connection may be dead, and none says so. What a film asks first is there after one wait. What waits
+// on connections that all have work, as after a break in the network, has to wait until those are given up.
 func TestDeadConnectionsCostOneWait(t *testing.T) {
-	for _, pieces := range []int{1, 4, 40} {
+	for pieces, most := range map[int]time.Duration{1: 3 * time.Second, 2: 3 * time.Second, 4: 3 * time.Second, 40: silentLimit + time.Second} {
 		synctest.Test(t, func(t *testing.T) {
 			var died atomic.Bool
 			prov := &provider{t: t, reply: silentOn(func(conn int) bool { return died.Load() && conn <= 10 })}
@@ -82,8 +83,8 @@ func TestDeadConnectionsCostOneWait(t *testing.T) {
 			died.Store(true)
 			start := time.Now()
 			wantGood(t, askAll(pool, pieces, "after", nntp.BODY, nntp.Playback, alt)...)
-			if d := time.Since(start); d > 5*time.Second {
-				t.Errorf("%d pieces took %v", pieces, d)
+			if d := time.Since(start); d > most {
+				t.Errorf("%d pieces took %v, want %v at most", pieces, d, most)
 			}
 			if _, peak, _ := prov.counts(); peak > 10 {
 				t.Errorf("%d connections on a plan of 10", peak)
@@ -92,34 +93,123 @@ func TestDeadConnectionsCostOneWait(t *testing.T) {
 	}
 }
 
-func TestASlowProviderKeepsItsConnections(t *testing.T) {
-	t.Run("every answer takes 3 s", func(t *testing.T) {
+// Timers stand still while the machine sleeps, so only the clock on the wall tells that the connections are old.
+func TestAfterTheMachineSleptNothingIsAskedOnOldConnections(t *testing.T) {
+	for _, plan := range []int{1, 2, 10} {
 		synctest.Test(t, func(t *testing.T) {
-			prov := &provider{t: t, reply: slow(3 * time.Second)}
-			pool := prov.start(t, 4, settings.Default())
-			for round := range 3 {
-				wantGood(t, askAll(pool, 4, fmt.Sprint("p", round), nntp.BODY, nntp.Playback, alt)...)
+			var slept atomic.Bool
+			prov := &provider{t: t, reply: silentOn(func(conn int) bool { return slept.Load() && conn <= plan })}
+			pool := prov.start(t, plan, settings.Default())
+			wantGood(t, askAll(pool, plan, "before", nntp.BODY, nntp.Playback, alt)...)
+			pool.mu.Lock()
+			for _, c := range pool.conns {
+				c.lastWall.Add(-int64(time.Hour))
 			}
-			if st := pool.Status(); st.Drops > 6 {
-				t.Errorf("%d connections given up for 12 pieces, want half of them at most", st.Drops)
+			pool.mu.Unlock()
+			slept.Store(true)
+			start := time.Now()
+			wantGood(t, askAll(pool, 1, "after", nntp.BODY, nntp.Playback, alt)...)
+			if d := time.Since(start); d > time.Second {
+				t.Errorf("plan %d: the first piece took %v", plan, d)
 			}
 		})
-	})
-	t.Run("one old piece takes 8 s to look up", func(t *testing.T) {
+	}
+}
+
+// At the start nothing is known of the provider, and the very first connection may be the silent one.
+func TestAStartWithASilentConnection(t *testing.T) {
+	for plan, most := range map[int]time.Duration{2: silentLimit + time.Second, 10: 3 * time.Second} {
 		synctest.Test(t, func(t *testing.T) {
-			prov := &provider{t: t, reply: func(_ *session, a ask) string {
-				if a.id == "gone-0" {
-					time.Sleep(8 * time.Second)
+			prov := &provider{t: t, reply: silentOn(func(conn int) bool { return conn == 1 })}
+			pool := prov.pool(t)
+			pool.Configure(home, plan, settings.Default())
+			start := time.Now()
+			wantGood(t, askAll(pool, 1, "first", nntp.BODY, nntp.Playback, alt)...)
+			if d := time.Since(start); d > most {
+				t.Errorf("plan %d: the first piece took %v", plan, d)
+			}
+			wantGood(t, askAll(pool, 5*plan, "film", nntp.BODY, nntp.Playback, alt)...)
+			time.Sleep(silentLimit)
+			if _, _, opened := prov.counts(); opened > plan+1 {
+				t.Errorf("plan %d: %d logins", plan, opened)
+			}
+		})
+	}
+}
+
+// A film's only piece waits on a silent connection while checks fill all others.
+func TestChecksMakeWayForAnExtraAsk(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var silent atomic.Int64
+		prov := &provider{t: t}
+		prov.reply = func(s *session, a ask) string {
+			if strings.HasPrefix(a.id, "film") {
+				silent.CompareAndSwap(0, int64(s.conn))
+			}
+			if int64(s.conn) == silent.Load() {
+				<-s.gone
+				return ""
+			}
+			time.Sleep(20 * time.Millisecond)
+			return stock(a)
+		}
+		pool := prov.start(t, 10, settings.Default())
+		ctx, stop := context.WithCancel(bg)
+		defer stop()
+		askAlways(ctx, pool, 300, "check", nntp.STAT, nntp.Check, kaiju)
+		time.Sleep(time.Second)
+		start := time.Now()
+		wantGood(t, askAll(pool, 1, "film", nntp.BODY, nntp.Playback, alt)...)
+		if d := time.Since(start); d > 3*time.Second {
+			t.Errorf("the film's piece took %v", d)
+		}
+	})
+}
+
+func TestExtraAsksAreFew(t *testing.T) {
+	for _, plan := range []int{1, 4, 5, 10, 50} {
+		synctest.Test(t, func(t *testing.T) {
+			prov := &provider{t: t, reply: silentOn(func(int) bool { return true })}
+			pool := prov.start(t, plan, settings.Default())
+			pieces := max(1, plan/2)
+			asked := askAll(pool, pieces, "p", nntp.BODY, nntp.Playback, alt)
+			time.Sleep(silentLimit - time.Second)
+			if extra := len(prov.asked()) - pieces; extra != plan/5 {
+				t.Errorf("plan %d: %d extra asks at once, want %d", plan, extra, plan/5)
+			}
+			for _, p := range asked {
+				if a := answerOf(p); a.Reason != "disconnect" && a.Reason != "timeout" {
+					t.Errorf("plan %d: %+v", plan, a)
 				}
-				return stock(a)
-			}}
-			pool := prov.start(t, 4, settings.Default())
-			a := answerOf(askAll(pool, 1, "gone", nntp.BODY, nntp.Playback, alt)[0])
-			if !a.Missing() || pool.Status().Drops != 0 {
-				t.Errorf("%+v, status %+v", a, pool.Status())
+			}
+			for i := range pieces {
+				if n := prov.timesAsked(fmt.Sprintf("p-%d", i)); n > 3 {
+					t.Errorf("plan %d: piece %d was asked %d times", plan, i, n)
+				}
 			}
 		})
-	})
+	}
+}
+
+func TestASlowProviderKeepsItsConnections(t *testing.T) {
+	for _, plan := range []int{2, 4, 10} {
+		for _, d := range []time.Duration{3 * time.Second, 8 * time.Second, 10500 * time.Millisecond} {
+			synctest.Test(t, func(t *testing.T) {
+				prov := &provider{t: t, reply: slow(d)}
+				pool := prov.start(t, plan, settings.Default())
+				for round := range 3 {
+					start := time.Now()
+					wantGood(t, askAll(pool, plan, fmt.Sprint("p", round), nntp.BODY, nntp.Playback, alt)...)
+					if round == 0 && time.Since(start) != d {
+						t.Errorf("plan %d: pieces of %v took %v", plan, d, time.Since(start))
+					}
+				}
+				if _, _, opened := prov.counts(); opened != plan || pool.Status().Drops != 0 {
+					t.Errorf("plan %d, pieces of %v: %d logins, %+v", plan, d, opened, pool.Status())
+				}
+			})
+		}
+	}
 }
 
 func TestNothingIsAskedBehindASilentConnection(t *testing.T) {

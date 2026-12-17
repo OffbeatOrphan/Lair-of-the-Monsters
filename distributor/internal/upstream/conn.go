@@ -33,6 +33,7 @@ type request struct {
 	queued bool
 	done   bool      // answered, or its asker has gone: what still comes for it is thrown away
 	on     []*conn   // those it waits on: more than one when it was asked again because they went silent
+	extra  []*conn   // those of them it was asked again on
 	tries  int       // connections that ended, or refused to serve, with it unanswered
 	since  time.Time // in the queue since
 }
@@ -62,12 +63,14 @@ type conn struct {
 	closed    bool
 	proven    bool      // it gave a good answer: the login really works
 	late      bool      // within one run of the scheduler: silent for too long to be given more
+	overdue   bool      // within one run of the scheduler: silent for so long that what waits on it is asked again
 	held      bool      // within one run of the scheduler: no refill, somebody else waits for it
 	idleSince time.Time // when its last answer was through
 	busySince time.Time // when it last got work while it had none
 
 	opened   time.Time
 	lastByte atomic.Int64 // how long after opened the provider last sent something, in nanoseconds
+	lastWall atomic.Int64 // the same by the clock on the wall, which goes on while the machine sleeps, in Unix nanoseconds
 	unread   atomic.Int64 // requests written and not answered yet
 
 	// What the writer has to do. Taken after the pool's lock, never before it.
@@ -81,24 +84,40 @@ type conn struct {
 
 func newConn(p *Pool, id int64, nc net.Conn, br *bufio.Reader) *conn {
 	now := time.Now()
-	return &conn{
+	c := &conn{
 		pool: p, id: id, nc: nc, br: br,
 		opened: now, idleSince: now,
 		wake:    make(chan struct{}, 1),
 		written: make(chan struct{}),
 	}
+	c.lastWall.Store(now.UnixNano())
+	return c
 }
 
 func (c *conn) usable() bool { return !c.retiring && !c.closed }
+
+// hear notes that the provider sent something.
+func (c *conn) hear() {
+	now := time.Now()
+	if now.Sub(c.heard()) >= shortSilence {
+		c.pool.spokeAgain(c, now)
+	}
+	c.lastByte.Store(int64(now.Sub(c.opened)))
+	c.lastWall.Store(now.UnixNano())
+}
 
 func (c *conn) heard() time.Time { return c.opened.Add(time.Duration(c.lastByte.Load())) }
 
 // silentSince is when the connection that has work last gave a sign of life, or got the work if that was later.
 func (c *conn) silentSince() time.Time {
-	if h := c.heard(); h.After(c.busySince) {
-		return h
+	return latest(c.heard(), c.busySince)
+}
+
+func latest(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
 	}
-	return c.busySince
+	return b
 }
 
 // barred: the request may not go out on this connection.
@@ -129,7 +148,12 @@ func (c *conn) doneLocked() {
 }
 
 func (c *conn) leftLocked(r *request) {
-	r.on = slices.DeleteFunc(r.on, func(o *conn) bool { return o == c })
+	same := func(o *conn) bool { return o == c }
+	r.on = slices.DeleteFunc(r.on, same)
+	if slices.ContainsFunc(r.extra, same) {
+		r.extra = slices.DeleteFunc(r.extra, same)
+		c.pool.extras--
+	}
 }
 
 // retireLocked lets the connection finish what it has, then say goodbye. Its place in the plan is free once the
@@ -213,7 +237,7 @@ func (c *conn) readAnswers() {
 		if err != nil {
 			return
 		}
-		c.lastByte.Store(int64(time.Since(c.opened)))
+		c.hear()
 		r, keep, goOn := c.head()
 		if !goOn {
 			return
@@ -240,7 +264,7 @@ func (c *conn) readAnswers() {
 		}
 		if code == 220 || code == 221 || code == 222 {
 			answer.Body, err = readBlock(c.br, int(c.pool.bodySize.Load()), keep, func() {
-				c.lastByte.Store(int64(time.Since(c.opened)))
+				c.hear()
 				r.pending.Progress()
 			})
 			if err != nil {

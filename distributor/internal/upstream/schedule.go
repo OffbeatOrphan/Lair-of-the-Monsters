@@ -1,6 +1,8 @@
 package upstream
 
 import (
+	"cmp"
+	"slices"
 	"time"
 
 	"kaiju/distributor/internal/nntp"
@@ -9,10 +11,13 @@ import (
 // turn is one run of the scheduler: what there is to give away, and what each side has and wants. Check ahead counts
 // for neither side, as it only gets what both leave.
 type turn struct {
-	plan   int
-	idle   int // connections without work
-	coming int // connections that will be: being opened, still to open, or only finishing what they have
-	behind int // requests put behind another one in this run, for want of a connection of their own
+	plan    int
+	idle    int  // connections without work
+	coming  int  // connections that will be: being opened, still to open, or only finishing what they have
+	behind  int  // requests put behind another one in this run, for want of a connection of their own
+	extra   int  // extra asks that wait for a new connection
+	leaving int  // connections saying goodbye: their places will be free
+	silent  bool // a connection is overdue
 
 	right       [2]int // connections a side may insist on for non-playback work while the other wants more too
 	playMax     [2]int // connections a side's playback may take while the other wants work
@@ -70,12 +75,13 @@ func (p *Pool) scheduleLocked() {
 	t := p.newTurnLocked()
 	for prio := nntp.Playback; prio < nntp.CheckAhead; prio++ {
 		p.serveLocked(t, prio)
+		p.askAgainLocked(t, prio)
 		if prio == nntp.Playback {
 			p.holdExcessLocked(t)
 		}
 	}
 	waiting := t.waiting[0] + t.waiting[1]
-	p.openLackingLocked(waiting+t.behind, p.roomLocked())
+	p.openLackingLocked(waiting+t.behind+t.extra, p.roomLocked())
 	if waiting > 0 {
 		if t.idle > 0 && t.coming <= 0 && p.slotsLocked() >= p.plan && p.fails == 0 {
 			p.makeWayLocked(nntp.Playback, nntp.Check)
@@ -101,6 +107,9 @@ func (p *Pool) scheduleLocked() {
 
 func (p *Pool) newTurnLocked() *turn {
 	t := &turn{plan: p.plan, coming: p.opening + p.roomLocked()}
+	if !p.works && p.fails == 0 {
+		t.coming = p.plan - p.slotsLocked() + p.opening // after the first login the others follow: better wait for one than behind it
+	}
 	for side := range t.waiting {
 		for prio := nntp.Playback; prio < nntp.CheckAhead; prio++ {
 			for _, q := range p.queue[prio][side] {
@@ -112,19 +121,27 @@ func (p *Pool) newTurnLocked() *turn {
 		}
 	}
 	now := time.Now()
+	late := [kinds]time.Duration{kindStat: p.patienceLocked(p.set.RetryLate), kindPiece: p.patienceLocked(p.set.SilentProvider)}
 	for _, c := range p.conns {
 		c.held = false
-		limit := p.set.SilentProvider
-		if c.kind == kindStat {
-			limit = p.set.RetryLate
+		silent := now.Sub(c.silentSince())
+		c.late = len(c.inflight) > 0 && silent >= late[c.kind]
+		c.overdue = len(c.inflight) > 0 && silent >= late[kindPiece]
+		if c.usable() && len(c.inflight) == 0 && now.UnixNano()-c.lastWall.Load() >= int64(sleptLimit) {
+			c.retireInLocked(suspectQuitTimeout) // the machine slept, and the provider has hung up long ago
 		}
-		c.late = len(c.inflight) > 0 && now.Sub(c.silentSince()) >= limit.D()
+		t.silent = t.silent || c.overdue
+		if c.quitting {
+			t.leaving++
+		}
 		switch {
-		case !c.usable() || c.late:
+		case !c.usable():
 		case len(c.inflight) == 0:
 			t.idle++
 		case c.ahead():
-			t.coming++
+			if !c.late {
+				t.coming++
+			}
 		default:
 			t.busy[c.side]++
 			if c.urgency[nntp.Playback] > 0 {
@@ -231,7 +248,7 @@ func (p *Pool) serveLocked(t *turn, prio nntp.Priority) {
 			// Nor can the rest of its line go out, unless the one connection it may not use is what it lacks. Its side's work
 			// of the other kind, if less urgent or asked later, makes way.
 			n := 1
-			if r.NotOn == 0 && len(r.on) == 0 {
+			if r.NotOn == 0 {
 				stuck[side][k] = true
 				n = len(q) - next[side][k]
 			}
@@ -268,7 +285,7 @@ func (p *Pool) placeLocked(t *turn, r *request) outcome {
 		mayTake = p.plan == 1 || p.slotsLocked()-t.idle < p.plan-1
 	}
 	if t.idle > 0 && mayTake {
-		if c := p.idleLocked(r); c != nil {
+		if c := p.idleLocked(t, r); c != nil {
 			p.sendLocked(t, c, r)
 			t.idle--
 			if !ahead {
@@ -307,6 +324,82 @@ func (p *Pool) placeLocked(t *turn, r *request) outcome {
 	return blocked
 }
 
+// askAgainLocked: what waits on silent connections only is asked on another one too, once every first ask of this priority
+// is out. An extra ask takes a connection that was heard from lately, else a new one, else it goes behind other work.
+// Check ahead has none: the gate asks again itself.
+func (p *Pool) askAgainLocked(t *turn, prio nntp.Priority) {
+	most := p.plan / extraShare
+	if !p.works {
+		most = min(most, 1) // nothing tells yet how long this provider takes
+	}
+	left := most - p.extras - t.extra
+	if left <= 0 || p.waitingLocked(prio) > 0 {
+		return
+	}
+	var lone []*request
+	for _, c := range p.conns {
+		if !c.overdue {
+			continue
+		}
+		for _, r := range c.inflight {
+			waits := func(o *conn) bool { return !o.overdue }
+			if r.Priority == prio && !r.done && r.on[0] == c && r.tries+len(r.on) < maxTries && !slices.ContainsFunc(r.on, waits) {
+				lone = append(lone, r)
+			}
+		}
+	}
+	slices.SortFunc(lone, func(a, b *request) int { return cmp.Compare(a.seq, b.seq) })
+	room := p.roomLocked() + p.opening + t.leaving - t.waiting[0] - t.waiting[1] - t.extra
+	for _, r := range lone[:min(left, len(lone))] {
+		var c *conn
+		if t.mayTake(r.Side, r.Priority, t.idle) {
+			if c = p.idleLocked(t, r); c != nil && time.Since(c.heard()) >= freshLimit {
+				c = nil
+			}
+		}
+		if c != nil {
+			t.idle--
+			t.busy[r.Side]++
+		} else if room > 0 {
+			room--
+			t.extra++
+			continue
+		} else if t.idle > 0 && p.makeRoomLocked() {
+			t.idle--
+			t.extra++
+			continue
+		} else if c = p.pipelineLocked(t, r); c == nil {
+			if prio == nntp.Playback {
+				// Less urgent work makes way.
+				t.extra += p.holdLocked(1, func(c *conn) bool { return c.urgency[nntp.Playback] == 0 })
+			}
+			continue
+		}
+		c.sendLocked(r)
+		r.extra = append(r.extra, c)
+		p.extras++
+	}
+}
+
+// makeRoomLocked closes the connection without work that was not heard from for the longest time, as it may be dead, so
+// that a new one can be opened.
+func (p *Pool) makeRoomLocked() bool {
+	if p.slotsLocked() < p.plan || p.fails > 0 {
+		return false
+	}
+	var stalest *conn
+	for _, c := range p.conns {
+		if c.usable() && len(c.inflight) == 0 && time.Since(c.heard()) >= freshLimit && (stalest == nil || c.heard().Before(stalest.heard())) {
+			stalest = c
+		}
+	}
+	if stalest == nil {
+		return false
+	}
+	stalest.retireInLocked(suspectQuitTimeout)
+	return true
+}
+
 func (p *Pool) sendLocked(t *turn, c *conn, r *request) {
 	r.queued = false
 	if r.Priority != nntp.CheckAhead {
@@ -328,14 +421,15 @@ func (p *Pool) sendLocked(t *turn, c *conn, r *request) {
 }
 
 // idleLocked is a connection without work that this request may use. It is the first in the list each time, so the ones
-// that are not needed reach idleLimit.
-func (p *Pool) idleLocked(r *request) *conn {
+// that are not needed reach idleLimit. While another one is silent it is the one heard from last, as the rest may be dead.
+func (p *Pool) idleLocked(t *turn, r *request) *conn {
+	var best *conn
 	for _, c := range p.conns {
-		if c.usable() && len(c.inflight) == 0 && !c.barred(r) {
-			return c
+		if c.usable() && len(c.inflight) == 0 && !c.barred(r) && (best == nil || t.silent && c.heard().After(best.heard())) {
+			best = c
 		}
 	}
-	return nil
+	return best
 }
 
 // pipelineLocked is the connection with the shortest pipeline that this request may join.
@@ -391,13 +485,17 @@ func (p *Pool) roomLocked() int {
 	}
 	room := p.plan - p.slotsLocked()
 	if !p.works {
-		trying := p.opening
+		trying, atOnce := p.opening, 1
 		for _, c := range p.conns {
-			if !c.proven && c.usable() && len(c.inflight) > 0 && time.Since(c.silentSince()) < provingLimit {
+			switch {
+			case c.proven || !c.usable() || len(c.inflight) == 0:
+			case time.Since(c.silentSince()) < provingLimit:
 				trying++
+			case p.fails == 0:
+				atOnce++ // nobody refused, so the provider is rather slow: twice as many each time
 			}
 		}
-		room = min(room, 1-trying)
+		room = min(room, atOnce-trying)
 	}
 	return max(0, room)
 }
