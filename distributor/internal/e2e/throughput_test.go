@@ -43,9 +43,9 @@ func TestThroughput(t *testing.T) {
 		size  = 700 * 1024
 		total = 4 << 30
 	)
-	// More pieces than are ever asked at once, or one answer of the provider would serve several of them. Their bytes
-	// repeat, to save memory.
-	f := newFilm("fast", 2000, size)
+	// More pieces than the whole run ever asks, so no piece is asked twice while its earlier ask is still on the way and
+	// served from that one answer. Their bytes repeat, to save memory.
+	f := newFilm("fast", 8000, size)
 	articles := make([][]byte, 50)
 	for i := range articles {
 		articles[i] = f.article(i)

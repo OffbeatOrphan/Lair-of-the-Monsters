@@ -71,13 +71,13 @@ func TestDoorsAskForTheirLogin(t *testing.T) {
 // be here, 1.5 to 2.5 s, so a slow machine does not decide the test.
 func TestQuietZone(t *testing.T) {
 	ctx := deadline(t)
-	f := newFilm("quiet", 2, 1000)
+	f := newFilm("quiet", 3, 8192)
 	srv := startProvider(t, fakeprovider.Options{}, f)
 	p := startProgram(t, ctx)
 	set := patient()
 	set.QuietZoneMS = 500
 	// took is how long the door takes for a piece, and its answer. The clock starts before the door can have the request.
-	took := func(i int) (time.Duration, int) {
+	took := func(i int) (time.Duration, int, []byte) {
 		t.Helper()
 		c, err := dialLogin(ctx, p.altmount, altmountLogin)
 		if err != nil {
@@ -89,14 +89,22 @@ func TestQuietZone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return time.Since(asked), code
+		d := time.Since(asked)
+		var body []byte
+		if code == 222 {
+			body, err = c.body()
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		return d, code, body
 	}
 
 	// The 436 of a silent provider is due at 2 s, so it goes out before the zone: AltMount still hears it.
 	srv.SetFault(f.ids[0], fakeprovider.Fault{Silent: true})
 	set.SilentProvider = 2
 	p.configure(srv.Provider(), 10, set)
-	if d, code := took(0); code != 436 || d >= altmountAttempt || d < time.Second {
+	if d, code, _ := took(0); code != 436 || d >= altmountAttempt || d < time.Second {
 		t.Errorf("a silent provider: %d after %v, want 436 a little before 1.5 s", code, d)
 	}
 
@@ -104,7 +112,20 @@ func TestQuietZone(t *testing.T) {
 	srv.SetFault(f.ids[1], fakeprovider.Fault{Delay: 1800 * time.Millisecond})
 	set.SilentProvider = 10
 	p.configure(srv.Provider(), 10, set)
-	if d, code := took(1); code != 222 || d < 2500*time.Millisecond {
+	if d, code, body := took(1); code != 222 || d < 2500*time.Millisecond {
 		t.Errorf("a piece in the quiet zone: %d after %v, want 222 at 2.5 s or later", code, d)
+	} else if err := f.check(1, body); err != nil {
+		t.Errorf("a piece in the quiet zone came out wrong: %v", err)
+	}
+
+	// A split first chunk arriving inside the quiet zone is also held until the zone is over, and its bytes stay right.
+	srv.SetFault(f.ids[2], fakeprovider.Fault{
+		Times: 1,
+		Split: &fakeprovider.SplitChunk{At: 4096, FirstDelay: 1800 * time.Millisecond, RestDelay: 100 * time.Millisecond},
+	})
+	if d, code, body := took(2); code != 222 || d < 2500*time.Millisecond {
+		t.Errorf("a split piece in the quiet zone: %d after %v, want 222 at 2.5 s or later", code, d)
+	} else if err := f.check(2, body); err != nil {
+		t.Errorf("a split piece in the quiet zone came out wrong: %v", err)
 	}
 }
