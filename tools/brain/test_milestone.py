@@ -14,9 +14,7 @@ import unittest
 
 import board_samples
 import frontier
-import kf_agent_record
-import kf_now
-import kf_state
+import brain_state as kf_state
 import milestone
 import statusboard
 
@@ -254,7 +252,7 @@ class SideQuests(Milestones):
         self.gh.add(593, 'Saved', side, 646, body='Saved: branch side-593, the tests').add(594, 'Picked', side, 646, body='In line: the owner picked it')
         self.gh.add(595, 'An agent is on it', side, 646).add(596, "The Road's own", side, 484).add(597, 'Done', side, 646, state='CLOSED')
         self.live = ['b595']
-        kf_agent_record.write(self.notes.name, {'name': 'b595', 'ticket': 595, 'cwd': '/code/wt', 'doing': 'Building', 'report': None, 'started': '2026-12-03T02:00:00Z'})
+        kf_state.write_agent_record(self.notes.name, {'name': 'b595', 'ticket': 595, 'cwd': '/code/wt', 'doing': 'Building', 'report': None, 'started': '2026-12-03T02:00:00Z'})
 
     def test_start_takes_the_label_off_the_offered_ones_alone_and_names_them(self):
         before = self.gh.holds()[1]
@@ -360,22 +358,22 @@ class GoBack(Milestones):
 
     def test_a_ticket_a_live_session_is_on_stays_claimed_with_its_spec(self):
         self.live = ['b574-575']
-        kf_agent_record.write(self.notes.name, {'name': 'b574-575', 'ticket': 575})
-        kf_agent_record.write(self.notes.name, {'name': 'gone', 'ticket': 573})
+        kf_state.write_agent_record(self.notes.name, {'name': 'b574-575', 'ticket': 575})
+        kf_state.write_agent_record(self.notes.name, {'name': 'gone', 'ticket': 573})
         out = self.run_it('back', 'the Beta')[1]
         self.assertEqual(self.claimed(), [572, 574, 575, 590, 648])
         self.assertIn('Still claimed, a live session is on it: #574, #575 (b574-575)\n', out)
 
     def test_a_lead_on_a_spec_keeps_the_specs_tickets(self):
         self.live = ['lead-574']
-        kf_now.write(self.notes.name, 'lead-574', {'session': 'lead-574', 'at': '2026-12-06T10:00:00Z', 'ticket': 574})
+        kf_state.write_now(self.notes.name, 'lead-574', {'session': 'lead-574', 'at': '2026-12-06T10:00:00Z', 'ticket': 574})
         self.run_it('back', 'the Beta')
         self.assertEqual(self.claimed(), [572, 574, 575, 590, 648])
 
     def test_a_ticket_a_live_session_with_no_name_is_on_stays_claimed(self):  # #656: one the owner opened by hand
         self.live = ['w7:pAR', 'b1']
         for pane, ticket in (('w7:pAR', 574), ('w7:pA9', 573)):  # w7:pA9 is closed
-            kf_now.write(self.notes.name, pane, {'session': pane, 'at': '2026-12-06T10:00:00Z', 'ticket': ticket})
+            kf_state.write_now(self.notes.name, pane, {'session': pane, 'at': '2026-12-06T10:00:00Z', 'ticket': ticket})
         code, out, _ = self.run_it('back', 'the Beta')
         self.assertEqual((code, self.claimed()), (0, [572, 574, 575, 590, 648]))
         self.assertIn('Still claimed, a live session is on it: #574, #575 ("Work on the lamps")\n', out)
@@ -383,7 +381,7 @@ class GoBack(Milestones):
     def test_a_named_session_is_live_by_its_panes_id_too_and_only_its_newer_now_file_counts(self):
         # #656 review: renamed after its last kf-now; or named, but its kf-now could not read herdr and filed under the pane
         def says(session, ticket, at):
-            kf_now.write(self.notes.name, session, {'session': session, 'at': f'2026-12-06T{at}:00Z', 'ticket': ticket})
+            kf_state.write_now(self.notes.name, session, {'session': session, 'at': f'2026-12-06T{at}:00Z', 'ticket': ticket})
         self.live = [('w7:pAR', 'side-quests')]
         for pane, name, kept in (((574, '10:00'), None, [574, 575]), ((574, '10:00'), (573, '09:00'), [574, 575]),
                                  ((573, '09:00'), (574, '10:00'), [574, 575])):
@@ -400,7 +398,7 @@ class GoBack(Milestones):
 
     def test_a_lead_on_the_map_itself_keeps_no_ticket(self):
         self.live = ['lead']
-        kf_now.write(self.notes.name, 'lead', {'session': 'lead', 'at': '2026-12-06T10:00:00Z', 'ticket': 484})
+        kf_state.write_now(self.notes.name, 'lead', {'session': 'lead', 'at': '2026-12-06T10:00:00Z', 'ticket': 484})
         self.run_it('back', 'the Beta')
         self.assertEqual(self.claimed(), [572, 590, 648])
 

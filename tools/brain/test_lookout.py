@@ -70,8 +70,7 @@ class LookoutCase(SearchCase):
         self.addCleanup(self.github.shutdown)
         self.now = 1_800_000_000
         os.makedirs(os.path.join(self.top, 'bin'))
-        self.program('home/.local/bin/kf-alert', 'echo "$@" >> ~/alerts')
-        self.program('home/.local/bin/kf-lookout', '')
+        self.program('bin/notify-send', 'shift; echo "$@" >> ~/alerts')
         self.program('bin/systemctl', 'echo "$@" >> ~/systemctl; [ ! -e ~/systemctl-fails ]')
         for patch in (mock.patch.object(lookout, 'API', self.github.url), mock.patch.object(lookout, 'GIT', self.public),
                       mock.patch.object(lookout.time, 'time', lambda: self.now),
@@ -261,12 +260,12 @@ class NoAnswerTest(LookoutCase):
         self.write('b.txt', 'mothrawing')
         self.commit()
         self.push()
-        self.program('home/.local/bin/kf-alert', 'exit 3')
+        self.program('bin/notify-send', 'exit 3')
         code, said = self.run_it('due')
         self.assertEqual(code, 2)
         self.assertIn('b.txt:1', said)
         self.assertIn('The alert did not go out', said)
-        self.program('home/.local/bin/kf-alert', 'echo "$@" >> ~/alerts')
+        self.program('bin/notify-send', 'shift; echo "$@" >> ~/alerts')
         self.assertEqual(self.run_it('due')[0], 1)
         self.assertEqual(len(self.alerts), 1)
 
@@ -359,7 +358,7 @@ class SwitchTest(LookoutCase):
     on = False
 
     def timer(self):
-        return os.path.exists(os.path.join(self.home, '.config/systemd/user/kf-lookout.timer'))
+        return os.path.exists(os.path.join(self.home, '.config/systemd/user/lookout.timer'))
 
     def test_before_the_repo_is_public_it_says_so_and_raises_no_alert(self):
         del self.github.pages[R]
@@ -389,24 +388,24 @@ class SwitchTest(LookoutCase):
         code, said = self.run_it('on')
         self.assertEqual(code, 0, said)
         self.assertIn('switched on', said)
-        self.assertEqual(self.lines('systemctl'), ['--user daemon-reload', '--user enable --now kf-lookout.timer'])
+        self.assertEqual(self.lines('systemctl'), ['--user daemon-reload', '--user enable --now lookout.timer'])
         self.assertTrue(self.timer())
-        service = '\n'.join(self.lines('.config/systemd/user/kf-lookout.service'))
-        self.assertIn('kf-lookout due', service)
-        self.assertIn('KillMode=process', service)  # kf-alert speaks on
+        service = '\n'.join(self.lines('.config/systemd/user/lookout.service'))
+        self.assertIn('lookout.py due', service)
+        self.assertIn('KillMode=process', service)
         self.run_it('off')
         self.assertFalse(self.timer())
-        self.assertEqual(self.lines('systemctl')[2:], ['--user disable --now kf-lookout.timer', '--user daemon-reload'])
+        self.assertEqual(self.lines('systemctl')[2:], ['--user disable --now lookout.timer', '--user daemon-reload'])
 
     def test_it_is_not_on_when_the_timer_does_not_start_or_the_command_is_not_there(self):
         open(os.path.join(self.home, 'systemctl-fails'), 'w').close()
         code, said = self.run_it('on')
         self.assertEqual((code, self.timer()), (2, False), said)
         os.remove(os.path.join(self.home, 'systemctl-fails'))
-        os.remove(os.path.join(self.home, '.local/bin/kf-lookout'))
-        code, said = self.run_it('on')
+        with mock.patch.object(lookout, 'COMMAND', os.path.join(self.home, 'missing-lookout.py')):
+            code, said = self.run_it('on')
         self.assertEqual((code, self.timer()), (2, False), said)
-        self.assertIn('ln -s', said)
+        self.assertIn('is not there', said)
 
     def test_the_repo_gone_once_it_is_on_is_no_clean_answer(self):
         self.run_it('on')

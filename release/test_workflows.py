@@ -28,7 +28,7 @@ class WorkflowTest(unittest.TestCase):
                 continue
             for job in jobs(text):
                 with self.subTest(f'{name}: {job.splitlines()[0].strip()}'):
-                    self.assertRegex(job, r"(?m)^    if: github\.repository_owner == 'OffbeatOrphan'$")
+                    self.assertRegex(job, r"(?m)^    if: (?:always\(\) && )?github\.repository_owner == 'OffbeatOrphan'$")
 
     def test_the_job_reader_sees_each_job(self):
         text = 'on:\n  pull_request:\njobs:\n  a:\n    if: x\n    steps: []\n  b-c:\n    runs-on: y\n'

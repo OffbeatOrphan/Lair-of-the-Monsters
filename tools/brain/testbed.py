@@ -657,27 +657,27 @@ def _yaml_set(text, settings):
 def _changes(before, after, names):
     """One line per setting that differs between two flat settings maps, below the named settings: `name: old -> new`, or
     a setting, rule or section that one of them lacks as a whole, named once (as the preflight names it)."""
-    import brainrun  # brainrun imports this module; its settings comparison is the preflight's own
+    import expected_settings as es  # it imports this module; its settings comparison is the preflight's own (#952)
     out = []
     for name in names:
-        was, now = brainrun._settings_at(before, name), brainrun._settings_at(after, name)
+        was, now = es._settings_at(before, name), es._settings_at(after, name)
         named = []
         for k in now:
             if k in was:
                 if was[k] != now[k]:
-                    out.append("%s: %s -> %s" % (k, brainrun._show(was[k]), brainrun._show(now[k])))
+                    out.append("%s: %s -> %s" % (k, es._show(was[k]), es._show(now[k])))
                 continue
-            gap = brainrun._whole_gap(k, name, was)
+            gap = es._whole_gap(k, name, was)
             if gap not in named:
                 named.append(gap)
-                out.append("%s: added%s" % (gap, ", " + brainrun._show(now[k]) if gap == k else ""))
+                out.append("%s: added%s" % (gap, ", " + es._show(now[k]) if gap == k else ""))
         for k in was:
-            if k in now or (was[k] in brainrun.EMPTY and brainrun._settings_at(now, k)):
+            if k in now or (was[k] in es.EMPTY and es._settings_at(now, k)):
                 continue
-            gap = brainrun._whole_gap(k, name, now)
+            gap = es._whole_gap(k, name, now)
             if gap not in named:
                 named.append(gap)
-                out.append("%s: removed%s" % (gap, " (was %s)" % brainrun._show(was[k]) if gap == k else ""))
+                out.append("%s: removed%s" % (gap, " (was %s)" % es._show(was[k]) if gap == k else ""))
     return out
 
 
@@ -697,10 +697,10 @@ def apply_expected(test_dir, side, expected_path=None, stamp=None):
     """Writes the expected settings into one test copy's config: backs the config up first (into the test folder's
     backups/), then returns the lines to print, one per setting that changed, none with a secret in it. Nothing is
     written or backed up when the copy already holds them. ValueError when the copy or the file cannot be used."""
-    import brainrun
+    import expected_settings as es
     if side not in CONFIG_FILES:
         raise ValueError("%s is not a test copy with a config file (%s)" % (side, ", ".join(CONFIG_FILES)))
-    entries = brainrun.load_expected_settings(expected_path or brainrun.EXPECTED_SETTINGS_FILE)
+    entries = es.load_expected_settings(expected_path or es.EXPECTED_SETTINGS_FILE)
     settings = {}
     for entry in entries:
         if side in entry["copies"]:
@@ -714,7 +714,7 @@ def apply_expected(test_dir, side, expected_path=None, stamp=None):
         raise ValueError("%s cannot be read" % rel)
     new = (_json_set if rel.endswith(".json") else _yaml_set)(text, settings)
     before, after = _flat(rel, text), _flat(rel, new)
-    names = [n for wild in settings for n in brainrun.expand_names(wild, before)]  # indexers[*]: one name per indexer
+    names = [n for wild in settings for n in es.expand_names(wild, before)]  # indexers[*]: one name per indexer
     if outside_named(before, names) != outside_named(after, names):
         raise ValueError("writing the expected settings would change other settings of %s; nothing was written" % name)
     changes = _changes(before, after, names)

@@ -18,7 +18,7 @@ import guard
 import lookout
 import versionfile
 from test_apppush import OLD, TOOL, PushCase
-from test_kf_merge import switch_off
+from brain_state import switch_off
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = apppush.APP

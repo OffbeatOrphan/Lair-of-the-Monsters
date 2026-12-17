@@ -12,21 +12,22 @@ import time
 import allowance
 import brainrun
 import checkkinds
+import checkwatch
 import everydayuse
 from board_words import clock, duration, e as _e, iso as _iso, since as _since, when
 from common import DEFAULT_TEST_DIR
 
 RUNS = os.path.expanduser('~/kaijuflow-notes/brain-runs')
 
-PROGRESS = brainrun.PROGRESS  # a check's lines as it goes, in its folder (formats.md, "Check folder")
-CLK_TCK = brainrun.CLK_TCK
-CHECK_CMD = brainrun.CHECK_CMD
-IMAGE_BUILD = re.compile(rf'^\S*docker build .*-t {re.escape(brainrun.IMAGE)}(?!\S)')  # brainrun.build_image (--rebuild-image)
+PROGRESS = checkwatch.PROGRESS  # a check's lines as it goes, in its folder (formats.md, "Check folder")
+CLK_TCK = checkwatch.CLK_TCK
+CHECK_CMD = checkwatch.CHECK_CMD
+IMAGE_BUILD = re.compile(rf'^\S*docker build .*-t {re.escape(checkwatch.IMAGE)}(?!\S)')  # brainrun.build_image (--rebuild-image)
 LINE = re.compile(r'^(\d\d):(\d\d):(\d\d) \[(\d+)/(\d+|\?)\] (.*)$')  # brainrun.line_prefix and the text
-STEPS = sorted(brainrun.PROGRESS_STEPS, key=len, reverse=True)  # longest first: a `> ` line names one
-FOLDER_START = brainrun.FOLDER_START
+STEPS = sorted(checkwatch.PROGRESS_STEPS, key=len, reverse=True)  # longest first: a `> ` line names one
+FOLDER_START = checkwatch.FOLDER_START
 ENDED_SHOWN = 12 * 3600  # how long the board shows a check that ended (or was cut off) in Checks
-processes, started_at, _folder_start = brainrun.processes, brainrun.started_at, brainrun.folder_start
+processes, started_at, _folder_start = checkwatch.processes, checkwatch.started_at, checkwatch.folder_start
 
 
 def _no_progress():
@@ -38,7 +39,7 @@ def _no_progress():
 
 def read_progress_log(folder):
     """A check folder's progress file (#496) read: kind, plays done and planned, drawn titles done and drawn
-    (brainrun.titles_line), the step running now with its title and the time it started, the finished lines (newest
+    (checkwatch.titles_line), the step running now with its title and the time it started, the finished lines (newest
     first), what it used of each indexer so far (used_by) and, once it ended, its result, exit and headline. A line's
     time is the UTC clock time; its date is the folder's start date, a day later once the clock went past midnight.
     None when the folder has no progress file."""
@@ -49,7 +50,7 @@ def read_progress_log(folder):
         return None
     start = _folder_start(os.path.basename(folder))
     out = dict(_no_progress(), folder=os.path.basename(folder), folder_started=_iso(start.timestamp()) if start else None,
-               by_owner=brainrun.owner_stopped(folder), used=used_by(folder))
+               by_owner=checkwatch.owner_stopped(folder), used=used_by(folder))
     day = start
     for line in raw:
         m = LINE.match(line)
@@ -64,17 +65,17 @@ def read_progress_log(folder):
             day = at
         out['done'], out['planned'] = int(done), None if planned == '?' else int(planned)
         line_at = _iso(at.timestamp()) if at else None
-        started = ' ' + brainrun.STARTED
+        started = ' ' + checkwatch.STARTED
         if text.endswith(started) and text[:-len(started)] in checkkinds.NAMES:
             out['kind'] = text[:-len(started)]
-        elif text.startswith(brainrun.STEP):
-            rest = text[len(brainrun.STEP):]
+        elif text.startswith(checkwatch.STEP):
+            rest = text[len(checkwatch.STEP):]
             name = next((n for n in STEPS if rest == n or rest.startswith(n + ': ')), None)
             out['step'], out['title'] = (name, rest[len(name) + 2:] or None) if name else (rest, None)
             out['step_at'] = line_at
-        elif titles := brainrun.read_titles(text):
+        elif titles := checkwatch.read_titles(text):
             out['titles_done'], out['titles_drawn'] = titles
-        elif ending := brainrun.read_ended(text):
+        elif ending := checkwatch.read_ended(text):
             out['result'], out['exit'], out['ended'] = ending
             out['ended_at'], out['step'], out['title'], out['step_at'] = line_at, None, None, None
         else:
@@ -223,7 +224,7 @@ def read_allowance(test_dir=DEFAULT_TEST_DIR, runs=RUNS, now=None, docker=None, 
 
 
 CHECK_STEPS = {'preflight': 'the preflight: the setup check before anything is drawn (its folder is made once it passes)',
-               'image build': f"building the {brainrun.IMAGE} image (the preflight's --rebuild-image)"}
+               'image build': f"building the {checkwatch.IMAGE} image (the preflight's --rebuild-image)"}
 
 
 # a check's ending (#501): passed the gold coin, failed the red ✕, any other end without a verdict didn't finish, the

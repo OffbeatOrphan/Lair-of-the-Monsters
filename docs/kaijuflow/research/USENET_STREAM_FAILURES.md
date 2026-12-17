@@ -124,7 +124,7 @@ It **cannot** prove:
 - that the Backend can stream what is inside. That is why ADR 0009 checks archive type, not only articles ([ADR 0009](../../adr/0009-health-check-passes-what-altmount-streams.md)).
 - that a `430` is permanent (2.1, point 4).
 
-How KaijuFlow's check reads the answers matters for diagnosis. Its STAT reader counts `223` as present and `430` as missing, but also counts **every other three-digit code as missing**, and, when the server closes the connection, counts **all still-unanswered articles as missing** ([articleChecker.ts, lines 59–74 and 95–106](../../../src/health/articleChecker.ts)). *Inference:* a `400`, `480`, `502` or a dropped connection in the middle of a check shows up as `Missing N of M segments`, the same message a real takedown gives ([healthCheckPipeline.ts, line 359](../../../src/health/healthCheckPipeline.ts)). A diagnosis should not trust that message alone; the check's log line `Unexpected NNTP response during article check: <line>` ([articleChecker.ts, line 72](../../../src/health/articleChecker.ts)) is the sign it was not a real miss.
+How KaijuFlow's check reads the answers matters for diagnosis. Its STAT reader counts `223` as present and `430` as missing, but also counts **every other three-digit code as missing**, and, when the server closes the connection, counts **all still-unanswered articles as missing** ([articleChecker.ts, lines 59–74 and 95–106](../../../src/health/articleChecker.ts)). *Inference:* a `400`, `480`, `502` or a dropped connection in the middle of a check shows up as `Missing N of M segments`, the same message a real takedown gives ([healthCheckPipeline.ts, line 359](../../../src/health/healthCheckPipeline.ts)). A diagnosis should not trust that message alone; the check's log line `Unexpected NNTP response during article check: <line>` ([articleChecker.ts, line 72](../../../src/health/articleChecker.ts)) is the sign it was not a real miss. *Since 2026-12-16 (#913) only a `430` counts as missing: any other answer, a closed connection or a provider that can't be reached makes the check an error (`Check failed: ...`), never a miss.*
 
 ---
 
@@ -356,7 +356,7 @@ Test: STAT the same articles on each provider; confirmed if the answers differ. 
 
 ### Seen in KaijuFlow, not a Usenet fault
 
-**K1. Check miss from a non-430 answer.** KF `Missing N of M segments` preceded by `Unexpected NNTP response during article check: ...`. Not a Source problem (section 2.4). Test: re-run the check alone; confirmed if it passes.
+**K1. Check miss from a non-430 answer.** KF `Missing N of M segments` preceded by `Unexpected NNTP response during article check: ...`. Not a Source problem (section 2.4). Only in logs from before 2026-12-16 (#913). Test: re-run the check alone; confirmed if it passes.
 
 **K2. Good Source marked dead after an AltMount-side provider problem.** KF `AltMount could not process the Source: ... inconclusive ...` or `... connection pool unavailable ...`. *Inference* from section 6.1, not yet seen. Test: N3/N4 tests at the time, and the same Source played again after the provider is fine.
 

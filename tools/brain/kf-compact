@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# kf-compact: compact a lead session without losing what matters (tools/brain/kf_compact.py has the usage).
-# ~/.local/bin/kf-compact is a link to this file in the main checkout.
-exec python3 -I "$(dirname "$(readlink -f "$0")")/kf_compact.py" "$@"

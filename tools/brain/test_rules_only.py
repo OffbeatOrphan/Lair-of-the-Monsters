@@ -1,4 +1,6 @@
 """rules_only.py: a change to rule pages alone runs only the rules check (#936)."""
+import io
+import json
 import os
 import subprocess
 import sys
@@ -58,6 +60,42 @@ class TheCommand(unittest.TestCase):
     def test_no_when_git_cannot_say(self):
         self.assertEqual(self.says('0' * 40, 'HEAD'), 'no')
         self.assertEqual(self.says(self.base, self.base), 'no')  # nothing changed: run everything
+
+
+class TheShortPathsTests(unittest.TestCase):
+    """The tests that read the rule pages (#948): the rules check, the briefs' and the live docs'. Their one list is
+    rules_only.TESTS; `rules_only.py test` runs it, on GitHub and through `npm run check:rules` in kf-merge."""
+
+    def test_the_list_is_the_tests_that_read_rule_pages(self):
+        self.assertEqual(rules_only.TESTS, ('test_rules_check.py', 'test_briefs.py', 'test_live_docs.py'))
+        for name in rules_only.TESTS:
+            self.assertTrue(os.path.isfile(os.path.join(HERE, name)), name)
+
+    def test_github_and_kf_merge_run_the_list(self):
+        repo = os.path.dirname(os.path.dirname(HERE))
+        with open(os.path.join(repo, 'package.json')) as f:
+            self.assertEqual(json.load(f)['scripts']['check:rules'], 'python3 -I tools/brain/rules_only.py test')
+        with open(os.path.join(repo, '.github/workflows/ci.yml')) as f:
+            ci = f.read()
+        self.assertIn("        if: matrix.lane == 1 && steps.scope.outputs.rules_only == 'yes'\n        run: python3 -I tools/brain/rules_only.py test\n", ci)
+
+    def run_in(self, files):
+        folder = tempfile.mkdtemp()
+        for name, body in files.items():
+            with open(os.path.join(folder, name), 'w') as f:
+                f.write(f'import unittest\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        {body}\n')
+        out = io.StringIO()
+        return rules_only.run(tuple(files), folder, out), out.getvalue()
+
+    def test_it_runs_each_listed_file_and_fails_if_one_does(self):
+        code, out = self.run_in({'test_rules_only_a.py': 'pass', 'test_rules_only_b.py': 'pass'})
+        self.assertEqual((code, 'Ran 2 tests' in out), (0, True), out)
+        code, out = self.run_in({'test_rules_only_c.py': 'pass', 'test_rules_only_d.py': 'self.fail("d")'})
+        self.assertEqual((code, 'Ran 2 tests' in out), (1, True), out)
+
+    def test_a_listed_file_that_is_missing_fails(self):
+        folder = tempfile.mkdtemp()
+        self.assertEqual(rules_only.run(('test_rules_only_gone.py',), folder, io.StringIO()), 1)
 
 
 if __name__ == '__main__':

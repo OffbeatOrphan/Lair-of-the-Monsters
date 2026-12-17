@@ -3,20 +3,15 @@ session's now-file, else from the paths.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_board_now.py'
 """
-import contextlib
-import io
-import json
 import os
 import re
-import subprocess
 import tempfile
 import unittest
-from unittest import mock
 
 import board_asks as ba
 import board_now as bn
 import board_samples as s
-import kf_now
+import brain_state
 import statusboard as sb
 from test_board_who import SPEC, Board, agent, lead, open_node
 from test_statusboard import FakeGh, section, text_of
@@ -31,31 +26,21 @@ def agents(*names):
 
 
 class NowFiles(unittest.TestCase):
-    """`kf-now` writes the lead session's now-file in the notes; the gatherer reads the newest live one back."""
+    """The gatherer reads live session now-files written in the notes."""
 
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.notes = self.dir.name
         self.clock = [T0]
         self.listing = agents('lead-7')
-        self.gh_calls = []
 
     def tearDown(self):
         self.dir.cleanup()
 
-    def kf_now(self, *argv, session='lead-7'):
-        self.out = io.StringIO()
-        with contextlib.redirect_stdout(self.out):
-            return kf_now.main(list(argv), notes=self.notes, session=session, clock=lambda: self.clock[0], run_gh=self.gh)
-
-    issue = {'state': 'OPEN', 'assignees': []}  # the ticket as `gh issue view --json` gives it
-
-    def gh(self, *args):
-        """A made-up gh: the ticket's state and holders, and an edit that claims it."""
-        self.gh_calls.append(args)
-        if isinstance(self.issue, Exception):
-            raise self.issue
-        return json.dumps(self.issue) if args[1] == 'view' else ''
+    def write_now(self, doing, *, session='lead-7', ticket=None, next_='', waits_on=None, story='', how='', paused=None):
+        brain_state.write_now(self.notes, session, {
+            'session': session, 'at': brain_state.iso(self.clock[0]), 'doing': doing, 'ticket': ticket,
+            'next': next_, 'waits_on': waits_on, 'story': story, 'how': how, 'paused': paused})
 
     def snap(self):
         return self.gatherer()()
@@ -67,77 +52,25 @@ class NowFiles(unittest.TestCase):
                            parts=(bn,))
 
     def test_written_then_read_back(self):
-        self.assertEqual(self.kf_now('Building the token bucket', '--ticket', '812', '--next', 'review it',
-                                     '--waits-on', 'agent', '--story', 'The cache merged.',
-                                     '--how', 'Wait for the builder; then say `go`.'), 0)
+        self.write_now('Building the token bucket', ticket=812, next_='review it', waits_on='agent',
+                       story='The cache merged.', how='Wait for the builder; then say `go`.')
         self.assertEqual(self.snap()['now'], {
             'session': 'lead-7', 'at': '2026-12-03T02:14:00Z', 'doing': 'Building the token bucket', 'ticket': 812,
             'next': 'review it', 'waits_on': 'agent', 'story': 'The cache merged.',
             'how': 'Wait for the builder; then say `go`.', 'paused': None})
 
-    def test_a_pause_keeps_the_state_until_the_next_step_and_clear_ends_the_lead(self):
-        self.kf_now('Reviewing #812', '--ticket', '812', '--story', 'It was built.', '--how', 'Nothing to type.')
-        self.clock[0] += 60
-        self.kf_now('pause', 'the review of #812')
-        now = self.snap()['now']
-        self.assertEqual((now['doing'], now['ticket'], now['story'], now['paused'], now['at']),
-                         ('Reviewing #812', 812, 'It was built.', 'the review of #812', '2026-12-03T02:15:00Z'))
-        self.assertIn('the review of #812: paused by you: say go to carry on', text_of(sb.page(self.snap())))
-        self.clock[0] += 60
-        self.kf_now('Reviewing #812 again', '--ticket', '812')  # the owner said go: the next step ends the pause
-        self.assertIsNone(self.snap()['now']['paused'])
-        self.kf_now('clear')
-        self.assertIsNone(self.snap()['now'])
-        self.assertEqual(os.listdir(kf_now.folder(self.notes)), ['.gitignore'])
-
-    CLAIM = ('issue', 'edit', '812', '--add-assignee', '@me')
-
-    def test_naming_a_ticket_claims_it_once(self):
-        # #620: #274 was claimed only after the owner saw it orange on the board (the Beta retro, C1)
-        self.kf_now('Building', '--ticket', '812')
-        self.assertIn(self.CLAIM, self.gh_calls)
-        self.assertIn('claimed #812', self.out.getvalue())
-        calls = len(self.gh_calls)
-        self.kf_now('Still building', '--ticket', '812')
-        self.kf_now('pause', 'the build')
-        self.kf_now('Building again', '--ticket', '812')
-        self.assertEqual(len(self.gh_calls), calls)  # GitHub is asked once a ticket, not at every step
-
-    def test_it_never_claims_a_ticket_held_closed_or_waiting_on_the_owner(self):
-        for issue, argv, said in (
-                ({'state': 'OPEN', 'assignees': [{'login': 'someone'}]}, (), ''),
-                ({'state': 'CLOSED', 'assignees': []}, (), '#812 is closed'),
-                ({'state': 'OPEN', 'assignees': []}, ('--waits-on', 'owner'), '')):  # the owner starts it later
-            with self.subTest(issue=issue, argv=argv):
-                self.issue, self.gh_calls = issue, []
-                self.kf_now('clear')
-                self.assertEqual(self.kf_now('A step', '--ticket', '812', *argv), 0)
-                self.assertNotIn(self.CLAIM, self.gh_calls)
-                self.assertIn(said, self.out.getvalue())
-        self.kf_now('It was started', '--ticket', '812')
-        self.assertIn(self.CLAIM, self.gh_calls)
-
-    def test_github_away_keeps_the_now_file_and_tries_again_at_the_next_step(self):
-        self.issue = OSError('no network')
-        self.assertEqual(self.kf_now('Building', '--ticket', '812'), 0)
-        self.assertIn('could not claim #812: no network', self.out.getvalue())
-        self.assertEqual(self.snap()['now']['ticket'], 812)
-        self.issue = {'state': 'OPEN', 'assignees': []}
-        self.kf_now('Building', '--ticket', '812')
-        self.assertIn(self.CLAIM, self.gh_calls)
-
     def test_now_files_stay_out_of_the_notes_git(self):
-        self.kf_now('A step')
-        with open(os.path.join(kf_now.folder(self.notes), '.gitignore')) as f:
+        self.write_now('A step')
+        with open(os.path.join(brain_state.now_folder(self.notes), '.gitignore')) as f:
             self.assertEqual(f.read(), '*\n')
 
     def test_the_newest_now_file_from_a_live_session_leads(self):
         self.listing = agents('lead-7', 'lead-8')
-        self.kf_now('Older step', session='lead-7')
+        self.write_now('Older step', session='lead-7')
         self.clock[0] += 60
-        self.kf_now('Newer step', session='lead-8')
+        self.write_now('Newer step', session='lead-8')
         self.clock[0] += 60
-        self.kf_now('Newest, but its session is gone', session='lead-9')
+        self.write_now('Newest, but its session is gone', session='lead-9')
         self.assertEqual(self.snap()['now']['session'], 'lead-8')
         self.listing = agents('lead-7')
         self.assertEqual(self.snap()['now']['doing'], 'Older step')
@@ -146,13 +79,13 @@ class NowFiles(unittest.TestCase):
         self.assertIsNone(snap['now'])
         self.assertEqual(snap['errors'], [])
 
-    def test_sessions_with_no_name_lead_under_the_title_the_owner_sees(self):  # #656: opened by hand, filed under the pane's id
+    def test_sessions_with_no_name_lead_under_the_title_the_owner_sees(self):
         self.listing = {'result': {'agents': [s.herdr_agent('w7:pAR', title='Issue #812'), s.herdr_agent('w7:pAX', title='The lamp shop'),
                                               s.herdr_agent('w7:pAY', 'lead-8')]}}
-        self.kf_now('The lamp shop opens', session='w7:pAX')
-        self.kf_now('Its name came later', session='w7:pAY')
+        self.write_now('The lamp shop opens', session='w7:pAX')
+        self.write_now('Its name came later', session='w7:pAY')
         self.clock[0] += 60
-        self.kf_now('You try it', '--ticket', '812', '--waits-on', 'owner', '--how', 'Say `go`.', session='w7:pAR')
+        self.write_now('You try it', ticket=812, waits_on='owner', how='Say `go`.', session='w7:pAR')
         snap = sb.Gatherer(run_gh=FakeGh(), clock=lambda: self.clock[0], list_agents=lambda: self.listing,
                            notes=self.notes, runs=os.path.join(self.notes, 'runs'), proc=os.path.join(self.notes, 'proc'),
                            test_dir=os.path.join(self.notes, 'td'), list_worktrees=lambda: {'/x': 'main'})()
@@ -162,35 +95,18 @@ class NowFiles(unittest.TestCase):
         self.assertIn('Also going on The lamp shop opens', text_of(section(page, 'quest')))
         self.assertIn('The lead session "Issue #812" waits on you: You try it', text_of(section(page, 'waits')))
         rows = text_of(section(page, 'agents'))
-        self.assertIn('"Issue #812" You try it', rows)  # the newest lead too
+        self.assertIn('"Issue #812" You try it', rows)
         for x in snap['agents']:
             x['status'] = 'asking'
         waits = text_of(section(sb.page(snap), 'waits'))
-        self.assertNotIn('Agent "Issue #812" is asking you', waits)  # a lead that waits on the owner is said once
+        self.assertNotIn('Agent "Issue #812" is asking you', waits)
         self.assertIn('Agent lead-8 is asking you', waits)
         self.assertIn('"The lamp shop" The lamp shop opens', rows)
         self.assertIn('lead-8 Its name came later', rows)
         self.assertNotIn('w7:p', text_of(page))
 
-    def test_a_session_named_since_its_last_kf_now_keeps_one_now_file(self):  # #656 review: the old one would come back to life
-        self.listing = {'result': {'agents': [s.herdr_agent('w7:pAR', 'side-quests')]}}
-
-        def named(*argv):
-            with mock.patch.dict(os.environ, HERDR_PANE_ID='w7:pAR'), mock.patch.object(kf_now, 'herdr_session', lambda: 'side-quests'):
-                self.kf_now(*argv, session=None)
-        for argv, left in ((('pause', 'the build'), 'Building'), (('The next step',), 'The next step'), (('clear',), None)):
-            with self.subTest(argv):
-                self.kf_now('Building', '--ticket', '812', session='w7:pAR')
-                self.clock[0] += 60
-                named(*argv)
-                self.assertIsNone(kf_now.read(self.notes, 'w7:pAR'))
-                self.assertEqual((self.snap()['now'] or {}).get('doing'), left)
-        self.kf_now('Another pane', session='w7:pAR')
-        named('clear', '--session', 'lead-8')  # another session's: this pane's stays
-        self.assertEqual(self.snap()['now']['doing'], 'Another pane')
-
     def test_with_herdr_unreadable_the_last_lead_stays_and_herdr_is_said_once_elsewhere(self):
-        self.kf_now('A step')
+        self.write_now('A step')
         g = self.gatherer()
         self.assertEqual(g()['now']['doing'], 'A step')
         self.listing = None
@@ -198,11 +114,11 @@ class NowFiles(unittest.TestCase):
         self.assertEqual((snap['now']['doing'], snap['errors']), ('A step', []))
 
     def test_the_whole_board_shows_the_leads_objective_and_strip(self):
-        self.kf_now('Waiting on your go for the review', '--ticket', '812', '--waits-on', 'owner',
-                    '--story', 'The token bucket was built.', '--how', 'Say `go` in the lead session.')
+        self.write_now('Waiting on your go for the review', ticket=812, waits_on='owner',
+                       story='The token bucket was built.', how='Say `go` in the lead session.')
         snap = sb.Gatherer(run_gh=FakeGh(), clock=lambda: self.clock[0], list_agents=lambda: self.listing,
                            notes=self.notes, runs=os.path.join(self.notes, 'runs'), proc=os.path.join(self.notes, 'proc'),
-                           test_dir=os.path.join(self.notes, 'td'), list_worktrees=dict)()  # every part, as the service runs it
+                           test_dir=os.path.join(self.notes, 'td'), list_worktrees=dict)()
         self.assertEqual(snap['errors'], [])
         page = sb.page(snap)
         self.assertIn('Current objective #812 The token bucket Waiting on your go for the review How you got here: The token bucket was '
@@ -212,8 +128,8 @@ class NowFiles(unittest.TestCase):
         self.assertTrue(text_of(sb.board_html(snap)).startswith('Waits on you: The lead session waits on you: Waiting on your go'))
 
     def test_a_now_file_that_cannot_be_read_is_said_and_skipped(self):
-        self.kf_now('A good step')
-        with open(os.path.join(kf_now.folder(self.notes), 'lead-x.json'), 'w') as f:
+        self.write_now('A good step')
+        with open(os.path.join(brain_state.now_folder(self.notes), 'lead-x.json'), 'w') as f:
             f.write('{not json')
         snap = self.snap()
         self.assertEqual(snap['now']['doing'], 'A good step')
@@ -222,39 +138,10 @@ class NowFiles(unittest.TestCase):
 
     def test_with_no_live_now_file_the_page_shows_the_paths_objective(self):
         self.listing = agents()
-        self.kf_now('A step of a session now gone')
+        self.write_now('A step of a session now gone')
         quest = s.snapshot(now=self.snap()['now'])
-        self.assertNotIn('No session is leading', text_of(sb.page(quest)))  # review-owner-2-1: bookkeeping, not the owner's
-        self.assertIn('work on #820', text_of(bn.objective_html(quest)))  # the paths' objective
-
-    def test_a_bad_ticket_or_wait_is_refused(self):
-        with contextlib.redirect_stderr(io.StringIO()):
-            for argv in (('Doing', '--ticket', 'soon'), ('Doing', '--waits-on', 'someone'), ('pause',), ('',)):
-                with self.assertRaises(SystemExit, msg=argv):
-                    self.kf_now(*argv)
-        self.assertEqual(self.kf_now('Doing', '--ticket', '#505', '--waits-on', '#274'), 0)
-        now = self.snap()['now']
-        self.assertEqual((now['ticket'], now['waits_on']), (505, 274))
-
-    def test_the_kf_now_command_writes_in_the_owners_notes(self):
-        cmd = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kf-now')
-        bin_ = os.path.join(self.notes, 'bin')
-        os.makedirs(bin_)
-        with open(os.path.join(bin_, 'gh'), 'w') as f:  # never the real tracker
-            f.write('#!/bin/sh\n[ "$2" = view ] && echo \'{"state": "OPEN", "assignees": []}\' || echo "$@" > "$HOME/claimed"\n')
-        os.chmod(os.path.join(bin_, 'gh'), 0o755)
-        env = dict(os.environ, HOME=self.notes, PATH=bin_ + os.pathsep + os.environ['PATH'])
-        env.pop('HERDR_PANE_ID', None)
-        done = subprocess.run([cmd, 'Building #505', '--ticket', '505', '--session', 'lead-7'], env=env,
-                              capture_output=True, text=True, timeout=30)
-        self.assertEqual((done.returncode, done.stdout), (0, 'kf-now: lead-7: Building #505\nkf-now: claimed #505\n'), done.stderr)
-        with open(os.path.join(self.notes, 'claimed')) as f:
-            self.assertEqual(f.read(), 'issue edit 505 --add-assignee @me\n')
-        self.notes = os.path.join(self.notes, 'kaijuflow-notes')
-        self.assertEqual(self.snap()['now']['ticket'], 505)
-        done = subprocess.run([cmd, 'Building #505'], env=env, capture_output=True, text=True, timeout=30)
-        self.assertEqual(done.returncode, 2)  # outside herdr with no --session: says so
-        self.assertIn('no session name', done.stderr)
+        self.assertNotIn('No session is leading', text_of(sb.page(quest)))
+        self.assertIn('work on #820', text_of(bn.objective_html(quest)))
 
 
 class Objective(unittest.TestCase):
