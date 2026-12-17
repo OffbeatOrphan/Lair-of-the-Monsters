@@ -1001,7 +1001,7 @@ func TestRule5LateKeptBoundedTo64OldestFirst(t *testing.T) {
 		probe, probeConn := connect()
 		defer probeConn.Close()
 
-		// #64 (newest) and #1 (oldest survivor) must hit the 64-body cache (upstream count stays 1).
+		// Body 64 (newest) and body 1 (oldest survivor) must hit the 64-body cache (upstream count stays 1).
 		for _, idx := range []int{64, 1} {
 			msgid := fmt.Sprintf("kept-%02d@example.test", idx)
 			probe.send(t, fmt.Sprintf("BODY <%s>", msgid))

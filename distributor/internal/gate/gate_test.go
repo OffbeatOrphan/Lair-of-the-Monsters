@@ -1330,8 +1330,8 @@ func TestCancelCheckGivesUpAsksAndEmitsNothingMore(t *testing.T) {
 func TestFairnessBetweenConcurrentCopies(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		reg := copies.NewRegistry()
-		copyIDs := []string{"copyA", "copyB", "copyC"}
 		owner := make(map[string]string)
+		copyIDs := []string{"copyA", "copyB", "copyC"}
 		for _, cid := range copyIDs {
 			ps := makePieces(cid, 300)
 			for _, m := range ps {
