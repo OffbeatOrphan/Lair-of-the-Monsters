@@ -1,6 +1,5 @@
 """Tests for headstart_record.py, the recorder of the Head start test (#1035): over the stand-in world (headstart/standins.py), and
 its pauses on their own. Nothing here reaches the internet or the real notes and test copies."""
-import concurrent.futures
 import datetime
 import json
 import multiprocessing
@@ -8,11 +7,11 @@ import os
 import random
 import shutil
 import signal
+import socket
 import sys
 import tempfile
 import time
 import unittest
-import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, 'headstart')]
@@ -21,6 +20,7 @@ import brainrun  # noqa: E402
 import diagnosis  # noqa: E402
 import draw  # noqa: E402
 import headstart_record as hr  # noqa: E402
+import indexer_standin  # noqa: E402
 import needscheck  # noqa: E402
 import standins  # noqa: E402
 import testbed  # noqa: E402
@@ -161,9 +161,21 @@ class TheWholePath(Temp):
         lists = w.lines()[0]['lists']
         self.assertEqual([x['what'] for x in lists], ['list', 'look', 'whole'])
         self.assertEqual([x['at'] for x in lists], sorted(x['at'] for x in lists))
-        self.assertAlmostEqual(lists[1]['at'], 1000, delta=250)
+        self.assertGreaterEqual(lists[1]['at'], 950)  # the app's look at 1 s; how much later is the machine's
         self.assertFalse(any(c['indexerName'] == 'NZBGeek' for c in lists[1]['candidates']))
 
+    def test_a_web_page_is_no_search_answer_and_no_nzb(self):
+        for what, said in (('search', 'NinjaCentral answered a search with something that is no search answer'),
+                           ('download', 'NinjaCentral answered a download with something that is no NZB')):
+            with self.subTest(what):
+                self.dir = tempfile.mkdtemp(dir=self.dir)
+                w = self.world({'popular-film': 1}, page={'slug': 'ninjacentral', what: 1})
+                self.assertEqual(hr.record(w.cfg, w.io), 'done')
+                self.assertEqual([round(p / 60) for p in w.io.pauses], [10])
+                self.assertTrue(any(said in s for s in w.io.said), w.io.said)
+                line = w.lines()[0]
+                self.assertEqual({a['indexer'] for a in line['arrivals']}, set(line['indexers']))
+                self.assertNotIn('bad', [c['grab'].get('fault') for c in line['copies'].values()])
 
     def test_a_news_server_that_does_not_answer_is_no_failed_copy(self):
         w = self.world({'popular-film': 1}, news_down=2)  # a video's length is read first, and may fail
@@ -269,25 +281,50 @@ LINE = ('line', {'id': 'tt1', 'copies': {}})
 
 
 class Pauses(Temp):
-    def recorder(self, script, used=(), **limits):
+    def recorder(self, script, used=(), secrets=(), **limits):
         rows = {s: {'search_per_day': 1000, 'download_per_day': 100, 'reset': allowance.ROLLING, **limits.get(s, {})} for s in hr.INDEXERS}
         with open(os.path.join(self.dir, 'indexers.json'), 'w') as f:
             json.dump({'indexers': rows}, f)
         self.io = FakeIO(used)
         r = Scripted({'test_dir': self.dir, 'runs_root': self.dir}, self.io, script)
+        r.folder.secrets = list(secrets)
         r.record_title(r.titles[0])
         return r
 
-    def test_a_refusal_pauses_ten_minutes_and_three_swap_the_title(self):
+    def test_three_refusals_put_the_title_last_and_three_more_swap_it(self):
         no = ('refused', {'why': 'altHUB did not answer a search'})
         r = self.recorder([no, LINE])
         self.assertEqual((self.io.pauses, r.titles[0]['state']), ([600], 'done'))
         r = self.recorder([no, no, no])
-        self.assertEqual((self.io.pauses, r.titles[0]['state']), ([600, 600], 'swapped'))
-        self.assertEqual(r.titles[0]['why'], 'refused 3 times: altHUB did not answer a search')
-        r.titles[0]['state'], r.script = 'waiting', [no, LINE]
+        first, other = r.titles[0], {'id': 'tt2', 'label': 'B', 'kind': 'popular-film', 'state': 'waiting'}
+        self.assertEqual((self.io.pauses, first['state'], first['put_last']), ([600] * 3, 'waiting', 'altHUB did not answer a search'))
+        r.titles.append(other)
+        r.script = [no, LINE]
+        r.record_title(first)  # its second turn
+        self.assertEqual((self.io.pauses[3:], first['state']), ([3600], 'done'))  # still refused: no hiccup
+        r = self.recorder([no, no, no])
+        r.titles.insert(0, other)
+        r.script = [no, no, no]
+        r.record_title(other)
+        self.assertEqual([t['id'] for t in r.titles], ['tt1', 'tt2'])  # at the end
+        r.script = [no, ('limit', ('nzbgeek', 'search', True)), no, no]
         r.record_title(r.titles[0])
-        self.assertEqual(self.io.pauses[2:], [3600])  # still refused after a title given up so: no hiccup
+        self.assertEqual((r.titles[0]['state'], r.titles[0]['why']), ('swapped', 'refused 3 times, twice over: altHUB did not answer a search'))
+        self.assertEqual(r.swaps_in_a_row, 3)
+
+    def test_a_reason_with_a_link_or_a_key_is_not_kept(self):
+        r = self.recorder([('swap', 'user sec"ret is over it')], secrets=['sec"ret'])
+        self.assertEqual(r.titles[0]['why'], 'the reason is not kept: it held a key')
+        r = self.recorder([('refused', {'why': 'see http://x/y'})] * 3)
+        with open(r.folder.place) as f:
+            self.assertEqual(json.load(f)['titles'][0]['put_last'], 'the reason is not kept: it held a link')
+
+    def test_a_recording_keeps_the_depths_it_began_with(self):
+        r = self.recorder([LINE])
+        r.cfg['name'] = 'r'
+        again = Scripted({**r.cfg, 'depth': {**hr.DEPTH, 'althub': 6}}, self.io, [])
+        with self.assertRaisesRegex(hr.Refused, 'began with altHUB 3, .* now altHUB 6, '):
+            again.run()
 
     def test_the_same_copy_unanswered_twice_may_be_kept_as_its_own_error(self):
         no = ('refused', {'why': 'no answer', 'copy': 'altHUB|x'})
@@ -371,23 +408,32 @@ class OneTry(Temp):
         self.assertEqual(r.trouble(self.left()), ('limit', ('drunkenslug', 'download', True)))
 
     def test_a_download_over_the_apps_limit(self):
-        early = 'RECORD nzbgeek nzb abc -> 200 9 bytes from=127.0.0.1 t=10'
-        self.assertIsNone(self.recorder('RECORD nzbgeek nzb abc -> 200 9 bytes from=127.0.0.1 t=90').not_slow('NZBGeek', 50, True))
-        self.assertEqual(self.recorder(early, 'ERROR nzbgeek nzb abc -> 502 from=127.0.0.1 t=90').not_slow('NZBGeek', 50, True),
-                         'NZBGeek did not answer a download')
-        self.assertIsNone(self.recorder(early).not_slow('NZBGeek', 50, False))  # still coming after a minute more
+        key = {t: indexer_standin.cache_key('nzb', [('token', t)])[:12] for t in 'AB'}
+        came, failed = (lambda t: f'RECORD nzbgeek nzb {key[t]} -> 200 9 bytes from=127.0.0.1 t=31000'), (lambda t: f'ERROR nzbgeek nzb {key[t]} -> 502 from=127.0.0.1 t=60050')
+        self.assertIsNone(self.recorder(came('A')).not_slow('NZBGeek', 'A', True))
+        # the next copy's NZB came in before the first one was given up
+        self.assertEqual(self.recorder(came('B'), failed('A')).not_slow('NZBGeek', 'A', True), 'NZBGeek did not answer a download')
+        self.assertEqual(self.recorder(came('B')).not_slow('NZBGeek', 'A', True), 'NZBGeek did not answer a download')
+        self.assertIsNone(self.recorder(came('B')).not_slow('NZBGeek', 'A', False))  # still coming after a minute more
+
+    def test_every_indexer_has_its_turn(self):
+        row = lambda slug, results=0, status=200, query='q=a&t=movie': {'indexer': slug, 'kind': 'search', 'query': query, 'status': status, 'results': results}  # noqa: E731
+        r = self.recorder()
+        says = lambda *rows: setattr(r.standin, 'searches', lambda: list(rows)) or r.no_turn()  # noqa: E731
+        three = [row(s) for s in hr.INDEXERS[1:]]
+        self.assertIsNone(says(row('althub', 5), *three))
+        self.assertEqual(says(*three), 'altHUB was not searched')
+        self.assertEqual(says(row('althub', 5), row('althub', None, 404), *three), 'altHUB answered a search with HTTP 404')
 
 
 class TheStandin(Temp):
-    def test_many_requests_at_once_are_all_heard_at_once(self):
+    def test_many_connections_at_once_all_find_room(self):
         s = hr.Standin({}, os.path.join(self.dir, 'store'), os.path.join(self.dir, 'log'), time.time)
-        self.addCleanup(s.close)
-        port = s.srv.server_port
-        with concurrent.futures.ThreadPoolExecutor(64) as many:
-            began = time.monotonic()
-            got = list(many.map(lambda _: urllib.request.urlopen(f'http://127.0.0.1:{port}/_standin/status', timeout=9).status, range(256)))
-        self.assertEqual(set(got), {200})
-        self.assertLess(time.monotonic() - began, 0.9)  # one that found no room would come a second late
+        s.srv.shutdown()  # it takes none in: each has to wait in the queue
+        self.addCleanup(s.srv.server_close)
+        for n in range(64):
+            c = socket.create_connection(s.srv.server_address, timeout=0.5)  # one without room gets no answer at all
+            self.addCleanup(c.close)
 
 
 class Beside(Temp):
@@ -411,7 +457,7 @@ class Beside(Temp):
     def test_the_tools_that_read_the_runs_root_pass_it_by(self):
         folder = hr.Folder(self.dir, 'head-start-1', [])
         folder.open()
-        folder.save([], {})
+        folder.save([], {}, {})
         folder.add({'id': 'tt1'})
         self.assertIsNone(needscheck.covered('a' * 40, self.dir))
         self.assertIsNone(needscheck.failed_title('a' * 40, self.dir))

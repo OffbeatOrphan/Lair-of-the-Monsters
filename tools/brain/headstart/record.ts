@@ -5,7 +5,7 @@
  *   node --import tsx tools/brain/headstart/record.ts <app folder>     (the job: one JSON line on stdin)
  *
  * It looks the title up, searches as the list does (`kaijuSearch` with the list's rule) and, once every search has
- * ended, fetches and checks the top sure Sources of each indexer one at a time (`walkGrab`, `checkSource`). It makes
+ * ended, fetches and checks each indexer's first Sources in the hunt's order one at a time (`walkGrab`, `checkSource`). It makes
  * no list, no Head start, no dead mark and no Search memory, and hands nothing to a Backend.
  *
  * The answer goes to `<app folder>/result.json`: `{ line }` (a title's line of the recording, without what only the
@@ -19,8 +19,8 @@ import { pathToFileURL } from 'node:url';
 import type { RegenerationCandidate } from '../../../src/play/types.js';
 import type { HealthCheckResult } from '../../../src/health/types.js';
 
-/** What the parent asks for. `depths`: how many sure Sources of each indexer, by the app's name for it, in its listed
- *  order. `stuck`: copies (`copyName`) whose check gave no answer in every try before this one. */
+/** What the parent asks for. `depths`: how many Sources of each indexer, by the app's name for it, in its listed order.
+ *  `stuck`: copies (`copyName`) that alone gave no answer in every try before this one. */
 export interface Job {
   title: { type: 'movie' | 'series'; id: string };
   depths: Record<string, number>;
@@ -41,11 +41,35 @@ export const copyName = (c: { indexer: string; title: string }): string => `${c.
 /** A text of the recording: no link in it (an error's message can quote one). */
 export const withoutLinks = (text: string): string => text.replace(/https?:\/\/\S+/gi, '<link>');
 
-/** Whose fault a failed grab is; undefined: a refusal, which is nobody's failed copy. The app throws a plain error
- *  for its own 30 s limit and for every refusal, so that one is known by its message (src/backends/nzbGrab.ts). */
-export function faultOf(err: unknown, LinkGone: new (message: string) => Error, isSourceFailure: (e: unknown) => boolean): Fault | undefined {
-  if (err instanceof LinkGone) return 'gone';
-  if (isSourceFailure(err)) return 'bad';
+/** An error of the app's, without the indexer's own words (they can name the account): its code says enough. */
+export const ownWords = (message: string): string => withoutLinks(message
+  .replace(/(is gone \(code 300\)): [\s\S]*/, '$1').replace(/(refused the grab): [\s\S]*( \(code (?:\d+|none);)/, '$1$2'));
+
+/** What an indexer answered a download with. */
+interface Answer { status: number; isNzb: boolean }
+/** Notes every answer fetched under `origin`, by its link: the app's error does not say what came in the place of an NZB. */
+export function noteAnswers(origin: string) {
+  const real = globalThis.fetch, seen = new Map<string, Answer>();
+  globalThis.fetch = async (input, init) => {
+    const res = await real(input, init), link = String(input);
+    if (link.startsWith(origin)) {
+      seen.set(link, { status: res.status, isNzb: false });
+      const text = res.text.bind(res);
+      const noted = async () => { const body = await text(); seen.set(link, { status: res.status, isNzb: /<nzb[\s>]/.test(body) }); return body; };
+      Object.defineProperty(res, 'text', { value: noted });
+    }
+    return res;
+  };
+  return { of: (link: string): Answer | undefined => seen.get(link), stop: () => { globalThis.fetch = real; } };
+}
+
+/** Whose fault a failed grab is. `no NZB`: the indexer sent something else in its place (a web page, a JSON error, an HTTP
+ *  400): a refusal, unless this copy alone gets it each time. Undefined: a refusal, which is nobody's failed copy. The app
+ *  throws a plain error for its own 30 s limit and for every refusal, so that one is known by its message
+ *  (src/backends/nzbGrab.ts). */
+export function faultOf(err: unknown, answer: Answer | undefined, LinkGone: new (message: string) => Error, isSourceFailure: (e: unknown) => boolean): Fault | 'no NZB' | undefined {
+  if (err instanceof LinkGone) return [200, 404, 410].includes(answer?.status ?? 0) ? 'gone' : 'no NZB'; // 200: the indexer's own code for a link that is gone
+  if (isSourceFailure(err)) return answer?.isNzb ? 'bad' : 'no NZB';
   return /^NZB download timed out after \d+s for /.test((err as Error)?.message ?? '') ? 'slow' : undefined;
 }
 
@@ -81,20 +105,26 @@ export function sourceIds() {
   return { idOf, kept };
 }
 
-/** The copies a title's recording fetches: of the whole list in its order, each indexer's first sure Sources. */
-export function copiesToFetch(whole: RegenerationCandidate[], depths: Record<string, number>, idOf: (nzbUrl: string, indexer: string) => string): Copy[] {
+/** The app's own rules the copies are chosen by, from the private copy of it (an import here would be the checkout's). */
+interface AppRules { sureFirst: typeof import('../../../src/parsers/searchFlow.js').sureFirst; sourcesOf: typeof import('../../../src/play/sourceMemory.js').sourcesOf }
+
+/** The copies a title's recording fetches, each indexer's first ones in the order the app's hunt would try them, maybes
+ *  too: the `inFlight` it begins at once, of the list as it went out (`list`), whatever comes later; then the whole list's. */
+export function copiesToFetch(list: RegenerationCandidate[], whole: RegenerationCandidate[], inFlight: number, depths: Record<string, number>,
+  idOf: (nzbUrl: string, indexer: string) => string, { sureFirst, sourcesOf }: AppRules): Copy[] {
   const out: Copy[] = [];
   const left = { ...depths };
-  for (const c of whole) {
-    if (c.flow === 'maybe') continue;
-    const sources = c.sources?.length ? c.sources : [{ nzbUrl: c.nzbUrl, title: c.title, indexerName: c.indexerName, searchExitIp: c.searchExitIp }];
+  // As the whole list has them, with the Sources that came later.
+  const begun = sureFirst(list).slice(0, inFlight).map(c => whole.find(w => sourcesOf(w).some(s => s.nzbUrl === c.nzbUrl)) ?? c);
+  for (const c of [...begun, ...sureFirst(whole)]) {
+    const sources = sourcesOf(c);
     for (const s of sources) {
-      const indexer = s.indexerName, id = idOf(s.nzbUrl, indexer);
+      const indexer = s.indexerName ?? '', id = idOf(s.nzbUrl, indexer);
       if (!(left[indexer] > 0) || out.some(o => o.id === id)) continue;
       left[indexer]--;
       out.push({
         id, indexer, title: c.title, candidate: c, nzbUrl: s.nzbUrl, searchExitIp: s.searchExitIp ?? c.searchExitIp,
-        alsoOn: sources.map(o => o.indexerName).filter(n => n !== indexer),
+        alsoOn: sources.map(o => o.indexerName ?? '').filter(n => n !== indexer),
       });
     }
   }
@@ -136,6 +166,8 @@ async function recordTitle(root: string, job: Job) {
   const { recentNzbDownloadMs } = await load<typeof import('../../../src/statsTracker.js')>('statsTracker');
   const { episodeOf } = await load<typeof import('../../../src/play/playContext.js')>('play/playContext');
   const { checkSource, isHealthy } = await load<typeof import('../../../src/play/playTimeCheck.js')>('play/playTimeCheck');
+  const { sureFirst, videoProof } = await load<typeof import('../../../src/parsers/searchFlow.js')>('parsers/searchFlow');
+  const { sourcesOf } = await load<typeof import('../../../src/play/sourceMemory.js')>('play/sourceMemory');
   const { walkGrab, LinkGoneError } = await load<typeof import('../../../src/backends/nzbGrab.js')>('backends/nzbGrab');
   const { isSourceFailure } = await load<typeof import('../../../src/backends/types.js')>('backends/types');
   const { getCachedNzbContent } = await load<typeof import('../../../src/health/nzbContentCache.js')>('health/nzbContentCache');
@@ -180,7 +212,8 @@ async function recordTitle(root: string, job: Job) {
 
   const { idOf, kept } = sourceIds();
   await rule.lookUp(answer.indexer);
-  let whole = rule.candidates(answer.indexer);
+  const first = rule.candidates(answer.indexer);
+  let whole = first;
   let found = answer.indexer;
   const begin = performance.now();
   const lists: { what: 'list' | 'look' | 'whole'; at: number; candidates: RegenerationCandidate[] }[] = [{ what: 'list', at: 0, candidates: whole.map(kept) }];
@@ -204,17 +237,19 @@ async function recordTitle(root: string, job: Job) {
   }
   if (gaveUp.length > 0) throw new Refused(`the app gave up waiting for a search answer of ${[...new Set(gaveUp)].join(', ')}`);
 
-  const copies = copiesToFetch(whole, job.depths, idOf);
-  const have = new Set(copies.map(c => c.indexer));
-  if (have.size < MIN_INDEXERS) throw new Swap(have.size === 0 ? 'no indexer has a sure copy' : `only ${[...have][0]} has a sure copy`);
+  const inFlight = Math.max(1, config.play?.candidateCount ?? 1);
+  const toFetch = (depths: Record<string, number>) => copiesToFetch(first, whole, inFlight, depths, idOf, { sureFirst, sourcesOf });
+  const copies = toFetch(job.depths);
+  const sure = new Set(whole.filter(c => c.flow !== 'maybe').flatMap(c => sourcesOf(c).map(s => s.indexerName ?? '')).filter(n => names.includes(n)));
+  if (sure.size < MIN_INDEXERS) throw new Swap(sure.size === 0 ? 'no indexer has a sure copy' : `only ${[...sure][0]} has a sure copy`);
 
   // ------------------------------------------------------------------ the copies, one at a time
   const raw = new Map<string, any>();
   for (const r of found) for (const o of r.sources ?? [r]) raw.set(o.link, o);
   const { filePattern } = episodeOf(play);
-  // What the search says of every sure copy listed, fetched or not: a rule orders them all by it.
+  // What the search says of every copy listed, fetched or not: a rule orders them all by it.
   const listed: Record<string, CopyClues> = {};
-  for (const c of copiesToFetch(whole, Object.fromEntries(names.map(n => [n, Infinity])), idOf)) {
+  for (const c of toFetch(Object.fromEntries(names.map(n => [n, Infinity])))) {
     const result = raw.get(c.nzbUrl), group = parseReleaseGroup(c.title);
     const posted = Date.parse(result?.attributes?.usenetdate ?? '') || Date.parse(result?.pubDate ?? '');
     const files = parseInt(result?.attributes?.files ?? '', 10);
@@ -224,24 +259,33 @@ async function recordTitle(root: string, job: Job) {
     };
   }
   const recorded: Record<string, unknown> = {};
-  const slow: { id: string; asked: number }[] = [];
+  const slow: { id: string; token: string }[] = []; // `token`: its link's, as the stand-in knows it
+  const noNzb: Copy[] = [];
+  const answers = noteAnswers(job.standin);
   const unanswered: Refused[] = [];
   let answered = 0;
+  const given = new Set<string>(); // the indexers that gave an NZB
+  const notAnNzb = (c: Copy) => `${c.indexer} answered a download with something that is no NZB`;
   for (const c of shuffled(copies, job.seed)) {
     // The app's NZB cache goes by link, and each indexer's link is its own: a copy is never served from another's.
     if (getCachedNzbContent(c.nzbUrl)) throw new Error(`the NZB of ${c.id} was there before it was fetched`);
     const clues: CopyClues = { ...listed[c.id] };
     const copy = { indexer: c.indexer, title: c.title, clues };
-    const grabAsked = Date.now() + job.clockOffsetMs, g0 = performance.now();
+    const g0 = performance.now();
     try {
       await walkGrab(c.nzbUrl, c.title, '', c.indexer, c.searchExitIp);
     } catch (err) {
-      const fault = faultOf(err, LinkGoneError, isSourceFailure), reason = withoutLinks((err as Error).message);
+      const fault = faultOf(err, answers.of(c.nzbUrl), LinkGoneError, isSourceFailure), reason = ownWords((err as Error).message);
       if (!fault) throw new Refused(`${c.indexer} gave no NZB: ${reason}`);
-      if (fault === 'slow') slow.push({ id: c.id, asked: grabAsked });
-      recorded[c.id] = { ...copy, grab: { ms: Math.round(performance.now() - g0), ok: false, fault, reason }, check: null };
+      if (fault === 'no NZB') {
+        if (!job.stuck?.includes(copyName(c))) throw new Refused(notAnNzb(c), copyName(c));
+        noNzb.push(c);
+      }
+      if (fault === 'slow') slow.push({ id: c.id, token: c.nzbUrl.split('/').at(-1)! });
+      recorded[c.id] = { ...copy, grab: { ms: Math.round(performance.now() - g0), ok: false, fault: fault === 'no NZB' ? 'bad' : fault, reason }, check: null };
       continue;
     }
+    given.add(c.indexer);
     const grab = { ms: Math.round(performance.now() - g0), ok: true };
     const nzb = getCachedNzbContent(c.nzbUrl) ?? '';
     clues.files_nzb = nzb.match(/<file[\s>]/g)?.length ?? null;
@@ -267,14 +311,19 @@ async function recordTitle(root: string, job: Job) {
     } else answered++;
     recorded[c.id] = { ...copy, grab, check: {
       ms, verdict: isHealthy(check) ? 'healthy' : check.status === 'blocked' ? 'blocked' : 'error', episode_only: check.episodeOnly === true,
-      source_only: check.sourceOnly === true, sure: false, length: check.videoLength ?? null, reason,
+      source_only: check.sourceOnly === true,
+      // A maybe whose NZB's video file fits the title is sure from then on, as the hunt has it (playEntry.ts).
+      sure: play.flow !== undefined && videoProof(c.candidate, check.videoName, play.flow) !== undefined, length: check.videoLength ?? null, reason,
     } };
   }
+  // Only another NZB of that indexer shows that the copy is at fault, not the indexer.
+  const refusing = noNzb.find(c => !given.has(c.indexer));
+  if (refusing) throw new Refused(notAnNzb(refusing), copyName(refusing));
   if (unanswered.length > 0 && answered === 0) throw unanswered[0]; // no other copy was answered: the news server's, after all
   return {
     asked, slow,
     line: {
-      first_answerer: firstAnswerer, download_ms, in_flight: Math.max(1, config.play?.candidateCount ?? 1), length: play.length ?? null,
+      first_answerer: firstAnswerer, download_ms, in_flight: inFlight, length: play.length ?? null,
       list_ms: Math.round(begin - t0), lists, clues: listed, copies: recorded,
     },
   };

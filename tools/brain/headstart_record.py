@@ -1,8 +1,9 @@
-"""The recorder of the recorded Head start test (#1035): for each drawn title, when the indexers' copies came and how the top
-sure ones of each fared, kept so that several rules can be replayed on the same titles.
+"""The recorder of the recorded Head start test (#1035): for each drawn title, when the indexers' copies came and how the first
+ones of each fared (in the order the app's hunt would try them, maybes too), kept so that several rules can be replayed on the same titles.
 
 `record(cfg, io)` does it all and can be stopped (Ctrl-C, SIGTERM, a crash) and started again at any time: it goes on where it
-was. cfg: {'test_dir', 'runs_root', 'name', 'kinds' (KINDS), 'key_file', 'ledger', 'private_dir'}, the last four optional.
+was. cfg: {'test_dir', 'runs_root', 'name', 'kinds' (KINDS), 'depth' (DEPTH), 'key_file',
+'ledger', 'private_dir'}, the last five optional.
 Everything it writes is in `<runs root>/<name>/`: recording.jsonl (a line per finished title), titles.json (the titles and
 where each stands), logs/standin.log (the requests, as allowance.py counts them) and downloads.json (the app's own counts of
 its NZB downloads, so the next start knows how fast each indexer is). None of them ever holds a key or a link.
@@ -13,7 +14,8 @@ the recording's indexers on, none a backup, at this recorder's own indexer stand
 
 Nothing is kept to spare: it asks until an indexer's day is used up by the count or the indexer says so, then everything
 pauses until that one has room again. A refusal pauses it too. Neither is ever a failed copy: the title under way is dropped
-and done again from its start. Format of the recording: docs/formats.md.
+and done again from its start. A limit never costs a title. One refused TRIES times for another reason goes to the end of the
+list, has one more turn there, and is swapped only when that one ends so too. Format of the recording: docs/formats.md.
 """
 import contextlib
 import datetime
@@ -33,26 +35,27 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import allowance  # noqa: E402
+import board_words  # noqa: E402
 import brainreport as br  # noqa: E402
 import checkwatch  # noqa: E402
 import draw  # noqa: E402
 import indexer_standin  # noqa: E402
 import pool  # noqa: E402
 import testbed  # noqa: E402
+from kaijuflow_code import REPO  # noqa: E402
 
-REPO = os.path.dirname(os.path.dirname(HERE))
 RECORD_TS = os.path.join(HERE, 'headstart', 'record.ts')
 INDEXERS = ('althub', 'ninjacentral', 'nzbgeek', 'drunkenslug')  # as the key file calls them
-USUAL_DEPTH = 3  # how many sure copies of an indexer are fetched and checked
-DEPTH = {'drunkenslug': 1}  # an indexer with another number: it allows 100 downloads a day
+# How many copies of each indexer are fetched and checked; the one place it is set. A recording keeps the numbers it began with.
+DEPTH = {'althub': 3, 'ninjacentral': 3, 'nzbgeek': 3, 'drunkenslug': 1}  # DrunkenSlug allows 100 downloads a day
 KINDS = {'popular-film': 20, 'rare-film': 10, 'foreign': 3, 'remake': 2, 'popular-episode': 25, 'rare-episode': 15,
          'anime': 15, 'daily': 10}
 MOST_SEARCHES = {'movie': 11, 'series': 16}  # an indexer's searches for one title, the most seen so far (#1035)
 ROOM_SEARCHES = max(MOST_SEARCHES.values())
 REFUSED_PAUSE_S = 600
 LIMIT_PAUSE_S = 3600  # when the indexer said its limit was reached before the count did
-TRIES = 3  # of a title that somebody refused, before it is swapped
-MOST_SWAPS = 10  # in a row: then something is wrong, and drawing on would only spend titles and requests
+TRIES = 3  # of a title that somebody refused, in one turn; it has two turns before it is swapped
+MOST_SWAPS = 10  # in a row, the titles put at the end of the list too: then something is wrong, and drawing on would only spend titles and requests
 CHILD_LIMIT_S = 1800  # one title's recording; far over what its waits can add up to
 SETTLE_S = indexer_standin.INDEXER_TIMEOUT_S + 5
 HOME_PREFIX = 'kaiju-head-start-'
@@ -95,8 +98,8 @@ class RealIO:
         return any(checkwatch.CHECK_CMD.search(c) for _, c in checkwatch.processes())
 
 
-def depth(slug):
-    return DEPTH.get(slug, USUAL_DEPTH)
+def depths_of(cfg):
+    return {s: (cfg.get('depth') or DEPTH)[s] for s in INDEXERS}
 
 
 # --------------------------------------------------------------------------- one at a time
@@ -219,6 +222,12 @@ def unclean(text, secrets):
     return 'it held a key' if any(form in text for s in secrets for form in (s, json.dumps(s, ensure_ascii=False)[1:-1])) else None
 
 
+def plain_reason(text, secrets):
+    """Why a title was swapped, as it may be kept: the reason, or that it may not be."""
+    why = unclean(text, secrets)
+    return f'the reason is not kept: {why}' if why else text
+
+
 def secrets_of(cfg, keys):
     """Every secret value the recorder comes near; not the word the stand-in is given for a key, nor a value too short to be
     told from a title's own letters."""
@@ -279,13 +288,14 @@ class Standin:
             return list(self.lines)
 
     def searches(self):
-        """The request log's lines of the searches that gave an answer (a caps request gives no results)."""
+        """The request log's lines of the searches; what an indexer can do (t=caps) is none. `results`: how many a search
+        gave, None when its answer was no search answer."""
         try:
             with open(os.path.join(self.store, indexer_standin.REQUEST_LOG)) as f:
                 rows = [json.loads(line) for line in f]
         except FileNotFoundError:
             return []
-        return [r for r in rows if r['kind'] == 'search' and r['results'] is not None]
+        return [r for r in rows if r['kind'] == 'search' and 't=caps' not in r['query'].split('&')]
 
     def close(self):
         self.srv.shutdown()
@@ -293,14 +303,14 @@ class Standin:
 
 
 ERROR_LINE = re.compile(r'ERROR (\S+) api .*-> (\d+) from=')
-NZB_LINE = re.compile(r'(RECORD|ERROR|LIMIT_REACHED) (?:indexer=)?(\S+) (?:at=\S+ status=\S+ )?nzb .* t=(\d+)$')
+NZB_LINE = re.compile(r'(RECORD|ERROR) (\S+) nzb (\S+) ')
 
 
 class Allowance:
     """What is left of each indexer's day: allowance.py's count with the everyday app's requests."""
 
     def __init__(self, cfg, io):
-        self.cfg, self.io, self.told = cfg, io, None
+        self.cfg, self.io, self.told, self.depths = cfg, io, None, depths_of(cfg)
         limits, problem = allowance.load_limits(allowance.limits_path(cfg))
         missing = [] if problem else [s for s in INDEXERS if s not in limits]
         if problem or missing:
@@ -333,7 +343,7 @@ class Allowance:
             # last_reset of a moment past the next one: the same clock time a day on, whatever the clocks do that night
             return allowance.last_reset(lim, since + datetime.timedelta(hours=26)) + datetime.timedelta(minutes=1)
         at = now
-        for kind, need in (('search', ROOM_SEARCHES), ('download', depth(slug))):
+        for kind, need in (('search', ROOM_SEARCHES), ('download', self.depths[slug])):
             when = sorted(w for s, k, w in self.requests if s == slug and k == kind and since <= w <= now)
             over = len(when) - max(0, lim[kind] - need)  # so many of the oldest have to turn a day old
             if over > 0:
@@ -353,8 +363,8 @@ class Folder:
         self.log = os.path.join(self.dir, 'logs', 'standin.log')
 
     def open(self):
-        """(the titles as they stand, how many of each kind there are to be), ([], None) for a new recording. A half-written
-        last line is dropped: its title is done again."""
+        """(the titles as they stand, how many of each kind there are to be, how many copies of each indexer), ([], None, None)
+        for a new recording. A half-written last line is dropped: its title is done again."""
         os.makedirs(os.path.dirname(self.log), exist_ok=True)
         done = set()
         if os.path.exists(self.recording):
@@ -368,10 +378,10 @@ class Folder:
         for t in titles:
             if t['id'] in done:
                 t['state'] = 'done'
-        return titles, place.get('kinds')
+        return titles, place.get('kinds'), place.get('depths')
 
-    def save(self, titles, kinds):
-        pool.write_json(self.place, f'{{"v": 1,\n "kinds": {json.dumps(kinds)},\n "titles": {pool.dump_lines(titles)}}}\n')
+    def save(self, titles, kinds, depths):
+        pool.write_json(self.place, f'{{"v": 1,\n "kinds": {json.dumps(kinds)},\n "depths": {json.dumps(depths)},\n "titles": {pool.dump_lines(titles)}}}\n')
 
     def add(self, line):
         """Writes a finished title's line; returns why not when it may not be kept."""
@@ -403,13 +413,17 @@ def new_titles(cfg, io, kinds, name):
 class Recorder:
     def __init__(self, cfg, io, folder, home, standin, allowances, names):
         self.cfg, self.io, self.folder, self.home, self.standin, self.allowances, self.names = cfg, io, folder, home, standin, allowances, names
-        self.titles, self.kinds, self.child = [], {}, None
+        self.titles, self.kinds, self.depths, self.child = [], {}, depths_of(cfg), None
         self.tried, self.swaps_in_a_row, self.refused_before = 0, 0, False
 
     # ----------------------------------------------------------------- the titles
 
     def run(self):
-        self.titles, kinds = self.folder.open()
+        self.titles, kinds, depths = self.folder.open()
+        if depths and depths != self.depths:
+            say = lambda d: _and(f'{self.names[s]} {d[s]}' for s in INDEXERS)  # noqa: E731
+            raise Refused(f'This recording began with {say(depths)} copies a title, and the setting is now {say(self.depths)}: '
+                          'it cannot change halfway. Start a recording with another name, or put DEPTH back (headstart_record.py).')
         self.kinds = kinds or self.cfg.get('kinds') or KINDS
         if not self.titles:
             self.io.say(f'Drawing {self.total()} titles.')
@@ -424,7 +438,7 @@ class Recorder:
             self.record_title(title)
 
     def save(self):
-        self.folder.save(self.titles, self.kinds)
+        self.folder.save(self.titles, self.kinds, self.depths)
 
     def count(self, state):
         return sum(t['state'] == state for t in self.titles)
@@ -433,7 +447,7 @@ class Recorder:
         return sum(self.kinds.values())
 
     def record_title(self, title):
-        """Records the title or swaps it, through every pause on the way."""
+        """One turn of the title: records it, swaps it, or puts it at the end of the list, through every pause on the way."""
         refused, silent = 0, []
         while True:
             self.wait_for_room()
@@ -458,19 +472,30 @@ class Recorder:
                 continue
             refused += 1
             silent.append(got.get('copy'))
-            if refused == TRIES:
-                self.refused_before = True
-                return self.swap(title, f"refused {TRIES} times: {got['why']}")
-            # After a title given up so, the trouble is no hiccup: the next one waits longer between its tries.
             self.pause(f"{got['why']} (try {refused} of {TRIES})", self.io.time() + (LIMIT_PAUSE_S if self.refused_before else REFUSED_PAUSE_S))
+            if refused == TRIES:
+                # The trouble is no hiccup: the next title waits longer between its tries.
+                self.refused_before = True
+                return self.swap(title, f"refused {TRIES} times, twice over: {got['why']}") if title.get('put_last') else self.put_last(title, got['why'])
+
+    def put_last(self, title, why):
+        """A title refused TRIES times: at the end of the list it has one more turn."""
+        title['put_last'] = why = plain_reason(why, self.folder.secrets)
+        self.titles.remove(title)
+        self.titles.append(title)
+        self.gave_up(f'Put at the end of the list, for one more turn: {why}', why)
 
     def swap(self, title, why):
+        why = plain_reason(why, self.folder.secrets)
         title.update(state='swapped', why=why)
+        self.gave_up(f"Swapped for another {title['kind']} title: {why}", why)
+
+    def gave_up(self, what, why):
         self.swaps_in_a_row += 1
         self.save()
-        self.io.say(f"  Swapped for another {title['kind']} title: {why}.")
+        self.io.say(f'  {what}.')
         if self.swaps_in_a_row >= MOST_SWAPS:
-            raise Refused(f'{MOST_SWAPS} titles in a row were swapped, the last because {why}: something is wrong, so it stopped. '
+            raise Refused(f'{MOST_SWAPS} titles in a row could not be recorded, the last because {why}: something is wrong, so it stopped. '
                           'What is recorded is kept; the same command goes on.')
 
     def refill(self):
@@ -491,8 +516,8 @@ class Recorder:
     # ----------------------------------------------------------------- the pauses
 
     def pause(self, why, until):
-        at = datetime.datetime.fromtimestamp(until).astimezone().strftime('%Y-%m-%d %H:%M')
-        self.io.say(f'  Paused: {why}. It goes on by itself at {at}.')
+        at = datetime.datetime.fromtimestamp(until, datetime.timezone.utc).isoformat()
+        self.io.say(f'  Paused: {why}. It goes on by itself on {board_words.day_clock(at)} US Central.')
         self.io.sleep(max(0, until - self.io.time()))
 
     def wait_for_room(self):
@@ -543,7 +568,7 @@ class Recorder:
         result = os.path.join(self.home, 'result.json')
         with contextlib.suppress(FileNotFoundError):
             os.remove(result)
-        self.start_child({'title': {k: title[k] for k in ('type', 'id')}, 'depths': {name: depth(s) for s, name in self.names.items()},
+        self.start_child({'title': {k: title[k] for k in ('type', 'id')}, 'depths': {name: self.depths[s] for s, name in self.names.items()},
                           'seed': self.io.rng.getrandbits(32), 'clockOffsetMs': round((self.io.time() - time.time()) * 1000),
                           'standin': self.standin.origin, 'stuck': stuck})
         stop, end = None, time.monotonic() + CHILD_LIMIT_S
@@ -556,21 +581,39 @@ class Recorder:
         if stop:
             return stop
         got = br.read_json(result) or {'crash': 'it ended without an answer'}
+        if 'swap' in got or 'line' in got:
+            why = self.no_turn()
+            if why:
+                return 'refused', {'why': why}
         if 'swap' in got:
             return 'swap', got['swap']
         if 'line' not in got:
             return 'refused', {'why': got.get('refused') or f"the recorder's own program failed: {got.get('crash')}", 'copy': got.get('copy')}
-        for s in got['slow']:
-            why = self.not_slow(got['line']['copies'][s['id']]['indexer'], s['asked'], settled)
+        for x in got['slow']:
+            why = self.not_slow(got['line']['copies'][x['id']]['indexer'], x['token'], settled)
             if why:
                 return 'refused', {'why': why}
         return 'line', self.line_of(title, got)
 
-    def not_slow(self, name, asked, settled):
-        """Why a download over the app's 30 s limit is a refusal, or None when the indexer was sending it all along."""
-        slug = next(s for s, n in self.names.items() if n == name)
+    def no_turn(self):
+        """Why a title may not count, or None: an indexer that was not searched, or whose answer was no search answer (a web
+        page, an HTTP 404). The app reads such an answer as no results."""
+        rows = self.standin.searches()
+        for slug, name in self.names.items():
+            mine = [r for r in rows if r['indexer'] == slug]
+            no = next((r for r in mine if r['results'] is None), None)
+            if no:
+                return f'{name} answered a search with ' + ('something that is no search answer' if no['status'] == 200 else f"HTTP {no['status']}")
+            if not mine:
+                return f'{name} was not searched'
+        return None
+
+    def not_slow(self, name, token, settled):
+        """Why a download over the app's 30 s limit is a refusal, or None when the indexer was sending it all along. `token`:
+        its link's, whose key every line of the stand-in about it holds."""
+        key = indexer_standin.cache_key('nzb', [('token', token)])[:12]
         for m in filter(None, map(NZB_LINE.match, self.standin.seen())):
-            if m[2] == slug and int(m[3]) >= asked:
+            if self.names[m[2]] == name and m[3] == key:
                 return None if m[1] == 'RECORD' else f'{name} did not answer a download'
         return None if not settled else f'{name} did not answer a download'
 
@@ -672,16 +715,16 @@ def record(cfg, io=None):
         return 'stopped'
 
 
-def forecast(limits, kinds=None):
+def forecast(limits, kinds=None, depths=None):
     """How long a recording takes by the indexers' daily limits (allowance.load_limits), before swaps and refusals: {'titles', 'days',
     'by': {slug: {'search': needed, 'download': needed, 'days'}}, 'tight': (slug, kind)}. `days` counts whole allowances used."""
-    kinds = kinds or KINDS
+    kinds, depths = kinds or KINDS, depths or DEPTH
     films = sum(n for k, n in kinds.items() if draw.KINDS[k].title_type == 'movie')
     titles = sum(kinds.values())
     searches = films * MOST_SEARCHES['movie'] + (titles - films) * MOST_SEARCHES['series']
     by, share = {}, {}
     for slug in INDEXERS:
-        need = {'search': searches, 'download': titles * depth(slug)}
+        need = {'search': searches, 'download': titles * depths[slug]}
         share.update({(slug, k): need[k] / limits[slug][k] for k in allowance.KINDS})
         by[slug] = {**need, 'days': round(max(share[slug, k] for k in allowance.KINDS), 2)}
     tight = max(share, key=share.get)

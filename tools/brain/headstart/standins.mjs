@@ -4,6 +4,7 @@
 //   delays     {slug: ms before each answer}
 //   limit      {slug, search | download: n}     its n-th such request gets "limit reached", once
 //   error      {slug, search: n}                its n-th search gets HTTP 500, once
+//   page       {slug, search | download: n}     its first n such requests get a web page with status 200
 //   alone      [n, ...]                          the n-th titles searched for are on one indexer only
 //   uploads    n (4; at most 10)                 how many uploads of a title each indexer has
 //   maybes     n (0)                             so many of an indexer's uploads are maybes (below)
@@ -149,11 +150,13 @@ function nzbOf(t, episode, n, fault) {
 // ---------------------------------------------------------------------------------------------- the indexers
 
 const LIMIT = '<?xml version="1.0" encoding="UTF-8"?>\n<error code="500" description="Request limit reached"/>';
+const PAGE_DOWN = '<html><body>Down for maintenance</body></html>';
 const order = []; // the titles in the order they were first searched for
 
 function indexer(slug, place) {
   const seen = { searches: 0, downloads: 0, titles: [] };
   const limited = what => set.limit?.slug === slug && set.limit[what] === seen[what === 'search' ? 'searches' : 'downloads'];
+  const paged = what => set.page?.slug === slug && seen[what === 'search' ? 'searches' : 'downloads'] <= (set.page[what] ?? 0);
   let port;
   const answer = (req, res) => {
     const u = new URL(req.url, 'http://indexer'), q = u.searchParams;
@@ -164,6 +167,7 @@ function indexer(slug, place) {
     if (grab) {
       seen.downloads++;
       if (limited('download')) return xml(LIMIT);
+      if (paged('download')) return xml(PAGE_DOWN);
       const t = byId.get(Number(grab[1])), n = Number(grab[3]), fault = faultOf(t, n);
       if (fault === 'gone') { res.writeHead(404); res.end('gone'); return undefined; }
       return xml(nzbOf(t, Number(grab[2]), n, fault));
@@ -171,6 +175,7 @@ function indexer(slug, place) {
     if (q.get('t') === 'caps') return xml('<caps><searching><movie-search available="yes" supportedParams="q,imdbid"/><tv-search available="yes" supportedParams="q,imdbid,season,ep"/></searching></caps>');
     seen.searches++;
     if (limited('search')) return xml(LIMIT);
+    if (paged('search')) return xml(PAGE_DOWN);
     if (set.error?.slug === slug && set.error.search === seen.searches) { res.writeHead(500); res.end('oops'); return undefined; }
     const asked = q.get('q')?.toLowerCase();
     const t = q.get('imdbid') ? byImdb.get(`tt${q.get('imdbid').replace(/^tt/, '')}`) : titles.find(o => asked?.startsWith(o.name.toLowerCase()));
