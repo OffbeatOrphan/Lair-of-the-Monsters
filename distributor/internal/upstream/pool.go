@@ -55,7 +55,7 @@ type Pool struct {
 	lastSeq     uint64
 	queue       [nntp.CheckAhead + 1][2][kinds][]*request // by priority, side and kind; each in the order asked
 	lastSide    nntp.Side                                 // who used a connection last: a plan of 1 goes by turns
-	loginTests  []chan struct{}                           // waiting for a place; closed when they have it
+	loginTests  []*loginWaiter                            // waiting for a place; turn is closed when they have it or cannot get it
 	lastRefused bool                                      // the last login failed because the provider said no
 
 	// Every place in the plan is one of these.
@@ -71,8 +71,16 @@ type Pool struct {
 	loginError string
 }
 
+type loginWaiter struct {
+	turn    chan struct{}
+	granted bool
+}
+
 // New is a pool that holds no connection and answers Reason "closed" until Configure.
 func New(log *slog.Logger) *Pool {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Pool{log: log, dial: dial, ctx: ctx, cancel: cancel, recheck: make(chan struct{}, 1)}
 }
@@ -107,8 +115,18 @@ func (p *Pool) Configure(pr nntp.Provider, plan int, s settings.Settings) {
 		}
 	}
 	p.configured, p.provider, p.plan, p.set = true, pr, plan, s
+	if plan < 1 {
+		p.rejectLoginTestsLocked()
+	}
 	p.retireLocked(surplus)
 	p.scheduleLocked()
+}
+
+func (p *Pool) rejectLoginTestsLocked() {
+	for _, w := range p.loginTests {
+		close(w.turn)
+	}
+	p.loginTests = nil
 }
 
 // retireLocked retires n connections, those with the least to finish first.
@@ -130,7 +148,6 @@ func (p *Pool) Submit(ctx context.Context, nr nntp.Request) *nntp.Pending {
 	}
 
 	p.mu.Lock()
-	r.stop = context.AfterFunc(ctx, func() { p.giveUp(r) })
 	var refused *nntp.Answer
 	switch {
 	case p.closed || !p.configured:
@@ -141,6 +158,7 @@ func (p *Pool) Submit(ctx context.Context, nr nntp.Request) *nntp.Pending {
 		// It would be two commands with two answers, and every later answer on the connection would go to the wrong piece.
 		refused = &nntp.Answer{Code: 501}
 	default:
+		r.stop = context.AfterFunc(ctx, func() { p.giveUp(r) })
 		p.lastSeq++
 		r.seq = p.lastSeq
 		p.enqueueLocked(r)
@@ -165,6 +183,7 @@ func (p *Pool) enqueueLocked(r *request) {
 func (p *Pool) giveUp(r *request) {
 	p.mu.Lock()
 	r.cancelled = true
+	r.pending.Resolve(nntp.Answer{MsgID: r.MsgID, Reason: "cancelled"})
 	if r.queued {
 		r.queued = false
 		q := &p.queue[r.Priority][r.Side][r.kind]
@@ -173,7 +192,6 @@ func (p *Pool) giveUp(r *request) {
 		p.scheduleLocked() // others may have stood back for it
 	}
 	p.mu.Unlock()
-	r.resolve(nntp.Answer{Reason: "cancelled"})
 }
 
 // answered takes the request just answered off its connection, which then gets new work.
@@ -195,12 +213,18 @@ func (p *Pool) lost(c *conn) {
 	p.mu.Lock()
 	c.closed = true
 	p.conns = slices.DeleteFunc(p.conns, func(o *conn) bool { return o == c })
-	waited := len(c.inflight)
+	// writeLoop has already stopped, so anything left in c.toWrite never went on the wire.
+	unwritten := c.toWrite
+	c.toWrite = nil
+	waited := len(c.inflight) - len(unwritten)
 	if p.closed {
 		ended, reason = c.inflight, "closed"
 	} else {
 		if waited > 0 {
 			p.drops++
+		}
+		for _, r := range unwritten {
+			r.tries--
 		}
 		for _, r := range c.inflight {
 			switch {
@@ -213,6 +237,7 @@ func (p *Pool) lost(c *conn) {
 		}
 		p.scheduleLocked()
 	}
+	clear(unwritten)
 	p.mu.Unlock()
 
 	if waited > 0 && reason != "closed" {
@@ -305,27 +330,46 @@ func (p *Pool) loginFailedLocked(failed *loginError) time.Duration {
 // LoginTest tries a login, with a place in the plan like every other connection. Its error is in plain words, without
 // the login or the host.
 func (p *Pool) LoginTest(ctx context.Context, pr nntp.Provider) (code int, err error) {
-	turn := make(chan struct{})
+	w := &loginWaiter{turn: make(chan struct{})}
 	p.mu.Lock()
-	if p.configured && p.plan < 1 {
+	switch {
+	case p.closed:
+		p.mu.Unlock()
+		return 0, errors.New("the Distributor is stopping")
+	case p.configured && p.plan < 1:
 		p.mu.Unlock()
 		return 0, errors.New("the plan has no connections")
+	case ctx.Err() != nil:
+		p.mu.Unlock()
+		return 0, unreachable(ctx, ctx.Err())
 	}
-	p.loginTests = append(p.loginTests, turn)
+	p.loginTests = append(p.loginTests, w)
 	p.scheduleLocked()
 	p.mu.Unlock()
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	defer context.AfterFunc(p.ctx, cancel)()
+	stopped := make(chan struct{})
+	unwatch := context.AfterFunc(p.ctx, func() {
+		cancel()
+		close(stopped)
+	})
+	defer func() {
+		if !unwatch() {
+			<-stopped
+		}
+	}()
 	select {
-	case <-turn:
+	case <-w.turn:
 	case <-ctx.Done():
 	}
 	var failed *loginError
-	if ctx.Err() != nil {
+	switch {
+	case ctx.Err() != nil:
 		failed = unreachable(ctx, ctx.Err())
-	} else {
+	case !w.granted:
+		failed = &loginError{words: "the plan has no connections"}
+	default:
 		var nc net.Conn
 		var br *bufio.Reader
 		if nc, br, code, failed = p.login(ctx, pr); failed == nil {
@@ -334,10 +378,10 @@ func (p *Pool) LoginTest(ctx context.Context, pr nntp.Provider) (code int, err e
 	}
 
 	p.mu.Lock()
-	if i := slices.Index(p.loginTests, turn); i >= 0 {
-		p.loginTests = slices.Delete(p.loginTests, i, i+1)
-	} else {
+	if w.granted {
 		p.testing--
+	} else if i := slices.Index(p.loginTests, w); i >= 0 {
+		p.loginTests = slices.Delete(p.loginTests, i, i+1)
 	}
 	p.scheduleLocked()
 	p.mu.Unlock()
@@ -380,6 +424,7 @@ func (p *Pool) Close() {
 	p.mu.Lock()
 	p.closed = true
 	p.cancel()
+	p.rejectLoginTestsLocked()
 	var waiting []*request
 	for prio := range p.queue {
 		for side := range p.queue[prio] {

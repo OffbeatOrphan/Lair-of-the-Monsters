@@ -38,7 +38,9 @@ type request struct {
 func (r *request) resolve(a nntp.Answer) {
 	a.MsgID = r.MsgID
 	r.pending.Resolve(a)
-	r.stop()
+	if r.stop != nil {
+		r.stop()
+	}
 }
 
 // conn is one connection to the provider, logged in. One goroutine writes to it and another reads from it.
@@ -132,8 +134,11 @@ func (c *conn) writeLoop() {
 	var buf []byte
 	for range c.wake {
 		c.writeMu.Lock()
-		batch, c.toWrite = c.toWrite, batch[:0]
-		quit, stop := c.sayQuit, c.stopWrite
+		stop := c.stopWrite
+		if !stop {
+			batch, c.toWrite = c.toWrite, batch[:0]
+		}
+		quit := c.sayQuit
 		c.writeMu.Unlock()
 		if stop {
 			return
@@ -164,6 +169,9 @@ func (c *conn) writeLoop() {
 func (c *conn) readLoop() {
 	defer c.pool.wg.Done()
 	c.readAnswers()
+	c.pool.mu.Lock()
+	c.closed = true
+	c.pool.mu.Unlock()
 	_ = c.nc.Close()
 	c.tellWriter(func() { c.stopWrite = true })
 	<-c.written
@@ -204,16 +212,23 @@ func (c *conn) readAnswers() {
 			}
 		}
 		c.pool.answered(c, code)
-		r.resolve(answer)
+		if keep {
+			r.resolve(answer)
+		}
 	}
 }
 
-// head is the request the next answer belongs to, and whether anybody still wants it. Without one, only the goodbye
-// after QUIT is in order: any other line says that the provider is about to hang up, and the connection gets no more work.
+// head is the request the next answer belongs to, and whether anybody still wants it. Without one (or before the first
+// queued request has been written), only the goodbye after QUIT is in order: any other line says that the provider is
+// about to hang up, and the connection gets no more work.
 func (c *conn) head() (r *request, keep, goOn bool) {
 	c.pool.mu.Lock()
 	defer c.pool.mu.Unlock()
 	if len(c.inflight) > 0 {
+		if c.inflight[0].pending.Conn() != c.id {
+			c.closed = true
+			return nil, false, false
+		}
 		return c.inflight[0], !c.inflight[0].cancelled, true
 	}
 	if !c.quitting {
