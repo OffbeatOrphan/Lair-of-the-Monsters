@@ -699,45 +699,56 @@ func ProbeDropLog(ctx context.Context, image string) ([]string, error) {
 		return nil, fmt.Errorf("502 positive control never received a STAT/BODY request from AltMount")
 	}
 
-	after, err := probeAM.Logs(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("read probe logs after 502: %w", err)
-	}
-	beforeSet := make(map[string]int, len(before))
-	for _, ln := range before {
-		beforeSet[ln]++
-	}
-	var newLines []string
-	for _, ln := range after {
-		if beforeSet[ln] > 0 {
-			beforeSet[ln]--
-			continue
-		}
-		newLines = append(newLines, ln)
-	}
-
 	seen := make(map[string]bool)
 	var dropMsgs []string
+	var newLines []string
 	saw502Log := false
-	for _, ln := range newLines {
-		ev, ok := parseSlogLine(ln)
-		if !ok {
-			if mentions502(ln) {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		after, err := probeAM.Logs(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("read probe logs after 502: %w", err)
+		}
+		beforeSet := make(map[string]int, len(before))
+		for _, ln := range before {
+			beforeSet[ln]++
+		}
+		newLines = newLines[:0]
+		for _, ln := range after {
+			if beforeSet[ln] > 0 {
+				beforeSet[ln]--
+				continue
+			}
+			newLines = append(newLines, ln)
+		}
+		for _, ln := range newLines {
+			ev, ok := parseSlogLine(ln)
+			if !ok {
+				if mentions502(ln) {
+					saw502Log = true
+				}
+				continue
+			}
+			if mentions502(ev.msg) || mentions502(ev.err) {
 				saw502Log = true
 			}
-			continue
+			if isProviderDropMsg(ev.msg) && !seen[ev.msg] {
+				seen[ev.msg] = true
+				dropMsgs = append(dropMsgs, ev.msg)
+			}
 		}
-		if mentions502(ev.msg) || mentions502(ev.err) {
-			saw502Log = true
+		if len(dropMsgs) > 0 || saw502Log || time.Now().After(deadline) {
+			break
 		}
-		if isProviderDropMsg(ev.msg) && !seen[ev.msg] {
-			seen[ev.msg] = true
-			dropMsgs = append(dropMsgs, ev.msg)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(50 * time.Millisecond):
 		}
 	}
 	if len(dropMsgs) == 0 && !saw502Log {
-		return nil, fmt.Errorf("502 positive control saw %d 502 replies but matched 0 drop/502 log entries (new lines: %d)",
-			sent502.Load(), len(newLines))
+		return nil, fmt.Errorf("502 positive control saw %d 502 replies but matched 0 drop/502 log entries (new lines: %d):\n%s",
+			sent502.Load(), len(newLines), strings.Join(newLines, "\n"))
 	}
 	return dropMsgs, nil
 }
