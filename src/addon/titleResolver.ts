@@ -15,7 +15,7 @@ import { isAnimeByImdbId, lookupByImdbId, lookupByTvdbId, getKitsuImdbEntries, g
 import { rankOtherNames, rankForeignNames, isReleaseName, inLatinLetters, noOtherNames, spelling, ASKED_OTHER_NAMES, type OtherName, type OtherNames, type NameAsk } from '../anime/otherNames.js';
 import { anilistSeason, type AnilistEntry } from '../anime/anilist.js';
 import { seasonEntry } from '../anime/animeNumbering.js';
-import { devSwitchOn, logStep, timeTitleRequest } from '../utils/stepTiming.js';
+import { logTitleLookup, timeTitleRequest } from '../utils/stepTiming.js';
 import type { NameFrom } from './kaijuSearch.js';
 import type { TmdbOriginal } from '../idResolver.js';
 
@@ -107,12 +107,10 @@ interface Missed { sources: Set<string>; answers: Promise<boolean>[] }
 async function askSource<T>(source: string, key: string, deadline: number, ask: () => Promise<T | null | undefined>, missed?: Missed): Promise<T | undefined> {
   const id = `${source}:${key}`;
   const askedAt = Date.now();
-  // With the dev switch on, how long this lookup waited for the place: not ok when it missed its limit.
-  const waited = (ok: boolean) => { if (devSwitchOn()) logStep({ step: 'title_lookup', place: source, ms: Date.now() - askedAt, ok }); };
   const kept = lateAnswers.get<T>(id);
   if (kept !== undefined) {
     console.log(`⏱️  Title lookup: ${source}'s late answer for ${key} used`);
-    waited(true);
+    logTitleLookup(0, source);
     return kept;
   }
   // The ask already running for this source and key, joined; else a new one.
@@ -133,7 +131,7 @@ async function askSource<T>(source: string, key: string, deadline: number, ask: 
     return await Promise.race([entry.answer, limit]);
   } finally {
     clearTimeout(timer);
-    waited(inTime);
+    logTitleLookup(Date.now() - askedAt, source, inTime);
   }
 }
 

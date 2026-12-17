@@ -144,7 +144,7 @@ def _path_steps(ev, failure):
     import diagnosis  # noqa: PLC0415  (diagnosis imports this module)
     if failure['release']:
         return [s for s in ev.steps if s.get('title') == failure['release']]
-    return [s for s in ev.steps if s.get('step') not in diagnosis.EVENTS]
+    return [s for s in ev.steps if s.get('step') not in diagnosis.EVENTS + diagnosis.EVIDENCE_LINES]
 
 
 def _path_text(steps):

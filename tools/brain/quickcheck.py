@@ -426,10 +426,11 @@ def too_short(visit, played):
 # --------------------------------------------------------------------------- one visit
 
 def visit_steps(steps, vid, since):
-    """The step lines of one visit that a check keeps (KEPT_STEPS): the indexer pages, the filter count, the Play-time check's and
-    the play's, the search lines that say whether the backups were asked (_says_backups) and the title lookup's (LOOKUP_STEPS,
-    only with its own `ref`: TVDB's token is renewed for no title), from `since` (an ISO time) on, its own title's (`ref` the title's id) or with no ref (excluding another concurrent title's `played`/`play_failed`
-    lines when two videos run at once, #1006)."""
+    """The step lines of one visit that a check keeps, from `since` (an ISO time) on: the indexer pages, the filter count,
+    the Play-time check's and the play's (KEPT_STEPS), and the search lines that say whether the backups were asked
+    (_says_backups), its own title's (`ref` the title's id) or with no ref (excluding another concurrent title's
+    `played`/`play_failed` lines when two videos run at once, #1006); and the title lookup's (LOOKUP_STEPS), its own
+    title's only, as TVDB's token is fetched for no title."""
     lo = br.parse_ts(since)
 
     def from_then(s):
@@ -877,43 +878,51 @@ def indexer_lines(check, outcomes):
             + (['', backups] if backups else []) + unread_line(check))
 
 
-LOOKUP_HEADS = ('Title', 'The whole list', 'Title lookup', 'Waited for last', 'Slowest request', 'Missed its limit')
+LOOKUP_HEADS = ('Title', 'The whole list', 'Title lookup', 'Waited longest for', 'Slowest request', 'Missed its limit')
+CLOCK_MS = 5  # two lines' times can be this far apart for one moment: each is rounded, and written just after its work
+NO_TIME_MS = 50  # a place that missed its limit sooner than this was asked with no time left: it says nothing of the place
 
 
 def title_lookup(steps):
     """What one visit's list waited for before Kaiju Search was asked (#1037), from its first title lookup:
-    {'ms', 'last': the line of the place it waited for last, 'missed': [the places past their limit], 'slowest': its
-    slowest request, also one answered after the limit, but none sent once it had ended (a film's TVDB ID and an episode's
-    length are asked while the indexers are)}; None without its line."""
+    {'ms', 'longest': the line of the place it waited for longest, 'missed': [the places past their limit], 'slowest':
+    the lookup's slowest request, also one answered after the limit}; None without its line. The requests are those sent
+    while it ran: a `tmdb:` title's other IDs are asked before it, a film's TVDB ID and an episode's length after it."""
     lookup = [s for s in steps if s.get('step') == 'title_lookup']
-    end = next((i for i, s in enumerate(lookup) if 'place' not in s), None)
-    if end is None:
+    at = next((i for i, s in enumerate(lookup) if 'place' not in s), None)
+    if at is None:
         return None
-    places = lookup[:end]
-    ended = br.parse_ts(lookup[end]['t'])
-    requests = [s for s in steps if s.get('step') == 'title_request'
-                and br.parse_ts(s['t']) - datetime.timedelta(milliseconds=s['ms']) < ended - datetime.timedelta(milliseconds=5)]
-    return {'ms': lookup[end]['ms'], 'last': places[-1] if places else None, 'missed': [s['place'] for s in places if not s.get('ok')],
+    whole, places = lookup[at], lookup[:at]
+
+    def sent(s):
+        return br.parse_ts(s['t']) - datetime.timedelta(milliseconds=s['ms'])
+    clock = datetime.timedelta(milliseconds=CLOCK_MS)
+    requests = [s for s in steps if s.get('step') == 'title_request' and sent(whole) - clock <= sent(s) < br.parse_ts(whole['t']) - clock]
+    return {'ms': whole['ms'], 'longest': max(places, key=lambda s: s['ms'], default=None),
+            'missed': [s['place'] for s in places if not s.get('ok') and s['ms'] >= NO_TIME_MS],
             'slowest': max(requests, key=lambda s: s['ms'], default=None)}
 
 
 def title_lookup_lines(check):
-    """The report's table of what each title's list waited for (title_lookup), and the typical title lookup of a film and
-    of an episode (the median)."""
+    """The report's table of what each title's list waited for (title_lookup), and the typical title lookup of an
+    episode and of a film (the median)."""
     found = [(v, t) for v in judged(check) for t in [title_lookup(v.get('steps') or [])] if t]
     if not found:
         return ['Not known (no title_lookup lines: an app from before #1037 writes none).']
 
-    def said(s, name):
-        return f"{name}, {_s(s['ms'] / 1000)}" if s else 'none'
-    rows = [(v['title'][2], _s(v['list_s']) if v.get('list_s') is not None else 'none', _s(t['ms'] / 1000),
-             said(t['last'], (t['last'] or {}).get('place')),
-             said(t['slowest'], ' '.join(str((t['slowest'] or {}).get(k)) for k in ('place', 'ask'))),
-             ', '.join(t['missed']) or 'none') for v, t in found]
-    typical = [f'{_s(statistics.median(ms) / 1000)} for {what} ({len(ms)})' for kind, what in (('series', 'an episode'), ('movie', 'a film'))
-               for ms in [[t['ms'] for v, t in found if v['title'][0] == kind]] if ms]
-    return (['| ' + ' | '.join(LOOKUP_HEADS) + ' |', '|' + '---|' * len(LOOKUP_HEADS)] + ['| ' + ' | '.join(r) + ' |' for r in rows]
-            + ['', f"Typical title lookup: {', '.join(typical)}."])
+    def said(s, *names):
+        return f"{' '.join(s[n] for n in names)}, {_s(s['ms'] / 1000)}" if s else 'none'
+    out = ['| ' + ' | '.join(LOOKUP_HEADS) + ' |', '|' + '---|' * len(LOOKUP_HEADS)]
+    for v, t in found:
+        whole_list = _s(v['list_s']) if v.get('list_s') is not None else 'none'
+        out.append('| ' + ' | '.join([v['title'][2], whole_list, _s(t['ms'] / 1000), said(t['longest'], 'place'),
+                                      said(t['slowest'], 'place', 'ask'), ', '.join(t['missed']) or 'none']) + ' |')
+    typical = []
+    for kind, what in (('series', 'an episode'), ('movie', 'a film')):
+        ms = [t['ms'] for v, t in found if v['title'][0] == kind]
+        if ms:
+            typical.append(f'{_s(statistics.median(ms) / 1000)} for {what} ({len(ms)})')
+    return out + ['', f"Typical title lookup: {', '.join(typical)}."]
 
 
 def requests_of(run_dir):

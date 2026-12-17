@@ -152,6 +152,12 @@ export function timeIndexerPage<T>(source: string, page: number, fn: () => Promi
   return timeStep({ step: 'indexer_page', source, page }, fn);
 }
 
+/** With the dev switch on, say how long the title lookup waited: for one `place` (not ok when it missed its limit), or,
+ *  with none, the whole of it. */
+export function logTitleLookup(ms: number, place?: string, ok = true): void {
+  if (devSwitchOn()) logStep({ step: 'title_lookup', ...(place ? { place } : {}), ms, ok });
+}
+
 /** Time one request to a place the title lookup asks (`place`: Cinemeta, TMDB, TVDB, AniList; `ask`: what it is asked
  *  for), with the dev switch on only. The line says `place`, never `source`: a source is an indexer's. Never changes the result. */
 export function timeTitleRequest<T>(place: string, ask: string, fn: () => Promise<T>, page?: number): Promise<T> {

@@ -423,7 +423,9 @@ LOOKUP_SHOW = ['series', 'tt7654321:1:2', 'A Show S01E02', 'popular-episode', '2
 def lookup_lines(ref='tt7654321:1:2'):
     rows = [('title_request', 'Cinemeta', 'title', 180, True, '00.180'), ('title_lookup', 'Cinemeta', None, 181, True, '00.181'),
             ('title_request', 'TVDB', 'login', 400, True, '00.400'), ('title_lookup', 'TVDB', None, 700, True, '00.700'),
-            ('title_lookup', 'TVDB episodes', None, 2001, False, '02.001'), ('title_lookup', None, None, 2005, True, '02.005'),
+            ('title_lookup', 'TVDB episodes', None, 2001, False, '02.001'),
+            # Asked once the others are in, with no time left: neither what was waited for nor a place that was slow
+            ('title_lookup', 'TVDB remakes', None, 1, False, '02.003'), ('title_lookup', None, None, 2005, True, '02.005'),
             ('list', None, None, 2600, True, '02.600'), ('title_request', 'TVDB', 'episodes', 3100, True, '03.800')]
     out = []
     for step, place, ask, ms, ok, at in rows:
@@ -457,7 +459,7 @@ class TitleLookupTest(unittest.TestCase):
                 {'step': 'title_lookup', 'place': 'TVDB', 'ms': 221, 'ok': True, 't': '2026-12-17T20:01:00.382Z', 'ref': 'tt1234567'}]
         text = self.section(visit(title=LOOKUP_SHOW, list_s=2.6, steps=self.kept(*lookup_lines())), visit(list_s=0.5, steps=film))
         self.assertEqual(text, '\n'.join([
-            '| Title | The whole list | Title lookup | Waited for last | Slowest request | Missed its limit |', '|---|---|---|---|---|---|',
+            '| Title | The whole list | Title lookup | Waited longest for | Slowest request | Missed its limit |', '|---|---|---|---|---|---|',
             '| A Show S01E02 | 2.60 s | 2.00 s | TVDB episodes, 2.00 s | TVDB episodes, 3.10 s | TVDB episodes |',
             f'| {FILM[2]} | 0.50 s | 0.16 s | TMDB, 0.15 s | none | none |', '',
             'Typical title lookup: 2.00 s for an episode (1), 0.16 s for a film (1).']))
