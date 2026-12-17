@@ -1330,12 +1330,12 @@ func TestCancelCheckGivesUpAsksAndEmitsNothingMore(t *testing.T) {
 func TestFairnessBetweenConcurrentCopies(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		reg := copies.NewRegistry()
-		owner := make(map[string]string)
+		copyOf := make(map[string]string)
 		copyIDs := []string{"copyA", "copyB", "copyC"}
 		for _, cid := range copyIDs {
 			ps := makePieces(cid, 300)
 			for _, m := range ps {
-				owner[m] = cid
+				copyOf[m] = cid
 			}
 			reg.Register(copies.Copy{ID: cid, Pieces: ps, Episodes: 1})
 		}
@@ -1350,7 +1350,7 @@ func TestFairnessBetweenConcurrentCopies(t *testing.T) {
 			queue = append(queue, ask)
 			qMu.Unlock()
 		})
-		up.ownerOf = func(msgid string) string { return owner[msgid] }
+		up.ownerOf = func(msgid string) string { return copyOf[msgid] }
 
 		set := settings.Default()
 		set.StatInflight = 5 // bounded window per copy = 4 * 5 = 20
@@ -1395,7 +1395,7 @@ func TestFairnessBetweenConcurrentCopies(t *testing.T) {
 
 			ask.pending.MarkSent(1)
 			ask.resolve(okAnswer(ask.req))
-			servedByCopy[owner[ask.req.MsgID]]++
+			servedByCopy[copyOf[ask.req.MsgID]]++
 			servedTotal++
 			synctest.Wait()
 
