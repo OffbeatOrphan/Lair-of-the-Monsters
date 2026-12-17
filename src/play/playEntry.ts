@@ -688,9 +688,15 @@ export async function playEntryFromCandidates(
       for (const [index, r] of runs) {
         if (r.grabbedOf !== undefined && sourcesOf(list[index]).length > r.grabbedOf) post({ type: 'joined', index });
       }
-      for (const c of fresh.filter(f => f.flow !== 'maybe')) {
-        const at = list.findIndex((held, i) => i >= walk.reached && (held.flow === 'maybe' || place(held) > place(c)));
-        insert(at < 0 ? list.length : at, [c]);
+      // The sure ones, a run at a time: those that go before the same Source of the list are put in together.
+      const sure = fresh.filter(c => c.flow !== 'maybe');
+      for (let from = walk.reached; sure.length > 0;) {
+        from = Math.max(from, walk.reached);
+        while (from < list.length && list[from].flow !== 'maybe' && place(list[from]) < place(sure[0])) from++;
+        const next = from < list.length && list[from].flow !== 'maybe' ? place(list[from]) : Infinity;
+        const run = sure.splice(0, Math.max(1, sure.findIndex(c => place(c) > next) < 0 ? sure.length : sure.findIndex(c => place(c) > next)));
+        insert(from, run);
+        from += run.length;
       }
       insert(list.length, fresh.filter(c => c.flow === 'maybe'));
       if (fresh.length > 0) console.log(`${tag} ➕ ${fresh.length} late Source(s) from ${from} joined the Walk`);
