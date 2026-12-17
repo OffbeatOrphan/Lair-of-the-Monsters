@@ -14,8 +14,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_altmountwatch.py": [
       ".github/workflows/altmount-watch.yml",
@@ -24,8 +23,7 @@
       "tools/brain/check.sh",
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/powertest"
+      "tools/brain/expected-settings.json"
     ],
     "test_appguard.py": [
       "LICENSE",
@@ -40,8 +38,7 @@
       "tools/brain/check.sh",
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/powertest"
+      "tools/brain/expected-settings.json"
     ],
     "test_apply_settings.py": [
       "release/",
@@ -57,8 +54,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_apppush.py": [
       "LICENSE",
@@ -71,8 +67,7 @@
       "tools/brain/backup.sh",
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/powertest"
+      "tools/brain/expected-settings.json"
     ],
     "test_askallow.py": [
       ".claude/settings.json",
@@ -86,8 +81,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/docs/rules.md",
       "tools/brain/expected-settings.json",
-      "tools/brain/indexers.example.json",
-      "tools/brain/powertest"
+      "tools/brain/indexers.example.json"
     ],
     "test_backup.py": [
       "release/",
@@ -102,8 +96,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_batchcheck.py": [
       "release/",
@@ -170,8 +163,7 @@
       "tools/brain/expected-settings.json",
       "tools/brain/fixtures/2026-12-09-checks-refused/pr-715-view.err",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_board_agents.py": [
       "release/",
@@ -186,8 +178,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_board_asks.py": [
       "release/",
@@ -202,8 +193,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_board_checks.py": [
       "release/",
@@ -266,8 +256,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_board_done_list.py": [
       "release/",
@@ -282,16 +271,14 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_board_feeds.py": [
       "tools/brain/backup.sh",
       "tools/brain/check.sh",
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/powertest"
+      "tools/brain/expected-settings.json"
     ],
     "test_board_now.py": [
       "release/",
@@ -306,8 +293,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_board_quest.py": [
       "release/",
@@ -322,8 +308,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_board_quest_page.py": [
       "release/",
@@ -338,8 +323,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_board_spec.py": [
       "release/",
@@ -354,8 +338,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_board_who.py": [
       "release/",
@@ -371,16 +354,14 @@
       "tools/brain/expected-settings.json",
       "tools/brain/fixtures/2026-12-03-rerun-check/commit.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_board_words.py": [
       "tools/brain/backup.sh",
       "tools/brain/check.sh",
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/powertest"
+      "tools/brain/expected-settings.json"
     ],
     "test_brainreport.py": [
       "release/",
@@ -409,15 +390,13 @@
       "tools/brain/fixtures/run-2026-11-13-imports/raw.json",
       "tools/brain/fixtures/run-2026-11-13/top-picks.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_briefs.py": [
       "CLAUDE.md",
       "GLOSSARY.md",
       "docs/agents/builder-brief.md",
       "docs/agents/issue-tracker.md",
-      "docs/agents/power-test.md",
       "docs/agents/review-brief.md",
       "docs/agents/review-standards.md",
       "docs/agents/testing.md",
@@ -487,8 +466,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_caselog.py": [
       "package.json",
@@ -725,7 +703,6 @@
       "tools/brain/fixtures/2026-12-10-quick-check-case/05-this-hour-has-22-minutes-s01e04/steps.jsonl",
       "tools/brain/indexers.example.json",
       "tools/brain/masking-rules.json",
-      "tools/brain/powertest",
       "tsconfig.json"
     ],
     "test_checkkinds.py": [
@@ -739,8 +716,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_checkpage.py": [
       "release/",
@@ -811,8 +787,7 @@
       "tools/brain/fixtures/2026-11-24-quick-check/raw.json",
       "tools/brain/fixtures/2026-11-24-quick-check/standin.log",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_checkwatch.py": [
       "release/",
@@ -827,8 +802,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_cleancopy.py": [
       "*"
@@ -851,8 +825,7 @@
       "tools/brain/backup.sh",
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/powertest"
+      "tools/brain/expected-settings.json"
     ],
     "test_clues.py": [
       "package.json",
@@ -1128,7 +1101,6 @@
       "tools/brain/fixtures/2026-12-10-volume-start/live-starts.json",
       "tools/brain/indexers.example.json",
       "tools/brain/masking-rules.json",
-      "tools/brain/powertest",
       "tsconfig.json"
     ],
     "test_ctx_nudge.py": [
@@ -1447,14 +1419,12 @@
       "tools/brain/fixtures/2026-12-10-volume-start/01-the-walking-dead-s05e13/steps.jsonl",
       "tools/brain/indexers.example.json",
       "tools/brain/masking-rules.json",
-      "tools/brain/powertest",
       "tsconfig.json"
     ],
     "test_draw.py": [
       "tools/brain/README.md",
       "tools/brain/RUNBOOK.md",
-      "tools/brain/fixtures/2026-12-06-tmdb-draw/answers.json",
-      "tools/brain/powertest"
+      "tools/brain/fixtures/2026-12-06-tmdb-draw/answers.json"
     ],
     "test_drill.py": [
       "release/",
@@ -1530,8 +1500,7 @@
       "tools/brain/fixtures/2026-11-24-diagnosis/219-witcher-read-error/steps.jsonl",
       "tools/brain/fixtures/2026-12-01-cinemeta/one-piece-tt0388629.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_episode_item.py": [
       "tests/integration/parity/",
@@ -1544,8 +1513,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_everyday.py": [
       "release/",
@@ -1609,8 +1577,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_everydayuse.py": [
       "release/",
@@ -1625,8 +1592,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_evidence.py": [
       "release/",
@@ -1728,8 +1694,7 @@
       "tools/brain/fixtures/2026-12-03-same-name-nzbs/07-an-officer-and-a-spy/nzbs/An.Officer.and.a.Spy.2019.2160p.WEB-DL.x265-ROCCaT.nzb",
       "tools/brain/fixtures/2026-12-03-same-name-nzbs/07-an-officer-and-a-spy/steps.jsonl",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_fixing.py": [
       "release/",
@@ -1830,8 +1795,7 @@
       "tools/brain/fixtures/2026-12-08-full-check-case/15-casualty-s01e02/logs/kaijuflow-test.log",
       "tools/brain/fixtures/2026-12-08-full-check-case/15-casualty-s01e02/steps.jsonl",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_frontier.py": [
       "tests/integration/parity/",
@@ -1845,8 +1809,7 @@
       "tools/brain/expected-settings.json",
       "tools/brain/fixtures/2026-11-14/gh-sub-issues-58.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_fullcheck.py": [
       "release/",
@@ -1910,8 +1873,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_grill_check.py": [
       "*"
@@ -1933,8 +1895,7 @@
       "tools/brain/fixtures/2026-11-15-hook-payloads/bash.json",
       "tools/brain/fixtures/2026-11-15-hook-payloads/grep.json",
       "tools/brain/fixtures/2026-11-15-hook-payloads/read.json",
-      "tools/brain/indexers.example.json",
-      "tools/brain/powertest"
+      "tools/brain/indexers.example.json"
     ],
     "test_image.py": [
       "*"
@@ -1942,8 +1903,7 @@
     "test_indexer_standin.py": [
       "tests/integration/parity/",
       "tests/integration/parity/steplines.py",
-      "tools/brain/indexers.example.json",
-      "tools/brain/powertest"
+      "tools/brain/indexers.example.json"
     ],
     "test_kaijuflow_code.py": [
       "src/",
@@ -2022,16 +1982,14 @@
       "tools/brain/backup.sh",
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/powertest"
+      "tools/brain/expected-settings.json"
     ],
     "test_mainguard.py": [
       "tools/brain/backup.sh",
       "tools/brain/check.sh",
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/powertest"
+      "tools/brain/expected-settings.json"
     ],
     "test_milestone.py": [
       "release/",
@@ -2046,8 +2004,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_namefold.py": [
       "src/parsers/nameFold.ts",
@@ -2073,8 +2030,7 @@
       "tools/brain/expected-settings.json",
       "tools/brain/fixtures/2026-12-09-checks-refused/pr-715-view.err",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_ownerallow.py": [
       "tools/brain/README.md",
@@ -2084,8 +2040,7 @@
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
-      "tools/brain/indexers.example.json",
-      "tools/brain/powertest"
+      "tools/brain/indexers.example.json"
     ],
     "test_peaks.py": [
       "release/",
@@ -2161,146 +2116,7 @@
       "tools/brain/fixtures/2026-11-24-diagnosis/219-witcher-read-error/steps.jsonl",
       "tools/brain/fixtures/2026-12-01-cinemeta/one-piece-tt0388629.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
-    ],
-    "test_powergate.py": [
-      "tools/brain/powertest"
-    ],
-    "test_powerpage.py": [
-      "LICENSE",
-      "tests/integration/parity/",
-      "tests/integration/parity/steplines.py",
-      "tools/brain/README.md",
-      "tools/brain/RUNBOOK.md",
-      "tools/brain/backup.sh",
-      "tools/brain/check.sh",
-      "tools/brain/clean-words.txt",
-      "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/fixtures/2026-11-23-prwatch/pr-230-green.json",
-      "tools/brain/fixtures/2026-12-06-prwatch/pr-586-conflict.json",
-      "tools/brain/fixtures/2026-12-09-checks-refused/pr-715-view.err",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T215000Z-quick-check/logs/kaijuflow-test.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T215000Z-quick-check/progress.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T222000Z-quick-check/logs/kaijuflow-test.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T222000Z-quick-check/progress.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T235400Z-quick-check/logs/kaijuflow-test.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T235400Z-quick-check/progress.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-12T055930Z-drill-down/logs/kaijuflow-test.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-12T055930Z-drill-down/progress.log",
-      "tools/brain/fixtures/2026-12-12-power-page/list.toml",
-      "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
-    ],
-    "test_powerpage_html.py": [
-      "tools/brain/powerpage/index.html",
-      "ui/src/app/tokens.css"
-    ],
-    "test_powerpage_send.py": [
-      "LICENSE",
-      "release/",
-      "release/versionfile.py",
-      "src/utils/stepTiming.ts",
-      "tests/integration/parity/",
-      "tests/integration/parity/steplines.py",
-      "tools/brain/README.md",
-      "tools/brain/RUNBOOK.md",
-      "tools/brain/backup.sh",
-      "tools/brain/check.sh",
-      "tools/brain/clean-words.txt",
-      "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/fixtures/2026-11-23-prwatch/pr-230-green.json",
-      "tools/brain/fixtures/2026-12-06-prwatch/pr-586-conflict.json",
-      "tools/brain/fixtures/2026-12-09-checks-refused/pr-715-view.err",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T215000Z-quick-check/logs/kaijuflow-test.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T215000Z-quick-check/progress.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T222000Z-quick-check/logs/kaijuflow-test.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T222000Z-quick-check/progress.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T235400Z-quick-check/logs/kaijuflow-test.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-11T235400Z-quick-check/progress.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-12T055930Z-drill-down/logs/kaijuflow-test.log",
-      "tools/brain/fixtures/2026-12-12-power-page/2026-12-12T055930Z-drill-down/progress.log",
-      "tools/brain/fixtures/2026-12-12-power-page/list.toml",
-      "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powerpage/index.html",
-      "tools/brain/powertest"
-    ],
-    "test_powerswitch.py": [
-      "tools/brain/backup.sh",
-      "tools/brain/check.sh",
-      "tools/brain/clean-words.txt",
-      "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/fixtures/2026-12-12-typed-powertest/user-prompt-submit.json",
-      "tools/brain/powertest"
-    ],
-    "test_powerswitch_notice.py": [
-      "tests/integration/parity/",
-      "tests/integration/parity/steplines.py",
-      "tools/brain/backup.sh",
-      "tools/brain/check.sh",
-      "tools/brain/clean-words.txt",
-      "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/powertest"
-    ],
-    "test_powerswitch_wiring.py": [
-      ".claude/settings.json",
-      "tools/brain/README.md",
-      "tools/brain/backup.sh",
-      "tools/brain/check.sh",
-      "tools/brain/clean-words.txt",
-      "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/fixtures/2026-12-12-typed-powertest/user-prompt-submit.json",
-      "tools/brain/powertest",
-      "tools/brain/skills/powertest/SKILL.md"
-    ],
-    "test_powertest.py": [
-      ".claude/settings.json",
-      "docs/",
-      "docs/agents/",
-      "docs/agents/power-test.md",
-      "release/",
-      "release/versionfile.py",
-      "tests/",
-      "tests/integration/parity/steplines.py",
-      "tools/brain/README.md",
-      "tools/brain/RUNBOOK.md",
-      "tools/brain/backup.sh",
-      "tools/brain/casebook/index.json",
-      "tools/brain/check.sh",
-      "tools/brain/clean-words.txt",
-      "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest",
-      "tools/brain/powertest.py",
-      "tools/brain/skills/side-quest/SKILL.md"
-    ],
-    "test_powertest_core.py": [
-      ".claude/settings.json",
-      "LICENSE",
-      "docs/",
-      "release/",
-      "release/versionfile.py",
-      "tests/",
-      "tests/integration/parity/steplines.py",
-      "tools/brain/README.md",
-      "tools/brain/RUNBOOK.md",
-      "tools/brain/backup.sh",
-      "tools/brain/check.sh",
-      "tools/brain/clean-words.txt",
-      "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_preflight.py": [
       ".dockerignore",
@@ -2355,7 +2171,6 @@
       "tools/brain/fixtures/2026-11-24-power/power_supply/ucsi-source-psy-USBC000:002/type",
       "tools/brain/indexers.example.json",
       "tools/brain/masking-rules.json",
-      "tools/brain/powertest",
       "tsconfig.json",
       "tsconfig.test.json",
       "ui/",
@@ -2376,8 +2191,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_prwatch.py": [
       ".github/required-checks.txt",
@@ -2402,8 +2216,7 @@
       "tools/brain/fixtures/2026-12-06-prwatch/pr-586-conflict.json",
       "tools/brain/fixtures/2026-12-09-checks-refused/pr-715-view.err",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_quickcheck.py": [
       "release/",
@@ -2491,8 +2304,7 @@
       "tools/brain/fixtures/2026-12-06-video-lengths/film.mkv",
       "tools/brain/fixtures/2026-12-09-kurulus-osman/visit.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_retired.py": [
       "release/",
@@ -2513,8 +2325,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_revcheck.py": [],
     "test_rules_check.py": [
@@ -2525,8 +2336,6 @@
       "docs/agents/facts-brief.md",
       "docs/agents/issue-tracker.md",
       "docs/agents/long-tests.md",
-      "docs/agents/power-page.md",
-      "docs/agents/power-test.md",
       "docs/agents/resume.md",
       "docs/agents/review-brief.md",
       "docs/agents/review-standards.md",
@@ -2543,8 +2352,6 @@
       "tools/brain/skills/milestone/SKILL.md",
       "tools/brain/skills/milestone/on-the-yes.md",
       "tools/brain/skills/milestone/sort-brief.md",
-      "tools/brain/skills/powertest/",
-      "tools/brain/skills/powertest/SKILL.md",
       "tools/brain/skills/side-quest/",
       "tools/brain/skills/side-quest/SKILL.md",
       "tools/brain/skills/trample/",
@@ -2643,8 +2450,7 @@
       "tools/brain/fixtures/2026-11-24-diagnosis/265-inception-indexer-down/logs/kaijuflow-test.log",
       "tools/brain/fixtures/2026-11-24-diagnosis/265-inception-indexer-down/steps.jsonl",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_search_ping.py": [
       "release/",
@@ -2663,8 +2469,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_searches.py": [
       "release/",
@@ -2873,8 +2678,7 @@
       "tools/brain/fixtures/2026-12-01-title-searches/2026-12-01T222223Z-after-389-amelie/meta.json",
       "tools/brain/fixtures/2026-12-01-title-searches/2026-12-01T222223Z-after-389-amelie/raw.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_searchrecord.py": [
       "release/",
@@ -2937,8 +2741,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_session_page.py": [
       "tools/brain/session_page.py"
@@ -2956,8 +2759,17 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
+    ],
+    "test_shownotice.py": [
+      "tests/integration/parity/",
+      "tests/integration/parity/steplines.py",
+      "tools/brain/backup.sh",
+      "tools/brain/check.sh",
+      "tools/brain/clean-words.txt",
+      "tools/brain/compose.test.yaml",
+      "tools/brain/expected-settings.json",
+      "tools/brain/shownotice.py"
     ],
     "test_sidequest.py": [
       "release/",
@@ -2973,8 +2785,7 @@
       "tools/brain/expected-settings.json",
       "tools/brain/fixtures/2026-12-09-checks-refused/board-pull-requests.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_signversion.py": [
       "LICENSE",
@@ -2990,7 +2801,6 @@
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
-      "tools/brain/powertest",
       "tools/brain/signversion.py"
     ],
     "test_small_test.py": [
@@ -3009,7 +2819,6 @@
       "tools/brain/archive/runcheck.py",
       "tools/brain/archive/startline.py",
       "tools/brain/check.sh",
-      "tools/brain/powertest",
       "tools/brain/rules_only.py",
       "tools/brain/test_retired.py"
     ],
@@ -3026,8 +2835,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_stopguard.py": [
       "package.json",
@@ -3038,17 +2846,7 @@
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
-      "tools/brain/indexers.example.json",
-      "tools/brain/powertest"
-    ],
-    "test_switchguard.py": [
-      "tools/brain/README.md",
-      "tools/brain/backup.sh",
-      "tools/brain/check.sh",
-      "tools/brain/clean-words.txt",
-      "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/powertest"
+      "tools/brain/indexers.example.json"
     ],
     "test_tagline.py": [
       "DEVELOPING.md"
@@ -3059,8 +2857,7 @@
       "tests/integration/parity/steplines.py",
       "tools/brain/backup.sh",
       "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json",
-      "tools/brain/powertest"
+      "tools/brain/expected-settings.json"
     ],
     "test_testbed_indexer.py": [
       "release/",
@@ -3076,8 +2873,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_testguard.py": [
       "tools/brain/backup.sh",
@@ -3085,7 +2881,6 @@
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
-      "tools/brain/powertest",
       "ui/"
     ],
     "test_tvdb_switch.py": [
@@ -3158,8 +2953,7 @@
       "tools/brain/fixtures/2026-11-24-diagnosis/219-witcher-read-error/steps.jsonl",
       "tools/brain/fixtures/2026-12-01-cinemeta/one-piece-tt0388629.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_unreported.py": [],
     "test_version_check.py": [
@@ -3224,8 +3018,7 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "tools/brain/indexers.example.json",
-      "tools/brain/masking-rules.json",
-      "tools/brain/powertest"
+      "tools/brain/masking-rules.json"
     ],
     "test_versiontest.py": [
       "LICENSE",
@@ -3242,7 +3035,6 @@
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
-      "tools/brain/powertest",
       "tools/brain/signversion.py",
       "tools/brain/versiontest.py",
       "tools/brain/versiontest_inside.py"

@@ -9,9 +9,6 @@
       {"matcher": "MultiEdit", "hooks": [{"type": "command", "command": "g=\"$HOME/code/KaijuFlow/tools/brain/guard.py\"; [ -f \"$g\" ] || g=\"$CLAUDE_PROJECT_DIR/tools/brain/guard.py\"; python3 -I \"$g\" || exit 2"}]},
       {"matcher": "NotebookEdit", "hooks": [{"type": "command", "command": "g=\"$HOME/code/KaijuFlow/tools/brain/guard.py\"; [ -f \"$g\" ] || g=\"$CLAUDE_PROJECT_DIR/tools/brain/guard.py\"; python3 -I \"$g\" || exit 2"}]},
       {"matcher": "AskUserQuestion", "hooks": [{"type": "command", "command": "g=\"$HOME/code/KaijuFlow/tools/brain/guard.py\"; [ -f \"$g\" ] || g=\"$CLAUDE_PROJECT_DIR/tools/brain/guard.py\"; python3 -I \"$g\" || exit 2"}]}
-    ],
-    "UserPromptSubmit": [
-      {"hooks": [{"type": "command", "command": "p=\"$HOME/code/KaijuFlow/tools/brain/powertest\"; [ -f \"$p\" ] || p=\"$CLAUDE_PROJECT_DIR/tools/brain/powertest\"; \"$p\" typed || true", "timeout": 2700}]}
     ]
   }
 }

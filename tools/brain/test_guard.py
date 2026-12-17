@@ -23,7 +23,6 @@ import common
 import guard
 import mainguard
 import ownerallow
-from brain_state import switch_off
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAYLOADS = os.path.join(HERE, 'fixtures', '2026-11-15-hook-payloads')
@@ -60,7 +59,6 @@ class GuardCase(unittest.TestCase):
         github = unittest.mock.patch.object(mainguard.Main, 'github', return_value=(None, False))  # asks nobody: test_mainguard.py
         github.start()
         self.addCleanup(github.stop)
-        switch_off(self.home)  # Power Test's own refusals of a push or merge are test_powertest.py's
 
     def bash(self, command):
         return guard.refusal('Bash', {'command': command})

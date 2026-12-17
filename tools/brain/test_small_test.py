@@ -51,7 +51,7 @@ class BrainLanesTest(unittest.TestCase):
 
         # The slowest committed files sit in different lanes so they run side by side.
         lane_of = {f: i for i, files in enumerate(per_lane) for f in files}
-        slow = [f for f in ('test_powertest.py', 'test_versiontest.py', 'test_cleancopy.py') if f in lane_of]
+        slow = [f for f in ('test_versiontest.py', 'test_cleancopy.py') if f in lane_of]
         self.assertEqual(len({lane_of[f] for f in slow}), len(slow))
 
     def test_a_lane_that_does_not_exist_is_refused(self):
