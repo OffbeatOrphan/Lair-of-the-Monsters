@@ -617,13 +617,14 @@ func TestALateBodyOfAVerifiedCopyIsPromisedBeforeTheQuietZone(t *testing.T) {
 	})
 }
 
-func TestAPromisedBodyThatDoesNotComeEndsTheConnection(t *testing.T) {
+// Closed by the Distributor, the connection would stay in AltMount's pool and fail the next copies' pieces.
+func TestAPromisedBodyThatDoesNotComeLeavesTheConnectionSilent(t *testing.T) {
 	for name, tc := range map[string]struct {
 		ends       func(r *rig, call *fakeCall)
 		after      time.Duration
 		unanswered bool
 	}{
-		"never":            {func(*rig, *fakeCall) {}, 9370 * time.Millisecond, true},
+		"never":            {func(*rig, *fakeCall) {}, 9380 * time.Millisecond, true},
 		"the provider 430": {func(_ *rig, c *fakeCall) { c.pending.Resolve(nntp.Answer{Code: 430}) }, 3 * time.Second, true},
 		"no provider":      {func(_ *rig, c *fakeCall) { c.pending.Resolve(nntp.Answer{Reason: "disconnect"}) }, 3 * time.Second, true},
 		"the copy refused": {func(r *rig, _ *fakeCall) { r.reg.Set("c", func(s *copies.State) { s.Refused = true }) }, 3 * time.Second, false},
@@ -637,14 +638,17 @@ func TestAPromisedBodyThatDoesNotComeEndsTheConnection(t *testing.T) {
 				call.pending.MarkSent(1)
 				time.AfterFunc(3*time.Second, func() { tc.ends(r, call) })
 				c.want(t, "222")
+				go func() {
+					time.Sleep(time.Until(start.Add(tc.after)))
+					synctest.Wait()
+					r.wantState("c", tc.unanswered, false)
+				}()
 				if line, err := c.r.ReadString('\n'); err == nil {
-					t.Fatalf("got %q, want the connection closed", line)
+					t.Fatalf("got %q, want silence", line)
 				}
-				if dt := time.Since(start); dt != tc.after {
-					t.Fatalf("closed after %v, want %v", dt, tc.after)
+				if dt := time.Since(start); dt < 10800*time.Millisecond || dt > 10880*time.Millisecond {
+					t.Fatalf("closed after %v, want 9 s after the status line", dt)
 				}
-				synctest.Wait()
-				r.wantState("c", tc.unanswered, false)
 				if name == "the provider 430" != r.reg.LacksPiece("c") {
 					t.Fatalf("lacks a piece: %v", r.reg.LacksPiece("c"))
 				}
@@ -665,6 +669,101 @@ func TestAPromisedBodyThatDoesNotComeEndsTheConnection(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestASilentConnectionEndsWithItsClient(t *testing.T) {
+	for name, lines := range map[string]int{"at rest": 0, "with the pipeline full": 2 * pipelineBuffer} {
+		t.Run(name, func(t *testing.T) {
+			inRig(t, func(r *rig) {
+				r.verified(copies.Copy{ID: "c", Pieces: []string{"p1@x"}})
+				c := r.client()
+				c.send(t, "BODY <p1@x>")
+				call := r.up.waitCall(t)
+				call.pending.MarkSent(1)
+				c.want(t, "222")
+				go func() {
+					for range lines {
+						if _, err := fmt.Fprint(c.conn, "DATE\r\n"); err != nil {
+							return
+						}
+					}
+				}()
+				time.Sleep(time.Second)
+				call.pending.Resolve(nntp.Answer{Reason: "disconnect"})
+				time.Sleep(time.Second)
+				_ = c.conn.Close()
+				synctest.Wait()
+				r.srv.mu.Lock()
+				defer r.srv.mu.Unlock()
+				if n := len(r.srv.conns); n != 0 {
+					t.Fatalf("%d connections still served", n)
+				}
+			})
+		})
+	}
+}
+
+// Two copies' pieces share AltMount's connections, and answers go out in order.
+func TestAPieceBehindAPromisedBodyIsNotedByTheClock(t *testing.T) {
+	behind := func(t *testing.T, test func(r *rig, b *nntpClient)) {
+		inRig(t, func(r *rig) {
+			r.verified(copies.Copy{ID: "a", Pieces: []string{"p1@a"}})
+			r.verified(copies.Copy{ID: "b", Pieces: []string{"p1@b"}})
+			c := r.client()
+			c.send(t, "BODY <p1@a>")
+			r.up.waitCall(t).pending.MarkSent(1)
+			c.send(t, "BODY <p1@b>")
+			r.up.waitCall(t).pending.Resolve(body("p1@b"))
+			time.Sleep(2200 * time.Millisecond)
+			synctest.Wait()
+			r.wantState("b", false, false)
+			test(r, c)
+		})
+	}
+	later := func(d time.Duration) { time.Sleep(d); synctest.Wait() }
+	t.Run("not asked again", func(t *testing.T) {
+		behind(t, func(r *rig, _ *nntpClient) {
+			later(100 * time.Millisecond)
+			r.wantState("b", true, false)
+		})
+	})
+	t.Run("not asked again, and its connection gone", func(t *testing.T) {
+		behind(t, func(r *rig, c *nntpClient) {
+			_ = c.conn.Close()
+			later(100 * time.Millisecond)
+			if _, st, _ := r.reg.Get("b"); !st.Unanswered {
+				t.Fatal("not noted")
+			}
+		})
+	})
+	t.Run("asked again late and answered", func(t *testing.T) {
+		behind(t, func(r *rig, _ *nntpClient) {
+			later(time.Second)
+			r.wantState("b", true, false)
+			again := r.client()
+			again.send(t, "BODY <p1@b>")
+			again.wantBody(t, testBody("p1@b"))
+			synctest.Wait()
+			r.wantState("b", false, false)
+		})
+	})
+	t.Run("asked again behind another", func(t *testing.T) {
+		behind(t, func(r *rig, _ *nntpClient) {
+			r.verified(copies.Copy{ID: "a2", Pieces: []string{"p2@a"}})
+			again := r.client()
+			again.send(t, "BODY <p2@a>")
+			r.up.waitCall(t).pending.MarkSent(2)
+			again.send(t, "BODY <p1@b>")
+			later(8200 * time.Millisecond)
+			if _, st, _ := r.reg.Get("b"); st.Unanswered {
+				t.Fatal("noted before the last attempt's end")
+			}
+			later(100 * time.Millisecond)
+			if _, st, _ := r.reg.Get("b"); !st.Unanswered {
+				t.Fatal("not noted")
+			}
+		})
+	})
 }
 
 func TestALineAskedAgainHoldsNothingBack(t *testing.T) {

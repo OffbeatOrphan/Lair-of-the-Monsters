@@ -113,10 +113,13 @@ Its NNTP client gives an attempt 2 s, then asks the same piece again on another 
      part's size: it goes on with the size in the NZB, which is wrong, and the copy fails or plays wrong. So when the body is
      not here just before the quiet zone, its status line goes out alone (rule 6 says why that may be promised), and the
      body when it comes. AltMount then waits 8 s for the next byte. When none comes in 7.5 s, or the provider has no body to
-     give, the connection is closed: AltMount asks again on another, or takes it for a failed read.
+     give, the connection stays silent until AltMount closes it, and is closed after 9 s at the latest. Closed sooner, it
+     would stay in AltMount's pool as if it were good, and pieces of the next copies would fail on it.
    - A line AltMount gave up and asked again since gets 436 at once, so it holds nothing back. Nobody hears it.
-   - The copy remembers it when AltMount was left without an answer (`unanswered`: a 436, or a body that did not come after
-     its status line) or got one after its 2 s (`late`; a STAT's 436 counts as this), unless it plays. `GET /v1/copies/{id}` says
+   - The copy remembers it when AltMount was left without an answer (`unanswered`: a 436, a body that did not come after
+     its status line, or one that no longer can) or got one after its 2 s (`late`; a STAT's 436 counts as this), unless it
+     plays. A line may wait behind a promised body, or its connection may end, so the clock decides: a piece whose 2 s
+     passed counts as unanswered until it is answered, and for good 8 s after its second ask. `GET /v1/copies/{id}` says
      so, and whether the provider said 430 for one of its own pieces (`missing`). Codename: Kaiju marks no copy dead
      that AltMount failed after either, unless `missing`, and plays none as ready that was left `unanswered`.
 2. 430 goes out only for the provider's own 430 (or one remembered), or a refused copy.

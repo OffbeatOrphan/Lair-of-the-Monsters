@@ -42,6 +42,7 @@ type slot struct {
 	rep     reply
 	ask     *ask          // a guarded door's
 	pending *nntp.Pending // the plain door's
+	attempt *attempt      // a guarded door's BODY of a copy's piece
 }
 
 func (s *Server) serveConn(conn net.Conn, ds *doorState) {
@@ -151,6 +152,9 @@ func (d *doorState) ask(ctx context.Context, sl *slot) {
 		sl.pending = d.srv.up.Submit(ctx, nntp.Request{Verb: sl.verb, MsgID: sl.msgid, Priority: nntp.Check, Side: d.door.Side})
 		return
 	}
+	if sl.verb == nntp.BODY {
+		d.watch(sl)
+	}
 	p := d.piece(sl.msgid)
 	switch {
 	case p.State.Refused || p.Missing:
@@ -175,7 +179,11 @@ func (d *doorState) writeLoop(ctx context.Context, hangUp func(), conn net.Conn,
 			d.taking(sl.ask)
 		}
 		wrote := how == gone || write(conn, rep) == nil
+		if wrote && how != gone {
+			d.answered(sl) // a promised body has a limit of its own (rest)
+		}
 		if wrote && how == begun {
+			statusAt := time.Now()
 			var body []byte
 			if body, how = d.rest(ctx, sl); body != nil {
 				_, err := conn.Write(body)
@@ -184,7 +192,11 @@ func (d *doorState) writeLoop(ctx context.Context, hangUp func(), conn net.Conn,
 				if how != refused {
 					d.unanswered(sl)
 				}
-				hangUp() // nothing else takes the status line back
+				if sl.ask != nil {
+					d.leave(sl.ask, how)
+					sl.ask = nil
+				}
+				d.waitSilent(ctx, hangUp, slots, statusAt.Add(silentAfterStatus))
 			}
 		}
 		if !wrote {
@@ -193,6 +205,31 @@ func (d *doorState) writeLoop(ctx context.Context, hangUp func(), conn net.Conn,
 		}
 		if sl.ask != nil {
 			d.leave(sl.ask, how)
+		}
+	}
+}
+
+// waitSilent keeps a connection whose promised body will not come silent until the client closes it, or the time is up. It
+// takes the slots meanwhile: with their buffer full, readLoop would not see the client go.
+func (d *doorState) waitSilent(ctx context.Context, hangUp func(), slots <-chan slot, until time.Time) {
+	timer := time.NewTimer(time.Until(until))
+	defer timer.Stop()
+	for {
+		select {
+		case sl, ok := <-slots:
+			if !ok {
+				slots = nil
+				continue
+			}
+			d.note(sl, reply{}, gone)
+			if sl.ask != nil {
+				d.leave(sl.ask, gone)
+			}
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+			hangUp()
+			return
 		}
 	}
 }
