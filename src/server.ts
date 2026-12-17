@@ -36,6 +36,7 @@ import { createAuthRoutes, createAccountRoutes } from './routes/auth.js';
 import { createIndexerRoutes } from './routes/indexers.js';
 import { createIndexerTableRoutes } from './routes/indexerTable.js';
 import { createSettingsRoutes } from './routes/settings.js';
+import { createDistributorSettingsRoutes } from './routes/distributorSettings.js';
 import { createPlayApiRoutes, createPlayStreamRoutes } from './routes/play.js';
 import { createHealthCheckRoutes } from './routes/healthCheck.js';
 import { builtInAltmountError, ensureBuiltInAltmount, startBuiltInAltmountSetup } from './backends/altmountSetup.js';
@@ -150,6 +151,16 @@ app.use('/api/indexers', createIndexerRoutes({
 app.use('/api', createSettingsRoutes({
   config,
   updateSettings,
+}));
+
+app.use('/api/distributor-settings', createDistributorSettingsRoutes({
+  getOverrides: () => configData.distributor?.settings,
+  saveOverrides: (settings) => changeConfig(() => {
+    configData.distributor = { ...configData.distributor, settings };
+    saveConfigFile(configData);
+  }),
+  configure: () => distributor.configure(),
+  inUse: () => distributor.inUse(),
 }));
 
 app.use('/api/play', createPlayApiRoutes(playDeps));
