@@ -125,42 +125,35 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}()
 
 	serveErr := make(chan error, 1)
-	go func() {
-		err := httpSrv.Serve(unixLn)
-		if errors.Is(err, http.ErrServerClosed) {
-			err = nil
-		}
-		serveErr <- err
-	}()
+	go func() { serveErr <- httpSrv.Serve(unixLn) }()
 
+	exitCode := 0
 	logger.Info("distributor ready")
 	if _, err := fmt.Fprintln(stdout, "ready"); err != nil {
 		logger.Error("failed to write ready line", "err", err)
-		shutdown(httpSrv, handler, cancelReqs, serveErr, *socketPath, srv, pool)
-		return 1
-	}
-
-	var exitCode int
-	select {
-	case sig := <-sigCh:
-		logger.Info("stopping on signal", "signal", sig.String())
-	case <-stdinClosed:
-		logger.Info("stopping on stdin close")
-	case err := <-serveErr:
-		if err != nil {
+		exitCode = 1
+	} else {
+		select {
+		case sig := <-sigCh:
+			logger.Info("stopping on signal", "signal", sig.String())
+		case <-stdinClosed:
+			logger.Info("stopping on stdin close")
+		case err := <-serveErr:
 			logger.Error("control server stopped unexpectedly", "err", err)
 			exitCode = 1
 		}
-		cancelReqs()
-		closeHandler(handler)
-		_ = os.Remove(*socketPath)
-		cleanup()
-		return exitCode
 	}
 
-	shutdown(httpSrv, handler, cancelReqs, serveErr, *socketPath, srv, pool)
+	cancelReqs()
+	_ = handler.(io.Closer).Close()
+	shutCtx, cancel := context.WithTimeout(context.Background(), shutdownHTTPTimeout)
+	defer cancel()
+	if err := httpSrv.Shutdown(shutCtx); err != nil {
+		_ = httpSrv.Close()
+	}
+	cleanup()
 	logger.Info("distributor stopped")
-	return 0
+	return exitCode
 }
 
 func listenUnix0600(path string) (net.Listener, error) {
@@ -188,34 +181,4 @@ func listenUnix0600(path string) (net.Listener, error) {
 		return nil, err
 	}
 	return ln, nil
-}
-
-func shutdown(
-	httpSrv *http.Server,
-	handler http.Handler,
-	cancelReqs context.CancelFunc,
-	serveErr <-chan error,
-	socketPath string,
-	srv *server.Server,
-	pool *upstream.Pool,
-) {
-	cancelReqs()
-	closeHandler(handler)
-
-	shutCtx, shutCancel := context.WithTimeout(context.Background(), shutdownHTTPTimeout)
-	if err := httpSrv.Shutdown(shutCtx); err != nil {
-		_ = httpSrv.Close()
-	}
-	shutCancel()
-	<-serveErr
-
-	_ = os.Remove(socketPath)
-	srv.Close()
-	pool.Close()
-}
-
-func closeHandler(h http.Handler) {
-	if c, ok := h.(interface{ Close() }); ok {
-		c.Close()
-	}
 }
