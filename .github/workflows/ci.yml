@@ -1,6 +1,6 @@
 name: 'Codename: Kaiju CI'
 # Six jobs side by side (app, release, four brain lanes) plus Small tests, which passes only when all six do (#945).
-# Pull requests run only what the change needs (scripts/small-test.mjs, #953); pushes to main and hand-started runs run everything.
+# Pull requests run only what the change needs (scripts/small-test.mjs); pushes to main and hand-started runs run everything.
 # .github/required-checks.txt names each job: change the lanes or a name there too (#939, #945).
 
 on:

@@ -1,4 +1,4 @@
-// Small tests on GitHub (scripts/small-test.mjs, .github/workflows/ci.yml, #953):
+// Small tests on GitHub (scripts/small-test.mjs, .github/workflows/ci.yml):
 // app and release jobs skip changes that cannot affect them, and always run when in doubt.
 import test from 'node:test';
 import assert from 'node:assert/strict';
