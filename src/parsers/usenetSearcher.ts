@@ -2,7 +2,7 @@
  * UsenetSearcher class — wraps a single Newznab indexer.
  *
  * Provides generic search, movie search (IMDB/TMDB/TVDB/text), and
- * TV show search (IMDB/TVDB/TVmaze/text) with pagination,
+ * TV show search (IMDB/TMDB/TVDB/text) with pagination,
  * routing, season-pack detection, and text-match filtering.
  */
 
@@ -561,7 +561,7 @@ export class UsenetSearcher {
         return [];
       }
 
-      // ID-based search (IMDB, TMDB, TVDB, TVmaze)
+      // ID-based search (IMDB, TMDB, TVDB)
       const effectiveUrl = this.indexer.url;
 
       const params: any = {

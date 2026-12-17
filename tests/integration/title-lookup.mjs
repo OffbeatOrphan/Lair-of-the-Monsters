@@ -155,6 +155,17 @@ async function restartedAsk(episode) {
   return JSON.parse(line.slice('TITLE LOOKUP CHILD RESULT '.length));
 }
 
+/** Run `fn` with the suite's indexer listing these IDs for films and shows (`tvdbid`, ...), beside the name search. */
+async function withIds(w, ids, fn) {
+  const saved = w.configData.indexers;
+  const params = ['q', ...ids];
+  w.configData.indexers = [{ ...saved[0], caps: { version: 2, movieSearchParams: params, tvSearchParams: [...params, 'season', 'ep'] } }];
+  try { return await fn(); } finally { w.configData.indexers = saved; }
+}
+
+/** The IDs an indexer was asked by since its search number `from`, as `param=value`, in order of name. */
+const idsSince = (indexer, from) => indexer.searches.slice(from).flatMap(s => Object.entries(s.ids).map(([k, v]) => `${k}=${v}`)).sort();
+
 /** The title lookup's fixed limit per source: 2 s. A list waits no longer than it, plus the search's own time. */
 const LIMIT_MS = 2000, SEARCH_MS = 800;
 
@@ -1000,6 +1011,21 @@ const scenarios = [
       assert.equal(seen.names.length, 20, `the name queries the allowance counts: ${JSON.stringify(seen.names)}`);
       return seen;
     },
+  },
+  {
+    // TVmaze is taken out (#476): it found nothing the other ways did not, and every new show waited for it.
+    name: 'an indexer that lists tvmazeid is asked by its other IDs, and TVmaze is asked nothing',
+    run: async w => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid', 'tvmazeid'], async () => {
+      const show = 'tt0476001', name = 'Codename Kaiju Maze Harbor', episodes = [{ season: 1, episode: 1, aired: '2026-09-01' }];
+      w.cinemeta.addShow(show, { name, year: '2026', episodes });
+      w.tvdb.addShow(show, name, episodes);
+      const from = w.indexer.searches.length;
+      await listAndLate(w, 'series', `${show}:1:1`);
+      const ids = idsSince(w.indexer, from);
+      assert.deepEqual(ids.map(i => i.split('=')[0]), ['imdbid', 'tvdbid'], `no search carries tvmazeid: ${JSON.stringify(ids)}`);
+      assert.deepEqual(w.tvmaze.asked, [], 'nothing is asked of TVmaze');
+      return { ids };
+    })),
   },
 ];
 

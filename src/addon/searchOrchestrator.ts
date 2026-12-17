@@ -339,7 +339,7 @@ async function askIndexers(ctx: SearchContext, enabledIndexers: UsenetIndexer[],
   await Promise.all([...neededMethods]
     .filter(m => m !== 'imdb' && m !== 'text' && !resolvedIds.has(m))
     .map(async (method) => {
-      const result = await resolveExternalId(imdbId, type as 'movie' | 'series', method as 'tmdb' | 'tvdb' | 'tvmaze');
+      const result = await resolveExternalId(imdbId, type as 'movie' | 'series', method as 'tmdb' | 'tvdb');
       if (!result) {
         console.warn(`⚠️  Failed to resolve ${method} ID for ${imdbId}`);
       }

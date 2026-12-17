@@ -1,7 +1,7 @@
 /**
  * External ID Resolver
  *
- * Resolves IMDB IDs (from Stremio) to external service IDs (TMDB, TVDB, TVmaze)
+ * Resolves IMDB IDs (from Stremio) to external service IDs (TMDB, TVDB)
  * for use with Newznab indexer search parameters.
  *
  * Caches resolved IDs for 24 hours since these mappings are essentially permanent.
@@ -23,7 +23,7 @@ const idCache = new NodeCache({ stdTTL: 86400 });
 export async function resolveExternalId(
   imdbId: string,
   type: 'movie' | 'series',
-  targetService: 'tmdb' | 'tvdb' | 'tvmaze'
+  targetService: 'tmdb' | 'tvdb'
 ): Promise<{ idParam: string; idValue: string } | null> {
   const cacheKey = `id:${imdbId}:${targetService}`;
   const cached = idCache.get<{ idParam: string; idValue: string }>(cacheKey);
@@ -41,9 +41,6 @@ export async function resolveExternalId(
         break;
       case 'tvdb':
         result = await resolveTvdbId(imdbId, type);
-        break;
-      case 'tvmaze':
-        result = await resolveTvmazeId(imdbId);
         break;
     }
 
@@ -914,27 +911,6 @@ export async function getTvdbToken(): Promise<string | null> {
   });
 
   return inFlightTokenRefresh;
-}
-
-/**
- * TVmaze: Lookup by IMDB ID (free, no auth needed)
- * GET https://api.tvmaze.com/lookup/shows?imdb={imdb_id}
- */
-async function resolveTvmazeId(
-  imdbId: string
-): Promise<{ idParam: string; idValue: string } | null> {
-  const response = await axios.get('https://api.tvmaze.com/lookup/shows', {
-    params: { imdb: imdbId },
-    timeout: 5000,
-  });
-
-  const tvmazeId = response.data?.id;
-  if (tvmazeId) {
-    return { idParam: 'tvmazeid', idValue: tvmazeId.toString() };
-  }
-
-  console.warn(`⚠️  No TVmaze result found for ${imdbId}`);
-  return null;
 }
 
 // ── Per-series TVDB episode cache ────────────────────────────────────
