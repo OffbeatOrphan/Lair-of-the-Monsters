@@ -169,7 +169,7 @@ func (d *doorState) ask(ctx context.Context, sl *slot) {
 func (d *doorState) writeLoop(ctx context.Context, hangUp func(), conn net.Conn, slots <-chan slot) {
 	for sl := range slots {
 		rep, how := d.reply(ctx, sl)
-		if how == written && sl.ask != nil {
+		if how == written && sl.ask != nil && rep.body == nil {
 			d.taking(sl.ask)
 		}
 		if how != gone && write(conn, rep) != nil {
