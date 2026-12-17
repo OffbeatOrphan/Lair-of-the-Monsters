@@ -416,6 +416,56 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(len(qc.visit_steps(at_start, 'tt1000010', '2026-11-23T20:35:11Z')), 1)  # times as times, not text
 
 
+# What the title lookup of a show's list waited for (#1037): TVDB held past its 2 s, its episodes answered after it.
+LOOKUP_SHOW = ['series', 'tt7654321:1:2', 'A Show S01E02', 'popular-episode', '2026-10-02']
+
+
+def lookup_lines(ref='tt7654321:1:2'):
+    rows = [('title_request', 'Cinemeta', 'title', 180, True, '00.180'), ('title_lookup', 'Cinemeta', None, 181, True, '00.181'),
+            ('title_request', 'TVDB', 'login', 400, True, '00.400'), ('title_lookup', 'TVDB', None, 700, True, '00.700'),
+            ('title_lookup', 'TVDB episodes', None, 2001, False, '02.001'), ('title_lookup', None, None, 2005, True, '02.005'),
+            ('list', None, None, 2600, True, '02.600'), ('title_request', 'TVDB', 'episodes', 3100, True, '03.800')]
+    out = []
+    for step, place, ask, ms, ok, at in rows:
+        s = {'step': step, 'ms': ms, 'ok': ok, 't': f'2026-12-17T20:00:{at}Z', 'ref': ref, 'dev': True}
+        s.update({k: v for k, v in (('place', place), ('ask', ask)) if v}, **({'cache': 'miss'} if step == 'list' else {}))
+        out.append(s)
+    return out
+
+
+class TitleLookupTest(unittest.TestCase):
+    """The report says what each list's title lookup waited for (#1037)."""
+
+    def section(self, *visits):
+        report = qc.render_report(check_record(visits=list(visits)), [])
+        return report.split('## Title lookup\n\n', 1)[1].split('\n\n## ', 1)[0]
+
+    def kept(self, *lines):
+        return qc.visit_steps(list(lines), LOOKUP_SHOW[1], '2026-12-17T20:00:00.000Z')
+
+    def test_a_check_keeps_its_own_titles_lines_the_late_ones_too(self):
+        own = lookup_lines()
+        other = lookup_lines('tt1:1:1') + [{'step': 'title_request', 'place': 'TVDB', 'ask': 'login', 'ms': 9, 'ok': True,
+                                           't': '2026-12-17T20:00:01.000Z'}]  # the token's renewal: no title's
+        self.assertEqual(self.kept(*other, *own), own)
+
+    def test_a_row_per_title_says_the_wait_the_place_and_the_slowest_request(self):
+        film = [{'step': 'title_lookup', 'place': 'TMDB', 'ms': 150, 'ok': True, 't': '2026-12-17T20:01:00.150Z', 'ref': 'tt1234567'},
+                {'step': 'title_lookup', 'ms': 160, 'ok': True, 't': '2026-12-17T20:01:00.160Z', 'ref': 'tt1234567'},
+                # The film's TVDB ID, asked for the indexers once the lookup had ended: not what it waited for
+                {'step': 'title_request', 'place': 'TVDB', 'ask': 'title', 'ms': 220, 'ok': True, 't': '2026-12-17T20:01:00.381Z', 'ref': 'tt1234567'},
+                {'step': 'title_lookup', 'place': 'TVDB', 'ms': 221, 'ok': True, 't': '2026-12-17T20:01:00.382Z', 'ref': 'tt1234567'}]
+        text = self.section(visit(title=LOOKUP_SHOW, list_s=2.6, steps=self.kept(*lookup_lines())), visit(list_s=0.5, steps=film))
+        self.assertEqual(text, '\n'.join([
+            '| Title | The whole list | Title lookup | Waited for last | Slowest request | Missed its limit |', '|---|---|---|---|---|---|',
+            '| A Show S01E02 | 2.60 s | 2.00 s | TVDB episodes, 2.00 s | TVDB episodes, 3.10 s | TVDB episodes |',
+            f'| {FILM[2]} | 0.50 s | 0.16 s | TMDB, 0.15 s | none | none |', '',
+            'Typical title lookup: 2.00 s for an episode (1), 0.16 s for a film (1).']))
+
+    def test_a_check_from_before_the_lines_says_so(self):
+        self.assertEqual(self.section(visit(steps=[])), 'Not known (no title_lookup lines: an app from before #1037 writes none).')
+
+
 def check_record(**kw):
     return {'status': 'ok', 'folder': '2026-11-25T100000Z-quick-check', 'started': '2026-11-25T10:00:00.000Z', 'commit': 'abc1234def',
             'titles': [FILM] * 5, **kw}

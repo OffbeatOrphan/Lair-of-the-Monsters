@@ -648,6 +648,17 @@ class StreamLinesTest(unittest.TestCase):
         self.assertEqual(f['where'], 'stream_end not ok')
 
 
+class TitleLookupLinesTest(unittest.TestCase):
+    """The title lookup's lines say what a list waited for (#1037): never where a play failed, a failed or late one neither."""
+
+    def test_a_failed_request_of_the_title_lookup_is_not_where_the_play_failed(self):
+        [before] = answers(CASUALTY)
+        lines = [{'step': step, 'place': 'TVDB', 'ms': 5000, 'ok': False, 't': '2026-12-08T21:13:50.000Z', 'dev': True}
+                 for step in ('title_lookup', 'title_request')]
+        [f] = answers(streamed(self, CASUALTY, lines))
+        self.assertEqual((f['where'], f['fingerprint']), (before['where'], before['fingerprint']))
+
+
 class SameNameRefusalTest(unittest.TestCase):
     """Several Sources can share one release name: a refusal by AltMount of one is a failure even when another of the
     same name failed its Health check first (Case log check-miss-import-wait-ba6c483f)."""

@@ -16,6 +16,8 @@ export const STEP_NAMES = [
   'indexer_page', 'play_check', 'nzb_fetch', 'unscramble', 'upload', 'import_wait', 'first_byte', 'played', 'play_failed',
   // The stream list's own steps: the whole request (`list`, with the process trace), then its parts.
   'list', 'list_filter', 'list_sort', 'list_build', 'regeneration_group', 'head_start',
+  // The title lookup's lines, dev switch only: what it waited for and the whole of it, and each request to a title place.
+  'title_lookup', 'title_request',
   // Kaiju Search's lines, dev switch only: one per indexer and way of asking, and one when strict alone leaves nothing.
   'search',
   // The video proxy's lines: one per reconnect to AltMount, and one when a video stream ends.
@@ -148,6 +150,12 @@ export function stepReason(err: unknown): string {
 /** Time one page request to an indexer (`source` = indexer name, `page` 1 = first page). Never changes the result. */
 export function timeIndexerPage<T>(source: string, page: number, fn: () => Promise<T>): Promise<T> {
   return timeStep({ step: 'indexer_page', source, page }, fn);
+}
+
+/** Time one request to a place the title lookup asks (`place`: Cinemeta, TMDB, TVDB, AniList; `ask`: what it is asked
+ *  for), with the dev switch on only. The line says `place`, never `source`: a source is an indexer's. Never changes the result. */
+export function timeTitleRequest<T>(place: string, ask: string, fn: () => Promise<T>, page?: number): Promise<T> {
+  return devSwitchOn() ? timeStep({ step: 'title_request', place, ask, ...(page === undefined ? {} : { page }) }, fn) : fn();
 }
 
 /** Parse one log line (docker prefixes allowed); null when it is not a step line. */
