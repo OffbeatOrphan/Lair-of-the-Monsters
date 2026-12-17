@@ -1,16 +1,25 @@
-"""Small tests on GitHub (scripts/small-test.mjs, .github/workflows/ci.yml, #945):
-the four brain lanes together run every tools/brain/test_*.py file exactly once, slow files are spread across lanes,
-and a new test file joins a lane by itself."""
+"""Small tests on GitHub (scripts/small-test.mjs, tools/brain/brain_scope.py, tools/brain/measure_reads.py, #945, #953):
+- the four brain lanes together run every tools/brain/test_*.py file exactly once
+- PR scoping uses the Python import graph and the measured read-map (running everything when no map exists or in doubt)
+- the staleness check fails when test-reads.json is missing a test file, has a deleted one, or holds invalid paths
+- the strace parser turns openat/stat calls into clean repo-relative paths and detects whole-repo git reads."""
 import json
 import os
 import re
+import shutil
 import subprocess
+import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 SCRIPT = os.path.join(REPO, 'scripts', 'small-test.mjs')
 WORKFLOW = os.path.join(REPO, '.github', 'workflows', 'ci.yml')
+
+sys.path.insert(0, HERE)
+import brain_scope  # noqa: E402
+import measure_reads  # noqa: E402
 
 
 def run(*args):
@@ -59,6 +68,128 @@ class BrainLanesTest(unittest.TestCase):
         bad = subprocess.run(['bash', os.path.join(HERE, 'check.sh'), '--bogus'],
                              cwd=REPO, capture_output=True, text=True)
         self.assertEqual(bad.returncode, 2)
+
+
+class BrainScopeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='kf-brain-scope-')
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        # Mini tools/brain folder with transitive imports: test_a -> tool_a -> helper; test_b -> tool_b; test_c (unmeasured)
+        self.write('helper.py', 'X = 1\n')
+        self.write('tool_a.py', 'import helper\n')
+        self.write('tool_b.py', 'Y = 2\n')
+        self.write('test_a.py', 'import tool_a\n')
+        self.write('test_b.py', 'from tool_b import Y\n')
+        self.write('test_docs.py', 'pass\n')
+        self.write('test_repo.py', 'pass\n')
+        self.reads_path = os.path.join(self.tmp, 'test-reads.json')
+
+    def write(self, name, text):
+        with open(os.path.join(self.tmp, name), 'w', encoding='utf-8') as f:
+            f.write(text)
+
+    def write_reads(self, tests_map):
+        with open(self.reads_path, 'w', encoding='utf-8') as f:
+            json.dump({'version': 1, 'tests': tests_map}, f)
+
+    def test_without_measured_list_every_brain_test_runs(self):
+        selected = brain_scope.select_tests(['docs/agents/testing.md'], folder=self.tmp, reads_path=self.reads_path)
+        self.assertEqual(selected, {'test_a.py', 'test_b.py', 'test_docs.py', 'test_repo.py'})
+
+    def test_selects_by_direct_change_transitive_imports_and_reads(self):
+        self.write_reads({
+            'test_a.py': ['tools/brain/tool_a.py', 'tools/brain/helper.py'],
+            'test_b.py': ['tools/brain/tool_b.py'],
+            'test_docs.py': ['docs/agents/', 'Dockerfile'],
+            'test_repo.py': ['*'],
+        })
+        # Changing helper.py reaches test_a.py transitively + test_repo.py ('*')
+        self.assertEqual(
+            brain_scope.select_tests(['tools/brain/helper.py'], folder=self.tmp, reads_path=self.reads_path),
+            {'test_a.py', 'test_repo.py'},
+        )
+        # Changing tool_b.py runs only test_b.py + test_repo.py
+        self.assertEqual(
+            brain_scope.select_tests(['tools/brain/tool_b.py'], folder=self.tmp, reads_path=self.reads_path),
+            {'test_b.py', 'test_repo.py'},
+        )
+        # Changing a new file inside docs/agents/ matches directory read 'docs/agents/'
+        self.assertEqual(
+            brain_scope.select_tests(['docs/agents/new-page.md'], folder=self.tmp, reads_path=self.reads_path),
+            {'test_docs.py', 'test_repo.py'},
+        )
+        # Changing Dockerfile matches exact file read
+        self.assertEqual(
+            brain_scope.select_tests(['Dockerfile'], folder=self.tmp, reads_path=self.reads_path),
+            {'test_docs.py', 'test_repo.py'},
+        )
+        # Changing an unrelated src/ file runs only test_repo.py ('*')
+        self.assertEqual(
+            brain_scope.select_tests(['src/server.ts'], folder=self.tmp, reads_path=self.reads_path),
+            {'test_repo.py'},
+        )
+
+    def test_unmeasured_test_file_always_runs(self):
+        self.write_reads({
+            'test_a.py': [],
+            'test_b.py': [],
+            'test_docs.py': [],
+            # test_repo.py intentionally omitted
+        })
+        self.assertEqual(
+            brain_scope.select_tests(['src/server.ts'], folder=self.tmp, reads_path=self.reads_path),
+            {'test_repo.py'},
+        )
+
+    def test_in_doubt_runs_every_brain_test(self):
+        self.write_reads({'test_a.py': [], 'test_b.py': [], 'test_docs.py': [], 'test_repo.py': []})
+        all_four = {'test_a.py', 'test_b.py', 'test_docs.py', 'test_repo.py'}
+        for changed in (None, [], ['somewhere/unplaced.txt'], ['.github/workflows/ci.yml'], ['package.json']):
+            with self.subTest(changed):
+                self.assertEqual(brain_scope.select_tests(changed, folder=self.tmp, reads_path=self.reads_path), all_four)
+
+    def test_lint_needed_only_for_brain_python_or_in_doubt(self):
+        self.assertTrue(brain_scope.lint_needed(['tools/brain/foo.py']))
+        self.assertTrue(brain_scope.lint_needed(['somewhere/unplaced.txt']))
+        self.assertTrue(brain_scope.lint_needed(None))
+        self.assertFalse(brain_scope.lint_needed(['src/server.ts', 'docs/agents/testing.md']))
+
+    def test_stale_reasons_catches_missing_extra_and_invalid_entries(self):
+        files = ['test_a.py', 'test_b.py']
+        self.assertEqual(brain_scope.stale_reasons({'test_a.py': ['src/a.ts'], 'test_b.py': ['*']}, files), [])
+        missing = brain_scope.stale_reasons({'test_a.py': []}, files)
+        self.assertTrue(any('test_b.py is not in test-reads.json' in r for r in missing), missing)
+        extra = brain_scope.stale_reasons({'test_a.py': [], 'test_b.py': [], 'test_gone.py': []}, files)
+        self.assertTrue(any('test_gone.py' in r for r in extra), extra)
+        bad = brain_scope.stale_reasons({'test_a.py': ['/etc/passwd', '../x', 'node_modules/a'], 'test_b.py': []}, files)
+        self.assertEqual(len(bad), 3, bad)
+
+    def test_committed_reads_map_is_not_stale_when_present(self):
+        if not os.path.isfile(brain_scope.READS_FILE):
+            return  # Not measured on GitHub yet; until then every brain test runs.
+        reads = brain_scope.load_reads()
+        self.assertEqual(brain_scope.stale_reasons(reads, brain_scope.brain_test_files()), [])
+
+
+class MeasureReadsParserTest(unittest.TestCase):
+    def test_parses_repo_files_dirs_and_git_index_while_ignoring_noise(self):
+        repo = tempfile.mkdtemp(prefix='kf-measure-')
+        self.addCleanup(shutil.rmtree, repo, True)
+        os.makedirs(os.path.join(repo, 'docs', 'agents'))
+        os.makedirs(os.path.join(repo, 'tools', 'brain'))
+        lines = [
+            f'100 openat(AT_FDCWD, "{repo}/Dockerfile", O_RDONLY|O_CLOEXEC) = 3',
+            f'100 openat(AT_FDCWD, "{repo}/docs/agents", O_RDONLY|O_DIRECTORY) = 4',
+            '100 newfstatat(AT_FDCWD, "tools/brain/rules_only.py", {st_mode=S_IFREG}, 0) = 0',
+            f'100 openat(AT_FDCWD, "{repo}/missing.txt", O_RDONLY) = -1 ENOENT (No such file or directory)',
+            f'100 openat(AT_FDCWD, "{repo}/node_modules/tsx/index.js", O_RDONLY) = 5',
+            f'100 openat(AT_FDCWD, "{repo}/tools/brain/__pycache__/x.pyc", O_RDONLY) = 6',
+            '100 openat(AT_FDCWD, "/tmp/scratch.txt", O_RDONLY) = 7',
+            f'100 openat(AT_FDCWD, "{repo}", O_RDONLY|O_DIRECTORY) = 8',
+            f'100 openat(AT_FDCWD, "{repo}/.git/index", O_RDONLY) = 9',
+        ]
+        got = measure_reads.parse_strace_lines(lines, repo=repo)
+        self.assertEqual(got, ['*', 'Dockerfile', 'docs/agents/', 'tools/brain/rules_only.py'])
 
 
 if __name__ == '__main__':

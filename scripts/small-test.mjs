@@ -1,39 +1,70 @@
 // Small tests on GitHub (.github/workflows/ci.yml):
-//   node scripts/small-test.mjs lane <n> <of>   prints the brain test files lane n of <of> runs;
-//                                               the lanes together run every tools/brain/test_*.py once
-import { readdirSync } from 'node:fs';
+//   node scripts/small-test.mjs needed app <base> <head>        prints "no" when only docs, root *.md, release/, installer/
+//                                                               or our own tools changed, else "yes"
+//   node scripts/small-test.mjs needed release <base> <head>    prints "yes" when release/, installer/, parity Python,
+//                                                               package files, .github/ or this script changed, else "no"
+//   node scripts/small-test.mjs needed brain <base> <head>      prints "yes" or "no"
+//   node scripts/small-test.mjs needed brain-lint <base> <head> prints "yes" or "no"
+//   node scripts/small-test.mjs lane <n> <of> [<base> <head>]   prints the brain test files lane n of <of> runs
+// In doubt (no base, git fails, nothing changed, a file nobody placed): runs everything.
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-/** Seconds a slow brain test file takes on GitHub (#937's audit); any other counts as OTHER. Only the balance hangs on these. */
-const SECONDS = {
-  'test_powertest.py': 129,
-  'test_versiontest.py': 91,
-  'test_cleancopy.py': 84,
-};
-const OTHER = 1;
+const REPO = fileURLToPath(new URL('..', import.meta.url));
 
-function brainTestFiles() {
-  return readdirSync(fileURLToPath(new URL('../tools/brain', import.meta.url)))
-    .filter(f => /^test_.*\.py$/.test(f))
-    .sort();
+const KNOWN_DIR = /^(src|ui|distributor|tests|scripts|release|installer|\.github|docs|tools|\.claude)\//;
+const KNOWN_ROOT = new Set([
+  'Dockerfile', 'docker-compose.yml', 'package.json', 'package-lock.json',
+  'tsconfig.json', 'tsconfig.test.json', '.dockerignore', '.gitignore', '.env.example', 'LICENSE',
+]);
+const knownPath = path => KNOWN_DIR.test(path) || KNOWN_ROOT.has(path) || /^[^/]+\.md$/.test(path);
+
+const appSkipped = path => /^(docs|release|installer|tools)\//.test(path) || /^[^/]+\.md$/.test(path);
+const releaseTriggers = path =>
+  /^(release|installer|\.github)\//.test(path)
+  || /^tests\/integration\/parity\/[^/]+\.py$/.test(path)
+  || /^(?:ui\/)?package(?:-lock)?\.json$/.test(path)
+  || path === 'scripts/small-test.mjs';
+
+function changedFiles(base, head) {
+  if (!base || !head) return null;
+  // --no-renames: a file moved out of src/ counts as a change to src/.
+  const diff = spawnSync('git', ['diff', '--name-only', '--no-renames', '-z', base, head, '--'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (diff.status !== 0) return null;
+  const files = diff.stdout.split('\0').filter(Boolean);
+  return files.length > 0 ? files : null;
 }
 
-function lane(n, of) {
-  const seconds = file => SECONDS[file] ?? OTHER;
-  const files = brainTestFiles().sort((a, b) => seconds(b) - seconds(a));
-  const lanes = Array.from({ length: of }, () => ({ total: 0, files: [] }));
-  for (const file of files) {
-    const shortest = lanes.reduce((a, b) => (b.total < a.total ? b : a));
-    shortest.files.push(file);
-    shortest.total += seconds(file);
-  }
-  return lanes[n - 1].files;
+function neededApp(base, head) {
+  const changed = changedFiles(base, head);
+  if (!changed || changed.some(p => !knownPath(p))) return true;
+  return !changed.every(appSkipped);
 }
 
-const [command, a, b] = process.argv.slice(2);
-if (command === 'lane' && Number.isInteger(+a) && Number.isInteger(+b) && +a >= 1 && +a <= +b) {
-  console.log(lane(+a, +b).join(' '));
+function neededRelease(base, head) {
+  const changed = changedFiles(base, head);
+  if (!changed || changed.some(p => !knownPath(p))) return true;
+  return changed.some(releaseTriggers);
+}
+
+const args = process.argv.slice(2);
+const [command, a, b, c, d] = args;
+
+if (command === 'needed' && a === 'app' && args.length === 4) {
+  console.log(neededApp(b, c) ? 'yes' : 'no');
+} else if (command === 'needed' && a === 'release' && args.length === 4) {
+  console.log(neededRelease(b, c) ? 'yes' : 'no');
+// Lair only: brain tools
+} else if (command === 'needed' && (a === 'brain' || a === 'brain-lint') && args.length === 4) {
+  const sub = a === 'brain' ? 'needed' : 'lint';
+  const r = spawnSync('python3', ['-I', 'tools/brain/brain_scope.py', sub, b, c], { cwd: REPO, stdio: 'inherit' });
+  process.exit(r.status ?? 1);
+} else if (command === 'lane' && (args.length === 3 || args.length === 5)) {
+  const pyArgs = ['-I', 'tools/brain/brain_scope.py', 'lane', a, b, ...(args.length === 5 ? [c, d] : [])];
+  const r = spawnSync('python3', pyArgs, { cwd: REPO, stdio: 'inherit' });
+  process.exit(r.status ?? 1);
+// End Lair only
 } else {
-  console.error('Usage: small-test.mjs lane <n> <of>');
+  console.error('Usage: small-test.mjs needed <app|release|brain|brain-lint> <base> <head> | lane <n> <of> [<base> <head>]');
   process.exit(2);
 }
