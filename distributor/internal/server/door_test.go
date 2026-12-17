@@ -17,6 +17,7 @@ import (
 
 	"kaiju/distributor/internal/copies"
 	"kaiju/distributor/internal/nntp"
+	"kaiju/distributor/internal/settings"
 )
 
 // rig is an altmount door with the default settings inside a synctest bubble, its upstream answered by hand.
@@ -523,5 +524,43 @@ func TestADoorOutlivesAnAcceptError(t *testing.T) {
 		go srv.acceptLoop(&failing{fails: 1 << 30}, newDoorState(srv, Door{Guards: true}))
 		time.Sleep(time.Minute)
 		srv.Close()
+	})
+}
+
+func TestStreamingBodyWithShortSilentLimitIsNotCutOffByQuietZone(t *testing.T) {
+	inRig(t, func(r *rig) {
+		set := settings.Default()
+		set.SilentProvider = 0.2
+		r.srv.Configure(set, testLogins)
+
+		// A body streaming every 50 ms across the 2 s quiet zone must not trigger a premature 436.
+		c := r.client()
+		c.send(t, "BODY <stream@x>")
+		call := r.up.waitCall(t)
+		go func() {
+			call.pending.MarkSent(1)
+			for end := time.Now().Add(2500 * time.Millisecond); time.Now().Before(end); {
+				time.Sleep(50 * time.Millisecond)
+				call.pending.Progress()
+			}
+			call.pending.Resolve(body("stream@x"))
+		}()
+		c.wantBody(t, testBody("stream@x"))
+
+		// If a streaming body genuinely stalls inside the quiet zone, 436 goes out after the zone (never inside it).
+		start := time.Now()
+		c.send(t, "BODY <stall@x>")
+		call = r.up.waitCall(t)
+		go func() {
+			call.pending.MarkSent(1)
+			for end := time.Now().Add(1860 * time.Millisecond); time.Now().Before(end); {
+				time.Sleep(50 * time.Millisecond)
+				call.pending.Progress()
+			}
+		}()
+		c.want(t, "436")
+		if dt := time.Since(start); dt <= 2120*time.Millisecond {
+			t.Fatalf("stalled stream answered 436 after %v, inside the quiet zone", dt)
+		}
 	})
 }

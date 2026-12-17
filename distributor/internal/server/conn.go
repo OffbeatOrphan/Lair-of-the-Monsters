@@ -251,16 +251,20 @@ func (d *doorState) wait(ctx context.Context, sl slot) (reply, outcome) {
 }
 
 // silentLimit is when a line read at readAt is answered 436, when the provider's last byte came at heard: never in the
-// quiet zone, but just before it.
+// quiet zone, and before it unless bytes are actively arriving with a silence limit too short to pull forward.
 func (d *doorState) silentLimit(readAt, heard time.Time) time.Time {
 	from := readAt
 	if heard.After(from) {
 		from = heard
 	}
 	set := d.srv.settings()
-	limit := from.Add(set.SilentProvider.D())
+	silent := set.SilentProvider.D()
+	limit := from.Add(silent)
 	if opens, shuts := quietZone(set, readAt); !limit.Before(opens) && limit.Before(shuts) {
-		return opens.Add(-beforeQuietZone)
+		before := opens.Add(-beforeQuietZone)
+		if !heard.After(readAt) || (silent > shuts.Sub(before) && before.Sub(from) >= silent/2) {
+			return before
+		}
 	}
 	return limit
 }

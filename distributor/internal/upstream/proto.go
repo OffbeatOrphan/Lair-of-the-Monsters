@@ -101,7 +101,14 @@ func authenticate(ctx context.Context, nc net.Conn, br *bufio.Reader, pr nntp.Pr
 		return 0, refusal(line, code)
 	}
 	if pr.Username == "" {
-		return code, nil
+		greet := code
+		if line, code, failed = ask("STAT <login-test@invalid>"); failed != nil {
+			return 0, failed
+		}
+		if code != 223 && code != 430 {
+			return 0, refusal(line, code)
+		}
+		return greet, nil
 	}
 	if line, code, failed = ask("AUTHINFO USER " + pr.Username); failed != nil {
 		return 0, failed
@@ -128,6 +135,8 @@ func refusal(line []byte, code int) *loginError {
 	switch {
 	case says("too many") || says("simultaneous") || says("connection") && (says("limit") || says("max")):
 		e.words = "too many connections are open on this account"
+	case code == 480:
+		e.words = "the provider requires a login"
 	case code == 481:
 		e.words = "the username or password is wrong"
 	case code == 502:

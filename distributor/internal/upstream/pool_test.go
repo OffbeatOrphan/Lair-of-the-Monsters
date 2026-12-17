@@ -1459,3 +1459,47 @@ func TestLoginTestAndCloseEdgeCases(t *testing.T) {
 		})
 	})
 }
+
+func TestLoginTestWithoutUsernameChecksReadAccess(t *testing.T) {
+	t.Run("480 when login required", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			prov := &provider{
+				t: t,
+				reply: func(_ *session, a ask) string {
+					if a.verb == "STAT" {
+						return "480 Authentication required\r\n"
+					}
+					return "223 0 <" + a.id + ">\r\n"
+				},
+			}
+			pool := prov.pool(t)
+			anon := home
+			anon.Username, anon.Password = "", ""
+			code, err := pool.LoginTest(bg, anon)
+			if err == nil || code != 480 {
+				t.Fatalf("LoginTest without username = (%d, %v), want (480, error)", code, err)
+			}
+		})
+	})
+
+	t.Run("ok when server allows anonymous STAT", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			prov := &provider{
+				t: t,
+				reply: func(_ *session, a ask) string {
+					if a.verb == "STAT" {
+						return "430 No such article\r\n"
+					}
+					return "223 0 <" + a.id + ">\r\n"
+				},
+			}
+			pool := prov.pool(t)
+			anon := home
+			anon.Username, anon.Password = "", ""
+			code, err := pool.LoginTest(bg, anon)
+			if err != nil || code != 200 {
+				t.Fatalf("LoginTest anonymous = (%d, %v), want (200, nil)", code, err)
+			}
+		})
+	})
+}
