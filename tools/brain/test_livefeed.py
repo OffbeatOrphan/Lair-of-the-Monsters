@@ -212,11 +212,71 @@ class PlayCheckWiringTest(unittest.TestCase):
             raw = json.load(f)
         self.assertIsNotNone(raw['connections'])
         self.assertEqual(len(raw['distributor_settings']), 13)
-        with open(os.path.join(folder, 'report.md'), encoding='utf-8') as f:
-            report = f.read()
+        report = open_read(os.path.join(folder, 'report.md'))
         self.assertIn('## Provider connections', report)
+        self.assertIn('## Distributor', report)
         self.assertIn('## Distributor tuning', report)
         self.assertIn('Send threshold (pieces)', report)
+
+    def test_over_plan_connections_fails_check_even_with_every_film_right(self):
+        import brainrun
+        import quickcheck as qc
+        from test_quickcheck import CheckWorld, check_cfg, run_check
+        cfg = dict(check_cfg(self), limit=100, conn_poll_s=0.005)
+        world = CheckWorld()
+        called = [0]
+
+        def spike():
+            called[0] += 1
+            return {'kaiju': 100, 'altmount': 2 if called[0] == 1 else 0}
+        world.conn_counts = spike
+        # Make one visit sleep slightly so the poller fires during a real title
+        orig_visit = world.check_visit
+
+        def slow_visit(kind, vid, pause_s, step=None):
+            import time
+            time.sleep(0.02)
+            return orig_visit(kind, vid, pause_s, step)
+        world.check_visit = slow_visit
+        code, out = run_check(cfg, world)
+        self.assertEqual(code, brainrun.EXIT_FAILS, out)
+        self.assertIn('Fail: provider connections went over the plan (peak 102 of 100, +2', out)
+        self.assertIn('5 gave the right video', out)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        report = open_read(os.path.join(folder, 'report.md'))
+        self.assertIn('## Fails', report)
+        self.assertIn('Provider connections went over the plan at ', report)
+        self.assertIn('102 of 100 (+2)', report)
+        self.assertIn('### Quick check fail: provider connections went over the plan (+2)', report)
+        raw = json.loads(open_read(os.path.join(folder, 'raw.json')))
+        self.assertEqual(qc.verdict(raw, raw['outcomes']), 'fail')
+
+    def test_distributor_crash_fails_check_even_with_every_film_right(self):
+        import brainrun
+        from test_quickcheck import CheckWorld, check_cfg, run_check
+        cfg = dict(check_cfg(self), conn_poll_s=10.0)
+        world = CheckWorld()
+        orig_visit = world.check_visit
+
+        def crashing_visit(kind, vid, pause_s, step=None):
+            if vid == 'tt0000002':
+                world.emit_log('2026-11-25T10:00:35.000Z 🧭 Distributor: exited with code 2')
+            return orig_visit(kind, vid, pause_s, step)
+        world.check_visit = crashing_visit
+        code, out = run_check(cfg, world)
+        self.assertEqual(code, brainrun.EXIT_FAILS, out)
+        self.assertIn('Fail: the Distributor stopped on its own (exited with code 2 during Second Film)', out)
+        self.assertIn('5 gave the right video', out)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        report = open_read(os.path.join(folder, 'report.md'))
+        self.assertIn('Distributor stopped on its own at ', report)
+        self.assertIn('exited with code 2, during Second Film', report)
+        self.assertIn('### Quick check fail: Distributor stopped on its own (exited with code 2)', report)
+
+
+def open_read(path):
+    with open(path, encoding='utf-8') as f:
+        return f.read()
 
 
 if __name__ == '__main__':

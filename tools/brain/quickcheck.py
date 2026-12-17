@@ -869,11 +869,49 @@ def judged(check):
     return [v for v in check.get('visits') or [] if not v.get('cut_by_limit')]
 
 
+def check_fails(check):
+    """Check-level fails beyond individual titles (#1006): provider connections over the plan, unplanned Distributor
+    crashes, and failed Full-check scenes. Returns [{'kind', 'short', 'detail'}]."""
+    out = []
+    conns = check.get('connections') or {}
+    over = conns.get('over') or []
+    if over:
+        plan = conns.get('plan')
+        worst = max(over, key=lambda o: o.get('by') or 0)
+        during = ', '.join(worst.get('showing') or ()) or 'no video'
+        when = f" at {worst['t']}" if worst.get('t') else ''
+        out.append({
+            'kind': 'connections',
+            'short': f"provider connections went over the plan (peak {worst['total']} of {plan}, +{worst['by']} during {during})",
+            'detail': (f"Provider connections went over the plan{when}: {worst['total']} of {plan} (+{worst['by']}), "
+                       f"during {during}" + (f' ({len(over)} readings over the plan)' if len(over) > 1 else '')),
+        })
+    crashes = check.get('distributor_crashes') or []
+    if crashes:
+        first = crashes[0]
+        during = ', '.join(first.get('showing') or ()) or 'no video'
+        when = f" at {first['t']}" if first.get('t') else ''
+        out.append({
+            'kind': 'distributor',
+            'short': f"the Distributor stopped on its own ({first['said']} during {during})",
+            'detail': (f"Distributor stopped on its own{when}: {first['said']}, during {during}"
+                       + (f' ({len(crashes)} unplanned stops)' if len(crashes) > 1 else '')),
+        })
+    for scene in check.get('scenes') or []:
+        if scene.get('ok') is False:
+            out.append({
+                'kind': 'scene',
+                'short': f"{scene['name']} failed ({scene.get('why') or 'failed'})",
+                'detail': f"{scene['name']}: {scene.get('why') or 'failed'}",
+            })
+    return out
+
+
 def verdict(check, outcomes):
     """'pass', 'fail' or None (no verdict: the check did not finish, the cap rule stopped it, or it failed)."""
     if check.get('status') != 'ok':
         return None
-    return 'fail' if any(o['outcome'] == FAIL for o in outcomes) else 'pass'
+    return 'fail' if any(o['outcome'] == FAIL for o in outcomes) or bool(check_fails(check)) else 'pass'
 
 
 def _s(x):
@@ -900,9 +938,15 @@ def headline(check, outcomes):
     if v is None:
         return no_verdict_text(check) + (f' Until then {gave}.' if outcomes else '')
     fails = [o for o in outcomes if o['outcome'] == FAIL]
+    extra = [f['short'] for f in check_fails(check)]
     if v == 'pass':
         return f"Pass: 0 fails in {br.plural(len(outcomes), 'title')} ({gave})."
-    return f"Fail: {len(fails)} of {br.plural(len(outcomes), 'title')} failed (" + '; '.join(o['label'] for o in fails) + f'); {gave}.'
+    if fails and not extra:
+        return f"Fail: {len(fails)} of {br.plural(len(outcomes), 'title')} failed (" + '; '.join(o['label'] for o in fails) + f'); {gave}.'
+    if extra and not fails:
+        return f"Fail: {'; '.join(extra)} ({br.plural(len(outcomes), 'title')}: {gave})."
+    return (f"Fail: {len(fails)} of {br.plural(len(outcomes), 'title')} failed ("
+            + '; '.join(o['label'] for o in fails) + f"); {'; '.join(extra)}; {gave}.")
 
 
 def busy(load):
@@ -957,6 +1001,25 @@ def ticket_texts(check, outcomes):
                         f"refused it: {m['reason'] or 'no reason given'}. The play {'still came, after a Regeneration' if o['video'] else 'gave no video'}.\n\n"
                         'A check miss counts even when a Regeneration saved the play (tools/brain/docs/rules.md, "What is reported but is not a fail"). '
                         'The fix is proven by a drill-down on this title.'))
+    conns = check.get('connections') or {}
+    over = conns.get('over') or []
+    if over:
+        plan = conns.get('plan')
+        worst = max(over, key=lambda o: o.get('by') or 0)
+        lines = [f"- {o.get('t') or '?'}: {o['total']} of {plan} (+{o['by']}), during {', '.join(o.get('showing') or ()) or 'no video'}"
+                 for o in over]
+        out.append((f"{name} fail: provider connections went over the plan (+{worst['by']})",
+                    f"{where}: provider connections counted from outside Codename: Kaiju exceeded the plan of {plan} "
+                    f"(peak {worst['total']}, +{worst['by']}).\n\n" + '\n'.join(lines)))
+    for crash in check.get('distributor_crashes') or []:
+        during = ', '.join(crash.get('showing') or ()) or 'no video'
+        when = f" at {crash['t']}" if crash.get('t') else ''
+        out.append((f"{name} fail: Distributor stopped on its own ({crash['said']})",
+                    f"{where}: the Distributor stopped unexpectedly{when} ({crash['said']}) during {during}."))
+    for scene in check.get('scenes') or []:
+        if scene.get('ok') is False:
+            out.append((f"{name} fail: {scene['name']}",
+                        f"{where}: scene **{scene['name']}** failed: {scene.get('why') or 'failed'}."))
     return out
 
 
@@ -1032,6 +1095,19 @@ def connections_report_lines(connections):
     return lines
 
 
+def distributor_report_lines(crashes):
+    """The report's section for the Distributor's health during the check (#1006)."""
+    lines = ['## Distributor', '']
+    if not crashes:
+        lines.append('Stayed running throughout the check (no unplanned stops).')
+        return lines
+    for c in crashes:
+        when = f" at {c['t']}" if c.get('t') else ''
+        during = ', '.join(c.get('showing') or ()) or 'no video'
+        lines.append(f"- Stopped on its own{when}: {c['said']}, during {during}.")
+    return lines
+
+
 def distributor_tuning_lines(rows):
     """The report's table of the 13 Distributor tuning settings (#1006); [] when absent."""
     if not rows:
@@ -1071,8 +1147,11 @@ def render_report(check, outcomes):
         lines += searchrecord.report_lines(check)
         return '\n'.join(lines) + '\n'
     fails = [o for o in outcomes if o['outcome'] == FAIL]
-    if fails:
-        lines += ['## Fails', ''] + [f"- {o['label']}: {o['why']}." for o in fails] + ['']
+    extra_fails = check_fails(check)
+    if fails or extra_fails:
+        lines += (['## Fails', '']
+                  + [f"- {o['label']}: {o['why']}." for o in fails]
+                  + [f"- {f['detail']}." for f in extra_fails] + [''])
     slow = [o for o in outcomes if o['slow']]
     lines += [f'## Slow plays (video later than {SLOW_PLAY_S} s after the press)', '']
     lines += [f"- {o['label']}: video {_s(o['start_s'])} after the press." for o in slow] or ['None.']
@@ -1102,6 +1181,8 @@ def render_report(check, outcomes):
     lines += [''] + peaks.report_lines(peaks.check_peaks(check))
     if check.get('connections') is not None:
         lines += [''] + connections_report_lines(check['connections'])
+    if check.get('connections') is not None or check.get('distributor_crashes'):
+        lines += [''] + distributor_report_lines(check.get('distributor_crashes') or [])
     if check.get('distributor_settings'):
         lines += [''] + distributor_tuning_lines(check['distributor_settings'])
     lines += [''] + searchrecord.report_lines(check)
