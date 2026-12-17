@@ -6,6 +6,7 @@ can feed it any visit: whether a play is a fail (no video, or the wrong title or
 which Sources were check misses and Regenerations, the verdict (pass on zero fails) and report.md with a ready-to-file
 ticket text for each fail and check miss. The rules: tools/brain/docs/rules.md, "Checks and verdicts".
 """
+import datetime
 import os
 import re
 import statistics
@@ -53,6 +54,7 @@ NEED_PER_TITLE = {'search': sum(SEARCHES_OF_A_TITLE.values()), 'download': 30}
 # the step lines a check keeps per visit (KaijuFlow's [KAIJU-STEP]): each indexer page's answer, the search's filter count, the
 # list going out, the Play-time check's, the play's
 KEPT_STEPS = ('indexer_page', 'list_filter', 'list', 'play_check', 'played', 'play_failed')
+LOOKUP_STEPS = ('title_lookup', 'title_request')  # what a list's title lookup waited for (#1037, dev switch only)
 
 BUSY_LOAD = 1.0  # the 1-minute load average at or above which the machine is busy
 
@@ -424,10 +426,11 @@ def too_short(visit, played):
 # --------------------------------------------------------------------------- one visit
 
 def visit_steps(steps, vid, since):
-    """The step lines of one visit that a check keeps (KEPT_STEPS): the indexer pages, the filter count, the Play-time check's and
-    the play's, and the search lines that say whether the backups were asked (_says_backups), from `since` (an ISO time)
-    on, its own title's (`ref` the title's id) or with no ref (excluding another concurrent title's `played`/`play_failed`
-    lines when two videos run at once, #1006)."""
+    """The step lines of one visit that a check keeps, from `since` (an ISO time) on: the indexer pages, the filter count,
+    the Play-time check's and the play's (KEPT_STEPS), and the search lines that say whether the backups were asked
+    (_says_backups), its own title's (`ref` the title's id) or with no ref (excluding another concurrent title's
+    `played`/`play_failed` lines when two videos run at once, #1006); and the title lookup's (LOOKUP_STEPS), its own
+    title's only, as TVDB's token is fetched for no title."""
     lo = br.parse_ts(since)
 
     def from_then(s):
@@ -439,7 +442,8 @@ def visit_steps(steps, vid, since):
     own = {s.get('title') for s in recent if s.get('step') == 'play_check' and s.get('ref') == vid and s.get('title')}
     other = {s.get('title') for s in recent if s.get('step') == 'play_check' and s.get('ref') not in (None, vid) and s.get('title')}
     foreign = other - own
-    return [s for s in recent if (s.get('step') in KEPT_STEPS or _says_backups(s)) and s.get('ref') in (None, vid)
+    return [s for s in recent if (s.get('step') in KEPT_STEPS or _says_backups(s) or (s.get('step') in LOOKUP_STEPS and s.get('ref') == vid))
+            and s.get('ref') in (None, vid)
             and not (s.get('ref') is None and s.get('step') in ('played', 'play_failed') and s.get('title') in foreign)]
 
 
@@ -874,6 +878,53 @@ def indexer_lines(check, outcomes):
             + (['', backups] if backups else []) + unread_line(check))
 
 
+LOOKUP_HEADS = ('Title', 'The whole list', 'Title lookup', 'Waited longest for', 'Slowest request', 'Missed its limit')
+CLOCK_MS = 5  # two lines' times can be this far apart for one moment: each is rounded, and written just after its work
+NO_TIME_MS = 50  # a place that missed its limit sooner than this was asked with no time left: it says nothing of the place
+
+
+def title_lookup(steps):
+    """What one visit's list waited for before Kaiju Search was asked (#1037), from its first title lookup:
+    {'ms', 'longest': the line of the place it waited for longest, 'missed': [the places past their limit], 'slowest':
+    the lookup's slowest request, also one answered after the limit}; None without its line. The requests are those sent
+    while it ran: a `tmdb:` title's other IDs are asked before it, a film's TVDB ID and an episode's length after it."""
+    lookup = [s for s in steps if s.get('step') == 'title_lookup']
+    at = next((i for i, s in enumerate(lookup) if 'place' not in s), None)
+    if at is None:
+        return None
+    whole, places = lookup[at], lookup[:at]
+
+    def sent(s):
+        return br.parse_ts(s['t']) - datetime.timedelta(milliseconds=s['ms'])
+    clock = datetime.timedelta(milliseconds=CLOCK_MS)
+    requests = [s for s in steps if s.get('step') == 'title_request' and sent(whole) - clock <= sent(s) < br.parse_ts(whole['t']) - clock]
+    return {'ms': whole['ms'], 'longest': max(places, key=lambda s: s['ms'], default=None),
+            'missed': [s['place'] for s in places if not s.get('ok') and s['ms'] >= NO_TIME_MS],
+            'slowest': max(requests, key=lambda s: s['ms'], default=None)}
+
+
+def title_lookup_lines(check):
+    """The report's table of what each title's list waited for (title_lookup), and the typical title lookup of an
+    episode and of a film (the median)."""
+    found = [(v, t) for v in judged(check) for t in [title_lookup(v.get('steps') or [])] if t]
+    if not found:
+        return ['Not known (no title_lookup lines: an app from before #1037 writes none).']
+
+    def said(s, *names):
+        return f"{' '.join(s[n] for n in names)}, {_s(s['ms'] / 1000)}" if s else 'none'
+    out = ['| ' + ' | '.join(LOOKUP_HEADS) + ' |', '|' + '---|' * len(LOOKUP_HEADS)]
+    for v, t in found:
+        whole_list = _s(v['list_s']) if v.get('list_s') is not None else 'none'
+        out.append('| ' + ' | '.join([v['title'][2], whole_list, _s(t['ms'] / 1000), said(t['longest'], 'place'),
+                                      said(t['slowest'], 'place', 'ask'), ', '.join(t['missed']) or 'none']) + ' |')
+    typical = []
+    for kind, what in (('series', 'an episode'), ('movie', 'a film')):
+        ms = [t['ms'] for v, t in found if v['title'][0] == kind]
+        if ms:
+            typical.append(f'{_s(statistics.median(ms) / 1000)} for {what} ({len(ms)})')
+    return out + ['', f"Typical title lookup: {', '.join(typical)}."]
+
+
 def requests_of(run_dir):
     """What the stand-in sent each indexer in a check (requests_by_indexer), from the folder's logs/standin.log: the
     check's ending and the Speed Check page read it the same way."""
@@ -1209,6 +1260,7 @@ def render_report(check, outcomes):
         lines += [''] + fullcheck.report_lines(check, outcomes)
     lines += ['', '## Indexers', ''] + indexer_lines(check, outcomes)
     lines += ['', '## Found by', ''] + way_lines(check, outcomes)
+    lines += ['', '## Title lookup', ''] + title_lookup_lines(check)
     lines += [''] + peaks.report_lines(peaks.check_peaks(check))
     if check.get('connections') is not None:
         lines += [''] + connections_report_lines(check['connections'])

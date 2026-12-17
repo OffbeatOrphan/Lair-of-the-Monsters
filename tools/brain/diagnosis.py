@@ -33,7 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RULES = os.path.join(HERE, 'masking-rules.json')
 LIST_OWN = ('list_filter', 'list_sort', 'regeneration_group', 'list_build', 'head_start', 'list')
 EVENTS = ('played', 'play_failed')
-SEARCH_LINES = ('search',)  # Kaiju Search's evidence lines (dev switch only, #285): no step, so never where it failed
+# Kaiju Search's evidence lines (dev switch only, #285) and the title lookup's (#1037): no step, so never where it failed
+EVIDENCE_LINES = ('search', 'title_lookup', 'title_request')
 
 
 def _stream_went_on(s):
@@ -119,7 +120,7 @@ def failures(ev):
                     'reason': _reason(ev, release, step)})
     if out and not wrong_video:
         return out
-    steps = [s for s in ev.steps if br.step_name(s) not in LIST_OWN + EVENTS + SEARCH_LINES and not _stream_went_on(s)]
+    steps = [s for s in ev.steps if br.step_name(s) not in LIST_OWN + EVENTS + EVIDENCE_LINES and not _stream_went_on(s)]
     step = steps[-1] if steps else None
     kind = play_kind or ('slow play' if o.get('slow') else br.current_name(ev.meta.get('kept_because')) or 'fail')
     reason = o.get('why') or '' if play_kind else ''

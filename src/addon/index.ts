@@ -20,7 +20,7 @@
 import { addonBuilder } from 'stremio-addon-sdk';
 import { CODENAME_KAIJU_VERSION } from '../version.js';
 import NodeCache from 'node-cache';
-import { withStepRef, logStep, timeStepSync } from '../utils/stepTiming.js';
+import { withStepRef, logStep, timeStepSync, logTitleLookup } from '../utils/stepTiming.js';
 import { startProcessTrace } from '../utils/processTrace.js';
 import { config } from '../config/index.js';
 import { SEARCH_CACHE_TTL_SECONDS } from '../config/fixedValues.js';
@@ -382,9 +382,11 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     console.log('═══ Title Resolution ' + '═'.repeat(42));
 
     // === STEP 1: TITLE RESOLUTION + STEP 2 SEARCH CONTEXT ===
+    const lookupAt = Date.now();
     const { titleInfo, searchCtx } = await resolveTitleAndBuildSearchCtx({
       type, imdbId, season, episode, animeId, animeResolved, tvdbIdFromRequest, tmdbIdFromRequest,
     });
+    logTitleLookup(Date.now() - lookupAt);
 
     const facts = titleFactsOf(titleInfo, searchCtx);
     // An episode's own length on TMDB: asked now, while the search runs, and read once it has answered, waiting

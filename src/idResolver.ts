@@ -12,6 +12,7 @@ import NodeCache from 'node-cache';
 import { config } from './config/index.js';
 import { SEARCH_SWITCHES } from './config/searchSwitches.js';
 import { tvdbLoginBody } from './lookups/keyTests.js';
+import { timeTitleRequest } from './utils/stepTiming.js';
 
 // Cache resolved IDs for 24 hours
 const idCache = new NodeCache({ stdTTL: 86400 });
@@ -62,14 +63,14 @@ async function findOnTmdb(
   // Detect v4 Read Access Token (JWT format, long) vs v3 API key (short hex)
   const isReadAccessToken = apiKey.length > 40 || apiKey.startsWith('eyJ');
 
-  const response = await axios.get(`https://api.themoviedb.org/3/find/${imdbId}`, {
+  const response = await timeTitleRequest('TMDB', 'title', () => axios.get(`https://api.themoviedb.org/3/find/${imdbId}`, {
     params: {
       external_source: 'imdb_id',
       ...(isReadAccessToken ? {} : { api_key: apiKey }),
     },
     headers: isReadAccessToken ? { Authorization: `Bearer ${apiKey}` } : {},
     timeout: 5000,
-  });
+  }));
 
   const data = response.data;
 
@@ -118,11 +119,11 @@ export async function resolveTmdbExternalIds(
   const pathSeg = type === 'movie' ? 'movie' : 'tv';
 
   try {
-    const response = await axios.get(`https://api.themoviedb.org/3/${pathSeg}/${tmdbId}/external_ids`, {
+    const response = await timeTitleRequest('TMDB', 'other IDs', () => axios.get(`https://api.themoviedb.org/3/${pathSeg}/${tmdbId}/external_ids`, {
       params: isReadAccessToken ? {} : { api_key: apiKey },
       headers: isReadAccessToken ? { Authorization: `Bearer ${apiKey}` } : {},
       timeout: 5000,
-    });
+    }));
     const data = response.data ?? {};
     const imdbId = typeof data.imdb_id === 'string' && /^tt\d+$/.test(data.imdb_id) ? data.imdb_id : undefined;
     const tvdbId = typeof data.tvdb_id === 'number' && data.tvdb_id > 0 ? data.tvdb_id : undefined;
@@ -209,14 +210,14 @@ export async function resolveRuntimeFromTmdb(imdbId: string): Promise<number | u
     if (!tmdbResult) return undefined;
 
     const isReadAccessToken = apiKey.length > 40 || apiKey.startsWith('eyJ');
-    const response = await axios.get(`https://api.themoviedb.org/3/movie/${tmdbResult.id}`, {
+    const response = await timeTitleRequest('TMDB', 'film', () => axios.get(`https://api.themoviedb.org/3/movie/${tmdbResult.id}`, {
       params: {
         append_to_response: 'release_dates,alternative_titles',
         ...(isReadAccessToken ? {} : { api_key: apiKey }),
       },
       headers: isReadAccessToken ? { Authorization: `Bearer ${apiKey}` } : {},
       timeout: 5000,
-    });
+    }));
 
     // Derive the premiere year:
     // The earliest release when it falls before the primary (theatrical) date.
@@ -274,11 +275,11 @@ export async function resolveEpisodeRuntimeFromTmdb(imdbId: string, season: numb
     const id = knownIds(imdbId).tmdb?.idValue;
     if (!id) return undefined;
     const isReadAccessToken = apiKey.length > 40 || apiKey.startsWith('eyJ');
-    const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}/season/${season}/episode/${episode}`, {
+    const response = await timeTitleRequest('TMDB', 'episode length', () => axios.get(`https://api.themoviedb.org/3/tv/${id}/season/${season}/episode/${episode}`, {
       params: isReadAccessToken ? {} : { api_key: apiKey },
       headers: isReadAccessToken ? { Authorization: `Bearer ${apiKey}` } : {},
       timeout: 5000,
-    });
+    }));
     const runtime = response.data?.runtime;
     if (typeof runtime === 'number' && runtime > 0) {
       const seconds = runtime * 60;
@@ -309,11 +310,11 @@ export async function resolveTvAlternativeTitlesFromTmdb(imdbId: string): Promis
   if (!apiKey || !id) return [];
   const isReadAccessToken = apiKey.length > 40 || apiKey.startsWith('eyJ');
   try {
-    const response = await axios.get(`https://api.themoviedb.org/3/tv/${id}/alternative_titles`, {
+    const response = await timeTitleRequest('TMDB', 'other names', () => axios.get(`https://api.themoviedb.org/3/tv/${id}/alternative_titles`, {
       params: isReadAccessToken ? {} : { api_key: apiKey },
       headers: isReadAccessToken ? { Authorization: `Bearer ${apiKey}` } : {},
       timeout: 5000,
-    });
+    }));
     const results = response.data?.results;
     const names = Array.isArray(results)
       ? results.map((a: { title?: unknown }) => a?.title).filter((t): t is string => typeof t === 'string' && t.trim() !== '')
@@ -359,11 +360,11 @@ export async function detectRemake(title: string): Promise<boolean> {
   if (!token) return false;
 
   try {
-    const response = await axios.get('https://api4.thetvdb.com/v4/search', {
+    const response = await timeTitleRequest('TVDB', 'remakes', () => axios.get('https://api4.thetvdb.com/v4/search', {
       params: { query: title, type: 'series' },
       headers: { Authorization: `Bearer ${token}` },
       timeout: 5000,
-    });
+    }));
 
     const results = response.data?.data;
     if (!Array.isArray(results) || results.length < 2) {
@@ -413,10 +414,10 @@ async function findOnTvdb(
   const tvdbType = type === 'movie' ? 'movie' : 'series';
 
   const doSearch = async (token: string): Promise<{ id: number; title: string; year?: string; aliases?: string[]; nativeTitle?: string } | null> => {
-    const response = await axios.get(`https://api4.thetvdb.com/v4/search/remoteid/${imdbId}`, {
+    const response = await timeTitleRequest('TVDB', 'title', () => axios.get(`https://api4.thetvdb.com/v4/search/remoteid/${imdbId}`, {
       headers: { Authorization: `Bearer ${token}` },
       timeout: 5000,
-    });
+    }));
 
     const results = response.data?.data;
     if (results?.length > 0) {
@@ -526,10 +527,10 @@ async function fetchTvdbTranslation(
 
   const pathSegment = type === 'movie' ? 'movies' : type === 'episode' ? 'episodes' : 'series';
   try {
-    const response = await axios.get(
+    const response = await timeTitleRequest('TVDB', 'translation', () => axios.get(
       `https://api4.thetvdb.com/v4/${pathSegment}/${id}/translations/${lang}`,
       { headers: { Authorization: `Bearer ${token}` }, timeout: 5000 },
-    );
+    ));
     const name = response.data?.data?.name;
     if (typeof name === 'string' && name.length > 0) {
       idCache.set(cacheKey, name);
@@ -588,10 +589,10 @@ export async function fetchTvdbRecordById(
     const url = `https://api4.thetvdb.com/v4/${pathSegment}/${tvdbId}/extended`;
 
     const doFetch = async (token: string): Promise<TvdbRecord | null> => {
-      const response = await axios.get(url, {
+      const response = await timeTitleRequest('TVDB', 'title', () => axios.get(url, {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 5000,
-      });
+      }));
 
       const data = response.data?.data;
       if (!data || typeof data !== 'object') return null;
@@ -876,10 +877,10 @@ async function askTvdbForToken(): Promise<string | null> {
 
   try {
     console.log('🔗 Requesting new TVDB token...');
-    const response = await axios.post('https://api4.thetvdb.com/v4/login', tvdbLoginBody(apiKey, config.searchConfig?.tvdbPin), {
+    const response = await timeTitleRequest('TVDB', 'login', () => axios.post('https://api4.thetvdb.com/v4/login', tvdbLoginBody(apiKey, config.searchConfig?.tvdbPin), {
       timeout: 5000,
       headers: { 'Content-Type': 'application/json' },
-    });
+    }));
 
     const token = response.data?.data?.token;
     if (token) {
@@ -953,12 +954,13 @@ async function fetchTvdbSeriesEpisodesByTvdbId(tvdbId: number, logLabel: string)
     const token = await getTvdbToken();
     if (!token) return undefined;
 
+    const pageUrl = nextUrl;
     let response: any;
     try {
-      response = await axios.get(nextUrl, {
+      response = await timeTitleRequest('TVDB', 'episodes', () => axios.get(pageUrl, {
         headers: { Authorization: `Bearer ${token}` },
         timeout: TVDB_PER_PAGE_TIMEOUT_MS,
-      });
+      }), pageCount + 1);
     } catch (error: any) {
       if (error.response?.status === 401) {
         // Token expired mid-pagination. Refresh and retry this page once.
@@ -966,10 +968,10 @@ async function fetchTvdbSeriesEpisodesByTvdbId(tvdbId: number, logLabel: string)
         const fresh = await replaceTvdbToken(token);
         if (!fresh) return undefined;
         try {
-          response = await axios.get(nextUrl, {
+          response = await timeTitleRequest('TVDB', 'episodes', () => axios.get(pageUrl, {
             headers: { Authorization: `Bearer ${fresh}` },
             timeout: TVDB_PER_PAGE_TIMEOUT_MS,
-          });
+          }), pageCount + 1);
         } catch (retryError) {
           console.warn(`⚠️  TVDB episode fetch retry failed for ${logLabel}:`, (retryError as Error).message);
           return undefined;

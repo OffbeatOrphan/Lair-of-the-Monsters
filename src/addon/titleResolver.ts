@@ -15,6 +15,7 @@ import { isAnimeByImdbId, lookupByImdbId, lookupByTvdbId, getKitsuImdbEntries, g
 import { rankOtherNames, rankForeignNames, isReleaseName, inLatinLetters, noOtherNames, spelling, ASKED_OTHER_NAMES, type OtherName, type OtherNames, type NameAsk } from '../anime/otherNames.js';
 import { anilistSeason, type AnilistEntry } from '../anime/anilist.js';
 import { seasonEntry } from '../anime/animeNumbering.js';
+import { logTitleLookup, timeTitleRequest } from '../utils/stepTiming.js';
 import type { NameFrom } from './kaijuSearch.js';
 import type { TmdbOriginal } from '../idResolver.js';
 
@@ -105,16 +106,20 @@ interface Missed { sources: Set<string>; answers: Promise<boolean>[] }
  */
 async function askSource<T>(source: string, key: string, deadline: number, ask: () => Promise<T | null | undefined>, missed?: Missed): Promise<T | undefined> {
   const id = `${source}:${key}`;
+  const askedAt = Date.now();
   const kept = lateAnswers.get<T>(id);
   if (kept !== undefined) {
     console.log(`⏱️  Title lookup: ${source}'s late answer for ${key} used`);
+    logTitleLookup(0, source);
     return kept;
   }
   // The ask already running for this source and key, joined; else a new one.
   const entry = (running.get(id) as Running<T> | undefined) ?? startAsk(source, key, id, ask);
   let timer: NodeJS.Timeout | undefined;
+  let inTime = true;
   const limit = new Promise<undefined>(resolve => {
     timer = setTimeout(() => {
+      inTime = false;
       entry.late = true;
       missed?.sources.add(source);
       missed?.answers.push(entry.answer.then(v => v !== undefined));
@@ -126,6 +131,7 @@ async function askSource<T>(source: string, key: string, deadline: number, ask: 
     return await Promise.race([entry.answer, limit]);
   } finally {
     clearTimeout(timer);
+    logTitleLookup(Date.now() - askedAt, source, inTime);
   }
 }
 
@@ -142,7 +148,7 @@ interface CinemetaFacts { title: string; year?: string; country?: string; genres
 
 /** Cinemeta's meta for a title (Stremio's own, no key), or null when it has none. */
 async function fetchCinemetaMeta(type: string, imdbId: string): Promise<any | null> {
-  const response = await axios.get(`https://v3-cinemeta.strem.io/meta/${type}/${imdbId}.json`, { timeout: 5000 });
+  const response = await timeTitleRequest('Cinemeta', 'title', () => axios.get(`https://v3-cinemeta.strem.io/meta/${type}/${imdbId}.json`, { timeout: 5000 }));
   const meta = response.data?.meta;
   return meta?.name ? meta : null;
 }
