@@ -17,16 +17,6 @@ TITLES = [
 ]
 
 
-def power_test_on():
-    """Whether Power Test (#885) is on. Its switch missing or unreadable, or powerswitch.py itself broken: on. Every tool that can
-    refuse a start or a merge asks this before it loads powergate.py, so that off works whatever else is broken."""
-    try:
-        import powerswitch
-        return powerswitch.state()['on'] is not False
-    except Exception:  # whatever is wrong with it
-        return True
-
-
 def session_key_title_part(title_type, vid):
     """The title's part of KaijuFlow's session key, `:<type>:<imdb id>:<season>:<episode>` (season and episode empty for
     a film): the key is `<manifest key>:<type>:<imdb id>:<season>:<episode>` (src/play/playContext.ts, sessionKeyOf)."""

@@ -11,6 +11,8 @@ match:
 confirm:
   - clue: pack-lacks-episode
     answer: yes
+  - clue: check-passed-archive-pack-read-in-part
+    answer: no
 fix: "#346 (fix ticket filed by Diagnosis)"
 accepts: nothing to play
 seen:
@@ -67,3 +69,4 @@ None yet.
 - 2026-12-01: fix ticket #346 filed by Diagnosis, proved in 2026-12-01T004045Z-quick-check, Soul Mate S01E71 (evidence/05-soul-mate-s01e71). (Diagnosis, #288)
 - 2026-12-01: accepts nothing to play: #346's acceptance counts a Drill-down that ends with nothing to play, every Source blocked by its check and no failed AltMount import, as a pass (no indexer holds the 2005 telenovela; owner, 2026-11-30). (#362)
 - 2026-12-01: proved fixed by the Drill-down 2026-12-01T045653Z-drill-down: Soul Mate S01E71 had nothing to play (every Source KaijuFlow looked at failed its check (2 of 2)), accepted by yearless-pack-of-another-show's acceptance (evidence/01-soul-mate-s01e71). (Drill-down, #272)
+- 2026-12-17: the recipe asks check-passed-archive-pack-read-in-part = no too: a pack of the right show whose archive the check read in part (Slam Dunk S01E43, Case log `check-miss-import-wait-f98e6990`) also lacks the episode, and is another cause. (Diagnosing agent, #287)

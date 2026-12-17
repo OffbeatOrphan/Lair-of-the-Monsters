@@ -1,4 +1,0 @@
-#!/bin/sh
-# powertest: whether Power Test is on, and the owner's way to turn it on or off (tools/brain/powerswitch.py has the usage).
-# ~/.local/bin/powertest is a link to this file in the main checkout.
-exec python3 -I "$(dirname "$(readlink -f "$0")")/powerswitch.py" "$@"

@@ -17,6 +17,7 @@ from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 import allowance
+import brainreport
 import brainrun
 import clues
 import diagnosis
@@ -27,7 +28,7 @@ import yenc
 from test_evidence import CHECK, FailedPlayWorld
 from test_quickcheck import DRAWN, CheckWorld, check_cfg, read, run_check
 from test_diagnosis import (NOGRP, WALKING_DEAD, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
-                            WIRE_S0407, casebook_copy)
+                            WIRE_S0407, ERAI, INUYASHA, SLAM_DUNK, SLAM_IVY, casebook_copy)
 from test_search_ping import WRONG_KEY, captured, free_port
 from test_settings import SECRET, make_copies, put_limits, tempdir
 
@@ -845,6 +846,66 @@ class CheckPassedEpisodeNotInPackTest(unittest.TestCase):
         self.assertEqual(sorted(set(ran)), [('health/altmountPassRule', 'altMountReadsEpisode'),
                                             ('health/altmountPassRule', 'whyReleaseLacksEpisode')])
         self.assertFalse(hasattr(clues, 'altmount_reads_episode') or hasattr(clues, 'altmount_episodes'))
+
+
+class PacksWithoutTheEpisodeTest(unittest.TestCase):
+    """The two season packs without the asked episode the check passed (fixtures/2026-12-17-packs-without-the-episode/),
+    both handed to AltMount under a tagged name (#989), and that name in the Clues that read AltMount's lines."""
+    NUMBERED = 'check-passed-numbered-pack-without-episode'
+
+    def ask(self, name, folder, release, change=None):
+        ev = evidence.read(folder)
+        if change:
+            change(ev)
+        return clues.run(name, ev, {'release': release})
+
+    def test_the_tagged_name_is_this_sources_line(self):
+        got = self.ask('pack-lacks-episode', SLAM_DUNK, SLAM_IVY)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('they name S01E01 to S01E26', got['facts'][-1])
+        got = self.ask('altmount-refused-import', SLAM_DUNK, SLAM_IVY)
+        self.assertEqual((got['answer'], got['facts']), ('no', ['queue item 7: Successfully processed queue item']))
+
+    def test_the_ssee_clue_reads_a_tagged_name(self):
+        def tag(ev):
+            ev.am_lines = [line.replace(f'nzb_name={CTRLHD}', f'nzb_name={CTRLHD}.kj-52e52ef5') for line in ev.am_lines]
+        self.assertEqual(self.ask('altmount-episode-name-unread', WIRE_S0407, CTRLHD, tag)['answer'], 'yes')
+
+    def test_the_name_altmount_gets_is_the_release_tagged_or_as_it_is_and_no_other(self):
+        for release, name, same in (('A.Film-GRP', 'A.Film-GRP', True), ('A.Film-GRP', 'A.Film-GRP.kj-0123abcd', True),
+                                    ('A_Film-GRP.mkv', 'A.Film-GRP.kj-0123abcd', True), ('A.Film-GRP', 'A.Film-GRP2', False),
+                                    ('A.Film-GRP', 'A.Film-GRP.kj-0123', False), ('A.Film', 'A.Film-GRP.kj-0123abcd', False)):
+            with self.subTest(release=release, name=name):
+                self.assertEqual(bool(re.fullmatch(brainreport.upload_name(release), name)), same)
+
+    def test_a_pack_holding_the_number_answers_no(self):
+        def holds(ev):
+            ev.am_lines = [line.replace('InuYasha - 027 ', 'InuYasha - 073 ') for line in ev.am_lines]
+        got = self.ask(self.NUMBERED, INUYASHA, ERAI, holds)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('S01E73 is number 73, which the pack holds', got['facts'][-1])
+
+    def test_a_later_season_whose_number_nothing_gives_cannot_tell(self):
+        def season_2(ev):
+            ev.steps = [s for s in ev.steps if s.get('step') != 'played']
+            ev.am_lines = [line.replace('season=1 episode=73', 'season=2 episode=73') for line in ev.am_lines]
+        got = self.ask(self.NUMBERED, INUYASHA, ERAI, season_2)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_the_numbered_pack_is_not_the_fixed_escapes_cause(self):
+        got = self.ask('check-passed-episode-not-in-pack', INUYASHA, ERAI)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('1 to 27', got['facts'][-1])
+
+    def test_a_list_read_whole_is_not_read_in_part(self):  # BLOOM's 7z names all its files
+        got = self.ask('check-passed-archive-pack-read-in-part', SOUL_MATE, BLOOM)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn("held 9 files, no fewer than the pack's 8 videos", got['facts'][-1])
+
+    def test_the_read_in_part_pack_is_not_put_down_to_another_shows_pack(self):
+        lead = dict(next(e for e in diagnosis.load_index() if e['id'] == 'yearless-pack-of-another-show'), sign='*', sign_rules=1)
+        for folder, release, want in ((SLAM_DUNK, SLAM_IVY, 'ruled out'), (SOUL_MATE, BLOOM, 'proved')):
+            self.assertEqual(diagnosis.prove(lead, evidence.read(folder), {'release': release}, clues.CLUES)['result'], want)
 
 
 class YencTest(unittest.TestCase):

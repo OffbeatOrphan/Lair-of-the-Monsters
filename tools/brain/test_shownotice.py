@@ -1,24 +1,25 @@
-"""The notice of Power Test's switch itself (#885), which askallow.py shows too, with no stand-in for the program that shows it: on a message bus of its own,
-with a made-up desktop that clicks, closes or refuses. Nothing here reaches the owner's screen.
+"""The notice an agent's question shows the owner (askallow.notice(), shownotice.py), with no stand-in for the program that shows it:
+on a message bus of its own, with a made-up desktop that clicks, closes or refuses. Nothing here reaches the owner's screen.
 
-On the Dell `notify-send` was kept from asking the desktop what it can do (Ubuntu's AppArmor), so no notice came; the stand-ins
-of test_powerswitch.py could not show that (2026-12-12).
+On the Dell `notify-send` was kept from asking the desktop what it can do (Ubuntu's AppArmor), so no notice came; a stand-in for
+the program could not show that (2026-12-12).
 
-    python3 -I -m unittest discover -s tools/brain -p 'test_powerswitch_notice.py'
+    python3 -I -m unittest discover -s tools/brain -p 'test_shownotice.py'
 """
 import os
 import select
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 import unittest
 import unittest.mock
 
 import askallow
-import powerswitch
 
 PYTHON = '/usr/bin/python3'
+REQUEST = {'name': 'lamp900', 'reason': 'It wants to clean the lamp'}
 DESKTOP = '''
 import sys
 import gi
@@ -80,8 +81,7 @@ class TheRealNoticeTest(unittest.TestCase):
     def desktop(self, does, seconds=10):
         _, address = self.started('dbus-daemon', '--session', '--nofork', '--print-address')
         for patch in (unittest.mock.patch.dict(os.environ, DBUS_SESSION_BUS_ADDRESS=address),
-                      unittest.mock.patch.object(askallow, 'NOTICE_SECONDS', seconds),
-                      unittest.mock.patch.object(powerswitch, 'NOTICE_SECONDS', seconds)):
+                      unittest.mock.patch.object(askallow, 'NOTICE_SECONDS', seconds)):
             patch.start()
             self.addCleanup(patch.stop)
         shell, ready = self.started(PYTHON, '-I', '-c', DESKTOP, does)
@@ -93,43 +93,28 @@ class TheRealNoticeTest(unittest.TestCase):
         self.assertTrue(select.select([shell.stdout], [], [], 5)[0], 'the desktop was asked nothing')
         return shell.stdout.readline().decode()
 
-    def notice(self):
-        return powerswitch.notice('Turn Power Test off?', 'Ticket #900')
-
     def test_a_click_on_it_or_on_its_button_is_a_click(self):
         for click in 'default', 'open':
             with self.subTest(click):
                 shell = self.desktop(click)
-                self.assertIs(self.notice(), True)
-                self.assertIn('Power Test: Turn Power Test off?|Ticket #900', self.seen(shell))
-
-    def test_an_agents_request_for_a_command_shows_too(self):
-        for does, clicked in ('default', True), ('closes', False):
-            with self.subTest(does):
-                shell = self.desktop(does)
-                self.assertIs(askallow.notice({'name': 'lamp900', 'reason': 'It wants to clean the lamp'}), clicked)
+                self.assertIs(askallow.notice(REQUEST), True)
                 self.assertIn('An agent asks to run a command|lamp900: It wants to clean the lamp', self.seen(shell))
 
     def test_closed_without_a_click_is_none(self):
-        self.desktop('closes')
-        self.assertIs(self.notice(), False)
+        shell = self.desktop('closes')
+        self.assertIs(askallow.notice(REQUEST), False)
+        self.assertIn('lamp900', self.seen(shell))
 
     def test_one_nobody_clicks_is_taken_away(self):
         shell = self.desktop('away', seconds=2)
-        self.assertIs(self.notice(), False)
+        self.assertIs(askallow.notice(REQUEST), False)
         self.seen(shell)
         self.assertEqual(self.seen(shell).strip(), 'taken away 7')
 
     def test_a_desktop_that_refuses_is_told_with_its_reason(self):
         self.desktop('refuses')
         with self.assertRaisesRegex(OSError, 'this desktop shows no notices'):
-            self.notice()
-        with self.assertRaisesRegex(OSError, 'this desktop shows no notices'):
-            askallow.notice({'name': 'lamp900', 'reason': 'It wants to clean the lamp'})
-        told = powerswitch.shown({'kind': 'off'})
-        self.assertEqual(told['answer'], 'failed')
-        self.assertIn('this desktop shows no notices', told['why'])
-        self.assertNotIn('None', told['why'])
+            askallow.notice(REQUEST)
 
     def test_a_desktop_that_stops_takes_the_notice_with_it(self):
         shell = self.desktop('away', seconds=8)
@@ -137,8 +122,21 @@ class TheRealNoticeTest(unittest.TestCase):
         ends.start()
         self.addCleanup(ends.cancel)
         began = time.monotonic()
-        self.assertIs(self.notice(), False)  # the next desktop gives its numbers anew: a click on 7 would be another notice's
+        self.assertIs(askallow.notice(REQUEST), False)  # the next desktop gives its numbers anew: a click on 7 would be another notice's
         self.assertLess(time.monotonic() - began, 7)
+
+
+class TheProgramTest(unittest.TestCase):
+    """Also where there is no message bus, as on GitHub."""
+
+    def test_what_askallow_starts_is_a_file_that_is_there(self):
+        with tempfile.TemporaryDirectory() as folder:
+            stand_in = os.path.join(folder, 'python3')
+            with open(stand_in, 'w') as f:  # given as python3 is: -I, the file, then what the notice says
+                f.write('#!/bin/sh\n[ "$(basename "$2")" = shownotice.py ] && [ -f "$2" ] && [ $# = 4 ] || { echo "no such file: $2" >&2; exit 2; }\necho 7\necho open\n')
+            os.chmod(stand_in, 0o755)
+            with unittest.mock.patch.object(askallow, 'NOTIFY', stand_in):
+                self.assertIs(askallow.notice(REQUEST), True)
 
 
 if __name__ == '__main__':

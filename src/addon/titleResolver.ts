@@ -41,7 +41,7 @@ export interface ResolvedTitleInfo {
    *  it came from (what found a Source names it; Search memory keeps it with the name) and how Kaiju Search
    *  asks by it, and beside it whether they are asked at once and an anime's later season as AniList names it. */
   otherNames: OtherNames;
-  /** Whether this content is detected as anime (Animation + Japan) */
+  /** Whether this content is detected as anime (offline anime lists, or Japanese Animation) */
   isAnime: boolean;
   /** Estimated runtime in seconds (from TMDB/TVDB/Cinemeta) for bitrate estimation */
   runtime?: number;
@@ -170,7 +170,7 @@ function cinemetaFacts(meta: any, imdbId: string, season?: number): CinemetaFact
 
 /** What TMDB gives a title: its name, year and original title, for a film its runtime and premiere year, and its
  *  alternative titles (a film's always; a show's when it is foreign, an anime's too). */
-interface TmdbFacts { title?: string; year?: string; original?: TmdbOriginal; runtime?: number; premiereYear?: string; alternativeTitles?: string[] }
+interface TmdbFacts { title?: string; year?: string; original?: TmdbOriginal; isAnimation?: boolean; runtime?: number; premiereYear?: string; alternativeTitles?: string[] }
 
 /** Where each other name of an anime or a foreign title came from, once its names are ranked: the
  *  ranked names' places, the asked ones first, in place of every name before. */
@@ -195,9 +195,21 @@ async function askTmdb(type: string, imdbId: string): Promise<TmdbFacts | null> 
   return { ...named, runtime, premiereYear: getCachedPremiereYear(imdbId), alternativeTitles: getCachedAlternativeTitles(imdbId) };
 }
 
-/** Whether Cinemeta's meta says anime: Animation from Japan. */
-function isAnimeMeta(meta: any): boolean {
-  return !!(meta?.country?.includes?.('Japan') && Array.isArray(meta.genres) && meta.genres.some((g: unknown) => typeof g === 'string' && g.toLowerCase() === 'animation'));
+/**
+ * Whether metadata says anime when the offline anime lists do not know the title:
+ * Animation (TMDB's Animation genre or Cinemeta's genres) whose TMDB original language is Japanese;
+ * when TMDB gave no original language (no key, down, or missed its limit), fall back to Cinemeta's
+ * primary (first) country being Japan so a co-production listing Japan as a secondary country is not anime.
+ */
+function isAnimeMeta(meta: any, tmdb?: TmdbFacts): boolean {
+  const isAnimation = Boolean(
+    tmdb?.isAnimation ||
+    (Array.isArray(meta?.genres) && meta.genres.some((g: unknown) => typeof g === 'string' && g.toLowerCase() === 'animation')),
+  );
+  if (!isAnimation) return false;
+  if (tmdb?.original?.language) return tmdb.original.language === 'ja';
+  const primaryCountry = typeof meta?.country === 'string' ? meta.country.split(',')[0].trim().toLowerCase() : '';
+  return primaryCountry === 'japan';
 }
 
 /** A title's English names in the facts' precedence: TVDB's, TMDB's, then Cinemeta's (`cinemeta`, '' for none). */
@@ -320,7 +332,7 @@ export async function resolveTitle(
     const at = anilistAt;
     const animeTmdb = isAnimeByImdbId(imdbId)
       ? tmdbAsk
-      : Promise.all([cinemetaAsk, tmdbAsk]).then(([m, t]) => (isAnimeMeta(m) ? t : undefined));
+      : Promise.all([cinemetaAsk, tmdbAsk]).then(([m, t]) => (isAnimeMeta(m, t) ? t : undefined));
     const anilistAsk = animeTmdb.then(t => (t?.original?.title
       ? askSource('AniList', `${imdbId}#${at.before}`, deadline, () => anilistSeason(imdbId, t.original!.title, t.year, series ? 'TV' : 'MOVIE', at.before), missed)
       : undefined));
@@ -350,8 +362,8 @@ export async function resolveTitle(
     if (!series && tmdb?.runtime) runtime = tmdb.runtime;
     console.log(`📌 Title: "${cinemetaTitle}"${year ? ` (${year})` : ''}${country ? ` [${country}]` : ''}${episodesInSeason ? ` — ${episodesInSeason} eps in season` : ''}`);
 
-    // Anime detection — database lookup first (authoritative), Cinemeta fallback
-    isAnime = isAnimeByImdbId(imdbId) || isAnimeMeta(meta);
+    // Anime detection — database lookup first (authoritative), then TMDB original language / Cinemeta fallback
+    isAnime = isAnimeByImdbId(imdbId) || isAnimeMeta(meta, tmdb);
 
     // Canonical title
     // For anime: use Kitsu-IMDB title (series-level canonical name), not TVDB/TMDB's

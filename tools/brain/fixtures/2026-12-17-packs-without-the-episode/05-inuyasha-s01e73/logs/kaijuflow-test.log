@@ -1,0 +1,1301 @@
+2026-12-17T15:52:09.929225043Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1903,"ok":true,"t":"2026-12-17T15:52:09.929Z","ref":"tt0094525:12:4","page":2,"dev":true}
+2026-12-17T15:52:09.945467660Z 
+2026-12-17T15:52:09.945491474Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-17T15:52:09.945494953Z   ┌─ TV imdb search S12E4 
+2026-12-17T15:52:09.945497078Z   │ 🔍 TV search for IMDB: tt0094525 S12E04 [timeout=15s]
+2026-12-17T15:52:09.945499193Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-17T15:52:09.945501166Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945503293Z   │    📦 Found 1 results (total: 1)
+2026-12-17T15:52:09.945507667Z   └─
+2026-12-17T15:52:09.945509733Z   ┌─ TV tvdb search S12E4 
+2026-12-17T15:52:09.945511608Z   │ 🔍 TV search for tvdbid: 76133 S12E04 [timeout=15s]
+2026-12-17T15:52:09.945513378Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-17T15:52:09.945515374Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945517325Z   │    📦 Found 17 results (total: 17)
+2026-12-17T15:52:09.945519327Z   └─
+2026-12-17T15:52:09.945520942Z   ┌─ TV tvmaze search S12E4 
+2026-12-17T15:52:09.945522982Z   │ 🔍 TV search for tvmazeid: 1166 S12E04 [timeout=15s]
+2026-12-17T15:52:09.945524967Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-17T15:52:09.945526842Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945528764Z   │    📦 Found 17 results (total: 17)
+2026-12-17T15:52:09.945541043Z   └─
+2026-12-17T15:52:09.945543124Z   ┌─ TV text search S12E4 
+2026-12-17T15:52:09.945545161Z   │   ┌─ TV text search [NinjaCentral] "Agatha Christies Poirot S12E04" 
+2026-12-17T15:52:09.945547128Z   │   │ 🔍 [NinjaCentral] TV text search for: Agatha Christies Poirot S12E04
+2026-12-17T15:52:09.945549391Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:09.945551307Z   │   │    Query: "Agatha Christies Poirot S12E04", Category: 5000
+2026-12-17T15:52:09.945553681Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945555585Z   │   │    📦 Found 14 results (total: 14)
+2026-12-17T15:52:09.945557596Z   │   └─
+2026-12-17T15:52:09.945559485Z   └─
+2026-12-17T15:52:09.945561249Z   ┌─ Pack queries 
+2026-12-17T15:52:09.945563146Z   │   ┌─ Season pack: Agatha Christies Poirot S12 
+2026-12-17T15:52:09.945565183Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:09.945567323Z   │   │    Query: "Agatha Christies Poirot S12", Category: 5000
+2026-12-17T15:52:09.945569491Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945571604Z   │   │    📦 Found 61 results (total: 61)
+2026-12-17T15:52:09.945573382Z   │   │    📦 [NinjaCentral] Season pack filter: 61 → 2 (removed 59 mismatches)
+2026-12-17T15:52:09.945575688Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.GERMAN.DUBBED.DL.1080p.BluRay.x264-TMSF
+2026-12-17T15:52:09.945579006Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.GERMAN.DUBBED.DL.1080p.BluRay.x264-TMSF
+2026-12-17T15:52:09.945580965Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.GERMAN.DUBBED.DL.1080p.BluRay.x264-TMSF
+2026-12-17T15:52:09.945582838Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.GERMAN.DUBBED.DL.1080p.BluRay.x264-TMSF
+2026-12-17T15:52:09.945584776Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks
+2026-12-17T15:52:09.945586810Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party
+2026-12-17T15:52:09.945588828Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express
+2026-12-17T15:52:09.945590699Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy
+2026-12-17T15:52:09.945593188Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks 1
+2026-12-17T15:52:09.945595164Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express 1
+2026-12-17T15:52:09.945597242Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy 1
+2026-12-17T15:52:09.945599314Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party 1
+2026-12-17T15:52:09.945601253Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks
+2026-12-17T15:52:09.945605352Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express
+2026-12-17T15:52:09.945607617Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party
+2026-12-17T15:52:09.945609651Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy
+2026-12-17T15:52:09.945611526Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA
+2026-12-17T15:52:09.945613674Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA
+2026-12-17T15:52:09.945615776Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA
+2026-12-17T15:52:09.945617785Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA
+2026-12-17T15:52:09.945619770Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.1080p.BluRay.x264-HQC
+2026-12-17T15:52:09.945621714Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.1080p.BluRay.x264-HQC
+2026-12-17T15:52:09.945623465Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.1080p.BluRay.x264-HQC
+2026-12-17T15:52:09.945625267Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.1080p.BluRay.x264-HQC
+2026-12-17T15:52:09.945627552Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945629457Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945631278Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945633219Z   │   │       ✂️  Agatha Christies Poirot S12E01 Three Act Tragedy 1080p BluRay 10Bit DD2 0 H265-d3g
+2026-12-17T15:52:09.945635038Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945636938Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945638824Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945640650Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945642387Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945644569Z   │   │       ✂️  Agatha Christies Poirot S12E04 The Clocks 1080p BluRay 10Bit DD2 0 H265-d3g
+2026-12-17T15:52:09.945646685Z   │   │       ✂️  Agatha Christies Poirot S12E03 Murder on the Orient Express 1080p BluRay 10Bit DD2 0 H265-d3g
+2026-12-17T15:52:09.945648897Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945651037Z   │   │       ✂️  Agatha Christies Poirot S12E02 Halloween Party 1080p BluRay 10Bit DD2 0 H265-d3g
+2026-12-17T15:52:09.945654883Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945657008Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945659224Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945661140Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.AMZN.WEB-DL.x265.HEVC.DDP.2.0-PHOCiS
+2026-12-17T15:52:09.945663380Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.AMZN.WEB-DL.x265.HEVC.DDP.2.0-PHOCiS
+2026-12-17T15:52:09.945665452Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.x265.HEVC.DDP.2.0-PHOCiS
+2026-12-17T15:52:09.945668045Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.AMZN.WEB-DL.x265.HEVC.DDP.2.0-PHOCiS
+2026-12-17T15:52:09.945670152Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.BluRay.REMUX.AVC.FLAC.2.0-EPSiLON
+2026-12-17T15:52:09.945671984Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.BluRay.REMUX.AVC.FLAC.2.0-EPSiLON
+2026-12-17T15:52:09.945674187Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.REMUX.AVC.DTS-HD.MA.2.0-EPSiLON
+2026-12-17T15:52:09.945676525Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.BluRay.REMUX.AVC.FLAC.2.0-EPSiLON
+2026-12-17T15:52:09.945678560Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.BluRay.10Bit.DD2.0.H265-D3G
+2026-12-17T15:52:09.945680481Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.BluRay.10Bit.DD2.0.H265-D3G
+2026-12-17T15:52:09.945682252Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.BluRay.10Bit.DD2.0.H265-D3G
+2026-12-17T15:52:09.945684036Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.German.AC3D.DL.1080p.BDRip.x265-FuN
+2026-12-17T15:52:09.945685714Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.German.AC3D.DL.1080p.BDRip.x265-FuN
+2026-12-17T15:52:09.945687416Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.German.AC3D.DL.1080p.BDRip.x265-FuN
+2026-12-17T15:52:09.945689199Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.German.AC3D.DL.1080p.BDRip.x265-FuN
+2026-12-17T15:52:09.945690878Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.BDRip.x264-FGT
+2026-12-17T15:52:09.945692636Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween
+2026-12-17T15:52:09.945694287Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy
+2026-12-17T15:52:09.945695924Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.720p.HDTV.x264-BiA
+2026-12-17T15:52:09.945697544Z   │   │    📦 [NinjaCentral] Found 2 season packs
+2026-12-17T15:52:09.945699327Z   │   └─
+2026-12-17T15:52:09.945702463Z   │   ┌─ Multi-season fanout: Agatha Christies Poirot S01 
+2026-12-17T15:52:09.945704128Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:09.945705858Z   │   │    Query: "Agatha Christies Poirot S01", Category: 5000
+2026-12-17T15:52:09.945707796Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945709671Z   │   │    📦 Found 100 results (total: 188)
+2026-12-17T15:52:09.945711744Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-17T15:52:09.945714050Z   │   │    📄 Page 2: +88 (total so far: 188)
+2026-12-17T15:52:09.945715979Z   │   │    📦 [NinjaCentral] Multi-season fanout filter: 188 → 0
+2026-12-17T15:52:09.945717855Z   │   └─
+2026-12-17T15:52:09.945719841Z   │   ┌─ Series-pack keyword queries 
+2026-12-17T15:52:09.945721896Z   │   │ 📦 [NinjaCentral] Series-pack: skipped (no keywords selected)
+2026-12-17T15:52:09.945723851Z   │   └─
+2026-12-17T15:52:09.945725699Z   └─
+2026-12-17T15:52:09.945727560Z 
+2026-12-17T15:52:09.945729353Z 
+2026-12-17T15:52:09.945730974Z ═══ altHUB ══════════════════════════════════════════════════════
+2026-12-17T15:52:09.945733243Z   ┌─ TV imdb search S12E4 
+2026-12-17T15:52:09.945735278Z   │ 🔍 TV search for IMDB: tt0094525 S12E04 [timeout=15s]
+2026-12-17T15:52:09.945737355Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-17T15:52:09.945741020Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945743435Z   │    📦 Found 0 results
+2026-12-17T15:52:09.945745624Z   └─
+2026-12-17T15:52:09.945747440Z   ┌─ TV tvdb search S12E4 
+2026-12-17T15:52:09.945749501Z   │ 🔍 TV search for tvdbid: 76133 S12E04 [timeout=15s]
+2026-12-17T15:52:09.945751603Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-17T15:52:09.945753823Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945755922Z   │    📦 Found 2 results (total: 2)
+2026-12-17T15:52:09.945757864Z   └─
+2026-12-17T15:52:09.945759769Z   ┌─ TV tvmaze search S12E4 
+2026-12-17T15:52:09.945761786Z   │ 🔍 TV search for tvmazeid: 1166 S12E04 [timeout=15s]
+2026-12-17T15:52:09.945763821Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-17T15:52:09.945765769Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945767688Z   │    📦 Found 2 results (total: 2)
+2026-12-17T15:52:09.945769735Z   └─
+2026-12-17T15:52:09.945771579Z   ┌─ TV text search S12E4 
+2026-12-17T15:52:09.945775656Z   │   ┌─ TV text search [altHUB] "Agatha Christies Poirot S12E04" 
+2026-12-17T15:52:09.945777915Z   │   │ 🔍 [altHUB] TV text search for: Agatha Christies Poirot S12E04
+2026-12-17T15:52:09.945780127Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:09.945782394Z   │   │    Query: "Agatha Christies Poirot S12E04", Category: 5000
+2026-12-17T15:52:09.945784569Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945786604Z   │   │    📦 Found 2 results (total: 2)
+2026-12-17T15:52:09.945788760Z   │   └─
+2026-12-17T15:52:09.945790856Z   └─
+2026-12-17T15:52:09.945792759Z   ┌─ Pack queries 
+2026-12-17T15:52:09.945794938Z   │   ┌─ Season pack: Agatha Christies Poirot S12 
+2026-12-17T15:52:09.945796941Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:09.945799218Z   │   │    Query: "Agatha Christies Poirot S12", Category: 5000
+2026-12-17T15:52:09.945801359Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945803589Z   │   │    📦 Found 8 results (total: 8)
+2026-12-17T15:52:09.945805930Z   │   │    📦 [altHUB] Season pack filter: 8 → 0 (removed 8 mismatches)
+2026-12-17T15:52:09.945808225Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.x264-OFT
+2026-12-17T15:52:09.945810409Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.BluRay.x264-OFT
+2026-12-17T15:52:09.945812567Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.BluRay.x264-OFT
+2026-12-17T15:52:09.945814847Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.BluRay.x264-OFT
+2026-12-17T15:52:09.945817074Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA
+2026-12-17T15:52:09.945819426Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA
+2026-12-17T15:52:09.945821777Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA
+2026-12-17T15:52:09.945824792Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA
+2026-12-17T15:52:09.945826881Z   │   └─
+2026-12-17T15:52:09.945828738Z   │   ┌─ Multi-season fanout: Agatha Christies Poirot S01 
+2026-12-17T15:52:09.945830764Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:09.945833047Z   │   │    Query: "Agatha Christies Poirot S01", Category: 5000
+2026-12-17T15:52:09.945835197Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945837263Z   │   │    📦 Found 43 results (total: 43)
+2026-12-17T15:52:09.945839178Z   │   │    📦 [altHUB] Multi-season fanout filter: 43 → 0
+2026-12-17T15:52:09.945843042Z   │   └─
+2026-12-17T15:52:09.945845217Z   │   ┌─ Series-pack keyword queries 
+2026-12-17T15:52:09.945847246Z   │   │ 📦 [altHUB] Series-pack: skipped (no keywords selected)
+2026-12-17T15:52:09.945849176Z   │   └─
+2026-12-17T15:52:09.945851349Z   └─
+2026-12-17T15:52:09.945853283Z 
+2026-12-17T15:52:09.945855018Z 
+2026-12-17T15:52:09.945856959Z ═══ NZBGeek ═════════════════════════════════════════════════════
+2026-12-17T15:52:09.945866014Z   ┌─ TV tvdb search S12E4 
+2026-12-17T15:52:09.945870297Z   │ 🔍 TV search for tvdbid: 76133 S12E04 [timeout=15s]
+2026-12-17T15:52:09.945872224Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api
+2026-12-17T15:52:09.945874369Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945876271Z   │    📦 Found 9 results (total: 9)
+2026-12-17T15:52:09.945878055Z   └─
+2026-12-17T15:52:09.945879909Z   ┌─ TV tvmaze search S12E4 
+2026-12-17T15:52:09.945881789Z   │ 🔍 TV search for tvmazeid: 1166 S12E04 [timeout=15s]
+2026-12-17T15:52:09.945884242Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api
+2026-12-17T15:52:09.945886092Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945888015Z   │    📦 Found 7 results (total: 7)
+2026-12-17T15:52:09.945889832Z   └─
+2026-12-17T15:52:09.945891628Z   ┌─ TV text search S12E4 
+2026-12-17T15:52:09.945893373Z   │   ┌─ TV text search [NZBGeek] "Agatha Christies Poirot S12E04" 
+2026-12-17T15:52:09.945895396Z   │   │ 🔍 [NZBGeek] TV text search for: Agatha Christies Poirot S12E04
+2026-12-17T15:52:09.945897182Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:09.945898901Z   │   │    Query: "Agatha Christies Poirot S12E04", Category: 5000
+2026-12-17T15:52:09.945900929Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945902801Z   │   │    📦 Found 7 results (total: 7)
+2026-12-17T15:52:09.945904608Z   │   └─
+2026-12-17T15:52:09.945906593Z   └─
+2026-12-17T15:52:09.945908250Z   ┌─ Pack queries 
+2026-12-17T15:52:09.945910124Z   │   ┌─ Season pack: Agatha Christies Poirot S12 
+2026-12-17T15:52:09.945912001Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:09.945913898Z   │   │    Query: "Agatha Christies Poirot S12", Category: 5000
+2026-12-17T15:52:09.945915725Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.945920033Z   │   │    📦 Found 32 results (total: 32)
+2026-12-17T15:52:09.945921903Z   │   │    📦 [NZBGeek] Season pack filter: 32 → 4 (removed 28 mismatches)
+2026-12-17T15:52:09.945923991Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10bit.EAC3.2.0.x265-iVy
+2026-12-17T15:52:09.945925849Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.BluRay.10bit.EAC3.2.0.x265-iVy
+2026-12-17T15:52:09.945927785Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.BluRay.10bit.EAC3.2.0.x265-iVy
+2026-12-17T15:52:09.945929649Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.BluRay.10bit.EAC3.2.0.x265-iVy
+2026-12-17T15:52:09.945931661Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945933572Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945935571Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945937325Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945939186Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.BluRay.REMUX.AVC.FLAC.2.0-EPSiLON
+2026-12-17T15:52:09.945942309Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.BluRay.REMUX.AVC.FLAC.2.0-EPSiLON
+2026-12-17T15:52:09.945945944Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.REMUX.AVC.DTS-HD.MA.2.0-EPSiLON
+2026-12-17T15:52:09.945947986Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.BluRay.REMUX.AVC.FLAC.2.0-EPSiLON
+2026-12-17T15:52:09.945957369Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Murder.on.the.Orient.Express.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945959490Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945961765Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween.Party.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945963848Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy.1080p.BluRay.10Bit.DD2.0.H265-d3g
+2026-12-17T15:52:09.945965997Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.1080p.Bluray.2.0.x265-LION[UTR]
+2026-12-17T15:52:09.945967998Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.1080p.Bluray.2.0.x265-LION[UTR]
+2026-12-17T15:52:09.945970032Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.1080p.Bluray.2.0.x265-LION[UTR]
+2026-12-17T15:52:09.945972012Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.1080p.Bluray.2.0.x265-LION[UTR]
+2026-12-17T15:52:09.945974085Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Halloween.Party.720p.BluRay.x264-DON-Obfuscated
+2026-12-17T15:52:09.945976229Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.Murder.on.the.Orient.Express.720p.BluRay.x264-DON-Obfuscated
+2026-12-17T15:52:09.945980511Z   │   │       ✂️  Agatha.Christies.Poirot.S12E03.Halloween.Party.720p.BluRay.x264-DON-Obfuscated
+2026-12-17T15:52:09.945982491Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Three.Act.Tragedy.720p.BluRay.x264-DON-Obfuscated
+2026-12-17T15:52:09.945984480Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.The.Clocks.720p.BluRay.x264-DON-Obfuscated
+2026-12-17T15:52:09.945986471Z   │   │       ✂️  Agatha.Christies.Poirot.S12E02.Halloween
+2026-12-17T15:52:09.945988577Z   │   │       ✂️  Agatha.Christies.Poirot.S12E01.Three.Act.Tragedy
+2026-12-17T15:52:09.945990519Z   │   │       ✂️  Agatha.Christies.Poirot.S12E04.720p.HDTV.x264-BiA
+2026-12-17T15:52:09.945992639Z   │   │    📦 [NZBGeek] Found 4 season packs
+2026-12-17T15:52:09.945994616Z   │   └─
+2026-12-17T15:52:09.945996536Z   │   ┌─ Multi-season fanout: Agatha Christies Poirot S01 
+2026-12-17T15:52:09.945999118Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:09.946001105Z   │   │    Query: "Agatha Christies Poirot S01", Category: 5000
+2026-12-17T15:52:09.946002960Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:09.946004776Z   │   │    📦 Found 100 results (total: 110)
+2026-12-17T15:52:09.946006485Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-17T15:52:09.946008353Z   │   │    📄 Page 2: +10 (total so far: 110)
+2026-12-17T15:52:09.946010349Z   │   │    📦 [NZBGeek] Multi-season fanout filter: 110 → 0
+2026-12-17T15:52:09.946012594Z   │   └─
+2026-12-17T15:52:09.946014373Z   │   ┌─ Series-pack keyword queries 
+2026-12-17T15:52:09.946016440Z   │   │ 📦 [NZBGeek] Series-pack: skipped (no keywords selected)
+2026-12-17T15:52:09.946018751Z   │   └─
+2026-12-17T15:52:09.946020505Z   └─
+2026-12-17T15:52:09.946022252Z 
+2026-12-17T15:52:09.946024064Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-17T15:52:09.944Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","other_names":[{"name":"Poirot","from":"cinemeta","ask":"asked"},{"name":"Poirot","from":"cinemeta","ask":"short"},{"name":"Agatha Christie: Poirot","from":"tvdb","ask":"proof"},{"name":"Hercule Poirot","from":"tvdb","ask":"proof"}],"at_once":false,"dev":true}
+2026-12-17T15:52:09.952918407Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","backup":"not needed","backups":["DrunkenSlug"],"dev":true}
+2026-12-17T15:52:09.952952292Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","way":"id:imdb","asked":["imdb"],"count":1,"kept":1,"flow_sure":1,"flow_maybe":0,"results":[{"release":"Agatha.Christie s.Poirot.S12E04.The.Clocks-.1080p.AMZN.WEB-DL.x265.HEVC.DDP.2.0-PHOCiS","size":2050799744,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: the name \"Agatha Christie's Poirot\" is part of a longer name"}],"dev":true}
+2026-12-17T15:52:09.952977601Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","way":"id:tvdb","asked":["tvdb"],"count":17,"kept":17,"flow_sure":17,"flow_maybe":0,"results":[{"release":"Agatha.Christie s.Poirot.S12E04.The.Clocks-.1080p.AMZN.WEB-DL.x265.HEVC.DDP.2.0-PHOCiS","size":2050799744,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: the name \"Agatha Christie's Poirot\" is part of a longer name"},{"release":"Agatha.Christies.Poirot.S12E04.GERMAN.DUBBED.DL.1080p.BluRay.x264-TMSF","size":8552656130,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks","size":5197149098,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks 1","size":5197149098,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks","size":5197149098,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA","size":6418456321,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christie's.Poirot.S12E04.The.Clocks.1080p.BluRay.10bit.EAC3.2.0.x265-iVy.mkv","size":2086258900,"flow":"sure","why":"the name and episode fit"},{"release":"Poirot.S12E04.The.Clocks.1080p.ROKU.WEB-DL.HE-AAC.2.0.H.264-PiRaTeS","size":4213903790,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.1080p.BluRay.x264-HQC","size":8317682689,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3324936574,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3174593263,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha Christies Poirot S12E04 The Clocks 1080p BluRay 10Bit DD2 0 H265-d3g","size":3346454521,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3222937756,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.x265.HEVC.DDP.2.0-PHOCiS","size":2051981102,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.REMUX.AVC.DTS-HD.MA.2.0-EPSiLON","size":15107175112,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.German.AC3D.DL.1080p.BDRip.x265-FuN","size":1352310101,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.720p.HDTV.x264-BiA","size":2691174972,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-17T15:52:09.952992833Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","way":"id:tvmaze","asked":["tvmaze"],"count":17,"kept":17,"flow_sure":17,"flow_maybe":0,"results":[{"release":"Agatha.Christie s.Poirot.S12E04.The.Clocks-.1080p.AMZN.WEB-DL.x265.HEVC.DDP.2.0-PHOCiS","size":2050799744,"flow":"sure","proof":"id","why":"the ID search returned it too; by its name alone: the name \"Agatha Christie's Poirot\" is part of a longer name"},{"release":"Agatha.Christies.Poirot.S12E04.GERMAN.DUBBED.DL.1080p.BluRay.x264-TMSF","size":8552656130,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks","size":5197149098,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks 1","size":5197149098,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks","size":5197149098,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA","size":6418456321,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christie's.Poirot.S12E04.The.Clocks.1080p.BluRay.10bit.EAC3.2.0.x265-iVy.mkv","size":2086258900,"flow":"sure","why":"the name and episode fit"},{"release":"Poirot.S12E04.The.Clocks.1080p.ROKU.WEB-DL.HE-AAC.2.0.H.264-PiRaTeS","size":4213903790,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.1080p.BluRay.x264-HQC","size":8317682689,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3324936574,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3174593263,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha Christies Poirot S12E04 The Clocks 1080p BluRay 10Bit DD2 0 H265-d3g","size":3346454521,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3222937756,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.x265.HEVC.DDP.2.0-PHOCiS","size":2051981102,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.REMUX.AVC.DTS-HD.MA.2.0-EPSiLON","size":15107175112,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.German.AC3D.DL.1080p.BDRip.x265-FuN","size":1352310101,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.720p.HDTV.x264-BiA","size":2691174972,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-17T15:52:09.953010055Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","way":"name:main:season","asked":["name"],"count":16,"kept":16,"flow_sure":16,"flow_maybe":0,"results":[{"release":"Agatha.Christies.Poirot.S12E04.GERMAN.DUBBED.DL.1080p.BluRay.x264-TMSF","size":8552656130,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks","size":5197149098,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks 1","size":5197149098,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks","size":5197149098,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA","size":6418456321,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.1080p.BluRay.x264-HQC","size":8317682689,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3324936574,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3174593263,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha Christies Poirot S12E04 The Clocks 1080p BluRay 10Bit DD2 0 H265-d3g","size":3346454521,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3222937756,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.x265.HEVC.DDP.2.0-PHOCiS","size":2051981102,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.REMUX.AVC.DTS-HD.MA.2.0-EPSiLON","size":15107175112,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.German.AC3D.DL.1080p.BDRip.x265-FuN","size":1352310101,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.720p.HDTV.x264-BiA","size":2691174972,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12.German.DD20.Dubbed.DL.WS.1080p.Bluray.x264-HQC","size":34460295903,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"Agatha.Christies.Poirot.S12.1080p.BluRay.x264-aAF","size":30836461750,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-17T15:52:09.953026343Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-17T15:52:09.953029708Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","way":"id:tvdb","asked":["tvdb"],"count":2,"kept":2,"flow_sure":2,"flow_maybe":0,"results":[{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.x264-OFT","size":4439748237,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA","size":6031241340,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-17T15:52:09.953034170Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","way":"id:tvmaze","asked":["tvmaze"],"count":2,"kept":2,"flow_sure":2,"flow_maybe":0,"results":[{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.x264-OFT","size":4439748237,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA","size":6031241340,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-17T15:52:09.953038350Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","way":"name:main:season","asked":["name"],"count":2,"kept":2,"flow_sure":2,"flow_maybe":0,"results":[{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.x264-OFT","size":4439748237,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.AMZN.WEB-DL.DD+2.0.H.265-SiGMA","size":6031241340,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-17T15:52:09.953042913Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","way":"id:tvdb","asked":["tvdb"],"count":9,"kept":9,"flow_sure":9,"flow_maybe":0,"results":[{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10bit.EAC3.2.0.x265-iVy","size":2099932000,"flow":"sure","why":"the name and episode fit"},{"release":"Poirot.S12E04.The.Clocks.1080p.ROKU.WEB-DL.HE-AAC.2.0.H.264-PiRaTeS","size":3907081000,"flow":"sure","why":"the name and episode fit"},{"release":"Poirot.S12E04.The.Clocks.1080p.ROKU.WEB-DL.HE-AAC.2.0.H.264-PiRaTeS","size":3907092000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3225134000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.REMUX.AVC.DTS-HD.MA.2.0-EPSiLON","size":15107175000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3225134000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.1080p.Bluray.2.0.x265-LION[UTR]","size":1421049000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.Murder.on.the.Orient.Express.720p.BluRay.x264-DON-Obfuscated","size":5312643000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.720p.HDTV.x264-BiA","size":2709143000,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-17T15:52:09.953051788Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","way":"id:tvmaze","asked":["tvmaze"],"count":7,"kept":7,"flow_sure":7,"flow_maybe":0,"results":[{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10bit.EAC3.2.0.x265-iVy","size":2099932000,"flow":"sure","why":"the name and episode fit"},{"release":"Poirot.S12E04.The.Clocks.1080p.ROKU.WEB-DL.HE-AAC.2.0.H.264-PiRaTeS","size":3907081000,"flow":"sure","why":"the name and episode fit"},{"release":"Poirot.S12E04.The.Clocks.1080p.ROKU.WEB-DL.HE-AAC.2.0.H.264-PiRaTeS","size":3907092000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3225134000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.REMUX.AVC.DTS-HD.MA.2.0-EPSiLON","size":15107175000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3225134000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.1080p.Bluray.2.0.x265-LION[UTR]","size":1421049000,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-17T15:52:09.953057335Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-17T15:52:09.952Z","ref":"tt0094525:12:4","title":"Agatha Christie's Poirot","way":"name:main:season","asked":["name"],"count":11,"kept":11,"flow_sure":11,"flow_maybe":0,"results":[{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10bit.EAC3.2.0.x265-iVy","size":2099932000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3225134000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.REMUX.AVC.DTS-HD.MA.2.0-EPSiLON","size":15107175000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.The.Clocks.1080p.BluRay.10Bit.DD2.0.H265-d3g","size":3225134000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.1080p.Bluray.2.0.x265-LION[UTR]","size":1421049000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.Murder.on.the.Orient.Express.720p.BluRay.x264-DON-Obfuscated","size":5312643000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.S12E04.720p.HDTV.x264-BiA","size":2709143000,"flow":"sure","why":"the name and episode fit"},{"release":"Agatha.Christies.Poirot.1989.S12.1080p.BluRay.10bit.EAC3.2.0.x265-iVy","size":9488823000,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"Agatha.Christies.Poirot.S12.1080p.BluRay.x264-aAF","size":30836462000,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"Agatha.Christies.Poirot.S12.1080p.BluRay.x264-aAF[rartv]","size":32628592000,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"Agatha.Christies.Poirot.S12.Special.HDTV.XviD-RiVER","size":834608000,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-17T15:52:09.958482170Z ⏩ Late answer for series tt0094525: 30 indexer Release(s), the list had 2
+2026-12-17T15:52:10.305617044Z 
+2026-12-17T15:52:10.305647069Z 
+2026-12-17T15:52:10.305649662Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-17T15:52:10.305653632Z ║  🔍 Searching for series tt0290223 S1E73
+2026-12-17T15:52:10.305655696Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-17T15:52:10.305658109Z 
+2026-12-17T15:52:10.305659745Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-17T15:52:10.308623009Z 🔗 Using cached TVDB token
+2026-12-17T15:52:10.308650994Z 🔗 Using cached TVDB token
+2026-12-17T15:52:10.406370734Z 🎯 TMDB title resolved: tt0290223 → "InuYasha"
+2026-12-17T15:52:10.567516095Z 🌐 TVDB translation: series id=71361 "犬夜叉" [jpn] → "InuYasha" [eng]
+2026-12-17T15:52:10.567544648Z 🔗 TVDB remoteid result: series id=71361 name="InuYasha" (2000)
+2026-12-17T15:52:10.567556175Z 🎯 TVDB title resolved: tt0290223 → "InuYasha"
+2026-12-17T15:52:10.588473831Z 🎌 AniList: tt0290223 season entry 249 "Inuyasha"
+2026-12-17T15:52:10.608714183Z 🌐 TVDB translation: series id=71361 "犬夜叉" [jpn] → "InuYasha" [eng]
+2026-12-17T15:52:10.608747886Z 🔗 TVDB remoteid result: series id=71361 name="InuYasha" (2000)
+2026-12-17T15:52:10.608751362Z 🔗 Using cached TVDB token
+2026-12-17T15:52:10.734099438Z 🔗 TVDB episode count: tt0290223 S01 → 27 episodes (24min)
+2026-12-17T15:52:10.906923832Z 🎯 Resolved tt0290223 → "Inuyasha" (2000, Japan) [S1: 27 episodes] [Animation, Action, Adventure] [24min]
+2026-12-17T15:52:10.906968428Z 📌 Title: "Inuyasha" (2000) [Japan] — 27 eps in season
+2026-12-17T15:52:10.906971798Z 🎌 Anime detected — using Kitsu title "Inuyasha" (Cinemeta: "Inuyasha")
+2026-12-17T15:52:10.906974270Z 🔗 Using cached TVDB token
+2026-12-17T15:52:11.009964459Z 🎌 Anime other names: "Inuyasha: A Feudal Fairy Tale" (tmdb), "Khuyen Da Xoa" (tmdb), "Sengoku Otogizoshi Inuyasha" (tmdb); 5 more for Search Flow's proof
+2026-12-17T15:52:11.011033160Z 
+2026-12-17T15:52:11.011060148Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-17T15:52:11.011062096Z 📋 Kaiju Search (Newznab): imdb, tvdb, tvmaze, text across 3 indexer(s)
+2026-12-17T15:52:11.011079110Z    NinjaCentral: imdb, tvdb, tvmaze, text
+2026-12-17T15:52:11.011086568Z    altHUB: imdb, tvdb, tvmaze, text
+2026-12-17T15:52:11.011087989Z    NZBGeek: tvdb, tvmaze, text
+2026-12-17T15:52:11.011089340Z 🎌 Other-names search: "Inuyasha" + "Inuyasha: A Feudal Fairy Tale", "Khuyen Da Xoa", "Sengoku Otogizoshi Inuyasha"
+2026-12-17T15:52:11.011140183Z 🔗 ID cache hit: tt0290223 → tvdb = 71361
+2026-12-17T15:52:11.059310533Z 🎯 TMDB episode runtime: tt0290223 S1E73 → 24min
+2026-12-17T15:52:11.833836608Z 🔗 Resolved tt0290223 → tvmaze = 4247
+2026-12-17T15:52:11.833877751Z 🎌 Newznab other names: the main name and 3 other name(s) asked at once
+2026-12-17T15:52:12.061924801Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":222,"ok":true,"t":"2026-12-17T15:52:12.061Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.068720280Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":232,"ok":true,"t":"2026-12-17T15:52:12.068Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.069359285Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":235,"ok":true,"t":"2026-12-17T15:52:12.069Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.069832196Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":234,"ok":true,"t":"2026-12-17T15:52:12.069Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.070799253Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":229,"ok":true,"t":"2026-12-17T15:52:12.070Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.071806926Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":235,"ok":true,"t":"2026-12-17T15:52:12.071Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.072817478Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":237,"ok":true,"t":"2026-12-17T15:52:12.072Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.074178308Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":236,"ok":true,"t":"2026-12-17T15:52:12.074Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.075846037Z 
+2026-12-17T15:52:12.075871643Z ═══ Results Processing ════════════════════════════════════════
+2026-12-17T15:52:12.075874804Z 📊 Found 1 Release(s) on the indexers
+2026-12-17T15:52:12.076773216Z 📊 Returning 1 streams after filtering
+2026-12-17T15:52:12.076782259Z 
+2026-12-17T15:52:12.076784623Z ═══ Final Results ═════════════════════════════════════════════
+2026-12-17T15:52:12.076787338Z 📊 Final results (after filtering + sorting):
+2026-12-17T15:52:12.076789439Z      1. 🎬 Inuyasha.2000.S01E073.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB [altHUB]
+2026-12-17T15:52:12.076791958Z [KAIJU-STEP] {"step":"list_filter","ms":0,"ok":true,"t":"2026-12-17T15:52:12.076Z","ref":"tt0290223:1:73","results":1,"kept":1,"dev":true}
+2026-12-17T15:52:12.076795199Z [KAIJU-STEP] {"step":"list_sort","ms":0,"ok":true,"t":"2026-12-17T15:52:12.076Z","ref":"tt0290223:1:73","dev":true}
+2026-12-17T15:52:12.083624097Z [KAIJU-STEP] {"step":"regeneration_group","ms":7,"ok":true,"t":"2026-12-17T15:52:12.083Z","ref":"tt0290223:1:73","candidates":1,"groups":5,"dev":true}
+2026-12-17T15:52:12.083657398Z 🔄 Created Regeneration group 6ada869b-695 with 1 candidates
+2026-12-17T15:52:12.083763693Z [KAIJU-STEP] {"step":"list_build","ms":8,"ok":true,"t":"2026-12-17T15:52:12.083Z","ref":"tt0290223:1:73","streams":2,"dev":true}
+2026-12-17T15:52:12.083946187Z ⏩ The list for series tt0290223 goes out while a search is still out: 1 indexer Release(s) so far
+2026-12-17T15:52:12.084004306Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] Head start: checking its Sources before a press (more to come from a slower indexer)
+2026-12-17T15:52:12.084130069Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] Starting — 1 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-17T15:52:12.084195419Z [KAIJU-STEP] {"step":"head_start","ms":0,"ok":true,"t":"2026-12-17T15:52:12.084Z","ref":"tt0290223:1:73","dev":true}
+2026-12-17T15:52:12.084614627Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/althub/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2dl...
+2026-12-17T15:52:12.085548948Z [KAIJU-STEP] {"step":"list","ms":1779,"ok":true,"t":"2026-12-17T15:52:12.085Z","ref":"tt0290223:1:73","cache":"miss","streams":2,"not_waited_for":["NinjaCentral","NZBGeek"],"backup":"not needed","cpu_ms":136,"gc_ms":4,"gc_n":1,"loop_max_ms":14,"loop_p99_ms":1,"elu":0.06,"heap_mb":299,"dev":true}
+2026-12-17T15:52:12.085954150Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":250,"ok":true,"t":"2026-12-17T15:52:12.085Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.098056916Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":261,"ok":true,"t":"2026-12-17T15:52:12.096Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.098169818Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":258,"ok":true,"t":"2026-12-17T15:52:12.098Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.325640604Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":481,"ok":true,"t":"2026-12-17T15:52:12.325Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.328075642Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":481,"ok":true,"t":"2026-12-17T15:52:12.327Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.470268600Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":624,"ok":true,"t":"2026-12-17T15:52:12.470Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:12.600722828Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #1]   ✅ NZB downloaded (153595 bytes)
+2026-12-17T15:52:12.615023026Z   [health-check] NZB contains password metadata
+2026-12-17T15:52:12.615994443Z   [Inuyasha.2000.S01E073.216] 53 files (0 video, 47 archive)
+2026-12-17T15:52:12.616551352Z   [Inuyasha.2000.S01E073.216] Checking archive: Inuyasha.2000.S01E073.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB.part01.rar
+2026-12-17T15:52:12.616565651Z   [Inuyasha.2000.S01E073.216] 🔍 Inspecting archive header...
+2026-12-17T15:52:12.748649157Z [KAIJU-STEP] {"step":"gate_send","source":"altHUB","ms":130,"ok":true,"t":"2026-12-17T15:52:12.748Z","ref":"tt0290223:1:73","title":"Inuyasha.2000.S01E073.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB","yes":300,"ended":"send","dev":true}
+2026-12-17T15:52:12.857759659Z [KAIJU-STEP] {"step":"gate_open","source":"altHUB","ms":239,"ok":true,"t":"2026-12-17T15:52:12.857Z","ref":"tt0290223:1:73","title":"Inuyasha.2000.S01E073.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB","yes":750,"ended":"open","dev":true}
+2026-12-17T15:52:12.966609193Z   [Inuyasha.2000.S01E073.216] Archive: rar5, encrypted=true, compression=compressed, 0 files
+2026-12-17T15:52:12.966640222Z   [Inuyasha.2000.S01E073.216] → Blocked: Encrypted archive (password in NZB)
+2026-12-17T15:52:12.966643345Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":363,"ok":false,"t":"2026-12-17T15:52:12.966Z","ref":"tt0290223:1:73","title":"Inuyasha.2000.S01E073.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB","status":"blocked","conns":1,"conns_cap":12,"dev":true}
+2026-12-17T15:52:12.966746072Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ❌ #1 not healthy (Encrypted archive (password in NZB)) — Inuyasha.2000.S01E073.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:12.968138216Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1122,"ok":true,"t":"2026-12-17T15:52:12.968Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.085506795Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #2]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/nzbgeek/nzb/aHR0cHM6Ly9hcGkubnpiZ2Vlay5pbmZvL2F...
+2026-12-17T15:52:13.085540535Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #3]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/nzbgeek/nzb/aHR0cHM6Ly9hcGkubnpiZ2Vlay5pbmZvL2F...
+2026-12-17T15:52:13.085543252Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #4]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/nzbgeek/nzb/aHR0cHM6Ly9hcGkubnpiZ2Vlay5pbmZvL2F...
+2026-12-17T15:52:13.085548992Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ➕ 7 late Source(s) from a slower indexer joined the Walk
+2026-12-17T15:52:13.112153435Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1270,"ok":true,"t":"2026-12-17T15:52:13.111Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.118906335Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1281,"ok":true,"t":"2026-12-17T15:52:13.118Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.131954755Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1288,"ok":true,"t":"2026-12-17T15:52:13.131Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.137688958Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1295,"ok":true,"t":"2026-12-17T15:52:13.137Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.269795419Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1427,"ok":true,"t":"2026-12-17T15:52:13.269Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.297371052Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1457,"ok":true,"t":"2026-12-17T15:52:13.297Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.305310532Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1466,"ok":true,"t":"2026-12-17T15:52:13.304Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.312371007Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1475,"ok":true,"t":"2026-12-17T15:52:13.311Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.316907336Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1477,"ok":true,"t":"2026-12-17T15:52:13.315Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.316933496Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1479,"ok":true,"t":"2026-12-17T15:52:13.316Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.341234847Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1504,"ok":true,"t":"2026-12-17T15:52:13.340Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.355772355Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1518,"ok":true,"t":"2026-12-17T15:52:13.355Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.500057165Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1662,"ok":true,"t":"2026-12-17T15:52:13.499Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.519893564Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1674,"ok":true,"t":"2026-12-17T15:52:13.519Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.528447061Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1689,"ok":true,"t":"2026-12-17T15:52:13.528Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.532062152Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1692,"ok":true,"t":"2026-12-17T15:52:13.531Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.555998511Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":267,"ok":true,"t":"2026-12-17T15:52:13.555Z","ref":"tt0290223:1:73","page":2,"dev":true}
+2026-12-17T15:52:13.699258877Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1855,"ok":true,"t":"2026-12-17T15:52:13.699Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.760558086Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1914,"ok":true,"t":"2026-12-17T15:52:13.760Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:13.943789849Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":2098,"ok":true,"t":"2026-12-17T15:52:13.943Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:14.005327754Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":487,"ok":true,"t":"2026-12-17T15:52:14.005Z","ref":"tt0290223:1:73","page":2,"dev":true}
+2026-12-17T15:52:14.096695185Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ➕ 8 late Source(s) from a slower indexer joined the Walk
+2026-12-17T15:52:14.935013600Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":3090,"ok":true,"t":"2026-12-17T15:52:14.934Z","ref":"tt0290223:1:73","page":1,"dev":true}
+2026-12-17T15:52:14.935413931Z 
+2026-12-17T15:52:14.935454742Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-17T15:52:14.935464116Z   ┌─ TV imdb search S1E73 
+2026-12-17T15:52:14.935465908Z   │ 🔍 TV search for IMDB: tt0290223 S01E73 [timeout=15s]
+2026-12-17T15:52:14.935467223Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-17T15:52:14.935468470Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935469696Z   │    📦 Found 0 results
+2026-12-17T15:52:14.935471097Z   └─
+2026-12-17T15:52:14.935472268Z   ┌─ TV tvdb search S1E73 
+2026-12-17T15:52:14.935474443Z   │ 🔍 TV search for tvdbid: 71361 S01E73 [timeout=15s]
+2026-12-17T15:52:14.935475755Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-17T15:52:14.935476921Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935478042Z   │    📦 Found 0 results
+2026-12-17T15:52:14.935479588Z   └─
+2026-12-17T15:52:14.935481843Z   ┌─ TV tvmaze search S1E73 
+2026-12-17T15:52:14.935572226Z   │ 🔍 TV search for tvmazeid: 4247 S01E73 [timeout=15s]
+2026-12-17T15:52:14.935582733Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-17T15:52:14.935585145Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935588670Z   │    📦 Found 0 results
+2026-12-17T15:52:14.935590682Z   └─
+2026-12-17T15:52:14.935592594Z   ┌─ TV text search S1E73 
+2026-12-17T15:52:14.935594466Z   │   ┌─ TV text search [NinjaCentral] "Inuyasha S01E73" 
+2026-12-17T15:52:14.935596466Z   │   │ 🔍 [NinjaCentral] TV text search for: Inuyasha S01E73
+2026-12-17T15:52:14.935598519Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:14.935600660Z   │   │    Query: "Inuyasha S01E73", Category: 5000
+2026-12-17T15:52:14.935602693Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935604413Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.935606250Z   │   └─
+2026-12-17T15:52:14.935608062Z   └─
+2026-12-17T15:52:14.935609778Z   ┌─ TV text search [alt: "Inuyasha: A Feudal Fairy Tale"] 
+2026-12-17T15:52:14.935611794Z   │   ┌─ TV text search [NinjaCentral] "Inuyasha A Feudal Fairy Tale S01E73" 
+2026-12-17T15:52:14.935613869Z   │   │ 🔍 [NinjaCentral] TV text search for: Inuyasha A Feudal Fairy Tale S01E73
+2026-12-17T15:52:14.935615771Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:14.935617733Z   │   │    Query: "Inuyasha A Feudal Fairy Tale S01E73", Category: 5000
+2026-12-17T15:52:14.935619730Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935621697Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.935623535Z   │   └─
+2026-12-17T15:52:14.935626504Z   └─
+2026-12-17T15:52:14.935628379Z   ┌─ TV text search [alt: "Khuyen Da Xoa"] 
+2026-12-17T15:52:14.935630324Z   │   ┌─ TV text search [NinjaCentral] "Khuyen Da Xoa S01E73" 
+2026-12-17T15:52:14.935632220Z   │   │ 🔍 [NinjaCentral] TV text search for: Khuyen Da Xoa S01E73
+2026-12-17T15:52:14.935634221Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:14.935637144Z   │   │    Query: "Khuyen Da Xoa S01E73", Category: 5000
+2026-12-17T15:52:14.935639068Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935641004Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.935642868Z   │   └─
+2026-12-17T15:52:14.935648519Z   └─
+2026-12-17T15:52:14.935650713Z   ┌─ TV text search [alt: "Sengoku Otogizoshi Inuyasha"] 
+2026-12-17T15:52:14.935652659Z   │   ┌─ TV text search [NinjaCentral] "Sengoku Otogizoshi Inuyasha S01E73" 
+2026-12-17T15:52:14.935656945Z   │   │ 🔍 [NinjaCentral] TV text search for: Sengoku Otogizoshi Inuyasha S01E73
+2026-12-17T15:52:14.935658990Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:14.935660955Z   │   │    Query: "Sengoku Otogizoshi Inuyasha S01E73", Category: 5000
+2026-12-17T15:52:14.935662965Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935664931Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.935666779Z   │   └─
+2026-12-17T15:52:14.935668444Z   └─
+2026-12-17T15:52:14.935670167Z   ┌─ TV text search [absolute: "Inuyasha 73"] 
+2026-12-17T15:52:14.935672131Z   │   ┌─ TV text search [NinjaCentral] "Inuyasha 73" 
+2026-12-17T15:52:14.935674116Z   │   │ 🔍 [NinjaCentral] TV text search for: Inuyasha 73
+2026-12-17T15:52:14.935677019Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:14.935679034Z   │   │    Query: "Inuyasha 73", Category: 5000
+2026-12-17T15:52:14.935680984Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935683428Z   │   │    📦 Found 1 results (total: 1)
+2026-12-17T15:52:14.935685306Z   │   └─
+2026-12-17T15:52:14.935687154Z   └─
+2026-12-17T15:52:14.935692535Z   ┌─ TV text search [absolute: "Inuyasha: A Feudal Fairy Tale 73"] 
+2026-12-17T15:52:14.935694702Z   │   ┌─ TV text search [NinjaCentral] "Inuyasha A Feudal Fairy Tale 73" 
+2026-12-17T15:52:14.935696733Z   │   │ 🔍 [NinjaCentral] TV text search for: Inuyasha A Feudal Fairy Tale 73
+2026-12-17T15:52:14.935698742Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:14.935700714Z   │   │    Query: "Inuyasha A Feudal Fairy Tale 73", Category: 5000
+2026-12-17T15:52:14.935702680Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935704625Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.935706419Z   │   └─
+2026-12-17T15:52:14.935708289Z   └─
+2026-12-17T15:52:14.935713773Z   ┌─ TV text search [absolute: "Khuyen Da Xoa 73"] 
+2026-12-17T15:52:14.935715946Z   │   ┌─ TV text search [NinjaCentral] "Khuyen Da Xoa 73" 
+2026-12-17T15:52:14.935717904Z   │   │ 🔍 [NinjaCentral] TV text search for: Khuyen Da Xoa 73
+2026-12-17T15:52:14.935719847Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:14.935721766Z   │   │    Query: "Khuyen Da Xoa 73", Category: 5000
+2026-12-17T15:52:14.935723770Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935725622Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.935732824Z   │   └─
+2026-12-17T15:52:14.935734844Z   └─
+2026-12-17T15:52:14.935736523Z   ┌─ TV text search [absolute: "Sengoku Otogizoshi Inuyasha 73"] 
+2026-12-17T15:52:14.935738555Z   │   ┌─ TV text search [NinjaCentral] "Sengoku Otogizoshi Inuyasha 73" 
+2026-12-17T15:52:14.935740517Z   │   │ 🔍 [NinjaCentral] TV text search for: Sengoku Otogizoshi Inuyasha 73
+2026-12-17T15:52:14.935742509Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:14.935756762Z   │   │    Query: "Sengoku Otogizoshi Inuyasha 73", Category: 5000
+2026-12-17T15:52:14.935762298Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935764406Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.935766380Z   │   └─
+2026-12-17T15:52:14.935768449Z   └─
+2026-12-17T15:52:14.935770324Z   ┌─ Pack queries 
+2026-12-17T15:52:14.935772345Z   │   ┌─ Season pack: Inuyasha S01 
+2026-12-17T15:52:14.935778919Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-17T15:52:14.935781138Z   │   │    Query: "Inuyasha S01", Category: 5000
+2026-12-17T15:52:14.935783130Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.935784929Z   │   │    📦 Found 100 results (total: 212)
+2026-12-17T15:52:14.935786953Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-17T15:52:14.935789446Z   │   │    📄 Page 2: +100 (total so far: 200)
+2026-12-17T15:52:14.935791530Z   │   │    📦 [NinjaCentral] Season pack filter: 200 → 1 (removed 199 mismatches)
+2026-12-17T15:52:14.935798265Z   │   │       ✂️  InuYasha - S01E08 - The Toad Who Would Be Prince - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935800438Z   │   │       ✂️  InuYasha - S01E06 - Tetsusaiga The Phantom Sword - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935802478Z   │   │       ✂️  InuYasha - S01E21 - Narakus True Identity Unveiled - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935804132Z   │   │       ✂️  InuYasha - S01E02 - Seekers of the Sacred Jewel - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935809098Z   │   │       ✂️  InuYasha - S01E25 - Narakus Insidious Plot - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935811248Z   │   │       ✂️  InuYasha - S01E15 - Return of the Tragic Priestess Kikyo - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935816395Z   │   │       ✂️  InuYasha - S01E04 - Yura of the Demon-Hair - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935818604Z   │   │       ✂️  InuYasha - S01E09 - Enter Shippo.Plus the Amazing Thunder Brothers! - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935823722Z   │   │       ✂️  InuYasha - S01E23 - Kagomes Voice and Kikyos Kiss - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935825942Z   │   │       ✂️  InuYasha - S01E20 - Despicable Villain! The Mystery of Onigumo! - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935837864Z   │   │       ✂️  InuYasha - S01E11 - Terror of the Ancient Noh Mask - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935840184Z   │   │       ✂️  InuYasha - S01E03 - Down the Rabbit Hole and Back Again - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935842388Z   │   │       ✂️  InuYasha - S01E07 - Showdown! Inuyasha vs. Sesshomaru! - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935844337Z   │   │       ✂️  InuYasha - S01E24 - Enter Sango the Demon Slayer - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935849904Z   │   │       ✂️  InuYasha - S01E05 - Aristocratic Assassin Sesshomaru - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935852197Z   │   │       ✂️  InuYasha - S01E13 - The Mystery of the New Moon and the Black-haired Inuyasha - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935854439Z   │   │       ✂️  InuYasha - S01E26 - Secret of the Jewel of Four Souls Revealed - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935866198Z   │   │       ✂️  InuYasha - S01E18 - Naraku and Sesshomaru Join Forces - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935872614Z   │   │       ✂️  InuYasha - S01E16 - Mystical Hand of the Amorous Monk Miroku - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935874561Z   │   │       ✂️  InuYasha - S01E27 - The Lake of the Evil Water God - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935876518Z   │   │       ✂️  InuYasha - S01E12 - The Soul Piper and the Mischievous Little Soul - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935882522Z   │   │       ✂️  InuYasha - S01E19 - Go Home to Your Own Time Kagome! - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935884851Z   │   │       ✂️  InuYasha - S01E10 - Phantom Showdown The Thunder Brothers vs. Tetsusaiga - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935886958Z   │   │       ✂️  InuYasha - S01E14 - Kikyos Stolen Ashes - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935889037Z   │   │       ✂️  InuYasha - S01E17 - Cursed Ink of the Hell-Painter - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.935893983Z   │   │       ✂️  Inuyasha.S01E021E022.MULTI.480p.DVDRip.CUSTOM.x264.AC3-KuroNeko
+2026-12-17T15:52:14.935896062Z   │   │       ✂️  Inuyasha.S01Part01.MULTI.1080p.BDRip.CUSTOM.x264.DTSHDMA.DTS.AC3-KuroNeko
+2026-12-17T15:52:14.935900761Z   │   │       ✂️  Inuyasha The Final Act E09 Flowers Drenched in Sadness DUBBED HDTV x264-W4F
+2026-12-17T15:52:14.935902989Z   │   │       ✂️  Inuyasha S01e14-26 [H264 - Ita Dts Ita Jap Ac3 - SoftSub Ita]
+2026-12-17T15:52:14.935909401Z   │   │       ✂️  Inuyasha - S01E27
+2026-12-17T15:52:14.935911478Z   │   │       ✂️  Inuyasha - S01E26
+2026-12-17T15:52:14.935913455Z   │   │       ✂️  Inuyasha - S01E25
+2026-12-17T15:52:14.935915464Z   │   │       ✂️  Inuyasha - S01E24
+2026-12-17T15:52:14.935920601Z   │   │       ✂️  Inuyasha - S01E23
+2026-12-17T15:52:14.935922653Z   │   │       ✂️  Inuyasha - S01E22
+2026-12-17T15:52:14.935927603Z   │   │       ✂️  Inuyasha - S01E21
+2026-12-17T15:52:14.935929595Z   │   │       ✂️  Inuyasha - S01E20
+2026-12-17T15:52:14.935932079Z   │   │       ✂️  Inuyasha - S01E19
+2026-12-17T15:52:14.935934537Z   │   │       ✂️  Inuyasha - S01E18
+2026-12-17T15:52:14.935936400Z   │   │       ✂️  Inuyasha - S01E17
+2026-12-17T15:52:14.935941952Z   │   │       ✂️  Inuyasha - S01E16
+2026-12-17T15:52:14.935943982Z   │   │       ✂️  Inuyasha - S01E15
+2026-12-17T15:52:14.935948897Z   │   │       ✂️  Inuyasha - S01E14
+2026-12-17T15:52:14.935950843Z   │   │       ✂️  Inuyasha - S01E13
+2026-12-17T15:52:14.935956375Z   │   │       ✂️  Inuyasha - S01E12
+2026-12-17T15:52:14.935958431Z   │   │       ✂️  Inuyasha - S01E11
+2026-12-17T15:52:14.935960345Z   │   │       ✂️  Inuyasha - S01E10
+2026-12-17T15:52:14.935965160Z   │   │       ✂️  Inuyasha - S01E09
+2026-12-17T15:52:14.935967198Z   │   │       ✂️  Inuyasha - S01E08
+2026-12-17T15:52:14.935972018Z   │   │       ✂️  Inuyasha - S01E07
+2026-12-17T15:52:14.935974105Z   │   │       ✂️  Inuyasha - S01E06
+2026-12-17T15:52:14.935979008Z   │   │       ✂️  Inuyasha - S01E05
+2026-12-17T15:52:14.935981166Z   │   │       ✂️  Inuyasha - S01E04
+2026-12-17T15:52:14.935986307Z   │   │       ✂️  Inuyasha - S01E03
+2026-12-17T15:52:14.935988348Z   │   │       ✂️  Inuyasha - S01E02
+2026-12-17T15:52:14.935993272Z   │   │       ✂️  Inuyasha - S01E01
+2026-12-17T15:52:14.935995273Z   │   │       ✂️  Inuyasha - S01E27
+2026-12-17T15:52:14.936000136Z   │   │       ✂️  Inuyasha - S01E26
+2026-12-17T15:52:14.936002226Z   │   │       ✂️  Inuyasha - S01E25
+2026-12-17T15:52:14.936007117Z   │   │       ✂️  Inuyasha - S01E24
+2026-12-17T15:52:14.936009186Z   │   │       ✂️  Inuyasha - S01E23
+2026-12-17T15:52:14.936014115Z   │   │       ✂️  Inuyasha - S01E22
+2026-12-17T15:52:14.936016188Z   │   │       ✂️  Inuyasha - S01E21
+2026-12-17T15:52:14.936021387Z   │   │       ✂️  Inuyasha - S01E20
+2026-12-17T15:52:14.936023569Z   │   │       ✂️  Inuyasha - S01E19
+2026-12-17T15:52:14.936025494Z   │   │       ✂️  Inuyasha - S01E18
+2026-12-17T15:52:14.936041272Z   │   │       ✂️  Inuyasha - S01E17
+2026-12-17T15:52:14.936043836Z   │   │       ✂️  Inuyasha - S01E16
+2026-12-17T15:52:14.936045801Z   │   │       ✂️  Inuyasha - S01E15
+2026-12-17T15:52:14.936047751Z   │   │       ✂️  Inuyasha - S01E14
+2026-12-17T15:52:14.936053575Z   │   │       ✂️  Inuyasha - S01E13
+2026-12-17T15:52:14.936057906Z   │   │       ✂️  Inuyasha - S01E12
+2026-12-17T15:52:14.936059972Z   │   │       ✂️  Inuyasha - S01E11
+2026-12-17T15:52:14.936061726Z   │   │       ✂️  Inuyasha - S01E10
+2026-12-17T15:52:14.936067133Z   │   │       ✂️  Inuyasha - S01E09
+2026-12-17T15:52:14.936069234Z   │   │       ✂️  Inuyasha - S01E08
+2026-12-17T15:52:14.936071083Z   │   │       ✂️  Inuyasha - S01E07
+2026-12-17T15:52:14.936073060Z   │   │       ✂️  Inuyasha - S01E06
+2026-12-17T15:52:14.936078006Z   │   │       ✂️  Inuyasha - S01E05
+2026-12-17T15:52:14.936080180Z   │   │       ✂️  Inuyasha - S01E04
+2026-12-17T15:52:14.936085152Z   │   │       ✂️  Inuyasha - S01E03
+2026-12-17T15:52:14.936087195Z   │   │       ✂️  Inuyasha - S01E02
+2026-12-17T15:52:14.936099037Z   │   │       ✂️  Inuyasha - S01E01
+2026-12-17T15:52:14.936104475Z   │   │       ✂️  InuYasha - S01E01 - The Girl Who Overcame Time and the Boy Who Was Just Overcome - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936106728Z   │   │       ✂️  InuYasha - S01E03 - Down the Rabbit Hole and Back Again - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936108759Z   │   │       ✂️  InuYasha - S01E02 - Seekers of the Sacred Jewel - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936114075Z   │   │       ✂️  InuYasha - S01E04 - Yura of the Demon-Hair - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936118847Z   │   │       ✂️  InuYasha - S01E06 - Tetsusaiga The Phantom Sword - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936121052Z   │   │       ✂️  InuYasha - S01E05 - Aristocratic Assassin Sesshomaru - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936123150Z   │   │       ✂️  InuYasha - S01E07 - Showdown! Inuyasha vs. Sesshomaru! - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936128838Z   │   │       ✂️  InuYasha - S01E08 - The Toad Who Would Be Prince - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936131079Z   │   │       ✂️  InuYasha - S01E09 - Enter Shippo.Plus the Amazing Thunder Brothers! - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936133053Z   │   │       ✂️  InuYasha - S01E10 - Phantom Showdown The Thunder Brothers vs. Tetsusaiga - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936135010Z   │   │       ✂️  InuYasha - S01E11 - Terror of the Ancient Noh Mask - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936139563Z   │   │       ✂️  InuYasha - S01E12 - The Soul Piper and the Mischievous Little Soul - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936141664Z   │   │       ✂️  InuYasha - S01E15 - Return of the Tragic Priestess Kikyo - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936146699Z   │   │       ✂️  InuYasha - S01E14 - Kikyos Stolen Ashes - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936148821Z   │   │       ✂️  InuYasha - S01E13 - The Mystery of the New Moon and the Black-haired Inuyasha - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936150809Z   │   │       ✂️  InuYasha - S01E16 - Mystical Hand of the Amorous Monk Miroku - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936161819Z   │   │       ✂️  InuYasha - S01E18 - Naraku and Sesshomaru Join Forces - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936164069Z   │   │       ✂️  InuYasha - S01E19 - Go Home to Your Own Time Kagome! - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936169952Z   │   │       ✂️  InuYasha - S01E17 - Cursed Ink of the Hell-Painter - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936172052Z   │   │       ✂️  InuYasha - S01E20 - Despicable Villain! The Mystery of Onigumo! - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936174606Z   │   │       ✂️  InuYasha - S01E23 - Kagomes Voice and Kikyos Kiss - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936176493Z   │   │       ✂️  InuYasha - S01E22 - A Wicked Smile Kikyos Wandering Soul - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936178460Z   │   │       ✂️  InuYasha - S01E21 - Narakus True Identity Unveiled - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936193121Z   │   │       ✂️  InuYasha - S01E24 - Enter Sango the Demon Slayer - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936196480Z   │   │       ✂️  InuYasha - S01E27 - The Lake of the Evil Water God - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936198520Z   │   │       ✂️  InuYasha - S01E25 - Narakus Insidious Plot - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936200437Z   │   │       ✂️  InuYasha - S01E26 - Secret of the Jewel of Four Souls Revealed - [x264-SDTV AAC-2.0]
+2026-12-17T15:52:14.936202774Z   │   │       ✂️  Inuyasha.The.Final.Act.S01E16.1080p.BluRay.Dual.Audio.10bit.x265
+2026-12-17T15:52:14.936204576Z   │   │       ✂️  Inuyasha.The.Final.Act.S01E14.1080p.BluRay.Dual.Audio.10bit.x265
+2026-12-17T15:52:14.936206269Z   │   │       ✂️  Inuyasha.S01E16.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936207992Z   │   │       ✂️  Inuyasha.S01E14.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936210340Z   │   │       ✂️  Inuyasha.S01E26.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936212362Z   │   │       ✂️  Inuyasha.S01E27.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936571864Z   │   │       ✂️  Inuyasha.S01E25.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936577754Z   │   │       ✂️  Inuyasha.S01E24.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936579052Z   │   │       ✂️  Inuyasha.S01E23.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936580188Z   │   │       ✂️  Inuyasha.S01E22.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936581313Z   │   │       ✂️  Inuyasha.S01E21.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936582409Z   │   │       ✂️  Inuyasha.S01E12.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936590889Z   │   │       ✂️  Inuyasha.S01E20.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936591989Z   │   │       ✂️  Inuyasha.S01E19.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936598082Z   │   │       ✂️  Inuyasha.S01E13.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936599290Z   │   │       ✂️  Inuyasha.S01E18.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936600460Z   │   │       ✂️  Inuyasha.S01E09.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936601553Z   │   │       ✂️  Inuyasha.S01E17.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936602640Z   │   │       ✂️  Inuyasha.S01E16.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936603717Z   │   │       ✂️  Inuyasha.S01E15.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936605413Z   │   │       ✂️  Inuyasha.S01E08.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936607323Z   │   │       ✂️  Inuyasha.S01E14.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936609148Z   │   │       ✂️  Inuyasha.S01E11.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936610899Z   │   │       ✂️  Inuyasha.S01E10.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936612615Z   │   │       ✂️  Inuyasha.S01E07.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936614367Z   │   │       ✂️  Inuyasha.S01E06.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936616082Z   │   │       ✂️  Inuyasha.S01E05.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936618021Z   │   │       ✂️  Inuyasha.S01E04.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936619614Z   │   │       ✂️  Inuyasha.S01E03.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936621147Z   │   │       ✂️  Inuyasha.S01E02.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936623394Z   │   │       ✂️  Inuyasha.S01E01.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.936625062Z   │   │       ✂️  Inuyasha.-.The.Final.Act.S01E01.Dub.Narakus.Heart.1080p.HULU.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-17T15:52:14.936626902Z   │   │       ✂️  Inuyasha.-.The.Final.Act.S01E01.Dub.Narakus.Heart.1080p.HULU.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-17T15:52:14.936628731Z   │   │       ✂️  Inuyasha.-.The.Final.Act.S01E01.Dub.Narakus.Heart.1080p.HULU.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-17T15:52:14.936630576Z   │   │       ✂️  Inuyasha.-.The.Final.Act.S01E01.Dub.Narakus.Heart.1080p.HULU.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-17T15:52:14.936632508Z   │   │       ✂️  Inuyasha.S01E01.Dub.The.Girl.Who.Overcame.Time.and.the.Boy.Who.Was.Just.Overcome.480p.HULU.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-17T15:52:14.936634517Z   │   │       ✂️  Yashahime.Princess.Half-Demon.S01E01.Dub.Inuyasha.Since.Then.1080p.HULU.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-17T15:52:14.936636427Z   │   │       ✂️  Inuyasha-The.Final.Act.Ep18.German.DTS.2.0.DL.1080p.BluRay.x264-AST4u
+2026-12-17T15:52:14.936638377Z   │   │       ✂️  Inuyasha-The.Final.Act.Ep13.German.DTS.2.0.DL.1080p.BluRay.x264-AST4u
+2026-12-17T15:52:14.936642904Z   │   │       ✂️  Inuyasha-The.Final.Act.Ep14.German.DTS.2.0.DL.1080p.BluRay.x264-AST4u
+2026-12-17T15:52:14.936644906Z   │   │       ✂️  Inuyasha-The.Final.Act.Ep01.German.DTS.2.0.DL.1080p.BluRay.x264-AST4u
+2026-12-17T15:52:14.936646730Z   │   │       ✂️  InuYasha.2000.Ep61.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936648337Z   │   │       ✂️  InuYasha.2000.Ep56.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936649917Z   │   │       ✂️  InuYasha.2000.Ep55.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936651707Z   │   │       ✂️  InuYasha.2000.Ep55.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936653604Z   │   │       ✂️  InuYasha.2000.Ep51.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936655369Z   │   │       ✂️  InuYasha.2000.Ep48.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936657213Z   │   │       ✂️  InuYasha.2000.Ep46.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936658875Z   │   │       ✂️  InuYasha.2000.Ep43.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936660565Z   │   │       ✂️  InuYasha.2000.Ep42.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936662452Z   │   │       ✂️  InuYasha.2000.Ep35.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936664478Z   │   │       ✂️  InuYasha.2000.Ep32.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936666031Z   │   │       ✂️  InuYasha.2000.Ep27.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936669733Z   │   │       ✂️  InuYasha.2000.Ep29.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936743226Z   │   │       ✂️  InuYasha.2000.Ep25.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936747984Z   │   │       ✂️  InuYasha.2000.Ep16.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936749573Z   │   │       ✂️  InuYasha.2000.Ep11.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936751355Z   │   │       ✂️  InuYasha.2000.Ep90.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936752776Z   │   │       ✂️  InuYasha.2000.Ep87.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936754078Z   │   │       ✂️  InuYasha.2000.Ep82.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936755415Z   │   │       ✂️  InuYasha.2000.Ep75.Ger.Dub.Web.480p.AAC-snk
+2026-12-17T15:52:14.936756797Z   │   │       ✂️  Inuyasha.The.Final.Act.E26.Toward.Tomorrow.DUBBED.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.936758294Z   │   │       ✂️  Inuyasha.The.Final.Act.E26.Toward.Tomorrow.DUBBED.HDTV.x264-W4F
+2026-12-17T15:52:14.936759618Z   │   │       ✂️  Inuyasha.The.Final.Act.E25.Thoughts.Fall.Short.DUBBED.HDTV.x264-W4F
+2026-12-17T15:52:14.936761188Z   │   │       ✂️  Inuyasha.The.Final.Act.E25.Thoughts.Fall.Short.DUBBED.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.936762702Z   │   │       ✂️  Inuyasha.The.Final.Act.E24.Narakus.Uncertain.Wish.DUBBED.HDTV.x264-W4F
+2026-12-17T15:52:14.936764082Z   │   │       ✂️  Inuyasha.The.Final.Act.E24.Narakus.Uncertain.Wish.DUBBED.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.936769749Z   │   │       ✂️  Inuyasha.The.Final.Act.E23.Naraku.Trap.of.Light.DUBBED.HDTV.x264-W4F
+2026-12-17T15:52:14.936771384Z   │   │       ✂️  Inuyasha.The.Final.Act.E23.Naraku.Trap.of.Light.DUBBED.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.936772874Z   │   │       ✂️  Inuyasha.The.Final.Act.E22.Naraku.Trap.of.Darkness.DUBBED.HDTV.x264-W4F
+2026-12-17T15:52:14.936774522Z   │   │       ✂️  Inuyasha.The.Final.Act.E22.Naraku.Trap.of.Darkness.DUBBED.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.936775970Z   │   │       ✂️  Inuyasha.The.Final.Act.E21.Inside.Naraku.DUBBED.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.936777488Z   │   │       ✂️  Inuyasha.The.Final.Act.E21.Inside.Naraku.DUBBED.HDTV.x264-W4F
+2026-12-17T15:52:14.937006557Z   │   │       ✂️  Inuyasha.The.Final.Act.E20.When.the.Jewel.Is.Whole.DUBBED.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.937013924Z   │   │       ✂️  Inuyasha.The.Final.Act.E20.When.the.Jewel.Is.Whole.DUBBED.HDTV.x264-W4F
+2026-12-17T15:52:14.937016569Z   │   │       ✂️  Inuyasha.The.Final.Act.E19.Kohakus.Shard.HDTV.x264-W4F
+2026-12-17T15:52:14.937018476Z   │   │       ✂️  Inuyasha.The.Final.Act.E19.Kohakus.Shard.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.937022128Z   │   │       ✂️  Inuyasha.The.Final.Act.E18.The.Day.of.Days.DUBBED.iNTERNAL.HDTV.x264-W4F
+2026-12-17T15:52:14.937023898Z   │   │       ✂️  Inuyasha.The.Final.Act.E18.The.Day.of.Days.DUBBED.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.937025579Z   │   │       ✂️  Inuyasha.The.Final.Act.E18.DUBBED.HDTV.x264-QCF
+2026-12-17T15:52:14.937027487Z   │   │       ✂️  Inuyasha.The.Final.Act.E17.Magatsuhis.Evil.Will.DUBBED.iNTERNAL.HDTV.x264-W4F
+2026-12-17T15:52:14.937029209Z   │   │       ✂️  Inuyasha.The.Final.Act.E17.Magatsuhis.Evil.Will.DUBBED.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.937031078Z   │   │       ✂️  Inuyasha.The.Final.Act.E17.DUBBED.HDTV.x264-QCF
+2026-12-17T15:52:14.937032871Z   │   │       ✂️  Inuyasha.The.Final.Act.E16.Hitomikos.Barrier.DUBBED.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.937034576Z   │   │       ✂️  Inuyasha.The.Final.Act.E16.Hitomikos.Barrier.iNTERNAL.DUBBED.HDTV.x264-W4F
+2026-12-17T15:52:14.937036530Z   │   │       ✂️  Inuyasha.The.Final.Act.E16.DUBBED.HDTV.x264-QCF
+2026-12-17T15:52:14.937038284Z   │   │       ✂️  Inuyasha.The.Final.Act.E15.True.Heir.DUBBED.HDTV.x264-W4F
+2026-12-17T15:52:14.937039883Z   │   │       ✂️  Inuyasha.The.Final.Act.E15.True.Heir.DUBBED.720p.HDTV.x264-W4F
+2026-12-17T15:52:14.937041509Z   │   │       ✂️  Inuyasha.The.Final.Act.E14.In.Pursuit.of.Naraku.DUBBED.HDTV.x264-W4F
+2026-12-17T15:52:14.937043217Z   │   │    📦 [NinjaCentral] Found 1 season packs
+2026-12-17T15:52:14.937044851Z   │   └─
+2026-12-17T15:52:14.937046475Z   │   ┌─ Series-pack keyword queries 
+2026-12-17T15:52:14.937048076Z   │   │ 📦 [NinjaCentral] Series-pack: skipped (no keywords selected)
+2026-12-17T15:52:14.937053603Z   │   └─
+2026-12-17T15:52:14.937055325Z   └─
+2026-12-17T15:52:14.937056874Z 
+2026-12-17T15:52:14.937058571Z 
+2026-12-17T15:52:14.937060171Z ═══ altHUB ══════════════════════════════════════════════════════
+2026-12-17T15:52:14.937062310Z   ┌─ TV imdb search S1E73 
+2026-12-17T15:52:14.937064095Z   │ 🔍 TV search for IMDB: tt0290223 S01E73 [timeout=15s]
+2026-12-17T15:52:14.937065808Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-17T15:52:14.937067296Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.937068808Z   │    📦 Found 1 results (total: 1)
+2026-12-17T15:52:14.937070362Z   └─
+2026-12-17T15:52:14.937071707Z   ┌─ TV tvdb search S1E73 
+2026-12-17T15:52:14.937080394Z   │ 🔍 TV search for tvdbid: 71361 S01E73 [timeout=15s]
+2026-12-17T15:52:14.937082043Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-17T15:52:14.937083569Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.937085039Z   │    📦 Found 1 results (total: 1)
+2026-12-17T15:52:14.937086432Z   └─
+2026-12-17T15:52:14.937087719Z   ┌─ TV tvmaze search S1E73 
+2026-12-17T15:52:14.937089957Z   │ 🔍 TV search for tvmazeid: 4247 S01E73 [timeout=15s]
+2026-12-17T15:52:14.937091627Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-17T15:52:14.937093318Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938046708Z   │    📦 Found 1 results (total: 1)
+2026-12-17T15:52:14.938059423Z   └─
+2026-12-17T15:52:14.938062315Z   ┌─ TV text search S1E73 
+2026-12-17T15:52:14.938064996Z   │   ┌─ TV text search [altHUB] "Inuyasha S01E73" 
+2026-12-17T15:52:14.938067531Z   │   │ 🔍 [altHUB] TV text search for: Inuyasha S01E73
+2026-12-17T15:52:14.938072444Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:14.938074197Z   │   │    Query: "Inuyasha S01E73", Category: 5000
+2026-12-17T15:52:14.938075893Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938077661Z   │   │    📦 Found 1 results (total: 1)
+2026-12-17T15:52:14.938079344Z   │   └─
+2026-12-17T15:52:14.938080895Z   └─
+2026-12-17T15:52:14.938082414Z   ┌─ TV text search [alt: "Inuyasha: A Feudal Fairy Tale"] 
+2026-12-17T15:52:14.938084289Z   │   ┌─ TV text search [altHUB] "Inuyasha A Feudal Fairy Tale S01E73" 
+2026-12-17T15:52:14.938086099Z   │   │ 🔍 [altHUB] TV text search for: Inuyasha A Feudal Fairy Tale S01E73
+2026-12-17T15:52:14.938093466Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:14.938095743Z   │   │    Query: "Inuyasha A Feudal Fairy Tale S01E73", Category: 5000
+2026-12-17T15:52:14.938097641Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938099409Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938101091Z   │   └─
+2026-12-17T15:52:14.938102707Z   └─
+2026-12-17T15:52:14.938104274Z   ┌─ TV text search [alt: "Khuyen Da Xoa"] 
+2026-12-17T15:52:14.938105918Z   │   ┌─ TV text search [altHUB] "Khuyen Da Xoa S01E73" 
+2026-12-17T15:52:14.938107590Z   │   │ 🔍 [altHUB] TV text search for: Khuyen Da Xoa S01E73
+2026-12-17T15:52:14.938109204Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:14.938110913Z   │   │    Query: "Khuyen Da Xoa S01E73", Category: 5000
+2026-12-17T15:52:14.938112716Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938114495Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938116176Z   │   └─
+2026-12-17T15:52:14.938117858Z   └─
+2026-12-17T15:52:14.938119619Z   ┌─ TV text search [alt: "Sengoku Otogizoshi Inuyasha"] 
+2026-12-17T15:52:14.938121645Z   │   ┌─ TV text search [altHUB] "Sengoku Otogizoshi Inuyasha S01E73" 
+2026-12-17T15:52:14.938123732Z   │   │ 🔍 [altHUB] TV text search for: Sengoku Otogizoshi Inuyasha S01E73
+2026-12-17T15:52:14.938125655Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:14.938127329Z   │   │    Query: "Sengoku Otogizoshi Inuyasha S01E73", Category: 5000
+2026-12-17T15:52:14.938129314Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938131164Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938132832Z   │   └─
+2026-12-17T15:52:14.938134523Z   └─
+2026-12-17T15:52:14.938136149Z   ┌─ TV text search [absolute: "Inuyasha 73"] 
+2026-12-17T15:52:14.938138002Z   │   ┌─ TV text search [altHUB] "Inuyasha 73" 
+2026-12-17T15:52:14.938140524Z   │   │ 🔍 [altHUB] TV text search for: Inuyasha 73
+2026-12-17T15:52:14.938142267Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:14.938144066Z   │   │    Query: "Inuyasha 73", Category: 5000
+2026-12-17T15:52:14.938145987Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938147552Z   │   │    📦 Found 2 results (total: 2)
+2026-12-17T15:52:14.938149188Z   │   └─
+2026-12-17T15:52:14.938150941Z   └─
+2026-12-17T15:52:14.938152740Z   ┌─ TV text search [absolute: "Inuyasha: A Feudal Fairy Tale 73"] 
+2026-12-17T15:52:14.938157610Z   │   ┌─ TV text search [altHUB] "Inuyasha A Feudal Fairy Tale 73" 
+2026-12-17T15:52:14.938158870Z   │   │ 🔍 [altHUB] TV text search for: Inuyasha A Feudal Fairy Tale 73
+2026-12-17T15:52:14.938159974Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:14.938161380Z   │   │    Query: "Inuyasha A Feudal Fairy Tale 73", Category: 5000
+2026-12-17T15:52:14.938163723Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938167357Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938170210Z   │   └─
+2026-12-17T15:52:14.938172093Z   └─
+2026-12-17T15:52:14.938173103Z   ┌─ TV text search [absolute: "Khuyen Da Xoa 73"] 
+2026-12-17T15:52:14.938174186Z   │   ┌─ TV text search [altHUB] "Khuyen Da Xoa 73" 
+2026-12-17T15:52:14.938175276Z   │   │ 🔍 [altHUB] TV text search for: Khuyen Da Xoa 73
+2026-12-17T15:52:14.938176325Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:14.938177403Z   │   │    Query: "Khuyen Da Xoa 73", Category: 5000
+2026-12-17T15:52:14.938178498Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938179523Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938180519Z   │   └─
+2026-12-17T15:52:14.938181510Z   └─
+2026-12-17T15:52:14.938182487Z   ┌─ TV text search [absolute: "Sengoku Otogizoshi Inuyasha 73"] 
+2026-12-17T15:52:14.938183636Z   │   ┌─ TV text search [altHUB] "Sengoku Otogizoshi Inuyasha 73" 
+2026-12-17T15:52:14.938184765Z   │   │ 🔍 [altHUB] TV text search for: Sengoku Otogizoshi Inuyasha 73
+2026-12-17T15:52:14.938185823Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:14.938186888Z   │   │    Query: "Sengoku Otogizoshi Inuyasha 73", Category: 5000
+2026-12-17T15:52:14.938187965Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938188998Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938190036Z   │   └─
+2026-12-17T15:52:14.938191023Z   └─
+2026-12-17T15:52:14.938191999Z   ┌─ Pack queries 
+2026-12-17T15:52:14.938193027Z   │   ┌─ Season pack: Inuyasha S01 
+2026-12-17T15:52:14.938194104Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-17T15:52:14.938195208Z   │   │    Query: "Inuyasha S01", Category: 5000
+2026-12-17T15:52:14.938196283Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938197484Z   │   │    📦 Found 100 results (total: 342)
+2026-12-17T15:52:14.938198589Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-17T15:52:14.938199656Z   │   │    📄 Page 2: +100 (total so far: 200)
+2026-12-17T15:52:14.938202144Z   │   │    📦 [altHUB] Season pack filter: 200 → 5 (removed 195 mismatches)
+2026-12-17T15:52:14.938204120Z   │   │       ✂️  [A C] Inuyasha - S01E01 (001) [BDrip] [Multi-Audio-Subs] [620F1450]
+2026-12-17T15:52:14.938206267Z   │   │       ✂️  [A&C] Inuyasha - S01E01 (001) [BDrip] [Multi-Audio-Subs] [620F1450]
+2026-12-17T15:52:14.938208229Z   │   │       ✂️  [A C] Inuyasha - S01E27 (027) [BDrip] [Multi-Audio-Subs] [4552F6C6]
+2026-12-17T15:52:14.938210025Z   │   │       ✂️  [A&C] Inuyasha - S01E27 (027) [BDrip] [Multi-Audio-Subs] [4552F6C6]
+2026-12-17T15:52:14.938211751Z   │   │       ✂️  [A C] Inuyasha - S01E23 (023) [BDrip] [Multi-Audio-Subs] [97D9A174]
+2026-12-17T15:52:14.938213679Z   │   │       ✂️  [A C] Inuyasha - S01E26 (026) [BDrip] [Multi-Audio-Subs] [CE8974C2]
+2026-12-17T15:52:14.938215427Z   │   │       ✂️  [A&C] Inuyasha - S01E23 (023) [BDrip] [Multi-Audio-Subs] [97D9A174]
+2026-12-17T15:52:14.938216970Z   │   │       ✂️  [A&C] Inuyasha - S01E26 (026) [BDrip] [Multi-Audio-Subs] [CE8974C2]
+2026-12-17T15:52:14.938218598Z   │   │       ✂️  [A C] Inuyasha - S01E25 (025) [BDrip] [Multi-Audio-Subs] [37236B56]
+2026-12-17T15:52:14.938220347Z   │   │       ✂️  [A C] Inuyasha - S01E21 (021) [BDrip] [Multi-Audio-Subs] [0DCEE068]
+2026-12-17T15:52:14.938222279Z   │   │       ✂️  [A&C] Inuyasha - S01E25 (025) [BDrip] [Multi-Audio-Subs] [37236B56]
+2026-12-17T15:52:14.938224172Z   │   │       ✂️  [A C] Inuyasha - S01E24 (024) [BDrip] [Multi-Audio-Subs] [DBE6C71F]
+2026-12-17T15:52:14.938226162Z   │   │       ✂️  [A&C] Inuyasha - S01E24 (024) [BDrip] [Multi-Audio-Subs] [DBE6C71F]
+2026-12-17T15:52:14.938228056Z   │   │       ✂️  [A&C] Inuyasha - S01E21 (021) [BDrip] [Multi-Audio-Subs] [0DCEE068]
+2026-12-17T15:52:14.938230160Z   │   │       ✂️  [A C] Inuyasha - S01E22 (022) [BDrip] [Multi-Audio-Subs] [70B02084]
+2026-12-17T15:52:14.938232130Z   │   │       ✂️  [A&C] Inuyasha - S01E22 (022) [BDrip] [Multi-Audio-Subs] [70B02084]
+2026-12-17T15:52:14.938234043Z   │   │       ✂️  [A C] Inuyasha - S01E20 (020) [BDrip] [Multi-Audio-Subs] [80661320]
+2026-12-17T15:52:14.938236951Z   │   │       ✂️  [A&C] Inuyasha - S01E20 (020) [BDrip] [Multi-Audio-Subs] [80661320]
+2026-12-17T15:52:14.938238915Z   │   │       ✂️  [A C] Inuyasha - S01E18 (018) [BDrip] [Multi-Audio-Subs] [868D08EE]
+2026-12-17T15:52:14.938241359Z   │   │       ✂️  [A C] Inuyasha - S01E19 (019) [BDrip] [Multi-Audio-Subs] [3F906CA5]
+2026-12-17T15:52:14.938243209Z   │   │       ✂️  [A&C] Inuyasha - S01E18 (018) [BDrip] [Multi-Audio-Subs] [868D08EE]
+2026-12-17T15:52:14.938245221Z   │   │       ✂️  [A&C] Inuyasha - S01E19 (019) [BDrip] [Multi-Audio-Subs] [3F906CA5]
+2026-12-17T15:52:14.938247284Z   │   │       ✂️  [A C] Inuyasha - S01E17 (017) [BDrip] [Multi-Audio-Subs] [74BA7405]
+2026-12-17T15:52:14.938249257Z   │   │       ✂️  [A&C] Inuyasha - S01E17 (017) [BDrip] [Multi-Audio-Subs] [74BA7405]
+2026-12-17T15:52:14.938253562Z   │   │       ✂️  [A C] Inuyasha - S01E14 (014) [BDrip] [Multi-Audio-Subs] [CA3DB9A9]
+2026-12-17T15:52:14.938256921Z   │   │       ✂️  [A C] Inuyasha - S01E16 (016) [BDrip] [Multi-Audio-Subs] [F53BEE0E]
+2026-12-17T15:52:14.938258899Z   │   │       ✂️  [A&C] Inuyasha - S01E16 (016) [BDrip] [Multi-Audio-Subs] [F53BEE0E]
+2026-12-17T15:52:14.938260971Z   │   │       ✂️  [A&C] Inuyasha - S01E14 (014) [BDrip] [Multi-Audio-Subs] [CA3DB9A9]
+2026-12-17T15:52:14.938262968Z   │   │       ✂️  [A C] Inuyasha - S01E15 (015) [BDrip] [Multi-Audio-Subs] [428F2C8B]
+2026-12-17T15:52:14.938265902Z   │   │       ✂️  [A&C] Inuyasha - S01E15 (015) [BDrip] [Multi-Audio-Subs] [428F2C8B]
+2026-12-17T15:52:14.938268565Z   │   │       ✂️  [A C] Inuyasha - S01E13 (013) [BDrip] [Multi-Audio-Subs] [61532168]
+2026-12-17T15:52:14.938271207Z   │   │       ✂️  [A&C] Inuyasha - S01E13 (013) [BDrip] [Multi-Audio-Subs] [61532168]
+2026-12-17T15:52:14.938273203Z   │   │       ✂️  [A C] Inuyasha - S01E10 (010) [BDrip] [Multi-Audio-Subs] [A7C9058E]
+2026-12-17T15:52:14.938275144Z   │   │       ✂️  [A C] Inuyasha - S01E11 (011) [BDrip] [Multi-Audio-Subs] [8DDC9675]
+2026-12-17T15:52:14.938276804Z   │   │       ✂️  [A C] Inuyasha - S01E12 (012) [BDrip] [Multi-Audio-Subs] [78E14089]
+2026-12-17T15:52:14.938278459Z   │   │       ✂️  [A&C] Inuyasha - S01E11 (011) [BDrip] [Multi-Audio-Subs] [8DDC9675]
+2026-12-17T15:52:14.938280317Z   │   │       ✂️  [A&C] Inuyasha - S01E10 (010) [BDrip] [Multi-Audio-Subs] [A7C9058E]
+2026-12-17T15:52:14.938282161Z   │   │       ✂️  [A&C] Inuyasha - S01E12 (012) [BDrip] [Multi-Audio-Subs] [78E14089]
+2026-12-17T15:52:14.938283924Z   │   │       ✂️  [A C] Inuyasha - S01E09 (009) [BDrip] [Multi-Audio-Subs] [041D6D25]
+2026-12-17T15:52:14.938285710Z   │   │       ✂️  [A&C] Inuyasha - S01E09 (009) [BDrip] [Multi-Audio-Subs] [041D6D25]
+2026-12-17T15:52:14.938287708Z   │   │       ✂️  [A C] Inuyasha - S01E07 (007) [BDrip] [Multi-Audio-Subs] [2C743C45]
+2026-12-17T15:52:14.938290165Z   │   │       ✂️  [A&C] Inuyasha - S01E07 (007) [BDrip] [Multi-Audio-Subs] [2C743C45]
+2026-12-17T15:52:14.938292119Z   │   │       ✂️  [A C] Inuyasha - S01E08 (008) [BDrip] [Multi-Audio-Subs] [8057BEF8]
+2026-12-17T15:52:14.938294162Z   │   │       ✂️  [A&C] Inuyasha - S01E08 (008) [BDrip] [Multi-Audio-Subs] [8057BEF8]
+2026-12-17T15:52:14.938296422Z   │   │       ✂️  [A C] Inuyasha - S01E02 (002) [BDrip] [Multi-Audio-Subs] [ED9B2A9F]
+2026-12-17T15:52:14.938297625Z   │   │       ✂️  [A&C] Inuyasha - S01E02 (002) [BDrip] [Multi-Audio-Subs] [ED9B2A9F]
+2026-12-17T15:52:14.938298794Z   │   │       ✂️  [A C] Inuyasha - S01E03 (003) [BDrip] [Multi-Audio-Subs] [58B21471]
+2026-12-17T15:52:14.938299954Z   │   │       ✂️  [A C] Inuyasha - S01E06 (006) [BDrip] [Multi-Audio-Subs] [C0372F2F]
+2026-12-17T15:52:14.938302968Z   │   │       ✂️  [A&C] Inuyasha - S01E06 (006) [BDrip] [Multi-Audio-Subs] [C0372F2F]
+2026-12-17T15:52:14.938304160Z   │   │       ✂️  [A C] Inuyasha - S01E05 (005) [BDrip] [Multi-Audio-Subs] [A97A36BB]
+2026-12-17T15:52:14.938305325Z   │   │       ✂️  [A&C] Inuyasha - S01E03 (003) [BDrip] [Multi-Audio-Subs] [58B21471]
+2026-12-17T15:52:14.938306457Z   │   │       ✂️  [A&C] Inuyasha - S01E05 (005) [BDrip] [Multi-Audio-Subs] [A97A36BB]
+2026-12-17T15:52:14.938307566Z   │   │       ✂️  [A C] Inuyasha - S01E04 (004) [BDrip] [Multi-Audio-Subs] [281F2992]
+2026-12-17T15:52:14.938308687Z   │   │       ✂️  [A&C] Inuyasha - S01E04 (004) [BDrip] [Multi-Audio-Subs] [281F2992]
+2026-12-17T15:52:14.938309839Z   │   │       ✂️  Yashahime.Princess.Half-Demon.S01E01.Inuyasha.Since.Then.1080p.CR.WEB-DL.DUAL.DDP2.0.H.264-Kitsune
+2026-12-17T15:52:14.938311000Z   │   │       ✂️  (Ani-Kraze)InuYasha Episode94[HQ-SBC]
+2026-12-17T15:52:14.938312110Z   │   │       ✂️  (Ani-Kraze)InuYasha Episode93[HQ-SBC]
+2026-12-17T15:52:14.938313219Z   │   │       ✂️  (Ani-Kraze)InuYasha Episode92[HQ-SBC]
+2026-12-17T15:52:14.938314320Z   │   │       ✂️  Yashahime.Princess.Half-Demon.S01E01.Inuyasha.Since.Then.1080p.CR.WEB-DL.DUAL.DDP2.0.H.264-Kitsune
+2026-12-17T15:52:14.938315642Z   │   │       ✂️  InuYasha (2000) - S01E27 The Lake of the Evil Water God [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938316788Z   │   │       ✂️  InuYasha (2000) - S01E26 Secret of the Jewel of Four Souls Revealed [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938317949Z   │   │       ✂️  InuYasha (2000) - S01E25 Narakus Insidious Plot [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938319556Z   │   │       ✂️  InuYasha (2000) - S01E24 Enter Sango the Demon Slayer [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938320764Z   │   │       ✂️  InuYasha (2000) - S01E23 Kagomes Voice and Kikyos Kiss [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938321944Z   │   │       ✂️  InuYasha (2000) - S01E22 A Wicked Smile; Kikyos Wandering Soul [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938323198Z   │   │       ✂️  InuYasha (2000) - S01E21 Narakus True Identity Unveiled [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938324363Z   │   │       ✂️  InuYasha (2000) - S01E20 Despicable Villain! The Mystery of Onigumo! [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938325513Z   │   │       ✂️  InuYasha (2000) - S01E19 Go Home to Your Own Time Kagome! [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938326662Z   │   │       ✂️  InuYasha (2000) - S01E18 Naraku and Sesshomaru Join Forces [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938327802Z   │   │       ✂️  InuYasha (2000) - S01E17 Cursed Ink of the Hell-Painter [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938330292Z   │   │       ✂️  InuYasha (2000) - S01E16 Mystical Hand of the Amorous Monk Miroku [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938331510Z   │   │       ✂️  InuYasha (2000) - S01E15 Return of the Tragic Priestess Kikyo [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938332683Z   │   │       ✂️  InuYasha (2000) - S01E14 Kikyos Stolen Ashes [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938333816Z   │   │       ✂️  InuYasha (2000) - S01E13 The Mystery of the New Moon and the Black-haired Inuyasha [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938334977Z   │   │       ✂️  InuYasha (2000) - S01E12 The Soul Piper and the Mischievous Little Soul [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938336113Z   │   │       ✂️  InuYasha (2000) - S01E11 Terror of the Ancient Noh Mask [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938337289Z   │   │       ✂️  InuYasha (2000) - S01E10 Phantom Showdown The Thunder Brothers vs. Tetsusaiga [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938338917Z   │   │       ✂️  InuYasha (2000) - S01E09 Enter Shippo.Plus the Amazing Thunder Brothers! [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938340174Z   │   │       ✂️  InuYasha (2000) - S01E08 The Toad Who Would Be Prince [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938341382Z   │   │       ✂️  InuYasha (2000) - S01E07 Showdown! Inuyasha vs. Sesshomaru! [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938342580Z   │   │       ✂️  InuYasha (2000) - S01E06 Tetsusaiga The Phantom Sword [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938343812Z   │   │       ✂️  InuYasha (2000) - S01E05 Aristocratic Assassin Sesshomaru [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938345018Z   │   │       ✂️  InuYasha (2000) - S01E04 Yura of the Demon-Hair [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938346241Z   │   │       ✂️  InuYasha (2000) - S01E03 Down the Rabbit Hole and Back Again [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938347444Z   │   │       ✂️  InuYasha (2000) - S01E02 Seekers of the Sacred Jewel [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938348669Z   │   │       ✂️  InuYasha (2000) - S01E01 The Girl Who Overcame Time… and the Boy Who Was Just Overcome [Bluray-1080p][8bit][x264][FLAC 2.0][EN+JA]-Audio
+2026-12-17T15:52:14.938349939Z   │   │       ✂️  Yashahime - Princess Half-Demon (2020) - S01E01 - 001 - Inuyasha Since Then [Bluray-1080p][10bit][x265][FLAC 2.0][JA+EN]
+2026-12-17T15:52:14.938351171Z   │   │       ✂️  Yashahime - Princess Half-Demon (2020) - S01E01 - 001 - Inuyasha Since Then [Bluray-1080p][10bit][x265][FLAC 2.0][JA+EN]-Reza
+2026-12-17T15:52:14.938352412Z   │   │       ✂️  Inuyasha.2000.S01E099.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938353579Z   │   │       ✂️  Inuyasha.2000.S01E098.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938356017Z   │   │       ✂️  Inuyasha.2000.S01E097.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938357301Z   │   │       ✂️  Inuyasha.2000.S01E096.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938358468Z   │   │       ✂️  Inuyasha.2000.S01E095.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938360143Z   │   │       ✂️  Inuyasha.2000.S01E094.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938361285Z   │   │       ✂️  Inuyasha.2000.S01E093.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938362631Z   │   │       ✂️  Inuyasha.2000.S01E092.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938364634Z   │   │       ✂️  Inuyasha.2000.S01E091.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938366682Z   │   │       ✂️  Inuyasha.2000.S01E090.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938370076Z   │   │       ✂️  Inuyasha.2000.S01E089.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938372600Z   │   │       ✂️  Inuyasha.2000.S01E088.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938374564Z   │   │       ✂️  Inuyasha.2000.S01E087.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938376555Z   │   │       ✂️  Inuyasha.2000.S01E086.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938378565Z   │   │       ✂️  Inuyasha.2000.S01E085.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938379722Z   │   │       ✂️  Inuyasha.2000.S01E084.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938380807Z   │   │       ✂️  Inuyasha.2000.S01E083.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938381884Z   │   │       ✂️  Inuyasha.2000.S01E082.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938382949Z   │   │       ✂️  Inuyasha.2000.S01E081.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938384019Z   │   │       ✂️  Inuyasha.2000.S01E080.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938385100Z   │   │       ✂️  Inuyasha.2000.S01E079.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938386177Z   │   │       ✂️  Inuyasha.2000.S01E078.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938387244Z   │   │       ✂️  Inuyasha.2000.S01E077.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938388307Z   │   │       ✂️  Inuyasha.2000.S01E076.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938389380Z   │   │       ✂️  Inuyasha.2000.S01E075.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938390468Z   │   │       ✂️  Inuyasha.2000.S01E074.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938391546Z   │   │       ✂️  Inuyasha.2000.S01E073.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938392607Z   │   │       ✂️  Inuyasha.2000.S01E072.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938394884Z   │   │       ✂️  Inuyasha.2000.S01E071.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938396305Z   │   │       ✂️  Inuyasha.2000.S01E070.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938397453Z   │   │       ✂️  Inuyasha.2000.S01E069.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938398600Z   │   │       ✂️  Inuyasha.2000.S01E068.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938399711Z   │   │       ✂️  Inuyasha.2000.S01E067.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938400814Z   │   │       ✂️  Inuyasha.2000.S01E066.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938401900Z   │   │       ✂️  Inuyasha.2000.S01E065.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938402994Z   │   │       ✂️  Inuyasha.2000.S01E064.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938404082Z   │   │       ✂️  Inuyasha.2000.S01E063.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938405159Z   │   │       ✂️  Inuyasha.2000.S01E062.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938406235Z   │   │       ✂️  Inuyasha.2000.S01E061.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938407317Z   │   │       ✂️  Inuyasha.2000.S01E060.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938408411Z   │   │       ✂️  Inuyasha.2000.S01E059.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938409481Z   │   │       ✂️  Inuyasha.2000.S01E058.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938410573Z   │   │       ✂️  Inuyasha.2000.S01E057.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938411646Z   │   │       ✂️  Inuyasha.2000.S01E056.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938412720Z   │   │       ✂️  Inuyasha.2000.S01E055.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938413814Z   │   │       ✂️  Inuyasha.2000.S01E054.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938414906Z   │   │       ✂️  Inuyasha.2000.S01E167.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938415978Z   │   │       ✂️  Inuyasha.2000.S01E166.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938417058Z   │   │       ✂️  Inuyasha.2000.S01E053.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938418126Z   │   │       ✂️  Inuyasha.2000.S01E165.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938419193Z   │   │       ✂️  Inuyasha.2000.S01E052.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938420261Z   │   │       ✂️  Inuyasha.2000.S01E164.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938421533Z   │   │       ✂️  Inuyasha.2000.S01E051.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938422684Z   │   │       ✂️  Inuyasha.2000.S01E163.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938425112Z   │   │       ✂️  Inuyasha.2000.S01E162.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938427193Z   │   │       ✂️  Inuyasha.2000.S01E050.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938429034Z   │   │       ✂️  Inuyasha.2000.S01E161.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938430724Z   │   │       ✂️  Inuyasha.2000.S01E160.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938432253Z   │   │       ✂️  Inuyasha.2000.S01E049.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938433830Z   │   │       ✂️  Inuyasha.2000.S01E159.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938435389Z   │   │       ✂️  Inuyasha.2000.S01E048.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938436840Z   │   │       ✂️  Inuyasha.2000.S01E158.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938438354Z   │   │       ✂️  Inuyasha.2000.S01E047.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938439790Z   │   │       ✂️  Inuyasha.2000.S01E157.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938442376Z   │   │       ✂️  Inuyasha.2000.S01E156.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938444191Z   │   │       ✂️  Inuyasha.2000.S01E046.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938445741Z   │   │       ✂️  Inuyasha.2000.S01E155.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938447582Z   │   │       ✂️  Inuyasha.2000.S01E045.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938449121Z   │   │       ✂️  Inuyasha.2000.S01E154.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938450749Z   │   │       ✂️  Inuyasha.2000.S01E153.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938452600Z   │   │       ✂️  Inuyasha.2000.S01E044.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938454216Z   │   │       ✂️  Inuyasha.2000.S01E152.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938455671Z   │   │       ✂️  Inuyasha.2000.S01E043.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938457419Z   │   │       ✂️  Inuyasha.2000.S01E151.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938459067Z   │   │       ✂️  Inuyasha.2000.S01E042.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938461047Z   │   │       ✂️  Inuyasha.2000.S01E150.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938462552Z   │   │       ✂️  Inuyasha.2000.S01E149.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938464156Z   │   │       ✂️  Inuyasha.2000.S01E041.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938465605Z   │   │       ✂️  Inuyasha.2000.S01E148.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938467838Z   │   │       ✂️  Inuyasha.2000.S01E040.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938472169Z   │   │       ✂️  Inuyasha.2000.S01E147.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938475159Z   │   │       ✂️  Inuyasha.2000.S01E039.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938476770Z   │   │       ✂️  Inuyasha.2000.S01E146.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938478253Z   │   │       ✂️  Inuyasha.2000.S01E145.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938479750Z   │   │       ✂️  Inuyasha.2000.S01E038.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938481232Z   │   │       ✂️  Inuyasha.2000.S01E144.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938482656Z   │   │       ✂️  Inuyasha.2000.S01E037.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938484650Z   │   │       ✂️  Inuyasha.2000.S01E143.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938486662Z   │   │       ✂️  Inuyasha.2000.S01E036.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938488144Z   │   │       ✂️  Inuyasha.2000.S01E142.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938489619Z   │   │       ✂️  Inuyasha.2000.S01E035.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938491131Z   │   │       ✂️  Inuyasha.2000.S01E141.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938492630Z   │   │       ✂️  Inuyasha.2000.S01E034.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938494057Z   │   │       ✂️  Inuyasha.2000.S01E140.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938495427Z   │   │       ✂️  Inuyasha.2000.S01E033.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938496834Z   │   │       ✂️  Inuyasha.2000.S01E139.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938498277Z   │   │       ✂️  Inuyasha.2000.S01E032.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938499808Z   │   │       ✂️  Inuyasha.2000.S01E138.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938501397Z   │   │       ✂️  Inuyasha.2000.S01E031.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938503448Z   │   │       ✂️  Inuyasha.2000.S01E137.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938504864Z   │   │       ✂️  Inuyasha.2000.S01E030.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938506457Z   │   │       ✂️  Inuyasha.2000.S01E136.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938507920Z   │   │       ✂️  Inuyasha.2000.S01E029.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938509462Z   │   │       ✂️  Inuyasha.2000.S01E135.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938512568Z   │   │       ✂️  Inuyasha.2000.S01E028.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938514351Z   │   │       ✂️  Inuyasha.2000.S01E134.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938517981Z   │   │       ✂️  Inuyasha.2000.S01E027.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:14.938519825Z   │   │    📦 [altHUB] Found 5 season packs
+2026-12-17T15:52:14.938521563Z   │   └─
+2026-12-17T15:52:14.938522957Z   │   ┌─ Series-pack keyword queries 
+2026-12-17T15:52:14.938524551Z   │   │ 📦 [altHUB] Series-pack: skipped (no keywords selected)
+2026-12-17T15:52:14.938526545Z   │   └─
+2026-12-17T15:52:14.938528060Z   └─
+2026-12-17T15:52:14.938529637Z 
+2026-12-17T15:52:14.938531102Z 
+2026-12-17T15:52:14.938532669Z ═══ NZBGeek ═════════════════════════════════════════════════════
+2026-12-17T15:52:14.938534790Z   ┌─ TV tvdb search S1E73 
+2026-12-17T15:52:14.938536202Z   │ 🔍 TV search for tvdbid: 71361 S01E73 [timeout=15s]
+2026-12-17T15:52:14.938537800Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api
+2026-12-17T15:52:14.938539469Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938541246Z   │    📦 Found 2 results (total: 2)
+2026-12-17T15:52:14.938542958Z   └─
+2026-12-17T15:52:14.938544590Z   ┌─ TV tvmaze search S1E73 
+2026-12-17T15:52:14.938546375Z   │ 🔍 TV search for tvmazeid: 4247 S01E73 [timeout=15s]
+2026-12-17T15:52:14.938548116Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api
+2026-12-17T15:52:14.938549732Z   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938551259Z   │    📦 Found 2 results (total: 2)
+2026-12-17T15:52:14.938552740Z   └─
+2026-12-17T15:52:14.938554076Z   ┌─ TV text search S1E73 
+2026-12-17T15:52:14.938555595Z   │   ┌─ TV text search [NZBGeek] "Inuyasha S01E73" 
+2026-12-17T15:52:14.938557230Z   │   │ 🔍 [NZBGeek] TV text search for: Inuyasha S01E73
+2026-12-17T15:52:14.938558739Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:14.938560186Z   │   │    Query: "Inuyasha S01E73", Category: 5000
+2026-12-17T15:52:14.938561747Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938563251Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938564600Z   │   └─
+2026-12-17T15:52:14.938565993Z   └─
+2026-12-17T15:52:14.938567695Z   ┌─ TV text search [alt: "Inuyasha: A Feudal Fairy Tale"] 
+2026-12-17T15:52:14.938570379Z   │   ┌─ TV text search [NZBGeek] "Inuyasha A Feudal Fairy Tale S01E73" 
+2026-12-17T15:52:14.938573023Z   │   │ 🔍 [NZBGeek] TV text search for: Inuyasha A Feudal Fairy Tale S01E73
+2026-12-17T15:52:14.938575712Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:14.938579172Z   │   │    Query: "Inuyasha A Feudal Fairy Tale S01E73", Category: 5000
+2026-12-17T15:52:14.938580792Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938582540Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938584090Z   │   └─
+2026-12-17T15:52:14.938585492Z   └─
+2026-12-17T15:52:14.938586822Z   ┌─ TV text search [alt: "Khuyen Da Xoa"] 
+2026-12-17T15:52:14.938588342Z   │   ┌─ TV text search [NZBGeek] "Khuyen Da Xoa S01E73" 
+2026-12-17T15:52:14.938590037Z   │   │ 🔍 [NZBGeek] TV text search for: Khuyen Da Xoa S01E73
+2026-12-17T15:52:14.938591865Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:14.938593597Z   │   │    Query: "Khuyen Da Xoa S01E73", Category: 5000
+2026-12-17T15:52:14.938595427Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938597147Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938598799Z   │   └─
+2026-12-17T15:52:14.938600378Z   └─
+2026-12-17T15:52:14.938602158Z   ┌─ TV text search [alt: "Sengoku Otogizoshi Inuyasha"] 
+2026-12-17T15:52:14.938603855Z   │   ┌─ TV text search [NZBGeek] "Sengoku Otogizoshi Inuyasha S01E73" 
+2026-12-17T15:52:14.938605962Z   │   │ 🔍 [NZBGeek] TV text search for: Sengoku Otogizoshi Inuyasha S01E73
+2026-12-17T15:52:14.938607742Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:14.938610374Z   │   │    Query: "Sengoku Otogizoshi Inuyasha S01E73", Category: 5000
+2026-12-17T15:52:14.938612168Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938613950Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938615563Z   │   └─
+2026-12-17T15:52:14.938617200Z   └─
+2026-12-17T15:52:14.938618533Z   ┌─ TV text search [absolute: "Inuyasha 73"] 
+2026-12-17T15:52:14.938620075Z   │   ┌─ TV text search [NZBGeek] "Inuyasha 73" 
+2026-12-17T15:52:14.938621509Z   │   │ 🔍 [NZBGeek] TV text search for: Inuyasha 73
+2026-12-17T15:52:14.938623348Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:14.938624865Z   │   │    Query: "Inuyasha 73", Category: 5000
+2026-12-17T15:52:14.938626284Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938627702Z   │   │    📦 Found 28 results (total: 28)
+2026-12-17T15:52:14.938629133Z   │   │    🎯 [NZBGeek] Title filter: 28 → 5 (removed 23 mismatches)
+2026-12-17T15:52:14.938630592Z   │   │       ✂️  Erai-raws.InuYasha-132.1080p.NF.WEB-DL.AVC.AAC.MultiSub.38C733A0
+2026-12-17T15:52:14.938634487Z   │   │       ✂️  Erai-raws.InuYasha-129.1080p.NF.WEB-DL.AVC.AAC.MultiSub.6073315C
+2026-12-17T15:52:14.938636107Z   │   │       ✂️  Erai-raws.InuYasha-112.1080p.NF.WEB-DL.AVC.AAC.MultiSub.FDAF7731
+2026-12-17T15:52:14.938637708Z   │   │       ✂️  Erai-raws.InuYasha-023.1080p.NF.WEB-DL.AVC.AAC.MultiSub.02A47341
+2026-12-17T15:52:14.938639215Z   │   │       ✂️  Erai-raws.InuYasha-019.1080p.NF.WEB-DL.AVC.AAC.MultiSub.E870C732
+2026-12-17T15:52:14.938641049Z   │   │       ✂️  Erai-raws.InuYasha-023.1080p.NF.WEB-DL.AVC.AAC.MultiSub.02A47341
+2026-12-17T15:52:14.938642661Z   │   │       ✂️  Erai-raws.InuYasha-019.1080p.NF.WEB-DL.AVC.AAC.MultiSub.E870C732
+2026-12-17T15:52:14.938644044Z   │   │       ✂️  Erai-raws.InuYasha-023.1080p.NF.WEB-DL.AVC.AAC.MultiSub.02A47341
+2026-12-17T15:52:14.938645838Z   │   │       ✂️  Erai-raws.InuYasha-019.1080p.NF.WEB-DL.AVC.AAC.MultiSub.E870C732
+2026-12-17T15:52:14.938647454Z   │   │       ✂️  Erai-raws.InuYasha-023.1080p.NF.WEB-DL.AVC.AAC.MultiSub.02A47341
+2026-12-17T15:52:14.938649272Z   │   │       ✂️  Erai-raws.InuYasha-019.1080p.NF.WEB-DL.AVC.AAC.MultiSub.E870C732
+2026-12-17T15:52:14.938651005Z   │   │       ✂️  [a-s] inuyasha - 155 rs2 [5C60073F]
+2026-12-17T15:52:14.938652941Z   │   │       ✂️  [a-s] inuyasha - 097 rs2 [1213ED73]
+2026-12-17T15:52:14.938654699Z   │   │       ✂️  [a-s] inuyasha - 031 rs2 [5C9D73E5]
+2026-12-17T15:52:14.938656372Z   │   │       ✂️  [a-s] inuyasha - 003 rs2 [2B067385]
+2026-12-17T15:52:14.938658179Z   │   │       ✂️  [O-L] Inuyasha Kanketsu-hen - 10 [1280x720 h264][738CA19E]
+2026-12-17T15:52:14.938659975Z   │   │       ✂️  [a-s] inuyasha - 155 rs2 [5C60073F]
+2026-12-17T15:52:14.938661867Z   │   │       ✂️  [a-s] inuyasha - 097 rs2 [1213ED73]
+2026-12-17T15:52:14.938663780Z   │   │       ✂️  [a-s] inuyasha - 031 rs2 [5C9D73E5]
+2026-12-17T15:52:14.938665489Z   │   │       ✂️  [a-s] inuyasha - 003 rs2 [2B067385]
+2026-12-17T15:52:14.938667087Z   │   │       ✂️  [tlacatlc6] Inuyasha Kanketsu-hen 17 (DVD 720x480 x264 AC3) [49A1AD73]
+2026-12-17T15:52:14.938669002Z   │   │       ✂️  [tlacatlc6] Inuyasha S08E03 (BD 1280x720 x264 Dual AAC PGS) [DE3973A6]
+2026-12-17T15:52:14.938671550Z   │   │       ✂️  inuyasha - 097 rs2 [1213ED73].DVDRip.xvid-Obfuscated
+2026-12-17T15:52:14.938674126Z   │   └─
+2026-12-17T15:52:14.938676640Z   └─
+2026-12-17T15:52:14.938678839Z   ┌─ TV text search [absolute: "Inuyasha: A Feudal Fairy Tale 73"] 
+2026-12-17T15:52:14.938680799Z   │   ┌─ TV text search [NZBGeek] "Inuyasha A Feudal Fairy Tale 73" 
+2026-12-17T15:52:14.938682392Z   │   │ 🔍 [NZBGeek] TV text search for: Inuyasha A Feudal Fairy Tale 73
+2026-12-17T15:52:14.938684749Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:14.938686545Z   │   │    Query: "Inuyasha A Feudal Fairy Tale 73", Category: 5000
+2026-12-17T15:52:14.938696659Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938698381Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938699790Z   │   └─
+2026-12-17T15:52:14.938701115Z   └─
+2026-12-17T15:52:14.938702455Z   ┌─ TV text search [absolute: "Khuyen Da Xoa 73"] 
+2026-12-17T15:52:14.938703974Z   │   ┌─ TV text search [NZBGeek] "Khuyen Da Xoa 73" 
+2026-12-17T15:52:14.938705492Z   │   │ 🔍 [NZBGeek] TV text search for: Khuyen Da Xoa 73
+2026-12-17T15:52:14.938706909Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:14.938708563Z   │   │    Query: "Khuyen Da Xoa 73", Category: 5000
+2026-12-17T15:52:14.938709956Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938711308Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938712749Z   │   └─
+2026-12-17T15:52:14.938714098Z   └─
+2026-12-17T15:52:14.938715457Z   ┌─ TV text search [absolute: "Sengoku Otogizoshi Inuyasha 73"] 
+2026-12-17T15:52:14.938716975Z   │   ┌─ TV text search [NZBGeek] "Sengoku Otogizoshi Inuyasha 73" 
+2026-12-17T15:52:14.938718442Z   │   │ 🔍 [NZBGeek] TV text search for: Sengoku Otogizoshi Inuyasha 73
+2026-12-17T15:52:14.938720209Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:14.938721677Z   │   │    Query: "Sengoku Otogizoshi Inuyasha 73", Category: 5000
+2026-12-17T15:52:14.938723410Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938724864Z   │   │    📦 Found 0 results
+2026-12-17T15:52:14.938726270Z   │   └─
+2026-12-17T15:52:14.938727652Z   └─
+2026-12-17T15:52:14.938729052Z   ┌─ Pack queries 
+2026-12-17T15:52:14.938731293Z   │   ┌─ Season pack: Inuyasha S01 
+2026-12-17T15:52:14.938732720Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-17T15:52:14.938734533Z   │   │    Query: "Inuyasha S01", Category: 5000
+2026-12-17T15:52:14.938735980Z   │   │ ✅ Response received (200), parsing...
+2026-12-17T15:52:14.938737474Z   │   │    📦 Found 40 results (total: 40)
+2026-12-17T15:52:14.938738956Z   │   │    📦 [NZBGeek] Season pack filter: 40 → 7 (removed 33 mismatches)
+2026-12-17T15:52:14.938740580Z   │   │       ✂️  Inuyasha S01e14-26 [H264 - Ita Dts Ita Jap Ac3 - SoftSub Ita]
+2026-12-17T15:52:14.938742186Z   │   │       ✂️  Inuyasha.The.Final.Act.S01E16.1080p.BluRay.Dual.Audio.10bit.x265
+2026-12-17T15:52:14.938743638Z   │   │       ✂️  Inuyasha.The.Final.Act.S01E14.1080p.BluRay.Dual.Audio.10bit.x265
+2026-12-17T15:52:14.938745174Z   │   │       ✂️  Inuyasha.S01E16.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938748631Z   │   │       ✂️  Inuyasha.S01E14.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938751049Z   │   │       ✂️  Inuyasha.S01E27.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938752975Z   │   │       ✂️  Inuyasha.S01E26.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938754594Z   │   │       ✂️  Inuyasha.S01E25.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938756268Z   │   │       ✂️  Inuyasha.S01E24.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938758189Z   │   │       ✂️  Inuyasha.S01E23.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938759701Z   │   │       ✂️  Inuyasha.S01E22.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938761419Z   │   │       ✂️  Inuyasha.S01E21.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938763224Z   │   │       ✂️  Inuyasha.S01E20.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938765162Z   │   │       ✂️  Inuyasha.S01E19.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938767232Z   │   │       ✂️  Inuyasha.S01E18.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938769355Z   │   │       ✂️  Inuyasha.S01E17.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938771323Z   │   │       ✂️  Inuyasha.S01E16.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938773785Z   │   │       ✂️  Inuyasha.S01E15.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938777477Z   │   │       ✂️  Inuyasha.S01E14.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938780206Z   │   │       ✂️  Inuyasha.S01E13.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938782219Z   │   │       ✂️  Inuyasha.S01E12.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938784295Z   │   │       ✂️  Inuyasha.S01E11.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938786379Z   │   │       ✂️  Inuyasha.S01E10.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938788420Z   │   │       ✂️  Inuyasha.S01E09.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938790488Z   │   │       ✂️  Inuyasha.S01E08.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938792380Z   │   │       ✂️  Inuyasha.S01E07.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938794174Z   │   │       ✂️  Inuyasha.S01E06.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938795729Z   │   │       ✂️  Inuyasha.S01E05.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938797419Z   │   │       ✂️  Inuyasha.S01E04.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938798820Z   │   │       ✂️  Inuyasha.S01E03.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938802696Z   │   │       ✂️  Inuyasha.S01E02.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938804255Z   │   │       ✂️  Inuyasha.S01E01.1080p.NF.WEB-DL.AAC2.0.x264.MULTI-Emmid
+2026-12-17T15:52:14.938805646Z   │   │       ✂️  Inuyasha S01e14-26 [H264 - Ita Dts Ita Jap Ac3 - SoftSub Ita]
+2026-12-17T15:52:14.938807119Z   │   │    📦 [NZBGeek] Found 7 season packs
+2026-12-17T15:52:14.938808583Z   │   └─
+2026-12-17T15:52:14.938811543Z   │   ┌─ Series-pack keyword queries 
+2026-12-17T15:52:14.938820629Z   │   │ 📦 [NZBGeek] Series-pack: skipped (no keywords selected)
+2026-12-17T15:52:14.938822372Z   │   └─
+2026-12-17T15:52:14.938823860Z   └─
+2026-12-17T15:52:14.938825392Z 
+2026-12-17T15:52:14.940106081Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-17T15:52:14.938Z","ref":"tt0290223:1:73","title":"Inuyasha","other_names":[{"name":"Inuyasha: A Feudal Fairy Tale","from":"tmdb","ask":"asked"},{"name":"Khuyen Da Xoa","from":"tmdb","ask":"asked"},{"name":"Sengoku Otogizoshi Inuyasha","from":"tmdb","ask":"asked"},{"name":"InuYasha Kanketsu-hen","from":"tmdb","ask":"proof"},{"name":"InuYasha: The Final Act","from":"tmdb","ask":"proof"},{"name":"Dog Yaksha","from":"manami","ask":"proof"},{"name":"IYTV","from":"manami","ask":"proof"},{"name":"Inuyasha TV","from":"manami","ask":"proof"},{"name":"Inu Yasha","from":"anilist","ask":"proof"}],"at_once":true,"dev":true}
+2026-12-17T15:52:14.946938310Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-17T15:52:14.946Z","ref":"tt0290223:1:73","title":"Inuyasha","backup":"not needed","backups":["DrunkenSlug"],"dev":true}
+2026-12-17T15:52:14.946962940Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-17T15:52:14.946Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-17T15:52:14.946966710Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-17T15:52:14.946Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-17T15:52:14.946969888Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-17T15:52:14.946Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"id:tvmaze","asked":["tvmaze"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-17T15:52:14.946973057Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-17T15:52:14.946Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"name:main:absolute","asked":["name"],"count":1,"kept":1,"flow_sure":0,"flow_maybe":1,"results":[{"release":"[Fullmetal] Inuyasha - 73 [1080p][HEVC 10bits]","size":271476551,"flow":"maybe","why":"the name \"Inuyasha\" is not followed by a season or episode; the loose rule does not fit it either"}],"dev":true}
+2026-12-17T15:52:14.946976964Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-17T15:52:14.946Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"name:main:season","asked":["name"],"count":1,"kept":1,"flow_sure":1,"flow_maybe":0,"results":[{"release":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS","size":1086392850,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-17T15:52:14.947009412Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-17T15:52:14.946Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"name","asked":["name"],"count":38,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[{"release":"Inuyasha.S01Part01.MULTI.1080p.BDRip.CUSTOM.x264.DTSHDMA.DTS.AC3-KuroNeko","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha The Final Act E09 Flowers Drenched in Sadness DUBBED HDTV x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.S01E16.1080p.BluRay.Dual.Audio.10bit.x265","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.S01E14.1080p.BluRay.Dual.Audio.10bit.x265","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.-.The.Final.Act.S01E01.Dub.Narakus.Heart.1080p.HULU.WEB-DL.AAC2.0.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Yashahime.Princess.Half-Demon.S01E01.Dub.Inuyasha.Since.Then.1080p.HULU.WEB-DL.AAC2.0.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"Inuyasha\" is part of a longer name"},{"release":"Inuyasha-The.Final.Act.Ep18.German.DTS.2.0.DL.1080p.BluRay.x264-AST4u","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha-The.Final.Act.Ep13.German.DTS.2.0.DL.1080p.BluRay.x264-AST4u","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha-The.Final.Act.Ep14.German.DTS.2.0.DL.1080p.BluRay.x264-AST4u","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha-The.Final.Act.Ep01.German.DTS.2.0.DL.1080p.BluRay.x264-AST4u","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E26.Toward.Tomorrow.DUBBED.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E26.Toward.Tomorrow.DUBBED.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E25.Thoughts.Fall.Short.DUBBED.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E25.Thoughts.Fall.Short.DUBBED.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E24.Narakus.Uncertain.Wish.DUBBED.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E24.Narakus.Uncertain.Wish.DUBBED.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E23.Naraku.Trap.of.Light.DUBBED.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E23.Naraku.Trap.of.Light.DUBBED.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E22.Naraku.Trap.of.Darkness.DUBBED.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E22.Naraku.Trap.of.Darkness.DUBBED.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E21.Inside.Naraku.DUBBED.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E21.Inside.Naraku.DUBBED.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E20.When.the.Jewel.Is.Whole.DUBBED.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E20.When.the.Jewel.Is.Whole.DUBBED.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E19.Kohakus.Shard.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E19.Kohakus.Shard.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E18.The.Day.of.Days.DUBBED.iNTERNAL.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E18.The.Day.of.Days.DUBBED.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E18.DUBBED.HDTV.x264-QCF","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E17.Magatsuhis.Evil.Will.DUBBED.iNTERNAL.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E17.Magatsuhis.Evil.Will.DUBBED.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E17.DUBBED.HDTV.x264-QCF","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E16.Hitomikos.Barrier.DUBBED.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E16.Hitomikos.Barrier.iNTERNAL.DUBBED.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E16.DUBBED.HDTV.x264-QCF","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E15.True.Heir.DUBBED.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E15.True.Heir.DUBBED.720p.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.E14.In.Pursuit.of.Naraku.DUBBED.HDTV.x264-W4F","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"}],"dev":true}
+2026-12-17T15:52:14.947072702Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-17T15:52:14.946Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"id:imdb","asked":["imdb"],"count":1,"kept":1,"flow_sure":1,"flow_maybe":0,"results":[{"release":"Inuyasha.2000.S01E073.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB","size":1159418801,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-17T15:52:14.947081429Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-17T15:52:14.947Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"id:tvdb","asked":["tvdb"],"count":1,"kept":1,"flow_sure":1,"flow_maybe":0,"results":[{"release":"Inuyasha.2000.S01E073.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB","size":1159418801,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-17T15:52:14.947086513Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-17T15:52:14.947Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"id:tvmaze","asked":["tvmaze"],"count":1,"kept":1,"flow_sure":1,"flow_maybe":0,"results":[{"release":"Inuyasha.2000.S01E073.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB","size":1159418801,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-17T15:52:14.947099171Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-17T15:52:14.947Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"name:main:season","asked":["name"],"count":6,"kept":6,"flow_sure":6,"flow_maybe":0,"results":[{"release":"Inuyasha.2000.S01E073.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB","size":1159418801,"flow":"sure","why":"the name and episode fit"},{"release":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","size":34293900024,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","size":34293900024,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","size":34293900024,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","size":34293900024,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"Inuyasha.2000.S01.Complete.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB","size":203244612440,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-17T15:52:14.947188759Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-17T15:52:14.947Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"name:main:absolute","asked":["name"],"count":2,"kept":2,"flow_sure":0,"flow_maybe":2,"results":[{"release":"[Fullmetal] Inuyasha - 73 [1080p][HEVC 10bits]","size":271476551,"flow":"maybe","why":"the name \"Inuyasha\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"Inuyasha Ep 73 H264 DVDRip Deutsch [AST4u]","size":417225966,"flow":"maybe","why":"the name \"Inuyasha\" is not followed by a season or episode; the loose rule does not fit it either"}],"dev":true}
+2026-12-17T15:52:14.947333843Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-17T15:52:14.947Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"name","asked":["name"],"count":60,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[{"release":"[A C] Inuyasha - S01E01 (001) [BDrip] [Multi-Audio-Subs] [620F1450]","flow":"dropped","why":"it is S01E01, not S01E73"},{"release":"[A&C] Inuyasha - S01E01 (001) [BDrip] [Multi-Audio-Subs] [620F1450]","flow":"dropped","why":"it is S01E01, not S01E73"},{"release":"[A C] Inuyasha - S01E27 (027) [BDrip] [Multi-Audio-Subs] [4552F6C6]","flow":"dropped","why":"it is S01E27, not S01E73"},{"release":"[A&C] Inuyasha - S01E27 (027) [BDrip] [Multi-Audio-Subs] [4552F6C6]","flow":"dropped","why":"it is S01E27, not S01E73"},{"release":"[A C] Inuyasha - S01E23 (023) [BDrip] [Multi-Audio-Subs] [97D9A174]","flow":"dropped","why":"it is S01E23, not S01E73"},{"release":"[A C] Inuyasha - S01E26 (026) [BDrip] [Multi-Audio-Subs] [CE8974C2]","flow":"dropped","why":"it is S01E26, not S01E73"},{"release":"[A&C] Inuyasha - S01E23 (023) [BDrip] [Multi-Audio-Subs] [97D9A174]","flow":"dropped","why":"it is S01E23, not S01E73"},{"release":"[A&C] Inuyasha - S01E26 (026) [BDrip] [Multi-Audio-Subs] [CE8974C2]","flow":"dropped","why":"it is S01E26, not S01E73"},{"release":"[A C] Inuyasha - S01E25 (025) [BDrip] [Multi-Audio-Subs] [37236B56]","flow":"dropped","why":"it is S01E25, not S01E73"},{"release":"[A C] Inuyasha - S01E21 (021) [BDrip] [Multi-Audio-Subs] [0DCEE068]","flow":"dropped","why":"it is S01E21, not S01E73"},{"release":"[A&C] Inuyasha - S01E25 (025) [BDrip] [Multi-Audio-Subs] [37236B56]","flow":"dropped","why":"it is S01E25, not S01E73"},{"release":"[A C] Inuyasha - S01E24 (024) [BDrip] [Multi-Audio-Subs] [DBE6C71F]","flow":"dropped","why":"it is S01E24, not S01E73"},{"release":"[A&C] Inuyasha - S01E24 (024) [BDrip] [Multi-Audio-Subs] [DBE6C71F]","flow":"dropped","why":"it is S01E24, not S01E73"},{"release":"[A&C] Inuyasha - S01E21 (021) [BDrip] [Multi-Audio-Subs] [0DCEE068]","flow":"dropped","why":"it is S01E21, not S01E73"},{"release":"[A C] Inuyasha - S01E22 (022) [BDrip] [Multi-Audio-Subs] [70B02084]","flow":"dropped","why":"it is S01E22, not S01E73"},{"release":"[A&C] Inuyasha - S01E22 (022) [BDrip] [Multi-Audio-Subs] [70B02084]","flow":"dropped","why":"it is S01E22, not S01E73"},{"release":"[A C] Inuyasha - S01E20 (020) [BDrip] [Multi-Audio-Subs] [80661320]","flow":"dropped","why":"it is S01E20, not S01E73"},{"release":"[A&C] Inuyasha - S01E20 (020) [BDrip] [Multi-Audio-Subs] [80661320]","flow":"dropped","why":"it is S01E20, not S01E73"},{"release":"[A C] Inuyasha - S01E18 (018) [BDrip] [Multi-Audio-Subs] [868D08EE]","flow":"dropped","why":"it is S01E18, not S01E73"},{"release":"[A C] Inuyasha - S01E19 (019) [BDrip] [Multi-Audio-Subs] [3F906CA5]","flow":"dropped","why":"it is S01E19, not S01E73"},{"release":"[A&C] Inuyasha - S01E18 (018) [BDrip] [Multi-Audio-Subs] [868D08EE]","flow":"dropped","why":"it is S01E18, not S01E73"},{"release":"[A&C] Inuyasha - S01E19 (019) [BDrip] [Multi-Audio-Subs] [3F906CA5]","flow":"dropped","why":"it is S01E19, not S01E73"},{"release":"[A C] Inuyasha - S01E17 (017) [BDrip] [Multi-Audio-Subs] [74BA7405]","flow":"dropped","why":"it is S01E17, not S01E73"},{"release":"[A&C] Inuyasha - S01E17 (017) [BDrip] [Multi-Audio-Subs] [74BA7405]","flow":"dropped","why":"it is S01E17, not S01E73"},{"release":"[A C] Inuyasha - S01E14 (014) [BDrip] [Multi-Audio-Subs] [CA3DB9A9]","flow":"dropped","why":"it is S01E14, not S01E73"},{"release":"[A C] Inuyasha - S01E16 (016) [BDrip] [Multi-Audio-Subs] [F53BEE0E]","flow":"dropped","why":"it is S01E16, not S01E73"},{"release":"[A&C] Inuyasha - S01E16 (016) [BDrip] [Multi-Audio-Subs] [F53BEE0E]","flow":"dropped","why":"it is S01E16, not S01E73"},{"release":"[A&C] Inuyasha - S01E14 (014) [BDrip] [Multi-Audio-Subs] [CA3DB9A9]","flow":"dropped","why":"it is S01E14, not S01E73"},{"release":"[A C] Inuyasha - S01E15 (015) [BDrip] [Multi-Audio-Subs] [428F2C8B]","flow":"dropped","why":"it is S01E15, not S01E73"},{"release":"[A&C] Inuyasha - S01E15 (015) [BDrip] [Multi-Audio-Subs] [428F2C8B]","flow":"dropped","why":"it is S01E15, not S01E73"},{"release":"[A C] Inuyasha - S01E13 (013) [BDrip] [Multi-Audio-Subs] [61532168]","flow":"dropped","why":"it is S01E13, not S01E73"},{"release":"[A&C] Inuyasha - S01E13 (013) [BDrip] [Multi-Audio-Subs] [61532168]","flow":"dropped","why":"it is S01E13, not S01E73"},{"release":"[A C] Inuyasha - S01E10 (010) [BDrip] [Multi-Audio-Subs] [A7C9058E]","flow":"dropped","why":"it is S01E10, not S01E73"},{"release":"[A C] Inuyasha - S01E11 (011) [BDrip] [Multi-Audio-Subs] [8DDC9675]","flow":"dropped","why":"it is S01E11, not S01E73"},{"release":"[A C] Inuyasha - S01E12 (012) [BDrip] [Multi-Audio-Subs] [78E14089]","flow":"dropped","why":"it is S01E12, not S01E73"},{"release":"[A&C] Inuyasha - S01E11 (011) [BDrip] [Multi-Audio-Subs] [8DDC9675]","flow":"dropped","why":"it is S01E11, not S01E73"},{"release":"[A&C] Inuyasha - S01E10 (010) [BDrip] [Multi-Audio-Subs] [A7C9058E]","flow":"dropped","why":"it is S01E10, not S01E73"},{"release":"[A&C] Inuyasha - S01E12 (012) [BDrip] [Multi-Audio-Subs] [78E14089]","flow":"dropped","why":"it is S01E12, not S01E73"},{"release":"[A C] Inuyasha - S01E09 (009) [BDrip] [Multi-Audio-Subs] [041D6D25]","flow":"dropped","why":"it is S01E09, not S01E73"},{"release":"[A&C] Inuyasha - S01E09 (009) [BDrip] [Multi-Audio-Subs] [041D6D25]","flow":"dropped","why":"it is S01E09, not S01E73"},{"release":"[A C] Inuyasha - S01E07 (007) [BDrip] [Multi-Audio-Subs] [2C743C45]","flow":"dropped","why":"it is S01E07, not S01E73"},{"release":"[A&C] Inuyasha - S01E07 (007) [BDrip] [Multi-Audio-Subs] [2C743C45]","flow":"dropped","why":"it is S01E07, not S01E73"},{"release":"[A C] Inuyasha - S01E08 (008) [BDrip] [Multi-Audio-Subs] [8057BEF8]","flow":"dropped","why":"it is S01E08, not S01E73"},{"release":"[A&C] Inuyasha - S01E08 (008) [BDrip] [Multi-Audio-Subs] [8057BEF8]","flow":"dropped","why":"it is S01E08, not S01E73"},{"release":"[A C] Inuyasha - S01E02 (002) [BDrip] [Multi-Audio-Subs] [ED9B2A9F]","flow":"dropped","why":"it is S01E02, not S01E73"},{"release":"[A&C] Inuyasha - S01E02 (002) [BDrip] [Multi-Audio-Subs] [ED9B2A9F]","flow":"dropped","why":"it is S01E02, not S01E73"},{"release":"[A C] Inuyasha - S01E03 (003) [BDrip] [Multi-Audio-Subs] [58B21471]","flow":"dropped","why":"it is S01E03, not S01E73"},{"release":"[A C] Inuyasha - S01E06 (006) [BDrip] [Multi-Audio-Subs] [C0372F2F]","flow":"dropped","why":"it is S01E06, not S01E73"},{"release":"[A&C] Inuyasha - S01E06 (006) [BDrip] [Multi-Audio-Subs] [C0372F2F]","flow":"dropped","why":"it is S01E06, not S01E73"},{"release":"[A C] Inuyasha - S01E05 (005) [BDrip] [Multi-Audio-Subs] [A97A36BB]","flow":"dropped","why":"it is S01E05, not S01E73"},{"release":"[A&C] Inuyasha - S01E03 (003) [BDrip] [Multi-Audio-Subs] [58B21471]","flow":"dropped","why":"it is S01E03, not S01E73"},{"release":"[A&C] Inuyasha - S01E05 (005) [BDrip] [Multi-Audio-Subs] [A97A36BB]","flow":"dropped","why":"it is S01E05, not S01E73"},{"release":"[A C] Inuyasha - S01E04 (004) [BDrip] [Multi-Audio-Subs] [281F2992]","flow":"dropped","why":"it is S01E04, not S01E73"},{"release":"[A&C] Inuyasha - S01E04 (004) [BDrip] [Multi-Audio-Subs] [281F2992]","flow":"dropped","why":"it is S01E04, not S01E73"},{"release":"Yashahime.Princess.Half-Demon.S01E01.Inuyasha.Since.Then.1080p.CR.WEB-DL.DUAL.DDP2.0.H.264-Kitsune","flow":"dropped","why":"the name \"Inuyasha\" is part of a longer name"},{"release":"(Ani-Kraze)InuYasha Episode94[HQ-SBC]","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"(Ani-Kraze)InuYasha Episode93[HQ-SBC]","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"(Ani-Kraze)InuYasha Episode92[HQ-SBC]","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Yashahime - Princess Half-Demon (2020) - S01E01 - 001 - Inuyasha Since Then [Bluray-1080p][10bit][x265][FLAC 2.0][JA+EN]","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Yashahime - Princess Half-Demon (2020) - S01E01 - 001 - Inuyasha Since Then [Bluray-1080p][10bit][x265][FLAC 2.0][JA+EN]-Reza","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"}],"dev":true}
+2026-12-17T15:52:14.947378791Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-17T15:52:14.947Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"id:tvdb","asked":["tvdb"],"count":2,"kept":2,"flow_sure":0,"flow_maybe":2,"results":[{"release":"[a-s] inuyasha - 073 rs2 [CA8AF17D]","size":211406000,"flow":"maybe","why":"the name \"Inuyasha\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"[a-s] inuyasha - 073 rs2 [CA8AF17D]","size":211406000,"flow":"maybe","why":"the name \"Inuyasha\" is not followed by a season or episode; the loose rule does not fit it either"}],"dev":true}
+2026-12-17T15:52:14.947387242Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-17T15:52:14.947Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"id:tvmaze","asked":["tvmaze"],"count":2,"kept":2,"flow_sure":0,"flow_maybe":2,"results":[{"release":"[a-s] inuyasha - 073 rs2 [CA8AF17D]","size":211406000,"flow":"maybe","why":"the name \"Inuyasha\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"[a-s] inuyasha - 073 rs2 [CA8AF17D]","size":211406000,"flow":"maybe","why":"the name \"Inuyasha\" is not followed by a season or episode; the loose rule does not fit it either"}],"dev":true}
+2026-12-17T15:52:14.947391608Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-17T15:52:14.947Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"name:main:absolute","asked":["name"],"count":5,"kept":5,"flow_sure":0,"flow_maybe":5,"results":[{"release":"[a-s] inuyasha - 073 rs2 [CA8AF17D]","size":211406000,"flow":"maybe","why":"the name \"Inuyasha\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"[a-s] inuyasha - 073 rs2 [CA8AF17D]","size":211406000,"flow":"maybe","why":"the name \"Inuyasha\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"Erai-raws.InuYasha-073.1080p.NF.WEB-DL.AVC.AAC.MultiSub.C639543D","size":1207122000,"flow":"maybe","why":"the name \"Inuyasha\" is part of a longer name; the loose rule does not fit it either"},{"release":"Hi10 InuYasha - 073 DVD 480p a-S BD018E61-RakuvGEROV","size":126877000,"flow":"maybe","why":"the name \"Inuyasha\" is part of a longer name; the loose rule does not fit it either"},{"release":"Inuyasha Ep 73 H264 DVDRip Deutsch [AST4u]","size":413741000,"flow":"maybe","why":"the name \"Inuyasha\" is not followed by a season or episode; the loose rule does not fit it either"}],"dev":true}
+2026-12-17T15:52:14.947415861Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-17T15:52:14.947Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"name:main:season","asked":["name"],"count":7,"kept":7,"flow_sure":7,"flow_maybe":0,"results":[{"release":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","size":34293900000,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","size":34293900000,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","size":34293900000,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","size":34293900000,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"Inuyasha S01 HDTV-Obfuscated","size":5456422000,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"InuYasha.S01.HDTV-Obfuscated","size":5457515000,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"InuYasha.S01.DVDRip.x264.AAC-Obfuscated","size":7873080000,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-17T15:52:14.947592240Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-17T15:52:14.947Z","ref":"tt0290223:1:73","title":"Inuyasha","way":"name","asked":["name"],"count":15,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[{"release":"Inuyasha.The.Final.Act.S01E16.1080p.BluRay.Dual.Audio.10bit.x265","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Inuyasha.The.Final.Act.S01E14.1080p.BluRay.Dual.Audio.10bit.x265","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"Erai-raws.InuYasha-132.1080p.NF.WEB-DL.AVC.AAC.MultiSub.38C733A0","flow":"dropped","why":"the name \"Inuyasha\" is part of a longer name"},{"release":"Erai-raws.InuYasha-129.1080p.NF.WEB-DL.AVC.AAC.MultiSub.6073315C","flow":"dropped","why":"the name \"Inuyasha\" is part of a longer name"},{"release":"Erai-raws.InuYasha-112.1080p.NF.WEB-DL.AVC.AAC.MultiSub.FDAF7731","flow":"dropped","why":"the name \"Inuyasha\" is part of a longer name"},{"release":"Erai-raws.InuYasha-023.1080p.NF.WEB-DL.AVC.AAC.MultiSub.02A47341","flow":"dropped","why":"the name \"Inuyasha\" is part of a longer name"},{"release":"Erai-raws.InuYasha-019.1080p.NF.WEB-DL.AVC.AAC.MultiSub.E870C732","flow":"dropped","why":"the name \"Inuyasha\" is part of a longer name"},{"release":"[a-s] inuyasha - 155 rs2 [5C60073F]","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"[a-s] inuyasha - 097 rs2 [1213ED73]","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"[a-s] inuyasha - 031 rs2 [5C9D73E5]","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"[a-s] inuyasha - 003 rs2 [2B067385]","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"[O-L] Inuyasha Kanketsu-hen - 10 [1280x720 h264][738CA19E]","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"[tlacatlc6] Inuyasha Kanketsu-hen 17 (DVD 720x480 x264 AC3) [49A1AD73]","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"},{"release":"[tlacatlc6] Inuyasha S08E03 (BD 1280x720 x264 Dual AAC PGS) [DE3973A6]","flow":"dropped","why":"it is S08E03, not S01E73"},{"release":"inuyasha - 097 rs2 [1213ED73].DVDRip.xvid-Obfuscated","flow":"dropped","why":"the name \"Inuyasha\" is not followed by a season or episode"}],"dev":true}
+2026-12-17T15:52:14.953181036Z ⏩ Late answer for series tt0290223: 16 indexer Release(s), the list had 1
+2026-12-17T15:52:14.963717229Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ➕ 5 late Source(s) from a slower indexer joined the Walk
+2026-12-17T15:52:15.120006804Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #4]   ✅ NZB downloaded (4197235 bytes)
+2026-12-17T15:52:15.484014208Z   [health-check] NZB contains password metadata
+2026-12-17T15:52:15.494078059Z   [InuYasha.S01.1080p.NF.WEB] 36 files (0 video, 0 archive)
+2026-12-17T15:52:15.495825231Z   [InuYasha.S01.1080p.NF.WEB] → Blocked: no video or archive file named (largest: InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws.vol-09.par2)
+2026-12-17T15:52:15.495957235Z [KAIJU-STEP] {"step":"play_check","source":"NZBGeek","ms":327,"ok":false,"t":"2026-12-17T15:52:15.495Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","status":"blocked","conns":1,"conns_cap":12,"dev":true}
+2026-12-17T15:52:15.496183182Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ❌ #4 not healthy (No video or archive file named) — InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws
+2026-12-17T15:52:15.496939576Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #5]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/althub/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2dl...
+2026-12-17T15:52:15.497414105Z [KAIJU-STEP] {"step":"gate_send","source":"NZBGeek","ms":327,"ok":false,"t":"2026-12-17T15:52:15.497Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","yes":0,"ended":"stopped","reason":"not healthy","dev":true}
+2026-12-17T15:52:15.512349262Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #3]   ✅ NZB downloaded (4197523 bytes)
+2026-12-17T15:52:16.001572402Z   [health-check] NZB contains password metadata
+2026-12-17T15:52:16.015488094Z   [InuYasha.S01.1080p.NF.WEB] 36 files (0 video, 0 archive)
+2026-12-17T15:52:16.016633239Z   [InuYasha.S01.1080p.NF.WEB] → Blocked: no video or archive file named (largest: InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws.vol-09.par2)
+2026-12-17T15:52:16.016735105Z [KAIJU-STEP] {"step":"play_check","source":"NZBGeek","ms":469,"ok":false,"t":"2026-12-17T15:52:16.016Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","status":"blocked","conns":1,"conns_cap":12,"dev":true}
+2026-12-17T15:52:16.016967906Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ❌ #3 not healthy (No video or archive file named) — InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws
+2026-12-17T15:52:16.019051352Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #6]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/althub/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2dl...
+2026-12-17T15:52:16.019511746Z [KAIJU-STEP] {"step":"gate_send","source":"NZBGeek","ms":470,"ok":false,"t":"2026-12-17T15:52:16.019Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","yes":0,"ended":"stopped","reason":"not healthy","dev":true}
+2026-12-17T15:52:16.035949859Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #2]   ✅ NZB downloaded (4196839 bytes)
+2026-12-17T15:52:16.493915280Z   [health-check] NZB contains password metadata
+2026-12-17T15:52:16.504998807Z   [InuYasha.S01.1080p.NF.WEB] 36 files (0 video, 0 archive)
+2026-12-17T15:52:16.507271165Z   [InuYasha.S01.1080p.NF.WEB] → Blocked: no video or archive file named (largest: InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws.vol-09.par2)
+2026-12-17T15:52:16.507369764Z [KAIJU-STEP] {"step":"play_check","source":"NZBGeek","ms":421,"ok":false,"t":"2026-12-17T15:52:16.507Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","status":"blocked","conns":1,"conns_cap":12,"dev":true}
+2026-12-17T15:52:16.507557243Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ❌ #2 not healthy (No video or archive file named) — InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws
+2026-12-17T15:52:16.509038566Z [KAIJU-STEP] {"step":"gate_send","source":"NZBGeek","ms":421,"ok":false,"t":"2026-12-17T15:52:16.508Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","yes":0,"ended":"stopped","reason":"not healthy","dev":true}
+2026-12-17T15:52:16.509156368Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ❌ Grab failed for #7 InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws: every Source of the Release was passed by: its indexers refused earlier in this Walk
+2026-12-17T15:52:16.509408069Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #10]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/althub/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2dl...
+2026-12-17T15:52:17.086341099Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-17T15:52:17.086370342Z   📊 Streaming : 4 requests, 0 disconnects in last 30s
+2026-12-17T15:52:17.086484397Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] pressed: a play now, no newer list request stops it
+2026-12-17T15:52:17.149162541Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #6]   ✅ NZB downloaded (4195657 bytes)
+2026-12-17T15:52:17.680036948Z   [[Erai-raws] InuYasha - 00] 36 files (27 video, 0 archive) [MKV]
+2026-12-17T15:52:17.683476010Z   [[Erai-raws] InuYasha - 00] Checking video: [Erai-raws] InuYasha - 001 [1080p NF WEB-DL AVC AAC][MultiSub][69675BCC].mkv
+2026-12-17T15:52:17.714455257Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #10]   ✅ NZB downloaded (4195657 bytes)
+2026-12-17T15:52:18.219325243Z   [[Erai-raws] InuYasha - 00] 36 files (27 video, 0 archive) [MKV]
+2026-12-17T15:52:18.222563309Z   [[Erai-raws] InuYasha - 00] Checking video: [Erai-raws] InuYasha - 001 [1080p NF WEB-DL AVC AAC][MultiSub][69675BCC].mkv
+2026-12-17T15:52:18.230415615Z [KAIJU-STEP] {"step":"gate_send","source":"altHUB","ms":149,"ok":true,"t":"2026-12-17T15:52:18.230Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","yes":300,"ended":"send","dev":true}
+2026-12-17T15:52:18.230651073Z [KAIJU-STEP] {"step":"gate_send","source":"altHUB","ms":470,"ok":true,"t":"2026-12-17T15:52:18.230Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","yes":300,"ended":"send","joined":true,"dev":true}
+2026-12-17T15:52:18.270764211Z   [[Erai-raws] InuYasha - 00] Length: 24.3 min
+2026-12-17T15:52:18.270801886Z   [[Erai-raws] InuYasha - 00] Checking 3 segments across 1 provider(s)
+2026-12-17T15:52:18.364471653Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #5]   ✅ NZB downloaded (24885932 bytes)
+2026-12-17T15:52:21.547277481Z   [health-check] NZB contains password metadata
+2026-12-17T15:52:21.611800827Z   [Inuyasha.2000.S01.Complet] 174 files (0 video, 164 archive)
+2026-12-17T15:52:21.630101478Z   [Inuyasha.2000.S01.Complet] Checking archive: Inuyasha.2000.S01.Complete.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB.part001.rar
+2026-12-17T15:52:21.630135196Z   [Inuyasha.2000.S01.Complet] 🔍 Inspecting archive header...
+2026-12-17T15:52:21.632060692Z   [[Erai-raws] InuYasha - 00] Checking 3 segments across 1 provider(s)
+2026-12-17T15:52:21.632454104Z   [[Erai-raws] InuYasha - 00] Result: 3/3 found (Newshosting (3/3))
+2026-12-17T15:52:21.632466430Z   [[Erai-raws] InuYasha - 00] → Verified
+2026-12-17T15:52:21.632586584Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":4435,"ok":true,"t":"2026-12-17T15:52:21.632Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","status":"verified","video":"[Erai-raws] InuYasha - 001 [1080p NF WEB-DL AVC AAC][MultiSub][69675BCC].mkv","conns":4,"conns_cap":12,"dev":true}
+2026-12-17T15:52:21.633258897Z [KAIJU-STEP] {"step":"gate_open","source":"altHUB","ms":2710,"ok":true,"t":"2026-12-17T15:52:21.633Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","yes":20250,"ended":"open","dev":true}
+2026-12-17T15:52:21.633271305Z [KAIJU-STEP] {"step":"gate_open","source":"altHUB","ms":3873,"ok":true,"t":"2026-12-17T15:52:21.633Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","yes":20250,"ended":"open","joined":true,"dev":true}
+2026-12-17T15:52:21.700644490Z   [[Erai-raws] InuYasha - 00] Result: 3/3 found (Newshosting (3/3))
+2026-12-17T15:52:21.700675276Z   [[Erai-raws] InuYasha - 00] → Verified
+2026-12-17T15:52:21.700696550Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":3940,"ok":true,"t":"2026-12-17T15:52:21.700Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","status":"verified","video":"[Erai-raws] InuYasha - 001 [1080p NF WEB-DL AVC AAC][MultiSub][69675BCC].mkv","conns":4,"conns_cap":12,"dev":true}
+2026-12-17T15:52:21.929892861Z   [Inuyasha.2000.S01.Complet] Archive: rar5, encrypted=true, compression=compressed, 0 files
+2026-12-17T15:52:21.929973625Z   [Inuyasha.2000.S01.Complet] → Blocked: Encrypted archive (password in NZB)
+2026-12-17T15:52:21.930146023Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":3131,"ok":false,"t":"2026-12-17T15:52:21.930Z","ref":"tt0290223:1:73","title":"Inuyasha.2000.S01.Complete.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB","status":"blocked","conns":4,"conns_cap":12,"dev":true}
+2026-12-17T15:52:21.930537723Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ❌ #5 not healthy (Encrypted archive (password in NZB)) — Inuyasha.2000.S01.Complete.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB
+2026-12-17T15:52:21.931338043Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #11]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-17T15:52:21.931395797Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] 🚀 Submitting #6 InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws [altHUB] to the Backend
+2026-12-17T15:52:21.931465056Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #6] 🆕 Starting new stream preparation: InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws
+2026-12-17T15:52:21.931549060Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #6]   💾 Using cached NZB from health check (4195657 bytes)
+2026-12-17T15:52:21.933510788Z [KAIJU-STEP] {"step":"gate_send","source":"altHUB","ms":3131,"ok":false,"t":"2026-12-17T15:52:21.933Z","ref":"tt0290223:1:73","title":"Inuyasha.2000.S01.Complete.2160p.WEB-DL.HDR10.H265.10bit.AAC-UBWEB","yes":0,"ended":"stopped","reason":"not healthy","dev":true}
+2026-12-17T15:52:21.934497983Z [KAIJU-STEP] {"step":"nzb_fetch","source":"altHUB","ms":3,"ok":true,"t":"2026-12-17T15:52:21.934Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","dev":true}
+2026-12-17T15:52:21.970946463Z [KAIJU-STEP] {"step":"unscramble","source":"altHUB","ms":36,"ok":true,"t":"2026-12-17T15:52:21.970Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-17T15:52:22.004752484Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #6]   📤 Sending Source to AltMount (waits up to 30s)
+2026-12-17T15:52:22.694051213Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #11]   ✅ NZB downloaded (155622 bytes)
+2026-12-17T15:52:22.728490806Z   [c4c592c40be1300f9ae667087] 78 files (0 video, 71 archive)
+2026-12-17T15:52:22.729102217Z   [c4c592c40be1300f9ae667087] Checking archive: c4c592c40be1300f9ae66708755be2cb.10
+2026-12-17T15:52:22.729111606Z   [c4c592c40be1300f9ae667087] 🔍 Inspecting archive header...
+2026-12-17T15:52:22.853392663Z [KAIJU-STEP] {"step":"gate_send","source":"NinjaCentral","ms":117,"ok":true,"t":"2026-12-17T15:52:22.853Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS","yes":300,"ended":"send","dev":true}
+2026-12-17T15:52:23.065467917Z   [c4c592c40be1300f9ae667087] Archive: rar5, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-17T15:52:23.065498031Z   [c4c592c40be1300f9ae667087]   files: T3NnNc6bfU3yE.mkv
+2026-12-17T15:52:23.065966469Z   [c4c592c40be1300f9ae667087] Multi-part: sampling across 3 parts
+2026-12-17T15:52:23.065975469Z   [c4c592c40be1300f9ae667087] Checking 3 segments across 1 provider(s)
+2026-12-17T15:52:23.066499807Z [KAIJU-STEP] {"step":"gate_open","source":"NinjaCentral","ms":318,"ok":true,"t":"2026-12-17T15:52:23.066Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS","yes":1263,"ended":"open","dev":true}
+2026-12-17T15:52:23.108967396Z   [c4c592c40be1300f9ae667087] Result: 3/3 found (Newshosting (3/3))
+2026-12-17T15:52:23.109018841Z   [c4c592c40be1300f9ae667087] → Verified: stored archive
+2026-12-17T15:52:23.109026378Z [KAIJU-STEP] {"step":"play_check","source":"NinjaCentral","ms":404,"ok":true,"t":"2026-12-17T15:52:23.108Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-17T15:52:23.714980431Z [KAIJU-STEP] {"step":"import_wait","source":"altHUB","ms":1710,"ok":false,"t":"2026-12-17T15:52:23.714Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","includes_upload":true,"dev":true}
+2026-12-17T15:52:23.718943493Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #6] ❌ Failed: AltMount returned no ready file for this Source
+2026-12-17T15:52:23.718974734Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ❌ Prepare failed for #6 InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws
+2026-12-17T15:52:23.719228509Z [KAIJU-STEP] {"step":"play_failed","source":"altHUB","ms":0,"ok":false,"t":"2026-12-17T15:52:23.719Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","reason":"AltMount returned no ready file for this Source","dev":true}
+2026-12-17T15:52:23.720921168Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #12]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/nzbgeek/nzb/aHR0cHM6Ly9hcGkubnpiZ2Vlay5pbmZvL2F...
+2026-12-17T15:52:23.721916037Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] 🚀 Submitting #10 InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws [altHUB] to the Backend
+2026-12-17T15:52:23.721924141Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #10] 🆕 Starting new stream preparation: InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws
+2026-12-17T15:52:23.721926200Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #10]   💾 Using cached NZB from health check (4195657 bytes)
+2026-12-17T15:52:23.725164382Z [KAIJU-STEP] {"step":"nzb_fetch","source":"altHUB","ms":4,"ok":true,"t":"2026-12-17T15:52:23.725Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","dev":true}
+2026-12-17T15:52:23.767095158Z [KAIJU-STEP] {"step":"unscramble","source":"altHUB","ms":41,"ok":true,"t":"2026-12-17T15:52:23.766Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-17T15:52:23.774383096Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #10]   📤 Sending Source to AltMount (waits up to 30s)
+2026-12-17T15:52:23.798531134Z [KAIJU-STEP] {"step":"import_wait","source":"altHUB","ms":24,"ok":false,"t":"2026-12-17T15:52:23.798Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","includes_upload":true,"dev":true}
+2026-12-17T15:52:23.800700214Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #10] ❌ Failed: AltMount returned no ready file for this Source
+2026-12-17T15:52:23.800727223Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ❌ Prepare failed for #10 InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws
+2026-12-17T15:52:23.800865436Z [KAIJU-STEP] {"step":"play_failed","source":"altHUB","ms":0,"ok":false,"t":"2026-12-17T15:52:23.800Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-raws","reason":"AltMount returned no ready file for this Source","dev":true}
+2026-12-17T15:52:23.802794266Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #13]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/nzbgeek/nzb/aHR0cHM6Ly9hcGkubnpiZ2Vlay5pbmZvL2F...
+2026-12-17T15:52:23.802833488Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] 🚀 Submitting #11 InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS [NinjaCentral] to the Backend
+2026-12-17T15:52:23.802891871Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #11] 🆕 Starting new stream preparation: InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS
+2026-12-17T15:52:23.803912838Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #11]   💾 Using cached NZB from health check (155622 bytes)
+2026-12-17T15:52:23.803927270Z [KAIJU-STEP] {"step":"nzb_fetch","source":"NinjaCentral","ms":1,"ok":true,"t":"2026-12-17T15:52:23.803Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS","dev":true}
+2026-12-17T15:52:26.422233774Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #12]   ✅ NZB downloaded (1258249 bytes)
+2026-12-17T15:52:26.769211181Z   [InuYasha.S01.HDTV-Obfusca] 103 files (0 video, 92 archive)
+2026-12-17T15:52:26.779009600Z   [InuYasha.S01.HDTV-Obfusca] Checking archive: InuYasha.S01.HDTV-Obfuscated.part01.rar
+2026-12-17T15:52:26.779053483Z   [InuYasha.S01.HDTV-Obfusca] 🔍 Inspecting archive header...
+2026-12-17T15:52:26.816603536Z [KAIJU-STEP] {"step":"unscramble","source":"NinjaCentral","ms":3012,"ok":true,"t":"2026-12-17T15:52:26.816Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS","wait_ms":0,"result":"unscrambled","parts":71,"dev":true}
+2026-12-17T15:52:26.816645002Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #11]   🧩 Unscrambled RAR set: 71 parts renamed in volume order (3012 ms)
+2026-12-17T15:52:26.822036715Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #11]   📤 Sending Source to AltMount (waits up to 27s)
+2026-12-17T15:52:26.825828063Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #13]   ✅ NZB downloaded (1259529 bytes)
+2026-12-17T15:52:26.976796281Z   [health-check] NZB contains password metadata
+2026-12-17T15:52:26.982395289Z   [Inuyasha.S01.HDTV-Obfusca] 103 files (0 video, 92 archive)
+2026-12-17T15:52:26.984021890Z   [Inuyasha.S01.HDTV-Obfusca] Checking archive: Inuyasha.S01.HDTV-Obfuscated.part01.rar
+2026-12-17T15:52:26.984040586Z   [Inuyasha.S01.HDTV-Obfusca] 🔍 Inspecting archive header...
+2026-12-17T15:52:27.222873078Z   [InuYasha.S01.HDTV-Obfusca] Archive: rar4, encrypted=false, compression=compressed, 1 files [AVI]
+2026-12-17T15:52:27.222917151Z   [InuYasha.S01.HDTV-Obfusca]   files: InuYasha - 01x01 - The Girl Who Overcame Time… and the Boy Who Was Just Overcome.avi  �+& a nd t he B oy W ho W as J ust  Over come .avi
+2026-12-17T15:52:27.223223180Z   [InuYasha.S01.HDTV-Obfusca] → Blocked: Compressed archive
+2026-12-17T15:52:27.223330601Z [KAIJU-STEP] {"step":"play_check","source":"NZBGeek","ms":707,"ok":false,"t":"2026-12-17T15:52:27.223Z","ref":"tt0290223:1:73","title":"InuYasha.S01.HDTV-Obfuscated","status":"blocked","conns":12,"conns_cap":12,"dev":true}
+2026-12-17T15:52:27.223496434Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ❌ #12 not healthy (Compressed archive) — InuYasha.S01.HDTV-Obfuscated
+2026-12-17T15:52:27.224111991Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #14]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/nzbgeek/nzb/aHR0cHM6Ly9hcGkubnpiZ2Vlay5pbmZvL2F...
+2026-12-17T15:52:27.224181864Z [KAIJU-STEP] {"step":"gate_send","source":"NZBGeek","ms":707,"ok":false,"t":"2026-12-17T15:52:27.224Z","ref":"tt0290223:1:73","title":"InuYasha.S01.HDTV-Obfuscated","yes":0,"ended":"stopped","reason":"not healthy","dev":true}
+2026-12-17T15:52:27.300157788Z   [Inuyasha.S01.HDTV-Obfusca] Archive: rar4, encrypted=false, compression=compressed, 1 files [AVI]
+2026-12-17T15:52:27.300194598Z   [Inuyasha.S01.HDTV-Obfusca]   files: InuYasha - 01x01 - The Girl Who Overcame Time… and the Boy Who Was Just Overcome.avi  �+& a nd t he B oy W ho W as J ust  Over come .avi
+2026-12-17T15:52:27.300355524Z   [Inuyasha.S01.HDTV-Obfusca] → Blocked: Compressed archive
+2026-12-17T15:52:27.300447592Z [KAIJU-STEP] {"step":"play_check","source":"NZBGeek","ms":447,"ok":false,"t":"2026-12-17T15:52:27.300Z","ref":"tt0290223:1:73","title":"Inuyasha S01 HDTV-Obfuscated","status":"blocked","conns":12,"conns_cap":12,"dev":true}
+2026-12-17T15:52:27.300813650Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ❌ #13 not healthy (Compressed archive) — Inuyasha S01 HDTV-Obfuscated
+2026-12-17T15:52:27.301636670Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #15]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/nzbgeek/nzb/aHR0cHM6Ly9hcGkubnpiZ2Vlay5pbmZvL2F...
+2026-12-17T15:52:27.301881727Z [KAIJU-STEP] {"step":"gate_send","source":"NZBGeek","ms":447,"ok":false,"t":"2026-12-17T15:52:27.301Z","ref":"tt0290223:1:73","title":"Inuyasha S01 HDTV-Obfuscated","yes":0,"ended":"stopped","reason":"not healthy","joined":true,"dev":true}
+2026-12-17T15:52:28.218905341Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #15]   ✅ NZB downloaded (149775 bytes)
+2026-12-17T15:52:28.234487049Z   [Erai-raws.InuYasha-073.10] 7 files (0 video, 0 archive)
+2026-12-17T15:52:28.234522866Z   [Erai-raws.InuYasha-073.10] → Blocked: no video or archive file named (largest: Erai-raws.InuYasha-073.1080p.NF.WEB-DL.AVC.AAC.MultiSub.C639543D [1080p NF WEB-DL AVC AAC][MultiSub][C639543D].mkv")
+2026-12-17T15:52:28.234526352Z [KAIJU-STEP] {"step":"play_check","source":"NZBGeek","ms":14,"ok":false,"t":"2026-12-17T15:52:28.234Z","ref":"tt0290223:1:73","title":"Erai-raws.InuYasha-073.1080p.NF.WEB-DL.AVC.AAC.MultiSub.C639543D","status":"blocked","conns":2,"conns_cap":12,"dev":true}
+2026-12-17T15:52:28.235961155Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ❌ #15 not healthy (No video or archive file named) — Erai-raws.InuYasha-073.1080p.NF.WEB-DL.AVC.AAC.MultiSub.C639543D
+2026-12-17T15:52:28.235989575Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #16]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-17T15:52:28.235992636Z [KAIJU-STEP] {"step":"gate_send","source":"NZBGeek","ms":14,"ok":false,"t":"2026-12-17T15:52:28.235Z","ref":"tt0290223:1:73","title":"Erai-raws.InuYasha-073.1080p.NF.WEB-DL.AVC.AAC.MultiSub.C639543D","yes":0,"ended":"stopped","reason":"not healthy","dev":true}
+2026-12-17T15:52:28.597137614Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #16]   ✅ NZB downloaded (36967 bytes)
+2026-12-17T15:52:28.601301222Z   [[Fullmetal] Inuyasha - 73] 6 files (1 video, 0 archive) [MKV]
+2026-12-17T15:52:28.601660978Z   [[Fullmetal] Inuyasha - 73] Checking video: [Fullmetal] Inuyasha - 73 [1080p][HEVC 10bits].mkv
+2026-12-17T15:52:28.706322606Z [KAIJU-STEP] {"step":"gate_send","source":"NinjaCentral","ms":103,"ok":true,"t":"2026-12-17T15:52:28.706Z","ref":"tt0290223:1:73","title":"[Fullmetal] Inuyasha - 73 [1080p][HEVC 10bits]","yes":300,"ended":"send","dev":true}
+2026-12-17T15:52:28.754071949Z [KAIJU-STEP] {"step":"gate_open","source":"NinjaCentral","ms":150,"ok":true,"t":"2026-12-17T15:52:28.753Z","ref":"tt0290223:1:73","title":"[Fullmetal] Inuyasha - 73 [1080p][HEVC 10bits]","yes":349,"ended":"open","dev":true}
+2026-12-17T15:52:28.784597378Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [grab #14]   ✅ NZB downloaded (1892553 bytes)
+2026-12-17T15:52:28.962970851Z   [health-check] NZB contains password metadata
+2026-12-17T15:52:28.970126559Z   [InuYasha.S01.DVDRip.x264.] 148 files (0 video, 137 archive)
+2026-12-17T15:52:28.972129190Z   [InuYasha.S01.DVDRip.x264.] Checking archive: InuYasha.S01.DVDRip.x264.AAC-Obfuscated.part01.rar
+2026-12-17T15:52:28.972235514Z   [InuYasha.S01.DVDRip.x264.] 🔍 Inspecting archive header...
+2026-12-17T15:52:28.975151424Z [KAIJU-STEP] {"step":"import_wait","source":"NinjaCentral","ms":2154,"ok":true,"t":"2026-12-17T15:52:28.975Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS","includes_upload":true,"job":"6","dev":true}
+2026-12-17T15:52:28.975180962Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #11]   ✅ AltMount prepared the Source (streamable)
+2026-12-17T15:52:28.979758245Z [KAIJU-STEP] {"step":"first_byte","source":"NinjaCentral","ms":3,"ok":true,"t":"2026-12-17T15:52:28.979Z","ref":"tt0290223:1:73","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS","job":"6","dev":true}
+2026-12-17T15:52:28.980752552Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] [prepare #11] ✅ Stream ready: InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS
+2026-12-17T15:52:28.980934966Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73] ✅ Resolved in 16.9s — InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS [NinjaCentral]
+2026-12-17T15:52:28.981901671Z [KAIJU-STEP] {"step":"gate_send","source":"NZBGeek","ms":170,"ok":false,"t":"2026-12-17T15:52:28.981Z","ref":"tt0290223:1:73","title":"InuYasha.S01.DVDRip.x264.AAC-Obfuscated","yes":0,"ended":"stopped","reason":"stopped","dev":true}
+2026-12-17T15:52:28.988306988Z ▶️ Lobby: serving the Play entry's result for c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0290223:1:73
+2026-12-17T15:52:28.989443980Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-17T15:52:28.989Z","title":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS","flow":"sure","video":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS.kj-3d7e84cc.mkv","numbers":[{"names":["Inuyasha","Inuyasha: A Feudal Fairy Tale","Khuyen Da Xoa","Sengoku Otogizoshi Inuyasha","InuYasha Kanketsu-hen","InuYasha: The Final Act","Dog Yaksha","IYTV","Inuyasha TV","Inu Yasha"],"episode":73,"numbering":"absolute","counted":true}],"dev":true}
+2026-12-17T15:52:28.989462378Z   📡 Dual-Stage Proxy 302 streaming: /complete/kaijuflow/InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS.kj-3d7e84cc/InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS.kj-3d7e84cc.mkv (911.88 MB)
+2026-12-17T15:52:28.994892646Z [KAIJU-STEP] {"step":"stream_end","ms":2,"ok":true,"t":"2026-12-17T15:52:28.994Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":65536,"video":"InuYasha.S01.1080p.NF.WEB-DL.AAC2.0.x264-Erai-RAWS.kj-3d7e84cc.mkv","dev":true}
