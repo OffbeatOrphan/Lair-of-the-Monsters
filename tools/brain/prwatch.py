@@ -18,11 +18,6 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
                                           exit 5: its tests passed, but it changes playing, Health check or search code and
                                           no passed quick check held this commit, or the title it fixes failed with it
                                           (#666; needscheck.py says what counts)
-    PR #230 NOT READY at b025f27: Power Test: ...
-                                          exit 7: its tests passed, but something of Power Test's is missing (#885; powertest.py
-                                          says what). When that cannot be told: one line saying so, exit 2. A change opened
-                                          while Power Test was off is GREEN with "without Power Test" after it
-                                          and "; 3 steps are not on the page yet" when its page lacks some (it may go in)
     PR #230 CANNOT TELL at b025f27: this key may not read its check results on GitHub
                                           exit 6: GitHub reads check runs only with `checks=read`, which the agents'
                                           fine-grained key cannot have (#810); never GREEN or READY. In a private repo it
@@ -59,7 +54,6 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
-import common  # noqa: E402
 import needscheck  # noqa: E402
 
 FIELDS = 'baseRefName,headRefName,headRefOid,isDraft,mergeable,state,statusCheckRollup'
@@ -244,16 +238,9 @@ def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private):
     if why:
         but = why if why.startswith(needscheck.TITLE_FAILED) else f'no passed quick check held this commit ({why})'
         return f"PR #{pr} needs a quick check first at {sha}{draft}: {'' if private else 'its tests passed, but '}{but}", 5
-    mark = ''
-    if common.power_test_on():
-        import powergate  # only now: broken, it stops nothing while Power Test is off
-        got = powergate.pull_request(pr, answer['headRefOid'])
-        if got.code:
-            return f"PR #{pr} {'NOT READY' if got.code == 1 else 'CANNOT TELL'} at {sha}{draft}: {got.words}", 7 if got.code == 1 else 2
-        mark = (f' ({got.mark})' if got.mark else '') + (f'; {got.words}' if got.words else '')
     if private:
-        return f'PR #{pr} READY at {sha}{draft}: the repo is private, so GitHub runs no tests on its pull requests{mark}', 0
-    return f'PR #{pr} GREEN at {sha}{draft}{mark}', 0
+        return f'PR #{pr} READY at {sha}{draft}: the repo is private, so GitHub runs no tests on its pull requests', 0
+    return f'PR #{pr} GREEN at {sha}{draft}', 0
 
 
 def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, runs_root=needscheck.RUNS,

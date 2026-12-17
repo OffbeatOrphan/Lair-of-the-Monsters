@@ -13,7 +13,6 @@ import unittest.mock
 
 import guard
 import mainguard
-from brain_state import switch_off
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GH = '''#!/usr/bin/env python3
@@ -32,7 +31,6 @@ class MainGuardCase(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp(prefix='mainguard-')
         self.addCleanup(shutil.rmtree, self.home, True)
-        switch_off(self.home)  # what it refuses besides, while it is on: test_powertest.py
         os.makedirs(f'{self.home}/bin')
         with open(f'{self.home}/bin/gh', 'w') as f:
             f.write(GH)
@@ -144,6 +142,13 @@ class PrivateTest(MainGuardCase):
     def test_merges_through_gh_are_refused(self):
         self.refuses(*GH_WAYS)
 
+    def test_an_options_value_is_not_taken_for_the_pull_request(self):
+        """From another repo's checkout, where only the address says whose main it is."""
+        theirs = 'https://github.com/owner/den/pull/12'
+        self.refuses(f'gh pr merge -b "all good" {theirs}', f'gh pr merge --subject Lamp {theirs} --merge',
+                     f'gh pr merge --match-head-commit {"a" * 40} {theirs}', f'gh pr merge {theirs} --body --help', cwd=self.notes)
+        self.allows(f'gh pr merge --body "{theirs}" 3', cwd=self.notes)
+
     def test_what_does_not_reach_main_passes(self):
         self.allows('git push -u origin fix-9', 'git push origin HEAD:refs/heads/x', 'git push origin main:copy-of-main', 'git push origin main-2',
                     'git push --dry-run origin HEAD:main', 'git merge main', 'git pull origin main', 'git commit -m "git push origin main"',
@@ -173,8 +178,6 @@ class PrivateTest(MainGuardCase):
 
 
 class NotPrivateTest(MainGuardCase):
-    """While Power Test is off. While it is on, a push to main and a merge without its list are refused in a public repo too."""
-
     def test_while_the_repo_is_public_todays_rules_stay(self):
         self.github(private=False)
         self.allows(*PUSHES, *TODAY)

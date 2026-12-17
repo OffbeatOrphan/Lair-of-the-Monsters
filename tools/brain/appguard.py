@@ -113,7 +113,6 @@ WRAPPER_VALUES = {name: set(options.split()) for name, options in {
     'systemd-inhibit': '--what --who --why --mode'}.items()}
 TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', *SHELLS}  # a command line as one word
 OWNERS_KEY = re.compile(r'(?<![\w.-])ck-owner(?![\w.-])')
-SWITCH = re.compile(r'powertest|powerswitch')  # Power Test's switch (#885), by its command or its file
 SOURCES = {'source', '.', *SHELLS}  # each runs a file it is given
 COPIES = {'ln', 'cp', 'install', 'rsync'}  # each makes a copy or a link that runs as ck-owner does
 AFTER = {'tail', 'head', 'cat', 'grep', 'echo', 'true', 'cd'}  # what may stand after a push to the app's repo: none of them writes a file
@@ -430,10 +429,6 @@ class App:
         name = call.name
         if self.owners_key(call, whole):
             return REFUSE_OWNERS_KEY
-        if SWITCH.search('\n'.join([*call.words, call.stdin])):
-            import switchguard  # only for a command that names it: every other one runs without that file
-            if switchguard.refusal(call.words, call.stdin):
-                return switchguard.REFUSE
         if name in WRAPPERS:
             return self.wrapper(call, whole, depth)
         if name.startswith('git-'):

@@ -137,12 +137,3 @@ def from_prompt(prompt, watch=None):
     m_report = re.search(r'\bReport:\s*`?(\S+?\.md)\b', prompt)
     path = watch or (m_report.group(1) if m_report else None)
     return {'ticket': int(m_ticket.group(1)) if m_ticket else None, 'report': os.path.expanduser(path) if path else None}
-
-
-def switch_off(home):
-    """Power Test's switch in a stand-in `home`, set off for unit tests."""
-    import ownerallow
-    path = os.path.join(home, *ownerallow.PLACE.split('/')[1:], 'powertest', 'switch.jsonl')
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, 'w') as f:
-        f.write('{"at": "2026-12-01T00:00:00Z", "on": false}\n')

@@ -65,9 +65,7 @@ GitHub release or tag made through `gh api`, `gh run rerun` of a publishing run,
 pushed by `docker buildx bake` or `docker compose push` (the name is in a file), a push
 of a tag made in an earlier call (with push.followTags off, a plain push does not send it), and a branch named
 `v<digit>...`, refused as a Version tag (`git push -u origin v3`; push it as `HEAD:refs/heads/v3`).
-Also refused, only once the repo is private: direct pushes or merges onto its main (#756); and while it is public and Power Test is on
-(#885), a push to main, a merge for later, and a merge Power Test finds something missing for (`mainguard.py` says which).
-Also refused: turning Power Test on or off, or answering its window, for the owner (#885; `switchguard.py` says which).
+Also refused, only once the repo is private: direct pushes or merges onto its main (#756; `mainguard.py` says which).
 Also refused: every way around the check before a push to the app's public repo, and old or private words that `gh` sends there (#753;
 `appguard.py` says which).
 Also refused: a stop that could reach another session's program; an agent stops only its own work (#822; `stopguard.py` says
