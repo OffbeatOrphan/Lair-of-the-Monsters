@@ -8,6 +8,7 @@ import io
 import json
 import os
 import random
+import threading
 import unittest
 
 from unittest import mock
@@ -854,6 +855,27 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertIn(f'`python3 -I tools/brain/brainrun.py drill --title {frozen[1]} --full`', fail_ticket)
         miss_ticket = report[report.index('### Check miss: Film.1.2020.1080p.WEB'):].split('\n### ')[0]
         self.assertIn(f'`python3 -I tools/brain/brainrun.py drill --title {frozen[1]} --full`', miss_ticket)
+
+    def test_the_second_film_is_not_given_the_long_films_played_line_when_it_starts_first(self):
+        # #1091: the second film's thread runs before the long film's thread goes on, as on a loaded runner
+        started = threading.Event()
+
+        class SecondFilmFirst(FullWorld):
+            def check_visit(self, kind, vid, pause_s, watch=None, step=None):
+                if watch == fc.SECOND_FILM:
+                    started.set()
+                return super().check_visit(kind, vid, pause_s, watch, step)
+
+            def check_visit_stress(self, kind, vid, pause_s, on_phase=None, step=None):
+                def then_wait(phase):
+                    on_phase(phase)
+                    if phase == 'contention' and not started.wait(10):
+                        raise AssertionError('the second film did not start')
+                return super().check_visit_stress(kind, vid, pause_s, then_wait, step)
+
+        code, out = run_full(full_cfg(self), SecondFilmFirst())
+        self.assertEqual(code, 0, out)
+        self.assertTrue(started.is_set())
 
     def test_slow_watching_is_a_finding_in_its_own_section_not_a_fail(self):
         slow, late = TITLES[0], TITLES[1]
