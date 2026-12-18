@@ -167,6 +167,27 @@ async function withIds(w, ids, fn) {
 /** The IDs an indexer was asked by since its search number `from`, as `param=value`, in order of name. */
 const idsSince = (indexer, from) => indexer.searches.slice(from).flatMap(s => Object.entries(s.ids).map(([k, v]) => `${k}=${v}`)).sort();
 
+/** Run `fn` with Cinemeta, TMDB and TVDB each held past its 2 s, so that no place names the title in time. */
+async function withSourcesHeld(w, fn) {
+  const sources = [w.cinemeta.source, w.tmdb.source, w.tvdb.source];
+  for (const s of sources) s.hold(4000);
+  try { return await fn(); } finally { for (const s of sources) s.hold(0); }
+}
+
+/** Wait until the sources held have answered, and what was asked after them (TVDB's requests after its login) too. */
+async function sourcesAnswered(w) {
+  await Promise.all([w.cinemeta.source, w.tmdb.source, w.tvdb.source].map(s => s.answered()));
+  await new Promise(r => setTimeout(r, 500));
+}
+
+/** What an indexer was asked since its search number `from` and its name query number `names`: the IDs, the name
+ *  queries' text, and how many searches went out by no ID (one whose text is empty counts here alone). */
+const askedSince = (indexer, { searches, names }) => ({
+  ids: idsSince(indexer, searches), names: indexer.names.slice(names).map(n => n.q),
+  byNoId: indexer.searches.slice(searches).filter(s => Object.keys(s.ids).length === 0).length,
+});
+const askedSoFar = indexer => ({ searches: indexer.searches.length, names: indexer.names.length });
+
 /** The title lookup's fixed limit per source: 2 s. A list waits no longer than it, plus the search's own time. */
 const LIMIT_MS = 2000, SEARCH_MS = 800;
 
@@ -1309,6 +1330,31 @@ const scenarios = [
       assert.deepEqual(off.filter(s => /^title_/.test(s.step)), [], 'none with the dev switch off');
       return { lookup, requests };
     })),
+  },
+  {
+    // A title no source named in time has no name to search by: its episode's number alone ("S01E01", "E01") fits any
+    // show's episode. It is asked by its IDs, the backup too, and by its name once the late answers are in.
+    name: 'an episode no source named in time is searched by its ID and by no name, the backup too, and the next request by its name',
+    run: async w => withTmdb(w, () => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
+      const show = 'tt0481001', name = 'Codename Kaiju Unnamed Harbor';
+      const episodes = [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-11-0${e}` }));
+      w.cinemeta.addShow(show, { name, year: '2026', episodes });
+      w.tvdb.addShow(show, name, episodes);
+      w.tmdb.addShow(show, { like: 'tt10919420', id: 991043, name, original: name, firstAired: '2026-11-01' });
+      const [first] = w.configData.indexers;
+      w.configData.indexers = [first, { ...w.second.entry, caps: first.caps, backup: true }];
+      const from = askedSoFar(w.indexer), backupFrom = askedSoFar(w.second);
+      await withSourcesHeld(w, () => listAndLate(w, 'series', `${show}:1:1`));
+      const byIdOnly = { ids: ['imdbid=0481001'], names: [], byNoId: 0 };
+      assert.deepEqual(askedSince(w.indexer, from), byIdOnly, 'the indexer');
+      assert.deepEqual(askedSince(w.second, backupFrom), byIdOnly, 'the backup');
+      await sourcesAnswered(w);
+      const nextFrom = askedSoFar(w.indexer);
+      await listAndLate(w, 'series', `${show}:1:2`);
+      const next = askedSince(w.indexer, nextFrom);
+      assert.equal(next.names[0], `${name} S01E02`, `the next episode is asked by the late name: ${JSON.stringify(next)}`);
+      return { next };
+    }))),
   },
 ];
 
