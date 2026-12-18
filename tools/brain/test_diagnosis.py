@@ -282,6 +282,7 @@ CLUE_CAPTURES = [
     ('played-id-find-of-longer-named-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('played-name-mis-encoded', KURULUS, None, CASUALTY, None),  # Casualty 1900s is another show, no name mis-encoded
     ('indexer-answer-names-episode', CLOSER_SAME, CLOSER_NTB, TWENTY_TWO, None),  # 22 Minutes: only Sidekick's '22 Million Minutes'
+    ('episode-cut-inside-multi-episode-files', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
