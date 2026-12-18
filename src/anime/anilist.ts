@@ -16,6 +16,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { userAgent } from '../userAgent.js';
 import { timeTitleRequest } from '../utils/stepTiming.js';
+import { named } from '../utils/appLog.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STORE_FILE = path.join(__dirname, '..', '..', 'config', 'anime-db', 'anilist-seasons.json');
@@ -113,7 +114,7 @@ export async function anilistSeason(show: string, original: string, year: string
     const matches = found.filter(m => m.title?.native && nativeKey(m.title.native) === want && m.format === format
       && y !== undefined && yearOf(m) !== undefined && Math.abs(yearOf(m)! - y) <= 1);
     if (matches.length !== 1) {
-      console.log(`🎌 AniList: ${matches.length === 0 ? 'no match' : `${matches.length} matches`} for "${original}" (${format}${year ? `, ${year}` : ''}); left out`);
+      console.log(`🎌 AniList: ${matches.length === 0 ? 'no match' : `${matches.length} matches`} for "${named(original)}" (${format}${year ? `, ${year}` : ''}); left out`);
       keep(show, null);
       keep(seasonKey, null);
       return null;
@@ -130,7 +131,7 @@ export async function anilistSeason(show: string, original: string, year: string
     if (!current) current = (await ask(BY_ID, { id: first }))?.Media ?? undefined;
     const next = current ? tvSequel(current) : undefined;
     if (next === undefined) {
-      console.log(`🎌 AniList: no single TV sequel after entry ${current?.id ?? first}; season left out`);
+      console.log(`🎌 AniList: no single TV sequel after entry ${named(current?.id ?? first)}; season left out`);
       keep(seasonKey, null);
       return null;
     }
@@ -143,6 +144,6 @@ export async function anilistSeason(show: string, original: string, year: string
   if (!current) current = (await ask(BY_ID, { id: first }))?.Media ?? undefined;
   const entry = current ? entryOf(current) : null;
   keep(seasonKey, entry);
-  if (entry) console.log(`🎌 AniList: ${show} season entry ${entry.id} "${entry.romaji ?? entry.english}"`);
+  if (entry) console.log(`🎌 AniList: ${named(show)} season entry ${named(entry.id)} "${named(entry.romaji ?? entry.english)}"`);
   return entry;
 }

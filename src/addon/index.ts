@@ -42,6 +42,7 @@ import { parseAnimeId, resolveAnimeId } from '../anime/animeIdResolver.js';
 import { isDatabaseLoaded, lookupByImdbId } from '../anime/animeDatabase.js';
 import { animeNumbers } from '../anime/animeNumbering.js';
 import { resolveTmdbExternalIds, resolveEpisodeRuntimeFromTmdb } from '../idResolver.js';
+import { named } from '../utils/appLog.js';
 
 // Create cache for search results
 // Use stdTTL: 0 (no expiry) and manage TTL per-entry via cache.set() so runtime changes take effect
@@ -397,7 +398,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       console.log('');
       console.log('');
       console.log('╔' + '═'.repeat(70));
-      console.log(`║  ${searchHeader}`);
+      console.log(`║  ${named(searchHeader)}`);
       console.log('╚' + '═'.repeat(70));
       console.log('');
     }

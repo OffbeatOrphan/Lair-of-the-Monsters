@@ -3,7 +3,7 @@
  * Codename: Kaiju and sets a new login (or turns sign-in off). The settings are never touched. Three proofs:
  *   - the recovery key, shown once when a login is made (stored hashed, src/auth/auth.ts);
  *   - the password of any Usenet provider Codename: Kaiju holds (main or block/backup, switched on or not);
- *   - the last resort: a one-time code Codename: Kaiju writes to config/reset-code.txt and its log, valid 15 minutes and once,
+ *   - the last resort: a one-time code Codename: Kaiju writes to config/reset-code.txt alone (readable by its user), valid 15 minutes and once,
  *     so it only works for someone who can open the config folder. A new press replaces it.
  * Wrong answers are said in words, with no limit on tries.
  */
@@ -45,19 +45,20 @@ export function createRecovery(deps: RecoveryDeps) {
     /** What the sign-in page may offer: the provider password only when a provider has one. */
     offers: () => ({ providerPassword: deps.providerPasswords().some(Boolean) }),
 
-    /** "Lost both?": a new one-time code in config/reset-code.txt and the log; it replaces any earlier one. */
+    /** "Lost both?": a new one-time code in config/reset-code.txt, never in the log; it replaces any earlier one. */
     issueCode(): void {
       const value = randomCode(2, 4);
       code = { value: normaliseCode(value), expiresAt: now() + CODE_LIFETIME_MS };
       fs.mkdirSync(CONFIG_DIR, { recursive: true });
+      fs.rmSync(RESET_CODE_FILE, { force: true }); // an earlier one keeps its own permissions otherwise
       fs.writeFileSync(RESET_CODE_FILE, [
         `Codename: Kaiju login reset code: ${value}`,
         '',
         'Type it on the sign-in page ("Forgot your login?", then "Lost both?") to set a new login.',
         `It works once, until ${new Date(code.expiresAt).toISOString()} (15 minutes). Your settings stay as they are.`,
         '',
-      ].join('\n'));
-      log(`🔑 Login reset code: ${value} (works once, for 15 minutes; also in config/reset-code.txt)`);
+      ].join('\n'), { mode: 0o600 });
+      log('🔑 A login reset code was asked for: it is in config/reset-code.txt (works once, for 15 minutes)');
     },
 
     /** Whether the proof is right; a wrong one is said in words. */

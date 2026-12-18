@@ -11,6 +11,7 @@ import { fileURLToPath } from 'url';
 import type { UsenetIndexer, UsenetProvider, SearchConfig, FilterConfig } from '../types.js';
 import { DEFAULT_INDEXER_TIMEOUT_SECONDS } from '../types.js';
 import type { EntryStyle } from './entryStyle.js';
+import { keepOutOfLog } from '../utils/appLog.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,6 +46,8 @@ export interface ConfigData {
    * Every diagnostic line and field goes behind it; with it off, Codename: Kaiju logs exactly what a release logs.
    */
   devDiagnostics?: boolean;
+  /** Detailed log (Status page), off by default: the log names titles, releases and usernames (src/utils/appLog.ts). */
+  detailedLog?: boolean;
   indexers: UsenetIndexer[];
   altmountUrl?: string;
   altmountApiKey?: string;
@@ -188,6 +191,7 @@ function keepOwner(target: string, tmpFile: string): void {
  * All modules import this and read/write it directly.
  */
 export let configData: ConfigData = loadConfigFile();
+keepOutOfLog(() => ({ settings: configData }));
 
 // Initialize config (write default to disk if no config file exists yet)
 if (!fs.existsSync(CONFIG_FILE)) {

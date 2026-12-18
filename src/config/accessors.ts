@@ -58,6 +58,9 @@ export const config: Config = {
   get devDiagnostics() {
     return configData.devDiagnostics === true;
   },
+  get detailedLog() {
+    return configData.detailedLog === true;
+  },
   get indexers() {
     return configData.indexers;
   },

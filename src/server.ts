@@ -7,6 +7,7 @@
 
 
 import 'dotenv/config';
+import './utils/appLogFirst.js';
 import express from 'express';
 import cors from 'cors';
 import addonSDK from 'stremio-addon-sdk';
@@ -23,6 +24,7 @@ import { createRecovery } from './auth/recovery.js';
 import { requireAuth, validateManifestKey } from './auth/authMiddleware.js';
 import { createProfileRoutes } from './routes/profiles.js';
 import { profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
+import { bindDetailedLog } from './utils/appLog.js';
 import { requestContext } from './requestContext.js';
 import { answerRouteErrors } from './routeErrors.js';
 import { resolveBaseUrl } from './utils/urlHelpers.js';
@@ -72,6 +74,9 @@ const __dirname = path.dirname(__filename);
 
 const { getRouter } = addonSDK;
 const PORT = process.env.PORT || 1337;
+
+// Titles, release names and usernames are in the log only with Detailed log on.
+bindDetailedLog(() => config.detailedLog);
 
 // TLS certificate checks for NNTP follow the current setting.
 bindVerifyTlsCertificates(() => config.healthChecks?.verifyTlsCertificates !== false);

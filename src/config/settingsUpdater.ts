@@ -12,6 +12,7 @@ import { foldResultsSettings, validateResultsSettings } from './resultsSettings.
 import { foldEntryStyle, validateEntryStyle, type EntryStyle } from './entryStyle.js';
 
 function applySettings(settings: {
+  detailedLog?: boolean;
   altmountUrl?: string;
   altmountApiKey?: string;
   altmountCategory?: string;
@@ -47,6 +48,7 @@ function applySettings(settings: {
   if (settings.streamDisplayConfig === undefined) delete display.streamDisplayConfig;
   foldEntryStyle(display);
   if (display.entryStyle !== undefined) validateEntryStyle(display.entryStyle);
+  if (settings.detailedLog !== undefined) configData.detailedLog = settings.detailedLog;
   if (settings.altmountUrl !== undefined) {
     configData.altmountUrl = settings.altmountUrl;
   }

@@ -13,12 +13,14 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import type { User, UsersData, Manifest } from '../types.js';
+import { keepOutOfLog, named } from '../utils/appLog.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const USERS_FILE = path.join(__dirname, '..', '..', 'config', 'users.json');
 
 let usersData: UsersData = { jwtSecret: '', users: [] };
+keepOutOfLog(() => ({ settings: usersData, installKeys: usersData.users.flatMap(u => (u.manifests ?? []).map(m => m.id)) }));
 
 function loadUsersFile(): void {
   try {
@@ -121,7 +123,7 @@ async function checkPasswordReset(): Promise<void> {
     u => u.username.toLowerCase() === targetUsername.toLowerCase()
   );
   if (!user) {
-    console.error(`\n❌ User "${targetUsername}" not found. Cannot reset password.\n`);
+    console.error(`\n❌ User "${named(targetUsername)}" not found. Cannot reset password.\n`);
     return;
   }
 
