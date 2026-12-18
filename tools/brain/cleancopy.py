@@ -7,7 +7,7 @@ pushes and asks GitHub nothing.
     python3 -I tools/brain/cleancopy.py VERSION --test                        then the copy's tests, when nothing was found
                                                                               (#824; in the background: up to half an hour)
 
-Exit 0: made, nothing old or private and no broken link is in it, and it has the Version's number and its written notes
+Exit 0: made, nothing old or private, no broken link and no word of our own where users read (plainwords.py) is in it, and it has the Version's number and its written notes
 (release/notes/<X.Y.Z>.md), and with --test its tests passed. 1: made, with finds, or a test did not pass. 2: not made.
 
 --test runs the copy's TESTS in its folder, one after another. A test named in READS whose files are all the same as at a commit
@@ -35,6 +35,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(REPO, 'tools', 'brain'))  # python3 -I leaves it off
 import apppush  # noqa: E402
 import cleansearch  # noqa: E402
+import plainwords  # noqa: E402
 
 FOLDER = '~/code/' + apppush.APP.partition('/')[2]  # the app's clone, by its repo's name
 APP_NAME = 'Codename: Kaiju'
@@ -387,7 +388,7 @@ def main(argv=None):
     folder = os.path.abspath(os.path.expanduser(a.folder))
     try:
         made = make(a.version, a.commit, folder, REPO)
-        more = broken_links(folder) + not_ready(folder, a.version)
+        more = broken_links(folder) + not_ready(folder, a.version) + plainwords.finds(folder, a.version)
     except (Stop, OSError) as e:
         print(f'cleancopy: {e}', file=sys.stderr)
         return 2
