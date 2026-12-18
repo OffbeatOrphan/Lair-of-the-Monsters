@@ -245,6 +245,7 @@ try {
         await page.unrouteAll();
         const status = { status: 'authenticated', username: 'viewer', manifests: [], shortPassword: true };
         await page.goto(world.base + '/playback');
+        await page.getByLabel('Username').waitFor(); // signed out, before the answers below say otherwise
         await page.route('**/api/auth/login', (r) => r.fulfill({ json: { token: login.token, shortPassword: true } }));
         await page.route('**/api/auth/status', (r) => r.fulfill({ json: status }));
         await page.getByLabel('Username').fill('viewer');
