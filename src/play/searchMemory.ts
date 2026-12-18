@@ -64,7 +64,8 @@ const WAY = /^(?:name|memory):([a-z-]+):(season|absolute|own)(?: "(.*)")?$/;
  * The way a played Source shows the next episode should ask: the first way that found it by a name other than the
  * main one in its season (an other name, or a number counted straight through), else the other name its release name
  * fits (found by ID or another name: an other name not asked, the fourth or later). None when the main name in its
- * season, or an ID, is all that found it: the normal order asks that way already.
+ * season, or an ID, is all that found it: the normal order asks that way already. A title no source named in time has no
+ * main name to remember: the way held stays.
  */
 function wayOf(source: { title: string; foundBy?: readonly string[] }, flow: FlowTitle | undefined): RememberedWay | undefined {
   for (const found of source.foundBy ?? []) {
@@ -72,7 +73,7 @@ function wayOf(source: { title: string; foundBy?: readonly string[] }, flow: Flo
     if (!m) continue;
     const [, from, numbering, name] = m as unknown as [string, NameFrom, Numbering, string | undefined];
     if (name !== undefined) return { name, from, numbering };
-    if (from === 'main' && numbering !== 'season' && flow) return { name: flow.name, from, numbering };
+    if (from === 'main' && numbering !== 'season' && flow?.name) return { name: flow.name, from, numbering };
   }
   const named = flow ? namedBy(source.title, flow) : undefined;
   return named ? { name: named.name, from: flow?.origins?.[named.name] ?? 'main', numbering: named.numbering } : undefined;
