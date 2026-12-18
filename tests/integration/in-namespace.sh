@@ -25,6 +25,7 @@ cp "$A4_ROOT"/tests/unit/fixtures/*.pem "$A4_RUN_DIR/work/fixtures/"
 # Captured TMDB, TVDB, AniList and offline anime list replies the play-time world's fakes answer from.
 for f in tmdb anilist anime-lists tvdb; do cp -a "$A4_ROOT/tests/fixtures/$f" "$A4_RUN_DIR/work/fixtures/$f"; done
 mkdir -p "$A4_RUN_DIR/work/ui/public" && cp "$A4_ROOT/ui/public/nzb_failure_video.mp4" "$A4_RUN_DIR/work/ui/public/"  # the failure video the app serves
+cp "$A4_ROOT/ui/public/open_title_again_video.mp4" "$A4_RUN_DIR/work/ui/public/"  # and the one for a link no longer known
 # The settings app's browser suites (ui-*.mjs): the built UI the server serves, their world (ui-world/), and the
 # Chromium Playwright runs, copied from the caller's Playwright browsers folder (PLAYWRIGHT_SRC) since nobody cannot read /home.
 [[ -d "$A4_ROOT/ui/dist" ]] && cp -a "$A4_ROOT/ui/dist" "$A4_RUN_DIR/work/ui/dist"

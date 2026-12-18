@@ -292,7 +292,9 @@ class UrlReaderTest(unittest.TestCase):
                             ((None, {'error': 'Connection refused'}, b'', {'ready': 0.1}), 'Connection refused'),
                             ((206, {'Content-Range': 'bytes 100-199/4000'}, b'x' * 40, {'ready': 0.1}), '40 of 100 bytes'),
                             ((206, {'Content-Range': f'bytes 100-199/{common.FAILURE_SIZE}'}, b'x' * 100, {'ready': 0.1}),
-                             'failure video')):
+                             'failure video'),
+                            ((206, {'Content-Range': f'bytes 100-199/{common.OPEN_AGAIN_SIZE}'}, b'x' * 100, {'ready': 0.1}),
+                             'open the title again video')):
             read, _ = self.read_with(answer)
             self.assertEqual(read(100, 100, 10), (False, why))
 

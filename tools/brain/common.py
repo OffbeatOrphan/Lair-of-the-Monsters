@@ -8,6 +8,8 @@ import hashlib, os, re, time, urllib.request, urllib.error
 DEFAULT_TEST_DIR = os.path.expanduser('~/kaijuflow-test')  # config folders with secrets; outside the repo (env TEST_DIR overrides in the tools)
 LISTS = ('easy', 'hard')  # the lists of a tagged title list (#165), in the order the report and the pool show them
 FAILURE_SIZE = 1242455  # KaijuFlow's failure video, served when a Source cannot play
+OPEN_AGAIN_SIZE = 1002874  # its video for a link from before an update or no longer known: "open the title again" (#1126)
+NOTICES = {FAILURE_SIZE: 'failure video', OPEN_AGAIN_SIZE: 'open the title again video'}  # served in place of the title's video
 TITLES = [
     ('movie', 'tt1375666', 'Inception'), ('movie', 'tt0816692', 'Interstellar'),
     ('movie', 'tt15398776', 'Oppenheimer'), ('movie', 'tt0133093', 'The Matrix'),
@@ -82,10 +84,10 @@ def play_stream(stream, timeout=120, measure=lambda body: None):
     st, h, body, t = get(url, '0-65535', timeout=timeout, limit=65536)
     size = total_size(st, h)
     ctype = (h.get('Content-Type') or h.get('content-type') or '').split(';')[0]
-    ok = st in (200, 206) and len(body) >= 1024 and size != FAILURE_SIZE
+    ok = st in (200, 206) and len(body) >= 1024 and size not in NOTICES
     note = None
-    if size == FAILURE_SIZE:
-        note = 'failure video'
+    if size in NOTICES:
+        note = NOTICES[size]
     elif st is None:
         note = h.get('error', 'network error')[:120]
     elif st not in (200, 206):

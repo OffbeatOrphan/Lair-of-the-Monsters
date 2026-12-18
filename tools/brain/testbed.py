@@ -58,6 +58,8 @@ REGEN_GROUPS_FILE = "regeneration-groups.json"
 # Search memory (#387): how each show's played Source was found. A reset removes it as it restores Source memory, or a
 # round would ask a show the way an earlier round's play found it.
 SEARCH_MEMORY_FILE = "search-memory.json"
+# The Sources the stream lists' links name (#1126): a reset removes them as it does the lists.
+STREAM_LINKS_FILE = "stream-links.jsonl"
 
 
 def compose_cmd(test_dir, verb, *services):
@@ -124,6 +126,7 @@ def _restore(test_dir, side):
         _rm(os.path.join(conf, SESSIONS_FILE))
         _rm(os.path.join(conf, REGEN_GROUPS_FILE))
         _rm(os.path.join(conf, SEARCH_MEMORY_FILE))
+        _rm(os.path.join(conf, STREAM_LINKS_FILE))
 
 
 def forget_lists(test_dir, runner=_run, wait=wait_ready, log=None):
