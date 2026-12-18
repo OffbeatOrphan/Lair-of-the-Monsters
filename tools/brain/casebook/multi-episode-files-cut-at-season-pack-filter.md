@@ -4,7 +4,7 @@ title: "The indexers gave the episode only inside multi-episode files, and Coden
 kind: nothing to play
 step: search
 whose: KaijuFlow
-status: fix in progress
+status: proved fixed
 match:
   - rules: 3
     sign: "nothing to play | indexer_page ok | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*"
@@ -60,13 +60,15 @@ Its Case log holds 2 other causes under the same fingerprint, each told apart by
 - (the test machine's; the known lead recording-missing-requests) For occurrence 71 the Stand-in had no answer for some of the play's requests, so a search came back empty and hid the episode.: refuted (All 25 lines of the Stand-in's log for the play are RECORD lines with status 200: no request went unanswered, and the answers that held the episode were recorded in full (the S04 searches, 18947 to 58556 bytes).; Case log `nothing-to-play-indexer-page-1ee0d82c`, hypothesis 42).
 - (Codename: Kaiju's, what changed: the commit, 9f9f2825 to 1945b0b1, the #1043 branch) The new commit lost a search or a Source that would have found occurrence 71's episode.: refuted (The title's main name is in Latin letters, so #1043 (which changes only a title with no main name, or one in another script) does not touch it. The two filters that cut the releases are older than the last check that passed: titleContainsSeasonPack's whole-season rule (src/parsers/titleMatching.ts) dates from 2026-11-07 and the pack search's name filter from 2026-11-24 (git blame); the episode is a rare one drawn new this check, not a title that played before.; Case log `nothing-to-play-indexer-page-1ee0d82c`, hypothesis 43).
 - looked like posted-under-native-name (`nothing to play | * | *`); its confirming test: ruled out: posted-under-native-name answered no (wanted yes) (Case log `nothing-to-play-indexer-page-1ee0d82c`).
+- 2026-12-18, 2026-12-18T113558Z-quick-check, Diepe Waters S03E138 (evidence/04-diepe-waters-s03e138): matched `nothing to play | indexer_page ok | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*` (rules 3), but its confirming test said no: episode-cut-inside-multi-episode-files answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 
-None yet.
+PR #1109 (#1104): a season's search also keeps a file of several episodes that holds the asked one, sized by its own episodes, and the name rule reads a dropped `&` (`Tom..Jerry`). Left as it was: a video file itself named `S04E28-E30` is still refused for S04E29, as AltMount reads only a range's two ends.
 
 ## History
 
 - 2026-12-18: written up from Case log `nothing-to-play-indexer-page-1ee0d82c` (proved) by the diagnosing agent (#287).
 - 2026-12-18: the review of #1100 replaced the recipe (indexer-answer-names-episode and season-pack-search, which the Case log still names): it said only that an indexer gave the episode, not which filter cut it.
 - 2026-12-18: fix ticket #1104 filed by Diagnosis, proved in 2026-12-18T075239Z-drill-down, Tom & Jerry Kids Show S04E29 (evidence/01-tom-jerry-kids-show-s04e29). (Diagnosis, #288)
+- 2026-12-18: proved fixed by the Drill-down 2026-12-18T113857Z-drill-down: Tom & Jerry Kids Show S04E29 played with no failure (evidence/01-tom-jerry-kids-show-s04e29). (Drill-down, #272)

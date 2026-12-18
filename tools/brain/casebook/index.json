@@ -791,7 +791,7 @@
       "kind": "nothing to play",
       "step": "search",
       "whose": "KaijuFlow",
-      "status": "fix in progress",
+      "status": "proved fixed",
       "match": [
         {
           "rules": 3,
