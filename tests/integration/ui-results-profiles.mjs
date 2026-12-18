@@ -209,7 +209,9 @@ try {
   });
 
   await check('with profiles, a draft and each dialog open: zero axe violations, light and dark, desktop and phone; no horizontal overflow', async () => {
-    await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: 'A rather long profile name for a phone screen' }) });
+    // The longest name a profile can have (40 characters), so a phone's narrow box has to wrap it.
+    const long = await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: 'A long profile name for the phone screen' }) });
+    assert.equal(long.status, 200, JSON.stringify(long.body));
     const found = [];
     const look = async (page, width, scheme, what) => {
       const r = await new AxeBuilder({ page }).analyze();
@@ -222,7 +224,7 @@ try {
       await page.getByRole('checkbox', { name: '720p' }).uncheck();
       await page.getByText('Unsaved changes').first().waitFor();
       await look(page, width, scheme, 'page');
-      for (const [button, dialog] of [['Add a profile', 'Add a profile'], ['Details of Laptop', 'Laptop'], ['Rename Laptop', 'Rename Laptop'], ['Delete A rather long profile name for a phone screen', 'Delete A rather long profile name for a phone screen?']]) {
+      for (const [button, dialog] of [['Add a profile', 'Add a profile'], ['Details of Laptop', 'Laptop'], ['Rename Laptop', 'Rename Laptop'], ['Delete A long profile name for the phone screen', 'Delete A long profile name for the phone screen?']]) {
         await page.getByRole('button', { name: button, exact: true }).click();
         await page.getByRole('dialog', { name: dialog }).waitFor();
         await page.waitForTimeout(50);
