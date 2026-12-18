@@ -387,7 +387,7 @@ export function DistributorTuning() {
         </div>
       </SectionGroup>
 
-      <SectionGroup title="Panic Room" note="Every release waits here until enough of its pieces check out. Then it's let out to play.">
+      <SectionGroup title="Egress" note="Every release waits here until enough of its pieces check out. Then it's let out to play.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {THRESHOLD_FIELDS.map(renderField)}
         </div>

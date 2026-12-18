@@ -246,7 +246,7 @@ try {
     assert.equal(await form.getByLabel('Codename: Kaiju connection share (%)').inputValue(), '60');
     assert.equal(await pieces.inputValue(), '4');
     assert.equal(await form.getByLabel('Pieces to check before letting it out').inputValue(), '750');
-    await page.getByRole('heading', { name: 'Panic Room', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Egress', exact: true }).waitFor();
     assert.equal(await bigHole.inputValue(), '5');
     assert.equal(await checkAhead.getAttribute('aria-checked'), 'true');
     await pieces.fill('8');
