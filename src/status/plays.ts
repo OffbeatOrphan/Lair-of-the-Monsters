@@ -188,7 +188,15 @@ export function pressOf(info: PressInfo): Press {
 export function clearPlays(): number {
   const n = plays.length;
   fs.mkdirSync(path.dirname(PLAYS_FILE), { recursive: true });
-  fs.writeFileSync(PLAYS_FILE, JSON.stringify({ plays: [] }));
+  // A new file put in place of the old: a folder that can't be written to fails here, and the old plays stay whole.
+  const next = `${PLAYS_FILE}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(next, JSON.stringify({ plays: [] }));
+    fs.renameSync(next, PLAYS_FILE);
+  } catch (err) {
+    try { fs.unlinkSync(next); } catch { /* nothing was made */ }
+    throw err;
+  }
   plays = [];
   return n;
 }
