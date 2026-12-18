@@ -13,6 +13,7 @@ import { PasswordField } from '@/components/PasswordField';
 import { RecoveryKey } from '@/auth/RecoveryKey';
 import { api, setToken } from '@/lib/api';
 import { VersionBlock } from '@/version/VersionBlock';
+import { WebAddresses } from './account/WebAddresses';
 import tmdbLogo from '@/assets/tmdb-logo.svg';
 
 // Same minimum as the server's (src/auth/auth.ts MIN_PASSWORD_LENGTH).
@@ -265,10 +266,11 @@ function Credits() {
 }
 
 export function AccountPage() {
+  const { status } = useAuth();
   return (
     <div className="flex flex-col gap-6">
       <PageHead title="Account" sub="Your login, the Version Codename: Kaiju runs, and the credits it owes." />
-      <MainAndRail main={<Login />} rail={<><VersionBlock /><Credits /></>} />
+      <MainAndRail main={<><Login />{status === 'authenticated' && <WebAddresses />}</>} rail={<><VersionBlock /><Credits /></>} />
     </div>
   );
 }

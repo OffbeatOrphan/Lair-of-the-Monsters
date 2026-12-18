@@ -145,7 +145,10 @@ function refusalPage(address: string, deps: AddressDeps, indexFile: string): str
     ${appStyles(indexFile)}
     <style>
       main { box-sizing: border-box; max-width: 640px; margin: 0 auto; padding: 40px 16px; overflow-wrap: anywhere; }
-      .brand { display: flex; align-items: center; gap: 10px; margin: 0 0 32px; font-weight: 600; }
+      /* The wordmark, as ui/src/app/shell/Wordmark.tsx draws it. */
+      .brand { margin: 0 0 32px; font-size: 30px; line-height: 1; font-weight: 800; font-stretch: 75%; letter-spacing: -0.02em; white-space: nowrap; }
+      .brand span { position: relative; }
+      .brand svg { position: absolute; left: 50%; top: 2.4px; width: 6px; height: 6px; margin-left: 3.9px; transform: translateX(-50%); fill: var(--accent); }
       h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
       h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 700; }
       p { margin: 0; }
@@ -161,7 +164,7 @@ function refusalPage(address: string, deps: AddressDeps, indexFile: string): str
   </head>
   <body>
     <main>
-      <p class="brand"><img src="/icon.svg" alt="" width="32" height="32" />Codename: Kaiju</p>
+      <p class="brand font-display" role="img" aria-label="Codename: Kaiju">Codename:&nbsp;Ka<span>ı<svg viewBox="0 0 10 10"><path d="M1 0.6 L9.4 5 L1 9.4 Z" /></svg></span>ju</p>
       <h1>This address isn't approved yet</h1>
       <p class="sub">Codename: Kaiju doesn't know ${name}, so its settings stay closed here. Your players keep playing.</p>
       <section class="box" aria-labelledby="approve">
