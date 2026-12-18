@@ -191,7 +191,7 @@ export function InstallPage() {
               <p className="m-0 text-text-muted">The manifest link appears once Codename: Kaiju can play: when the Usenet provider, the TMDB key and an indexer have passed.</p>
             </Locked>
           ) : (
-            <Block title="Manifest links" note="One for each Device profile">
+            <Block title="Manifest links" note="One for each Biome">
               {link ? (
                 <ManifestLinks link={link} onAddressSaved={() => setAsked((n) => n + 1)} />
               ) : (
