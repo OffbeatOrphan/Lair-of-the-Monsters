@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 import threading
 import unicodedata
 import unittest
@@ -27,7 +28,7 @@ import nntp
 import yenc
 from test_evidence import CHECK, FailedPlayWorld
 from test_quickcheck import DRAWN, CheckWorld, check_cfg, read, run_check
-from test_diagnosis import (NOGRP, WALKING_DEAD, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
+from test_diagnosis import (TOM_JERRY, NOGRP, WALKING_DEAD, CAT_IN_HAT, CAT_DRILL, ROCKY, DDL_IL, LION_KING, LION_4K4U, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
                             WIRE_S0407, ERAI, INUYASHA, SLAM_DUNK, SLAM_IVY, casebook_copy)
 from test_search_ping import WRONG_KEY, captured, free_port
 from test_settings import SECRET, make_copies, put_limits, tempdir
@@ -418,6 +419,292 @@ class RarVolumeStartUnlistedTest(unittest.TestCase):
                           ((1, b'r00'), (2, b'rar'), (3, b'r01')))
                + b'</nzb>')
         self.assertEqual([v.name for v in clues._rar_volumes(nzb)], ['x.rar', 'x.r00', 'x.r01'])
+
+
+class NzbLacksRarVolumesTest(unittest.TestCase):
+    """nzb-lacks-rar-volumes on The Cat in the Hat's capture: DrunkenSlug's NZB (scrubbed, five articles a file kept) lists
+    31 files of the post's 44, 23 of the RAR set's 35 volumes. The NZB changed to the edge cases the capture does not
+    hold, and The Walking Dead S05E13's NOGRP (part01 to part24, no gap) for a set by .partN.rar names."""
+    NZB = os.path.join(CAT_IN_HAT, 'nzbs', DDL_IL + '.nzb')
+    NOGRP_NZB = os.path.join(WALKING_DEAD, 'nzbs', NOGRP + '.nzb')
+
+    def ask(self, nzb=None, folder=CAT_IN_HAT, release=DDL_IL):
+        ev = evidence.read(folder)
+        if nzb is not None:
+            ev.nzb = lambda r: nzb
+        return clues.run('nzb-lacks-rar-volumes', ev, {'release': release})
+
+    def body(self, path=None):
+        with open(path or self.NZB, 'rb') as f:
+            return f.read()
+
+    def without(self, body, names):
+        """The NZB less the files of these names."""
+        for name in names:
+            body, n = re.subn(rb'<file [^>]*&quot;' + re.escape(name.encode()) + rb'&quot;.*?</file>\s*', b'', body,
+                              flags=re.S)
+            self.assertEqual(n, 1, name)
+        return body
+
+    def test_the_volumes_left_out_are_named(self):
+        got = self.ask()
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(got['facts'], [
+            f'{DDL_IL}: the NZB lists 23 of the 35 volumes rar to r33, and leaves out 12: r02, r03, r06, r09, r15, r17, '
+            'r18, r20, r22, r23, r26, r29', 'the NZB lists 31 files of the 44 its subjects number'])
+
+    def test_the_first_volume_left_out_is_a_gap(self):
+        got = self.ask(nzb=self.without(self.body(), [DDL_IL + '.rar']))
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('leaves out 13: rar, r02,', got['facts'][0])
+
+    def test_a_gap_in_a_set_by_part_names(self):
+        stem = '2198a6ba41f3ef3f27ecdd873ca27899'
+        got = self.ask(nzb=self.without(self.body(self.NOGRP_NZB), [stem + '.part05.rar']), folder=WALKING_DEAD,
+                       release=NOGRP)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(got['facts'][0], f'{stem}: the NZB lists 23 of the 24 volumes part01.rar to part24.rar, and '
+                         'leaves out 1: part05.rar')
+
+    def test_a_set_listed_whole_says_no_and_volumes_past_the_last_listed_cannot_be_seen(self):
+        got = self.ask(folder=WALKING_DEAD, release=NOGRP)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'], [
+            '2198a6ba41f3ef3f27ecdd873ca27899: the NZB lists all 24 volumes part01.rar to part24.rar, with no gap',
+            'the NZB lists 25 files of the 51 its subjects number'])
+
+    def test_no_rar_volume_by_name_or_no_nzb_cannot_tell(self):
+        got = self.ask(nzb=re.sub(rb'\.(rar|r\d\d)&quot;', rb'.bin&quot;', self.body()))
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertIn('lists no RAR set of two volumes or more by name', got['facts'][0])
+        ev = evidence.read(CAT_IN_HAT)
+        ev.nzb = lambda r: None
+        self.assertEqual(clues.run('nzb-lacks-rar-volumes', ev, {'release': DDL_IL})['answer'], "can't tell")
+
+    # Names a whole set can have that must never read as a gap (review of #1047), on made-up NZBs.
+    def made(self, *files, bare=()):
+        """An NZB of these file names, each with one segment (none for a name in `bare`); a name starting `!` is
+        written with no quotes in its subject."""
+        out = ['<?xml version="1.0" encoding="utf-8"?>\n<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">']
+        for i, name in enumerate(files, 1):
+            subject = f'[{i}/{len(files)}] - {name[1:]} yEnc (1/1)' if name.startswith('!') else \
+                f'[{i}/{len(files)}] - &quot;{name}&quot; yEnc (1/1)'
+            segs = '' if name in bare else f'<segment bytes="100" number="1">f{i}-1@fixture</segment>'
+            out.append(f'<file poster="p@example.invalid" date="1" subject="{subject}"><groups><group>a.b</group>'
+                       f'</groups><segments>{segs}</segments></file>')
+        return ('\n'.join(out) + '\n</nzb>\n').encode()
+
+    def answer(self, *files, **kw):
+        return self.ask(nzb=self.made(*files, **kw))
+
+    def test_old_style_sets_named_part_n_are_whole(self):
+        for files in ((['Movie.Part1.rar'] + [f'Movie.Part1.r0{n}' for n in range(5)]
+                       + ['Movie.Part2.rar'] + [f'Movie.Part2.r0{n}' for n in range(5)]),
+                      ['x.part01.rar', 'x.part01.r00', 'x.part01.r01', 'x.part01.r02']):
+            with self.subTest(first=files[0]):
+                got = self.answer(*files)
+                self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_lone_volume_or_random_stems_cannot_tell(self):
+        for files in (['Harry.Potter.Part3.rar'], ['a1.rar', 'b2.r00', 'c3.r01', 'd4.r02']):
+            with self.subTest(files=files):
+                got = self.answer(*files)
+                self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_names_that_differ_in_case_are_one_set(self):
+        got = self.answer('Movie.rar', 'movie.r00', 'MOVIE.r01')
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_subject_that_names_no_file_cannot_tell(self):
+        got = self.answer('x.rar', 'x.r00', '!x.r01', 'x.r02')
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_a_volume_listed_with_no_segment_is_listed(self):
+        got = self.answer('x.rar', 'x.r00', 'x.r01', 'x.r02', bare=('x.r01',))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_the_first_and_last_are_the_names_listed(self):
+        names = [f'y.part{n:02d}.rar' for n in range(1, 10) if n != 5] + [f'y.part{n:03d}.rar' for n in range(10, 13)]
+        got = self.answer(*names)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(got['facts'][0], 'y: the NZB lists 11 of the 12 volumes part01.rar to part012.rar, and leaves '
+                         'out 1: part05.rar')
+
+    def test_a_number_named_set_cannot_tell(self):
+        # The sets the other missing-volume causes share AltMount's line with (Unscramble's) are number-named.
+        got = clues.run('nzb-lacks-rar-volumes', evidence.read(LION_KING), {'release': LION_4K4U})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+
+class BlockedSourcesLackRarVolumesTest(unittest.TestCase):
+    """blocked-sources-lack-rar-volumes (Case log nothing-to-play-gate-send-9fc87a3a): a play with nothing to play names
+    no Source, so nzb-lacks-rar-volumes is asked of each Source its check blocked. The Cat in the Hat's Drill-down: its
+    one Source blocked by #1084's test, the NZB leaving out 12 volumes. I Play Rocky: its one Source blocked as RAR4, a
+    whole set."""
+
+    def ask(self, folder, failure=None):
+        ev = evidence.read(folder)
+        return ev, clues.run('blocked-sources-lack-rar-volumes', ev,
+                             failure or next(f for f in diagnosis.failures(ev) if f['release'] is None))
+
+    def test_every_blocked_source_lacking_volumes_says_yes_naming_each(self):
+        _, got = self.ask(CAT_DRILL)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(got['facts'], [
+            f'{DDL_IL}: blocked by its check (blocked)',
+            f'{DDL_IL}: the NZB lists 23 of the 35 volumes rar to r33, and leaves out 12: r02, r03, r06, r09, r15, r17, '
+            'r18, r20, r22, r23, r26, r29', 'the NZB lists 31 files of the 44 its subjects number'])
+
+    def test_a_blocked_source_with_a_whole_set_says_no(self):
+        _, got = self.ask(ROCKY)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'], ['I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY: blocked by its check for another '
+                                        'reason: RAR4 archive'])
+
+    def test_a_whole_set_whose_volume_the_check_called_missing_says_no(self):
+        # Rocky's own NZB lists part01 to its last part with no gap: had the check named part03 missing, it was wrong
+        ev = evidence.read(ROCKY)
+        rocky = 'I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY'
+        ev.kf_lines = [x.replace('Blocked: RAR4 archive', f'Blocked: The NZB leaves out whole volumes of its RAR set, the '
+                                 f'lowest {rocky}.part03.rar') for x in ev.kf_lines]
+        got = self.nothing(ev)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'], [f'{rocky}: its check calls {rocky}.part03.rar left out, and the NZB lists it or no '
+                                        'volume above it'])
+
+    def test_one_source_that_cannot_be_told_leaves_the_whole_play_untold(self):
+        ev = evidence.read(CAT_DRILL)
+        ev.meta['failed_sources'] = ev.meta['failed_sources'] + [
+            {'release': 'Another.Source', 'failed': 'check', 'status': 'blocked', 'nzb': None}]
+        got = clues.run('blocked-sources-lack-rar-volumes', ev, {'release': None, 'kind': 'nothing to play'})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertEqual(got['facts'], ["Another.Source: no line of Codename: Kaiju's log says why its check blocked it"])
+
+    def test_a_source_that_failed_past_its_check_says_no(self):
+        ev = evidence.read(CAT_DRILL)
+        ev.meta['failed_sources'] = [dict(ev.meta['failed_sources'][0], failed='import', status=None)]
+        got = clues.run('blocked-sources-lack-rar-volumes', ev, {'release': None, 'kind': 'nothing to play'})
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'], [f'{DDL_IL}: not blocked by its check: it failed at import'])
+
+    # Review of #1097: the Clue must never say yes unless the app's own check blocked each Source for a volume its NZB
+    # really leaves out.
+    BLOCK = ('2026-12-18T07:30:30.890457070Z   [The.Cat.in.The.Hat.DVDRiP] → Blocked: The NZB leaves out whole volumes '
+             'of its RAR set, the lowest The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp.r02')
+
+    def nothing(self, ev):
+        return clues.run('blocked-sources-lack-rar-volumes', ev, {'release': None, 'kind': 'nothing to play'})
+
+    def with_block_line(self, line):
+        ev = evidence.read(CAT_DRILL)
+        self.assertIn(self.BLOCK, ev.kf_lines)
+        ev.kf_lines = [line if x == self.BLOCK else x for x in ev.kf_lines]
+        return ev
+
+    def test_a_check_that_ended_in_error_says_no(self):
+        ev = evidence.read(CAT_DRILL)
+        ev.meta['failed_sources'] = [dict(ev.meta['failed_sources'][0], status='error')]
+        got = self.nothing(ev)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'], [f'{DDL_IL}: its check ended error, not blocked'])
+
+    def test_a_source_blocked_for_another_reason_says_no_though_its_nzb_has_a_gap(self):
+        got = self.nothing(self.with_block_line(self.BLOCK.split(' → ')[0] + ' → Blocked: RAR4 archive'))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'], [f'{DDL_IL}: blocked by its check for another reason: RAR4 archive'])
+
+    def test_no_block_line_of_the_source_cannot_tell(self):
+        # a build before #1084, or a log cut: the app's own reason is unknown
+        got = self.nothing(self.with_block_line('2026-12-18T07:30:30.890457070Z   [The.Cat.in.The.Hat.DVDRiP] 31 files'))
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertEqual(got['facts'], [f"{DDL_IL}: no line of Codename: Kaiju's log says why its check blocked it"])
+
+    def test_a_volume_the_app_names_that_the_nzb_lists_says_no(self):
+        # the app's rule and the NZB disagree (#1084's exceptions: a set from .rar to .r01, a set under two names)
+        got = self.nothing(self.with_block_line(self.BLOCK.replace('ReUp.r02', 'ReUp.r04')))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'], [f"{DDL_IL}: its check calls The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp.r04 "
+                                        "left out, and the NZB lists it or no volume above it"])
+
+    def test_one_name_checked_from_two_indexers_cannot_tell(self):
+        # failed_sources lists a name once and Saved.nzb reads one NZB of it: a second Source of it may be whole
+        ev = evidence.read(CAT_DRILL)
+        line = next(s for s in ev.steps if s.get('step') == 'play_check')
+        ev.steps = ev.steps + [dict(line, source='NZBGeek')]
+        got = self.nothing(ev)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertEqual(got['facts'], [f'{DDL_IL}: 2 Sources of the name were checked (DrunkenSlug, NZBGeek), and only '
+                                        'one NZB of a name is read'])
+
+    def test_one_source_checked_twice_is_one_source(self):
+        # the Head start and the press can check one Source twice
+        ev = evidence.read(CAT_DRILL)
+        line = next(s for s in ev.steps if s.get('step') == 'play_check')
+        ev.steps = ev.steps + [dict(line)]
+        self.assertEqual(self.nothing(ev)['answer'], 'yes')
+
+    def test_only_a_play_with_nothing_to_play_and_a_blocked_source_is_asked(self):
+        ev = evidence.read(CAT_DRILL)
+        for failure, why in (({'release': DDL_IL, 'kind': 'fail'}, 'not a play with nothing to play'),
+                             ({'release': None, 'kind': 'fail'}, 'not a play with nothing to play')):
+            got = clues.run('blocked-sources-lack-rar-volumes', ev, failure)
+            self.assertEqual(got['answer'], "can't tell", got['facts'])
+            self.assertIn(why, got['facts'][0])
+        ev.meta['failed_sources'] = []
+        got = clues.run('blocked-sources-lack-rar-volumes', ev, {'release': None, 'kind': 'nothing to play'})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertEqual(got['facts'], ['no Source of the play failed its check, so there is no NZB to ask about'])
+
+
+class EpisodeCutInsideMultiEpisodeFilesTest(unittest.TestCase):
+    """episode-cut-inside-multi-episode-files (review of #1100): an indexer's answer naming the episode does not say which
+    filter lost it, so the Clue reads the season pack filter's own cuts. Tom & Jerry Kids Show S04E29: every release of
+    it is a three-episode file that filter cut."""
+
+    def ask(self, change_answers=None, change_log=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, os.path.basename(TOM_JERRY))
+            shutil.copytree(TOM_JERRY, folder)
+            for d, _, names in os.walk(os.path.join(folder, 'answers')):
+                for n in names if change_answers else []:
+                    if n.endswith('.body'):
+                        path = os.path.join(d, n)
+                        with open(path, 'rb') as f:
+                            body = f.read()
+                        with open(path, 'wb') as f:
+                            f.write(change_answers(body))
+            ev = evidence.read(folder)
+            if change_log:
+                ev.kf_lines = change_log(ev.kf_lines)
+            failure = next(f for f in diagnosis.failures(ev) if f['release'] is None)
+            entry = next(e for e in diagnosis.load_index() if e['id'] == 'multi-episode-files-cut-at-season-pack-filter')
+            return (clues.run('episode-cut-inside-multi-episode-files', ev, failure),
+                    diagnosis.prove(dict(entry, sign='*', sign_rules=1), ev, failure, clues.CLUES)['result'])
+
+    def test_every_release_cut_by_the_season_pack_filter_says_yes(self):
+        got, result = self.ask()
+        self.assertEqual((got['answer'], result), ('yes', 'proved'), got['facts'])
+        self.assertTrue(any('S04E28E29E30' in f for f in got['facts']), got['facts'])
+        self.assertTrue(any('S04E28-E30' in f for f in got['facts']), got['facts'])
+
+    def test_a_plain_episode_lost_to_another_filter_is_not_this_cause(self):
+        got, result = self.ask(lambda b: b.replace(b'S04E28E29E30', b'S04E29').replace(b'S04E28-E30', b'S04E29'))
+        self.assertEqual((got['answer'], result), ('no', 'ruled out'), got['facts'])
+        self.assertIn('names no other episode of the season', got['facts'][0])
+
+    def test_a_multi_episode_file_the_filter_did_not_cut_is_not_this_cause(self):
+        got, result = self.ask(change_log=lambda lines: [x for x in lines if 'S04E28-E30' not in x])
+        self.assertEqual((got['answer'], result), ('no', 'ruled out'), got['facts'])
+        self.assertIn('not among the releases the season pack filter cut', got['facts'][0])
+
+    def test_a_release_cut_by_another_filter_is_not_the_season_pack_filters(self):
+        got, _ = self.ask(change_log=lambda lines: [x.replace('Season pack filter', 'Name filter') for x in lines] + [
+            '2026-12-18T06:50:31.0Z   📦 [altHUB] Season pack filter: 1 → 1 (removed 0 mismatches)'])
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_log_without_the_filter_cannot_tell(self):
+        got, result = self.ask(change_log=lambda lines: [x for x in lines if 'Season pack filter' not in x])
+        self.assertEqual((got['answer'], result), ("can't tell", "can't tell"), got['facts'])
 
 
 class AltMountAnswerTest(unittest.TestCase):

@@ -631,6 +631,7 @@ export async function handleStream(
       : `${play.flow.name}${play.flow.year ? ` (${play.flow.year})` : ''}`) : (candidates[0]?.title || title || 'A title'),
     releases: [...candidates, ...(regenerationGroupId ? getRegenerationGroup(regenerationGroupId)?.candidates ?? [] : [])].map(c => c.title),
     fresh: redirectCount === 0 && candidateStart === 0,
+    ...(typeof req.params.manifestKey === 'string' ? { profileKey: req.params.manifestKey } : {}),
   });
   if (redirectCount > 0 || candidateStart > 0) {
     console.log(`📦 Decoded rc=${redirectCount} ci=${candidateStart} from t-envelope`);

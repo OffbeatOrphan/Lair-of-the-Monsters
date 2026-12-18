@@ -1,0 +1,78 @@
+{
+ "format": 1,
+ "check": "2026-12-18T015108Z-quick-check",
+ "kind": "quick check",
+ "title": [
+  "movie",
+  "tt2321555",
+  "The Cat in the Hat",
+  "popular-film",
+  "2026-10-31"
+ ],
+ "label": "The Cat in the Hat",
+ "id": "tt2321555",
+ "kept_because": "fail",
+ "outcome": {
+  "label": "The Cat in the Hat",
+  "id": "tt2321555",
+  "kind": "popular-film",
+  "sources": 1,
+  "release": null,
+  "video": false,
+  "checked": [
+   {
+    "release": "The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp",
+    "ok": true,
+    "status": "verified_stored"
+   }
+  ],
+  "regenerations": 1,
+  "check_misses": [
+   {
+    "release": "The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp",
+    "reason": "AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"no files were successfully processed (all files failed validation)\"},\"success\":false}"
+   }
+  ],
+  "start_s": null,
+  "title_to_video": null,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "waited": null,
+  "outcome": "fail",
+  "why": "no video (failure video); AltMount refused The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp: AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"no files were successfully processed (all files failed validation)\"},\"success\":false}"
+ },
+ "t_start": "2026-12-18T01:51:25.595Z",
+ "t_end": "2026-12-18T01:51:37.273Z",
+ "commit": "86771f4d24aa316a1c721dd40643adbe20ae8e99",
+ "head": "13cf70cc19137ed22d5178030843367803a45f65",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 44,
+  "of": 44
+ },
+ "failed_sources": [
+  {
+   "release": "The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp",
+   "failed": "import",
+   "status": null,
+   "nzb": "nzbs/The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp.nzb"
+  }
+ ],
+ "altmount_nzbs": [
+  {
+   "from": "/config/.nzbs/failed/kaijuflow/The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp.kj-6fea7c91.nzb",
+   "nzb": null
+  }
+ ],
+ "answers": {
+  "list": "answers",
+  "kept": 13,
+  "not_stored": []
+ }
+}

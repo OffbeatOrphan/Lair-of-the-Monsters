@@ -66,6 +66,10 @@ IRON_GIANT = os.path.join(HERE, 'fixtures', '2026-12-03-rar-part-names', '07-the
 POF = 'The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF'
 WALKING_DEAD = os.path.join(HERE, 'fixtures', '2026-12-10-volume-start', '01-the-walking-dead-s05e13')  # NZB lists part24 from article 2
 NOGRP = 'The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP'
+CAT_IN_HAT = os.path.join(HERE, 'fixtures', '2026-12-18-missing-volumes', '02-the-cat-in-the-hat')  # NZB lacks 12 RAR volumes
+DDL_IL = 'The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp'
+CAT_DRILL = os.path.join(HERE, 'fixtures', '2026-12-18-missing-volumes', '01-the-cat-in-the-hat')  # the same Source, blocked
+ROCKY = os.path.join(HERE, 'fixtures', '2026-12-03-nothing-to-play-causes', '03-i-play-rocky')  # blocked as RAR4: a whole set
 DEC03 = os.path.join(HERE, 'fixtures', '2026-12-03-full-check-cases')  # the Case logs of 2026-12-03T184203Z-full-check
 DOCTORS = os.path.join(DEC03, '01-doctors-s01e35')  # nothing to play: only a 2024 namesake's 10-episode packs (#287)
 LION_KING = os.path.join(DEC03, '02-the-lion-king')  # a RAR set excluded whole at AltMount's early fast-fail check
@@ -76,6 +80,8 @@ MONTY_7Z = 'Monty.Python.and.the.Holy.Grail.1975.UHD.BluRay.2160p.TrueHD.Atmos.7
 BATTLE_DRILL = os.path.join(DEC03, '01-battle-through-the-heavens-drill')  # the right film, a yearless maybe (before #359)
 CASUALTY = os.path.join(HERE, 'fixtures', '2026-12-08-full-check-case', '15-casualty-s01e02')  # another show, filed under the drawn one's IDs
 KURULUS = os.path.join(HERE, 'fixtures', '2026-12-09-full-check-case', '01-kurulu-osman-s06e30')  # the right episode, its ş mis-encoded
+CRAYON = os.path.join(HERE, 'fixtures', '2026-12-18-proof-name', '03-crayon-shinchan-the-movie')  # the right film, by a proof-only name
+TOM_JERRY = os.path.join(HERE, 'fixtures', '2026-12-18-multi-episode-files', '05-tom-jerry-kids-show-s04e29')  # the episode only in 3-episode files, cut
 TWENTY_TWO = os.path.join(HERE, 'fixtures', '2026-12-10-quick-check-case', '05-this-hour-has-22-minutes-s01e04')  # no indexer holds it (#829)
 CLOSER_SAME = os.path.join(HERE, 'fixtures', '2026-12-03-same-name-nzbs', '06-the-closer-s04e04')  # its own episode search found it
 LATE_LATE = os.path.join(HERE, 'fixtures', '2026-12-18-quick-check-case', '04-the-late-late-show-with-craig-ferguson-s10e01')  # #287
@@ -182,8 +188,9 @@ class EverySignCanMatchTest(unittest.TestCase):
         folder = variant(self, LOG_CUT, {'outcome': 'nothing to play', 'why': why, 'sources': 0}, keep='list')
         [f] = diagnosis.diagnose(folder)['failures']
         self.assertEqual((f['kind'], f['where']), ('nothing to play', 'indexer_page ok'))  # the search lines come after
-        # all but the one whose sign names another reason: every Source KaijuFlow looked at failed its check
-        self.assertEqual({t['id'] for t in f['leads']}, signs_of('nothing to play') - {'episode-not-on-indexers-namesake-packs'})
+        # all but those whose sign names another reason: every Source <app> looked at failed its check
+        self.assertEqual({t['id'] for t in f['leads']}, signs_of('nothing to play') - {
+            'episode-not-on-indexers-namesake-packs', 'only-source-nzb-lacks-volumes'})
 
 
 class RegenerationTest(unittest.TestCase):
@@ -268,14 +275,18 @@ CLUE_CAPTURES = [
     ('altmount-import-stalled-on-stats', IMPORT_STALL, CLOSER_NTB, READ_ERROR, HHWEB),  # HHWEB's import was refused, not slow
     ('rar-part-names-out-of-posting-order', IRON_GIANT, POF, READ_ERROR, HHWEB),  # HHWEB: refused for missing volumes
     ('rar-volume-start-unlisted', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
+    ('nzb-lacks-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
+    ('blocked-sources-lack-rar-volumes', CAT_DRILL, None, ROCKY, None),  # Rocky's one Source: a whole RAR4 set
     ('altmount-dropped-damaged-file', MONTY, MONTY_7Z, READ_ERROR, HHWEB),  # HHWEB: only par2 files went unsized
     ('right-by-search-name', FALLON, None, LION_KING, LION_4K4U),  # the HDH Lion King played fits the label's own name
+    ('right-by-proof-name', CRAYON, None, CASUALTY, None),  # Casualty 1900s is another show; it holds no proof-only name
     ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('played-id-find-of-longer-named-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('played-name-mis-encoded', KURULUS, None, CASUALTY, None),  # Casualty 1900s is another show, no name mis-encoded
     ('indexer-answer-names-episode', CLOSER_SAME, CLOSER_NTB, TWENTY_TWO, None),  # 22 Minutes: only Sidekick's '22 Million Minutes'
     ('altmount-upload-moved-first', LATE_LATE, CRAIG, TWO_REFUSALS, SIC),  # SiC's NZB was moved once; its file was refused
     ('played-id-find-dated-otherwise', LATE_LATE, None, FALLON, None),  # Fallon's names the drawn air date, kept as sure
+    ('episode-cut-inside-multi-episode-files', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -313,9 +324,13 @@ RECIPE_CAPTURES = [
     ('damaged-7z-post-part-dropped', MONTY, MONTY_7Z, IRON_GIANT, POF),
     ('yearless-maybe-film-judged-strictly', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('check-misses-searched-short-name', FALLON, None, LION_KING, LION_4K4U),  # HDH fits the label's own name
+    ('check-misses-proof-only-name', CRAYON, None, FALLON, None),  # Fallon's fits a name searched by: the sibling cause
     ('id-find-of-another-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('check-misses-mis-encoded-native-name', KURULUS, None, CASUALTY, None),  # Casualty 1900s: no name mis-encoded
     ('nzb-cut-volume-start', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
+    ('nzb-left-out-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
+    ('only-source-nzb-lacks-volumes', CAT_DRILL, None, ROCKY, None),  # Rocky's one Source: a whole RAR4 set
+    ('multi-episode-files-cut-at-season-pack-filter', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -455,6 +470,65 @@ class Dec03CasesTest(unittest.TestCase):
         got = clues.run('right-by-search-name', *failure_of(folder, None))
         self.assertEqual(got['answer'], 'no', got['facts'])
         self.assertIn('nor a name Codename: Kaiju searched by (none)', got['facts'][-1])
+
+    def test_the_proof_only_name_that_mends_crayon_shinchan_is_named(self):
+        got = clues.run('right-by-proof-name', *failure_of(CRAYON, None))
+        self.assertEqual(got['facts'][-1], 'it fits by a name Codename: Kaiju held for proof only: '
+                                           'Crayon Shin-chan: Action Kamen vs Haigure Maou')
+
+    def test_a_searched_name_that_fits_is_the_other_clues_question(self):
+        # Fallon's short name was searched by: the check tries it (#611), so this Clue says no
+        got = clues.run('right-by-proof-name', *failure_of(FALLON, None))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'][-1], 'it fits by a name Codename: Kaiju searched by: Jimmy Fallon')
+
+    def test_no_proof_only_name_that_fits_is_a_no(self):
+        # the same play without the one proof name the release fits: 13 others not TMDB's are held, none fits
+        folder = edited_copy(self, CRAYON, files={'steps.jsonl': (
+            '{"name": "Crayon Shin-chan: Action Kamen vs Haigure Maou", "from": "manami", "ask": "proof"}, ', '')})
+        got = clues.run('right-by-proof-name', *failure_of(folder, None))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('(13 proof-only names among them) fits it', got['facts'][-1])
+
+    def test_a_proof_name_fit_no_id_search_gave_is_a_no(self):
+        # the same release, fitting the full proof name, but found by a name search, not an ID search of the drawn film
+        # (#1086's review): a proof-only name alone is too weak to clear the check
+
+        def by_name(lines):
+            for s in lines:
+                if s.get('step') == 'search' and s.get('way') == 'id:imdb':
+                    s['way'], s['asked'] = 'name', ['name']
+        got = clues.run('right-by-proof-name', *failure_of(edited_copy(self, CRAYON, steps=by_name), None))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('no ID search of the drawn title listed it', got['facts'][-1])
+
+    def test_a_franchise_name_on_another_film_an_id_search_gave_is_a_no(self):
+        # an indexer files the franchise's next film under the drawn film's IMDb id, and the only name it fits is the
+        # franchise's own, a word-for-word start of the title's full names (#1087's review): no
+        other = 'Crayon.Shin-chan.(1994).Buriburi.Oukoku.no.Hihou.[1080P.H.265]'
+        played = 'Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]'
+
+        def next_film(lines):
+            for s in lines:
+                if s.get('step') == 'played':
+                    s['title'] = other
+                for r in s['results'] if isinstance(s.get('results'), list) else []:
+                    if r.get('release') == played:
+                        r['release'] = other
+                for n in s.get('other_names') or []:
+                    if n.get('name') == 'Crayon Shin-Chan Movie 01':
+                        n['name'] = 'Crayon Shin-chan'
+        got = clues.run('right-by-proof-name', *failure_of(edited_copy(self, CRAYON, steps=next_film), None))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('names only the start of a longer name of the title', got['facts'][-1])
+
+    def test_a_proof_name_from_tmdb_is_one_the_check_tries(self):
+        # the check's rule tries TMDB's other names: a fit by one is not this Clue's cause
+        folder = edited_copy(self, CRAYON, files={'steps.jsonl': (
+            '"Crayon Shin-chan: Action Kamen vs Haigure Maou", "from": "manami"',
+            '"Crayon Shin-chan: Action Kamen vs Haigure Maou", "from": "tmdb"')})
+        got = clues.run('right-by-proof-name', *failure_of(folder, None))
+        self.assertEqual(got['answer'], 'no', got['facts'])
 
     def test_the_first_played_line_is_judged_as_the_judge_does(self):
         def later_other(lines):
@@ -820,6 +894,11 @@ class SameNameRefusalTest(unittest.TestCase):
         got = [(f['release'], f['kind'], f['verdict'], f['cause']) for f in answers(IMPORT_STALL)]
         self.assertEqual(got, [(CLOSER_NTB, 'check miss', 'found', 'provider-slow-fast-fail-stats')])
 
+    def test_the_cat_in_the_hats_drill_down_is_found_as_its_entry_through_its_own_sign(self):
+        # the sign `nothing to play | gate_send not ok | ...`, not '*': the Distributor writes gate_send after the block
+        got = [(f['release'], f['kind'], f['where'], f['verdict'], f['cause']) for f in answers(CAT_DRILL)]
+        self.assertEqual(got, [(None, 'nothing to play', 'gate_send not ok', 'found', 'only-source-nzb-lacks-volumes')])
+
 
 def failure_of(folder, release):
     ev = evidence.read(folder)
@@ -1044,6 +1123,23 @@ class NzbCutVolumeStartEntryTest(unittest.TestCase):
             with self.subTest(fingerprint=f['fingerprint']):
                 self.assertFalse(any(diagnosis.sign_fits(m['sign'], f['fingerprint']) for m in entry['match']))
 
+
+
+class NzbLeftOutRarVolumesEntryTest(unittest.TestCase):
+    """nzb-left-out-rar-volumes (Case log fail-import-wait-a8d52f46, #287): Diagnosis finds it on The Cat in the Hat's
+    capture through its own sign, and the sign leaves The Witcher's refusal for missing volumes (HHWEB, Unscramble's
+    read-error) alone."""
+    def test_diagnosis_finds_the_entry_on_its_own_capture(self):
+        found = [f['says'].split(',')[0] for f in diagnosis.diagnose(CAT_IN_HAT)['failures']]
+        self.assertIn('found: nzb-left-out-rar-volumes', found)
+
+    def test_its_sign_does_not_fit_another_missing_volumes_refusal(self):
+        entry = next(e for e in diagnosis.load_index() if e['id'] == 'nzb-left-out-rar-volumes')
+        failures = diagnosis.diagnose(READ_ERROR)['failures']
+        self.assertTrue(failures)
+        for f in failures:
+            with self.subTest(fingerprint=f['fingerprint']):
+                self.assertFalse(any(diagnosis.sign_fits(m['sign'], f['fingerprint']) for m in entry['match']))
 
 def stored_check(case, name='2026-11-24T070000Z-quick-check', plays=(READ_ERROR, DEAD_PACK)):
     """A runs root holding one check whose evidence/ holds copies of the captured plays, as a check stores them."""

@@ -8,7 +8,7 @@ Rules name no indexer: which indexers are switched on, and their daily limits, a
 
 ### Suites take turns
 
-No builder runs a full check or suite on the Dell while a live check plays; builders run only single test files on the Dell while building, and every suite run is the draft pull request's on GitHub ([The test commands](#the-test-commands)).
+No builder runs a full check or suite on the Dell while a live check plays; builders run only single test files while building, on the ThinkPad, and every suite run is the draft pull request's on GitHub ([The test commands](#the-test-commands)).
 
 - **Why:** decided by the owner on 2026-12-13 (#975, #1019): builders test on GitHub, and the old suite-lock, pretest and nights scripts were removed. Before: #279's and #286's build plans (parallel builders' suites and builds load the machine a check measures on).
 - **Enforced by:** the guard (`testguard.py`, `test_testguard.py`); no builder during a live check, by hand.
@@ -29,10 +29,17 @@ With the built-in Distributor on, Codename: Kaiju's provider plan of 100 (`expec
 
 ### The Dell and the ThinkPad
 
-The owner's two laptops are named the Dell, where sessions and agents run, and the ThinkPad, which hosts the test machine's VM; anything that says where something runs names one of them and never says "the laptop".
+The owner's two laptops are named the Dell, where sessions and agents run, and the ThinkPad, the house server where the everyday Codename: Kaiju runs; anything that says where something runs names one of them and never says "the laptop".
 
 - **Why:** both machines are laptops, so "the laptop" does not say which one (owner, 2026-12-09, #718).
 - **Enforced by:** by hand.
+
+### Real-use checks run on the ThinkPad
+
+Every real-use check (a quick check, a full check, a batch check, and `brainrun.py` check, drill-down or preflight) runs over SSH on the ThinkPad and never on the Dell.
+
+- **Why:** the everyday Codename: Kaiju runs on the ThinkPad, and a check started on the Dell cannot stop it, so the two share the Usenet connections and the indexer allowance; the ThinkPad also has the current app installed, Ethernet, more memory and is always on its charger (owner, 2026-12-18; #1059's quick check ran on the Dell and was run again).
+- **Enforced by:** by hand until #1081 builds its check.
 
 ## Indexers and allowance
 
@@ -100,10 +107,10 @@ Both quick checks and full checks run with the built-in Distributor on (`ALTMOUN
 
 ### When to check, and who says go
 
-Any change in `src/`, and any other change to playing, health checks or search, needs a passed quick check before it goes in, and a full check runs before work is called done, after an indexer is added or when the owner asks; a quick check asks the owner first each time the everyday Codename: Kaiju has to stop for it and has a standing go otherwise, drill-downs have a standing go, and so does a diagnosing agent's Stand-in replay of a Case log's title, a full check needs the owner's go each time or a standing go that names it (`--standing-go`), and any other live step needs the owner's go.
+Any change in `src/`, and any other change to playing, health checks or search, needs a passed quick check before it goes in, and a full check runs before work is called done, after an indexer is added or when the owner asks; a quick check asks the owner first each time the everyday Codename: Kaiju has to stop for it and has a standing go otherwise, drill-downs have a standing go, and so do a diagnosing agent's Stand-in replay of a Case log's title and its searches, API requests and downloads on the indexers, as many as it sees fit, a full check needs the owner's go each time or a standing go that names it (`--standing-go`), and any other live step needs the owner's go.
 
-- **Why:** "Uh go with your recommendations for both." (owner, 2026-12-06, asked to have this rule say, as a srule, that a quick check asks them first each time the everyday KaijuFlow has to stop for it, and that any change in `src/` needs a passed quick check before it goes in; #664). Before: "Diagnosing agents may run Stand-in replays and drill-downs without asking; it keeps diagnosis moving and drill-downs already have a standing go." (owner, 2026-12-02; Case log `regeneration-first-byte-b1ab7eb0`, #462); ADR 0010 (owner, 2026-11-24); the owner's "yes" to the standing go (#268); a check spends real indexer requests.
-- **Enforced by:** a quick check before the merge: `prwatch.py` says "needs a quick check first" in place of GREEN (`needscheck.py`, `test_needscheck.py`, #666); the owner's go before a check of the waiting batch stops the everyday Codename: Kaiju: `batchcheck.py`, and `batchgo.py` at the stop, where an unused go runs out after an hour (`test_batchcheck.py`, #667); a quick check outside the batch stops it only with `--stop-everyday-kaijuflow`, the question first by hand; the rest by hand (`brainrun.py check --full` asks for no go itself); a diagnosing agent's replay: no tool; by hand.
+- **Why:** a diagnosing agent had finished all it could and stood waiting, with four asks for indexer searches open on one Case log (owner, 2026-12-18; Case log `nothing-to-play-indexer-page-1ee0d82c`, #882). Before: "Uh go with your recommendations for both." (owner, 2026-12-06, asked to have this rule say, as a srule, that a quick check asks them first each time the everyday KaijuFlow has to stop for it, and that any change in `src/` needs a passed quick check before it goes in; #664). Before: "Diagnosing agents may run Stand-in replays and drill-downs without asking; it keeps diagnosis moving and drill-downs already have a standing go." (owner, 2026-12-02; Case log `regeneration-first-byte-b1ab7eb0`, #462); ADR 0010 (owner, 2026-11-24); the owner's "yes" to the standing go (#268); a check spends real indexer requests.
+- **Enforced by:** a quick check before the merge: `prwatch.py` says "needs a quick check first" in place of GREEN (`needscheck.py`, `test_needscheck.py`, #666); the owner's go before a check of the waiting batch stops the everyday Codename: Kaiju: `batchcheck.py`, and `batchgo.py` at the stop, where an unused go runs out after an hour (`test_batchcheck.py`, #667); a quick check outside the batch stops it only with `--stop-everyday-kaijuflow`, the question first by hand; the rest by hand (`brainrun.py check --full` asks for no go itself); a diagnosing agent's replay and its indexer requests: no tool; by hand.
 
 ### New titles every time
 
@@ -207,10 +214,10 @@ A command of the replayed Recording, archived by #273, runs only when the owner 
 
 ### The test commands
 
-Builders test on GitHub: on the Dell agents run only single test files while building (plus lint and type checks), and every suite run (`npm run check`, `npm run check:brain`, `npm run test:a4`, `npm run test:integration`) is the draft pull request's on GitHub, which every branch gets at its first push, a spec's ticket's too, and whose tests must all pass before any merge (main has no lock on GitHub: the list of required checks is the gate, `docs/agents/testing.md`, "The required checks"); a change to only notes, rules or brain tools skips the integration run; and live tests (checks, Drill-downs, every step that uses real indexers or Usenet) are no test runs and stay on the Dell, run when their own rules ask, by whoever runs them today.
+Builders test on GitHub and the ThinkPad: agents run only single test files while building (plus lint and type checks), on the ThinkPad and never on the Dell, in their own worktree of the ThinkPad's clone and never touching the app the house uses there, and every suite run (`npm run check`, `npm run check:brain`, `npm run test:a4`, `npm run test:integration`) is the draft pull request's on GitHub, which every branch gets at its first push, a spec's ticket's too, and whose tests must all pass before any merge (main has no lock on GitHub: the list of required checks is the gate, `docs/agents/testing.md`, "The required checks"); a change to only notes, rules or brain tools skips the integration run; and live tests (checks, Drill-downs, every step that uses real indexers or Usenet) are no test runs and stay on the Dell, run when their own rules ask, by whoever runs them today.
 
-- **Why:** decided by the owner on 2026-12-13 (#1019): builders test on GitHub — only single test files on the Dell while building, and every suite run is the draft pull request's. Earlier: decided by the owner on 2026-12-11 (#878) to block local full runs (`npm run check`, `check:brain`, whole `test:integration`); the one full run on GitHub is the owner's decision of 2026-12-06 (#514), and main without a lock there, its checks kept in a list in the repo, that of 2026-12-13 (#933, #939); a change once broke two A4 cases that only its pull request's tests caught (#343).
-- **Enforced by:** the guard, which refuses an agent's full run while the repo is public (`testguard.py`, `test_testguard.py`); `prwatch.py`, which says GREEN only when every check on `.github/required-checks.txt` passed (`test_prwatch.py`, which also holds the list to the workflows); `scripts/big-test.mjs` (`tests/unit/big-test.test.ts`); single test files only while building, by hand.
+- **Why:** the ThinkPad has the app's current version installed, is the house's server, is on Ethernet, has more memory and is always on its charger, so builders' test runs belong there and not on the Dell (owner, 2026-12-18, after the Device profiles build #1054, whose builders tested there). Before: decided by the owner on 2026-12-13 (#1019): builders test on GitHub — only single test files on the Dell while building, and every suite run is the draft pull request's. Earlier: decided by the owner on 2026-12-11 (#878) to block local full runs (`npm run check`, `check:brain`, whole `test:integration`); the one full run on GitHub is the owner's decision of 2026-12-06 (#514), and main without a lock there, its checks kept in a list in the repo, that of 2026-12-13 (#933, #939); a change once broke two A4 cases that only its pull request's tests caught (#343).
+- **Enforced by:** the guard, which refuses an agent's full run while the repo is public (`testguard.py`, `test_testguard.py`); `prwatch.py`, which says GREEN only when every check on `.github/required-checks.txt` passed (`test_prwatch.py`, which also holds the list to the workflows); `scripts/big-test.mjs` (`tests/unit/big-test.test.ts`); single test files only while building, on the ThinkPad, by hand until #1071 builds its check.
 
 ### The test runners' conditions
 
@@ -552,4 +559,11 @@ Every number an agent gives the owner as a name, of a pull request, a ticket, a 
 When the owner writes, the lead answers them in its next words, before any more work, and waits for nothing longer than a minute in the foreground: a longer wait runs in the background.
 
 - **Why:** the owner asked three times in a row and got no word, because the lead sat in an eight-minute wait during the release of 0.4.0; without an answer they cannot tell whether anything still goes on or what to do next (owner, 2026-12-17).
+- **Enforced by:** no tool; by hand.
+
+### A grilling ends with the owner's /to-spec and /to-tickets
+
+When a grilling is settled, the session stops and waits for the owner to run `/to-spec` and then `/to-tickets`, and never writes the spec or its tickets by hand.
+
+- **Why:** the owner wants to run those two steps themselves; a session that wrote the Device profiles spec and its tickets by hand straight after the grilling skipped them, and the three issues had to be closed and made again (owner, 2026-12-17, #1050, #1051, #1052).
 - **Enforced by:** no tool; by hand.

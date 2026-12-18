@@ -67,6 +67,8 @@ try {
   // A page's extra states, each shot after the page itself as `<page>-<state>-<theme>-<width>`.
   // Indexers: a second indexer that refuses its key (the world's key-checking indexer), added once.
   let refusing = false;
+  // Results: the Device profiles its `profiles` state adds, once.
+  let profilesAdded = false;
   // A newer Version is out: the Kaiju Version Helper's file, there only while the page loads, so no other shot has it.
   const newVersion = async (page) => {
     const file = path.join(root, 'config/newest-version.json');
@@ -155,6 +157,12 @@ try {
     'go-back-failed': updateSays('0.1.2', { before: '0.1.1', ...ended(false, "Going back to 0.1.1 didn't work. Codename: Kaiju still runs 0.1.2, with your settings.", 'Codename: Kaiju 0.1.1 did not answer. Codename: Kaiju 0.1.2 works again.', { what: 'go-back', to: '0.1.1' }) }),
     'go-back-repair-first': updateSays('0.1.2', { before: '0.1.1', helperLine: PASTE }),
   };
+  // Two Device profiles' links, the second's player still at an old address.
+  const twoProfiles = { url: 'http://192.168.1.20:1337/stremio/synthetic-default-key/manifest.json', address: 'http://192.168.1.20:1337', from: 'helper',
+    profiles: [
+      { name: 'King of the Kaiju', default: true, url: 'http://192.168.1.20:1337/stremio/synthetic-default-key/manifest.json' },
+      { name: "Mom's TV", default: false, url: 'http://192.168.1.20:1337/stremio/synthetic-tv-key/manifest.json', tvAddress: 'http://192.168.1.31:1337' },
+    ] };
   const states = {
     // The name check switched off: its save answered here, so the server keeps the default for the next shot.
     '/playback': {
@@ -176,6 +184,22 @@ try {
         await page.route('**/api/version/not-now', (r) => r.fulfill({ status: 500, json: { message: "Not saved: Codename: Kaiju couldn't write its settings." } }));
         await page.getByRole('button', { name: 'Not now' }).click();
         await page.getByText('Not saved').waitFor();
+      },
+      // Plays through two Device profiles, labelled with each, and the second profile's link moved.
+      profiles: async (page) => {
+        await signIn(page);
+        await page.route('**/api/install/link', (r) => r.fulfill({ json: twoProfiles }));
+        await page.route('**/api/status', async (r) => {
+          const json = await (await r.fetch()).json();
+          const at = new Date(Date.now() - 5 * 60_000).toISOString();
+          json.plays = [
+            { at, title: 'A Synthetic Film (2026)', result: 'played', seconds: 4.2, release: 'A.Synthetic.Film.2026.1080p.WEB-DL', indexer: 'Fake indexer', failedSources: 0, profile: "Mom's TV" },
+            { at, title: 'A Synthetic Show, S01E02', result: 'played', seconds: 6.8, release: 'A.Synthetic.Show.S01E02.2160p.WEB-DL', indexer: 'Fake indexer', failedSources: 1, profile: 'King of the Kaiju' },
+          ];
+          await r.fulfill({ json });
+        });
+        await page.reload();
+        await page.getByText('A Synthetic Show, S01E02').waitFor();
       } },
     '/setup/connect': { 'new-version': newVersion },
     // The login: the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
@@ -213,11 +237,17 @@ try {
     },
     // Install with no address to tell (a container opened at localhost, no BASE_URL): the page asks for it.
     '/install': {
+      // Two Device profiles, the second's player still at an old address (its row warns).
+      profiles: async (page) => {
+        await page.route('**/api/install/link', (r) => r.fulfill({ json: twoProfiles }));
+        await page.reload();
+        await page.getByText("the Mom's TV link no longer reaches", { exact: false }).waitFor();
+      },
       'address-box': async (page) => {
         await page.route('**/api/install/link', (r) => r.fulfill({ json: { url: null, askAddress: true,
-          why: "Codename: Kaiju runs in a container, so it can't see this machine's address on your network. Type the address below (for example http://192.168.1.20:1337), or open these settings from it." } }));
+          why: "Codename: Kaiju runs in a container, so it can't see this computer's address on your network. Type the address below (for example http://192.168.1.20:1337), or open these settings from it." } }));
         await page.reload();
-        await page.getByLabel("This machine's address", { exact: true }).waitFor();
+        await page.getByLabel("This computer's address", { exact: true }).waitFor();
       },
     },
     // The line to paste when the Kaiju Version Helper cannot be repaired, which every page shows.
@@ -263,6 +293,40 @@ try {
       await page.getByRole('radio', { name: /^Release name/ }).check();
       await page.getByText('Unsaved changes').waitFor();
       await page.evaluate(() => window.scrollTo(0, 0)); // the click scrolled; a full-page shot draws sticky parts where they are
+    },
+    // Device profiles: two added (once), one with a long name and a note, the TV picked with a change not saved.
+    profiles: async (page) => {
+      if (!profilesAdded) {
+        profilesAdded = true;
+        await call('/api/profiles', { name: "Mom's TV" });
+        const long = await call('/api/profiles', { name: 'The bedroom projector by the window' });
+        await fetch(world.base + '/api/profiles/' + long.key, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` }, body: JSON.stringify({ note: 'Only 720p plays smoothly on it.' }) });
+      }
+      await page.reload();
+      await page.getByRole('button', { name: "Mom's TV", exact: true }).click();
+      await page.getByRole('checkbox', { name: '4K' }).uncheck();
+      await page.getByRole('button', { name: 'King of the Kaiju', exact: true }).click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+    },
+    // An added profile picked: only the ring says which one, beside the default's own colour.
+    'profile-picked': async (page) => {
+      await page.getByRole('button', { name: "Mom's TV", exact: true }).click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+    },
+    'profile-add': async (page) => {
+      await page.getByRole('button', { name: 'Add a profile' }).click();
+      await page.waitForFunction(() => document.querySelector('[role=dialog] input')?.value);
+    },
+    'profile-details': async (page) => {
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Details of The bedroom projector by the window' }).click();
+      await page.getByRole('dialog').getByText('Created').waitFor();
+    },
+    'profile-delete': async (page) => {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor({ state: 'detached' });
+      await page.getByRole('button', { name: "Delete Mom's TV" }).click();
+      await page.getByRole('dialog').waitFor();
     } },
   };
   for (const p of PATHS) {

@@ -57,6 +57,10 @@ Not seen yet. The confirming test is the live search Clue `posted-under-native-n
 - 2026-12-10, 2026-12-10T142739Z-quick-check, Law of the Jungle S01E363 (evidence/04-law-of-the-jungle-s01e363): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-10, 2026-12-10T143725Z-drill-down, Casualty S01E02 (evidence/01-casualty-s01e02): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-12, 2026-12-12T104346Z-quick-check, Taff S17E79 (evidence/04-taff-s17e79): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-18, 2026-12-18T070739Z-quick-check, How Do You Play? S01E201 (evidence/04-how-do-you-play-s01e201): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-18, 2026-12-18T072308Z-quick-check, Family Affairs S09E67 (evidence/04-family-affairs-s09e67): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-18, 2026-12-18T072308Z-quick-check, Duel Masters S12E38 (evidence/05-duel-masters-s12e38): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-18, 2026-12-18T064950Z-quick-check, Tom & Jerry Kids Show S04E29 (evidence/05-tom-jerry-kids-show-s04e29): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 

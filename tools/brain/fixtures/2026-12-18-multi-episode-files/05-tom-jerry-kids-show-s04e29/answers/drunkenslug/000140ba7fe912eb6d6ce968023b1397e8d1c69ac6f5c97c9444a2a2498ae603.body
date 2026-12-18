@@ -1,0 +1,779 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/" encoding="utf-8">
+ <channel>
+  
+  <title>DS</title>
+  <description>DS API Details</description>
+  
+  <language>en-gb</language>
+  <webMaster>ds@drunkenslug.com DS</webMaster>
+  <category>drunkenslug, ds, slug</category>
+  <generator>nZEDb</generator>
+  <ttl>10</ttl>
+  
+  
+  <newznab:response offset="0" total="32"/>
+  <newznab:apilimits apiCurrent="380" grabCurrent="11"/>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E39 - Space Chase [HDTV-1080p][AAC 1.0][h265]</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:17:27 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E39 - Space Chase [HDTV-1080p][AAC 1.0][h265]</description>
+   <enclosure length="679425187" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="679425187"/>
+   <newznab:attr name="files" value="7"/>
+   
+   <newznab:attr name="tvairdate" value="1993-12-04"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="46"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:10:46 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>[1/7] &quot;Tom and Jerry Kids Show (1990) - S04E38 - King Wild Mouse Ã¢ÂÂ 10th Wonder of the World [HDTV-1080p][AAC 1.0][h265]-10th.par2&quot;</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:17:27 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>[1/7] &quot;Tom and Jerry Kids Show (1990) - S04E38 - King Wild Mouse Ã¢ÂÂ 10th Wonder of the World [HDTV-1080p][AAC 1.0][h265]-10th.par2&quot;</description>
+   <enclosure length="675495510" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="675495510"/>
+   <newznab:attr name="files" value="7"/>
+   
+   <newznab:attr name="grabs" value="41"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:10:30 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E37 - Order in the Volleyball Court [HDTV-1080p][AAC 2.0][h265]</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:17:27 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E37 - Order in the Volleyball Court [HDTV-1080p][AAC 2.0][h265]</description>
+   <enclosure length="680886385" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="680886385"/>
+   <newznab:attr name="files" value="7"/>
+   
+   <newznab:attr name="tvairdate" value="1993-12-04"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="57"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:10:14 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E34-E36 - Dirty Droopy and Two Stepping Tom and Disc Temper [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:17:27 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E34-E36 - Dirty Droopy and Two Stepping Tom and Disc Temper [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</description>
+   <enclosure length="1025447125" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1025447125"/>
+   <newznab:attr name="files" value="8"/>
+   
+   <newznab:attr name="tvairdate" value="1993-11-27"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="60"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:09:49 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E31-E33 - Droopy Hockey and Hawkeye Tom and No Tom Like the Present [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:17:27 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E31-E33 - Droopy Hockey and Hawkeye Tom and No Tom Like the Present [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</description>
+   <enclosure length="1150862816" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1150862816"/>
+   <newznab:attr name="files" value="8"/>
+   
+   <newznab:attr name="tvairdate" value="1993-11-20"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="60"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:09:22 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E28-E30 - Bride of McWolfenstein and Hillbilly Hootenanny and El Smoocho [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E28-E30 - Bride of McWolfenstein and Hillbilly Hootenanny and El Smoocho [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</description>
+   <enclosure length="1062898811" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1062898811"/>
+   <newznab:attr name="files" value="8"/>
+   
+   <newznab:attr name="tvairdate" value="1993-11-13"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="63"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:08:58 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E25-E27 - Mutton for Punishment and Cat Counselor Cal and Termite Terminator [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E25-E27 - Mutton for Punishment and Cat Counselor Cal and Termite Terminator [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</description>
+   <enclosure length="808227919" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="808227919"/>
+   <newznab:attr name="files" value="7"/>
+   
+   <newznab:attr name="tvairdate" value="1993-11-06"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="63"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:08:38 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E22-E24 - Fallen Archers and When Knights Were Cold and The Mouth is Quicker Than the Eye [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E22-E24 - Fallen Archers and When Knights Were Cold and The Mouth is Quicker Than the Eye [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</description>
+   <enclosure length="1175754990" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1175754990"/>
+   <newznab:attr name="files" value="8"/>
+   
+   <newznab:attr name="tvairdate" value="1993-10-30"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="66"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:08:11 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E19-E21 - Right-Brother Droopy and Cheap Skates and Hollywood Droopy [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E19-E21 - Right-Brother Droopy and Cheap Skates and Hollywood Droopy [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</description>
+   <enclosure length="1203021989" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1203021989"/>
+   <newznab:attr name="files" value="9"/>
+   
+   <newznab:attr name="tvairdate" value="1993-10-23"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="64"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:07:45 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E18 - Droopnet [HDTV-1080p][AAC 1.0][h265]</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E18 - Droopnet [HDTV-1080p][AAC 1.0][h265]</description>
+   <enclosure length="490540148" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="490540148"/>
+   <newznab:attr name="files" value="6"/>
+   
+   <newznab:attr name="tvairdate" value="1993-10-16"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="147"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:07:30 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E17 - Tom Thumped [HDTV-1080p][AAC 1.0][h265]</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E17 - Tom Thumped [HDTV-1080p][AAC 1.0][h265]</description>
+   <enclosure length="677743909" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="677743909"/>
+   <newznab:attr name="files" value="7"/>
+   
+   <newznab:attr name="tvairdate" value="1993-10-16"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="38"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:07:14 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E16 - Droopyman Returns [HDTV-1080p][AAC 1.0][h265]</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E16 - Droopyman Returns [HDTV-1080p][AAC 1.0][h265]</description>
+   <enclosure length="491717852" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="491717852"/>
+   <newznab:attr name="files" value="6"/>
+   
+   <newznab:attr name="tvairdate" value="1993-10-16"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="148"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:07:02 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E15 - Return of the Ants [HDTV-1080p][AAC 1.0][h265]</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E15 - Return of the Ants [HDTV-1080p][AAC 1.0][h265]</description>
+   <enclosure length="675744341" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="675744341"/>
+   <newznab:attr name="files" value="7"/>
+   
+   <newznab:attr name="tvairdate" value="1993-10-09"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="50"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:06:46 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E14 - Galaxy Droopy [HDTV-1080p][AAC 1.0][h265]</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E14 - Galaxy Droopy [HDTV-1080p][AAC 1.0][h265]</description>
+   <enclosure length="490310010" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="490310010"/>
+   <newznab:attr name="files" value="6"/>
+   
+   <newznab:attr name="tvairdate" value="1993-10-09"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="149"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:06:34 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E13 - Musketeer Jr [HDTV-1080p][AAC 1.0][h265]</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E13 - Musketeer Jr [HDTV-1080p][AAC 1.0][h265]</description>
+   <enclosure length="676078989" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="676078989"/>
+   <newznab:attr name="files" value="7"/>
+   
+   <newznab:attr name="tvairdate" value="1993-10-09"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="38"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:06:18 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E10-E12 - Martian Mouse and Darkwolf Strikes Back and Knockout Pig [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E10-E12 - Martian Mouse and Darkwolf Strikes Back and Knockout Pig [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</description>
+   <enclosure length="1182167528" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1182167528"/>
+   <newznab:attr name="files" value="8"/>
+   
+   <newznab:attr name="tvairdate" value="1993-10-02"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="60"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:05:44 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E09 - Abusement Park [HDTV-1080p][AAC 2.0][h265]</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E09 - Abusement Park [HDTV-1080p][AAC 2.0][h265]</description>
+   <enclosure length="852333370" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="852333370"/>
+   <newznab:attr name="files" value="7"/>
+   
+   <newznab:attr name="tvairdate" value="1993-09-18"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="41"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:05:19 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E08 - Droopyman [HDTV-1080p][AAC 1.0][h265]</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E08 - Droopyman [HDTV-1080p][AAC 1.0][h265]</description>
+   <enclosure length="684092157" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="684092157"/>
+   <newznab:attr name="files" value="7"/>
+   
+   <newznab:attr name="tvairdate" value="1993-09-18"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="47"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:04:59 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E07 - Alien Mouse [HDTV-1080p][AAC 1.0][h265]</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:13:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E07 - Alien Mouse [HDTV-1080p][AAC 1.0][h265]</description>
+   <enclosure length="681505455" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="681505455"/>
+   <newznab:attr name="files" value="7"/>
+   
+   <newznab:attr name="tvairdate" value="1993-09-18"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="43"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:04:39 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.mom"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E04-E06 - Cave Mouse and McWolfenstein Returns and Destructive Construction [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 04:15:58 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E04-E06 - Cave Mouse and McWolfenstein Returns and Destructive Construction [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</description>
+   <enclosure length="2057828498" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="2057828498"/>
+   <newznab:attr name="files" value="16"/>
+   
+   <newznab:attr name="tvairdate" value="1993-09-18"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="21"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:04:09 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.boneless"/>
+  </item>
+  <item>
+   <title>Tom and Jerry Kids Show (1990) - S04E01-E03 - As the Cheese Turns and McWerewolf of London and Grab That Bird [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</title>
+   
+   
+   
+   <pubDate>Thu, 10 Sep 2026 02:11:22 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom and Jerry Kids Show (1990) - S04E01-E03 - As the Cheese Turns and McWerewolf of London and Grab That Bird [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor</description>
+   <enclosure length="943436994" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="943436994"/>
+   <newznab:attr name="files" value="8"/>
+   
+   <newznab:attr name="tvairdate" value="1993-09-11"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="65"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 10 Sep 2026 02:03:43 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.boneless"/>
+  </item>
+  <item>
+   <title>Tom.and.Jerry.Kids.Show.S04E34E35E36.Dirty.Droopy..Two.Stepping.Tom..Disc.Temper.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</title>
+   
+   
+   
+   <pubDate>Wed, 26 Aug 2026 12:31:07 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom.and.Jerry.Kids.Show.S04E34E35E36.Dirty.Droopy..Two.Stepping.Tom..Disc.Temper.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</description>
+   <enclosure length="1109699129" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1109699129"/>
+   <newznab:attr name="files" value="10"/>
+   
+   <newznab:attr name="grabs" value="63"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Wed, 26 Aug 2026 12:29:15 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.tv"/>
+  </item>
+  <item>
+   <title>Tom.and.Jerry.Kids.Show.S04E31E32E33.Droopy.Hockey..Hawkeye.Tom..No.Tom.Like.the.Present.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</title>
+   
+   
+   
+   <pubDate>Wed, 26 Aug 2026 12:29:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom.and.Jerry.Kids.Show.S04E31E32E33.Droopy.Hockey..Hawkeye.Tom..No.Tom.Like.the.Present.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</description>
+   <enclosure length="1245902901" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1245902901"/>
+   <newznab:attr name="files" value="11"/>
+   
+   <newznab:attr name="grabs" value="112"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Wed, 26 Aug 2026 12:27:20 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.tv"/>
+  </item>
+  <item>
+   <title>Tom.and.Jerry.Kids.Show.S04E28E29E30.Bride.of.McWolfenstein..Hillbilly.Hootenanny..El.Smoocho.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</title>
+   
+   
+   
+   <pubDate>Wed, 26 Aug 2026 12:27:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom.and.Jerry.Kids.Show.S04E28E29E30.Bride.of.McWolfenstein..Hillbilly.Hootenanny..El.Smoocho.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</description>
+   <enclosure length="1153761347" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1153761347"/>
+   <newznab:attr name="files" value="10"/>
+   
+   <newznab:attr name="grabs" value="104"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Wed, 26 Aug 2026 12:25:43 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.tv"/>
+  </item>
+  <item>
+   <title>Tom.and.Jerry.Kids.Show.S04E25E26E27.Mutton.for.Punishment..Cat.Counselor.Cal..Termite.Terminator.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</title>
+   
+   
+   
+   <pubDate>Wed, 26 Aug 2026 12:26:07 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom.and.Jerry.Kids.Show.S04E25E26E27.Mutton.for.Punishment..Cat.Counselor.Cal..Termite.Terminator.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</description>
+   <enclosure length="876472016" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="876472016"/>
+   <newznab:attr name="files" value="10"/>
+   
+   <newznab:attr name="grabs" value="99"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Wed, 26 Aug 2026 12:24:31 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.tv"/>
+  </item>
+  <item>
+   <title>Tom.and.Jerry.Kids.Show.S04E22E23E24.Fallen.Archers..When.Knights.Were.Cold..The.Mouth.is.Quicker.Than.the.Eye.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</title>
+   
+   
+   
+   <pubDate>Wed, 26 Aug 2026 12:25:06 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom.and.Jerry.Kids.Show.S04E22E23E24.Fallen.Archers..When.Knights.Were.Cold..The.Mouth.is.Quicker.Than.the.Eye.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</description>
+   <enclosure length="1276018597" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1276018597"/>
+   <newznab:attr name="files" value="11"/>
+   
+   <newznab:attr name="grabs" value="96"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Wed, 26 Aug 2026 12:22:42 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.tv"/>
+  </item>
+  <item>
+   <title>Tom.and.Jerry.Kids.Show.S04E19E20E21.RightBrother.Droopy..Cheap.Skates..Hollywood.Droopy.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</title>
+   
+   
+   
+   <pubDate>Wed, 26 Aug 2026 12:23:07 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom.and.Jerry.Kids.Show.S04E19E20E21.RightBrother.Droopy..Cheap.Skates..Hollywood.Droopy.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</description>
+   <enclosure length="1302153073" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1302153073"/>
+   <newznab:attr name="files" value="11"/>
+   
+   <newznab:attr name="grabs" value="92"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Wed, 26 Aug 2026 12:21:19 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.tv"/>
+  </item>
+  <item>
+   <title>Tom.and.Jerry.Kids.Show.S04E10E11E12.Martian.Mouse..Darkwolf.Strikes.Back..Knockout.Pig.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</title>
+   
+   
+   
+   <pubDate>Wed, 26 Aug 2026 12:21:06 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom.and.Jerry.Kids.Show.S04E10E11E12.Martian.Mouse..Darkwolf.Strikes.Back..Knockout.Pig.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</description>
+   <enclosure length="1283008097" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1283008097"/>
+   <newznab:attr name="files" value="11"/>
+   
+   <newznab:attr name="grabs" value="85"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Wed, 26 Aug 2026 12:19:40 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.tv"/>
+  </item>
+  <item>
+   <title>Tom.and.Jerry.Kids.Show.S04E04E05E06.Cave.Mouse..McWolfenstein.Returns..Destructive.Construction.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</title>
+   
+   
+   
+   <pubDate>Wed, 26 Aug 2026 12:19:06 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom.and.Jerry.Kids.Show.S04E04E05E06.Cave.Mouse..McWolfenstein.Returns..Destructive.Construction.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</description>
+   <enclosure length="1112092334" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1112092334"/>
+   <newznab:attr name="files" value="10"/>
+   
+   <newznab:attr name="grabs" value="80"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Wed, 26 Aug 2026 12:17:42 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.tv"/>
+  </item>
+  <item>
+   <title>Tom.and.Jerry.Kids.Show.S04E01E02E03.As.the.Cheese.Turns..McWerewolf.of.London..Grab.That.Bird.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</title>
+   
+   
+   
+   <pubDate>Wed, 26 Aug 2026 12:18:06 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom.and.Jerry.Kids.Show.S04E01E02E03.As.the.Cheese.Turns..McWerewolf.of.London..Grab.That.Bird.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor</description>
+   <enclosure length="1023109220" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1023109220"/>
+   <newznab:attr name="files" value="10"/>
+   
+   <newznab:attr name="grabs" value="76"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Wed, 26 Aug 2026 12:16:15 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.tv"/>
+  </item>
+  <item>
+   <title>Tom..Jerry.Kids.Show.1990.S04.1080p.AMZN.UPSCALE.WEB.AAC.2.0.H.265-tokar86a</title>
+   
+   
+   
+   <pubDate>Sat, 16 Aug 2025 22:47:03 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Tom..Jerry.Kids.Show.1990.S04.1080p.AMZN.UPSCALE.WEB.AAC.2.0.H.265-tokar86a</description>
+   <enclosure length="26058070414" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="26058070414"/>
+   <newznab:attr name="files" value="48"/>
+   
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="80"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Sat, 16 Aug 2025 22:43:22 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.warcraft"/>
+  </item>
+  <item>
+   <title>Tom.And.Jerry.Kids.Show.S04E01.GREEK.PDTV-Ft4U</title>
+   
+   
+   
+   <pubDate>Wed, 12 Apr 2017 23:33:13 +0100</pubDate>
+   <category>TV &gt; SD</category>
+   <description>Tom.And.Jerry.Kids.Show.S04E01.GREEK.PDTV-Ft4U</description>
+   <enclosure length="400386529" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5030"/>
+   <newznab:attr name="size" value="400386529"/>
+   <newznab:attr name="files" value="9"/>
+   
+   <newznab:attr name="tvairdate" value="1993-09-11"/>
+   <newznab:attr name="tvdbid" value="77973"/>
+   <newznab:attr name="traktid" value="4250"/>
+   <newznab:attr name="tvmazeid" value="4584"/>
+   <newznab:attr name="imdbid" value="0198254"/>
+   <newznab:attr name="tmdbid" value="4274"/>
+   <newznab:attr name="videos_id" value="10024520"/>
+   <newznab:attr name="grabs" value="264"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Sun, 08 Mar 2015 02:59:07 +0000"/>
+   <newznab:attr name="group" value="alt.binaries.boneless"/>
+  </item>
+ </channel>
+</rss>

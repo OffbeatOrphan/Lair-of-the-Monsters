@@ -40,6 +40,11 @@ export function sessionKeyOf(manifestKey: string, type: string, imdbId: string |
   return imdbId ? `${manifestKey}:${type}:${imdbId}:${season ?? ''}:${episode ?? ''}` : '';
 }
 
+/** Whether a Play entry session is one of this Device profile's (asked through its manifest key). */
+export function sessionOfProfile(sessionKey: string, manifestKey: string): boolean {
+  return sessionKey.startsWith(`${manifestKey}:`);
+}
+
 export function makePlayContext(title: {
   manifestKey: string;
   type: string;

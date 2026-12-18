@@ -342,14 +342,15 @@ class Hunt:
 
 
 def provider_connections(tables):
-    """How many open connections to a provider the network tables (the text of /proc/net/tcp and tcp6) hold."""
-    count = 0
+    """How many open connections to a provider the network tables (the text of /proc/net/tcp and tcp6) hold. Each counts
+    once, by its two ends: the kernel hands a table out in pieces, and while others open it can list one twice (#1089)."""
+    found = set()
     for text in tables:
         for line in text.splitlines()[1:]:
             parts = line.split()
             if len(parts) > 3 and parts[3] == ESTABLISHED and int(parts[2].rsplit(':', 1)[1], 16) in PROVIDER_PORTS:
-                count += 1
-    return count
+                found.add((parts[1], parts[2]))
+    return len(found)
 
 
 class Connections:
