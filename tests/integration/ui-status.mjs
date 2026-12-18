@@ -163,6 +163,7 @@ try {
 
   await check('Detailed log is off as it comes, says what it writes, saves at once and stays on through a reload', async () => {
     const { ctx, page } = await open();
+    await page.goto(base + '/status');
     const sw = page.getByRole('switch', { name: 'Detailed log' });
     await sw.waitFor();
     assert.equal(await sw.getAttribute('aria-checked'), 'false');

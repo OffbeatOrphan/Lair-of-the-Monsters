@@ -7,7 +7,8 @@ for each page of a search (src/utils/stepTiming.ts), and "Downloading NZB from i
 (src/backends/nzbGrab.ts; a cached NZB writes none). Not in it by indexer, so not counted: the settings app's own
 tests of an indexer (a caps request or one test search).
 Its stats.json is no use here: it counts a title's search as one, however many requests that took.
-A download's address holds the indexer's key: no line of the log is kept, shown or put in an error.
+With Detailed log off, as the app comes (#1127), the step line keeps the indexer's name and the download line its site alone.
+A log from before that has the indexer's key in a download's address: no line of the log is kept, shown or put in an error.
 """
 import datetime
 import json

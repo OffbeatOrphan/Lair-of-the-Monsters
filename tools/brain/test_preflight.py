@@ -649,10 +649,10 @@ class ExpectedSettingsFileTest(unittest.TestCase):
 
     def test_the_committed_file_makes_drunkenslug_the_backup(self):
         # owner's pick, 2026-12-02 (#448): #369's full check runs with DrunkenSlug as the backup indexer
-        self.assertEqual(brainrun.load_expected_settings()[3]['settings'], {'indexers[DrunkenSlug].backup': True})
+        self.assertEqual(brainrun.load_expected_settings()[4]['settings'], {'indexers[DrunkenSlug].backup': True})
 
     def test_the_committed_file_holds_the_plan_the_distributor_keeps_to(self):
-        self.assertEqual(brainrun.load_expected_settings()[4]['settings'],
+        self.assertEqual(brainrun.load_expected_settings()[5]['settings'],
                          {'healthChecks.providers[*].connections': brainrun.testbed.PROVIDER_LIMIT})
 
     def test_the_committed_file_holds_kaijuflows_head_start_on(self):
@@ -666,6 +666,10 @@ class ExpectedSettingsFileTest(unittest.TestCase):
     def test_the_committed_file_holds_the_dev_switch_on_in_kaijuflows_test_copy(self):
         entry = brainrun.load_expected_settings()[2]  # #280: the test copies record what a release does not
         self.assertEqual((entry['copies'], entry['settings']), (['kaijuflow'], {'devDiagnostics': True}))
+
+    def test_the_committed_file_holds_detailed_log_on_in_kaijuflows_test_copy(self):
+        entry = brainrun.load_expected_settings()[3]  # #1127: without it the log names no title or release
+        self.assertEqual((entry['copies'], entry['settings']), (['kaijuflow'], {'detailedLog': True}))
 
     def test_a_kaijuflow_copy_without_the_dev_switch_on_stops_with_one_sentence(self):
         td = make_copies(self)
