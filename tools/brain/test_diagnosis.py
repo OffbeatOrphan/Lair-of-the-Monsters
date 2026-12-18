@@ -314,6 +314,7 @@ RECIPE_CAPTURES = [
     ('damaged-7z-post-part-dropped', MONTY, MONTY_7Z, IRON_GIANT, POF),
     ('yearless-maybe-film-judged-strictly', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('check-misses-searched-short-name', FALLON, None, LION_KING, LION_4K4U),  # HDH fits the label's own name
+    ('check-misses-proof-only-name', CRAYON, None, CASUALTY, None),  # Casualty 1900s is another show
     ('id-find-of-another-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('check-misses-mis-encoded-native-name', KURULUS, None, CASUALTY, None),  # Casualty 1900s: no name mis-encoded
     ('nzb-cut-volume-start', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
