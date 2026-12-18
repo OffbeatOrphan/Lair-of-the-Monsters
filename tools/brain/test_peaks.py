@@ -29,6 +29,7 @@ from test_quickcheck import CheckWorld, check_cfg, read, run_check
 
 USER, PASSWORD, TOKEN = 'kaijuflow', 'not-a-real-password', 'tok-1'
 JWT_SECRET, API_KEY, USER_ID = 'not-a-real-jwt-secret', 'not-a-real-api-key-32-characters', 'kaijuflow-user-id'
+LONG_FILM, SECOND_FILM = 'tt0000901', 'tt0000902'  # the full check's scene of two films at once (test_fullcheck.FullWorld)
 IDLE, MAX = 2, 20  # AltMount's warm sessions between plays, and its provider's max_connections
 
 
@@ -129,22 +130,42 @@ def api_key_config(test_dir, url, secret=JWT_SECRET, users=((USER_ID, API_KEY),)
 
 
 def with_altmount(world_cls):
-    """`world_cls` with the fake AltMount: during each play (real time, so the poller reads it) AltMount's pool is at
-    `busy[id]`, else at IDLE; KaijuFlow's log has one more play_check line per play carrying `conns[id]` of 8, before
+    """`world_cls` with the fake AltMount: during each play AltMount's pool is at `busy[id]`, until the play's poller has
+    read it (until_read: counted, never timed, #1091), else at IDLE; KaijuFlow's log has one more play_check line per play carrying `conns[id]` of 8, before
     the video started, or after it for a title in `overlap` (its Head start's check ran on during the stream)."""
     class World(world_cls):
         def setup(self, fake, test_dir, busy, conns, overlap=(), pool=True):
             self.fake, self.test_dir, self.busy, self.conns, self.overlap, self.pool = fake, test_dir, busy, conns, set(overlap), pool
+            self.pool_reads, self.beside = [], set()  # (thread, used) of each answered read; the plays another runs beside
             return self
 
         def altmount_pool(self):
-            return peaks.pool_of(self.test_dir) if self.pool else None
+            pool = peaks.pool_of(self.test_dir) if self.pool else None
+            if pool:
+                read_pool = pool.read
+
+                def noted():
+                    used, most = read_pool()
+                    self.pool_reads.append((threading.get_ident(), used))
+                    return used, most
+                pool.read = noted
+            return pool
+
+        def until_read(self, vid, since):
+            """Waits until `busy[vid]` was read after the first `since` reads: by one poller, or by two (each play's poller
+            is a thread of its own) for a play in `beside`."""
+            need, give_up = 2 if vid in self.beside else 1, time.monotonic() + 30
+            while len({who for who, used in self.pool_reads[since:] if used == self.busy.get(vid)}) < need:
+                if time.monotonic() > give_up:
+                    raise AssertionError(f'{vid}: its connections were not read by {need} poller(s) in 30 s')
+                time.sleep(0.002)
 
         def check_visit(self, kind, vid, pause_s, *rest, step=None):
-            t_start = self.clock
+            t_start, since = self.clock, len(self.pool_reads)
             self.fake.used = self.busy.get(vid, IDLE)
             got = super().check_visit(kind, vid, pause_s, *rest, step=step)
-            time.sleep(0.1)
+            if vid in self.busy:
+                self.until_read(vid, since)
             self.fake.used = IDLE
             if vid in self.conns:
                 if vid in self.overlap:
@@ -357,10 +378,17 @@ class PoolReadsTest(Fake):
 
 class FullCheckPeaksTest(Fake):
     def test_a_full_check_writes_the_peaks_of_every_play_watched(self):
+        self.full_check_peaks()
+
+    def test_the_long_film_sees_the_second_films_peak_however_late_the_second_film_starts(self):
+        self.full_check_peaks(second_film_late_s=0.3)  # #1091: as on a loaded runner
+
+    def full_check_peaks(self, second_film_late_s=0):
         cfg = self.cfg(full_cfg)
         world = with_altmount(FullWorld)()
         played = []
         world.setup(self.fake, cfg['test_dir'], busy={}, conns={})
+        world.beside = {SECOND_FILM}
         original = world.check_visit
         orig_stress = world.check_visit_stress
         orig_dist = world.check_visit_distributor_stop
@@ -372,15 +400,17 @@ class FullCheckPeaksTest(Fake):
             world.conns[vid] = 1 + len(played) % 5
 
         def visit(kind, vid, pause_s, *rest, step=None):
+            if vid == SECOND_FILM:
+                time.sleep(second_film_late_s)
             record_peak(vid)
             return original(kind, vid, pause_s, *rest, step=step)
 
         def visit_stress(kind, vid, pause_s, on_phase=None, step=None):
             record_peak(vid)
-            t_start = world.clock
+            t_start, since = world.clock, len(world.pool_reads)
             world.fake.used = world.busy[vid]
             got = orig_stress(kind, vid, pause_s, on_phase=on_phase, step=step)
-            time.sleep(0.1)
+            world.until_read(SECOND_FILM, since)  # it plays beside this one: this one ends once both pollers read its peak
             world.fake.used = IDLE
             t = t_start + datetime.timedelta(seconds=0.5)
             world.log.append(f'{br.iso(t)} [KAIJU-STEP] ' + json.dumps({
@@ -390,10 +420,10 @@ class FullCheckPeaksTest(Fake):
 
         def visit_dist(kind, vid, pause_s, stop_fn, step=None):
             record_peak(vid)
-            t_start = world.clock
+            t_start, since = world.clock, len(world.pool_reads)
             world.fake.used = world.busy[vid]
             got = orig_dist(kind, vid, pause_s, stop_fn, step=step)
-            time.sleep(0.1)
+            world.until_read(vid, since)
             world.fake.used = IDLE
             t = t_start + datetime.timedelta(seconds=0.5)
             world.log.append(f'{br.iso(t)} [KAIJU-STEP] ' + json.dumps({
@@ -404,10 +434,10 @@ class FullCheckPeaksTest(Fake):
         def visit_press(stream, kind, watch=None, step=None):
             vid = stream['url'].split('vid=')[-1]
             record_peak(vid)
-            t_start = world.clock
+            t_start, since = world.clock, len(world.pool_reads)
             world.fake.used = world.busy[vid]
             got = orig_press(stream, kind, watch=watch, step=step)
-            time.sleep(0.1)
+            world.until_read(vid, since)
             world.fake.used = IDLE
             t = t_start + datetime.timedelta(seconds=0.5)
             world.log.append(f'{br.iso(t)} [KAIJU-STEP] ' + json.dumps({
@@ -422,14 +452,20 @@ class FullCheckPeaksTest(Fake):
         code, out = run_full(cfg, world)
         self.assertEqual(code, 0, out)
         saved = json.loads(read(os.path.join(cfg['runs_root'], FULL_FOLDER, peaks.PEAKS_FILE)))
-        self.assertEqual([p['id'] for p in saved['plays']], played, 'every play, in order')
+        # the long film and the second film run at once, so either may end, and be saved, first (#1091)
+        together = (LONG_FILM, SECOND_FILM)
+        ids = [p['id'] for p in saved['plays']]
+        self.assertEqual([i for i in ids if i not in together], [v for v in played if v not in together], 'every play, in order')
+        at = played.index(LONG_FILM)
+        self.assertCountEqual(ids[at:at + 2], together, 'the two films beside each other, where they were played')
         # long film and second film overlap on the shared fake AltMount pool, so both observe the higher peak
         expected_busy = [world.busy[v] for v in played]
-        i1, i2 = played.index('tt0000901'), played.index('tt0000902')
+        i1, i2 = played.index(LONG_FILM), played.index(SECOND_FILM)
         both = max(expected_busy[i1], expected_busy[i2])
         expected_busy[i1] = expected_busy[i2] = both
-        self.assertEqual([p['altmount']['peak'] for p in saved['plays']], expected_busy)
-        self.assertEqual([p['kaijuflow']['peak'] for p in saved['plays']], [world.conns[v] for v in played])
+        by_id = {p['id']: p for p in saved['plays']}
+        self.assertEqual([by_id[v]['altmount']['peak'] for v in played], expected_busy)
+        self.assertEqual([by_id[v]['kaijuflow']['peak'] for v in played], [world.conns[v] for v in played])
         self.assertEqual(saved['overall']['altmount'], {'peak': max(world.busy.values()), 'max': MAX})
         self.assertIn('## Connection peaks', read(os.path.join(cfg['runs_root'], FULL_FOLDER, 'report.md')))
 
