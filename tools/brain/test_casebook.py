@@ -242,6 +242,15 @@ class FormatTest(unittest.TestCase):
                 self.addCleanup(shutil.rmtree, folder, True)
                 self.assertEqual(casebook.problems(folder, clues=set()), [])
 
+    def test_a_sign_may_name_the_distributors_gate_lines(self):
+        # gate_send and gate_open are step lines (formats.md, "The Distributor's gate lines"), and a play's last one when
+        # its check blocked every Source (Case log nothing-to-play-gate-send-9fc87a3a)
+        for step in ('gate_send not ok', 'gate_open not ok', 'gate_send ok'):
+            with self.subTest(step):
+                folder = casebook_with({'unscramble-read-error.md': ENTRY.replace('import_wait not ok', step)})
+                self.addCleanup(shutil.rmtree, folder, True)
+                self.assertEqual(casebook.problems(folder, clues=set()), [])
+
     def test_an_entry_without_evidence_says_so_in_confirm(self):
         text = ENTRY.replace('confirm:\n  - clue: unscramble-read-error\n    answer: yes\n'
                              '  - clue: altmount-missing-volumes\n    answer: yes\n',
