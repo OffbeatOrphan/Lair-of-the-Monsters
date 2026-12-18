@@ -1197,6 +1197,7 @@ def check_passed_archive_pack_read_in_part(evidence, failure):
 # --------------------------------------------------------------------------- RAR parts posted out of their names' order (#287)
 
 POSTED = re.compile(r'^\s*\[(\d+)/(\d+)\]')
+POSTED_IN = re.compile(r'\[(\d+)/(\d+)\]')  # [n/total] anywhere: '<name> [02/44] - "<file>"' too
 PART_NAME = re.compile(r'\.part(\d+)\.rar$', re.I)
 BAD_VOLUME = 'rardecode: bad volume number'
 SEGMENT_READS = re.compile(r'msg="Import segment cache" component=rar-processor .*?\bmisses=(\d+)')
@@ -1293,7 +1294,7 @@ def _articles_listed(v):
 def _posted_count(body):
     """(files the NZB lists, the post's file count its [n/total] subjects name, or None)."""
     entries = nzb_entries(body)
-    totals = [int(m.group(2)) for m in (POSTED.match(s) for s, _, _ in entries) if m]
+    totals = [int(m.group(2)) for m in (POSTED_IN.search(s) for s, _, _ in entries) if m]
     return len(entries), (max(totals) if totals else None)
 
 
@@ -1348,14 +1349,33 @@ def rar_volume_start_unlisted(evidence, failure):
 # listed ones on the provider, so it passes the Source; AltMount then skips the set ('Skipping RAR archive group with
 # missing volume(s)'). Only a gap below the highest volume listed can be seen by name: volumes missing after it cannot.
 
-POSTED_ANYWHERE = re.compile(r'\[(\d+)/(\d+)\]')
+def _volume_sets(entries):
+    """{stem (lower case): {order: the name listed}} of an NZB's RAR sets by name, as _rar_volumes orders volumes (.rar 0,
+    .r00 1, ...; .partN.rar N), with a file listed with no segment counted too. An old-style set whose stem ends .partN
+    (`Movie.Part1.rar`, `Movie.Part1.r00`) is one set, not a .partN.rar volume beside it. Old-style and .partN.rar sets
+    are keyed apart: (stem, named .partN.rar)."""
+    old = {_set_name(n).lower() for _, n, _ in entries if (m := RAR_VOLUME.search(n)) and m.group(2)}
+    sets = collections.defaultdict(dict)
+    for _, name, _ in entries:
+        m = RAR_VOLUME.search(name)
+        if not m:
+            continue
+        if name.lower().endswith('.rar') and name[:-4].lower() in old:  # the .rar of an old-style set
+            sets[(name[:-4].lower(), False)].setdefault(0, name)
+        elif m.group(1):
+            sets[(_set_name(name).lower(), True)].setdefault(int(m.group(1)), name)
+        else:
+            sets[(_set_name(name).lower(), False)].setdefault(int(m.group(2)) + 1 if m.group(2) else 0, name)
+    return sets
 
 
-def _volume_name(stem, part, n, width):
-    """The name of volume `n` of a set by its order in _rar_volumes: .partN.rar, or .rar (0) then .r00 (1), .r01, ..."""
+def _left_out_name(part, n, below):
+    """The name volume `n` would have, its digits as wide as the listed volume `below` it (absent, it cannot be quoted)."""
+    digits = RAR_VOLUME.search(below)
+    width = len(digits.group(1) or digits.group(2) or '') or 2
     if part:
-        return f'{stem}.part{n:0{width}d}.rar'
-    return f'{stem}.rar' if n == 0 else f'{stem}.r{n - 1:0{width}d}'
+        return f'part{n:0{width}d}.rar'
+    return 'rar' if n == 0 else f'r{n - 1:0{width}d}'
 
 
 @clue('nzb-lacks-rar-volumes', "Does the Source's NZB leave out whole volumes of a RAR set: a number missing between "
@@ -1367,34 +1387,34 @@ def nzb_lacks_rar_volumes(evidence, failure):
     body = evidence.nzb(release)
     if body is None:
         return CANT, [f'no NZB of {release} was kept']
-    sets = collections.defaultdict(list)  # (stem, named .partN.rar) -> the volumes' orders
-    widths = {}
-    for v in _rar_volumes(body):
-        m = RAR_VOLUME.search(v.name)
-        key = (_set_name(v.name), bool(m.group(1)))
-        sets[key].append(v.order[0])
-        digits = m.group(1) or m.group(2)
-        if digits:
-            widths[key] = max(widths.get(key, 0), len(digits))
-    if not sets:
-        return CANT, [f'the NZB of {release} lists no RAR volume by name (.rar, .rNN or .partN.rar)']
+    entries = nzb_entries(body)
+    unnamed = [s for s, _, _ in entries if nzbfile.subject_name(s) is None]
+    if unnamed:  # its volume could be any of the set's, so a gap is no proof
+        return CANT, [f'{len(unnamed)} of the NZB\'s {len(entries)} subjects quote no file name: {unnamed[0]}']
+    judged = {k: v for k, v in _volume_sets(entries).items() if len(v) > 1}  # one volume alone says nothing of a set
+    if not judged:
+        return CANT, [f'the NZB of {release} lists no RAR set of two volumes or more by name (.rar, .rNN or .partN.rar)']
     gapped, whole = [], []
-    for (stem, part), orders in sorted(sets.items()):
-        have = set(orders)
-        start = min(min(have), 1) if part else 0
-        missing = [n for n in range(start, max(have) + 1) if n not in have]
-        width = widths.get((stem, part), 2)
-        first, last = (_volume_name(stem, part, n, width)[len(stem) + 1:] for n in (start, max(have)))
+    for (stem, part), listed in sorted(judged.items()):
+        start = min(min(listed), 1) if part else 0
+        last = max(listed)
+        name = listed[min(listed)]
+        stem_as_listed = name[:len(stem)]
+        def short(n):
+            return listed[n][len(stem) + 1:]
+        first = short(min(listed)) if min(listed) == start else _left_out_name(part, start, listed[min(listed)])
+        missing = [n for n in range(start, last + 1) if n not in listed]
         if missing:
-            gapped.append(f'{stem}: the NZB lists {len(have)} of the {max(have) - start + 1} volumes {first} to {last}, '
-                          f'and leaves out {len(missing)}: '
-                          + ', '.join(_volume_name(stem, part, n, width)[len(stem) + 1:] for n in missing[:12])
+            def below(n):  # the listed volume before a missing one, or the first listed
+                return listed[max((k for k in listed if k < n), default=min(listed))]
+            gapped.append(f'{stem_as_listed}: the NZB lists {len(listed)} of the {last - start + 1} volumes {first} to '
+                          f'{short(last)}, and leaves out {len(missing)}: '
+                          + ', '.join(_left_out_name(part, n, below(n)) for n in missing[:12])
                           + (', …' if len(missing) > 12 else ''))
         else:
-            whole.append(f'{stem}: the NZB lists all {len(have)} volumes {first} to {last}, with no gap')
-    entries = nzb_entries(body)  # the post's [n/total], wherever the subject has it ('<name> [02/44] - "<file>"')
-    posted = max((int(m.group(2)) for m in (POSTED_ANYWHERE.search(s) for s, _, _ in entries) if m), default=None)
-    tail = [f'the NZB lists {len(entries)} files of the {posted} its subjects number'] if posted and posted > len(entries) else []
+            whole.append(f'{stem_as_listed}: the NZB lists all {len(listed)} volumes {first} to {short(last)}, with no gap')
+    listed_files, posted = _posted_count(body)
+    tail = [f'the NZB lists {listed_files} files of the {posted} its subjects number'] if posted and posted > listed_files else []
     if gapped:
         return YES, gapped + tail
     return NO, whole + tail

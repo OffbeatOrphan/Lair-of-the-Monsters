@@ -268,7 +268,7 @@ CLUE_CAPTURES = [
     ('altmount-import-stalled-on-stats', IMPORT_STALL, CLOSER_NTB, READ_ERROR, HHWEB),  # HHWEB's import was refused, not slow
     ('rar-part-names-out-of-posting-order', IRON_GIANT, POF, READ_ERROR, HHWEB),  # HHWEB: refused for missing volumes
     ('rar-volume-start-unlisted', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
-    ('nzb-lacks-rar-volumes', CAT_IN_HAT, DDL_IL, WALKING_DEAD, NOGRP),  # NOGRP lists part01 to part24 with no gap
+    ('nzb-lacks-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
     ('altmount-dropped-damaged-file', MONTY, MONTY_7Z, READ_ERROR, HHWEB),  # HHWEB: only par2 files went unsized
     ('right-by-search-name', FALLON, None, LION_KING, LION_4K4U),  # the HDH Lion King played fits the label's own name
     ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
@@ -315,7 +315,7 @@ RECIPE_CAPTURES = [
     ('id-find-of-another-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('check-misses-mis-encoded-native-name', KURULUS, None, CASUALTY, None),  # Casualty 1900s: no name mis-encoded
     ('nzb-cut-volume-start', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
-    ('nzb-left-out-rar-volumes', CAT_IN_HAT, DDL_IL, WALKING_DEAD, NOGRP),  # NOGRP's set is listed with no gap
+    ('nzb-left-out-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -916,6 +916,23 @@ class NzbCutVolumeStartEntryTest(unittest.TestCase):
             with self.subTest(fingerprint=f['fingerprint']):
                 self.assertFalse(any(diagnosis.sign_fits(m['sign'], f['fingerprint']) for m in entry['match']))
 
+
+
+class NzbLeftOutRarVolumesEntryTest(unittest.TestCase):
+    """nzb-left-out-rar-volumes (Case log fail-import-wait-a8d52f46, #287): Diagnosis finds it on The Cat in the Hat's
+    capture through its own sign, and the sign leaves The Witcher's refusal for missing volumes (HHWEB, Unscramble's
+    read-error) alone."""
+    def test_diagnosis_finds_the_entry_on_its_own_capture(self):
+        found = [f['says'].split(',')[0] for f in diagnosis.diagnose(CAT_IN_HAT)['failures']]
+        self.assertIn('found: nzb-left-out-rar-volumes', found)
+
+    def test_its_sign_does_not_fit_another_missing_volumes_refusal(self):
+        entry = next(e for e in diagnosis.load_index() if e['id'] == 'nzb-left-out-rar-volumes')
+        failures = diagnosis.diagnose(READ_ERROR)['failures']
+        self.assertTrue(failures)
+        for f in failures:
+            with self.subTest(fingerprint=f['fingerprint']):
+                self.assertFalse(any(diagnosis.sign_fits(m['sign'], f['fingerprint']) for m in entry['match']))
 
 def stored_check(case, name='2026-11-24T070000Z-quick-check', plays=(READ_ERROR, DEAD_PACK)):
     """A runs root holding one check whose evidence/ holds copies of the captured plays, as a check stores them."""
