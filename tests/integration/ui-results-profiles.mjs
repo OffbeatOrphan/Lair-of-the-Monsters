@@ -244,7 +244,7 @@ try {
     for (const width of [1440, 390]) {
       const { ctx, page } = await open(width);
       const controls = await page.evaluate(() => {
-        const list = document.querySelector('[aria-label="Device profiles"]').closest('section');
+        const list = document.querySelector('[aria-label="Biomes"]').closest('section');
         return [...list.querySelectorAll('button:not([disabled])')].filter((e) => e.getClientRects().length > 0)
           .map((e, i) => { e.dataset.kbControl = String(i); return `${i} ${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 40)}`; });
       });
