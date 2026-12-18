@@ -1,0 +1,88 @@
+{
+ "format": 1,
+ "check": "2026-12-18T014643Z-quick-check",
+ "kind": "quick check",
+ "title": [
+  "series",
+  "tt0437729:10:1",
+  "The Late Late Show with Craig Ferguson S10E01",
+  "popular-episode",
+  "2013-09-02"
+ ],
+ "label": "The Late Late Show with Craig Ferguson S10E01",
+ "id": "tt0437729:10:1",
+ "kept_because": "fail",
+ "outcome": {
+  "label": "The Late Late Show with Craig Ferguson S10E01",
+  "id": "tt0437729:10:1",
+  "kind": "popular-episode",
+  "sources": 4,
+  "release": "Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD",
+  "video": true,
+  "checked": [
+   {
+    "release": "Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD",
+    "ok": true,
+    "status": "verified_stored"
+   }
+  ],
+  "regenerations": 1,
+  "check_misses": [
+   {
+    "release": "Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD",
+    "reason": "AltMount returned status 500: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"Failed to process NZB\"},\"success\":false}"
+   }
+  ],
+  "start_s": 0.01,
+  "title_to_video": 3.76,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "waited": null,
+  "outcome": "fail",
+  "why": "the wrong title played: Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD (the name \"The Late Late Show with Craig Ferguson\" is not in it)"
+ },
+ "t_start": "2026-12-18T01:47:18.121Z",
+ "t_end": "2026-12-18T01:47:26.888Z",
+ "commit": "86771f4d24aa316a1c721dd40643adbe20ae8e99",
+ "head": "86771f4d24aa316a1c721dd40643adbe20ae8e99",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 83,
+  "of": 83
+ },
+ "failed_sources": [
+  {
+   "release": "Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD",
+   "failed": "import",
+   "status": null,
+   "nzb": null
+  }
+ ],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 27,
+  "not_stored": []
+ }
+}

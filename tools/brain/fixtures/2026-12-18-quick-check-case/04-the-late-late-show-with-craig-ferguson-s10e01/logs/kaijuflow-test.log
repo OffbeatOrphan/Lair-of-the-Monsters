@@ -1,0 +1,393 @@
+2026-12-18T01:47:18.123430050Z 
+2026-12-18T01:47:18.123447169Z 
+2026-12-18T01:47:18.123449440Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-18T01:47:18.123451818Z ║  🔍 Searching for series tt0437729 S10E1
+2026-12-18T01:47:18.123483401Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-18T01:47:18.123486415Z 
+2026-12-18T01:47:18.123488009Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-18T01:47:18.126571543Z 🔗 Using cached TVDB token
+2026-12-18T01:47:18.126705741Z 🔗 Using cached TVDB token
+2026-12-18T01:47:18.220542890Z [KAIJU-STEP] {"step":"title_request","ms":96,"ok":true,"t":"2026-12-18T01:47:18.220Z","ref":"tt0437729:10:1","place":"TMDB","ask":"title","dev":true}
+2026-12-18T01:47:18.220629869Z 🎯 TMDB title resolved: tt0437729 → "The Late Late Show with Craig Ferguson"
+2026-12-18T01:47:18.220673105Z [KAIJU-STEP] {"step":"title_lookup","ms":96,"ok":true,"t":"2026-12-18T01:47:18.220Z","ref":"tt0437729:10:1","place":"TMDB","dev":true}
+2026-12-18T01:47:18.290317644Z [KAIJU-STEP] {"step":"title_request","ms":162,"ok":true,"t":"2026-12-18T01:47:18.290Z","ref":"tt0437729:10:1","place":"TVDB","ask":"title","dev":true}
+2026-12-18T01:47:18.290517946Z 🔗 TVDB remoteid result: series id=73387 name="The Late Late Show with Craig Ferguson" (2005)
+2026-12-18T01:47:18.291101910Z 🔗 Using cached TVDB token
+2026-12-18T01:47:18.296761861Z [KAIJU-STEP] {"step":"title_request","ms":169,"ok":true,"t":"2026-12-18T01:47:18.296Z","ref":"tt0437729:10:1","place":"TVDB","ask":"title","dev":true}
+2026-12-18T01:47:18.296789014Z 🔗 TVDB remoteid result: series id=73387 name="The Late Late Show with Craig Ferguson" (2005)
+2026-12-18T01:47:18.296861564Z 🎯 TVDB title resolved: tt0437729 → "The Late Late Show with Craig Ferguson"
+2026-12-18T01:47:18.296982275Z [KAIJU-STEP] {"step":"title_lookup","ms":171,"ok":true,"t":"2026-12-18T01:47:18.296Z","ref":"tt0437729:10:1","place":"TVDB","dev":true}
+2026-12-18T01:47:18.394230434Z [KAIJU-STEP] {"step":"title_request","ms":103,"ok":true,"t":"2026-12-18T01:47:18.394Z","ref":"tt0437729:10:1","place":"TVDB","ask":"episodes","page":1,"dev":true}
+2026-12-18T01:47:18.394998450Z 🔗 Using cached TVDB token
+2026-12-18T01:47:18.495784466Z [KAIJU-STEP] {"step":"title_request","ms":101,"ok":true,"t":"2026-12-18T01:47:18.495Z","ref":"tt0437729:10:1","place":"TVDB","ask":"episodes","page":2,"dev":true}
+2026-12-18T01:47:18.496226939Z 🔗 Using cached TVDB token
+2026-12-18T01:47:18.619699454Z [KAIJU-STEP] {"step":"title_request","ms":123,"ok":true,"t":"2026-12-18T01:47:18.619Z","ref":"tt0437729:10:1","place":"TVDB","ask":"episodes","page":3,"dev":true}
+2026-12-18T01:47:18.620208124Z 🔗 Using cached TVDB token
+2026-12-18T01:47:18.623941321Z [KAIJU-STEP] {"step":"title_request","ms":500,"ok":true,"t":"2026-12-18T01:47:18.623Z","ref":"tt0437729:10:1","place":"Cinemeta","ask":"title","dev":true}
+2026-12-18T01:47:18.623987473Z [KAIJU-STEP] {"step":"title_lookup","ms":500,"ok":true,"t":"2026-12-18T01:47:18.623Z","ref":"tt0437729:10:1","place":"Cinemeta","dev":true}
+2026-12-18T01:47:18.727095763Z [KAIJU-STEP] {"step":"title_request","ms":106,"ok":true,"t":"2026-12-18T01:47:18.726Z","ref":"tt0437729:10:1","place":"TVDB","ask":"episodes","page":4,"dev":true}
+2026-12-18T01:47:18.727544623Z 🔗 Using cached TVDB token
+2026-12-18T01:47:18.818571524Z [KAIJU-STEP] {"step":"title_request","ms":91,"ok":true,"t":"2026-12-18T01:47:18.818Z","ref":"tt0437729:10:1","place":"TVDB","ask":"episodes","page":5,"dev":true}
+2026-12-18T01:47:18.825798362Z 🔗 TVDB episode count: tt0437729 S10 → 211 episodes (45min) [Kathy Griffin, Haley Joel Osment] [aired 2014-01-06]
+2026-12-18T01:47:18.825972653Z [KAIJU-STEP] {"step":"title_lookup","ms":699,"ok":true,"t":"2026-12-18T01:47:18.825Z","ref":"tt0437729:10:1","place":"TVDB episodes","dev":true}
+2026-12-18T01:47:18.826475753Z 🎯 Resolved tt0437729 → "The Late Late Show with Craig Ferguson" (2005, United States) [Comedy, Music, Talk-Show] [45min]
+2026-12-18T01:47:18.826487587Z 📌 Title: "The Late Late Show with Craig Ferguson" (2005) [United States] — 211 eps in season
+2026-12-18T01:47:18.826957190Z 🔗 Using cached TVDB token
+2026-12-18T01:47:18.906957609Z [KAIJU-STEP] {"step":"title_request","ms":80,"ok":true,"t":"2026-12-18T01:47:18.906Z","ref":"tt0437729:10:1","place":"TVDB","ask":"remakes","dev":true}
+2026-12-18T01:47:18.907032221Z [KAIJU-STEP] {"step":"title_lookup","ms":80,"ok":true,"t":"2026-12-18T01:47:18.906Z","ref":"tt0437729:10:1","place":"TVDB remakes","dev":true}
+2026-12-18T01:47:18.907499422Z [KAIJU-STEP] {"step":"title_lookup","ms":784,"ok":true,"t":"2026-12-18T01:47:18.907Z","ref":"tt0437729:10:1","dev":true}
+2026-12-18T01:47:18.908442567Z 
+2026-12-18T01:47:18.908456633Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-18T01:47:18.908462440Z 📋 Kaiju Search (Newznab): imdb, tvdb, text across 3 indexer(s)
+2026-12-18T01:47:18.908466340Z    NinjaCentral: imdb, tvdb, text
+2026-12-18T01:47:18.908469756Z    altHUB: imdb, tvdb, text
+2026-12-18T01:47:18.908471527Z    NZBGeek: tvdb, text
+2026-12-18T01:47:18.969377343Z [KAIJU-STEP] {"step":"title_request","ms":62,"ok":true,"t":"2026-12-18T01:47:18.969Z","ref":"tt0437729:10:1","place":"TMDB","ask":"episode length","dev":true}
+2026-12-18T01:47:18.969409400Z 🎯 TMDB episode runtime: tt0437729 S10E1 → 60min
+2026-12-18T01:47:19.119259991Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":206,"ok":true,"t":"2026-12-18T01:47:19.118Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:19.131359791Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":216,"ok":true,"t":"2026-12-18T01:47:19.130Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:19.134307568Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":219,"ok":true,"t":"2026-12-18T01:47:19.134Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:19.134931814Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":221,"ok":true,"t":"2026-12-18T01:47:19.134Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:19.139430195Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":222,"ok":true,"t":"2026-12-18T01:47:19.139Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:19.141123283Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":225,"ok":true,"t":"2026-12-18T01:47:19.141Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:19.141576799Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":230,"ok":true,"t":"2026-12-18T01:47:19.141Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:19.142888041Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":230,"ok":true,"t":"2026-12-18T01:47:19.142Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:19.144727885Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":233,"ok":true,"t":"2026-12-18T01:47:19.144Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:19.146059272Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":232,"ok":true,"t":"2026-12-18T01:47:19.145Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:19.353610105Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":443,"ok":true,"t":"2026-12-18T01:47:19.353Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:20.143632239Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1224,"ok":true,"t":"2026-12-18T01:47:20.143Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:20.145197235Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1226,"ok":true,"t":"2026-12-18T01:47:20.144Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:20.151695721Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1234,"ok":true,"t":"2026-12-18T01:47:20.151Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:20.355828605Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":199,"ok":true,"t":"2026-12-18T01:47:20.355Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:20.363504691Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":208,"ok":true,"t":"2026-12-18T01:47:20.363Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:20.369626211Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":212,"ok":true,"t":"2026-12-18T01:47:20.369Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:20.370428672Z 
+2026-12-18T01:47:20.370444933Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-18T01:47:20.370451930Z   ┌─ TV imdb search S10E1 
+2026-12-18T01:47:20.370457452Z   │ 🔍 TV search for IMDB: tt0437729 S10E01 [timeout=15s]
+2026-12-18T01:47:20.370474096Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-18T01:47:20.370478872Z   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370483010Z   │    📦 Found 0 results
+2026-12-18T01:47:20.370486818Z   └─
+2026-12-18T01:47:20.370490405Z   ┌─ TV tvdb search S10E1 
+2026-12-18T01:47:20.370494077Z   │ 🔍 TV search for tvdbid: 73387 S10E01 [timeout=15s]
+2026-12-18T01:47:20.370498080Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-18T01:47:20.370502225Z   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370506349Z   │    📦 Found 0 results
+2026-12-18T01:47:20.370510144Z   └─
+2026-12-18T01:47:20.370513868Z   ┌─ TV text search S10E1 
+2026-12-18T01:47:20.370517576Z   │   ┌─ TV text search [NinjaCentral] "The Late Late Show with Craig Ferguson S10E01" 
+2026-12-18T01:47:20.370521748Z   │   │ 🔍 [NinjaCentral] TV text search for: The Late Late Show with Craig Ferguson S10E01
+2026-12-18T01:47:20.370525857Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T01:47:20.370529983Z   │   │    Query: "The Late Late Show with Craig Ferguson S10E01", Category: 5000
+2026-12-18T01:47:20.370534093Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370537962Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.370541792Z   │   └─
+2026-12-18T01:47:20.370545509Z   └─
+2026-12-18T01:47:20.370549053Z   ┌─ Pack queries 
+2026-12-18T01:47:20.370552864Z   │   ┌─ Season pack: The Late Late Show with Craig Ferguson S10 
+2026-12-18T01:47:20.370556874Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T01:47:20.370560824Z   │   │    Query: "The Late Late Show with Craig Ferguson S10", Category: 5000
+2026-12-18T01:47:20.370564743Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370568539Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.370572309Z   │   └─
+2026-12-18T01:47:20.370575984Z   │   ┌─ Multi-season fanout: The Late Late Show with Craig Ferguson S01 
+2026-12-18T01:47:20.370579909Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T01:47:20.370583867Z   │   │    Query: "The Late Late Show with Craig Ferguson S01", Category: 5000
+2026-12-18T01:47:20.370587822Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370591468Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.370595297Z   │   └─
+2026-12-18T01:47:20.370599105Z   │   ┌─ Series-pack keyword queries 
+2026-12-18T01:47:20.370609066Z   │   │ 📦 [NinjaCentral] Series-pack: skipped (no keywords selected)
+2026-12-18T01:47:20.370613639Z   │   └─
+2026-12-18T01:47:20.370617234Z   └─
+2026-12-18T01:47:20.370620749Z   ┌─ Absolute fallback: "The Late Late Show with Craig Ferguson E1849" 
+2026-12-18T01:47:20.370624698Z   │   ┌─ TV text search [NinjaCentral] "The Late Late Show with Craig Ferguson E1849" 
+2026-12-18T01:47:20.370628769Z   │   │ 🔍 [NinjaCentral] TV text search for: The Late Late Show with Craig Ferguson E1849
+2026-12-18T01:47:20.370632822Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T01:47:20.370637117Z   │   │    Query: "The Late Late Show with Craig Ferguson E1849", Category: 5000
+2026-12-18T01:47:20.370641169Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370645157Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.370648908Z   │   └─
+2026-12-18T01:47:20.370652631Z   └─
+2026-12-18T01:47:20.370656223Z 
+2026-12-18T01:47:20.370659567Z 
+2026-12-18T01:47:20.370663044Z ═══ altHUB ══════════════════════════════════════════════════════
+2026-12-18T01:47:20.370667883Z   ┌─ TV imdb search S10E1 
+2026-12-18T01:47:20.370671500Z   │ 🔍 TV search for IMDB: tt0437729 S10E01 [timeout=15s]
+2026-12-18T01:47:20.370675439Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-18T01:47:20.370679313Z   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370683080Z   │    📦 Found 0 results
+2026-12-18T01:47:20.370695369Z   └─
+2026-12-18T01:47:20.370699578Z   ┌─ TV tvdb search S10E1 
+2026-12-18T01:47:20.370703298Z   │ 🔍 TV search for tvdbid: 73387 S10E01 [timeout=15s]
+2026-12-18T01:47:20.370707212Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-18T01:47:20.370711042Z   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370714690Z   │    📦 Found 0 results
+2026-12-18T01:47:20.370718407Z   └─
+2026-12-18T01:47:20.370721771Z   ┌─ TV text search S10E1 
+2026-12-18T01:47:20.370725815Z   │   ┌─ TV text search [altHUB] "The Late Late Show with Craig Ferguson S10E01" 
+2026-12-18T01:47:20.370730181Z   │   │ 🔍 [altHUB] TV text search for: The Late Late Show with Craig Ferguson S10E01
+2026-12-18T01:47:20.370734348Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T01:47:20.370738290Z   │   │    Query: "The Late Late Show with Craig Ferguson S10E01", Category: 5000
+2026-12-18T01:47:20.370742552Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370757913Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.370765260Z   │   └─
+2026-12-18T01:47:20.370769116Z   └─
+2026-12-18T01:47:20.370772799Z   ┌─ Pack queries 
+2026-12-18T01:47:20.370776422Z   │   ┌─ Season pack: The Late Late Show with Craig Ferguson S10 
+2026-12-18T01:47:20.370780278Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T01:47:20.370784140Z   │   │    Query: "The Late Late Show with Craig Ferguson S10", Category: 5000
+2026-12-18T01:47:20.370788295Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370792070Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.370795677Z   │   └─
+2026-12-18T01:47:20.370799329Z   │   ┌─ Multi-season fanout: The Late Late Show with Craig Ferguson S01 
+2026-12-18T01:47:20.370834914Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T01:47:20.370839132Z   │   │    Query: "The Late Late Show with Craig Ferguson S01", Category: 5000
+2026-12-18T01:47:20.370842624Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370845937Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.370849310Z   │   └─
+2026-12-18T01:47:20.370852507Z   │   ┌─ Series-pack keyword queries 
+2026-12-18T01:47:20.370881185Z   │   │ 📦 [altHUB] Series-pack: skipped (no keywords selected)
+2026-12-18T01:47:20.370909209Z   │   └─
+2026-12-18T01:47:20.370918699Z   └─
+2026-12-18T01:47:20.370926496Z   ┌─ Absolute fallback: "The Late Late Show with Craig Ferguson E1849" 
+2026-12-18T01:47:20.370930630Z   │   ┌─ TV text search [altHUB] "The Late Late Show with Craig Ferguson E1849" 
+2026-12-18T01:47:20.370934277Z   │   │ 🔍 [altHUB] TV text search for: The Late Late Show with Craig Ferguson E1849
+2026-12-18T01:47:20.370938635Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T01:47:20.370941928Z   │   │    Query: "The Late Late Show with Craig Ferguson E1849", Category: 5000
+2026-12-18T01:47:20.370948849Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.370952467Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.370955825Z   │   └─
+2026-12-18T01:47:20.370958710Z   └─
+2026-12-18T01:47:20.371492970Z 
+2026-12-18T01:47:20.371497164Z 
+2026-12-18T01:47:20.371503616Z ═══ NZBGeek ═════════════════════════════════════════════════════
+2026-12-18T01:47:20.371507535Z   ┌─ TV tvdb search S10E1 
+2026-12-18T01:47:20.371510439Z   │ 🔍 TV search for tvdbid: 73387 S10E01 [timeout=15s]
+2026-12-18T01:47:20.371521603Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api
+2026-12-18T01:47:20.371525158Z   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.371527975Z   │    📦 Found 0 results
+2026-12-18T01:47:20.371530875Z   └─
+2026-12-18T01:47:20.371533908Z   ┌─ TV text search S10E1 
+2026-12-18T01:47:20.371537048Z   │   ┌─ TV text search [NZBGeek] "The Late Late Show with Craig Ferguson S10E01" 
+2026-12-18T01:47:20.371540480Z   │   │ 🔍 [NZBGeek] TV text search for: The Late Late Show with Craig Ferguson S10E01
+2026-12-18T01:47:20.371543469Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T01:47:20.371546652Z   │   │    Query: "The Late Late Show with Craig Ferguson S10E01", Category: 5000
+2026-12-18T01:47:20.371549798Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.371552590Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.371555191Z   │   └─
+2026-12-18T01:47:20.371557945Z   └─
+2026-12-18T01:47:20.371560806Z   ┌─ Pack queries 
+2026-12-18T01:47:20.371563300Z   │   ┌─ Season pack: The Late Late Show with Craig Ferguson S10 
+2026-12-18T01:47:20.371566321Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T01:47:20.371569353Z   │   │    Query: "The Late Late Show with Craig Ferguson S10", Category: 5000
+2026-12-18T01:47:20.371572392Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.371575360Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.371578302Z   │   └─
+2026-12-18T01:47:20.371581193Z   │   ┌─ Multi-season fanout: The Late Late Show with Craig Ferguson S01 
+2026-12-18T01:47:20.371584309Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T01:47:20.371587316Z   │   │    Query: "The Late Late Show with Craig Ferguson S01", Category: 5000
+2026-12-18T01:47:20.371590614Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.371593715Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.371596747Z   │   └─
+2026-12-18T01:47:20.371599744Z   │   ┌─ Series-pack keyword queries 
+2026-12-18T01:47:20.371602727Z   │   │ 📦 [NZBGeek] Series-pack: skipped (no keywords selected)
+2026-12-18T01:47:20.371606015Z   │   └─
+2026-12-18T01:47:20.371608982Z   └─
+2026-12-18T01:47:20.371611939Z   ┌─ Absolute fallback: "The Late Late Show with Craig Ferguson E1849" 
+2026-12-18T01:47:20.371615247Z   │   ┌─ TV text search [NZBGeek] "The Late Late Show with Craig Ferguson E1849" 
+2026-12-18T01:47:20.371619864Z   │   │ 🔍 [NZBGeek] TV text search for: The Late Late Show with Craig Ferguson E1849
+2026-12-18T01:47:20.371628702Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T01:47:20.371632242Z   │   │    Query: "The Late Late Show with Craig Ferguson E1849", Category: 5000
+2026-12-18T01:47:20.371635639Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:20.371638846Z   │   │    📦 Found 0 results
+2026-12-18T01:47:20.371641854Z   │   └─
+2026-12-18T01:47:20.371644812Z   └─
+2026-12-18T01:47:20.371647769Z 
+2026-12-18T01:47:20.371650626Z 
+2026-12-18T01:47:20.371653466Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-18T01:47:20.371657438Z 📋 Kaiju Search (Newznab): imdb, tmdb, tvdb, text across 1 indexer(s)
+2026-12-18T01:47:20.371660634Z    DrunkenSlug: imdb, tmdb, tvdb, text
+2026-12-18T01:47:20.824487271Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":451,"ok":true,"t":"2026-12-18T01:47:20.824Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:20.911506247Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":537,"ok":true,"t":"2026-12-18T01:47:20.911Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:21.103814758Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":732,"ok":true,"t":"2026-12-18T01:47:21.103Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:21.383486086Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1010,"ok":true,"t":"2026-12-18T01:47:21.383Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:21.437951155Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1065,"ok":true,"t":"2026-12-18T01:47:21.437Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:21.854386457Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1481,"ok":true,"t":"2026-12-18T01:47:21.854Z","ref":"tt0437729:10:1","page":1,"dev":true}
+2026-12-18T01:47:21.855457072Z 
+2026-12-18T01:47:21.855473497Z ═══ DrunkenSlug ═════════════════════════════════════════════════
+2026-12-18T01:47:21.855478924Z   ┌─ TV imdb search S10E1 
+2026-12-18T01:47:21.855581501Z   │ 🔍 TV search for IMDB: tt0437729 S10E01 [timeout=15s]
+2026-12-18T01:47:21.855587244Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-18T01:47:21.855590229Z   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:21.855592493Z   │    📦 Found 4 results (total: 4)
+2026-12-18T01:47:21.855595335Z   └─
+2026-12-18T01:47:21.855598314Z   ┌─ TV tmdb search S10E1 
+2026-12-18T01:47:21.855601360Z   │ 🔍 TV search for tmdbid: 14981 S10E01 [timeout=15s]
+2026-12-18T01:47:21.855611598Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-18T01:47:21.855615339Z   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:21.855618246Z   │    📦 Found 4 results (total: 4)
+2026-12-18T01:47:21.855621062Z   └─
+2026-12-18T01:47:21.855622956Z   ┌─ TV tvdb search S10E1 
+2026-12-18T01:47:21.855624611Z   │ 🔍 TV search for tvdbid: 73387 S10E01 [timeout=15s]
+2026-12-18T01:47:21.855626252Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-18T01:47:21.855627859Z   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:21.855629762Z   │    📦 Found 4 results (total: 4)
+2026-12-18T01:47:21.855631953Z   └─
+2026-12-18T01:47:21.855634770Z   ┌─ TV text search S10E1 
+2026-12-18T01:47:21.855637388Z   │   ┌─ TV text search [DrunkenSlug] "The Late Late Show with Craig Ferguson S10E01" 
+2026-12-18T01:47:21.855790978Z   │   │ 🔍 [DrunkenSlug] TV text search for: The Late Late Show with Craig Ferguson S10E01
+2026-12-18T01:47:21.856591442Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-18T01:47:21.856603872Z   │   │    Query: "The Late Late Show with Craig Ferguson S10E01", Category: 5000
+2026-12-18T01:47:21.856608259Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:21.856611566Z   │   │    📦 Found 0 results
+2026-12-18T01:47:21.856614536Z   │   └─
+2026-12-18T01:47:21.856617260Z   └─
+2026-12-18T01:47:21.856620090Z   ┌─ Pack queries 
+2026-12-18T01:47:21.856645847Z   │   ┌─ Season pack: The Late Late Show with Craig Ferguson S10 
+2026-12-18T01:47:21.856649566Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-18T01:47:21.856652934Z   │   │    Query: "The Late Late Show with Craig Ferguson S10", Category: 5000
+2026-12-18T01:47:21.856656296Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:21.856659100Z   │   │    📦 Found 0 results
+2026-12-18T01:47:21.856661767Z   │   └─
+2026-12-18T01:47:21.856664122Z   │   ┌─ Multi-season fanout: The Late Late Show with Craig Ferguson S01 
+2026-12-18T01:47:21.856667143Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-18T01:47:21.856670281Z   │   │    Query: "The Late Late Show with Craig Ferguson S01", Category: 5000
+2026-12-18T01:47:21.856673444Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T01:47:21.856676226Z   │   │    📦 Found 0 results
+2026-12-18T01:47:21.856679049Z   │   └─
+2026-12-18T01:47:21.856681888Z   │   ┌─ Series-pack keyword queries 
+2026-12-18T01:47:21.856694963Z   │   │ 📦 [DrunkenSlug] Series-pack: skipped (no keywords selected)
+2026-12-18T01:47:21.856698915Z   │   └─
+2026-12-18T01:47:21.856705356Z   └─
+2026-12-18T01:47:21.856708696Z 
+2026-12-18T01:47:21.858061302Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-18T01:47:21.856Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","other_names":[],"at_once":false,"dev":true}
+2026-12-18T01:47:21.858404097Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","backup":"asked","backup_why":"nothing found","backups":["DrunkenSlug"],"dev":true}
+2026-12-18T01:47:21.858550715Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T01:47:21.858561747Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T01:47:21.858639935Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T01:47:21.858648162Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T01:47:21.858653750Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T01:47:21.858658375Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T01:47:21.858746466Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T01:47:21.858772968Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T01:47:21.858791895Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"id:imdb","asked":["imdb"],"count":4,"kept":4,"flow_sure":0,"flow_maybe":4,"results":[{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","size":346910661,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"},{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","size":1149228686,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"},{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","size":1149570164,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"},{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD","size":368356313,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"}],"dev":true}
+2026-12-18T01:47:21.858888842Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"id:tmdb","asked":["tmdb"],"count":4,"kept":4,"flow_sure":0,"flow_maybe":4,"results":[{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","size":346910661,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"},{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","size":1149228686,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"},{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","size":1149570164,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"},{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD","size":368356313,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"}],"dev":true}
+2026-12-18T01:47:21.858904816Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"id:tvdb","asked":["tvdb"],"count":4,"kept":4,"flow_sure":0,"flow_maybe":4,"results":[{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","size":346910661,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"},{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","size":1149228686,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"},{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","size":1149570164,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"},{"release":"Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD","size":368356313,"flow":"maybe","why":"the name \"The Late Late Show with Craig Ferguson\" is not in it; the loose rule does not fit it either"}],"dev":true}
+2026-12-18T01:47:21.858910844Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-18T01:47:21.858Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T01:47:21.860747336Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-18T01:47:21.860Z","ref":"tt0437729:10:1","title":"The Late Late Show with Craig Ferguson","strict_alone":"nothing","kept":4,"sure":0,"maybe":4,"dev":true}
+2026-12-18T01:47:21.860869414Z 
+2026-12-18T01:47:21.860879329Z ═══ Results Processing ════════════════════════════════════════
+2026-12-18T01:47:21.860884104Z 📊 Found 4 Release(s) on the indexers
+2026-12-18T01:47:21.861848183Z 📊 Returning 4 streams after filtering
+2026-12-18T01:47:21.861868076Z 
+2026-12-18T01:47:21.861955777Z ═══ Final Results ═════════════════════════════════════════════
+2026-12-18T01:47:21.861963954Z 📊 Final results (after filtering + sorting):
+2026-12-18T01:47:21.861967684Z      1. 🎬 Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD [DrunkenSlug]
+2026-12-18T01:47:21.861970706Z      2. 🎬 Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD [DrunkenSlug]
+2026-12-18T01:47:21.861973777Z      3. 🎬 Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD [DrunkenSlug]
+2026-12-18T01:47:21.861976730Z      4. 🎬 Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD [DrunkenSlug]
+2026-12-18T01:47:21.862055604Z [KAIJU-STEP] {"step":"list_filter","ms":0,"ok":true,"t":"2026-12-18T01:47:21.861Z","ref":"tt0437729:10:1","results":4,"kept":4,"dev":true}
+2026-12-18T01:47:21.862115817Z [KAIJU-STEP] {"step":"list_sort","ms":0,"ok":true,"t":"2026-12-18T01:47:21.862Z","ref":"tt0437729:10:1","dev":true}
+2026-12-18T01:47:21.874236370Z [KAIJU-STEP] {"step":"regeneration_group","ms":12,"ok":true,"t":"2026-12-18T01:47:21.874Z","ref":"tt0437729:10:1","candidates":4,"groups":4,"dev":true}
+2026-12-18T01:47:21.874270538Z 🔄 Created Regeneration group 46041572-110 with 4 candidates
+2026-12-18T01:47:21.874797123Z [KAIJU-STEP] {"step":"list_build","ms":13,"ok":true,"t":"2026-12-18T01:47:21.874Z","ref":"tt0437729:10:1","streams":5,"dev":true}
+2026-12-18T01:47:21.875040311Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] Head start: checking its Sources before a press
+2026-12-18T01:47:21.875280493Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] Starting — 4 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-18T01:47:21.875320168Z [KAIJU-STEP] {"step":"head_start","ms":0,"ok":true,"t":"2026-12-18T01:47:21.875Z","ref":"tt0437729:10:1","dev":true}
+2026-12-18T01:47:21.876534592Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] ❔ #1 Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD: its name stays unsure (no lookup placed it), tried last
+2026-12-18T01:47:21.876569135Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] ❔ #2 Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD: its name stays unsure (no lookup placed it), tried last
+2026-12-18T01:47:21.876577233Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] ❔ #3 Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD: its name stays unsure (no lookup placed it), tried last
+2026-12-18T01:47:21.876778105Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
+2026-12-18T01:47:21.876876860Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [grab #2]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
+2026-12-18T01:47:21.877025768Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [grab #3]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
+2026-12-18T01:47:21.879217428Z [KAIJU-STEP] {"step":"list","ms":3752,"ok":true,"t":"2026-12-18T01:47:21.879Z","ref":"tt0437729:10:1","cache":"miss","streams":5,"backup":"asked","backup_why":"nothing found","cpu_ms":723,"gc_ms":11,"gc_n":2,"loop_max_ms":15,"loop_p99_ms":1,"elu":0.07,"heap_mb":240,"dev":true}
+2026-12-18T01:47:22.189658232Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [grab #3]   ✅ NZB downloaded (73260 bytes)
+2026-12-18T01:47:22.202547881Z   [Craig.Ferguson.2013.09.04] 24 files (0 video, 13 archive)
+2026-12-18T01:47:22.203846711Z   [Craig.Ferguson.2013.09.04] Checking archive: Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HDiNT.part01.rar
+2026-12-18T01:47:22.203865669Z   [Craig.Ferguson.2013.09.04] 🔍 Inspecting archive header...
+2026-12-18T01:47:22.284293862Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [grab #2]   ✅ NZB downloaded (149205 bytes)
+2026-12-18T01:47:22.311803795Z   [craig.ferguson.2013.09.04] 32 files (0 video, 21 archive)
+2026-12-18T01:47:22.311834097Z   [craig.ferguson.2013.09.04] Checking archive: craig.ferguson.2013.09.04.elijah.wood.720p.hdtv.x264-2hd.rar
+2026-12-18T01:47:22.311838875Z   [craig.ferguson.2013.09.04] 🔍 Inspecting archive header...
+2026-12-18T01:47:22.349123697Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [grab #1]   ✅ NZB downloaded (142949 bytes)
+2026-12-18T01:47:22.375323666Z   [craig.ferguson.2013.09.04] 33 files (0 video, 21 archive)
+2026-12-18T01:47:22.375897858Z   [craig.ferguson.2013.09.04] Checking archive: craig.ferguson.2013.09.04.elijah.wood.720p.hdtv.x264-2hd.rar
+2026-12-18T01:47:22.375912837Z   [craig.ferguson.2013.09.04] 🔍 Inspecting archive header...
+2026-12-18T01:47:22.376561253Z [KAIJU-STEP] {"step":"gate_send","source":"DrunkenSlug","ms":147,"ok":true,"t":"2026-12-18T01:47:22.376Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","yes":300,"ended":"send","dev":true}
+2026-12-18T01:47:22.410368348Z [KAIJU-STEP] {"step":"gate_send","source":"DrunkenSlug","ms":97,"ok":true,"t":"2026-12-18T01:47:22.410Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","yes":300,"ended":"send","dev":true}
+2026-12-18T01:47:22.410410147Z [KAIJU-STEP] {"step":"gate_send","source":"DrunkenSlug","ms":57,"ok":true,"t":"2026-12-18T01:47:22.410Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","yes":300,"ended":"send","joined":true,"dev":true}
+2026-12-18T01:47:22.443400591Z [KAIJU-STEP] {"step":"gate_open","source":"DrunkenSlug","ms":237,"ok":true,"t":"2026-12-18T01:47:22.443Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","yes":403,"ended":"open","dev":true}
+2026-12-18T01:47:22.535444229Z [KAIJU-STEP] {"step":"gate_open","source":"DrunkenSlug","ms":222,"ok":true,"t":"2026-12-18T01:47:22.535Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","yes":750,"ended":"open","dev":true}
+2026-12-18T01:47:22.535469539Z [KAIJU-STEP] {"step":"gate_open","source":"DrunkenSlug","ms":182,"ok":true,"t":"2026-12-18T01:47:22.535Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","yes":750,"ended":"open","joined":true,"dev":true}
+2026-12-18T01:47:22.612016827Z   [Craig.Ferguson.2013.09.04] Archive: rar5, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-18T01:47:22.612044874Z   [Craig.Ferguson.2013.09.04]   files: Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD–iNT.mkv
+2026-12-18T01:47:22.614461790Z   [Craig.Ferguson.2013.09.04] Multi-part: sampling across 3 parts
+2026-12-18T01:47:22.614503151Z   [Craig.Ferguson.2013.09.04] Checking 3 segments across 1 provider(s)
+2026-12-18T01:47:22.641528220Z   [craig.ferguson.2013.09.04] Archive: rar4, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-18T01:47:22.641550098Z   [craig.ferguson.2013.09.04]   files: craig.ferguson.2013.09.04.elijah.wood.720p.hdtv.x264-2hd.mkv
+2026-12-18T01:47:22.642422568Z   [craig.ferguson.2013.09.04] Multi-part: sampling across 3 parts
+2026-12-18T01:47:22.642435441Z   [craig.ferguson.2013.09.04] Checking 3 segments across 1 provider(s)
+2026-12-18T01:47:22.654189322Z   [Craig.Ferguson.2013.09.04] Result: 3/3 found (Newshosting (3/3))
+2026-12-18T01:47:22.654217240Z   [Craig.Ferguson.2013.09.04] → Verified: stored archive
+2026-12-18T01:47:22.654310382Z [KAIJU-STEP] {"step":"play_check","source":"DrunkenSlug","ms":461,"ok":true,"t":"2026-12-18T01:47:22.654Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-18T01:47:22.686055669Z   [craig.ferguson.2013.09.04] Result: 3/3 found (Newshosting (3/3))
+2026-12-18T01:47:22.686086602Z   [craig.ferguson.2013.09.04] → Verified: stored archive
+2026-12-18T01:47:22.686207207Z [KAIJU-STEP] {"step":"play_check","source":"DrunkenSlug","ms":333,"ok":true,"t":"2026-12-18T01:47:22.686Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-18T01:47:22.686424150Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] 🚀 Submitting #1 Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD [DrunkenSlug] to the Backend
+2026-12-18T01:47:22.686510149Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [prepare #1] 🆕 Starting new stream preparation: Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD
+2026-12-18T01:47:22.686601077Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [prepare #1]   💾 Using cached NZB from health check (142949 bytes)
+2026-12-18T01:47:22.686822954Z [KAIJU-STEP] {"step":"nzb_fetch","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-18T01:47:22.686Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","dev":true}
+2026-12-18T01:47:22.688085907Z [KAIJU-STEP] {"step":"unscramble","source":"DrunkenSlug","ms":1,"ok":true,"t":"2026-12-18T01:47:22.688Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-18T01:47:22.688569729Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [prepare #1]   📤 Sending Source to AltMount (waits up to 15s)
+2026-12-18T01:47:22.713621622Z [KAIJU-STEP] {"step":"import_wait","source":"DrunkenSlug","ms":25,"ok":false,"t":"2026-12-18T01:47:22.713Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","includes_upload":true,"dev":true}
+2026-12-18T01:47:22.714234260Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [prepare #1] ❌ Failed: AltMount returned status 500: {"error":{"code":"INTERNAL_SERVER_ERROR","details":"","message":"Failed to process NZB"},"success":false}
+2026-12-18T01:47:22.714269524Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] ❌ Prepare failed for #1 Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD
+2026-12-18T01:47:22.714843041Z [KAIJU-STEP] {"step":"play_failed","source":"DrunkenSlug","ms":0,"ok":false,"t":"2026-12-18T01:47:22.714Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","reason":"AltMount returned status 500: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"Failed to process NZB\"},\"success\":false}","dev":true}
+2026-12-18T01:47:22.717015636Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] ❔ #4 Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD: its name stays unsure (no lookup placed it), tried last
+2026-12-18T01:47:22.717050286Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [grab #4]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
+2026-12-18T01:47:23.283323621Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [grab #4]   ✅ NZB downloaded (55451 bytes)
+2026-12-18T01:47:23.293831382Z   [craig.ferguson.2013.09.04] 27 files (0 video, 17 archive)
+2026-12-18T01:47:23.293849069Z   [craig.ferguson.2013.09.04] Checking archive: craig.ferguson.2013.09.04.elijah.wood.hdtv.x264-2hd.rar
+2026-12-18T01:47:23.293863044Z   [craig.ferguson.2013.09.04] 🔍 Inspecting archive header...
+2026-12-18T01:47:23.396402168Z [KAIJU-STEP] {"step":"gate_send","source":"DrunkenSlug","ms":95,"ok":true,"t":"2026-12-18T01:47:23.396Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD","yes":300,"ended":"send","dev":true}
+2026-12-18T01:47:23.488005101Z [KAIJU-STEP] {"step":"gate_open","source":"DrunkenSlug","ms":187,"ok":true,"t":"2026-12-18T01:47:23.487Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD","yes":436,"ended":"open","dev":true}
+2026-12-18T01:47:23.667919696Z   [craig.ferguson.2013.09.04] Archive: rar4, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-18T01:47:23.667987079Z   [craig.ferguson.2013.09.04]   files: craig.ferguson.2013.09.04.elijah.wood.720p.hdtv.x264-2hd.mkv
+2026-12-18T01:47:23.668463215Z   [craig.ferguson.2013.09.04] Multi-part: sampling across 3 parts
+2026-12-18T01:47:23.668480740Z   [craig.ferguson.2013.09.04] Checking 3 segments across 1 provider(s)
+2026-12-18T01:47:23.694844077Z   [craig.ferguson.2013.09.04] Archive: rar4, encrypted=false, compression=stored, 1 files [MP4]
+2026-12-18T01:47:23.694900657Z   [craig.ferguson.2013.09.04]   files: craig.ferguson.2013.09.04.elijah.wood.hdtv.x264-2hd.mp4
+2026-12-18T01:47:23.695161940Z   [craig.ferguson.2013.09.04] Multi-part: sampling across 3 parts
+2026-12-18T01:47:23.695191756Z   [craig.ferguson.2013.09.04] Checking 3 segments across 1 provider(s)
+2026-12-18T01:47:23.705119613Z   [craig.ferguson.2013.09.04] Result: 3/3 found (Newshosting (3/3))
+2026-12-18T01:47:23.705169245Z   [craig.ferguson.2013.09.04] → Verified: stored archive
+2026-12-18T01:47:23.705182863Z [KAIJU-STEP] {"step":"play_check","source":"DrunkenSlug","ms":1417,"ok":true,"t":"2026-12-18T01:47:23.705Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-18T01:47:23.705354121Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] 🚀 Submitting #2 Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD [DrunkenSlug] to the Backend
+2026-12-18T01:47:23.705364296Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [prepare #2] 🆕 Starting new stream preparation: Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD
+2026-12-18T01:47:23.705399006Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [prepare #2]   💾 Using cached NZB from health check (149205 bytes)
+2026-12-18T01:47:23.705565558Z [KAIJU-STEP] {"step":"nzb_fetch","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-18T01:47:23.705Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","dev":true}
+2026-12-18T01:47:23.706871193Z [KAIJU-STEP] {"step":"unscramble","source":"DrunkenSlug","ms":1,"ok":true,"t":"2026-12-18T01:47:23.706Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-18T01:47:23.707329652Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [prepare #2]   📤 Sending Source to AltMount (waits up to 15s)
+2026-12-18T01:47:23.739039124Z   [craig.ferguson.2013.09.04] Result: 3/3 found (Newshosting (3/3))
+2026-12-18T01:47:23.739087782Z   [craig.ferguson.2013.09.04] → Verified: stored archive
+2026-12-18T01:47:23.739116285Z [KAIJU-STEP] {"step":"play_check","source":"DrunkenSlug","ms":454,"ok":true,"t":"2026-12-18T01:47:23.739Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-18T01:47:24.069894074Z [KAIJU-STEP] {"step":"import_wait","source":"DrunkenSlug","ms":362,"ok":true,"t":"2026-12-18T01:47:24.069Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","includes_upload":true,"job":"5","dev":true}
+2026-12-18T01:47:24.069918607Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [prepare #2]   ✅ AltMount prepared the Source (streamable)
+2026-12-18T01:47:24.072921229Z [KAIJU-STEP] {"step":"first_byte","source":"DrunkenSlug","ms":2,"ok":true,"t":"2026-12-18T01:47:24.072Z","ref":"tt0437729:10:1","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","job":"5","dev":true}
+2026-12-18T01:47:24.073340809Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] [prepare #2] ✅ Stream ready: Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD
+2026-12-18T01:47:24.073758620Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] ✅ Resolved in 2.2s — Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD [DrunkenSlug]
+2026-12-18T01:47:24.073988299Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-18T01:47:24.074004921Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1]   4 checked · 4 healthy · 1 dead · 0 skipped · 4 grabbed · 2.2s
+2026-12-18T01:47:24.074013112Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-18T01:47:24.074017202Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-18T01:47:24.074127475Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1]   #1 [MKV] Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD [DrunkenSlug] → prepare-failed
+2026-12-18T01:47:24.074140730Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1]   #2 [MKV · 962.33 MB] Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD [DrunkenSlug] → primary
+2026-12-18T01:47:24.074151324Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1]   #3 [MKV] Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD [DrunkenSlug] → standby
+2026-12-18T01:47:24.074155113Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1]   #4 [MP4] Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD [DrunkenSlug] → standby
+2026-12-18T01:47:26.877660600Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-18T01:47:26.879544557Z ▶️ Lobby: serving the Play entry's result for c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0437729:10:1
+2026-12-18T01:47:26.883041163Z [KAIJU-STEP] {"step":"played","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-18T01:47:26.881Z","title":"Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD","flow":"maybe","video":"craig.ferguson.2013.09.04.elijah.wood.720p.hdtv.x264-2hd.mkv","dev":true}
+2026-12-18T01:47:26.883070218Z   📡 Dual-Stage Proxy 302 streaming: /complete/kaijuflow/Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD.kj-a5180326/craig.ferguson.2013.09.04.elijah.wood.720p.hdtv.x264-2hd.mkv (962.33 MB)
+2026-12-18T01:47:26.887309383Z [KAIJU-STEP] {"step":"stream_end","ms":4,"ok":true,"t":"2026-12-18T01:47:26.887Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":65536,"video":"craig.ferguson.2013.09.04.elijah.wood.720p.hdtv.x264-2hd.mkv","dev":true}
