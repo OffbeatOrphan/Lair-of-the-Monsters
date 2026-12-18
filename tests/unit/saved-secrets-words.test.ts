@@ -39,3 +39,8 @@ test('a password that is, or holds, an approved address is taken out', () => {
   assert.equal(said('Refused: laptop:8080-long-one', 'laptop:8080-long-one', ['laptop:8080']), 'Refused: •••');
   assert.equal(said('Refused: my-laptop:8080-long', 'my-laptop:8080-long', ['laptop:8080']), 'Refused: •••');
 });
+
+test('a password written in base64 or in small-letter address signs is taken out too', () => {
+  assert.equal(said(`Refused: Basic ${Buffer.from('a/long+password').toString('base64')}`, 'a/long+password'), 'Refused: Basic •••');
+  assert.equal(said('Refused: a%2flong%2bpassword', 'a/long+password'), 'Refused: •••');
+});
