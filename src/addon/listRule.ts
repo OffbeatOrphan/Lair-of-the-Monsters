@@ -1,7 +1,7 @@
 /**
  * What the list keeps: one fixed order, asked by every
  * place that needs it. The full list, the list served again from the saved search, the early list (Kaiju Search's
- * list deadline), the backup indexers' test, the late Sources and setup's Try it all ask this module;
+ * list deadline), the backup indexers' test, the late Sources and setup's Poke the Beast all ask this module;
  * Kaiju Search holds no rule of its own.
  *
  * The order: every Source tagged with its origin, dedup and pre-filter (the remake filter), Search Flow's marks (sure or
@@ -79,7 +79,7 @@ export interface AskedTitle { manifestKey: string; type: string; imdbId: string;
  *  count; the list's Regeneration group keeps it, every play of the list reads it). */
 export interface TitleRule { facts: TitleFacts; play: PlayContext; rule: ListRule }
 
-/** The list's rule for a title: the one maker the list path, Try it and the tests share. `names`: the name lookup (a
+/** The list's rule for a title: the one maker the list path, Poke the Beast and the tests share. `names`: the name lookup (a
  *  test's stand-in; the services' by default). */
 export function listRuleForTitle(asked: AskedTitle, facts: TitleFacts, { names = sharedNameLookup }: { names?: NameLookup } = {}): TitleRule {
   const play = makePlayContext({

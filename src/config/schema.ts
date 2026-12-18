@@ -47,7 +47,7 @@ export interface ConfigData {
    * Every diagnostic line and field goes behind it; with it off, Codename: Kaiju logs exactly what a release logs.
    */
   devDiagnostics?: boolean;
-  /** Detailed log (Status page), off by default: the log names titles, releases and usernames (src/utils/appLog.ts). */
+  /** Field Notes (Status page), off by default: the log names titles, releases and usernames (src/utils/appLog.ts). */
   detailedLog?: boolean;
   indexers: UsenetIndexer[];
   altmountUrl?: string;
@@ -119,7 +119,7 @@ export interface ConfigData {
   // row and merges case-variant indexer rows. Bumps once on update; never
   // runs again.
   staleIndexerStatsCleanupVersion?: number;
-  /** The one-time move to the Head start's whenToResolve has run (headStartMigration.ts). */
+  /** The one-time move to the Ambush's whenToResolve has run (headStartMigration.ts). */
   headStartMigrated?: boolean;
 }
 

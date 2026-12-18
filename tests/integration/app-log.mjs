@@ -3,7 +3,7 @@
 // the show's and the releases' names. The viewer opens both titles, plays them, meets failures of every kind (programs
 // whose answers repeat the title and the key they were sent too), opens every settings page and asks for a reset code.
 // No saved word may be in an answer, a link or the log.
-// With Detailed log off (the default) no title, release name or username is in it, yet an indexer's requests can still
+// With Field Notes off (the default) no title, release name or username is in it, yet an indexer's requests can still
 // be counted from it; switched on through the settings, at once, titles are there and
 // the saved keys still are not.
 import assert from 'node:assert/strict';
@@ -164,7 +164,7 @@ try {
     await ok(post('/api/usenet/provider', { host: news.host, port: news.port, useTLS: false, username: 'marked-news-user', password: SECRETS['the Usenet password'], connections: 4 }));
   });
 
-  await check('with Detailed log off, as it comes, an evening leaves no title, release name, username, key or address query in the log', async () => {
+  await check('with Field Notes off, as it comes, an evening leaves no title, release name, username, key or address query in the log', async () => {
     assert.equal(JSON.parse((await call('/api/config')).text).detailedLog, false, 'off by default');
     await anEvening();
     noSecret(said());
@@ -188,18 +188,18 @@ try {
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   });
 
-  await check('a Detailed log value that is not on or off is refused in words', async () => {
+  await check('a Field Notes value that is not on or off is refused in words', async () => {
     const r = await call('/api/settings', { method: 'PUT', body: JSON.stringify({ detailedLog: 'yes' }) });
     assert.equal(r.status, 400);
-    assert.match(JSON.parse(r.text).error, /Detailed log is on or off/);
+    assert.match(JSON.parse(r.text).error, /Field Notes is on or off/);
   });
 
-  await check('with Detailed log switched on, titles and releases are there at once, and still no key or query', async () => {
+  await check('with Field Notes switched on, titles and releases are there at once, and still no key or query', async () => {
     await ok(call('/api/settings', { method: 'PUT', body: JSON.stringify({ detailedLog: true }) }));
     from = world.log().length;
     await anEvening();
     noSecret(said());
-    for (const name of ['Quokkazilla Returns', films[3].title, episodes[0].title, FILM]) assert.ok(linesWith(said(), name).length > 0, `"${name}" is in the detailed log`);
+    for (const name of ['Quokkazilla Returns', films[3].title, episodes[0].title, FILM]) assert.ok(linesWith(said(), name).length > 0, `"${name}" is in the field notes`);
     const steps = said().split('\n').filter((l) => l.startsWith('[KAIJU-STEP] ')).map((l) => JSON.parse(l.slice(13)));
     assert.ok(steps.some((s) => s.step === 'played' && films.some((f) => f.title === s.title)), 'the played line names its release');
     assert.ok(steps.some((s) => s.step === 'play_check' && s.ref === FILM && films.some((f) => f.title === s.title)), 'a check names its title and its release');

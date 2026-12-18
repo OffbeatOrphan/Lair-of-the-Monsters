@@ -31,5 +31,5 @@ export interface SetupStep {
 export const setupSteps: SetupStep[] = [
   { n: 1, path: '/setup/login', title: 'Create login' },
   { n: 2, path: '/setup/connect', title: 'Connect' },
-  { n: 3, path: '/setup/try', title: 'Try it and install' },
+  { n: 3, path: '/setup/try', title: 'Poke the Beast and install' },
 ];
