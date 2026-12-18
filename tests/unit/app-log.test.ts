@@ -118,3 +118,22 @@ test('with Detailed log off, a title the app named is taken out wherever another
   withDetailed(true);
   assert.equal(cleanLog('Nothing here for Quokka Returns'), 'Nothing here for Quokka Returns');
 });
+
+test('a list with hundreds of new names is logged without holding the app up', () => {
+  const started = performance.now();
+  for (let i = 0; i < 600; i++) {
+    const line = cleanLog(`   kept "${named(`Some.Long.Show.Name.S0${i % 9}E${i}.2160p.WEB-DL.DDP5.1.Atmos.H.265-GRP${i}`)}" [Some indexer] 12.3 GB`);
+    assert.equal(line, '   kept "<name>" [Some indexer] 12.3 GB');
+  }
+  const ms = performance.now() - started;
+  assert.ok(ms < 1500, `600 names took ${Math.round(ms)} ms`);
+});
+
+test('the names last written are the ones still taken out, and the longest one that fits', () => {
+  named('Wombat Harbour');
+  for (let i = 0; i < 200; i++) named(`Filler title number ${i}`);
+  named('Wombat Harbour');
+  for (let i = 200; i < 400; i++) named(`Filler title number ${i}`);
+  named('Wombat Harbour Nights');
+  assert.equal(cleanLog('refused: Wombat Harbour Nights, WOMBAT HARBOUR'), 'refused: <name>, <name>');
+});
