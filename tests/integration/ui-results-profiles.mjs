@@ -10,7 +10,7 @@
 //  - Delete asks first, saying what a player using the link will see and when the link was last used;
 //  - with profiles and a dialog open: zero axe violations in light and dark, no horizontal overflow, every control
 //    reached by Tab with a focus ring;
-//  - on a desktop browser with ordinary scrollbars, a dialog's dimming reaches the window's right edge (#1080).
+//  - on a desktop browser with ordinary scrollbars, a dialog's dimming reaches the window's right edge.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
