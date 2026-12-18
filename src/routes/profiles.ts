@@ -1,7 +1,9 @@
 /**
  * Device profile routes — /api/profiles, behind the login (src/config/deviceProfiles.ts).
  *   GET  /api/profiles           — the signed-in user's profiles, the default first: [{ key, name, default, filters, createdAt, lastUsedAt? }]
- *   POST /api/profiles { name }  — a new profile, with its own install key and Codename: Kaiju's own Results settings
+ *   GET  /api/profiles/new-name  — { name }: the name a profile added now with no name would get, for Add's box
+ *   POST /api/profiles { name? } — a new profile, with its own install key and Codename: Kaiju's own Results settings;
+ *                                  with no name, a kaiju name none of the user's profiles has
  *   PUT  /api/profiles/:key { filters } — save one profile's three Results settings (the default's are /api/settings' `filters` too)
  * A refusal says why in words ({ error }): 400 for what can't be saved, 404 for a key that is no profile of this user's.
  */
@@ -12,6 +14,7 @@ import type { DeviceProfile } from '../config/deviceProfiles.js';
 interface ProfileDeps {
   profilesOf: (userId: string) => DeviceProfile[];
   addProfile: (userId: string, name: unknown) => DeviceProfile;
+  newProfileName: (userId: string) => string;
   saveProfileResults: (userId: string, key: string, filters: unknown) => DeviceProfile | null;
 }
 
@@ -20,6 +23,13 @@ const userIdOf = (req: Request): string => (req as any).user?.userId;
 export function createProfileRoutes(deps: ProfileDeps): Router {
   const router = Router();
   router.get('/', (req, res) => { res.json(deps.profilesOf(userIdOf(req))); });
+  router.get('/new-name', (req, res) => {
+    try {
+      res.json({ name: deps.newProfileName(userIdOf(req)) });
+    } catch (e) {
+      res.status(400).json({ error: (e as Error).message });
+    }
+  });
 
   router.post('/', (req, res) => {
     try {
