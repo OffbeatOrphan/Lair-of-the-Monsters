@@ -110,7 +110,7 @@ try {
       for (const word of [LINK_KEY, 'synthetic-indexer-key', new URL(films[0].link).host, new URL(indexer.url).host, '.nzb']) {
         assert.ok(!held.includes(word), `${word} is in a link: ${held}`);
       }
-      assert.ok(!JSON.stringify(decoded(s.url)).includes('://'), 'no address in a link');
+      assert.ok(!JSON.stringify(decoded(s.url)).includes('://'), 'the link names its Source by reference');
     }
   });
 
@@ -141,7 +141,7 @@ try {
     assertBytes((await play(episode)).body, EPISODES[2].media, 'the season pack\'s episode asked for');
   });
 
-  await check('a link from before an update, and one no longer known, say to open the title again, and no address in a link is fetched', async () => {
+  await check('a link from before an update, and one no longer known, say to open the title again', async () => {
     const asked = [];
     const elsewhere = await listen((req, res) => { asked.push(req.url); res.end('elsewhere'); });
     const url = entryOf(await filmList(), films[0]);
@@ -149,7 +149,7 @@ try {
     const old = { ty: 'movie', title: films[0].title, indexer: 'Link indexer' };
     assertOpenAgain(await play(withContents(url, { ...old, url: films[0].link })), 'an old link');
     assertOpenAgain(await play(withContents(url, { ...old, fbg: now.fbg, idx: 0, url: films[0].link })), 'an old link of a list still held');
-    assertOpenAgain(await play(withContents(url, { ...old, url: `${elsewhere}/a.nzb` })), 'a link naming another address');
+    assertOpenAgain(await play(withContents(url, { ...old, url: `${elsewhere}/a.nzb` })), 'an old link, another one');
     assertOpenAgain(await play(withContents(url, { ...now, ref: 'not-a-known-one' })), 'a link no longer known');
     assertOpenAgain(await play(withContents(url, { ...now, ref: { nzbUrl: `${elsewhere}/b.nzb` } })), 'a link with no reference');
     assertOpenAgain(await play(url.split('?')[0]), 'a link with nothing in it');
@@ -157,8 +157,8 @@ try {
     assert.equal(seek.status, 206);
     assertBytes(seek.body, sayOpenAgain.subarray(0, 100));
     const kept = await play(withContents(url, { ...now, url: `${elsewhere}/c.nzb`, title: 'Another', indexer: 'Another' }));
-    assertBytes(kept.body, media(films[0].tag), 'only what the app keeps is played');
-    assert.deepEqual(asked, [], 'no address in a link is asked');
+    assertBytes(kept.body, media(films[0].tag), 'the kept Source plays');
+    assert.deepEqual(asked, [], 'nothing else is asked');
   });
 
   const FILE = `${root}/config/stream-links.jsonl`;
