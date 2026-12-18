@@ -71,6 +71,10 @@ const PACK = 'Show.S01.1080p.WEB-DL-GRP';
 
 // Each made NZB: what it is, the files, and what the check says of it: the hole's message ('' when it passes).
 const RAR = (n: number) => `${FILM}.part0${n}.rar`;
+/** The whole of each of these files, listed. */
+const whole = (...names: string[]) => names.map(name => file(name));
+/** What the check says of missing volumes: the lowest one's name. */
+const volumes = (lowest: string) => `whole volumes of its RAR set, the lowest ${lowest}`;
 const cases: Array<{ what: string; files: F[]; says: string; episode?: [number, number]; episodeOnly?: boolean }> = [
   { what: 'a hole in the middle of a RAR volume', files: [file(RAR(1)), file(RAR(2), HOLE)], says: `article 3 of ${RAR(2)}` },
   { what: "an old-style set's .r00 without its start", files: [file(`${FILM}.rar`), file(`${FILM}.r00`, NO_START)], says: `article 1 of ${FILM}.r00` },
@@ -119,6 +123,16 @@ const cases: Array<{ what: string; files: F[]; says: string; episode?: [number, 
   { what: 'a hole in a small RAR set beside a big file with no telling name', files: [file('Extras.rar', HOLE, 1000), file('abc123')], says: '' },
   { what: "a hole in a film beside its par2 files, however big", files: [file(`${FILM}.mkv`, HOLE), file(`${FILM}.vol00+01.par2`, undefined, 900000)], says: `article 3 of ${FILM}.mkv` },
   { what: "a hole in a pack's one set", episode: [1, 2], files: [file(`${PACK}.part01.rar`), file(`${PACK}.part02.rar`, HOLE)], says: `article 3 of ${PACK}.part02.rar` },
+
+  // Whole volumes the NZB leaves out of a RAR set (#1048).
+  { what: 'a .partNN.rar set without its part03', files: whole(RAR(1), RAR(2), RAR(4), RAR(5)), says: volumes(RAR(3)) },
+  { what: 'a .partNN.rar set without a gap', files: whole(RAR(1), RAR(2), RAR(3), RAR(4)), says: '' },
+  { what: 'a .partNN.rar set without its first volume', files: whole(RAR(2), RAR(3)), says: volumes(RAR(1)) },
+  { what: 'a .partNNN.rar set without its part010', files: whole(...Array.from({ length: 12 }, (_, i) => `${FILM}.part0${String(i + 1).padStart(2, '0')}.rar`).filter(n => !n.includes('part010'))), says: volumes(`${FILM}.part010.rar`) },
+  { what: 'a .partNN.rar set numbered from 0', files: whole(RAR(0), RAR(1), RAR(2)), says: '' },
+  { what: 'an old-style set without its .rar', files: whole(`${FILM}.r00`, `${FILM}.r01`), says: volumes(`${FILM}.rar`) },
+  { what: 'an old-style set without its .r00', files: whole(`${FILM}.rar`, `${FILM}.r01`), says: volumes(`${FILM}.r00`) },
+  { what: 'a set without a volume, another volume with a hole', files: [file(RAR(1), NO_START), file(RAR(3))], says: volumes(RAR(2)) },
 ];
 for (const { what, files, says, episode, episodeOnly } of cases) {
   test(`${what}: ${says ? 'fails' : 'passes'}`, async () => {
