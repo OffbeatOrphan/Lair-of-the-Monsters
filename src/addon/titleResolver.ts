@@ -18,6 +18,7 @@ import { seasonEntry } from '../anime/animeNumbering.js';
 import { logTitleLookup, timeTitleRequest } from '../utils/stepTiming.js';
 import type { NameFrom } from './kaijuSearch.js';
 import type { TmdbOriginal } from '../idResolver.js';
+import { aboutTitle, named } from '../utils/appLog.js';
 
 export interface ResolvedTitleInfo {
   /** Final title to use for search (TVDB/TMDB resolved, or Cinemeta fallback) */
@@ -80,7 +81,7 @@ const running = new Map<string, Running<unknown>>();
 function startAsk<T>(source: string, key: string, id: string, ask: () => Promise<T | null | undefined>): Running<T> {
   const started: Running<T> = {
     answer: ask().then(v => v ?? undefined, (error: Error) => {
-      console.warn(`⚠️  Title lookup: ${source} failed for ${key}: ${error?.message ?? error}`);
+      console.warn(`⚠️  Title lookup: ${source} failed for ${named(key)}: ${error?.message ?? error}`);
       return undefined;
     }),
     late: false,
@@ -90,7 +91,7 @@ function startAsk<T>(source: string, key: string, id: string, ask: () => Promise
     running.delete(id);
     if (started.late && v !== undefined) {
       lateAnswers.set(id, v);
-      console.log(`⏱️  Title lookup: ${source} answered late for ${key}; kept for the title's next request`);
+      console.log(`⏱️  Title lookup: ${source} answered late for ${named(key)}; kept for the title's next request`);
     }
   });
   return started;
@@ -109,7 +110,7 @@ async function askSource<T>(source: string, key: string, deadline: number, ask: 
   const askedAt = Date.now();
   const kept = lateAnswers.get<T>(id);
   if (kept !== undefined) {
-    console.log(`⏱️  Title lookup: ${source}'s late answer for ${key} used`);
+    console.log(`⏱️  Title lookup: ${source}'s late answer for ${named(key)} used`);
     logTitleLookup(0, source);
     return kept;
   }
@@ -123,7 +124,7 @@ async function askSource<T>(source: string, key: string, deadline: number, ask: 
       entry.late = true;
       missed?.sources.add(source);
       missed?.answers.push(entry.answer.then(v => v !== undefined));
-      console.warn(`⏱️  Title lookup: ${source} missed its ${LOOKUP_LIMIT_MS / 1000} s for ${key}; its facts are left out`);
+      console.warn(`⏱️  Title lookup: ${source} missed its ${LOOKUP_LIMIT_MS / 1000} s for ${named(key)}; its facts are left out`);
       resolve(undefined);
     }, Math.max(0, deadline - Date.now()));
   });
@@ -174,7 +175,7 @@ function cinemetaFacts(meta: any, imdbId: string, season?: number): CinemetaFact
     const mins = parseInt(String(meta.runtime), 10);
     if (mins > 0) runtime = mins * 60;
   }
-  console.log(`🎯 Resolved ${imdbId} → "${meta.name}" (${year || 'unknown year'}, ${country || 'unknown country'})${episodesInSeason ? ` [S${season}: ${episodesInSeason} episodes]` : ''}${genres ? ` [${genres.join(', ')}]` : ''}${runtime ? ` [${Math.round(runtime / 60)}min]` : ''}`);
+  console.log(`🎯 Resolved ${imdbId} → "${named(meta.name)}"${aboutTitle(` (${year || 'unknown year'}, ${country || 'unknown country'})${episodesInSeason ? ` [S${season}: ${episodesInSeason} episodes]` : ''}${genres ? ` [${genres.join(', ')}]` : ''}${runtime ? ` [${Math.round(runtime / 60)}min]` : ''}`)}`);
   return { title: meta.name, year, country, genres, episodesInSeason, priorSeasonsEpisodeCount, runtime };
 }
 
@@ -277,7 +278,7 @@ export async function resolveTitle(
   const takeEpisodes = (epData: Awaited<ReturnType<typeof resolveEpisodeCountFromTvdb>> | undefined) => {
     if (!epData) return;
     if (episodesInSeason && epData.count !== episodesInSeason) {
-      console.log(`📌 TVDB episode count (${epData.count}) differs from Cinemeta (${episodesInSeason}) — using TVDB`);
+      console.log(`📌 TVDB episode count${aboutTitle(` (${epData.count})`)} differs from Cinemeta${aboutTitle(` (${episodesInSeason})`)} — using TVDB`);
     }
     episodesInSeason = epData.count;
     if (epData.runtime) runtime = epData.runtime;
@@ -306,7 +307,7 @@ export async function resolveTitle(
     tvdbNativeTitle = record.nativeTitle;
     if (record.runtime) runtime = record.runtime;
     takeEpisodes(epData);
-    console.log(`📌 Title: "${resolvedTitle}"${year ? ` (${year})` : ''}${episodesInSeason ? ` — ${episodesInSeason} eps in season` : ''}`);
+    console.log(`📌 Title: "${named(resolvedTitle)}"${aboutTitle(`${year ? ` (${year})` : ''}${episodesInSeason ? ` — ${episodesInSeason} eps in season` : ''}`)}`);
 
     // Mirror IMDB anime detection. Fribb-by-tvdb is the same primary signal the
     // imdb path uses. Fribb is an anime-only DB by
@@ -321,7 +322,7 @@ export async function resolveTitle(
           const originalTvdbTitle = resolvedTitle;
           resolvedTitle = kitsuEntries[0].title;
           resolvedFrom = 'kitsu';
-          console.log(`🎌  Anime detected via Fribb tvdb-index, using Kitsu title "${resolvedTitle}"`);
+          console.log(`🎌  Anime detected via Fribb tvdb-index, using Kitsu title "${named(resolvedTitle)}"`);
           // Preserve the TVDB title as a fallback search variant, matching the
           // imdb path's preservation of cinemetaTitle in additionalTitles.
           if (originalTvdbTitle && originalTvdbTitle !== resolvedTitle) {
@@ -367,10 +368,10 @@ export async function resolveTitle(
     runtime = cinemeta.runtime;
     // Each fact from the best source that answered: TV TVDB > TMDB > Cinemeta; films TMDB > Cinemeta.
     year = (series ? tvdbTitle?.year : undefined) ?? tmdb?.year ?? cinemeta.year;
-    if (year !== cinemeta.year) console.log(`📅 Using ${series && tvdbTitle?.year ? 'TVDB' : 'TMDB'} year ${year} (Cinemeta: ${cinemeta.year})`);
+    if (year !== cinemeta.year) console.log(`📅 Using ${series && tvdbTitle?.year ? 'TVDB' : 'TMDB'} year${aboutTitle(` ${year} (Cinemeta: ${cinemeta.year})`)}`);
     takeEpisodes(tvdbEpisodes);
     if (!series && tmdb?.runtime) runtime = tmdb.runtime;
-    console.log(`📌 Title: "${cinemetaTitle}"${year ? ` (${year})` : ''}${country ? ` [${country}]` : ''}${episodesInSeason ? ` — ${episodesInSeason} eps in season` : ''}`);
+    console.log(`📌 Title: "${named(cinemetaTitle)}"${aboutTitle(`${year ? ` (${year})` : ''}${country ? ` [${country}]` : ''}${episodesInSeason ? ` — ${episodesInSeason} eps in season` : ''}`)}`);
 
     // Anime detection — database lookup first (authoritative), then TMDB original language / Cinemeta fallback
     isAnime = isAnimeByImdbId(imdbId) || isAnimeMeta(meta, tmdb);
@@ -387,7 +388,7 @@ export async function resolveTitle(
         if (kitsuEntries.length > 0 && kitsuEntries[0].title) {
           resolvedTitle = kitsuEntries[0].title;
           resolvedFrom = 'kitsu';
-          console.log(`🎌 Anime detected — using Kitsu title "${resolvedTitle}" (Cinemeta: "${cinemetaTitle}")`);
+          console.log(`🎌 Anime detected — using Kitsu title "${named(resolvedTitle)}" (Cinemeta: "${named(cinemetaTitle)}")`);
         }
       }
       if (!resolvedTitle) {
@@ -397,7 +398,7 @@ export async function resolveTitle(
           resolvedTitle = english.name;
           resolvedFrom = english.from;
         }
-        console.log(`🎌 Anime detected — no Kitsu title found, using ${english ? `${english.from}'s` : 'Cinemeta\'s'} title "${resolvedTitle ?? cinemetaTitle}"`);
+        console.log(`🎌 Anime detected — no Kitsu title found, using ${english ? `${english.from}'s` : 'Cinemeta\'s'} title "${named(resolvedTitle ?? cinemetaTitle)}"`);
       }
     } else {
       if (series && tvdbTitle?.title) {
@@ -418,7 +419,7 @@ export async function resolveTitle(
   if (resolvedTitle && !inLatinLetters(resolvedTitle)) {
     const places: OtherName[] = [{ name: cinemetaTitle, from: cinemetaFrom }, { name: tmdb?.title ?? '', from: 'tmdb' }];
     const latin = places.find(n => n.name && inLatinLetters(n.name));
-    console.log(`🔤 Main name "${resolvedTitle}" is not in Latin letters: ${latin ? `"${latin.name}" (${latin.from}) instead` : 'no place gives one'}`);
+    console.log(`🔤 Main name "${named(resolvedTitle)}" is not in Latin letters: ${latin ? `"${named(latin.name)}" (${latin.from}) instead` : 'no place gives one'}`);
     tvdbNativeTitle = tvdbNativeTitle ?? resolvedTitle;
     resolvedTitle = latin?.name ?? null;
     resolvedFrom = latin?.from ?? resolvedFrom;
@@ -439,14 +440,14 @@ export async function resolveTitle(
       resolvedTitle = resolvedTitle.replace(/\s*\(\d{4}\)\s*$/, '');
       const minYear = Math.min(parseInt(titleYear, 10), year ? parseInt(year, 10) : parseInt(titleYear, 10)) - 1;
       const maxYear = Math.max(parseInt(titleYear, 10), year ? parseInt(year, 10) : parseInt(titleYear, 10)) + 1;
-      console.log(`📅 Stripped year suffix from resolved title: "${originalTitle}" → "${resolvedTitle}" (titleYear: ${titleYear}, accepted range: ${minYear}–${maxYear})`);
+      console.log(`📅 Stripped year suffix from resolved title: "${named(originalTitle)}" → "${named(resolvedTitle)}"${aboutTitle(` (titleYear: ${titleYear}, accepted range: ${minYear}–${maxYear})`)}`);
     }
   }
   // Detect stylized titles (digit-for-letter substitutions like 1→i, 3→e, 0→o)
   // Prefer Cinemeta for search since release groups use the natural spelling
   let title: string;
   if (resolvedTitle && cinemetaTitle && resolvedTitle !== cinemetaTitle && isStylizedTitle(resolvedTitle, cinemetaTitle)) {
-    console.log(`🔤 Stylized title detected: "${resolvedTitle}" → using Cinemeta "${cinemetaTitle}" for search`);
+    console.log(`🔤 Stylized title detected: "${named(resolvedTitle)}" → using Cinemeta "${named(cinemetaTitle)}" for search`);
     title = cinemetaTitle;
   } else {
     title = resolvedTitle || cinemetaTitle;
@@ -465,9 +466,9 @@ export async function resolveTitle(
   // within the 3.
   if (resolvedTitle && resolvedTitle !== cinemetaTitle && title === resolvedTitle) {
     if (isAnime && additionalTitles?.length) {
-      console.log(`🎯 Anime search titles: "${resolvedTitle}" + "${cinemetaTitle}"`);
+      console.log(`🎯 Anime search titles: "${named(resolvedTitle)}" + "${named(cinemetaTitle)}"`);
     } else {
-      console.log(`🎯 Using resolved title "${resolvedTitle}" for search (Cinemeta: "${cinemetaTitle}")`);
+      console.log(`🎯 Using resolved title "${named(resolvedTitle)}" for search (Cinemeta: "${named(cinemetaTitle)}")`);
     }
   }
 
@@ -477,7 +478,7 @@ export async function resolveTitle(
   // year earlier (TMDB's release_dates, asked with its runtime).
   const premiereYear = tmdb?.premiereYear;
   if (type === 'movie' && year && premiereYear && parseInt(year, 10) - parseInt(premiereYear, 10) === 1) {
-    console.log(`📅 Using premiere year ${premiereYear} from TMDB release_dates (theatrical: ${year})`);
+    console.log(`📅 Using premiere year${aboutTitle(` ${premiereYear}`)} from TMDB release_dates${aboutTitle(` (theatrical: ${year})`)}`);
     year = premiereYear;
   }
 
@@ -512,7 +513,7 @@ export async function resolveTitle(
       }
       if (kept.length > 0) {
         searchAliases = kept;
-        console.log(`🎤 Substring alias(es) for "${title}": [${kept.map(a => `"${a}"`).join(', ')}]`);
+        console.log(`🎤 Substring alias(es) for "${named(title)}": [${kept.map(a => `"${named(a)}"`).join(', ')}]`);
       }
     }
   }
@@ -560,7 +561,7 @@ export async function resolveTitle(
     for (const name of synonyms) if (!(name in nameOrigins)) nameOrigins[name] = 'anilist';
     const proof = [...known.map(n => n.name), ...synonyms];
     knownNames.splice(0, knownNames.length, ...new Set(proof.filter(n => n !== title && !asked.some(a => a.name === n))));
-    console.log(`🎌 Anime other names: ${asked.map(n => `"${n.name}" (${n.from})`).join(', ') || 'none'}${known.length ? `; ${known.length} more for Search Flow's proof` : ''}`);
+    console.log(`🎌 Anime other names: ${asked.map(n => `"${named(n.name)}" (${n.from})`).join(', ') || 'none'}${known.length ? `; ${known.length} more for Search Flow's proof` : ''}`);
   }
 
   // A foreign title (TMDB's original language not English: a film or a show, TVDB's answer or none) is asked by TMDB's
@@ -583,7 +584,7 @@ export async function resolveTitle(
       rankedOrigins(nameOrigins, asked, known);
       const proof = [...knownNames, ...before, ...known.map(n => n.name)].filter(n => n !== title && !kept.includes(n) && !additionalTitles!.includes(n));
       knownNames.splice(0, knownNames.length, ...new Set(proof));
-      console.log(`🌐 Foreign other names: ${asked.map(n => `"${n.name}" (${n.from})`).join(', ')}${kept.length ? `; kept ${kept.map(n => `"${n}"`).join(', ')}` : ''}${proof.length ? `; ${new Set(proof).size} more for Search Flow's proof` : ''}`);
+      console.log(`🌐 Foreign other names: ${asked.map(n => `"${named(n.name)}" (${n.from})`).join(', ')}${kept.length ? `; kept ${kept.map(n => `"${named(n)}"`).join(', ')}` : ''}${proof.length ? `; ${new Set(proof).size} more for Search Flow's proof` : ''}`);
     }
   }
 

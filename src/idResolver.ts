@@ -13,6 +13,7 @@ import { config } from './config/index.js';
 import { SEARCH_SWITCHES } from './config/searchSwitches.js';
 import { tvdbLoginBody } from './lookups/keyTests.js';
 import { timeTitleRequest } from './utils/stepTiming.js';
+import { aboutTitle, named } from './utils/appLog.js';
 
 // Cache resolved IDs for 24 hours
 const idCache = new NodeCache({ stdTTL: 86400 });
@@ -161,7 +162,7 @@ export async function resolveTitleFromTmdb(
   const cachedTitle = idCache.get<string>(titleCacheKey);
   if (cachedTitle) {
     const cachedYear = idCache.get<string>(`year:tmdb:${imdbId}`);
-    console.log(`🎯 TMDB title cache hit: ${imdbId} → "${cachedTitle}"`);
+    console.log(`🎯 TMDB title cache hit: ${imdbId} → "${named(cachedTitle)}"`);
     return {
       title: cachedTitle, year: cachedYear,
       original: idCache.get<TmdbOriginal>(`original:tmdb:${imdbId}`),
@@ -180,7 +181,7 @@ export async function resolveTitleFromTmdb(
     if (result.original) idCache.set(`original:tmdb:${imdbId}`, result.original);
     if (result.isAnimation !== undefined) idCache.set(`isAnimation:tmdb:${imdbId}`, result.isAnimation);
 
-    console.log(`🎯 TMDB title resolved: ${imdbId} → "${result.title}"`);
+    console.log(`🎯 TMDB title resolved: ${imdbId} → "${named(result.title)}"`);
     return { title: result.title, year: result.year, original: result.original, isAnimation: result.isAnimation };
   } catch (error) {
     console.warn(`⚠️  Failed to resolve TMDB title for ${imdbId}:`, (error as Error).message);
@@ -250,7 +251,7 @@ export async function resolveRuntimeFromTmdb(imdbId: string): Promise<number | u
     if (typeof runtime === 'number' && runtime > 0) {
       const seconds = runtime * 60;
       idCache.set(cacheKey, seconds);
-      console.log(`🎯 TMDB runtime: ${imdbId} → ${runtime}min`);
+      console.log(`🎯 TMDB runtime: ${imdbId}${aboutTitle(` → ${runtime}min`)}`);
       return seconds;
     }
   } catch (error) {
@@ -284,7 +285,7 @@ export async function resolveEpisodeRuntimeFromTmdb(imdbId: string, season: numb
     if (typeof runtime === 'number' && runtime > 0) {
       const seconds = runtime * 60;
       idCache.set(cacheKey, seconds);
-      console.log(`🎯 TMDB episode runtime: ${imdbId} S${season}E${episode} → ${runtime}min`);
+      console.log(`🎯 TMDB episode runtime: ${imdbId} S${season}E${episode}${aboutTitle(` → ${runtime}min`)}`);
       return seconds;
     }
   } catch (error) {
@@ -352,7 +353,7 @@ export async function detectRemake(title: string): Promise<boolean> {
   const cacheKey = `remake:${title.toLowerCase()}`;
   const cached = idCache.get<{ remake: boolean; years?: string[] }>(cacheKey);
   if (cached !== undefined) {
-    if (cached.remake) console.log(`🔄 Remake detected for "${title}": ${cached.years?.join(', ') ?? '?'} (cached)`);
+    if (cached.remake) console.log(`🔄 Remake detected for "${named(title)}"${aboutTitle(`: ${cached.years?.join(', ') ?? '?'}`)} (cached)`);
     return cached.remake;
   }
 
@@ -387,7 +388,7 @@ export async function detectRemake(title: string): Promise<boolean> {
     if (matchingShows.length >= 2) {
       const years = [...new Set(matchingShows.map((r: any) => r.year).filter(Boolean))].sort() as string[];
       if (years.length >= 2) {
-        console.log(`🔄 Remake detected for "${title}": ${years.join(', ')}`);
+        console.log(`🔄 Remake detected for "${named(title)}"${aboutTitle(`: ${years.join(', ')}`)}`);
         idCache.set(cacheKey, { remake: true, years });
         return true;
       }
@@ -396,7 +397,7 @@ export async function detectRemake(title: string): Promise<boolean> {
     idCache.set(cacheKey, { remake: false });
     return false;
   } catch (error) {
-    console.warn(`⚠️  Remake detection failed for "${title}":`, (error as Error).message);
+    console.warn(`⚠️  Remake detection failed for "${named(title)}":`, (error as Error).message);
     return false;
   }
 }
@@ -446,7 +447,7 @@ async function findOnTvdb(
           if (preferEnglish && title && originalLang && originalLang !== 'eng' && nameTranslations.includes('eng')) {
             const englishTitle = await fetchTvdbTranslation(record.id, tvdbType, 'eng', token);
             if (englishTitle && englishTitle !== title) {
-              console.log(`\u{1F310} TVDB translation: ${tvdbType} id=${record.id} "${title}" [${originalLang}] → "${englishTitle}" [eng]`);
+              console.log(`\u{1F310} TVDB translation: ${tvdbType} id=${record.id} "${named(title)}" [${originalLang}] → "${named(englishTitle)}" [eng]`);
               nativeTitle = title;
               title = englishTitle;
             }
@@ -470,7 +471,7 @@ async function findOnTvdb(
               aliases.push(entry.name);
             }
           }
-          console.log(`🔗 TVDB remoteid result: ${tvdbType} id=${record.id} name="${title || 'unknown'}"${year ? ` (${year})` : ''}${aliases.length ? ` aliases=${aliases.length}` : ''}`);
+          console.log(`🔗 TVDB remoteid result: ${tvdbType} id=${record.id} name="${named(title || 'unknown')}"${aboutTitle(year ? ` (${year})` : '')}${aliases.length ? ` aliases=${aliases.length}` : ''}`);
           return { id: record.id, title, year, aliases: aliases.length ? aliases : undefined, nativeTitle };
         }
       }
@@ -630,7 +631,7 @@ export async function fetchTvdbRecordById(
       if (preferEnglish && originalLang && originalLang !== 'eng' && nameTranslations.includes('eng')) {
         const englishTitle = await fetchTvdbTranslation(tvdbId, type, 'eng', token);
         if (englishTitle && englishTitle !== title) {
-          console.log(`\u{1F310} TVDB translation: ${type} id=${tvdbId} "${title}" [${originalLang}] → "${englishTitle}" [eng]`);
+          console.log(`\u{1F310} TVDB translation: ${type} id=${tvdbId} "${named(title)}" [${originalLang}] → "${named(englishTitle)}" [eng]`);
           nativeTitle = title;
           title = englishTitle;
         }
@@ -665,7 +666,7 @@ export async function fetchTvdbRecordById(
         runtime,
       };
 
-      console.log(`🆔  TVDB record: ${type} id=${tvdbId} name="${title}"${year ? ` (${year})` : ''}${foundImdb ? ` [imdb=${foundImdb}]` : ''}${aliases.length ? ` aliases=${aliases.length}` : ''}`);
+      console.log(`🆔  TVDB record: ${type} id=${tvdbId} name="${named(title)}"${aboutTitle(year ? ` (${year})` : '')}${foundImdb ? ` [imdb=${foundImdb}]` : ''}${aliases.length ? ` aliases=${aliases.length}` : ''}`);
       return record;
     };
 
@@ -751,7 +752,7 @@ export async function resolveTitleFromTvdb(
     const cachedYear = idCache.get<string>(`year:tvdb:${imdbId}`);
     const cachedAliases = idCache.get<string[]>(aliasesCacheKey);
     const cachedNative = idCache.get<string>(nativeTitleCacheKey);
-    console.log(`🎯 TVDB title cache hit: ${imdbId} → "${cached}"`);
+    console.log(`🎯 TVDB title cache hit: ${imdbId} → "${named(cached)}"`);
     return { title: cached, year: cachedYear, aliases: cachedAliases, nativeTitle: cachedNative || undefined };
   }
 
@@ -771,7 +772,7 @@ export async function resolveTitleFromTvdb(
     // Cache native title (empty-string sentinel for known-no-substitution).
     idCache.set(nativeTitleCacheKey, result.nativeTitle ?? '');
 
-    console.log(`🎯 TVDB title resolved: ${imdbId} → "${result.title}"`);
+    console.log(`🎯 TVDB title resolved: ${imdbId} → "${named(result.title)}"`);
     return { title: result.title, year: result.year, aliases: result.aliases, nativeTitle: result.nativeTitle };
   } catch (error) {
     console.warn(`⚠️  Failed to resolve TVDB title for ${imdbId}:`, (error as Error).message);
@@ -946,7 +947,7 @@ async function fetchTvdbSeriesEpisodesByTvdbId(tvdbId: number, logLabel: string)
 
   while (nextUrl) {
     if (pageCount >= TVDB_PAGINATION_CAP) {
-      console.warn(`⚠️  TVDB episode pagination cap reached for ${logLabel} (${TVDB_PAGINATION_CAP} pages), falling through to Cinemeta`);
+      console.warn(`⚠️  TVDB episode pagination cap reached for ${named(logLabel)} (${TVDB_PAGINATION_CAP} pages), falling through to Cinemeta`);
       return undefined;
     }
 
@@ -973,11 +974,11 @@ async function fetchTvdbSeriesEpisodesByTvdbId(tvdbId: number, logLabel: string)
             timeout: TVDB_PER_PAGE_TIMEOUT_MS,
           }), pageCount + 1);
         } catch (retryError) {
-          console.warn(`⚠️  TVDB episode fetch retry failed for ${logLabel}:`, (retryError as Error).message);
+          console.warn(`⚠️  TVDB episode fetch retry failed for ${named(logLabel)}:`, (retryError as Error).message);
           return undefined;
         }
       } else {
-        console.warn(`⚠️  TVDB episode fetch failed for ${logLabel} on page ${pageCount}:`, error.message);
+        console.warn(`⚠️  TVDB episode fetch failed for ${named(logLabel)} on page ${pageCount}:`, error.message);
         return undefined;
       }
     }
@@ -1105,7 +1106,7 @@ function logEpisodeResult(label: string, season: number, result: SeriesEpisodeRe
   const nameStr = result.episodeName ? ` [${result.episodeName}]` : '';
   const absStr = result.absoluteNumber ? ` [abs E${result.absoluteNumber}]` : '';
   const airedStr = result.episodeAired ? ` [aired ${result.episodeAired}]` : '';
-  console.log(`🔗 TVDB episode count: ${label} S${seasonStr} → ${result.count} episodes${runtimeStr}${nameStr}${absStr}${airedStr}`);
+  console.log(`🔗 TVDB episode count: ${named(label)} S${seasonStr}${aboutTitle(` → ${result.count} episodes${runtimeStr}`)}${named(nameStr)}${absStr}${airedStr}`);
 }
 
 /**
@@ -1170,7 +1171,7 @@ export async function resolveEpisodeCountFromTvdbId(
   try {
     data = await getOrFetchSeriesEpisodes(tvdbId, logLabel);
   } catch (error) {
-    console.warn(`⚠️  TVDB episode count lookup failed for ${logLabel} S${season}:`, (error as Error).message);
+    console.warn(`⚠️  TVDB episode count lookup failed for ${named(logLabel)} S${season}:`, (error as Error).message);
     return undefined;
   }
   if (!data) return undefined;

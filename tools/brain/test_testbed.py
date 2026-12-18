@@ -69,6 +69,7 @@ class Bed:
         write(d + "/config/stats.json", "{}")
         write(d + "/config/play-sessions.json", '[{"sessionKey": "k:movie:tt1::"}]')
         write(d + "/config/search-memory.json", '{"tt1": {"name": "Frieren"}}')  # #387
+        write(d + "/config/stream-links.jsonl", '{"ref": "a"}')  # #1126
         write(d + "/config/config.json", '{"keep": true}')
         # a stopped test copy of the runs before #185: nothing here touches it (#187)
         write(d + "/uu/config/healthy-nzbs.json", '{"a": 1}')
@@ -183,6 +184,7 @@ class Reset(unittest.TestCase):
         self.assertFalse(os.path.exists(d + "/config/stats.json"))
         self.assertFalse(os.path.exists(d + "/config/play-sessions.json"), "the Play entry's remembered plays go too (#190)")
         self.assertFalse(os.path.exists(d + "/config/search-memory.json"), "Search memory goes as Source memory does (#387)")
+        self.assertFalse(os.path.exists(d + "/config/stream-links.jsonl"), "the Sources earlier rounds' links name go too (#1126)")
         self.assertEqual(read(d + "/uu/config/healthy-nzbs.json"), '{"a": 1}')
         self.assertEqual(sorted(c[-1] for c in runner.calls if c[-2] == "stop"), ["altmount-kf", "kaijuflow"])
 

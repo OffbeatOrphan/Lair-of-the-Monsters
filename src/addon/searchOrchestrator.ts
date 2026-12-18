@@ -20,6 +20,7 @@ import { logStep, devSwitchOn } from '../utils/stepTiming.js';
 import { keepIndexerCaps } from './indexerCaps.js';
 import { absoluteOf, type AnimeNumbers } from '../anime/animeNumbering.js';
 import { forgetSearchWay } from '../play/searchMemory.js';
+import { named } from '../utils/appLog.js';
 
 // When SEARCH_TIMEOUT env is set, force it onto every Newznab indexer for this search cycle.
 // Returns the original reference when no override is active — no allocation cost in the common path.
@@ -362,7 +363,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
   console.log(`📋 Kaiju Search (Newznab): ${[...neededMethods].join(', ')} across ${enabledIndexers.length} indexer(s)`);
   for (const indexer of enabledIndexers) console.log(`   ${indexer.name}: ${waysFor(indexer).join(', ')}`);
   if (askAll && neededMethods.has('text') && additionalTitles.length > 0) {
-    console.log(`🎌 Other-names search: ${[...(byName ? [title] : []), ...additionalTitles].map(t => `"${t}"`).join(' + ')}`);
+    console.log(`🎌 Other-names search: ${[...(byName ? [title] : []), ...additionalTitles].map(t => `"${named(t)}"`).join(' + ')}`);
   }
 
   // Indexers that timed out during the main search pass. Scoped to this single
@@ -430,9 +431,9 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
             if (method === 'text' && askAll && additionalTitles.length > 0) {
               for (const altTitle of additionalTitles) {
                 if (type === 'movie') {
-                  tasks.push(withSubBuffer(`movie text search [alt: "${altTitle}"]`, () => searcher.searchMovie(imdbId, altTitle, year, country, undefined, 'text', additionalTitles, titleYear)).then(r => foundByName(r, altTitle)));
+                  tasks.push(withSubBuffer(`movie text search [alt: "${named(altTitle)}"]`, () => searcher.searchMovie(imdbId, altTitle, year, country, undefined, 'text', additionalTitles, titleYear)).then(r => foundByName(r, altTitle)));
                 } else if (type === 'series' && season !== undefined && episode !== undefined) {
-                  tasks.push(withSubBuffer(`TV text search [alt: "${altTitle}"]`, () => searcher.searchTVShow(imdbId, altTitle, season, episode, episodesInSeason, year, country, undefined, 'text', additionalTitles, titleYear, { includePacks: false })).then(r => foundByName(r, altTitle, 'season')));
+                  tasks.push(withSubBuffer(`TV text search [alt: "${named(altTitle)}"]`, () => searcher.searchTVShow(imdbId, altTitle, season, episode, episodesInSeason, year, country, undefined, 'text', additionalTitles, titleYear, { includePacks: false })).then(r => foundByName(r, altTitle, 'season')));
                 }
               }
             }
@@ -442,7 +443,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
           // through ("One Piece 1071"), and by its own cour's name in that cour's numbering ("Spy x Family Part 2 02").
           if (byAnyName && fromStart && season !== undefined && episode !== undefined) {
             const { absolute, own } = animeNumbers!;
-            const byNumber = (name: string, n: number, why: string) => withSubBuffer(`TV text search [${why}: "${name} ${n}"]`, () => searcher.searchTVShow(
+            const byNumber = (name: string, n: number, why: string) => withSubBuffer(`TV text search [${why}: "${named(name)} ${n}"]`, () => searcher.searchTVShow(
               imdbId, name, season, episode, episodesInSeason, year, country, undefined, 'text', name === title ? additionalTitles : undefined, titleYear,
               { numberingScheme: 'number', absoluteEp: n }));
             if (absolute !== undefined) {
@@ -455,7 +456,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
 
           if (byAnyName && memory && season !== undefined && episode !== undefined) {
             const { name, numbering, absoluteEp } = memory;
-            tasks.push(withSubBuffer(`TV text search [Search memory: "${name}" ${numbering}]`, () => searcher.searchTVShow(
+            tasks.push(withSubBuffer(`TV text search [Search memory: "${named(name)}" ${numbering}]`, () => searcher.searchTVShow(
               imdbId, name, season, episode, episodesInSeason, year, country, undefined, 'text', undefined, titleYear,
               absoluteEp === undefined ? { includePacks: false } : { numberingScheme: isAnime ? 'number' : 'absolute', absoluteEp })).then(r => foundByName(r, name, numbering)));
           }
@@ -524,7 +525,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
             if (searcher.timedOut) timedOutIndexers.add(indexer.name);
             const responseTime = Date.now() - startTime;
             trackQuery(indexer.name, false, responseTime, 0, error instanceof Error ? error.message : 'Unknown error');
-            console.error(`❌ Error in parallel alt-title search for ${indexer.name} ("${altTitle}"):`, error);
+            console.error(`❌ Error in parallel alt-title search for ${indexer.name} ("${named(altTitle)}"):`, error);
             return [];
           }
         });
@@ -574,7 +575,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
       const aliasPromises = retryIndexers.map(async (indexer) => {
         const { result, lines } = await withBuffer(async (): Promise<any[]> => {
           const subResults = await Promise.all(searchAliases.map(alias =>
-            withSubBuffer(`Alias fallback: "${alias}"`, async () => {
+            withSubBuffer(`Alias fallback: "${named(alias)}"`, async () => {
               const startTime = Date.now();
               const searcher = searcherFor(indexer);
               try {
@@ -595,7 +596,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
                 if (searcher.timedOut) timedOutIndexers.add(indexer.name);
                 const responseTime = Date.now() - startTime;
                 trackQuery(indexer.name, false, responseTime, 0, error instanceof Error ? error.message : 'Unknown error');
-                slog(`❌ Error in alias fallback for ${indexer.name} ("${alias}"): ${error instanceof Error ? error.message : 'Unknown error'}`);
+                slog(`❌ Error in alias fallback for ${indexer.name} ("${named(alias)}"): ${error instanceof Error ? error.message : 'Unknown error'}`);
                 return [];
               }
             })
@@ -647,7 +648,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
       const fallbackPromises = retryIndexers.map(async (indexer) => {
         const { result, lines } = await withBuffer(async (): Promise<any[]> => {
           const subResults = await Promise.all(titlesToRetry.map(t =>
-            withSubBuffer(`Absolute fallback: "${t} E${absoluteEp}"`, async () => {
+            withSubBuffer(`Absolute fallback: "${named(t)} E${absoluteEp}"`, async () => {
               const startTime = Date.now();
               const searcher = searcherFor(indexer);
               try {
@@ -667,7 +668,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
                 if (searcher.timedOut) timedOutIndexers.add(indexer.name);
                 const responseTime = Date.now() - startTime;
                 trackQuery(indexer.name, false, responseTime, 0, error instanceof Error ? error.message : 'Unknown error');
-                slog(`❌ Error in absolute episode fallback for ${indexer.name} ("${t}"): ${error instanceof Error ? error.message : 'Unknown error'}`);
+                slog(`❌ Error in absolute episode fallback for ${indexer.name} ("${named(t)}"): ${error instanceof Error ? error.message : 'Unknown error'}`);
                 return [];
               }
             })
@@ -692,10 +693,10 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
     }
     for (const altTitle of additionalTitles) {
       if (altIndexers.length === 0) break;
-      slog(`🔄 Newznab alt-title retry: "${altTitle}"`);
+      slog(`🔄 Newznab alt-title retry: "${named(altTitle)}"`);
       const altPromises = altIndexers.map(async (indexer) => {
         const { result, lines } = await withBuffer(async (): Promise<any[]> => {
-          return withSubBuffer(`Alt-title retry: "${altTitle}"`, async () => {
+          return withSubBuffer(`Alt-title retry: "${named(altTitle)}"`, async () => {
             const startTime = Date.now();
             const searcher = searcherFor(indexer);
             try {
@@ -743,7 +744,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
         if (absoluteAltIndexers.length > 0) {
           const absPromises = absoluteAltIndexers.map(async (indexer) => {
             const { result, lines } = await withBuffer(async (): Promise<any[]> => {
-              return withSubBuffer(`Alt-title absolute fallback: "${altTitle} E${absoluteEp}"`, async () => {
+              return withSubBuffer(`Alt-title absolute fallback: "${named(altTitle)} E${absoluteEp}"`, async () => {
                 const startTime = Date.now();
                 const searcher = searcherFor(indexer);
                 try {
@@ -785,7 +786,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
   // groups post a film with no year and no IMDb id. One request per indexer, only for such a film.
   if (results.length === 0 && byName && type === 'movie') {
     const lastIndexers = enabledIndexers.filter(i => !timedOutIndexers.has(i.name));
-    if (lastIndexers.length > 0) slog(`🔄 Newznab yearless film search (the movie search found nothing): "${title}"`);
+    if (lastIndexers.length > 0) slog(`🔄 Newznab yearless film search (the movie search found nothing): "${named(title)}"`);
     const lastResults = await Promise.all(lastIndexers.map(async (indexer) => {
       const { result, lines } = await withBuffer(() => withSubBuffer('Yearless film search', async (): Promise<any[]> => {
         const startTime = Date.now();

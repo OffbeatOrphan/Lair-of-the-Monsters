@@ -64,7 +64,7 @@ function TryIt({ run, again }: { run: Run; again: () => void }) {
     <Block title="Try it" note="Codename: Kaiju plays a well-known title by itself">
       <dl className="m-0">
         <Line label="Searched">{r?.title ?? waiting?.title ?? 'The Super Mario Bros. Movie (2023)'}</Line>
-        <Line label="Found">{r?.found !== undefined ? `${r.found} Source${r.found === 1 ? '' : 's'}` : '…'}</Line>
+        <Line label="Found">{r?.found !== undefined ? `${r.found} ${r.found === 1 ? 'Source' : 'Sources'}` : '…'}</Line>
         {r?.played && (
           <>
             <Line label="Played">

@@ -343,8 +343,8 @@ def watch_with_distributor_stop(read, size, rate, clock, sleep, stop_distributor
 def url_reader(url, get=None):
     """The watch's `read` of a played video's address: one ranged read of the whole range (`get`, common.get by
     default, whose timeout bounds each wait for bytes: urlopen's socket timeout). Not ok, with why, when it brought no
-    bytes for the timeout (`no bytes in 10 s`), on another error, a read shorter than asked, or KaijuFlow's failure
-    video."""
+    bytes for the timeout (`no bytes in 10 s`), on another error, a read shorter than asked, or a video that
+    says why nothing plays (common.NOTICES)."""
     def read(offset, length, timeout):
         st, h, body, _ = (get or common.get)(url, f'{offset}-{offset + length - 1}', timeout=timeout, limit=0)
         if st is None:
@@ -352,8 +352,8 @@ def url_reader(url, get=None):
             return False, f'no bytes in {timeout} s' if 'timed out' in error else error[:120]
         if st not in (200, 206):
             return False, f'HTTP {st}'
-        if common.total_size(st, h) == common.FAILURE_SIZE:
-            return False, 'failure video'
+        if common.total_size(st, h) in common.NOTICES:
+            return False, common.NOTICES[common.total_size(st, h)]
         if len(body) < length:
             return False, f'{len(body)} of {length} bytes'
         return True, None

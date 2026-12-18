@@ -7,7 +7,7 @@ pushes and asks GitHub nothing.
     python3 -I tools/brain/cleancopy.py VERSION --test                        then the copy's tests, when nothing was found
                                                                               (#824; in the background: up to half an hour)
 
-Exit 0: made, nothing old or private and no broken link is in it, and it has the Version's number and its written notes
+Exit 0: made, nothing old or private, no broken link and no word of our own where users read (plainwords.py) is in it, and it has the Version's number and its written notes
 (release/notes/<X.Y.Z>.md), and with --test its tests passed. 1: made, with finds, or a test did not pass. 2: not made.
 
 --test runs the copy's TESTS in its folder, one after another. A test named in READS whose files are all the same as at a commit
@@ -35,6 +35,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(REPO, 'tools', 'brain'))  # python3 -I leaves it off
 import apppush  # noqa: E402
 import cleansearch  # noqa: E402
+import plainwords  # noqa: E402
 
 FOLDER = '~/code/' + apppush.APP.partition('/')[2]  # the app's clone, by its repo's name
 APP_NAME = 'Codename: Kaiju'
@@ -141,12 +142,14 @@ READS = {
     # copied into the sandbox; the hashes of src and ui/src. A file that is on neither side compares the same.
     'test:a4': Reads(('tests/a4/', 'src/', 'ui/src/', 'ui/public/', 'tsconfig.json', *NPM_CI), ('build', 'test:a4')),
     # run-ci.sh, in-namespace.sh, the suites and their worlds; the fixture folders in-namespace.sh copies (not the others, whose
-    # READMEs the copy edits); tests/a4's isolation probe; dist and node_modules as above; ui/dist, which build:ui makes from ui/
-    # with its own package files, and .gitignore, which Tailwind reads there. The suites run as nobody in the sandbox, which
-    # cannot read the folder (test_cleancopy.py's ReadsTest holds this list to what the runners copy).
+    # READMEs the copy edits) and the unit tests' throwaway certificate; tests/a4's isolation probe; dist and node_modules as
+    # above; ui/dist, which build:ui makes from ui/ with its own package files, and .gitignore, which Tailwind reads there. The
+    # suites run as nobody in the sandbox, which cannot read the folder (test_cleancopy.py's ReadsTest holds this list to what
+    # the runners copy).
     'test:integration': Reads(('tests/integration/', 'tests/a4/', *(f'tests/fixtures/{name}/' for name in
                                                               ('archives', 'cinemeta', 'nzbs', 'tmdb', 'anilist', 'anime-lists', 'tvdb')),
-                          'src/', 'ui/', 'tsconfig.json', *NPM_CI, '.gitignore'), ('build', 'build:ui', 'test:integration')),
+                          'tests/unit/fixtures/', 'src/', 'ui/', 'tsconfig.json', *NPM_CI, '.gitignore'),
+                              ('build', 'build:ui', 'test:integration')),
 }
 # The scripts of package.json that npm ci runs by itself: its list in npm's docs (using-npm/scripts.md), and `dependencies`,
 # which runs once node_modules changed.
@@ -385,7 +388,7 @@ def main(argv=None):
     folder = os.path.abspath(os.path.expanduser(a.folder))
     try:
         made = make(a.version, a.commit, folder, REPO)
-        more = broken_links(folder) + not_ready(folder, a.version)
+        more = broken_links(folder) + not_ready(folder, a.version) + plainwords.finds(folder, a.version)
     except (Stop, OSError) as e:
         print(f'cleancopy: {e}', file=sys.stderr)
         return 2

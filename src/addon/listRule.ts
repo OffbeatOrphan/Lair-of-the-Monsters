@@ -23,6 +23,7 @@ import { makePlayContext, type PlayContext } from '../play/playContext.js';
 import type { RegenerationCandidate } from '../play/types.js';
 import type { ResolvedTitleInfo } from './titleResolver.js';
 import type { SearchContext } from './searchOrchestrator.js';
+import { named } from '../utils/appLog.js';
 
 /** The title's facts the list's order reads: its Search Flow title, and the remake filter's. */
 export interface ListFacts {
@@ -112,7 +113,7 @@ function listRule(facts: ListFacts, play: PlayContext, imdbId: string, names: Na
     const dropped = [...marked, ...markedPacks].filter(another);
     if (dropped.length > 0 && logged) {
       console.log(`🚫 Dropped ${dropped.length} Source(s) whose name is another title's (${main.length + packs.length} remaining)`);
-      for (const r of dropped) console.log(`   ✂️  "${r.title}" [${r.indexerName || r.origin}]: ${r.flowWhy}`);
+      for (const r of dropped) console.log(`   ✂️  "${named(r.title)}" [${r.indexerName || r.origin}]: ${named(r.flowWhy)}`);
     }
     // Dead marks on both the main Sources and the deprioritized packs: yearless season packs of remade shows take the
     // deprioritized path (applyRemakeFilter) and would otherwise bypass them.
@@ -145,7 +146,7 @@ function withoutDead(releases: any[], play: PlayContext, logged: boolean): any[]
   });
   if (removed.length > 0 && logged) {
     console.log(`🚫 Filtered ${removed.length} dead NZB(s) from the Sources (${live.length} remaining)`);
-    for (const { title, indexer } of removed) console.log(`   ✂️  "${title}" [${indexer}]`);
+    for (const { title, indexer } of removed) console.log(`   ✂️  "${named(title)}" [${indexer}]`);
   }
   return live;
 }

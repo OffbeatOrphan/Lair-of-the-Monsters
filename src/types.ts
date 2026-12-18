@@ -105,6 +105,8 @@ export interface SearchConfig {
 export interface Config {
   /** The dev switch: diagnostic lines and fields, for development only; off in a release. */
   devDiagnostics: boolean;
+  /** Detailed log: titles, release names and usernames are written to the log too (src/utils/appLog.ts). */
+  detailedLog: boolean;
   indexers: UsenetIndexer[];
   proxyMode?: 'disabled' | 'http';  // Proxy mode for indexer requests
   proxyUrl?: string;           // HTTP proxy URL (e.g. http://localhost:8888)
@@ -201,7 +203,7 @@ export interface User {
 export interface UsersData {
   jwtSecret: string;
   users: User[];
-  /** False when Codename: Kaiju has no sign-in (setup's "No sign-in", or turned off on Account). Absent: on. */
+  /** Read only by older Versions, for which false is "no sign-in": always written true with a login, so that going back keeps it. */
   signIn?: boolean;
   /** The one-time move to Device profiles has run: each user's first manifest named King of the Kaiju. */
   deviceProfiles?: true;

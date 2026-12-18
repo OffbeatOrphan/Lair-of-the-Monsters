@@ -64,7 +64,7 @@ export function stillWaiting(): TryResult {
   };
 }
 
-const sources = (n: number) => `${n} Source${n === 1 ? '' : 's'}`; // one indexer's NZB is a Source
+const sources = (n: number) => `${n} ${n === 1 ? 'Source' : 'Sources'}`; // one indexer's NZB is a Source
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 

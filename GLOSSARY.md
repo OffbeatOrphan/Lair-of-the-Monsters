@@ -30,6 +30,10 @@ _Avoid_: beta (that is the first real Version), preview, nightly
 The one setting that turns on what only development needs: Diagnosis's recording, extra logging and the owner's tuning numbers; off in a Version, on in the test copies.
 _Avoid_: debug mode, developer options
 
+**Detailed log**:
+The Status page's switch that lets Codename: Kaiju's log name titles, releases and usernames; off unless turned on to find a fault, and on in the test copies. With it off, a title another program repeats in its own error text is left out too. Saved keys and passwords, install links and what follows an address's `?` are never in the log, on or off.
+_Avoid_: verbose, debug log, the Dev switch (that one adds lines for development and has no switch in the app)
+
 **Installer**:
 What puts a Version of Codename: Kaiju, with its AltMount, on a Linux computer from one command copied from the Version's Release page, once, using the Docker already there (from #484; ADR 0016).
 _Avoid_: auto-installer (upstream's scripts), setup (that is first-time setup inside Codename: Kaiju)
@@ -124,7 +128,7 @@ A Source no health check has looked at yet. It is neither healthy nor dead, and 
 _Avoid_: kept result, passed (when it was never checked)
 
 **Stream**:
-The playable link a Backend produced for one Source.
+The playable link a Backend produced for one Source. A list entry's link names its Source by a reference Codename: Kaiju keeps for 90 days after the Source was last listed or played, through restarts; an older link shows a video that says to open the title again (#1126).
 _Avoid_: tile, source (when you mean the link)
 
 **Backend**:
@@ -150,6 +154,14 @@ _Avoid_: Platter (briefly its name on 2026-12-02), client, Stremio (when any Pla
 **Device profile**:
 A named set of the Results page's sort and filter rules for one screen a **Player** plays on ("King of the Kaiju", the default: 4K first; "Mom's TV": 1080p first, 4K left out), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts from Codename: Kaiju's own defaults, and a deleted one's link stops working. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared.
 _Avoid_: machine (that is the test machine), device (alone), screen profile, user
+
+**Approved address**:
+An address of the owner's own, such as one behind a reverse proxy, that the settings also open at once it is approved under Web addresses on the Account page. The computer's own addresses and names, and the address saved on the Install page, need no approval, and a **Player** is answered at every address.
+_Avoid_: allowed host, trusted origin, whitelist
+
+**Sign-in**:
+The login Codename: Kaiju's settings always need; there is no way to turn it off, and a copy an older Version ran without one asks for it to be made first (its install links go on working meanwhile). After five wrong tries at the sign-in, "Forgot your login?" or Account's current password, each next try waits longer (1 second, doubling to a minute), and nobody is locked out. A new password has at least 10 characters, and a sign-in lasts 30 days from the last time the settings were opened. A **Player** never signs in: it uses its install link.
+_Avoid_: optional login, no-login mode, authentication
 
 **Showing**:
 One press, of Pulse Hunt or of a list entry, from the press until its video arrives or it fails. Its **start** is the moment the video arrives. Only the noun changed (2026-12-02): Codename: Kaiju still *plays* a Source, and a viewer *plays* a title.

@@ -12,7 +12,7 @@ export const entries: SearchEntry[] = [
     words: 'name lookup check imposter different title wrong film show odd names list', to: '/playback', target: 'name-lookup',
   },
   {
-    id: 'setting-distributor-tuning', group: 'Settings', label: 'Distributor tuning', detail: 'Playback',
-    words: 'distributor tuning connection share inflight threshold gate timeout quiet zone check ahead big hole', to: '/playback', target: 'distributor-tuning',
+    id: 'setting-distributor-tuning', group: 'Settings', label: 'Yamata Reactor', detail: 'Playback',
+    words: 'distributor tuning usenet connection share inflight threshold gate egress exit timeout quiet zone check ahead big hole', to: '/playback', target: 'distributor-tuning',
   },
 ];

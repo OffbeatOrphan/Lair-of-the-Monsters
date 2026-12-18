@@ -7,11 +7,12 @@
 
 
 import 'dotenv/config';
+import './utils/appLogFirst.js';
 import express from 'express';
 import cors from 'cors';
 import addonSDK from 'stremio-addon-sdk';
 import addon, { clearSearchCache, addonManifest } from './addon/index.js';
-import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider, deleteProvider, reorderProviders } from './config/index.js';
+import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
 import { handleStream, isStreamCached, saveCacheToDisk } from './play/index.js';
 import { proxyFetch } from './proxy.js';
@@ -20,9 +21,11 @@ import { prefetchIndexerCaps } from './addon/searchOrchestrator.js';
 import { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, getUserById } from './auth/auth.js';
 import * as login from './auth/auth.js';
 import { createRecovery } from './auth/recovery.js';
-import { requireAuth, validateManifestKey } from './auth/authMiddleware.js';
+import { createGuesses } from './auth/guesses.js';
+import { refuseWhileUsersUnreadable, requireAuth, validateManifestKey } from './auth/authMiddleware.js';
 import { createProfileRoutes } from './routes/profiles.js';
 import { profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
+import { bindDetailedLog } from './utils/appLog.js';
 import { requestContext } from './requestContext.js';
 import { answerRouteErrors } from './routeErrors.js';
 import { resolveBaseUrl } from './utils/urlHelpers.js';
@@ -40,11 +43,11 @@ import { createIndexerTableRoutes } from './routes/indexerTable.js';
 import { createSettingsRoutes } from './routes/settings.js';
 import { createDistributorSettingsRoutes } from './routes/distributorSettings.js';
 import { createPlayApiRoutes, createPlayStreamRoutes } from './routes/play.js';
-import { createHealthCheckRoutes } from './routes/healthCheck.js';
 import { builtInAltmountError, ensureBuiltInAltmount, startBuiltInAltmountSetup } from './backends/altmountSetup.js';
 import { isAltmountBuiltIn } from './backends/altmountBuiltIn.js';
 import { distributor } from './distributor/index.js';
 import { getActiveBackend } from './backends/index.js';
+import { noSavedSecretsInWords } from './config/savedSecrets.js';
 import { configData, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, NEWEST_VERSION_FILE, appProvider } from './config/index.js';
 import { bindVerifyTlsCertificates } from './health/nntpConnection.js';
 import { createStatusRoutes } from './routes/status.js';
@@ -58,6 +61,8 @@ import { getSetupState, markSetupStarted, markSetupFinished } from './setup/setu
 import { tryIt } from './setup/tryIt.js';
 import { readHelperFile } from './setup/helperFile.js';
 import { playerAddressOf } from './setup/installAddress.js';
+import { settingsOnly, settingsPageOnly } from './setup/settingsAddress.js';
+import { createAddressRoutes } from './routes/addresses.js';
 import { createInstallRoutes } from './routes/install.js';
 import { isNewer, isVersion, readNewestVersion } from './setup/newestVersion.js';
 import { createVersionRoutes } from './routes/version.js';
@@ -73,6 +78,9 @@ const __dirname = path.dirname(__filename);
 const { getRouter } = addonSDK;
 const PORT = process.env.PORT || 1337;
 
+// Titles, release names and usernames are in the log only with Detailed log on.
+bindDetailedLog(() => config.detailedLog);
+
 // TLS certificate checks for NNTP follow the current setting.
 bindVerifyTlsCertificates(() => config.healthChecks?.verifyTlsCertificates !== false);
 
@@ -80,18 +88,25 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Middleware
-// Other websites may ask for everything but /api/version, whose clicks restart Codename: Kaiju and can drop settings: with
-// sign-in off, any website open in the viewer's browser could send them. Its browser asks first there too, as they are
-// JSON, and gets no yes. Codename: Kaiju's own page needs none, at whatever address it is opened.
-app.use('/api/version', (_req, res, next) => { res.locals.ownPageOnly = true; next(); });
+// The settings (every /api route and every page) are for Codename: Kaiju's own page, at an address it knows. Only the
+// add-on's routes below, each behind its install key, answer every website: a Player's page can be anywhere.
+const approvedAddresses = (): string[] => (Array.isArray(configData.approvedAddresses) ? configData.approvedAddresses : []);
+const addresses = {
+  known: () => [process.env.BASE_URL, configData.baseUrl, readHelperFile(HELPER_FILE).addressUrl, ...approvedAddresses()]
+    .filter((a): a is string => typeof a === 'string'),
+  helperAddress: () => readHelperFile(HELPER_FILE).addressUrl,
+  port: PORT,
+};
+app.use('/api', settingsOnly(addresses));
+app.use(settingsPageOnly(addresses, path.join(__dirname, '..', 'ui', 'dist', 'index.html')));
 const anyWebsite = cors();
-app.use((req, res, next) => (res.locals.ownPageOnly ? next() : anyWebsite(req, res, next)));
 // A save from an old settings page can still carry its regex and SEL rules (deleted: dropped on save), which can
 // exceed Express's default 100 KB. 5 MB is headroom while still a hard cap against pathological payloads.
 app.use(express.json({ limit: '5mb' }));
 // Serve static files — hashed assets get long cache, non-hashed files (sw.js, index.html) get no-cache
 const staticMiddleware = express.static('ui/dist', {
   setHeaders: (res, filePath) => {
+    if (filePath.endsWith('icon-512.png')) res.setHeader('Access-Control-Allow-Origin', '*'); // the add-on's logo: a Player's page shows it
     if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('registerSW.js') || filePath.endsWith('manifest.webmanifest')) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     }
@@ -113,6 +128,15 @@ app.get('/health', (req, res) => {
   });
 });
 
+// No /api answer holds a saved key or password, a failure's words neither.
+app.use('/api', noSavedSecretsInWords);
+
+// A login file that can't be read: nothing under /api answers, and nothing is written over it.
+app.use('/api', refuseWhileUsersUnreadable);
+
+// Wrong tries at the login, its reset and the Account page's current password share one count.
+const guesses = createGuesses();
+
 // --- Auth endpoints (public, no auth required) ---
 // Mounted at /api so routes are /api/auth/status, /api/auth/setup, /api/auth/login
 app.use('/api', createAuthRoutes({
@@ -123,14 +147,19 @@ app.use('/api', createAuthRoutes({
   verifyToken,
   getUserById,
   onFirstUserCreated: markSetupStarted,
+  guesses,
   login: { ...login, recovery: createRecovery({ providerPasswords: () => (config.healthChecks?.providers ?? []).map(p => p.password) }) },
 }));
+
+// Update now ran on a page an older Version gave without a login: that page waits to hear which Version runs, then loads
+// itself again, as the one that asks for a login. /health says the same number to anyone.
+app.get('/api/version', (_req, res, next) => (login.loginNeeded() ? res.json({ running: CODENAME_KAIJU_VERSION }) : next()));
 
 // --- Auth middleware for all remaining /api/* routes ---
 app.use('/api', requireAuth);
 
-// --- Change the login, or turn sign-in on or off (protected; the Account page) ---
-app.use('/api', createAccountRoutes(login));
+// --- Change the login (protected; the Account page) ---
+app.use('/api', createAccountRoutes({ ...login, guesses }));
 
 // --- Protected API routes ---
 
@@ -177,15 +206,6 @@ const syncProvider = async (): Promise<string> => {
   return failed && `the ${refused ? 'Distributor' : 'built-in AltMount'} didn't take it: ${failed}`;
 };
 
-app.use('/api/health-check', createHealthCheckRoutes({
-  getProviders,
-  addProvider,
-  updateProvider,
-  deleteProvider,
-  reorderProviders,
-  onProvidersChanged: syncProvider,
-}));
-
 // The Usenet page's two checks, which the start-up check runs too.
 const verifyTlsCertificates = () => config.healthChecks?.verifyTlsCertificates !== false;
 const altmountState = async () => {
@@ -222,6 +242,12 @@ app.use('/api/install', createInstallRoutes({
   savedAddress: () => configData.baseUrl,
   saveAddress: (base) => changeConfig(() => { configData.baseUrl = base; saveConfigFile(configData); }),
   helperAddress: () => readHelperFile(HELPER_FILE).addressUrl,
+}));
+
+// The owner's own addresses the settings also open at (the Account page).
+app.use('/api/addresses', createAddressRoutes({
+  approved: approvedAddresses,
+  saveApproved: (list) => changeConfig(() => { configData.approvedAddresses = list; saveConfigFile(configData); }),
 }));
 
 // The Kaiju Version Helper's repair: the line to paste in a terminal when nothing else helped, else null.
@@ -302,12 +328,12 @@ const rememberPlayerAddressOf = (req: express.Request, _res: express.Response, n
 
 // /stremio/ prefixed routes (recommended for new installations and reverse proxy setups)
 // Must be mounted BEFORE root-level routes so /stremio/:manifestKey matches before /:manifestKey captures "stremio"
-app.use('/stremio/:manifestKey/play', validateManifestKey, rememberPlayerAddressOf, playRoutes);
-app.use('/stremio/:manifestKey', validateManifestKey, rememberPlayerAddressOf, contextMiddleware('/stremio'), stremioRouter);
+app.use('/stremio/:manifestKey/play', anyWebsite, validateManifestKey, rememberPlayerAddressOf, playRoutes);
+app.use('/stremio/:manifestKey', anyWebsite, validateManifestKey, rememberPlayerAddressOf, contextMiddleware('/stremio'), stremioRouter);
 
 // Root-level routes (legacy, still works for existing installations)
-app.use('/:manifestKey/play', validateManifestKey, rememberPlayerAddressOf, playRoutes);
-app.use('/:manifestKey', validateManifestKey, rememberPlayerAddressOf, contextMiddleware(''), stremioRouter);
+app.use('/:manifestKey/play', anyWebsite, validateManifestKey, rememberPlayerAddressOf, playRoutes);
+app.use('/:manifestKey', anyWebsite, validateManifestKey, rememberPlayerAddressOf, contextMiddleware(''), stremioRouter);
 
 // SPA fallback — serve index.html for all non-API, non-asset routes
 app.get('*', (req, res) => {
@@ -385,7 +411,7 @@ process.on('SIGINT', () => shutdown('SIGINT'));
     console.log(`\n\u{1F680} Codename: Kaiju is running!\n`);
     console.log(`\u{1F3A8} Configuration UI: http://localhost:${PORT}`);
     console.log(`\u{1F4CB} Configured indexers: ${config.indexers.length} Newznab`);
-    console.log(`\u{1F512} Auth: ${hasAnyUsers() ? 'Configured' : 'Setup required (first run)'}\n`);
+    console.log(`\u{1F512} Auth: ${login.usersUnreadable() ? 'config/users.json can\'t be read: the settings stay closed and the file is left as it is' : !hasAnyUsers() ? 'Setup required (first run)' : login.loginNeeded() ? 'A login is needed: open the settings to make one' : 'Configured'}\n`);
 
     if (config.indexers.length === 0) {
       console.warn('\u26A0\uFE0F  No indexers configured! Please add indexers on the Indexers page\n');

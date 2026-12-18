@@ -100,7 +100,7 @@ export function PlaybackPage() {
                 <Block title="Checking names" note="Saves at once">
                   <NameLookup playback={load.playback} setPlayback={(playback) => setLoad({ state: 'ready', playback })} />
                 </Block>
-                <Block title="Distributor tuning" note="Connection split, check thresholds, and timeouts">
+                <Block title="Yamata Reactor" note="Shares out your Usenet connections. Playing always comes first.">
                   <DistributorTuning />
                 </Block>
               </>
