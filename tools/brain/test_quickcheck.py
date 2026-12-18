@@ -1437,8 +1437,24 @@ class SearchedNamesTest(unittest.TestCase):
         self.assertIn('the wrong title played: Jimmy.Fallon.2016.03.15', o['why'])
 
     def test_a_name_kept_for_proof_only_was_not_searched_by(self):
-        o = self.judged(lambda text: text.replace('"ask": "short"', '"ask": "proof"').replace('"ask":"short"', '"ask":"proof"'))
+        # and no ID search found the release, so as a proof name it does not count either (#1088, ProofNamesTest)
+        o = self.judged(lambda text: text.replace('"ask": "short"', '"ask": "proof"').replace('"way": "id:', '"way": "name:'))
         self.assertEqual(o['outcome'], 'fail')
+
+
+CRAYON = os.path.join(HERE, 'fixtures', '2026-12-18-proof-name', '03-crayon-shinchan-the-movie')
+
+
+class ProofNamesTest(unittest.TestCase):
+    """#1088: a release named by a name Codename: Kaiju held for proof only is the right title when an ID search of the
+    drawn title found it, and only then."""
+
+    def judged(self, change=lambda text: text, names=lambda: []):
+        return qc.judge(captured_visit(CRAYON, {'plays': True, 'first_byte_s': 0.01, 'note': None}, change), names=names)
+
+    def test_the_drawn_film_under_a_proof_only_name_that_its_id_search_found_is_right(self):
+        o = self.judged()
+        self.assertEqual((o['outcome'], o['why']), ('played', ''))
 
 
 class VideoWorld(CheckWorld):
