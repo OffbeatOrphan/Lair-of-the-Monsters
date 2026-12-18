@@ -314,7 +314,7 @@ try {
     const streams = await list(mine.key);
     backend.slowImports('dpuhd', 60_000);
     backend.slowImports('dpfhdone', 60_000);
-    const pressed = fetch(streams[0].url).then((r) => r.arrayBuffer().then(() => 'finished'), () => 'cut');
+    const pressed = fetch(streams[0].url).then((r) => r.arrayBuffer().then((b) => `finished ${r.status} ${b.length} ${Buffer.from(b).toString().slice(0, 200)}`, () => 'cut'), () => 'cut');
     await until(() => backend.queued('dpuhd') === 'processing' || backend.queued('dpfhdone') === 'processing', 'its press waits on an import');
     const renewed = await api(`/api/profiles/${mine.key}/new-link`, { method: 'POST' });
     assert.equal(renewed.status, 200, JSON.stringify(renewed.json));
