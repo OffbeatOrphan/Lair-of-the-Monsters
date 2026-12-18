@@ -220,7 +220,7 @@ QUOTE = re.compile(r'\b(?<!-same-)owner\b[^"“”\n]{0,120}["“][^"“”]{3,}
 NO_QUOTE = (('installer/test_signature.py', 'The signature'),  # a spec's heading
             ('scripts/ui-shots.mjs', 'Forgot your login?'), ('src/auth/recovery.ts', 'Forgot your login?'),  # the settings app's own words
             ('app/dist/auth/recovery.js', 'Forgot your login?'),  # the same, in the image
-            ('ui/src/app/auth/Forgot.tsx', 'Forgot your login?'), ('ui/src/app/setup/CreateLogin.tsx', 'No sign-in'))
+            ('ui/src/app/auth/Forgot.tsx', 'Forgot your login?'))
 
 
 SERVICES = tuple(f'tests/fixtures/{name}/' for name in

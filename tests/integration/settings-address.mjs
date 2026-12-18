@@ -134,7 +134,7 @@ try {
     assert.ok(r.json.message.includes('http://laptop:8080') && r.json.message.includes('/account'), r.json.message);
   });
 
-  await check('a player is answered from every website and at every address: the add-on, its list, a play and its logo, with sign-in on and off', async () => {
+  await check('a player is answered from every website and at every address: the add-on, its list, a play and its logo', async () => {
     const players = async () => {
       for (const link of [`/stremio/${user.manifestKey}`, `/${user.manifestKey}`]) {
         for (const headers of [{}, { Origin: 'https://web.stremio.com', 'Sec-Fetch-Site': 'cross-site' }, { Origin: 'null' }, { Host: 'tv.kaiju.example.net' }, { Host: 'laptop:1337', Origin: 'http://nuvio.example' }]) {
@@ -160,13 +160,6 @@ try {
       assert.deepEqual([health.status, health.json.status, health.headers['access-control-allow-origin']], [200, 'ok', undefined]);
     };
     await players();
-    assert.equal((await post('/api/account/sign-in', { on: false, currentPassword: user.password }, auth)).status, 200);
-    await players();
-    refused(await ask('/api/indexers', { headers: { Origin: ELSEWHERE } }), 'with sign-in off');
-    assert.equal((await ask('/api/indexers')).status, 200);
-    const on = await post('/api/account/sign-in', { on: true, username: user.username, password: user.password });
-    assert.equal(on.status, 200, on.text);
-    auth.Authorization = `Bearer ${on.json.token}`;
   });
 
   await check('a change is taken as JSON only', async () => {

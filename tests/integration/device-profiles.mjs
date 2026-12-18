@@ -314,9 +314,12 @@ try {
   world.backend.useNews(world.news);
   indexer.offer(SOURCES.slice(0, 4).map((s) => ({ ...s, link: world.backend.addMovie(s.tag, s.title, media(s.tag)) })));
   const upgraded = world.base;
+  // Its settings open once the login that copy never had is made.
+  const { token } = await world.setupUser();
+  const signedIn = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 
   await step('after the upgrade, today\'s link, unchanged, is the default profile "King of the Kaiju" with today\'s settings kept, on the old routes without /stremio/ too', async () => {
-    const profiles = await (await fetch(upgraded + '/api/profiles')).json();
+    const profiles = await (await fetch(upgraded + '/api/profiles', { headers: signedIn })).json();
     assert.deepEqual(profiles.map((p) => [p.key, p.name, p.default, p.filters]), [[OLD_KEY, 'King of the Kaiju', true, OLD_SETTINGS]]);
     for (const prefix of ['/stremio', '']) {
       const r = await fetch(`${upgraded}${prefix}/${OLD_KEY}/stream/movie/${FILM}.json`);
@@ -331,9 +334,9 @@ try {
   await step('the address the player last used before the upgrade is the default profile\'s: its row warns when the computer\'s address moved, a new profile\'s does not', async () => {
     // The Installer's helper names the computer's address now (it moved from .20 to .30).
     fs.writeFileSync(root + '/config/helper.json', JSON.stringify({ address: '192.168.1.30', port: 1337 }));
-    const made = await fetch(upgraded + '/api/profiles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Mom\'s TV' }) });
+    const made = await fetch(upgraded + '/api/profiles', { method: 'POST', headers: signedIn, body: JSON.stringify({ name: 'Mom\'s TV' }) });
     assert.equal(made.status, 200, await made.clone().text());
-    const link = await (await fetch(upgraded + '/api/install/link')).json();
+    const link = await (await fetch(upgraded + '/api/install/link', { headers: signedIn })).json();
     assert.deepEqual(link.profiles.map((p) => [p.name, p.default, p.url, p.tvAddress]), [
       ['King of the Kaiju', true, `http://192.168.1.30:1337/stremio/${OLD_KEY}/manifest.json`, 'http://192.168.1.20:1337'],
       ['Mom\'s TV', false, `http://192.168.1.30:1337/stremio/${(await made.json()).key}/manifest.json`, undefined],

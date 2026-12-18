@@ -66,6 +66,7 @@ try {
   await check('a fresh install opens on Create login, which says what the login is for', async () => {
     await page.goto(base + '/');
     await at('/setup/login', 'Create login');
+    assert.equal(await page.getByRole('button', { name: /sign-in/i }).count(), 0, 'a login is the one way on');
     await page.getByText('the login for Codename: Kaiju', { exact: false }).first().waitFor();
     assert.match(await page.getByRole('navigation', { name: 'Pages' }).getByRole('link').first().textContent(), /^Setup\s*1 of 3$/);
   });

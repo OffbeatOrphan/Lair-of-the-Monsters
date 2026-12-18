@@ -48,10 +48,6 @@ try {
   const call = (p, body) => fetch(world.base + p, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` }, body: JSON.stringify(body) }).then((r) => r.json());
   const signIn = async (page) => {
     login ??= await world.setupUser();
-    // Account's "sign-in off" state (below) turned it off: on again, with a new token.
-    if ((await (await fetch(world.base + '/api/auth/status')).json()).signIn === false) {
-      login.token = (await call('/api/account/sign-in', { on: true, username: login.username, password: login.password })).token;
-    }
     await page.goto(world.base + '/status');
     await page.evaluate((t) => localStorage.setItem('auth_token', t), login.token);
   };
@@ -202,7 +198,7 @@ try {
         await page.getByText('A Synthetic Show, S01E02').waitFor();
       } },
     '/setup/connect': { 'new-version': newVersion },
-    // The login: the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
+    // The login: the recovery key after a change, "Forgot your login?" signed out, and the login an older copy still needs.
     '/account': {
       'new-key': async (page) => {
         const form = page.locator('form[data-search-target="password"]');
@@ -229,14 +225,21 @@ try {
         await page.getByRole('dialog').waitFor();
         await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
       },
-      'sign-in-off': async (page) => {
-        await call('/api/account/sign-in', { on: false, currentPassword: login.password });
+      'login-needed': async (page) => {
+        await page.route('**/api/auth/status', (r) => r.fulfill({ json: { status: 'login_needed' } }));
         await page.reload();
-        await page.getByText('Sign-in is off', { exact: true }).waitFor();
+        await page.locator('main h1').filter({ hasText: 'Create a login' }).waitFor();
+        await page.evaluate(() => document.fonts.ready);
+      },
+      'login-needed-errors': async (page) => {
+        await page.getByRole('button', { name: 'Create login' }).click();
+        await page.getByText('Choose a username.', { exact: true }).waitFor();
       },
       // Two approved addresses, one just removed (its Undo).
       'web-addresses': async (page) => {
         for (const address of ['kaiju.example.org', 'laptop:8080']) await call('/api/addresses', { address });
+        await page.unrouteAll();
+        await page.evaluate((t) => localStorage.setItem('auth_token', t), login.token);
         await page.reload();
         await page.getByRole('button', { name: 'Remove laptop:8080' }).click();
         await page.getByText('Removed laptop:8080.').waitFor();

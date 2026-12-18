@@ -1,7 +1,7 @@
 // The Account page through a real browser: the real Codename: Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as the viewer, changes the password on
-// /account and then signs in through the API with the old and the new one (the username change, sign-in on and off and
-// the resets are ui-login.mjs). Also: a wrong current password or two new passwords that differ say so by the form and
+// /account and then signs in through the API with the old and the new one (the username change, an
+// older copy's first login and the resets are ui-login.mjs). Also: a wrong current password or two new passwords that differ say so by the form and
 // keep what was typed; a change Codename: Kaiju can't save changes nothing; a session signed in before the change, even in
 // the same second, is signed out; signed in, no overflow at five widths; signed out, the page asks to sign in (the app's sign-in) and then offers the change; the credits TMDB's and TVDB's terms require show once, on Account only; and the
 // signed-in page has zero axe violations and every control reached by Tab.
