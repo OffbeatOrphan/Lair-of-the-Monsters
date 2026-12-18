@@ -9,7 +9,8 @@
 //    is kept;
 //  - Delete asks first, saying what a player using the link will see and when the link was last used;
 //  - with profiles and a dialog open: zero axe violations in light and dark, no horizontal overflow, every control
-//    reached by Tab with a focus ring.
+//    reached by Tab with a focus ring;
+//  - on a desktop browser with ordinary scrollbars, a dialog's dimming reaches the window's right edge (#1080).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -283,7 +284,8 @@ try {
         await page.getByRole('button', { name: 'Rename Laptop', exact: true }).click();
         await page.getByRole('dialog', { name: 'Rename Laptop' }).waitFor();
         await page.waitForTimeout(400);
-        const { inner, client } = await page.evaluate(() => ({ inner: window.innerWidth, client: document.documentElement.clientWidth }));
+        // (The root's clientWidth still says the whole window here; the body's width is the page's.)
+        const { inner, client } = await page.evaluate(() => ({ inner: window.innerWidth, client: Math.round(document.body.getBoundingClientRect().right) }));
         assert.ok(inner - client >= 10, `the scrollbar's space is kept: ${inner} wide, ${client} for the page`);
         const shot = (await page.screenshot()).toString('base64');
         // Each sampled row: the last 15px against the dimmed page just left of the scrollbar's space.
