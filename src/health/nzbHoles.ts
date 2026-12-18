@@ -18,8 +18,9 @@ import type { NzbFile } from './types.js';
 import { extractFilename, postedBytes } from './fileClassifier.js';
 import { archivePartOf, archiveSets, type ArchiveSet } from './archiveGrouper.js';
 
-/** An article the NZB leaves out: its number, and the file's name. */
-export interface NzbHole { article: number; file: string }
+/** What the NZB leaves out: an article (its number, and the file's name), or whole volumes of a RAR set (no `article`;
+ *  `file` is the lowest one's name). */
+export interface NzbHole { article?: number; file: string }
 
 const nameOf = (file: NzbFile): string => extractFilename(file.subject).toLowerCase();
 
@@ -32,8 +33,8 @@ function leftOut(file: NzbFile): number | undefined {
 }
 
 /** One way the NZB can hold the video: a video file, or an archive set's volumes. `names` tell its
- *  episode; `judged`: its names say what it is. */
-interface Choice { files: NzbFile[]; names: string[]; judged: boolean }
+ *  episode; `judged`: its names say what it is; `missingVolume`: the lowest volume its NZB leaves out. */
+interface Choice { files: NzbFile[]; names: string[]; judged: boolean; missingVolume?: string }
 
 /** A name that gives one episode alone, as SxxEyy: not a range or a chain (`S05E12-E14`, `S05E12E13`, `S05E12-14`). */
 const ONE_EPISODE = /(?<![a-z0-9])s\d{1,2}[ ._-]?e\d{1,3}(?!\d)(?![^a-z0-9]*(?:to|and)?[^a-z0-9]*e\d)(?![ ._]?-[ ._]?\d{1,3}(?!\d))/gi;
@@ -52,7 +53,7 @@ function choicesFor(all: Choice[], episodePattern?: string): Choice[] {
   return wanted.length > 0 && others.every(anotherEpisodes) ? wanted : all;
 }
 
-/** The hole with the lowest number (one at a volume's start is the worst) when every choice of the asked episode's has one.
+/** The worst hole (a missing volume, then the lowest article: one at a volume's start) when every choice of the asked episode's has one.
  *  `episodeOnly`: the NZB has other choices, for other episodes. */
 function holeInEvery(all: Choice[], files: NzbFile[], episodePattern?: string): (NzbHole & { episodeOnly: boolean }) | undefined {
   const choices = choicesFor(all, episodePattern);
@@ -60,12 +61,12 @@ function holeInEvery(all: Choice[], files: NzbFile[], episodePattern?: string): 
   if (postedBytes(unknown) * 2 >= postedBytes(choices.flatMap(c => c.files))) return undefined;
   const named = new Map<string, number>();
   for (const f of files) named.set(nameOf(f), (named.get(nameOf(f)) ?? 0) + 1);
-  const holes = choices.map(choice => (choice.judged ? choice.files : []).flatMap(f => {
+  const holes = choices.map((choice): NzbHole[] => choice.missingVolume !== undefined ? [{ file: choice.missingVolume }] : (choice.judged ? choice.files : []).flatMap(f => {
     const article = named.get(nameOf(f)) === 1 ? leftOut(f) : undefined;
     return article === undefined ? [] : [{ article, file: extractFilename(f.subject) }];
   }));
   if (holes.length === 0 || holes.some(h => h.length === 0)) return undefined;
-  return { ...holes.flat().reduce((a, b) => (b.article < a.article ? b : a)), episodeOnly: choices.length < all.length };
+  return { ...holes.flat().reduce((a, b) => ((b.article ?? 0) < (a.article ?? 0) ? b : a)), episodeOnly: choices.length < all.length };
 }
 
 /** The hole in the NZB's plain video. `names`: the names AltMount gets the files by, where the episode is read. */
@@ -86,8 +87,18 @@ function isOneSet(set: ArchiveSet): boolean {
     && (naming !== 'rar' || parts.some(p => p!.order === 0));
 }
 
+/** The name of the lowest volume the NZB leaves out of an old-style RAR set (`.rar`, `.r00`, `.r01` ...): a place with
+ *  none between the first and the highest one listed. One volume alone says nothing of a set. */
+function missingVolume(set: ArchiveSet): string | undefined {
+  if (set.files.length < 2 || !isOneSet(set)) return undefined;
+  const volumes = set.files.map(f => ({ name: extractFilename(f.subject), ...archivePartOf(nameOf(f))! })).sort((a, b) => a.order - b.order);
+  const at = volumes.findIndex((v, i) => v.order !== i);
+  if (volumes[0].naming !== 'rar' || at < 0) return undefined;
+  return `${volumes[0].name.slice(0, volumes[0].set.length)}.r${String(at - 1).padStart(2, '0')}`;
+}
+
 /** The hole in the volumes of the archive set the video is in. Any volume's counts: which ones hold the video is not known. */
 export function holeInArchive(archiveFiles: NzbFile[], files: NzbFile[], episodePattern?: string) {
   const sets = archiveSets(archiveFiles);
-  return holeInEvery(sets.map(s => ({ files: s.files, names: s.files.map(nameOf), judged: isOneSet(s) })), files, episodePattern);
+  return holeInEvery(sets.map(s => ({ files: s.files, names: s.files.map(nameOf), judged: isOneSet(s), missingVolume: missingVolume(s) })), files, episodePattern);
 }

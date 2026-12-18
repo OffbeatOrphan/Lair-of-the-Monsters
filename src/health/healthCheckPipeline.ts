@@ -9,8 +9,8 @@
  * plain video, stored RAR5, a stored RAR4 set properly named and stored 7z.
  * Everything else is blocked before a segment is sampled.
  *
- * First, before it asks Usenet anything, it blocks a Source whose NZB leaves out an article of a file the video needs
- * (`nzbHoles.ts`), for this indexer's Source only.
+ * First, before it asks Usenet anything, it blocks a Source whose NZB leaves out an article of a file the video needs,
+ * or whole volumes of its RAR set (`nzbHoles.ts`), for this indexer's Source only.
  *
  * Before it samples, it reads the video's length from the file's first bytes (`videoLength`): a plain video's
  * first article (one read more), or the archive header it read anyway (a stored RAR or 7z whose video comes first).
@@ -199,7 +199,7 @@ async function checkNzb(
     let fileType = '';
     // A pack of loose videos checked on the wanted episode's file: a verdict for that episode only.
     let episodeOnly = false;
-    // An article this indexer's NZB leaves out of a file the video needs, and whether only the asked episode needs it.
+    // An article or a RAR volume this indexer's NZB leaves out of what the video needs, and whether only the asked episode needs it.
     let hole: ReturnType<typeof holeInArchive>;
 
     if (videoFiles.length > 0) {
@@ -252,7 +252,9 @@ async function checkNzb(
     }
 
     if (hole) {
-      const message = `The NZB leaves out article ${hole.article} of ${hole.file}`;
+      const message = hole.article === undefined
+        ? `The NZB leaves out whole volumes of its RAR set, the lowest ${hole.file}`
+        : `The NZB leaves out article ${hole.article} of ${hole.file}`;
       log(`→ Blocked: ${message}`);
       return { status: 'blocked', message, playable: false, password, containerType, sourceOnly: true, ...(hole.episodeOnly ? { episodeOnly: true } : {}) };
     }
