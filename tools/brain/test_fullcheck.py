@@ -8,6 +8,7 @@ import io
 import json
 import os
 import random
+import threading
 import unittest
 
 from unittest import mock
@@ -22,6 +23,7 @@ from test_quickcheck import CheckWorld, check_cfg, read, visit
 from test_settings import make_copies, tempdir
 
 MB = 1_000_000
+LONG_BASELINE_S = 90  # the long film's watch before the second film starts (fullcheck.watch_stress_scene)
 
 
 class Clock:
@@ -616,10 +618,14 @@ class FullWorld(CheckWorld):
             self.calls.append(('watch-stress', vid))
             if on_phase:
                 on_phase('baseline')
+            # the second film starts at 'contention', in its own thread: the baseline has passed by then, as in a real
+            # watch, so its visit never reaches back to this film's played line, whichever thread runs first (#1091)
+            self.takes(LONG_BASELINE_S)
+            if on_phase:
                 on_phase('contention')
                 on_phase('pause')
                 on_phase('resume')
-            self.takes(fc.LONG_FILM_S)
+            self.takes(fc.LONG_FILM_S - LONG_BASELINE_S)
             w = {'watched_s': 525, 'after_skip_s': None, 'freeze': None, 'min_buffer_s': 24.5,
                  'quiet_seek_s': 0.45, 'busy_seek_s': 0.85, 'resume_seek_s': 0.50, 'pause_s': fc.LONG_PAUSE_S,
                  'lag_warnings': [], 'stress': True}
@@ -854,6 +860,27 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertIn(f'`python3 -I tools/brain/brainrun.py drill --title {frozen[1]} --full`', fail_ticket)
         miss_ticket = report[report.index('### Check miss: Film.1.2020.1080p.WEB'):].split('\n### ')[0]
         self.assertIn(f'`python3 -I tools/brain/brainrun.py drill --title {frozen[1]} --full`', miss_ticket)
+
+    def test_the_second_film_is_not_given_the_long_films_played_line_when_it_starts_first(self):
+        # #1091: the second film's thread runs before the long film's thread goes on, as on a loaded runner
+        started = threading.Event()
+
+        class SecondFilmFirst(FullWorld):
+            def check_visit(self, kind, vid, pause_s, watch=None, step=None):
+                if watch == fc.SECOND_FILM:
+                    started.set()
+                return super().check_visit(kind, vid, pause_s, watch, step)
+
+            def check_visit_stress(self, kind, vid, pause_s, on_phase=None, step=None):
+                def then_wait(phase):
+                    on_phase(phase)
+                    if phase == 'contention' and not started.wait(10):
+                        raise AssertionError('the second film did not start')
+                return super().check_visit_stress(kind, vid, pause_s, then_wait, step)
+
+        code, out = run_full(full_cfg(self), SecondFilmFirst())
+        self.assertEqual(code, 0, out)
+        self.assertTrue(started.is_set())
 
     def test_slow_watching_is_a_finding_in_its_own_section_not_a_fail(self):
         slow, late = TITLES[0], TITLES[1]
