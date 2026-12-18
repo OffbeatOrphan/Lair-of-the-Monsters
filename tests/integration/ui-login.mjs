@@ -4,7 +4,7 @@
 // older Version ran with no sign-in asks for a login on every page, keeps its settings and install link with it, and its
 // players go on meanwhile (over HTTP: login-needed.mjs); "Forgot your login?" takes the recovery key, a
 // Usenet provider's password or the one-time code Codename: Kaiju writes to config/reset-code.txt, says a wrong answer
-// in words (no limit on tries), and leaves the settings untouched.
+// in words, and leaves the settings untouched; after five wrong ones the page counts down the wait (over HTTP: sign-in.mjs).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -95,7 +95,7 @@ try {
       const { ctx, page } = await open('/account', { width, colorScheme });
       await page.getByRole('button', { name: 'Create login' }).click(); // its errors shown too
       await page.getByText('Choose a username.', { exact: true }).waitFor();
-      await page.getByText('Use at least 4 characters.', { exact: true }).waitFor();
+      await page.getByText('Use at least 10 characters.', { exact: true }).waitFor();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false, `${width}`);
       assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), [], `${width} ${colorScheme}`);
       await page.getByLabel('Username').focus();
@@ -262,28 +262,39 @@ try {
     await ctx.close();
   });
 
-  await check('wrong answers have no limit: after a 6th wrong code the right one works, after a 6th wrong key the right key works; each wrong one is said in words', async () => {
-    const recover = (proof) => call('/api/auth/recovery', { method: 'POST', body: { proof } });
-    assert.equal((await call('/api/auth/recovery/code', { method: 'POST' })).status, 200);
-    const code = fs.readFileSync(root + '/config/reset-code.txt', 'utf8').match(/reset code: (\S+)/)[1];
-    let r;
-    for (let i = 0; i < 6; i++) r = await recover({ kind: 'code', value: 'WRONG-CODE' });
-    assert.equal(r.status, 403);
-    assert.equal(r.body.error, "That isn't the code in config/reset-code.txt.", 'said in words, with no tries counted');
-    r = await recover({ kind: 'code', value: code });
-    assert.equal(r.status, 200, 'the right code still works');
-    assert.equal(r.body.ok, true);
-    for (let i = 0; i < 6; i++) r = await recover({ kind: 'recovery-key', value: 'WRONG-KEY' });
-    assert.equal(r.status, 403);
-    assert.equal(r.body.error, "That isn't the recovery key.");
-    r = await recover({ kind: 'recovery-key', value: key });
-    assert.equal(r.status, 200, 'the right key still works');
-    assert.equal(r.body.ok, true);
-    for (let i = 0; i < 6; i++) r = await recover({ kind: 'provider-password', value: 'not-a-provider-password' });
-    assert.equal(r.body.error, "That isn't the password of any Usenet provider Codename: Kaiju holds.");
-    r = await recover({ kind: 'provider-password', value: BLOCK_PASSWORD });
-    assert.equal(r.status, 200, 'the right password still works');
-    assert.equal(r.body.ok, true);
+  await check('after five wrong tries the sign-in and "Forgot your login?" say how many seconds are left and count them down; nobody is locked out', async () => {
+    const { ctx, page } = await open('/account');
+    const signIn = async (password) => {
+      const answered = page.waitForResponse('**/api/auth/login');
+      await page.getByLabel('Username').fill(me.username);
+      await page.getByLabel('Password', { exact: true }).fill(password);
+      await page.getByRole('button', { name: 'Sign in' }).click();
+      return (await answered).status();
+    };
+    for (let i = 0; i < 4; i++) assert.equal(await signIn('wrong'), 401);
+    await page.getByText('Wrong username or password. Check both and try again.', { exact: true }).waitFor();
+    for (const wait of [1, 2]) {
+      assert.equal(await signIn('wrong'), 401);
+      await page.getByText(`Check both. Try again in ${wait} second`, { exact: false }).waitFor();
+      await page.getByText('You can try again now.', { exact: false }).first().waitFor();
+    }
+    assert.equal(await signIn('wrong'), 401);
+    const shown = page.getByRole('status').filter({ hasText: 'Try again in' });
+    for (const left of [4, 3]) await shown.locator('[aria-hidden]').filter({ hasText: `Try again in ${left} seconds.` }).waitFor();
+    assert.equal(await shown.locator('.sr-only').textContent(), 'Try again in 4 seconds.', 'read out once, not each second');
+    assert.equal(await signIn(me.password), 429, 'the right password waits too');
+    await page.getByText(/^Too many wrong tries\. Try again in/).waitFor();
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), []);
+    await page.getByRole('button', { name: 'Forgot your login?' }).click();
+    const box = page.getByRole('dialog', { name: 'Forgot your login?' });
+    await box.getByLabel('Recovery key', { exact: true }).fill(key);
+    await box.getByRole('button', { name: 'Check' }).click();
+    await box.getByText(/^Too many wrong tries\. Try again in/).waitFor();
+    await box.getByText('You can try again now.', { exact: false }).first().waitFor();
+    await box.getByRole('button', { name: 'Check' }).click();
+    await box.getByLabel('New username').waitFor();
+    await ctx.close();
+    assert.equal((await login(me.username, me.password)).status, 200);
   });
 
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';

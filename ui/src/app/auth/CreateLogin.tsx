@@ -10,12 +10,13 @@ import { Button, FormFooter, TextField, type SaveResult } from '@/components/for
 import { PasswordField } from '@/components/PasswordField';
 import { api } from '@/lib/api';
 import { useAuth } from './auth';
+import { MIN_PASSWORD } from './PasswordReminder';
 import { RecoveryKey } from './RecoveryKey';
 
 const schema = z
   .object({
     username: z.string().trim().min(1, 'Choose a username.'),
-    password: z.string().min(4, 'Use at least 4 characters.'),
+    password: z.string().min(MIN_PASSWORD, `Use at least ${MIN_PASSWORD} characters.`),
     again: z.string(),
   })
   .refine((v) => v.password === v.again, {
@@ -70,7 +71,7 @@ export function CreateLoginForm({ intro, doneText, onMade }: { intro?: string; d
       {intro && <p className="m-0">{intro}</p>}
       <TextField label="Username" autoComplete="username" wrapClass="sm:max-w-[360px]" error={errors.username?.message} {...register('username')} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <PasswordField label="Password" autoComplete="new-password" hint="At least 4 characters" error={errors.password?.message} {...register('password')} />
+        <PasswordField label="Password" autoComplete="new-password" hint={`At least ${MIN_PASSWORD} characters`} error={errors.password?.message} {...register('password')} />
         <PasswordField label="Password again" autoComplete="new-password" error={errors.again?.message} {...register('again')} />
       </div>
       <FormFooter result={result} busyText="Saving…">

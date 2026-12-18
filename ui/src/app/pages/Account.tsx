@@ -1,7 +1,7 @@
 // The Account page: change the login (username and password in one form, the current password
 // confirms, the viewer stays signed in), the addresses these settings open at, the Version part, and the credits TMDB's and
 // TheTVDB's terms require, shown here once and nowhere else. Signed out, the login part is the app's sign-in.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -10,18 +10,17 @@ import { Button, FormFooter, StateLine, TextField, type SaveResult } from '@/com
 import { useAuth } from '@/auth/auth';
 import { SignInForm } from '@/auth/SignIn';
 import { PasswordField } from '@/components/PasswordField';
+import { MIN_PASSWORD as MIN, ShortPasswordNote } from '@/auth/PasswordReminder';
 import { RecoveryKey } from '@/auth/RecoveryKey';
+import { wrongTry } from '@/auth/Wait';
 import { api } from '@/lib/api';
 import { VersionBlock } from '@/version/VersionBlock';
 import { WebAddresses } from './account/WebAddresses';
 import tmdbLogo from '@/assets/tmdb-logo.svg';
 
-// Same minimum as the server's (src/auth/auth.ts MIN_PASSWORD_LENGTH).
-const MIN = 4;
-
 const link = 'font-medium text-accent-text underline decoration-1 underline-offset-[3px] hover:decoration-2';
 
-type Reply = { token?: string; username?: string; recoveryKey?: string; field?: string; error?: string; message?: string };
+type Reply = { token?: string; username?: string; recoveryKey?: string; shortPassword?: boolean; wait?: number; field?: string; error?: string; message?: string };
 const said = (r: { status: number; body: Reply }) => r.body.error ?? r.body.message ?? `Not changed: Codename: Kaiju answered ${r.status}.`;
 
 const loginSchema = z
@@ -39,6 +38,7 @@ function LoginForm({ username, onChanged }: { username: string; onChanged: (user
   const { signedIn } = useAuth();
   const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
   const [key, setKey] = useState<string | null>(null);
+  const [wrongPassword, setWrongPassword] = useState<ReactNode>(); // with its countdown, when wrong tries wait
   const { register, handleSubmit, reset, setError, formState: { errors } } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { username, newPassword: '', again: '', currentPassword: '' },
@@ -52,7 +52,7 @@ function LoginForm({ username, onChanged }: { username: string; onChanged: (user
       body: { username: v.username, newPassword: v.newPassword, currentPassword: v.currentPassword },
     });
     if (r.status === 200 && r.body.token) {
-      signedIn(r.body.token);
+      signedIn(r.body.token, r.body.shortPassword);
       onChanged(r.body.username ?? v.username);
       reset({ username: r.body.username ?? v.username, newPassword: '', again: '', currentPassword: '' });
       setResult({ phase: 'done', ok: true, text: 'Login changed. You stay signed in here; other browsers sign in again.' });
@@ -60,7 +60,8 @@ function LoginForm({ username, onChanged }: { username: string; onChanged: (user
       return;
     }
     if (r.body.field === 'currentPassword' || r.body.field === 'username' || r.body.field === 'newPassword') {
-      setError(r.body.field, { message: r.body.error });
+      setError(r.body.field, { type: 'server', message: r.body.error });
+      setWrongPassword(wrongTry(r, r.body.error ?? ''));
     }
     setResult({ phase: 'done', ok: false, text: r.body.field ? 'Not changed: see the field above.' : said(r) });
   });
@@ -78,11 +79,12 @@ function LoginForm({ username, onChanged }: { username: string; onChanged: (user
 
   return (
     <form noValidate onSubmit={submit} data-search-target="password" className="flex flex-col gap-4 p-4">
+      <ShortPasswordNote />
       <div className="grid max-w-[420px] grid-cols-1 gap-4">
         <TextField label="Username" autoComplete="username" error={errors.username?.message} {...register('username')} />
         <PasswordField label="New password" autoComplete="new-password" hint="Leave it empty to keep your password" error={errors.newPassword?.message} {...register('newPassword')} />
         <PasswordField label="New password again" autoComplete="new-password" error={errors.again?.message} {...register('again')} />
-        <PasswordField label="Current password" autoComplete="current-password" hint="Confirms the change" error={errors.currentPassword?.message} {...register('currentPassword')} />
+        <PasswordField label="Current password" autoComplete="current-password" hint="Confirms the change" error={errors.currentPassword?.type === 'server' ? wrongPassword : errors.currentPassword?.message} {...register('currentPassword')} />
       </div>
       <FormFooter result={result} busyText="Saving…">
         <Button kind="primary" type="submit" disabled={result.phase === 'busy'}>
