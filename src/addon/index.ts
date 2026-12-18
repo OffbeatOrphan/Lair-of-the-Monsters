@@ -37,6 +37,7 @@ import { buildStreams } from './streamBuilder.js';
 import { showOf, rememberedWay } from '../play/searchMemory.js';
 import { withRemembered } from '../anime/otherNames.js';
 import { requestContext } from '../requestContext.js';
+import { searchScopeOf } from '../config/deviceProfiles.js';
 import { parseAnimeId, resolveAnimeId } from '../anime/animeIdResolver.js';
 import { isDatabaseLoaded, lookupByImdbId } from '../anime/animeDatabase.js';
 import { animeNumbers } from '../anime/animeNumbering.js';
@@ -53,6 +54,14 @@ const cache = new NodeCache({ stdTTL: 0 });
  */
 const pendingLate = new Map<string, Promise<Releases | undefined>>();
 
+/**
+ * The backup indexers' ask of a saved search they were not needed for, by search cache key: one ask, shared by every
+ * profile of the user (its answer, every indexer's Releases, replaces the saved search). A list from the cache that holds
+ * no sure Source its profile keeps asks them, as a first search does when it finds nothing sure; so does a hunt whose
+ * every sure Source failed (`offerBackups`). Gone once they answered.
+ */
+const backupAsks = new Map<string, () => Promise<Releases>>();
+
 /** Releases as Kaiju Search answers them (`mergeReleases`): each with its Source on every indexer that has it. */
 type Releases = any[];
 
@@ -65,6 +74,7 @@ export function clearSearchCache(): number {
   const searches = cache.keys().length;
   cache.flushAll();
   pendingLate.clear();
+  backupAsks.clear();
   clearRegenerationGroups();
   clearTimeoutEntries();
   clearResolvedSessions();
@@ -92,15 +102,15 @@ const manifest = {
 const builder = addonBuilder(manifest);
 
 /**
- * Build the manifest-scoped search cache key. Manifest-scoping prevents
- * cross-manifest cache collisions in multi-tenant deployments.
+ * Build the search cache key, scoped by user (`searchScopeOf`): every Device profile of one user shares a title's search,
+ * each filtering and sorting it by its own settings; two users never share one.
  */
 export function buildSearchCacheKey(manifestKey: string, type: string, id: string, cfg: typeof config): string {
   const enabledIndexers = cfg.indexers.filter(i => i.enabled);
   const methodsFingerprint = enabledIndexers
     .map(i => `${i.name}:${waysOf(type === 'movie' ? 'movie' : 'tv', i.caps).join('+')}`)
     .join(',');
-  return `${manifestKey}:stream:${type}:${id}:${methodsFingerprint}`;
+  return `${searchScopeOf(manifestKey)}:stream:${type}:${id}:${methodsFingerprint}`;
 }
 
 /** A show's TVDB id: the request's, the anime database's for an anime id, or the offline lists' for its IMDb id. */
@@ -298,12 +308,13 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       episode = parts[2] ? parseInt(parts[2], 10) : undefined;
     }
 
-    // Manifest-scoped cache key.
+    // The search cache key: the user's, shared by its Device profiles.
     const requestManifestKey = requestContext.getStore()?.manifestKey || '';
     const cacheKey = buildSearchCacheKey(requestManifestKey, type, id, config);
 
-    // The Play entry's session for this title. Another title's unfinished Walk ends here, before this list's search.
-    listAsked(sessionKeyOf(requestManifestKey, type, imdbId, season, episode));
+    // The Play entry's session for this title. Another title's unfinished Walk on this Device profile ends here,
+    // before this list's search.
+    listAsked(requestManifestKey, sessionKeyOf(requestManifestKey, type, imdbId, season, episode));
 
     // === SHARED: the Head start: the Play entry's check and prepare begin when the list is asked for ===
     // On-tile-selection turns it off: the Play entry's Walk waits for its press (the lobby in streamHandler.ts).
@@ -358,8 +369,19 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         // The list's whole order again, with the current dead marks and settings, and streams built; its odd names'
         // answers are remembered, so the name lookup asks nothing again within the day
         const titleRule = ruleFor(cached.facts);
-        await titleRule.rule.lookUp(cached.found);
-        const { streams, regenerationCandidates, regenerationGroupId } = listFrom(cached.found, titleRule);
+        // The saved search went out without the backups, but this profile keeps no sure Source of it: the backups
+        // alone are asked now (the other indexers' answer stays as saved), and their answer is saved for every profile.
+        let found = cached.found;
+        const backups = backupAsks.get(cacheKey);
+        if (backups && !titleRule.rule.holdsSure(found)) {
+          console.log(`🛟 ${type} ${imdbId} from the cache holds no sure Source for this profile: asking the backup indexers`);
+          found = await backups().catch(err => {
+            console.warn(`⚠️ The backup indexers' answer for ${type} ${imdbId} failed: ${(err as Error).message}`);
+            return cached.found;
+          });
+        }
+        await titleRule.rule.lookUp(found);
+        const { streams, regenerationCandidates, regenerationGroupId } = listFrom(found, titleRule);
 
         // The cache holds only the fast indexer's answer while a slower one is still out: its Sources join this
         // list's Regeneration group and its Walk when they come.
@@ -435,13 +457,20 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
 
     // The backups were not needed: a hunt of this showing whose every sure Source failed asks them then, once.
     // Their answer is every indexer's, kept for the title's next list request and joined to the list's Regeneration group.
+    // A list from the cache on a profile that keeps no sure Source of it asks them too (backupAsks): either way once.
+    backupAsks.delete(cacheKey);
     const askBackups = answer.askBackups;
     if (askBackups) {
-      offerBackups(play.sessionKey, () => askBackups().then(async whole => {
+      let asking: Promise<Releases> | undefined;
+      const backupsOnce = () => asking ??= askBackups().then(whole => {
         cacheList(whole.indexer);
-        await rule.lookUp(whole.indexer);
         console.log(`🛟 Backup indexers' answer for ${type} ${imdbId}: ${whole.indexer.length} indexer Release(s), the list had ${answer.indexer.length}`);
-        const candidates = rule.candidates(whole.indexer);
+        return whole.indexer;
+      }).finally(() => { if (backupAsks.get(cacheKey) === backupsOnce) backupAsks.delete(cacheKey); });
+      backupAsks.set(cacheKey, backupsOnce);
+      offerBackups(play.sessionKey, () => backupsOnce().then(async found => {
+        await rule.lookUp(found);
+        const candidates = rule.candidates(found);
         if (regenerationGroupId) addToRegenerationGroup(regenerationGroupId, candidates, { backups: true });
         return candidates;
       }));
