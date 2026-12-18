@@ -17,7 +17,7 @@ const withDetailed = (on: boolean) => bindDetailedLog(() => on);
 afterEach(() => withDetailed(false));
 
 for (const on of [false, true]) {
-  test(`a saved word is taken out in every form it is written in (Detailed log ${on ? 'on' : 'off'})`, () => {
+  test(`a saved word is taken out in every form it is written in (Field Notes ${on ? 'on' : 'off'})`, () => {
     withDetailed(on);
     const basic = Buffer.from('news-account:pw7').toString('base64');
     for (const written of ['kept/indexer+key', 'kept%2Findexer%2Bkey', 'kept%2findexer%2bkey', Buffer.from('kept/indexer+key').toString('base64'), 'proxy secret', 'proxy%20secret', 'proxy+secret']) {
@@ -28,20 +28,20 @@ for (const on of [false, true]) {
     assert.doesNotMatch(cleanLog('"http://proxy-account:other-word@10.0.0.9:8888/x"'), /proxy-account|other-word/);
   });
 
-  test(`a bare URL username without a password is taken out (Detailed log ${on ? 'on' : 'off'})`, () => {
+  test(`a bare URL username without a password is taken out (Field Notes ${on ? 'on' : 'off'})`, () => {
     withDetailed(on);
     keepOutOfLog(() => ({ settings: { proxyUrl: 'http://secretuser@proxy:8080' } }));
     assert.equal(cleanLog('proxy rejected secretuser'), 'proxy rejected ***');
   });
 
-  test(`a short password is taken out where it stands alone, and a step line stays readable (Detailed log ${on ? 'on' : 'off'})`, () => {
+  test(`a short password is taken out where it stands alone, and a step line stays readable (Field Notes ${on ? 'on' : 'off'})`, () => {
     withDetailed(on);
     assert.equal(cleanLog('login pw7, not spw7x'), 'login ***, not spw7x');
     const line = cleanLog('[KAIJU-STEP] {"step":"play_check","source":"false","ms":7,"ok":true,"t":"2026-12-18T10:00:00.000Z","status":"pw7 refused"}\n');
     assert.deepEqual(JSON.parse(line.slice(13)), { step: 'play_check', source: '***', ms: 7, ok: true, t: '2026-12-18T10:00:00.000Z', status: '*** refused' });
   });
 
-  test(`a key changed a moment ago stays out (Detailed log ${on ? 'on' : 'off'})`, () => {
+  test(`a key changed a moment ago stays out (Field Notes ${on ? 'on' : 'off'})`, () => {
     withDetailed(on);
     const changing = { apiKey: 'the-old-key-of-it' };
     keepOutOfLog(() => ({ settings: changing }));
@@ -50,7 +50,7 @@ for (const on of [false, true]) {
     assert.equal(cleanLog('the-old-key-of-it the-new-key-of-it'), '*** ***');
   });
 
-  test(`no address keeps what follows its path, nor JSON its quoted text (Detailed log ${on ? 'on' : 'off'})`, () => {
+  test(`no address keeps what follows its path, nor JSON its quoted text (Field Notes ${on ? 'on' : 'off'})`, () => {
     withDetailed(on);
     const path = on ? '/getnzb/abc' : '';
     assert.equal(cleanLog('from https://indexer.example/getnzb/abc?id=1&r=unsaved now'), `from https://indexer.example${path}${on ? '?***' : ''} now`);
@@ -61,7 +61,7 @@ for (const on of [false, true]) {
   });
 }
 
-test('with Detailed log off, a name no call marked is taken out by how it reads', () => {
+test('with Field Notes off, a name no call marked is taken out by how it reads', () => {
   for (const [line, want] of [
     ['could not read Some.Film.2019.1080p.BluRay.x264-GRP here', 'could not read <name> here'],
     ['AltMount: /complete/Some Film 2019/Some Film.mkv is gone', 'AltMount: /<name> is gone'],
@@ -74,14 +74,14 @@ test('with Detailed log off, a name no call marked is taken out by how it reads'
   assert.equal(cleanLog('Some.Film.2019.1080p.BluRay.x264-GRP tt1234567'), 'Some.Film.2019.1080p.BluRay.x264-GRP tt1234567');
 });
 
-test('with Detailed log off, what helps find a fault stays', () => {
+test('with Field Notes off, what helps find a fault stays', () => {
   for (const line of [
     '    at file:///app/dist/play/streamHandler.js:120:7', '🚀 Codename: Kaiju 0.4.0 is running at http://192.168.1.20:1337', '  ✅ NZB downloaded (532 bytes)',
     '⏱️  Title lookup: TMDB missed its 2 s', 'Error: connect ECONNREFUSED 10.0.0.9:8888', '2026-12-18T10:00:00.000Z', '',
   ]) assert.equal(cleanLog(line), line);
 });
 
-test('a step line with Detailed log off keeps its numbers and the app\'s own words, and nothing else', () => {
+test('a step line with Field Notes off keeps its numbers and the app\'s own words, and nothing else', () => {
   const step = { step: 'search', source: 'Some indexer', ms: 3, ok: true, t: '2026-12-18T10:00:00.000Z', ref: 'tt1234567', title: 'Some Film', releases: [{ name: 'Some Film x', sure: true }], page: 2, reason: 'timeout' };
   const line = cleanLog(`[KAIJU-STEP] ${JSON.stringify(step)}`);
   assert.deepEqual(JSON.parse(line.slice(13)), { step: 'search', source: 'Some indexer', ms: 3, ok: true, t: step.t, releases: [{ sure: true }], page: 2, reason: 'timeout' });
@@ -89,7 +89,7 @@ test('a step line with Detailed log off keeps its numbers and the app\'s own wor
   assert.equal(cleanLog(`[KAIJU-STEP] ${JSON.stringify(step)}`), `[KAIJU-STEP] ${JSON.stringify(step)}`, 'on: byte for byte');
 });
 
-test('named() gives the name only with Detailed log on', () => {
+test('named() gives the name only with Field Notes on', () => {
   assert.equal(named('Some Film'), '<name>');
   withDetailed(true);
   assert.equal(named('Some Film'), 'Some Film');
@@ -112,7 +112,7 @@ test('an error nothing caught ends the app as before, said in a cleaned line wit
   for (const said of [/asked: Error: refused \*\*\*/, /code: EREFUSED/, /past the console: \*\*\*/, /set outside the app: \*\*\*, <name>/, /a warning with \*\*\*/, /fell over on https:\/\/x\.example/]) assert.match(out, said);
 });
 
-test('with Detailed log off, a title the app named is taken out wherever another program repeats it', () => {
+test('with Field Notes off, a title the app named is taken out wherever another program repeats it', () => {
   named('Quokka Returns');
   named('Some.Quokka.Film.2023.720p.WEB-DL.x264-GRP');
   for (const [line, want] of [
@@ -144,7 +144,7 @@ test('the names last written are the ones still taken out, and the longest one t
   assert.equal(cleanLog('refused: Wombat Harbour Nights, WOMBAT HARBOUR'), 'refused: <name>, <name>');
 });
 
-test('what describes a title is written with Detailed log on only, and is not taken for a name', () => {
+test('what describes a title is written with Field Notes on only, and is not taken for a name', () => {
   const line = () => cleanLog(`Resolved "${named('Quokka Returns')}"${aboutTitle(' (2023, Japan) [Drama] [104min]')}`);
   assert.equal(line(), 'Resolved "<name>"');
   assert.equal(cleanLog('started on 2023-11-04'), 'started on 2023-11-04');

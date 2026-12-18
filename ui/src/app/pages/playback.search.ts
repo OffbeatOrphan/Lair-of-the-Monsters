@@ -4,7 +4,7 @@ import type { SearchEntry } from '@/search/entries';
 
 export const entries: SearchEntry[] = [
   {
-    id: 'setting-head-start', group: 'Settings', label: 'Head start', detail: 'Playback',
+    id: 'setting-head-start', group: 'Settings', label: 'Ambush', detail: 'Playback',
     words: 'start checking when a title is opened downloads play entry', to: '/playback', target: 'head-start',
   },
   {

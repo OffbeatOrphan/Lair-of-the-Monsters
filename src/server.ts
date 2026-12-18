@@ -78,7 +78,7 @@ const __dirname = path.dirname(__filename);
 const { getRouter } = addonSDK;
 const PORT = process.env.PORT || 1337;
 
-// Titles, release names and usernames are in the log only with Detailed log on.
+// Titles, release names and usernames are in the log only with Field Notes on.
 bindDetailedLog(() => config.detailedLog);
 
 // TLS certificate checks for NNTP follow the current setting.

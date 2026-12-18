@@ -191,7 +191,7 @@ export type PlayedSource = { title: string; indexerName?: string; flow?: string;
 /**
  * A showing played: its press ends on the Status page as played, Search memory learns the way that
  * found the Source, and the `played` step line goes out, naming the Source's flow, proof and (dev switch) numbers. The
- * one maker of it: a Player's press, and setup's Try it. `once`: the entry whose line went out in the last 15 s
+ * one maker of it: a Player's press, and setup's Poke the Beast. `once`: the entry whose line went out in the last 15 s
  * is not written again (a Range probe or a seek). Returns what the Status page recorded.
  */
 export function showingPlayed(source: PlayedSource, videoPath: string | undefined, press: Press | undefined, play: PlayContext | undefined, once?: string): PlayRecord | undefined {
@@ -207,7 +207,7 @@ export function showingPlayed(source: PlayedSource, videoPath: string | undefine
   return recorded;
 }
 
-/** The lobby's line for a press of the Play entry it serves, once per video in LOBBY_LOG_THROTTLE_MS (range probes and seeks repeat it). */
+/** The lobby's line for a press of the Play enpoke the beast serves, once per video in LOBBY_LOG_THROTTLE_MS (range probes and seeks repeat it). */
 function logLobbyServe(sessionKey: string, videoPath: string): void {
   const now = Date.now();
   const last = lobbyServeLogged.get(videoPath);
@@ -594,7 +594,7 @@ export async function handleStream(
 
   const regenerationOn = isPlayEntryActive();
 
-  // Check whether this request should produce detailed logs.
+  // Check whether this request should produce field notess.
   // During Regeneration, a single stream title may generate multiple
   // self-redirect requests. shouldLogStreamRequest returns true for the
   // first request and then emits a compact summary every 30 s.
@@ -682,7 +682,7 @@ export async function handleStream(
   // does not walk the list a second time.
   let walkFoundNoSource = false;
   if (!userPick && isPlayEntryActive() && sessionKey) {
-    // No session for this title (no Head start: off, stopped by a newer list request, or a player that only
+    // No session for this title (no Ambush: off, stopped by a newer list request, or a player that only
     // asks at play): The Play entry starts here, so the await-flow below picks up the new session promise.
     if (!getSessionPromise(sessionKey)) {
       let group = regenerationGroupId ? getRegenerationGroup(regenerationGroupId) : undefined;
@@ -697,12 +697,12 @@ export async function handleStream(
         }
       }
       if (getSessionPromise(sessionKey)) {
-        // The new list's Head start began the title's Walk: the press waits on it below.
+        // The new list's Ambush began the title's Walk: the press waits on it below.
       } else if (!group?.candidates?.length) {
         console.log(`▶️ Play entry pressed but no Regeneration group (sk=${sessionKey}, fbg=${regenerationGroupId}) — falling through`);
       } else {
         console.log(`▶️ Play entry walk began on the press [${sessionKey}]`);
-        // Its Walk reads the list's play context, so it looks for the episode the Head start would have.
+        // Its Walk reads the list's play context, so it looks for the episode the Ambush would have.
         playEntryFromCandidates(group.context, group.candidates, globalConfig.play!).catch(err => console.error('❌ Play entry error (on-tile-selection):', err));
       }
     }
