@@ -4,7 +4,7 @@
 // INT-DEVICE-PROFILES-001.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KAIJU_NAMES, pickKaijuName } from '../../src/config/kaijuNames.ts';
+import { KAIJU_NAMES, pickKaijuName } from '../../src/config/profileNames.ts';
 
 /** The owner's list, in their order. */
 const OWNERS_LIST = ['Shimagon', 'Funagon', 'Kirigon', 'Buchira', 'Hoshira', 'Inkora', 'Kemora', 'Yamirax', 'Kurerax',
@@ -22,7 +22,7 @@ test('the list is the owner\'s 25 names, in their order, each unique', () => {
 test('a user with only the default gets a name from the list, picked at random', () => {
   assert.equal(pickKaijuName(['King of the Kaiju'], always(0)), 'Shimagon');
   assert.equal(pickKaijuName(['King of the Kaiju'], always(0.999)), 'Soramos');
-  assert.equal(pickKaijuName(['King of the Kaiju'], always(0.5)), 'Nemulon');
+  assert.equal(pickKaijuName(['King of the Kaiju'], always(0.5)), 'Utalon');
 });
 
 test('a name a profile has is never given, whatever its case', () => {

@@ -12,6 +12,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { addManifest, changeManifest, getManifests, getUserByManifestKey } from '../auth/auth.js';
 import { config, updateSettings } from './index.js';
+import { PROFILE_NAME_MAX, pickKaijuName } from './profileNames.js';
 import { defaultResultsSettings, savedResultsSettings } from './resultsSettings.js';
 import type { FilterConfig, Manifest } from '../types.js';
 
@@ -27,8 +28,7 @@ export interface DeviceProfile {
   lastUsedAt?: string;
 }
 
-/** The longest name a profile may have. */
-export const PROFILE_NAME_MAX = 40;
+export { PROFILE_NAME_MAX };
 
 const profileOf = (m: Manifest, isDefault: boolean): DeviceProfile => ({
   key: m.id, name: m.name, default: isDefault,
