@@ -175,6 +175,14 @@ try {
       },
     },
     '/status': { 'new-version': async (page) => { await signIn(page); await newVersion(page); }, // signed out, there is no line
+      'what-changed': whatChanged,
+      'new-version-and-repair': both,
+      'not-now-fails': async (page) => {
+        await newVersion(page);
+        await page.route('**/api/version/not-now', (r) => r.fulfill({ status: 500, json: { message: "Not saved: Codename: Kaiju couldn't write its settings." } }));
+        await page.getByRole('button', { name: 'Not now' }).click();
+        await page.getByText('Not saved').waitFor();
+      },
       // Plays through two Device profiles, labelled with each, and the second profile's link moved.
       profiles: async (page) => {
         await signIn(page);
@@ -190,14 +198,6 @@ try {
         });
         await page.reload();
         await page.getByText('A Synthetic Show, S01E02').waitFor();
-      },
-      'what-changed': whatChanged,
-      'new-version-and-repair': both,
-      'not-now-fails': async (page) => {
-        await newVersion(page);
-        await page.route('**/api/version/not-now', (r) => r.fulfill({ status: 500, json: { message: "Not saved: Codename: Kaiju couldn't write its settings." } }));
-        await page.getByRole('button', { name: 'Not now' }).click();
-        await page.getByText('Not saved').waitFor();
       } },
     '/setup/connect': { 'new-version': newVersion },
     // The login: the recovery key after a change, "Forgot your login?" signed out, and sign-in off.
