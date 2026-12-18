@@ -45,6 +45,14 @@ class ThisRepoTest(CopyCase):
         self.assertEqual(cleancopy.broken_links(self.app), [])
         self.assertTrue(os.access(os.path.join(self.app, 'release', 'check.sh'), os.R_OK))
 
+    def test_the_copy_holds_the_security_page(self):  # #1134: GitHub shows the one it finds first, in .github, the root or docs
+        cleancopy.make('0.2.0', folder=self.app)
+        self.assertEqual([f for f in self.git('ls-files').splitlines() if os.path.basename(f).upper().startswith('SECURITY.')], ['SECURITY.md'])
+        with open(os.path.join(self.app, 'SECURITY.md'), encoding='utf-8') as f:
+            page = f.read()
+        self.assertIn(f'(https://github.com/{apppush.APP}/security/advisories/new)', page)  # the private form of the app's own repo
+        self.assertNotIn('@', page)  # no address, no account name to write to
+
     def test_the_copys_tests_named_in_reads_read_the_same_files_as_this_repos(self):  # #824: else none is ever taken
         cleancopy.make('0.2.0', folder=self.app)
         lair = subprocess.run(['git', '-C', cleancopy.REPO, 'rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
