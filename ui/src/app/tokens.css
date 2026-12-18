@@ -29,6 +29,8 @@
   --focus: #0d7490;
   --pop-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
   --scrim: rgb(16 18 17 / 0.45); /* behind a dialog */
+  /* The scrim already laid over the page, solid: the scrollbar's kept room takes it while a dialog is open (app.css). */
+  --scrim-flat: color-mix(in srgb, rgb(16 18 17) 45%, var(--bg));
   --radius: 10px;
   --radius-sm: 6px;
   /* The neutral player mock: plain greys, no Codename: Kaiju colour, so only the words are judged. */
@@ -64,6 +66,7 @@
     --focus: #4ccce6;
     --pop-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
     --scrim: rgb(0 0 0 / 0.6);
+    --scrim-flat: color-mix(in srgb, rgb(0 0 0) 60%, var(--bg));
     --mock-bg: #1c1c1c;
     --mock-row: #262626;
     --mock-text: #ededed;

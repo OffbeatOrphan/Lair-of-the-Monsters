@@ -21,7 +21,7 @@ export function Dialog({
   return (
     <D.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <D.Portal>
-        <D.Backdrop className="fixed inset-0 z-40 bg-scrim transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
+        <D.Backdrop data-scrim="" className="fixed inset-0 z-40 bg-scrim transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
         <D.Popup
           initialFocus={initialFocus}
           finalFocus={finalFocus}
