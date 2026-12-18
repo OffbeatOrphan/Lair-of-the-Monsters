@@ -68,6 +68,8 @@ WALKING_DEAD = os.path.join(HERE, 'fixtures', '2026-12-10-volume-start', '01-the
 NOGRP = 'The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP'
 CAT_IN_HAT = os.path.join(HERE, 'fixtures', '2026-12-18-missing-volumes', '02-the-cat-in-the-hat')  # NZB lacks 12 RAR volumes
 DDL_IL = 'The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp'
+CAT_DRILL = os.path.join(HERE, 'fixtures', '2026-12-18-missing-volumes', '01-the-cat-in-the-hat')  # the same Source, blocked
+ROCKY = os.path.join(HERE, 'fixtures', '2026-12-03-nothing-to-play-causes', '03-i-play-rocky')  # blocked as RAR4: a whole set
 DEC03 = os.path.join(HERE, 'fixtures', '2026-12-03-full-check-cases')  # the Case logs of 2026-12-03T184203Z-full-check
 DOCTORS = os.path.join(DEC03, '01-doctors-s01e35')  # nothing to play: only a 2024 namesake's 10-episode packs (#287)
 LION_KING = os.path.join(DEC03, '02-the-lion-king')  # a RAR set excluded whole at AltMount's early fast-fail check
@@ -184,8 +186,9 @@ class EverySignCanMatchTest(unittest.TestCase):
         folder = variant(self, LOG_CUT, {'outcome': 'nothing to play', 'why': why, 'sources': 0}, keep='list')
         [f] = diagnosis.diagnose(folder)['failures']
         self.assertEqual((f['kind'], f['where']), ('nothing to play', 'indexer_page ok'))  # the search lines come after
-        # all but the one whose sign names another reason: every Source KaijuFlow looked at failed its check
-        self.assertEqual({t['id'] for t in f['leads']}, signs_of('nothing to play') - {'episode-not-on-indexers-namesake-packs'})
+        # all but those whose sign names another reason: every Source <app> looked at failed its check
+        self.assertEqual({t['id'] for t in f['leads']}, signs_of('nothing to play') - {
+            'episode-not-on-indexers-namesake-packs', 'only-source-nzb-lacks-volumes'})
 
 
 class RegenerationTest(unittest.TestCase):
@@ -271,6 +274,7 @@ CLUE_CAPTURES = [
     ('rar-part-names-out-of-posting-order', IRON_GIANT, POF, READ_ERROR, HHWEB),  # HHWEB: refused for missing volumes
     ('rar-volume-start-unlisted', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
     ('nzb-lacks-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
+    ('blocked-sources-lack-rar-volumes', CAT_DRILL, None, ROCKY, None),  # Rocky's one Source: a whole RAR4 set
     ('altmount-dropped-damaged-file', MONTY, MONTY_7Z, READ_ERROR, HHWEB),  # HHWEB: only par2 files went unsized
     ('right-by-search-name', FALLON, None, LION_KING, LION_4K4U),  # the HDH Lion King played fits the label's own name
     ('right-by-proof-name', CRAYON, None, CASUALTY, None),  # Casualty 1900s is another show; it holds no proof-only name
@@ -320,6 +324,7 @@ RECIPE_CAPTURES = [
     ('check-misses-mis-encoded-native-name', KURULUS, None, CASUALTY, None),  # Casualty 1900s: no name mis-encoded
     ('nzb-cut-volume-start', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
     ('nzb-left-out-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
+    ('only-source-nzb-lacks-volumes', CAT_DRILL, None, ROCKY, None),  # Rocky's one Source: a whole RAR4 set
     ('multi-episode-files-cut-at-season-pack-filter', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
@@ -755,6 +760,11 @@ class SameNameRefusalTest(unittest.TestCase):
         # One NTb post was blocked, a same-named one stalled in import_wait: a check miss, re-signed so (owner, 2026-12-03)
         got = [(f['release'], f['kind'], f['verdict'], f['cause']) for f in answers(IMPORT_STALL)]
         self.assertEqual(got, [(CLOSER_NTB, 'check miss', 'found', 'provider-slow-fast-fail-stats')])
+
+    def test_the_cat_in_the_hats_drill_down_is_found_as_its_entry_through_its_own_sign(self):
+        # the sign `nothing to play | gate_send not ok | ...`, not '*': the Distributor writes gate_send after the block
+        got = [(f['release'], f['kind'], f['where'], f['verdict'], f['cause']) for f in answers(CAT_DRILL)]
+        self.assertEqual(got, [(None, 'nothing to play', 'gate_send not ok', 'found', 'only-source-nzb-lacks-volumes')])
 
 
 def failure_of(folder, release):

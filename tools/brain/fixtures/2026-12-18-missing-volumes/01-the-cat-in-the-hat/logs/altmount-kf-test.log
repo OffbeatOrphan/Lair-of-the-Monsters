@@ -1,0 +1,2 @@
+2026-12-18T07:30:20.619767023Z time=2026-12-18T01:30:20.619-06:00 level=WARN msg="Stremio stream endpoint: authentication failed - invalid X-Api-Key"
+2026-12-18T07:30:20.637167085Z time=2026-12-18T01:30:20.636-06:00 level=INFO msg="First user registered with API key" username=*** is_admin=true
