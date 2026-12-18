@@ -88,12 +88,12 @@ export function LoginNeeded({ children }: { children: ReactNode }) {
   if (status !== 'login_needed') return children;
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title="Create a login" sub="Codename: Kaiju's settings now always need a login, and this copy has none yet." />
+      <PageHead title="Create a login" sub="Codename: Kaiju's settings now always need a login." />
       <MainAndRail
         main={
           <Block title="Your login" note="Only you will use it">
             <CreateLoginForm
-              intro="Choose a username and a password to open your settings again. Everything in them stays as it is, your Device profiles and install links too. Your players keep playing: they never need the login."
+              intro="This copy has none yet. Choose a username and a password to open your settings again. Everything in them stays as it is, your Device profiles and install links too. Your players keep playing: they never need the login."
               doneText="I kept it, open my settings"
             />
           </Block>

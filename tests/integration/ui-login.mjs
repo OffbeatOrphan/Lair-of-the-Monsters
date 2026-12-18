@@ -138,7 +138,8 @@ try {
     token = await page.evaluate(() => localStorage.getItem('auth_token'));
     assert.equal((await call('/api/config')).status, 401, 'the API needs the session');
     assert.equal((await call('/api/config', { token })).status, 200);
-    assert.deepEqual((await call('/api/profiles', { token })).body.map((p) => p.key), [LINK]);
+    const links = (await call('/api/profiles', { token })).body.map((p) => p.key);
+    assert.deepEqual(links, [LINK]);
     assert.equal(settingsFile(), settings, 'config.json is untouched');
     await page.reload();
     await page.getByText(`Signed in as ${me.username}`).waitFor();

@@ -235,6 +235,13 @@ try {
         await page.getByRole('button', { name: 'Create login' }).click();
         await page.getByText('Choose a username.', { exact: true }).waitFor();
       },
+      'login-needed-key': async (page) => {
+        await page.route('**/api/auth/setup', (r) => r.fulfill({ json: { token: 'made-up', recoveryKey: 'ABCDE-FGHJK-MNPQR-STUVW-XYZ23' } }));
+        await page.getByLabel('Username').fill('viewer');
+        for (const label of ['Password', 'Password again']) await page.getByLabel(label, { exact: true }).fill('synthetic-password');
+        await page.getByRole('button', { name: 'Create login' }).click();
+        await page.getByLabel('Recovery key', { exact: true }).waitFor();
+      },
       // Two approved addresses, one just removed (its Undo).
       'web-addresses': async (page) => {
         for (const address of ['kaiju.example.org', 'laptop:8080']) await call('/api/addresses', { address });

@@ -281,7 +281,7 @@ export async function setLogin(userId: string, login: { username: string; passwo
     loginChanged(u);
     d.signIn = true; // an older Version reads it
   });
-  console.log(`🔑 Login set for ${login.username}`);
+  console.log(`🔑 Login set for ${named(login.username)}`);
   return { user: getUserById(userId)!, recoveryKey: recovery.key };
 }
 
