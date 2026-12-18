@@ -22,7 +22,7 @@ import * as login from './auth/auth.js';
 import { createRecovery } from './auth/recovery.js';
 import { requireAuth, validateManifestKey } from './auth/authMiddleware.js';
 import { createProfileRoutes } from './routes/profiles.js';
-import { profilesOf, addProfile, newProfileName, saveProfileResults, linksOf, rememberPlayerAddress } from './config/deviceProfiles.js';
+import { profilesOf, addProfile, newProfileName, saveProfileResults, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
 import { requestContext } from './requestContext.js';
 import { answerRouteErrors } from './routeErrors.js';
 import { resolveBaseUrl } from './utils/urlHelpers.js';
@@ -259,6 +259,7 @@ app.use('/api/lookups', createTitleLookupRoutes({
 app.use('/api/status', createStatusRoutes({
   version: CODENAME_KAIJU_VERSION,
   clearCache: () => ({ searches: clearSearchCache(), sources: clearReadyCache() + forgetDeadSources() }),
+  profileNameOf,
 }));
 
 // --- The settings app's pages: each page address answers with the app, ahead of the manifest-key routes ---

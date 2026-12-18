@@ -46,6 +46,8 @@ export interface PlayRecord {
   reason?: string;
   /** Whose showing it was when not a Player's: `try-it`, setup's Try it. */
   by?: ShowingBy;
+  /** The install key of the Device profile whose link the press came through (the Status page shows its name). */
+  profileKey?: string;
 }
 
 let plays: PlayRecord[] = load();
@@ -111,6 +113,8 @@ export interface PressInfo {
   startedAt?: number;
   /** Whose showing it is when not a Player's (PlayRecord.by). */
   by?: ShowingBy;
+  /** The install key the press came through (PlayRecord.profileKey). */
+  profileKey?: string;
 }
 
 /** A press's end, recorded once: each returns the record it wrote, or undefined when the press had already ended. */
@@ -159,6 +163,7 @@ export function pressOf(info: PressInfo): Press {
         at: new Date(press.startedAt).toISOString(), title: press.info.title, result: 'played',
         seconds: Math.round((listMs + at - press.startedAt) / 100) / 10, release, indexer, failedSources: failed.length,
         ...(press.info.by ? { by: press.info.by } : {}),
+        ...(press.info.profileKey ? { profileKey: press.info.profileKey } : {}),
       });
     },
     didNotPlay() {
@@ -170,6 +175,7 @@ export function pressOf(info: PressInfo): Press {
         at: new Date(press.startedAt).toISOString(), title: press.info.title, result: 'failed', failedSources: failed.length,
         reason: newest?.reason || 'No Source in the list could play',
         ...(press.info.by ? { by: press.info.by } : {}),
+        ...(press.info.profileKey ? { profileKey: press.info.profileKey } : {}),
       });
     },
   };

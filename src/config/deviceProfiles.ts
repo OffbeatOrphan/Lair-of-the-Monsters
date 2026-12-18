@@ -121,3 +121,8 @@ export function linksOf(userId: string): ProfileLink[] {
     return { key: m.id, name: m.name, default: i === 0, ...(playerAddress ? { playerAddress } : {}) };
   });
 }
+
+/** The current name of the profile with this install key; none when no profile has it (a deleted one). */
+export function profileNameOf(manifestKey: string): string | undefined {
+  return getUserByManifestKey(manifestKey)?.manifests.find(m => m.id === manifestKey)?.name;
+}
