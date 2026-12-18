@@ -1,0 +1,291 @@
+// The Results page's Device profiles: the default first, in its own wider box with a Default tag, and every added
+// profile under it. Picking one shows its three Results settings below. Add (a kaiju name filled in), Rename (the
+// default too), Delete (never the default, asked first), and each profile's details (when it was made and its link last
+// used, on hover or by its Details button) with its own note.
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Check, Info, Plus } from 'lucide-react';
+import { Dialog } from '@/components/Dialog';
+import { Button, StateLine, TextField } from '@/components/form';
+import { cn } from '@/lib/utils';
+import { addProfile, changeProfile, deleteProfile, suggestName, when, type Profile } from './profiles';
+
+const lastUse = (p: Profile) => (p.lastUsedAt ? `Link last used ${when(p.lastUsedAt)}` : 'Link never used yet');
+
+type Open = { what: 'add' } | { what: 'rename' | 'details' | 'delete'; profile: Profile } | null;
+
+export function Profiles({
+  profiles, picked, unsaved, onPick, onAdded, onChanged, onDeleted,
+}: {
+  profiles: Profile[];
+  picked: string;
+  /** The keys of the profiles with unsaved changes. */
+  unsaved: Set<string>;
+  onPick: (key: string) => void;
+  onAdded: (p: Profile) => void;
+  onChanged: (p: Profile) => void;
+  onDeleted: (key: string) => void;
+}) {
+  const hid = useId();
+  const [open, setOpen] = useState<Open>(null);
+  // Keep the last one while a dialog closes, so its words don't vanish mid-fade.
+  const last = useRef<Open>(null);
+  if (open) last.current = open;
+  const shown = open ?? last.current;
+  const close = () => setOpen(null);
+
+  return (
+    <section aria-labelledby={hid} className="min-w-0" data-search-target="results-profiles">
+      <div className="mb-2 flex min-h-7 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <h2 id={hid} className="m-0 text-[17px] leading-6 font-bold">
+          Device profiles
+        </h2>
+        <span className="min-w-0 text-[13px] text-text-muted">One per screen, each with its own install link; pick one to set its list</span>
+      </div>
+      <ul aria-label="Device profiles" className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
+        {profiles.map((p) => (
+          <ProfileBox key={p.key} p={p} picked={p.key === picked} unsaved={unsaved.has(p.key)} onPick={() => onPick(p.key)} open={(what) => setOpen({ what, profile: p })} />
+        ))}
+      </ul>
+      <div className="mt-3">
+        <Button onClick={() => setOpen({ what: 'add' })}>
+          <Plus aria-hidden size={16} />
+          Add a profile
+        </Button>
+      </div>
+
+      <Dialog open={open?.what === 'add'} onClose={close} title="Add a profile" description="It starts from Codename: Kaiju's own settings, with its own install link.">
+        {shown?.what === 'add' && <AddForm onAdded={(p) => { close(); onAdded(p); }} />}
+      </Dialog>
+      {shown && shown.what !== 'add' && (
+        <>
+          <Dialog open={open?.what === 'rename'} onClose={close} title={`Rename ${shown.profile.name}`}>
+            {shown.what === 'rename' && <RenameForm p={shown.profile} onSaved={(p) => { close(); onChanged(p); }} />}
+          </Dialog>
+          <Dialog open={open?.what === 'details'} onClose={close} title={shown.profile.name} description={shown.profile.default ? 'The default profile: the link set up first. It is never deleted.' : 'An added profile, with its own install link.'}>
+            {shown.what === 'details' && <Details p={shown.profile} onSaved={onChanged} />}
+          </Dialog>
+          <Dialog open={open?.what === 'delete'} onClose={close} title={`Delete ${shown.profile.name}?`}>
+            {shown.what === 'delete' && <DeleteForm p={shown.profile} onCancel={close} onDeleted={() => { close(); onDeleted(shown.profile.key); }} />}
+          </Dialog>
+        </>
+      )}
+    </section>
+  );
+}
+
+function ProfileBox({ p, picked, unsaved, onPick, open }: { p: Profile; picked: boolean; unsaved: boolean; onPick: () => void; open: (what: 'rename' | 'details' | 'delete') => void }) {
+  return (
+    <li
+      title={`Created ${when(p.createdAt)}\n${lastUse(p)}`}
+      className={cn(
+        'flex min-w-0 flex-col gap-2 rounded-md border px-4 py-3',
+        p.default ? 'border-accent bg-accent-soft sm:col-span-2' : 'border-border bg-surface',
+        picked && 'shadow-[0_0_0_2px_var(--accent-text)]',
+      )}
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <button
+          type="button"
+          aria-pressed={picked}
+          onClick={onPick}
+          className="min-h-8 min-w-0 flex-1 cursor-pointer rounded-sm bg-transparent p-0 text-left text-[17px] leading-6 font-bold break-words text-text"
+        >
+          {p.name}
+        </button>
+        {p.default && <span className="mt-0.5 shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-[13px] leading-5 font-semibold text-on-accent">Default</span>}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+        {picked ? (
+          <span className="inline-flex items-center gap-1 font-semibold text-accent-text">
+            <Check aria-hidden size={16} strokeWidth={2.5} />
+            Its settings are below
+          </span>
+        ) : (
+          <span className="text-text-muted">Pick it to see its settings</span>
+        )}
+        {unsaved && <StateLine tone="warn">Changed, not saved</StateLine>}
+        <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+          <Button kind="quiet" aria-label={`Details of ${p.name}`} onClick={() => open('details')}>
+            <Info aria-hidden size={14} />
+            Details
+          </Button>
+          <Button kind="quiet" aria-label={`Rename ${p.name}`} onClick={() => open('rename')}>
+            Rename
+          </Button>
+          {!p.default && (
+            <Button kind="quiet" aria-label={`Delete ${p.name}`} onClick={() => open('delete')}>
+              Delete
+            </Button>
+          )}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+/** The form's end: its buttons, then what happened in words. */
+function Footer({ children, error }: { children: React.ReactNode; error?: string }) {
+  return (
+    <div className="-mx-6 -mb-5 mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border bg-raised px-6 py-2.5">
+      {children}
+      <div role="status" aria-live="polite" className="min-w-0 text-[14px]">
+        {error && <StateLine tone="danger">{error}</StateLine>}
+      </div>
+    </div>
+  );
+}
+
+function AddForm({ onAdded }: { onAdded: (p: Profile) => void }) {
+  const [name, setName] = useState('');
+  const [hint, setHint] = useState('A kaiju name is filled in: keep it or type your own. At most 40 characters.');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    suggestName().then(
+      (n) => live && setName((typed) => typed || n),
+      () => live && setHint('Type a name for it. At most 40 characters.'),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      onAdded(await addProfile(name));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
+      <TextField label="Name" autoComplete="off" autoFocus maxLength={40} value={name} onChange={(e) => setName(e.target.value)} hint={hint} error={error} />
+      <Footer>
+        <Button kind="primary" type="submit" disabled={busy}>
+          Add
+        </Button>
+      </Footer>
+    </form>
+  );
+}
+
+function RenameForm({ p, onSaved }: { p: Profile; onSaved: (p: Profile) => void }) {
+  const [name, setName] = useState(p.name);
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      onSaved(await changeProfile(p.key, { name }));
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
+      <TextField
+        label="Name"
+        autoComplete="off"
+        autoFocus
+        maxLength={40}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        hint={p.default ? 'At most 40 characters. It stays the default, whatever its name.' : 'At most 40 characters. Its install link stays the same.'}
+        error={error}
+      />
+      <Footer>
+        <Button kind="primary" type="submit" disabled={busy}>
+          Rename
+        </Button>
+      </Footer>
+    </form>
+  );
+}
+
+function Details({ p, onSaved }: { p: Profile; onSaved: (p: Profile) => void }) {
+  const id = useId();
+  const [note, setNote] = useState(p.note ?? '');
+  const [state, setState] = useState<{ phase: 'idle' | 'busy' } | { phase: 'done'; ok: boolean; text: string }>({ phase: 'idle' });
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setState({ phase: 'busy' });
+    try {
+      const saved = await changeProfile(p.key, { note });
+      setNote(saved.note ?? '');
+      setState({ phase: 'done', ok: true, text: 'Note saved' });
+      onSaved(saved);
+    } catch (err) {
+      setState({ phase: 'done', ok: false, text: `Not saved: ${(err as Error).message}` });
+    }
+  };
+  return (
+    <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
+      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+        <dt className="font-semibold">Created</dt>
+        <dd className="m-0">{when(p.createdAt)}</dd>
+        <dt className="font-semibold">Link last used</dt>
+        <dd className="m-0">{p.lastUsedAt ? when(p.lastUsedAt) : 'Never used yet'}</dd>
+      </dl>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <label htmlFor={id} className="text-[13px] font-semibold">
+          Note
+        </label>
+        <textarea
+          id={id}
+          rows={3}
+          maxLength={1000}
+          value={note}
+          onChange={(e) => {
+            setNote(e.target.value);
+            if (state.phase === 'done') setState({ phase: 'idle' });
+          }}
+          aria-describedby={`${id}-hint`}
+          className="w-full min-w-0 resize-y rounded-sm border border-border-strong bg-surface px-3 py-2 text-[14px] text-text"
+        />
+        <p id={`${id}-hint`} className="m-0 text-[13px] text-text-muted">
+          Optional, in your own words: which screen it is for, say. At most 1000 characters.
+        </p>
+      </div>
+      <div className="-mx-6 -mb-5 mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border bg-raised px-6 py-2.5">
+        <Button kind="primary" type="submit" disabled={state.phase === 'busy'}>
+          Save note
+        </Button>
+        <div role="status" aria-live="polite" className="min-w-0 text-[14px]">
+          {state.phase === 'done' && <StateLine tone={state.ok ? 'ok' : 'danger'}>{state.text}</StateLine>}
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function DeleteForm({ p, onCancel, onDeleted }: { p: Profile; onCancel: () => void; onDeleted: () => void }) {
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      await deleteProfile(p.key);
+      onDeleted();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="m-0">Any device that uses this profile's link will show no list until you install another profile's link on it.</p>
+      <p className="m-0 text-text-muted">{p.lastUsedAt ? `Its link was last used ${when(p.lastUsedAt)}.` : 'Its link has never been used.'}</p>
+      <Footer error={error}>
+        <Button kind="primary" className="bg-danger text-surface" onClick={go} disabled={busy}>
+          Delete {p.name}
+        </Button>
+        <Button onClick={onCancel}>Cancel</Button>
+      </Footer>
+    </div>
+  );
+}
