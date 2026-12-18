@@ -185,7 +185,7 @@ class EverySignCanMatchTest(unittest.TestCase):
         folder = variant(self, LOG_CUT, {'outcome': 'nothing to play', 'why': why, 'sources': 0}, keep='list')
         [f] = diagnosis.diagnose(folder)['failures']
         self.assertEqual((f['kind'], f['where']), ('nothing to play', 'indexer_page ok'))  # the search lines come after
-        # all but those whose sign names another reason: every Source KaijuFlow looked at failed its check
+        # all but those whose sign names another reason: every Source <app> looked at failed its check
         self.assertEqual({t['id'] for t in f['leads']}, signs_of('nothing to play') - {
             'episode-not-on-indexers-namesake-packs', 'only-source-nzb-lacks-volumes'})
 
@@ -758,6 +758,11 @@ class SameNameRefusalTest(unittest.TestCase):
         # One NTb post was blocked, a same-named one stalled in import_wait: a check miss, re-signed so (owner, 2026-12-03)
         got = [(f['release'], f['kind'], f['verdict'], f['cause']) for f in answers(IMPORT_STALL)]
         self.assertEqual(got, [(CLOSER_NTB, 'check miss', 'found', 'provider-slow-fast-fail-stats')])
+
+    def test_the_cat_in_the_hats_drill_down_is_found_as_its_entry_through_its_own_sign(self):
+        # the sign `nothing to play | gate_send not ok | ...`, not '*': the Distributor writes gate_send after the block
+        got = [(f['release'], f['kind'], f['where'], f['verdict'], f['cause']) for f in answers(CAT_DRILL)]
+        self.assertEqual(got, [(None, 'nothing to play', 'gate_send not ok', 'found', 'only-source-nzb-lacks-volumes')])
 
 
 def failure_of(folder, release):

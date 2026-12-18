@@ -1499,32 +1499,87 @@ def nzb_lacks_rar_volumes(evidence, failure):
     return NO, whole + tail
 
 
-@clue('blocked-sources-lack-rar-volumes', 'Did the check block every Source of a play with nothing to play, and does '
-      "each blocked Source's NZB leave out whole volumes of its RAR set (nzb-lacks-rar-volumes)?")
+BLOCK_LINE = re.compile(r'\[([^\]]+)\] → Blocked: (.*)$')  # the Health check's verdict, `[<first 25 of the name>]`
+MISSING_VOLUMES = 'The NZB leaves out whole volumes of its RAR set, the lowest '  # #1084's reason
+
+
+def _block_reasons(evidence, release):
+    """Why Codename: Kaiju's check blocked the Source `release`, from its log's `→ Blocked:` lines (each once): the
+    lines whose label begins the name (the check labels a Source by the first 25 characters of its NZB's name)."""
+    out = []
+    for line in evidence.kf_lines:
+        m = BLOCK_LINE.search(line)
+        if m and m.group(1).strip() and release.startswith(m.group(1).strip()) and m.group(2) not in out:
+            out.append(m.group(2))
+    return out
+
+
+def _volume_left_out(body, name):
+    """Whether the RAR volume `name` is missing from its set in the NZB, below the highest volume the set lists: keyed
+    and ordered as _volume_sets does, so a name the NZB lists, or one past the set's last listed volume, is not."""
+    entries = nzb_entries(body)
+    sets = _volume_sets(entries)
+    for key, listed in _volume_sets(entries + [(name, name, None)]).items():
+        new = set(listed) - set(sets.get(key, {}))
+        if new:
+            return bool(sets.get(key)) and min(new) < max(sets[key])
+    return False
+
+
+@clue('blocked-sources-lack-rar-volumes', 'Did the check block every Source of a play with nothing to play because its '
+      "NZB leaves out whole volumes of its RAR set, and does each NZB leave out the volume the check names?")
 def blocked_sources_lack_rar_volumes(evidence, failure):
     """A play with nothing to play names no Source, so nzb-lacks-rar-volumes, which asks about the Source that failed,
     can't tell there (Case log nothing-to-play-gate-send-9fc87a3a: The Cat in the Hat's one Source, blocked by #1084's
-    test). This asks it of each Source the play's check blocked (failed_sources). Yes when every one was blocked by its
-    check and nzb-lacks-rar-volumes says yes of each; no when one failed past its check, or its NZB lists its set
-    whole; can't tell otherwise (an NZB not kept, a set not named by volume)."""
+    test). This asks, of each Source the play's check stopped (failed_sources): was it blocked (status), did
+    Codename: Kaiju's log say for leaving out whole volumes (#1084's reason, whose rule knows the gaps that are none),
+    does the NZB leave out the volume it names, and does nzb-lacks-rar-volumes say yes. Yes when every Source passes all
+    four. No when one failed past its check or ended another way than blocked, was blocked for another reason, or names
+    a volume the NZB lists. Can't tell when a name was checked from more than one indexer (failed_sources lists a name
+    once and one NZB of it is read: the other may be whole), or a block line or an NZB is missing."""
     if failure.get('release') or failure.get('kind') != NOTHING:
         return CANT, [f"the failure is a {failure.get('kind')}, not a play with nothing to play"]
     failed = evidence.meta.get('failed_sources') or []
     if not failed:
         return CANT, ['no Source of the play failed its check, so there is no NZB to ask about']
-    facts, answers = [], []
+    facts, untold = [], []
     for f in failed:
         release = f['release']
         if f.get('failed') != 'check':
             return NO, [f"{release}: not blocked by its check: it failed at {f.get('failed')}"]
+        if f.get('status') != 'blocked':
+            return NO, [f"{release}: its check ended {f.get('status')}, not blocked"]
+        reasons = _block_reasons(evidence, release)
+        other = [r for r in reasons if not r.startswith(MISSING_VOLUMES)]
+        if other:
+            return NO, [f'{release}: blocked by its check for another reason: {other[0]}']
+        sources = sorted({s.get('source') or '' for s in evidence.steps
+                          if s.get('step') == 'play_check' and s.get('title') == release and not s.get('ok')})
+        if len(sources) > 1:
+            untold.append(f"{release}: {len(sources)} Sources of the name were checked ({', '.join(sources)}), and only "
+                          'one NZB of a name is read')
+            continue
+        if not reasons:
+            untold.append(f"{release}: no line of Codename: Kaiju's log says why its check blocked it")
+            continue
+        body = evidence.nzb(release)
+        if body is None:
+            untold.append(f'{release}: no NZB of it was kept')
+            continue
+        named = [r[len(MISSING_VOLUMES):] for r in reasons]
+        wrong = [n for n in named if not _volume_left_out(body, n)]
+        if wrong:
+            return NO, [f'{release}: its check calls {wrong[0]} left out, and the NZB lists it or no volume above it']
         got = run('nzb-lacks-rar-volumes', evidence, {'release': release})
-        facts += [f"{release}: blocked by its check ({f.get('status')})"] + got['facts']
-        answers.append(got['answer'])
         if got['answer'] == NO:
-            return NO, facts
-    if all(a == YES for a in answers):
-        return YES, facts
-    return CANT, facts
+            return NO, [f"{release}: blocked by its check ({f.get('status')})"] + got['facts']
+        if got['answer'] != YES:
+            untold += [f"{release}: blocked by its check ({f.get('status')})"] + got['facts']
+            continue
+        facts += [f"{release}: blocked by its check ({f.get('status')})"] + got['facts']
+    if untold:
+        return CANT, untold
+    return YES, facts
 
 
 # --------------------------------------------------------------------------- live read-only Clues (#284)
