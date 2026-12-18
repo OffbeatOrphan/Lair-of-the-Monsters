@@ -47,7 +47,7 @@ type Door struct {
 	Listen string // host:port
 	Side   nntp.Side
 	Guards bool             // true for altmount: all guards on; false for kaiju: plain pass-through at nntp.Check
-	Copies *copies.Registry // this backend's copies
+	Copies *copies.Registry // this backend's copies; for kaiju, those whose first pieces it shares (Registry.Body)
 }
 
 // Server owns open NNTP doors, live configuration, and per-door state.
