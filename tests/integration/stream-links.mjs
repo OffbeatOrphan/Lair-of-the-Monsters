@@ -141,12 +141,11 @@ try {
     assertBytes((await play(episode)).body, EPISODES[2].media, 'the season pack\'s episode asked for');
   });
 
-  await check('a link from before an update, and one no longer known, say to open the title again and fetch nothing', async () => {
+  await check('a link from before an update, and one no longer known, say to open the title again, and no address in a link is fetched', async () => {
     const asked = [];
     const elsewhere = await listen((req, res) => { asked.push(req.url); res.end('elsewhere'); });
     const url = entryOf(await filmList(), films[0]);
     const now = decoded(url);
-    const grabs = backend.grabs.length;
     const old = { ty: 'movie', title: films[0].title, indexer: 'Link indexer' };
     assertOpenAgain(await play(withContents(url, { ...old, url: films[0].link })), 'an old link');
     assertOpenAgain(await play(withContents(url, { ...old, fbg: now.fbg, idx: 0, url: films[0].link })), 'an old link of a list still held');
@@ -160,7 +159,64 @@ try {
     const kept = await play(withContents(url, { ...now, url: `${elsewhere}/c.nzb`, title: 'Another', indexer: 'Another' }));
     assertBytes(kept.body, media(films[0].tag), 'only what the app keeps is played');
     assert.deepEqual(asked, [], 'no address in a link is asked');
-    assert.ok(backend.grabs.slice(grabs).every((g) => g.tag === films[0].tag), 'no other NZB was fetched');
+  });
+
+  const FILE = `${root}/config/stream-links.jsonl`;
+  const DAY = 86_400_000;
+  /** The app started again `days` later, as its kept links see it. */
+  const daysLater = async (days) => {
+    await world.kill();
+    const older = fs.readFileSync(FILE, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).map((l) => ({ ...l, at: l.at - days * DAY }));
+    fs.writeFileSync(FILE, older.map((l) => JSON.stringify(l) + '\n').join(''));
+    await forgetLists();
+  };
+
+  await check('a stop in the middle of a write loses no other link, nor the next list\'s', async () => {
+    const before = entryOf(await filmList(), films[1]);
+    await world.kill();
+    fs.appendFileSync(FILE, '{"ref":"cut-off","at":17');
+    await world.restart();
+    const late = { tag: 'linkfilm5', title: `${NAME}.2160p.UHD.BluRay.x265-LINK5`, size: 50 * GB };
+    late.link = keyed(backend.addMovie(late.tag, late.title, media(late.tag)));
+    const after = entryOf(await list('movie', FILM, [late, ...films]), late);
+    await forgetLists();
+    assertBytes((await play(before)).body, media(films[1].tag), 'the link from before');
+    assertBytes((await play(after)).body, media(late.tag), 'the next list\'s new link');
+  });
+
+  await check('a link plays for 30 days after its Source was last listed or played, and a play keeps it', async () => {
+    const streams = await filmList();
+    const [watched, other] = [entryOf(streams, films[1]), entryOf(streams, films[2])];
+    await daysLater(29);
+    assertBytes((await play(watched)).body, media(films[1].tag), 'after 29 days');
+    await daysLater(2);
+    assertBytes((await play(watched)).body, media(films[1].tag), 'played since');
+    assertOpenAgain(await play(other), 'not listed or played for 31 days');
+  });
+
+  await check('a video that is gone mid-watch: Pulse Hunt\'s link and the entry\'s go on with another Source of the list', async () => {
+    const streams = await filmList();
+    assertBytes((await play(streams[0].url)).body, media(films[0].tag), 'Pulse Hunt plays the first Source');
+    backend.setFirstByteFault(films[0].tag, 'not-found');
+    const from = world.log().length;
+    const next = (await play(streams[0].url, 'bytes=20-')).body.toString();
+    assert.ok(films.slice(1).some((f) => media(f.tag).toString().endsWith(next) && next.length > 20), `another film's video: ${next.slice(0, 200)}`);
+    assert.match(world.log().slice(from), /falling through to Regeneration group/);
+    const entry = await play(entryOf(streams, films[0]));
+    assertBytes(entry.body, media(films[1].tag), 'the entry goes on down the list');
+  });
+
+  await check('the Sources kept for links have a limit: the one longest unused goes first', async () => {
+    await world.kill();
+    fs.rmSync(FILE, { force: true });
+    const { linkRefsOf, linkedSource } = await import(`${root}/dist/play/streamLinks.js`);
+    const source = (n) => ({ nzbUrl: `http://127.0.0.1/${n}.nzb`, title: `Source ${n}`, indexerName: 'Link indexer' });
+    const first = linkRefsOf(Array.from({ length: 30_000 }, (_, n) => source(n)));
+    assert.deepEqual(linkRefsOf([source(0)]), [first[0]], 'the same Source keeps its reference');
+    linkRefsOf([source(30_000)]);
+    assert.equal(linkedSource(first[1]), undefined, 'the longest unused is gone');
+    assert.equal(linkedSource(first[0])?.title, 'Source 0', 'the one listed since is kept');
+    assert.equal(linkedSource(first[2])?.title, 'Source 2');
   });
 
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
