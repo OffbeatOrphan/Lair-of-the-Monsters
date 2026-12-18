@@ -1,7 +1,8 @@
 // The Health check fails a Source whose NZB leaves out an article of a file the video needs (its RAR or 7z volumes, or
 // the plain video file), before it asks Usenet anything: a number missing between 1 and the highest one the NZB
-// lists for that file. What it cannot judge passes: the mark is for good. Goes through the Play-time check's call
-// (checkSource) and the fake news server, on two real NZBs (tests/fixtures/nzbs) and made-up ones.
+// lists for that file. So does one that leaves out whole volumes of the RAR set (#1048): a volume missing, by the names,
+// below the highest one listed. What it cannot judge passes: the mark is for good. Goes through the Play-time check's call
+// (checkSource) and the fake news server, on three real NZBs (tests/fixtures/nzbs) and made-up ones.
 // Run: npm run test:unit
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -135,6 +136,7 @@ const cases: Array<{ what: string; files: F[]; says: string; episode?: [number, 
   { what: 'a set without a volume, another volume with a hole', files: [file(RAR(1), NO_START), file(RAR(3))], says: volumes(RAR(2)) },
   { what: "an old-style set named Part1, without its .r01", files: whole('Movie.Part1.rar', 'Movie.Part1.r00', 'Movie.Part1.r02'), says: volumes('Movie.Part1.r01') },
   { what: 'two old-style sets, named Part1 and Part3, each without its .r01', files: whole('Movie.Part1.rar', 'Movie.Part1.r00', 'Movie.Part1.r02', 'Movie.Part3.rar', 'Movie.Part3.r00', 'Movie.Part3.r02'), says: volumes('Movie.Part1.r01') },
+  { what: 'a hole in the .r00 of an old-style set named Part1', files: [file('Movie.Part1.rar'), file('Movie.Part1.r00', HOLE)], says: 'article 3 of Movie.Part1.r00' },
   { what: "the asked episode's set of a pack without a volume", episode: [1, 2], files: whole('Show.S01E01.rar', 'Show.S01E01.r00', 'Show.S01E02.rar', 'Show.S01E02.r01'), says: volumes('Show.S01E02.r00'), episodeOnly: true },
   { what: 'one set without a volume, the other with a hole', files: [...whole('Film.rar', 'Film.r01'), file('Extras.rar', HOLE)], says: volumes('Film.r00') },
 

@@ -41,6 +41,9 @@ function nzbXml(files: F[], tag: string, password?: string | string[], heads: st
   return `<?xml version="1.0"${encoding ? ` encoding="${encoding}"` : ''}?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">${head}${body}</nzb>`;
 }
 
+/** The volumes `.r00` to `.r97` of an old-style set, one byte each: without them the set leaves volumes out. */
+export const upToR97 = (stem: string): F[] => Array.from({ length: 98 }, (_, i) => ({ name: `${stem}.r${String(i).padStart(2, '0')}`, bytes: 1 }));
+
 let n = 0;
 /**
  * Cache an NZB with these files and start a fake news server for it.
