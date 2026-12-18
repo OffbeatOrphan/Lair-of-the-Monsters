@@ -80,6 +80,8 @@ TWENTY_TWO = os.path.join(HERE, 'fixtures', '2026-12-10-quick-check-case', '05-t
 CLOSER_SAME = os.path.join(HERE, 'fixtures', '2026-12-03-same-name-nzbs', '06-the-closer-s04e04')  # its own episode search found it
 LATE_LATE = os.path.join(HERE, 'fixtures', '2026-12-18-quick-check-case', '04-the-late-late-show-with-craig-ferguson-s10e01')  # #287
 CRAIG = 'Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD'  # AltMount's queue moved its upload first; another night's show
+ANGRY_BEAVERS = os.path.join(HERE, 'fixtures', '2026-12-18-quick-check-case', '05-the-angry-beavers-s03e09')  # #287
+MUSCULAR = 'The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor'  # its queue's move lost
 
 
 def answers(folder):
@@ -276,6 +278,7 @@ CLUE_CAPTURES = [
     ('indexer-answer-names-episode', CLOSER_SAME, CLOSER_NTB, TWENTY_TWO, None),  # 22 Minutes: only Sidekick's '22 Million Minutes'
     ('altmount-upload-moved-first', LATE_LATE, CRAIG, TWO_REFUSALS, SIC),  # SiC's NZB was moved once; its file was refused
     ('played-id-find-dated-otherwise', LATE_LATE, None, FALLON, None),  # Fallon's names the drawn air date, kept as sure
+    ('altmount-queue-move-lost', ANGRY_BEAVERS, MUSCULAR, LATE_LATE, CRAIG),  # Craig's upload lost the race, not its queue
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -478,6 +481,59 @@ class Dec03CasesTest(unittest.TestCase):
         got = clues.run('played-maybe-is-the-film', *failure_of(edited_copy(self, BATTLE_DRILL, steps=episode), None))
         self.assertEqual(got['answer'], 'no', got['facts'])
         self.assertIn('the yearless film rule does not pass it', got['facts'][-1])
+
+
+class QueueMoveLostTest(unittest.TestCase):
+    """The Clue built for Case log check-miss-import-wait-7fba5aa2 (#287): AltMount's upload moved the NZB and added its
+    queue row, and the queue worker, holding the old upload path, lost the move and failed the item."""
+
+    AM_LOG = 'logs/altmount-kf-test.log'
+    UPLOAD = ('/tmp/altmount-uploads/The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.'
+              'MPEG-AndreMor.kj-e5504835.nzb')
+    MOVE = 'msg="Moved NZB to persistent storage" component=importer-service old_path=' + UPLOAD
+    ADDED = 'msg="Added NZB file to queue" component=importer-service file=/tmp/.altmount-queue/'
+
+    def lost(self, **change):
+        return clues.run('altmount-queue-move-lost', *failure_of(edited_copy(self, ANGRY_BEAVERS, **change), MUSCULAR))
+
+    def test_the_upload_moved_it_and_the_queue_item_failed_on_the_gone_file(self):
+        got = self.lost()
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('Moved NZB to persistent storage', got['facts'][0])
+        self.assertIn('queue_id=5', got['facts'][1])
+        self.assertIn('Processing failed', got['facts'][2])
+
+    def test_the_other_side_of_the_race_is_not_this_clue(self):
+        got = clues.run('altmount-upload-moved-first', *failure_of(ANGRY_BEAVERS, MUSCULAR))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_move_that_added_no_queue_row_was_the_queues_own_and_is_no(self):
+        got = self.lost(files={self.AM_LOG: (self.ADDED, 'msg="Something else" file=/tmp/.altmount-queue/')})
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_failed_item_with_no_earlier_move_of_the_upload_cannot_tell(self):
+        got = self.lost(files={self.AM_LOG: (self.MOVE, 'msg="Something else" old_path=' + self.UPLOAD)})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_an_item_that_failed_for_another_reason_is_no(self):
+        full = '5-The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor.kj-e5504835.nzb: '
+        got = self.lost(files={self.AM_LOG: (full + 'no such file or directory"', full + 'no space left on device"')})
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_failure_that_was_not_the_items_answer_is_no(self):
+        def other(lines):
+            for s in lines:
+                if s.get('step') == 'play_failed' and s.get('title') == MUSCULAR:
+                    s['reason'] = 'AltMount returned status 500: Failed to process NZB'
+        got = self.lost(steps=other)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_an_item_failed_outside_the_failing_imports_time_is_no(self):
+        def earlier(lines):
+            s = next(s for s in lines if s.get('step') == 'import_wait' and not s.get('ok'))
+            s['t'], s['ms'] = '2026-12-18T07:32:19.100Z', 10
+        got = self.lost(steps=earlier)
+        self.assertEqual(got['answer'], 'no', got['facts'])
 
 
 class Dec18CaseTest(unittest.TestCase):
