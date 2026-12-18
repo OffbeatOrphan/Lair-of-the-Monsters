@@ -269,6 +269,46 @@ try {
     }
   });
 
+  await check('on a desktop browser with ordinary scrollbars, a dialog dims the page to the right edge, light and dark', async () => {
+    // The default headless browser hides scrollbars; Chrome on Linux or Windows shows them, 15px wide. While a dialog is
+    // open the scrollbar goes but its space stays, and the fixed backdrop can't paint there.
+    const desktop = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+    try {
+      for (const scheme of ['light', 'dark']) {
+        const ctx = await desktop.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' });
+        await ctx.addInitScript((t) => localStorage.setItem('auth_token', t), user.token);
+        const page = await ctx.newPage();
+        await page.goto(base + '/results');
+        await page.getByRole('list', { name: 'Device profiles' }).waitFor();
+        await page.getByRole('button', { name: 'Rename Laptop', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Rename Laptop' }).waitFor();
+        await page.waitForTimeout(400);
+        const { inner, client } = await page.evaluate(() => ({ inner: window.innerWidth, client: document.documentElement.clientWidth }));
+        assert.ok(inner - client >= 10, `the scrollbar's space is kept: ${inner} wide, ${client} for the page`);
+        const shot = (await page.screenshot()).toString('base64');
+        // Each sampled row: the last 15px against the dimmed page just left of the scrollbar's space.
+        const rows = await page.evaluate(async ({ shot, inner, client }) => {
+          const img = new Image();
+          img.src = 'data:image/png;base64,' + shot;
+          await img.decode();
+          const c = document.createElement('canvas');
+          c.width = img.width; c.height = img.height;
+          const g = c.getContext('2d');
+          g.drawImage(img, 0, 0);
+          const px = (x, y) => [...g.getImageData(x, y, 1, 1).data.slice(0, 3)];
+          return [20, 450, 880].map((y) => ({ y, page: px(client - 2, y), edge: [...Array(15)].map((_, i) => px(inner - 15 + i, y)) }));
+        }, { shot, inner, client });
+        for (const { y, page: dim, edge } of rows) {
+          const off = edge.filter((p) => p.some((v, i) => Math.abs(v - dim[i]) > 3));
+          assert.deepEqual(off, [], `${scheme}, row ${y}: the right edge is not dimmed like the page (${dim.join(',')})`);
+        }
+        await ctx.close();
+      }
+    } finally {
+      await desktop.close();
+    }
+  });
+
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
 } catch (e) {
   Object.assign(report, { status: 'fail', error: String(e?.stack || e), server_output: world?.log().slice(-4000) });
