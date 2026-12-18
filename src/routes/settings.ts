@@ -24,6 +24,8 @@ function buildConfigResponse(config: Config) {
   return {
     filters: config.filters,
     entryStyle: config.entryStyle,
+    // Detailed log: whether the log names titles, releases and usernames (the Status page's switch).
+    detailedLog: config.detailedLog,
     // Only the saved settings: the wait times and the Sources checked at once are env only. The name lookup: when
     // odd Source names are looked up, before the list or at play.
     play: { whenToResolve: config.play?.whenToResolve, oddNamesLookedUp: config.play?.oddNamesLookedUp },
@@ -38,12 +40,16 @@ const ODD_NAMES_LOOKED_UP = ['before-list', 'at-play'];
 
 /**
  * What a page's save may change: the Results settings (an old page's layout too, folded into an entry style), the
- * Head start and the name lookup's setting. Anything else an old page sends is not saved. Refused in words when the Head start's value isn't one Codename: Kaiju has.
+ * Head start, the name lookup's setting and Detailed log. Anything else an old page sends is not saved. Refused in words when the Head start's value isn't one Codename: Kaiju has.
  */
 function pageSave(body: unknown): Record<string, unknown> {
   const b: Record<string, unknown> = body && typeof body === 'object' ? { ...(body as Record<string, unknown>) } : {};
   const out: Record<string, unknown> = {};
   for (const k of ['filters', 'entryStyle', 'streamDisplayConfig']) if (b[k] !== undefined) out[k] = b[k];
+  if (b.detailedLog !== undefined) {
+    if (typeof b.detailedLog !== 'boolean') throw new Error('Detailed log is on or off (true or false).');
+    out.detailedLog = b.detailedLog;
+  }
   const play = (b.play ?? {}) as { whenToResolve?: unknown; oddNamesLookedUp?: unknown };
   const saved: Record<string, unknown> = {};
   if (play.whenToResolve !== undefined) {

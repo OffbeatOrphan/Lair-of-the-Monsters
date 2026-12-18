@@ -24,6 +24,7 @@ import { userAgent } from '../userAgent.js';
 import { tuningInt } from '../config/tuning.js';
 import { videoSending } from '../play/playingFile.js';
 import { logStep } from '../utils/stepTiming.js';
+import { named } from '../utils/appLog.js';
 
 interface PlayDeps {
   config: Config;
@@ -76,7 +77,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       loggedStreamHits.add(hitKey);
       setTimeout(() => loggedStreamHits.delete(hitKey), STREAM_HIT_LOG_TTL_MS);
       const qKeys = Object.keys(req.query).sort().join(',') || '(none)';
-      console.log(`\u{1F39F}\uFE0F /stream hit: kind=${kind} filename=${req.params.filename ?? '-'} q=[${qKeys}] ua=${(req.headers['user-agent'] ?? '').slice(0, 80)}`);
+      console.log(`\u{1F39F}\uFE0F /stream hit: kind=${kind} filename=${named(req.params.filename ?? '-')} q=[${qKeys}] ua=${(req.headers['user-agent'] ?? '').slice(0, 80)}`);
     }
 
     // Grab tracking occurs inside `grabNzb` (called by the shared step in
@@ -446,7 +447,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       // Player will re-buffer from byte 0 instead of burning a candidate.
       if (status === 416 && req.headers.range) {
         upstream.destroy();
-        console.warn(`\u26A0\uFE0F WebDAV 416 for ${safePath} — retrying without Range`);
+        console.warn(`\u26A0\uFE0F WebDAV 416 for ${named(safePath)} — retrying without Range`);
         let retryUpstream: http.IncomingMessage | undefined;
         for (let attempt = 1; attempt <= MAX_PROXY_RETRIES; attempt++) {
           if (aborted) return;
@@ -482,7 +483,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       if (status !== 200 && status !== 206) {
         ended = { why: 'altmount_error', status };
         upstream.destroy();
-        console.warn(`\u26A0\uFE0F WebDAV upstream returned ${status} for ${safePath} — triggering Regeneration`);
+        console.warn(`\u26A0\uFE0F WebDAV upstream returned ${status} for ${named(safePath)} — triggering Regeneration`);
         throw new Error(`WebDAV upstream returned ${status}`);
       }
       // Parse range info for reconnect
@@ -537,7 +538,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
         if (used > limit) {
           used = limit;
           ended = { why };
-          console.error(`  \u26D4 Exhausted ${limit} reconnect attempts with no film between them for ${safePath}`);
+          console.error(`  \u26D4 Exhausted ${limit} reconnect attempts with no film between them for ${named(safePath)}`);
           if (!res.writableFinished) res.end();
           return;
         }
@@ -574,7 +575,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           // 404/410: video gone — evict stale cache so player's next retry regenerates
           if (newUpstream.statusCode === 404 || newUpstream.statusCode === 410) {
             const evicted = evictReadyByVideoPath(videoPath);
-            if (evicted) console.warn(`  🗑️ Evicted stale stream (reconnect ${newUpstream.statusCode}): ${evicted}`);
+            if (evicted) console.warn(`  🗑️ Evicted stale stream (reconnect ${newUpstream.statusCode}): ${named(evicted)}`);
             markVideoPathBroken(videoPath);
             if (evicted) console.log(`  🔄 Player retry will use the next Regeneration candidate`);
           } else if (newUpstream.statusCode >= 500) {
@@ -665,11 +666,11 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
         // bridges that gap with a short TTL; see streamCache.ts).
         if (err instanceof WebDav404Error) {
           const evicted = evictReadyByVideoPath(videoPath);
-          if (evicted) console.warn(`🗑️ Evicted stale stream (upstream ${err.statusCode}): ${evicted}`);
+          if (evicted) console.warn(`🗑️ Evicted stale stream (upstream ${err.statusCode}): ${named(evicted)}`);
           markVideoPathBroken(videoPath);
         } else {
           const evicted = evictReadyByVideoPath(videoPath, false);
-          if (evicted) console.warn(`🗑️ Evicted stream for retry (upstream error): ${evicted}`);
+          if (evicted) console.warn(`🗑️ Evicted stream for retry (upstream error): ${named(evicted)}`);
           markVideoPathBroken(videoPath);
         }
 

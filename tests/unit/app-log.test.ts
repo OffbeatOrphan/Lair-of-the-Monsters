@@ -1,0 +1,107 @@
+// What the app's log gets of a line, beyond what an evening writes (tests/integration/app-log.mjs reads the real server's):
+// the forms a saved word is written in, short words, addresses, names no call marked, and an error nothing caught.
+// Run: npm run test:unit
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { bindDetailedLog, cleanLog, keepOutOfLog, named } from '../../src/utils/appLog.ts';
+
+const settings = {
+  indexers: [{ name: 'Some indexer', url: 'https://indexer.example/api', apiKey: 'kept/indexer+key' }],
+  healthChecks: { providers: [{ host: 'news.example', username: 'news-account', password: 'pw7' }, { username: 'true', password: 'false' }] },
+  proxyUrl: 'http://proxy-account:proxy%20secret@10.0.0.9:8888',
+};
+const KEY = '0f9c1a52-7f0e-4c1e-9a53-5f4d2b1c7e10';
+keepOutOfLog(() => ({ settings, installKeys: [KEY] }));
+const withDetailed = (on: boolean) => bindDetailedLog(() => on);
+afterEach(() => withDetailed(false));
+
+for (const on of [false, true]) {
+  test(`a saved word is taken out in every form it is written in (Detailed log ${on ? 'on' : 'off'})`, () => {
+    withDetailed(on);
+    const basic = Buffer.from('news-account:pw7').toString('base64');
+    for (const written of ['kept/indexer+key', 'kept%2Findexer%2Bkey', 'kept%2findexer%2bkey', Buffer.from('kept/indexer+key').toString('base64'), 'proxy secret', 'proxy%20secret', 'proxy+secret']) {
+      assert.equal(cleanLog(`it said ${written} then`), 'it said *** then');
+    }
+    assert.equal(cleanLog(`Authorization: Basic ${basic}`), 'Authorization: Basic ***');
+    assert.equal(cleanLog('Authorization: Bearer abc.def-ghi'), 'Authorization: Bearer ***');
+    assert.doesNotMatch(cleanLog('"http://proxy-account:other-word@10.0.0.9:8888/x"'), /proxy-account|other-word/);
+  });
+
+  test(`a short password is taken out where it stands alone, and a step line stays readable (Detailed log ${on ? 'on' : 'off'})`, () => {
+    withDetailed(on);
+    assert.equal(cleanLog('login pw7, not spw7x'), 'login ***, not spw7x');
+    const line = cleanLog('[KAIJU-STEP] {"step":"play_check","source":"false","ms":7,"ok":true,"t":"2026-12-18T10:00:00.000Z","status":"pw7 refused"}\n');
+    assert.deepEqual(JSON.parse(line.slice(13)), { step: 'play_check', source: '***', ms: 7, ok: true, t: '2026-12-18T10:00:00.000Z', status: '*** refused' });
+  });
+
+  test(`a key changed a moment ago stays out (Detailed log ${on ? 'on' : 'off'})`, () => {
+    withDetailed(on);
+    const changing = { apiKey: 'the-old-key-of-it' };
+    keepOutOfLog(() => ({ settings: changing }));
+    cleanLog('a line');
+    changing.apiKey = 'the-new-key-of-it';
+    assert.equal(cleanLog('the-old-key-of-it the-new-key-of-it'), '*** ***');
+  });
+
+  test(`no address keeps what follows its path, nor JSON its quoted text (Detailed log ${on ? 'on' : 'off'})`, () => {
+    withDetailed(on);
+    const path = on ? '/getnzb/abc' : '';
+    assert.equal(cleanLog('from https://indexer.example/getnzb/abc?id=1&r=unsaved now'), `from https://indexer.example${path}${on ? '?***' : ''} now`);
+    assert.equal(cleanLog('from https://indexer.example/getnzb/abc&id=1&r=unsaved now'), `from https://indexer.example${path}${on ? '?***' : ''} now`);
+    assert.equal(cleanLog('GET /api/status?fresh=1 failed'), 'GET /api/status?*** failed');
+    assert.doesNotMatch(cleanLog(`[${KEY}:movie:x::] /stremio/11111111-2222-3333-4444-555555555555/manifest.json`), /0f9c1a52|11111111-/);
+    assert.equal(cleanLog(`SyntaxError: Unexpected token 'b', ..."Key":"unsaved", broken" is not valid JSON`), `SyntaxError: Unexpected token 'b', what was sent is not valid JSON`);
+  });
+}
+
+test('with Detailed log off, a name no call marked is taken out by how it reads', () => {
+  for (const [line, want] of [
+    ['could not read Some.Film.2019.1080p.BluRay.x264-GRP here', 'could not read <name> here'],
+    ['AltMount: /complete/Some Film 2019/Some Film.mkv is gone', 'AltMount: /<name> is gone'],
+    ['No file is S01E02: its one video is an extra (Some Show Extras.mkv)', 'No file is S01E02: its one video is an extra (<name>)'],
+    ['no record of tt1234567, tvdb:81189 id=55', 'no record of <id>, tvdb:<id> id=<id>'],
+    ['signed in: news-account', 'signed in: <name>'],
+    ['could not process the Source: {"error":"bad Some Film"}', 'could not process the Source: {…}'],
+  ]) assert.equal(cleanLog(line), want);
+  withDetailed(true);
+  assert.equal(cleanLog('Some.Film.2019.1080p.BluRay.x264-GRP tt1234567'), 'Some.Film.2019.1080p.BluRay.x264-GRP tt1234567');
+});
+
+test('with Detailed log off, what helps find a fault stays', () => {
+  for (const line of [
+    '    at file:///app/dist/play/streamHandler.js:120:7', '🚀 Codename: Kaiju 0.4.0 is running at http://192.168.1.20:1337', '  ✅ NZB downloaded (532 bytes)',
+    '⏱️  Title lookup: TMDB missed its 2 s', 'Error: connect ECONNREFUSED 10.0.0.9:8888', '2026-12-18T10:00:00.000Z', '',
+  ]) assert.equal(cleanLog(line), line);
+});
+
+test('a step line with Detailed log off keeps its numbers and the app\'s own words, and nothing else', () => {
+  const step = { step: 'search', source: 'Some indexer', ms: 3, ok: true, t: '2026-12-18T10:00:00.000Z', ref: 'tt1234567', title: 'Some Film', releases: [{ name: 'Some Film x', sure: true }], page: 2, reason: 'timeout' };
+  const line = cleanLog(`[KAIJU-STEP] ${JSON.stringify(step)}`);
+  assert.deepEqual(JSON.parse(line.slice(13)), { step: 'search', source: 'Some indexer', ms: 3, ok: true, t: step.t, releases: [{ sure: true }], page: 2, reason: 'timeout' });
+  withDetailed(true);
+  assert.equal(cleanLog(`[KAIJU-STEP] ${JSON.stringify(step)}`), `[KAIJU-STEP] ${JSON.stringify(step)}`, 'on: byte for byte');
+});
+
+test('named() gives the name only with Detailed log on', () => {
+  assert.equal(named('Some Film'), '<name>');
+  withDetailed(true);
+  assert.equal(named('Some Film'), 'Some Film');
+});
+
+test('an error nothing caught ends the app as before, said in a cleaned line with no more than its words', () => {
+  const r = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+    await import('./src/utils/appLogFirst.ts');
+    const { keepOutOfLog } = await import('./src/utils/appLog.ts');
+    keepOutOfLog(() => ({ secrets: ['kept-word-of-it'] }));
+    console.error('asked:', Object.assign(new Error('refused kept-word-of-it'), { code: 'EREFUSED', config: { headers: { 'X-Api-Key': 'in-the-request' } } }));
+    process.stdout.write('written past the console: kept-word-of-it\\n');
+    console.log('set outside the app: from-the-environment, env-news-account');
+    process.emitWarning('a warning with kept-word-of-it');
+    setTimeout(() => { throw new Error('fell over on https://x.example/a?k=kept-word-of-it'); }, 50);
+  `], { encoding: 'utf8', env: { ...process.env, SOME_API_KEY: 'from-the-environment', HEALTH_CHECK_NNTP_USER: 'env-news-account' } });
+  const out = r.stdout + r.stderr;
+  assert.equal(r.status, 1, out);
+  assert.doesNotMatch(out, /kept-word-of-it|in-the-request/);
+  for (const said of [/asked: Error: refused \*\*\*/, /code: EREFUSED/, /past the console: \*\*\*/, /set outside the app: \*\*\*, <name>/, /a warning with \*\*\*/, /fell over on https:\/\/x\.example/]) assert.match(out, said);
+});

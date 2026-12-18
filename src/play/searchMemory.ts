@@ -14,6 +14,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { isMemoryWay, type RememberedWay, type NameFrom, type Numbering } from '../addon/kaijuSearch.js';
 import { namedBy, type FlowTitle } from '../parsers/searchFlow.js';
+import { named } from '../utils/appLog.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -55,7 +56,7 @@ export function forgetSearchWay(show: string, why: string): void {
   if (!entry) return;
   ways.delete(show);
   save();
-  console.log(`🧠 Search memory: forgot "${entry.way.name}" (${entry.way.numbering}) for ${show}: ${why}`);
+  console.log(`🧠 Search memory: forgot "${named(entry.way.name)}" (${entry.way.numbering}) for ${named(show)}: ${why}`);
 }
 
 const WAY = /^(?:name|memory):([a-z-]+):(season|absolute|own)(?: "(.*)")?$/;
@@ -89,7 +90,7 @@ export function playedFrom(play: { show?: string; type: string; flow?: FlowTitle
   if (held && held.name === way.name && held.numbering === way.numbering && held.from === way.from) return;
   ways.set(play.show, { way, at: Date.now() });
   save();
-  console.log(`🧠 Search memory: ${play.show}'s next episode asks by "${way.name}" (${way.from}, ${way.numbering})`);
+  console.log(`🧠 Search memory: ${named(play.show)}'s next episode asks by "${named(way.name)}" (${way.from}, ${way.numbering})`);
 }
 
 /** A Source failed for a play: when Search memory's way found it, the show's way is forgotten. */

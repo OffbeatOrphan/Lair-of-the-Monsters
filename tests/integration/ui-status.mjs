@@ -169,6 +169,33 @@ try {
     await ctx.close();
   });
 
+  await check('Detailed log is off as it comes, says what it writes, saves at once and stays on through a reload', async () => {
+    const { ctx, page } = await open();
+    await page.goto(base + '/status');
+    const sw = page.getByRole('switch', { name: 'Detailed log' });
+    await sw.waitFor();
+    assert.equal(await sw.getAttribute('aria-checked'), 'false');
+    const described = () => sw.evaluate((e) => e.getAttribute('aria-describedby').split(' ').map((id) => document.getElementById(id)?.textContent).join(' '));
+    assert.match(await described(), /^Writes titles, release names and usernames to the log\. .*Keys and passwords are never written\.$/);
+    const onDisk = () => JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).detailedLog;
+    for (const on of [true, false]) {
+      await sw.click();
+      await page.getByRole('status').filter({ hasText: /^Saved$/ }).waitFor();
+      assert.equal(onDisk(), on);
+      await page.reload();
+      await sw.waitFor();
+      assert.equal(await sw.getAttribute('aria-checked'), String(on), 'the same after a reload');
+    }
+    await page.goto(base + '/playback');
+    await page.locator('main h1').first().waitFor();
+    await page.keyboard.press('/');
+    await page.keyboard.type('detailed log');
+    await page.getByRole('option', { name: /Detailed log/ }).waitFor();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'switch' && document.activeElement.closest('[data-search-target="detailed-log"]'));
+    await ctx.close();
+  });
+
   await check('with data, the page has no axe violations and no sideways scroll, light and dark, desktop and phone', async () => {
     const found = [];
     for (const [width, scheme] of [[1440, 'light'], [1440, 'dark'], [1280, 'light'], [390, 'light'], [390, 'dark']]) {

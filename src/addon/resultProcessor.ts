@@ -18,6 +18,7 @@ import { stripBareArchiveParts, deduplicateByUrl, deduplicateByIndexerContent } 
 import { applyRemakeFilter, applyQualityFilters } from './filters.js';
 import { sortResults } from './sort.js';
 import { applyStreamLimits } from './limits.js';
+import { named } from '../utils/appLog.js';
 
 // Re-export the individual passes so downstream callers can import from
 // resultProcessor without caring about the submodule split.
@@ -76,7 +77,7 @@ export function applyUserFilters(results: any[], deprioritizedPacks?: any[], opt
       visible.forEach((r, i) => {
         const tag = r.isSeasonPack ? '📦' : '🎬';
         const idx = (i + 1).toString().padStart(3, ' ');
-        console.log(`   ${idx}. ${tag} ${r.title} [${r.indexerName ?? 'unknown'}]`);
+        console.log(`   ${idx}. ${tag} ${named(r.title)} [${r.indexerName ?? 'unknown'}]`);
       });
       if (results.length > FINAL_RESULTS_LOG_LIMIT) {
         console.log(`   ... and ${results.length - FINAL_RESULTS_LOG_LIMIT} more`);

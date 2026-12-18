@@ -216,7 +216,7 @@ try {
     key = again.body.recoveryKey;
   });
 
-  await check('"Lost both?" writes a one-time code to config/reset-code.txt and the log; a wrong code is said in words; the right one sets a new login once; the settings are untouched', async () => {
+  await check('"Lost both?" writes a one-time code to config/reset-code.txt, not to the log; a wrong code is said in words; the right one sets a new login once; the settings are untouched', async () => {
     const settings = settingsFile();
     const { ctx, page } = await open('/indexers');
     await page.getByRole('button', { name: 'Forgot your login?' }).click();
@@ -225,7 +225,7 @@ try {
     await box.getByText('Codename: Kaiju wrote a one-time code', { exact: false }).waitFor();
     const file = fs.readFileSync(root + '/config/reset-code.txt', 'utf8');
     const code = file.match(/reset code: ([A-Z0-9]{4}-[A-Z0-9]{4})/)[1];
-    assert.match(world.log(), new RegExp(`Login reset code: ${code}`), 'the code is in the log too');
+    assert.ok(!world.log().includes(code), 'the code is in its file alone');
     await box.getByLabel('Code from config/reset-code.txt').fill('AAAA-AAAA');
     await box.getByRole('button', { name: 'Check' }).click();
     await box.getByText(/^That isn't the code in config\/reset-code\.txt\.$/).waitFor();

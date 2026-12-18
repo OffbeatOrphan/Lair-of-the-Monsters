@@ -164,8 +164,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
       {kind === 'code' && (
         <p role="status" className="m-0">
           <StateLine tone="ok">
-            Codename: Kaiju wrote a one-time code to reset-code.txt in its config folder, and to its log. It works once, for 15
-            minutes.
+            Codename: Kaiju wrote a one-time code to reset-code.txt in its config folder. It works once, for 15 minutes.
           </StateLine>
         </p>
       )}

@@ -35,6 +35,7 @@ import { resolveBaseUrl } from '../utils/urlHelpers.js';
 import { tuningInt } from '../config/tuning.js';
 import { lookUpOdd, TITLE_LOOKUP_CAP_MS } from '../lookups/nameLookup.js';
 import type { StreamData, RegenerationCandidate, RegenerationGroup, ReleaseSource } from './types.js';
+import { named } from '../utils/appLog.js';
 
 const pipelineAsync = promisify(pipeline);
 
@@ -118,7 +119,7 @@ function shouldLogStreamRequest(title: string, event: 'request' | 'disconnect'):
     state.disconnects = 0;
     state.lastLogAt = now;
     if (reqs > 0 || discs > 0) {
-      console.log(`  \u{1F4CA} Streaming ${title}: ${reqs} request${reqs !== 1 ? 's' : ''}, ${discs} disconnect${discs !== 1 ? 's' : ''} in last ${STREAM_LOG_INTERVAL_MS / 1000}s`);
+      console.log(`  \u{1F4CA} Streaming ${named(title)}: ${reqs} request${reqs !== 1 ? 's' : ''}, ${discs} disconnect${discs !== 1 ? 's' : ''} in last ${STREAM_LOG_INTERVAL_MS / 1000}s`);
     }
     // Evict stale entries to prevent unbounded map growth
     for (const [key, s] of streamLogState) {
@@ -272,7 +273,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   const source: BackendSource = { nzbUrl, title, contentType, episodePattern, episodesInSeason: play?.episodesInSeason, isSeasonPack, indexerName, searchExitIp };
   const budgetStart = Date.now();
 
-  console.log(`\n${logPrefix}\u{1F3AC} Preparing stream (${backend.label}): ${title}${episodePattern ? ` (selecting ${episodePattern})` : ''} [${contentType || 'unknown'}] \u23F1\uFE0F no limit`);
+  console.log(`\n${logPrefix}\u{1F3AC} Preparing stream (${backend.label}): ${named(title)}${episodePattern ? ` (selecting ${episodePattern})` : ''} [${contentType || 'unknown'}] \u23F1\uFE0F no limit`);
 
   // Step 0: Already prepared? Authoritative freshness signal for
   // already-downloaded content. Runs unconditionally: it's the primary defense
@@ -282,9 +283,9 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   const existing = await backend.findPrepared(source, { logPrefix });
   if (existing) {
     if (isVideoPathBroken(existing.videoPath)) {
-      console.log(`${logPrefix}\u{1F6AB} Prepared video skipped (video path broken): ${existing.videoPath}`);
+      console.log(`${logPrefix}\u{1F6AB} Prepared video skipped (video path broken): ${named(existing.videoPath)}`);
     } else {
-      console.log(`${logPrefix}\u2705 Stream ready (${backend.label}, already prepared): ${title}\n`);
+      console.log(`${logPrefix}\u2705 Stream ready (${backend.label}, already prepared): ${named(title)}\n`);
       return existing;
     }
   }
@@ -295,7 +296,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   if (ready && !isVideoPathBroken(ready.videoPath)) {
     try {
       await backend.probe(ready, { logPrefix, title, source: indexerName });
-      console.log(`${logPrefix}\u2705 Stream ready (${backend.label}, reused): ${title}\n`);
+      console.log(`${logPrefix}\u2705 Stream ready (${backend.label}, reused): ${named(title)}\n`);
       return ready;
     } catch (err) {
       markVideoPathBroken(ready.videoPath);
@@ -348,7 +349,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   }
 
   const totalElapsed = Math.round((Date.now() - budgetStart) / 1000);
-  console.log(`${logPrefix}\u2705 Stream ready (${backend.label}): ${title} (${totalElapsed}s total)\n`);
+  console.log(`${logPrefix}\u2705 Stream ready (${backend.label}): ${named(title)} (${totalElapsed}s total)\n`);
 
   clearVideoPathBroken(video.videoPath);
   return video;
@@ -764,7 +765,7 @@ export async function handleStream(
     }
     if (usable) {
       const idxTag = usable.candidateIndex !== undefined ? `#${usable.candidateIndex} ` : '';
-      console.log(`▶️ Play entry [${sessionKey}] Primary path no longer available — Regeneration on backup: ${idxTag}${usable.title} [${usable.indexerName}]`);
+      console.log(`▶️ Play entry [${sessionKey}] Primary path no longer available — Regeneration on backup: ${idxTag}${named(usable.title)} [${usable.indexerName}]`);
       await serveVideo(req, res, usable);
       return;
     }
@@ -886,7 +887,7 @@ export async function handleStream(
     const recalled = recall(first, play);
     if (recalled.dead || !(isPreparing(first, play) || (recalled.ready && !isVideoPathBroken(recalled.ready.videoPath)))) return 'unusable';
     wentBack = true;
-    console.log(`↩️ ${why}: back to the first Source, still usable [1/${maxCandidates}]: ${first.title}`);
+    console.log(`↩️ ${why}: back to the first Source, still usable [1/${maxCandidates}]: ${named(first.title)}`);
     try {
       const waited = await keep.wait(getOrCreateStream(first, play, { verbose, walk }));
       if (!waited.done) {
@@ -897,7 +898,7 @@ export async function handleStream(
       return 'stopped';
     } catch (error) {
       if (isClientDisconnect(error)) return 'stopped';
-      console.error(`❌ Stream failed [1/${maxCandidates}] ${first.title}: ${(error as Error).message}`);
+      console.error(`❌ Stream failed [1/${maxCandidates}] ${named(first.title)}: ${(error as Error).message}`);
       logPlayFailed(first.title, first.indexerName, error);
       failedFor(play, first);
       return 'failed';
@@ -948,7 +949,7 @@ export async function handleStream(
 
     // Skip candidates already known to be dead.
     if (recall(candidate, play).dead) {
-      if (logDeadSkips) console.log(`\u23ED\uFE0F Source memory (dead, skipped) [${i + 1}/${maxCandidates}]: ${candidate.title}`);
+      if (logDeadSkips) console.log(`\u23ED\uFE0F Source memory (dead, skipped) [${i + 1}/${maxCandidates}]: ${named(candidate.title)}`);
       continue;
     }
 
@@ -972,14 +973,14 @@ export async function handleStream(
       const answer = await lookUpOdd(candidate.title, play.flow, play.imdbId, { capMs: TITLE_LOOKUP_CAP_MS });
       if (req.socket.destroyed) return;
       if (answer.verdict === 'another') {
-        console.log(`\u23ED\uFE0F Skipped [${i + 1}/${maxCandidates}]: its name is another title's, "${answer.other}" (${answer.service}) — ${candidate.title}`);
+        console.log(`\u23ED\uFE0F Skipped [${i + 1}/${maxCandidates}]: its name is another title's, "${named(answer.other)}" (${answer.service}) — ${named(candidate.title)}`);
         continue;
       }
     }
 
     try {
       if (i > 0) {
-        console.log(`🔄 Trying backup [${i + 1}/${maxCandidates}]: ${candidate.title} [${candidate.indexerName}]`);
+        console.log(`🔄 Trying backup [${i + 1}/${maxCandidates}]: ${named(candidate.title)} [${candidate.indexerName}]`);
       }
 
       // The first-Source switch: on a play's first request, the first Source with a next one behind it
@@ -998,14 +999,14 @@ export async function handleStream(
           return;
         }
         // Not a failure: leave it warming, don't mark it dead, try the next.
-        console.log(`⏩ Still preparing after ${Math.round(switchMs / 1000)}s, trying next source (kept warming) [${i + 1}/${maxCandidates}]: ${candidate.title}`);
+        console.log(`⏩ Still preparing after ${Math.round(switchMs / 1000)}s, trying next source (kept warming) [${i + 1}/${maxCandidates}]: ${named(candidate.title)}`);
         warming = i;
         continue;
       }
       const streamData = waited.value;
 
       if (i > 0) {
-        console.log(`▶️ Backup stream loaded [${i + 1}/${maxCandidates}]: ${candidate.title} [${candidate.indexerName}]`);
+        console.log(`▶️ Backup stream loaded [${i + 1}/${maxCandidates}]: ${named(candidate.title)} [${candidate.indexerName}]`);
       }
 
       await deliver(candidate, streamData);
@@ -1016,7 +1017,7 @@ export async function handleStream(
       // list had run out; a Source of an indexer that refused is passed by.
       if (error instanceof WalkLimitError) {
         if (error.ceiling) break;
-        console.log(`⏭️ Passed by [${i + 1}/${maxCandidates}] (${error.message}): ${candidate.title}`);
+        console.log(`⏭️ Passed by [${i + 1}/${maxCandidates}] (${error.message}): ${named(candidate.title)}`);
         continue;
       }
       // Proxy circuit aborted (VPN IP changed / baseline unavailable / etc.) -
@@ -1039,7 +1040,7 @@ export async function handleStream(
       }
 
       const err = error as Error;
-      console.error(`\u274C Stream failed [${i + 1}/${maxCandidates}] ${candidate.title}: ${err.message}`);
+      console.error(`\u274C Stream failed [${i + 1}/${maxCandidates}] ${named(candidate.title)}: ${err.message}`);
       logPlayFailed(candidate.title, candidate.indexerName, err);
       failedFor(play, candidate);
     }
