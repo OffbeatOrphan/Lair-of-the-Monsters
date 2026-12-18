@@ -177,6 +177,8 @@ export interface Manifest {
   filters?: FilterConfig;
   /** The address this profile's player last reached the add-on at, such as "http://192.168.1.20:1337" (the address warning). */
   playerAddress?: string;
+  /** A Device profile's free-text note; absent when none. */
+  note?: string;
 }
 
 // User account for authentication

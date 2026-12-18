@@ -353,6 +353,16 @@ export function changeManifest(userId: string, key: string, change: (m: Manifest
   return getManifests(userId).find(m => m.id === key) ?? null;
 }
 
+/** Remove one of a user's manifests, by its key; written at once. Its link stops working. False: the user has no such key. */
+export function removeManifest(userId: string, key: string): boolean {
+  if (!getManifests(userId).some(m => m.id === key)) return false;
+  commit(d => {
+    const u = d.users.find(u => u.id === userId)!;
+    u.manifests = u.manifests.filter(m => m.id !== key);
+  });
+  return true;
+}
+
 export function updateManifestLastUsed(manifestKey: string): void {
   for (const user of usersData.users) {
     const manifest = user.manifests.find(m => m.id === manifestKey);

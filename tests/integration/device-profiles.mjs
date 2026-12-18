@@ -8,6 +8,8 @@
 //    profile's list only;
 //  - a profile added with no name gets a kaiju name from the list that no other profile has, the page can ask for one
 //    first, and past the 25 a sequel of one, never a number;
+//  - a profile is renamed (the default too, which stays the default) and keeps a note; Delete makes its link stop
+//    working and the default can't be deleted;
 //  - today's link, unchanged, is the default profile "King of the Kaiju" after the upgrade, on the old routes without
 //    /stremio/ too.
 import assert from 'node:assert/strict';
@@ -185,6 +187,65 @@ try {
     const names = (await api('/api/profiles')).json.map((p) => p.name.toLowerCase());
     assert.equal(names.length, 28);
     assert.equal(new Set(names).size, 28, 'no two the same');
+  });
+
+  await step('a profile is renamed, the default too, which stays the default with its link and settings; a note is kept with it; a name too long, blank or another\'s (any case) is refused', async () => {
+    const patch = (key, body) => api(`/api/profiles/${key}`, { method: 'PATCH', body: JSON.stringify(body) });
+    const renamed = await patch(user.manifestKey, { name: '  Laptop ' });
+    assert.equal(renamed.status, 200, JSON.stringify(renamed.json));
+    assert.deepEqual([renamed.json.key, renamed.json.name, renamed.json.default], [user.manifestKey, 'Laptop', true]);
+    let profiles = (await api('/api/profiles')).json;
+    assert.deepEqual([profiles[0].key, profiles[0].name, profiles[0].default], [user.manifestKey, 'Laptop', true], 'the renamed default is still the default, first');
+    assert.equal(profiles.filter((p) => p.default).length, 1);
+    assert.equal(tagsOf(await list(user.manifestKey))[0], 'dpuhd', 'its link and settings as they were: 4K first');
+
+    for (const [name, error] of [['LAPTOP', /already a profile named "LAPTOP"/], ['otomos', /already a profile named/], ['x'.repeat(41), /at most 40 characters/], ['   ', /Give the profile a name/]]) {
+      const r = await patch(tv.key, { name });
+      assert.equal(r.status, 400, `${name}: ${JSON.stringify(r.json)}`);
+      assert.match(r.json.error, error);
+    }
+    const own = await patch(tv.key, { name: 'MOM\'S TV' });
+    assert.equal(own.status, 200, 'its own name in another case is no clash');
+    assert.equal(own.json.name, 'MOM\'S TV');
+    assert.equal((await patch(tv.key, { name: 'y'.repeat(40) })).status, 200, '40 characters is allowed');
+    assert.equal((await patch(tv.key, { name: 'Mom\'s TV' })).status, 200);
+
+    const noted = await patch(tv.key, { note: '  The 1080p TV in the living room  ' });
+    assert.equal(noted.status, 200, JSON.stringify(noted.json));
+    assert.deepEqual([noted.json.name, noted.json.note], ['Mom\'s TV', 'The 1080p TV in the living room'], 'a note alone leaves the name');
+    assert.equal((await patch(user.manifestKey, { note: 'The 4K laptop' })).json.note, 'The 4K laptop', 'the default has a note too');
+    assert.equal((await patch(tv.key, { note: 'z'.repeat(1001) })).status, 400, 'a note has at most 1000 characters');
+    profiles = (await api('/api/profiles')).json;
+    assert.deepEqual(profiles.slice(0, 2).map((p) => [p.name, p.note]), [['Laptop', 'The 4K laptop'], ['Mom\'s TV', 'The 1080p TV in the living room']]);
+    assert.deepEqual(profiles[1].filters, TV, 'a rename or a note leaves its settings');
+    assert.ok(Date.parse(profiles[1].lastUsedAt) > Date.now() - 600e3, `its link's last use: ${profiles[1].lastUsedAt}`);
+    const cleared = await patch(tv.key, { note: ' ' });
+    assert.equal(cleared.status, 200);
+    assert.equal('note' in cleared.json, false, 'a blank note is no note');
+    assert.equal((await patch('no-such-profile', { name: 'Nobody' })).status, 404);
+    const tvList = tagsOf(await list(tv.key));
+    assert.equal(tvList[0], 'dpfhdone', 'the renamed TV keeps its link and settings: 1080p on top');
+    assert.ok(!tvList.includes('dpuhd'), 'and no 4K');
+  });
+
+  await step('Delete makes a profile\'s link stop working, on the old routes too, and frees its name; the default is never deleted', async () => {
+    const gone = await api(`/api/profiles/${user.manifestKey}`, { method: 'DELETE' });
+    assert.equal(gone.status, 400, JSON.stringify(gone.json));
+    assert.match(gone.json.error, /default profile can't be deleted/);
+    assert.equal((await api('/api/profiles')).json[0].key, user.manifestKey);
+    const before = (await api('/api/profiles')).json.length;
+    const deleted = await api(`/api/profiles/${tv.key}`, { method: 'DELETE' });
+    assert.equal(deleted.status, 200, JSON.stringify(deleted.json));
+    const profiles = (await api('/api/profiles')).json;
+    assert.equal(profiles.length, before - 1);
+    assert.ok(!profiles.some((p) => p.key === tv.key));
+    for (const prefix of ['/stremio', '']) {
+      assert.equal((await fetch(`${base}${prefix}/${tv.key}/stream/movie/${FILM}.json`)).status, 404, `no list through ${prefix}/<deleted key>`);
+    }
+    assert.equal((await api(`/api/profiles/${tv.key}`, { method: 'DELETE' })).status, 404, 'deleted already');
+    assert.equal((await api(`/api/profiles/${tv.key}`, { method: 'PUT', body: JSON.stringify({ filters: TV }) })).status, 404);
+    assert.equal((await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: 'mom\'s tv' }) })).status, 200, 'its name is free again');
+    assert.equal((await list(user.manifestKey)).length > 1, true, 'the default\'s link still lists');
   });
 
   // The upgrade: a Codename: Kaiju of before Device profiles, its one install link already installed, with its own
