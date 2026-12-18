@@ -6,12 +6,13 @@
  * keeps its own on its manifest record. Everything else a list uses (the search, its cache, every learned mark) is shared.
  *
  *  - `resultsSettingsFor(key)`: the settings a list asked through that key is filtered and sorted by.
- *  - `profilesOf`, `addProfile`, `saveProfileResults`: the settings API's (src/routes/profiles.ts).
+ *  - `profilesOf`, `addProfile`, `newProfileName`, `saveProfileResults`: the settings API's (src/routes/profiles.ts).
  */
 
 import { v4 as uuidv4 } from 'uuid';
 import { addManifest, changeManifest, getManifests, getUserByManifestKey } from '../auth/auth.js';
 import { config, updateSettings } from './index.js';
+import { PROFILE_NAME_MAX, pickKaijuName } from './profileNames.js';
 import { defaultResultsSettings, savedResultsSettings } from './resultsSettings.js';
 import type { FilterConfig, Manifest } from '../types.js';
 
@@ -27,8 +28,7 @@ export interface DeviceProfile {
   lastUsedAt?: string;
 }
 
-/** The longest name a profile may have. */
-export const PROFILE_NAME_MAX = 40;
+export { PROFILE_NAME_MAX };
 
 const profileOf = (m: Manifest, isDefault: boolean): DeviceProfile => ({
   key: m.id, name: m.name, default: isDefault,
@@ -67,9 +67,17 @@ function nameOf(userId: string, typed: unknown, except?: string): string {
   return name;
 }
 
-/** A new profile, with a fresh install key and Codename: Kaiju's own Results settings. Refused in words for a bad name. */
-export function addProfile(userId: string, name: unknown): DeviceProfile {
-  const made = addManifest(userId, { id: uuidv4(), name: nameOf(userId, name), createdAt: new Date().toISOString(), filters: defaultResultsSettings() });
+/** The name a profile added with none gets: a kaiju name none of the user's profiles has (src/config/profileNames.ts). */
+export function newProfileName(userId: string): string {
+  return pickKaijuName(getManifests(userId).map(m => m.name));
+}
+
+/** A new profile, with a fresh install key and Codename: Kaiju's own Results settings. With no name (absent or blank) it
+ *  gets a kaiju name (newProfileName); a typed one is kept as typed, or refused in words. */
+export function addProfile(userId: string, typed: unknown): DeviceProfile {
+  const blank = typed == null || (typeof typed === 'string' && !typed.trim());
+  const name = blank ? newProfileName(userId) : nameOf(userId, typed);
+  const made = addManifest(userId, { id: uuidv4(), name, createdAt: new Date().toISOString(), filters: defaultResultsSettings() });
   if (!made) throw new Error('No such user.');
   return profileOf(made, false);
 }

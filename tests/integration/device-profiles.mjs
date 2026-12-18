@@ -2,11 +2,14 @@
 // server (ui-world/world.mjs) with its fakes on loopback, plus a Newznab indexer offering one film in 4K, 1080p and 720p
 // and a fake Cinemeta naming it. A Player is a plain HTTP client asking the stream list through a profile's link and
 // pressing its entries, as Stremio does:
-//  - the default profile ("Laptop") keeps today's settings, 4K first; a profile made through the settings API starts
+//  - the default profile ("King of the Kaiju") keeps today's settings, 4K first; a profile made through the settings API starts
 //    from Codename: Kaiju's defaults with its own link, and one with 4K hidden gets no 4K, from the same search;
 //  - Pulse Hunt through that profile's link plays a 1080p Source; a clicked entry that fails hunts on down that
 //    profile's list only;
-//  - today's link, unchanged, is the default profile after the upgrade, on the old routes without /stremio/ too.
+//  - a profile added with no name gets a kaiju name from the list that no other profile has, the page can ask for one
+//    first, and past the 25 a sequel of one, never a number;
+//  - today's link, unchanged, is the default profile "King of the Kaiju" after the upgrade, on the old routes without
+//    /stremio/ too.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -62,6 +65,11 @@ const SOURCES = [
 const DEFAULTS = { sortOrder: ['quality', 'videoTag', 'size', 'visualTag', 'audioTag'], enabledPriorities: { resolution: {} } };
 /** Mom's TV: 4K and 1440p left out, so 1080p is on top. */
 const TV = { sortOrder: DEFAULTS.sortOrder, enabledPriorities: { resolution: { '4k': false, '1440p': false } } };
+
+/** The 25 kaiju names a profile added with no name is given, in the owner's order. */
+const KAIJU_NAMES = ['Shimagon', 'Funagon', 'Kirigon', 'Buchira', 'Hoshira', 'Inkora', 'Kemora', 'Yamirax', 'Kurerax',
+  'Sunarax', 'Terulon', 'Nemulon', 'Utalon', 'Sawagar', 'Numagar', 'Tokagar', 'Akadax', 'Hebidax', 'Mizudax', 'Gorotor',
+  'Mushitor', 'Hanetor', 'Kazemos', 'Otomos', 'Soramos'];
 
 /** A list entry's Source, by the tile envelope its link carries (the Play entry has none). */
 const sourceOf = (stream) => {
@@ -126,7 +134,8 @@ try {
     assert.equal(indexer.searches.length, searched, 'the default link\'s list came from the same search (its cache)');
 
     const profiles = (await api('/api/profiles')).json;
-    assert.deepEqual(profiles.map((p) => [p.name, p.default]), [['Laptop', true], ['Mom\'s TV', false]]);
+    assert.deepEqual(profiles.map((p) => [p.name, p.default]), [['King of the Kaiju', true], ['Mom\'s TV', false]], 'a fresh setup\'s default');
+    for (const p of profiles) assert.ok(Date.parse(p.createdAt) > Date.now() - 3600e3, `${p.name}'s creation time: ${p.createdAt}`);
     assert.deepEqual(profiles[0].filters, DEFAULTS, 'the default keeps today\'s settings');
   });
 
@@ -156,6 +165,28 @@ try {
     assertBytes(await press(streams.at(-1)), media('dpfhdone'), 'the failed entry\'s hunt went on to the TV list\'s top, 1080p');
   });
 
+  await step('a profile added with no name gets a kaiju name no other profile has, offered first if the page asks; past the 25, a sequel of one', async () => {
+    const offered = await api('/api/profiles/new-name');
+    assert.equal(offered.status, 200, JSON.stringify(offered.json));
+    assert.ok(KAIJU_NAMES.includes(offered.json.name), `offered ${offered.json.name}`);
+    // A profile some name of the list already has, typed in another case: never given again.
+    assert.equal((await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: 'otomos' }) })).status, 200);
+    const given = [];
+    for (let i = 0; i < 24; i++) {
+      const made = await api('/api/profiles', { method: 'POST', body: JSON.stringify(i % 2 ? {} : { name: '  ' }) });
+      assert.equal(made.status, 200, JSON.stringify(made.json));
+      given.push(made.json.name);
+    }
+    assert.deepEqual([...given].sort(), KAIJU_NAMES.filter((n) => n !== 'Otomos').sort(), 'each of the other 24 once');
+    const sequel = (await api('/api/profiles/new-name')).json.name;
+    assert.match(sequel, /^[A-Za-z ]+ of [A-Z][a-z]+$/, `past the 25: ${sequel}`);
+    const made = (await api('/api/profiles', { method: 'POST', body: JSON.stringify({}) })).json;
+    assert.match(made.name, /^[A-Za-z ]+ of [A-Z][a-z]+$/);
+    const names = (await api('/api/profiles')).json.map((p) => p.name.toLowerCase());
+    assert.equal(names.length, 28);
+    assert.equal(new Set(names).size, 28, 'no two the same');
+  });
+
   // The upgrade: a Codename: Kaiju of before Device profiles, its one install link already installed, with its own
   // Results settings (720p hidden, one entry per resolution) and no sign-in. Started again over its config folder.
   await world.stop();
@@ -180,9 +211,9 @@ try {
   indexer.offer(SOURCES.slice(0, 4).map((s) => ({ ...s, link: world.backend.addMovie(s.tag, s.title, media(s.tag)) })));
   const upgraded = world.base;
 
-  await step('after the upgrade, today\'s link, unchanged, is the default profile "Laptop" with today\'s settings kept, on the old routes without /stremio/ too', async () => {
+  await step('after the upgrade, today\'s link, unchanged, is the default profile "King of the Kaiju" with today\'s settings kept, on the old routes without /stremio/ too', async () => {
     const profiles = await (await fetch(upgraded + '/api/profiles')).json();
-    assert.deepEqual(profiles.map((p) => [p.key, p.name, p.default, p.filters]), [[OLD_KEY, 'Laptop', true, OLD_SETTINGS]]);
+    assert.deepEqual(profiles.map((p) => [p.key, p.name, p.default, p.filters]), [[OLD_KEY, 'King of the Kaiju', true, OLD_SETTINGS]]);
     for (const prefix of ['/stremio', '']) {
       const r = await fetch(`${upgraded}${prefix}/${OLD_KEY}/stream/movie/${FILM}.json`);
       assert.equal(r.status, 200, `the list through ${prefix}/${OLD_KEY}`);

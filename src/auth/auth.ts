@@ -54,7 +54,7 @@ function loadUsersFile(): void {
     saveUsersFile();
     console.log('✅ Migrated users to multi-manifest format');
   }
-  // Device profiles: each user's install key, today's link, is the default profile, named "Laptop".
+  // Device profiles: each user's install key, today's link, is the default profile, named King of the Kaiju.
   if (!usersData.deviceProfiles) {
     for (const user of usersData.users) if (user.manifests[0]) user.manifests[0].name = DEFAULT_PROFILE_NAME;
     usersData.deviceProfiles = true;
@@ -64,7 +64,7 @@ function loadUsersFile(): void {
 }
 
 /** The default Device profile's name: today's install link becomes it, and a new setup's first link has it. */
-export const DEFAULT_PROFILE_NAME = 'Laptop';
+export const DEFAULT_PROFILE_NAME = 'King of the Kaiju';
 
 /** The config folder Codename: Kaiju keeps its files in (users.json, config.json, reset-code.txt). */
 export const CONFIG_DIR = path.dirname(USERS_FILE);
