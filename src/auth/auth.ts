@@ -23,14 +23,22 @@ const USERS_FILE = path.join(__dirname, '..', '..', 'config', 'users.json');
 let usersData: UsersData = { jwtSecret: '', users: [] };
 keepOutOfLog(() => ({ settings: usersData, installKeys: usersData.users.flatMap(u => (u.manifests ?? []).map(m => m.id)) }));
 
+/** A login file that is there but can't be read is no new copy: nothing is written, and the settings and links stay closed. */
+export const USERS_UNREADABLE = 'Codename: Kaiju can\'t read its login file, config/users.json, so its settings and install links stay closed. It has left it as it is: mend or restore the file, then restart Codename: Kaiju.';
+let unreadable = false;
+export const usersUnreadable = (): boolean => unreadable;
+
 function loadUsersFile(): void {
-  try {
-    if (fs.existsSync(USERS_FILE)) {
-      const raw = fs.readFileSync(USERS_FILE, 'utf-8');
-      usersData = JSON.parse(raw);
+  if (fs.existsSync(USERS_FILE)) {
+    try {
+      const read = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8'));
+      if (!read || typeof read !== 'object' || !Array.isArray(read.users)) throw new Error('it is not a login file');
+      usersData = read;
+    } catch (error) {
+      unreadable = true;
+      console.error(`\n❌ ${USERS_UNREADABLE} (${(error as Error).message})\n`);
+      return;
     }
-  } catch (error) {
-    console.warn('⚠️  Failed to load users.json:', (error as Error).message);
   }
 
   if (!usersData.jwtSecret) {
@@ -73,6 +81,7 @@ export const DEFAULT_PROFILE_NAME = 'King of the Kaiju';
 export const CONFIG_DIR = path.dirname(USERS_FILE);
 
 function writeUsersFile(data: UsersData): void {
+  if (unreadable) throw new Error(USERS_UNREADABLE); // never over a file that could not be read
   if (!fs.existsSync(CONFIG_DIR)) {
     fs.mkdirSync(CONFIG_DIR, { recursive: true });
   }
