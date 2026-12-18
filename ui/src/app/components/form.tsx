@@ -31,7 +31,7 @@ export function Button({ kind = 'secondary', className, ...p }: ComponentPropsWi
 type FieldProps = ComponentPropsWithRef<'input'> & {
   label: string;
   hint?: ReactNode;
-  error?: string;
+  error?: ReactNode;
   wrapClass?: string;
 };
 
@@ -130,7 +130,7 @@ export function StateLine({ tone, children, className }: { tone: Tone; children:
 }
 
 /** What Save and test found, for the status region beside the button. */
-export type SaveResult = { phase: 'idle' } | { phase: 'busy' } | { phase: 'done'; ok: boolean; text: string; warning?: string };
+export type SaveResult = { phase: 'idle' } | { phase: 'busy' } | { phase: 'done'; ok: boolean; text: ReactNode; warning?: string };
 
 /** The bar a connection form ends in: its Save button, then the result in words in a polite live region. */
 export function FormFooter({ children, result, busyText = 'Testing…' }: { children: ReactNode; result: SaveResult; busyText?: string }) {

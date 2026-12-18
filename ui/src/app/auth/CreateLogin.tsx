@@ -10,12 +10,13 @@ import { Button, FormFooter, TextField, type SaveResult } from '@/components/for
 import { PasswordField } from '@/components/PasswordField';
 import { api } from '@/lib/api';
 import { useAuth } from './auth';
+import { MIN_PASSWORD } from './PasswordReminder';
 import { RecoveryKey } from './RecoveryKey';
 
 const schema = z
   .object({
     username: z.string().trim().min(1, 'Choose a username.'),
-    password: z.string().min(4, 'Use at least 4 characters.'),
+    password: z.string().min(MIN_PASSWORD, `Use at least ${MIN_PASSWORD} characters.`),
     again: z.string(),
   })
   .refine((v) => v.password === v.again, {
@@ -70,7 +71,7 @@ export function CreateLoginForm({ intro, doneText, onMade }: { intro?: string; d
       {intro && <p className="m-0">{intro}</p>}
       <TextField label="Username" autoComplete="username" wrapClass="sm:max-w-[360px]" error={errors.username?.message} {...register('username')} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <PasswordField label="Password" autoComplete="new-password" hint="At least 4 characters" error={errors.password?.message} {...register('password')} />
+        <PasswordField label="Password" autoComplete="new-password" hint={`At least ${MIN_PASSWORD} characters`} error={errors.password?.message} {...register('password')} />
         <PasswordField label="Password again" autoComplete="new-password" error={errors.again?.message} {...register('again')} />
       </div>
       <FormFooter result={result} busyText="Saving…">
@@ -85,6 +86,7 @@ export function CreateLoginForm({ intro, doneText, onMade }: { intro?: string; d
 /** The settings app, or the page that asks for the login it still needs. */
 export function LoginNeeded({ children }: { children: ReactNode }) {
   const { status } = useAuth();
+  if (status === 'users_unreadable') return <UsersUnreadable />;
   if (status !== 'login_needed') return children;
   return (
     <div className="flex flex-col gap-6">
@@ -96,6 +98,24 @@ export function LoginNeeded({ children }: { children: ReactNode }) {
               intro="This copy has none yet. Choose a username and a password to open your settings again. Everything in them stays as it is, your Device profiles and install links too. Your players keep playing: they never need the login."
               doneText="I kept it, open my settings"
             />
+          </Block>
+        }
+      />
+    </div>
+  );
+}
+
+/** config/users.json is there but can't be read: Codename: Kaiju leaves it as it is and opens nothing until it is mended. */
+function UsersUnreadable() {
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHead title="Your login file can't be read" sub="Codename: Kaiju's settings stay closed until it can." />
+      <MainAndRail
+        main={
+          <Block title="What happened" note="Nothing was changed">
+            <p className="m-0">
+              Codename: Kaiju can't read its login file, config/users.json, in its config folder. It has left it as it is, so nothing in it is lost. Mend or restore the file, then restart Codename: Kaiju and reload this page. Your players can't open their install links until then.
+            </p>
           </Block>
         }
       />

@@ -21,7 +21,8 @@ import { prefetchIndexerCaps } from './addon/searchOrchestrator.js';
 import { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, getUserById } from './auth/auth.js';
 import * as login from './auth/auth.js';
 import { createRecovery } from './auth/recovery.js';
-import { requireAuth, validateManifestKey } from './auth/authMiddleware.js';
+import { createGuesses } from './auth/guesses.js';
+import { refuseWhileUsersUnreadable, requireAuth, validateManifestKey } from './auth/authMiddleware.js';
 import { createProfileRoutes } from './routes/profiles.js';
 import { profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
 import { bindDetailedLog } from './utils/appLog.js';
@@ -130,6 +131,12 @@ app.get('/health', (req, res) => {
 // No /api answer holds a saved key or password, a failure's words neither.
 app.use('/api', noSavedSecretsInWords);
 
+// A login file that can't be read: nothing under /api answers, and nothing is written over it.
+app.use('/api', refuseWhileUsersUnreadable);
+
+// Wrong tries at the login, its reset and the Account page's current password share one count.
+const guesses = createGuesses();
+
 // --- Auth endpoints (public, no auth required) ---
 // Mounted at /api so routes are /api/auth/status, /api/auth/setup, /api/auth/login
 app.use('/api', createAuthRoutes({
@@ -140,6 +147,7 @@ app.use('/api', createAuthRoutes({
   verifyToken,
   getUserById,
   onFirstUserCreated: markSetupStarted,
+  guesses,
   login: { ...login, recovery: createRecovery({ providerPasswords: () => (config.healthChecks?.providers ?? []).map(p => p.password) }) },
 }));
 
@@ -151,7 +159,7 @@ app.get('/api/version', (_req, res, next) => (login.loginNeeded() ? res.json({ r
 app.use('/api', requireAuth);
 
 // --- Change the login (protected; the Account page) ---
-app.use('/api', createAccountRoutes(login));
+app.use('/api', createAccountRoutes({ ...login, guesses }));
 
 // --- Protected API routes ---
 
@@ -403,7 +411,7 @@ process.on('SIGINT', () => shutdown('SIGINT'));
     console.log(`\n\u{1F680} Codename: Kaiju is running!\n`);
     console.log(`\u{1F3A8} Configuration UI: http://localhost:${PORT}`);
     console.log(`\u{1F4CB} Configured indexers: ${config.indexers.length} Newznab`);
-    console.log(`\u{1F512} Auth: ${!hasAnyUsers() ? 'Setup required (first run)' : login.loginNeeded() ? 'A login is needed: open the settings to make one' : 'Configured'}\n`);
+    console.log(`\u{1F512} Auth: ${login.usersUnreadable() ? 'config/users.json can\'t be read: the settings stay closed and the file is left as it is' : !hasAnyUsers() ? 'Setup required (first run)' : login.loginNeeded() ? 'A login is needed: open the settings to make one' : 'Configured'}\n`);
 
     if (config.indexers.length === 0) {
       console.warn('\u26A0\uFE0F  No indexers configured! Please add indexers on the Indexers page\n');

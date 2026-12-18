@@ -2,17 +2,18 @@
 // resets the sign-in and keeps the settings, takes a proof (the recovery key, or the password of any Usenet provider
 // Codename: Kaiju holds; "Lost both?" has Codename: Kaiju write a one-time code to its config folder), then lets the viewer set a
 // new username and password, and signs them in. Wrong answers are said in words by the field.
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Dialog } from '@/components/Dialog';
 import { Button, StateLine, TextField } from '@/components/form';
 import { PasswordField } from '@/components/PasswordField';
 import { api } from '@/lib/api';
 import { useAuth } from './auth';
+import { MIN_PASSWORD as MIN } from './PasswordReminder';
 import { RecoveryKey } from './RecoveryKey';
+import { wrongTry } from './Wait';
 
 type Kind = 'recovery-key' | 'provider-password' | 'code';
-type Reply = { ok?: boolean; error?: string; field?: string; token?: string; recoveryKey?: string; message?: string };
-const MIN = 4; // the server's MIN_PASSWORD_LENGTH
+type Reply = { ok?: boolean; error?: string; field?: string; token?: string; recoveryKey?: string; message?: string; wait?: number };
 
 const LABEL: Record<Kind, string> = {
   'recovery-key': 'Recovery key',
@@ -37,7 +38,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
   const [offersPassword, setOffersPassword] = useState(false);
   const [kind, setKind] = useState<Kind>('recovery-key');
   const [proof, setProof] = useState('');
-  const [proofError, setProofError] = useState<string>();
+  const [proofError, setProofError] = useState<ReactNode>();
   const [codeSent, setCodeSent] = useState<'no' | 'sent' | string>('no');
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<'proof' | 'login' | 'key'>('proof');
@@ -75,7 +76,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
     const r = await api<Reply>('/api/auth/recovery', { method: 'POST', body: { proof: { kind, value: proof } } });
     setBusy(false);
     if (r.status === 200 && r.body.ok) return setStep('login');
-    setProofError(r.body.error ?? r.body.message ?? `Codename: Kaiju answered ${r.status}.`);
+    setProofError(wrongTry(r, r.body.error ?? r.body.message ?? `Codename: Kaiju answered ${r.status}.`));
   };
 
   const reset = async (e: FormEvent) => {
@@ -97,7 +98,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
     }
     if (r.body.field === 'proof') {
       setStep('proof');
-      return setProofError(r.body.error);
+      return setProofError(wrongTry(r, r.body.error ?? ''));
     }
     const field = r.body.field === 'username' || r.body.field === 'password' ? r.body.field : 'form';
     setLoginErrors({ [field]: r.body.error ?? r.body.message ?? `Codename: Kaiju answered ${r.status}.` });
@@ -153,7 +154,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
       {kind === 'code' && (
         <p role="status" className="m-0">
           <StateLine tone="ok">
-            Codename: Kaiju wrote a one-time code to reset-code.txt in its config folder. It works once, for 15 minutes.
+            Codename: Kaiju wrote a one-time code to reset-code.txt in its config folder. It works once, for 15 minutes from when it was first written.
           </StateLine>
         </p>
       )}
@@ -175,7 +176,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
       </div>
       <div className="flex flex-col gap-1.5 border-t border-border pt-3">
         <Button kind="quiet" className="self-start" onClick={sendCode} disabled={busy}>
-          {kind === 'code' ? 'Write a new code' : 'Lost both?'}
+          {kind === 'code' ? 'Write the code again' : 'Lost both?'}
         </Button>
         <p className="m-0 text-[13px] text-text-muted">
           Codename: Kaiju writes a one-time code into its config folder. Only someone who can open that folder can use it.

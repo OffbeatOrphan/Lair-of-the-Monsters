@@ -132,7 +132,7 @@ try {
     for (const headers of [{ Origin: 'http://website.example' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
       assert.equal((await post('/api/auth/setup', LOGIN, { headers })).status, 403);
     }
-    for (const body of [{}, { noSignIn: true }, { username: ' ', password: LOGIN.password }, { username: LOGIN.username, password: 'abc' }, { username: ['a'], password: 12345678 }]) {
+    for (const body of [{}, { noSignIn: true }, { username: ' ', password: LOGIN.password }, { username: LOGIN.username, password: '123456789' }, { username: ['a'], password: 1234567890 }]) {
       const r = await post('/api/auth/setup', body);
       assert.equal(r.status, 400, JSON.stringify(body));
       assert.ok(r.json.error, 'said in words');
@@ -150,13 +150,13 @@ try {
   });
 
   await step('a login that can\'t be saved says so and is not made', async () => {
-    fs.chmodSync(USERS_FILE, 0o444);
+    fs.chmodSync(root + '/config', 0o555); // a read-only config folder
     try {
       const r = await post('/api/auth/setup', LOGIN);
       assert.equal(r.status, 500, r.text);
       assert.match(r.json.error, /could not save the login/);
     } finally {
-      fs.chmodSync(USERS_FILE, 0o644);
+      fs.chmodSync(root + '/config', 0o755);
     }
     assert.equal((await call('/api/auth/status')).json.status, 'login_needed');
   });
@@ -191,7 +191,9 @@ try {
   });
 
   await step('after a restart the login is still needed and signs in; sign-in can\'t be turned off', async () => {
+    env.RESET_PASSWORD = '123456789'; // the old password reset takes no short one either: the login stays
     await world.restart();
+    delete env.RESET_PASSWORD;
     assert.equal((await call('/api/config')).status, 401);
     const signed = await post('/api/auth/login', LOGIN);
     assert.equal(signed.status, 200, signed.text);

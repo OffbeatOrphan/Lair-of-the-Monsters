@@ -14,6 +14,7 @@ import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import type { User, UsersData, Manifest } from '../types.js';
 import { keepOutOfLog, named } from '../utils/appLog.js';
+import { replaceFile } from '../utils/replaceFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,14 +23,22 @@ const USERS_FILE = path.join(__dirname, '..', '..', 'config', 'users.json');
 let usersData: UsersData = { jwtSecret: '', users: [] };
 keepOutOfLog(() => ({ settings: usersData, installKeys: usersData.users.flatMap(u => (u.manifests ?? []).map(m => m.id)) }));
 
+/** A login file that is there but can't be read is no new copy: nothing is written, and the settings and links stay closed. */
+export const USERS_UNREADABLE = 'Codename: Kaiju can\'t read its login file, config/users.json, so its settings and install links stay closed. It has left it as it is: mend or restore the file, then restart Codename: Kaiju.';
+let unreadable = false;
+export const usersUnreadable = (): boolean => unreadable;
+
 function loadUsersFile(): void {
-  try {
-    if (fs.existsSync(USERS_FILE)) {
-      const raw = fs.readFileSync(USERS_FILE, 'utf-8');
-      usersData = JSON.parse(raw);
+  if (fs.existsSync(USERS_FILE)) {
+    try {
+      const read = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8'));
+      if (!read || typeof read !== 'object' || !Array.isArray(read.users)) throw new Error('it is not a login file');
+      usersData = read;
+    } catch (error) {
+      unreadable = true;
+      console.error(`\n❌ ${USERS_UNREADABLE} (${(error as Error).message})\n`);
+      return;
     }
-  } catch (error) {
-    console.warn('⚠️  Failed to load users.json:', (error as Error).message);
   }
 
   if (!usersData.jwtSecret) {
@@ -72,10 +81,11 @@ export const DEFAULT_PROFILE_NAME = 'King of the Kaiju';
 export const CONFIG_DIR = path.dirname(USERS_FILE);
 
 function writeUsersFile(data: UsersData): void {
+  if (unreadable) throw new Error(USERS_UNREADABLE); // never over a file that could not be read
   if (!fs.existsSync(CONFIG_DIR)) {
     fs.mkdirSync(CONFIG_DIR, { recursive: true });
   }
-  fs.writeFileSync(USERS_FILE, JSON.stringify(data, null, 2));
+  replaceFile(USERS_FILE, JSON.stringify(data, null, 2)); // whole or not at all, as config.json is
 }
 
 function saveUsersFile(): void {
@@ -88,7 +98,11 @@ function saveUsersFileDebounced(): void {
   if (lastUsedSaveTimer) return; // already scheduled
   lastUsedSaveTimer = setTimeout(() => {
     lastUsedSaveTimer = null;
-    saveUsersFile();
+    try {
+      saveUsersFile();
+    } catch (error) {
+      console.warn(`⚠️  The install links' last use was not saved (${(error as NodeJS.ErrnoException).code ?? 'error'}): the next visit tries again`);
+    }
   }, 60_000);
 }
 
@@ -99,6 +113,11 @@ loadUsersFile();
 function hasLogin(u: User): boolean {
   return !!u.username && !!u.passwordHash;
 }
+
+/** The minimum password length, for the first login and for a change. */
+export const MIN_PASSWORD_LENGTH = 10;
+/** Whether a password, one from an older Version, is shorter than that: it signs in, and the pages remind of it. */
+export const isShort = (password: string): boolean => password.length < MIN_PASSWORD_LENGTH;
 
 // RESET_PASSWORD (upstream's reset, kept for old setups): RESET_PASSWORD=username:newpassword, or RESET_PASSWORD=newpassword
 // with one user; restart, then remove it. The sign-in page's "Forgot your login?" is the way now (src/auth/recovery.ts).
@@ -133,6 +152,11 @@ async function checkPasswordReset(): Promise<void> {
   }
   if (!hasLogin(user)) {
     console.error('\n❌ Codename: Kaiju has no login yet. Open its settings to make one, and remove RESET_PASSWORD.\n');
+    return;
+  }
+
+  if (newPassword.length < MIN_PASSWORD_LENGTH) {
+    console.error(`\n❌ RESET_PASSWORD is too short: use at least ${MIN_PASSWORD_LENGTH} characters. The login stays as it was.\n`);
     return;
   }
 
@@ -240,9 +264,6 @@ export async function authenticateUser(username: string, password: string): Prom
   return (await passwordMatches(user, password)) ? user : null;
 }
 
-/** The minimum password length, for the first login and for a change. */
-export const MIN_PASSWORD_LENGTH = 4;
-
 export type LoginChange =
   | { ok: true; user: User; recoveryKey: string }
   | { ok: false; field: 'currentPassword' | 'username'; error: string };
@@ -304,22 +325,30 @@ export function getUserById(id: string): User | null {
   return usersData.users.find(u => u.id === id) || null;
 }
 
-export function generateToken(user: User): string {
+/** What the browser's mark is signed with and tied to (src/auth/mark.ts): the secret, and how many times the login has changed. */
+export function markBasis(): { secret: string; version: number } {
+  return { secret: usersData.jwtSecret, version: usersData.users[0]?.loginVersion ?? 0 };
+}
+
+/** A sign-in: for 30 days, renewed each time the settings are opened (GET /api/auth/status), ended by a changed login. It
+ *  carries whether the password it was made with is short: only its hash is kept, so no one can tell later. */
+export function generateToken(user: User, shortPassword = false): string {
   return jwt.sign(
-    { userId: user.id, username: user.username, v: user.loginVersion ?? 0 },
+    { userId: user.id, username: user.username, v: user.loginVersion ?? 0, short: shortPassword },
     usersData.jwtSecret,
-    { expiresIn: '7d' }
+    { expiresIn: '30d' }
   );
 }
 
-export function verifyToken(token: string): { userId: string; username: string } | null {
+/** `shortPassword` is undefined for a sign-in an older Version gave. */
+export function verifyToken(token: string): { userId: string; username: string; shortPassword?: boolean } | null {
   try {
-    const payload = jwt.verify(token, usersData.jwtSecret) as { userId: string; username: string; iat?: number; v?: number };
+    const payload = jwt.verify(token, usersData.jwtSecret) as { userId: string; username: string; iat?: number; v?: number; short?: boolean };
     const user = usersData.users.find(u => u.id === payload.userId);
     if (!user || !hasLogin(user)) return null;
     if ((payload.v ?? 0) !== (user.loginVersion ?? 0)) return null; // issued before the login changed, even in the same second
     if (user.passwordChangedAt && (payload.iat ?? 0) < user.passwordChangedAt) return null; // tokens made before loginVersion
-    return { userId: payload.userId, username: user.username };
+    return { userId: payload.userId, username: user.username, shortPassword: payload.short };
   } catch {
     return null;
   }
