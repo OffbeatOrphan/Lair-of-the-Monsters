@@ -18,7 +18,7 @@ export const pages: Page[] = [
   { id: 'results', path: '/results', title: 'Results', summary: 'Which releases your player lists, and in what order.' },
   { id: 'playback', path: '/playback', title: 'Playback', summary: 'How Codename: Kaiju starts a play.' },
   { id: 'install', path: '/install', title: 'Install', summary: 'Add Codename: Kaiju to your player.' },
-  { id: 'account', path: '/account', title: 'Account', summary: 'Your login, the Version Codename: Kaiju runs, and the credits it owes.' },
+  { id: 'account', path: '/account', title: 'Account', summary: 'Your login, where these settings open, the Version Codename: Kaiju runs, and the credits it owes.' },
 ];
 
 export interface SetupStep {

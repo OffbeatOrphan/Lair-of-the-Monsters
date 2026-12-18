@@ -232,7 +232,7 @@ try {
         }
         return all;
       }, world.base);
-      assert.deepEqual(tried, ['cors200', 'refused', 'refused', 'refused', 'refused', 'refused']);
+      assert.deepEqual(tried, ['refused', 'refused', 'refused', 'refused', 'refused', 'refused']);
       assert.equal(helper.request(), null);
       for (const address of [`http://localhost:${port}`, `http://localhost:${proxy.address().port}`]) {
         await wait(2100);
