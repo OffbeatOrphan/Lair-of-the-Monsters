@@ -269,7 +269,6 @@ class TestTheServerEndsItself(unittest.TestCase):
     """A server whose waits are seconds in place of minutes, over a link to a check's folder, as a check is served."""
 
     AFTER_END = 1.0
-    WITHOUT_END = 3.0
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -279,7 +278,7 @@ class TestTheServerEndsItself(unittest.TestCase):
 
     def serve(self) -> None:
         server = livepage.LivePageServer(
-            self.link, port=0, after_end=self.AFTER_END, without_end=self.WITHOUT_END
+            self.link, port=0, after_end=self.AFTER_END
         )
         self.port = server.server_address[1]
         self.started = time.monotonic()

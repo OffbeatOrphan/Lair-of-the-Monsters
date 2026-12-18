@@ -25,6 +25,8 @@ PAGE_PATH = Path(__file__).resolve().parent / "page.html"
 DATA_PLACEHOLDER = '<script id="livepage-data" type="application/json">null</script>'
 POLL_INTERVAL_SECONDS = 0.1
 HEARTBEAT_SECONDS = 15.0
+# The server ends itself this long after the check's `end` line.
+AFTER_END_SECONDS = 60.0
 HOST = "127.0.0.1"
 
 
@@ -52,6 +54,18 @@ def read_events(jsonl_path: Path) -> list[dict[str, Any]]:
             except json.JSONDecodeError as exc:
                 raise ValueError(f"Invalid JSON on line {line_no} of {jsonl_path}: {exc}") from exc
     return events
+
+
+def last_type(jsonl_path: Path) -> str | None:
+    """The type of the file's last line; None while that is not whole."""
+    with jsonl_path.open("rb") as fh:
+        last = b""
+        for last in fh:
+            pass
+    try:
+        return json.loads(last).get("type") if last.endswith(b"\n") else None
+    except (ValueError, AttributeError):
+        return None
 
 
 def build_article_html(
@@ -96,13 +110,34 @@ class LivePageServer(ThreadingHTTPServer):
         port: int = 8492,
         page_path: Path = PAGE_PATH,
         poll_interval: float = POLL_INTERVAL_SECONDS,
+        after_end: float = AFTER_END_SECONDS,
     ) -> None:
         self.check_folder = check_folder
         self.jsonl_path = check_folder / "live.jsonl"
         self.page_path = page_path
         self.poll_interval = poll_interval
         self.stop_event = threading.Event()
+        self.after_end = after_end
+        self._seen: tuple[int, int, int] | None = None  # live.jsonl as last looked at: which file, and its size
+        self._ended = False
+        self._news_at = time.monotonic()
         super().__init__((HOST, port), LivePageHandler)
+
+    def service_actions(self) -> None:
+        """Called by serve_forever between requests: ends the server once its check is over."""
+        try:
+            st = self.jsonl_path.stat()
+            now = (st.st_dev, st.st_ino, st.st_size)
+            if now != self._seen:
+                self._ended = last_type(self.jsonl_path) == "end"
+                self._seen = now
+                self._news_at = time.monotonic()
+        except OSError:
+            pass  # not there yet, or its link is being moved
+        if self._ended and time.monotonic() - self._news_at >= self.after_end and not self.stop_event.is_set():
+            self.stop_event.set()
+            # Not from here: shutdown waits for serve_forever, which waits for this.
+            threading.Thread(target=self.shutdown, daemon=True).start()
 
     def shutdown(self) -> None:
         self.stop_event.set()
