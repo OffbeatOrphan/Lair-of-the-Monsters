@@ -194,6 +194,9 @@ try {
     assert.equal((await post('/api/addresses', { address: custom })).status, 401, 'only signed in');
     const added = await post('/api/addresses', { address: `https://${custom.toUpperCase()}/account` }, auth);
     assert.deepEqual([added.status, added.json.approved], [200, [custom]], added.text);
+    // The fake Usenet provider's password is a word of this address: saved secrets are taken out of messages, not this.
+    assert.ok(custom.split('.').includes(world.savedProviders()[0].password));
+    assert.equal(added.json.message, `Approved: these settings open at ${custom} too.`);
     assert.deepEqual((await post('/api/addresses', { address: custom }, auth)).json.approved, [custom], 'twice is once');
     await openAt(custom, 'https:');
     await openAt(`${custom}:8443`, 'https:');
@@ -206,6 +209,7 @@ try {
     await openAt(custom, 'https:');
     const inUse = await post('/api/addresses/remove', { address: custom }, { ...auth, Host: custom });
     assert.equal(inUse.status, 409, 'not the address it is open at');
+    assert.ok(inUse.json.message.startsWith(`You are using ${custom} now.`), inUse.text);
     const gone = await post('/api/addresses/remove', { address: custom }, auth);
     assert.deepEqual([gone.status, gone.json.approved], [200, ['laptop:8080']]);
     await closedAt(custom);
