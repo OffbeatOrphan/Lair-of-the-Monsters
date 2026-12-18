@@ -14,6 +14,8 @@ import { deduplicateAndPreFilter, applyUserFilters } from './resultProcessor.js'
 import { markSources, flowTitleOf, oddNameQuery, type FlowTitle } from '../parsers/searchFlow.js';
 import { TITLE_LOOKUP_CAP_MS, sharedNameLookup, lookUpOdd, within, type NameAnswer, type NameLookup } from '../lookups/nameLookup.js';
 import { config } from '../config/index.js';
+import { resultsSettingsFor } from '../config/deviceProfiles.js';
+import type { FilterConfig } from '../types.js';
 import { releaseSourcesOf } from './kaijuSearch.js';
 import { candidatesOf } from './streamBuilder.js';
 import { recall } from '../play/sourceMemory.js';
@@ -83,11 +85,12 @@ export function listRuleForTitle(asked: AskedTitle, facts: TitleFacts, { names =
     manifestKey: asked.manifestKey, type: asked.type, imdbId: asked.imdbId, season: asked.season, episode: asked.episode,
     aired: facts.episodeAired, episodesInSeason: facts.episodesInSeason, flow: facts.flow, show: asked.show, length: facts.tmdbLength,
   });
-  return { facts, play, rule: listRule(facts, play, asked.imdbId, names) };
+  return { facts, play, rule: listRule(facts, play, asked.imdbId, names, () => resultsSettingsFor(asked.manifestKey)) };
 }
 
-/** The list's rule for a title's facts and a play context (whose dead marks count). */
-function listRule(facts: ListFacts, play: PlayContext, imdbId: string, names: NameLookup): ListRule {
+/** The list's rule for a title's facts and a play context (whose dead marks count), filtered and sorted by the asking
+ *  Device profile's Results settings (`settings`, read at each use, so a save counts at once). */
+function listRule(facts: ListFacts, play: PlayContext, imdbId: string, names: NameLookup, settings: () => FilterConfig): ListRule {
   // The name lookup's answers for this list's odd names, by release name.
   const answers = new Map<string, NameAnswer>();
   const mark = (sources: any[]) => markSources(sources, facts.flow, release => answers.get(release));
@@ -116,7 +119,7 @@ function listRule(facts: ListFacts, play: PlayContext, imdbId: string, names: Na
     const filterStart = performance.now();
     const timings = { sortMs: 0 };
     const live = withoutDead(main, play, logged), livePacks = withoutDead(packs, play, logged);
-    const kept = applyUserFilters(live, livePacks, logged ? { timings } : { quiet: true });
+    const kept = applyUserFilters(live, livePacks, { ...(logged ? { timings } : { quiet: true }), filters: settings() });
     if (logged) {
       // Step lines: the filters (dead marks and the user's filters) and the sort, apart.
       logStep({ step: 'list_filter', ms: performance.now() - filterStart - timings.sortMs, results: main.length + packs.length, kept: kept.length });

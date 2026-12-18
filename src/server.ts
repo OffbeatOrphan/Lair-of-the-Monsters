@@ -21,6 +21,8 @@ import { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, 
 import * as login from './auth/auth.js';
 import { createRecovery } from './auth/recovery.js';
 import { requireAuth, validateManifestKey } from './auth/authMiddleware.js';
+import { createProfileRoutes } from './routes/profiles.js';
+import { profilesOf, addProfile, saveProfileResults } from './config/deviceProfiles.js';
 import { requestContext } from './requestContext.js';
 import { answerRouteErrors } from './routeErrors.js';
 import { resolveBaseUrl } from './utils/urlHelpers.js';
@@ -211,6 +213,9 @@ app.use('/api/setup', createSetupRoutes({
   finish: markSetupFinished,
   desktopSleepsWhenPluggedIn: () => readHelperFile(HELPER_FILE).desktopSleepsWhenPluggedIn === true,
 }));
+
+// Device profiles: each install link's own Results settings (src/config/deviceProfiles.ts).
+app.use('/api/profiles', createProfileRoutes({ profilesOf, addProfile, saveProfileResults }));
 
 app.use('/api/install', createInstallRoutes({
   manifestKeyOf: (userId) => getManifests(userId)[0]?.id,

@@ -37,6 +37,7 @@ import { buildStreams } from './streamBuilder.js';
 import { showOf, rememberedWay } from '../play/searchMemory.js';
 import { withRemembered } from '../anime/otherNames.js';
 import { requestContext } from '../requestContext.js';
+import { searchScopeOf } from '../config/deviceProfiles.js';
 import { parseAnimeId, resolveAnimeId } from '../anime/animeIdResolver.js';
 import { isDatabaseLoaded, lookupByImdbId } from '../anime/animeDatabase.js';
 import { animeNumbers } from '../anime/animeNumbering.js';
@@ -92,15 +93,15 @@ const manifest = {
 const builder = addonBuilder(manifest);
 
 /**
- * Build the manifest-scoped search cache key. Manifest-scoping prevents
- * cross-manifest cache collisions in multi-tenant deployments.
+ * Build the search cache key, scoped by user (`searchScopeOf`): every Device profile of one user shares a title's search,
+ * each filtering and sorting it by its own settings; two users never share one.
  */
 export function buildSearchCacheKey(manifestKey: string, type: string, id: string, cfg: typeof config): string {
   const enabledIndexers = cfg.indexers.filter(i => i.enabled);
   const methodsFingerprint = enabledIndexers
     .map(i => `${i.name}:${waysOf(type === 'movie' ? 'movie' : 'tv', i.caps).join('+')}`)
     .join(',');
-  return `${manifestKey}:stream:${type}:${id}:${methodsFingerprint}`;
+  return `${searchScopeOf(manifestKey)}:stream:${type}:${id}:${methodsFingerprint}`;
 }
 
 /** A show's TVDB id: the request's, the anime database's for an anime id, or the offline lists' for its IMDb id. */
@@ -298,7 +299,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       episode = parts[2] ? parseInt(parts[2], 10) : undefined;
     }
 
-    // Manifest-scoped cache key.
+    // The search cache key: the user's, shared by its Device profiles.
     const requestManifestKey = requestContext.getStore()?.manifestKey || '';
     const cacheKey = buildSearchCacheKey(requestManifestKey, type, id, config);
 
