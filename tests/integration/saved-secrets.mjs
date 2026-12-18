@@ -49,6 +49,8 @@ const SECRET = {
   distributor: 'marked-distributor-password', tmdb: TMDB_KEY, tvdb: TVDB_SUBSCRIBER.key, tvdbPin: TVDB_SUBSCRIBER.pin,
   usenet: USENET_LOGIN.password, added: 'marked-added-indexer-key', altmount: 'synthetic-altmount-key',
 };
+/** This computer's address at home, where the server reaches itself. */
+const HOME = 'http://192.168.1.20:1337';
 const ROUTES = root + '/routes.json';
 const CAPS = { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid'] };
 const onDisk = () => JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8'));
@@ -63,7 +65,7 @@ try {
   ];
   const PROXY = `http://viewer:${SECRET.proxy}@10.0.0.2:8888`;
   world = await createUiWorld({
-    root, env: { NODE_OPTIONS: `--import ${root}/ui-world/route-list.mjs`, KAIJU_TEST_ROUTE_LIST: ROUTES },
+    root, selfAliases: [HOME], env: { NODE_OPTIONS: `--import ${root}/ui-world/route-list.mjs`, KAIJU_TEST_ROUTE_LIST: ROUTES },
     config: {
       indexers, proxyMode: 'http', proxyUrl: PROXY,
       searchConfig: { tmdbApiKey: TMDB_KEY, tvdbApiKey: TVDB_SUBSCRIBER.key, tvdbPin: TVDB_SUBSCRIBER.pin },
@@ -119,7 +121,7 @@ try {
     'PUT /api/profiles/:key': [[404, { filters: {} }, '/api/profiles/nobody']],
     'PATCH /api/profiles/:key': [[200, { name: 'Den' }, () => `/api/profiles/${profile}`]],
     'DELETE /api/profiles/:key': [[200, undefined, () => `/api/profiles/${profile}`]],
-    'POST /api/install/address': [[200, { address: base }], [400, { address: '' }]],
+    'POST /api/install/address': [[200, { address: HOME }], [400, { address: '' }]],
     'POST /api/version/update': [[400, {}]],
     'POST /api/version/go-back': [[400, {}]],
     'POST /api/version/close': [[200, {}]],

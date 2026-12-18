@@ -11,7 +11,8 @@
  * Each reply says the result in words: { ok, message }.
  */
 import { Router, type Response } from 'express';
-import { getIndexers, updateSettings } from '../config/index.js';
+import { configData, getIndexers, updateSettings } from '../config/index.js';
+import { sameAddress } from '../config/savedSecrets.js';
 import { fetchIndexerCaps } from '../parsers/newznabClient.js';
 import { runTestSearch, type FetchLike } from '../parsers/indexerTestSearch.js';
 import { userAgent } from '../userAgent.js';
@@ -44,7 +45,7 @@ export function createIndexerTableRoutes(deps: { proxyFetch: FetchLike }): Route
 
   router.post('/proxy', (req, res) => {
     if (proxyView().fromEnv) return res.status(409).json({ ok: false, message: 'The proxy is set on this machine (PROXY_URL), so it can’t be changed here.' });
-    const address = text(req.body?.address);
+    let address = text(req.body?.address);
     const through: unknown = req.body?.through;
     if (address) {
       try {
@@ -54,6 +55,9 @@ export function createIndexerTableRoutes(deps: { proxyFetch: FetchLike }): Route
         return res.status(400).json({ ok: false, message: 'Enter the proxy as a full web address, like http://10.0.0.2:8888.' });
       }
     }
+    // The page is shown the address without its login: sent back so, it is the saved one, login and all.
+    const saved = configData.proxyUrl ?? '';
+    if (address && saved && sameAddress(address, saved)) address = saved;
     const names = getIndexers().map((i) => i.name);
     const use = new Set(Array.isArray(through) ? through.filter((n): n is string => typeof n === 'string') : names);
     updateSettings({
