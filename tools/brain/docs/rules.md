@@ -396,6 +396,13 @@ Only the owner puts anything into the app's public repo (pushes of branches and 
 - **Why:** the owner alone decides and does what goes public; agents get it ready but never send it, even with the owner's yes (owner, 2026-12-09, after the app's first push, #718).
 - **Enforced by:** `appguard.py` refuses an agent's push to the app's repo even when it passes every other check, and a `gh pr create` that would push there (`test_appguard.py`, `owner_only`); the GitHub key lock: the agents' key cannot write to the app's repo, so GitHub itself refuses their push, and only the owner's own key, locked with their passphrase, can, through `ck-owner`, which `appguard.py` refuses to agents (`test_appguard.py`, `OwnersKeyTest`); the guard's known limits, by hand.
 
+### Every Version gets a security check first
+
+No Version is published before its security check: an automatic look for known flaws in the packages Codename: Kaiju ships with, and a fresh reviewer who looks for new leaks and tries to break into a test copy, never the owner's own.
+
+- **Why:** the owner wants Codename: Kaiju secure and private, and new work can bring new holes (owner, 2026-12-18, the grilling of #730).
+- **Enforced by:** no tool; by hand.
+
 ## Secrets and the guard
 
 ### The guard
