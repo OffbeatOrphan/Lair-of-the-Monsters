@@ -303,8 +303,9 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     const requestManifestKey = requestContext.getStore()?.manifestKey || '';
     const cacheKey = buildSearchCacheKey(requestManifestKey, type, id, config);
 
-    // The Play entry's session for this title. Another title's unfinished Walk ends here, before this list's search.
-    listAsked(sessionKeyOf(requestManifestKey, type, imdbId, season, episode));
+    // The Play entry's session for this title. Another title's unfinished Walk on this Device profile ends here,
+    // before this list's search.
+    listAsked(requestManifestKey, sessionKeyOf(requestManifestKey, type, imdbId, season, episode));
 
     // === SHARED: the Head start: the Play entry's check and prepare begin when the list is asked for ===
     // On-tile-selection turns it off: the Play entry's Walk waits for its press (the lobby in streamHandler.ts).
