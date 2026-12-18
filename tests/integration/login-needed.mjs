@@ -66,10 +66,11 @@ try {
   const indexer = await createReleaseIndexer(listen);
   const cinemeta = await createFakeCinemeta(listen, JSON.parse(fs.readFileSync(`${root}/fixtures/cinemeta/movie-tt7286456.json`, 'utf8')));
   cinemeta.add(FILM, { name: 'The Super Mario Bros. Movie', year: '2023' });
+  const env = { NODE_OPTIONS: `--import ${root}/ui-world/route-list.mjs`, KAIJU_TEST_ROUTE_LIST: ROUTES, CODENAME_KAIJU_VERSION: '9.9.9' };
   const start = (oldUsers) => {
     fs.mkdirSync(root + '/config', { recursive: true });
     fs.writeFileSync(USERS_FILE, JSON.stringify(oldUsers, null, 2));
-    return createUiWorld({ root, env: { NODE_OPTIONS: `--import ${root}/ui-world/route-list.mjs`, KAIJU_TEST_ROUTE_LIST: ROUTES, CODENAME_KAIJU_VERSION: '9.9.9' },
+    return createUiWorld({ root, env,
       config: { indexers: [{ name: 'Release indexer', url: indexer.url, apiKey: 'synthetic-indexer-key', enabled: true,
         caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid'] } }], entryStyle: 'compact' },
       redirects: { 'https://v3-cinemeta.strem.io': cinemeta.url } });
@@ -137,6 +138,15 @@ try {
       assert.ok(r.json.error, 'said in words');
     }
     assert.equal((await call('/api/auth/status')).json.status, 'login_needed');
+  });
+
+  await step('the old password reset makes no login without a name', async () => {
+    env.RESET_PASSWORD = LOGIN.password;
+    await world.restart();
+    delete env.RESET_PASSWORD;
+    assert.equal((await call('/api/auth/status')).json.status, 'login_needed');
+    assert.deepEqual([users().signIn, users().users[0].passwordHash], [false, '']);
+    await world.restart();
   });
 
   await step('a login that can\'t be saved says so and is not made', async () => {

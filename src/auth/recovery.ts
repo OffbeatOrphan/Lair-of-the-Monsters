@@ -1,6 +1,6 @@
 /**
  * "Forgot your login?": a locked-out viewer proves they own this
- * Codename: Kaiju and sets a new login (or turns sign-in off). The settings are never touched. Three proofs:
+ * Codename: Kaiju and sets a new login. The settings are never touched. Three proofs:
  *   - the recovery key, shown once when a login is made (stored hashed, src/auth/auth.ts);
  *   - the password of any Usenet provider Codename: Kaiju holds (main or block/backup, switched on or not);
  *   - the last resort: a one-time code Codename: Kaiju writes to config/reset-code.txt alone (readable by its user), valid 15 minutes and once,
