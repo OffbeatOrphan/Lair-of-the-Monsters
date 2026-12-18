@@ -141,7 +141,7 @@ const cases: Array<{ what: string; files: F[]; says: string; episode?: [number, 
   { what: "the asked episode's set of a pack without a volume", episode: [1, 2], files: whole('Show.S01E01.rar', 'Show.S01E01.r00', 'Show.S01E02.rar', 'Show.S01E02.r00', 'Show.S01E02.r02'), says: volumes('Show.S01E02.r01'), episodeOnly: true },
   { what: "the asked episode's set of a pack without a volume that another episode's whole set has", episode: [1, 2], files: whole('Show.S01E01.rar', 'Show.S01E01.r00', 'Show.S01E01.r01', 'Show.S01E02.rar', 'Show.S01E02.r00', 'Show.S01E02.r02'), says: volumes('Show.S01E02.r01'), episodeOnly: true },
   { what: 'two sets that each lack a volume the other has, and share others', files: whole('Film.part01.rar', 'Film.part03.rar', 'Film.part04.rar', 'Extras.part01.rar', 'Extras.part02.rar', 'Extras.part04.rar'), says: volumes('Film.part02.rar') },
-  { what: 'a set without a volume, a far smaller set with a volume of that number', files: [...whole('Film.part01.rar', 'Film.part03.rar'), file('Extras.part02.rar', undefined, 1000)], says: volumes('Film.part02.rar') },
+  { what: 'a set without a volume, a far smaller set with a volume of that number', files: [...whole('Film.part01.rar', 'Film.part03.rar'), file('Extras.part02.rar', undefined, 1000), file('Extras.part04.rar', undefined, 1000)], says: volumes('Film.part02.rar') },
   { what: 'one set without a volume, the other with a hole', files: [...whole('Film.rar', 'Film.r00', 'Film.r02'), file('Extras.rar', HOLE)], says: volumes('Film.r01') },
 
   // Whole sets, and sets whose names prove no gap.

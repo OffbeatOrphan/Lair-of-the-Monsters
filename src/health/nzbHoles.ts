@@ -16,7 +16,7 @@
  * - an NZB with several videos or archive sets, unless each one the video can come from has a hole (`choicesFor`);
  * - a video or an archive beside other files half its size or more (not par2): the video can be in those;
  * - for a missing volume: a lone volume, a 7z set, and an NZB with a file that can be the volume under another name
- *   (`mayHoldAVolume`).
+ *   (`mayHoldAVolume`), also in another archive set that can be the rest of this one (`heldBy`).
  */
 
 import type { NzbFile } from './types.js';
@@ -101,12 +101,27 @@ function isOneSet(set: ArchiveSet): boolean {
 }
 
 /**
+ * Whether the volume at `place`, missing from a set, is in the `other` one: a set listed under two names. Both are named
+ * one way, have no place in common (two episodes' sets do), and the volume there is half to twice the size of the set's
+ * largest.
+ */
+function heldBy(other: ArchiveSet, set: ArchiveSet, place: number): boolean {
+  const [theirs, ours] = [placesIn(other), placesIn(set)];
+  if (!theirs || !ours || theirs[0].naming !== ours[0].naming || theirs.some(p => ours.some(o => o.order === p.order))) return false;
+  const at = theirs.findIndex(p => p.order === place);
+  if (at < 0) return false;
+  const [size, volumeSize] = [postedBytes([other.files[at]]), Math.max(...set.files.map(f => postedBytes([f])))];
+  return size * 2 >= volumeSize && size <= volumeSize * 2;
+}
+
+/**
  * The name of the lowest volume the NZB leaves out of a RAR set: a place with none between the set's first (`.rar`, or
  * `.part1.rar`) and the highest one listed. Volumes missing after that one can't be seen. One volume alone says nothing
  * of a set. A `.sNN` is not looked at: past `.r99` it is a volume, but a season's name (`Show.S01`) ends so too. Nor does
  * a set that goes from `.rar` to `.r01` lack its `.r00`: the poster can have numbered it so, and AltMount counts no gap.
+ * Nor one whose missing volume is in another of the NZB's sets (`heldBy`).
  */
-function missingVolume(set: ArchiveSet): string | undefined {
+function missingVolume(set: ArchiveSet, sets: ArchiveSet[]): string | undefined {
   const places = placesIn(set);
   if (!places || places[0].naming === '7z') return undefined;
   const volumes = places.map((p, i) => ({ name: extractFilename(set.files[i].subject), order: p.order, naming: p.naming }))
@@ -117,7 +132,7 @@ function missingVolume(set: ArchiveSet): string | undefined {
   const skipped = oldStyle && volumes[0].order === 0 && volumes[1].order === 2 ? 1 : 0;
   const placeOf = (i: number) => first + i + (i > 0 ? skipped : 0);
   const gap = volumes.findIndex((v, i) => v.order !== placeOf(i));
-  if (gap < 0) return undefined;
+  if (gap < 0 || sets.some(other => other !== set && heldBy(other, set, placeOf(gap)))) return undefined;
   return volumeNameLike(volumes[Math.max(0, gap - 1)].name, volumes[0].naming, placeOf(gap));
 }
 
@@ -133,8 +148,9 @@ function mayHoldAVolume(set: ArchiveSet, others: NzbFile[]): boolean {
  *  ones hold the video is not known. */
 export function holeInArchive(archiveFiles: NzbFile[], files: NzbFile[], episodePattern?: string) {
   const others = files.filter(f => !archiveFiles.includes(f) || quotedFilename(f.subject) === undefined);
-  const choices = archiveSets(archiveFiles).map(s => ({
-    files: s.files, names: s.files.map(nameOf), judged: isOneSet(s), missingVolume: mayHoldAVolume(s, others) ? undefined : missingVolume(s),
+  const sets = archiveSets(archiveFiles);
+  const choices = sets.map(s => ({
+    files: s.files, names: s.files.map(nameOf), judged: isOneSet(s), missingVolume: mayHoldAVolume(s, others) ? undefined : missingVolume(s, sets),
   }));
   return holeInEvery(choices, files, episodePattern);
 }
