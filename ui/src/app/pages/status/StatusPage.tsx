@@ -201,7 +201,7 @@ function RecentPlays({ data, now }: { data: StatusData | null; now: number }) {
                   {p.profile && (
                     <span className="text-[13px] text-text-muted">
                       {' · '}
-                      <span className="sr-only">Device profile </span>
+                      <span className="sr-only">Biome </span>
                       <span className="[overflow-wrap:anywhere]">{p.profile}</span>
                     </span>
                   )}

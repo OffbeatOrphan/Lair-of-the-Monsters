@@ -95,7 +95,7 @@ export function LoginNeeded({ children }: { children: ReactNode }) {
         main={
           <Block title="Your login" note="Only you will use it">
             <CreateLoginForm
-              intro="This copy has none yet. Choose a username and a password to open your settings again. Everything in them stays as it is, your Device profiles and install links too. Your players keep playing: they never need the login."
+              intro="This copy has none yet. Choose a username and a password to open your settings again. Everything in them stays as it is, your Biomes and install links too. Your players keep playing: they never need the login."
               doneText="I kept it, open my settings"
             />
           </Block>
