@@ -167,7 +167,7 @@ async function checkPasswordReset(): Promise<void> {
     loginChanged(u); // signs out every browser signed in with the old password
     d.signIn = true;
   });
-  console.warn(`\n⚠️  Password for "${user.username}" has been reset via RESET_PASSWORD env var.`);
+  console.warn(`\n⚠️  Password for "${named(user.username)}" has been reset via RESET_PASSWORD env var.`);
   console.warn(`⚠️  REMOVE the RESET_PASSWORD variable now and restart! Next time, "Forgot your login?" on the sign-in page resets it.\n`);
 }
 // Top-level await is supported in ESM — ensures reset completes before server accepts requests
@@ -245,7 +245,7 @@ export async function createLogin(username: string, password: string): Promise<{
     d.users.push(user);
     d.signIn = true;
   });
-  console.log(`✅ User created: ${username}`);
+  console.log(`✅ User created: ${named(username)}`);
   return { user, recoveryKey: recovery.key };
 }
 
@@ -284,7 +284,7 @@ export async function changeLogin(userId: string, currentPassword: string, chang
     Object.assign(u, { username: change.username, passwordHash, recoveryKeyHash: recovery.hash });
     loginChanged(u);
   });
-  console.log(`🔑 Login changed for ${change.username}`);
+  console.log(`🔑 Login changed for ${named(change.username)}`);
   return { ok: true, user: getUserById(userId)!, recoveryKey: recovery.key };
 }
 

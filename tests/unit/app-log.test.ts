@@ -4,7 +4,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { bindDetailedLog, cleanLog, keepOutOfLog, named } from '../../src/utils/appLog.ts';
+import { aboutTitle, bindDetailedLog, cleanLog, keepOutOfLog, named } from '../../src/utils/appLog.ts';
 
 const settings = {
   indexers: [{ name: 'Some indexer', url: 'https://indexer.example/api', apiKey: 'kept/indexer+key' }],
@@ -136,4 +136,12 @@ test('the names last written are the ones still taken out, and the longest one t
   for (let i = 200; i < 400; i++) named(`Filler title number ${i}`);
   named('Wombat Harbour Nights');
   assert.equal(cleanLog('refused: Wombat Harbour Nights, WOMBAT HARBOUR'), 'refused: <name>, <name>');
+});
+
+test('what describes a title is written with Detailed log on only, and is not taken for a name', () => {
+  const line = () => cleanLog(`Resolved "${named('Quokka Returns')}"${aboutTitle(' (2023, Japan) [Drama] [104min]')}`);
+  assert.equal(line(), 'Resolved "<name>"');
+  assert.equal(cleanLog('started on 2023-11-04'), 'started on 2023-11-04');
+  withDetailed(true);
+  assert.equal(line(), 'Resolved "Quokka Returns" (2023, Japan) [Drama] [104min]');
 });

@@ -135,7 +135,7 @@ try {
     const goodRow = recent.getByRole('listitem').filter({ hasText: GOOD });
     await goodRow.getByText(/^Played in \d+\.\d s$/).waitFor();
     const today = page.getByRole('region', { name: 'Today' });
-    assert.match(await today.innerText(), /Plays[\s\S]*\b2\b[\s\S]*Did not play[\s\S]*\b1\b[\s\S]*Title to video[\s\S]*\d\.\d s/);
+    assert.match(await today.innerText(), /Plays[\s\S]*\b2\b[\s\S]*Did not play[\s\S]*\b1\b[\s\S]*Time until the video starts[\s\S]*\d\.\d s/);
     await ctx.close();
   });
 
@@ -163,7 +163,7 @@ try {
     const rail = page.getByRole('region', { name: 'Codename: Kaiju' });
     await rail.getByRole('button', { name: 'Clear cache' }).click();
     // The play above left its Source remembered ready.
-    await rail.getByText(/^Cleared \d+ saved search(es)? and [1-9]\d* Sources? from Source memory\. Settings stay\.$/).waitFor();
+    await rail.getByText(/^Cleared \d+ saved search(es)? and what it remembered of [1-9]\d* Sources?\. Settings stay\.$/).waitFor();
     await rail.getByRole('button', { name: 'Clear cache' }).click();
     await rail.getByText('The cache was already empty. Settings stay.').waitFor();
     await ctx.close();

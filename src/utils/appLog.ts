@@ -32,6 +32,10 @@ export function named(name: unknown): string {
   return detailed() || name === '' ? String(name) : HIDDEN_NAME;
 }
 
+/** Words that describe a title (its year, countries, genres, length), as `named` but never looked for in other lines: a year
+ *  alone is in every time. Without Detailed log they are left out. */
+export const aboutTitle = (words: string): string => (detailed() ? words : '');
+
 /** Names the app has written (last written last): another program's answer can repeat one, in words no pattern reads as a
  *  name. Each line is looked through for them as plain words: one pattern of them all, made again at every new name, held a
  *  long list up for seconds. */
@@ -78,16 +82,16 @@ const SECRET_FIELD = /(pass(word)?|password_?hash|api_?key|token|secret|pin)$/i;
 const USERNAME_FIELD = /username$/i;
 const MIN_LENGTH = 3;
 
-const quoted = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const quoted = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A short word is taken out only where it stands alone, or a three-letter password would eat half the log. */
-const alone = (s: string) => (s.length >= 8 ? quoted(s) : `(?<![\\p{L}\\p{N}])${quoted(s)}(?![\\p{L}\\p{N}])`);
+export const alone = (s: string) => (s.length >= 8 ? quoted(s) : `(?<![\\p{L}\\p{N}])${quoted(s)}(?![\\p{L}\\p{N}])`);
 const anyOf = (words: Iterable<string>) => {
   const list = [...words].sort((a, b) => b.length - a.length);
   return list.length ? new RegExp(list.map(alone).join('|'), 'gu') : null;
 };
 
 /** The ways a value is written: as it is, in a web address, in a form, in JSON and in base64. */
-function formsOf(value: string): string[] {
+export function formsOf(value: string): string[] {
   const forms = [value, JSON.stringify(value).slice(1, -1), Buffer.from(value).toString('base64')];
   try {
     const encoded = encodeURIComponent(value);

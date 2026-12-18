@@ -41,7 +41,7 @@ export function createStatusRoutes(deps: StatusDeps): Router {
         searches, sources,
         message: searches + sources === 0
           ? 'The cache was already empty. Settings stay.'
-          : `Cleared ${s(searches, 'saved search', 'saved searches')} and ${s(sources, 'Source', 'Sources')} from Source memory. Settings stay.`,
+          : `Cleared ${s(searches, 'saved search', 'saved searches')} and what it remembered of ${s(sources, 'Source', 'Sources')}. Settings stay.`,
       });
     } catch (error) {
       res.status(500).json({ error: (error as Error).message });

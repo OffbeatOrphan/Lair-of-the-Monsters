@@ -9,7 +9,7 @@
  *                             fresh install or while login_needed, then for the user that is there
  *   POST /api/auth/login    — Authenticate and receive JWT
  *   GET  /api/auth/recovery — What "Forgot your login?" may offer ({ providerPassword })
- *   POST /api/auth/recovery/code — "Lost both?": a one-time code written to config/reset-code.txt and the log
+ *   POST /api/auth/recovery/code — "Lost both?": a one-time code written to config/reset-code.txt
  *   POST /api/auth/recovery — { proof, login?: { username, password } }: with only the proof, says whether it is right;
  *                             with a new login it resets the sign-in and signs in.
  *                             Settings are untouched. src/auth/recovery.ts holds the proofs.
