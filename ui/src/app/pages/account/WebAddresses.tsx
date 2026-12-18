@@ -65,7 +65,7 @@ export function WebAddresses() {
   return (
     <Block title="Web addresses" note="Where these settings open">
       <p className="m-0 border-b border-border px-4 py-3">
-        These settings open at this computer's own address and name by themselves. Approve any other address of yours here, such as a web address of your own. Players need no approval.
+        These settings open at this computer's own address and name by themselves. Approve any other address you open them at here, such as your own web address. Players need no approval.
       </p>
       {loadError && (
         <p className="m-0 border-b border-border px-4 py-3">
