@@ -239,7 +239,7 @@ try {
       profiles: async (page) => {
         await page.route('**/api/install/link', (r) => r.fulfill({ json: twoProfiles }));
         await page.reload();
-        await page.getByText("Mom's TV's link no longer reaches", { exact: false }).waitFor();
+        await page.getByText("the Mom's TV link no longer reaches", { exact: false }).waitFor();
       },
       'address-box': async (page) => {
         await page.route('**/api/install/link', (r) => r.fulfill({ json: { url: null, askAddress: true,

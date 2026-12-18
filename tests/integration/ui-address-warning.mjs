@@ -80,13 +80,13 @@ try {
   const bothWarn = async (tvUses, newBase, profile = DEFAULT, key = manifestKey) => {
     const newLink = `http://${newBase}/stremio/${key}/manifest.json`;
     await open('/status', 'Status');
-    const onStatus = page.getByRole('region', { name: `${profile}'s link` });
-    await onStatus.getByText(`${WARNING}, so ${profile}'s link no longer reaches Codename: Kaiju.`).waitFor();
+    const onStatus = page.getByRole('region', { name: `The ${profile} link` });
+    await onStatus.getByText(`${WARNING}, so the ${profile} link no longer reaches Codename: Kaiju.`).waitFor();
     await onStatus.getByText(`Its player still opens Codename: Kaiju at http://${tvUses}`).waitFor();
     assert.equal(await onStatus.getByRole('textbox', { name: 'New manifest link' }).inputValue(), newLink);
     await open('/install', 'Install');
     const row = installRow(profile);
-    await row.getByText(`${WARNING}, so ${profile}'s link no longer reaches Codename: Kaiju.`).waitFor();
+    await row.getByText(`${WARNING}, so the ${profile} link no longer reaches Codename: Kaiju.`).waitFor();
     await row.getByText(`Its player still opens Codename: Kaiju at http://${tvUses}`).waitFor();
     assert.equal(await row.getByRole('textbox', { name: `Manifest link for ${profile}` }).inputValue(), newLink);
   };
@@ -100,7 +100,7 @@ try {
     await page.waitForLoadState('networkidle');
     const warnings = async () => {
       assert.equal(await page.getByText(WARNING).count(), only ? 1 : 0, `${await page.getByRole('main').innerText()}`);
-      if (only) await page.getByText(`${WARNING}, so ${only}'s link no longer reaches Codename: Kaiju.`).waitFor({ timeout: 1000 });
+      if (only) await page.getByText(`${WARNING}, so the ${only} link no longer reaches Codename: Kaiju.`).waitFor({ timeout: 1000 });
     };
     await warnings();
     await open('/install', 'Install');
@@ -163,7 +163,7 @@ try {
   await check('the Install page lists each profile, the default first and marked so, each with its own link', async () => {
     const made = await fetch(world.base + '/api/profiles', { method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ name: "Mom's TV" }) });
-    assert.equal(made.status, 200, await made.text());
+    assert.equal(made.status, 200, await made.clone().text());
     tv = await made.json();
     await open('/install', 'Install');
     await installRow("Mom's TV").waitFor();

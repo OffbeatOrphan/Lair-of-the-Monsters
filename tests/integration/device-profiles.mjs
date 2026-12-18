@@ -230,7 +230,7 @@ try {
     // The Installer's helper names the computer's address now (it moved from .20 to .30).
     fs.writeFileSync(root + '/config/helper.json', JSON.stringify({ address: '192.168.1.30', port: 1337 }));
     const made = await fetch(upgraded + '/api/profiles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Mom\'s TV' }) });
-    assert.equal(made.status, 200, await made.text());
+    assert.equal(made.status, 200, await made.clone().text());
     const link = await (await fetch(upgraded + '/api/install/link')).json();
     assert.deepEqual(link.profiles.map((p) => [p.name, p.default, p.url, p.tvAddress]), [
       ['King of the Kaiju', true, `http://192.168.1.30:1337/stremio/${OLD_KEY}/manifest.json`, 'http://192.168.1.20:1337'],

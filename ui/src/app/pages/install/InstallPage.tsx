@@ -63,7 +63,7 @@ function AddressForm({ why, onSaved, initial }: { why?: string; onSaved: () => v
 }
 
 /** One Device profile's row: its name (the default marked so), its address warning, its link and Copy link. */
-function ProfileRow({ profile, first }: { profile: ProfileLink; first: boolean }) {
+function ProfileRow({ profile, first, only }: { profile: ProfileLink; first: boolean; only: boolean }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const id = useId();
@@ -111,7 +111,8 @@ function ProfileRow({ profile, first }: { profile: ProfileLink; first: boolean }
         />
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border bg-raised px-4 py-2.5">
-        <Button kind="primary" onClick={copy} aria-describedby={`${id}-name`}>
+        {/* One primary button per area: with several rows, no row's Copy link outranks another's. */}
+        <Button kind={only ? 'primary' : 'secondary'} onClick={copy} aria-describedby={`${id}-name`}>
           Copy link
         </Button>
         <p role="status" aria-live="polite" className="m-0 min-w-0 text-[14px]">
@@ -132,7 +133,7 @@ function ManifestLinks({ link, onAddressSaved }: { link: Link; onAddressSaved: (
   return (
     <>
       <div className="flex flex-col gap-1 border-b border-border px-4 py-3">
-        <p className="m-0">Add each profile's link on the player of its own screen: in Stremio, paste the link into the add-on search box, then press Install.</p>
+        <p className="m-0">Add each profile's link to the player on that profile's screen. In Stremio, paste the link into the add-on search box, then press Install.</p>
         <p className="m-0 text-[13px] text-text-muted [overflow-wrap:anywhere]">
           {FROM[link.from]}, {link.address}. Other devices on your network open Codename: Kaiju at this address.
           {link.from === 'saved' && (
@@ -146,7 +147,7 @@ function ManifestLinks({ link, onAddressSaved }: { link: Link; onAddressSaved: (
         </p>
       </div>
       {link.profiles.map((p, i) => (
-        <ProfileRow key={p.url} profile={p} first={i === 0} />
+        <ProfileRow key={p.url} profile={p} first={i === 0} only={link.profiles.length === 1} />
       ))}
     </>
   );

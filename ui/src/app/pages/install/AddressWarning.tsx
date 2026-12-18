@@ -12,8 +12,8 @@ import { useEffect, useId, useState } from 'react';
 export function AddressWarning({ name, tvAddress }: { name: string; tvAddress: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <StateLine tone="warn">This computer's address changed, so {name}'s link no longer reaches Codename: Kaiju.</StateLine>
-      <p className="m-0 [overflow-wrap:anywhere]">Its player still opens Codename: Kaiju at {tvAddress}. Add the new link on that player in place of the old one.</p>
+      <StateLine tone="warn">This computer's address changed, so the {name} link no longer reaches Codename: Kaiju.</StateLine>
+      <p className="m-0 [overflow-wrap:anywhere]">Its player still opens Codename: Kaiju at {tvAddress}. Add the new link below on that player in place of the old one.</p>
     </div>
   );
 }
@@ -44,7 +44,7 @@ function MovedLink({ moved }: { moved: Moved }) {
   return (
     <section aria-labelledby={`${id}-title`} className="flex max-w-[860px] flex-col gap-3 rounded-sm border border-border-strong bg-surface px-4 py-3">
       <h2 id={`${id}-title`} className="m-0 text-[17px] leading-6 font-bold [overflow-wrap:anywhere]">
-        {moved.name}'s link
+        The {moved.name} link
       </h2>
       <AddressWarning name={moved.name} tvAddress={moved.tvAddress} />
       <label htmlFor={`${id}-link`} className="sr-only">
