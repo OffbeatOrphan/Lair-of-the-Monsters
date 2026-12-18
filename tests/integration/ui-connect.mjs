@@ -114,7 +114,8 @@ try {
     await ix().getByRole('button', { name: 'Add and run a test search' }).click();
     await ix().getByRole('status').getByText('NZBGeek is added. The test search worked.').waitFor();
     const kept = (await api('/api/indexers')).json;
-    assert.deepEqual(kept.map((i) => [i.name, i.url, i.apiKey, i.enabled]), [['NZBGeek', NZBGEEK + '/api', INDEXER_KEY, true]]);
+    assert.deepEqual(kept.map((i) => [i.name, i.url, i.hasKey, i.enabled]), [['NZBGeek', NZBGEEK + '/api', true, true]]);
+    assert.equal(JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).indexers[0].apiKey, INDEXER_KEY);
     assert.deepEqual(kept[0].caps?.tvSearchParams, ['q', 'tvdbid', 'season', 'ep'], 'its caps were read when it was added');
     assert.equal(keyedIndexer.asked.filter((a) => a.t === 'search' && a.apikey === INDEXER_KEY).length, 1, 'the test search ran before the save');
     assert.equal((await api('/api/setup/state')).json.passed.indexer, true);

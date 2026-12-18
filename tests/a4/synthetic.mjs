@@ -461,13 +461,17 @@ try {
     assert.equal(a.status,200);assert.equal(a.json.provider.useTLS,true);
     const {id,...kept}=providers[0];
     assert.deepEqual(kept,{name:'127.0.0.1',host:'127.0.0.1',port:563,useTLS:true,username:'dummy',password:'dummy-password',connections:20,enabled:true,type:'pool'});
-    const b=await save({host:'127.0.0.1',port:119,useTLS:false,username:'dummy',connections:20});
+    const alone=await save({host:'127.0.0.1',port:119,useTLS:false,username:'dummy',connections:20});
+    assert.equal(alone.status,400,'another port needs the password again');assert.equal(providers[0].port,563);
+    assert.equal((await save({host:'127.0.0.1',port:563,username:'dummy',connections:30})).status,200);
+    assert.deepEqual([providers[0].connections,providers[0].password],[30,'dummy-password'],'another setting keeps it');
+    const b=await save({host:'127.0.0.1',port:119,useTLS:false,username:'dummy',password:'dummy-password',connections:20});
     assert.equal(b.status,200);
     assert.deepEqual([providers.length,providers[0].id,providers[0].port,providers[0].useTLS,providers[0].password],[1,id,119,false,'dummy-password']);
     const shown=await request(s.port,base,{headers:{Authorization:'Bearer '+jwt}});
     assert.deepEqual([shown.json.provider.port,shown.json.provider.hasPassword],[119,true]);
     for(const r of [a,b,shown])assert.ok(!JSON.stringify(r.json).includes('dummy-password'),'no answer says the password');
-    assert.equal(told,2);
+    assert.equal(told,3);
     record('A4-PROVIDER-005','pass',{anonymous:401,incomplete:400,created:1,changedInPlace:1},'The Usenet page\'s provider router; synthetic in-memory callbacks');
   }finally{await s.close();}
 }catch(e){record('A4-PROVIDER-005','fail',{error:String(e)},'Synthetic provider save fixture did not satisfy the route contract');}

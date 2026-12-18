@@ -16,6 +16,7 @@ import path from 'path';
 import { PassThrough } from 'stream';
 import type { Config } from '../types.js';
 import { encodeWebdavPath, WebDav404Error } from '../play/utils.js';
+import { sameAddress } from '../config/savedSecrets.js';
 import { getActiveBackend } from '../backends/index.js';
 import { evictReadyByVideoPath, markVideoPathBroken } from '../play/streamCache.js';
 import { incrementRedirectCounterOnUrl } from '../play/redirectHelpers.js';
@@ -37,8 +38,12 @@ export function createPlayApiRoutes(deps: PlayDeps): Router {
   const router = Router();
 
   // Backend test connection endpoint (dashboard status + settings "test connection").
-  // Fields missing from the body come from the saved settings.
+  // Fields missing from the body come from the saved settings; the saved key goes only to the saved address.
   router.post('/test', async (req, res) => {
+    const { altmountUrl, altmountApiKey } = req.body ?? {};
+    if (altmountUrl && altmountApiKey == null && !sameAddress(String(altmountUrl), deps.config.altmountUrl ?? '')) {
+      return res.status(400).json({ message: 'Enter its API key too: the saved key is only for the saved AltMount address.' });
+    }
     const status = await getActiveBackend().status(req.body ?? {});
     const reply: { message: string; testPath?: string } = { message: status.message };
     if (status.testPath !== undefined) reply.testPath = status.testPath;
