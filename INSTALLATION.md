@@ -7,6 +7,8 @@ Codename: Kaiju installs on a Linux computer with Docker already installed (Dock
 
 The line checks Docker and stops with plain words when Docker or Compose is missing or not running. It makes `~/codename-kaiju` (that Version's compose file, Codename: Kaiju and its AltMount, and both apps' settings, all yours), picks a free port (1337 when free) and says which, starts Codename: Kaiju and waits until it answers, sets up the small helper service and adds a Codename: Kaiju icon. It ends by saying where Codename: Kaiju is on this computer and the address the TV will use. Open Codename: Kaiju from the icon; first-time setup starts by itself ([SETUP.md](SETUP.md)).
 
+Codename: Kaiju is for use at home, on your own network. Don't forward its port from your router, and don't put it on the internet.
+
 To remove Codename: Kaiju, copy the removal line from the same Release page. It removes Codename: Kaiju's containers, its images (the Version before's too), the icon, the helper and its rescue program, and keeps `~/codename-kaiju` with your settings, so the install line run again puts Codename: Kaiju back as it was.
 
 ## To a newer Version by hand, and back

@@ -28,7 +28,27 @@ export function bindDetailedLog(read: () => boolean): void {
 
 /** A title, a release or file name, a search's words or a username, as a log line may carry it. */
 export function named(name: unknown): string {
+  if (typeof name === 'string') rememberName(name);
   return detailed() || name === '' ? String(name) : HIDDEN_NAME;
+}
+
+/** Names the app has written (last written last): another program's answer can repeat one, in words no pattern reads as a
+ *  name. Each line is looked through for them as plain words: one pattern of them all, made again at every new name, held a
+ *  long list up for seconds. */
+const KNOWN_NAMES_MAX = 300;
+const knownNames = new Set<string>();
+function rememberName(name: string): void {
+  const word = name.trim().toLowerCase();
+  if (word.length < 4 || word.length > 200) return;
+  knownNames.delete(word);
+  knownNames.add(word);
+  if (knownNames.size > KNOWN_NAMES_MAX) knownNames.delete(knownNames.values().next().value as string);
+}
+
+function hideKnownNames(text: string): string {
+  const low = text.toLowerCase();
+  const found = [...knownNames].filter((name) => low.includes(name)).sort((a, b) => b.length - a.length);
+  return found.reduce((out, name) => out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${quoted(name)}(?![\\p{L}\\p{N}])`, 'giu'), HIDDEN_NAME), text);
 }
 
 // --- What is saved and must not be written ---
@@ -174,8 +194,9 @@ function cleanText(text: string, names: boolean): string {
     .replace(KEY_IN_TEXT, `$1$2${HIDDEN}`);
   if (names) return out;
   if (matchUsernames) out = out.replace(matchUsernames, HIDDEN_NAME);
+  out = hideKnownNames(out);
   return out
-    .replace(/\{".*\}/g, '{…}') // another program's answer, quoted whole
+    .replace(/\{"[^\n]*/g, '{…}') // another program's answer, quoted whole or cut short
     .replace(FILE_PATH, `/${HIDDEN_NAME}`)
     .replace(FILE_NAME, HIDDEN_NAME)
     .replace(DOTTED, (word) => (readsAsRelease(word) ? HIDDEN_NAME : word))

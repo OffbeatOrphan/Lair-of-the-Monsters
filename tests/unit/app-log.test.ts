@@ -105,3 +105,35 @@ test('an error nothing caught ends the app as before, said in a cleaned line wit
   assert.doesNotMatch(out, /kept-word-of-it|in-the-request/);
   for (const said of [/asked: Error: refused \*\*\*/, /code: EREFUSED/, /past the console: \*\*\*/, /set outside the app: \*\*\*, <name>/, /a warning with \*\*\*/, /fell over on https:\/\/x\.example/]) assert.match(out, said);
 });
+
+test('with Detailed log off, a title the app named is taken out wherever another program repeats it', () => {
+  named('Quokka Returns');
+  named('Some.Quokka.Film.2023.720p.WEB-DL.x264-GRP');
+  for (const [line, want] of [
+    ['the indexer answered error 900: Nothing here for Quokka Returns 2023', 'the indexer answered error 900: Nothing here for <name> 2023'],
+    ['AltMount rejected the Source (400): "quokka returns is already here"', 'AltMount rejected the Source (400): "<name> is already here"'],
+    ['AltMount could not process the Source: {"error":"could not import \\"Quokka Returns\\" (2023): a part of it is mis', 'AltMount could not process the Source: {…}'],
+    ['a line about Quokka Returnsx', 'a line about Quokka Returnsx'],
+  ]) assert.equal(cleanLog(line), want);
+  withDetailed(true);
+  assert.equal(cleanLog('Nothing here for Quokka Returns'), 'Nothing here for Quokka Returns');
+});
+
+test('a list with hundreds of new names is logged without holding the app up', () => {
+  const started = performance.now();
+  for (let i = 0; i < 600; i++) {
+    const line = cleanLog(`   kept "${named(`Some.Long.Show.Name.S0${i % 9}E${i}.2160p.WEB-DL.DDP5.1.Atmos.H.265-GRP${i}`)}" [Some indexer] 12.3 GB`);
+    assert.equal(line, '   kept "<name>" [Some indexer] 12.3 GB');
+  }
+  const ms = performance.now() - started;
+  assert.ok(ms < 1500, `600 names took ${Math.round(ms)} ms`);
+});
+
+test('the names last written are the ones still taken out, and the longest one that fits', () => {
+  named('Wombat Harbour');
+  for (let i = 0; i < 200; i++) named(`Filler title number ${i}`);
+  named('Wombat Harbour');
+  for (let i = 200; i < 400; i++) named(`Filler title number ${i}`);
+  named('Wombat Harbour Nights');
+  assert.equal(cleanLog('refused: Wombat Harbour Nights, WOMBAT HARBOUR'), 'refused: <name>, <name>');
+});
