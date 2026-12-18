@@ -1,6 +1,7 @@
 /**
- * Device profiles (GLOSSARY.md, spec #1054): a named set of the three Results settings for one screen, chosen by the
- * install link's key. Each of a user's manifests (users.json) is one profile; the first is the default, whose settings
+ * Device profiles: a named set of the three Results settings for one screen, chosen by the
+ * install link's key. Each of a user's manifests (users.json) is one profile; the default is the one of the first key
+ * (the link setup made, or the one installed before the upgrade: never chosen by its name, which can change), whose settings
  * are config.json's `filters` (today's place, which the Results page and the Expected settings read), and every other
  * keeps its own on its manifest record. Everything else a list uses (the search, its cache, every learned mark) is shared.
  *

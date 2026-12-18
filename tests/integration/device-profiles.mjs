@@ -1,4 +1,4 @@
-// Device profiles (spec #1054, #1055) through the real server: each install link's own list. The real Codename: Kaiju
+// Device profiles through the real server: each install link's own list. The real Codename: Kaiju
 // server (ui-world/world.mjs) with its fakes on loopback, plus a Newznab indexer offering one film in 4K, 1080p and 720p
 // and a fake Cinemeta naming it. A Player is a plain HTTP client asking the stream list through a profile's link and
 // pressing its entries, as Stremio does:

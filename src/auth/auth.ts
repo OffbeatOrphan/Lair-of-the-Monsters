@@ -54,7 +54,7 @@ function loadUsersFile(): void {
     saveUsersFile();
     console.log('✅ Migrated users to multi-manifest format');
   }
-  // Device profiles (#1055): each user's install key, today's link, is the default profile, named "Laptop".
+  // Device profiles: each user's install key, today's link, is the default profile, named "Laptop".
   if (!usersData.deviceProfiles) {
     for (const user of usersData.users) if (user.manifests[0]) user.manifests[0].name = DEFAULT_PROFILE_NAME;
     usersData.deviceProfiles = true;

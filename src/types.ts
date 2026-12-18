@@ -199,7 +199,7 @@ export interface UsersData {
   users: User[];
   /** False when Codename: Kaiju has no sign-in (setup's "No sign-in", or turned off on Account). Absent: on. */
   signIn?: boolean;
-  /** The one-time move to Device profiles has run: each user's first manifest named "Laptop" (#1055). */
+  /** The one-time move to Device profiles has run: each user's first manifest named "Laptop". */
   deviceProfiles?: true;
 }
 
