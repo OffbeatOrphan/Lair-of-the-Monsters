@@ -225,7 +225,41 @@ try {
         await page.getByRole('dialog').waitFor();
         await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
       },
+      'forgot-wait': async (page) => {
+        await page.route('**/api/auth/recovery', (r) => r.fulfill({ status: 429, json: { error: 'Too many wrong tries.', wait: 60, field: 'proof' } }));
+        await page.getByRole('dialog').getByLabel('Recovery key', { exact: true }).fill('ABCDE-FGHJK-MNPQR-STUVW-XYZ23');
+        await page.getByRole('button', { name: 'Check' }).click();
+        await page.getByText('Too many wrong tries', { exact: false }).waitFor();
+      },
+      // The sign-in: a wrong password that starts a wait, then the reminder of a short one, on a page and on Account.
+      'sign-in-wait': async (page) => {
+        await page.unrouteAll();
+        await page.route('**/api/auth/login', (r) => r.fulfill({ status: 401, json: { error: 'Invalid username or password', wait: 60 } }));
+        await page.reload();
+        await page.getByLabel('Username').fill('viewer');
+        await page.getByLabel('Password', { exact: true }).fill('wrong');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await page.getByText('Check both', { exact: false }).waitFor();
+      },
+      'short-password-line': async (page) => {
+        await page.unrouteAll();
+        const status = { status: 'authenticated', username: 'viewer', manifests: [], shortPassword: true };
+        await page.goto(world.base + '/playback');
+        await page.route('**/api/auth/login', (r) => r.fulfill({ json: { token: login.token, shortPassword: true } }));
+        await page.route('**/api/auth/status', (r) => r.fulfill({ json: status }));
+        await page.getByLabel('Username').fill('viewer');
+        await page.getByLabel('Password', { exact: true }).fill('four');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await page.getByRole('region', { name: 'Your password' }).waitFor();
+        await page.waitForLoadState('networkidle');
+      },
+      'short-password': async (page) => {
+        await page.getByRole('link', { name: 'Choose a longer one' }).click();
+        await page.getByText('It still works', { exact: false }).waitFor();
+        await page.waitForLoadState('networkidle');
+      },
       'login-needed': async (page) => {
+        await page.unrouteAll();
         await page.route('**/api/auth/status', (r) => r.fulfill({ json: { status: 'login_needed' } }));
         await page.reload();
         await page.locator('main h1').filter({ hasText: 'Create a login' }).waitFor();
