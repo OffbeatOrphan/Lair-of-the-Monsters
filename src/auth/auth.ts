@@ -85,7 +85,7 @@ function writeUsersFile(data: UsersData): void {
   if (!fs.existsSync(CONFIG_DIR)) {
     fs.mkdirSync(CONFIG_DIR, { recursive: true });
   }
-  replaceFile(USERS_FILE, JSON.stringify(data, null, 2)); // whole or not at all, as config.json is
+  replaceFile(USERS_FILE, JSON.stringify(data, null, 2), 0o600); // whole or not at all, as config.json is
 }
 
 function saveUsersFile(): void {
