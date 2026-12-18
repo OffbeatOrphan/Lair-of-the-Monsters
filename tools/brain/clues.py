@@ -410,19 +410,43 @@ def proof_names(steps):
 
 def _starts_a_longer_name(name, names):
     """Whether some spelling of `name`'s words is the start, and only the start, of another of `names`' (by
-    quickcheck.name_words): `Crayon Shin-chan` of `Crayon Shin-chan: Action Kamen vs Haigure Maou`, a franchise's name."""
+    quickcheck.name_words): `Crayon Shin-chan` of `Crayon Shin-chan: Action Kamen vs Haigure Maou`, a franchise's name,
+    and `Crayon Shinchan` too, the same letters split into words otherwise. A longer name may go on in another script
+    (`Crayon Shin-chan アクション仮面`), which name_words leaves out: such a name is longer than its words, its own too."""
     import quickcheck
-    own = quickcheck.name_words(name)
-    return any(len(w) < len(o) and o[:len(w)] == w for w in own for other in names if other != name
-               for o in quickcheck.name_words(other))
+    own = {''.join(w) for w in quickcheck.name_words(name)}
+    return any(''.join(o[:n]) in own for other in names for o in quickcheck.name_words(other)
+               for n in range(1, len(o) + _ends_in_another_script(other)))
+
+
+def _ends_in_another_script(name):
+    """Whether a name's last letter is not a Latin one."""
+    last = next((c for c in reversed(name) if c.isalpha()), 'a')
+    return not unicodedata.name(last, '').startswith(('LATIN', 'FULLWIDTH LATIN'))
+
+
+def proof_names_fitting(release, title, steps, more=()):
+    """(fits, franchise): the proof-only names (proof_names of `steps`) by which `release` is the drawn `title`, by the
+    check's title rule, year or episode included; `franchise` those that are only the start of a longer name of the title
+    (its label, any other name the search lines hold, TMDB's too, or one of `more`), which the franchise's other films
+    fit as well, so they tie the release to nothing. That is half the rule: a name in `fits` counts only for a release an
+    ID search of the drawn title found, which each caller asks of quickcheck.id_ways_with. The callers are the Clue
+    right-by-proof-name and quickcheck.judge (#1088)."""
+    import quickcheck
+    fitting = [n for n in proof_names(steps) or [] if quickcheck.right_title(release, title, [n])[0]]
+    held = [n.get('name') if isinstance(n, dict) else n for s in steps if s.get('step') == 'search'
+            for n in s.get('other_names') or []]
+    every = [title[2], *(n for n in held if n), *more]
+    franchise = [n for n in fitting if _starts_a_longer_name(n, every)]
+    return [n for n in fitting if n not in franchise], franchise
 
 
 @clue('right-by-proof-name', 'Does the played release fit the drawn title only by another name Codename: Kaiju held for '
-      "proof only (its search line's other_names, ask proof), which the check's title rule does not try?")
+      "proof only (its search line's other_names, ask proof), which the check's title rule did not try before #1088?")
 def right_by_proof_name(evidence, failure):
     """A false wrong title of the check (#287, Case log wrong-title-first-byte-0ce8b70a, Crayon Shinchan the Movie: Action
-    Kamen VS Leotard Devil): the judge tries the label's name, TMDB's other names and the names Codename: Kaiju searched
-    by (#611), not the ones it held for proof only, such as manami's `Crayon Shin-chan: Action Kamen vs Haigure Maou`,
+    Kamen VS Leotard Devil): before #1088 the judge tried the label's name, TMDB's other names and the names Codename:
+    Kaiju searched by (#611), not the ones it held for proof only, such as manami's `Crayon Shin-chan: Action Kamen vs Haigure Maou`,
     which Search Flow made the release sure by. Yes when neither the label's name nor a searched name fits the played
     release, a proof-only name does (by the same rule, year or episode included), and an ID search of the drawn title
     listed it: Search never asks a proof-only name, and one alone is too weak to clear the check (a short franchise name
@@ -446,10 +470,7 @@ def right_by_proof_name(evidence, failure):
     searched = [n for n in searched_names(evidence.steps) if quickcheck.right_title(played['title'], title, [n])[0]]
     if searched:
         return NO, [_played_text(played), f"it fits by a name Codename: Kaiju searched by: {', '.join(searched)}"]
-    fitting = [n for n in proof if quickcheck.right_title(played['title'], title, [n])[0]]
-    every = [title[2], *searched_names(evidence.steps), *proof]
-    franchise = [n for n in fitting if _starts_a_longer_name(n, every)]
-    fits = [n for n in fitting if n not in franchise]
+    fits, franchise = proof_names_fitting(played['title'], title, evidence.steps)
     if franchise and not fits:
         return NO, [_played_text(played), f"it fits by a name Codename: Kaiju held for proof only: {', '.join(franchise)}",
                     'but that name names only the start of a longer name of the title (a franchise\'s name, which its other '
@@ -458,14 +479,14 @@ def right_by_proof_name(evidence, failure):
         held = br.plural(len(proof), 'proof-only name') if proof else 'none for proof only'
         return NO, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju held ({held} "
                                           'among them) fits it']
-    by_id = [s['way'] for s in evidence.steps if s.get('step') == 'search' and str(s.get('way', '')).startswith('id:')
-             and any(r.get('release') == played['title'] for r in s.get('results') or [])]
+    ways = quickcheck.found_by_way(evidence.steps, title[1], '1970-01-01T00:00:00.000Z')  # the evidence holds this play only
+    by_id = quickcheck.id_ways_with({'steps': evidence.steps, 'ways': ways}, played['title'])
     fit = f"it fits by a name Codename: Kaiju held for proof only: {', '.join(fits)}"
     if not by_id:
         return NO, [_played_text(played), fit, 'but no ID search of the drawn title listed it, so a proof-only name is '
                                                'all that ties it to the title']
     return YES, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju searched by fits it",
-                 f"an ID search of the drawn title listed it ({', '.join(dict.fromkeys(by_id))})", fit]
+                 f"an ID search of the drawn title listed it ({', '.join(by_id)})", fit]
 
 
 @clue('played-maybe-is-the-film', 'Is the played release a film Codename: Kaiju kept as maybe, and does the yearless film rule '

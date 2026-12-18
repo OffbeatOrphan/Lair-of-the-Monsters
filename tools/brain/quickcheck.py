@@ -470,6 +470,14 @@ def asked_names(steps, vid, since):
     return clues.searched_names([s for s in steps if s.get('ref') == vid and br.parse_ts(s.get('t') or since) >= lo]) or []
 
 
+def held_names(steps, vid, since):
+    """Every other name Codename: Kaiju held for one visit's title, as its search lines give them ({name, from, ask}),
+    from `since` (an ISO time) on; [] when they name none. judge reads its proof-only names from them (#1088)."""
+    lo = br.parse_ts(since)
+    return [n for s in steps if s.get('step') == 'search' and s.get('ref') == vid and br.parse_ts(s.get('t') or since) >= lo
+            for n in s.get('other_names') or []]
+
+
 def _says_backups(step):
     """A `search` line saying whether the backup indexers were asked (#448), the hunt's later ask among them (#537)."""
     return step.get('step') == 'search' and 'backup' in step
@@ -528,6 +536,7 @@ def judge(visit, names=lambda: (), indexers=()):
     `visit` is what the check saw: 'title' (the draw's five fields), 'list_status', 'list_s', 'sources' (Sources in the
     list, the Best entry left out), 'best' (whether the list had the Best entry), 'play' (common.play_stream's result for
     the press of Best, or None), 'steps' (visit_steps), 'asked_names' (the other names KaijuFlow searched it by, #611),
+    'other_names' (every other name it held, held_names, #1088), 'ways' (found_by_way),
     'runtime_min' (the title's length, TMDB's, #611: too_short).
     `names()` gives TMDB's other names of the title, asked for only when the release played carries neither the label's
     name nor one KaijuFlow searched by; None when TMDB could not be read (the fail then says so).
@@ -569,6 +578,7 @@ def judge(visit, names=lambda: (), indexers=()):
         other = list(visit.get('asked_names') or [])
         if not ok and why.startswith('the name') and other:  # a name KaijuFlow searched it by: `Jimmy Fallon` (#611)
             ok, why = right_title(played['title'], visit['title'], other)
+        got = ()
         if not ok and why.startswith('the name'):  # another name of the title may fit
             got = names()
             if got is None:
@@ -576,6 +586,12 @@ def judge(visit, names=lambda: (), indexers=()):
             else:
                 other += got
                 ok, why = right_title(played['title'], visit['title'], other)
+        # A name held for proof only (#1088): by the Clue right-by-proof-name's own rule, for a release an ID search of the
+        # drawn title found. Such a name stays out of `other`: the proofs below would take it without that rule.
+        # Not with TMDB unread: the longer name that shows a short one up may be among the names it did not give.
+        if not ok and unnamed and got is not None and id_ways_with(visit, played['title']):
+            held = [{'step': 'search', 'other_names': visit.get('other_names') or []}]
+            ok = bool(clues.proof_names_fitting(played['title'], title, held, other)[0])
         # A maybe (#286): the release name does not show the title, but the video file KaijuFlow played does (its played
         # line's `video`, dev switch on). It played the right title, and offers its odd word as a new allowed word. A
         # release that names another episode or night stays wrong, whatever its file says.
@@ -725,6 +741,15 @@ def ways_with(visit, release):
     sizes = {size for found in ways.values() for n, size, src in found
              if size and (by is None or src == by) and release_key(n) == release_key(release)}
     return {w for w, found in ways.items() if any(same_release(release, mine, n, size) for mine in sizes for n, size, _ in found)}
+
+
+OWN_ID_WAYS = ('id:imdb', 'id:tmdb', 'id:tvdb')  # the searches by the drawn title's own ID (Codename: Kaiju's FoundBy)
+
+
+def id_ways_with(visit, release):
+    """The searches by the drawn title's own ID (OWN_ID_WAYS) that found the Release played from `release`, by ways_with."""
+    had = ways_with(visit, release)
+    return [w for w in OWN_ID_WAYS if w in had]
 
 
 def way_rows(check, outcomes):
