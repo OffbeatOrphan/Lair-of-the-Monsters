@@ -168,7 +168,7 @@
       "kind": "wrong title",
       "step": "played",
       "whose": "test-only",
-      "status": "fixed awaiting proof",
+      "status": "proved fixed",
       "match": [
         {
           "rules": 3,

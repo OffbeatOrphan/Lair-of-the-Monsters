@@ -4,7 +4,7 @@ title: "The right film played, but the check's title rule does not try the names
 kind: wrong title
 step: played
 whose: test-only
-status: fixed awaiting proof
+status: proved fixed
 match:
   - rules: 3
     sign: "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not followed by a year (<n> wanted))"
@@ -61,3 +61,4 @@ Built by #1088, in the check, not Codename: Kaiju: `quickcheck.judge` tries the 
 
 - 2026-12-18: written up from Case log `wrong-title-first-byte-0ce8b70a` (probable) by the diagnosing agent (#287).
 - 2026-12-18: fixed by #1088 (the check's title rule tries the proof-only names, for a release an ID search found), awaiting proof.
+- 2026-12-18: proved fixed by the Drill-down 2026-12-18T121810Z-drill-down: Crayon Shinchan the Movie: Action Kamen VS Leotard Devil played with no failure (evidence/01-crayon-shinchan-the-movie-action-kamen-vs-leotard-devil). (Drill-down, #272)
