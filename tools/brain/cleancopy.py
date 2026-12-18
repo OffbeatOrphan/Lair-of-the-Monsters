@@ -141,12 +141,12 @@ READS = {
     # copied into the sandbox; the hashes of src and ui/src. A file that is on neither side compares the same.
     'test:a4': Reads(('tests/a4/', 'src/', 'ui/src/', 'ui/public/', 'tsconfig.json', *NPM_CI), ('build', 'test:a4')),
     # run-ci.sh, in-namespace.sh, the suites and their worlds; the fixture folders in-namespace.sh copies (not the others, whose
-    # READMEs the copy edits); tests/a4's isolation probe; dist and node_modules as above; ui/dist, which build:ui makes from ui/
+    # READMEs the copy edits) and the unit tests' throwaway certificate; tests/a4's isolation probe; dist and node_modules as above; ui/dist, which build:ui makes from ui/
     # with its own package files, and .gitignore, which Tailwind reads there. The suites run as nobody in the sandbox, which
     # cannot read the folder (test_cleancopy.py's ReadsTest holds this list to what the runners copy).
     'test:integration': Reads(('tests/integration/', 'tests/a4/', *(f'tests/fixtures/{name}/' for name in
                                                               ('archives', 'cinemeta', 'nzbs', 'tmdb', 'anilist', 'anime-lists', 'tvdb')),
-                          'src/', 'ui/', 'tsconfig.json', *NPM_CI, '.gitignore'), ('build', 'build:ui', 'test:integration')),
+                          'tests/unit/fixtures/', 'src/', 'ui/', 'tsconfig.json', *NPM_CI, '.gitignore'), ('build', 'build:ui', 'test:integration')),
 }
 # The scripts of package.json that npm ci runs by itself: its list in npm's docs (using-npm/scripts.md), and `dependencies`,
 # which runs once node_modules changed.
