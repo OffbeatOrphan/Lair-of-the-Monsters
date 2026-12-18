@@ -592,7 +592,7 @@ export async function resolveTitle(
   const otherNames: OtherNames = {
     list: [...tagged(additionalTitles, 'asked'), ...tagged(searchAliases, 'short'), ...tagged(knownNames, 'proof')],
     atOnce: isAnime || foreignAsked,
-    ...(title && !inLatinLetters(title) ? { nameless: true as const } : {}),
+    ...(!title.trim() || !inLatinLetters(title) ? { nameless: true as const } : {}),
     ...(isAnime && type === 'series' && anilist?.romaji && anilistAt && anilistAt.before > 0 && isReleaseName(anilist.romaji)
       ? { anilistSeason: { name: anilist.romaji, episode: anilistAt.episode } } : {}),
   };

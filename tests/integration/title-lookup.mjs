@@ -1356,6 +1356,23 @@ const scenarios = [
       return { next };
     }))),
   },
+  {
+    // The same for a title asked for by its TVDB ID, which TVDB alone names: the lookup ends there when TVDB gives no
+    // record in time.
+    name: 'an episode asked for by its TVDB ID, with TVDB held, is searched by that ID and by no name',
+    run: async w => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
+      const from = askedSoFar(w.indexer), tvdb = 991044;
+      w.tvdb.addShowById(tvdb, 'Codename Kaiju Unnamed Pier', [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-11-1${e}` })));
+      await withSourcesHeld(w, () => listAndLate(w, 'series', `tvdb:${tvdb}:1:1`));
+      assert.deepEqual(askedSince(w.indexer, from), { ids: [`tvdbid=${tvdb}`], names: [], byNoId: 0 });
+      await sourcesAnswered(w);
+      const nextFrom = askedSoFar(w.indexer);
+      await listAndLate(w, 'series', `tvdb:${tvdb}:1:2`);
+      const next = askedSince(w.indexer, nextFrom);
+      assert.equal(next.names[0], 'Codename Kaiju Unnamed Pier S01E02', JSON.stringify(next));
+      return { next };
+    })),
+  },
 ];
 
 try {
