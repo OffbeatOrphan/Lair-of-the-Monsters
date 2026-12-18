@@ -121,7 +121,7 @@ try {
   await check('the search box finds the approved addresses', async () => {
     const { ctx, page } = await open(at('localhost') + '/account');
     await signIn(page);
-    await page.getByRole('combobox').first().fill('reverse proxy');
+    await page.getByRole('combobox').first().fill('custom address');
     await page.getByRole('option', { name: /Web addresses/ }).click();
     await page.waitForFunction(() => document.activeElement?.closest('[data-search-target="web-addresses"]'));
     await ctx.close();
