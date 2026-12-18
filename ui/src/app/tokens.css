@@ -25,6 +25,7 @@
   --warn-soft: #fbf5d6;
   --danger: #c4234d;        /* rose-leaning red, 4.9:1 on its soft */
   --danger-soft: #fdebef;
+  --on-danger: #fcfcfd;     /* text on a danger button (Delete), 5.5:1 */
   --focus: #0d7490;
   --pop-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
   --scrim: rgb(16 18 17 / 0.45); /* behind a dialog */
@@ -59,6 +60,7 @@
     --warn-soft: #28281f;
     --danger: #ff8fa3;        /* 7.2:1 on its soft */
     --danger-soft: #292125;
+    --on-danger: #0c0e11;     /* text on a danger button (Delete), 9.0:1 */
     --focus: #4ccce6;
     --pop-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
     --scrim: rgb(0 0 0 / 0.6);

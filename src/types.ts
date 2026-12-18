@@ -175,7 +175,7 @@ export interface Manifest {
   lastUsedAt?: string;
   /** A Device profile's own three Results settings (not the default profile's). */
   filters?: FilterConfig;
-  /** A Device profile's free-text note, the owner's own words; absent when none. */
+  /** A Device profile's free-text note; absent when none. */
   note?: string;
 }
 

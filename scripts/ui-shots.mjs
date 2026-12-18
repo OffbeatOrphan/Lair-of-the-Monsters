@@ -280,6 +280,11 @@ try {
       await page.getByRole('button', { name: 'King of the Kaiju', exact: true }).click();
       await page.evaluate(() => window.scrollTo(0, 0));
     },
+    // An added profile picked: only the ring says which one, beside the default's own colour.
+    'profile-picked': async (page) => {
+      await page.getByRole('button', { name: "Mom's TV", exact: true }).click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+    },
     'profile-add': async (page) => {
       await page.getByRole('button', { name: 'Add a profile' }).click();
       await page.waitForFunction(() => document.querySelector('[role=dialog] input')?.value);

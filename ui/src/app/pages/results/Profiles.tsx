@@ -32,6 +32,7 @@ export function Profiles({
   if (open) last.current = open;
   const shown = open ?? last.current;
   const close = () => setOpen(null);
+  const defaultName = profiles.find((p) => p.default)?.name ?? 'the default';
 
   return (
     <section aria-labelledby={hid} className="min-w-0" data-search-target="results-profiles">
@@ -53,19 +54,19 @@ export function Profiles({
         </Button>
       </div>
 
-      <Dialog open={open?.what === 'add'} onClose={close} title="Add a profile" description="It starts from Codename: Kaiju's own settings, with its own install link.">
-        {shown?.what === 'add' && <AddForm onAdded={(p) => { close(); onAdded(p); }} />}
+      <Dialog open={open?.what === 'add'} onClose={close} title="Add a profile" description={`It starts from Codename: Kaiju's own defaults, not from ${defaultName}'s settings, and gets its own install link.`}>
+        {shown?.what === 'add' && <AddForm onCancel={close} onAdded={(p) => { close(); onAdded(p); }} />}
       </Dialog>
       {shown && shown.what !== 'add' && (
         <>
           <Dialog open={open?.what === 'rename'} onClose={close} title={`Rename ${shown.profile.name}`}>
-            {shown.what === 'rename' && <RenameForm p={shown.profile} onSaved={(p) => { close(); onChanged(p); }} />}
+            {shown.what === 'rename' && <RenameForm p={shown.profile} onCancel={close} onSaved={(p) => { close(); onChanged(p); }} />}
           </Dialog>
           <Dialog open={open?.what === 'details'} onClose={close} title={shown.profile.name} description={shown.profile.default ? 'The default profile: the link set up first. It is never deleted.' : 'An added profile, with its own install link.'}>
             {shown.what === 'details' && <Details p={shown.profile} onSaved={onChanged} />}
           </Dialog>
           <Dialog open={open?.what === 'delete'} onClose={close} title={`Delete ${shown.profile.name}?`}>
-            {shown.what === 'delete' && <DeleteForm p={shown.profile} onCancel={close} onDeleted={() => { close(); onDeleted(shown.profile.key); }} />}
+            {shown.what === 'delete' && <DeleteForm p={shown.profile} unsaved={unsaved.has(shown.profile.key)} onCancel={close} onDeleted={() => { close(); onDeleted(shown.profile.key); }} />}
           </Dialog>
         </>
       )}
@@ -79,7 +80,8 @@ function ProfileBox({ p, picked, unsaved, onPick, open }: { p: Profile; picked: 
       title={`Created ${when(p.createdAt)}\n${lastUse(p)}`}
       className={cn(
         'flex min-w-0 flex-col gap-2 rounded-md border px-4 py-3',
-        p.default ? 'border-accent bg-accent-soft sm:col-span-2' : 'border-border bg-surface',
+        // The default's own colour is its fill: the cyan ring alone says which one is picked.
+        p.default ? 'border-border-strong bg-accent-soft sm:col-span-2' : 'border-border bg-surface',
         picked && 'shadow-[0_0_0_2px_var(--accent-text)]',
       )}
     >
@@ -135,7 +137,7 @@ function Footer({ children, error }: { children: React.ReactNode; error?: string
   );
 }
 
-function AddForm({ onAdded }: { onAdded: (p: Profile) => void }) {
+function AddForm({ onAdded, onCancel }: { onAdded: (p: Profile) => void; onCancel: () => void }) {
   const [name, setName] = useState('');
   const [hint, setHint] = useState('A kaiju name is filled in: keep it or type your own. At most 40 characters.');
   const [error, setError] = useState<string>();
@@ -167,12 +169,13 @@ function AddForm({ onAdded }: { onAdded: (p: Profile) => void }) {
         <Button kind="primary" type="submit" disabled={busy}>
           Add
         </Button>
+        <Button onClick={onCancel}>Cancel</Button>
       </Footer>
     </form>
   );
 }
 
-function RenameForm({ p, onSaved }: { p: Profile; onSaved: (p: Profile) => void }) {
+function RenameForm({ p, onSaved, onCancel }: { p: Profile; onSaved: (p: Profile) => void; onCancel: () => void }) {
   const [name, setName] = useState(p.name);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -202,6 +205,7 @@ function RenameForm({ p, onSaved }: { p: Profile; onSaved: (p: Profile) => void 
         <Button kind="primary" type="submit" disabled={busy}>
           Rename
         </Button>
+        <Button onClick={onCancel}>Cancel</Button>
       </Footer>
     </form>
   );
@@ -263,7 +267,7 @@ function Details({ p, onSaved }: { p: Profile; onSaved: (p: Profile) => void }) 
   );
 }
 
-function DeleteForm({ p, onCancel, onDeleted }: { p: Profile; onCancel: () => void; onDeleted: () => void }) {
+function DeleteForm({ p, unsaved, onCancel, onDeleted }: { p: Profile; unsaved: boolean; onCancel: () => void; onDeleted: () => void }) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const go = async () => {
@@ -280,8 +284,9 @@ function DeleteForm({ p, onCancel, onDeleted }: { p: Profile; onCancel: () => vo
     <div className="flex flex-col gap-3">
       <p className="m-0">Any device that uses this profile's link will show no list until you install another profile's link on it.</p>
       <p className="m-0 text-text-muted">{p.lastUsedAt ? `Its link was last used ${when(p.lastUsedAt)}.` : 'Its link has never been used.'}</p>
+      {unsaved && <p className="m-0 text-text-muted">Its changes not saved yet go too.</p>}
       <Footer error={error}>
-        <Button kind="primary" className="bg-danger text-surface" onClick={go} disabled={busy}>
+        <Button kind="primary" className="bg-danger text-on-danger" onClick={go} disabled={busy}>
           Delete {p.name}
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
