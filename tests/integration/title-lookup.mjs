@@ -1405,6 +1405,22 @@ const scenarios = [
     }))),
   },
   {
+    // Named in time, but only in another script: no name is asked, not even the one Search memory holds (unlike a title
+    // no source named at all).
+    name: 'a show no place names in Latin letters is not asked by the name Search memory holds either',
+    run: async w => withTmdb(w, () => withTvdb(w, () => withIds(w, ['imdbid'], async () => {
+      const show = 'tt0481004', native = '주간 등산', episodes = [{ season: 1, episode: 1, aired: '2026-11-04' }];
+      w.cinemeta.addShow(show, { name: native, year: '2026', episodes });
+      w.tvdb.addShow(show, native, episodes);
+      await remember(w, show, 'Codename Kaiju Remembered Trail');
+      const from = askedSoFar(w.indexer);
+      await listAndLate(w, 'series', `${show}:1:1`);
+      const seen = askedSince(w.indexer, from);
+      assert.deepEqual(seen, { ids: ['imdbid=0481004'], names: [], byNoId: 0 });
+      return { seen };
+    }))),
+  },
+  {
     // An anime's second cour: the offline lists hold its own cour's name, which is asked in that cour's numbering, and
     // never the number counted straight through alone ("14").
     name: 'an anime no source named in time is still searched by its own cour\'s name',
