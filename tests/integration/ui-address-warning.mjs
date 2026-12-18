@@ -104,7 +104,7 @@ try {
     };
     await warnings();
     await open('/install', 'Install');
-    await page.getByRole('textbox', { name: 'Manifest link' }).first().or(page.getByLabel("This machine's address", { exact: true })).first().waitFor();
+    await page.getByRole('textbox', { name: 'Manifest link' }).first().or(page.getByLabel("This computer's address", { exact: true })).first().waitFor();
     await page.waitForLoadState('networkidle');
     await warnings();
   };

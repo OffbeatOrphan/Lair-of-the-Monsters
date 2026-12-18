@@ -6,7 +6,8 @@ import { Switch } from '@base-ui/react/switch';
 import { CircleAlert, CircleCheck, CircleMinus, CircleX, LoaderCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-type ButtonKind = 'primary' | 'secondary' | 'quiet';
+/** `danger`: the one button that removes something for good (a delete), in place of the area's primary. */
+type ButtonKind = 'primary' | 'danger' | 'secondary' | 'quiet';
 
 export function Button({ kind = 'secondary', className, ...p }: ComponentPropsWithRef<'button'> & { kind?: ButtonKind }) {
   return (
@@ -18,6 +19,7 @@ export function Button({ kind = 'secondary', className, ...p }: ComponentPropsWi
         'transition-colors duration-100 ease-out disabled:cursor-not-allowed disabled:opacity-[.45]',
         kind !== 'quiet' && 'min-h-8 px-3',
         kind === 'primary' && 'bg-accent text-on-accent hover:brightness-95',
+        kind === 'danger' && 'bg-danger text-on-danger hover:brightness-95',
         kind === 'secondary' && 'border border-border-strong bg-surface text-text hover:bg-raised',
         kind === 'quiet' && 'min-h-6 px-0 text-accent-text underline decoration-1 underline-offset-[3px] hover:decoration-2',
         className,

@@ -5,6 +5,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Check, Info, Plus } from 'lucide-react';
 import { Dialog } from '@/components/Dialog';
+import { DefaultTag } from '@/components/DefaultTag';
 import { Button, StateLine, TextField } from '@/components/form';
 import { cn } from '@/lib/utils';
 import { addProfile, changeProfile, deleteProfile, suggestName, when, type Profile } from './profiles';
@@ -39,10 +40,12 @@ export function Profiles({
     setOpen(o);
   };
   const defaultName = profiles.find((p) => p.default)?.name ?? 'the default';
+  // After a Delete, the button that opened it is gone with its profile: focus goes to Add a profile, which stays.
+  const addButton = useRef<HTMLButtonElement>(null);
 
   return (
     <section aria-labelledby={hid} className="min-w-0" data-search-target="results-profiles">
-      <div className="mb-2 flex min-h-7 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+      <div className="mb-2 flex min-h-7 flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 id={hid} className="m-0 text-[17px] leading-6 font-bold">
           Device profiles
         </h2>
@@ -54,7 +57,7 @@ export function Profiles({
         ))}
       </ul>
       <div className="mt-3">
-        <Button onClick={(e) => openFrom({ what: 'add' }, e.currentTarget)}>
+        <Button ref={addButton} onClick={(e) => openFrom({ what: 'add' }, e.currentTarget)}>
           <Plus aria-hidden size={16} />
           Add a profile
         </Button>
@@ -69,10 +72,10 @@ export function Profiles({
             {shown.what === 'rename' && <RenameForm p={shown.profile} onCancel={close} onSaved={(p) => { close(); onChanged(p); }} />}
           </Dialog>
           <Dialog finalFocus={opener} open={open?.what === 'details'} onClose={close} title={shown.profile.name} description={shown.profile.default ? 'The default profile: the link set up first. It is never deleted.' : 'An added profile, with its own install link.'}>
-            {shown.what === 'details' && <Details p={shown.profile} onSaved={onChanged} />}
+            {shown.what === 'details' && <Details p={shown.profile} onSaved={onChanged} onClose={close} />}
           </Dialog>
           <Dialog finalFocus={opener} open={open?.what === 'delete'} onClose={close} title={`Delete ${shown.profile.name}?`}>
-            {shown.what === 'delete' && <DeleteForm p={shown.profile} unsaved={unsaved.has(shown.profile.key)} onCancel={close} onDeleted={() => { close(); onDeleted(shown.profile.key); }} />}
+            {shown.what === 'delete' && <DeleteForm p={shown.profile} unsaved={unsaved.has(shown.profile.key)} onCancel={close} onDeleted={() => { opener.current = addButton.current; close(); onDeleted(shown.profile.key); }} />}
           </Dialog>
         </>
       )}
@@ -100,7 +103,7 @@ function ProfileBox({ p, picked, unsaved, onPick, open }: { p: Profile; picked: 
         >
           {p.name}
         </button>
-        {p.default && <span className="mt-0.5 shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-[13px] leading-5 font-semibold text-on-accent">Default</span>}
+        {p.default && <DefaultTag className="mt-1" />}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
         {picked ? (
@@ -131,13 +134,14 @@ function ProfileBox({ p, picked, unsaved, onPick, open }: { p: Profile; picked: 
   );
 }
 
-/** The form's end: its buttons, then what happened in words. */
-function Footer({ children, error }: { children: React.ReactNode; error?: string }) {
+/** The form's end: its buttons, then what happened in words (an error, or `line`: a save's outcome). */
+function Footer({ children, error, line }: { children: React.ReactNode; error?: string; line?: { ok: boolean; text: string } }) {
   return (
     <div className="-mx-6 -mb-5 mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border bg-raised px-6 py-2.5">
       {children}
       <div role="status" aria-live="polite" className="min-w-0 text-[14px]">
         {error && <StateLine tone="danger">{error}</StateLine>}
+        {line && <StateLine tone={line.ok ? 'ok' : 'danger'}>{line.text}</StateLine>}
       </div>
     </div>
   );
@@ -217,7 +221,7 @@ function RenameForm({ p, onSaved, onCancel }: { p: Profile; onSaved: (p: Profile
   );
 }
 
-function Details({ p, onSaved }: { p: Profile; onSaved: (p: Profile) => void }) {
+function Details({ p, onSaved, onClose }: { p: Profile; onSaved: (p: Profile) => void; onClose: () => void }) {
   const id = useId();
   const [note, setNote] = useState(p.note ?? '');
   const [state, setState] = useState<{ phase: 'idle' | 'busy' } | { phase: 'done'; ok: boolean; text: string }>({ phase: 'idle' });
@@ -261,14 +265,12 @@ function Details({ p, onSaved }: { p: Profile; onSaved: (p: Profile) => void }) 
           Optional, in your own words: which screen it is for, say. At most 1000 characters.
         </p>
       </div>
-      <div className="-mx-6 -mb-5 mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border bg-raised px-6 py-2.5">
+      <Footer line={state.phase === 'done' ? state : undefined}>
         <Button kind="primary" type="submit" disabled={state.phase === 'busy'}>
           Save note
         </Button>
-        <div role="status" aria-live="polite" className="min-w-0 text-[14px]">
-          {state.phase === 'done' && <StateLine tone={state.ok ? 'ok' : 'danger'}>{state.text}</StateLine>}
-        </div>
-      </div>
+        <Button onClick={onClose}>Close</Button>
+      </Footer>
     </form>
   );
 }
@@ -288,11 +290,11 @@ function DeleteForm({ p, unsaved, onCancel, onDeleted }: { p: Profile; unsaved: 
   };
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0">Any device that uses this profile's link will show no list until you install another profile's link on it.</p>
+      <p className="m-0">Any player that uses this profile's link will show no list until you install another profile's link on it.</p>
       <p className="m-0 text-text-muted">{p.lastUsedAt ? `Its link was last used ${when(p.lastUsedAt)}.` : 'Its link has never been used.'}</p>
       {unsaved && <p className="m-0 text-text-muted">Its unsaved changes go too.</p>}
       <Footer error={error}>
-        <Button kind="primary" className="bg-danger text-on-danger" onClick={go} disabled={busy}>
+        <Button kind="danger" onClick={go} disabled={busy}>
           Delete {p.name}
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
