@@ -137,7 +137,6 @@ try {
     'POST /api/auth/recovery/code': [[200, {}]],
     'POST /api/auth/recovery': [[200, { proof: { kind: 'provider-password', value: USENET_LOGIN.password } }], [403, { proof: { kind: 'provider-password', value: 'typed-now' } }]],
     'POST /api/account/login': [[200, { username, currentPassword: password }], [403, { username, currentPassword: 'typed-now' }]],
-    'POST /api/account/sign-in': [[409, { on: true, username, password }], [403, { on: false, currentPassword: 'typed-now' }]],
   };
 
   const routes = JSON.parse(fs.readFileSync(ROUTES, 'utf8')).filter((r) => /^\/api(\/|$)/.test(r.path));

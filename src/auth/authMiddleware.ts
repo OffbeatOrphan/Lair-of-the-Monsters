@@ -1,19 +1,16 @@
 /**
  * Authentication Middleware
  *
- * requireAuth - Protects API routes with JWT verification (or lets everyone in when sign-in is off)
+ * requireAuth - Protects API routes with JWT verification
  * validateManifestKey - Validates manifest key in Stremio URL paths
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { verifyToken, getUserByManifestKey, getUserById, updateManifestLastUsed, openUser } from './auth.js';
+import { verifyToken, getUserByManifestKey, getUserById, updateManifestLastUsed, loginNeeded, LOGIN_NEEDED } from './auth.js';
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
-  // No sign-in (setup's choice or Account's): everyone is let in as the one user, whose install key the link uses.
-  const open = openUser();
-  if (open) {
-    (req as any).user = { userId: open.id, username: open.username };
-    next();
+  if (loginNeeded()) {
+    res.status(401).json({ error: LOGIN_NEEDED });
     return;
   }
 

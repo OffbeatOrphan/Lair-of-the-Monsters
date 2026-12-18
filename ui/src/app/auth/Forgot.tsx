@@ -1,7 +1,7 @@
 // "Forgot your login?" on the sign-in page: a box over the page (never confirm()) that says it
 // resets the sign-in and keeps the settings, takes a proof (the recovery key, or the password of any Usenet provider
 // Codename: Kaiju holds; "Lost both?" has Codename: Kaiju write a one-time code to its config folder), then lets the viewer set a
-// new username and password or turn sign-in off, and signs them in. Wrong answers are said in words by the field.
+// new username and password, and signs them in. Wrong answers are said in words by the field.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Dialog } from '@/components/Dialog';
 import { Button, StateLine, TextField } from '@/components/form';
@@ -11,7 +11,7 @@ import { useAuth } from './auth';
 import { RecoveryKey } from './RecoveryKey';
 
 type Kind = 'recovery-key' | 'provider-password' | 'code';
-type Reply = { ok?: boolean; error?: string; field?: string; token?: string; recoveryKey?: string; signIn?: boolean; message?: string };
+type Reply = { ok?: boolean; error?: string; field?: string; token?: string; recoveryKey?: string; message?: string };
 const MIN = 4; // the server's MIN_PASSWORD_LENGTH
 
 const LABEL: Record<Kind, string> = {
@@ -33,7 +33,7 @@ function Choice({ name, value, checked, onPick, label, note }: { name: string; v
 }
 
 function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void }) {
-  const { signedIn, signInTurnedOff } = useAuth();
+  const { signedIn } = useAuth();
   const [offersPassword, setOffersPassword] = useState(false);
   const [kind, setKind] = useState<Kind>('recovery-key');
   const [proof, setProof] = useState('');
@@ -41,7 +41,6 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
   const [codeSent, setCodeSent] = useState<'no' | 'sent' | string>('no');
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<'proof' | 'login' | 'key'>('proof');
-  const [off, setOff] = useState(false);
   const [login, setLogin] = useState({ username: '', password: '', again: '' });
   const [loginErrors, setLoginErrors] = useState<Partial<Record<'username' | 'password' | 'again' | 'form', string>>>({});
   const [made, setMade] = useState<{ token: string; key: string } | null>(null);
@@ -83,19 +82,16 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
     e.preventDefault();
     e.stopPropagation(); // the box is portalled out of the sign-in form, but React still bubbles its submit there
     const errors: typeof loginErrors = {};
-    if (!off) {
-      if (!login.username.trim()) errors.username = 'Choose a username.';
-      if (login.password.length < MIN) errors.password = `Use at least ${MIN} characters.`;
-      else if (login.again !== login.password) errors.again = "The two passwords don't match.";
-    }
+    if (!login.username.trim()) errors.username = 'Choose a username.';
+    if (login.password.length < MIN) errors.password = `Use at least ${MIN} characters.`;
+    else if (login.again !== login.password) errors.again = "The two passwords don't match.";
     setLoginErrors(errors);
     if (Object.keys(errors).length) return;
     setBusy(true);
-    const body = off ? { proof: { kind, value: proof }, signInOff: true } : { proof: { kind, value: proof }, login: { username: login.username, password: login.password } };
+    const body = { proof: { kind, value: proof }, login: { username: login.username, password: login.password } };
     const r = await api<Reply>('/api/auth/recovery', { method: 'POST', body });
     setBusy(false);
     if (r.status === 200 && r.body.ok) {
-      if (r.body.signIn === false) return onFinished(signInTurnedOff);
       setMade({ token: r.body.token!, key: r.body.recoveryKey! });
       return setStep('key');
     }
@@ -121,22 +117,15 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
   if (step === 'login') {
     return (
       <form noValidate onSubmit={reset} className="flex flex-col gap-4">
-        <StateLine tone="ok">That's right. Now choose how Codename: Kaiju opens.</StateLine>
-        <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
-          <legend className="mb-2 p-0 text-[13px] font-semibold">Sign-in</legend>
-          <Choice name="after" value="login" checked={!off} onPick={() => setOff(false)} label="Set a new login" />
-          <Choice name="after" value="off" checked={off} onPick={() => setOff(true)} label="Turn sign-in off" note="Anyone on your network can then open these settings." />
-        </fieldset>
-        {!off && (
-          <div className="flex flex-col gap-4">
-            <TextField label="New username" autoComplete="username" value={login.username} error={loginErrors.username} onChange={(e) => setLogin({ ...login, username: e.target.value })} />
-            <PasswordField label="New password" autoComplete="new-password" hint={`At least ${MIN} characters`} value={login.password} error={loginErrors.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} />
-            <PasswordField label="New password again" autoComplete="new-password" value={login.again} error={loginErrors.again} onChange={(e) => setLogin({ ...login, again: e.target.value })} />
-          </div>
-        )}
+        <StateLine tone="ok">That's right. Now set a new login.</StateLine>
+        <div className="flex flex-col gap-4">
+          <TextField label="New username" autoComplete="username" value={login.username} error={loginErrors.username} onChange={(e) => setLogin({ ...login, username: e.target.value })} />
+          <PasswordField label="New password" autoComplete="new-password" hint={`At least ${MIN} characters`} value={login.password} error={loginErrors.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} />
+          <PasswordField label="New password again" autoComplete="new-password" value={login.again} error={loginErrors.again} onChange={(e) => setLogin({ ...login, again: e.target.value })} />
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button kind="primary" type="submit" disabled={busy}>
-            {off ? 'Turn sign-in off' : 'Set login and sign in'}
+            Set login and sign in
           </Button>
           <span role="status" aria-live="polite" className="text-[14px]">
             {busy ? <StateLine tone="checking">Saving…</StateLine> : loginErrors.form && <StateLine tone="danger">{loginErrors.form}</StateLine>}
@@ -149,8 +138,8 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
   return (
     <form noValidate onSubmit={checkProof} className="flex flex-col gap-4">
       <p className="m-0">
-        This resets the sign-in: you set a new username and password, or turn sign-in off. Your settings stay as they
-        are. First, prove this copy of Codename: Kaiju is yours.
+        This resets the sign-in: you set a new username and password. Your settings stay as they are. First, prove this
+        copy of Codename: Kaiju is yours.
       </p>
       {kind !== 'code' && (
         <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
@@ -204,7 +193,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
 /** The link under the sign-in form and the box it opens. */
 export function ForgotLogin() {
   const [open, setOpen] = useState(false);
-  // Signing in (or turning sign-in off) unmounts the sign-in form this box lives in: close it first.
+  // Signing in unmounts the sign-in form this box lives in: close it first.
   const finished = (after: () => void) => {
     setOpen(false);
     after();

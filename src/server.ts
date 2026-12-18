@@ -143,10 +143,14 @@ app.use('/api', createAuthRoutes({
   login: { ...login, recovery: createRecovery({ providerPasswords: () => (config.healthChecks?.providers ?? []).map(p => p.password) }) },
 }));
 
+// Update now ran on a page an older Version gave without a login: that page waits to hear which Version runs, then loads
+// itself again, as the one that asks for a login. /health says the same number to anyone.
+app.get('/api/version', (_req, res, next) => (login.loginNeeded() ? res.json({ running: CODENAME_KAIJU_VERSION }) : next()));
+
 // --- Auth middleware for all remaining /api/* routes ---
 app.use('/api', requireAuth);
 
-// --- Change the login, or turn sign-in on or off (protected; the Account page) ---
+// --- Change the login (protected; the Account page) ---
 app.use('/api', createAccountRoutes(login));
 
 // --- Protected API routes ---
@@ -399,7 +403,7 @@ process.on('SIGINT', () => shutdown('SIGINT'));
     console.log(`\n\u{1F680} Codename: Kaiju is running!\n`);
     console.log(`\u{1F3A8} Configuration UI: http://localhost:${PORT}`);
     console.log(`\u{1F4CB} Configured indexers: ${config.indexers.length} Newznab`);
-    console.log(`\u{1F512} Auth: ${hasAnyUsers() ? 'Configured' : 'Setup required (first run)'}\n`);
+    console.log(`\u{1F512} Auth: ${!hasAnyUsers() ? 'Setup required (first run)' : login.loginNeeded() ? 'A login is needed: open the settings to make one' : 'Configured'}\n`);
 
     if (config.indexers.length === 0) {
       console.warn('\u26A0\uFE0F  No indexers configured! Please add indexers on the Indexers page\n');

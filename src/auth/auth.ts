@@ -95,6 +95,11 @@ function saveUsersFileDebounced(): void {
 // Load on module init
 loadUsersFile();
 
+/** Whether a user can sign in: setup's old "No sign-in" and Account's old "off" left one with no username and password. */
+function hasLogin(u: User): boolean {
+  return !!u.username && !!u.passwordHash;
+}
+
 // RESET_PASSWORD (upstream's reset, kept for old setups): RESET_PASSWORD=username:newpassword, or RESET_PASSWORD=newpassword
 // with one user; restart, then remove it. The sign-in page's "Forgot your login?" is the way now (src/auth/recovery.ts).
 async function checkPasswordReset(): Promise<void> {
@@ -124,6 +129,10 @@ async function checkPasswordReset(): Promise<void> {
   );
   if (!user) {
     console.error(`\n❌ User "${named(targetUsername)}" not found. Cannot reset password.\n`);
+    return;
+  }
+  if (!hasLogin(user)) {
+    console.error('\n❌ Codename: Kaiju has no login yet. Open its settings to make one, and remove RESET_PASSWORD.\n');
     return;
   }
 
@@ -162,15 +171,14 @@ export function hasAnyUsers(): boolean {
   return usersData.users.length > 0;
 }
 
-/** Whether opening the settings needs a sign-in. Off after setup's "No sign-in" or Account turning it off; a setup with a login and no such choice keeps it on. */
-export function signInOn(): boolean {
-  return usersData.signIn !== false;
+/** A copy an older Version ran with no sign-in: its user is there, with no login. The settings stay closed until one is made; its install links work. */
+export function loginNeeded(): boolean {
+  return usersData.users.length > 0 && !usersData.users.some(hasLogin);
 }
-
-/** With sign-in off, the one user the settings act as (its manifest key is the Install page's link). */
-export function openUser(): User | null {
-  return signInOn() ? null : usersData.users[0] ?? null;
-}
+/** For every refusal until then; a page left open since before the update shows it. */
+export const LOGIN_NEEDED = 'Codename: Kaiju has no login yet. Reload this page to make one.';
+/** Another browser made the login first. */
+export class LoginExists extends Error {}
 
 /** A recovery key, made of letters and digits that can't be misread (no 0/O, 1/I/L), in five groups of five. */
 const KEY_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -208,24 +216,23 @@ export async function createLogin(username: string, password: string): Promise<{
     createdAt: now,
     recoveryKeyHash: recovery.hash,
   };
-  commit(d => { d.users.push(user); d.signIn = true; });
+  commit(d => {
+    if (d.users.length > 0) throw new LoginExists();
+    d.users.push(user);
+    d.signIn = true;
+  });
   console.log(`✅ User created: ${username}`);
   return { user, recoveryKey: recovery.key };
 }
 
-/** Setup's "No sign-in": the user the settings act as, with its install key and no password. */
-export function createWithoutSignIn(): User {
-  const now = new Date().toISOString();
-  const user: User = { id: uuidv4(), username: '', passwordHash: '', manifests: [{ id: uuidv4(), name: DEFAULT_PROFILE_NAME, createdAt: now }], createdAt: now };
-  commit(d => { d.users.push(user); d.signIn = false; });
-  console.log('✅ Set up with no sign-in: anyone on the network can open the settings');
-  return user;
+/** The first login of a user who has none (`loginNeeded`): the same user, with its Device profiles and install links. */
+export async function createMissingLogin(username: string, password: string): Promise<{ user: User; recoveryKey: string }> {
+  return setLogin(usersData.users[0].id, { username, password }, true);
 }
 
 const passwordMatches = async (u: User, password: string) => !!u.passwordHash && bcrypt.compare(password, u.passwordHash);
 
 export async function authenticateUser(username: string, password: string): Promise<User | null> {
-  if (!signInOn()) return null;
   const user = usersData.users.find(
     u => u.username.toLowerCase() === username.toLowerCase()
   );
@@ -260,38 +267,22 @@ export async function changeLogin(userId: string, currentPassword: string, chang
   return { ok: true, user: getUserById(userId)!, recoveryKey: recovery.key };
 }
 
-/** Account's "Turn sign-in off", confirmed by the current password: the login is forgotten, the install key kept. */
-export async function turnSignInOff(userId: string, currentPassword: string): Promise<boolean> {
-  const user = usersData.users.find(u => u.id === userId);
-  if (!user || !(await passwordMatches(user, currentPassword))) return false;
-  applyLogin(userId, null);
-  return true;
-}
-
 /**
- * Set the one user's login (or none, for sign-in off), keeping its id and install key so the player's link still
- * works. Used by Account's "Turn sign-in on" and by a reset ("Forgot your login?"). Returns the new recovery key.
+ * Set the one user's login, keeping its id and install keys so the players' links still work: after "Forgot your
+ * login?", or its first one (`first`: refused once there is one). Returns the new recovery key.
  */
-export async function setLogin(userId: string, login: { username: string; password: string } | null): Promise<{ user: User; recoveryKey: string | null }> {
-  if (!login) {
-    applyLogin(userId, null);
-    return { user: getUserById(userId)!, recoveryKey: null };
-  }
+export async function setLogin(userId: string, login: { username: string; password: string }, first = false): Promise<{ user: User; recoveryKey: string }> {
   const passwordHash = await bcrypt.hash(login.password, 10);
   const recovery = await newRecoveryKey();
-  applyLogin(userId, { username: login.username, passwordHash, recoveryKeyHash: recovery.hash });
-  return { user: getUserById(userId)!, recoveryKey: recovery.key };
-}
-
-function applyLogin(userId: string, login: { username: string; passwordHash: string; recoveryKeyHash: string } | null): void {
   commit(d => {
+    if (first && d.users.some(hasLogin)) throw new LoginExists();
     const u = d.users.find(x => x.id === userId)!;
-    Object.assign(u, login ?? { username: '', passwordHash: '', recoveryKeyHash: undefined });
-    if (!login) delete u.recoveryKeyHash;
+    Object.assign(u, { username: login.username, passwordHash, recoveryKeyHash: recovery.hash });
     loginChanged(u);
-    d.signIn = !!login;
+    d.signIn = true; // an older Version reads it
   });
-  console.log(login ? `🔑 Sign-in on, login ${login.username}` : '🔓 Sign-in off: anyone on the network can open the settings');
+  console.log(`🔑 Login set for ${named(login.username)}`);
+  return { user: getUserById(userId)!, recoveryKey: recovery.key };
 }
 
 /** The user a reset acts on: the one with a login, or the first (Codename: Kaiju has one user). */
@@ -325,7 +316,7 @@ export function verifyToken(token: string): { userId: string; username: string }
   try {
     const payload = jwt.verify(token, usersData.jwtSecret) as { userId: string; username: string; iat?: number; v?: number };
     const user = usersData.users.find(u => u.id === payload.userId);
-    if (!user || !signInOn()) return null;
+    if (!user || !hasLogin(user)) return null;
     if ((payload.v ?? 0) !== (user.loginVersion ?? 0)) return null; // issued before the login changed, even in the same second
     if (user.passwordChangedAt && (payload.iat ?? 0) < user.passwordChangedAt) return null; // tokens made before loginVersion
     return { userId: payload.userId, username: user.username };

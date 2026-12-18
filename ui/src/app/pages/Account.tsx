@@ -1,7 +1,7 @@
 // The Account page: change the login (username and password in one form, the current password
-// confirms, the viewer stays signed in), turn sign-in on or off, the addresses these settings open at, the Version part, and the credits TMDB's and
+// confirms, the viewer stays signed in), the addresses these settings open at, the Version part, and the credits TMDB's and
 // TheTVDB's terms require, shown here once and nowhere else. Signed out, the login part is the app's sign-in.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -11,7 +11,7 @@ import { useAuth } from '@/auth/auth';
 import { SignInForm } from '@/auth/SignIn';
 import { PasswordField } from '@/components/PasswordField';
 import { RecoveryKey } from '@/auth/RecoveryKey';
-import { api, setToken } from '@/lib/api';
+import { api } from '@/lib/api';
 import { VersionBlock } from '@/version/VersionBlock';
 import { WebAddresses } from './account/WebAddresses';
 import tmdbLogo from '@/assets/tmdb-logo.svg';
@@ -21,7 +21,7 @@ const MIN = 4;
 
 const link = 'font-medium text-accent-text underline decoration-1 underline-offset-[3px] hover:decoration-2';
 
-type Reply = { token?: string; username?: string; recoveryKey?: string; signIn?: boolean; field?: string; error?: string; message?: string };
+type Reply = { token?: string; username?: string; recoveryKey?: string; field?: string; error?: string; message?: string };
 const said = (r: { status: number; body: Reply }) => r.body.error ?? r.body.message ?? `Not changed: Codename: Kaiju answered ${r.status}.`;
 
 const loginSchema = z
@@ -93,103 +93,6 @@ function LoginForm({ username, onChanged }: { username: string; onChanged: (user
   );
 }
 
-/** Sign-in on: turning it off asks for the current password, in the page (no confirm box). */
-function TurnOff() {
-  const { signInTurnedOff } = useAuth();
-  const [asking, setAsking] = useState(false);
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const off = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!password) return setError('Enter your current password to confirm.');
-    setBusy(true);
-    const r = await api<Reply>('/api/account/sign-in', { method: 'POST', body: { on: false, currentPassword: password } });
-    setBusy(false);
-    if (r.status === 200 && r.body.signIn === false) return signInTurnedOff();
-    setError(said(r));
-  };
-  return (
-    <div data-search-target="sign-in" className="flex flex-col gap-3 p-4">
-      <p className="m-0">Anyone opening these settings signs in first. Your player never needs the login.</p>
-      {!asking ? (
-        <Button className="self-start" onClick={() => setAsking(true)}>
-          Turn sign-in off
-        </Button>
-      ) : (
-        <form noValidate onSubmit={off} className="flex flex-col gap-3">
-          <p className="m-0 font-medium">With sign-in off, anyone on your network can open these settings.</p>
-          <PasswordField label="Current password" autoComplete="current-password" wrapClass="max-w-[420px]" value={password} error={error} onChange={(e) => setPassword(e.target.value)} />
-          <div className="flex flex-wrap items-center gap-3">
-            <Button kind="primary" type="submit" disabled={busy}>
-              Turn sign-in off
-            </Button>
-            <Button kind="quiet" onClick={() => { setAsking(false); setError(undefined); setPassword(''); }}>
-              Keep sign-in on
-            </Button>
-            {busy && <StateLine tone="checking">Saving…</StateLine>}
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
-
-const newLoginSchema = z
-  .object({
-    username: z.string().trim().min(1, 'Choose a username.'),
-    password: z.string().min(MIN, `Use at least ${MIN} characters.`),
-    again: z.string(),
-  })
-  .refine((v) => v.again === v.password, { path: ['again'], message: "The two passwords don't match." });
-type NewLogin = z.infer<typeof newLoginSchema>;
-
-/** Sign-in off: make a login to turn it on; its recovery key shows once, then the page is signed in with it. */
-function TurnOn() {
-  const { signedIn } = useAuth();
-  const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
-  const [made, setMade] = useState<{ token: string; key: string } | null>(null);
-  const { register, handleSubmit, setError, formState: { errors } } = useForm<NewLogin>({
-    resolver: zodResolver(newLoginSchema),
-    defaultValues: { username: '', password: '', again: '' },
-  });
-  const submit = handleSubmit(async (v) => {
-    setResult({ phase: 'busy' });
-    const r = await api<Reply>('/api/account/sign-in', { method: 'POST', body: { on: true, username: v.username, password: v.password } });
-    if (r.status === 200 && r.body.token) {
-      setToken(r.body.token); // calls work at once; the page shows the key before it changes to the signed-in view
-      return setMade({ token: r.body.token, key: r.body.recoveryKey ?? '' });
-    }
-    if (r.body.field === 'username' || r.body.field === 'password') setError(r.body.field, { message: r.body.error });
-    setResult({ phase: 'done', ok: false, text: r.body.field ? 'Not changed: see the field above.' : said(r) });
-  });
-  if (made) {
-    return (
-      <div className="flex flex-col">
-        <p role="status" className="m-0 px-4 pt-4">
-          <StateLine tone="ok">Sign-in is on. You are signed in here.</StateLine>
-        </p>
-        <RecoveryKey value={made.key} onDone={() => signedIn(made.token)} />
-      </div>
-    );
-  }
-  return (
-    <form noValidate onSubmit={submit} data-search-target="sign-in" className="flex flex-col gap-4 p-4">
-      <p className="m-0">Sign-in is off: anyone on your network can open these settings. Make a login to turn it on.</p>
-      <div className="grid max-w-[420px] grid-cols-1 gap-4">
-        <TextField label="Username" autoComplete="username" error={errors.username?.message} {...register('username')} />
-        <PasswordField label="Password" autoComplete="new-password" hint={`At least ${MIN} characters`} error={errors.password?.message} {...register('password')} />
-        <PasswordField label="Password again" autoComplete="new-password" error={errors.again?.message} {...register('again')} />
-      </div>
-      <FormFooter result={result} busyText="Saving…">
-        <Button kind="primary" type="submit" disabled={result.phase === 'busy'}>
-          Turn sign-in on
-        </Button>
-      </FormFooter>
-    </form>
-  );
-}
-
 /** The signed-in login's name, for the section's summary and the form. */
 function useUsername(signedIn: boolean) {
   const [name, setName] = useState<string | null>(null);
@@ -201,31 +104,19 @@ function useUsername(signedIn: boolean) {
 }
 
 function Login() {
-  const { status, signIn } = useAuth();
-  const [username, setUsername] = useUsername(status === 'authenticated' && signIn);
-  if (status === 'authenticated' && !signIn) {
-    return (
-      <Block title="Sign-in" note="Sign-in is off">
-        <TurnOn />
-      </Block>
-    );
-  }
+  const { status } = useAuth();
+  const [username, setUsername] = useUsername(status === 'authenticated');
   if (status === 'authenticated') {
     return (
-      <>
-        <Block title="Login" note={username ? `Signed in as ${username}` : 'Signed in'}>
-          {username === null ? (
-            <p role="status" className="m-0 p-4">
-              <StateLine tone="checking">Loading your login…</StateLine>
-            </p>
-          ) : (
-            <LoginForm username={username} onChanged={setUsername} />
-          )}
-        </Block>
-        <Block title="Sign-in" note="Sign-in is on">
-          <TurnOff />
-        </Block>
-      </>
+      <Block title="Login" note={username ? `Signed in as ${username}` : 'Signed in'}>
+        {username === null ? (
+          <p role="status" className="m-0 p-4">
+            <StateLine tone="checking">Loading your login…</StateLine>
+          </p>
+        ) : (
+          <LoginForm username={username} onChanged={setUsername} />
+        )}
+      </Block>
     );
   }
   if (status === 'login_required') {
