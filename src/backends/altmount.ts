@@ -63,7 +63,9 @@ async function testAltmountConnection(settings: AltmountSettings): Promise<Backe
   if (!apiKey) return fail(400, 'AltMount API key is required');
   let target: string;
   try {
-    target = new URL('/api/nzb/streams', url).toString();
+    const base = new URL(url);
+    if (base.protocol !== 'http:' && base.protocol !== 'https:') return fail(400, 'AltMount URL must be a web address starting with http or https');
+    target = new URL('/api/nzb/streams', base).toString();
   } catch {
     return fail(400, 'AltMount URL is not a valid URL');
   }
