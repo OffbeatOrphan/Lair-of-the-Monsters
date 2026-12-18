@@ -150,13 +150,13 @@ try {
   });
 
   await step('a login that can\'t be saved says so and is not made', async () => {
-    fs.chmodSync(USERS_FILE, 0o444);
+    fs.chmodSync(root + '/config', 0o555); // a read-only config folder
     try {
       const r = await post('/api/auth/setup', LOGIN);
       assert.equal(r.status, 500, r.text);
       assert.match(r.json.error, /could not save the login/);
     } finally {
-      fs.chmodSync(USERS_FILE, 0o644);
+      fs.chmodSync(root + '/config', 0o755);
     }
     assert.equal((await call('/api/auth/status')).json.status, 'login_needed');
   });

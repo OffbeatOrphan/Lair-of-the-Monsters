@@ -127,13 +127,13 @@ try {
     await f.current.fill(user.password);
     await f.next.fill('synthetic-password-unsaved');
     await f.again.fill('synthetic-password-unsaved');
-    const file = root + '/config/users.json';
-    fs.chmodSync(file, 0o444); // a read-only config folder, as on a wrong volume owner
+    const folder = root + '/config';
+    fs.chmodSync(folder, 0o555); // a read-only config folder, as on a wrong volume owner
     try {
       await f.save.click();
       await f.status.filter({ hasText: 'Not changed: Codename: Kaiju could not save the login.' }).waitFor();
     } finally {
-      fs.chmodSync(file, 0o644);
+      fs.chmodSync(folder, 0o755);
     }
     assert.equal((await login(user.username, user.password)).status, 200, 'the old password still signs in');
     assert.equal((await login(user.username, 'synthetic-password-unsaved')).status, 401, 'the unsaved one does not');

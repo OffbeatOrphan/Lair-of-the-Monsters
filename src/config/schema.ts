@@ -12,6 +12,7 @@ import type { UsenetIndexer, UsenetProvider, SearchConfig, FilterConfig } from '
 import { DEFAULT_INDEXER_TIMEOUT_SECONDS } from '../types.js';
 import type { EntryStyle } from './entryStyle.js';
 import { keepOutOfLog } from '../utils/appLog.js';
+import { replaceFile } from '../utils/replaceFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -139,18 +140,11 @@ function loadConfigFile(): ConfigData {
   };
 }
 
-// Save config to file (atomic: write to .tmp, then rename). The .tmp name is per process: the unit test files run in
-// parallel processes on one config file, and a shared name let one process rename another's .tmp away (ENOENT).
-// The save keeps the owner of the file it replaces: otherwise a container run as root would leave
-// config.json root-owned, and its user could no longer write it.
+/** Save config.json, whole or not at all (src/utils/replaceFile.ts). */
 export function saveConfigFile(data: ConfigData): void {
-  const tmpFile = `${CONFIG_FILE}.${process.pid}.tmp`;
   try {
-    fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), 'utf-8');
-    keepOwner(CONFIG_FILE, tmpFile);
-    fs.renameSync(tmpFile, CONFIG_FILE);
+    replaceFile(CONFIG_FILE, JSON.stringify(data, null, 2));
   } catch (error) {
-    try { fs.unlinkSync(tmpFile); } catch { /* best-effort cleanup */ }
     console.error('Error saving config file:', error);
     throw new Error('Failed to save configuration');
   }
@@ -169,23 +163,6 @@ export function changeConfig<T>(change: () => T): T {
     for (const k of Object.keys(configData)) delete (configData as unknown as Record<string, unknown>)[k];
     Object.assign(configData, before);
     throw error;
-  }
-}
-
-/** Gives `tmpFile` the uid/gid of the file at `target`, when there is one and they differ. Never throws. */
-function keepOwner(target: string, tmpFile: string): void {
-  let old: fs.Stats, made: fs.Stats;
-  try {
-    old = fs.statSync(target);
-    made = fs.statSync(tmpFile);
-  } catch {
-    return; // No file there yet: a new file stays as the process makes it.
-  }
-  if (old.uid === made.uid && old.gid === made.gid) return;
-  try {
-    fs.chownSync(tmpFile, old.uid, old.gid);
-  } catch (error) {
-    console.warn(`⚠️ Config saved, but could not keep its owner ${old.uid}:${old.gid}:`, (error as Error).message);
   }
 }
 

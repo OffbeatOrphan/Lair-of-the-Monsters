@@ -14,6 +14,7 @@ import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import type { User, UsersData, Manifest } from '../types.js';
 import { keepOutOfLog, named } from '../utils/appLog.js';
+import { replaceFile } from '../utils/replaceFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -75,7 +76,7 @@ function writeUsersFile(data: UsersData): void {
   if (!fs.existsSync(CONFIG_DIR)) {
     fs.mkdirSync(CONFIG_DIR, { recursive: true });
   }
-  fs.writeFileSync(USERS_FILE, JSON.stringify(data, null, 2));
+  replaceFile(USERS_FILE, JSON.stringify(data, null, 2)); // whole or not at all, as config.json is
 }
 
 function saveUsersFile(): void {
@@ -88,7 +89,11 @@ function saveUsersFileDebounced(): void {
   if (lastUsedSaveTimer) return; // already scheduled
   lastUsedSaveTimer = setTimeout(() => {
     lastUsedSaveTimer = null;
-    saveUsersFile();
+    try {
+      saveUsersFile();
+    } catch (error) {
+      console.warn(`⚠️  The install links' last use was not saved (${(error as NodeJS.ErrnoException).code ?? 'error'}): the next visit tries again`);
+    }
   }, 60_000);
 }
 
