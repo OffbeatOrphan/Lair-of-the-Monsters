@@ -156,6 +156,43 @@ try {
     assertBytes(await press(streams.at(-1)), media('dpfhdone'), 'the failed entry\'s hunt went on to the TV list\'s top, 1080p');
   });
 
+  // The upgrade: a Codename: Kaiju of before Device profiles, its one install link already installed, with its own
+  // Results settings (720p hidden, one entry per resolution) and no sign-in. Started again over its config folder.
+  await world.stop();
+  failed = false;
+  const OLD_KEY = 'synthetic-installed-link-key';
+  const OLD_SETTINGS = { sortOrder: ['size', 'quality', 'videoTag', 'visualTag', 'audioTag'], enabledPriorities: { resolution: { '720p': false } }, maxStreamsPerResolution: 1 };
+  fs.rmSync(root + '/config', { recursive: true, force: true });
+  fs.mkdirSync(root + '/config', { recursive: true });
+  fs.writeFileSync(root + '/config/users.json', JSON.stringify({ jwtSecret: 'synthetic-jwt-secret', signIn: false,
+    users: [{ id: 'synthetic-user', username: '', passwordHash: '', createdAt: '2026-11-01T00:00:00.000Z',
+      manifests: [{ id: OLD_KEY, name: 'Default', createdAt: '2026-11-01T00:00:00.000Z' }] }] }));
+  world = await createUiWorld({
+    root,
+    config: {
+      indexers: [{ name: 'Release indexer', url: indexer.url, apiKey: 'synthetic-indexer-key', enabled: true,
+        caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid'] } }],
+      filters: OLD_SETTINGS,
+    },
+    redirects: { 'https://v3-cinemeta.strem.io': cinemeta.url },
+  });
+  world.backend.useNews(world.news);
+  indexer.offer(SOURCES.slice(0, 4).map((s) => ({ ...s, link: world.backend.addMovie(s.tag, s.title, media(s.tag)) })));
+  const upgraded = world.base;
+
+  await step('after the upgrade, today\'s link, unchanged, is the default profile "Laptop" with today\'s settings kept, on the old routes without /stremio/ too', async () => {
+    const profiles = await (await fetch(upgraded + '/api/profiles')).json();
+    assert.deepEqual(profiles.map((p) => [p.key, p.name, p.default, p.filters]), [[OLD_KEY, 'Laptop', true, OLD_SETTINGS]]);
+    for (const prefix of ['/stremio', '']) {
+      const r = await fetch(`${upgraded}${prefix}/${OLD_KEY}/stream/movie/${FILM}.json`);
+      assert.equal(r.status, 200, `the list through ${prefix}/${OLD_KEY}`);
+      const streams = (await r.json()).streams;
+      assert.deepEqual(tagsOf(streams), ['dpuhd', 'dpfhdone'], `today's settings through ${prefix || 'the old route'}: one per resolution, 720p hidden`);
+      assert.match(streams[0].url, new RegExp(`${prefix}/${OLD_KEY}/play/stream/`));
+    }
+    assert.deepEqual(JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).filters, OLD_SETTINGS, 'config.json\'s settings as they were');
+  });
+
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
 } catch (e) {
   Object.assign(report, { status: 'fail', error: String(e?.stack || e) });
