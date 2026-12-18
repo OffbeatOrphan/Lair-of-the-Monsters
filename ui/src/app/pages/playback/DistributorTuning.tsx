@@ -73,7 +73,7 @@ const THRESHOLD_FIELDS: readonly NumericFieldSpec[] = [
     key: 'send_threshold',
     label: 'Send threshold (pieces)',
     hint: (d) =>
-      `Default: ${d.send_threshold} (100 up to the number below). Verified pieces needed before sending a copy to AltMount. Higher avoids preparing bad copies; lower sends copies to AltMount sooner.`,
+      `Default: ${d.send_threshold} (100 up to “Pieces to check before letting it out”). Verified pieces needed before sending a copy to AltMount. Higher avoids preparing bad copies; lower sends copies to AltMount sooner.`,
     integer: true,
     min: 100,
     max: 2000,
