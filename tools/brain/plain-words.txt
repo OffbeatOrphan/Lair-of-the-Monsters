@@ -1,15 +1,15 @@
 # The names of features, which what users read may use (plainwords.py, #1155). The owner says which words are on this list;
 # any other GLOSSARY word is written there in plain English.
 Codename: Kaiju
-Device profile
+Biome
 Pulse Hunt
-Hunt
-Head start
-Try it
-Detailed log
-Kaiju Search
-Health check
-Unscramble
+Stalk
+Ambush
+Poke the Beast
+Field Notes
+Dredge
+Taste Test
+Unravel
 Regeneration
 Installer
 Yamata Reactor

@@ -197,11 +197,11 @@ function RecentPlays({ data, now }: { data: StatusData | null; now: number }) {
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="[overflow-wrap:anywhere]">
                   <span className="font-semibold">{p.title}</span>
-                  {p.by === 'try-it' && <span className="text-[13px] whitespace-nowrap text-text-muted"> · Try it</span>}
+                  {p.by === 'try-it' && <span className="text-[13px] whitespace-nowrap text-text-muted"> · Poke the Beast</span>}
                   {p.profile && (
                     <span className="text-[13px] text-text-muted">
                       {' · '}
-                      <span className="sr-only">Device profile </span>
+                      <span className="sr-only">Biome </span>
                       <span className="[overflow-wrap:anywhere]">{p.profile}</span>
                     </span>
                   )}
@@ -227,7 +227,7 @@ function Today({ data }: { data: StatusData | null }) {
   const t = data?.today;
   const items = t
     ? [
-        { k: 'Plays', note: 'Started from a player or Try it', v: String(t.plays) },
+        { k: 'Plays', note: 'Started from a player or Poke the Beast', v: String(t.plays) },
         { k: 'Did not play', note: t.failed ? 'See Recent plays for why' : 'None today', v: String(t.failed) },
         { k: 'Time until the video starts', note: 'Median of today\'s plays', v: t.medianSeconds === null ? '–' : seconds(t.medianSeconds) },
       ]
@@ -255,7 +255,7 @@ function Today({ data }: { data: StatusData | null }) {
   );
 }
 
-/** Detailed log's switch: what the app's log may name. Left out while the setting can't be read (signed out, no answer). */
+/** Field Notes's switch: what the app's log may name. Left out while the setting can't be read (signed out, no answer). */
 function DetailedLog() {
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
@@ -269,7 +269,7 @@ function DetailedLog() {
   return (
     <li data-search-target="detailed-log" className={row}>
       <SavingSwitch
-        label="Detailed log"
+        label="Field Notes"
         cost="Writes titles, release names and usernames to the log. Turn it on to find a fault, then off again."
         checked={on}
         save={async (next) => setOn(await saveDetailedLog(next))}

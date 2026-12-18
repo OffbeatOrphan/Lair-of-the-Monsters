@@ -10,7 +10,7 @@
 import type { RequestHandler } from 'express';
 import { config } from './accessors.js';
 import { configData } from './schema.js';
-import { alone, formsOf, quoted } from '../utils/appLog.js';
+import { alone, formsOf, quoted, urlSecrets } from '../utils/appLog.js';
 
 /** An address without its login: up to the last @ before its path. One that can't be read may have it anywhere. */
 const withoutLogin = (address: string): string =>
@@ -32,16 +32,7 @@ export const sameAddress = (sent: string, saved: string): boolean =>
   written(sent) === written(saved) || written(sent) === written(shownAddress(saved));
 
 /** The secrets in an address: its password (or the name, where it has no password) and its query's values. */
-function secretsIn(address: string | undefined): string[] {
-  if (!address || !URL.canParse(address)) return [];
-  const u = new URL(address);
-  const login = u.password || u.username;
-  return [login, plain(login), ...u.searchParams.values()];
-}
-
-function plain(encoded: string): string {
-  try { return decodeURIComponent(encoded); } catch { return encoded; }
-}
+const secretsIn = (address: string | undefined): string[] => urlSecrets(address).secrets;
 
 /** Every saved key and password, those set on this machine (the .env file) too. */
 function savedSecrets(): string[] {

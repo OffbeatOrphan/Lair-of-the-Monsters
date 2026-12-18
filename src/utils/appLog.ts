@@ -5,7 +5,7 @@
  * is written, whoever wrote it. Always taken out: every saved key and password, install keys, and what follows the `?`
  * of a web address. An error is written as its message and stack, never with the request it carries.
  *
- * Detailed log (the `detailedLog` setting, off by default; Status page) decides about names. Off: no title, release
+ * Field Notes (the `detailedLog` setting, off by default; Status page) decides about names. Off: no title, release
  * name, title ID or username. A call that writes one wraps it in `named()`; the rest is caught here as the line goes out
  * (a step line keeps only the words in STEP_WORDS, an address its site, and anything that reads as a title ID, a
  * release's name or a video file's is taken out). A new call that writes a name must use `named()`.
@@ -21,7 +21,7 @@ export const HIDDEN_NAME = '<name>';
 let installed = false;
 let detailed: () => boolean = () => !installed;
 
-/** Read the Detailed log setting through `read` (server.ts binds it); until then the app's log is the short one. */
+/** Read the Field Notes setting through `read` (server.ts binds it); until then the app's log is the short one. */
 export function bindDetailedLog(read: () => boolean): void {
   detailed = read;
 }
@@ -33,7 +33,7 @@ export function named(name: unknown): string {
 }
 
 /** Words that describe a title (its year, countries, genres, length), as `named` but never looked for in other lines: a year
- *  alone is in every time. Without Detailed log they are left out. */
+ *  alone is in every time. Without Field Notes they are left out. */
 export const aboutTitle = (words: string): string => (detailed() ? words : '');
 
 /** Names the app has written (last written last): another program's answer can repeat one, in words no pattern reads as a
@@ -108,6 +108,28 @@ function hide(value: string | undefined, as = HIDDEN): boolean {
 
 const profileMark = (key: string) => `profile-${crypto.createHash('sha256').update(key).digest('hex').slice(0, 6)}`;
 
+const plain = (encoded: string): string => {
+  try { return decodeURIComponent(encoded); } catch { return encoded; }
+};
+const rawAndPlain = (s: string): string[] => (s ? [s, plain(s)] : []);
+
+/** The secrets (login password or bare username, and query values) and username held in a web address. */
+export function urlSecrets(address: string | undefined): { secrets: string[]; usernames: string[] } {
+  if (!address || !URL.canParse(address)) {
+    const login = address && /^[a-z][a-z0-9+.-]*:\/\/([^/?#@:]*)(?::([^/?#]*))?@/i.exec(address); // an address with a login in it (a proxy's)
+    if (!login) return { secrets: [], usernames: [] };
+    return {
+      secrets: rawAndPlain(login[2] || login[1]),
+      usernames: login[2] ? rawAndPlain(login[1]) : [],
+    };
+  }
+  const u = new URL(address);
+  return {
+    secrets: [...rawAndPlain(u.password || u.username), ...u.searchParams.values()],
+    usernames: u.password ? rawAndPlain(u.username) : [],
+  };
+}
+
 function readSources(): void {
   let more = false, moreNames = false;
   const username = (name: unknown) => {
@@ -120,12 +142,9 @@ function readSources(): void {
       if (SECRET_FIELD.test(field)) more = hide(value) || more;
       else if (USERNAME_FIELD.test(field)) username(value);
       else {
-        const login = /^[a-z][a-z0-9+.-]*:\/\/([^/?#@:]*)(?::([^/?#]*))?@/i.exec(value); // an address with a login in it (a proxy's)
-        if (login) {
-          const secret = login[2] || login[1];
-          more = hide(secret) || more;
-          try { more = hide(decodeURIComponent(secret)) || more; } catch { /* not written as an address writes it */ }
-        }
+        const found = urlSecrets(value);
+        for (const s of found.secrets) more = hide(s) || more;
+        for (const name of found.usernames) username(name);
       }
     } else if (value && typeof value === 'object') {
       for (const [k, v] of Object.entries(value)) walk(v, Array.isArray(value) ? field : k);
@@ -211,7 +230,7 @@ function cleanText(text: string, names: boolean): string {
 
 // The step lines ([KAIJU-STEP] and JSON: src/utils/stepTiming.ts) stay JSON a tool can read.
 const STEP_LINE = /^(.*?\[KAIJU-STEP\] )(\{.*\})(\r?)$/;
-/** The only fields of a step line whose words are written with Detailed log off. Numbers, yes and no always are. */
+/** The only fields of a step line whose words are written with Field Notes off. Numbers, yes and no always are. */
 const STEP_WORDS = new Set(['step', 'source', 't', 'by', 'place', 'status', 'result', 'reason', 'why', 'ended', 'again', 'detail']);
 /** Said by the app itself, so never mistaken for a saved word. */
 const STEP_OWN = new Set(['step', 't']);

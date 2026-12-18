@@ -1,7 +1,7 @@
 // Install: each Device profile's manifest link (the default first, marked so), built from the configured base URL or the address other
 // devices on the network reach this computer at (on an installed computer, the address the Installer's helper found),
 // never localhost, with the address it used said in words. It is also
-// setup's last screen; while setup can't play yet it is locked with the reason, as Try it and install is. When it can't
+// setup's last screen; while setup can't play yet it is locked with the reason, as Poke the Beast and install is. When it can't
 // tell the computer's address (opened at localhost in a container, no BASE_URL), it asks for it:
 // prefilled from what the browser shows, tested and saved as the base URL, then the links show. Each profile's row
 // warns on its own when its own player still opens Codename: Kaiju at an old address.
@@ -191,7 +191,7 @@ export function InstallPage() {
               <p className="m-0 text-text-muted">The manifest link appears once Codename: Kaiju can play: when the Usenet provider, the TMDB key and an indexer have passed.</p>
             </Locked>
           ) : (
-            <Block title="Manifest links" note="One for each Device profile">
+            <Block title="Manifest links" note="One for each Biome">
               {link ? (
                 <ManifestLinks link={link} onAddressSaved={() => setAsked((n) => n + 1)} />
               ) : (

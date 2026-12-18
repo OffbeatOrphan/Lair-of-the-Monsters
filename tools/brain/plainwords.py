@@ -47,10 +47,13 @@ def said(code):
     return out
 
 
-def look(text, words):
+def look(text, words, allowed=()):
     """[(line, word)] of the `words` in a text."""
     if not words:
         return []
+    for phrase in sorted(allowed, key=len, reverse=True):
+        if ' ' in phrase:
+            text = re.sub(re.escape(phrase), _blank, text, flags=re.I)
     found = []
     for m in re.finditer(r'(?<![\w-])(' + '|'.join(map(re.escape, words)) + r')(?:e?s)?(?![\w-])', text):
         if m[1] in EVERYDAY and not re.search(r'[a-z,)] \**$', text[max(0, m.start() - 6):m.start()]):
@@ -63,7 +66,9 @@ def look(text, words):
 
 def finds(repo, version, words_from=REPO):
     """The finds in `repo` (this one or a clean copy); the GLOSSARY and the features' names are this repo's."""
-    words = terms(_read(words_from, 'GLOSSARY.md'), _read(words_from, 'tools/brain/plain-words.txt'))
+    names_text = _read(words_from, 'tools/brain/plain-words.txt')
+    allowed = [n.strip() for n in names_text.splitlines() if n.strip() and not n.startswith('#')]
+    words = terms(_read(words_from, 'GLOSSARY.md'), names_text)
     files = subprocess.run(['git', '-C', repo, 'ls-files'], capture_output=True, text=True, check=True).stdout.splitlines()
     out = []
     for path in files:
@@ -73,7 +78,7 @@ def finds(repo, version, words_from=REPO):
             text = said(_read(repo, path))
         else:
             continue
-        out += [f"{path}:{line}: our own word \"{word}\": say it in plain English, or ask the owner whether it names a feature" for line, word in look(text, words)]
+        out += [f"{path}:{line}: our own word \"{word}\": say it in plain English, or ask the owner whether it names a feature" for line, word in look(text, words, allowed)]
     return out
 
 

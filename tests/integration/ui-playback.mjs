@@ -1,6 +1,6 @@
 // The Playback page through a real browser: the real Codename: Kaiju server serves the built UI
 // with its fakes on loopback (ui-world/world.mjs), and headless Chromium, as a signed-in viewer, switches the Head
-// start off and on. Checked: the switch's cost line names the NZBs a Head start grabs (the server's Sources checked at
+// start off and on. Checked: the switch's cost line names the NZBs a Ambush grabs (the server's Sources checked at
 // once, set here to 4 by its env with the dev switch on), each change saves at once and says Saved, reaches Codename: Kaiju's config and survives a
 // reload; a save that doesn't reach Codename: Kaiju says so in words and the switch goes back; the page shows the Play entry
 // as a player lists it; signed out it asks to sign in, in place; the search box finds the switch. Plus axe, keyboard and overflow on this page, signed in.
@@ -59,11 +59,11 @@ try {
     await page.locator('main h1').filter({ hasText: 'Playback' }).waitFor();
     return { ctx, page };
   };
-  const headStart = (page) => page.getByRole('switch', { name: 'Head start' });
+  const headStart = (page) => page.getByRole('switch', { name: 'Ambush' });
   const nameCheck = (page) => page.getByRole('switch', { name: NAME_CHECK });
   const tuningForm = (page) => page.locator('[data-search-target="distributor-tuning"]');
 
-  await check('the name check switch is on by default, below the Head start, and says what it costs and does', async () => {
+  await check('the name check switch is on by default, below the Ambush, and says what it costs and does', async () => {
     const { ctx, page } = await open();
     const sw = nameCheck(page);
     await sw.waitFor();
@@ -72,11 +72,11 @@ try {
     assert.equal(described[0], NAME_COST, 'described by its cost');
     assert.match(described[1], /left out\. Sources whose name can't be confirmed are marked “CAUTION: Possible Imposter Title” and tried last\./, 'and by what it does, the mark quoted');
     const [head, names] = [await headStart(page).boundingBox(), await sw.boundingBox()];
-    assert.ok(names.y > head.y, 'below the Head start');
+    assert.ok(names.y > head.y, 'below the Ambush');
     await ctx.close();
   });
 
-  await check('switching the name check off and on saves at once, says Saved, reaches Codename: Kaiju and leaves the Head start', async () => {
+  await check('switching the name check off and on saves at once, says Saved, reaches Codename: Kaiju and leaves the Ambush', async () => {
     const { ctx, page } = await open();
     const headStartBefore = diskWhen();
     const sw = nameCheck(page);
@@ -85,7 +85,7 @@ try {
     assert.equal(await sw.getAttribute('aria-checked'), 'false');
     assert.equal(diskNames(), 'at-play', 'looked up at play, on disk');
     assert.equal((await apiConfig()).play.oddNamesLookedUp, 'at-play', 'in the settings API');
-    assert.equal(diskWhen(), headStartBefore, 'the Head start is as it was');
+    assert.equal(diskWhen(), headStartBefore, 'the Ambush is as it was');
     await page.getByText("The list shows at once, and every Source whose name doesn't fit the title shows “CAUTION: Possible Imposter Title”.", { exact: false }).waitFor();
     await page.reload();
     await sw.waitFor();
@@ -140,7 +140,7 @@ try {
     await ctx.close();
   });
 
-  await check('the Head start switch is on by default and says what it costs', async () => {
+  await check('the Ambush switch is on by default and says what it costs', async () => {
     const { ctx, page } = await open();
     const sw = headStart(page);
     await sw.waitFor();
@@ -150,7 +150,7 @@ try {
     await ctx.close();
   });
 
-  await check('switching the Head start off and on saves at once, says Saved, and reaches Codename: Kaiju', async () => {
+  await check('switching the Ambush off and on saves at once, says Saved, and reaches Codename: Kaiju', async () => {
     const { ctx, page } = await open();
     const sw = headStart(page);
     await sw.click();
@@ -181,7 +181,7 @@ try {
     const after = await sw.boundingBox();
     assert.deepEqual([after.x, after.y], [before.x, before.y], 'the switch did not move');
     assert.equal(diskWhen(), 'on-tile-selection');
-    await page.getByText('Head start', { exact: true }).last().click();
+    await page.getByText('Ambush', { exact: true }).last().click();
     await page.waitForFunction(() => document.querySelector('[role=switch]')?.getAttribute('aria-checked') === 'true');
     await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
     assert.equal(diskWhen(), 'on-results', 'the click on the name saved');
@@ -220,18 +220,18 @@ try {
     await ctx.close();
   });
 
-  await check('the search box finds the Head start, and Enter puts focus on its switch', async () => {
+  await check('the search box finds the Ambush, and Enter puts focus on its switch', async () => {
     const { ctx, page } = await open();
     await page.goto(base + '/status');
     await page.locator('main h1').filter({ hasText: 'Status' }).waitFor();
     await page.keyboard.press('/');
-    await page.keyboard.type('head start');
-    const option = page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: /Head start/ });
+    await page.keyboard.type('ambush');
+    const option = page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: /Ambush/ });
     await option.waitFor();
     await page.keyboard.press('Enter');
     await page.locator('main h1').filter({ hasText: 'Playback' }).waitFor();
     await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'switch');
-    assert.equal(await headStart(page).evaluate((e) => e === document.activeElement), true, 'focus on the Head start switch');
+    assert.equal(await headStart(page).evaluate((e) => e === document.activeElement), true, 'focus on the Ambush switch');
     await ctx.close();
   });
 

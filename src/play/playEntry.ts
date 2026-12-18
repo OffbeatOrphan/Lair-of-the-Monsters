@@ -3,7 +3,7 @@
  *
  * The Walk decides; this file runs its decisions: the library pre-check (the Backend's findPrepared, no NZB download),
  * the NZB grab, the Play-time check (playTimeCheck.ts) and the hand-off to the Backend (prepare, probe), and tells the
- * Walk what each answered. It also keeps the Play entry's sessions (the promise a press of the Play entry waits on), the Head start and
+ * Walk what each answered. It also keeps the Play entry's sessions (the promise a press of the Play entry waits on), the Ambush and
  * the claim a press makes on it. Runs only when the Backend has the playEntry capability (AltMount has it).
  */
 
@@ -64,7 +64,7 @@ interface DeferredStream {
 }
 
 /** A showing's played Source, as its hunt played it (the indexer its grab fetched), and how many Sources above it the
- *  hunt skipped (Walk.skippedAbove: failed, or passed by): Try it says so. */
+ *  hunt skipped (Walk.skippedAbove: failed, or passed by): Poke the Beast says so. */
 export interface HuntOutcome { source: RegenerationCandidate; skipped: number }
 const sessionPromises = new Map<string, DeferredStream>();
 const cleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -217,15 +217,15 @@ export function cancelAllPlayEntryWalks(): void {
   }
 }
 
-// ── Head start ───────────────────────────────────────────────
+// ── Ambush ───────────────────────────────────────────────
 
 /** Sessions a press of the Play entry is waiting on, or played: claimed. Emptied as each session ends. */
 const claimedSessions = new Set<string>();
 
 /**
  * A Walk ends when a Player on the same Device profile (`manifestKey`) asks for another title's list. Called as the
- * list request arrives, before its search, so the new title's search and Head start have the connections to
- * themselves: an unclaimed Head start is stopped, and so is a play's Walk once its video has arrived (its leftover
+ * list request arrives, before its search, so the new title's search and Ambush have the connections to
+ * themselves: an unclaimed Ambush is stopped, and so is a play's Walk once its video has arrived (its leftover
  * grabs and checks). A press still waiting for its video keeps its Walk; a video already playing goes on (its
  * session stays). Another profile's Walks go on: a list on one screen never slows another's.
  */
@@ -234,7 +234,7 @@ export function listAsked(manifestKey: string, sessionKey: string): void {
     if (key === sessionKey || !sessionOfProfile(key, manifestKey)) continue;
     const played = sessionPromises.get(key)?.resolvedData !== undefined;
     if (!claimedSessions.has(key)) {
-      console.log(`▶️ Play entry [${key}] Head start stopped: a newer list request [${sessionKey}] has it`);
+      console.log(`▶️ Play entry [${key}] Ambush stopped: a newer list request [${sessionKey}] has it`);
     } else if (played) {
       console.log(`▶️ Play entry [${key}] Walk stopped: its video arrived and a newer list request [${sessionKey}] came`);
     } else continue;
@@ -243,16 +243,16 @@ export function listAsked(manifestKey: string, sessionKey: string): void {
 }
 
 /**
- * Head start: a title's stream list was asked for, so the Play entry's check and prepare begin now in the
+ * Ambush: a title's stream list was asked for, so the Play entry's check and prepare begin now in the
  * background (listAsked has stopped the one before). A title whose Play entry already runs or is done keeps that
  * session (a press joins it). `more`: the whole list's candidates, when a slower indexer is still to answer;
  * its new ones join the Walk when they come. `looks`: those that had come at each look just after the list.
  */
 export function headStart(play: PlayContext, candidates: RegenerationCandidate[], settings: PlayConfig, more?: Promise<RegenerationCandidate[]>, looks?: Promise<RegenerationCandidate[]>[]): void {
   if ((candidates.length === 0 && !more) || sessionPromises.has(play.sessionKey)) return;
-  console.log(`▶️ Play entry [${play.sessionKey}] Head start: checking its Sources before a press${more ? ' (more to come from a slower indexer)' : ''}`);
+  console.log(`▶️ Play entry [${play.sessionKey}] Ambush: checking its Sources before a press${more ? ' (more to come from a slower indexer)' : ''}`);
   playEntryFromCandidates(play, candidates, settings, more, looks)
-    .catch(err => console.error('❌ Play entry error (Head start):', err));
+    .catch(err => console.error('❌ Play entry error (Ambush):', err));
 }
 
 /** A press of the Play entry waits on this title's session: from now on it is a play, which no newer list request stops
@@ -310,7 +310,7 @@ interface SourceRun {
 
 
 /**
- * The Play entry's Walk for a play (its play context): the Head start's, or a press's that walks on its own. `more`: the
+ * The Play entry's Walk for a play (its play context): the Ambush's, or a press's that walks on its own. `more`: the
  * whole list's candidates, when the list went out before a slower indexer answered. Until it comes the Walk is
  * open; then the candidates it does not hold join it, the sure ones after what it reached, each in the whole list's
  * order and before the maybes it has not, the maybes last; a candidate it holds takes the late one's fields but its mark (a Release with its late
