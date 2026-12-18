@@ -460,7 +460,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
               absoluteEp === undefined ? { includePacks: false } : { numberingScheme: isAnime ? 'number' : 'absolute', absoluteEp })).then(r => foundByName(r, name, numbering)));
           }
 
-          if (byName && type === 'series' && season !== undefined) {
+          if (byName && type === 'series' && season !== undefined && episode !== undefined) {
             // Mirror the gates inside searchTVShowPacks so the sub-buffer header doesn't print when no pack feature will run.
             const includeMultiSeasonPacks = SEARCH_SWITCHES.includeMultiSeasonPacks;
             const includeSeasonPacks = SEARCH_SWITCHES.includeSeasonPacks;
@@ -468,7 +468,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
               (includeMultiSeasonPacks && (season > 1 || !!episodesInSeason))
               || (includeSeasonPacks && !!episodesInSeason);
             if (anyPackFeatureEnabled) {
-              tasks.push(withSubBuffer('Pack queries', () => searcher.searchTVShowPacks(title, season, episodesInSeason, year, country, additionalTitles, titleYear)).then(r => foundByName(r, title, 'season')));
+              tasks.push(withSubBuffer('Pack queries', () => searcher.searchTVShowPacks(title, season, episode, episodesInSeason, year, country, additionalTitles, titleYear)).then(r => foundByName(r, title, 'season')));
             }
           }
 

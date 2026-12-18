@@ -6,7 +6,7 @@
  * routing, season-pack detection, and text-match filtering.
  */
 
-import { nameKeeps, withSearchIndexer, mainName, yearlessFilmKeeps } from './searchFlow.js';
+import { nameKeeps, withSearchIndexer, mainName, yearlessFilmKeeps, episodesInRun } from './searchFlow.js';
 import axios from 'axios';
 import { UsenetIndexer, NZBSearchResult, DEFAULT_INDEXER_TIMEOUT_SECONDS } from '../types.js';
 import { config } from '../config/index.js';
@@ -42,6 +42,19 @@ function failureWords(error: any): string {
   const r = error?.response;
   if (r?.status) return `the indexer answered ${r.status}${r.statusText ? ` ${r.statusText}` : ''}`;
   return error?.code ? `couldn't reach the indexer (${error.code})` : error?.message || 'the request failed';
+}
+
+/**
+ * What a season's search (`Show S04`) keeps of the releases that fit the show: the packs of the season, and the files of
+ * several episodes that hold the asked one (`S04E28E29E30` for S04E29), which no episode's search finds. Such a file is
+ * no season pack, and its size per episode is its share of its own episodes, not of the season's.
+ */
+function keptFromSeasonSearch(fits: NZBSearchResult[], season: number, episode: number, episodesInSeason: number | undefined): NZBSearchResult[] {
+  const runs = fits.flatMap(r => {
+    const episodes = episodesInRun(r.title, season, episode);
+    return episodes ? [{ ...r, estimatedEpisodeSize: Math.round(r.size / episodes) }] : [];
+  });
+  return [...tagSeasonPack(fits, season, episodesInSeason), ...runs];
 }
 
 export class UsenetSearcher {
@@ -509,7 +522,7 @@ export class UsenetSearcher {
             const packResults = await this.search(packQuery, '5000', seasonPackPagination);
             const packBefore = packResults.length;
             const titleMatched = packResults.filter(r => nameKeeps(title, r.title, year, country, additionalTitles, titleYear));
-            const filteredPacks = tagSeasonPack(titleMatched, season, episodesInSeason);
+            const filteredPacks = keptFromSeasonSearch(titleMatched, season, episode, episodesInSeason);
             if (packBefore !== filteredPacks.length) {
               const keptLinks = new Set(filteredPacks.map(p => p.link));
               const removedPacks = packResults.filter(r => !keptLinks.has(r.link));
@@ -517,7 +530,7 @@ export class UsenetSearcher {
               removedPacks.forEach(r => slog(`      ✂️  ${r.title}`));
             }
             if (filteredPacks.length > 0) {
-              slog(`   📦 [${this.indexer.name}] Found ${filteredPacks.length} season packs${episodesInSeason ? ` (${episodesInSeason} eps/season, est. size per ep)` : ' (full pack size, episode count unknown)'}`);
+              slog(`   📦 [${this.indexer.name}] Found ${filteredPacks.length} season packs and multi-episode files${episodesInSeason ? ` (${episodesInSeason} eps/season, est. size per ep)` : ' (full pack size, episode count unknown)'}`);
             }
             return filteredPacks;
           }));
@@ -678,14 +691,14 @@ export class UsenetSearcher {
         packTasks.push((async () => {
           const packResults = await this.search(packQuery, '5000', seasonPackPagination);
           const titleMatched = packResults.filter(r => nameKeeps(title, r.title, year, country, additionalTitles, titleYear));
-          const filteredPacks = tagSeasonPack(titleMatched, season, episodesInSeason);
+          const filteredPacks = keptFromSeasonSearch(titleMatched, season, episode, episodesInSeason);
           if (packResults.length !== filteredPacks.length) {
             const keptLinks = new Set(filteredPacks.map(p => p.link));
             const removedPacks = packResults.filter(r => !keptLinks.has(r.link));
             slog(`   📦 [${this.indexer.name}] Season pack filter: ${packResults.length} → ${filteredPacks.length} (removed ${removedPacks.length} mismatches)`);
             removedPacks.forEach(r => slog(`      ✂️  ${r.title}`));
           }
-          if (filteredPacks.length > 0) slog(`   📦 [${this.indexer.name}] Found ${filteredPacks.length} season packs`);
+          if (filteredPacks.length > 0) slog(`   📦 [${this.indexer.name}] Found ${filteredPacks.length} season packs and multi-episode files`);
           return filteredPacks;
         })());
       }
@@ -750,6 +763,7 @@ export class UsenetSearcher {
   private async askTVShowPacks(
     title: string,
     season: number,
+    episode: number,
     episodesInSeason: number | undefined,
     year: string | undefined,
     country: string | undefined,
@@ -772,14 +786,14 @@ export class UsenetSearcher {
       packTasks.push(withSubBuffer(`Season pack: ${packQuery}`, async () => {
         const packResults = await this.search(packQuery, '5000', seasonPackPagination);
         const titleMatched = packResults.filter(r => nameKeeps(title, r.title, year, country, additionalTitles, titleYear));
-        const filteredPacks = tagSeasonPack(titleMatched, season, episodesInSeason);
+        const filteredPacks = keptFromSeasonSearch(titleMatched, season, episode, episodesInSeason);
         if (packResults.length !== filteredPacks.length) {
           const keptLinks = new Set(filteredPacks.map(p => p.link));
           const removedPacks = packResults.filter(r => !keptLinks.has(r.link));
           slog(`   📦 [${this.indexer.name}] Season pack filter: ${packResults.length} → ${filteredPacks.length} (removed ${removedPacks.length} mismatches)`);
           removedPacks.forEach(r => slog(`      ✂️  ${r.title}`));
         }
-        if (filteredPacks.length > 0) slog(`   📦 [${this.indexer.name}] Found ${filteredPacks.length} season packs`);
+        if (filteredPacks.length > 0) slog(`   📦 [${this.indexer.name}] Found ${filteredPacks.length} season packs and multi-episode files`);
         return filteredPacks;
       }));
     }
