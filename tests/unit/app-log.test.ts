@@ -105,3 +105,16 @@ test('an error nothing caught ends the app as before, said in a cleaned line wit
   assert.doesNotMatch(out, /kept-word-of-it|in-the-request/);
   for (const said of [/asked: Error: refused \*\*\*/, /code: EREFUSED/, /past the console: \*\*\*/, /set outside the app: \*\*\*, <name>/, /a warning with \*\*\*/, /fell over on https:\/\/x\.example/]) assert.match(out, said);
 });
+
+test('with Detailed log off, a title the app named is taken out wherever another program repeats it', () => {
+  named('Quokka Returns');
+  named('Some.Quokka.Film.2023.720p.WEB-DL.x264-GRP');
+  for (const [line, want] of [
+    ['the indexer answered error 900: Nothing here for Quokka Returns 2023', 'the indexer answered error 900: Nothing here for <name> 2023'],
+    ['AltMount rejected the Source (400): "quokka returns is already here"', 'AltMount rejected the Source (400): "<name> is already here"'],
+    ['AltMount could not process the Source: {"error":"could not import \\"Quokka Returns\\" (2023): a part of it is mis', 'AltMount could not process the Source: {…}'],
+    ['a line about Quokka Returnsx', 'a line about Quokka Returnsx'],
+  ]) assert.equal(cleanLog(line), want);
+  withDetailed(true);
+  assert.equal(cleanLog('Nothing here for Quokka Returns'), 'Nothing here for Quokka Returns');
+});
