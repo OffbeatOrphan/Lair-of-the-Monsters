@@ -31,6 +31,7 @@ AFTER_END_SECONDS = 60.0
 WITHOUT_END_SECONDS = 3600.0
 LAST_BYTES = 64 * 1024  # enough of the file for its last line
 HOST = "127.0.0.1"
+_now = time.monotonic  # the clock of the server's own end
 
 
 def escape_embedded_json(raw_json: str) -> str:
@@ -114,19 +115,15 @@ class LivePageServer(ThreadingHTTPServer):
         port: int = 8492,
         page_path: Path = PAGE_PATH,
         poll_interval: float = POLL_INTERVAL_SECONDS,
-        after_end: float | None = None,
-        without_end: float | None = None,
     ) -> None:
         self.check_folder = check_folder
         self.jsonl_path = check_folder / "live.jsonl"
         self.page_path = page_path
         self.poll_interval = poll_interval
         self.stop_event = threading.Event()
-        self.after_end = AFTER_END_SECONDS if after_end is None else after_end
-        self.without_end = WITHOUT_END_SECONDS if without_end is None else without_end
         self._seen: tuple[int, int, int] | None = None  # live.jsonl as last looked at: which file, and its size
         self._ended = False
-        self._news_at = time.monotonic()
+        self._news_at = _now()
         super().__init__((HOST, port), LivePageHandler)
 
     def service_actions(self) -> None:
@@ -137,11 +134,11 @@ class LivePageServer(ThreadingHTTPServer):
             if now != self._seen:
                 self._ended = last_type(self.jsonl_path) == "end"
                 self._seen = now
-                self._news_at = time.monotonic()
+                self._news_at = _now()
         except OSError:
             pass  # not there yet, or its link is being moved
-        wait = self.after_end if self._ended else self.without_end
-        if time.monotonic() - self._news_at >= wait and not self.stop_event.is_set():
+        wait = AFTER_END_SECONDS if self._ended else WITHOUT_END_SECONDS
+        if _now() - self._news_at >= wait and not self.stop_event.is_set():
             self.stop_event.set()
             # Not from here: shutdown waits for serve_forever, which waits for this.
             threading.Thread(target=self.shutdown, daemon=True).start()

@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 LIVEPAGE_DIR = Path(__file__).resolve().parent
 if str(LIVEPAGE_DIR) not in sys.path:
@@ -267,35 +268,44 @@ class TestLivePageServer(unittest.TestCase):
 
 
 class TestTheServerEndsItself(unittest.TestCase):
-    """A server whose waits are seconds in place of minutes, over a link to a check's folder, as a check is served."""
-
-    AFTER_END = 1.0
-    WITHOUT_END = 3.0
+    """The server as serve_forever wakes it, on a clock the test moves, over a link to a check's folder, as a check is served."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.link = self.root / "current"
+        self.now = 1000.0
+        clock = mock.patch.object(livepage, "_now", lambda: self.now)
+        clock.start()
+        self.addCleanup(clock.stop)
 
     def serve(self) -> None:
-        server = livepage.LivePageServer(
-            self.link, port=0, after_end=self.AFTER_END, without_end=self.WITHOUT_END
-        )
-        self.port = server.server_address[1]
-        self.started = time.monotonic()
-        self.thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
-        self.thread.start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
+        self.server = livepage.LivePageServer(self.link, port=0)
+        self.addCleanup(self.server.server_close)
+        self.server.shutdown = lambda: None  # it waits for serve_forever, which does not run here
+        self.up_after(0)
+
+    def look_after(self, seconds: float) -> bool:
+        """Whether the server is still up when it looks again this much later."""
+        self.now += seconds
+        self.server.service_actions()
+        return not self.server.stop_event.is_set()
+
+    def up_after(self, seconds: float) -> None:
+        self.assertTrue(self.look_after(seconds), "it ended too soon")
+
+    def ends_after(self, seconds: float) -> None:
+        self.up_after(seconds - 1)
+        self.assertFalse(self.look_after(1), "it did not end")
 
     def check(self, name: str, *types: str) -> None:
-        """A check's folder with one line of each type, the link pointed at it."""
-        folder = self.root / name
-        folder.mkdir()
-        self.write(name, *types)
+        """A check's folder with one line of each type (no file without any), the link pointed at it."""
+        (self.root / name).mkdir()
+        if types:
+            self.write(name, *types)
         fresh = self.root / "fresh"
-        fresh.symlink_to(folder)
+        fresh.symlink_to(self.root / name)
         fresh.replace(self.link)
 
     def write(self, name: str, *types: str) -> None:
@@ -303,68 +313,87 @@ class TestTheServerEndsItself(unittest.TestCase):
             for kind in types:
                 fh.write(json.dumps({"n": 1, "t": "2026-12-18T10:00:00.000Z", "type": kind}) + "\n")
 
-    def ended_after(self, since: float) -> float:
-        self.thread.join(timeout=10)
-        self.assertFalse(self.thread.is_alive(), "the server never ended")
-        return time.monotonic() - since
-
-    def test_a_while_after_the_checks_end_also_with_a_page_open(self) -> None:
+    def test_a_minute_after_the_checks_end(self) -> None:
         self.check("one", "check")
         self.serve()
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
-        self.addCleanup(conn.close)
-        conn.request("GET", "/events")
-        resp = conn.getresponse()
-        _read_sse_events(resp, 1)
-        time.sleep(self.AFTER_END + 0.5)
-        self.assertTrue(self.thread.is_alive(), "it ended while the check ran")
+        self.up_after(600)
         self.write("one", "end")
-        since = time.monotonic()
-        self.assertEqual([ev["type"] for _, ev in _read_sse_events(resp, 1)], ["end"])
-        self.assertGreaterEqual(self.ended_after(since), self.AFTER_END - 0.1)
+        self.up_after(0)
+        self.ends_after(60)
 
     def test_a_check_that_never_started(self) -> None:
         self.serve()
-        self.assertGreaterEqual(self.ended_after(self.started), self.WITHOUT_END - 0.1)
+        self.ends_after(3600)
 
     def test_a_check_that_died_without_an_end(self) -> None:
         self.check("one", "check")
         self.serve()
-        time.sleep(1.5)
-        self.write("one", "stage")  # news: the wait starts over
-        since = time.monotonic()
-        self.assertGreaterEqual(self.ended_after(since), self.WITHOUT_END - 0.3)
+        self.up_after(3000)
+        self.write("one", "stage")
+        self.up_after(0)
+        self.ends_after(3600)
+
+    def test_an_end_line_half_written_is_no_end_yet(self) -> None:
+        self.check("one", "check")
+        self.serve()
+        with (self.root / "one" / "live.jsonl").open("a", encoding="utf-8") as fh:
+            fh.write('{"type": "end"}')
+            fh.flush()
+            self.up_after(0)
+            self.up_after(100)
+            fh.write("\n")
+        self.up_after(0)
+        self.ends_after(60)
 
     def test_another_check_on_the_same_page_keeps_it_up(self) -> None:
         self.check("one", "check", "end")
         self.serve()
-        time.sleep(self.AFTER_END / 2)
-        self.check("two", "check")
-        time.sleep(self.AFTER_END + 0.5)
-        self.assertTrue(self.thread.is_alive(), "it ended while the second check ran")
+        self.up_after(40)
+        self.check("two")  # its folder is there up to half a minute before its first line
+        self.up_after(0)
+        self.up_after(34)
+        self.write("two", "check")
+        self.up_after(0)
+        self.up_after(600)
         self.write("two", "end")
-        since = time.monotonic()
-        self.assertGreaterEqual(self.ended_after(since), self.AFTER_END - 0.1)
+        self.up_after(0)
+        self.ends_after(60)
 
     def test_a_finished_check_served_later_stays_up_as_long(self) -> None:
         self.check("one", "check", "end")
-        hours_ago = time.time() - 7200
-        os.utime(self.root / "one" / "live.jsonl", (hours_ago, hours_ago))
+        long_ago = time.time() - 7200
+        os.utime(self.root / "one" / "live.jsonl", (long_ago, long_ago))
         self.serve()
-        took = self.ended_after(self.started)
-        self.assertGreaterEqual(took, self.AFTER_END - 0.1)
-        self.assertLess(took, self.WITHOUT_END)
+        self.ends_after(60)
 
-    def test_the_real_waits_and_the_command_itself(self) -> None:
-        self.assertEqual((livepage.AFTER_END_SECONDS, livepage.WITHOUT_END_SECONDS), (60, 3600))
+    def test_a_page_still_open_does_not_hold_it(self) -> None:
+        self.check("one", "check")
+        server = livepage.LivePageServer(self.link, port=0)
+        self.addCleanup(server.server_close)
+        serving = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        serving.start()
+        conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=20)
+        self.addCleanup(conn.close)
+        conn.request("GET", "/events")
+        resp = conn.getresponse()
+        self.assertEqual([ev["type"] for _, ev in _read_sse_events(resp, 1)], ["check"])
+        self.write("one", "end")
+        self.assertEqual([ev["type"] for _, ev in _read_sse_events(resp, 1)], ["end"])
+        give_up = time.monotonic() + 20
+        while serving.is_alive() and time.monotonic() < give_up:
+            self.now += 60
+            serving.join(timeout=0.1)
+        self.assertFalse(serving.is_alive(), "it never ended")
+
+    def test_the_command_ends_by_itself_with_exit_0(self) -> None:
         self.check("one", "check", "end")
-        # The command as it is run, its wait cut short: it ends by itself, with exit 0.
+        # The command as it is run, its minute cut to a second.
         res = subprocess.run(
             [sys.executable, "-I", "-c",
              "import sys; sys.path.insert(0, sys.argv[1]); import livepage; livepage.AFTER_END_SECONDS = 1;"
              "sys.exit(livepage.main(['serve', sys.argv[2], '--port', '0']))",
              str(LIVEPAGE_DIR), str(self.link)],
-            capture_output=True, text=True, timeout=20,
+            capture_output=True, text=True, timeout=30,
         )
         self.assertEqual((res.returncode, res.stderr), (0, ""))
 
