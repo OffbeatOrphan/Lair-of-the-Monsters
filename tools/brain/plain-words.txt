@@ -3,10 +3,10 @@
 Codename: Kaiju
 Biome
 Pulse Hunt
-Hunt
-Head start
-Try it
-Detailed log
+Stalk
+Ambush
+Poke the Beast
+Field Notes
 Dredge
 Taste Test
 Unravel
