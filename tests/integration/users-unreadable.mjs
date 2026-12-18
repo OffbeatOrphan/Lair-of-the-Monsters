@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import bcrypt from 'bcryptjs';
+import { chromium } from 'playwright';
+import { AxeBuilder } from '@axe-core/playwright';
 import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
@@ -83,6 +85,24 @@ try {
       const r = await call(path);
       assert.equal(r.status, 503, `${path}: ${r.text}`);
       assert.match(r.json.error, SAYS, path);
+    }
+  });
+
+  await check('the page says it in words at both widths, with nothing to sign in to and no overflow', async () => {
+    const browser = await chromium.launch();
+    try {
+      for (const width of [1440, 390]) {
+        const page = await (await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, reducedMotion: 'reduce' })).newPage();
+        await page.goto(world.base + '/indexers');
+        await page.locator('main h1').filter({ hasText: "Your login file can't be read" }).waitFor();
+        assert.match(await page.locator('main').innerText(), /config\/users\.json.*left it as it is/s);
+        assert.equal(await page.getByRole('button', { name: /sign in|create login/i }).count(), 0);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scroll at ${width}`);
+        assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), [], `axe at ${width}`);
+        await page.screenshot({ path: `/tmp/kf1125-users-unreadable-${width}.png` });
+      }
+    } finally {
+      await browser.close();
     }
   });
 
