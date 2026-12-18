@@ -143,7 +143,7 @@ function loadConfigFile(): ConfigData {
 /** Save config.json, whole or not at all (src/utils/replaceFile.ts). */
 export function saveConfigFile(data: ConfigData): void {
   try {
-    replaceFile(CONFIG_FILE, JSON.stringify(data, null, 2));
+    replaceFile(CONFIG_FILE, JSON.stringify(data, null, 2), 0o600);
   } catch (error) {
     console.error('Error saving config file:', error);
     throw new Error('Failed to save configuration');
