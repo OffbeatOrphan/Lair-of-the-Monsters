@@ -95,11 +95,11 @@ export function addProfile(userId: string, typed: unknown): DeviceProfile {
 export function saveProfileResults(userId: string, key: string, sent: unknown): DeviceProfile | null {
   const i = getManifests(userId).findIndex(m => m.id === key);
   if (i < 0) return null;
+  const filters = savedResultsSettings(sent) as unknown as FilterConfig;
   if (i === 0) {
-    updateSettings({ filters: sent });
+    updateSettings({ filters });
     return profilesOf(userId)[0];
   }
-  const filters = savedResultsSettings(sent) as unknown as FilterConfig;
   const saved = changeManifest(userId, key, m => { m.filters = filters; });
   return saved && profileOf(saved, false);
 }

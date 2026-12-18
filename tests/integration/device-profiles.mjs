@@ -127,6 +127,12 @@ try {
     const saved = await api(`/api/profiles/${tv.key}`, { method: 'PUT', body: JSON.stringify({ filters: TV }) });
     assert.equal(saved.status, 200, JSON.stringify(saved.json));
     assert.deepEqual(saved.json.filters, TV);
+    // A save with no settings is refused in words, the default's as any other's, and changes nothing.
+    for (const key of [user.manifestKey, tv.key]) {
+      const none = await api(`/api/profiles/${key}`, { method: 'PUT', body: JSON.stringify({}) });
+      assert.equal(none.status, 400, `${key === tv.key ? 'the TV' : 'the default'}: ${JSON.stringify(none.json)}`);
+      assert.equal(none.json.error, 'The Results settings are missing.');
+    }
 
     const tvList = tagsOf(await list(tv.key));
     assert.deepEqual(tvList, ['dpfhdone', 'dpfhdtwo', 'dphd'], 'no 4K, 1080p on top');
