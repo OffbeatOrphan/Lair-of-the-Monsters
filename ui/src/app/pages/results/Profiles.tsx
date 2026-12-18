@@ -284,7 +284,7 @@ function DeleteForm({ p, unsaved, onCancel, onDeleted }: { p: Profile; unsaved: 
     <div className="flex flex-col gap-3">
       <p className="m-0">Any device that uses this profile's link will show no list until you install another profile's link on it.</p>
       <p className="m-0 text-text-muted">{p.lastUsedAt ? `Its link was last used ${when(p.lastUsedAt)}.` : 'Its link has never been used.'}</p>
-      {unsaved && <p className="m-0 text-text-muted">Its changes not saved yet go too.</p>}
+      {unsaved && <p className="m-0 text-text-muted">Its unsaved changes go too.</p>}
       <Footer error={error}>
         <Button kind="primary" className="bg-danger text-on-danger" onClick={go} disabled={busy}>
           Delete {p.name}
