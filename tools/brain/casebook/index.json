@@ -901,6 +901,30 @@
       "last_seen": "2026-12-18"
     },
     {
+      "id": "only-source-nzb-lacks-volumes",
+      "file": "only-source-nzb-lacks-volumes.md",
+      "title": "The only Source the indexers held is a post whose NZB leaves out whole RAR volumes, and the Health check rightly blocks it, so there is nothing to play.",
+      "kind": "nothing to play",
+      "step": "play_check",
+      "whose": "indexer",
+      "status": "open",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "nothing to play | gate_send not ok | every Source <app> looked at failed its check (<n> of <n>)"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "blocked-sources-lack-rar-volumes",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-18",
+      "last_seen": "2026-12-18"
+    },
+    {
       "id": "posted-under-native-name",
       "file": "posted-under-native-name.md",
       "title": "A title is posted under its native-script name, which KaijuFlow never asks by",
