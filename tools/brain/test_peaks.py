@@ -357,6 +357,12 @@ class PoolReadsTest(Fake):
 
 class FullCheckPeaksTest(Fake):
     def test_a_full_check_writes_the_peaks_of_every_play_watched(self):
+        self.full_check_peaks()
+
+    def test_the_long_film_sees_the_second_films_peak_however_late_the_second_film_starts(self):
+        self.full_check_peaks(second_film_late_s=0.3)  # #1091: as on a loaded runner
+
+    def full_check_peaks(self, second_film_late_s=0):
         cfg = self.cfg(full_cfg)
         world = with_altmount(FullWorld)()
         played = []
@@ -372,6 +378,8 @@ class FullCheckPeaksTest(Fake):
             world.conns[vid] = 1 + len(played) % 5
 
         def visit(kind, vid, pause_s, *rest, step=None):
+            if vid == 'tt0000902':
+                time.sleep(second_film_late_s)
             record_peak(vid)
             return original(kind, vid, pause_s, *rest, step=step)
 
