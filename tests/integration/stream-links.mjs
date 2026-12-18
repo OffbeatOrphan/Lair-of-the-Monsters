@@ -185,14 +185,14 @@ try {
     assertBytes((await play(after)).body, media(late.tag), 'the next list\'s new link');
   });
 
-  await check('a link plays for 30 days after its Source was last listed or played, and a play keeps it', async () => {
+  await check('a link plays for 90 days after its Source was last listed or played, and a play keeps it', async () => {
     const streams = await filmList();
     const [watched, other] = [entryOf(streams, films[1]), entryOf(streams, films[2])];
-    await daysLater(29);
-    assertBytes((await play(watched)).body, media(films[1].tag), 'after 29 days');
+    await daysLater(89);
+    assertBytes((await play(watched)).body, media(films[1].tag), 'after 89 days');
     await daysLater(2);
     assertBytes((await play(watched)).body, media(films[1].tag), 'played since');
-    assertOpenAgain(await play(other), 'not listed or played for 31 days');
+    assertOpenAgain(await play(other), 'not listed or played for 91 days');
   });
 
   await check('a video that is gone mid-watch: Pulse Hunt\'s link and the entry\'s go on with another Source of the list', async () => {
@@ -212,9 +212,9 @@ try {
     fs.rmSync(FILE, { force: true });
     const { linkRefsOf, linkedSource } = await import(`${root}/dist/play/streamLinks.js`);
     const source = (n) => ({ nzbUrl: `http://127.0.0.1/${n}.nzb`, title: `Source ${n}`, indexerName: 'Link indexer' });
-    const first = linkRefsOf(Array.from({ length: 30_000 }, (_, n) => source(n)));
+    const first = linkRefsOf(Array.from({ length: 90_000 }, (_, n) => source(n)));
     assert.deepEqual(linkRefsOf([source(0)]), [first[0]], 'the same Source keeps its reference');
-    linkRefsOf([source(30_000)]);
+    linkRefsOf([source(90_000)]);
     assert.equal(linkedSource(first[1]), undefined, 'the longest unused is gone');
     assert.equal(linkedSource(first[0])?.title, 'Source 0', 'the one listed since is kept');
     assert.equal(linkedSource(first[2])?.title, 'Source 2');
