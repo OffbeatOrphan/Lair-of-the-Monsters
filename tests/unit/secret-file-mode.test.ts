@@ -13,7 +13,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const REAL_CONFIG_FILE = path.join(repoRoot, 'config', 'config.json');
 const REAL_USERS_FILE = path.join(repoRoot, 'config', 'users.json');
 
-const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kf-secret-mode-'));
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-secret-mode-'));
 const mapPath = (p: fs.PathLike): fs.PathLike => {
   const s = String(p);
   if (s === REAL_CONFIG_FILE || s.startsWith(`${REAL_CONFIG_FILE}.`)) return path.join(tmpDir, path.basename(s));
