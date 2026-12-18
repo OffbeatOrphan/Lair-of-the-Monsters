@@ -1,4 +1,4 @@
-// Distributor tuning section on the Playback page: exposes all 13 Distributor settings,
+// The Yamata Reactor section on the Playback page (the Distributor in code and GLOSSARY): exposes all 13 Distributor settings,
 // validates against the same ranges as distributor/internal/settings/settings.go, and supports
 // saving, resetting to defaults, and undoing a reset.
 import { useEffect, useState, type FormEvent } from 'react';
@@ -275,11 +275,11 @@ export function DistributorTuning() {
     };
   }, []);
 
-  if (load.phase === 'loading') return <p className="m-0 px-4 py-3 text-text-muted">Loading Distributor settings…</p>;
+  if (load.phase === 'loading') return <p className="m-0 px-4 py-3 text-text-muted">Loading the Yamata Reactor…</p>;
   if (load.phase === 'failed') {
     return (
       <div className="px-4 py-3">
-        <StateLine tone="danger">Couldn't load Distributor settings: {load.why}</StateLine>
+        <StateLine tone="danger">Couldn't load the Yamata Reactor's settings: {load.why}</StateLine>
       </div>
     );
   }
