@@ -55,5 +55,10 @@
     "playwright": "1.65.1",
     "tsx": "^4.7.0",
     "typescript": "^5.3.3"
+  },
+  "overrides": {
+    "router": {
+      "path-to-regexp": "^0.1.13"
+    }
   }
 }
