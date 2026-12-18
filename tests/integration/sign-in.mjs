@@ -273,6 +273,33 @@ try {
     await signIn(at, markOf(reset));
   });
 
+  await check('"Lost both?" pressed again keeps the code that waits, and a code never lives longer than 15 minutes', async () => {
+    const at = '127.0.0.40', file = root + '/config/reset-code.txt', MINUTE = 60 * SECOND;
+    const press = async () => (await call(at, 'POST', '/api/auth/recovery/code', {})).status;
+    const codeOf = () => fs.readFileSync(file, 'utf8').match(/reset code: ([A-Z0-9]{4}-[A-Z0-9]{4})/)[1];
+    const asks = async (code) => (await call(at, 'POST', '/api/auth/recovery', { proof: { kind: 'code', value: code } }));
+    assert.equal(await press(), 200);
+    const first = codeOf(), text = fs.readFileSync(file, 'utf8');
+    await pass(10 * MINUTE);
+    assert.equal(await press(), 200);
+    assert.deepEqual([codeOf(), fs.readFileSync(file, 'utf8')], [first, text], 'the file is as it was');
+    fs.rmSync(file);
+    assert.equal(await press(), 200);
+    assert.equal(fs.readFileSync(file, 'utf8'), text, 'a file that was taken away comes back as it was');
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    await pass(4 * MINUTE);
+    assert.equal(await press(), 200);
+    assert.equal(codeOf(), first);
+    await pass(2 * MINUTE);
+    const late = await asks(first);
+    assert.deepEqual([late.status, /ran out/.test(late.json.error)], [403, true], 'asking again never gave it more time');
+    assert.equal(await press(), 200);
+    const next = codeOf();
+    assert.notEqual(next, first, 'once it has run out, a press writes a new one');
+    assert.equal((await asks(next)).status, 200);
+    assert.equal((await asks(first)).status, 403);
+  });
+
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
 } catch (e) {
   Object.assign(report, { status: 'fail', error: String(e?.stack || e) });
