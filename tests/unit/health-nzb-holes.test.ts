@@ -141,7 +141,7 @@ const cases: Array<{ what: string; files: F[]; says: string; episode?: [number, 
   // Whole sets, and sets whose names prove no gap.
   { what: 'an old-style set named Part1', files: whole('Movie.Part1.rar', 'Movie.Part1.r00', 'Movie.Part1.r01'), says: '' },
   { what: 'old-style sets named Part1 and Part2', files: whole('Movie.Part1.rar', 'Movie.Part1.r00', 'Movie.Part2.rar', 'Movie.Part2.r00'), says: '' },
-  { what: 'old-style sets named Part1 and Part3, which are no .partN.rar set without its part2', files: whole('Movie.Part1.rar', 'Movie.Part1.r00', 'Movie.Part3.rar', 'Movie.Part3.r00'), says: '' },
+  { what: 'old-style sets named Part1 and Part3, which are no .partN.rar set without its part2', files: whole('Movie.Part1.rar', 'Movie.Part1.r00', 'Movie.Part1.r01', 'Movie.Part3.rar', 'Movie.Part3.r00', 'Movie.Part3.r01'), says: '' },
   { what: 'an old-style set named part01', files: whole('x.part01.rar', 'x.part01.r00', 'x.part01.r01', 'x.part01.r02'), says: '' },
   { what: 'an old-style set named part02', files: whole('x.part02.rar', 'x.part02.r00'), says: '' },
   { what: 'old-style names that differ in case', files: whole('Movie.rar', 'movie.r00', 'MOVIE.r01'), says: '' },

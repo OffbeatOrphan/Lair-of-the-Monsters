@@ -1,9 +1,12 @@
 /**
- * NZB holes: an article the NZB leaves out of a file the video needs. The Health check samples only articles
- * the NZB lists, so it cannot see one that is not listed; AltMount then refuses the Source, or fills the gap.
+ * NZB holes: an article the NZB leaves out of a file the video needs, or whole volumes of its RAR set (#1048). The Health
+ * check samples only articles the NZB lists, so it cannot see one that is not listed; AltMount then refuses the Source,
+ * or fills the gap in a file.
  *
  * A hole is a number missing between 1 and the highest one listed for that file. Never the subject's count
  * (`yEnc (1/293)`) nor the post's (`[25/51]`): posters write wrong ones, and such Sources play.
+ *
+ * A RAR set lacks a volume when one is missing, by the volumes' names, below the highest one listed (`missingVolume`).
  *
  * The dead mark it leads to is for good, so whatever cannot be judged has no hole:
  * - a file with a number under 1 (numbers from 0, or a segment without one), with a number twice, or named more than once
@@ -11,12 +14,13 @@
  * - an archive whose names do not say it is one RAR or 7z set (`isOneSet`): number-named and random names, where a par2
  *   file can be among them, and two archives of one stem (`film.rar` beside `film.part01.rar`);
  * - an NZB with several videos or archive sets, unless each one the video can come from has a hole (`choicesFor`);
- * - a video or an archive beside other files half its size or more (not par2): the video can be in those.
+ * - a video or an archive beside other files half its size or more (not par2): the video can be in those;
+ * - for a missing volume: a lone volume, a 7z set, and an NZB with a subject that quotes no file name.
  */
 
 import type { NzbFile } from './types.js';
-import { extractFilename, postedBytes } from './fileClassifier.js';
-import { archivePartOf, archiveSets, type ArchiveSet, type PartNaming } from './archiveGrouper.js';
+import { extractFilename, postedBytes, quotedFilename } from './fileClassifier.js';
+import { archivePartsOf, archiveSets, type ArchiveSet, type PartNaming } from './archiveGrouper.js';
 
 /** What the NZB leaves out: an article (its number, and the file's name), or whole volumes of a RAR set (no `article`;
  *  `file` is the lowest one's name). */
@@ -77,7 +81,7 @@ export function holeInVideo(videoFiles: NzbFile[], names: string[], files: NzbFi
 /** How a RAR or 7z set's files are named, when they are all named one way and no place in the set is taken twice. */
 function namingOf(set: ArchiveSet): PartNaming | undefined {
   if (set.random) return undefined;
-  const parts = set.files.map(f => archivePartOf(nameOf(f)));
+  const parts = archivePartsOf(set.files);
   const naming = parts[0]?.naming;
   return (naming === 'part.rar' || naming === 'rar' || naming === '7z')
     && parts.every(p => p?.naming === naming)
@@ -89,18 +93,21 @@ function namingOf(set: ArchiveSet): PartNaming | undefined {
 function isOneSet(set: ArchiveSet): boolean {
   if (!set.random && set.files.length === 1 && nameOf(set.files[0]).endsWith('.7z')) return true;
   const naming = namingOf(set);
-  return naming !== undefined && (naming !== 'rar' || set.files.some(f => archivePartOf(nameOf(f))!.order === 0));
+  return naming !== undefined && (naming !== 'rar' || archivePartsOf(set.files).some(p => p!.order === 0));
 }
 
 /**
  * The name of the lowest volume the NZB leaves out of a RAR set: a place with none between the set's first (`.rar`, or
  * `.part1.rar`) and the highest one listed. Volumes missing after that one can't be seen. One volume alone says nothing
- * of a set.
+ * of a set. A `.sNN` is not looked at: past `.r99` it is a volume, but a season's name (`Show.S01`) ends so too.
  */
 function missingVolume(set: ArchiveSet): string | undefined {
   const naming = namingOf(set);
-  if (set.files.length < 2 || (naming !== 'rar' && naming !== 'part.rar')) return undefined;
-  const volumes = set.files.map(f => ({ name: extractFilename(f.subject), ...archivePartOf(nameOf(f))! })).sort((a, b) => a.order - b.order);
+  if (naming !== 'rar' && naming !== 'part.rar') return undefined;
+  const parts = archivePartsOf(set.files);
+  const volumes = set.files.map((f, i) => ({ name: extractFilename(f.subject), ...parts[i]! }))
+    .filter(v => !/\.s\d{2}$/i.test(v.name)).sort((a, b) => a.order - b.order);
+  if (volumes.length < 2) return undefined;
   const first = naming === 'rar' ? 0 : Math.min(1, volumes[0].order); // some number their parts from 0
   const at = volumes.findIndex((v, i) => v.order !== first + i);
   if (at < 0) return undefined;
@@ -112,8 +119,12 @@ function missingVolume(set: ArchiveSet): string | undefined {
   return order === 0 ? `${stem}.rar` : `${stem}.r${numbered(order - 1)}`;
 }
 
-/** The hole in the volumes of the archive set the video is in. Any volume's counts: which ones hold the video is not known. */
+/** The hole in the volumes of the archive set the video is in, or the volumes left out of it. Any volume's counts: which
+ *  ones hold the video is not known. A file whose subject quotes no name can be any volume, so none is then missing. */
 export function holeInArchive(archiveFiles: NzbFile[], files: NzbFile[], episodePattern?: string) {
-  const sets = archiveSets(archiveFiles);
-  return holeInEvery(sets.map(s => ({ files: s.files, names: s.files.map(nameOf), judged: isOneSet(s), missingVolume: missingVolume(s) })), files, episodePattern);
+  const allNamed = files.every(f => quotedFilename(f.subject) !== undefined);
+  const choices = archiveSets(archiveFiles).map(s => ({
+    files: s.files, names: s.files.map(nameOf), judged: isOneSet(s), missingVolume: allNamed ? missingVolume(s) : undefined,
+  }));
+  return holeInEvery(choices, files, episodePattern);
 }
