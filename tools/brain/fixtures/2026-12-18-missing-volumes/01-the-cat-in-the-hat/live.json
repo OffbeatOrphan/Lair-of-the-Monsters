@@ -1,0 +1,41 @@
+{
+ "play": {
+  "t": "2026-12-18T07:30:39.246Z",
+  "clues": {
+   "posted-under-native-name": {
+    "answer": "can't tell",
+    "facts": [
+     "The Cat in the Hat is not an episode: only an episode is asked about"
+    ]
+   },
+   "search-missed-yearless-release": {
+    "answer": "can't tell",
+    "facts": [
+     "searched althub, ninjacentral, nzbgeek, drunkenslug: t=search&q=The Cat in the Hat (no year, no category, up to 100 hits)",
+     "a hit counts when its name, after any [group] tag, begins with The Cat in the Hat, adds only words of the title's names (or movie, film) before its tags, and holds no episode or season marker and no year but 2026",
+     "althub: 100 hits of 116, 0 of them a release of the film",
+     "ninjacentral: 100 hits of 466, 0 of them a release of the film",
+     "nzbgeek: 100 hits of 1656, 0 of them a release of the film",
+     "drunkenslug: 100 hits of 233, 1 of them a release of the film",
+     "not counted: 128 with a word not in the title's names, 124 with another year, 121 with an episode or season marker, 26 with a name not beginning with The Cat in the Hat",
+     "althub: 100 of its 116 hits were read, so a missed release may be among the rest",
+     "ninjacentral: 100 of its 466 hits were read, so a missed release may be among the rest",
+     "nzbgeek: 100 of its 1656 hits were read, so a missed release may be among the rest",
+     "drunkenslug: 100 of its 233 hits were read, so a missed release may be among the rest"
+    ]
+   },
+   "short-name-episode-search": {
+    "answer": "can't tell",
+    "facts": [
+     "The Cat in the Hat is not an episode: only an episode is asked about"
+    ]
+   },
+   "season-pack-search": {
+    "answer": "can't tell",
+    "facts": [
+     "The Cat in the Hat is not an episode: only an episode is asked about"
+    ]
+   }
+  }
+ }
+}

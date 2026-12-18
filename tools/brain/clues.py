@@ -1481,6 +1481,34 @@ def nzb_lacks_rar_volumes(evidence, failure):
     return NO, whole + tail
 
 
+@clue('blocked-sources-lack-rar-volumes', 'Did the check block every Source of a play with nothing to play, and does '
+      "each blocked Source's NZB leave out whole volumes of its RAR set (nzb-lacks-rar-volumes)?")
+def blocked_sources_lack_rar_volumes(evidence, failure):
+    """A play with nothing to play names no Source, so nzb-lacks-rar-volumes, which asks about the Source that failed,
+    can't tell there (Case log nothing-to-play-gate-send-9fc87a3a: The Cat in the Hat's one Source, blocked by #1084's
+    test). This asks it of each Source the play's check blocked (failed_sources). Yes when every one was blocked by its
+    check and nzb-lacks-rar-volumes says yes of each; no when one failed past its check, or its NZB lists its set
+    whole; can't tell otherwise (an NZB not kept, a set not named by volume)."""
+    if failure.get('release') or failure.get('kind') != NOTHING:
+        return CANT, [f"the failure is a {failure.get('kind')}, not a play with nothing to play"]
+    failed = evidence.meta.get('failed_sources') or []
+    if not failed:
+        return CANT, ['no Source of the play failed its check, so there is no NZB to ask about']
+    facts, answers = [], []
+    for f in failed:
+        release = f['release']
+        if f.get('failed') != 'check':
+            return NO, [f"{release}: not blocked by its check: it failed at {f.get('failed')}"]
+        got = run('nzb-lacks-rar-volumes', evidence, {'release': release})
+        facts += [f"{release}: blocked by its check ({f.get('status')})"] + got['facts']
+        answers.append(got['answer'])
+        if got['answer'] == NO:
+            return NO, facts
+    if all(a == YES for a in answers):
+        return YES, facts
+    return CANT, facts
+
+
 # --------------------------------------------------------------------------- live read-only Clues (#284)
 #
 # A live Clue asks the provider, read-only, about the Source's NZB: `(evidence, failure, usenet) -> (answer, facts)`,

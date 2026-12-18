@@ -27,7 +27,7 @@ import nntp
 import yenc
 from test_evidence import CHECK, FailedPlayWorld
 from test_quickcheck import DRAWN, CheckWorld, check_cfg, read, run_check
-from test_diagnosis import (NOGRP, WALKING_DEAD, CAT_IN_HAT, DDL_IL, LION_KING, LION_4K4U, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
+from test_diagnosis import (NOGRP, WALKING_DEAD, CAT_IN_HAT, CAT_DRILL, ROCKY, DDL_IL, LION_KING, LION_4K4U, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
                             WIRE_S0407, ERAI, INUYASHA, SLAM_DUNK, SLAM_IVY, casebook_copy)
 from test_search_ping import WRONG_KEY, captured, free_port
 from test_settings import SECRET, make_copies, put_limits, tempdir
@@ -533,6 +533,60 @@ class NzbLacksRarVolumesTest(unittest.TestCase):
         # The sets the other missing-volume causes share AltMount's line with (Unscramble's) are number-named.
         got = clues.run('nzb-lacks-rar-volumes', evidence.read(LION_KING), {'release': LION_4K4U})
         self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+
+class BlockedSourcesLackRarVolumesTest(unittest.TestCase):
+    """blocked-sources-lack-rar-volumes (Case log nothing-to-play-gate-send-9fc87a3a): a play with nothing to play names
+    no Source, so nzb-lacks-rar-volumes is asked of each Source its check blocked. The Cat in the Hat's Drill-down: its
+    one Source blocked by #1084's test, the NZB leaving out 12 volumes. I Play Rocky: its one Source blocked as RAR4, a
+    whole set."""
+
+    def ask(self, folder, failure=None):
+        ev = evidence.read(folder)
+        return ev, clues.run('blocked-sources-lack-rar-volumes', ev,
+                             failure or next(f for f in diagnosis.failures(ev) if f['release'] is None))
+
+    def test_every_blocked_source_lacking_volumes_says_yes_naming_each(self):
+        _, got = self.ask(CAT_DRILL)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(got['facts'], [
+            f'{DDL_IL}: blocked by its check (blocked)',
+            f'{DDL_IL}: the NZB lists 23 of the 35 volumes rar to r33, and leaves out 12: r02, r03, r06, r09, r15, r17, '
+            'r18, r20, r22, r23, r26, r29', 'the NZB lists 31 files of the 44 its subjects number'])
+
+    def test_a_blocked_source_with_a_whole_set_says_no(self):
+        _, got = self.ask(ROCKY)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'][0], 'I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY: blocked by its check (blocked)')
+        self.assertIn('with no gap', got['facts'][1])
+
+    def test_one_source_that_cannot_be_told_leaves_the_whole_play_untold(self):
+        ev = evidence.read(CAT_DRILL)
+        ev.meta['failed_sources'] = ev.meta['failed_sources'] + [
+            {'release': 'Another.Source', 'failed': 'check', 'status': 'blocked', 'nzb': None}]
+        got = clues.run('blocked-sources-lack-rar-volumes', ev, {'release': None, 'kind': 'nothing to play'})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertEqual(got['facts'][-2:], ['Another.Source: blocked by its check (blocked)',
+                                             'no NZB of Another.Source was kept'])
+
+    def test_a_source_that_failed_past_its_check_says_no(self):
+        ev = evidence.read(CAT_DRILL)
+        ev.meta['failed_sources'] = [dict(ev.meta['failed_sources'][0], failed='import', status=None)]
+        got = clues.run('blocked-sources-lack-rar-volumes', ev, {'release': None, 'kind': 'nothing to play'})
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'], [f'{DDL_IL}: not blocked by its check: it failed at import'])
+
+    def test_only_a_play_with_nothing_to_play_and_a_blocked_source_is_asked(self):
+        ev = evidence.read(CAT_DRILL)
+        for failure, why in (({'release': DDL_IL, 'kind': 'fail'}, 'not a play with nothing to play'),
+                             ({'release': None, 'kind': 'fail'}, 'not a play with nothing to play')):
+            got = clues.run('blocked-sources-lack-rar-volumes', ev, failure)
+            self.assertEqual(got['answer'], "can't tell", got['facts'])
+            self.assertIn(why, got['facts'][0])
+        ev.meta['failed_sources'] = []
+        got = clues.run('blocked-sources-lack-rar-volumes', ev, {'release': None, 'kind': 'nothing to play'})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertEqual(got['facts'], ['no Source of the play failed its check, so there is no NZB to ask about'])
 
 
 class AltMountAnswerTest(unittest.TestCase):
