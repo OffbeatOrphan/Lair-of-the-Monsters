@@ -3,7 +3,7 @@
 A check writes `live.jsonl` in its folder, one JSON object a line, only ever added to. The page is made from these lines alone: live while the check runs, and as the finished article once it ended. One function in the page, `apply(state, event)`, serves both.
 
 ## The parts
-- `livepage.py serve <check folder> [--port 8492] [--open]`: 127.0.0.1 only, Python's standard library only. `GET /` the page, `GET /events` Server-Sent Events: every line so far, then each new line as it is written (the file looked at every 100 ms). `id:` is the line's number; `Last-Event-ID` resumes after it. It may start before the file exists. `--open` opens the page in the default browser.
+- `livepage.py serve <check folder> [--port 8492] [--open]`: 127.0.0.1 only, Python's standard library only. `GET /` the page, `GET /events` Server-Sent Events: every line so far, then each new line as it is written (the file looked at every 100 ms). `id:` is the line's number; `Last-Event-ID` resumes after it. It may start before the file exists. `--open` opens the page in the default browser. It ends itself 1 minute after the `end` line (the file's last), also with a page open, which keeps the results; a check that starts on the same folder link before that keeps it up. Without an `end` line it ends after an hour with nothing new.
 - `livepage.py article <check folder> <out.html>`: the same page as one file with the lines inside it, no server, nothing loaded from elsewhere. `<`, U+2028 and U+2029 in the data are escaped.
 - `page.html`: markup, styles and script in one file, no library, no build.
 - `fake_check.py <folder> [--speed N] [--seed N]`: writes a whole made-up check, every event type and every ending in it.
