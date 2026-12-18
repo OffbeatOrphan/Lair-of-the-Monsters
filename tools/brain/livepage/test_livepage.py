@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -269,6 +270,7 @@ class TestTheServerEndsItself(unittest.TestCase):
     """A server whose waits are seconds in place of minutes, over a link to a check's folder, as a check is served."""
 
     AFTER_END = 1.0
+    WITHOUT_END = 3.0
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -278,7 +280,7 @@ class TestTheServerEndsItself(unittest.TestCase):
 
     def serve(self) -> None:
         server = livepage.LivePageServer(
-            self.link, port=0, after_end=self.AFTER_END
+            self.link, port=0, after_end=self.AFTER_END, without_end=self.WITHOUT_END
         )
         self.port = server.server_address[1]
         self.started = time.monotonic()
@@ -320,6 +322,51 @@ class TestTheServerEndsItself(unittest.TestCase):
         since = time.monotonic()
         self.assertEqual([ev["type"] for _, ev in _read_sse_events(resp, 1)], ["end"])
         self.assertGreaterEqual(self.ended_after(since), self.AFTER_END - 0.1)
+
+    def test_a_check_that_never_started(self) -> None:
+        self.serve()
+        self.assertGreaterEqual(self.ended_after(self.started), self.WITHOUT_END - 0.1)
+
+    def test_a_check_that_died_without_an_end(self) -> None:
+        self.check("one", "check")
+        self.serve()
+        time.sleep(1.5)
+        self.write("one", "stage")  # news: the wait starts over
+        since = time.monotonic()
+        self.assertGreaterEqual(self.ended_after(since), self.WITHOUT_END - 0.3)
+
+    def test_another_check_on_the_same_page_keeps_it_up(self) -> None:
+        self.check("one", "check", "end")
+        self.serve()
+        time.sleep(self.AFTER_END / 2)
+        self.check("two", "check")
+        time.sleep(self.AFTER_END + 0.5)
+        self.assertTrue(self.thread.is_alive(), "it ended while the second check ran")
+        self.write("two", "end")
+        since = time.monotonic()
+        self.assertGreaterEqual(self.ended_after(since), self.AFTER_END - 0.1)
+
+    def test_a_finished_check_served_later_stays_up_as_long(self) -> None:
+        self.check("one", "check", "end")
+        hours_ago = time.time() - 7200
+        os.utime(self.root / "one" / "live.jsonl", (hours_ago, hours_ago))
+        self.serve()
+        took = self.ended_after(self.started)
+        self.assertGreaterEqual(took, self.AFTER_END - 0.1)
+        self.assertLess(took, self.WITHOUT_END)
+
+    def test_the_real_waits_and_the_command_itself(self) -> None:
+        self.assertEqual((livepage.AFTER_END_SECONDS, livepage.WITHOUT_END_SECONDS), (60, 3600))
+        self.check("one", "check", "end")
+        # The command as it is run, its wait cut short: it ends by itself, with exit 0.
+        res = subprocess.run(
+            [sys.executable, "-I", "-c",
+             "import sys; sys.path.insert(0, sys.argv[1]); import livepage; livepage.AFTER_END_SECONDS = 1;"
+             "sys.exit(livepage.main(['serve', sys.argv[2], '--port', '0']))",
+             str(LIVEPAGE_DIR), str(self.link)],
+            capture_output=True, text=True, timeout=20,
+        )
+        self.assertEqual((res.returncode, res.stderr), (0, ""))
 
 
 class TestArticleBuilder(unittest.TestCase):
