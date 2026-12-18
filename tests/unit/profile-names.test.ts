@@ -1,7 +1,7 @@
 // The names Add gives a new Device profile: a fixed list of 25 hand-picked kaiju names, one picked at random among those
 // no profile of the user has (case doesn't matter), and when all 25 are taken, a monster-film sequel of one ("Return of
-// Shimagon"), never a number; past those 100, none. The real server path (POST /api/profiles with no name, the suggestion before saving) is
-// INT-DEVICE-PROFILES-001.
+// Shimagon"), never a number; past those 100, none: the user types one. The real server path (POST /api/profiles with no
+// name, the suggestion before saving) is INT-DEVICE-PROFILES-001.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { KAIJU_NAMES, pickKaijuName } from '../../src/config/profileNames.ts';

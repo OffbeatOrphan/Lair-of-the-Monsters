@@ -2,6 +2,7 @@
  * Device profile routes — /api/profiles, behind the login (src/config/deviceProfiles.ts).
  *   GET  /api/profiles           — the signed-in user's profiles, the default first: [{ key, name, default, filters, createdAt, lastUsedAt? }]
  *   GET  /api/profiles/new-name  — { name }: the name a profile added now with no name would get, for Add's box
+ *                                  (400 when every kaiju name and sequel is in use: the user types one)
  *   POST /api/profiles { name? } — a new profile, with its own install key and Codename: Kaiju's own Results settings;
  *                                  with no name, a kaiju name none of the user's profiles has
  *   PUT  /api/profiles/:key { filters } — save one profile's three Results settings (the default's are /api/settings' `filters` too)
