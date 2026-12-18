@@ -69,7 +69,7 @@ The Cat in the Hat's only Source listed 23 of its RAR set's 35 volumes, and AltM
 - a lone volume, and a 7z set;
 - an old-style set that goes from `.rar` to `.r01`: the poster can have numbered it so, and AltMount v0.4.0 counts no gap there. Telling it from a missing `.r00` needs the RAR4 volume number (#528);
 - any NZB with a file that can be the volume under another name: its subject quotes no name, or it is no RAR volume, par2 or video by name and half the size of the set's largest volume or more;
-- a set whose missing volume is in another of the NZB's sets, as when a poster names a set's volumes `Movie` and `Other` by turns: the two are named one way and have no volume number in common (two episodes' sets do), and the volume there is half to twice the size of the set's largest;
+- a set whose missing volume is in another of the NZB's sets, as when a poster names a set's volumes `Movie` and `Other` by turns: the two are named one way, and the volume there is half to twice the size of the set's largest. Never in another episode's set, in a pack with a set an episode. A volume that neither name lists can go unseen then;
 - volumes missing after the highest one listed, or only among the `.sNN` ones past `.r99`: the names don't show the first, and a season's name (`Show.S01`) ends like the second.
 
 `Movie.Part1.rar` beside `Movie.Part1.r00` is the first volume of an old-style set named Part1, not part 1 of a `.partN.rar` set (`archivePartsOf`).
