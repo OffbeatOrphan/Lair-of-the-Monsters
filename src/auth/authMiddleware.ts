@@ -14,11 +14,9 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     return;
   }
 
-  // Check Authorization header first, then fall back to query param (for SSE)
+  // From the header alone: an address, its query included, is kept in histories and logs.
   const authHeader = req.headers.authorization;
-  const token = authHeader?.startsWith('Bearer ')
-    ? authHeader.slice(7)
-    : (req.query.token as string | undefined);
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
 
   if (!token) {
     res.status(401).json({ error: 'Authentication required' });

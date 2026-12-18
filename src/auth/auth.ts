@@ -105,6 +105,11 @@ function hasLogin(u: User): boolean {
   return !!u.username && !!u.passwordHash;
 }
 
+/** The minimum password length, for the first login and for a change. */
+export const MIN_PASSWORD_LENGTH = 10;
+/** Whether a password, one from an older Version, is shorter than that: it signs in, and the pages remind of it. */
+export const isShort = (password: string): boolean => password.length < MIN_PASSWORD_LENGTH;
+
 // RESET_PASSWORD (upstream's reset, kept for old setups): RESET_PASSWORD=username:newpassword, or RESET_PASSWORD=newpassword
 // with one user; restart, then remove it. The sign-in page's "Forgot your login?" is the way now (src/auth/recovery.ts).
 async function checkPasswordReset(): Promise<void> {
@@ -138,6 +143,11 @@ async function checkPasswordReset(): Promise<void> {
   }
   if (!hasLogin(user)) {
     console.error('\n❌ Codename: Kaiju has no login yet. Open its settings to make one, and remove RESET_PASSWORD.\n');
+    return;
+  }
+
+  if (newPassword.length < MIN_PASSWORD_LENGTH) {
+    console.error(`\n❌ RESET_PASSWORD is too short: use at least ${MIN_PASSWORD_LENGTH} characters. The login stays as it was.\n`);
     return;
   }
 
@@ -245,9 +255,6 @@ export async function authenticateUser(username: string, password: string): Prom
   return (await passwordMatches(user, password)) ? user : null;
 }
 
-/** The minimum password length, for the first login and for a change. */
-export const MIN_PASSWORD_LENGTH = 4;
-
 export type LoginChange =
   | { ok: true; user: User; recoveryKey: string }
   | { ok: false; field: 'currentPassword' | 'username'; error: string };
@@ -309,22 +316,25 @@ export function getUserById(id: string): User | null {
   return usersData.users.find(u => u.id === id) || null;
 }
 
-export function generateToken(user: User): string {
+/** A sign-in: for 30 days, renewed each time the settings are opened (GET /api/auth/status), ended by a changed login. It
+ *  carries whether the password it was made with is short: only its hash is kept, so no one can tell later. */
+export function generateToken(user: User, shortPassword = false): string {
   return jwt.sign(
-    { userId: user.id, username: user.username, v: user.loginVersion ?? 0 },
+    { userId: user.id, username: user.username, v: user.loginVersion ?? 0, short: shortPassword },
     usersData.jwtSecret,
-    { expiresIn: '7d' }
+    { expiresIn: '30d' }
   );
 }
 
-export function verifyToken(token: string): { userId: string; username: string } | null {
+/** `shortPassword` is undefined for a sign-in an older Version gave. */
+export function verifyToken(token: string): { userId: string; username: string; shortPassword?: boolean } | null {
   try {
-    const payload = jwt.verify(token, usersData.jwtSecret) as { userId: string; username: string; iat?: number; v?: number };
+    const payload = jwt.verify(token, usersData.jwtSecret) as { userId: string; username: string; iat?: number; v?: number; short?: boolean };
     const user = usersData.users.find(u => u.id === payload.userId);
     if (!user || !hasLogin(user)) return null;
     if ((payload.v ?? 0) !== (user.loginVersion ?? 0)) return null; // issued before the login changed, even in the same second
     if (user.passwordChangedAt && (payload.iat ?? 0) < user.passwordChangedAt) return null; // tokens made before loginVersion
-    return { userId: payload.userId, username: user.username };
+    return { userId: payload.userId, username: user.username, shortPassword: payload.short };
   } catch {
     return null;
   }

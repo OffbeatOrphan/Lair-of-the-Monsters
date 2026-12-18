@@ -3,7 +3,8 @@
  *
  * Public endpoints (no auth middleware):
  *   GET  /api/auth/status   — Check auth state: setup_required, login_needed (a user of an older Version's "No sign-in",
- *                             with no login yet), login_required or authenticated
+ *                             with no login yet), login_required or authenticated, then with a new `token` (a sign-in
+ *                             lasts 30 days from here) and `shortPassword`: the password is shorter than a new one may be
  *   POST /api/auth/setup    — The first login { username, password } (answers its recovery key, shown once), on a
  *                             fresh install or while login_needed, then for the user that is there
  *   POST /api/auth/login    — Authenticate and receive JWT
@@ -23,7 +24,7 @@
 
 import { Router, type Response } from 'express';
 import type { User } from '../types.js';
-import { LOGIN_NEEDED, LoginExists, MIN_PASSWORD_LENGTH, type LoginChange } from '../auth/auth.js';
+import { isShort, LOGIN_NEEDED, LoginExists, MIN_PASSWORD_LENGTH, type LoginChange } from '../auth/auth.js';
 import type { Proof, Recovery } from '../auth/recovery.js';
 import { createGuesses, stillWaiting, type Guesses } from '../auth/guesses.js';
 
@@ -31,8 +32,8 @@ interface AuthDeps {
   hasAnyUsers: () => boolean;
   createUser: (username: string, password: string) => Promise<User>;
   authenticateUser: (username: string, password: string) => Promise<User | null>;
-  generateToken: (user: User) => string;
-  verifyToken: (token: string) => { userId: string; username: string } | null;
+  generateToken: (user: User, shortPassword?: boolean) => string;
+  verifyToken: (token: string) => { userId: string; username: string; shortPassword?: boolean } | null;
   getUserById: (id: string) => User | null;
   /** After a fresh install's first login is made: first-time setup has begun. */
   onFirstUserCreated?: () => void;
@@ -91,7 +92,11 @@ export function createAuthRoutes(deps: AuthDeps): Router {
       return res.json({ status: 'login_required' });
     }
 
-    res.json({ status: 'authenticated', username: user.username, manifests: user.manifests });
+    // Opening the settings renews the sign-in. One an older Version gave runs to its own end instead: it doesn't tell
+    // whether the password is short, and signing in again does.
+    const { shortPassword } = payload;
+    const renewed = shortPassword === undefined ? {} : { token: generateToken(user, shortPassword), shortPassword };
+    res.json({ status: 'authenticated', username: user.username, manifests: user.manifests, ...renewed });
   });
 
   router.post('/auth/setup', async (req, res) => {
@@ -128,8 +133,8 @@ export function createAuthRoutes(deps: AuthDeps): Router {
       }
 
       guess.right();
-      const token = generateToken(user);
-      res.json({ token, username: user.username, manifests: user.manifests });
+      const shortPassword = isShort(password);
+      res.json({ token: generateToken(user, shortPassword), username: user.username, manifests: user.manifests, shortPassword });
     } catch (error) {
       guess.none();
       res.status(500).json({ error: 'Login failed' });
@@ -182,7 +187,7 @@ export function createAuthRoutes(deps: AuthDeps): Router {
 
 interface AccountDeps {
   changeLogin: (userId: string, currentPassword: string, change: { username: string; newPassword?: string }) => Promise<LoginChange>;
-  generateToken: (user: User) => string;
+  generateToken: (user: User, shortPassword?: boolean) => string;
   /** The wrong tries, one count with signing in. */
   guesses: Guesses;
 }
@@ -208,7 +213,8 @@ export function createAccountRoutes(deps: AccountDeps): Router {
       if (!r.ok && r.field === 'currentPassword') return res.status(403).json({ field: r.field, error: r.error, wait: guess.wrong() });
       guess.right();
       if (!r.ok) return res.status(400).json({ field: r.field, error: r.error });
-      res.json({ token: deps.generateToken(r.user), username: r.user.username, recoveryKey: r.recoveryKey });
+      const shortPassword = isShort(newPassword || currentPassword);
+      res.json({ token: deps.generateToken(r.user, shortPassword), username: r.user.username, recoveryKey: r.recoveryKey, shortPassword });
     } catch {
       guess.none();
       couldNotSave(res);

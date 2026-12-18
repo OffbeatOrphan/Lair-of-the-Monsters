@@ -66,20 +66,20 @@ try {
     assert.equal(status.json?.status,'setup_required');
     assert.equal((await request(s.port,'/api/private-fixture')).status,401);
     assert.equal((await request(s.port,'/api/private-fixture',{headers:{Authorization:'Bearer junk'}})).status,401);
-    assert.equal((await request(s.port,'/api/auth/setup',jsonReq('POST',{username:'synthetic-user',password:'abcd1234'}))).status,200);
-    assert.equal((await request(s.port,'/api/auth/setup',jsonReq('POST',{username:'again',password:'abcd1234'}))).status,403);
+    assert.equal((await request(s.port,'/api/auth/setup',jsonReq('POST',{username:'synthetic-user',password:'abcd123456'}))).status,200);
+    assert.equal((await request(s.port,'/api/auth/setup',jsonReq('POST',{username:'again',password:'abcd123456'}))).status,403);
     assert.equal((await request(s.port,'/api/auth/login',jsonReq('POST',{username:'synthetic-user',password:'wrong'}))).status,401);
-    const login=await request(s.port,'/api/auth/login',jsonReq('POST',{username:'synthetic-user',password:'abcd1234'}));
+    const login=await request(s.port,'/api/auth/login',jsonReq('POST',{username:'synthetic-user',password:'abcd123456'}));
     assert.equal(login.status,200);
     jwt=login.json.token;
     assert.equal(typeof jwt,'string');
     assert.equal((await request(s.port,'/api/private-fixture',{headers:{Authorization:'Bearer '+jwt}})).status,200);
-    assert.equal((await request(s.port,'/api/private-fixture?token='+encodeURIComponent(jwt))).status,200);
+    assert.equal((await request(s.port,'/api/private-fixture?token='+encodeURIComponent(jwt))).status,401);
     assert.equal((await request(s.port,'/api/auth/status',{headers:{Authorization:'Bearer '+jwt}})).json?.status,'authenticated');
     const user=auth.getUserById(auth.verifyToken(jwt).userId);
     manifestKey=user.manifests[0].id;
     assert.equal(typeof manifestKey,'string');
-    record('A4-HTTP-001','pass',{setup:200,missingJWT:401,invalidJWT:401,duplicateSetup:403,wrongPassword:401,bearer:200,queryToken:200},'Actual original auth router, JWT implementation and middleware; all credentials synthetic');
+    record('A4-HTTP-001','pass',{setup:200,missingJWT:401,invalidJWT:401,duplicateSetup:403,wrongPassword:401,bearer:200,queryToken:401},'Actual original auth router, JWT implementation and middleware; all credentials synthetic');
   } finally { await s.close(); }
 } catch (e) { record('A4-HTTP-001','fail',{error:String(e)},'Original auth path did not meet synthetic assertions'); }
 

@@ -191,7 +191,9 @@ try {
   });
 
   await step('after a restart the login is still needed and signs in; sign-in can\'t be turned off', async () => {
+    env.RESET_PASSWORD = '123456789'; // the old password reset takes no short one either: the login stays
     await world.restart();
+    delete env.RESET_PASSWORD;
     assert.equal((await call('/api/config')).status, 401);
     const signed = await post('/api/auth/login', LOGIN);
     assert.equal(signed.status, 200, signed.text);
