@@ -748,6 +748,29 @@ for (const which of ['another title', 'the same title'] as const) {
   });
 }
 
+test('a new list on the same Device profile still stops its earlier unfinished Head start, while another profile\'s goes on', async () => {
+  useDistributor();
+  const laptop = onProfile(movies('laptop-first'), 'laptop');
+  const tv = onProfile(movies('tv-own'), 'tv');
+  const [a, b] = [laptop.candidates[0].tag, tv.candidates[0].tag];
+  for (const tag of [a, b]) altmount.slowImports(tag, 60_000);
+  let video!: PreparedVideo;
+  await captureLogs(async () => {
+    const stopped = assert.rejects(hunt(laptop));
+    const going = hunt(tv);
+    await until(() => altmount.queued(a) === 'processing' && altmount.queued(b) === 'processing', 'both Head starts prepare');
+    listAsked('laptop', onProfile(movies('laptop-next'), 'laptop').play.sessionKey);
+    await stopped;
+    altmount.finishImport(b);
+    const h = await going;
+    video = h.video;
+    await h.ended;
+  });
+  for (const tag of [a, b]) altmount.slowImports(tag, 0);
+  assert.ok(fake.calls.includes(`refuse ${idOf(a)}`), 'the laptop\'s earlier copy was let go');
+  assert.ok(video.videoPath.includes(b), 'the TV\'s video arrived');
+});
+
 // ── A ready copy ──────────────────────────────────────────────────────
 
 test('a copy remembered as ready plays at once with no new check, registered or not', async () => {
