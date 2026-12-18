@@ -1,5 +1,5 @@
 /**
- * NZB holes: an article the NZB leaves out of a file the video needs, or whole volumes of its RAR set (#1048). The Health
+ * NZB holes: an article the NZB leaves out of a file the video needs, or whole volumes of its RAR set. The Health
  * check samples only articles the NZB lists, so it cannot see one that is not listed; AltMount then refuses the Source,
  * or fills the gap in a file.
  *
@@ -103,7 +103,8 @@ function isOneSet(set: ArchiveSet): boolean {
 /**
  * The name of the lowest volume the NZB leaves out of a RAR set: a place with none between the set's first (`.rar`, or
  * `.part1.rar`) and the highest one listed. Volumes missing after that one can't be seen. One volume alone says nothing
- * of a set. A `.sNN` is not looked at: past `.r99` it is a volume, but a season's name (`Show.S01`) ends so too.
+ * of a set. A `.sNN` is not looked at: past `.r99` it is a volume, but a season's name (`Show.S01`) ends so too. Nor does
+ * a set that goes from `.rar` to `.r01` lack its `.r00`: the poster can have numbered it so, and AltMount counts no gap.
  */
 function missingVolume(set: ArchiveSet): string | undefined {
   const places = placesIn(set);
@@ -111,10 +112,13 @@ function missingVolume(set: ArchiveSet): string | undefined {
   const volumes = places.map((p, i) => ({ name: extractFilename(set.files[i].subject), order: p.order, naming: p.naming }))
     .filter(v => !/\.s\d{2}$/i.test(v.name)).sort((a, b) => a.order - b.order);
   if (volumes.length < 2) return undefined;
-  const first = volumes[0].naming === 'rar' ? 0 : Math.min(1, volumes[0].order); // some number their parts from 0
-  const gap = volumes.findIndex((v, i) => v.order !== first + i);
+  const oldStyle = volumes[0].naming === 'rar';
+  const first = oldStyle ? 0 : Math.min(1, volumes[0].order); // some number their parts from 0
+  const skipped = oldStyle && volumes[0].order === 0 && volumes[1].order === 2 ? 1 : 0;
+  const placeOf = (i: number) => first + i + (i > 0 ? skipped : 0);
+  const gap = volumes.findIndex((v, i) => v.order !== placeOf(i));
   if (gap < 0) return undefined;
-  return volumeNameLike(volumes[Math.max(0, gap - 1)].name, volumes[0].naming, first + gap);
+  return volumeNameLike(volumes[Math.max(0, gap - 1)].name, volumes[0].naming, placeOf(gap));
 }
 
 /** Whether one of the NZB's other files can be a volume of the set under another name: its subject quotes none, or it is

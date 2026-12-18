@@ -1,6 +1,6 @@
 // The Health check fails a Source whose NZB leaves out an article of a file the video needs (its RAR or 7z volumes, or
 // the plain video file), before it asks Usenet anything: a number missing between 1 and the highest one the NZB
-// lists for that file. So does one that leaves out whole volumes of the RAR set (#1048): a volume missing, by the names,
+// lists for that file. So does one that leaves out whole volumes of the RAR set: a volume missing, by the names,
 // below the highest one listed. What it cannot judge passes: the mark is for good. Goes through the Play-time check's call
 // (checkSource) and the fake news server, on three real NZBs (tests/fixtures/nzbs) and made-up ones.
 // Run: npm run test:unit
@@ -39,7 +39,7 @@ test("the Flights post of Pan's Labyrinth, its subjects counting more articles t
   assert.equal(result.status, 'verified_stored', result.message);
 });
 
-// The Cat in the Hat (tt2321555), DrunkenSlug's NZB: 23 of the set's 35 volumes, .rar and .r00 to .r33 (#1048).
+// The Cat in the Hat (tt2321555), DrunkenSlug's NZB: 23 of the set's 35 volumes, .rar and .r00 to .r33.
 const CAT = 'The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp';
 const CAT_NZB = 'missing-volumes-ddl-il.nzb';
 const CAT_LACKS = ['r02', 'r03', 'r06', 'r09', 'r15', 'r17', 'r18', 'r20', 'r22', 'r23', 'r26', 'r29'];
@@ -125,7 +125,7 @@ const cases: Array<{ what: string; files: F[]; says: string; episode?: [number, 
   { what: "a hole in a film beside its par2 files, however big", files: [file(`${FILM}.mkv`, HOLE), file(`${FILM}.vol00+01.par2`, undefined, 900000)], says: `article 3 of ${FILM}.mkv` },
   { what: "a hole in a pack's one set", episode: [1, 2], files: [file(`${PACK}.part01.rar`), file(`${PACK}.part02.rar`, HOLE)], says: `article 3 of ${PACK}.part02.rar` },
 
-  // Whole volumes the NZB leaves out of a RAR set (#1048).
+  // Whole volumes the NZB leaves out of a RAR set.
   { what: 'a .partNN.rar set without its part03', files: whole(RAR(1), RAR(2), RAR(4), RAR(5)), says: volumes(RAR(3)) },
   { what: 'a .partNN.rar set without a gap', files: whole(RAR(1), RAR(2), RAR(3), RAR(4)), says: '' },
   { what: 'a .partNN.rar set without its first volume', files: whole(RAR(2), RAR(3)), says: volumes(RAR(1)) },
