@@ -204,6 +204,16 @@ const NO_IMDB = {
   down: { kitsu: 990002, tvdb: 991002, season: 2, title: 'Codename Kaiju Dune Runner' },
   unknown: { kitsu: 990003, tvdb: 991003, season: 2, title: 'Codename Kaiju Cave Runner' },
 };
+/** Two anime whose IMDb ID the offline lists know, with no Kitsu title: their main name comes from the sources asked
+ *  alone. Each has its second cour (from its season's episode 13) as an entry of its own, which Manami names. */
+const COURS = {
+  played: { imdb: 'tt0481005', tvdb: 991005, title: 'Codename Kaiju Cour Harbor' },
+  fresh: { imdb: 'tt0481006', tvdb: 991006, title: 'Codename Kaiju Cour Meadow' },
+};
+const courEntries = Object.values(COURS).flatMap(({ imdb, tvdb, title }) => [
+  { kitsu: tvdb * 10, anidb: tvdb * 10, imdb, tvdb, season: 1, title },
+  { kitsu: tvdb * 10 + 1, anidb: tvdb * 10 + 1, imdb, tvdb, season: 1, offset: 12, title: `${title} Part 2` },
+]);
 /** The episodes of two seasons of 24 and 12, as TVDB lists them: S02E05 is the 29th counted straight through. */
 const TWO_SEASONS = [24, 12].flatMap((count, i) => Array.from({ length: count }, (_, e) => ({ season: i + 1, episode: e + 1, aired: `2026-0${i + 1}-${String(e + 1).padStart(2, '0')}` })));
 
@@ -1367,15 +1377,15 @@ const scenarios = [
     // record in time.
     name: 'an episode asked for by its TVDB ID, with TVDB held, is searched by that ID and by no name',
     run: async w => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
-      const from = askedSoFar(w.indexer), tvdb = 991044;
-      w.tvdb.addShowById(tvdb, 'Codename Kaiju Unnamed Pier', [1, 2].map(e => ({ season: 1, episode: e, aired: `2026-11-1${e}` })));
+      // Squid Game, asked for by its TVDB ID in no other scenario, so TVDB's record of it is not kept yet.
+      const from = askedSoFar(w.indexer), tvdb = 383275;
       await withSourcesHeld(w, () => listAndLate(w, 'series', `tvdb:${tvdb}:1:1`));
       assert.deepEqual(askedSince(w.indexer, from), { ids: [`tvdbid=${tvdb}`], names: [], byNoId: 0 });
       await sourcesAnswered(w);
       const nextFrom = askedSoFar(w.indexer);
       await listAndLate(w, 'series', `tvdb:${tvdb}:1:2`);
       const next = askedSince(w.indexer, nextFrom);
-      assert.equal(next.names[0], 'Codename Kaiju Unnamed Pier S01E02', JSON.stringify(next));
+      assert.equal(next.names[0], 'Squid Game S01E02', JSON.stringify(next));
       return { next };
     })),
   },
@@ -1394,10 +1404,40 @@ const scenarios = [
       return { held };
     }))),
   },
+  {
+    // An anime's second cour: the offline lists hold its own cour's name, which is asked in that cour's numbering, and
+    // never the number counted straight through alone ("14").
+    name: 'an anime no source named in time is still searched by its own cour\'s name',
+    run: async w => withTmdb(w, () => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
+      const { imdb, title } = COURS.fresh, from = askedSoFar(w.indexer);
+      await withSourcesHeld(w, () => listAndLate(w, 'series', `${imdb}:1:14`));
+      const held = askedSince(w.indexer, from);
+      assert.deepEqual(held, { ids: [`imdbid=${imdb.slice(2)}`], names: [`${title} Part 2 02`], byNoId: 1 });
+      await sourcesAnswered(w);
+      return { held };
+    }))),
+  },
+  {
+    // An anime's names are asked at once, Search memory's among them: in its season and counted straight through, as
+    // for an anime with a name, beside its own cour's.
+    name: 'an anime no source named in time is still searched by the name Search memory holds for it',
+    run: async w => withTmdb(w, () => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
+      const { imdb, title } = COURS.played, remembered = 'Codename Kaiju Remembered Cour';
+      await remember(w, imdb, remembered);
+      const from = askedSoFar(w.indexer);
+      await withSourcesHeld(w, () => listAndLate(w, 'series', `${imdb}:1:14`));
+      const held = askedSince(w.indexer, from);
+      assert.deepEqual([...new Set(held.names)].sort(), [`${title} Part 2 02`, `${remembered} 14`, `${remembered} S01E14`], JSON.stringify(held));
+      assert.equal(held.byNoId, held.names.length, 'none by an empty name');
+      assert.deepEqual(held.ids, [`imdbid=${imdb.slice(2)}`]);
+      await sourcesAnswered(w);
+      return { held };
+    }))),
+  },
 ];
 
 try {
-  const w = await createPlayTimeWorld({ root, listen, anime: Object.values(NO_IMDB) });
+  const w = await createPlayTimeWorld({ root, listen, anime: [...Object.values(NO_IMDB), ...courEntries] });
   const results = [];
   for (const s of scenarios) {
     try { results.push({ name: s.name, status: 'pass', seen: await s.run(w) }); } catch (e) { results.push({ name: s.name, status: 'fail', error: String(e?.stack || e) }); }

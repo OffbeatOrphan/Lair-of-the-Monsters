@@ -448,7 +448,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
           // Search memory: the remembered way, when none of the queries above asks it (a show that is not
           // anime, whose other names are not asked; a numbering not asked from the start).
           const memory = memoryAsk(ctx, fromStart);
-          if (byName && memory && season !== undefined && episode !== undefined) {
+          if ((byName || ctx.otherNames?.nameless === 'no name') && memory && season !== undefined && episode !== undefined) {
             const { name, numbering, absoluteEp } = memory;
             tasks.push(withSubBuffer(`TV text search [Search memory: "${name}" ${numbering}]`, () => searcher.searchTVShow(
               imdbId, name, season, episode, episodesInSeason, year, country, undefined, 'text', undefined, titleYear,
