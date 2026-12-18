@@ -181,6 +181,18 @@ export function pressOf(info: PressInfo): Press {
   };
 }
 
+/**
+ * Clear history: empty the saved plays, on the disk first. A folder that cannot be written to throws and leaves the plays
+ * as they were. Returns how many went. A film under way is not touched: its open press stays, so a seek in it is no new play.
+ */
+export function clearPlays(): number {
+  const n = plays.length;
+  fs.mkdirSync(path.dirname(PLAYS_FILE), { recursive: true });
+  fs.writeFileSync(PLAYS_FILE, JSON.stringify({ plays: [] }));
+  plays = [];
+  return n;
+}
+
 /** The newest plays, newest first. */
 export function recentPlays(n = RECENT_SHOWN): PlayRecord[] {
   return plays.slice(-n).reverse();
