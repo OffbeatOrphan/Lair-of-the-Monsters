@@ -185,8 +185,9 @@ class EverySignCanMatchTest(unittest.TestCase):
         folder = variant(self, LOG_CUT, {'outcome': 'nothing to play', 'why': why, 'sources': 0}, keep='list')
         [f] = diagnosis.diagnose(folder)['failures']
         self.assertEqual((f['kind'], f['where']), ('nothing to play', 'indexer_page ok'))  # the search lines come after
-        # all but the one whose sign names another reason: every Source KaijuFlow looked at failed its check
-        self.assertEqual({t['id'] for t in f['leads']}, signs_of('nothing to play') - {'episode-not-on-indexers-namesake-packs'})
+        # all but those whose sign names another reason: every Source KaijuFlow looked at failed its check
+        self.assertEqual({t['id'] for t in f['leads']}, signs_of('nothing to play') - {
+            'episode-not-on-indexers-namesake-packs', 'only-source-nzb-lacks-volumes'})
 
 
 class RegenerationTest(unittest.TestCase):
