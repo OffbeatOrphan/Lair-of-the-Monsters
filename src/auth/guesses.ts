@@ -62,7 +62,7 @@ export function createGuesses(now: () => number = () => performance.now()) {
       const left = c.until - now();
       if (left > 0) return { wait: seconds(left), right: () => {}, wrong: () => undefined, none: () => {} };
       c.wrong++;
-      c.until = now() + waitAfter(c.wrong);
+      const own = (c.until = now() + waitAfter(c.wrong));
       return {
         wait: 0,
         right: () => { counts.delete(address); },
@@ -73,7 +73,7 @@ export function createGuesses(now: () => number = () => performance.now()) {
         },
         none: () => {
           c.wrong--;
-          c.until = 0;
+          if (c.until === own) c.until = 0; // a wait another try began meanwhile stays
         },
       };
     },

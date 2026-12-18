@@ -13,7 +13,7 @@ import { config } from './config/index.js';
 import { SEARCH_SWITCHES } from './config/searchSwitches.js';
 import { tvdbLoginBody } from './lookups/keyTests.js';
 import { timeTitleRequest } from './utils/stepTiming.js';
-import { named } from './utils/appLog.js';
+import { aboutTitle, named } from './utils/appLog.js';
 
 // Cache resolved IDs for 24 hours
 const idCache = new NodeCache({ stdTTL: 86400 });
@@ -251,7 +251,7 @@ export async function resolveRuntimeFromTmdb(imdbId: string): Promise<number | u
     if (typeof runtime === 'number' && runtime > 0) {
       const seconds = runtime * 60;
       idCache.set(cacheKey, seconds);
-      console.log(`🎯 TMDB runtime: ${imdbId} → ${runtime}min`);
+      console.log(`🎯 TMDB runtime: ${imdbId}${aboutTitle(` → ${runtime}min`)}`);
       return seconds;
     }
   } catch (error) {
@@ -285,7 +285,7 @@ export async function resolveEpisodeRuntimeFromTmdb(imdbId: string, season: numb
     if (typeof runtime === 'number' && runtime > 0) {
       const seconds = runtime * 60;
       idCache.set(cacheKey, seconds);
-      console.log(`🎯 TMDB episode runtime: ${imdbId} S${season}E${episode} → ${runtime}min`);
+      console.log(`🎯 TMDB episode runtime: ${imdbId} S${season}E${episode}${aboutTitle(` → ${runtime}min`)}`);
       return seconds;
     }
   } catch (error) {
@@ -353,7 +353,7 @@ export async function detectRemake(title: string): Promise<boolean> {
   const cacheKey = `remake:${title.toLowerCase()}`;
   const cached = idCache.get<{ remake: boolean; years?: string[] }>(cacheKey);
   if (cached !== undefined) {
-    if (cached.remake) console.log(`🔄 Remake detected for "${named(title)}": ${cached.years?.join(', ') ?? '?'} (cached)`);
+    if (cached.remake) console.log(`🔄 Remake detected for "${named(title)}"${aboutTitle(`: ${cached.years?.join(', ') ?? '?'}`)} (cached)`);
     return cached.remake;
   }
 
@@ -388,7 +388,7 @@ export async function detectRemake(title: string): Promise<boolean> {
     if (matchingShows.length >= 2) {
       const years = [...new Set(matchingShows.map((r: any) => r.year).filter(Boolean))].sort() as string[];
       if (years.length >= 2) {
-        console.log(`🔄 Remake detected for "${named(title)}": ${years.join(', ')}`);
+        console.log(`🔄 Remake detected for "${named(title)}"${aboutTitle(`: ${years.join(', ')}`)}`);
         idCache.set(cacheKey, { remake: true, years });
         return true;
       }
@@ -471,7 +471,7 @@ async function findOnTvdb(
               aliases.push(entry.name);
             }
           }
-          console.log(`🔗 TVDB remoteid result: ${tvdbType} id=${record.id} name="${named(title || 'unknown')}"${year ? ` (${year})` : ''}${aliases.length ? ` aliases=${aliases.length}` : ''}`);
+          console.log(`🔗 TVDB remoteid result: ${tvdbType} id=${record.id} name="${named(title || 'unknown')}"${aboutTitle(year ? ` (${year})` : '')}${aliases.length ? ` aliases=${aliases.length}` : ''}`);
           return { id: record.id, title, year, aliases: aliases.length ? aliases : undefined, nativeTitle };
         }
       }
@@ -666,7 +666,7 @@ export async function fetchTvdbRecordById(
         runtime,
       };
 
-      console.log(`🆔  TVDB record: ${type} id=${tvdbId} name="${named(title)}"${year ? ` (${year})` : ''}${foundImdb ? ` [imdb=${foundImdb}]` : ''}${aliases.length ? ` aliases=${aliases.length}` : ''}`);
+      console.log(`🆔  TVDB record: ${type} id=${tvdbId} name="${named(title)}"${aboutTitle(year ? ` (${year})` : '')}${foundImdb ? ` [imdb=${foundImdb}]` : ''}${aliases.length ? ` aliases=${aliases.length}` : ''}`);
       return record;
     };
 
@@ -1106,7 +1106,7 @@ function logEpisodeResult(label: string, season: number, result: SeriesEpisodeRe
   const nameStr = result.episodeName ? ` [${result.episodeName}]` : '';
   const absStr = result.absoluteNumber ? ` [abs E${result.absoluteNumber}]` : '';
   const airedStr = result.episodeAired ? ` [aired ${result.episodeAired}]` : '';
-  console.log(`🔗 TVDB episode count: ${named(label)} S${seasonStr} → ${result.count} episodes${runtimeStr}${named(nameStr)}${absStr}${airedStr}`);
+  console.log(`🔗 TVDB episode count: ${named(label)} S${seasonStr}${aboutTitle(` → ${result.count} episodes${runtimeStr}`)}${named(nameStr)}${absStr}${airedStr}`);
 }
 
 /**
