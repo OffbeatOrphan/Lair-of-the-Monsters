@@ -25,7 +25,13 @@ PAGE_PATH = Path(__file__).resolve().parent / "page.html"
 DATA_PLACEHOLDER = '<script id="livepage-data" type="application/json">null</script>'
 POLL_INTERVAL_SECONDS = 0.1
 HEARTBEAT_SECONDS = 15.0
+# The server ends itself this long after the check's `end` line.
+AFTER_END_SECONDS = 60.0
+# A check that died without one, or never started: this long after the last news of it.
+WITHOUT_END_SECONDS = 3600.0
+LAST_BYTES = 64 * 1024  # enough of the file for its last line
 HOST = "127.0.0.1"
+_now = time.monotonic  # the clock of the server's own end
 
 
 def escape_embedded_json(raw_json: str) -> str:
@@ -52,6 +58,19 @@ def read_events(jsonl_path: Path) -> list[dict[str, Any]]:
             except json.JSONDecodeError as exc:
                 raise ValueError(f"Invalid JSON on line {line_no} of {jsonl_path}: {exc}") from exc
     return events
+
+
+def last_type(jsonl_path: Path) -> str | None:
+    """The type of the file's last line; None while that is not whole."""
+    with jsonl_path.open("rb") as fh:
+        fh.seek(max(0, fh.seek(0, 2) - LAST_BYTES))
+        last = b""
+        for last in fh:
+            pass
+    try:
+        return json.loads(last).get("type") if last.endswith(b"\n") else None
+    except (ValueError, AttributeError):
+        return None
 
 
 def build_article_html(
@@ -102,7 +121,29 @@ class LivePageServer(ThreadingHTTPServer):
         self.page_path = page_path
         self.poll_interval = poll_interval
         self.stop_event = threading.Event()
+        self._seen: tuple[int, int, int] | None = None  # as last looked at: which folder, and live.jsonl's size
+        self._ended = False
+        self._news_at = _now()
         super().__init__((HOST, port), LivePageHandler)
+
+    def service_actions(self) -> None:
+        """Called by serve_forever between requests: ends the server once its check is over or gives no more news."""
+        try:
+            folder = self.check_folder.stat()
+            # A new check's folder is there for a while before its file. That is news too, and no end.
+            size = self.jsonl_path.stat().st_size if self.jsonl_path.exists() else -1
+            look = (folder.st_dev, folder.st_ino, size)
+            if look != self._seen:
+                self._ended = size >= 0 and last_type(self.jsonl_path) == "end"
+                self._seen = look
+                self._news_at = _now()
+        except OSError:
+            pass  # no folder yet, or its link is being moved
+        wait = AFTER_END_SECONDS if self._ended else WITHOUT_END_SECONDS
+        if _now() - self._news_at >= wait and not self.stop_event.is_set():
+            self.stop_event.set()
+            # Not from here: shutdown waits for serve_forever, which waits for this.
+            threading.Thread(target=self.shutdown, daemon=True).start()
 
     def shutdown(self) -> None:
         self.stop_event.set()

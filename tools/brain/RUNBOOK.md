@@ -117,7 +117,7 @@ Watch a running check live from `live.jsonl` ([contract](livepage/CONTRACT.md), 
 python3 -I tools/brain/livepage/livepage.py serve <check folder>
 ```
 
-It binds `127.0.0.1:8492` (`--port` picks another) and may start before `live.jsonl` exists. To build a standalone single-file HTML article from `live.jsonl` once a check ends:
+It binds `127.0.0.1:8492` (`--port` picks another) and may start before `live.jsonl` exists. It ends itself 1 minute after the check's end, or after an hour with nothing new, so nothing has to stop it; a page still open keeps the results, and to see them again later, serve the folder again or build the article. To build a standalone single-file HTML article from `live.jsonl` once a check ends:
 
 ```
 python3 -I tools/brain/livepage/livepage.py article <check folder> <out.html>
