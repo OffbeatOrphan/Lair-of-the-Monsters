@@ -316,6 +316,11 @@ export function getUserById(id: string): User | null {
   return usersData.users.find(u => u.id === id) || null;
 }
 
+/** What the browser's mark is signed with and tied to (src/auth/mark.ts): the secret, and how many times the login has changed. */
+export function markBasis(): { secret: string; version: number } {
+  return { secret: usersData.jwtSecret, version: usersData.users[0]?.loginVersion ?? 0 };
+}
+
 /** A sign-in: for 30 days, renewed each time the settings are opened (GET /api/auth/status), ended by a changed login. It
  *  carries whether the password it was made with is short: only its hash is kept, so no one can tell later. */
 export function generateToken(user: User, shortPassword = false): string {

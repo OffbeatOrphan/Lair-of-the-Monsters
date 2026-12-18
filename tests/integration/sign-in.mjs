@@ -1,4 +1,5 @@
 // Signing in: wrong answers wait longer and longer, counted for each device by itself, and nobody is ever locked out. A
+// browser that signed in before has its own count, by the mark the login left in it. A
 // sign-in lasts 30 days from when the settings were last opened. A new password has 10 characters; a shorter one from an
 // older Version, which the suite's copy starts with, works.
 // The real Codename: Kaiju server (ui-world/world.mjs) over HTTP, its clock moved on by the suite (ui-world/clock.mjs); a
@@ -193,6 +194,83 @@ try {
     const opened = await status(old);
     assert.deepEqual([opened.status, opened.token, opened.shortPassword], ['authenticated', undefined, undefined]);
     assert.equal(await reads(old), 200);
+  });
+
+  // The mark a right login leaves in the browser, as the browser sends it back.
+  const markOf = (r) => (r.headers['set-cookie'] ?? []).map((c) => c.split(';')[0])[0];
+  const withMark = (Cookie, token) => ({ token, headers: Cookie ? { Cookie } : {} });
+  const signIn = async (from, mark) => {
+    const r = await login(from, user.password, withMark(mark));
+    assert.equal(r.status, 200, r.text);
+    return { mark: markOf(r), token: r.json.token };
+  };
+  /** Wrong tries until one must wait: how many were looked at. */
+  const looksAt = async (from, marks) => {
+    for (let i = 0; i < 30; i++) if ((await login(from, 'wrong', withMark(marks[i % marks.length]))).status === 429) return i;
+    return Infinity;
+  };
+
+  await check('devices behind one address: a stranger\'s wrong tries never slow a browser that signed in before', async () => {
+    const at = '127.0.0.30', provider = world.savedProviders()[0].password;
+    const { mark, token } = await signIn(at);
+    assert.equal(await looksAt(at, [undefined]), 5);
+    assert.equal((await login(at, user.password)).status, 429, 'a browser never seen before waits there');
+    assert.equal((await call(at, 'POST', '/api/auth/recovery', { proof: { kind: 'provider-password', value: provider } }, withMark(mark))).status, 200);
+    const slip = await call(at, 'POST', '/api/account/login', { username: user.username, currentPassword: 'wrong' }, withMark(mark, token));
+    assert.deepEqual([slip.status, slip.json.wait], [403, undefined], 'the Account page too');
+    await signIn(at, mark);
+    await world.restart();
+    assert.equal(await looksAt(at, [undefined]), 5);
+    await signIn(at, mark);
+  });
+
+  await check('the mark is no way round the wait: its own wrong tries wait, and one that was made up, changed or taken from a sign-in counts as none', async () => {
+    const at = '127.0.0.31', { mark, token } = await signIn(at);
+    assert.equal(await looksAt(at, [mark]), 5);
+    assert.equal((await login(at, user.password, withMark(mark))).status, 429, 'the right password waits too');
+    const [name, value] = mark.split('='), [head, body, sign] = value.split('.');
+    const other = (part) => Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(part, 'base64url')), b: 'another' })).toString('base64url');
+    const unsigned = Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url');
+    const made = [`${head}.${other(body)}.${sign}`, `${unsigned}.${other(body)}.`, jwt.sign({ b: 'another', v: 0 }, 'a guess'), token, 'another', ''];
+    assert.equal(await looksAt(at, made.map((v) => `${name}=${v}`)), 5, 'all of them together: the address\'s five');
+  });
+
+  await check('a copied mark is slowed wherever it is used, and does not slow the browser it was copied from', async () => {
+    const { mark } = await signIn('127.0.0.32');
+    assert.equal(await looksAt('127.0.0.33', [mark]), 5);
+    await signIn('127.0.0.32', mark);
+  });
+
+  await check('the mark opens nothing, pages can\'t read it, and only a right login gives one', async () => {
+    const at = '127.0.0.34', provider = { kind: 'provider-password', value: world.savedProviders()[0].password };
+    const r = await login(at, user.password), mark = markOf(r), value = mark.split('=')[1];
+    assert.match(r.headers['set-cookie'][0], /; Path=\/api; .*HttpOnly; SameSite=Strict/);
+    assert.equal((await call(at, 'GET', '/api/config', null, withMark(mark))).status, 401);
+    assert.equal((await call(at, 'GET', '/api/config', null, { token: value })).status, 401);
+    assert.equal((await call(at, 'GET', '/api/auth/status', null, withMark(mark))).json.status, 'login_required');
+    const none = [await login(at, 'wrong'), await recover(at, 'recovery-key', 'WRONG'), await call(at, 'POST', '/api/auth/recovery', { proof: provider }),
+      await call(at, 'GET', '/api/auth/status', null, { token: r.json.token }), await call(at, 'GET', '/api/auth/status', null, withMark(mark))];
+    assert.deepEqual(none.map(markOf), none.map(() => undefined));
+    const opened = await call(at, 'GET', '/api/auth/status', null, withMark(mark, r.json.token));
+    assert.equal(markOf(opened), mark, 'opening the settings keeps the one it has, for longer');
+  });
+
+  await check('a changed login: the browser that changed it gets a new mark, and all the marks from before it share one count', async () => {
+    const at = '127.0.0.35', kept = [];
+    for (let i = 0; i < 4; i++) kept.push((await signIn(at)).mark);
+    const { mark, token } = await signIn(at);
+    const r = await call(at, 'POST', '/api/account/login', { username: user.username, currentPassword: user.password, newPassword: 'synthetic-password-3' }, withMark(mark, token));
+    assert.equal(r.status, 200, r.text);
+    Object.assign(user, { password: 'synthetic-password-3', token: r.json.token });
+    assert.equal(await looksAt(at, [undefined]), 5);
+    await signIn(at, kept[0]); // a browser from before is still not slowed by strangers
+    assert.equal(await looksAt(at, [...kept, mark]), 5, 'however many were kept');
+    await signIn(at, markOf(r));
+    const proof = { kind: 'provider-password', value: world.savedProviders()[0].password };
+    const reset = await call(at, 'POST', '/api/auth/recovery', { proof, login: { username: user.username, password: user.password } }, withMark(markOf(r)));
+    assert.equal(reset.status, 200, reset.text);
+    user.token = reset.json.token;
+    await signIn(at, markOf(reset));
   });
 
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
