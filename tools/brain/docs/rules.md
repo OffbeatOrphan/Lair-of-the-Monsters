@@ -29,10 +29,17 @@ With the built-in Distributor on, Codename: Kaiju's provider plan of 100 (`expec
 
 ### The Dell and the ThinkPad
 
-The owner's two laptops are named the Dell, where sessions and agents run, and the ThinkPad, which hosts the test machine's VM; anything that says where something runs names one of them and never says "the laptop".
+The owner's two laptops are named the Dell, where sessions and agents run, and the ThinkPad, the house server where the everyday Codename: Kaiju runs; anything that says where something runs names one of them and never says "the laptop".
 
 - **Why:** both machines are laptops, so "the laptop" does not say which one (owner, 2026-12-09, #718).
 - **Enforced by:** by hand.
+
+### Real-use checks run on the ThinkPad
+
+Every real-use check (a quick check, a full check, a batch check, and `brainrun.py` check, drill-down or preflight) runs over SSH on the ThinkPad and never on the Dell.
+
+- **Why:** the everyday Codename: Kaiju runs on the ThinkPad, and a check started on the Dell cannot stop it, so the two share the Usenet connections and the indexer allowance; the ThinkPad also has the current app installed, Ethernet, more memory and is always on its charger (owner, 2026-12-18; #1059's quick check ran on the Dell and was run again).
+- **Enforced by:** by hand until #1081 builds its check.
 
 ## Indexers and allowance
 
