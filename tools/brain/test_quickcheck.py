@@ -111,7 +111,7 @@ class RightTitleTest(unittest.TestCase):
             self.assertEqual(qc.right_title(release, title, [other] if other else []), (True, ''), release)
             rel = qc.words(release)
             for n in [other or label]:  # the name it fits through
-                for j in qc._after(rel, qc.words(n)):
+                for _, j in qc._places(rel, qc.words(n)):
                     seen |= set(rel[j:next((k for k in range(j, len(rel)) if qc._year(rel[k])), j)])
         self.assertEqual(seen - {'1080p', '2160p', '720p', '4k'}, qc.FILM_TAGS)
 

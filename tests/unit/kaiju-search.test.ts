@@ -248,7 +248,7 @@ test('a name search keeps a release the strict rule passes though the loose rule
 const kidsShow: SearchContext = { type: 'series', imdbId: 'tt0198254', title: 'Tom & Jerry Kids Show', year: '1990', season: 4, episode: 29, episodesInSeason: 39, isAnime: false };
 const CHAINED = 'Tom.and.Jerry.Kids.Show.S04E28E29E30.Bride.of.McWolfenstein..Hillbilly.Hootenanny..El.Smoocho.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor';
 const RANGE = 'Tom and Jerry Kids Show (1990) - S04E28-E30 - Bride of McWolfenstein and Hillbilly Hootenanny and El Smoocho [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor';
-const SEASON_4 = 'Tom.and.Jerry.Kids.Show.S04.1080p.WEB-DL.H.264-GRP';
+const SEASON_4 = 'Tom..Jerry.Kids.Show.1990.S04.1080p.AMZN.UPSCALE.WEB.AAC.2.0.H.265-tokar86a'; // its & dropped
 const OTHER_EPISODES = [
   'Tom.and.Jerry.Kids.Show.S04E31E32E33.Droopy.Hockey..Hawkeye.Tom..No.Tom.Like.the.Present.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor',
   'Tom and Jerry Kids Show (1990) - S04E25-E27 - Mutton for Punishment and Cat Counselor Cal and Termite Terminator [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor',
@@ -269,6 +269,17 @@ for (const [how, supports] of [['by name only', []], ['by ID and by name', ['imd
     });
   });
 }
+
+test("the season's search under an other name of the show keeps a file of several episodes too, and the list holds it, sure", async () => {
+  // As in the play that found nothing: only the search `Tom and Jerry Kids Show S04` gave the files.
+  const asked: Asked[] = [];
+  const url = await listen(fakeIndexer('Ninja', [], {}, { 'Tom and Jerry Kids Show S04': [CHAINED, ...OTHER_EPISODES] }, asked));
+  configData.indexers = [{ name: 'Ninja', url, apiKey: 'k', enabled: true, caps: { movieSearchParams: ['q'], tvSearchParams: ['q'] } }];
+  const otherNames = { list: [{ name: 'Tom and Jerry Kids Show', from: 'tmdb' as const, ask: 'asked' as const }], atOnce: false };
+  const [ctx, rule] = withListRule({ ...kidsShow, otherNames });
+  const listed = await quiet(async () => rule.keeps(await indexerSearch(ctx, rule)));
+  assert.deepEqual(listed.map(r => [r.title, r.isSeasonPack ?? false, r.flow]), [[CHAINED, false, 'sure']], asked.map(a => a.q).join(' | '));
+});
 
 // Extra proof: a release that fits another TMDB/TVDB name of the title is kept, and sure. Real release names
 // from the shared table: Blow Out (1981) as released in Germany, under TMDB's German title.

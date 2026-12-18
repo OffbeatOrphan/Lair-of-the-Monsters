@@ -460,7 +460,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
               absoluteEp === undefined ? { includePacks: false } : { numberingScheme: isAnime ? 'number' : 'absolute', absoluteEp })).then(r => foundByName(r, name, numbering)));
           }
 
-          if (byName && type === 'series' && season !== undefined) {
+          if (byName && type === 'series' && season !== undefined && episode !== undefined) {
             // Mirror the gates inside searchTVShowPacks so the sub-buffer header doesn't print when no pack feature will run.
             const includeMultiSeasonPacks = SEARCH_SWITCHES.includeMultiSeasonPacks;
             const includeSeasonPacks = SEARCH_SWITCHES.includeSeasonPacks;

@@ -150,12 +150,22 @@ const SHOW_TAGS = new Set(['us', 'uk', 'au', 'tv', 'complete']);
 const FILM_TAGS = new Set(['imax', '3d', '2d', 'hsbs', '3dbd', 'uhd', 'multi', 'german', 'en', 'nl', 'eng', 'ukr', 'subs', 'anime',
   'se', 'ue', 'special', 'extended', 'collector', 'collectors', 's', 'edition', 'theatrical', 'cut', 'remastered']);
 
-/** The positions in the release words just after each place the name's words stand, one after another. */
-function after(rel: string[], name: string[]): number[] {
-  const n = name.length;
-  const out: number[] = [];
-  if (n === 0) return out;
-  for (let i = 0; i + n <= rel.length; i++) if (name.every((w, k) => rel[i + k] === w)) out.push(i + n);
+/** The gap a dropped `&` leaves between two words, its two separators: `Tom..Jerry` for Tom & Jerry. */
+const DROPPED_AND = /^([. _])\1$/;
+
+/** Each place the name's words stand in the release words, one after another: its first word (`start`) and the word just
+ *  after it (`end`). With the release's `gap`s, an `and` inside the name may be a dropped `&` (`DROPPED_AND`). */
+function places(rel: string[], name: string[], gap: string[] = []): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  if (name.length === 0) return out;
+  for (let start = 0; start < rel.length; start++) {
+    let end = start;
+    const stands = name.every((w, k) => {
+      if (rel[end] === w) { end++; return true; }
+      return w === 'and' && k > 0 && k < name.length - 1 && DROPPED_AND.test(gap[end] ?? '');
+    });
+    if (stands) out.push({ start, end });
+  }
   return out;
 }
 
@@ -207,7 +217,7 @@ const two = (n: number) => String(n).padStart(2, '0');
 
 /**
  * The strict rule: whether the release is the title, with why not. The name starts a name of its own, not the end of a
- * longer one (`startsOwn`). A film's name is followed by a year within one of
+ * longer one (`startsOwn`), and its `&` may be dropped (`Tom..Jerry`, `places`). A film's name is followed by a year within one of
  * its year, past only edition, language and video tags; an episode's show name by its marker (its episode, its season
  * when the release is a season pack, or its air date), past only show tags, years and TVDB numbers. The title's other
  * names are tried when its name does not fit. Answers `ok` and `why`;
@@ -220,10 +230,10 @@ export function strictMatch(release: string, title: FlowTitle): { ok: boolean; w
   const tried = [name, ...(title.otherNames ?? []).filter(Boolean)];
   // Einzelgaenger, KuruluAY: each of a name's spellings (./nameFold.ts)
   const names = tried.flatMap(spellings).map(split);
-  const found = names.flatMap(n => after(rel, n).map(j => ({ j, n })));
-  if (found.length === 0) return { ok: false, why: `the name "${name}" is not in it` };
   const gap = gaps(release);
-  const spots = found.filter(({ j, n }) => startsOwn(rel, gap, j - n.length, names)).map(({ j }) => j);
+  const found = names.flatMap(n => places(rel, n, gap));
+  if (found.length === 0) return { ok: false, why: `the name "${name}" is not in it` };
+  const spots = found.filter(({ start }) => startsOwn(rel, gap, start, names)).map(({ end }) => end);
   if (spots.length === 0) return { ok: false, why: `the name "${name}" is part of a longer name` };
   if (title.type === 'movie') {
     const year = /^\d{4}/.test(title.year ?? '') ? Number(title.year!.slice(0, 4)) : undefined;
@@ -470,7 +480,7 @@ function fitsNumber(release: string, title: FlowTitle, against: boolean, numbers
   const rel = words(release);
   for (const { names, episode, numbering } of numbers) {
     for (const name of names) {
-      for (let j of after(rel, words(name))) {
+      for (let { end: j } of places(rel, words(name))) {
         while (NUMBER_WORDS.has(rel[j])) j++;
         const m = full(NUMBERED, rel[j]);
         if (m && Number(m[1]) === episode && !isDigits(rel[j + 1])) return { name, episode, numbering: numbering ?? 'absolute' };

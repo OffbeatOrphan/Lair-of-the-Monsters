@@ -151,10 +151,23 @@ FILM_TAGS = {'imax', '3d', '2d', 'hsbs', '3dbd', 'uhd', 'multi', 'german', 'en',
 VIDEO_TAG = re.compile(r'\d{3,4}p|4k')  # a resolution among them (`Avatar.720P.(2009)`, `IMAX.2160p.4k.2023`)
 
 
-def _after(rel, name):
-    """The positions in the release words just after each place the name's words stand, one after another."""
-    n = len(name)
-    return [i + n for i in range(len(rel) - n + 1) if n and rel[i:i + n] == name]
+DROPPED_AND = re.compile(r'([. _])\1')  # the gap a dropped `&` leaves: `Tom..Jerry` for Tom & Jerry (#1104)
+
+
+def _places(rel, name, gap=()):
+    """[(start, end)] of each place the name's words stand in the release words, one after another: its first word and the
+    word just after it. With the release's gaps (`_gaps`), an `and` inside the name may be a dropped `&` (DROPPED_AND)."""
+    out = []
+    for start in range(len(rel) if name else 0):
+        end = start
+        for k, w in enumerate(name):
+            if end < len(rel) and rel[end] == w:
+                end += 1
+            elif not (w == 'and' and 0 < k < len(name) - 1 and end < len(gap) and DROPPED_AND.fullmatch(gap[end])):
+                break
+        else:
+            out.append((start, end))
+    return out
 
 
 AKAS = ([], ['aka'], ['a', 'k', 'a'])  # what may join two of a title's names
@@ -215,7 +228,8 @@ def right_title(release, title, names=()):
     label's name does not fit.
 
     The name starts a name of its own, not the end of a longer one (`_starts_own`, #417: `Call.Me.by.Your.Name.2017`
-    is not Your Name). A film's name is followed by a year within one of its release year (releases are dated by their own release), past
+    is not Your Name), and its `&` may be dropped (`Tom..Jerry`, #1104).
+    A film's name is followed by a year within one of its release year (releases are dated by their own release), past
     only edition, language and video tags (FILM_TAGS), so a sequel or a longer film around it does not count. An episode's
     show name is followed by its marker, past only show tags, years and TVDB numbers (SHOW_TAGS); the marker
     is its episode (S01E02, 1x02, in a range S01E01-E03), or its season when the release is a season pack (KaijuFlow picks
@@ -226,11 +240,11 @@ def right_title(release, title, names=()):
     m = EPISODE_LABEL.match(label) if title_type == 'series' else None
     name = m.group(1) if m else label
     names = [w for n in [name, *names] for w in name_words(n)]  # Einzelgaenger, KuruluAY: namefold.spellings (#776)
-    found = [(j, n) for n in names for j in _after(rel, n)]
+    gap = _gaps(release)
+    found = [place for n in names for place in _places(rel, n, gap)]
     if not found:
         return False, f'the name "{name}" is not in it'
-    gap = _gaps(release)
-    spots = [j for j, n in found if _starts_own(rel, gap, j - len(n), names)]
+    spots = [end for start, end in found if _starts_own(rel, gap, start, names)]
     if not spots:
         return False, f'the name "{name}" is part of a longer name'
     if title_type == 'movie':
@@ -306,7 +320,7 @@ def right_number(release, title, numbers=(), searched=()):
                 continue
             names = [n for n in names if words(n) in [words(x) for x in searched]]
         for name in names:
-            for j in _after(rel, words(name)):
+            for _, j in _places(rel, words(name)):
                 while j < len(rel) and rel[j] in NUMBER_WORDS:
                     j += 1
                 hit = re.fullmatch(r'(?:e|ep)?(\d{1,4})(?:v\d)?', rel[j]) if j < len(rel) else None

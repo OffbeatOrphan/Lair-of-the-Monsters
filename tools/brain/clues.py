@@ -675,7 +675,7 @@ def played_name_mis_encoded(evidence, failure):
     rel = quickcheck.words(played['title'])
 
     def held(spelling):
-        return bool(quickcheck._after(rel, re.findall(r'[a-z0-9]+', spelling)))
+        return bool(quickcheck._places(rel, re.findall(r'[a-z0-9]+', spelling)))
     plain = [(n, s) for n in names for s in namefold.plain_spellings(n) if held(s)]
     if plain:
         return NO, facts + [f'it holds "{n}" as spelt plain: "{s}"' for n, s in plain]
