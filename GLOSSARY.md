@@ -128,7 +128,7 @@ A Source no health check has looked at yet. It is neither healthy nor dead, and 
 _Avoid_: kept result, passed (when it was never checked)
 
 **Stream**:
-The playable link a Backend produced for one Source. A list entry's link names its Source by a reference Codename: Kaiju keeps for 30 days after the Source was last listed or played, through restarts; an older link shows a video that says to open the title again (#1126).
+The playable link a Backend produced for one Source. A list entry's link names its Source by a reference Codename: Kaiju keeps for 90 days after the Source was last listed or played, through restarts; an older link shows a video that says to open the title again (#1126).
 _Avoid_: tile, source (when you mean the link)
 
 **Backend**:
