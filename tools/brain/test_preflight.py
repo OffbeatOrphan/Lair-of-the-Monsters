@@ -642,9 +642,9 @@ class ExpectedSettingsFileTest(unittest.TestCase):
 
     def committed(self):
         entries = brainrun.load_expected_settings()
-        # the one setup (#187); the third entry is the dev switch (#280), the fourth DrunkenSlug as the backup (#448),
-        # the fifth the plan the Distributor keeps to (#1006)
-        self.assertEqual([e['copies'] for e in entries], [['kaijuflow']] * 5)
+        # the one setup (#187); the third entry is the dev switch (#280), the fourth Detailed log (#1127), the fifth
+        # DrunkenSlug as the backup (#448), the sixth the plan the Distributor keeps to (#1006)
+        self.assertEqual([e['copies'] for e in entries], [['kaijuflow']] * 6)
         return entries[0]['settings']
 
     def test_the_committed_file_makes_drunkenslug_the_backup(self):

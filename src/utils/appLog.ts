@@ -147,7 +147,7 @@ const FILE_PATH = new RegExp(`(?<![:/\\w])/[^\\n"“”]*\\.(?:${VIDEO})(?![\\p{
 const DOTTED = /[\p{L}\p{N}][\p{L}\p{N}._+&%~!'-]{6,}/gu;
 const RELEASE_MARK = /(?:^|[._-])(?:s\d{1,3}(?:[._-]?e\d{1,4})?|\d{3,4}[pi]|[xh]\.?26[45]|web(?:-?dl|rip)?|blu-?ray|b[dr]rip|hdtv|remux|xvid|dvdrip)(?=$|[._-])/i;
 const readsAsRelease = (word: string) => (word.match(/[._-]/g)?.length ?? 0) >= 2 && RELEASE_MARK.test(word);
-const TITLE_ID = /\btt\d{5,}\b/g;
+const TITLE_ID = /\btt\d+\b/g;
 const SERVICE_ID = /\b(tmdb|tvdb|kitsu|anidb|anilist|mal|imdb|id)([:=])\d+/gi;
 
 function cleanAddress(scheme: string, rest: string, names: boolean): string {
