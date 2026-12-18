@@ -253,18 +253,19 @@ const OTHER_EPISODES = [
   'Tom.and.Jerry.Kids.Show.S04E31E32E33.Droopy.Hockey..Hawkeye.Tom..No.Tom.Like.the.Present.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor',
   'Tom and Jerry Kids Show (1990) - S04E25-E27 - Mutton for Punishment and Cat Counselor Cal and Termite Terminator [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor',
   'Tom and Jerry Kids Show (1990) - S04E18 - Droopnet [HDTV-1080p][AAC 1.0][h265]',
-  'Tom.and.Jerry.Kids.Show.S03E28E29E30.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor',
+  'Tom.and.Jerry.Kids.Show.S03E28E29E30.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor', // invented: another season
+  'Tom.and.Jerry.Kids.Show.S04E28E30.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor', // invented: a chain that leaves 29 out
 ];
 
 for (const [how, supports] of [['by name only', []], ['by ID and by name', ['imdbid']]] as const) {
-  test(`the season's search keeps a file of several episodes that holds the episode, as an episode's file of its own size (asked ${how})`, async () => {
+  test(`the season's search keeps a file of several episodes that holds the episode, as no season pack, its size shared by its own episodes (asked ${how})`, async () => {
     const url = await listen(fakeIndexer('Ninja', [...supports], {}, { 'Tom & Jerry Kids Show S04': [CHAINED, RANGE, SEASON_4, ...OTHER_EPISODES] }, []));
     configData.indexers = [{ name: 'Ninja', url, apiKey: 'k', enabled: true, caps: { movieSearchParams: ['q'], tvSearchParams: ['q', ...supports] } }];
     const results = await quiet(() => indexerSearch(...withListRule(kidsShow)));
     const listed = Object.fromEntries(results.map(r => [r.title, { pack: r.isSeasonPack ?? false, perEpisode: r.estimatedEpisodeSize }]));
     assert.deepEqual(listed, {
-      [CHAINED]: { pack: false, perEpisode: undefined },
-      [RANGE]: { pack: false, perEpisode: undefined },
+      [CHAINED]: { pack: false, perEpisode: 1333333333 }, // 4 GB over the file's 3 episodes
+      [RANGE]: { pack: false, perEpisode: 1333333333 },
       [SEASON_4]: { pack: true, perEpisode: 102564103 }, // the fake's 4 GB over the season's 39 episodes
     });
   });

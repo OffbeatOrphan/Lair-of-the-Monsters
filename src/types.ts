@@ -215,7 +215,7 @@ export interface NZBSearchResult {
   pubDate: string;      // When it was posted
   category: string;     // Movie/TV category
   isSeasonPack?: boolean;           // True if this is a full-season download
-  estimatedEpisodeSize?: number;    // Estimated per-episode size (pack size / episode count)
+  estimatedEpisodeSize?: number;    // Estimated per-episode size (size / episodes of the pack, or of a file of several)
   attributes: {         // Extra metadata
     size?: string;
     grabs?: string;     // How many times downloaded

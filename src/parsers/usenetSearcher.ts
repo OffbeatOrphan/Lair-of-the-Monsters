@@ -6,7 +6,7 @@
  * routing, season-pack detection, and text-match filtering.
  */
 
-import { nameKeeps, withSearchIndexer, mainName, yearlessFilmKeeps, holdsEpisodeInRun } from './searchFlow.js';
+import { nameKeeps, withSearchIndexer, mainName, yearlessFilmKeeps, episodesInRun } from './searchFlow.js';
 import axios from 'axios';
 import { UsenetIndexer, NZBSearchResult, DEFAULT_INDEXER_TIMEOUT_SECONDS } from '../types.js';
 import { config } from '../config/index.js';
@@ -47,10 +47,14 @@ function failureWords(error: any): string {
 /**
  * What a season's search (`Show S04`) keeps of the releases that fit the show: the packs of the season, and the files of
  * several episodes that hold the asked one (`S04E28E29E30` for S04E29), which no episode's search finds. Such a file is
- * listed as any episode's file: no season pack, at its own size.
+ * no season pack, and its size per episode is its share of its own episodes, not of the season's.
  */
 function keptFromSeasonSearch(fits: NZBSearchResult[], season: number, episode: number, episodesInSeason: number | undefined): NZBSearchResult[] {
-  return [...tagSeasonPack(fits, season, episodesInSeason), ...fits.filter(r => holdsEpisodeInRun(r.title, season, episode))];
+  const runs = fits.flatMap(r => {
+    const episodes = episodesInRun(r.title, season, episode);
+    return episodes ? [{ ...r, estimatedEpisodeSize: Math.round(r.size / episodes) }] : [];
+  });
+  return [...tagSeasonPack(fits, season, episodesInSeason), ...runs];
 }
 
 export class UsenetSearcher {

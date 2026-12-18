@@ -117,10 +117,12 @@ def _markers(tokens):
             j = i + 1
             if not nums:  # S01.E02: the episode is the next word
                 nums, j = [int(tokens[i + 1][1:])], i + 2
+            chain = len(nums)  # a chain names only its own: S01E01E03 is not S01E02
             while j < len(tokens) and re.fullmatch(r'e\d{1,4}', tokens[j]):  # S01E01-E03: the range's end
                 nums.append(int(tokens[j][1:]))
                 j += 1
-            episodes |= {(int(m.group(1)), n) for n in range(min(nums), max(nums) + 1)}
+            named = range(min(nums), max(nums) + 1) if len(nums) > chain else nums
+            episodes |= {(int(m.group(1)), n) for n in named}
             continue
         m = re.fullmatch(r'(\d{1,2})x(\d{1,3})', t)
         if m:
@@ -154,9 +156,9 @@ VIDEO_TAG = re.compile(r'\d{3,4}p|4k')  # a resolution among them (`Avatar.720P.
 DROPPED_AND = re.compile(r'([. _])\1')  # the gap a dropped `&` leaves: `Tom..Jerry` for Tom & Jerry (#1104)
 
 
-def _places(rel, name, gap=()):
+def _places(rel, name, gap):
     """[(start, end)] of each place the name's words stand in the release words, one after another: its first word and the
-    word just after it. With the release's gaps (`_gaps`), an `and` inside the name may be a dropped `&` (DROPPED_AND)."""
+    word just after it. `gap`: the release's gaps (`_gaps`); an `and` inside the name may be a dropped `&` (DROPPED_AND)."""
     out = []
     for start in range(len(rel) if name else 0):
         end = start
@@ -307,7 +309,7 @@ def right_number(release, title, numbers=(), searched=()):
     if not m:
         return False
     season, episode = int(m.group(2)), int(m.group(3))
-    rel = words(release)
+    rel, gap = words(release), _gaps(release)
     episodes, _ = _markers(rel)
     if episodes and (season, episode) not in episodes:
         return False
@@ -320,7 +322,7 @@ def right_number(release, title, numbers=(), searched=()):
                 continue
             names = [n for n in names if words(n) in [words(x) for x in searched]]
         for name in names:
-            for _, j in _places(rel, words(name)):
+            for _, j in _places(rel, words(name), gap):
                 while j < len(rel) and rel[j] in NUMBER_WORDS:
                     j += 1
                 hit = re.fullmatch(r'(?:e|ep)?(\d{1,4})(?:v\d)?', rel[j]) if j < len(rel) else None
