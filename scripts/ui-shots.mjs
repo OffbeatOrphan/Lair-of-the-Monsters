@@ -40,7 +40,7 @@ const summary = [];
 try {
   // Inside the try: when Chromium is missing, launch throws and the server and the copy still go.
   world = await createUiWorld({ root });
-  browser = await chromium.launch();
+  browser = await chromium.launch({ args: ['--host-resolver-rules=MAP kaiju.example.net 127.0.0.1'] });
   fs.mkdirSync(out, { recursive: true });
   // A page that needs a state sets it up here: Connect needs a signed-in viewer, so its login is made the first
   // time it is shot; pages are shot one at a time in PATHS order, so Create login (first) is shot on a fresh install.
@@ -233,6 +233,23 @@ try {
         await call('/api/account/sign-in', { on: false, currentPassword: login.password });
         await page.reload();
         await page.getByText('Sign-in is off', { exact: true }).waitFor();
+      },
+      // Two approved addresses, one just removed (its Undo).
+      'web-addresses': async (page) => {
+        for (const address of ['kaiju.example.org', 'laptop:8080']) await call('/api/addresses', { address });
+        await page.reload();
+        await page.getByRole('button', { name: 'Remove laptop:8080' }).click();
+        await page.getByText('Removed laptop:8080.').waitFor();
+      },
+      // The page at an address that is not approved, then the same on an installed computer (the helper's address known).
+      'not-approved': async (page) => {
+        await page.goto(`http://kaiju.example.net:${new URL(world.base).port}/account`);
+      },
+      'not-approved-installed': async (page) => {
+        const file = path.join(root, 'config/helper.json');
+        fs.writeFileSync(file, JSON.stringify({ address: '192.168.1.20', port: 1337 }));
+        await page.reload();
+        fs.rmSync(file);
       },
     },
     // Install with no address to tell (a container opened at localhost, no BASE_URL): the page asks for it.

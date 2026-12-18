@@ -147,7 +147,7 @@ function refusalPage(address: string, deps: AddressDeps, indexFile: string): str
       main { box-sizing: border-box; max-width: 640px; margin: 0 auto; padding: 40px 16px; overflow-wrap: anywhere; }
       /* The wordmark, as ui/src/app/shell/Wordmark.tsx draws it. */
       .brand { margin: 0 0 32px; font-size: 30px; line-height: 1; font-weight: 800; font-stretch: 75%; letter-spacing: -0.02em; white-space: nowrap; }
-      .brand span { position: relative; }
+      .brand span { display: inline-block; position: relative; }
       .brand svg { position: absolute; left: 50%; top: 2.4px; width: 6px; height: 6px; margin-left: 3.9px; transform: translateX(-50%); fill: var(--accent); }
       h1 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
       h2 { margin: 0; font-size: 17px; line-height: 24px; font-weight: 700; }

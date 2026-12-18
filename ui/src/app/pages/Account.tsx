@@ -1,5 +1,5 @@
 // The Account page: change the login (username and password in one form, the current password
-// confirms, the viewer stays signed in), turn sign-in on or off, the Version part, and the credits TMDB's and
+// confirms, the viewer stays signed in), turn sign-in on or off, the addresses these settings open at, the Version part, and the credits TMDB's and
 // TheTVDB's terms require, shown here once and nowhere else. Signed out, the login part is the app's sign-in.
 import { useEffect, useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
@@ -269,7 +269,7 @@ export function AccountPage() {
   const { status } = useAuth();
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title="Account" sub="Your login, the Version Codename: Kaiju runs, and the credits it owes." />
+      <PageHead title="Account" sub="Your login, where these settings open, the Version Codename: Kaiju runs, and the credits it owes." />
       <MainAndRail main={<><Login />{status === 'authenticated' && <WebAddresses />}</>} rail={<><VersionBlock /><Credits /></>} />
     </div>
   );
