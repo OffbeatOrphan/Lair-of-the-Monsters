@@ -1,0 +1,231 @@
+2026-12-18T06:50:12.578382467Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt34691287::] Walk stopped: its video arrived and a newer list request [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] came
+2026-12-18T06:50:12.580493665Z 
+2026-12-18T06:50:12.580520279Z 
+2026-12-18T06:50:12.580522894Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-18T06:50:12.580525908Z ║  🔍 Searching for movie tt0409848
+2026-12-18T06:50:12.580556410Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-18T06:50:12.580561029Z 
+2026-12-18T06:50:12.580583905Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-18T06:50:12.586031318Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt34691287::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-18T06:50:12.586102036Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt34691287::]   3 checked · 1 healthy · 0 dead · 0 skipped · 3 grabbed · 5.4s
+2026-12-18T06:50:12.586118369Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt34691287::]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-18T06:50:12.586127657Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt34691287::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-18T06:50:12.586144202Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt34691287::]   #1 In.a.Holidaze.2026.2160p.NF.WEB-DL.H.265.DDP5.1.Atmos-HHWEB [altHUB] → unfinished
+2026-12-18T06:50:12.586206576Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt34691287::]   #2 [MKV · 18.62 GB] In.a.Holidaze.2026.2160p.NF.WEB-DL.DDP5.1.Atmos.H.265-Kitsun [altHUB] → primary
+2026-12-18T06:50:12.586216431Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt34691287::]   #3 In.a.Holidaze.2026.2160p.NF.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265 [altHUB] → unfinished
+2026-12-18T06:50:12.670202710Z [KAIJU-STEP] {"step":"title_request","ms":88,"ok":true,"t":"2026-12-18T06:50:12.670Z","ref":"tt0409848","place":"TMDB","ask":"title","dev":true}
+2026-12-18T06:50:12.670428914Z 🎯 TMDB title resolved: tt0409848 → "Crayon Shinchan the Movie: Action Kamen VS Leotard Devil"
+2026-12-18T06:50:12.670601454Z [KAIJU-STEP] {"step":"title_request","ms":87,"ok":true,"t":"2026-12-18T06:50:12.670Z","ref":"tt0409848","place":"TMDB","ask":"title","dev":true}
+2026-12-18T06:50:12.717494936Z [KAIJU-STEP] {"step":"title_request","ms":47,"ok":true,"t":"2026-12-18T06:50:12.717Z","ref":"tt0409848","place":"TMDB","ask":"film","dev":true}
+2026-12-18T06:50:12.717635822Z 🎯 TMDB runtime: tt0409848 → 93min
+2026-12-18T06:50:12.717860605Z [KAIJU-STEP] {"step":"title_lookup","ms":135,"ok":true,"t":"2026-12-18T06:50:12.717Z","ref":"tt0409848","place":"TMDB","dev":true}
+2026-12-18T06:50:12.896160221Z [KAIJU-STEP] {"step":"title_request","ms":177,"ok":true,"t":"2026-12-18T06:50:12.895Z","ref":"tt0409848","place":"AniList","ask":"season","dev":true}
+2026-12-18T06:50:12.896324397Z 🎌 AniList: no match for "クレヨンしんちゃん アクション仮面VSハイグレ魔王" (MOVIE, 1993); left out
+2026-12-18T06:50:12.907905923Z [KAIJU-STEP] {"step":"title_lookup","ms":189,"ok":true,"t":"2026-12-18T06:50:12.906Z","ref":"tt0409848","place":"AniList","dev":true}
+2026-12-18T06:50:12.907926883Z [KAIJU-STEP] {"step":"title_request","ms":327,"ok":true,"t":"2026-12-18T06:50:12.907Z","ref":"tt0409848","place":"Cinemeta","ask":"title","dev":true}
+2026-12-18T06:50:12.907932265Z [KAIJU-STEP] {"step":"title_lookup","ms":327,"ok":true,"t":"2026-12-18T06:50:12.907Z","ref":"tt0409848","place":"Cinemeta","dev":true}
+2026-12-18T06:50:12.907935782Z 🎯 Resolved tt0409848 → "Kureyon Shinchan: Action Kamen vs Haigure Maô" (1993, Japan) [Animation, Adventure, Comedy] [93min]
+2026-12-18T06:50:12.907939222Z 📌 Title: "Kureyon Shinchan: Action Kamen vs Haigure Maô" (1993) [Japan]
+2026-12-18T06:50:12.907942205Z 🎌 Anime detected — no Kitsu title found, using tmdb's title "Crayon Shinchan the Movie: Action Kamen VS Leotard Devil"
+2026-12-18T06:50:12.907945258Z 🎯 Anime search titles: "Crayon Shinchan the Movie: Action Kamen VS Leotard Devil" + "Kureyon Shinchan: Action Kamen vs Haigure Maô"
+2026-12-18T06:50:12.909421513Z 🎌 Anime other names: "Kureyon Shinchan: Action Kamen vs Haigure Mao" (cinemeta), "Crayon Shin-chan Movie 01: Action Kamen vs. Haigure Maou" (manami), "Crayon Shin Chan Action Mask vs Leotard Devil" (tmdb); 20 more for Search Flow's proof
+2026-12-18T06:50:12.909606947Z [KAIJU-STEP] {"step":"title_lookup","ms":329,"ok":true,"t":"2026-12-18T06:50:12.909Z","ref":"tt0409848","dev":true}
+2026-12-18T06:50:12.909975219Z 
+2026-12-18T06:50:12.909995179Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-18T06:50:12.910004028Z 📋 Kaiju Search (Newznab): imdb, text across 3 indexer(s)
+2026-12-18T06:50:12.910008170Z    NinjaCentral: imdb, text
+2026-12-18T06:50:12.910032799Z    altHUB: imdb, text
+2026-12-18T06:50:12.910041687Z    NZBGeek: imdb, text
+2026-12-18T06:50:12.910110499Z 🎌 Other-names search: "Crayon Shinchan the Movie: Action Kamen VS Leotard Devil" + "Kureyon Shinchan: Action Kamen vs Haigure Mao" + "Crayon Shin-chan Movie 01: Action Kamen vs. Haigure Maou" + "Crayon Shin Chan Action Mask vs Leotard Devil"
+2026-12-18T06:50:12.910123578Z 🎌 Newznab other names: the main name and 3 other name(s) asked at once
+2026-12-18T06:50:13.117212096Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":204,"ok":true,"t":"2026-12-18T06:50:13.116Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:13.120504368Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":209,"ok":true,"t":"2026-12-18T06:50:13.120Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:13.122262345Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":210,"ok":true,"t":"2026-12-18T06:50:13.122Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:13.124156112Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":213,"ok":true,"t":"2026-12-18T06:50:13.124Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:13.125788341Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":214,"ok":true,"t":"2026-12-18T06:50:13.125Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:13.127097913Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":213,"ok":true,"t":"2026-12-18T06:50:13.126Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:13.128895834Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":215,"ok":true,"t":"2026-12-18T06:50:13.128Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:13.130186793Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":219,"ok":true,"t":"2026-12-18T06:50:13.129Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:13.136583772Z 
+2026-12-18T06:50:13.136604601Z ═══ Results Processing ════════════════════════════════════════
+2026-12-18T06:50:13.136610790Z 📊 Found 1 Release(s) on the indexers
+2026-12-18T06:50:13.138608831Z 📊 Returning 1 streams after filtering
+2026-12-18T06:50:13.138628269Z 
+2026-12-18T06:50:13.138633619Z ═══ Final Results ═════════════════════════════════════════════
+2026-12-18T06:50:13.138638275Z 📊 Final results (after filtering + sorting):
+2026-12-18T06:50:13.138641613Z      1. 🎬 Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265] [NinjaCentral]
+2026-12-18T06:50:13.138652608Z [KAIJU-STEP] {"step":"list_filter","ms":0,"ok":true,"t":"2026-12-18T06:50:13.138Z","ref":"tt0409848","results":1,"kept":1,"dev":true}
+2026-12-18T06:50:13.138690996Z [KAIJU-STEP] {"step":"list_sort","ms":0,"ok":true,"t":"2026-12-18T06:50:13.138Z","ref":"tt0409848","dev":true}
+2026-12-18T06:50:13.140499910Z [KAIJU-STEP] {"step":"regeneration_group","ms":2,"ok":true,"t":"2026-12-18T06:50:13.140Z","ref":"tt0409848","candidates":1,"groups":2,"dev":true}
+2026-12-18T06:50:13.140527398Z 🔄 Created Regeneration group 8e79b2a7-686 with 1 candidates
+2026-12-18T06:50:13.141269214Z [KAIJU-STEP] {"step":"list_build","ms":2,"ok":true,"t":"2026-12-18T06:50:13.141Z","ref":"tt0409848","streams":2,"dev":true}
+2026-12-18T06:50:13.141807137Z ⏩ The list for movie tt0409848 goes out while a search is still out: 1 indexer Release(s) so far
+2026-12-18T06:50:13.141824185Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] Head start: checking its Sources before a press (more to come from a slower indexer)
+2026-12-18T06:50:13.141828883Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] Starting — 1 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-18T06:50:13.141843172Z [KAIJU-STEP] {"step":"head_start","ms":0,"ok":true,"t":"2026-12-18T06:50:13.141Z","ref":"tt0409848","dev":true}
+2026-12-18T06:50:13.142357232Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-18T06:50:13.147769714Z [KAIJU-STEP] {"step":"list","ms":564,"ok":true,"t":"2026-12-18T06:50:13.147Z","ref":"tt0409848","cache":"miss","streams":2,"not_waited_for":["altHUB","NZBGeek"],"backup":"not needed","cpu_ms":112,"gc_ms":3,"gc_n":1,"loop_max_ms":11,"loop_p99_ms":3,"elu":0.15,"heap_mb":166,"dev":true}
+2026-12-18T06:50:13.148336601Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":232,"ok":true,"t":"2026-12-18T06:50:13.148Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:13.172377777Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":256,"ok":true,"t":"2026-12-18T06:50:13.171Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:13.676959599Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] [grab #1]   ✅ NZB downloaded (189163 bytes)
+2026-12-18T06:50:13.711566232Z   [f4e904648fcefcb592f35ec9c] 32 files (0 video, 24 archive)
+2026-12-18T06:50:13.712157527Z   [f4e904648fcefcb592f35ec9c] Checking archive: f4e904648fcefcb592f35ec9c0903f6f.10
+2026-12-18T06:50:13.712174134Z   [f4e904648fcefcb592f35ec9c] 🔍 Inspecting archive header...
+2026-12-18T06:50:13.862007854Z [KAIJU-STEP] {"step":"gate_send","source":"NinjaCentral","ms":145,"ok":true,"t":"2026-12-18T06:50:13.861Z","ref":"tt0409848","title":"Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]","yes":300,"ended":"send","dev":true}
+2026-12-18T06:50:13.972181548Z   [f4e904648fcefcb592f35ec9c] Archive: rar5, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-18T06:50:13.972205541Z   [f4e904648fcefcb592f35ec9c]   files: ygiDaPeqwH7kVDBEa3EVf8.mkv
+2026-12-18T06:50:13.972803833Z   [f4e904648fcefcb592f35ec9c] Multi-part: sampling across 3 parts
+2026-12-18T06:50:13.972816761Z   [f4e904648fcefcb592f35ec9c] Checking 3 segments across 1 provider(s)
+2026-12-18T06:50:13.974048835Z [KAIJU-STEP] {"step":"gate_open","source":"NinjaCentral","ms":244,"ok":true,"t":"2026-12-18T06:50:13.973Z","ref":"tt0409848","title":"Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]","yes":750,"ended":"open","dev":true}
+2026-12-18T06:50:14.012566969Z   [f4e904648fcefcb592f35ec9c] Result: 3/3 found (Newshosting (3/3))
+2026-12-18T06:50:14.012597071Z   [f4e904648fcefcb592f35ec9c] → Verified: stored archive
+2026-12-18T06:50:14.012636081Z [KAIJU-STEP] {"step":"play_check","source":"NinjaCentral","ms":328,"ok":true,"t":"2026-12-18T06:50:14.012Z","ref":"tt0409848","title":"Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]","status":"verified_stored","conns":1,"conns_cap":12,"dev":true}
+2026-12-18T06:50:14.012778257Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] 🚀 Submitting #1 Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265] [NinjaCentral] to the Backend
+2026-12-18T06:50:14.012813200Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] [prepare #1] 🆕 Starting new stream preparation: Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]
+2026-12-18T06:50:14.012869215Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] [prepare #1]   💾 Using cached NZB from health check (189163 bytes)
+2026-12-18T06:50:14.013192509Z [KAIJU-STEP] {"step":"nzb_fetch","source":"NinjaCentral","ms":1,"ok":true,"t":"2026-12-18T06:50:14.013Z","ref":"tt0409848","title":"Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]","dev":true}
+2026-12-18T06:50:14.171393200Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1254,"ok":true,"t":"2026-12-18T06:50:14.171Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:14.178389143Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1262,"ok":true,"t":"2026-12-18T06:50:14.178Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:14.185845874Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1268,"ok":true,"t":"2026-12-18T06:50:14.185Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:14.187701078Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1271,"ok":true,"t":"2026-12-18T06:50:14.187Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:14.189325294Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1275,"ok":true,"t":"2026-12-18T06:50:14.189Z","ref":"tt0409848","page":1,"dev":true}
+2026-12-18T06:50:14.190870182Z 
+2026-12-18T06:50:14.190894762Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-18T06:50:14.190901698Z   ┌─ movie imdb search 
+2026-12-18T06:50:14.190905362Z   │ 🔍 Movie search for IMDB: tt0409848 [timeout=15s]
+2026-12-18T06:50:14.190908548Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-18T06:50:14.190911472Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.190914360Z   │    📦 Found 1 results (total: 1)
+2026-12-18T06:50:14.190921219Z   └─
+2026-12-18T06:50:14.190924743Z   ┌─ movie text search 
+2026-12-18T06:50:14.190927842Z   │ 🔍 Movie text search for: Crayon Shinchan the Movie: Action Kamen VS Leotard Devil 1993
+2026-12-18T06:50:14.190931404Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T06:50:14.190934981Z   │    Query: "Crayon Shinchan the Movie Action Kamen VS Leotard Devil 1993", Category: 2000
+2026-12-18T06:50:14.190939124Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.190942252Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191040685Z   └─
+2026-12-18T06:50:14.191049658Z   ┌─ movie text search [alt: "Kureyon Shinchan: Action Kamen vs Haigure Mao"] 
+2026-12-18T06:50:14.191063853Z   │ 🔍 Movie text search for: Kureyon Shinchan: Action Kamen vs Haigure Mao 1993
+2026-12-18T06:50:14.191068304Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T06:50:14.191072018Z   │    Query: "Kureyon Shinchan Action Kamen vs Haigure Mao 1993", Category: 2000
+2026-12-18T06:50:14.191075402Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191078530Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191087689Z   └─
+2026-12-18T06:50:14.191105022Z   ┌─ movie text search [alt: "Crayon Shin-chan Movie 01: Action Kamen vs. Haigure Maou"] 
+2026-12-18T06:50:14.191108714Z   │ 🔍 Movie text search for: Crayon Shin-chan Movie 01: Action Kamen vs. Haigure Maou 1993
+2026-12-18T06:50:14.191112062Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T06:50:14.191115177Z   │    Query: "Crayon Shin-chan Movie 01 Action Kamen vs. Haigure Maou 1993", Category: 2000
+2026-12-18T06:50:14.191118336Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191121297Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191124098Z   └─
+2026-12-18T06:50:14.191128121Z   ┌─ movie text search [alt: "Crayon Shin Chan Action Mask vs Leotard Devil"] 
+2026-12-18T06:50:14.191131277Z   │ 🔍 Movie text search for: Crayon Shin Chan Action Mask vs Leotard Devil 1993
+2026-12-18T06:50:14.191134485Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T06:50:14.191137895Z   │    Query: "Crayon Shin Chan Action Mask vs Leotard Devil 1993", Category: 2000
+2026-12-18T06:50:14.191141049Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191181494Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191189364Z   └─
+2026-12-18T06:50:14.191193069Z 
+2026-12-18T06:50:14.191205123Z 
+2026-12-18T06:50:14.191209544Z ═══ altHUB ══════════════════════════════════════════════════════
+2026-12-18T06:50:14.191213599Z   ┌─ movie imdb search 
+2026-12-18T06:50:14.191292120Z   │ 🔍 Movie search for IMDB: tt0409848 [timeout=15s]
+2026-12-18T06:50:14.191301648Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-18T06:50:14.191306064Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191434599Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191443519Z   └─
+2026-12-18T06:50:14.191447648Z   ┌─ movie text search 
+2026-12-18T06:50:14.191450941Z   │ 🔍 Movie text search for: Crayon Shinchan the Movie: Action Kamen VS Leotard Devil 1993
+2026-12-18T06:50:14.191454244Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T06:50:14.191464256Z   │    Query: "Crayon Shinchan the Movie Action Kamen VS Leotard Devil 1993", Category: 2000
+2026-12-18T06:50:14.191468385Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191471349Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191474418Z   └─
+2026-12-18T06:50:14.191477337Z   ┌─ movie text search [alt: "Kureyon Shinchan: Action Kamen vs Haigure Mao"] 
+2026-12-18T06:50:14.191480733Z   │ 🔍 Movie text search for: Kureyon Shinchan: Action Kamen vs Haigure Mao 1993
+2026-12-18T06:50:14.191483796Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T06:50:14.191486720Z   │    Query: "Kureyon Shinchan Action Kamen vs Haigure Mao 1993", Category: 2000
+2026-12-18T06:50:14.191489824Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191492601Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191495289Z   └─
+2026-12-18T06:50:14.191498218Z   ┌─ movie text search [alt: "Crayon Shin-chan Movie 01: Action Kamen vs. Haigure Maou"] 
+2026-12-18T06:50:14.191501439Z   │ 🔍 Movie text search for: Crayon Shin-chan Movie 01: Action Kamen vs. Haigure Maou 1993
+2026-12-18T06:50:14.191504857Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T06:50:14.191508280Z   │    Query: "Crayon Shin-chan Movie 01 Action Kamen vs. Haigure Maou 1993", Category: 2000
+2026-12-18T06:50:14.191511461Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191514265Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191517206Z   └─
+2026-12-18T06:50:14.191520051Z   ┌─ movie text search [alt: "Crayon Shin Chan Action Mask vs Leotard Devil"] 
+2026-12-18T06:50:14.191523235Z   │ 🔍 Movie text search for: Crayon Shin Chan Action Mask vs Leotard Devil 1993
+2026-12-18T06:50:14.191528061Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T06:50:14.191531534Z   │    Query: "Crayon Shin Chan Action Mask vs Leotard Devil 1993", Category: 2000
+2026-12-18T06:50:14.191534779Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191537837Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191540738Z   └─
+2026-12-18T06:50:14.191543449Z 
+2026-12-18T06:50:14.191552983Z 
+2026-12-18T06:50:14.191655494Z ═══ NZBGeek ═════════════════════════════════════════════════════
+2026-12-18T06:50:14.191662873Z   ┌─ movie imdb search 
+2026-12-18T06:50:14.191666362Z   │ 🔍 Movie search for IMDB: tt0409848 [timeout=15s]
+2026-12-18T06:50:14.191669730Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api
+2026-12-18T06:50:14.191672985Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191682732Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191686450Z   └─
+2026-12-18T06:50:14.191689302Z   ┌─ movie text search 
+2026-12-18T06:50:14.191692750Z   │ 🔍 Movie text search for: Crayon Shinchan the Movie: Action Kamen VS Leotard Devil 1993
+2026-12-18T06:50:14.191695919Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T06:50:14.191699231Z   │    Query: "Crayon Shinchan the Movie Action Kamen VS Leotard Devil 1993", Category: 2000
+2026-12-18T06:50:14.191702668Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191705894Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191816285Z   └─
+2026-12-18T06:50:14.191828245Z   ┌─ movie text search [alt: "Kureyon Shinchan: Action Kamen vs Haigure Mao"] 
+2026-12-18T06:50:14.191832656Z   │ 🔍 Movie text search for: Kureyon Shinchan: Action Kamen vs Haigure Mao 1993
+2026-12-18T06:50:14.191835866Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T06:50:14.191838417Z   │    Query: "Kureyon Shinchan Action Kamen vs Haigure Mao 1993", Category: 2000
+2026-12-18T06:50:14.191841354Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191843980Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191846806Z   └─
+2026-12-18T06:50:14.191849451Z   ┌─ movie text search [alt: "Crayon Shin-chan Movie 01: Action Kamen vs. Haigure Maou"] 
+2026-12-18T06:50:14.191852315Z   │ 🔍 Movie text search for: Crayon Shin-chan Movie 01: Action Kamen vs. Haigure Maou 1993
+2026-12-18T06:50:14.191855057Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T06:50:14.191857746Z   │    Query: "Crayon Shin-chan Movie 01 Action Kamen vs. Haigure Maou 1993", Category: 2000
+2026-12-18T06:50:14.191860681Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191863603Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191866524Z   └─
+2026-12-18T06:50:14.191868963Z   ┌─ movie text search [alt: "Crayon Shin Chan Action Mask vs Leotard Devil"] 
+2026-12-18T06:50:14.191871513Z   │ 🔍 Movie text search for: Crayon Shin Chan Action Mask vs Leotard Devil 1993
+2026-12-18T06:50:14.191881476Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T06:50:14.191885322Z   │    Query: "Crayon Shin Chan Action Mask vs Leotard Devil 1993", Category: 2000
+2026-12-18T06:50:14.191888598Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:14.191891309Z   │    📦 Found 0 results
+2026-12-18T06:50:14.191893771Z   └─
+2026-12-18T06:50:14.191896269Z 
+2026-12-18T06:50:14.192189697Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-18T06:50:14.192Z","ref":"tt0409848","title":"Crayon Shinchan the Movie: Action Kamen VS Leotard Devil","other_names":[{"name":"Kureyon Shinchan: Action Kamen vs Haigure Mao","from":"cinemeta","ask":"asked"},{"name":"Crayon Shin-chan Movie 01: Action Kamen vs. Haigure Maou","from":"manami","ask":"asked"},{"name":"Crayon Shin Chan Action Mask vs Leotard Devil","from":"tmdb","ask":"asked"},{"name":"Crayon Shin-chan: Action Kamen vs Haigure Mao","from":"tmdb","ask":"proof"},{"name":"Shin-Chan: Action Kamen vs. Demon Haigure","from":"tmdb","ask":"proof"},{"name":"Kureyon Shinchan: Action Kamen vs Haigure Maou","from":"tmdb","ask":"proof"},{"name":"Shin Chan in Action Kamen vs Higure Rakshas","from":"tmdb","ask":"proof"},{"name":"Shin-chan en la isla del tesoro","from":"tmdb","ask":"proof"},{"name":"Action Kamen vs Demon Haigure","from":"tmdb","ask":"proof"},{"name":"Crayon Shin-Chan Movie 01","from":"manami","ask":"proof"},{"name":"Crayon Shin-Chan Movie: Action Kamen vs Haigure Devil","from":"manami","ask":"proof"},{"name":"Crayon Shin-chan - Film 01","from":"manami","ask":"proof"},{"name":"Crayon Shin-chan Movie 1: Action Kamen vs Haigure Maou","from":"manami","ask":"proof"},{"name":"Crayon Shin-chan: Action Kamen vs Haigure Maou","from":"manami","ask":"proof"},{"name":"Crayon Shin-chan: Action Kamen vs Leotard Devil","from":"manami","ask":"proof"},{"name":"Crayon Shin-chan: Action Kamen vs. Haigure Devil","from":"manami","ask":"proof"},{"name":"Crayon Shinchan The Movie: Action Kamen VS Demon","from":"manami","ask":"proof"},{"name":"Crayon Shinchan the Movie 01: Action Kamen VS Leotard Devil","from":"manami","ask":"proof"},{"name":"Eiga Crayon Shin-chan: Action Kamen vs Haigure Maou","from":"manami","ask":"proof"},{"name":"Eiga Crayon Shin-chan: Action Kamen vs Haigure Mao","from":"manami","ask":"proof"},{"name":"Shin Chan - A Invasao","from":"manami","ask":"proof"},{"name":"Shin Chan Pelicula 1: La Invasion","from":"manami","ask":"proof"},{"name":"Shin Chan: la invasion","from":"manami","ask":"proof"}],"at_once":true,"dev":true}
+2026-12-18T06:50:14.196091238Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-18T06:50:14.195Z","ref":"tt0409848","title":"Crayon Shinchan the Movie: Action Kamen VS Leotard Devil","backup":"not needed","backups":["DrunkenSlug"],"dev":true}
+2026-12-18T06:50:14.196578060Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T06:50:14.196Z","ref":"tt0409848","title":"Crayon Shinchan the Movie: Action Kamen VS Leotard Devil","way":"id:imdb","asked":["imdb"],"count":1,"kept":1,"flow_sure":1,"flow_maybe":0,"results":[{"release":"Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]","size":1467889963,"flow":"sure","proof":"other name","why":"it fits another name of the title, \"Crayon Shin-chan: Action Kamen vs Haigure Maou\"; by its name alone: the name \"Crayon Shinchan the Movie: Action Kamen VS Leotard Devil\" is not in it; the loose rule does not fit it either"}],"dev":true}
+2026-12-18T06:50:14.196608338Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T06:50:14.196Z","ref":"tt0409848","title":"Crayon Shinchan the Movie: Action Kamen VS Leotard Devil","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:14.196616334Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T06:50:14.196Z","ref":"tt0409848","title":"Crayon Shinchan the Movie: Action Kamen VS Leotard Devil","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:14.196641245Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T06:50:14.196Z","ref":"tt0409848","title":"Crayon Shinchan the Movie: Action Kamen VS Leotard Devil","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:14.196647707Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-18T06:50:14.196Z","ref":"tt0409848","title":"Crayon Shinchan the Movie: Action Kamen VS Leotard Devil","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:14.196656859Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-18T06:50:14.196Z","ref":"tt0409848","title":"Crayon Shinchan the Movie: Action Kamen VS Leotard Devil","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:14.200159596Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-18T06:50:14.200Z","ref":"tt0409848","title":"Crayon Shinchan the Movie: Action Kamen VS Leotard Devil","strict_alone":"nothing","kept":1,"sure":1,"maybe":0,"dev":true}
+2026-12-18T06:50:14.200283409Z ⏩ Late answer for movie tt0409848: 1 indexer Release(s), the list had 1
+2026-12-18T06:50:15.395892472Z [KAIJU-STEP] {"step":"unscramble","source":"NinjaCentral","ms":1381,"ok":true,"t":"2026-12-18T06:50:15.395Z","ref":"tt0409848","title":"Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]","wait_ms":0,"result":"unscrambled","parts":24,"dev":true}
+2026-12-18T06:50:15.395919064Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] [prepare #1]   🧩 Unscrambled RAR set: 24 parts renamed in volume order (1381 ms)
+2026-12-18T06:50:15.395923965Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] [prepare #1]   🧩 Unscrambled RAR set: its video runs 92.9 min
+2026-12-18T06:50:15.400774492Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] [prepare #1]   📤 Sending Source to AltMount (waits up to 29s)
+2026-12-18T06:50:16.315770113Z [KAIJU-STEP] {"step":"import_wait","source":"NinjaCentral","ms":915,"ok":true,"t":"2026-12-18T06:50:16.315Z","ref":"tt0409848","title":"Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]","includes_upload":true,"job":"2","dev":true}
+2026-12-18T06:50:16.315803518Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] [prepare #1]   ✅ AltMount prepared the Source (streamable)
+2026-12-18T06:50:16.319815839Z [KAIJU-STEP] {"step":"first_byte","source":"NinjaCentral","ms":2,"ok":true,"t":"2026-12-18T06:50:16.319Z","ref":"tt0409848","title":"Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]","job":"2","dev":true}
+2026-12-18T06:50:16.320221210Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] [prepare #1] ✅ Stream ready: Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]
+2026-12-18T06:50:16.320394621Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] ✅ Resolved in 3.2s — Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265] [NinjaCentral]
+2026-12-18T06:50:16.320606764Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-18T06:50:16.320668493Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::]   1 checked · 1 healthy · 0 dead · 0 skipped · 1 grabbed · 3.2s
+2026-12-18T06:50:16.320675508Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-18T06:50:16.320679449Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-18T06:50:16.320702008Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::]   #1 [MKV · 1.2 GB] Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P. [NinjaCentral] → primary
+2026-12-18T06:50:18.144253819Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-18T06:50:18.146436829Z ▶️ Lobby: serving the Play entry's result for c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt0409848::
+2026-12-18T06:50:18.147970898Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T06:50:18.147Z","title":"Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]","flow":"sure","proof":"other name","video":"Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265].kj-83b1efe7.mkv","dev":true}
+2026-12-18T06:50:18.148002660Z   📡 Dual-Stage Proxy 302 streaming: /complete/kaijuflow/Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265].kj-83b1efe7/Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265].kj-83b1efe7.mkv (1.2 GB)
+2026-12-18T06:50:18.154434512Z [KAIJU-STEP] {"step":"stream_end","ms":4,"ok":true,"t":"2026-12-18T06:50:18.154Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":65536,"video":"Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265].kj-83b1efe7.mkv","dev":true}

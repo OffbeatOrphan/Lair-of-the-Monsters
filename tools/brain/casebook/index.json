@@ -162,6 +162,30 @@
       "last_seen": "2026-12-09"
     },
     {
+      "id": "check-misses-proof-only-name",
+      "file": "check-misses-proof-only-name.md",
+      "title": "The right film played, but the check's title rule does not try the names Codename: Kaiju held for proof only, and the release fit only one of those, so it failed the play.",
+      "kind": "wrong title",
+      "step": "played",
+      "whose": "test-only",
+      "status": "open",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not followed by a year (<n> wanted))"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "right-by-proof-name",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-18",
+      "last_seen": "2026-12-18"
+    },
+    {
       "id": "check-misses-searched-short-name",
       "file": "check-misses-searched-short-name.md",
       "title": "The right episode played, but the check's title rule does not try the short name KaijuFlow searched the show by (TVDB's 'Jimmy Fallon'), so it failed the release.",
@@ -761,6 +785,30 @@
       "last_seen": "2026-11-10"
     },
     {
+      "id": "multi-episode-files-cut-at-season-pack-filter",
+      "file": "multi-episode-files-cut-at-season-pack-filter.md",
+      "title": "The indexers gave the episode only inside multi-episode files, and Codename: Kaiju's season pack filter, which keeps only whole seasons, cut every one.",
+      "kind": "nothing to play",
+      "step": "search",
+      "whose": "KaijuFlow",
+      "status": "fix in progress",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "nothing to play | indexer_page ok | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "episode-cut-inside-multi-episode-files",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 2,
+      "first_seen": "2026-12-18",
+      "last_seen": "2026-12-18"
+    },
+    {
       "id": "native-name-keeps-bare-episode",
       "file": "native-name-keeps-bare-episode.md",
       "title": "KaijuFlow's absolute-numbering name search keeps a release named only the episode tag when the name searched by has no Latin letter or digit",
@@ -843,6 +891,62 @@
       "occurrences": 1,
       "first_seen": "2026-12-11",
       "last_seen": "2026-12-11"
+    },
+    {
+      "id": "nzb-left-out-rar-volumes",
+      "file": "nzb-left-out-rar-volumes.md",
+      "title": "The indexer's NZB left out whole volumes of the RAR set, and the Health check, which looks only for articles missing inside a listed file, passed it; AltMount skipped the set for missing volumes.",
+      "kind": "fail",
+      "step": "play_check",
+      "whose": "KaijuFlow",
+      "status": "open",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "fail | import_wait not ok | AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"no files were successfully processed (all files failed validation)\"},\"success\":false}"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "nzb-lacks-rar-volumes",
+          "answer": "yes"
+        },
+        {
+          "clue": "check-passed-source",
+          "answer": "yes"
+        },
+        {
+          "clue": "altmount-missing-volumes",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-18",
+      "last_seen": "2026-12-18"
+    },
+    {
+      "id": "only-source-nzb-lacks-volumes",
+      "file": "only-source-nzb-lacks-volumes.md",
+      "title": "The only Source the indexers held is a post whose NZB leaves out whole RAR volumes, and the Health check rightly blocks it, so there is nothing to play.",
+      "kind": "nothing to play",
+      "step": "play_check",
+      "whose": "indexer",
+      "status": "open",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "nothing to play | gate_send not ok | every Source <app> looked at failed its check (<n> of <n>)"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "blocked-sources-lack-rar-volumes",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-18",
+      "last_seen": "2026-12-18"
     },
     {
       "id": "posted-under-native-name",

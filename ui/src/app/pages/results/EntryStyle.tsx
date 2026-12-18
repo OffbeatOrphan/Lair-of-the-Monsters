@@ -15,7 +15,7 @@ const WORDS: Record<EntryStyle, { name: string; how: string }> = {
 
 export function EntryStylePicker({ value, onChange }: { value: EntryStyle; onChange: (s: EntryStyle) => void }) {
   return (
-    <Block title="Entry style" note="How each entry reads in your player's list; the preview shows it">
+    <Block title="Entry style" note="Shared by every profile: how each entry reads in your player's list; the preview shows it">
       <div role="radiogroup" aria-label="Entry style" data-search-target="results-entry-style">
         {ENTRY_STYLES.map((s) => (
           <label key={s} className={cn(row, 'flex cursor-pointer items-center gap-3 has-[:checked]:bg-accent-soft')}>

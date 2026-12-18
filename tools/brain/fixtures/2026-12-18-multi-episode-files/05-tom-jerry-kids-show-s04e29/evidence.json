@@ -1,0 +1,55 @@
+{
+ "format": 1,
+ "check": "2026-12-18T064950Z-quick-check",
+ "kind": "quick check",
+ "title": [
+  "series",
+  "tt0198254:4:29",
+  "Tom & Jerry Kids Show S04E29",
+  "rare-episode",
+  "1993-11-13"
+ ],
+ "label": "Tom & Jerry Kids Show S04E29",
+ "id": "tt0198254:4:29",
+ "kept_because": "nothing to play",
+ "outcome": {
+  "label": "Tom & Jerry Kids Show S04E29",
+  "id": "tt0198254:4:29",
+  "kind": "rare-episode",
+  "sources": 0,
+  "release": null,
+  "video": false,
+  "checked": [],
+  "regenerations": 0,
+  "check_misses": [],
+  "start_s": null,
+  "title_to_video": null,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "waited": null,
+  "outcome": "nothing to play",
+  "why": "the list held no Source: Codename: Kaiju's search kept 0 Sources and its filters kept none"
+ },
+ "t_start": "2026-12-18T06:50:24.677Z",
+ "t_end": "2026-12-18T06:50:30.928Z",
+ "commit": "1945b0b1762448e707777cb94012f76a981b7574",
+ "head": "1945b0b1762448e707777cb94012f76a981b7574",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 58,
+  "of": 58
+ },
+ "failed_sources": [],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 25,
+  "not_stored": []
+ }
+}

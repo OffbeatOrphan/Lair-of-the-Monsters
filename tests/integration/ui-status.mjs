@@ -99,11 +99,11 @@ try {
   // Two real presses of a list entry through the play route: one whose Source is healthy plays, one whose articles are
   // missing does not (the Play-time check blocks it, and the press ends on the failure video).
   world.backend.useNews(world.news);
-  const press = async (tag, title, opts) => {
+  const press = async (tag, title, opts, key = user.manifestKey) => {
     const link = world.backend.addMovie(tag, title, Buffer.alloc(64 * 1024, 7), opts);
     const t = Buffer.from(JSON.stringify({ url: link, title, indexer: 'Fake indexer' })).toString('base64url');
     const ac = new AbortController();
-    const r = await fetch(`${base}/${user.manifestKey}/play/stream/${encodeURIComponent(title)}?t=${t}`, { signal: ac.signal });
+    const r = await fetch(`${base}/${key}/play/stream/${encodeURIComponent(title)}?t=${t}`, { signal: ac.signal });
     assert.equal(r.status, 200, `${tag} answers with a video`);
     ac.abort();
   };
@@ -127,6 +127,25 @@ try {
     await goodRow.getByText(/^Played in \d+\.\d s$/).waitFor();
     const today = page.getByRole('region', { name: 'Today' });
     assert.match(await today.innerText(), /Plays[\s\S]*\b2\b[\s\S]*Did not play[\s\S]*\b1\b[\s\S]*Title to video[\s\S]*\d\.\d s/);
+    await ctx.close();
+  });
+
+  // A showing through each Device profile's link is labelled with that profile's name.
+  const TV_GOOD = 'Codename.Kaiju.Status.Tv.2026.1080p.WEB-DL.H264-GRP';
+  await check('each play is labelled with the Device profile whose link it came through', async () => {
+    const made = await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: "Mom's TV" }) });
+    assert.equal(made.status, 200, await made.clone().text());
+    const tv = await made.json();
+    await press('status-tv', TV_GOOD, undefined, tv.key);
+    const { plays } = await (await api('/api/status')).json();
+    assert.deepEqual(plays.map((p) => [p.title, p.profile]), [[TV_GOOD, "Mom's TV"], [DEAD, 'King of the Kaiju'], [GOOD, 'King of the Kaiju']]);
+    assert.ok(!JSON.stringify(plays).includes(tv.key), 'the Status page is not sent an install key');
+    const { ctx, page } = await open();
+    await page.goto(base + '/status');
+    const recent = page.getByRole('region', { name: 'Recent plays' });
+    await recent.getByRole('listitem').filter({ hasText: TV_GOOD }).getByText("Mom's TV", { exact: true }).waitFor({ timeout: 30_000 });
+    await recent.getByRole('listitem').filter({ hasText: GOOD }).getByText('King of the Kaiju', { exact: true }).waitFor();
+    assert.equal(await recent.getByRole('listitem').filter({ hasText: GOOD }).getByText("Mom's TV").count(), 0);
     await ctx.close();
   });
 

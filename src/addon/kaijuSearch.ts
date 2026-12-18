@@ -212,7 +212,7 @@ export function mergeReleases<T extends { title?: string; size?: number; indexer
 // --------------------------------------------------------------------------- the dev switch's search lines
 
 /** One indexer as a search asked it: its name, the IDs it was asked by (none when it was asked by name only), and
- *  `byName` false when it was asked by no name (a title with no Latin name). */
+ *  `byName` false when it was asked by no name at all (a title with no Latin name, or none in time and none held). */
 export interface AskedIndexer { source: string; ids: SearchWay[]; byName?: false }
 
 type Marked = { title: string; size?: number; flow: 'sure' | 'maybe'; flowWhy: string; proof?: string; indexerName?: string; foundBy?: FoundBy[] };

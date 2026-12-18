@@ -389,6 +389,85 @@ def right_by_search_name(evidence, failure):
                                       f"({', '.join(names) or 'none'}) fits it"]
 
 
+def proof_names(steps):
+    """The other names the play's search line (among `steps`) says Codename: Kaiju held for proof only (`other_names`
+    entries with `ask` `proof`: Search Flow tries them on a release, the search never asks them), in order, less any it
+    also searched by and TMDB's (`from` `tmdb`: the check's rule tries TMDB's other names itself); None when no search
+    line carries the field."""
+    searched = searched_names(steps)
+    if searched is None:
+        return None
+    out = []
+    for s in steps:
+        if s.get('step') != 'search':
+            continue
+        for n in s.get('other_names') or []:
+            if (isinstance(n, dict) and n.get('ask') == 'proof' and n.get('from') != 'tmdb' and n.get('name')
+                    and n['name'] not in searched + out):
+                out.append(n['name'])
+    return out
+
+
+def _starts_a_longer_name(name, names):
+    """Whether some spelling of `name`'s words is the start, and only the start, of another of `names`' (by
+    quickcheck.name_words): `Crayon Shin-chan` of `Crayon Shin-chan: Action Kamen vs Haigure Maou`, a franchise's name."""
+    import quickcheck
+    own = quickcheck.name_words(name)
+    return any(len(w) < len(o) and o[:len(w)] == w for w in own for other in names if other != name
+               for o in quickcheck.name_words(other))
+
+
+@clue('right-by-proof-name', 'Does the played release fit the drawn title only by another name Codename: Kaiju held for '
+      "proof only (its search line's other_names, ask proof), which the check's title rule does not try?")
+def right_by_proof_name(evidence, failure):
+    """A false wrong title of the check (#287, Case log wrong-title-first-byte-0ce8b70a, Crayon Shinchan the Movie: Action
+    Kamen VS Leotard Devil): the judge tries the label's name, TMDB's other names and the names Codename: Kaiju searched
+    by (#611), not the ones it held for proof only, such as manami's `Crayon Shin-chan: Action Kamen vs Haigure Maou`,
+    which Search Flow made the release sure by. Yes when neither the label's name nor a searched name fits the played
+    release, a proof-only name does (by the same rule, year or episode included), and an ID search of the drawn title
+    listed it: Search never asks a proof-only name, and one alone is too weak to clear the check (a short franchise name
+    fits the next film too, #1086's review). A proof-only name that is only the start of another of the title's names
+    (a franchise's name: `Crayon Shin-chan`) does not count, since an indexer can file the franchise's next film under
+    the drawn one's id (#1087's review). No when the label's name or a searched name fits it (right-by-search-name's
+    question), no proof-only name does or only a franchise's does, or no ID search listed it."""
+    import quickcheck  # the judge's own title rule (it imports this module)
+    played, title = _played(evidence), _drawn(evidence)
+    if played is None:
+        return CANT, ['no played line: no release played to judge']
+    if title is None:
+        return CANT, [_played_text(played), 'the evidence names no drawn title']
+    ok, why = quickcheck.right_title(played['title'], title)
+    if ok:
+        return NO, [_played_text(played), f'the label\'s own name fits it: "{title[2]}"']
+    proof = proof_names(evidence.steps)
+    if proof is None:
+        return CANT, [_played_text(played), f"the label's name does not fit it ({why}), and no search line names the "
+                                            'other names Codename: Kaiju held (a build before other_names)']
+    searched = [n for n in searched_names(evidence.steps) if quickcheck.right_title(played['title'], title, [n])[0]]
+    if searched:
+        return NO, [_played_text(played), f"it fits by a name Codename: Kaiju searched by: {', '.join(searched)}"]
+    fitting = [n for n in proof if quickcheck.right_title(played['title'], title, [n])[0]]
+    every = [title[2], *searched_names(evidence.steps), *proof]
+    franchise = [n for n in fitting if _starts_a_longer_name(n, every)]
+    fits = [n for n in fitting if n not in franchise]
+    if franchise and not fits:
+        return NO, [_played_text(played), f"it fits by a name Codename: Kaiju held for proof only: {', '.join(franchise)}",
+                    'but that name names only the start of a longer name of the title (a franchise\'s name, which its other '
+                    'films fit too), so it does not tie the release to this film']
+    if not fits:
+        held = br.plural(len(proof), 'proof-only name') if proof else 'none for proof only'
+        return NO, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju held ({held} "
+                                          'among them) fits it']
+    by_id = [s['way'] for s in evidence.steps if s.get('step') == 'search' and str(s.get('way', '')).startswith('id:')
+             and any(r.get('release') == played['title'] for r in s.get('results') or [])]
+    fit = f"it fits by a name Codename: Kaiju held for proof only: {', '.join(fits)}"
+    if not by_id:
+        return NO, [_played_text(played), fit, 'but no ID search of the drawn title listed it, so a proof-only name is '
+                                               'all that ties it to the title']
+    return YES, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju searched by fits it",
+                 f"an ID search of the drawn title listed it ({', '.join(dict.fromkeys(by_id))})", fit]
+
+
 @clue('played-maybe-is-the-film', 'Is the played release a film Codename: Kaiju kept as maybe, and does the yearless film rule '
       '(release_of) say it is the drawn film?')
 def played_maybe_is_the_film(evidence, failure):
@@ -1421,6 +1500,7 @@ def check_passed_archive_pack_read_in_part(evidence, failure):
 # --------------------------------------------------------------------------- RAR parts posted out of their names' order (#287)
 
 POSTED = re.compile(r'^\s*\[(\d+)/(\d+)\]')
+POSTED_IN = re.compile(r'\[(\d+)/(\d+)\]')  # [n/total] anywhere: '<name> [02/44] - "<file>"' too
 PART_NAME = re.compile(r'\.part(\d+)\.rar$', re.I)
 BAD_VOLUME = 'rardecode: bad volume number'
 SEGMENT_READS = re.compile(r'msg="Import segment cache" component=rar-processor .*?\bmisses=(\d+)')
@@ -1517,7 +1597,7 @@ def _articles_listed(v):
 def _posted_count(body):
     """(files the NZB lists, the post's file count its [n/total] subjects name, or None)."""
     entries = nzb_entries(body)
-    totals = [int(m.group(2)) for m in (POSTED.match(s) for s, _, _ in entries) if m]
+    totals = [int(m.group(2)) for m in (POSTED_IN.search(s) for s, _, _ in entries) if m]
     return len(entries), (max(totals) if totals else None)
 
 
@@ -1562,6 +1642,168 @@ def rar_volume_start_unlisted(evidence, failure):
     failed, why = kept_live_answer(evidence, failure, 'rar-volume-start-unsigned')
     given = {fact(f) for f in facts}  # both Clues open with AltMount's own line
     return failed, facts + [f for f in why if f not in given]
+
+
+# --------------------------------------------------------------------------- whole RAR volumes left out of the NZB (#287)
+#
+# An NZB can list a RAR set with whole volumes missing: The Cat in the Hat's DDL-IL post on DrunkenSlug lists 23 of its
+# 35 volumes (.rar, .r00 to .r33) and leaves out r02, r03, r06 and 9 more. The Health check's NZB-hole test (#872) looks
+# for articles missing inside each listed file, not for files missing from the set, and its 3-article sample finds the
+# listed ones on the provider, so it passes the Source; AltMount then skips the set ('Skipping RAR archive group with
+# missing volume(s)'). Only a gap below the highest volume listed can be seen by name: volumes missing after it cannot.
+
+def _volume_sets(entries):
+    """{stem (lower case): {order: the name listed}} of an NZB's RAR sets by name, as _rar_volumes orders volumes (.rar 0,
+    .r00 1, ...; .partN.rar N), with a file listed with no segment counted too. An old-style set whose stem ends .partN
+    (`Movie.Part1.rar`, `Movie.Part1.r00`) is one set, not a .partN.rar volume beside it. Old-style and .partN.rar sets
+    are keyed apart: (stem, named .partN.rar)."""
+    old = {_set_name(n).lower() for _, n, _ in entries if (m := RAR_VOLUME.search(n)) and m.group(2)}
+    sets = collections.defaultdict(dict)
+    for _, name, _ in entries:
+        m = RAR_VOLUME.search(name)
+        if not m:
+            continue
+        if name.lower().endswith('.rar') and name[:-4].lower() in old:  # the .rar of an old-style set
+            sets[(name[:-4].lower(), False)].setdefault(0, name)
+        elif m.group(1):
+            sets[(_set_name(name).lower(), True)].setdefault(int(m.group(1)), name)
+        else:
+            sets[(_set_name(name).lower(), False)].setdefault(int(m.group(2)) + 1 if m.group(2) else 0, name)
+    return sets
+
+
+def _left_out_name(part, n, below):
+    """The name volume `n` would have, its digits as wide as the listed volume `below` it (absent, it cannot be quoted)."""
+    digits = RAR_VOLUME.search(below)
+    width = len(digits.group(1) or digits.group(2) or '') or 2
+    if part:
+        return f'part{n:0{width}d}.rar'
+    return 'rar' if n == 0 else f'r{n - 1:0{width}d}'
+
+
+@clue('nzb-lacks-rar-volumes', "Does the Source's NZB leave out whole volumes of a RAR set: a number missing between "
+      'the set\'s first volume (.rar or .part1.rar) and the highest one it lists?')
+def nzb_lacks_rar_volumes(evidence, failure):
+    release = failure.get('release')
+    if not release:
+        return CANT, ['the failure names no Source, so there is no NZB to ask about']
+    body = evidence.nzb(release)
+    if body is None:
+        return CANT, [f'no NZB of {release} was kept']
+    entries = nzb_entries(body)
+    unnamed = [s for s, _, _ in entries if nzbfile.subject_name(s) is None]
+    if unnamed:  # its volume could be any of the set's, so a gap is no proof
+        return CANT, [f'{len(unnamed)} of the NZB\'s {len(entries)} subjects quote no file name: {unnamed[0]}']
+    judged = {k: v for k, v in _volume_sets(entries).items() if len(v) > 1}  # one volume alone says nothing of a set
+    if not judged:
+        return CANT, [f'the NZB of {release} lists no RAR set of two volumes or more by name (.rar, .rNN or .partN.rar)']
+    gapped, whole = [], []
+    for (stem, part), listed in sorted(judged.items()):
+        start = min(min(listed), 1) if part else 0
+        last = max(listed)
+        name = listed[min(listed)]
+        stem_as_listed = name[:len(stem)]
+        def short(n):
+            return listed[n][len(stem) + 1:]
+        first = short(min(listed)) if min(listed) == start else _left_out_name(part, start, listed[min(listed)])
+        missing = [n for n in range(start, last + 1) if n not in listed]
+        if missing:
+            def below(n):  # the listed volume before a missing one, or the first listed
+                return listed[max((k for k in listed if k < n), default=min(listed))]
+            gapped.append(f'{stem_as_listed}: the NZB lists {len(listed)} of the {last - start + 1} volumes {first} to '
+                          f'{short(last)}, and leaves out {len(missing)}: '
+                          + ', '.join(_left_out_name(part, n, below(n)) for n in missing[:12])
+                          + (', …' if len(missing) > 12 else ''))
+        else:
+            whole.append(f'{stem_as_listed}: the NZB lists all {len(listed)} volumes {first} to {short(last)}, with no gap')
+    listed_files, posted = _posted_count(body)
+    tail = [f'the NZB lists {listed_files} files of the {posted} its subjects number'] if posted and posted > listed_files else []
+    if gapped:
+        return YES, gapped + tail
+    return NO, whole + tail
+
+
+BLOCK_LINE = re.compile(r'\[([^\]]+)\] → Blocked: (.*)$')  # the Health check's verdict, `[<first 25 of the name>]`
+MISSING_VOLUMES = 'The NZB leaves out whole volumes of its RAR set, the lowest '  # #1084's reason
+
+
+def _block_reasons(evidence, release):
+    """Why Codename: Kaiju's check blocked the Source `release`, from its log's `→ Blocked:` lines (each once): the
+    lines whose label begins the name (the check labels a Source by the first 25 characters of its NZB's name)."""
+    out = []
+    for line in evidence.kf_lines:
+        m = BLOCK_LINE.search(line)
+        if m and m.group(1).strip() and release.startswith(m.group(1).strip()) and m.group(2) not in out:
+            out.append(m.group(2))
+    return out
+
+
+def _volume_left_out(body, name):
+    """Whether the RAR volume `name` is missing from its set in the NZB, below the highest volume the set lists: keyed
+    and ordered as _volume_sets does, so a name the NZB lists, or one past the set's last listed volume, is not."""
+    entries = nzb_entries(body)
+    sets = _volume_sets(entries)
+    for key, listed in _volume_sets(entries + [(name, name, None)]).items():
+        new = set(listed) - set(sets.get(key, {}))
+        if new:
+            return bool(sets.get(key)) and min(new) < max(sets[key])
+    return False
+
+
+@clue('blocked-sources-lack-rar-volumes', 'Did the check block every Source of a play with nothing to play because its '
+      "NZB leaves out whole volumes of its RAR set, and does each NZB leave out the volume the check names?")
+def blocked_sources_lack_rar_volumes(evidence, failure):
+    """A play with nothing to play names no Source, so nzb-lacks-rar-volumes, which asks about the Source that failed,
+    can't tell there (Case log nothing-to-play-gate-send-9fc87a3a: The Cat in the Hat's one Source, blocked by #1084's
+    test). This asks, of each Source the play's check stopped (failed_sources): was it blocked (status), did
+    Codename: Kaiju's log say for leaving out whole volumes (#1084's reason, whose rule knows the gaps that are none),
+    does the NZB leave out the volume it names, and does nzb-lacks-rar-volumes say yes. Yes when every Source passes all
+    four. No when one failed past its check or ended another way than blocked, was blocked for another reason, or names
+    a volume the NZB lists. Can't tell when a name was checked from more than one indexer (failed_sources lists a name
+    once and one NZB of it is read: the other may be whole), or a block line or an NZB is missing."""
+    if failure.get('release') or failure.get('kind') != NOTHING:
+        return CANT, [f"the failure is a {failure.get('kind')}, not a play with nothing to play"]
+    failed = evidence.meta.get('failed_sources') or []
+    if not failed:
+        return CANT, ['no Source of the play failed its check, so there is no NZB to ask about']
+    facts, untold = [], []
+    for f in failed:
+        release = f['release']
+        if f.get('failed') != 'check':
+            return NO, [f"{release}: not blocked by its check: it failed at {f.get('failed')}"]
+        if f.get('status') != 'blocked':
+            return NO, [f"{release}: its check ended {f.get('status')}, not blocked"]
+        reasons = _block_reasons(evidence, release)
+        other = [r for r in reasons if not r.startswith(MISSING_VOLUMES)]
+        if other:
+            return NO, [f'{release}: blocked by its check for another reason: {other[0]}']
+        sources = sorted({s.get('source') or '' for s in evidence.steps
+                          if s.get('step') == 'play_check' and s.get('title') == release and not s.get('ok')})
+        if len(sources) > 1:
+            untold.append(f"{release}: {len(sources)} Sources of the name were checked ({', '.join(sources)}), and only "
+                          'one NZB of a name is read')
+            continue
+        if not reasons:
+            untold.append(f"{release}: no line of Codename: Kaiju's log says why its check blocked it")
+            continue
+        body = evidence.nzb(release)
+        if body is None:
+            untold.append(f'{release}: no NZB of it was kept')
+            continue
+        named = [r[len(MISSING_VOLUMES):] for r in reasons]
+        wrong = [n for n in named if not _volume_left_out(body, n)]
+        if wrong:
+            return NO, [f'{release}: its check calls {wrong[0]} left out, and the NZB lists it or no volume above it']
+        got = run('nzb-lacks-rar-volumes', evidence, {'release': release})
+        if got['answer'] == NO:
+            return NO, [f"{release}: blocked by its check ({f.get('status')})"] + got['facts']
+        if got['answer'] != YES:
+            untold += [f"{release}: blocked by its check ({f.get('status')})"] + got['facts']
+            continue
+        facts += [f"{release}: blocked by its check ({f.get('status')})"] + got['facts']
+    if untold:
+        return CANT, untold
+    return YES, facts
 
 
 # --------------------------------------------------------------------------- live read-only Clues (#284)
@@ -2313,6 +2555,62 @@ def indexer_answer_names_episode(evidence, failure):
         return CANT, facts + near[:HITS_SHOWN] + gaps[:3]
     return NO, facts + [f"every indexer's search for the episode itself was read whole: {', '.join(sorted(whole))}",
                         f"no item of the {sum(1 for _, _, st in own if st == 200)} kept answers names {title[2]}"]
+
+# src/parsers/usenetSearcher.ts: the season pack filter's count line of one indexer's answer, then a line per release it cut
+PACK_FILTER = re.compile(r'📦 \[[^\]]+\] Season pack filter: \d+ → \d+ \(removed \d+ mismatches\)$')
+CUT_RELEASE = re.compile(r'✂️\s+(.+)$')
+
+
+def _cut_by_pack_filter(lines):
+    """{release: its line} of every release the season pack filter cut, from Codename: Kaiju's log, or None when the log
+    holds no line of that filter. Other filters list what they cut the same way, so only the lines right after the season
+    pack filter's own count line are its."""
+    cut, reading, seen = {}, False, False
+    for line in lines:
+        if PACK_FILTER.search(line):
+            reading = seen = True
+            continue
+        m = CUT_RELEASE.search(line) if reading else None
+        if m:
+            cut.setdefault(m.group(1).strip(), line)
+        else:
+            reading = False
+    return cut if seen else None
+
+
+@clue('episode-cut-inside-multi-episode-files',
+      "Did the indexers give the drawn episode only inside files of several episodes, and did Codename: Kaiju's season pack "
+      'filter cut every one of them?')
+def episode_cut_inside_multi_episode_files(evidence, failure):
+    """Why a play's list lacks an episode an indexer gave it (Case log nothing-to-play-indexer-page-1ee0d82c, cause 3):
+    indexer-answer-names-episode says only that an answer held it, whatever dropped it later. Yes when every item of the
+    kept answers that names the episode names other episodes of its season too (`S04E28E29E30`, `S04E28-E30`), and the log
+    lists each among the season pack filter's cuts. No when an item names the episode alone, as a season pack filter is
+    not what should have kept it, or when the filter did not cut one of them: something else did. (The app lists what its
+    name rule cut from the same answer under the same line; a multi-episode file would not have passed the filter either
+    way.) The answer of
+    indexer-answer-names-episode when that is not yes, and can't tell when the log has no line of the filter."""
+    if failure.get('release') or failure.get('kind') != NOTHING:
+        return CANT, [f"the failure is a {failure.get('kind')}, not a play with nothing to play"]
+    given = run('indexer-answer-names-episode', evidence, failure)
+    if given['answer'] != YES:
+        return given['answer'], given['facts']
+    drawn = _drawn_item(evidence)
+    items = list(dict.fromkeys(h['title'] for page in _pages(evidence, play_searches(evidence)).values()
+                               for _, found in page['pages'] for h in found
+                               if episode_item.read(h['title'], drawn)[0] == episode_item.EPISODE))
+    alone = [t for t in items if len({e for s, e in episodes_named(t) if s == drawn.season}) < 2]
+    if alone:
+        return NO, [f'{alone[0]}: names no other episode of the season, so it is no multi-episode file']
+    cut = _cut_by_pack_filter(evidence.kf_lines)
+    if cut is None:
+        return CANT, ["Codename: Kaiju's log has no line of the season pack filter"]
+    kept = [t for t in items if t.strip() not in cut]
+    if kept:
+        return NO, [f'{kept[0]}: not among the releases the season pack filter cut']
+    return YES, [f"{br.plural(len(items), 'release')} of the kept answers {'holds' if len(items) == 1 else 'hold'} the episode, "
+                 'each inside a multi-episode file the season pack filter cut'] + [cut[t.strip()] for t in items[:HITS_SHOWN]]
+
 
 def short_names(steps):
     """TVDB's short names of the title the play's search line says Kaiju Search may ask by (`other_names`, `ask`

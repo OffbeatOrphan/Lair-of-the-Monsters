@@ -228,7 +228,7 @@ try {
     await c.addInitScript((t) => localStorage.setItem('auth_token', t), token);
     const p = await c.newPage();
     await p.goto(upgraded.base + '/install');
-    await p.getByText("This machine's address", { exact: true }).or(p.getByRole('textbox', { name: 'Manifest link' })).first().waitFor();
+    await p.getByText("This computer's address", { exact: true }).or(p.getByRole('textbox', { name: 'Manifest link' })).first().waitFor();
     assert.equal(await p.getByRole('region', { name: 'Locked' }).count(), 0, 'not locked');
     await c.close();
   });

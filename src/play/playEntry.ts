@@ -30,7 +30,7 @@ import { blockedFailure, checkSource, isHealthy, enabledHealthCheckProviders } f
 import { checkWithGate, prepareWithGate, type GateCopy } from './gate.js';
 import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, type WalkDecision, type WalkEvent } from './walk.js';
 import { isGemini } from './gemini.js';
-import { episodeOf, type PlayContext } from './playContext.js';
+import { episodeOf, sessionOfProfile, type PlayContext } from './playContext.js';
 import { sureFirst, videoProof } from '../parsers/searchFlow.js';
 import { lookUpOdd, TITLE_LOOKUP_CAP_MS, type NameAnswer } from '../lookups/nameLookup.js';
 import { failedFor } from './searchMemory.js';
@@ -222,14 +222,15 @@ export function cancelAllPlayEntryWalks(): void {
 const claimedSessions = new Set<string>();
 
 /**
- * A Walk ends when any player asks for another title's list. Called as the list request
- * arrives, before its search, so the new title's search and Head start have the connections to themselves: an
- * unclaimed Head start is stopped, and so is a play's Walk once its video has arrived (its leftover grabs and
- * checks). A press still waiting for its video keeps its Walk; a video already playing goes on (its session stays).
+ * A Walk ends when a Player on the same Device profile (`manifestKey`) asks for another title's list. Called as the
+ * list request arrives, before its search, so the new title's search and Head start have the connections to
+ * themselves: an unclaimed Head start is stopped, and so is a play's Walk once its video has arrived (its leftover
+ * grabs and checks). A press still waiting for its video keeps its Walk; a video already playing goes on (its
+ * session stays). Another profile's Walks go on: a list on one screen never slows another's.
  */
-export function listAsked(sessionKey: string): void {
+export function listAsked(manifestKey: string, sessionKey: string): void {
   for (const [key, controller] of activeSessions) {
-    if (key === sessionKey) continue;
+    if (key === sessionKey || !sessionOfProfile(key, manifestKey)) continue;
     const played = sessionPromises.get(key)?.resolvedData !== undefined;
     if (!claimedSessions.has(key)) {
       console.log(`▶️ Play entry [${key}] Head start stopped: a newer list request [${sessionKey}] has it`);

@@ -1,5 +1,6 @@
 """livefeed.py: what a check writes for its live page (#1006)."""
 import datetime
+import itertools
 import json
 import os
 import sys
@@ -139,14 +140,28 @@ class HuntTest(Base):
 HEAD = '  sl  local_address rem_address   st\n'
 
 
+LOCAL_PORTS = itertools.count(0x8000)
+
+
 def tcp(port, state='01'):
-    return f'   0: 0100007F:9DC9 01020304:{port:04X} {state} 00000000:00000000\n'
+    """One connection's row: each has its own local port, as the kernel gives it."""
+    return f'   0: 0100007F:{next(LOCAL_PORTS):04X} 01020304:{port:04X} {state} 00000000:00000000\n'
 
 
 class ConnectionsTest(Base):
     def test_only_open_connections_to_a_provider_count(self):
         table = HEAD + tcp(563) + tcp(563) + tcp(563, '06') + tcp(1190) + tcp(8080) + tcp(443)
         self.assertEqual(livefeed.provider_connections([table, HEAD + tcp(119)]), 3)
+
+    def test_a_connection_the_kernel_lists_twice_counts_once(self):
+        """The table comes in pieces: while others open, one already listed can come again (113 rows of 100, #1059's check)."""
+        rows = [tcp(563) for _ in range(100)]
+
+        def count(*lines):
+            files = {'/proc/11/net/tcp': HEAD + ''.join(lines), '/proc/11/net/tcp6': HEAD}
+            return livefeed.ContainerConnections({'kaiju': 'kf'}, inspect_pid={'kf': 11}.get, read_file=files.__getitem__)()
+        self.assertEqual(count(*rows, *rows[40:53]), {'kaiju': 100})
+        self.assertEqual(count(*rows, *rows[40:53], tcp(563)), {'kaiju': 101})  # one really over the plan still counts
 
     def test_one_over_the_plan_is_noted_with_by_how_much_and_during_what(self):
         seen = iter([{'kaiju': 100, 'altmount': 0}, {'kaiju': 100, 'altmount': 1}, None])

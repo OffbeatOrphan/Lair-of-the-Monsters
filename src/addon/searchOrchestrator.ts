@@ -335,11 +335,21 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
   const additionalTitles = namesAsked(ctx.otherNames, 'asked'), searchAliases = namesAsked(ctx.otherNames, 'short');
   // The other names asked from the start, beside the main name: an anime's, and a foreign title's.
   const askAll = !!ctx.otherNames?.atOnce;
-  // A title no place names in Latin letters has no name ingredient: only its IDs are asked: names are
-  // searched in Latin letters only.
-  const byName = !ctx.otherNames?.nameless;
+  // An anime episode is asked by its numbers from the first search, so its zero-result absolute fallback goes.
+  const animeNumbers = ctx.animeNumbers;
+  const fromStart = isAnime && type === 'series' && (animeNumbers?.absolute !== undefined || !!animeNumbers?.own);
+  // Search memory: the remembered way, when none of the other queries asks it (a show that is not anime, whose other
+  // names are not asked; a numbering not asked from the start).
+  const memory = memoryAsk(ctx, fromStart);
+  // `byName`: the title is asked by its main name. A title no place names in Latin letters has no name ingredient, only
+  // its IDs are asked: names are searched in Latin letters only. One no place named in time is never asked by its empty
+  // name, which fits any show's episode, but by the real names held for it (`byAnyName`): Search memory's, which is
+  // among the other names when they are asked at once, and its own cour's.
+  const nameless = ctx.otherNames?.nameless;
+  const byName = !nameless;
+  const byAnyName = byName || (nameless === 'no name' && (additionalTitles.length > 0 || !!memory || !!(fromStart && animeNumbers?.own)));
 
-  const waysFor = (i: typeof enabledIndexers[number]) => waysOf(kind, i.caps).filter(m => byName || m !== 'text');
+  const waysFor = (i: typeof enabledIndexers[number]) => waysOf(kind, i.caps).filter(m => byAnyName || m !== 'text');
   // Every searcher this pass made, by indexer: whether one of its requests was answered (`heard`).
   const searchers: [string, UsenetSearcher][] = [];
   const searcherFor = (indexer: UsenetIndexer) => { const s = searcherOf(indexer); searchers.push([indexer.name, s]); return s; };
@@ -352,7 +362,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
   console.log(`📋 Kaiju Search (Newznab): ${[...neededMethods].join(', ')} across ${enabledIndexers.length} indexer(s)`);
   for (const indexer of enabledIndexers) console.log(`   ${indexer.name}: ${waysFor(indexer).join(', ')}`);
   if (askAll && neededMethods.has('text') && additionalTitles.length > 0) {
-    console.log(`🎌 Other-names search: "${title}" + ${additionalTitles.map(t => `"${t}"`).join(', ')}`);
+    console.log(`🎌 Other-names search: ${[...(byName ? [title] : []), ...additionalTitles].map(t => `"${t}"`).join(' + ')}`);
   }
 
   // Indexers that timed out during the main search pass. Scoped to this single
@@ -373,12 +383,8 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
   };
 
   if (askAll && additionalTitles.length > 0 && enabledIndexers.length > 0) {
-    console.log(`🎌 Newznab other names: the main name and ${additionalTitles.length} other name(s) asked at once`);
+    console.log(`🎌 Newznab other names: ${byName ? 'the main name and ' : ''}${additionalTitles.length} other name(s) asked at once`);
   }
-
-  // An anime episode is asked by its numbers from the first search, so its zero-result absolute fallback goes.
-  const animeNumbers = ctx.animeNumbers;
-  const fromStart = isAnime && type === 'series' && (animeNumbers?.absolute !== undefined || !!animeNumbers?.own);
 
   // The list deadline: every search's finds are told to `onAnswer` as they come, an indexer's quick search by ID not
   // held for its slower ones by name. When the list goes out with what came so far, that stays first, in the order it came.
@@ -413,7 +419,9 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
             const byId = (search: (id?: ExternalId) => Promise<any[]>) => (isLookedUpId(method) ? idOf(method).then(search) : search());
 
             const way = method === 'text' ? nameWay(title, type === 'movie' ? undefined : 'season') : idWay(method as Exclude<SearchWay, 'text'>);
-            if (type === 'movie') {
+            if (method === 'text' && !byName) {
+              // No main name to ask by: the names held for the title are asked below.
+            } else if (type === 'movie') {
               tasks.push(withSubBuffer(`movie ${method} search`, () => byId(id => searcher.searchMovie(imdbId, title, year, country, id, method, additionalTitles, titleYear))).then(r => foundBy(r, way)));
             } else if (type === 'series' && season !== undefined && episode !== undefined) {
               tasks.push(withSubBuffer(`TV ${method} search S${season}E${episode}`, () => byId(id => searcher.searchTVShow(imdbId, title, season, episode, episodesInSeason, year, country, id, method, additionalTitles, titleYear, { includePacks: false }))).then(r => foundBy(r, way)));
@@ -432,23 +440,20 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
 
           // An anime episode by its numbers from the first search: by each name asked, counted straight
           // through ("One Piece 1071"), and by its own cour's name in that cour's numbering ("Spy x Family Part 2 02").
-          if (byName && fromStart && season !== undefined && episode !== undefined) {
+          if (byAnyName && fromStart && season !== undefined && episode !== undefined) {
             const { absolute, own } = animeNumbers!;
             const byNumber = (name: string, n: number, why: string) => withSubBuffer(`TV text search [${why}: "${name} ${n}"]`, () => searcher.searchTVShow(
               imdbId, name, season, episode, episodesInSeason, year, country, undefined, 'text', name === title ? additionalTitles : undefined, titleYear,
               { numberingScheme: 'number', absoluteEp: n }));
             if (absolute !== undefined) {
-              for (const name of new Set([title, ...(additionalTitles ?? [])])) {
+              for (const name of new Set([...(byName ? [title] : []), ...additionalTitles])) {
                 tasks.push(byNumber(name, absolute, 'absolute').then(r => foundByName(r, name, 'absolute')));
               }
             }
             if (own) tasks.push(byNumber(own.name, own.episode, 'own cour').then(r => foundBy(r, ownCourWay(own.name, own.from ?? 'manami'))));
           }
 
-          // Search memory: the remembered way, when none of the queries above asks it (a show that is not
-          // anime, whose other names are not asked; a numbering not asked from the start).
-          const memory = memoryAsk(ctx, fromStart);
-          if (byName && memory && season !== undefined && episode !== undefined) {
+          if (byAnyName && memory && season !== undefined && episode !== undefined) {
             const { name, numbering, absoluteEp } = memory;
             tasks.push(withSubBuffer(`TV text search [Search memory: "${name}" ${numbering}]`, () => searcher.searchTVShow(
               imdbId, name, season, episode, episodesInSeason, year, country, undefined, 'text', undefined, titleYear,
@@ -533,7 +538,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
       tell();
       return whole;
     })));
-  for (const i of enabledIndexers) asked.push({ source: i.name, ids: await idsAsked(kind, i.caps, imdbId, idOf), ...(byName ? {} : { byName: false as const }) });
+  for (const i of enabledIndexers) asked.push({ source: i.name, ids: await idsAsked(kind, i.caps, imdbId, idOf), ...(byAnyName ? {} : { byName: false as const }) });
   for (const whole of answers) for (const r of whole) accumulate(r.indexerName, r.lines);
   // The whole answer: what the list went out with first, in the order it came, then the rest in the indexers' order,
   // each indexer's searches in the order they were asked.
@@ -680,7 +685,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
   // Alternative-title retry: if still 0 results and alternative titles exist, retry with each.
   // Skip indexers that have timed out at any prior point in this cycle.
   // Skipped entirely in parallel-alt mode — those alts already fired upfront.
-  if (results.length === 0 && byName && additionalTitles.length > 0 && enabledIndexers.length > 0 && !parallelAltEnabled) {
+  if (results.length === 0 && byAnyName && additionalTitles.length > 0 && enabledIndexers.length > 0 && !parallelAltEnabled) {
     const altIndexers = enabledIndexers.filter(i => !timedOutIndexers.has(i.name));
     if (altIndexers.length === 0 && enabledIndexers.length > 0) {
       slog(`⚠️  Every indexer timed out in the main search, skipping alt-title retry`);
