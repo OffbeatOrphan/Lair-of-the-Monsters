@@ -67,6 +67,10 @@ test("iVy's set named .rar, .r00 to .r99, then .s00 on, is one set: blocked for 
   await blocked([...ivy(i => `ivy.${['rar', 'r98', 'r99', 's00', 's01', 's02'][i]}`), ...upToR97('ivy')], 1, 4, NOT_E04);
 });
 
+test("iVy's set named old style with a stem ending in part1 is one set: blocked for S01E04", async () => {
+  await blocked(ivy(i => `ivy.part1.${i ? `r0${i - 1}` : 'rar'}`), 1, 4, NOT_E04);
+});
+
 test('a season pack of one random-named archive per episode passes for S01E04: one archive is not the release', async () => {
   await passes([0, 1, 2, 3, 4].map(i => ({ name: RANDOM[i], segs: 2, data: archiveFixture('show-s01e01.7z') })), 1, 4);
 });
