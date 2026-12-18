@@ -1340,6 +1340,66 @@ def rar_volume_start_unlisted(evidence, failure):
     return failed, facts + [f for f in why if f not in given]
 
 
+# --------------------------------------------------------------------------- whole RAR volumes left out of the NZB (#287)
+#
+# An NZB can list a RAR set with whole volumes missing: The Cat in the Hat's DDL-IL post on DrunkenSlug lists 23 of its
+# 35 volumes (.rar, .r00 to .r33) and leaves out r02, r03, r06 and 9 more. The Health check's NZB-hole test (#872) looks
+# for articles missing inside each listed file, not for files missing from the set, and its 3-article sample finds the
+# listed ones on the provider, so it passes the Source; AltMount then skips the set ('Skipping RAR archive group with
+# missing volume(s)'). Only a gap below the highest volume listed can be seen by name: volumes missing after it cannot.
+
+POSTED_ANYWHERE = re.compile(r'\[(\d+)/(\d+)\]')
+
+
+def _volume_name(stem, part, n, width):
+    """The name of volume `n` of a set by its order in _rar_volumes: .partN.rar, or .rar (0) then .r00 (1), .r01, ..."""
+    if part:
+        return f'{stem}.part{n:0{width}d}.rar'
+    return f'{stem}.rar' if n == 0 else f'{stem}.r{n - 1:0{width}d}'
+
+
+@clue('nzb-lacks-rar-volumes', "Does the Source's NZB leave out whole volumes of a RAR set: a number missing between "
+      'the set\'s first volume (.rar or .part1.rar) and the highest one it lists?')
+def nzb_lacks_rar_volumes(evidence, failure):
+    release = failure.get('release')
+    if not release:
+        return CANT, ['the failure names no Source, so there is no NZB to ask about']
+    body = evidence.nzb(release)
+    if body is None:
+        return CANT, [f'no NZB of {release} was kept']
+    sets = collections.defaultdict(list)  # (stem, named .partN.rar) -> the volumes' orders
+    widths = {}
+    for v in _rar_volumes(body):
+        m = RAR_VOLUME.search(v.name)
+        key = (_set_name(v.name), bool(m.group(1)))
+        sets[key].append(v.order[0])
+        digits = m.group(1) or m.group(2)
+        if digits:
+            widths[key] = max(widths.get(key, 0), len(digits))
+    if not sets:
+        return CANT, [f'the NZB of {release} lists no RAR volume by name (.rar, .rNN or .partN.rar)']
+    gapped, whole = [], []
+    for (stem, part), orders in sorted(sets.items()):
+        have = set(orders)
+        start = min(min(have), 1) if part else 0
+        missing = [n for n in range(start, max(have) + 1) if n not in have]
+        width = widths.get((stem, part), 2)
+        first, last = (_volume_name(stem, part, n, width)[len(stem) + 1:] for n in (start, max(have)))
+        if missing:
+            gapped.append(f'{stem}: the NZB lists {len(have)} of the {max(have) - start + 1} volumes {first} to {last}, '
+                          f'and leaves out {len(missing)}: '
+                          + ', '.join(_volume_name(stem, part, n, width)[len(stem) + 1:] for n in missing[:12])
+                          + (', …' if len(missing) > 12 else ''))
+        else:
+            whole.append(f'{stem}: the NZB lists all {len(have)} volumes {first} to {last}, with no gap')
+    entries = nzb_entries(body)  # the post's [n/total], wherever the subject has it ('<name> [02/44] - "<file>"')
+    posted = max((int(m.group(2)) for m in (POSTED_ANYWHERE.search(s) for s, _, _ in entries) if m), default=None)
+    tail = [f'the NZB lists {len(entries)} files of the {posted} its subjects number'] if posted and posted > len(entries) else []
+    if gapped:
+        return YES, gapped + tail
+    return NO, whole + tail
+
+
 # --------------------------------------------------------------------------- live read-only Clues (#284)
 #
 # A live Clue asks the provider, read-only, about the Source's NZB: `(evidence, failure, usenet) -> (answer, facts)`,
