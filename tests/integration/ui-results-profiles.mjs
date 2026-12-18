@@ -9,7 +9,8 @@
 //    is kept;
 //  - Delete asks first, saying what a player using the link will see and when the link was last used;
 //  - with profiles and a dialog open: zero axe violations in light and dark, no horizontal overflow, every control
-//    reached by Tab with a focus ring.
+//    reached by Tab with a focus ring;
+//  - on a desktop browser with ordinary scrollbars, a dialog's dimming reaches the window's right edge.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -267,6 +268,49 @@ try {
       assert.deepEqual(rings, [], `at ${width}: focused with no visible ring`);
       await ctx.close();
     }
+  });
+
+  await check('on a desktop browser with ordinary scrollbars, a dialog dims the page to the right edge, light and dark', async () => {
+    // The default headless browser hides scrollbars; Chrome on Linux or Windows shows them, 15px wide. While a dialog is
+    // open the scrollbar goes but its space stays, and the fixed backdrop can't paint there.
+    const desktop = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+    const undimmed = [];
+    try {
+      for (const scheme of ['light', 'dark']) {
+        const ctx = await desktop.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' });
+        await ctx.addInitScript((t) => localStorage.setItem('auth_token', t), user.token);
+        const page = await ctx.newPage();
+        await page.goto(base + '/results');
+        await page.getByRole('list', { name: 'Device profiles' }).waitFor();
+        await page.getByRole('button', { name: 'Rename Laptop', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Rename Laptop' }).waitFor();
+        await page.waitForTimeout(400);
+        // (The root's clientWidth still says the whole window here; the body's width is the page's.)
+        const { inner, client } = await page.evaluate(() => ({ inner: window.innerWidth, client: Math.round(document.body.getBoundingClientRect().right) }));
+        assert.ok(inner - client >= 10, `the scrollbar's space is kept: ${inner} wide, ${client} for the page`);
+        const shot = (await page.screenshot()).toString('base64');
+        // Each sampled row: the last 15px against the dimmed page just left of the scrollbar's space.
+        const rows = await page.evaluate(async ({ shot, inner, client }) => {
+          const img = new Image();
+          img.src = 'data:image/png;base64,' + shot;
+          await img.decode();
+          const c = document.createElement('canvas');
+          c.width = img.width; c.height = img.height;
+          const g = c.getContext('2d');
+          g.drawImage(img, 0, 0);
+          const px = (x, y) => [...g.getImageData(x, y, 1, 1).data.slice(0, 3)];
+          return [20, 450, 880].map((y) => ({ y, page: px(client - 2, y), edge: [...Array(15)].map((_, i) => px(inner - 15 + i, y)) }));
+        }, { shot, inner, client });
+        for (const { y, page: dim, edge } of rows) {
+          const off = edge.filter((p) => p.some((v, i) => Math.abs(v - dim[i]) > 3));
+          if (off.length) undimmed.push(`${scheme}, row ${y}: ${off.length} of the last 15px are ${off[0].join(',')}, the dimmed page ${dim.join(',')}`);
+        }
+        await ctx.close();
+      }
+    } finally {
+      await desktop.close();
+    }
+    assert.deepEqual(undimmed, [], 'the right edge is dimmed like the page');
   });
 
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
