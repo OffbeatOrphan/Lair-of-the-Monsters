@@ -106,8 +106,8 @@ try {
     assert.equal(await p.getByLabel(/Connections/).inputValue(), '30');
     assert.deepEqual(usenet.logins, [{ username: USENET_LOGIN.username, ok: false }], 'the provider was asked');
     assert.deepEqual(altmount.state.providers, [], 'AltMount got nothing');
-    const keptProviders = (await api('/api/health-check/providers')).body;
-    assert.deepEqual(keptProviders, [], 'Codename: Kaiju kept nothing');
+    assert.deepEqual(world.savedProviders(), [], 'Codename: Kaiju kept nothing');
+    assert.equal((await api('/api/usenet/provider')).body.provider, null, 'and holds nothing live');
     assert.equal((await api('/api/setup/state')).body.passed.provider, false);
   });
 
@@ -126,7 +126,7 @@ try {
     await fillProvider(USENET_LOGIN.password);
     await provider().getByRole('button', { name: 'Save and test' }).click();
     await result().getByText('Connected, 30 connections allowed').waitFor();
-    const kept = (await api('/api/health-check/providers')).body;
+    const kept = world.savedProviders();
     assert.equal(kept.length, 1);
     assert.deepEqual(
       { host: kept[0].host, port: kept[0].port, useTLS: kept[0].useTLS, username: kept[0].username, password: kept[0].password, connections: kept[0].connections, enabled: kept[0].enabled, type: kept[0].type },

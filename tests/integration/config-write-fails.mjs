@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
-import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
+import { createUiWorld, UI_WORLD_BOUNDARIES, USENET_LOGIN } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
@@ -56,10 +56,19 @@ try {
   });
 
   await check('a provider change that cannot be written leaves the provider as it was', async () => {
-    const [p] = (await call('GET', '/api/health-check/providers')).json;
-    const r = await readOnly(() => call('PUT', `/api/health-check/providers/${p.id}`, { port: 9999 }));
+    const { usenet } = world;
+    const save = (connections) => call('POST', '/api/usenet/provider', { host: usenet.host, port: usenet.port, useTLS: false, ...USENET_LOGIN, connections });
+    const live = async () => (await call('GET', '/api/usenet/provider')).json.provider;
+    assert.equal((await save(20)).status, 200);
+    const before = await live(), saved = world.savedProviders();
+    assert.deepEqual([before.port, before.connections], [usenet.port, 20]);
+    const r = await readOnly(() => save(30));
     assert.notEqual(r.status, 200, JSON.stringify(r.json));
-    assert.equal((await call('GET', '/api/health-check/providers')).json[0].port, p.port, 'not live in memory');
+    assert.deepEqual(usenet.logins.map((l) => l.ok), [true, true], 'the login passed both times: only the write failed');
+    assert.deepEqual(await live(), before, 'not live in memory');
+    assert.deepEqual(world.savedProviders(), saved);
+    assert.equal((await save(30)).status, 200, 'writable again, it saves');
+    assert.equal((await live()).connections, 30);
   });
 
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
