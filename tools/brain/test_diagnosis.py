@@ -864,6 +864,12 @@ class Dec09CaseTest(unittest.TestCase):
         self.assertEqual(got['answer'], 'no', got['facts'])
         self.assertIn('it holds "Kuruluş Osman" as spelt plain: "kurulus osman"', got['facts'])
 
+    def test_a_release_that_dropped_the_names_and_fits_as_named(self):
+        # `Tom..Jerry` for Tom & Jerry (#1104): the title rule reads it, and no letter of it is mis-decoded
+        got = self.answer(renamed(self, KURULUS, ('Kurulu\\u015f Osman', 'Tom & Jerry'), ('KuruluAY.Osman', 'Tom..Jerry')))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('it holds "Tom & Jerry" as spelt plain: "tom  and  jerry"', got['facts'])
+
     def test_another_episode_under_the_mis_encoded_name_does_not_fit(self):
         got = self.answer(renamed(self, KURULUS, ('KuruluAY.Osman.S06E30', 'KuruluAY.Osman.S06E31')))
         self.assertEqual(got['answer'], 'no', got['facts'])

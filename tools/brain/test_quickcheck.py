@@ -109,9 +109,9 @@ class RightTitleTest(unittest.TestCase):
         for label, year, other, release in rows:
             title = ['movie', 'tt1', label, 'popular-film', f'{year}-06-01']
             self.assertEqual(qc.right_title(release, title, [other] if other else []), (True, ''), release)
-            rel = qc.words(release)
+            rel, gap = qc.words(release), qc._gaps(release)
             for n in [other or label]:  # the name it fits through
-                for j in qc._after(rel, qc.words(n)):
+                for _, j in qc._places(rel, qc.words(n), gap):
                     seen |= set(rel[j:next((k for k in range(j, len(rel)) if qc._year(rel[k])), j)])
         self.assertEqual(seen - {'1080p', '2160p', '720p', '4k'}, qc.FILM_TAGS)
 
@@ -205,6 +205,7 @@ class RightTitleTest(unittest.TestCase):
         """Invented names: no release in the recordings uses these markers."""
         title = ['series', 'tt1:3:7', 'Some Show S03E07', 'popular-episode', '2024-05-01']
         for release, right in (('Some.Show.S03E06-E08.1080p.WEB', True), ('Some.Show.S03E06E07.1080p', True),
+                               ('Some.Show.S03E06E08.1080p', False), ('Some.Show.S03E05E06-E08.1080p', True),
                                ('Some.Show.S01-S04.COMPLETE.1080p', True), ('Some.Show.Season.3.1080p', True),
                                ('Some.Show.1080p.WEB', False)):
             self.assertEqual(qc.right_title(release, title)[0], right, release)
