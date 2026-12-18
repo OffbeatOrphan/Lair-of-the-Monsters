@@ -14,6 +14,7 @@ import os from 'node:os';
 import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 import { createFakeCinemeta } from './parity/fake-cinemeta.mjs';
 import { createReleaseIndexer } from './ui-world/release-indexer.mjs';
+import { assertBytes } from './parity/bytes.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
@@ -85,7 +86,10 @@ try {
   });
   const { base, backend, news } = world;
   backend.useNews(news);
-  indexer.offer(SOURCES.map((s) => ({ ...s, link: backend.addMovie(s.tag, s.title, Buffer.from(`synthetic device-profile bytes ${s.tag}`)) })));
+  // Every Source plays (its articles are all on the fake news server, AltMount takes it), so the list alone decides.
+  const media = (tag) => Buffer.from(`synthetic device-profile bytes ${tag}`);
+  const offered = SOURCES.map((s) => ({ ...s, link: backend.addMovie(s.tag, s.title, media(s.tag)) }));
+  indexer.offer(offered);
 
   const user = await world.setupUser();
   const api = async (path, init = {}) => {
@@ -124,6 +128,32 @@ try {
     const profiles = (await api('/api/profiles')).json;
     assert.deepEqual(profiles.map((p) => [p.name, p.default]), [['Laptop', true], ['Mom\'s TV', false]]);
     assert.deepEqual(profiles[0].filters, DEFAULTS, 'the default keeps today\'s settings');
+  });
+
+  /** Press an entry as a Player does, and read the video it gets. */
+  const press = async (stream) => {
+    const r = await fetch(stream.url);
+    assert.equal(r.status, 200, 'the press answers with a video');
+    return Buffer.from(await r.arrayBuffer());
+  };
+
+  await step('Pulse Hunt through the TV profile\'s link plays a 1080p Source', async () => {
+    const streams = await list(tv.key);
+    assert.match(streams[0].url, new RegExp(`/stremio/${tv.key}/play/stream/`), 'the Play entry, through the TV\'s link');
+    assertBytes(await press(streams[0]), media('dpfhdone'), 'Pulse Hunt played the TV list\'s top Source, 1080p');
+  });
+
+  await step('a clicked entry that fails hunts on down that profile\'s list only, never into 4K', async () => {
+    // A 720p Source whose articles are missing, last on the TV's list: its hunt walks on from it, round to the list's
+    // top, which on the TV is 1080p (on the default it would be 4K). The Head start is off, so nothing checks it first.
+    const gone = { tag: 'dpgone', title: `${NAME}.720p.WEB-DL.x264-DPGONE`, size: 1 * GB };
+    SOURCES.push(gone);
+    indexer.offer([...offered, { ...gone, link: backend.addMovie(gone.tag, gone.title, media(gone.tag), { dead: true }) }]);
+    assert.equal((await api('/api/settings', { method: 'PUT', body: JSON.stringify({ play: { whenToResolve: 'on-tile-selection' } }) })).status, 200);
+    assert.equal((await api('/api/status/clear-cache', { method: 'POST' })).status, 200);
+    const streams = await list(tv.key);
+    assert.deepEqual(tagsOf(streams), ['dpfhdone', 'dpfhdtwo', 'dphd', 'dpgone']);
+    assertBytes(await press(streams.at(-1)), media('dpfhdone'), 'the failed entry\'s hunt went on to the TV list\'s top, 1080p');
   });
 
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
