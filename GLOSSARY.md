@@ -147,6 +147,10 @@ _Avoid_: port, endpoint, listener
 An app that asks Codename: Kaiju for a title's list and plays its Streams: Stremio, or another app that speaks its addon protocol. "Stremio" is written only where Stremio's own behaviour is meant.
 _Avoid_: Platter (briefly its name on 2026-12-02), client, Stremio (when any Player is meant)
 
+**Device profile**:
+A named set of the Results page's sort and filter rules for one screen a **Player** plays on ("Laptop": 4K first; "Mom's TV": 1080p first, 4K left out), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts from Codename: Kaiju's own defaults, and a deleted one's link stops working. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared.
+_Avoid_: machine (that is the test machine), device (alone), screen profile, user
+
 **Showing**:
 One press, of Pulse Hunt or of a list entry, from the press until its video arrives or it fails. Its **start** is the moment the video arrives. Only the noun changed (2026-12-02): Codename: Kaiju still *plays* a Source, and a viewer *plays* a title.
 _Avoid_: play (the noun), playback, stream (a Stream is the link), screening (it also means checking)
