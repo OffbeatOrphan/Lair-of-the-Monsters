@@ -19,7 +19,7 @@ function AltmountLine() {
   }, []);
   useEffect(check, [check]);
   return (
-    <Block title="AltMount" note="Streams what you play">
+    <Block title="AltMount" note="Streams each Source">
       <div className="flex flex-col gap-1.5 px-4 py-3" role="status" aria-live="polite">
         {!s ? (
           <StateLine tone="checking">Checking AltMount…</StateLine>

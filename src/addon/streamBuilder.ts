@@ -30,7 +30,7 @@ const PLAY_ENTRY_PATH = 'play-entry';
  * address (PLAY_ENTRY_PATH), not this name.
  */
 function playEntryDisplay(): { name: string; title: string } {
-  return { name: 'Pulse Hunt', title: 'Codename: Kaiju plays the first copy with a pulse' };
+  return { name: 'Pulse Hunt', title: 'Codename: Kaiju plays the first Source with a pulse' };
 }
 
 

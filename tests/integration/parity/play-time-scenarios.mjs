@@ -1054,7 +1054,7 @@ export const playTimeScenarios = [
       const { id } = offerMovie(w, [{ tag: 'pe-a' }, { tag: 'pe-b' }]);
       const streams = await withLogs(async lines => { const out = await w.list('movie', id); await playEntryDone(lines, id); return out; }).then(r => r.result);
       assert.equal(streams[0].name, PLAY_ENTRY_NAME);
-      assert.equal(streams[0].title, 'Codename: Kaiju plays the first copy with a pulse');
+      assert.equal(streams[0].title, 'Codename: Kaiju plays the first Source with a pulse');
       assert.equal(streams.filter(isPlayEntry).length, 1, 'one Play entry');
     },
   },

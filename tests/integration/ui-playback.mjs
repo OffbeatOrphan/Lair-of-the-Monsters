@@ -35,7 +35,7 @@ const check = async (id, fn) => {
 const COST = 'Start checking when a title is opened: about 4 indexer downloads each time';
 const diskWhen = () => JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).play?.whenToResolve;
 // The name check: when odd names are looked up, before the list (the switch on, the default) or at play.
-const NAME_CHECK = 'Check names before showing the list';
+const NAME_CHECK = 'Check Source names before showing the list';
 const NAME_COST = "The list can take up to 2 seconds longer when a title is first opened each day, or while TMDB or TVDB doesn't answer";
 const diskNames = () => JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).play?.oddNamesLookedUp;
 const diskDistributor = () => JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).distributor?.settings;
@@ -86,7 +86,7 @@ try {
     assert.equal(diskNames(), 'at-play', 'looked up at play, on disk');
     assert.equal((await apiConfig()).play.oddNamesLookedUp, 'at-play', 'in the settings API');
     assert.equal(diskWhen(), headStartBefore, 'the Head start is as it was');
-    await page.getByText("The list shows at once, and every copy whose name doesn't fit the title shows “CAUTION: Possible Imposter Title”.", { exact: false }).waitFor();
+    await page.getByText("The list shows at once, and every Source whose name doesn't fit the title shows “CAUTION: Possible Imposter Title”.", { exact: false }).waitFor();
     await page.reload();
     await sw.waitFor();
     assert.equal(await sw.getAttribute('aria-checked'), 'false', 'still off after a reload');
@@ -131,7 +131,7 @@ try {
     await page.locator('main h1').filter({ hasText: 'Status' }).waitFor();
     await page.keyboard.press('/');
     await page.keyboard.type('imposter');
-    const option = page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: /Check names before/ });
+    const option = page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: /Check Source names/ });
     await option.waitFor();
     await page.keyboard.press('Enter');
     await page.locator('main h1').filter({ hasText: 'Playback' }).waitFor();
@@ -204,7 +204,7 @@ try {
   await check('the page shows the Play entry as a player lists it', async () => {
     const { ctx, page } = await open();
     await page.getByText('Pulse Hunt', { exact: true }).waitFor();
-    await page.getByText('Codename: Kaiju plays the first copy with a pulse', { exact: true }).waitFor();
+    await page.getByText('Codename: Kaiju plays the first Source with a pulse', { exact: true }).waitFor();
     await ctx.close();
   });
 
@@ -246,7 +246,7 @@ try {
     assert.equal(await form.getByLabel('Codename: Kaiju connection share (%)').inputValue(), '60');
     assert.equal(await pieces.inputValue(), '4');
     assert.equal(await form.getByLabel('Pieces to check before letting it out').inputValue(), '750');
-    await page.getByRole('heading', { name: 'Containment Cell', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Panic Room', exact: true }).waitFor();
     assert.equal(await bigHole.inputValue(), '5');
     assert.equal(await checkAhead.getAttribute('aria-checked'), 'true');
     await pieces.fill('8');

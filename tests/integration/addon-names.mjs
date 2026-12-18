@@ -71,7 +71,7 @@ try {
       report.streams = streams;
       assert.ok(streams.length >= 2, 'the Play entry above the episode: ' + JSON.stringify(streams));
       assert.equal(streams[0].name, 'Pulse Hunt');
-      assert.equal(streams[0].title, 'Codename: Kaiju plays the first copy with a pulse');
+      assert.equal(streams[0].title, 'Codename: Kaiju plays the first Source with a pulse');
       for (const s of streams) assert.equal(s.behaviorHints?.bingeGroup, 'codename-kaiju', `${s.name}: ${JSON.stringify(s.behaviorHints)}`);
     });
 

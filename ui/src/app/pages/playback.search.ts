@@ -8,11 +8,11 @@ export const entries: SearchEntry[] = [
     words: 'start checking when a title is opened downloads play entry', to: '/playback', target: 'head-start',
   },
   {
-    id: 'setting-name-lookup', group: 'Settings', label: 'Check names before showing the list', detail: 'Playback',
+    id: 'setting-name-lookup', group: 'Settings', label: 'Check Source names before showing the list', detail: 'Playback',
     words: 'name lookup check imposter different title wrong film show odd names list', to: '/playback', target: 'name-lookup',
   },
   {
     id: 'setting-distributor-tuning', group: 'Settings', label: 'Yamata Reactor', detail: 'Playback',
-    words: 'distributor tuning usenet connection share inflight threshold gate containment cell timeout quiet zone check ahead big hole', to: '/playback', target: 'distributor-tuning',
+    words: 'distributor tuning usenet connection share inflight threshold gate panic room timeout quiet zone check ahead big hole', to: '/playback', target: 'distributor-tuning',
   },
 ];

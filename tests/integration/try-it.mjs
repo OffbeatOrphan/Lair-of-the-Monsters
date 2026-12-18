@@ -31,7 +31,7 @@ const scenarios = [
       assert.equal(r.json.played?.title, second.title, JSON.stringify(r.json));
       assert.equal(r.json.played?.place, 2, JSON.stringify(r.json));
       assert.equal(r.json.skipped, 1, JSON.stringify(r.json));
-      assert.match(r.json.message, /^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd copy; 1 was skipped\.$/, r.json.message);
+      assert.match(r.json.message, /^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/, r.json.message);
       // A real video: the second Source was handed to AltMount; the top one never was.
       assert.ok(w.backend.submitsFor(second.tag) >= 1, 'the second Source was handed to AltMount');
       assert.equal(w.backend.submitsFor(top.tag), 0, 'the top Source failed its check: never handed to AltMount');
@@ -48,7 +48,7 @@ const scenarios = [
       assert.equal(w.backend.submitsFor(dead.tag), 0);
       assert.ok(w.backend.submitsFor(second.tag) >= 1, 'the second upload was handed to AltMount');
       assert.equal(r.json.played?.place, 2, JSON.stringify(r.json));
-      assert.match(r.json.message, /, from the 2nd copy; 1 was skipped\.$/, r.json.message);
+      assert.match(r.json.message, /, from the 2nd Source; 1 was skipped\.$/, r.json.message);
     },
   },
   {
@@ -59,7 +59,7 @@ const scenarios = [
       assert.equal(r.status, 200, JSON.stringify(r.json));
       assert.equal(r.json.ok, true, JSON.stringify(r.json));
       assert.equal(r.json.played?.title, next.title, JSON.stringify(r.json));
-      assert.match(r.json.message, /^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd copy; 1 was skipped\.$/, r.json.message);
+      assert.match(r.json.message, /^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/, r.json.message);
       assert.ok(w.backend.submitsFor(refused.tag) >= 1, 'the first healthy Source was handed to AltMount, which refused it');
       assert.ok(w.backend.submitsFor(next.tag) >= 1, 'the next Source was handed to AltMount');
     },
@@ -85,7 +85,7 @@ const scenarios = [
       assert.equal(players.by, undefined, 'the Player\'s showing: ' + JSON.stringify(players));
       assert.equal(players.result, 'failed', JSON.stringify(players));
       assert.ok(players.reason, JSON.stringify(players));
-      assert.equal(r.json.message, `Found 2 copies, but Codename: Kaiju could not play The Super Mario Bros. Movie (2023): ${sentence(players.reason)}`);
+      assert.equal(r.json.message, `Found 2 Sources, but Codename: Kaiju could not play The Super Mario Bros. Movie (2023): ${sentence(players.reason)}`);
       (await w.load('addon/index')).clearSearchCache(); // the next scenarios' lists search again
     },
   },
@@ -146,7 +146,7 @@ const scenarios = [
         assert.equal(r.json.skipped, 1, JSON.stringify(r.json));
         // The Player's list does not hold the backups' Source: no place in it.
         assert.equal(r.json.played?.place, undefined, JSON.stringify(r.json));
-        assert.match(r.json.message, /, from a backup indexer's copy; 1 was skipped\.$/, r.json.message);
+        assert.match(r.json.message, /, from a backup indexer's Source; 1 was skipped\.$/, r.json.message);
         assert.equal(r.json.played?.indexer, 'Second', JSON.stringify(r.json));
         assert.equal(w.backend.submitsFor(failing.tag), 0);
       });
@@ -161,7 +161,7 @@ const scenarios = [
       assert.equal(r.json.played?.title, sure.title, 'the sure Source plays first: ' + JSON.stringify(r.json));
       assert.equal(r.json.played?.place, 2, `the maybe ${maybe.title} is the top of the list: ` + JSON.stringify(r.json));
       assert.equal(r.json.skipped, 0, JSON.stringify(r.json));
-      assert.match(r.json.message, /, from the 2nd copy\.$/, r.json.message);
+      assert.match(r.json.message, /, from the 2nd Source\.$/, r.json.message);
     },
   },
   {
@@ -201,7 +201,7 @@ const scenarios = [
           assert.equal(r.json.played?.title, played.title, JSON.stringify(r.json));
           assert.equal(r.json.played?.place, 3, JSON.stringify(r.json));
           assert.equal(r.json.skipped, 2, JSON.stringify(r.json));
-          assert.match(r.json.message, /, from the 3rd copy; 2 were skipped\.$/, r.json.message);
+          assert.match(r.json.message, /, from the 3rd Source; 2 were skipped\.$/, r.json.message);
         });
       } finally { delete process.env.PLAY_CANDIDATE_COUNT; w.configData.devDiagnostics = dev; }
     },

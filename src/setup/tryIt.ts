@@ -64,7 +64,7 @@ export function stillWaiting(): TryResult {
   };
 }
 
-const sources = (n: number) => `${n} ${n === 1 ? 'copy' : 'copies'}`; // one indexer's NZB is a Source
+const sources = (n: number) => `${n} ${n === 1 ? 'Source' : 'Sources'}`; // one indexer's NZB is a Source
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
@@ -106,7 +106,7 @@ async function showing(): Promise<TryResult> {
     if (!walkFoundNothing(err)) {
       return { title, found: n, ok: false, message: `Try it ended with an error: ${sentence((err as Error).message)} Try again.` };
     }
-    const reason = recorded?.reason ?? 'No copy in the list could play';
+    const reason = recorded?.reason ?? 'No Source in the list could play';
     return { title, found: n, ok: false, message: `Found ${sources(n)}, but Codename: Kaiju could not play ${title}: ${sentence(reason)}` };
   }
   const hunt = getSessionHunt(play.sessionKey);
@@ -123,7 +123,7 @@ async function showing(): Promise<TryResult> {
   const slow = seconds * 1000 > SLOW_SHOWING_MS;
   return {
     title, found: n, ok: true, played: { title: source.title, indexer: source.indexerName, place }, skipped, seconds, slow,
-    message: `Codename: Kaiju played ${title}: video in ${Math.round(seconds)} s${slow ? ', a slow showing' : ''}, from ${place ? `the ${ordinal(place)} copy` : 'a backup indexer\'s copy'}`
+    message: `Codename: Kaiju played ${title}: video in ${Math.round(seconds)} s${slow ? ', a slow showing' : ''}, from ${place ? `the ${ordinal(place)} Source` : 'a backup indexer\'s Source'}`
       + `${skipped > 0 ? `; ${skipped} ${skipped === 1 ? 'was' : 'were'} skipped` : ''}.`,
   };
 }

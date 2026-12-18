@@ -139,9 +139,9 @@ try {
     await page.goto(lanBase + '/setup/try');
     const tryIt = page.getByRole('region', { name: 'Try it' });
     await tryIt.getByText('The Super Mario Bros. Movie (2023)').first().waitFor();
-    await tryIt.getByRole('status').getByText(/^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd copy; 1 was skipped\.$/).waitFor({ timeout: 30_000 });
+    await tryIt.getByRole('status').getByText(/^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/).waitFor({ timeout: 30_000 });
     await tryIt.getByText(healthy.title).waitFor();
-    await tryIt.getByText('2 copies', { exact: true }).waitFor();
+    await tryIt.getByText('2 Sources', { exact: true }).waitFor();
     assert.equal(await page.getByRole('region', { name: 'Locked' }).count(), 0);
     // Codename: Kaiju searched the title by itself, checked both Sources' articles on the news server, and handed the
     // healthy one to AltMount: a real video. The one whose articles are missing never reached AltMount.
@@ -160,7 +160,7 @@ try {
     try {
       await page.getByRole('region', { name: 'Try it' }).getByRole('button', { name: 'Try again' }).click();
       await page.getByRole('region', { name: 'Try it' }).getByRole('status')
-        .getByText(/^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd copy; 1 was skipped\.$/).waitFor({ timeout: 30_000 });
+        .getByText(/^Codename: Kaiju played The Super Mario Bros\. Movie \(2023\): video in \d+ s, from the 2nd Source; 1 was skipped\.$/).waitFor({ timeout: 30_000 });
       assert.ok(backend.submitsFor('ckrefused') >= 1, 'the first healthy Source was handed to AltMount, which refused it');
     } finally { indexer.offer([gone, healthy]); }
   });
@@ -176,12 +176,12 @@ try {
     try {
       const tryIt = page.getByRole('region', { name: 'Try it' });
       await tryIt.getByRole('button', { name: 'Try again' }).click();
-      const said = tryIt.getByRole('status').getByText(/^Found 2 copies, but Codename: Kaiju could not play The Super Mario Bros\. Movie \(2023\): /);
+      const said = tryIt.getByRole('status').getByText(/^Found 2 Sources, but Codename: Kaiju could not play The Super Mario Bros\. Movie \(2023\): /);
       await said.waitFor({ timeout: 30_000 });
       const showing = (await api('/api/status')).json.plays[0];
       assert.equal(showing.result, 'failed', JSON.stringify(showing));
       assert.equal(showing.by, 'try-it', JSON.stringify(showing));
-      assert.equal(await said.textContent(), `Found 2 copies, but Codename: Kaiju could not play The Super Mario Bros. Movie (2023): ${sentence(showing.reason)}`);
+      assert.equal(await said.textContent(), `Found 2 Sources, but Codename: Kaiju could not play The Super Mario Bros. Movie (2023): ${sentence(showing.reason)}`);
     } finally { indexer.offer([gone, healthy]); }
   });
 

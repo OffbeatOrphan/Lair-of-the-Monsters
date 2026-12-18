@@ -171,11 +171,11 @@ function Connections({ data, now, checking, onCheck }: { data: StatusData | null
 }
 
 function playDetail(p: PlayRecord): string {
-  if (p.result === 'failed') return p.reason || 'No copy in the list could play';
+  if (p.result === 'failed') return p.reason || 'No Source in the list could play';
   // The title is the release name when Codename: Kaiju did not know the title's own name: then only where it came from.
   const what = p.release && p.release !== p.title ? p.release : '';
   const from = [what, p.indexer ? `${what ? 'from' : 'From'} ${p.indexer}` : ''].filter(Boolean).join(' ') || 'Played';
-  return p.failedSources ? `${from}, after ${p.failedSources} ${p.failedSources === 1 ? 'copy' : 'copies'} failed` : from;
+  return p.failedSources ? `${from}, after ${p.failedSources} ${p.failedSources === 1 ? 'Source' : 'Sources'} failed` : from;
 }
 
 function RecentPlays({ data, now }: { data: StatusData | null; now: number }) {
@@ -308,7 +308,7 @@ function ThisApp({ version }: { version: string | null }) {
               ) : clear.phase === 'done' ? (
                 <StateLine tone={clear.ok ? 'ok' : 'danger'} className="text-[13px]">{clear.text}</StateLine>
               ) : (
-                'Saved searches, and which copies played before. Settings stay.'
+                'Saved searches, and which Sources played before. Settings stay.'
               )}
             </span>
           </span>

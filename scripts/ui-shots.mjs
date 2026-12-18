@@ -164,7 +164,7 @@ try {
     '/playback': {
       'names-at-play': async (page) => {
         await page.route('**/api/settings', (r) => r.fulfill({ json: { play: { whenToResolve: 'on-results', oddNamesLookedUp: 'at-play' }, headStartDownloads: 3 } }));
-        const sw = page.getByRole('switch', { name: 'Check names before showing the list' });
+        const sw = page.getByRole('switch', { name: 'Check Source names before showing the list' });
         await sw.click();
         await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
         // Drawn off before the shot: its state gone and its transitions (the track's colour, the thumb) finished.

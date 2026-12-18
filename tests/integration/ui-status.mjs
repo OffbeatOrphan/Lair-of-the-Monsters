@@ -125,7 +125,7 @@ try {
     const { plays } = await (await api('/api/status')).json();
     const failed = plays.find((p) => p.title === DEAD);
     assert.ok(failed?.reason && failed.result === 'failed', `the failed play has a reason: ${JSON.stringify(plays)}`);
-    assert.notEqual(failed.reason, 'No copy in the list could play', 'the reason is the play step line\'s, not the fallback words');
+    assert.notEqual(failed.reason, 'No Source in the list could play', 'the reason is the play step line\'s, not the fallback words');
     const { ctx, page } = await open();
     await page.goto(base + '/status');
     const recent = page.getByRole('region', { name: 'Recent plays' });
@@ -163,7 +163,7 @@ try {
     const rail = page.getByRole('region', { name: 'Codename: Kaiju' });
     await rail.getByRole('button', { name: 'Clear cache' }).click();
     // The play above left its Source remembered ready.
-    await rail.getByText(/^Cleared \d+ saved search(es)? and what it remembered of [1-9]\d* (copy|copies)\. Settings stay\.$/).waitFor();
+    await rail.getByText(/^Cleared \d+ saved search(es)? and what it remembered of [1-9]\d* Sources?\. Settings stay\.$/).waitFor();
     await rail.getByRole('button', { name: 'Clear cache' }).click();
     await rail.getByText('The cache was already empty. Settings stay.').waitFor();
     await ctx.close();
