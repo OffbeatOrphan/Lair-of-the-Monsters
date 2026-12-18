@@ -1,0 +1,698 @@
+2026-12-18T07:32:17.457396911Z 
+2026-12-18T07:32:17.457444932Z 
+2026-12-18T07:32:17.457448322Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-18T07:32:17.457451079Z ║  🔍 Searching for series tt0131664 S3E9
+2026-12-18T07:32:17.457453034Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-18T07:32:17.457455115Z 
+2026-12-18T07:32:17.457466880Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-18T07:32:17.460286000Z 🔗 Using cached TVDB token
+2026-12-18T07:32:17.460310575Z 🔗 Using cached TVDB token
+2026-12-18T07:32:17.586218174Z [KAIJU-STEP] {"step":"title_request","ms":127,"ok":true,"t":"2026-12-18T07:32:17.585Z","ref":"tt0131664:3:9","place":"TMDB","ask":"title","dev":true}
+2026-12-18T07:32:17.586422728Z 🎯 TMDB title resolved: tt0131664 → "The Angry Beavers"
+2026-12-18T07:32:17.586471108Z [KAIJU-STEP] {"step":"title_lookup","ms":128,"ok":true,"t":"2026-12-18T07:32:17.586Z","ref":"tt0131664:3:9","place":"TMDB","dev":true}
+2026-12-18T07:32:17.591952898Z [KAIJU-STEP] {"step":"title_request","ms":131,"ok":true,"t":"2026-12-18T07:32:17.591Z","ref":"tt0131664:3:9","place":"TVDB","ask":"title","dev":true}
+2026-12-18T07:32:17.592013639Z 🔗 TVDB remoteid result: series id=76386 name="The Angry Beavers" (1997)
+2026-12-18T07:32:17.592150299Z 🎯 TVDB title resolved: tt0131664 → "The Angry Beavers"
+2026-12-18T07:32:17.592187043Z [KAIJU-STEP] {"step":"title_lookup","ms":132,"ok":true,"t":"2026-12-18T07:32:17.592Z","ref":"tt0131664:3:9","place":"TVDB","dev":true}
+2026-12-18T07:32:17.594599090Z [KAIJU-STEP] {"step":"title_request","ms":133,"ok":true,"t":"2026-12-18T07:32:17.594Z","ref":"tt0131664:3:9","place":"TVDB","ask":"title","dev":true}
+2026-12-18T07:32:17.594629856Z 🔗 TVDB remoteid result: series id=76386 name="The Angry Beavers" (1997)
+2026-12-18T07:32:17.594670350Z 🔗 Using cached TVDB token
+2026-12-18T07:32:17.685850952Z [KAIJU-STEP] {"step":"title_request","ms":91,"ok":true,"t":"2026-12-18T07:32:17.685Z","ref":"tt0131664:3:9","place":"TVDB","ask":"episodes","page":1,"dev":true}
+2026-12-18T07:32:17.686608301Z 🔗 TVDB episode count: tt0131664 S03 → 46 episodes (10min) [In Search of Big Byoo-Tox] [abs E60] [aired 1999-04-18]
+2026-12-18T07:32:17.686621369Z [KAIJU-STEP] {"step":"title_lookup","ms":226,"ok":true,"t":"2026-12-18T07:32:17.686Z","ref":"tt0131664:3:9","place":"TVDB episodes","dev":true}
+2026-12-18T07:32:17.888447791Z [KAIJU-STEP] {"step":"title_request","ms":431,"ok":true,"t":"2026-12-18T07:32:17.888Z","ref":"tt0131664:3:9","place":"Cinemeta","ask":"title","dev":true}
+2026-12-18T07:32:17.888490927Z [KAIJU-STEP] {"step":"title_lookup","ms":431,"ok":true,"t":"2026-12-18T07:32:17.888Z","ref":"tt0131664:3:9","place":"Cinemeta","dev":true}
+2026-12-18T07:32:17.888689694Z 🎯 Resolved tt0131664 → "The Angry Beavers" (1997, United States, South Korea, Canada) [S3: 46 episodes] [Animation, Adventure, Comedy] [30min]
+2026-12-18T07:32:17.888898730Z 📌 Title: "The Angry Beavers" (1997) [United States, South Korea, Canada] — 46 eps in season
+2026-12-18T07:32:17.888964503Z 🔗 Using cached TVDB token
+2026-12-18T07:32:17.970813557Z [KAIJU-STEP] {"step":"title_request","ms":81,"ok":true,"t":"2026-12-18T07:32:17.970Z","ref":"tt0131664:3:9","place":"TVDB","ask":"remakes","dev":true}
+2026-12-18T07:32:17.970926282Z [KAIJU-STEP] {"step":"title_lookup","ms":82,"ok":true,"t":"2026-12-18T07:32:17.970Z","ref":"tt0131664:3:9","place":"TVDB remakes","dev":true}
+2026-12-18T07:32:17.971100608Z [KAIJU-STEP] {"step":"title_lookup","ms":514,"ok":true,"t":"2026-12-18T07:32:17.971Z","ref":"tt0131664:3:9","dev":true}
+2026-12-18T07:32:17.971798599Z 
+2026-12-18T07:32:17.971811735Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-18T07:32:17.971814893Z 📋 Kaiju Search (Newznab): imdb, tvdb, text across 3 indexer(s)
+2026-12-18T07:32:17.971816791Z    NinjaCentral: imdb, tvdb, text
+2026-12-18T07:32:17.971818460Z    altHUB: imdb, tvdb, text
+2026-12-18T07:32:17.971838010Z    NZBGeek: tvdb, text
+2026-12-18T07:32:18.020520910Z [KAIJU-STEP] {"step":"title_request","ms":49,"ok":true,"t":"2026-12-18T07:32:18.020Z","ref":"tt0131664:3:9","place":"TMDB","ask":"episode length","dev":true}
+2026-12-18T07:32:18.020548242Z 🎯 TMDB episode runtime: tt0131664 S3E9 → 10min
+2026-12-18T07:32:18.185888309Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":211,"ok":true,"t":"2026-12-18T07:32:18.185Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:18.188466616Z 
+2026-12-18T07:32:18.188486418Z ═══ Results Processing ════════════════════════════════════════
+2026-12-18T07:32:18.188492144Z 📊 Found 1 Release(s) on the indexers
+2026-12-18T07:32:18.188798321Z 📊 Returning 1 streams after filtering
+2026-12-18T07:32:18.188847670Z 
+2026-12-18T07:32:18.188852968Z ═══ Final Results ═════════════════════════════════════════════
+2026-12-18T07:32:18.188856727Z 📊 Final results (after filtering + sorting):
+2026-12-18T07:32:18.188859528Z      1. 🎬 The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor [altHUB]
+2026-12-18T07:32:18.188863243Z [KAIJU-STEP] {"step":"list_filter","ms":0,"ok":true,"t":"2026-12-18T07:32:18.188Z","ref":"tt0131664:3:9","results":1,"kept":1,"dev":true}
+2026-12-18T07:32:18.188867827Z [KAIJU-STEP] {"step":"list_sort","ms":0,"ok":true,"t":"2026-12-18T07:32:18.188Z","ref":"tt0131664:3:9","dev":true}
+2026-12-18T07:32:18.200144910Z [KAIJU-STEP] {"step":"regeneration_group","ms":11,"ok":true,"t":"2026-12-18T07:32:18.199Z","ref":"tt0131664:3:9","candidates":1,"groups":5,"dev":true}
+2026-12-18T07:32:18.200168425Z 🔄 Created Regeneration group 6023d412-a51 with 1 candidates
+2026-12-18T07:32:18.200354588Z [KAIJU-STEP] {"step":"list_build","ms":12,"ok":true,"t":"2026-12-18T07:32:18.200Z","ref":"tt0131664:3:9","streams":2,"dev":true}
+2026-12-18T07:32:18.200557041Z ⏩ The list for series tt0131664 goes out while a search is still out: 1 indexer Release(s) so far
+2026-12-18T07:32:18.200602261Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] Head start: checking its Sources before a press (more to come from a slower indexer)
+2026-12-18T07:32:18.200820373Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] Starting — 1 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-18T07:32:18.201892278Z [KAIJU-STEP] {"step":"head_start","ms":0,"ok":true,"t":"2026-12-18T07:32:18.200Z","ref":"tt0131664:3:9","dev":true}
+2026-12-18T07:32:18.201917847Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/althub/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2dl...
+2026-12-18T07:32:18.203171501Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":229,"ok":true,"t":"2026-12-18T07:32:18.203Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:18.204526445Z [KAIJU-STEP] {"step":"list","ms":744,"ok":true,"t":"2026-12-18T07:32:18.204Z","ref":"tt0131664:3:9","cache":"miss","streams":2,"not_waited_for":["NinjaCentral","NZBGeek"],"backup":"not needed","cpu_ms":75,"gc_ms":0,"gc_n":0,"loop_max_ms":8,"loop_p99_ms":1,"elu":0.07,"heap_mb":318,"dev":true}
+2026-12-18T07:32:18.204937264Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":232,"ok":true,"t":"2026-12-18T07:32:18.204Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:18.205642090Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":230,"ok":true,"t":"2026-12-18T07:32:18.205Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:18.220076667Z 📦 Range match: S01-S04 covers S3 in The.Angry.Beavers.(1997).Season.1-4.S01-S04.(480p.DVD.x265.HEVC.10bit.AAC.2.0.Ghost)
+2026-12-18T07:32:18.220827726Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":242,"ok":true,"t":"2026-12-18T07:32:18.220Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:18.223611481Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":251,"ok":true,"t":"2026-12-18T07:32:18.223Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:18.229882872Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":254,"ok":true,"t":"2026-12-18T07:32:18.229Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:18.355386938Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":382,"ok":true,"t":"2026-12-18T07:32:18.355Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:18.383299285Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":410,"ok":true,"t":"2026-12-18T07:32:18.383Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:18.606392709Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":225,"ok":true,"t":"2026-12-18T07:32:18.606Z","ref":"tt0131664:3:9","page":2,"dev":true}
+2026-12-18T07:32:18.628368690Z 📦 Range match: S01-S05 covers S3 in The.Angry.Beavers.S01-S05.AMZN.WEBRip.x264.EAC3
+2026-12-18T07:32:18.749692090Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [grab #1]   ✅ NZB downloaded (140006 bytes)
+2026-12-18T07:32:18.773220106Z   [p17u6vbgxfu5217nlzvv] 7 files (0 video, 1 archive)
+2026-12-18T07:32:18.773945235Z   [p17u6vbgxfu5217nlzvv] Checking archive: p17u6vbgxfu5217nlzvv
+2026-12-18T07:32:18.773959045Z   [p17u6vbgxfu5217nlzvv] 🔍 Inspecting archive header...
+2026-12-18T07:32:18.775457238Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":371,"ok":true,"t":"2026-12-18T07:32:18.775Z","ref":"tt0131664:3:9","page":2,"dev":true}
+2026-12-18T07:32:19.127222554Z   [p17u6vbgxfu5217nlzvv] [7z] Fetching end metadata (1308 segments across all parts)...
+2026-12-18T07:32:19.206306289Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [grab #2]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-18T07:32:19.206389325Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [grab #3]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-18T07:32:19.206426493Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] ➕ 16 late Source(s) from a slower indexer joined the Walk
+2026-12-18T07:32:19.207603468Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1230,"ok":true,"t":"2026-12-18T07:32:19.207Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:19.215610021Z [KAIJU-STEP] {"step":"gate_send","source":"altHUB","ms":371,"ok":true,"t":"2026-12-18T07:32:19.215Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","yes":300,"ended":"send","dev":true}
+2026-12-18T07:32:19.219009181Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1241,"ok":true,"t":"2026-12-18T07:32:19.218Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:19.262926568Z   [7z] Tail fetched: 1/1308 segs, 712666B decoded. nextHeaderOffset=1371201176, nextHeaderSize=290. endData first16=010406000109f098deba5100070b0100
+2026-12-18T07:32:19.263207648Z   [p17u6vbgxfu5217nlzvv] [7z] End metadata: 1 files, encrypted=false
+2026-12-18T07:32:19.263292304Z   [p17u6vbgxfu5217nlzvv] Archive: 7z, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-18T07:32:19.263298339Z   [p17u6vbgxfu5217nlzvv]   files: 55c78187e8f1b81f_The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor.mkv
+2026-12-18T07:32:19.263896801Z   [p17u6vbgxfu5217nlzvv] Checking 3 segments across 1 provider(s)
+2026-12-18T07:32:19.316098594Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1339,"ok":true,"t":"2026-12-18T07:32:19.315Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:19.340106295Z   [p17u6vbgxfu5217nlzvv] Result: 3/3 found (Newshosting (3/3))
+2026-12-18T07:32:19.340144079Z   [p17u6vbgxfu5217nlzvv] → Verified: stored archive
+2026-12-18T07:32:19.340203262Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":585,"ok":true,"t":"2026-12-18T07:32:19.340Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","status":"verified_stored","conns":1,"conns_cap":12,"dev":true}
+2026-12-18T07:32:19.340307633Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] 🚀 Submitting #1 The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor [altHUB] to the Backend
+2026-12-18T07:32:19.340340002Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [prepare #1] 🆕 Starting new stream preparation: The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:19.340395953Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [prepare #1]   💾 Using cached NZB from health check (140006 bytes)
+2026-12-18T07:32:19.340527760Z [KAIJU-STEP] {"step":"nzb_fetch","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T07:32:19.340Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","dev":true}
+2026-12-18T07:32:19.342114126Z [KAIJU-STEP] {"step":"unscramble","source":"altHUB","ms":2,"ok":true,"t":"2026-12-18T07:32:19.342Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-18T07:32:19.342471808Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [prepare #1]   📤 Sending Source to AltMount (waits up to 15s)
+2026-12-18T07:32:19.356825291Z [KAIJU-STEP] {"step":"import_wait","source":"altHUB","ms":13,"ok":false,"t":"2026-12-18T07:32:19.355Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","includes_upload":true,"dev":true}
+2026-12-18T07:32:19.437459630Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [grab #3]   ✅ NZB downloaded (2202 bytes)
+2026-12-18T07:32:19.439269702Z   [The.Angry.Beavers.S01-S05] 3 files (0 video, 1 archive)
+2026-12-18T07:32:19.439431586Z   [The.Angry.Beavers.S01-S05] Checking archive: The.Angry.Beavers.S01-S05.AMZN.WEBRip.x264.EAC3.rar
+2026-12-18T07:32:19.439439691Z   [The.Angry.Beavers.S01-S05] 🔍 Inspecting archive header...
+2026-12-18T07:32:19.474251076Z [KAIJU-STEP] {"step":"gate_send","source":"NinjaCentral","ms":33,"ok":true,"t":"2026-12-18T07:32:19.474Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S01-S05.AMZN.WEBRip.x264.EAC3","yes":1,"ended":"send","dev":true}
+2026-12-18T07:32:19.474275140Z [KAIJU-STEP] {"step":"gate_open","source":"NinjaCentral","ms":33,"ok":true,"t":"2026-12-18T07:32:19.474Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S01-S05.AMZN.WEBRip.x264.EAC3","yes":1,"ended":"open","dev":true}
+2026-12-18T07:32:19.488486702Z   [The.Angry.Beavers.S01-S05] Archive: rar5, encrypted=false, compression=stored, 1 files
+2026-12-18T07:32:19.488513962Z   [The.Angry.Beavers.S01-S05]   files: The.Angry.Beavers.S01-S05.AMZN.WEBRip.x264.EAC3.nfo
+2026-12-18T07:32:19.488519477Z   [The.Angry.Beavers.S01-S05] → Blocked: No video files in archive
+2026-12-18T07:32:19.488606942Z [KAIJU-STEP] {"step":"play_check","source":"NinjaCentral","ms":50,"ok":false,"t":"2026-12-18T07:32:19.488Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S01-S05.AMZN.WEBRip.x264.EAC3","status":"blocked","conns":1,"conns_cap":12,"dev":true}
+2026-12-18T07:32:19.488847067Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] ❌ #3 not healthy (No video files in archive) — The.Angry.Beavers.S01-S05.AMZN.WEBRip.x264.EAC3
+2026-12-18T07:32:19.489508436Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [grab #4]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-18T07:32:19.543396963Z [KAIJU-STEP] {"step":"gate_open","source":"altHUB","ms":699,"ok":true,"t":"2026-12-18T07:32:19.543Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","yes":750,"ended":"open","dev":true}
+2026-12-18T07:32:19.546136564Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [prepare #1] ❌ Failed: AltMount could not process the Source: {"error":{"code":"INTERNAL_SERVER_ERROR","details":"","message":"failed to ensure persistent NZB: failed to move NZB to persistent storage: rename /tmp/altmount-uploads/The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor.kj-e5504835.nzb /tmp/.altmount-queue/5-The.
+2026-12-18T07:32:19.546195029Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] ❌ Prepare failed for #1 The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:19.546765178Z [KAIJU-STEP] {"step":"play_failed","source":"altHUB","ms":0,"ok":false,"t":"2026-12-18T07:32:19.546Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","reason":"AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"failed to ensure persistent NZB: failed to move NZB to persistent storage: rename /tmp/altmount-","dev":true}
+2026-12-18T07:32:19.549882282Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [grab #5]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-18T07:32:19.755936887Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1778,"ok":true,"t":"2026-12-18T07:32:19.755Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:19.778395898Z 📦 Range match: S01-S05 covers S3 in The.Angry.Beavers.S01-S05.AMZN.WEBRip.x264.EAC3
+2026-12-18T07:32:19.893554801Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [grab #4]   ✅ NZB downloaded (62001 bytes)
+2026-12-18T07:32:19.905369509Z   [health-check] NZB contains password metadata
+2026-12-18T07:32:19.908084730Z   [a06oUs1efqUP8jEVzWAmMr.vo] 17 files (0 video, 8 archive)
+2026-12-18T07:32:19.908117111Z   [a06oUs1efqUP8jEVzWAmMr.vo] Checking archive: a06oUs1efqUP8jEVzWAmMr.7z.001
+2026-12-18T07:32:19.908122889Z   [a06oUs1efqUP8jEVzWAmMr.vo] 🔍 Inspecting archive header...
+2026-12-18T07:32:19.918240827Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [grab #2]   ✅ NZB downloaded (842126 bytes)
+2026-12-18T07:32:20.029610470Z   [health-check] NZB contains password metadata
+2026-12-18T07:32:20.036533738Z   [IR8wfMgbNu3VYbWxj5ZUaBQCp] 43 files (0 video, 38 archive)
+2026-12-18T07:32:20.038621058Z   [IR8wfMgbNu3VYbWxj5ZUaBQCp] Checking archive: IR8wfMgbNu3VYbWxj5ZUaBQCpaOfSj7E.7z.001
+2026-12-18T07:32:20.038641591Z   [IR8wfMgbNu3VYbWxj5ZUaBQCp] 🔍 Inspecting archive header...
+2026-12-18T07:32:20.040069236Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [grab #5]   ✅ NZB downloaded (60302 bytes)
+2026-12-18T07:32:20.048474181Z   [health-check] NZB contains password metadata
+2026-12-18T07:32:20.049087696Z   [snKVyzgDPGsUpoR8M2Ejx0] 11 files (0 video, 2 archive)
+2026-12-18T07:32:20.049386679Z   [snKVyzgDPGsUpoR8M2Ejx0] Checking archive: snKVyzgDPGsUpoR8M2Ejx0.7z.001
+2026-12-18T07:32:20.049395483Z   [snKVyzgDPGsUpoR8M2Ejx0] 🔍 Inspecting archive header...
+2026-12-18T07:32:20.050159723Z [KAIJU-STEP] {"step":"gate_send","source":"NinjaCentral","ms":88,"ok":true,"t":"2026-12-18T07:32:20.050Z","ref":"tt0131664:3:9","title":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","yes":300,"ended":"send","dev":true}
+2026-12-18T07:32:20.077402916Z   [a06oUs1efqUP8jEVzWAmMr.vo] [7z] Fetching end metadata (558 segments across all parts)...
+2026-12-18T07:32:20.090291039Z [KAIJU-STEP] {"step":"gate_open","source":"NinjaCentral","ms":182,"ok":true,"t":"2026-12-18T07:32:20.090Z","ref":"tt0131664:3:9","title":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","yes":558,"ended":"open","dev":true}
+2026-12-18T07:32:20.145856463Z [KAIJU-STEP] {"step":"gate_send","source":"NinjaCentral","ms":91,"ok":true,"t":"2026-12-18T07:32:20.145Z","ref":"tt0131664:3:9","title":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","yes":300,"ended":"send","dev":true}
+2026-12-18T07:32:20.161096751Z   [7z] Tail fetched: 1/558 segs, 92484B decoded. nextHeaderOffset=395049200, nextHeaderSize=52. endData first16=1706f0e0f78b170109811000070b0100
+2026-12-18T07:32:20.161117225Z   [7z] Decoding AES-only metadata (272 packed → 266 unpacked, from tail buffer)...
+2026-12-18T07:32:20.541178503Z   [7z] AES decrypted (19 cycles, 272B plaintext)
+2026-12-18T07:32:20.541330818Z   [a06oUs1efqUP8jEVzWAmMr.vo] [7z] End metadata: 1 files, encrypted=true
+2026-12-18T07:32:20.541375360Z   [a06oUs1efqUP8jEVzWAmMr.vo] Archive: 7z, encrypted=true, compression=stored, 1 files [MKV]
+2026-12-18T07:32:20.541385472Z   [a06oUs1efqUP8jEVzWAmMr.vo]   files: The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0].mkv
+2026-12-18T07:32:20.541650610Z   [a06oUs1efqUP8jEVzWAmMr.vo] Multi-part: sampling across 3 parts
+2026-12-18T07:32:20.541694355Z   [a06oUs1efqUP8jEVzWAmMr.vo] Checking 3 segments across 1 provider(s)
+2026-12-18T07:32:20.554800551Z [KAIJU-STEP] {"step":"gate_send","source":"NinjaCentral","ms":122,"ok":true,"t":"2026-12-18T07:32:20.554Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP","yes":300,"ended":"send","dev":true}
+2026-12-18T07:32:20.555105728Z [KAIJU-STEP] {"step":"gate_open","source":"NinjaCentral","ms":170,"ok":true,"t":"2026-12-18T07:32:20.554Z","ref":"tt0131664:3:9","title":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","yes":552,"ended":"open","dev":true}
+2026-12-18T07:32:20.608137531Z   [snKVyzgDPGsUpoR8M2Ejx0] [7z] Fetching end metadata (552 segments across all parts)...
+2026-12-18T07:32:20.608409840Z   [a06oUs1efqUP8jEVzWAmMr.vo] Result: 3/3 found (Newshosting (3/3))
+2026-12-18T07:32:20.608426696Z   [a06oUs1efqUP8jEVzWAmMr.vo] → Verified: stored archive
+2026-12-18T07:32:20.608501109Z [KAIJU-STEP] {"step":"play_check","source":"NinjaCentral","ms":713,"ok":true,"t":"2026-12-18T07:32:20.608Z","ref":"tt0131664:3:9","title":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-18T07:32:20.714149436Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":2737,"ok":true,"t":"2026-12-18T07:32:20.713Z","ref":"tt0131664:3:9","page":1,"dev":true}
+2026-12-18T07:32:20.861723804Z   [7z] Tail fetched: 1/552 segs, 297284B decoded. nextHeaderOffset=395049200, nextHeaderSize=52. endData first16=1706f0e0f78b170109811000070b0100
+2026-12-18T07:32:20.861768090Z   [7z] Decoding AES-only metadata (272 packed → 266 unpacked, from tail buffer)...
+2026-12-18T07:32:21.170736543Z   [7z] AES decrypted (19 cycles, 272B plaintext)
+2026-12-18T07:32:21.170945985Z   [snKVyzgDPGsUpoR8M2Ejx0] [7z] End metadata: 1 files, encrypted=true
+2026-12-18T07:32:21.171116020Z   [snKVyzgDPGsUpoR8M2Ejx0] Archive: 7z, encrypted=true, compression=stored, 1 files [MKV]
+2026-12-18T07:32:21.171127960Z   [snKVyzgDPGsUpoR8M2Ejx0]   files: The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0].mkv
+2026-12-18T07:32:21.171323181Z   [snKVyzgDPGsUpoR8M2Ejx0] Multi-part: sampling across 3 parts
+2026-12-18T07:32:21.171332872Z   [snKVyzgDPGsUpoR8M2Ejx0] Checking 3 segments across 1 provider(s)
+2026-12-18T07:32:21.205051090Z   [IR8wfMgbNu3VYbWxj5ZUaBQCp] [7z] Fetching end metadata (8190 segments across all parts)...
+2026-12-18T07:32:21.205635303Z [KAIJU-STEP] {"step":"gate_open","source":"NinjaCentral","ms":1129,"ok":true,"t":"2026-12-18T07:32:21.205Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP","yes":8190,"ended":"open","dev":true}
+2026-12-18T07:32:21.205772972Z   [snKVyzgDPGsUpoR8M2Ejx0] Result: 3/3 found (Newshosting (3/3))
+2026-12-18T07:32:21.205789103Z   [snKVyzgDPGsUpoR8M2Ejx0] → Verified: stored archive
+2026-12-18T07:32:21.205926657Z [KAIJU-STEP] {"step":"play_check","source":"NinjaCentral","ms":1164,"ok":true,"t":"2026-12-18T07:32:21.205Z","ref":"tt0131664:3:9","title":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-18T07:32:21.429500870Z   [7z] Tail fetched: 1/8190 segs, 454864B decoded. nextHeaderOffset=5855174794, nextHeaderSize=38. endData first16=1706f1a9ddfe5c010982e100070b0100
+2026-12-18T07:32:21.429641515Z   [7z] Decoding lzma1 metadata (737 packed → 3598 unpacked, from tail buffer)...
+2026-12-18T07:32:21.432766259Z   [IR8wfMgbNu3VYbWxj5ZUaBQCp] [7z] End metadata: 14 files, encrypted=false
+2026-12-18T07:32:21.432804865Z   [IR8wfMgbNu3VYbWxj5ZUaBQCp] Archive: 7z, encrypted=false, compression=stored, 14 files [MKV]
+2026-12-18T07:32:21.432811196Z   [IR8wfMgbNu3VYbWxj5ZUaBQCp]   files: The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP, The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP/The_Angry_Beavers_S03E01-My_Bunny_Guard_What_s_Eating_You.mkv, The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP/The_Angry_Beavers_S03E02-Omega_Beaver_Bite_This.mkv
+2026-12-18T07:32:21.433771107Z   [IR8wfMgbNu3VYbWxj5ZUaBQCp] Multi-part: sampling across 3 parts
+2026-12-18T07:32:21.433807766Z   [IR8wfMgbNu3VYbWxj5ZUaBQCp] Checking 3 segments across 1 provider(s)
+2026-12-18T07:32:21.470396836Z   [IR8wfMgbNu3VYbWxj5ZUaBQCp] Result: 3/3 found (Newshosting (3/3))
+2026-12-18T07:32:21.470426571Z   [IR8wfMgbNu3VYbWxj5ZUaBQCp] → Verified: stored archive
+2026-12-18T07:32:21.470470983Z [KAIJU-STEP] {"step":"play_check","source":"NinjaCentral","ms":1536,"ok":true,"t":"2026-12-18T07:32:21.470Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-18T07:32:21.470574893Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] 🚀 Submitting #2 The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP [NinjaCentral] to the Backend
+2026-12-18T07:32:21.470619396Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [prepare #2] 🆕 Starting new stream preparation: The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP
+2026-12-18T07:32:21.470693599Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [prepare #2]   💾 Using cached NZB from health check (842126 bytes)
+2026-12-18T07:32:21.471152368Z [KAIJU-STEP] {"step":"nzb_fetch","source":"NinjaCentral","ms":1,"ok":true,"t":"2026-12-18T07:32:21.471Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP","dev":true}
+2026-12-18T07:32:21.476691990Z [KAIJU-STEP] {"step":"unscramble","source":"NinjaCentral","ms":5,"ok":true,"t":"2026-12-18T07:32:21.476Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-18T07:32:21.477642405Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [prepare #2]   📤 Sending Source to AltMount (waits up to 30s)
+2026-12-18T07:32:22.000805718Z [KAIJU-STEP] {"step":"import_wait","source":"NinjaCentral","ms":523,"ok":true,"t":"2026-12-18T07:32:22.000Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP","includes_upload":true,"job":"6","dev":true}
+2026-12-18T07:32:22.000828062Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [prepare #2]   ✅ AltMount prepared the Source (streamable)
+2026-12-18T07:32:22.109941351Z [KAIJU-STEP] {"step":"first_byte","source":"NinjaCentral","ms":108,"ok":true,"t":"2026-12-18T07:32:22.109Z","ref":"tt0131664:3:9","title":"The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP","job":"6","dev":true}
+2026-12-18T07:32:22.110408743Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] [prepare #2] ✅ Stream ready: The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP
+2026-12-18T07:32:22.110774339Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] ✅ Resolved in 3.9s — The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP [NinjaCentral]
+2026-12-18T07:32:22.111356297Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-18T07:32:22.111369095Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9]   5 checked · 4 healthy · 2 dead · 0 skipped · 5 grabbed · 3.9s
+2026-12-18T07:32:22.111373738Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-18T07:32:22.111377374Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-18T07:32:22.111382016Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9]   #1 [MKV] The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i [altHUB] → prepare-failed
+2026-12-18T07:32:22.111385297Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9]   #2 [MKV · 491.71 MB] The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP [NinjaCentral] → primary
+2026-12-18T07:32:22.111388902Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9]   #3 The.Angry.Beavers.S01-S05.AMZN.WEBRip.x264.EAC3 [NinjaCentral] → dead
+2026-12-18T07:32:22.111392469Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9]   #4 [MKV] The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x2 [NinjaCentral] → standby
+2026-12-18T07:32:22.111396170Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9]   #5 [MKV] The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x2 [NinjaCentral] → standby
+2026-12-18T07:32:22.162827690Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1424,"ok":true,"t":"2026-12-18T07:32:22.162Z","ref":"tt0131664:3:9","page":2,"dev":true}
+2026-12-18T07:32:22.191358986Z 
+2026-12-18T07:32:22.191377087Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-18T07:32:22.191382092Z   ┌─ TV imdb search S3E9 
+2026-12-18T07:32:22.191385232Z   │ 🔍 TV search for IMDB: tt0131664 S03E09 [timeout=15s]
+2026-12-18T07:32:22.191388570Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-18T07:32:22.191400966Z   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.191404366Z   │    📦 Found 0 results
+2026-12-18T07:32:22.191407344Z   └─
+2026-12-18T07:32:22.191410333Z   ┌─ TV tvdb search S3E9 
+2026-12-18T07:32:22.191413365Z   │ 🔍 TV search for tvdbid: 76386 S03E09 [timeout=15s]
+2026-12-18T07:32:22.191416474Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-18T07:32:22.191419639Z   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.191422615Z   │    📦 Found 9 results (total: 9)
+2026-12-18T07:32:22.191425437Z   └─
+2026-12-18T07:32:22.191429612Z   ┌─ TV text search S3E9 
+2026-12-18T07:32:22.191432685Z   │   ┌─ TV text search [NinjaCentral] "The Angry Beavers S03E09" 
+2026-12-18T07:32:22.191639735Z   │   │ 🔍 [NinjaCentral] TV text search for: The Angry Beavers S03E09
+2026-12-18T07:32:22.191647538Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T07:32:22.191650020Z   │   │    Query: "The Angry Beavers S03E09", Category: 5000
+2026-12-18T07:32:22.191652077Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.191653897Z   │   │    📦 Found 9 results (total: 9)
+2026-12-18T07:32:22.191655635Z   │   └─
+2026-12-18T07:32:22.191657256Z   └─
+2026-12-18T07:32:22.191659004Z   ┌─ Pack queries 
+2026-12-18T07:32:22.191660655Z   │   ┌─ Season pack: The Angry Beavers S03 
+2026-12-18T07:32:22.191662350Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T07:32:22.191664196Z   │   │    Query: "The Angry Beavers S03", Category: 5000
+2026-12-18T07:32:22.191665981Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.191667724Z   │   │    📦 Found 100 results (total: 182)
+2026-12-18T07:32:22.191669402Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-18T07:32:22.191671065Z   │   │    📄 Page 2: +82 (total so far: 182)
+2026-12-18T07:32:22.191672824Z   │   │    📦 [NinjaCentral] Season pack filter: 182 → 2 (removed 180 mismatches)
+2026-12-18T07:32:22.191674628Z   │   │       ✂️  the.angry.beavers.s03e20.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191676366Z   │   │       ✂️  the.angry.beavers.s03e12.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191678059Z   │   │       ✂️  the.angry.beavers.s03e08.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191679742Z   │   │       ✂️  the.angry.beavers.s03e15.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191681501Z   │   │       ✂️  the.angry.beavers.s03e01.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191683223Z   │   │       ✂️  the.angry.beavers.s03e06.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191691749Z   │   │       ✂️  the.angry.beavers.s03e05.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191693924Z   │   │       ✂️  the.angry.beavers.s03e18.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191695661Z   │   │       ✂️  the.angry.beavers.s03e02.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191697350Z   │   │       ✂️  the.angry.beavers.s03e16.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191699064Z   │   │       ✂️  the.angry.beavers.s03e11.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191700752Z   │   │       ✂️  the.angry.beavers.s03e07.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191702527Z   │   │       ✂️  the.angry.beavers.s03e14.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191704234Z   │   │       ✂️  the.angry.beavers.s03e09.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191705944Z   │   │       ✂️  the.angry.beavers.s03e13.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191707937Z   │   │       ✂️  the.angry.beavers.s03e21.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191710319Z   │   │       ✂️  the.angry.beavers.s03e10.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191712070Z   │   │       ✂️  the.angry.beavers.s03e17.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191713785Z   │   │       ✂️  the.angry.beavers.s03e03.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191715438Z   │   │       ✂️  the.angry.beavers.s03e19.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191717187Z   │   │       ✂️  the.angry.beavers.s03e04.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191718878Z   │   │       ✂️  the.angry.beavers.s03e22.dvdrip.x264-debtvid
+2026-12-18T07:32:22.191720582Z   │   │       ✂️  The Angry Beavers - S03E03 - Omega Beaver
+2026-12-18T07:32:22.191722325Z   │   │       ✂️  The Angry Beavers - S03E02 - What's Eating You
+2026-12-18T07:32:22.191724033Z   │   │       ✂️  The Angry Beavers - S03E04 - Bite This!
+2026-12-18T07:32:22.191725722Z   │   │       ✂️  The Angry Beavers - S03E01 - My BunnyGuard
+2026-12-18T07:32:22.191727426Z   │   │       ✂️  The Angry Beavers - S03E05 - Spooky Spoots
+2026-12-18T07:32:22.191729079Z   │   │       ✂️  The Angry Beavers - S03E06 - Up All Night II Up All Day The Reckoning
+2026-12-18T07:32:22.191730974Z   │   │       ✂️  The Angry Beavers - S03E07 - Muscular Beaver 3
+2026-12-18T07:32:22.191732713Z   │   │       ✂️  The Angry Beavers - S03E08 - Sang 'Em High
+2026-12-18T07:32:22.191734404Z   │   │       ✂️  The Angry Beavers - S03E09 - In Search of Big Byoo-Tox
+2026-12-18T07:32:22.191736143Z   │   │       ✂️  The Angry Beavers - S03E10 - Moronathon Man
+2026-12-18T07:32:22.191737805Z   │   │       ✂️  The Angry Beavers - S03E11 - The Legend of Kid Friendly
+2026-12-18T07:32:22.191739520Z   │   │       ✂️  The Angry Beavers - S03E12 - Silent But Deadly
+2026-12-18T07:32:22.191741234Z   │   │       ✂️  The Angry Beavers - S03E13 - Tough Love
+2026-12-18T07:32:22.191774287Z   │   │       ✂️  The Angry Beavers - S03E14 - A Little Dad'll Do You
+2026-12-18T07:32:22.191787601Z   │   │       ✂️  The Angry Beavers - S03E15 - Pass It On!
+2026-12-18T07:32:22.191791933Z   │   │       ✂️  The Angry Beavers - S03E16 - Stump's Family Reunion
+2026-12-18T07:32:22.191795795Z   │   │       ✂️  The Angry Beavers - S03E17 - Muscular Beaver 4
+2026-12-18T07:32:22.191799169Z   │   │       ✂️  The Angry Beavers - S03E18 - Act Your Age
+2026-12-18T07:32:22.191802425Z   │   │       ✂️  The Angry Beavers - S03E19 - Too Loose Latrine
+2026-12-18T07:32:22.191805637Z   │   │       ✂️  The Angry Beavers - S03E20 - Pack Your Dags
+2026-12-18T07:32:22.191808601Z   │   │       ✂️  The Angry Beavers - S03E21 - Daggy Dearest
+2026-12-18T07:32:22.191811915Z   │   │       ✂️  The Angry Beavers - S03E22 - Dag's List
+2026-12-18T07:32:22.191815245Z   │   │       ✂️  The Angry Beavers - S03E22 - Dag's List
+2026-12-18T07:32:22.191818537Z   │   │       ✂️  The Angry Beavers - S03E21 - Daggy Dearest
+2026-12-18T07:32:22.191821140Z   │   │       ✂️  The Angry Beavers - S03E20 - Pack Your Dags
+2026-12-18T07:32:22.191824146Z   │   │       ✂️  The Angry Beavers - S03E19 - Too Loose Latrine
+2026-12-18T07:32:22.191827136Z   │   │       ✂️  The Angry Beavers - S03E18 - Act Your Age
+2026-12-18T07:32:22.191830280Z   │   │       ✂️  The Angry Beavers - S03E17 - Muscular Beaver 4
+2026-12-18T07:32:22.191832156Z   │   │       ✂️  The Angry Beavers - S03E16 - Stump's Family Reunion
+2026-12-18T07:32:22.191833885Z   │   │       ✂️  The Angry Beavers - S03E15 - Pass It On!
+2026-12-18T07:32:22.191837995Z   │   │       ✂️  The Angry Beavers - S03E14 - A Little Dad'll Do You
+2026-12-18T07:32:22.191841368Z   │   │       ✂️  The Angry Beavers - S03E13 - Tough Love
+2026-12-18T07:32:22.191844601Z   │   │       ✂️  The Angry Beavers - S03E12 - Silent But Deadly
+2026-12-18T07:32:22.191847591Z   │   │       ✂️  The Angry Beavers - S03E11 - The Legend of Kid Friendly
+2026-12-18T07:32:22.191850765Z   │   │       ✂️  The Angry Beavers - S03E10 - Moronathon Man
+2026-12-18T07:32:22.191853850Z   │   │       ✂️  The Angry Beavers - S03E09 - In Search of Big Byoo-Tox
+2026-12-18T07:32:22.194897012Z   │   │       ✂️  The Angry Beavers - S03E08 - Sang 'Em High
+2026-12-18T07:32:22.194918412Z   │   │       ✂️  The Angry Beavers - S03E07 - Muscular Beaver 3
+2026-12-18T07:32:22.194923601Z   │   │       ✂️  The Angry Beavers - S03E06 - Up All Night II Up All Day The Reckoning
+2026-12-18T07:32:22.194927806Z   │   │       ✂️  The Angry Beavers - S03E05 - Spooky Spoots
+2026-12-18T07:32:22.194929807Z   │   │       ✂️  The Angry Beavers - S03E04 - Bite This!
+2026-12-18T07:32:22.194931567Z   │   │       ✂️  The Angry Beavers - S03E03 - Omega Beaver
+2026-12-18T07:32:22.194943027Z   │   │       ✂️  The Angry Beavers - S03E02 - What's Eating You
+2026-12-18T07:32:22.194945038Z   │   │       ✂️  The Angry Beavers - S03E01 - My BunnyGuard
+2026-12-18T07:32:22.194946716Z   │   │       ✂️  The Angry Beavers - S03E03 - Omega Beaver - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194948522Z   │   │       ✂️  The Angry Beavers - S03E06 - Up All Night II Up All Day The Reckoning - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194950310Z   │   │       ✂️  The Angry Beavers - S03E08 - Sang 'Em High - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194952116Z   │   │       ✂️  The Angry Beavers - S03E14 - A Little Dad'll Do You - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194953871Z   │   │       ✂️  The Angry Beavers - S03E18 - Act Your Age - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194955577Z   │   │       ✂️  The Angry Beavers - S03E17 - Muscular Beaver 4 - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194957905Z   │   │       ✂️  The Angry Beavers - S03E20 - Pack Your Dags - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194961031Z   │   │       ✂️  The Angry Beavers - S03E11 - The Legend of Kid Friendly - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194964086Z   │   │       ✂️  The Angry Beavers - S03E22 - Dags List - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194966999Z   │   │       ✂️  The Angry Beavers - S03E07 - Muscular Beaver 3 - [x264-DVD AAC-2.0]
+2026-12-18T07:32:22.194970116Z   │   │       ✂️  The Angry Beavers - S03E13 - Tough Love - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194972749Z   │   │       ✂️  The Angry Beavers - S03E19 - Too Loose Latrine - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194975295Z   │   │       ✂️  The Angry Beavers - S03E10 - Moronathon Man - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194977819Z   │   │       ✂️  The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194980528Z   │   │       ✂️  The Angry Beavers - S03E05 - Spooky Spoots - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194984986Z   │   │       ✂️  The Angry Beavers - S03E12 - Silent But Deadly - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194988082Z   │   │       ✂️  The Angry Beavers - S03E02 - Whats Eating You - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194990514Z   │   │       ✂️  The Angry Beavers - S03E16 - Stumps Family Reunion - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194993108Z   │   │       ✂️  The Angry Beavers - S03E01 - My BunnyGuard - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194995875Z   │   │       ✂️  The Angry Beavers - S03E04 - Bite This! - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.194998427Z   │   │       ✂️  The Angry Beavers - S03E15 - Pass It On! - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195000904Z   │   │       ✂️  The Angry Beavers - S03E21 - Daggy Dearest - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195003588Z   │   │       ✂️  The Angry Beavers - S03E07 - Muscular Beaver 3 - [x264-DVD AAC-2.0]
+2026-12-18T07:32:22.195011013Z   │   │       ✂️  The Angry Beavers - S03E01 - My BunnyGuard - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195014544Z   │   │       ✂️  The Angry Beavers - S03E03 - Omega Beaver - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195017976Z   │   │       ✂️  The Angry Beavers - S03E04 - Bite This! - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195020913Z   │   │       ✂️  The Angry Beavers - S03E02 - Whats Eating You - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195023695Z   │   │       ✂️  The Angry Beavers - S03E05 - Spooky Spoots - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195026189Z   │   │       ✂️  The Angry Beavers - S03E06 - Up All Night II Up All Day The Reckoning - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195029018Z   │   │       ✂️  The Angry Beavers - S03E10 - Moronathon Man - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195031697Z   │   │       ✂️  The Angry Beavers - S03E08 - Sang 'Em High - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195034668Z   │   │       ✂️  The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195037541Z   │   │       ✂️  The Angry Beavers - S03E11 - The Legend of Kid Friendly - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195040420Z   │   │       ✂️  The Angry Beavers - S03E12 - Silent But Deadly - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195043593Z   │   │       ✂️  The Angry Beavers - S03E14 - A Little Dad'll Do You - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195046355Z   │   │       ✂️  The Angry Beavers - S03E15 - Pass It On! - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195049664Z   │   │       ✂️  The Angry Beavers - S03E13 - Tough Love - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195053556Z   │   │       ✂️  The Angry Beavers - S03E17 - Muscular Beaver 4 - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195056722Z   │   │       ✂️  The Angry Beavers - S03E16 - Stumps Family Reunion - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195059872Z   │   │       ✂️  The Angry Beavers - S03E18 - Act Your Age - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195063146Z   │   │       ✂️  The Angry Beavers - S03E19 - Too Loose Latrine - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195066745Z   │   │       ✂️  The Angry Beavers - S03E20 - Pack Your Dags - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195070184Z   │   │       ✂️  The Angry Beavers - S03E22 - Dags List - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195073754Z   │   │       ✂️  The Angry Beavers - S03E21 - Daggy Dearest - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195077211Z   │   │       ✂️  The Angry Beavers - S03E01 - My BunnyGuard - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195080639Z   │   │       ✂️  The Angry Beavers - S03E03 - Omega Beaver - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195084125Z   │   │       ✂️  The Angry Beavers - S03E04 - Bite This! - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195087472Z   │   │       ✂️  The Angry Beavers - S03E02 - Whats Eating You - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195095627Z   │   │       ✂️  The Angry Beavers - S03E05 - Spooky Spoots - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195099280Z   │   │       ✂️  The Angry Beavers - S03E06 - Up All Night II Up All Day The Reckoning - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195102931Z   │   │       ✂️  The Angry Beavers - S03E07 - Muscular Beaver 3 - [x264-DVD AAC-2.0]
+2026-12-18T07:32:22.195106370Z   │   │       ✂️  The Angry Beavers - S03E10 - Moronathon Man - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195109763Z   │   │       ✂️  The Angry Beavers - S03E08 - Sang 'Em High - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195113216Z   │   │       ✂️  The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195116938Z   │   │       ✂️  The Angry Beavers - S03E11 - The Legend of Kid Friendly - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195120118Z   │   │       ✂️  The Angry Beavers - S03E12 - Silent But Deadly - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195123508Z   │   │       ✂️  The Angry Beavers - S03E14 - A Little Dad'll Do You - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195126988Z   │   │       ✂️  The Angry Beavers - S03E15 - Pass It On! - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195130307Z   │   │       ✂️  The Angry Beavers - S03E13 - Tough Love - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195141119Z   │   │       ✂️  The Angry Beavers - S03E17 - Muscular Beaver 4 - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195144896Z   │   │       ✂️  The Angry Beavers - S03E16 - Stumps Family Reunion - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195148205Z   │   │       ✂️  The Angry Beavers - S03E18 - Act Your Age - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195151618Z   │   │       ✂️  The Angry Beavers - S03E19 - Too Loose Latrine - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195154537Z   │   │       ✂️  The Angry Beavers - S03E20 - Pack Your Dags - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195157570Z   │   │       ✂️  The Angry Beavers - S03E22 - Dags List - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195160889Z   │   │       ✂️  The Angry Beavers - S03E21 - Daggy Dearest - [x264-DVD AC3-2.0]
+2026-12-18T07:32:22.195164129Z   │   │       ✂️  The.Angry.Beavers.S03E08-Tough.Love.A.Little.Dadll.Do.You
+2026-12-18T07:32:22.195167455Z   │   │       ✂️  The.Angry.Beavers.S03E05-Legend.of.Big.Byoo-Tox.Moron-A-Thon.Man
+2026-12-18T07:32:22.195170821Z   │   │       ✂️  The.Angry.Beavers.S03E01-My.Bunny.Guard.Whats.Eating.You
+2026-12-18T07:32:22.195174186Z   │   │       ✂️  The.Angry.Beavers.S03E06-Legend.of.Kid.Friendly.Silent.But.Deadly
+2026-12-18T07:32:22.195177509Z   │   │       ✂️  The.Angry.Beavers.S03E11-Muscular.Beaver.IV.Act.Your.Age
+2026-12-18T07:32:22.195180828Z   │   │       ✂️  The.Angry.Beavers.S03E12-Mis-Taken.Identity.East.Peasy.Rider
+2026-12-18T07:32:22.195184280Z   │   │       ✂️  The.Angry.Beavers.S03E02-Omega.Beaver.Bite.This
+2026-12-18T07:32:22.195187646Z   │   │       ✂️  The.Angry.Beavers.S03E03-Spooky.Spoots.Up.All.Day
+2026-12-18T07:32:22.195194813Z   │   │       ✂️  The.Angry.Beavers.S03E10-Daggys.Dearest.Dags.List
+2026-12-18T07:32:22.195198783Z   │   │       ✂️  The.Angry.Beavers.S03E09-Too.Loose.Latrine.Pack.Your.Dags
+2026-12-18T07:32:22.195202329Z   │   │       ✂️  The.Angry.Beavers.S03E04-Muscular.Beaver.III.Sang.Em.High
+2026-12-18T07:32:22.195205747Z   │   │       ✂️  The.Angry.Beavers.S03E13-Stare.and.Stare.ALike.I.Am.Not.An.Animal
+2026-12-18T07:32:22.195209022Z   │   │       ✂️  The.Angry.Beavers.S03E07-Pass.It.On.Stumps.Family.Reunion
+2026-12-18T07:32:22.195212306Z   │   │       ✂️  The.Angry.Beavers.S03E09.Too.Loose.Latrine.Pack.Your.Dags
+2026-12-18T07:32:22.195215707Z   │   │       ✂️  The.Angry.Beavers.S03E02.Omega.Beaver.Bite.This
+2026-12-18T07:32:22.195218978Z   │   │       ✂️  The.Angry.Beavers.S03E06.Legend.of.Kid.Friendly.Silent.But.Deadly
+2026-12-18T07:32:22.195222298Z   │   │       ✂️  The.Angry.Beavers.S03E05.Legend.Of.Big.Byoo-Tox.Moron-A-Thon
+2026-12-18T07:32:22.195226210Z   │   │       ✂️  The.Angry.Beavers.S03E01.My.Bunny.Guard.Whats.Eating.You
+2026-12-18T07:32:22.195229889Z   │   │       ✂️  The.Angry.Beavers.S03E03.Spooky.Spoots.Up.All.Day
+2026-12-18T07:32:22.195233215Z   │   │       ✂️  The.Angry.Beavers.S03E08.Tough.Love.A.Little.Dadll.Do.You
+2026-12-18T07:32:22.195236425Z   │   │       ✂️  The.Angry.Beavers.S03E07.Pass.It.On.Stumps.Family.Reunion
+2026-12-18T07:32:22.195239602Z   │   │       ✂️  The.Angry.Beavers.S03E13.Stare.and.Stare.ALike.I.Am.Not.An.Animal
+2026-12-18T07:32:22.195243034Z   │   │       ✂️  The.Angry.Beavers.S03E12.Mis-Taken
+2026-12-18T07:32:22.195246515Z   │   │       ✂️  The.Angry.Beavers.S03E10.Daggys.Dearest.Dags.List
+2026-12-18T07:32:22.195249670Z   │   │       ✂️  The.Angry.Beavers.S03E04.Muscular.Beaver.III.Sang.Em.High
+2026-12-18T07:32:22.195252823Z   │   │       ✂️  The.Angry.Beavers.S03E11.Muscular.Beaver.IV.Act.Your.Age
+2026-12-18T07:32:22.195256147Z   │   │       ✂️  The.Angry.Beavers.S03E22.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195259282Z   │   │       ✂️  The.Angry.Beavers.S03E19.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195262587Z   │   │       ✂️  The.Angry.Beavers.S03E20.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195265799Z   │   │       ✂️  The.Angry.Beavers.S03E21.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195269228Z   │   │       ✂️  The.Angry.Beavers.S03E18.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195272353Z   │   │       ✂️  The.Angry.Beavers.S03E17.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195276781Z   │   │       ✂️  The.Angry.Beavers.S03E16.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195280215Z   │   │       ✂️  The.Angry.Beavers.S03E15.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195283497Z   │   │       ✂️  The.Angry.Beavers.S03E13.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195290385Z   │   │       ✂️  The.Angry.Beavers.S03E14.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195294008Z   │   │       ✂️  The.Angry.Beavers.S03E11.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195297392Z   │   │       ✂️  The.Angry.Beavers.S03E12.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195300795Z   │   │       ✂️  The.Angry.Beavers.S03E10.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195304103Z   │   │       ✂️  The.Angry.Beavers.S03E09.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195307772Z   │   │       ✂️  The.Angry.Beavers.S03E08.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195311158Z   │   │       ✂️  The.Angry.Beavers.S03E07.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195314527Z   │   │       ✂️  The.Angry.Beavers.S03E06.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195317829Z   │   │       ✂️  The.Angry.Beavers.S03E05.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195321538Z   │   │       ✂️  The.Angry.Beavers.S03E04.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195324988Z   │   │       ✂️  The.Angry.Beavers.S03E01.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195328556Z   │   │       ✂️  The.Angry.Beavers.S03E02.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195331841Z   │   │       ✂️  The.Angry.Beavers.S03E03.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.195335137Z   │   │    📦 [NinjaCentral] Found 2 season packs
+2026-12-18T07:32:22.195338407Z   │   └─
+2026-12-18T07:32:22.195341559Z   │   ┌─ Multi-season fanout: The Angry Beavers S01 
+2026-12-18T07:32:22.195344833Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T07:32:22.195348385Z   │   │    Query: "The Angry Beavers S01", Category: 5000
+2026-12-18T07:32:22.195351820Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.195355284Z   │   │    📦 Found 100 results (total: 108)
+2026-12-18T07:32:22.195358526Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-18T07:32:22.195361844Z   │   │    📄 Page 2: +8 (total so far: 108)
+2026-12-18T07:32:22.195365246Z   │   │    📦 [NinjaCentral] Multi-season fanout filter: 108 → 1
+2026-12-18T07:32:22.195368756Z   │   │    📦 [NinjaCentral] Found 1 multi-season pack(s) covering S3
+2026-12-18T07:32:22.195372241Z   │   └─
+2026-12-18T07:32:22.195375390Z   │   ┌─ Series-pack keyword queries 
+2026-12-18T07:32:22.195378619Z   │   │ 📦 [NinjaCentral] Series-pack: skipped (no keywords selected)
+2026-12-18T07:32:22.195382091Z   │   └─
+2026-12-18T07:32:22.195385103Z   └─
+2026-12-18T07:32:22.195388195Z 
+2026-12-18T07:32:22.195391327Z 
+2026-12-18T07:32:22.195394467Z ═══ altHUB ══════════════════════════════════════════════════════
+2026-12-18T07:32:22.195401870Z   ┌─ TV imdb search S3E9 
+2026-12-18T07:32:22.195405490Z   │ 🔍 TV search for IMDB: tt0131664 S03E09 [timeout=15s]
+2026-12-18T07:32:22.195408954Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-18T07:32:22.195412467Z   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.195415771Z   │    📦 Found 1 results (total: 1)
+2026-12-18T07:32:22.195418914Z   └─
+2026-12-18T07:32:22.195422158Z   ┌─ TV tvdb search S3E9 
+2026-12-18T07:32:22.195425380Z   │ 🔍 TV search for tvdbid: 76386 S03E09 [timeout=15s]
+2026-12-18T07:32:22.195428828Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-18T07:32:22.195431920Z   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.195435085Z   │    📦 Found 1 results (total: 1)
+2026-12-18T07:32:22.195438359Z   └─
+2026-12-18T07:32:22.195441482Z   ┌─ TV text search S3E9 
+2026-12-18T07:32:22.195444656Z   │   ┌─ TV text search [altHUB] "The Angry Beavers S03E09" 
+2026-12-18T07:32:22.195448219Z   │   │ 🔍 [altHUB] TV text search for: The Angry Beavers S03E09
+2026-12-18T07:32:22.195451666Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T07:32:22.195455607Z   │   │    Query: "The Angry Beavers S03E09", Category: 5000
+2026-12-18T07:32:22.195459092Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.195462397Z   │   │    📦 Found 1 results (total: 1)
+2026-12-18T07:32:22.195465677Z   │   └─
+2026-12-18T07:32:22.195468910Z   └─
+2026-12-18T07:32:22.195471870Z   ┌─ Pack queries 
+2026-12-18T07:32:22.195474861Z   │   ┌─ Season pack: The Angry Beavers S03 
+2026-12-18T07:32:22.195478182Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T07:32:22.195481469Z   │   │    Query: "The Angry Beavers S03", Category: 5000
+2026-12-18T07:32:22.195484862Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.195488110Z   │   │    📦 Found 52 results (total: 52)
+2026-12-18T07:32:22.195491467Z   │   │    📦 [altHUB] Season pack filter: 52 → 0 (removed 52 mismatches)
+2026-12-18T07:32:22.195495037Z   │   │       ✂️  The.Angry.Beavers.S03D02.PT2.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195498443Z   │   │       ✂️  The.Angry.Beavers.S03D01.PT2.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195501973Z   │   │       ✂️  The.Angry.Beavers.S03D02.PT1.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195505347Z   │   │       ✂️  The.Angry.Beavers.S03D01.PT1.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195508746Z   │   │       ✂️  The.Angry.Beavers.S03E05.In.Search.of.Big.Byoo-Tox.Moronathon.Man.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195515952Z   │   │       ✂️  The.Angry.Beavers.S03E04.Muscular.Beaver.3.Sang.Em.High.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195519708Z   │   │       ✂️  The.Angry.Beavers.S03E03.Spooky.Spoots.Up.All.Night.2.Up.All.Day.-.The.Reckoning.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195523501Z   │   │       ✂️  The.Angry.Beavers.S03E02.Omega.Beaver.Bite.This.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195527034Z   │   │       ✂️  The.Angry.Beavers.S03E01.My.Bunnyguard.Whats.Eating.You.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195530607Z   │   │       ✂️  The.Angry.Beavers.S03E21.Ugly.Roomers.Finger.Lickin.Goofs.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195534180Z   │   │       ✂️  The.Angry.Beavers.S03E22.Strange.Allure.Partying.is.Such.Sweet.Sorrow.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195537873Z   │   │       ✂️  The.Angry.Beavers.S03E20.Slap.Happy.Home.Loners.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195541420Z   │   │       ✂️  The.Angry.Beavers.S03E19.Brothers.to.the.End.Euro.Beavers.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195544918Z   │   │       ✂️  The.Angry.Beavers.S03E18.Nice.and.Lonely.Soccer.I.Hardly.Knew.Him.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195549280Z   │   │       ✂️  The.Angry.Beavers.S03E16.Das.Spoot.Sqotters.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195552935Z   │   │       ✂️  The.Angry.Beavers.S03E17.Long.Tall.Daggy.Practical.Jerks.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195556556Z   │   │       ✂️  The.Angry.Beavers.S03E15.Kreature.Komforts.Oh.Brother.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195560026Z   │   │       ✂️  The.Angry.Beavers.S03E14.Norberto.y.Daggetto.en.El.Grapadura.y.el.Castor.Malo.The.Loogie.Hawk.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195563857Z   │   │       ✂️  The.Angry.Beavers.S03E13.Stare.and.Stare.Alike.I.am.Not.an.Animal.Im.Scientist.1.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195567445Z   │   │       ✂️  The.Angry.Beavers.S03E08.Pass.It.On.Stumps.Family.Reunion.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195570840Z   │   │       ✂️  The.Angry.Beavers.S03E12.Mistaken.Identity.Easy.Peasy.Rider.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195574446Z   │   │       ✂️  The.Angry.Beavers.S03E11.Daggy.Dearest.Dags.List.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195577877Z   │   │       ✂️  The.Angry.Beavers.S03E10.Too.Loose.Latrine.Pack.Your.Dags.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195581407Z   │   │       ✂️  The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195584801Z   │   │       ✂️  The.Angry.Beavers.S03E07.Tough.Love.A.Little.Dadll.Do.You.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195588104Z   │   │       ✂️  The.Angry.Beavers.S03E06.The.Legend.of.Kid.Friendly.Silent.But.Deadly.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195591752Z   │   │       ✂️  The.Angry.Beavers.FULLSCREEN.S03D02.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195598180Z   │   │       ✂️  The.Angry.Beavers.FULLSCREEN.S03D02.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195602082Z   │   │       ✂️  The.Angry.Beavers.FULLSCREEN.S03D01.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195605673Z   │   │       ✂️  The.Angry.Beavers.S03E45E46.Strange.Allure.Partying.Is.Such.Sweet.Sorrow.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195609150Z   │   │       ✂️  The.Angry.Beavers.S03E39E40.Brothers.to.the.End.Euro.Beavers.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195613202Z   │   │       ✂️  The.Angry.Beavers.S03E37E38.Nice.and.Lonely.Soccer.I.Hardly.Knew.Him.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195616942Z   │   │       ✂️  The.Angry.Beavers.S03E33E34.Long.Tall.Daggy.Practical.Jerks.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195620419Z   │   │       ✂️  The.Angry.Beavers.S03E43E44.Ugly.Roomers.Finger.Lickin.Goofs.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195624134Z   │   │       ✂️  The.Angry.Beavers.S03E41E42.Slap.Happy.Home.Loners.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195627769Z   │   │       ✂️  The.Angry.Beavers.S03E35E36.Dagski.and.Norb.Shell.or.High.Water.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195631426Z   │   │       ✂️  The.Angry.Beavers.S03E29E30.Kreature.Komforts.Oh.Brother.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195635088Z   │   │       ✂️  The.Angry.Beavers.S03E27E28.Norberto.y.Daggetto.en.El.Grapadura.y.el.Castor.Malo.The.Loogie.Hawk.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195638819Z   │   │       ✂️  The.Angry.Beavers.S03E25E26.Stare.and.Stare.Alike.Im.Not.an.AnimalIm.Scientist.No.1.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195642750Z   │   │       ✂️  The.Angry.Beavers.S03E31E32.Das.Spoot.Sqotter.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195646220Z   │   │       ✂️  The.Angry.Beavers.S03E23E24.Mistaken.Identity.Easy.Peasy.Rider.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195649755Z   │   │       ✂️  The.Angry.Beavers.S03E21E22.Daggy.Dearest.Dags.List.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195653444Z   │   │       ✂️  The.Angry.Beavers.S03E19E20.Too.Loose.Latrine.Pack.Your.Dags.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195656859Z   │   │       ✂️  The.Angry.Beavers.S03E15E16.Pass.It.On.Stumps.Family.Reunion.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195660431Z   │   │       ✂️  The.Angry.Beavers.S03E09E10.In.Search.of.Big.ByooTox.Moronathon.Man.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195664110Z   │   │       ✂️  The.Angry.Beavers.S03E05E06.Spooky.Spoots.Up.All.Night.II.Up.All.Day.The.Reckoning.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195667835Z   │   │       ✂️  The.Angry.Beavers.S03E17E18.Muscular.Beaver.IV.Act.Your.Age.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195671986Z   │   │       ✂️  The.Angry.Beavers.S03E07E08.Muscular.Beaver.III.Sang.Em.High.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195679367Z   │   │       ✂️  The.Angry.Beavers.S03E13E14.Tough.Love.A.Little.Dadll.Do.You.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195683231Z   │   │       ✂️  The.Angry.Beavers.S03E11E12.The.Legend.of.Kid.Friendly.Silent.But.Deadly.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195686895Z   │   │       ✂️  The.Angry.Beavers.S03E03E04.Omega.Beaver.Bite.This.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195690352Z   │   │       ✂️  The.Angry.Beavers.S03E01E02.My.BunnyGuard.Whats.Eating.You.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195693773Z   │   └─
+2026-12-18T07:32:22.195696799Z   │   ┌─ Multi-season fanout: The Angry Beavers S01 
+2026-12-18T07:32:22.195700177Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T07:32:22.195703573Z   │   │    Query: "The Angry Beavers S01", Category: 5000
+2026-12-18T07:32:22.195706447Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.195709512Z   │   │    📦 Found 27 results (total: 27)
+2026-12-18T07:32:22.195712828Z   │   │    📦 [altHUB] Multi-season fanout filter: 27 → 1
+2026-12-18T07:32:22.195716122Z   │   │    📦 [altHUB] Found 1 multi-season pack(s) covering S3
+2026-12-18T07:32:22.195719453Z   │   └─
+2026-12-18T07:32:22.195722496Z   │   ┌─ Series-pack keyword queries 
+2026-12-18T07:32:22.195725671Z   │   │ 📦 [altHUB] Series-pack: skipped (no keywords selected)
+2026-12-18T07:32:22.195729066Z   │   └─
+2026-12-18T07:32:22.195732184Z   └─
+2026-12-18T07:32:22.195735267Z 
+2026-12-18T07:32:22.195738388Z 
+2026-12-18T07:32:22.195741505Z ═══ NZBGeek ═════════════════════════════════════════════════════
+2026-12-18T07:32:22.195745611Z   ┌─ TV tvdb search S3E9 
+2026-12-18T07:32:22.195748128Z   │ 🔍 TV search for tvdbid: 76386 S03E09 [timeout=15s]
+2026-12-18T07:32:22.195760577Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api
+2026-12-18T07:32:22.195764069Z   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.195767379Z   │    📦 Found 6 results (total: 6)
+2026-12-18T07:32:22.195770531Z   └─
+2026-12-18T07:32:22.195773714Z   ┌─ TV text search S3E9 
+2026-12-18T07:32:22.195776646Z   │   ┌─ TV text search [NZBGeek] "The Angry Beavers S03E09" 
+2026-12-18T07:32:22.195779870Z   │   │ 🔍 [NZBGeek] TV text search for: The Angry Beavers S03E09
+2026-12-18T07:32:22.195782999Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T07:32:22.195786500Z   │   │    Query: "The Angry Beavers S03E09", Category: 5000
+2026-12-18T07:32:22.195794112Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.195797657Z   │   │    📦 Found 6 results (total: 6)
+2026-12-18T07:32:22.195800971Z   │   └─
+2026-12-18T07:32:22.195804650Z   └─
+2026-12-18T07:32:22.195807924Z   ┌─ Pack queries 
+2026-12-18T07:32:22.195811063Z   │   ┌─ Season pack: The Angry Beavers S03 
+2026-12-18T07:32:22.195814274Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T07:32:22.195817772Z   │   │    Query: "The Angry Beavers S03", Category: 5000
+2026-12-18T07:32:22.195821035Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.195824276Z   │   │    📦 Found 100 results (total: 121)
+2026-12-18T07:32:22.195827541Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-18T07:32:22.195830948Z   │   │    📄 Page 2: +21 (total so far: 121)
+2026-12-18T07:32:22.195834149Z   │   │    📦 [NZBGeek] Season pack filter: 121 → 0 (removed 121 mismatches)
+2026-12-18T07:32:22.195837417Z   │   │       ✂️  The.Angry.Beavers.S03D02.PT2.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195840682Z   │   │       ✂️  The.Angry.Beavers.S03D01.PT2.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195844049Z   │   │       ✂️  The.Angry.Beavers.S03D02.PT1.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195847330Z   │   │       ✂️  The.Angry.Beavers.S03D01.PT1.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195850825Z   │   │       ✂️  The.Angry.Beavers.S03E05.In.Search.of.Big.Byoo-Tox.Moronathon.Man.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195854332Z   │   │       ✂️  The.Angry.Beavers.S03E04.Muscular.Beaver.3.Sang.Em.High.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195857906Z   │   │       ✂️  The.Angry.Beavers.S03E03.Spooky.Spoots.Up.All.Night.2.Up.All.Day-The.Reckoning.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195861580Z   │   │       ✂️  The.Angry.Beavers.S03E02.Omega.Beaver.Bite.This.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195865258Z   │   │       ✂️  The.Angry.Beavers.S03E01.My.Bunnyguard.Whats.Eating.You.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195869005Z   │   │       ✂️  The.Angry.Beavers.S03E21.Ugly.Roomers.Finger.Lickin.Goofs.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195872639Z   │   │       ✂️  The.Angry.Beavers.S03E22.Strange.Allure.Partying.is.Such.Sweet.Sorrow.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195876132Z   │   │       ✂️  The.Angry.Beavers.S03E20.Slap.Happy.Home.Loners.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195879588Z   │   │       ✂️  The.Angry.Beavers.S03E19.Brothers.to.the.End.Euro.Beavers.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195883044Z   │   │       ✂️  The.Angry.Beavers.S03E18.Nice.and.Lonely.Soccer.I.Hardly.Knew.Him.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195890656Z   │   │       ✂️  The.Angry.Beavers.S03E16.Das.Spoot.Sqotters.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195894477Z   │   │       ✂️  The.Angry.Beavers.S03E17.Long.Tall.Daggy.Practical.Jerks.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195897956Z   │   │       ✂️  The.Angry.Beavers.S03E15.Kreature.Komforts.Oh.Brother.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195901501Z   │   │       ✂️  The.Angry.Beavers.S03E14.Norberto.y.Daggetto.en.El.Grapadura.y.el.Castor.Malo.The.Loogie.Hawk.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195905186Z   │   │       ✂️  The.Angry.Beavers.S03E13.Stare.and.Stare.Alike.I.am.Not.an.Animal.Im.Scientist.1.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195908704Z   │   │       ✂️  The.Angry.Beavers.S03E08.Pass.It.On.Stumps.Family.Reunion.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195911691Z   │   │       ✂️  The.Angry.Beavers.S03E12.Mistaken.Identity.Easy.Peasy.Rider.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195915299Z   │   │       ✂️  The.Angry.Beavers.S03E11.Daggy.Dearest.Dags.List.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195918683Z   │   │       ✂️  The.Angry.Beavers.S03E10.Too.Loose.Latrine.Pack.Your.Dags.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195922271Z   │   │       ✂️  The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195925407Z   │   │       ✂️  The.Angry.Beavers.S03E07.Tough.Love.A.Little.Dadll.Do.You.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195928811Z   │   │       ✂️  The.Angry.Beavers.S03E06.The.Legend.of.Kid.Friendly.Silent.But.Deadly.480i.DVDRip.DD5.1.MPEG-AndreMor
+2026-12-18T07:32:22.195932557Z   │   │       ✂️  The.Angry.Beavers.FULLSCREEN.S03D02.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195935918Z   │   │       ✂️  The.Angry.Beavers.FULLSCREEN.S03D01.NTSC.USA.DVD9-AndreMor
+2026-12-18T07:32:22.195939142Z   │   │       ✂️  The.Angry.Beavers.S03E45E46.Strange.Allure.Partying.Is.Such.Sweet.Sorrow.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195942623Z   │   │       ✂️  The.Angry.Beavers.S03E43E44.Ugly.Roomers.Finger.Lickin.Goofs.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195946125Z   │   │       ✂️  The.Angry.Beavers.S03E41E42.Slap.Happy.Home.Loners.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195949884Z   │   │       ✂️  The.Angry.Beavers.S03E39E40.Brothers.to.the.End.Euro.Beavers.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195953438Z   │   │       ✂️  The.Angry.Beavers.S03E37E38.Nice.and.Lonely.Soccer.I.Hardly.Knew.Him.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195956897Z   │   │       ✂️  The.Angry.Beavers.S03E35E36.Dagski.and.Norb.Shell.or.High.Water.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195960644Z   │   │       ✂️  The.Angry.Beavers.S03E33E34.Long.Tall.Daggy.Practical.Jerks.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195964018Z   │   │       ✂️  The.Angry.Beavers.S03E31E32.Das.Spoot.Sqotter.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195970957Z   │   │       ✂️  The.Angry.Beavers.S03E29E30.Kreature.Komforts.Oh.Brother.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195974726Z   │   │       ✂️  The.Angry.Beavers.S03E27E28.Norberto.y.Daggetto.en.El.Grapadura.y.el.Castor.Malo.The.Loogie.Hawk.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195978442Z   │   │       ✂️  The.Angry.Beavers.S03E25E26.Stare.and.Stare.Alike.Im.Not.an.AnimalIm.Scientist.No.1.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195983128Z   │   │       ✂️  The.Angry.Beavers.S03E23E24.Mistaken.Identity.Easy.Peasy.Rider.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195986684Z   │   │       ✂️  The.Angry.Beavers.S03E21E22.Daggy.Dearest.Dags.List.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195990204Z   │   │       ✂️  The.Angry.Beavers.S03E19E20.Too.Loose.Latrine.Pack.Your.Dags.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195993850Z   │   │       ✂️  The.Angry.Beavers.S03E17E18.Muscular.Beaver.IV.Act.Your.Age.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.195997196Z   │   │       ✂️  The.Angry.Beavers.S03E15E16.Pass.It.On.Stumps.Family.Reunion.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.196000738Z   │   │       ✂️  The.Angry.Beavers.S03E13E14.Tough.Love.A.Little.Dadll.Do.You.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.196004329Z   │   │       ✂️  The.Angry.Beavers.S03E11E12.The.Legend.of.Kid.Friendly.Silent.But.Deadly.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.196007978Z   │   │       ✂️  The.Angry.Beavers.S03E09E10.In.Search.of.Big.ByooTox.Moronathon.Man.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.196011892Z   │   │       ✂️  The.Angry.Beavers.S03E07E08.Muscular.Beaver.III.Sang.Em.High.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.196015562Z   │   │       ✂️  The.Angry.Beavers.S03E05E06.Spooky.Spoots.Up.All.Night.II.Up.All.Day.The.Reckoning.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.196019316Z   │   │       ✂️  The.Angry.Beavers.S03E03E04.Omega.Beaver.Bite.This.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.196024999Z   │   │       ✂️  The.Angry.Beavers.S03E01E02.My.BunnyGuard.Whats.Eating.You.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-18T07:32:22.196315391Z   │   │       ✂️  The.Angry.Beavers.S03E08-Tough.Love.A.Little.Dadll.Do.You
+2026-12-18T07:32:22.196326300Z   │   │       ✂️  The.Angry.Beavers.S03E01-My.Bunny.Guard.Whats.Eating.You
+2026-12-18T07:32:22.196330467Z   │   │       ✂️  The.Angry.Beavers.S03E05-Legend.of.Big.Byoo-Tox.Moron-A-Thon.Man
+2026-12-18T07:32:22.196333350Z   │   │       ✂️  The.Angry.Beavers.S03E06-Legend.of.Kid.Friendly.Silent.But.Deadly
+2026-12-18T07:32:22.196336196Z   │   │       ✂️  The.Angry.Beavers.S03E11-Muscular.Beaver.IV.Act.Your.Age
+2026-12-18T07:32:22.196338775Z   │   │       ✂️  The.Angry.Beavers.S03E12-Mis-Taken.Identity.East.Peasy.Rider
+2026-12-18T07:32:22.196341421Z   │   │       ✂️  The.Angry.Beavers.S03E02-Omega.Beaver.Bite.This
+2026-12-18T07:32:22.196352290Z   │   │       ✂️  The.Angry.Beavers.S03E03-Spooky.Spoots.Up.All.Day
+2026-12-18T07:32:22.196355560Z   │   │       ✂️  The.Angry.Beavers.S03E10-Daggys.Dearest.Dags.List
+2026-12-18T07:32:22.196357988Z   │   │       ✂️  The.Angry.Beavers.S03E13-Stare.and.Stare.ALike.I.Am.Not.An.Animal
+2026-12-18T07:32:22.196360888Z   │   │       ✂️  The.Angry.Beavers.S03E04-Muscular.Beaver.III.Sang.Em.High
+2026-12-18T07:32:22.196363881Z   │   │       ✂️  The.Angry.Beavers.S03E09-Too.Loose.Latrine.Pack.Your.Dags
+2026-12-18T07:32:22.196366652Z   │   │       ✂️  The.Angry.Beavers.S03E07-Pass.It.On.Stumps.Family.Reunion
+2026-12-18T07:32:22.196369530Z   │   │       ✂️  The.Angry.Beavers.S03E22.Strange.Allure-Partying.Is.Such.Sweet.Sorrow.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196372858Z   │   │       ✂️  The.Angry.Beavers.S03E21.Ugly.Roomers-Finger.Lickin.Goofs.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196376109Z   │   │       ✂️  The.Angry.Beavers.S03E20.Slap.Happy-Home.Loners.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196378861Z   │   │       ✂️  The.Angry.Beavers.S03E19.Brothers.to.the.End-Euro.Beavers.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196382438Z   │   │       ✂️  The.Angry.Beavers.S03E18.Nice.and.Lonely-Soccer.I.Hardly.Knew.Him.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196385418Z   │   │       ✂️  The.Angry.Beavers.S03E17.Long.Tall.Daggy-Practical.Jerks.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196388193Z   │   │       ✂️  The.Angry.Beavers.S03E16.Das.Spoot-Sqotters.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196390761Z   │   │       ✂️  The.Angry.Beavers.S03E15.Kreature.Komforts-Oh.Brother.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196393572Z   │   │       ✂️  The.Angry.Beavers.S03E14.Norberto.y.Daggetto.en.El.Grapadura.y.el.Castor.Malo-The.Loogie.Hawk.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196397032Z   │   │       ✂️  The.Angry.Beavers.S03E13.Stare.and.Stare.Alike-Im.Not.an.Animal.Im.Scientist.No.1.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196400590Z   │   │       ✂️  The.Angry.Beavers.S03E12.Mistaken.Identity-Easy.Peasy.Rider.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196403905Z   │   │       ✂️  The.Angry.Beavers.S03E11.Daggy.Dearest-Dags.List.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196406551Z   │   │       ✂️  The.Angry.Beavers.S03E10.Too.Loose.Latrine-Pack.Your.Dags.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196409390Z   │   │       ✂️  The.Angry.Beavers.S03E09.Muscular.Beaver.4-Act.Your.Age.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196412585Z   │   │       ✂️  The.Angry.Beavers.S03E08.Pass.It.On-Stumps.Family.Reunion.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196415888Z   │   │       ✂️  The.Angry.Beavers.S03E06.The.Legend.of.Kid.Friendly-Silent.But.Deadly.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196418807Z   │   │       ✂️  The.Angry.Beavers.S03E05.In.Search.of.Big.Byoo-Tox-Moron-a-Thon.Man.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196426832Z   │   │       ✂️  The.Angry.Beavers.S03E04.Muscular.Beaver.3-Sang.em.High.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196430910Z   │   │       ✂️  The.Angry.Beavers.S03E03.Spooky.Spoots-Up.All.Night.II.Up.All.Day.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196433843Z   │   │       ✂️  The.Angry.Beavers.S03E02.Omega.Beaver-Bite.This.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196438544Z   │   │       ✂️  The.Angry.Beavers.S03E01.My.BuunyGuard-Whats.Eating.You.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196441871Z   │   │       ✂️  The.Angry.Beavers.S03E22.Strange.Allure-Partying.Is.Such.Sweet.Sorrow.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196444814Z   │   │       ✂️  The.Angry.Beavers.S03E21.Ugly.Roomers-Finger.Lickin.Goofs.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196447520Z   │   │       ✂️  The.Angry.Beavers.S03E20.Slap.Happy-Home.Loners.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196450168Z   │   │       ✂️  The.Angry.Beavers.S03E19.Brothers.to.the.End-Euro.Beavers.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196452862Z   │   │       ✂️  The.Angry.Beavers.S03E18.Nice.and.Lonely-Soccer.I.Hardly.Knew.Him.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196455574Z   │   │       ✂️  The.Angry.Beavers.S03E17.Long.Tall.Daggy-Practical.Jerks.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196458163Z   │   │       ✂️  The.Angry.Beavers.S03E16.Das.Spoot-Sqotters.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196464605Z   │   │       ✂️  The.Angry.Beavers.S03E15.Kreature.Komforts-Oh.Brother.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196468048Z   │   │       ✂️  The.Angry.Beavers.S03E14.Norberto.y.Daggetto.en.El.Grapadura.y.el.Castor.Malo-The.Loogie.Hawk.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196470802Z   │   │       ✂️  The.Angry.Beavers.S03E13.Stare.and.Stare.Alike-Im.Not.an.Animal.Im.Scientist.No.1.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196473412Z   │   │       ✂️  The.Angry.Beavers.S03E12.Mistaken.Identity-Easy.Peasy.Rider.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196476547Z   │   │       ✂️  The.Angry.Beavers.S03E11.Daggy.Dearest-Dags.List.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196479395Z   │   │       ✂️  The.Angry.Beavers.S03E10.Too.Loose.Latrine-Pack.Your.Dags.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196482318Z   │   │       ✂️  The.Angry.Beavers.S03E09.Muscular.Beaver.4-Act.Your.Age.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196484891Z   │   │       ✂️  The.Angry.Beavers.S03E08.Pass.It.On-Stumps.Family.Reunion.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196487547Z   │   │       ✂️  The.Angry.Beavers.S03E06.The.Legend.of.Kid.Friendly-Silent.But.Deadly.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196491049Z   │   │       ✂️  The.Angry.Beavers.S03E05.In.Search.of.Big.Byoo-Tox-Moron-a-Thon.Man.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196499021Z   │   │       ✂️  The.Angry.Beavers.S03E04.Muscular.Beaver.3-Sang.em.High.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196502086Z   │   │       ✂️  The.Angry.Beavers.S03E03.Spooky.Spoots-Up.All.Night.II.Up.All.Day.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196505092Z   │   │       ✂️  The.Angry.Beavers.S03E02.Omega.Beaver-Bite.This.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196508062Z   │   │       ✂️  The.Angry.Beavers.S03E01.My.BuunyGuard-Whats.Eating.You.480p.DVDRip.DD2.0.x264-SA89-BUYMORE
+2026-12-18T07:32:22.196510798Z   │   │       ✂️  The.Angry.Beavers.S03E22.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196513336Z   │   │       ✂️  The.Angry.Beavers.S03E21.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196516087Z   │   │       ✂️  The.Angry.Beavers.S03E18.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196518841Z   │   │       ✂️  The.Angry.Beavers.S03E16.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196521596Z   │   │       ✂️  The.Angry.Beavers.S03E15.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196524407Z   │   │       ✂️  The.Angry.Beavers.S03E14.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196527513Z   │   │       ✂️  The.Angry.Beavers.S03E11.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196530094Z   │   │       ✂️  The.Angry.Beavers.S03E12.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196532763Z   │   │       ✂️  The.Angry.Beavers.S03E09.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196535722Z   │   │       ✂️  The.Angry.Beavers.S03E08.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196538490Z   │   │       ✂️  The.Angry.Beavers.S03E07.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196541604Z   │   │       ✂️  The.Angry.Beavers.S03E06.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196544141Z   │   │       ✂️  The.Angry.Beavers.S03E04.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196546470Z   │   │       ✂️  The.Angry.Beavers.S03E03.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196549161Z   │   │       ✂️  The.Angry.Beavers.S03E02.DVDRip.x264-DeBTViD
+2026-12-18T07:32:22.196551945Z   │   └─
+2026-12-18T07:32:22.196554590Z   │   ┌─ Multi-season fanout: The Angry Beavers S01 
+2026-12-18T07:32:22.196557753Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T07:32:22.196560799Z   │   │    Query: "The Angry Beavers S01", Category: 5000
+2026-12-18T07:32:22.196563881Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T07:32:22.196566436Z   │   │    📦 Found 66 results (total: 66)
+2026-12-18T07:32:22.196569133Z   │   │    📦 [NZBGeek] Multi-season fanout filter: 66 → 1
+2026-12-18T07:32:22.196572657Z   │   │    📦 [NZBGeek] Found 1 multi-season pack(s) covering S3
+2026-12-18T07:32:22.196575171Z   │   └─
+2026-12-18T07:32:22.196577337Z   │   ┌─ Series-pack keyword queries 
+2026-12-18T07:32:22.196583144Z   │   │ 📦 [NZBGeek] Series-pack: skipped (no keywords selected)
+2026-12-18T07:32:22.196585585Z   │   └─
+2026-12-18T07:32:22.196624955Z   └─
+2026-12-18T07:32:22.196634420Z 
+2026-12-18T07:32:22.196636859Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-18T07:32:22.194Z","ref":"tt0131664:3:9","title":"The Angry Beavers","other_names":[],"at_once":false,"dev":true}
+2026-12-18T07:32:22.199171826Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-18T07:32:22.199Z","ref":"tt0131664:3:9","title":"The Angry Beavers","backup":"not needed","backups":["DrunkenSlug"],"dev":true}
+2026-12-18T07:32:22.199201027Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T07:32:22.199Z","ref":"tt0131664:3:9","title":"The Angry Beavers","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T07:32:22.199237090Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T07:32:22.199Z","ref":"tt0131664:3:9","title":"The Angry Beavers","way":"id:tvdb","asked":["tvdb"],"count":9,"kept":9,"flow_sure":9,"flow_maybe":0,"results":[{"release":"the.angry.beavers.s03e09.dvdrip.x264-debtvid","size":330548272,"flow":"sure","why":"the name and episode fit"},{"release":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox","size":138306727,"flow":"sure","why":"the name and episode fit"},{"release":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox","size":138306727,"flow":"sure","why":"the name and episode fit"},{"release":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","size":436145420,"flow":"sure","why":"the name and episode fit"},{"release":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","size":436034012,"flow":"sure","why":"the name and episode fit"},{"release":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","size":436034012,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09-Too.Loose.Latrine.Pack.Your.Dags","size":567620151,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09.Too.Loose.Latrine.Pack.Your.Dags","size":586087910,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09.DVDRip.x264-DeBTViD","size":320858253,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-18T07:32:22.199302427Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T07:32:22.199Z","ref":"tt0131664:3:9","title":"The Angry Beavers","way":"name:main:season","asked":["name"],"count":12,"kept":12,"flow_sure":12,"flow_maybe":0,"results":[{"release":"the.angry.beavers.s03e09.dvdrip.x264-debtvid","size":330548272,"flow":"sure","why":"the name and episode fit"},{"release":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox","size":138306727,"flow":"sure","why":"the name and episode fit"},{"release":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox","size":138306727,"flow":"sure","why":"the name and episode fit"},{"release":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","size":436145420,"flow":"sure","why":"the name and episode fit"},{"release":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","size":436034012,"flow":"sure","why":"the name and episode fit"},{"release":"The Angry Beavers - S03E09 - In Search of Big Byoo-Tox - [x264-DVD AC3-2.0]","size":436034012,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09-Too.Loose.Latrine.Pack.Your.Dags","size":567620151,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09.Too.Loose.Latrine.Pack.Your.Dags","size":586087910,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09.DVDRip.x264-DeBTViD","size":320858253,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP","size":6625449241,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"The.Angry.Beavers.S03.576p.AMZN.WEB-DL.DDP2.0.H.264-BTN","size":13041017794,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"The.Angry.Beavers.S01-S05.AMZN.WEBRip.x264.EAC3","size":7809039,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-18T07:32:22.199351538Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T07:32:22.199Z","ref":"tt0131664:3:9","title":"The Angry Beavers","way":"id:imdb","asked":["imdb"],"count":1,"kept":1,"flow_sure":1,"flow_maybe":0,"results":[{"release":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","size":1694060457,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-18T07:32:22.201937403Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T07:32:22.199Z","ref":"tt0131664:3:9","title":"The Angry Beavers","way":"id:tvdb","asked":["tvdb"],"count":1,"kept":1,"flow_sure":1,"flow_maybe":0,"results":[{"release":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","size":1694060457,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-18T07:32:22.201999675Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T07:32:22.199Z","ref":"tt0131664:3:9","title":"The Angry Beavers","way":"name:main:season","asked":["name"],"count":2,"kept":2,"flow_sure":2,"flow_maybe":0,"results":[{"release":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","size":1694060457,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.(1997).Season.1-4.S01-S04.(480p.DVD.x265.HEVC.10bit.AAC.2.0.Ghost)","size":15392922373,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-18T07:32:22.202013113Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T07:32:22.199Z","ref":"tt0131664:3:9","title":"The Angry Beavers","way":"name","asked":["name"],"count":6,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[{"release":"The.Angry.Beavers.S03D02.PT2.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"},{"release":"The.Angry.Beavers.S03D01.PT2.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"},{"release":"The.Angry.Beavers.S03D02.PT1.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"},{"release":"The.Angry.Beavers.S03D01.PT1.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"},{"release":"The.Angry.Beavers.FULLSCREEN.S03D02.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"},{"release":"The.Angry.Beavers.FULLSCREEN.S03D01.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"}],"dev":true}
+2026-12-18T07:32:22.202031731Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-18T07:32:22.199Z","ref":"tt0131664:3:9","title":"The Angry Beavers","way":"id:tvdb","asked":["tvdb"],"count":6,"kept":6,"flow_sure":6,"flow_maybe":0,"results":[{"release":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","size":1694060000,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09E10.In.Search.of.Big.ByooTox.Moronathon.Man.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor","size":181368000,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09-Too.Loose.Latrine.Pack.Your.Dags","size":567620000,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09.Muscular.Beaver.4-Act.Your.Age.480p.DVDRip.DD2.0.x264-SA89-BUYMORE","size":435352000,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09.Muscular.Beaver.4-Act.Your.Age.480p.DVDRip.DD2.0.x264-SA89-BUYMORE","size":435352000,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09.DVDRip.x264-DeBTViD","size":320681000,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-18T07:32:22.202039631Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-18T07:32:22.199Z","ref":"tt0131664:3:9","title":"The Angry Beavers","way":"name:main:season","asked":["name"],"count":7,"kept":7,"flow_sure":7,"flow_maybe":0,"results":[{"release":"The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor","size":1694060000,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09E10.In.Search.of.Big.ByooTox.Moronathon.Man.480p.PMTP.WEB-DL.AAC2.0.x264-AndreMor","size":181368000,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09-Too.Loose.Latrine.Pack.Your.Dags","size":567620000,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09.Muscular.Beaver.4-Act.Your.Age.480p.DVDRip.DD2.0.x264-SA89-BUYMORE","size":435352000,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09.Muscular.Beaver.4-Act.Your.Age.480p.DVDRip.DD2.0.x264-SA89-BUYMORE","size":435352000,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S03E09.DVDRip.x264-DeBTViD","size":320681000,"flow":"sure","why":"the name and episode fit"},{"release":"The.Angry.Beavers.S01-S05.AMZN.WEBRip.x264.EAC3","size":29888940000,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-18T07:32:22.202046869Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-18T07:32:22.199Z","ref":"tt0131664:3:9","title":"The Angry Beavers","way":"name","asked":["name"],"count":6,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[{"release":"The.Angry.Beavers.S03D02.PT2.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"},{"release":"The.Angry.Beavers.S03D01.PT2.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"},{"release":"The.Angry.Beavers.S03D02.PT1.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"},{"release":"The.Angry.Beavers.S03D01.PT1.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"},{"release":"The.Angry.Beavers.FULLSCREEN.S03D02.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"},{"release":"The.Angry.Beavers.FULLSCREEN.S03D01.NTSC.USA.DVD9-AndreMor","flow":"dropped","why":"the name \"The Angry Beavers\" is not followed by a season or episode"}],"dev":true}
+2026-12-18T07:32:22.202794975Z ⏩ Late answer for series tt0131664: 18 indexer Release(s), the list had 1
+2026-12-18T07:32:23.203684596Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-18T07:32:23.205622272Z ▶️ Lobby: serving the Play entry's result for c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0131664:3:9
+2026-12-18T07:32:23.206988234Z [KAIJU-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T07:32:23.206Z","title":"The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP","flow":"sure","video":"The_Angry_Beavers_S03E09-Too_Loose_Latrine_Pack_Your_Dags.mkv","dev":true}
+2026-12-18T07:32:23.207002307Z   📡 Dual-Stage Proxy 302 streaming: /complete/kaijuflow/The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP.kj-f4947a20/The.Angry.Beavers.S03.AMZN.WEBRip.x264.EAC3.720p-NOGRP/The_Angry_Beavers_S03E09-Too_Loose_Latrine_Pack_Your_Dags.mkv (491.71 MB)
+2026-12-18T07:32:23.211982071Z [KAIJU-STEP] {"step":"stream_end","ms":3,"ok":true,"t":"2026-12-18T07:32:23.211Z","why":"done","used":0,"limit":30,"reconnects":0,"bytes":65536,"video":"The_Angry_Beavers_S03E09-Too_Loose_Latrine_Pack_Your_Dags.mkv","dev":true}
