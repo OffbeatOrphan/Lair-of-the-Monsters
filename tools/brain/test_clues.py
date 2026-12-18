@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 import threading
 import unicodedata
 import unittest
@@ -27,7 +28,7 @@ import nntp
 import yenc
 from test_evidence import CHECK, FailedPlayWorld
 from test_quickcheck import DRAWN, CheckWorld, check_cfg, read, run_check
-from test_diagnosis import (NOGRP, WALKING_DEAD, CAT_IN_HAT, CAT_DRILL, ROCKY, DDL_IL, LION_KING, LION_4K4U, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
+from test_diagnosis import (TOM_JERRY, NOGRP, WALKING_DEAD, CAT_IN_HAT, CAT_DRILL, ROCKY, DDL_IL, LION_KING, LION_4K4U, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
                             WIRE_S0407, ERAI, INUYASHA, SLAM_DUNK, SLAM_IVY, casebook_copy)
 from test_search_ping import WRONG_KEY, captured, free_port
 from test_settings import SECRET, make_copies, put_limits, tempdir
@@ -653,6 +654,57 @@ class BlockedSourcesLackRarVolumesTest(unittest.TestCase):
         got = clues.run('blocked-sources-lack-rar-volumes', ev, {'release': None, 'kind': 'nothing to play'})
         self.assertEqual(got['answer'], "can't tell", got['facts'])
         self.assertEqual(got['facts'], ['no Source of the play failed its check, so there is no NZB to ask about'])
+
+
+class EpisodeCutInsideMultiEpisodeFilesTest(unittest.TestCase):
+    """episode-cut-inside-multi-episode-files (review of #1100): an indexer's answer naming the episode does not say which
+    filter lost it, so the Clue reads the season pack filter's own cuts. Tom & Jerry Kids Show S04E29: every release of
+    it is a three-episode file that filter cut."""
+
+    def ask(self, change_answers=None, change_log=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, os.path.basename(TOM_JERRY))
+            shutil.copytree(TOM_JERRY, folder)
+            for d, _, names in os.walk(os.path.join(folder, 'answers')):
+                for n in names if change_answers else []:
+                    if n.endswith('.body'):
+                        path = os.path.join(d, n)
+                        with open(path, 'rb') as f:
+                            body = f.read()
+                        with open(path, 'wb') as f:
+                            f.write(change_answers(body))
+            ev = evidence.read(folder)
+            if change_log:
+                ev.kf_lines = change_log(ev.kf_lines)
+            failure = next(f for f in diagnosis.failures(ev) if f['release'] is None)
+            entry = next(e for e in diagnosis.load_index() if e['id'] == 'multi-episode-files-cut-at-season-pack-filter')
+            return (clues.run('episode-cut-inside-multi-episode-files', ev, failure),
+                    diagnosis.prove(dict(entry, sign='*', sign_rules=1), ev, failure, clues.CLUES)['result'])
+
+    def test_every_release_cut_by_the_season_pack_filter_says_yes(self):
+        got, result = self.ask()
+        self.assertEqual((got['answer'], result), ('yes', 'proved'), got['facts'])
+        self.assertTrue(any('S04E28E29E30' in f for f in got['facts']), got['facts'])
+        self.assertTrue(any('S04E28-E30' in f for f in got['facts']), got['facts'])
+
+    def test_a_plain_episode_lost_to_another_filter_is_not_this_cause(self):
+        got, result = self.ask(lambda b: b.replace(b'S04E28E29E30', b'S04E29').replace(b'S04E28-E30', b'S04E29'))
+        self.assertEqual((got['answer'], result), ('no', 'ruled out'), got['facts'])
+        self.assertIn('names no other episode of the season', got['facts'][0])
+
+    def test_a_multi_episode_file_the_filter_did_not_cut_is_not_this_cause(self):
+        got, result = self.ask(change_log=lambda lines: [x for x in lines if 'S04E28-E30' not in x])
+        self.assertEqual((got['answer'], result), ('no', 'ruled out'), got['facts'])
+        self.assertIn('not among the releases the season pack filter cut', got['facts'][0])
+
+    def test_a_release_cut_by_another_filter_is_not_the_season_pack_filters(self):
+        got, _ = self.ask(change_log=lambda lines: [x.replace('Season pack filter', 'Name filter') for x in lines] + [
+            '2026-12-18T06:50:31.0Z   📦 [altHUB] Season pack filter: 1 → 1 (removed 0 mismatches)'])
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_log_without_the_filter_cannot_tell(self):
+        got, result = self.ask(change_log=lambda lines: [x for x in lines if 'Season pack filter' not in x])
+        self.assertEqual((got['answer'], result), ("can't tell", "can't tell"), got['facts'])
 
 
 class AltMountAnswerTest(unittest.TestCase):

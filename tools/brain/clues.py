@@ -2332,6 +2332,62 @@ def indexer_answer_names_episode(evidence, failure):
     return NO, facts + [f"every indexer's search for the episode itself was read whole: {', '.join(sorted(whole))}",
                         f"no item of the {sum(1 for _, _, st in own if st == 200)} kept answers names {title[2]}"]
 
+# src/parsers/usenetSearcher.ts: the season pack filter's count line of one indexer's answer, then a line per release it cut
+PACK_FILTER = re.compile(r'📦 \[[^\]]+\] Season pack filter: \d+ → \d+ \(removed \d+ mismatches\)$')
+CUT_RELEASE = re.compile(r'✂️\s+(.+)$')
+
+
+def _cut_by_pack_filter(lines):
+    """{release: its line} of every release the season pack filter cut, from Codename: Kaiju's log, or None when the log
+    holds no line of that filter. Other filters list what they cut the same way, so only the lines right after the season
+    pack filter's own count line are its."""
+    cut, reading, seen = {}, False, False
+    for line in lines:
+        if PACK_FILTER.search(line):
+            reading = seen = True
+            continue
+        m = CUT_RELEASE.search(line) if reading else None
+        if m:
+            cut.setdefault(m.group(1).strip(), line)
+        else:
+            reading = False
+    return cut if seen else None
+
+
+@clue('episode-cut-inside-multi-episode-files',
+      "Did the indexers give the drawn episode only inside files of several episodes, and did Codename: Kaiju's season pack "
+      'filter cut every one of them?')
+def episode_cut_inside_multi_episode_files(evidence, failure):
+    """Why a play's list lacks an episode an indexer gave it (Case log nothing-to-play-indexer-page-1ee0d82c, cause 3):
+    indexer-answer-names-episode says only that an answer held it, whatever dropped it later. Yes when every item of the
+    kept answers that names the episode names other episodes of its season too (`S04E28E29E30`, `S04E28-E30`), and the log
+    lists each among the season pack filter's cuts. No when an item names the episode alone, as a season pack filter is
+    not what should have kept it, or when the filter did not cut one of them: something else did. (The app lists what its
+    name rule cut from the same answer under the same line; a multi-episode file would not have passed the filter either
+    way.) The answer of
+    indexer-answer-names-episode when that is not yes, and can't tell when the log has no line of the filter."""
+    if failure.get('release') or failure.get('kind') != NOTHING:
+        return CANT, [f"the failure is a {failure.get('kind')}, not a play with nothing to play"]
+    given = run('indexer-answer-names-episode', evidence, failure)
+    if given['answer'] != YES:
+        return given['answer'], given['facts']
+    drawn = _drawn_item(evidence)
+    items = list(dict.fromkeys(h['title'] for page in _pages(evidence, play_searches(evidence)).values()
+                               for _, found in page['pages'] for h in found
+                               if episode_item.read(h['title'], drawn)[0] == episode_item.EPISODE))
+    alone = [t for t in items if len({e for s, e in episodes_named(t) if s == drawn.season}) < 2]
+    if alone:
+        return NO, [f'{alone[0]}: names no other episode of the season, so it is no multi-episode file']
+    cut = _cut_by_pack_filter(evidence.kf_lines)
+    if cut is None:
+        return CANT, ["Codename: Kaiju's log has no line of the season pack filter"]
+    kept = [t for t in items if t.strip() not in cut]
+    if kept:
+        return NO, [f'{kept[0]}: not among the releases the season pack filter cut']
+    return YES, [f"{br.plural(len(items), 'release')} of the kept answers {'holds' if len(items) == 1 else 'hold'} the episode, "
+                 'each inside a multi-episode file the season pack filter cut'] + [cut[t.strip()] for t in items[:HITS_SHOWN]]
+
+
 def short_names(steps):
     """TVDB's short names of the title the play's search line says Kaiju Search may ask by (`other_names`, `ask`
     `short`, #611's 'Jimmy Fallon'), or None when no search line carries the field."""

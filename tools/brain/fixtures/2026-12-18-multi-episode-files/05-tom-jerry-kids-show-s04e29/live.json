@@ -1,0 +1,36 @@
+{
+ "play": {
+  "t": "2026-12-18T06:50:35.963Z",
+  "clues": {
+   "posted-under-native-name": {
+    "answer": "no",
+    "facts": [
+     "the title lookup knew no native-script name for it, so it cannot be posted under one"
+    ]
+   },
+   "search-missed-yearless-release": {
+    "answer": "can't tell",
+    "facts": [
+     "Tom & Jerry Kids Show S04E29 is not a film: only a film is asked about"
+    ]
+   },
+   "short-name-episode-search": {
+    "answer": "no",
+    "facts": [
+     "TVDB gave the title no short name, so it cannot be posted under one"
+    ]
+   },
+   "season-pack-search": {
+    "answer": "yes",
+    "facts": [
+     "a page the play read holds one, so no more pages were asked",
+     "althub, cat=5000&q=Tom and Jerry Kids Show S04&t=search: Tom.and.Jerry.Kids.Show.S04E28E29E30.Bride.of.McWolfenstein..Hillbilly.Hootenanny..El.Smoocho.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor is the episode itself",
+     "nzbgeek, cat=5000&q=Tom and Jerry Kids Show S04&t=search: Tom.and.Jerry.Kids.Show.S04E28E29E30.Bride.of.McWolfenstein.Hillbilly.Hootenanny.El.Smoocho.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor is the episode itself",
+     "drunkenslug, cat=5000&q=Tom and Jerry Kids Show S04&t=search: Tom and Jerry Kids Show (1990) - S04E28-E30 - Bride of McWolfenstein and Hillbilly Hootenanny and El Smoocho [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor is the episode itself",
+     "drunkenslug, cat=5000&q=Tom and Jerry Kids Show S04&t=search: Tom.and.Jerry.Kids.Show.S04E28E29E30.Bride.of.McWolfenstein..Hillbilly.Hootenanny..El.Smoocho.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor is the episode itself",
+     "drunkenslug, cat=5000&q=Tom & Jerry Kids Show S04&t=search: Tom and Jerry Kids Show (1990) - S04E28-E30 - Bride of McWolfenstein and Hillbilly Hootenanny and El Smoocho [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor is the episode itself"
+    ]
+   }
+  }
+ }
+}

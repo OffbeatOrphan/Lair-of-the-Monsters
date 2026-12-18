@@ -785,6 +785,30 @@
       "last_seen": "2026-11-10"
     },
     {
+      "id": "multi-episode-files-cut-at-season-pack-filter",
+      "file": "multi-episode-files-cut-at-season-pack-filter.md",
+      "title": "The indexers gave the episode only inside multi-episode files, and Codename: Kaiju's season pack filter, which keeps only whole seasons, cut every one.",
+      "kind": "nothing to play",
+      "step": "search",
+      "whose": "KaijuFlow",
+      "status": "open",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "nothing to play | indexer_page ok | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "episode-cut-inside-multi-episode-files",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 2,
+      "first_seen": "2026-12-18",
+      "last_seen": "2026-12-18"
+    },
+    {
       "id": "native-name-keeps-bare-episode",
       "file": "native-name-keeps-bare-episode.md",
       "title": "KaijuFlow's absolute-numbering name search keeps a release named only the episode tag when the name searched by has no Latin letter or digit",
