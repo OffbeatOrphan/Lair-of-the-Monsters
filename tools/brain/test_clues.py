@@ -27,7 +27,7 @@ import nntp
 import yenc
 from test_evidence import CHECK, FailedPlayWorld
 from test_quickcheck import DRAWN, CheckWorld, check_cfg, read, run_check
-from test_diagnosis import (NOGRP, WALKING_DEAD, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
+from test_diagnosis import (NOGRP, WALKING_DEAD, CAT_IN_HAT, DDL_IL, LION_KING, LION_4K4U, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
                             WIRE_S0407, ERAI, INUYASHA, SLAM_DUNK, SLAM_IVY, casebook_copy)
 from test_search_ping import WRONG_KEY, captured, free_port
 from test_settings import SECRET, make_copies, put_limits, tempdir
@@ -418,6 +418,121 @@ class RarVolumeStartUnlistedTest(unittest.TestCase):
                           ((1, b'r00'), (2, b'rar'), (3, b'r01')))
                + b'</nzb>')
         self.assertEqual([v.name for v in clues._rar_volumes(nzb)], ['x.rar', 'x.r00', 'x.r01'])
+
+
+class NzbLacksRarVolumesTest(unittest.TestCase):
+    """nzb-lacks-rar-volumes on The Cat in the Hat's capture: DrunkenSlug's NZB (scrubbed, five articles a file kept) lists
+    31 files of the post's 44, 23 of the RAR set's 35 volumes. The NZB changed to the edge cases the capture does not
+    hold, and The Walking Dead S05E13's NOGRP (part01 to part24, no gap) for a set by .partN.rar names."""
+    NZB = os.path.join(CAT_IN_HAT, 'nzbs', DDL_IL + '.nzb')
+    NOGRP_NZB = os.path.join(WALKING_DEAD, 'nzbs', NOGRP + '.nzb')
+
+    def ask(self, nzb=None, folder=CAT_IN_HAT, release=DDL_IL):
+        ev = evidence.read(folder)
+        if nzb is not None:
+            ev.nzb = lambda r: nzb
+        return clues.run('nzb-lacks-rar-volumes', ev, {'release': release})
+
+    def body(self, path=None):
+        with open(path or self.NZB, 'rb') as f:
+            return f.read()
+
+    def without(self, body, names):
+        """The NZB less the files of these names."""
+        for name in names:
+            body, n = re.subn(rb'<file [^>]*&quot;' + re.escape(name.encode()) + rb'&quot;.*?</file>\s*', b'', body,
+                              flags=re.S)
+            self.assertEqual(n, 1, name)
+        return body
+
+    def test_the_volumes_left_out_are_named(self):
+        got = self.ask()
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(got['facts'], [
+            f'{DDL_IL}: the NZB lists 23 of the 35 volumes rar to r33, and leaves out 12: r02, r03, r06, r09, r15, r17, '
+            'r18, r20, r22, r23, r26, r29', 'the NZB lists 31 files of the 44 its subjects number'])
+
+    def test_the_first_volume_left_out_is_a_gap(self):
+        got = self.ask(nzb=self.without(self.body(), [DDL_IL + '.rar']))
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('leaves out 13: rar, r02,', got['facts'][0])
+
+    def test_a_gap_in_a_set_by_part_names(self):
+        stem = '2198a6ba41f3ef3f27ecdd873ca27899'
+        got = self.ask(nzb=self.without(self.body(self.NOGRP_NZB), [stem + '.part05.rar']), folder=WALKING_DEAD,
+                       release=NOGRP)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(got['facts'][0], f'{stem}: the NZB lists 23 of the 24 volumes part01.rar to part24.rar, and '
+                         'leaves out 1: part05.rar')
+
+    def test_a_set_listed_whole_says_no_and_volumes_past_the_last_listed_cannot_be_seen(self):
+        got = self.ask(folder=WALKING_DEAD, release=NOGRP)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'], [
+            '2198a6ba41f3ef3f27ecdd873ca27899: the NZB lists all 24 volumes part01.rar to part24.rar, with no gap',
+            'the NZB lists 25 files of the 51 its subjects number'])
+
+    def test_no_rar_volume_by_name_or_no_nzb_cannot_tell(self):
+        got = self.ask(nzb=re.sub(rb'\.(rar|r\d\d)&quot;', rb'.bin&quot;', self.body()))
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertIn('lists no RAR set of two volumes or more by name', got['facts'][0])
+        ev = evidence.read(CAT_IN_HAT)
+        ev.nzb = lambda r: None
+        self.assertEqual(clues.run('nzb-lacks-rar-volumes', ev, {'release': DDL_IL})['answer'], "can't tell")
+
+    # Names a whole set can have that must never read as a gap (review of #1047), on made-up NZBs.
+    def made(self, *files, bare=()):
+        """An NZB of these file names, each with one segment (none for a name in `bare`); a name starting `!` is
+        written with no quotes in its subject."""
+        out = ['<?xml version="1.0" encoding="utf-8"?>\n<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">']
+        for i, name in enumerate(files, 1):
+            subject = f'[{i}/{len(files)}] - {name[1:]} yEnc (1/1)' if name.startswith('!') else \
+                f'[{i}/{len(files)}] - &quot;{name}&quot; yEnc (1/1)'
+            segs = '' if name in bare else f'<segment bytes="100" number="1">f{i}-1@fixture</segment>'
+            out.append(f'<file poster="p@example.invalid" date="1" subject="{subject}"><groups><group>a.b</group>'
+                       f'</groups><segments>{segs}</segments></file>')
+        return ('\n'.join(out) + '\n</nzb>\n').encode()
+
+    def answer(self, *files, **kw):
+        return self.ask(nzb=self.made(*files, **kw))
+
+    def test_old_style_sets_named_part_n_are_whole(self):
+        for files in ((['Movie.Part1.rar'] + [f'Movie.Part1.r0{n}' for n in range(5)]
+                       + ['Movie.Part2.rar'] + [f'Movie.Part2.r0{n}' for n in range(5)]),
+                      ['x.part01.rar', 'x.part01.r00', 'x.part01.r01', 'x.part01.r02']):
+            with self.subTest(first=files[0]):
+                got = self.answer(*files)
+                self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_lone_volume_or_random_stems_cannot_tell(self):
+        for files in (['Harry.Potter.Part3.rar'], ['a1.rar', 'b2.r00', 'c3.r01', 'd4.r02']):
+            with self.subTest(files=files):
+                got = self.answer(*files)
+                self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_names_that_differ_in_case_are_one_set(self):
+        got = self.answer('Movie.rar', 'movie.r00', 'MOVIE.r01')
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_subject_that_names_no_file_cannot_tell(self):
+        got = self.answer('x.rar', 'x.r00', '!x.r01', 'x.r02')
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_a_volume_listed_with_no_segment_is_listed(self):
+        got = self.answer('x.rar', 'x.r00', 'x.r01', 'x.r02', bare=('x.r01',))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_the_first_and_last_are_the_names_listed(self):
+        names = [f'y.part{n:02d}.rar' for n in range(1, 10) if n != 5] + [f'y.part{n:03d}.rar' for n in range(10, 13)]
+        got = self.answer(*names)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(got['facts'][0], 'y: the NZB lists 11 of the 12 volumes part01.rar to part012.rar, and leaves '
+                         'out 1: part05.rar')
+
+    def test_a_number_named_set_cannot_tell(self):
+        # The sets the other missing-volume causes share AltMount's line with (Unscramble's) are number-named.
+        got = clues.run('nzb-lacks-rar-volumes', evidence.read(LION_KING), {'release': LION_4K4U})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
 
 
 class AltMountAnswerTest(unittest.TestCase):

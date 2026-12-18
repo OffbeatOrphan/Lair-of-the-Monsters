@@ -66,6 +66,8 @@ IRON_GIANT = os.path.join(HERE, 'fixtures', '2026-12-03-rar-part-names', '07-the
 POF = 'The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF'
 WALKING_DEAD = os.path.join(HERE, 'fixtures', '2026-12-10-volume-start', '01-the-walking-dead-s05e13')  # NZB lists part24 from article 2
 NOGRP = 'The.Walking.Dead.S05E13.Forget.1080p.BluRay.REMUX.AVC.TrueHD.7.1-NOGRP'
+CAT_IN_HAT = os.path.join(HERE, 'fixtures', '2026-12-18-missing-volumes', '02-the-cat-in-the-hat')  # NZB lacks 12 RAR volumes
+DDL_IL = 'The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp'
 DEC03 = os.path.join(HERE, 'fixtures', '2026-12-03-full-check-cases')  # the Case logs of 2026-12-03T184203Z-full-check
 DOCTORS = os.path.join(DEC03, '01-doctors-s01e35')  # nothing to play: only a 2024 namesake's 10-episode packs (#287)
 LION_KING = os.path.join(DEC03, '02-the-lion-king')  # a RAR set excluded whole at AltMount's early fast-fail check
@@ -266,6 +268,7 @@ CLUE_CAPTURES = [
     ('altmount-import-stalled-on-stats', IMPORT_STALL, CLOSER_NTB, READ_ERROR, HHWEB),  # HHWEB's import was refused, not slow
     ('rar-part-names-out-of-posting-order', IRON_GIANT, POF, READ_ERROR, HHWEB),  # HHWEB: refused for missing volumes
     ('rar-volume-start-unlisted', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
+    ('nzb-lacks-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
     ('altmount-dropped-damaged-file', MONTY, MONTY_7Z, READ_ERROR, HHWEB),  # HHWEB: only par2 files went unsized
     ('right-by-search-name', FALLON, None, LION_KING, LION_4K4U),  # the HDH Lion King played fits the label's own name
     ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
@@ -312,6 +315,7 @@ RECIPE_CAPTURES = [
     ('id-find-of-another-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('check-misses-mis-encoded-native-name', KURULUS, None, CASUALTY, None),  # Casualty 1900s: no name mis-encoded
     ('nzb-cut-volume-start', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
+    ('nzb-left-out-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -912,6 +916,23 @@ class NzbCutVolumeStartEntryTest(unittest.TestCase):
             with self.subTest(fingerprint=f['fingerprint']):
                 self.assertFalse(any(diagnosis.sign_fits(m['sign'], f['fingerprint']) for m in entry['match']))
 
+
+
+class NzbLeftOutRarVolumesEntryTest(unittest.TestCase):
+    """nzb-left-out-rar-volumes (Case log fail-import-wait-a8d52f46, #287): Diagnosis finds it on The Cat in the Hat's
+    capture through its own sign, and the sign leaves The Witcher's refusal for missing volumes (HHWEB, Unscramble's
+    read-error) alone."""
+    def test_diagnosis_finds_the_entry_on_its_own_capture(self):
+        found = [f['says'].split(',')[0] for f in diagnosis.diagnose(CAT_IN_HAT)['failures']]
+        self.assertIn('found: nzb-left-out-rar-volumes', found)
+
+    def test_its_sign_does_not_fit_another_missing_volumes_refusal(self):
+        entry = next(e for e in diagnosis.load_index() if e['id'] == 'nzb-left-out-rar-volumes')
+        failures = diagnosis.diagnose(READ_ERROR)['failures']
+        self.assertTrue(failures)
+        for f in failures:
+            with self.subTest(fingerprint=f['fingerprint']):
+                self.assertFalse(any(diagnosis.sign_fits(m['sign'], f['fingerprint']) for m in entry['match']))
 
 def stored_check(case, name='2026-11-24T070000Z-quick-check', plays=(READ_ERROR, DEAD_PACK)):
     """A runs root holding one check whose evidence/ holds copies of the captured plays, as a check stores them."""
