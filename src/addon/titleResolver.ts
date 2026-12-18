@@ -297,7 +297,7 @@ export async function resolveTitle(
     ]);
     if (!record) {
       console.warn(`⚠️  TVDB record not found for tvdb:${tvdbIdHint}`);
-      return { title: '', cinemetaTitle: '', isAnime: false, otherNames: noOtherNames(false), ids: {}, ...lateFactsOf(missed) };
+      return { title: '', cinemetaTitle: '', isAnime: false, otherNames: { ...noOtherNames(false), nameless: true }, ids: {}, ...lateFactsOf(missed) };
     }
     year = record.year;
     resolvedTitle = record.title;

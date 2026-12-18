@@ -188,6 +188,12 @@ const askedSince = (indexer, { searches, names }) => ({
 });
 const askedSoFar = indexer => ({ searches: indexer.searches.length, names: indexer.names.length });
 
+/** Search memory holds `name` for a show, from its Cinemeta name, as after a play of a Source found by it. */
+async function remember(w, show, name, numbering = 'season') {
+  const { playedFrom } = await w.load('play/searchMemory');
+  playedFrom({ show, type: 'series' }, { title: name, foundBy: [`name:cinemeta:${numbering} "${name}"`] });
+}
+
 /** The title lookup's fixed limit per source: 2 s. A list waits no longer than it, plus the search's own time. */
 const LIMIT_MS = 2000, SEARCH_MS = 800;
 
@@ -1372,6 +1378,21 @@ const scenarios = [
       assert.equal(next.names[0], 'Codename Kaiju Unnamed Pier S01E02', JSON.stringify(next));
       return { next };
     })),
+  },
+  {
+    // A show played before: Search memory holds a real name for it, which is asked though no source names it in time.
+    name: 'a show no source named in time is still searched by the name Search memory holds for it',
+    run: async w => withTmdb(w, () => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
+      const show = 'tt0481003', remembered = 'Codename Kaiju Remembered Quay';
+      w.cinemeta.addShow(show, { name: 'Codename Kaiju Unnamed Quay', year: '2026', episodes: [{ season: 1, episode: 1 }] });
+      await remember(w, show, remembered);
+      const from = askedSoFar(w.indexer);
+      await withSourcesHeld(w, () => listAndLate(w, 'series', `${show}:1:1`));
+      const held = askedSince(w.indexer, from);
+      assert.deepEqual(held, { ids: ['imdbid=0481003'], names: [`${remembered} S01E01`], byNoId: 1 });
+      await sourcesAnswered(w);
+      return { held };
+    }))),
   },
 ];
 
