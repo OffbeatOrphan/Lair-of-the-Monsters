@@ -274,6 +274,7 @@ try {
     // The default headless browser hides scrollbars; Chrome on Linux or Windows shows them, 15px wide. While a dialog is
     // open the scrollbar goes but its space stays, and the fixed backdrop can't paint there.
     const desktop = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+    const undimmed = [];
     try {
       for (const scheme of ['light', 'dark']) {
         const ctx = await desktop.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' });
@@ -302,13 +303,14 @@ try {
         }, { shot, inner, client });
         for (const { y, page: dim, edge } of rows) {
           const off = edge.filter((p) => p.some((v, i) => Math.abs(v - dim[i]) > 3));
-          assert.deepEqual(off, [], `${scheme}, row ${y}: the right edge is not dimmed like the page (${dim.join(',')})`);
+          if (off.length) undimmed.push(`${scheme}, row ${y}: ${off.length} of the last 15px are ${off[0].join(',')}, the dimmed page ${dim.join(',')}`);
         }
         await ctx.close();
       }
     } finally {
       await desktop.close();
     }
+    assert.deepEqual(undimmed, [], 'the right edge is dimmed like the page');
   });
 
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
