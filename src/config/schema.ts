@@ -73,8 +73,8 @@ export interface ConfigData {
    * in a container with no BASE_URL). It counts as BASE_URL does; BASE_URL wins when both are set.
    */
   baseUrl?: string;
-  /** Addresses of the owner's own (behind a reverse proxy) the settings also open at, approved on the Account page, each
-   *  as "kaiju.example.org" or with its port (src/setup/settingsAddress.ts). */
+  /** Addresses the settings also open at, such as one behind a reverse proxy, approved on the Account page: each a host,
+   *  with its port when it has one (src/setup/settingsAddress.ts). */
   approvedAddresses?: string[];
   /**
    * The address a player last reached Codename: Kaiju's add-on at, kept before Device profiles: each profile now keeps its
