@@ -1501,9 +1501,21 @@ class ProofNamesTest(unittest.TestCase):
     def test_a_short_proof_name_is_held_against_tmdbs_longer_names_too(self):
         longer = 'Crayon Shin-chan: Action Kamen vs Haigure Mao'
         on_the_line = self.other_film('Crayon Shin-chan', [(longer, 'tmdb')])
-        self.assert_wrong(self.judged(on_the_line, names=lambda: None, label=self.OTHER_LABEL), 'Crayon.Shin-chan.(1994)')
+        self.assert_wrong(self.judged(on_the_line, label=self.OTHER_LABEL), 'Crayon.Shin-chan.(1994)')
         read_by_the_check = self.judged(self.other_film('Crayon Shin-chan', []), names=lambda: [longer], label=self.OTHER_LABEL)
         self.assert_wrong(read_by_the_check, 'Crayon.Shin-chan.(1994)')
+
+    def test_no_proof_name_counts_when_tmdbs_names_could_not_be_read(self):
+        # a longer name that would show the short one up may be among those not read
+        o = self.judged(self.other_film('Crayon Shin-chan', []), names=lambda: None, label=self.OTHER_LABEL)
+        self.assert_wrong(o, 'Crayon.Shin-chan.(1994)')
+        self.assertIn("TMDB's other names of the title could not be read", o['why'])
+
+    def test_a_short_proof_name_whose_longer_name_goes_on_in_another_script_is_still_a_short_name(self):
+        held = [('Crayon Shin-chan アクション仮面 VS ハイグレ魔王', 'manami'), ('Crayon Shin-chan アクション仮面', 'manami')]
+        for names in (held[:1], held[1:]):
+            with self.subTest(names):
+                self.assert_wrong(self.judged(self.other_film('Crayon Shin-chan', names), label=self.OTHER_LABEL), 'Crayon.Shin-chan.(1994)')
 
     def test_a_short_proof_name_split_into_words_otherwise_is_still_a_short_name(self):
         held = [('Crayon Shin-chan: Action Kamen vs Haigure Maou', 'manami')]

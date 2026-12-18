@@ -411,20 +411,27 @@ def proof_names(steps):
 def _starts_a_longer_name(name, names):
     """Whether some spelling of `name`'s words is the start, and only the start, of another of `names`' (by
     quickcheck.name_words): `Crayon Shin-chan` of `Crayon Shin-chan: Action Kamen vs Haigure Maou`, a franchise's name,
-    and `Crayon Shinchan` too, the same letters split into words otherwise."""
+    and `Crayon Shinchan` too, the same letters split into words otherwise. A longer name may go on in another script
+    (`Crayon Shin-chan アクション仮面`), which name_words leaves out: such a name is longer than its words, its own too."""
     import quickcheck
     own = {''.join(w) for w in quickcheck.name_words(name)}
-    return any(''.join(o[:n]) in own for other in names if other != name
-               for o in quickcheck.name_words(other) for n in range(1, len(o)))
+    return any(''.join(o[:n]) in own for other in names for o in quickcheck.name_words(other)
+               for n in range(1, len(o) + _ends_in_another_script(other)))
+
+
+def _ends_in_another_script(name):
+    """Whether a name's last letter is not a Latin one."""
+    last = next((c for c in reversed(name) if c.isalpha()), 'a')
+    return not unicodedata.name(last, '').startswith(('LATIN', 'FULLWIDTH LATIN'))
 
 
 def proof_names_fitting(release, title, steps, more=()):
     """(fits, franchise): the proof-only names (proof_names of `steps`) by which `release` is the drawn `title`, by the
     check's title rule, year or episode included; `franchise` those that are only the start of a longer name of the title
     (its label, any other name the search lines hold, TMDB's too, or one of `more`), which the franchise's other films
-    fit as well, so they tie the release to nothing. A name in `fits` counts only for a release an ID search of the drawn
-    title found (quickcheck.id_ways_with). The one home of the rule: the Clue right-by-proof-name and the check's judge
-    (quickcheck.judge, #1088) both ask it."""
+    fit as well, so they tie the release to nothing. That is half the rule: a name in `fits` counts only for a release an
+    ID search of the drawn title found, which each caller asks of quickcheck.id_ways_with. The callers are the Clue
+    right-by-proof-name and quickcheck.judge (#1088)."""
     import quickcheck
     fitting = [n for n in proof_names(steps) or [] if quickcheck.right_title(release, title, [n])[0]]
     held = [n.get('name') if isinstance(n, dict) else n for s in steps if s.get('step') == 'search'

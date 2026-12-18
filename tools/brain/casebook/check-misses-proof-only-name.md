@@ -11,7 +11,7 @@ match:
 confirm:
   - clue: right-by-proof-name
     answer: yes
-fix: "#1088: the check's title rule tries the names Codename: Kaiju held for proof only, for a release an ID search of the drawn title found"
+fix: "#1088, PR #1111: the check's title rule tries the names Codename: Kaiju held for proof only, for a release an ID search of the drawn title found"
 seen:
   - check: 2026-12-18T064950Z-quick-check
     title: "Crayon Shinchan the Movie: Action Kamen VS Leotard Devil"

@@ -562,6 +562,7 @@ def judge(visit, names=lambda: (), indexers=()):
         other = list(visit.get('asked_names') or [])
         if not ok and why.startswith('the name') and other:  # a name KaijuFlow searched it by: `Jimmy Fallon` (#611)
             ok, why = right_title(played['title'], visit['title'], other)
+        got = ()
         if not ok and why.startswith('the name'):  # another name of the title may fit
             got = names()
             if got is None:
@@ -571,7 +572,8 @@ def judge(visit, names=lambda: (), indexers=()):
                 ok, why = right_title(played['title'], visit['title'], other)
         # A name held for proof only (#1088): by the Clue right-by-proof-name's own rule, for a release an ID search of the
         # drawn title found. Such a name stays out of `other`: the proofs below would take it without that rule.
-        if not ok and unnamed and id_ways_with(visit, played['title']):
+        # Not with TMDB unread: the longer name that shows a short one up may be among the names it did not give.
+        if not ok and unnamed and got is not None and id_ways_with(visit, played['title']):
             held = [{'step': 'search', 'other_names': visit.get('other_names') or []}]
             ok = bool(clues.proof_names_fitting(played['title'], title, held, other)[0])
         # A maybe (#286): the release name does not show the title, but the video file KaijuFlow played does (its played
@@ -725,13 +727,13 @@ def ways_with(visit, release):
     return {w for w, found in ways.items() if any(same_release(release, mine, n, size) for mine in sizes for n, size, _ in found)}
 
 
-ID_WAYS = ('id:imdb', 'id:tmdb', 'id:tvdb')  # the searches by the drawn title's own ID (KaijuFlow's FoundBy)
+OWN_ID_WAYS = ('id:imdb', 'id:tmdb', 'id:tvdb')  # the searches by the drawn title's own ID (Codename: Kaiju's FoundBy)
 
 
 def id_ways_with(visit, release):
-    """The searches by the drawn title's own ID (ID_WAYS) that found the Release played from `release`, by ways_with."""
+    """The searches by the drawn title's own ID (OWN_ID_WAYS) that found the Release played from `release`, by ways_with."""
     had = ways_with(visit, release)
-    return [w for w in ID_WAYS if w in had]
+    return [w for w in OWN_ID_WAYS if w in had]
 
 
 def way_rows(check, outcomes):
