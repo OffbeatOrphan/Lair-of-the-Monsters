@@ -67,6 +67,8 @@ try {
   // A page's extra states, each shot after the page itself as `<page>-<state>-<theme>-<width>`.
   // Indexers: a second indexer that refuses its key (the world's key-checking indexer), added once.
   let refusing = false;
+  // Results: the Device profiles its `profiles` state adds, once.
+  let profilesAdded = false;
   // A newer Version is out: the Kaiju Version Helper's file, there only while the page loads, so no other shot has it.
   const newVersion = async (page) => {
     const file = path.join(root, 'config/newest-version.json');
@@ -263,6 +265,35 @@ try {
       await page.getByRole('radio', { name: /^Release name/ }).check();
       await page.getByText('Unsaved changes').waitFor();
       await page.evaluate(() => window.scrollTo(0, 0)); // the click scrolled; a full-page shot draws sticky parts where they are
+    },
+    // Device profiles: two added (once), one with a long name and a note, the TV picked with a change not saved.
+    profiles: async (page) => {
+      if (!profilesAdded) {
+        profilesAdded = true;
+        await call('/api/profiles', { name: "Mom's TV" });
+        const long = await call('/api/profiles', { name: 'The bedroom projector by the window' });
+        await fetch(world.base + '/api/profiles/' + long.key, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` }, body: JSON.stringify({ note: 'Only 720p plays smoothly on it.' }) });
+      }
+      await page.reload();
+      await page.getByRole('button', { name: "Mom's TV", exact: true }).click();
+      await page.getByRole('checkbox', { name: '4K' }).uncheck();
+      await page.getByRole('button', { name: 'King of the Kaiju', exact: true }).click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+    },
+    'profile-add': async (page) => {
+      await page.getByRole('button', { name: 'Add a profile' }).click();
+      await page.waitForFunction(() => document.querySelector('[role=dialog] input')?.value);
+    },
+    'profile-details': async (page) => {
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Details of The bedroom projector by the window' }).click();
+      await page.getByRole('dialog').getByText('Created').waitFor();
+    },
+    'profile-delete': async (page) => {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor({ state: 'detached' });
+      await page.getByRole('button', { name: "Delete Mom's TV" }).click();
+      await page.getByRole('dialog').waitFor();
     } },
   };
   for (const p of PATHS) {

@@ -41,6 +41,39 @@ const canonical = (v: unknown): string =>
 type Saved = { profiles: Profile[]; entryStyle: EntryStyle };
 type Load = { phase: 'loading' } | { phase: 'failed'; error: string } | { phase: 'ready'; saved: Saved };
 
+export function ResultsPage({ page }: { page: Page }) {
+  const { status } = useAuth();
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHead title={page.title} sub={page.summary} />
+      {status === 'authenticated' ? (
+        <ResultsEditor />
+      ) : status === 'loading' ? (
+        <p className="m-0 text-text-muted" role="status">Loading…</p>
+      ) : status === 'unreachable' ? (
+        <Problem>Codename: Kaiju didn't answer. Check it is running, then reload the page.</Problem>
+      ) : (
+        <MainAndRail
+          main={
+            <Block title="Sign in first" note="Your Results settings show once you are signed in">
+              <SignInForm />
+            </Block>
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+function Problem({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="m-0 inline-flex items-start gap-1.5 font-medium text-danger" role="alert">
+      <CircleX aria-hidden size={16} strokeWidth={2.25} className="mt-[3px] shrink-0" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
 /** Each profile's settings as the page edits them: its own three with the shared Entry style. */
 const withStyle = (p: Profile, entryStyle: EntryStyle): ResultsSettings => ({ ...p.filters, entryStyle });
 const filtersOf = ({ entryStyle: _, ...f }: ResultsSettings): ProfileSettings => f;
