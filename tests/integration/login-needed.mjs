@@ -132,7 +132,7 @@ try {
     for (const headers of [{ Origin: 'http://website.example' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
       assert.equal((await post('/api/auth/setup', LOGIN, { headers })).status, 403);
     }
-    for (const body of [{}, { noSignIn: true }, { username: ' ', password: LOGIN.password }, { username: LOGIN.username, password: 'abc' }, { username: ['a'], password: 12345678 }]) {
+    for (const body of [{}, { noSignIn: true }, { username: ' ', password: LOGIN.password }, { username: LOGIN.username, password: '123456789' }, { username: ['a'], password: 1234567890 }]) {
       const r = await post('/api/auth/setup', body);
       assert.equal(r.status, 400, JSON.stringify(body));
       assert.ok(r.json.error, 'said in words');
