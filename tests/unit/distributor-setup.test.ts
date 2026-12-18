@@ -407,9 +407,9 @@ test('a login test goes through the Distributor while it is in use, saved or not
   assert.deepEqual(await told(0, 'connection refused'), [false, false]);
   assert.deepEqual(await told(undefined, 'the Distributor is not running'), [false, false]);
   answer = { ok: false, message: 'authentication rejected', code: 481 };
-  assert.equal((await route(login))[0], 502);
+  assert.deepEqual(await route({ ...login, connections: 20 }), [422, false, 'Login failed: the server rejected the username or password. Check both.']);
   answer = { ok: false, message: 'connection refused', code: 0 };
-  assert.equal((await route(login))[0], 500);
+  assert.deepEqual(await route({ ...login, connections: 20 }), [422, false, 'Couldn\'t log in to the server (connection refused). Check the server address, port and TLS.']);
   assert.equal(realNntp.connections, 2, 'nothing went straight to the provider');
 });
 
