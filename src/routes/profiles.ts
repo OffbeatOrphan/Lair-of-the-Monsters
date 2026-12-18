@@ -6,6 +6,9 @@
  *   POST /api/profiles { name? } — a new profile, with its own install key and Codename: Kaiju's own Results settings;
  *                                  with no name, a kaiju name none of the user's profiles has
  *   PUT  /api/profiles/:key { filters } — save one profile's three Results settings (the default's are /api/settings' `filters` too)
+ *   PATCH /api/profiles/:key { name?, note? } — rename a profile (the default too: it stays the default) and/or change
+ *                                  its note (blank: no note)
+ *   DELETE /api/profiles/:key    — delete a profile; its link stops working (the default: 400, never deleted)
  * A refusal says why in words ({ error }): 400 for what can't be saved, 404 for a key that is no profile of this user's.
  */
 
@@ -17,6 +20,8 @@ interface ProfileDeps {
   addProfile: (userId: string, name: unknown) => DeviceProfile;
   newProfileName: (userId: string) => string;
   saveProfileResults: (userId: string, key: string, filters: unknown) => DeviceProfile | null;
+  changeProfile: (userId: string, key: string, sent: { name?: unknown; note?: unknown }) => DeviceProfile | null;
+  deleteProfile: (userId: string, key: string) => boolean;
 }
 
 const userIdOf = (req: Request): string => (req as any).user?.userId;
@@ -45,6 +50,25 @@ export function createProfileRoutes(deps: ProfileDeps): Router {
       const saved = deps.saveProfileResults(userIdOf(req), req.params.key, req.body?.filters);
       if (!saved) return res.status(404).json({ error: 'No such profile.' });
       res.json(saved);
+    } catch (e) {
+      res.status(400).json({ error: (e as Error).message });
+    }
+  });
+
+  router.patch('/:key', (req, res) => {
+    try {
+      const saved = deps.changeProfile(userIdOf(req), req.params.key, { name: req.body?.name, note: req.body?.note });
+      if (!saved) return res.status(404).json({ error: 'No such profile.' });
+      res.json(saved);
+    } catch (e) {
+      res.status(400).json({ error: (e as Error).message });
+    }
+  });
+
+  router.delete('/:key', (req, res) => {
+    try {
+      if (!deps.deleteProfile(userIdOf(req), req.params.key)) return res.status(404).json({ error: 'No such profile.' });
+      res.json({ deleted: req.params.key });
     } catch (e) {
       res.status(400).json({ error: (e as Error).message });
     }

@@ -6,11 +6,12 @@
  * keeps its own on its manifest record. Everything else a list uses (the search, its cache, every learned mark) is shared.
  *
  *  - `resultsSettingsFor(key)`: the settings a list asked through that key is filtered and sorted by.
- *  - `profilesOf`, `addProfile`, `newProfileName`, `saveProfileResults`: the settings API's (src/routes/profiles.ts).
+ *  - `profilesOf`, `addProfile`, `newProfileName`, `saveProfileResults`, `changeProfile`, `deleteProfile`: the settings
+ *    API's (src/routes/profiles.ts).
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import { addManifest, changeManifest, getManifests, getUserByManifestKey } from '../auth/auth.js';
+import { addManifest, changeManifest, getManifests, getUserByManifestKey, removeManifest } from '../auth/auth.js';
 import { config, updateSettings } from './index.js';
 import { PROFILE_NAME_MAX, pickKaijuName } from './profileNames.js';
 import { defaultResultsSettings, savedResultsSettings } from './resultsSettings.js';
@@ -26,14 +27,19 @@ export interface DeviceProfile {
   filters: FilterConfig;
   createdAt: string;
   lastUsedAt?: string;
+  /** The owner's free-text note; absent when none. */
+  note?: string;
 }
 
 export { PROFILE_NAME_MAX };
 
+/** A profile's note: at most this many characters. */
+export const PROFILE_NOTE_MAX = 1000;
+
 const profileOf = (m: Manifest, isDefault: boolean): DeviceProfile => ({
   key: m.id, name: m.name, default: isDefault,
   filters: (isDefault ? config.filters : m.filters) ?? defaultResultsSettings(),
-  createdAt: m.createdAt, ...(m.lastUsedAt ? { lastUsedAt: m.lastUsedAt } : {}),
+  createdAt: m.createdAt, ...(m.lastUsedAt ? { lastUsedAt: m.lastUsedAt } : {}), ...(m.note ? { note: m.note } : {}),
 });
 
 /** A user's Device profiles, the default first. */
@@ -94,4 +100,36 @@ export function saveProfileResults(userId: string, key: string, sent: unknown): 
   const filters = savedResultsSettings(sent) as unknown as FilterConfig;
   const saved = changeManifest(userId, key, m => { m.filters = filters; });
   return saved && profileOf(saved, false);
+}
+
+/** A profile's note as typed (trimmed; blank: none), or refused in words. */
+function noteOf(typed: unknown): string {
+  if (typeof typed !== 'string') throw new Error('A note is text.');
+  const note = typed.trim();
+  if (note.length > PROFILE_NOTE_MAX) throw new Error(`A profile's note has at most ${PROFILE_NOTE_MAX} characters.`);
+  return note;
+}
+
+/** Rename a profile, the default too (it stays the default: that is its place, first, never its name), and/or change
+ *  its note; whichever of `name` and `note` is sent. Refused in words as Add refuses a name. Null: no such profile. */
+export function changeProfile(userId: string, key: string, sent: { name?: unknown; note?: unknown }): DeviceProfile | null {
+  const i = getManifests(userId).findIndex(m => m.id === key);
+  if (i < 0) return null;
+  const name = sent.name === undefined ? undefined : nameOf(userId, sent.name, key);
+  const note = sent.note === undefined ? undefined : noteOf(sent.note);
+  const saved = changeManifest(userId, key, m => {
+    if (name !== undefined) m.name = name;
+    if (note === '') delete m.note;
+    else if (note !== undefined) m.note = note;
+  });
+  return saved && profileOf(saved, i === 0);
+}
+
+/** Delete a profile: its link stops working at once, with no fallback to the default. The default is refused in words.
+ *  False: no such profile. */
+export function deleteProfile(userId: string, key: string): boolean {
+  const i = getManifests(userId).findIndex(m => m.id === key);
+  if (i < 0) return false;
+  if (i === 0) throw new Error("The default profile can't be deleted: the links your devices already use go through it.");
+  return removeManifest(userId, key);
 }
