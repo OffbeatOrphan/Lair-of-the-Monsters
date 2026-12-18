@@ -78,6 +78,8 @@ CASUALTY = os.path.join(HERE, 'fixtures', '2026-12-08-full-check-case', '15-casu
 KURULUS = os.path.join(HERE, 'fixtures', '2026-12-09-full-check-case', '01-kurulu-osman-s06e30')  # the right episode, its ş mis-encoded
 TWENTY_TWO = os.path.join(HERE, 'fixtures', '2026-12-10-quick-check-case', '05-this-hour-has-22-minutes-s01e04')  # no indexer holds it (#829)
 CLOSER_SAME = os.path.join(HERE, 'fixtures', '2026-12-03-same-name-nzbs', '06-the-closer-s04e04')  # its own episode search found it
+LATE_LATE = os.path.join(HERE, 'fixtures', '2026-12-18-quick-check-case', '04-the-late-late-show-with-craig-ferguson-s10e01')  # #287
+CRAIG = 'Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD'  # AltMount's queue moved its upload first; another night's show
 
 
 def answers(folder):
@@ -272,6 +274,8 @@ CLUE_CAPTURES = [
     ('played-id-find-of-longer-named-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('played-name-mis-encoded', KURULUS, None, CASUALTY, None),  # Casualty 1900s is another show, no name mis-encoded
     ('indexer-answer-names-episode', CLOSER_SAME, CLOSER_NTB, TWENTY_TWO, None),  # 22 Minutes: only Sidekick's '22 Million Minutes'
+    ('altmount-upload-moved-first', LATE_LATE, CRAIG, TWO_REFUSALS, SIC),  # SiC's NZB was moved once; its file was refused
+    ('played-id-find-dated-otherwise', LATE_LATE, None, FALLON, None),  # Fallon's names the drawn air date, kept as sure
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -474,6 +478,66 @@ class Dec03CasesTest(unittest.TestCase):
         got = clues.run('played-maybe-is-the-film', *failure_of(edited_copy(self, BATTLE_DRILL, steps=episode), None))
         self.assertEqual(got['answer'], 'no', got['facts'])
         self.assertIn('the yearless film rule does not pass it', got['facts'][-1])
+
+
+class Dec18CaseTest(unittest.TestCase):
+    """The Clues built for 2026-12-18T014643Z-quick-check's Case logs (#287): AltMount's queue moved an upload's NZB before
+    the upload did, and an ID find of another night's show played."""
+
+    AM_LOG = 'logs/altmount-kf-test.log'
+    FIRST_MOVE = ('msg="Moved NZB to persistent storage" component=importer-service old_path=/tmp/altmount-uploads/'
+                  'Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD.kj-a5180326.nzb new_path=/tmp/.altmount-queue/'
+                  'Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD.kj-a5180326.nzb')
+
+    def moved_first(self, **change):
+        return clues.run('altmount-upload-moved-first', *failure_of(edited_copy(self, LATE_LATE, **change), CRAIG))
+
+    def test_the_queue_moved_the_upload_before_the_upload_did(self):
+        got = self.moved_first()
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('Failed to move NZB to persistent storage', got['facts'][1])
+        self.assertIn('Moved NZB to persistent storage', got['facts'][0])
+
+    def test_a_failed_move_with_no_earlier_move_of_the_same_upload_cannot_tell(self):
+        got = self.moved_first(files={self.AM_LOG: (self.FIRST_MOVE, 'msg="Something else"')})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_an_upload_whose_move_did_not_fail_is_no(self):
+        got = self.moved_first(files={self.AM_LOG: ('msg="Failed to move NZB to persistent storage"', 'msg="Something else"')})
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def dated(self, **change):
+        return clues.run('played-id-find-dated-otherwise', *failure_of(edited_copy(self, LATE_LATE, **change), None))
+
+    def test_the_id_find_names_another_day_than_the_drawn_air_date(self):
+        got = self.dated()
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('its name dates it 2013-09-04, the drawn episode aired 2013-09-02', got['facts'][-1])
+
+    def test_a_date_a_day_off_is_the_same_night(self):
+        got = self.dated(files={'evidence.json': ('"2013-09-02"', '"2013-09-03"')})
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_release_with_no_date_is_no(self):
+        def undated(lines):
+            for s in lines:
+                for r in s['results'] if isinstance(s.get('results'), list) else []:
+                    r['release'] = r['release'].replace('2013.09.04.', '')
+                if s.get('title') == CRAIG:
+                    s['title'] = CRAIG.replace('2013.09.04.', '')
+        got = self.dated(steps=undated)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_find_a_name_search_kept_too_is_not_an_id_find_alone(self):
+        def kept_by_name(lines):
+            line = next(s for s in lines if s.get('way') == 'name' and s.get('source') == 'DrunkenSlug')
+            line['results'] = [{'release': CRAIG, 'flow': 'maybe', 'why': 'the loose rule fits it'}]
+        got = self.dated(steps=kept_by_name)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_with_no_drawn_air_date_it_cannot_tell(self):
+        got = self.dated(files={'evidence.json': ('"2013-09-02"', 'null')})
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
 
 
 class Dec08CaseTest(unittest.TestCase):

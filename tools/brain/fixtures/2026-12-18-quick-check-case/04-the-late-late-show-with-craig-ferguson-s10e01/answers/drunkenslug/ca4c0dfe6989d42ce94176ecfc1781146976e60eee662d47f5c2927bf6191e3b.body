@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/" encoding="utf-8">
+ <channel>
+  
+  <title>DS</title>
+  <description>DS API Details</description>
+  
+  <language>en-gb</language>
+  <webMaster>ds@drunkenslug.com DS</webMaster>
+  <category>drunkenslug, ds, slug</category>
+  <generator>nZEDb</generator>
+  <ttl>10</ttl>
+  <docs>@@STANDIN@@/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20vYXBpaGVscC8</docs>
+  <image url="@@STANDIN@@/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20vdGhlbWVzL3NoYXJlZC9pbWcvbG9nby5wbmc" title="DS" link="@@STANDIN@@/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20v" description="Visit DS - DrunkenSlug"/>
+  <newznab:response offset="0" total="4"/>
+  <newznab:apilimits apiCurrent="603" grabCurrent="6"/>
+  <item>
+   <title>Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD</title>
+   
+   
+   
+   <pubDate>Sat, 15 Apr 2017 21:18:07 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD</description>
+   <enclosure length="346910661" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="346910661"/>
+   <newznab:attr name="files" value="24"/>
+   
+   <newznab:attr name="title" value="Elijah Wood, Brie Larson "/>
+   <newznab:attr name="season" value="10"/>
+   <newznab:attr name="episode" value="1"/>
+   <newznab:attr name="tvairdate" value="2013-09-04"/>
+   <newznab:attr name="tvdbid" value="73387"/>
+   <newznab:attr name="traktid" value="14916"/>
+   <newznab:attr name="tvrageid" value="5914"/>
+   <newznab:attr name="rageid" value="5914"/>
+   <newznab:attr name="tvmazeid" value="388"/>
+   <newznab:attr name="imdbid" value="0437729"/>
+   <newznab:attr name="tmdbid" value="14981"/>
+   <newznab:attr name="videos_id" value="10000835"/>
+   
+   <newznab:attr name="grabs" value="12"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Tue, 17 Dec 2013 18:41:31 +0000"/>
+   <newznab:attr name="group" value="alt.binaries.misc"/>
+  </item>
+  <item>
+   <title>Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD</title>
+   
+   
+   
+   <pubDate>Sun, 02 Apr 2017 05:32:17 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD</description>
+   <enclosure length="1149228686" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1149228686"/>
+   <newznab:attr name="files" value="32"/>
+   
+   <newznab:attr name="title" value="Elijah Wood, Brie Larson "/>
+   <newznab:attr name="season" value="10"/>
+   <newznab:attr name="episode" value="1"/>
+   <newznab:attr name="tvairdate" value="2013-09-04"/>
+   <newznab:attr name="tvdbid" value="73387"/>
+   <newznab:attr name="traktid" value="14916"/>
+   <newznab:attr name="tvrageid" value="5914"/>
+   <newznab:attr name="rageid" value="5914"/>
+   <newznab:attr name="tvmazeid" value="388"/>
+   <newznab:attr name="imdbid" value="0437729"/>
+   <newznab:attr name="tmdbid" value="14981"/>
+   <newznab:attr name="videos_id" value="10000835"/>
+   
+   <newznab:attr name="info" value="@@STANDIN@@/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20vYXBpP3Q9aW5mbyZpZD0xMmZkODcyOTU3ODJkYWE0MzZkNGI4YTBlNDAxYThmMzc0NTllMmJmJnI9e0tFWX0"/>
+   <newznab:attr name="grabs" value="8"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 05 Sep 2013 07:40:45 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.teevee"/>
+  </item>
+  <item>
+   <title>Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD</title>
+   
+   
+   
+   <pubDate>Thu, 14 Apr 2016 18:35:05 +0100</pubDate>
+   <category>TV &gt; HD</category>
+   <description>Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD</description>
+   <enclosure length="1149570164" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5040"/>
+   <newznab:attr name="size" value="1149570164"/>
+   <newznab:attr name="files" value="33"/>
+   
+   <newznab:attr name="title" value="Elijah Wood, Brie Larson "/>
+   <newznab:attr name="season" value="10"/>
+   <newznab:attr name="episode" value="1"/>
+   <newznab:attr name="tvairdate" value="2013-09-04"/>
+   <newznab:attr name="tvdbid" value="73387"/>
+   <newznab:attr name="traktid" value="14916"/>
+   <newznab:attr name="tvrageid" value="5914"/>
+   <newznab:attr name="rageid" value="5914"/>
+   <newznab:attr name="tvmazeid" value="388"/>
+   <newznab:attr name="imdbid" value="0437729"/>
+   <newznab:attr name="tmdbid" value="14981"/>
+   <newznab:attr name="videos_id" value="10000835"/>
+   
+   <newznab:attr name="info" value="@@STANDIN@@/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20vYXBpP3Q9aW5mbyZpZD02ODA1MDFkMjAzYmJmYzFiYjM5MjM4MjBiZjYxZWE2YTYxYTcyMjliJnI9e0tFWX0"/>
+   <newznab:attr name="grabs" value="6"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 05 Sep 2013 07:40:41 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.teevee"/>
+  </item>
+  <item>
+   <title>Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD</title>
+   
+   
+   
+   <pubDate>Sun, 02 Apr 2017 05:32:17 +0100</pubDate>
+   <category>TV &gt; SD</category>
+   <description>Craig.Ferguson.2013.09.04.Elijah.Wood.HDTV.x264-2HD</description>
+   <enclosure length="368356313" type="application/x-nzb"/>
+   <newznab:attr name="category" value="5030"/>
+   <newznab:attr name="size" value="368356313"/>
+   <newznab:attr name="files" value="27"/>
+   
+   <newznab:attr name="title" value="Elijah Wood, Brie Larson "/>
+   <newznab:attr name="season" value="10"/>
+   <newznab:attr name="episode" value="1"/>
+   <newznab:attr name="tvairdate" value="2013-09-04"/>
+   <newznab:attr name="tvdbid" value="73387"/>
+   <newznab:attr name="traktid" value="14916"/>
+   <newznab:attr name="tvrageid" value="5914"/>
+   <newznab:attr name="rageid" value="5914"/>
+   <newznab:attr name="tvmazeid" value="388"/>
+   <newznab:attr name="imdbid" value="0437729"/>
+   <newznab:attr name="tmdbid" value="14981"/>
+   <newznab:attr name="videos_id" value="10000835"/>
+   
+   <newznab:attr name="info" value="@@STANDIN@@/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20vYXBpP3Q9aW5mbyZpZD05YmM5YTczMjcwMGJlOWVmMTQ1YzYxMTA4Y2M5MDQxZjI1NWExOWJkJnI9e0tFWX0"/>
+   <newznab:attr name="grabs" value="5"/>
+   <newznab:attr name="comments" value="0"/>
+   <newznab:attr name="password" value="0"/>
+   <newznab:attr name="usenetdate" value="Thu, 05 Sep 2013 07:01:40 +0100"/>
+   <newznab:attr name="group" value="alt.binaries.teevee"/>
+  </item>
+ </channel>
+</rss>
