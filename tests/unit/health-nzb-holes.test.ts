@@ -38,6 +38,31 @@ test("the Flights post of Pan's Labyrinth, its subjects counting more articles t
   assert.equal(result.status, 'verified_stored', result.message);
 });
 
+// The Cat in the Hat (tt2321555), DrunkenSlug's NZB: 23 of the set's 35 volumes, .rar and .r00 to .r33 (#1048).
+const CAT = 'The.Cat.in.The.Hat.DVDRiP.HeB.DubbeD-DDL-IL.ReUp';
+const CAT_NZB = 'missing-volumes-ddl-il.nzb';
+const CAT_LACKS = ['r02', 'r03', 'r06', 'r09', 'r15', 'r17', 'r18', 'r20', 'r22', 'r23', 'r26', 'r29'];
+/** The capture with the volumes it lacks listed too, each a copy of its .r01 under its own name and message-ids. */
+const filledIn = (xml: string) => {
+  const r01 = xml.match(/<file [^>]*\.r01&quot;[\s\S]*?<\/file>/)![0];
+  const added = CAT_LACKS.map(r => r01.replace('.r01&quot;', `.${r}&quot;`).replace(/@fixture/g, `-${r}@fixture`));
+  return xml.replace('</nzb>', `${added.join('')}</nzb>`);
+};
+
+test("The Cat in the Hat's NZB, 12 of its 35 RAR volumes not listed, fails without a question to Usenet", async () => {
+  const { result, asked } = await checked(await capturedNzbWithNews(CAT_NZB), CAT);
+  assert.equal(result.status, 'blocked', result.message);
+  assert.equal(result.message, `The NZB leaves out whole volumes of its RAR set, the lowest ${CAT}.r02`);
+  assert.equal(result.sourceOnly, true, "the gap is in this indexer's NZB");
+  assert.notEqual(result.episodeOnly, true);
+  assert.equal(asked, 0);
+});
+
+test("The Cat in the Hat's NZB with the 12 volumes listed passes", async () => {
+  const { result } = await checked(await capturedNzbWithNews(CAT_NZB, { edit: filledIn }), CAT);
+  assert.equal(result.status, 'verified_stored', result.message);
+});
+
 /** A RAR volume or a video file of 4 articles as the NZB lists it: the whole of it, or these numbers. */
 const file = (name: string, numbers?: F['numbers'], bytes = 750000): F => ({ name, segs: 4, bytes, ...(numbers ? { numbers } : {}) });
 const HOLE = [1, 2, 4], NO_START = [2, 3, 4];
