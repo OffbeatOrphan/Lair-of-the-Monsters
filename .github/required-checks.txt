@@ -17,3 +17,4 @@ Big app test (3 of 4)
 Big app test (4 of 4)
 Distributor test
 Distributor with AltMount
+Package flaws
