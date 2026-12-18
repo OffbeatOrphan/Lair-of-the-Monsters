@@ -64,7 +64,7 @@ function TryIt({ run, again }: { run: Run; again: () => void }) {
     <Block title="Try it" note="Codename: Kaiju plays a well-known title by itself">
       <dl className="m-0">
         <Line label="Searched">{r?.title ?? waiting?.title ?? 'The Super Mario Bros. Movie (2023)'}</Line>
-        <Line label="Found">{r?.found !== undefined ? `${r.found} Source${r.found === 1 ? '' : 's'}` : '…'}</Line>
+        <Line label="Found">{r?.found !== undefined ? `${r.found} ${r.found === 1 ? 'copy' : 'copies'}` : '…'}</Line>
         {r?.played && (
           <>
             <Line label="Played">
@@ -82,7 +82,7 @@ function TryIt({ run, again }: { run: Run; again: () => void }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-raised px-4 py-2.5">
         <div role="status" aria-live="polite" className="min-h-6 min-w-0 flex-1">
           {run.phase === 'busy' && (
-            <StateLine tone="checking">{waiting?.message ?? 'Searching, then playing the first Source that passes its check…'}</StateLine>
+            <StateLine tone="checking">{waiting?.message ?? 'Searching, then playing the first copy that passes its check…'}</StateLine>
           )}
           {r && <StateLine tone={r.ok ? 'ok' : 'warn'}>{r.message}</StateLine>}
           {run.phase === 'failed' && <StateLine tone="danger">{run.text}</StateLine>}

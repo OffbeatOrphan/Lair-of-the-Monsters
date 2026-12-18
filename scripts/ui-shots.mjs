@@ -132,7 +132,7 @@ try {
     'update-working': updateSays('0.1.1', { newest: newer, ...working('Updating to 0.1.2: Codename: Kaiju will be back in about a minute.') }),
     'update-going-back': updateSays('0.1.1', { newest: newer, ...working("The update to 0.1.2 didn't work. Going back to 0.1.1: Codename: Kaiju will be back in about a minute.") }),
     'update-once-more': updateSays('0.1.1', { newest: newer, ...working("The first try didn't work. Updating to 0.1.2 once more: this can take a few minutes.") }),
-    'update-fresh-helper': updateSays('0.1.1', { newest: newer, ...working('The Kaiju Version Helper did not answer, so Codename: Kaiju fetched a fresh one. Updating to 0.1.2: this can take a few minutes.') }),
+    'update-fresh-helper': updateSays('0.1.1', { newest: newer, ...working('The updater did not answer, so Codename: Kaiju fetched a fresh one. Updating to 0.1.2: this can take a few minutes.') }),
     'update-second-try-asks': updateSays('0.1.1', { newest: newer, update: { phase: 'asks', words: "The first try to update to 0.1.2 didn't work. A video is playing; it will stop for about a minute. Update anyway?",
       note: 'Without an answer, the update starts by itself once no video has played for 2 minutes, up to an hour after your click.' } }),
     'update-worked': updateSays('0.1.2', { before: '0.1.1', ...ended(true, 'Codename: Kaiju was updated to 0.1.2. Your settings are kept.') }),
@@ -140,7 +140,7 @@ try {
     'update-went-back-long': updateSays('0.1.1', { newest: { ...newer, line: false }, ...ended(false, "The update to 0.1.2 didn't work, so Codename: Kaiju went back to 0.1.1. Your settings are kept.", `Codename: Kaiju 0.1.2 did not start: ${DOCKER} Codename: Kaiju 0.1.1 works again.`, { what: 'update', to: '0.1.2' }) }),
     'update-nothing-changed': updateSays('0.1.1', { newest: newer, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'Downloading Codename: Kaiju 0.1.2 took more than 30 minutes.', { what: 'update', to: '0.1.2' }) }),
     'update-nothing-changed-long': updateSays('0.1.1', { newest: newer, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", `Codename: Kaiju 0.1.2 could not be downloaded: ${DOCKER}`, { what: 'update', to: '0.1.2' }) }),
-    'update-no-answer': updateSays('0.1.1', { newest: newer, helperLine: PASTE, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'The Kaiju Version Helper on the computer did not answer.', { what: 'update', to: '0.1.2' }) }),
+    'update-no-answer': updateSays('0.1.1', { newest: newer, helperLine: PASTE, ...ended(false, "The update to 0.1.2 didn't work. Nothing was changed.", 'The updater on the computer did not answer.', { what: 'update', to: '0.1.2' }) }),
     'update-not-back': updateSays('0.1.1', { newest: newer, ...working('Updating to 0.1.2: Codename: Kaiju will be back in about a minute.') }, async (page) => {
       await page.evaluate(() => { const now = performance.now.bind(performance); performance.now = () => now() + 16 * 60_000; });
       await page.route('**/api/version', (r) => r.abort());
@@ -164,7 +164,7 @@ try {
     '/playback': {
       'names-at-play': async (page) => {
         await page.route('**/api/settings', (r) => r.fulfill({ json: { play: { whenToResolve: 'on-results', oddNamesLookedUp: 'at-play' }, headStartDownloads: 3 } }));
-        const sw = page.getByRole('switch', { name: 'Check Source names before showing the list' });
+        const sw = page.getByRole('switch', { name: 'Check names before showing the list' });
         await sw.click();
         await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
         // Drawn off before the shot: its state gone and its transitions (the track's colour, the thumb) finished.

@@ -173,7 +173,7 @@ export function pressOf(info: PressInfo): Press {
       const newest = failed.at(-1);
       return record({
         at: new Date(press.startedAt).toISOString(), title: press.info.title, result: 'failed', failedSources: failed.length,
-        reason: newest?.reason || 'No Source in the list could play',
+        reason: newest?.reason || 'No copy in the list could play',
         ...(press.info.by ? { by: press.info.by } : {}),
         ...(press.info.profileKey ? { profileKey: press.info.profileKey } : {}),
       });

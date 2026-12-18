@@ -73,7 +73,7 @@ const THRESHOLD_FIELDS: readonly NumericFieldSpec[] = [
     key: 'send_threshold',
     label: 'Send threshold (pieces)',
     hint: (d) =>
-      `Default: ${d.send_threshold} (100 to gate threshold). Verified pieces needed before sending a copy to AltMount. Higher avoids preparing bad copies; lower sends copies to AltMount sooner.`,
+      `Default: ${d.send_threshold} (100 up to the number below). Verified pieces needed before sending a copy to AltMount. Higher avoids preparing bad copies; lower sends copies to AltMount sooner.`,
     integer: true,
     min: 100,
     max: 2000,
@@ -81,9 +81,9 @@ const THRESHOLD_FIELDS: readonly NumericFieldSpec[] = [
   },
   {
     key: 'gate_threshold',
-    label: 'Gate threshold (pieces)',
+    label: 'Pieces to check before letting it out',
     hint: (d) =>
-      `Default: ${d.gate_threshold} (300–2000). Verified pieces needed before opening the gate to play. Higher catches more incomplete copies before playback; lower lets playback start sooner.`,
+      `Default: ${d.gate_threshold} (300–2000). Verified pieces needed before it is let out to play. Higher catches more incomplete copies before playback; lower lets playback start sooner.`,
     integer: true,
     min: 300,
     max: 2000,
@@ -104,9 +104,9 @@ const TIMEOUT_FIELDS: readonly NumericFieldSpec[] = [
   },
   {
     key: 'gate_wait_sec',
-    label: 'Gate wait timeout (seconds)',
+    label: 'Longest time to hold a release (seconds)',
     hint: (d) =>
-      `Default: ${d.gate_wait_sec} (1–10). Maximum time the gate stays shut after AltMount is ready. Higher gives the full check more time to finish; lower moves to another copy sooner.`,
+      `Default: ${d.gate_wait_sec} (1–10). Longest time a release is held after AltMount is ready. Higher gives the full check more time to finish; lower moves to another copy sooner.`,
     integer: false,
     min: 1,
     max: 10,
@@ -241,10 +241,11 @@ type Load =
   | { phase: 'failed'; why: string }
   | { phase: 'ready'; state: DistributorSettingsState };
 
-function SectionGroup({ title, children }: { title: string; children: React.ReactNode }) {
+function SectionGroup({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
       <h3 className="m-0 text-[13px] font-semibold text-text-muted">{title}</h3>
+      {note && <p className="m-0 text-[13px] text-text-muted">{note}</p>}
       {children}
     </div>
   );
@@ -386,7 +387,7 @@ export function DistributorTuning() {
         </div>
       </SectionGroup>
 
-      <SectionGroup title="Check and gate thresholds">
+      <SectionGroup title="Containment Cell" note="Every release waits here until enough of its pieces check out. Then it's let out to play.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {THRESHOLD_FIELDS.map(renderField)}
         </div>

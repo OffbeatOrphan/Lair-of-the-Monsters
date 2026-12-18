@@ -46,7 +46,7 @@ function NameLookup({ playback, setPlayback }: { playback: Playback; setPlayback
   return (
     <div data-search-target="name-lookup" className="flex flex-col gap-2 px-4 py-3">
       <SavingSwitch
-        label="Check Source names before showing the list"
+        label="Check names before showing the list"
         cost="The list can take up to 2 seconds longer when a title is first opened each day, or while TMDB or TVDB doesn't answer"
         checked={playback.oddNamesLookedUp === 'before-list'}
         save={async (on) => setPlayback(await saveOddNamesLookedUp(on ? 'before-list' : 'at-play'))}
@@ -54,8 +54,8 @@ function NameLookup({ playback, setPlayback }: { playback: Playback; setPlayback
       />
       <p id="name-check-means" className="m-0 text-[13px] text-text-muted">
         {playback.oddNamesLookedUp === 'before-list'
-          ? "Sources named as a different film or show are left out. Sources whose name can't be confirmed are marked “CAUTION: Possible Imposter Title” and tried last."
-          : "The list shows at once, and every Source whose name doesn't fit the title shows “CAUTION: Possible Imposter Title”. Names are checked when a Source is about to play: one named as a different film or show is skipped, and one whose name can't be confirmed is tried last."}
+          ? "Copies named as a different film or show are left out. Copies whose name can't be confirmed are marked “CAUTION: Possible Imposter Title” and tried last."
+          : "The list shows at once, and every copy whose name doesn't fit the title shows “CAUTION: Possible Imposter Title”. Names are checked when a copy is about to play: one named as a different film or show is skipped, and one whose name can't be confirmed is tried last."}
       </p>
     </div>
   );
@@ -66,7 +66,7 @@ function PlayEntry() {
     <Block title="In your player" note="First in every title's list">
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 px-4 py-3">
         <span className="font-semibold whitespace-nowrap">Pulse Hunt</span>
-        <span className="text-text-muted">Codename: Kaiju plays the first Source with a pulse</span>
+        <span className="text-text-muted">Codename: Kaiju plays the first copy with a pulse</span>
       </div>
     </Block>
   );
