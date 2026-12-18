@@ -319,7 +319,7 @@ test('a hunt stopped while AltMount prepares lets its copies go: refused, the jo
   await captureLogs(async () => {
     const stopped = assert.rejects(hunt(title));
     await until(() => altmount.queued(first.tag) === 'processing' && fake.checksOf(second.tag).length === 1, 'AltMount prepares the first');
-    listAsked('another title');
+    listAsked('test', 'another title');
     await stopped;
     await onlyRegistered();
   });
@@ -677,7 +677,7 @@ test('a click on the copy the Head start prepares shares it: the Head start\'s e
     await until(() => altmount.queued(tag) === 'processing', 'the Head start prepares it');
     const clicked = click(title);
     await until(() => altmount.submitsFor(tag) === 2, 'the click uploads it too');
-    listAsked('another title');
+    listAsked('test', 'another title');
     await head;
     await turns();
     assert.equal(altmount.queued(tag), 'processing', 'AltMount goes on with it');
@@ -700,7 +700,7 @@ test('a copy let go and wanted again goes up only once AltMount gave the first u
     await captureLogs(async () => {
       const head = assert.rejects(hunt(title));
       await until(() => altmount.queued(tag) === 'processing', 'AltMount prepares it');
-      listAsked('another title');
+      listAsked('test', 'another title');
       await head;
       const clicked = click(title);
       for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r));
