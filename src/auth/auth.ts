@@ -21,7 +21,7 @@ const __dirname = path.dirname(__filename);
 const USERS_FILE = path.join(__dirname, '..', '..', 'config', 'users.json');
 
 let usersData: UsersData = { jwtSecret: '', users: [] };
-keepOutOfLog(() => ({ settings: usersData, installKeys: usersData.users.flatMap(u => (u.manifests ?? []).map(m => m.id)) }));
+keepOutOfLog(() => ({ settings: usersData, installKeys: usersData.users.flatMap(u => (u.manifests ?? []).flatMap(m => [m.id, ...(m.formerKeys ?? [])])) }));
 
 function loadUsersFile(): void {
   try {
@@ -369,6 +369,31 @@ export function removeManifest(userId: string, key: string): boolean {
     u.manifests = u.manifests.filter(m => m.id !== key);
   });
   return true;
+}
+
+/** The manifest that has or once had this install key (for a name in the plays' history); a former key opens nothing. */
+export function manifestEverNamed(key: string): Manifest | undefined {
+  for (const u of usersData.users) {
+    const m = u.manifests.find(m => m.id === key || m.formerKeys?.includes(key));
+    if (m) return m;
+  }
+  return undefined;
+}
+
+/** Give one of a user's manifests a fresh install key, keeping its place, name and settings; written at once. The old key
+ *  answers nothing from then on, and goes to `formerKeys` so the log keeps it out after a restart too. The user's legacy
+ *  `manifestKey` (read by an older Version) follows when it was that key. Null: the user has no such key. */
+export function renewManifestKey(userId: string, key: string): Manifest | null {
+  if (!getManifests(userId).some(m => m.id === key)) return null;
+  const fresh = uuidv4();
+  commit(d => {
+    const u = d.users.find(u => u.id === userId)!;
+    const m = u.manifests.find(m => m.id === key)!;
+    m.formerKeys = [...(m.formerKeys ?? []), key];
+    m.id = fresh;
+    if (u.manifestKey === key) u.manifestKey = fresh;
+  });
+  return getManifests(userId).find(m => m.id === fresh) ?? null;
 }
 
 export function updateManifestLastUsed(manifestKey: string): void {

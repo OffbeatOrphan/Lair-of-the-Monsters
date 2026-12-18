@@ -269,6 +269,63 @@ try {
     assert.ok(!tvList.includes('dpuhd'), 'and no 4K');
   });
 
+  await step('a new link for a profile: the old link answers nothing at once, the new one lists with the same settings, name and place', async () => {
+    const made = (await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: 'Bedroom' }) })).json;
+    await api(`/api/profiles/${made.key}`, { method: 'PUT', body: JSON.stringify({ filters: TV }) });
+    await api(`/api/profiles/${made.key}`, { method: 'PATCH', body: JSON.stringify({ note: 'Over the bed' }) });
+    const before = (await api('/api/profiles')).json;
+    assert.equal((await list(made.key)).length > 1, true, 'the old link lists');
+    const renewed = await api(`/api/profiles/${made.key}/new-link`, { method: 'POST' });
+    assert.equal(renewed.status, 200, JSON.stringify(renewed.json));
+    assert.notEqual(renewed.json.key, made.key, 'a new key');
+    assert.deepEqual([renewed.json.name, renewed.json.note, renewed.json.filters, renewed.json.default],
+      ['Bedroom', 'Over the bed', TV, false], 'its name, note and settings stay');
+    const after = (await api('/api/profiles')).json;
+    assert.deepEqual(after.map((p) => p.name), before.map((p) => p.name), 'its place in the list stays');
+    assert.equal(after.length, before.length);
+    for (const prefix of ['/stremio', '']) {
+      for (const path of ['manifest.json', `stream/movie/${FILM}.json`, 'play/stream/anything', 'play/v']) {
+        assert.equal((await fetch(`${base}${prefix}/${made.key}/${path}`)).status, 404, `the old link's ${prefix}/${path}`);
+      }
+    }
+    const tvAgain = tagsOf(await list(renewed.json.key));
+    assert.ok(!tvAgain.includes('dpuhd') && tvAgain[0] === 'dpfhdone', 'the new link lists by the same settings: no 4K, 1080p on top');
+    assert.equal((await fetch(`${base}/stremio/${renewed.json.key}/manifest.json`)).status, 200);
+    assert.equal((await api(`/api/profiles/${made.key}/new-link`, { method: 'POST' })).status, 404, 'the old key is no profile\'s now');
+    assert.equal((await api(`/api/profiles/${made.key}`, { method: 'PATCH', body: JSON.stringify({ name: 'x' }) })).status, 404);
+    // On disk: the profile in the same place, with its old key set aside, and the file an older Version reads as it did.
+    const file = JSON.parse(fs.readFileSync(root + '/config/users.json', 'utf8'));
+    const manifests = file.users[0].manifests;
+    assert.deepEqual(manifests.map((m) => m.name), after.map((p) => p.name));
+    const mine = manifests.find((m) => m.name === 'Bedroom');
+    assert.deepEqual([mine.id, mine.formerKeys, mine.note], [renewed.json.key, [made.key], 'Over the bed']);
+    // The app's log holds neither key, now or from its own start-up reading the file.
+    assert.ok(!world.log().includes(made.key) && !world.log().includes(renewed.json.key), 'no install key in the log');
+    // The plays' history still names it.
+    await api(`/api/profiles/${renewed.json.key}/new-link`, { method: 'POST' });
+    const third = (await api('/api/profiles')).json.find((p) => p.name === 'Bedroom');
+    assert.deepEqual(JSON.parse(fs.readFileSync(root + '/config/users.json', 'utf8')).users[0].manifests.find((m) => m.name === 'Bedroom').formerKeys,
+      [made.key, renewed.json.key], 'both earlier keys are kept');
+    assert.equal((await api(`/api/profiles/${third.key}`, { method: 'DELETE' })).status, 200);
+  });
+
+  await step('a new link ends a press the old link had under way, and what it prepared; another profile\'s goes on', async () => {
+    const mine = (await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: 'Den' }) })).json;
+    const streams = await list(mine.key);
+    backend.slowImports('dpuhd', 60_000);
+    backend.slowImports('dpfhdone', 60_000);
+    const pressed = fetch(streams[0].url).then((r) => r.arrayBuffer().then(() => 'finished'), () => 'cut');
+    await until(() => backend.queued('dpuhd') === 'processing' || backend.queued('dpfhdone') === 'processing', 'its press waits on an import');
+    const renewed = await api(`/api/profiles/${mine.key}/new-link`, { method: 'POST' });
+    assert.equal(renewed.status, 200, JSON.stringify(renewed.json));
+    assert.equal(await Promise.race([pressed, new Promise((r) => setTimeout(() => r('still open'), 5000))]), 'cut', 'the press under way is cut');
+    backend.slowImports('dpuhd', 0);
+    backend.slowImports('dpfhdone', 0);
+    assert.equal((await fetch(streams[0].url)).status, 404, 'the old press link answers nothing afterwards');
+    assert.equal((await list(user.manifestKey)).length > 1, true, 'the default\'s link goes on');
+    await api(`/api/profiles/${renewed.json.key}`, { method: 'DELETE' });
+  });
+
   await step('Delete makes a profile\'s link stop working, on the old routes too, and frees its name; the default is never deleted', async () => {
     const gone = await api(`/api/profiles/${user.manifestKey}`, { method: 'DELETE' });
     assert.equal(gone.status, 400, JSON.stringify(gone.json));
@@ -298,7 +355,7 @@ try {
   fs.rmSync(root + '/config', { recursive: true, force: true });
   fs.mkdirSync(root + '/config', { recursive: true });
   fs.writeFileSync(root + '/config/users.json', JSON.stringify({ jwtSecret: 'synthetic-jwt-secret', signIn: false,
-    users: [{ id: 'synthetic-user', username: '', passwordHash: '', createdAt: '2026-11-01T00:00:00.000Z',
+    users: [{ id: 'synthetic-user', username: '', passwordHash: '', createdAt: '2026-11-01T00:00:00.000Z', manifestKey: OLD_KEY,
       manifests: [{ id: OLD_KEY, name: 'Default', createdAt: '2026-11-01T00:00:00.000Z' }] }] }));
   world = await createUiWorld({
     root,
@@ -342,6 +399,27 @@ try {
       ['Mom\'s TV', false, `http://192.168.1.30:1337/stremio/${(await made.json()).key}/manifest.json`, undefined],
     ]);
     fs.rmSync(root + '/config/helper.json', { force: true });
+  });
+
+  await step('a new link for the default profile after the upgrade: its settings stay in config.json, it stays first and keeps its name, and the file still reads for an older Version', async () => {
+    const renewed = await (await fetch(`${upgraded}/api/profiles/${OLD_KEY}/new-link`, { method: 'POST', headers: signedIn })).json();
+    assert.notEqual(renewed.key, OLD_KEY);
+    assert.deepEqual([renewed.name, renewed.default, renewed.filters], ['King of the Kaiju', true, OLD_SETTINGS]);
+    for (const prefix of ['/stremio', '']) {
+      assert.equal((await fetch(`${upgraded}${prefix}/${OLD_KEY}/stream/movie/${FILM}.json`)).status, 404, `the old link through ${prefix || 'the old route'}`);
+      assert.equal((await fetch(`${upgraded}${prefix}/${renewed.key}/stream/movie/${FILM}.json`)).status, 200);
+    }
+    assert.deepEqual(JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).filters, OLD_SETTINGS, 'config.json\'s settings as they were');
+    // An older Version reads users.json as: a user with `manifestKey` and no `manifests` is migrated, one with `manifests` is used as it is.
+    const file = JSON.parse(fs.readFileSync(root + '/config/users.json', 'utf8'));
+    const u = file.users[0];
+    assert.equal(u.manifestKey, renewed.key, 'the legacy key follows');
+    assert.equal(u.manifests[0].id, renewed.key);
+    assert.equal(u.manifests[0].name, 'King of the Kaiju');
+    assert.deepEqual(u.manifests[0].formerKeys, [OLD_KEY]);
+    assert.equal(typeof u.manifests[0].createdAt, 'string');
+    assert.equal(world.log().includes(OLD_KEY), false, 'the old key is not in the log');
+    assert.equal(world.log().includes(renewed.key), false, 'nor the new one');
   });
 
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';

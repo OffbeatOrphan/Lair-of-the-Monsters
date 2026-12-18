@@ -22,9 +22,10 @@ import { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, 
 import * as login from './auth/auth.js';
 import { createRecovery } from './auth/recovery.js';
 import { createGuesses } from './auth/guesses.js';
-import { requireAuth, validateManifestKey } from './auth/authMiddleware.js';
+import { requireAuth, validateManifestKey, cutOpenRequests } from './auth/authMiddleware.js';
+import { endProfileSessions } from './play/playEntry.js';
 import { createProfileRoutes } from './routes/profiles.js';
-import { profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
+import { profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile, renewProfileLink, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
 import { bindDetailedLog } from './utils/appLog.js';
 import { requestContext } from './requestContext.js';
 import { answerRouteErrors } from './routeErrors.js';
@@ -232,7 +233,8 @@ app.use('/api/setup', createSetupRoutes({
 }));
 
 // Device profiles: each install link's own Results settings (src/config/deviceProfiles.ts).
-app.use('/api/profiles', createProfileRoutes({ profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile }));
+app.use('/api/profiles', createProfileRoutes({ profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile,
+  renewProfileLink: (userId, key) => renewProfileLink(userId, key, (old) => { cutOpenRequests(old); endProfileSessions(old); }) }));
 
 app.use('/api/install', createInstallRoutes({
   linksOf,
