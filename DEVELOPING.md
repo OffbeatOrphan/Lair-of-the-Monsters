@@ -50,7 +50,7 @@ It is off by default, so it is off in a Version. It is on in the test copies: [t
 
 ## The log
 
-Every line Codename: Kaiju writes passes through [src/utils/appLog.ts](src/utils/appLog.ts), which takes out saved keys and passwords, install keys and what follows an address's `?`. Titles, release names and usernames are written only with **Detailed log** on (the Status page's switch, `detailedLog` in `config.json`, off by default): a line that writes one wraps it in `named()`. The test copies run with it on ([tools/brain/expected-settings.json](tools/brain/expected-settings.json)), since the checks and the Clues read titles from the log. `tests/integration/app-log.mjs` reads the real server's whole log for what must not be in it.
+Every line Codename: Kaiju writes passes through [src/utils/appLog.ts](src/utils/appLog.ts), which takes out saved keys and passwords, install keys and what follows an address's `?`. Titles, release names and usernames are written only with **Detailed log** on (the Status page's switch, `detailedLog` in `config.json`, off by default): a line that writes one wraps it in `named()`. The test copies run with it on, since the checks read titles from the log. `tests/integration/app-log.mjs` reads the real server's whole log for what must not be in it.
 
 ## The tuning numbers
 

@@ -47,8 +47,8 @@ for (const on of [false, true]) {
   test(`no address keeps what follows its path, nor JSON its quoted text (Detailed log ${on ? 'on' : 'off'})`, () => {
     withDetailed(on);
     const path = on ? '/getnzb/abc' : '';
-    assert.equal(cleanLog('from https://indexer.example/getnzb/abc?i=1&r=unsaved now'), `from https://indexer.example${path}${on ? '?***' : ''} now`);
-    assert.equal(cleanLog('from https://indexer.example/getnzb/abc&i=1&r=unsaved now'), `from https://indexer.example${path}${on ? '?***' : ''} now`);
+    assert.equal(cleanLog('from https://indexer.example/getnzb/abc?id=1&r=unsaved now'), `from https://indexer.example${path}${on ? '?***' : ''} now`);
+    assert.equal(cleanLog('from https://indexer.example/getnzb/abc&id=1&r=unsaved now'), `from https://indexer.example${path}${on ? '?***' : ''} now`);
     assert.equal(cleanLog('GET /api/status?fresh=1 failed'), 'GET /api/status?*** failed');
     assert.doesNotMatch(cleanLog(`[${KEY}:movie:x::] /stremio/11111111-2222-3333-4444-555555555555/manifest.json`), /0f9c1a52|11111111-/);
     assert.equal(cleanLog(`SyntaxError: Unexpected token 'b', ..."Key":"unsaved", broken" is not valid JSON`), `SyntaxError: Unexpected token 'b', what was sent is not valid JSON`);
