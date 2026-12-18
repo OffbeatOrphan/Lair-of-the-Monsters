@@ -196,6 +196,18 @@ try {
         });
         await page.reload();
         await page.getByText('A Synthetic Show, S01E02').waitFor();
+      },
+      // Clear history asking first, over the page with plays.
+      'clear-history': async (page) => {
+        await signIn(page);
+        await page.route('**/api/status', async (r) => {
+          const json = await (await r.fetch()).json();
+          json.plays = [{ at: new Date(Date.now() - 5 * 60_000).toISOString(), title: 'A Synthetic Film (2026)', result: 'played', seconds: 4.2, release: 'A.Synthetic.Film.2026.1080p.WEB-DL', indexer: 'Fake indexer', failedSources: 0 }];
+          await r.fulfill({ json });
+        });
+        await page.reload();
+        await page.getByRole('button', { name: 'Clear history' }).click();
+        await page.getByRole('dialog', { name: 'Clear the play history?' }).waitFor();
       } },
     '/setup/connect': { 'new-version': newVersion },
     // The login: the recovery key after a change, "Forgot your login?" signed out, and the login an older copy still needs.
