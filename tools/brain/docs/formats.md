@@ -112,7 +112,7 @@ In record mode the stand-in (`indexer_standin.py`) writes one JSON line per requ
 
 ## The live page (`livepage.py`)
 
-`python3 -I tools/brain/livepage/livepage.py serve <check folder> [--port 8492]` serves the live page on `127.0.0.1:8492` during a check (`GET /` and `GET /events` over Server-Sent Events from `live.jsonl`; may start before `live.jsonl` exists; ends itself 1 minute after the check's `end` line). `python3 -I tools/brain/livepage/livepage.py article <check folder> <out.html>` builds the standalone single-file HTML article from `live.jsonl`. Both follow [tools/brain/livepage/CONTRACT.md](../livepage/CONTRACT.md).
+`python3 -I tools/brain/livepage/livepage.py serve <check folder> [--port 8492]` serves the live page on `127.0.0.1:8492` during a check (`GET /` and `GET /events` over Server-Sent Events from `live.jsonl`; may start before `live.jsonl` exists; ends itself, as the contract says). `python3 -I tools/brain/livepage/livepage.py article <check folder> <out.html>` builds the standalone single-file HTML article from `live.jsonl`. Both follow [tools/brain/livepage/CONTRACT.md](../livepage/CONTRACT.md).
 
 ## Evidence folder
 

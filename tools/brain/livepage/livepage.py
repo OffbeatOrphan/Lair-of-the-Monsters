@@ -121,7 +121,7 @@ class LivePageServer(ThreadingHTTPServer):
         self.page_path = page_path
         self.poll_interval = poll_interval
         self.stop_event = threading.Event()
-        self._seen: tuple[int, int, int] | None = None  # live.jsonl as last looked at: which file, and its size
+        self._seen: tuple[int, int, int] | None = None  # as last looked at: which folder, and live.jsonl's size
         self._ended = False
         self._news_at = _now()
         super().__init__((HOST, port), LivePageHandler)
@@ -129,14 +129,16 @@ class LivePageServer(ThreadingHTTPServer):
     def service_actions(self) -> None:
         """Called by serve_forever between requests: ends the server once its check is over or gives no more news."""
         try:
-            st = self.jsonl_path.stat()
-            now = (st.st_dev, st.st_ino, st.st_size)
-            if now != self._seen:
-                self._ended = last_type(self.jsonl_path) == "end"
-                self._seen = now
+            folder = self.check_folder.stat()
+            # A new check's folder is there for a while before its file. That is news too, and no end.
+            size = self.jsonl_path.stat().st_size if self.jsonl_path.exists() else -1
+            look = (folder.st_dev, folder.st_ino, size)
+            if look != self._seen:
+                self._ended = size >= 0 and last_type(self.jsonl_path) == "end"
+                self._seen = look
                 self._news_at = _now()
         except OSError:
-            pass  # not there yet, or its link is being moved
+            pass  # no folder yet, or its link is being moved
         wait = AFTER_END_SECONDS if self._ended else WITHOUT_END_SECONDS
         if _now() - self._news_at >= wait and not self.stop_event.is_set():
             self.stop_event.set()
