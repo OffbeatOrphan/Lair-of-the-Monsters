@@ -5,7 +5,7 @@
  *   - the password of any Usenet provider Codename: Kaiju holds (main or block/backup, switched on or not);
  *   - the last resort: a one-time code Codename: Kaiju writes to config/reset-code.txt alone (readable by its user), valid 15 minutes and once,
  *     so it only works for someone who can open the config folder. A new press replaces it.
- * Wrong answers are said in words, with no limit on tries.
+ * Wrong answers are said in words, and wait as wrong passwords do (src/auth/guesses.ts).
  */
 
 import fs from 'fs';
@@ -19,7 +19,7 @@ export const CODE_LIFETIME_MS = 15 * 60_000;
 
 export type ProofKind = 'recovery-key' | 'provider-password' | 'code';
 export interface Proof { kind: ProofKind; value: string }
-export type ProofCheck = { ok: true } | { ok: false; status: 403; error: string };
+export type ProofCheck = { ok: true } | { ok: false; status: 403; error: string; /** A wrong answer, not one there was nothing to check against. */ guess: boolean };
 
 interface RecoveryDeps {
   /** Every password of every Usenet provider Codename: Kaiju holds. */
@@ -65,23 +65,23 @@ export function createRecovery(deps: RecoveryDeps) {
     async check(proof: Proof): Promise<ProofCheck> {
       const typed = typeof proof?.value === 'string' ? proof.value : '';
       if (proof?.kind === 'code') {
-        if (!code) return { ok: false, status: 403, error: 'No code is waiting. Press "Lost both?" for a new one.' };
+        if (!code) return { ok: false, status: 403, error: 'No code is waiting. Press "Lost both?" for a new one.', guess: false };
         if (now() > code.expiresAt) {
           voidCode();
-          return { ok: false, status: 403, error: 'That code ran out: a code works for 15 minutes. Press "Lost both?" for a new one.' };
+          return { ok: false, status: 403, error: 'That code ran out: a code works for 15 minutes. Press "Lost both?" for a new one.', guess: false };
         }
         if (same(normaliseCode(typed), code.value)) return { ok: true };
-        return { ok: false, status: 403, error: 'That isn\'t the code in config/reset-code.txt.' };
+        return { ok: false, status: 403, error: 'That isn\'t the code in config/reset-code.txt.', guess: true };
       }
       if (proof?.kind !== 'recovery-key' && proof?.kind !== 'provider-password') {
-        return { ok: false, status: 403, error: 'Choose how to prove this copy of Codename: Kaiju is yours.' };
+        return { ok: false, status: 403, error: 'Choose how to prove this copy of Codename: Kaiju is yours.', guess: false };
       }
       const right = proof.kind === 'recovery-key'
         ? await recoveryKeyMatches(typed)
         : !!typed && deps.providerPasswords().some(p => !!p && same(typed, p));
       if (right) return { ok: true };
       const what = proof.kind === 'recovery-key' ? 'That isn\'t the recovery key.' : 'That isn\'t the password of any Usenet provider Codename: Kaiju holds.';
-      return { ok: false, status: 403, error: what };
+      return { ok: false, status: 403, error: what, guess: true };
     },
 
     /** After a reset made with this proof: a code works once. */

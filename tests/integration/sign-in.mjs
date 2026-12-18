@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
-import { createUiWorld, UI_WORLD_BOUNDARIES, USENET_LOGIN } from './ui-world/world.mjs';
+import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
@@ -101,17 +101,17 @@ try {
   });
 
   await check('signing in, "Forgot your login?" and the current password on Account share one count; a right answer in any clears it', async () => {
-    const at = '127.0.0.7';
+    const at = '127.0.0.7', provider = world.savedProviders()[0].password;
     const tries = [await login(at, 'wrong'), await recover(at, 'recovery-key', 'WRONG'), await recover(at, 'provider-password', 'wrong'),
       await change(at, 'wrong'), await change(at, 'wrong')];
     assert.deepEqual(statuses(tries), [401, 403, 403, 403, 403]);
     assert.equal(tries[4].json.wait, 1);
-    for (const [r, field] of [[await login(at, user.password)], [await recover(at, 'provider-password', USENET_LOGIN.password), 'proof'], [await change(at, user.password), 'currentPassword']]) {
+    for (const [r, field] of [[await login(at, user.password)], [await recover(at, 'provider-password', provider), 'proof'], [await change(at, user.password), 'currentPassword']]) {
       assert.deepEqual([r.status, r.json.wait, r.json.field], [429, 1, field], r.text);
     }
     assert.equal((await change('127.0.0.8', 'wrong')).json.wait, undefined);
     await pass(1 * SECOND);
-    assert.equal((await recover(at, 'provider-password', world.savedProviders()[0].password)).status, 200);
+    assert.equal((await recover(at, 'provider-password', provider)).status, 200);
     assert.equal((await login(at, 'wrong')).json.wait, undefined, 'the count began again');
   });
 

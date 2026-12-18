@@ -21,6 +21,7 @@ import { prefetchIndexerCaps } from './addon/searchOrchestrator.js';
 import { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, getUserById } from './auth/auth.js';
 import * as login from './auth/auth.js';
 import { createRecovery } from './auth/recovery.js';
+import { createGuesses } from './auth/guesses.js';
 import { requireAuth, validateManifestKey } from './auth/authMiddleware.js';
 import { createProfileRoutes } from './routes/profiles.js';
 import { profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
@@ -130,6 +131,9 @@ app.get('/health', (req, res) => {
 // No /api answer holds a saved key or password, a failure's words neither.
 app.use('/api', noSavedSecretsInWords);
 
+// Wrong tries at the login, its reset and the Account page's current password share one count.
+const guesses = createGuesses();
+
 // --- Auth endpoints (public, no auth required) ---
 // Mounted at /api so routes are /api/auth/status, /api/auth/setup, /api/auth/login
 app.use('/api', createAuthRoutes({
@@ -140,6 +144,7 @@ app.use('/api', createAuthRoutes({
   verifyToken,
   getUserById,
   onFirstUserCreated: markSetupStarted,
+  guesses,
   login: { ...login, recovery: createRecovery({ providerPasswords: () => (config.healthChecks?.providers ?? []).map(p => p.password) }) },
 }));
 
@@ -151,7 +156,7 @@ app.get('/api/version', (_req, res, next) => (login.loginNeeded() ? res.json({ r
 app.use('/api', requireAuth);
 
 // --- Change the login (protected; the Account page) ---
-app.use('/api', createAccountRoutes(login));
+app.use('/api', createAccountRoutes({ ...login, guesses }));
 
 // --- Protected API routes ---
 

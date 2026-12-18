@@ -11,10 +11,12 @@
  *   POST /api/auth/recovery/code — "Lost both?": a one-time code written to config/reset-code.txt and the log
  *   POST /api/auth/recovery — { proof, login?: { username, password } }: with only the proof, says whether it is right;
  *                             with a new login it resets the sign-in and signs in.
- *                             Settings are untouched. src/auth/recovery.ts holds the proofs (no limit on tries).
+ *                             Settings are untouched. src/auth/recovery.ts holds the proofs.
  *
  * Protected (mounted after requireAuth), createAccountRoutes — the Account page:
  *   POST /api/account/login   — { currentPassword, username, newPassword? }: change the username and/or password
+ * Where a password or a proof is checked, wrong tries wait (src/auth/guesses.ts): 429 with the seconds left in `wait`, which
+ * the wrong answer that starts a wait carries too.
  * Every answer that makes a login carries a new token for this session and the new recovery key; errors say in words
  * what to do, with `field` naming the form field they belong to.
  */
@@ -23,6 +25,7 @@ import { Router, type Response } from 'express';
 import type { User } from '../types.js';
 import { LOGIN_NEEDED, LoginExists, MIN_PASSWORD_LENGTH, type LoginChange } from '../auth/auth.js';
 import type { Proof, Recovery } from '../auth/recovery.js';
+import { createGuesses, stillWaiting, type Guesses } from '../auth/guesses.js';
 
 interface AuthDeps {
   hasAnyUsers: () => boolean;
@@ -33,6 +36,8 @@ interface AuthDeps {
   getUserById: (id: string) => User | null;
   /** After a fresh install's first login is made: first-time setup has begun. */
   onFirstUserCreated?: () => void;
+  /** The wrong tries, one count with the Account page's. */
+  guesses?: Guesses;
   /** A recovery key, the login an older copy lacks and "Forgot your login?"; without them the routes act as before. */
   login?: LoginDeps;
 }
@@ -60,7 +65,7 @@ const couldNotSave = (res: Response) =>
 
 export function createAuthRoutes(deps: AuthDeps): Router {
   const router = Router();
-  const { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, getUserById, login: L } = deps;
+  const { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, getUserById, login: L, guesses = createGuesses() } = deps;
 
   router.get('/auth/status', (req, res) => {
     if (!hasAnyUsers()) {
@@ -110,20 +115,23 @@ export function createAuthRoutes(deps: AuthDeps): Router {
 
   router.post('/auth/login', async (req, res) => {
     if (L?.loginNeeded()) return res.status(409).json({ error: LOGIN_NEEDED });
+    const { username, password } = req.body ?? {};
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Username and password are required' });
+    }
+    const guess = guesses.begin(req);
+    if (guess.wait) return stillWaiting(res, guess.wait);
     try {
-      const { username, password } = req.body;
-      if (!username || !password) {
-        return res.status(400).json({ error: 'Username and password are required' });
-      }
-
       const user = await authenticateUser(username, password);
       if (!user) {
-        return res.status(401).json({ error: 'Invalid username or password' });
+        return res.status(401).json({ error: 'Invalid username or password', wait: guess.wrong() });
       }
 
+      guess.right();
       const token = generateToken(user);
       res.json({ token, username: user.username, manifests: user.manifests });
     } catch (error) {
+      guess.none();
       res.status(500).json({ error: 'Login failed' });
     }
   });
@@ -149,8 +157,14 @@ export function createAuthRoutes(deps: AuthDeps): Router {
     const proof = body.proof as Proof;
     const target = L.resetTarget();
     if (!target || L.loginNeeded()) return res.status(409).json({ error: LOGIN_NEEDED });
+    const guess = guesses.begin(req);
+    if (guess.wait) return stillWaiting(res, guess.wait, 'proof');
     const checked = await L.recovery.check(proof);
-    if (!checked.ok) return res.status(checked.status).json({ error: checked.error, field: 'proof' });
+    if (!checked.ok) {
+      if (!checked.guess) guess.none();
+      return res.status(checked.status).json({ error: checked.error, field: 'proof', wait: checked.guess ? guess.wrong() : undefined });
+    }
+    guess.right();
     if (body.login === undefined) return res.json({ ok: true });
     const login = readLogin(body.login);
     if ('error' in login) return res.status(400).json(login);
@@ -169,6 +183,8 @@ export function createAuthRoutes(deps: AuthDeps): Router {
 interface AccountDeps {
   changeLogin: (userId: string, currentPassword: string, change: { username: string; newPassword?: string }) => Promise<LoginChange>;
   generateToken: (user: User) => string;
+  /** The wrong tries, one count with signing in. */
+  guesses: Guesses;
 }
 
 /** The Account page's login changes, behind requireAuth. */
@@ -185,11 +201,16 @@ export function createAccountRoutes(deps: AccountDeps): Router {
     if (newPassword && newPassword.length < MIN_PASSWORD_LENGTH) {
       return res.status(400).json({ field: 'newPassword', error: `Use at least ${MIN_PASSWORD_LENGTH} characters.` });
     }
+    const guess = deps.guesses.begin(req);
+    if (guess.wait) return stillWaiting(res, guess.wait, 'currentPassword');
     try {
       const r = await deps.changeLogin((req as any).user.userId, currentPassword, { username, newPassword: newPassword || undefined });
-      if (!r.ok) return res.status(r.field === 'currentPassword' ? 403 : 400).json({ field: r.field, error: r.error });
+      if (!r.ok && r.field === 'currentPassword') return res.status(403).json({ field: r.field, error: r.error, wait: guess.wrong() });
+      guess.right();
+      if (!r.ok) return res.status(400).json({ field: r.field, error: r.error });
       res.json({ token: deps.generateToken(r.user), username: r.user.username, recoveryKey: r.recoveryKey });
     } catch {
+      guess.none();
       couldNotSave(res);
     }
   });
