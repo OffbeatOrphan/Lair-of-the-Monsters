@@ -12,7 +12,7 @@ import express from 'express';
 import cors from 'cors';
 import addonSDK from 'stremio-addon-sdk';
 import addon, { clearSearchCache, addonManifest } from './addon/index.js';
-import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider, deleteProvider, reorderProviders } from './config/index.js';
+import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
 import { handleStream, isStreamCached, saveCacheToDisk } from './play/index.js';
 import { proxyFetch } from './proxy.js';
@@ -42,7 +42,6 @@ import { createIndexerTableRoutes } from './routes/indexerTable.js';
 import { createSettingsRoutes } from './routes/settings.js';
 import { createDistributorSettingsRoutes } from './routes/distributorSettings.js';
 import { createPlayApiRoutes, createPlayStreamRoutes } from './routes/play.js';
-import { createHealthCheckRoutes } from './routes/healthCheck.js';
 import { builtInAltmountError, ensureBuiltInAltmount, startBuiltInAltmountSetup } from './backends/altmountSetup.js';
 import { isAltmountBuiltIn } from './backends/altmountBuiltIn.js';
 import { distributor } from './distributor/index.js';
@@ -181,15 +180,6 @@ const syncProvider = async (): Promise<string> => {
   const failed = refused || await ensureBuiltInAltmount();
   return failed && `the ${refused ? 'Distributor' : 'built-in AltMount'} didn't take it: ${failed}`;
 };
-
-app.use('/api/health-check', createHealthCheckRoutes({
-  getProviders,
-  addProvider,
-  updateProvider,
-  deleteProvider,
-  reorderProviders,
-  onProvidersChanged: syncProvider,
-}));
 
 // The Usenet page's two checks, which the start-up check runs too.
 const verifyTlsCertificates = () => config.healthChecks?.verifyTlsCertificates !== false;

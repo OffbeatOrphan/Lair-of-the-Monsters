@@ -57,7 +57,7 @@ This is a conceptual dependency and call path. Actual runtime sequencing depends
 - `src/play/delivery.ts` (called by `src/play/streamHandler.ts`): forwards video, 302 redirects to `/v`; the player never gets a URL to AltMount (direct delivery, which carried its download key, was deleted in #334). Both `/v` proxy and `/stream` paths must be covered in client tests.
 - `src/health/nntpConnection.ts:29`: `rejectUnauthorized: false` disables NNTP TLS certificate validation; Phase B fix requires compatibility tests. `src/idResolver.ts` has a TVDB missing-token response log concern recorded in prior AUDIT. Import is preserved.
 - `src/proxy.ts`: checks proxy/circuit IP and can invalidate search and Regeneration caches on a circuit change; replay with fabricated network responses only.
-- Route coverage: `src/server.ts` mounts `/api/indexers`, `/api/health-check`, `/api/play`, `/api/usenet`, `/api/setup`, `/api/install`, `/api/lookups`, `/api/status`, `/api/distributor-settings`, `/api/profiles`, integration/settings/auth routes, `/stremio/:manifestKey` and `/:manifestKey` aliases.
+- Route coverage: `src/server.ts` mounts `/api/indexers`, `/api/play`, `/api/usenet`, `/api/setup`, `/api/install`, `/api/lookups`, `/api/status`, `/api/distributor-settings`, `/api/profiles`, integration/settings/auth routes, `/stremio/:manifestKey` and `/:manifestKey` aliases.
 
 ## 4. Critical contracts for A4 fixture testing
 
