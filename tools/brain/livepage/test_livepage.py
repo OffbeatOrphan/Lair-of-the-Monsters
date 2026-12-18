@@ -265,6 +265,64 @@ class TestLivePageServer(unittest.TestCase):
             conn.close()
 
 
+class TestTheServerEndsItself(unittest.TestCase):
+    """A server whose waits are seconds in place of minutes, over a link to a check's folder, as a check is served."""
+
+    AFTER_END = 1.0
+    WITHOUT_END = 3.0
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.link = self.root / "current"
+
+    def serve(self) -> None:
+        server = livepage.LivePageServer(
+            self.link, port=0, after_end=self.AFTER_END, without_end=self.WITHOUT_END
+        )
+        self.port = server.server_address[1]
+        self.started = time.monotonic()
+        self.thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        self.thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+    def check(self, name: str, *types: str) -> None:
+        """A check's folder with one line of each type, the link pointed at it."""
+        folder = self.root / name
+        folder.mkdir()
+        self.write(name, *types)
+        fresh = self.root / "fresh"
+        fresh.symlink_to(folder)
+        fresh.replace(self.link)
+
+    def write(self, name: str, *types: str) -> None:
+        with (self.root / name / "live.jsonl").open("a", encoding="utf-8") as fh:
+            for kind in types:
+                fh.write(json.dumps({"n": 1, "t": "2026-12-18T10:00:00.000Z", "type": kind}) + "\n")
+
+    def ended_after(self, since: float) -> float:
+        self.thread.join(timeout=10)
+        self.assertFalse(self.thread.is_alive(), "the server never ended")
+        return time.monotonic() - since
+
+    def test_a_while_after_the_checks_end_also_with_a_page_open(self) -> None:
+        self.check("one", "check")
+        self.serve()
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(conn.close)
+        conn.request("GET", "/events")
+        resp = conn.getresponse()
+        _read_sse_events(resp, 1)
+        time.sleep(self.AFTER_END + 0.5)
+        self.assertTrue(self.thread.is_alive(), "it ended while the check ran")
+        self.write("one", "end")
+        since = time.monotonic()
+        self.assertEqual([ev["type"] for _, ev in _read_sse_events(resp, 1)], ["end"])
+        self.assertGreaterEqual(self.ended_after(since), self.AFTER_END - 0.1)
+
+
 class TestArticleBuilder(unittest.TestCase):
     def test_article_embeds_and_escapes_script_tag_and_line_separators(self) -> None:
         with tempfile.TemporaryDirectory() as td:
