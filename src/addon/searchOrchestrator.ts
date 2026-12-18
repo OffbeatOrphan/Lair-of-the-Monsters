@@ -362,7 +362,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
   console.log(`📋 Kaiju Search (Newznab): ${[...neededMethods].join(', ')} across ${enabledIndexers.length} indexer(s)`);
   for (const indexer of enabledIndexers) console.log(`   ${indexer.name}: ${waysFor(indexer).join(', ')}`);
   if (askAll && neededMethods.has('text') && additionalTitles.length > 0) {
-    console.log(`🎌 Other-names search: "${title}" + ${additionalTitles.map(t => `"${t}"`).join(', ')}`);
+    console.log(`🎌 Other-names search: ${[...(byName ? [title] : []), ...additionalTitles].map(t => `"${t}"`).join(' + ')}`);
   }
 
   // Indexers that timed out during the main search pass. Scoped to this single
@@ -383,7 +383,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
   };
 
   if (askAll && additionalTitles.length > 0 && enabledIndexers.length > 0) {
-    console.log(`🎌 Newznab other names: the main name and ${additionalTitles.length} other name(s) asked at once`);
+    console.log(`🎌 Newznab other names: ${byName ? 'the main name and ' : ''}${additionalTitles.length} other name(s) asked at once`);
   }
 
   // The list deadline: every search's finds are told to `onAnswer` as they come, an indexer's quick search by ID not

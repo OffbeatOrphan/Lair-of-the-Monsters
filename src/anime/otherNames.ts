@@ -40,9 +40,10 @@ export interface OtherNames {
   /** An anime's later season or cour as AniList names it: its entry's romaji and the episode in it, asked in
    *  that numbering ("Sousou no Frieren 2nd Season 05"). */
   anilistSeason?: { name: string; episode: number };
-  /** The title has no main name to search by, so it is asked by every ID ingredient it has, at once: its places name it
-   *  only in another script (`other script`), and it is asked by no name at all; or none gave a name in time
-   *  (`no name`), and a real name Kaiju already holds for it (Search memory's, an anime's own cour's) is still asked. */
+  /** The title has no main name to search by, so it is asked by every ID ingredient it has, at once. `other script`: its
+   *  main name is in another script, and it is asked by no name at all. `no name`: its main name is empty, as no place
+   *  gave one it can use in time, and the real names Codename: Kaiju already holds for it are still asked: Search
+   *  memory's, and an anime's own cour's (not for a `tvdb:` request, whose lookup ends before the anime lists). */
   nameless?: 'other script' | 'no name';
 }
 
