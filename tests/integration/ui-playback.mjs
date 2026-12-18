@@ -6,7 +6,7 @@
 // as a player lists it; signed out it asks to sign in, in place; the search box finds the switch. Plus axe, keyboard and overflow on this page, signed in.
 // The name check switch: on by default, saves at once, reaches the config (play.oddNamesLookedUp), refuses a value
 // Codename: Kaiju doesn't have, and the search finds it. What each setting does to a list and a play: odd-names.mjs.
-// Distributor tuning: loads defaults from the server, saves changed numbers and its switch, shows refused values
+// Yamata Reactor: loads defaults from the server, saves changed numbers and its switch, shows refused values
 // without overwriting config, resets to defaults with Undo, and is found by the settings search.
 // What a list request does with the switch off or on is tested in parity/play-time-scenarios.mjs.
 import assert from 'node:assert/strict';
@@ -235,11 +235,11 @@ try {
     await ctx.close();
   });
 
-  await check('Distributor tuning loads defaults, saves changed values, and survives a reload', async () => {
+  await check('Yamata Reactor loads defaults, saves changed values, and survives a reload', async () => {
     const { ctx, page } = await open();
     const form = tuningForm(page);
     await form.waitFor();
-    await page.getByRole('heading', { name: 'Distributor tuning', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Yamata Reactor', exact: true }).waitFor();
     const pieces = form.getByLabel('Piece downloads per connection');
     const bigHole = form.getByLabel('Big hole threshold (pieces)');
     const checkAhead = form.getByRole('switch', { name: 'Check ahead while playing' });
@@ -267,7 +267,7 @@ try {
     await ctx.close();
   });
 
-  await check('Distributor tuning shows a refused number and keeps the saved values', async () => {
+  await check('Yamata Reactor shows a refused number and keeps the saved values', async () => {
     const { ctx, page } = await open();
     const form = tuningForm(page);
     await form.waitFor();
@@ -305,7 +305,7 @@ try {
     await ctx.close();
   });
 
-  await check('Distributor tuning resets to defaults, offers Undo, and persists the reset', async () => {
+  await check('Yamata Reactor resets to defaults, offers Undo, and persists the reset', async () => {
     const { ctx, page } = await open();
     const form = tuningForm(page);
     await form.waitFor();
@@ -339,13 +339,13 @@ try {
     await ctx.close();
   });
 
-  await check('the search box finds Distributor tuning, and Enter puts focus in its section', async () => {
+  await check('the search box finds Yamata Reactor, and Enter puts focus in its section', async () => {
     const { ctx, page } = await open();
     await page.goto(base + '/status');
     await page.locator('main h1').filter({ hasText: 'Status' }).waitFor();
     await page.keyboard.press('/');
     await page.keyboard.type('distributor');
-    const option = page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: /Distributor tuning/ });
+    const option = page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: /Yamata Reactor/ });
     await option.waitFor();
     await page.keyboard.press('Enter');
     await page.locator('main h1').filter({ hasText: 'Playback' }).waitFor();
@@ -354,7 +354,7 @@ try {
     assert.equal(
       await tuningForm(page).getByLabel('Codename: Kaiju connection share (%)').evaluate((e) => e === document.activeElement),
       true,
-      'focus on the first control in Distributor tuning',
+      'focus on the first control in Yamata Reactor',
     );
     await ctx.close();
   });
