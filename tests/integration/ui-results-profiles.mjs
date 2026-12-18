@@ -222,7 +222,7 @@ try {
       await page.getByRole('checkbox', { name: '720p' }).uncheck();
       await page.getByText('Unsaved changes').first().waitFor();
       await look(page, width, scheme, 'page');
-      for (const [button, dialog] of [['Add a profile', 'Add a profile'], ['Details of Laptop', 'Laptop'], ['Delete A rather long profile name for a phone screen', 'Delete A rather long profile name for a phone screen?']]) {
+      for (const [button, dialog] of [['Add a profile', 'Add a profile'], ['Details of Laptop', 'Laptop'], ['Rename Laptop', 'Rename Laptop'], ['Delete A rather long profile name for a phone screen', 'Delete A rather long profile name for a phone screen?']]) {
         await page.getByRole('button', { name: button, exact: true }).click();
         await page.getByRole('dialog', { name: dialog }).waitFor();
         await page.waitForTimeout(50);

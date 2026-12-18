@@ -32,6 +32,12 @@ export function Profiles({
   if (open) last.current = open;
   const shown = open ?? last.current;
   const close = () => setOpen(null);
+  // The button that opened the dialog: focus goes back to it when the dialog closes, for a keyboard user.
+  const opener = useRef<HTMLElement | null>(null);
+  const openFrom = (o: Open, from: EventTarget) => {
+    opener.current = from as HTMLElement;
+    setOpen(o);
+  };
   const defaultName = profiles.find((p) => p.default)?.name ?? 'the default';
 
   return (
@@ -44,28 +50,28 @@ export function Profiles({
       </div>
       <ul aria-label="Device profiles" className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
         {profiles.map((p) => (
-          <ProfileBox key={p.key} p={p} picked={p.key === picked} unsaved={unsaved.has(p.key)} onPick={() => onPick(p.key)} open={(what) => setOpen({ what, profile: p })} />
+          <ProfileBox key={p.key} p={p} picked={p.key === picked} unsaved={unsaved.has(p.key)} onPick={() => onPick(p.key)} open={(what, from) => openFrom({ what, profile: p }, from)} />
         ))}
       </ul>
       <div className="mt-3">
-        <Button onClick={() => setOpen({ what: 'add' })}>
+        <Button onClick={(e) => openFrom({ what: 'add' }, e.currentTarget)}>
           <Plus aria-hidden size={16} />
           Add a profile
         </Button>
       </div>
 
-      <Dialog open={open?.what === 'add'} onClose={close} title="Add a profile" description={`It starts from Codename: Kaiju's own defaults, not from ${defaultName}'s settings, and gets its own install link.`}>
+      <Dialog finalFocus={opener} open={open?.what === 'add'} onClose={close} title="Add a profile" description={`It starts from Codename: Kaiju's own defaults, not from ${defaultName}'s settings, and gets its own install link.`}>
         {shown?.what === 'add' && <AddForm onCancel={close} onAdded={(p) => { close(); onAdded(p); }} />}
       </Dialog>
       {shown && shown.what !== 'add' && (
         <>
-          <Dialog open={open?.what === 'rename'} onClose={close} title={`Rename ${shown.profile.name}`}>
+          <Dialog finalFocus={opener} open={open?.what === 'rename'} onClose={close} title={`Rename ${shown.profile.name}`}>
             {shown.what === 'rename' && <RenameForm p={shown.profile} onCancel={close} onSaved={(p) => { close(); onChanged(p); }} />}
           </Dialog>
-          <Dialog open={open?.what === 'details'} onClose={close} title={shown.profile.name} description={shown.profile.default ? 'The default profile: the link set up first. It is never deleted.' : 'An added profile, with its own install link.'}>
+          <Dialog finalFocus={opener} open={open?.what === 'details'} onClose={close} title={shown.profile.name} description={shown.profile.default ? 'The default profile: the link set up first. It is never deleted.' : 'An added profile, with its own install link.'}>
             {shown.what === 'details' && <Details p={shown.profile} onSaved={onChanged} />}
           </Dialog>
-          <Dialog open={open?.what === 'delete'} onClose={close} title={`Delete ${shown.profile.name}?`}>
+          <Dialog finalFocus={opener} open={open?.what === 'delete'} onClose={close} title={`Delete ${shown.profile.name}?`}>
             {shown.what === 'delete' && <DeleteForm p={shown.profile} unsaved={unsaved.has(shown.profile.key)} onCancel={close} onDeleted={() => { close(); onDeleted(shown.profile.key); }} />}
           </Dialog>
         </>
@@ -74,7 +80,7 @@ export function Profiles({
   );
 }
 
-function ProfileBox({ p, picked, unsaved, onPick, open }: { p: Profile; picked: boolean; unsaved: boolean; onPick: () => void; open: (what: 'rename' | 'details' | 'delete') => void }) {
+function ProfileBox({ p, picked, unsaved, onPick, open }: { p: Profile; picked: boolean; unsaved: boolean; onPick: () => void; open: (what: 'rename' | 'details' | 'delete', from: EventTarget) => void }) {
   return (
     <li
       title={`Created ${when(p.createdAt)}\n${lastUse(p)}`}
@@ -107,15 +113,15 @@ function ProfileBox({ p, picked, unsaved, onPick, open }: { p: Profile; picked: 
         )}
         {unsaved && <StateLine tone="warn">Changed, not saved</StateLine>}
         <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Button kind="quiet" aria-label={`Details of ${p.name}`} onClick={() => open('details')}>
+          <Button kind="quiet" aria-label={`Details of ${p.name}`} onClick={(e) => open('details', e.currentTarget)}>
             <Info aria-hidden size={14} />
             Details
           </Button>
-          <Button kind="quiet" aria-label={`Rename ${p.name}`} onClick={() => open('rename')}>
+          <Button kind="quiet" aria-label={`Rename ${p.name}`} onClick={(e) => open('rename', e.currentTarget)}>
             Rename
           </Button>
           {!p.default && (
-            <Button kind="quiet" aria-label={`Delete ${p.name}`} onClick={() => open('delete')}>
+            <Button kind="quiet" aria-label={`Delete ${p.name}`} onClick={(e) => open('delete', e.currentTarget)}>
               Delete
             </Button>
           )}
