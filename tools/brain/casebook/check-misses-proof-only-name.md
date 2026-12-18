@@ -18,6 +18,11 @@ seen:
     play: evidence/03-crayon-shinchan-the-movie-action-kamen-vs-leotard-devil
     date: 2026-12-18
     rules: 3
+  - check: 2026-12-18T121144Z-drill-down
+    title: "Crayon Shinchan the Movie: Action Kamen VS Leotard Devil"
+    play: evidence/01-crayon-shinchan-the-movie-action-kamen-vs-leotard-devil
+    date: 2026-12-18
+    rules: 3
 ---
 
 ## What the viewer saw
