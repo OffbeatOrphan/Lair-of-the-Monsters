@@ -1,4 +1,4 @@
-Captured for a Case log of the quick check `2026-12-18T064950Z-quick-check` (#287). The folder is the check's own evidence folder (`evidence.save`, #280), kept as written less `settings.json`, `diagnosis.json`, `live.json`, `pool.jsonl` and `logs/standin.log`. Of `answers/`, NinjaCentral's answer to the play's IMDb id search is kept, cut to the played release's item, without its links, poster and indexer-side ids (an indexer's links carry the account). Every file was run through `brainreport.scrub_text`, and nothing changed.
+Captured for a Case log of the quick check `2026-12-18T064950Z-quick-check` (#287). The folder is the check's own evidence folder (`evidence.save`, #280), kept as written less `settings.json`, `diagnosis.json`, `pool.jsonl` and `logs/standin.log`. Of `answers/`, NinjaCentral's answer to the play's IMDb id search is kept, cut to the played release's item, without its links, poster and indexer-side ids (an indexer's links carry the account). Every file was run through `brainreport.scrub_text`, and nothing changed.
 
 | Folder | Cut from | What happened |
 |---|---|---|

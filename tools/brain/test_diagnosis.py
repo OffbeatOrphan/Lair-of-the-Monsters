@@ -272,7 +272,7 @@ CLUE_CAPTURES = [
     ('nzb-lacks-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
     ('altmount-dropped-damaged-file', MONTY, MONTY_7Z, READ_ERROR, HHWEB),  # HHWEB: only par2 files went unsized
     ('right-by-search-name', FALLON, None, LION_KING, LION_4K4U),  # the HDH Lion King played fits the label's own name
-    ('right-by-proof-name', CRAYON, None, CASUALTY, None),  # Casualty 1900s is another show: no name of the drawn one fits
+    ('right-by-proof-name', CRAYON, None, CASUALTY, None),  # Casualty 1900s is another show; it holds no proof-only name
     ('played-maybe-is-the-film', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('played-id-find-of-longer-named-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('played-name-mis-encoded', KURULUS, None, CASUALTY, None),  # Casualty 1900s is another show, no name mis-encoded
@@ -470,12 +470,36 @@ class Dec03CasesTest(unittest.TestCase):
         self.assertEqual(got['facts'][-1], 'it fits by a name Codename: Kaiju searched by: Jimmy Fallon')
 
     def test_no_proof_only_name_that_fits_is_a_no(self):
-        # the same play without the one proof name the release fits: 19 others are held, none fits
+        # the same play without the one proof name the release fits: 13 others not TMDB's are held, none fits
         folder = edited_copy(self, CRAYON, files={'steps.jsonl': (
             '{"name": "Crayon Shin-chan: Action Kamen vs Haigure Maou", "from": "manami", "ask": "proof"}, ', '')})
         got = clues.run('right-by-proof-name', *failure_of(folder, None))
         self.assertEqual(got['answer'], 'no', got['facts'])
-        self.assertIn('(19 proof-only names among them) fits it', got['facts'][-1])
+        self.assertIn('(13 proof-only names among them) fits it', got['facts'][-1])
+
+    def test_a_short_proof_name_on_another_film_no_id_search_gave_is_a_no(self):
+        # the franchise's next film, fitting only a short proof name, and no ID search of the drawn film listed it
+        # (#1086's review): a proof name alone is too weak to clear the check
+        other = 'Crayon.Shin-chan.(1994).Buriburi.Oukoku.no.Hihou.[1080P.H.265]'
+
+        def next_film(lines):
+            for s in lines:
+                if s.get('step') == 'played':
+                    s['title'] = other
+                for n in s.get('other_names') or []:
+                    if n.get('name') == 'Crayon Shin-Chan Movie 01':
+                        n['name'] = 'Crayon Shin-chan'
+        got = clues.run('right-by-proof-name', *failure_of(edited_copy(self, CRAYON, steps=next_film), None))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('no ID search of the drawn title listed it', got['facts'][-1])
+
+    def test_a_proof_name_from_tmdb_is_one_the_check_tries(self):
+        # the check's rule tries TMDB's other names: a fit by one is not this Clue's cause
+        folder = edited_copy(self, CRAYON, files={'steps.jsonl': (
+            '"Crayon Shin-chan: Action Kamen vs Haigure Maou", "from": "manami"',
+            '"Crayon Shin-chan: Action Kamen vs Haigure Maou", "from": "tmdb"')})
+        got = clues.run('right-by-proof-name', *failure_of(folder, None))
+        self.assertEqual(got['answer'], 'no', got['facts'])
 
     def test_the_first_played_line_is_judged_as_the_judge_does(self):
         def later_other(lines):

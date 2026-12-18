@@ -392,7 +392,8 @@ def right_by_search_name(evidence, failure):
 def proof_names(steps):
     """The other names the play's search line (among `steps`) says Codename: Kaiju held for proof only (`other_names`
     entries with `ask` `proof`: Search Flow tries them on a release, the search never asks them), in order, less any it
-    also searched by; None when no search line carries the field."""
+    also searched by and TMDB's (`from` `tmdb`: the check's rule tries TMDB's other names itself); None when no search
+    line carries the field."""
     searched = searched_names(steps)
     if searched is None:
         return None
@@ -401,7 +402,8 @@ def proof_names(steps):
         if s.get('step') != 'search':
             continue
         for n in s.get('other_names') or []:
-            if isinstance(n, dict) and n.get('ask') == 'proof' and n.get('name') and n['name'] not in searched + out:
+            if (isinstance(n, dict) and n.get('ask') == 'proof' and n.get('from') != 'tmdb' and n.get('name')
+                    and n['name'] not in searched + out):
                 out.append(n['name'])
     return out
 
@@ -413,8 +415,10 @@ def right_by_proof_name(evidence, failure):
     Kamen VS Leotard Devil): the judge tries the label's name, TMDB's other names and the names Codename: Kaiju searched
     by (#611), not the ones it held for proof only, such as manami's `Crayon Shin-chan: Action Kamen vs Haigure Maou`,
     which Search Flow made the release sure by. Yes when neither the label's name nor a searched name fits the played
-    release and a proof-only name does (by the same rule, year or episode included); no when the label's name or a
-    searched name fits it (right-by-search-name's question), or no proof-only name does."""
+    release, a proof-only name does (by the same rule, year or episode included), and an ID search of the drawn title
+    listed it: Search never asks a proof-only name, and one alone is too weak to clear the check (a short franchise name
+    fits the next film too, #1086's review). No when the label's name or a searched name fits it (right-by-search-name's
+    question), no proof-only name does, or no ID search listed it."""
     import quickcheck  # the judge's own title rule (it imports this module)
     played, title = _played(evidence), _drawn(evidence)
     if played is None:
@@ -432,11 +436,18 @@ def right_by_proof_name(evidence, failure):
     if searched:
         return NO, [_played_text(played), f"it fits by a name Codename: Kaiju searched by: {', '.join(searched)}"]
     fits = [n for n in proof if quickcheck.right_title(played['title'], title, [n])[0]]
-    if fits:
-        return YES, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju searched by "
-                                           'fits it', f"it fits by a name Codename: Kaiju held for proof only: {', '.join(fits)}"]
-    return NO, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju held "
-                                      f"({br.plural(len(proof), 'proof-only name')} among them) fits it"]
+    if not fits:
+        held = br.plural(len(proof), 'proof-only name') if proof else 'none for proof only'
+        return NO, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju held ({held} "
+                                          'among them) fits it']
+    by_id = [s['way'] for s in evidence.steps if s.get('step') == 'search' and str(s.get('way', '')).startswith('id:')
+             and any(r.get('release') == played['title'] for r in s.get('results') or [])]
+    fit = f"it fits by a name Codename: Kaiju held for proof only: {', '.join(fits)}"
+    if not by_id:
+        return NO, [_played_text(played), fit, 'but no ID search of the drawn title listed it, so a proof-only name is '
+                                               'all that ties it to the title']
+    return YES, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju searched by fits it",
+                 f"an ID search of the drawn title listed it ({', '.join(dict.fromkeys(by_id))})", fit]
 
 
 @clue('played-maybe-is-the-film', 'Is the played release a film Codename: Kaiju kept as maybe, and does the yearless film rule '
