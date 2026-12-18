@@ -61,12 +61,12 @@ try {
     await ctx.addInitScript((t) => localStorage.setItem('auth_token', t), user.token);
     const page = await ctx.newPage();
     await page.goto(base + '/results');
-    await page.getByRole('list', { name: 'Device profiles' }).waitFor();
+    await page.getByRole('list', { name: 'Biomes' }).waitFor();
     return { ctx, page };
   };
   /** A profile's box on the page, by its name. */
-  const card = (page, name) => page.getByRole('list', { name: 'Device profiles' }).getByRole('listitem').filter({ has: page.getByRole('button', { name, exact: true }) });
-  const names = (page) => page.getByRole('list', { name: 'Device profiles' }).getByRole('listitem')
+  const card = (page, name) => page.getByRole('list', { name: 'Biomes' }).getByRole('listitem').filter({ has: page.getByRole('button', { name, exact: true }) });
+  const names = (page) => page.getByRole('list', { name: 'Biomes' }).getByRole('listitem')
     .evaluateAll((lis) => lis.map((li) => li.querySelector('[aria-pressed]').textContent.trim()));
   const bar = (page) => page.getByRole('status').filter({ hasText: /Unsaved changes|Saving|Saved|Not saved/ });
   const settingsFor = (page) => page.getByText(/^Settings for /).textContent();
@@ -281,7 +281,7 @@ try {
         await ctx.addInitScript((t) => localStorage.setItem('auth_token', t), user.token);
         const page = await ctx.newPage();
         await page.goto(base + '/results');
-        await page.getByRole('list', { name: 'Device profiles' }).waitFor();
+        await page.getByRole('list', { name: 'Biomes' }).waitFor();
         await page.getByRole('button', { name: 'Rename Laptop', exact: true }).click();
         await page.getByRole('dialog', { name: 'Rename Laptop' }).waitFor();
         await page.waitForTimeout(400);
