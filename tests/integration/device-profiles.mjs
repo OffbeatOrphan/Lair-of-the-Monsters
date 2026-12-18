@@ -13,6 +13,7 @@
 //  - today's link, unchanged, is the default profile "King of the Kaiju" after the upgrade, on the old routes without
 //    /stremio/ too.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -164,7 +165,9 @@ try {
     } finally {
       indexer.offer(offered);
     }
-    const stopped = (key) => world.log().includes(`Play entry [${key}:movie:${FILM}::] Head start stopped`);
+    // The log never holds an install key: each profile's lines carry its own short mark, and no title with Detailed log off.
+    const mark = (key) => `profile-${createHash('sha256').update(key).digest('hex').slice(0, 6)}`;
+    const stopped = (key) => world.log().includes(`Play entry [${mark(key)}:movie:<id>::] Head start stopped`);
     await until(() => stopped(user.manifestKey), 'the default\'s Head start stopped');
     assert.equal(stopped(tv.key), false, 'the TV\'s Head start goes on');
     assert.equal(backend.queued('dpfhdone'), 'processing', 'its import still under way');

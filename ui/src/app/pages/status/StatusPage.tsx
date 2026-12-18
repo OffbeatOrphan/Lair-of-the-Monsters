@@ -11,7 +11,8 @@ import { useAuth } from '@/auth/auth';
 import { SignInForm } from '@/auth/SignIn';
 import { cn } from '@/lib/utils';
 import { TvLinkWarning } from '@/pages/install/AddressWarning';
-import { CallError, clearCache, getStatus, type PlayRecord, type StatusData, type Verdict } from './api';
+import { SavingSwitch } from '@/components/SavingSwitch';
+import { CallError, clearCache, getDetailedLog, getStatus, saveDetailedLog, type PlayRecord, type StatusData, type Verdict } from './api';
 
 const primary =
   'inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-sm bg-accent px-3 text-[14px] font-semibold text-on-accent no-underline hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45';
@@ -254,6 +255,33 @@ function Today({ data }: { data: StatusData | null }) {
   );
 }
 
+/** Detailed log's switch: what the app's log may name. Left out while the setting can't be read (signed out, no answer). */
+function DetailedLog() {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    let here = true;
+    getDetailedLog().then((v) => here && setOn(v), () => {});
+    return () => {
+      here = false;
+    };
+  }, []);
+  if (on === null) return null;
+  return (
+    <li data-search-target="detailed-log" className={row}>
+      <SavingSwitch
+        label="Detailed log"
+        cost="Writes titles, release names and usernames to the log. Turn it on to find a fault, then off again."
+        checked={on}
+        save={async (next) => setOn(await saveDetailedLog(next))}
+        describedBy="detailed-log-means"
+      />
+      <p id="detailed-log-means" className="m-0 text-[13px] text-text-muted">
+        {on ? 'The log now says what you watch: think before you share it.' : 'The log leaves them out.'} Keys and passwords are never written.
+      </p>
+    </li>
+  );
+}
+
 function ThisApp({ version }: { version: string | null }) {
   const [clear, setClear] = useState<{ phase: 'idle' } | { phase: 'busy' } | { phase: 'done'; ok: boolean; text: string }>({ phase: 'idle' });
   const run = async () => {
@@ -288,6 +316,7 @@ function ThisApp({ version }: { version: string | null }) {
             Clear cache
           </button>
         </li>
+        <DetailedLog />
       </ul>
     </Block>
   );

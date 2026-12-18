@@ -161,7 +161,8 @@ try {
     noSecret(said());
     for (const name of ['Quokkazilla Returns', films[3].title, episodes[0].title, FILM]) assert.ok(linesWith(said(), name).length > 0, `"${name}" is in the detailed log`);
     const steps = said().split('\n').filter((l) => l.startsWith('[KAIJU-STEP] ')).map((l) => JSON.parse(l.slice(13)));
-    assert.ok(steps.some((s) => s.step === 'played' && films.some((f) => f.title === s.title) && s.ref), 'the played line names its release');
+    assert.ok(steps.some((s) => s.step === 'played' && films.some((f) => f.title === s.title)), 'the played line names its release');
+    assert.ok(steps.some((s) => s.step === 'play_check' && s.ref === FILM && films.some((f) => f.title === s.title)), 'a check names its title and its release');
   });
 
   await check('it stays on through a restart, and off means off again at once', async () => {
