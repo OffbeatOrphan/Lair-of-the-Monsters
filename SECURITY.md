@@ -27,4 +27,4 @@ One person looks after this app, in their spare time. Reports are read and fixed
 
 ## Not a security report
 
-A bug that is not a way to attack the app (a film that will not play, a setting that does not stick) is not for this page. It is a plain bug, and the repo's pages say where to put it.
+A bug that is not a way to attack the app (a film that will not play, a setting that does not stick) is not for the private form. There is no public place to report those yet.
