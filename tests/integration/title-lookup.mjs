@@ -1418,8 +1418,8 @@ const scenarios = [
     }))),
   },
   {
-    // An anime's names are asked at once, Search memory's among them: in its season and counted straight through, as
-    // for an anime with a name, beside its own cour's.
+    // An anime's names are asked at once, Search memory's among them: in its season and counted straight through (and,
+    // once nothing was found, its season packs), as for an anime with a name, beside its own cour's.
     name: 'an anime no source named in time is still searched by the name Search memory holds for it',
     run: async w => withTmdb(w, () => withTvdb(w, () => withIds(w, ['imdbid', 'tvdbid'], async () => {
       const { imdb, title } = COURS.played, remembered = 'Codename Kaiju Remembered Cour';
@@ -1427,7 +1427,7 @@ const scenarios = [
       const from = askedSoFar(w.indexer);
       await withSourcesHeld(w, () => listAndLate(w, 'series', `${imdb}:1:14`));
       const held = askedSince(w.indexer, from);
-      assert.deepEqual([...new Set(held.names)].sort(), [`${title} Part 2 02`, `${remembered} 14`, `${remembered} S01E14`], JSON.stringify(held));
+      assert.deepEqual([...new Set(held.names)].sort(), [`${title} Part 2 02`, `${remembered} 14`, `${remembered} S01`, `${remembered} S01E14`], JSON.stringify(held));
       assert.equal(held.byNoId, held.names.length, 'none by an empty name');
       assert.deepEqual(held.ids, [`imdbid=${imdb.slice(2)}`]);
       await sourcesAnswered(w);
@@ -1469,7 +1469,7 @@ const scenarios = [
     name: 'a film no source named in time is searched by its ID and by no name, the backup too, and later by its name',
     run: async w => withTmdb(w, () => withTvdb(w, () => withIds(w, ['imdbid'], async () => {
       const film = 'tt0481009', name = 'Codename Kaiju Unnamed Lantern';
-      w.cinemeta.add(film, name, '2026');
+      w.cinemeta.add(film, { name, year: '2026' });
       const [first] = w.configData.indexers;
       w.configData.indexers = [first, { ...w.second.entry, caps: first.caps, backup: true }];
       const from = askedSoFar(w.indexer), backupFrom = askedSoFar(w.second);
