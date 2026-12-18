@@ -314,6 +314,7 @@ RECIPE_CAPTURES = [
     ('damaged-7z-post-part-dropped', MONTY, MONTY_7Z, IRON_GIANT, POF),
     ('yearless-maybe-film-judged-strictly', BATTLE_DRILL, None, FALLON, None),  # Fallon's is an episode, kept as sure
     ('check-misses-searched-short-name', FALLON, None, LION_KING, LION_4K4U),  # HDH fits the label's own name
+    ('check-misses-proof-only-name', CRAYON, None, FALLON, None),  # Fallon's fits a name searched by: the sibling cause
     ('id-find-of-another-show', CASUALTY, None, FALLON, None),  # Fallon's was kept as sure
     ('check-misses-mis-encoded-native-name', KURULUS, None, CASUALTY, None),  # Casualty 1900s: no name mis-encoded
     ('nzb-cut-volume-start', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
@@ -477,21 +478,37 @@ class Dec03CasesTest(unittest.TestCase):
         self.assertEqual(got['answer'], 'no', got['facts'])
         self.assertIn('(13 proof-only names among them) fits it', got['facts'][-1])
 
-    def test_a_short_proof_name_on_another_film_no_id_search_gave_is_a_no(self):
-        # the franchise's next film, fitting only a short proof name, and no ID search of the drawn film listed it
-        # (#1086's review): a proof name alone is too weak to clear the check
+    def test_a_proof_name_fit_no_id_search_gave_is_a_no(self):
+        # the same release, fitting the full proof name, but found by a name search, not an ID search of the drawn film
+        # (#1086's review): a proof-only name alone is too weak to clear the check
+
+        def by_name(lines):
+            for s in lines:
+                if s.get('step') == 'search' and s.get('way') == 'id:imdb':
+                    s['way'], s['asked'] = 'name', ['name']
+        got = clues.run('right-by-proof-name', *failure_of(edited_copy(self, CRAYON, steps=by_name), None))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertIn('no ID search of the drawn title listed it', got['facts'][-1])
+
+    def test_a_franchise_name_on_another_film_an_id_search_gave_is_a_no(self):
+        # an indexer files the franchise's next film under the drawn film's IMDb id, and the only name it fits is the
+        # franchise's own, a word-for-word start of the title's full names (#1087's review): no
         other = 'Crayon.Shin-chan.(1994).Buriburi.Oukoku.no.Hihou.[1080P.H.265]'
+        played = 'Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]'
 
         def next_film(lines):
             for s in lines:
                 if s.get('step') == 'played':
                     s['title'] = other
+                for r in s['results'] if isinstance(s.get('results'), list) else []:
+                    if r.get('release') == played:
+                        r['release'] = other
                 for n in s.get('other_names') or []:
                     if n.get('name') == 'Crayon Shin-Chan Movie 01':
                         n['name'] = 'Crayon Shin-chan'
         got = clues.run('right-by-proof-name', *failure_of(edited_copy(self, CRAYON, steps=next_film), None))
         self.assertEqual(got['answer'], 'no', got['facts'])
-        self.assertIn('no ID search of the drawn title listed it', got['facts'][-1])
+        self.assertIn('names only the start of a longer name of the title', got['facts'][-1])
 
     def test_a_proof_name_from_tmdb_is_one_the_check_tries(self):
         # the check's rule tries TMDB's other names: a fit by one is not this Clue's cause

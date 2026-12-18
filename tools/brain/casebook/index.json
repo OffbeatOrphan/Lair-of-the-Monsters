@@ -162,6 +162,30 @@
       "last_seen": "2026-12-09"
     },
     {
+      "id": "check-misses-proof-only-name",
+      "file": "check-misses-proof-only-name.md",
+      "title": "The right film played, but the check's title rule does not try the names Codename: Kaiju held for proof only, and the release fit only one of those, so it failed the play.",
+      "kind": "wrong title",
+      "step": "played",
+      "whose": "test-only",
+      "status": "open",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not followed by a year (<n> wanted))"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "right-by-proof-name",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-18",
+      "last_seen": "2026-12-18"
+    },
+    {
       "id": "check-misses-searched-short-name",
       "file": "check-misses-searched-short-name.md",
       "title": "The right episode played, but the check's title rule does not try the short name KaijuFlow searched the show by (TVDB's 'Jimmy Fallon'), so it failed the release.",

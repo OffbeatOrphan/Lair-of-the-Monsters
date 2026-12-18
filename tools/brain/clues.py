@@ -408,6 +408,15 @@ def proof_names(steps):
     return out
 
 
+def _starts_a_longer_name(name, names):
+    """Whether some spelling of `name`'s words is the start, and only the start, of another of `names`' (by
+    quickcheck.name_words): `Crayon Shin-chan` of `Crayon Shin-chan: Action Kamen vs Haigure Maou`, a franchise's name."""
+    import quickcheck
+    own = quickcheck.name_words(name)
+    return any(len(w) < len(o) and o[:len(w)] == w for w in own for other in names if other != name
+               for o in quickcheck.name_words(other))
+
+
 @clue('right-by-proof-name', 'Does the played release fit the drawn title only by another name Codename: Kaiju held for '
       "proof only (its search line's other_names, ask proof), which the check's title rule does not try?")
 def right_by_proof_name(evidence, failure):
@@ -417,8 +426,10 @@ def right_by_proof_name(evidence, failure):
     which Search Flow made the release sure by. Yes when neither the label's name nor a searched name fits the played
     release, a proof-only name does (by the same rule, year or episode included), and an ID search of the drawn title
     listed it: Search never asks a proof-only name, and one alone is too weak to clear the check (a short franchise name
-    fits the next film too, #1086's review). No when the label's name or a searched name fits it (right-by-search-name's
-    question), no proof-only name does, or no ID search listed it."""
+    fits the next film too, #1086's review). A proof-only name that is only the start of another of the title's names
+    (a franchise's name: `Crayon Shin-chan`) does not count, since an indexer can file the franchise's next film under
+    the drawn one's id (#1087's review). No when the label's name or a searched name fits it (right-by-search-name's
+    question), no proof-only name does or only a franchise's does, or no ID search listed it."""
     import quickcheck  # the judge's own title rule (it imports this module)
     played, title = _played(evidence), _drawn(evidence)
     if played is None:
@@ -435,7 +446,14 @@ def right_by_proof_name(evidence, failure):
     searched = [n for n in searched_names(evidence.steps) if quickcheck.right_title(played['title'], title, [n])[0]]
     if searched:
         return NO, [_played_text(played), f"it fits by a name Codename: Kaiju searched by: {', '.join(searched)}"]
-    fits = [n for n in proof if quickcheck.right_title(played['title'], title, [n])[0]]
+    fitting = [n for n in proof if quickcheck.right_title(played['title'], title, [n])[0]]
+    every = [title[2], *searched_names(evidence.steps), *proof]
+    franchise = [n for n in fitting if _starts_a_longer_name(n, every)]
+    fits = [n for n in fitting if n not in franchise]
+    if franchise and not fits:
+        return NO, [_played_text(played), f"it fits by a name Codename: Kaiju held for proof only: {', '.join(franchise)}",
+                    'but that name names only the start of a longer name of the title (a franchise\'s name, which its other '
+                    'films fit too), so it does not tie the release to this film']
     if not fits:
         held = br.plural(len(proof), 'proof-only name') if proof else 'none for proof only'
         return NO, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju held ({held} "
