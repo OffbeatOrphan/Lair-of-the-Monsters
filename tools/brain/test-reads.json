@@ -1103,6 +1103,10 @@
       "tools/brain/masking-rules.json",
       "tsconfig.json"
     ],
+    "test_common.py": [
+      "tools/brain/",
+      "tools/brain/test_common.py"
+    ],
     "test_ctx_nudge.py": [
       ".claude/"
     ],
