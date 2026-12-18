@@ -16,7 +16,7 @@
 
 import type { NzbFile } from './types.js';
 import { extractFilename, postedBytes } from './fileClassifier.js';
-import { archivePartOf, archiveSets, type ArchiveSet } from './archiveGrouper.js';
+import { archivePartOf, archiveSets, type ArchiveSet, type PartNaming } from './archiveGrouper.js';
 
 /** What the NZB leaves out: an article (its number, and the file's name), or whole volumes of a RAR set (no `article`;
  *  `file` is the lowest one's name). */
@@ -74,27 +74,42 @@ export function holeInVideo(videoFiles: NzbFile[], names: string[], files: NzbFi
   return holeInEvery(videoFiles.map((f, i) => ({ files: [f], names: [names[i]], judged: true })), files, episodePattern);
 }
 
-/** Whether the files are one RAR or 7z set by their names: all named one way, no place in it taken twice, and an
- *  old-style set with its `.rar`. */
-function isOneSet(set: ArchiveSet): boolean {
-  if (set.random) return false;
-  if (set.files.length === 1 && nameOf(set.files[0]).endsWith('.7z')) return true;
+/** How a RAR or 7z set's files are named, when they are all named one way and no place in the set is taken twice. */
+function namingOf(set: ArchiveSet): PartNaming | undefined {
+  if (set.random) return undefined;
   const parts = set.files.map(f => archivePartOf(nameOf(f)));
   const naming = parts[0]?.naming;
   return (naming === 'part.rar' || naming === 'rar' || naming === '7z')
     && parts.every(p => p?.naming === naming)
-    && new Set(parts.map(p => p!.order)).size === parts.length
-    && (naming !== 'rar' || parts.some(p => p!.order === 0));
+    && new Set(parts.map(p => p!.order)).size === parts.length ? naming : undefined;
 }
 
-/** The name of the lowest volume the NZB leaves out of an old-style RAR set (`.rar`, `.r00`, `.r01` ...): a place with
- *  none between the first and the highest one listed. One volume alone says nothing of a set. */
+/** Whether the files are one RAR or 7z set by their names: a lone `.7z`, or a set named one way, an old-style one with
+ *  its `.rar`. */
+function isOneSet(set: ArchiveSet): boolean {
+  if (!set.random && set.files.length === 1 && nameOf(set.files[0]).endsWith('.7z')) return true;
+  const naming = namingOf(set);
+  return naming !== undefined && (naming !== 'rar' || set.files.some(f => archivePartOf(nameOf(f))!.order === 0));
+}
+
+/**
+ * The name of the lowest volume the NZB leaves out of a RAR set: a place with none between the set's first (`.rar`, or
+ * `.part1.rar`) and the highest one listed. Volumes missing after that one can't be seen. One volume alone says nothing
+ * of a set.
+ */
 function missingVolume(set: ArchiveSet): string | undefined {
-  if (set.files.length < 2 || !isOneSet(set)) return undefined;
+  const naming = namingOf(set);
+  if (set.files.length < 2 || (naming !== 'rar' && naming !== 'part.rar')) return undefined;
   const volumes = set.files.map(f => ({ name: extractFilename(f.subject), ...archivePartOf(nameOf(f))! })).sort((a, b) => a.order - b.order);
-  const at = volumes.findIndex((v, i) => v.order !== i);
-  if (volumes[0].naming !== 'rar' || at < 0) return undefined;
-  return `${volumes[0].name.slice(0, volumes[0].set.length)}.r${String(at - 1).padStart(2, '0')}`;
+  const first = naming === 'rar' ? 0 : Math.min(1, volumes[0].order); // some number their parts from 0
+  const at = volumes.findIndex((v, i) => v.order !== first + i);
+  if (at < 0) return undefined;
+  const order = first + at;
+  const beside = volumes[Math.max(0, at - 1)]; // its number is as wide as the one before it
+  const stem = beside.name.slice(0, beside.set.length);
+  const numbered = (n: number) => String(n).padStart(/(\d+)(?:\.rar)?$/i.exec(beside.name.slice(beside.set.length))?.[1].length ?? 2, '0');
+  if (naming === 'part.rar') return `${stem}.part${numbered(order)}.rar`;
+  return order === 0 ? `${stem}.rar` : `${stem}.r${numbered(order - 1)}`;
 }
 
 /** The hole in the volumes of the archive set the video is in. Any volume's counts: which ones hold the video is not known. */
