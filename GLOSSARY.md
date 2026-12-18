@@ -30,6 +30,10 @@ _Avoid_: beta (that is the first real Version), preview, nightly
 The one setting that turns on what only development needs: Diagnosis's recording, extra logging and the owner's tuning numbers; off in a Version, on in the test copies.
 _Avoid_: debug mode, developer options
 
+**Detailed log**:
+The Status page's switch that lets Codename: Kaiju's log name titles, releases and usernames; off unless turned on to find a fault, and on in the test copies. Saved keys and passwords, install links and what follows an address's `?` are never in the log, on or off.
+_Avoid_: verbose, debug log, the Dev switch (that one adds lines for development and has no switch in the app)
+
 **Installer**:
 What puts a Version of Codename: Kaiju, with its AltMount, on a Linux computer from one command copied from the Version's Release page, once, using the Docker already there (from #484; ADR 0016).
 _Avoid_: auto-installer (upstream's scripts), setup (that is first-time setup inside Codename: Kaiju)

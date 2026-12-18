@@ -96,11 +96,12 @@ test('an error nothing caught ends the app as before, said in a cleaned line wit
     keepOutOfLog(() => ({ secrets: ['kept-word-of-it'] }));
     console.error('asked:', Object.assign(new Error('refused kept-word-of-it'), { code: 'EREFUSED', config: { headers: { 'X-Api-Key': 'in-the-request' } } }));
     process.stdout.write('written past the console: kept-word-of-it\\n');
+    console.log('set outside the app: from-the-environment, env-news-account');
     process.emitWarning('a warning with kept-word-of-it');
     setTimeout(() => { throw new Error('fell over on https://x.example/a?k=kept-word-of-it'); }, 50);
-  `], { encoding: 'utf8', env: { ...process.env, SOME_API_KEY: 'from-the-environment' } });
+  `], { encoding: 'utf8', env: { ...process.env, SOME_API_KEY: 'from-the-environment', HEALTH_CHECK_NNTP_USER: 'env-news-account' } });
   const out = r.stdout + r.stderr;
   assert.equal(r.status, 1, out);
   assert.doesNotMatch(out, /kept-word-of-it|in-the-request/);
-  for (const said of [/asked: Error: refused \*\*\*/, /code: EREFUSED/, /past the console: \*\*\*/, /a warning with \*\*\*/, /fell over on https:\/\/x\.example/]) assert.match(out, said);
+  for (const said of [/asked: Error: refused \*\*\*/, /code: EREFUSED/, /past the console: \*\*\*/, /set outside the app: \*\*\*, <name>/, /a warning with \*\*\*/, /fell over on https:\/\/x\.example/]) assert.match(out, said);
 });

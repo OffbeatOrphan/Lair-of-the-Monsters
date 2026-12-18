@@ -2,7 +2,7 @@
 // password in the world is a word of its own, and so are the film's, the show's and the releases' names. The viewer
 // opens both titles, plays them, meets failures, and asks for a reset code; the log is then read for those words.
 // With Detailed log off (the default) no title, release name or username is in it, yet an indexer's requests can still
-// be counted from it (tools/brain/everydayuse.py); switched on through the settings, at once, titles are there and
+// be counted from it; switched on through the settings, at once, titles are there and
 // the saved keys still are not.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -67,7 +67,7 @@ try {
   const moved = await listen((req, res) => { res.writeHead(302, { Location: `${gone}/moved/nzb?apikey=${SECRETS["a link's own key"]}` }); res.end(); });
   world = await createUiWorld({
     root,
-    config: { indexers: [], searchConfig: { tmdbApiKey: TMDB_KEY, tvdbApiKey: TVDB_KEY } },
+    config: { indexers: [], searchConfig: { tmdbApiKey: TMDB_KEY, tvdbApiKey: TVDB_KEY }, proxyUrl: `http://someone:${SECRETS['the proxy password']}@127.0.0.1:9` },
     redirects: { 'https://v3-cinemeta.strem.io': cinemeta.url },
   });
   const { base, backend, news } = world;
