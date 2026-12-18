@@ -120,10 +120,11 @@ function readSources(): void {
       if (SECRET_FIELD.test(field)) more = hide(value) || more;
       else if (USERNAME_FIELD.test(field)) username(value);
       else {
-        const login = /^[a-z][a-z0-9+.-]*:\/\/([^/?#@:]*):([^/?#]*)@/i.exec(value); // an address with a login in it (a proxy's)
+        const login = /^[a-z][a-z0-9+.-]*:\/\/([^/?#@:]*)(?::([^/?#]*))?@/i.exec(value); // an address with a login in it (a proxy's)
         if (login) {
-          more = hide(login[2]) || more;
-          try { more = hide(decodeURIComponent(login[2])) || more; } catch { /* not written as an address writes it */ }
+          const secret = login[2] || login[1];
+          more = hide(secret) || more;
+          try { more = hide(decodeURIComponent(secret)) || more; } catch { /* not written as an address writes it */ }
         }
       }
     } else if (value && typeof value === 'object') {

@@ -28,6 +28,12 @@ for (const on of [false, true]) {
     assert.doesNotMatch(cleanLog('"http://proxy-account:other-word@10.0.0.9:8888/x"'), /proxy-account|other-word/);
   });
 
+  test(`a bare URL username without a password is taken out (Detailed log ${on ? 'on' : 'off'})`, () => {
+    withDetailed(on);
+    keepOutOfLog(() => ({ settings: { proxyUrl: 'http://secretuser@proxy:8080' } }));
+    assert.equal(cleanLog('proxy rejected secretuser'), 'proxy rejected ***');
+  });
+
   test(`a short password is taken out where it stands alone, and a step line stays readable (Detailed log ${on ? 'on' : 'off'})`, () => {
     withDetailed(on);
     assert.equal(cleanLog('login pw7, not spw7x'), 'login ***, not spw7x');
