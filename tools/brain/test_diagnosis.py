@@ -79,6 +79,7 @@ BATTLE_DRILL = os.path.join(DEC03, '01-battle-through-the-heavens-drill')  # the
 CASUALTY = os.path.join(HERE, 'fixtures', '2026-12-08-full-check-case', '15-casualty-s01e02')  # another show, filed under the drawn one's IDs
 KURULUS = os.path.join(HERE, 'fixtures', '2026-12-09-full-check-case', '01-kurulu-osman-s06e30')  # the right episode, its ş mis-encoded
 CRAYON = os.path.join(HERE, 'fixtures', '2026-12-18-proof-name', '03-crayon-shinchan-the-movie')  # the right film, by a proof-only name
+TOM_JERRY = os.path.join(HERE, 'fixtures', '2026-12-18-multi-episode-files', '05-tom-jerry-kids-show-s04e29')  # the episode only in 3-episode files, cut
 TWENTY_TWO = os.path.join(HERE, 'fixtures', '2026-12-10-quick-check-case', '05-this-hour-has-22-minutes-s01e04')  # no indexer holds it (#829)
 CLOSER_SAME = os.path.join(HERE, 'fixtures', '2026-12-03-same-name-nzbs', '06-the-closer-s04e04')  # its own episode search found it
 
@@ -319,6 +320,7 @@ RECIPE_CAPTURES = [
     ('check-misses-mis-encoded-native-name', KURULUS, None, CASUALTY, None),  # Casualty 1900s: no name mis-encoded
     ('nzb-cut-volume-start', WALKING_DEAD, NOGRP, IRON_GIANT, POF),  # PoF's set stopped at 'bad volume number'
     ('nzb-left-out-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
+    ('multi-episode-files-cut-at-season-pack-filter', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
