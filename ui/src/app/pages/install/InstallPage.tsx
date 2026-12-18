@@ -1,8 +1,8 @@
 // Install: each Device profile's manifest link (the default first, marked so), built from the configured base URL or the address other
-// devices on the network reach this machine at (on an installed computer, the address the Installer's helper found),
+// devices on the network reach this computer at (on an installed computer, the address the Installer's helper found),
 // never localhost, with the address it used said in words. It is also
 // setup's last screen; while setup can't play yet it is locked with the reason, as Try it and install is. When it can't
-// tell the machine's address (opened at localhost in a container, no BASE_URL), it asks for it:
+// tell the computer's address (opened at localhost in a container, no BASE_URL), it asks for it:
 // prefilled from what the browser shows, tested and saved as the base URL, then the links show. Each profile's row
 // warns on its own when its own player still opens Codename: Kaiju at an old address.
 import { useEffect, useId, useRef, useState } from 'react';
@@ -16,6 +16,7 @@ import { useSetupState } from '@/setup/useSetupState';
 import { lockReason } from '@/setup/lock';
 import { Locked } from '@/setup/TryIt';
 import { AddressWarning } from './AddressWarning';
+import { DefaultTag } from '@/components/DefaultTag';
 
 type From = 'base-url' | 'saved' | 'helper' | 'browser' | 'lan';
 /** A Device profile's link; `tvAddress`: its player still uses another address (the address warning). */
@@ -27,10 +28,10 @@ const FROM: Record<From, string> = {
   saved: 'Built from the address you saved',
   helper: "Built from this computer's address on your network, which Codename: Kaiju's helper found",
   browser: 'Built from the address you opened Codename: Kaiju at',
-  lan: "Built from this machine's network address",
+  lan: "Built from this computer's network address",
 };
 
-/** "This machine's address": typed (prefilled from the browser's address bar), tested by Codename: Kaiju, then saved. */
+/** "This computer's address": typed (prefilled from the browser's address bar), tested by Codename: Kaiju, then saved. */
 function AddressForm({ why, onSaved, initial }: { why?: string; onSaved: () => void; initial?: string }) {
   const [address, setAddress] = useState(initial ?? window.location.origin);
   const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
@@ -45,7 +46,7 @@ function AddressForm({ why, onSaved, initial }: { why?: string; onSaved: () => v
     <form noValidate onSubmit={save} data-search-target="install-address" className="flex flex-col gap-4 p-4">
       {why && <StateLine tone="warn">{why}</StateLine>}
       <TextField
-        label="This machine's address"
+        label="This computer's address"
         inputMode="url"
         autoComplete="off"
         wrapClass="max-w-[420px]"
@@ -89,9 +90,7 @@ function ProfileRow({ profile, first, only }: { profile: ProfileLink; first: boo
           <span id={`${id}-name`} className="min-w-0 [overflow-wrap:anywhere]">
             {profile.name}
           </span>
-          {profile.default && (
-            <span className="rounded-sm bg-accent-soft px-1.5 text-[13px] leading-5 font-semibold text-accent-text">Default</span>
-          )}
+          {profile.default && <DefaultTag />}
         </h3>
         {profile.tvAddress && <AddressWarning name={profile.name} tvAddress={profile.tvAddress} />}
         <label htmlFor={`${id}-link`} className="sr-only">

@@ -7,7 +7,7 @@
 //  - Rename works on every profile, the default too, which keeps its tag; a refused name says why and keeps the dialog;
 //  - the details (hover, or the info button) say when a profile was made and its link last used, with its note, which
 //    is kept;
-//  - Delete asks first, saying what a device using the link will see and when the link was last used;
+//  - Delete asks first, saying what a player using the link will see and when the link was last used;
 //  - with profiles and a dialog open: zero axe violations in light and dark, no horizontal overflow, every control
 //    reached by Tab with a focus ring.
 import assert from 'node:assert/strict';
@@ -187,13 +187,13 @@ try {
     await ctx.close();
   });
 
-  await check('Delete asks first, saying what a device on the link will see and when it was last used; Cancel keeps it, Delete removes it and its link', async () => {
+  await check('Delete asks first, saying what a player on the link will see and when it was last used; Cancel keeps it, Delete removes it and its link', async () => {
     const tv = await profileNamed('Living room TV');
     await fetch(`${base}/stremio/${tv.key}/manifest.json`); // the TV's Player reaches its link
     const { ctx, page } = await open();
     await card(page, 'Living room TV').getByRole('button', { name: 'Delete Living room TV' }).click();
     const dialog = page.getByRole('dialog', { name: 'Delete Living room TV?' });
-    await dialog.getByText(/Any device that uses this profile's link will show no list until you install another profile's link on it/).waitFor();
+    await dialog.getByText(/Any player that uses this profile's link will show no list until you install another profile's link on it/).waitFor();
     await dialog.getByText(/Its link was last used /).waitFor();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await dialog.waitFor({ state: 'detached' });
@@ -205,6 +205,7 @@ try {
     assert.equal(await profileNamed('Living room TV'), undefined);
     assert.equal((await fetch(`${base}/stremio/${tv.key}/manifest.json`)).status, 404, 'its link stops working');
     assert.equal(await settingsFor(page), 'Settings for Laptop', 'the default is picked after');
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Add a profile', 'focus goes to Add a profile, as the Delete button is gone');
     await ctx.close();
   });
 

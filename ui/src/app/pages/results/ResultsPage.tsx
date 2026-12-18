@@ -184,7 +184,7 @@ function ResultsEditor() {
               if (key === shown.key) setPicked(load.saved.profiles[0].key);
             }}
           />
-          <p className="m-0 -mb-4 border-l-4 border-accent pl-3 text-[15px] leading-6 font-semibold break-words">
+          <p className="m-0 -mb-4 border-l-4 border-accent pl-3 text-[17px] leading-6 font-bold break-words">
             Settings for {shown.name}
           </p>
           <Resolutions draft={draft} edit={edit} />

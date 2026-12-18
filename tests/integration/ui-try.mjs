@@ -307,14 +307,14 @@ try {
       }
     }
   });
-  await check('opened at localhost with no address to tell, Install asks for this machine\'s address: prefilled from the browser, a local or silent address refused in words, one Codename: Kaiju answers at saved as the base URL, and the link shows', async () => {
+  await check('opened at localhost with no address to tell, Install asks for this computer\'s address: prefilled from the browser, a local or silent address refused in words, one Codename: Kaiju answers at saved as the base URL, and the link shows', async () => {
     const { ctx, page: p } = await open();
     await p.goto(`http://localhost:${port}/install`);
-    const box = p.getByLabel("This machine's address", { exact: true });
+    const box = p.getByLabel("This computer's address", { exact: true });
     assert.equal(await box.inputValue(), `http://localhost:${port}`, 'prefilled from what the browser shows');
     const save = p.getByRole('button', { name: 'Test and save' });
     await save.click();
-    await p.getByText('That address only works on this machine.', { exact: false }).waitFor();
+    await p.getByText('That address only works on this computer.', { exact: false }).waitFor();
     await box.fill('192.168.1.21:1337');
     await save.click();
     await p.getByText("Not saved: Codename: Kaiju didn't answer at http://192.168.1.21:1337.", { exact: false }).waitFor();

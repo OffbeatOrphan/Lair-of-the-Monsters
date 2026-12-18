@@ -245,9 +245,9 @@ try {
       },
       'address-box': async (page) => {
         await page.route('**/api/install/link', (r) => r.fulfill({ json: { url: null, askAddress: true,
-          why: "Codename: Kaiju runs in a container, so it can't see this machine's address on your network. Type the address below (for example http://192.168.1.20:1337), or open these settings from it." } }));
+          why: "Codename: Kaiju runs in a container, so it can't see this computer's address on your network. Type the address below (for example http://192.168.1.20:1337), or open these settings from it." } }));
         await page.reload();
-        await page.getByLabel("This machine's address", { exact: true }).waitFor();
+        await page.getByLabel("This computer's address", { exact: true }).waitFor();
       },
     },
     // The line to paste when the Kaiju Version Helper cannot be repaired, which every page shows.
