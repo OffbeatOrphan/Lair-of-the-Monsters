@@ -389,6 +389,56 @@ def right_by_search_name(evidence, failure):
                                       f"({', '.join(names) or 'none'}) fits it"]
 
 
+def proof_names(steps):
+    """The other names the play's search line (among `steps`) says Codename: Kaiju held for proof only (`other_names`
+    entries with `ask` `proof`: Search Flow tries them on a release, the search never asks them), in order, less any it
+    also searched by; None when no search line carries the field."""
+    searched = searched_names(steps)
+    if searched is None:
+        return None
+    out = []
+    for s in steps:
+        if s.get('step') != 'search':
+            continue
+        for n in s.get('other_names') or []:
+            if isinstance(n, dict) and n.get('ask') == 'proof' and n.get('name') and n['name'] not in searched + out:
+                out.append(n['name'])
+    return out
+
+
+@clue('right-by-proof-name', 'Does the played release fit the drawn title only by another name Codename: Kaiju held for '
+      "proof only (its search line's other_names, ask proof), which the check's title rule does not try?")
+def right_by_proof_name(evidence, failure):
+    """A false wrong title of the check (#287, Case log wrong-title-first-byte-0ce8b70a, Crayon Shinchan the Movie: Action
+    Kamen VS Leotard Devil): the judge tries the label's name, TMDB's other names and the names Codename: Kaiju searched
+    by (#611), not the ones it held for proof only, such as manami's `Crayon Shin-chan: Action Kamen vs Haigure Maou`,
+    which Search Flow made the release sure by. Yes when neither the label's name nor a searched name fits the played
+    release and a proof-only name does (by the same rule, year or episode included); no when the label's name or a
+    searched name fits it (right-by-search-name's question), or no proof-only name does."""
+    import quickcheck  # the judge's own title rule (it imports this module)
+    played, title = _played(evidence), _drawn(evidence)
+    if played is None:
+        return CANT, ['no played line: no release played to judge']
+    if title is None:
+        return CANT, [_played_text(played), 'the evidence names no drawn title']
+    ok, why = quickcheck.right_title(played['title'], title)
+    if ok:
+        return NO, [_played_text(played), f'the label\'s own name fits it: "{title[2]}"']
+    proof = proof_names(evidence.steps)
+    if proof is None:
+        return CANT, [_played_text(played), f"the label's name does not fit it ({why}), and no search line names the "
+                                            'other names Codename: Kaiju held (a build before other_names)']
+    searched = [n for n in searched_names(evidence.steps) if quickcheck.right_title(played['title'], title, [n])[0]]
+    if searched:
+        return NO, [_played_text(played), f"it fits by a name Codename: Kaiju searched by: {', '.join(searched)}"]
+    fits = [n for n in proof if quickcheck.right_title(played['title'], title, [n])[0]]
+    if fits:
+        return YES, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju searched by "
+                                           'fits it', f"it fits by a name Codename: Kaiju held for proof only: {', '.join(fits)}"]
+    return NO, [_played_text(played), f"neither the label's name ({why}) nor a name Codename: Kaiju held "
+                                      f"({br.plural(len(proof), 'proof-only name')} among them) fits it"]
+
+
 @clue('played-maybe-is-the-film', 'Is the played release a film Codename: Kaiju kept as maybe, and does the yearless film rule '
       '(release_of) say it is the drawn film?')
 def played_maybe_is_the_film(evidence, failure):

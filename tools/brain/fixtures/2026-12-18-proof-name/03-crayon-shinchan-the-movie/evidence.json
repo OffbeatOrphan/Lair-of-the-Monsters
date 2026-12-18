@@ -1,0 +1,61 @@
+{
+ "format": 1,
+ "check": "2026-12-18T064950Z-quick-check",
+ "kind": "quick check",
+ "title": [
+  "movie",
+  "tt0409848",
+  "Crayon Shinchan the Movie: Action Kamen VS Leotard Devil",
+  "rare-film",
+  "1993-07-24"
+ ],
+ "label": "Crayon Shinchan the Movie: Action Kamen VS Leotard Devil",
+ "id": "tt0409848",
+ "kept_because": "fail",
+ "outcome": {
+  "label": "Crayon Shinchan the Movie: Action Kamen VS Leotard Devil",
+  "id": "tt0409848",
+  "kind": "rare-film",
+  "sources": 1,
+  "release": "Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]",
+  "video": true,
+  "checked": [
+   {
+    "release": "Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265]",
+    "ok": true,
+    "status": "verified_stored"
+   }
+  ],
+  "regenerations": 0,
+  "check_misses": [],
+  "start_s": 0.01,
+  "title_to_video": 0.58,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "waited": null,
+  "outcome": "fail",
+  "why": "the wrong title played: Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993).[1080P.H.265] (the name \"Crayon Shinchan the Movie: Action Kamen VS Leotard Devil\" is not followed by a year (1993 wanted))"
+ },
+ "t_start": "2026-12-18T06:50:12.576Z",
+ "t_end": "2026-12-18T06:50:18.155Z",
+ "commit": "1945b0b1762448e707777cb94012f76a981b7574",
+ "head": "1945b0b1762448e707777cb94012f76a981b7574",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 48,
+  "of": 48
+ },
+ "failed_sources": [],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 18,
+  "not_stored": []
+ }
+}
