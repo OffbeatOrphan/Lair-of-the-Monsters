@@ -434,9 +434,40 @@ def _kept_by(evidence, release):
             for r in s.get('results') or [] if r.get('release') == release and r.get('flow') != 'dropped']
 
 
-def _id_find_alone(kept):
-    """Whether only ID searches kept a release, and no name rule fits it (Search Flow's odd name, `isOddName`)."""
+def _odd_name(kept):
+    """Whether only ID searches kept a release and its name fits none of the title's names, not even by the loose rule:
+    Search Flow's odd name (GLOSSARY, `isOddName`)."""
     return all(way.startswith('id') and 'the loose rule does not fit it either' in why for _, way, why in kept)
+
+
+def _played_odd_name(evidence):
+    """The gate of the Clues on an episode that played as an odd name: (answer, facts) when the play is not one, else
+    (None, facts, played line, drawn title). Not one: no played line or drawn title (can't tell), a film, a sure Source,
+    a release or video the check's own rule passes, or one a name search kept too (no)."""
+    import quickcheck  # the judge's own title rule (it imports this module)
+    played, title = _played(evidence), _drawn(evidence)
+    if played is None:
+        return CANT, ['no played line: no release played to judge']
+    facts = [_played_text(played)]
+    if title is None:
+        return CANT, facts + ['the evidence names no drawn title']
+    if title[0] != 'series':
+        return NO, facts + [f'the drawn title is a {title[0]}, not an episode']
+    if 'flow' not in played:
+        return CANT, facts + ['the played line names no flow (a build before it)']
+    if played['flow'] != 'maybe':
+        return NO, facts + [f"Codename: Kaiju kept it as {played['flow']}, not maybe"]
+    searched = searched_names(evidence.steps) or []
+    fits = next((n for n in (played['title'], played.get('video')) if n and quickcheck.right_title(n, title, searched)[0]), None)
+    if fits:
+        return NO, facts + [f'it fits the drawn title: {fits}']
+    kept = _kept_by(evidence, played['title'])
+    if not kept:
+        return CANT, facts + ['no search line names it as kept']
+    facts += [f'kept by {source} {way}: {why}' for source, way, why in kept]
+    if not _odd_name(kept):
+        return NO, facts + ['a name search kept it too, or its name fits the title\'s by the loose rule: no odd name']
+    return None, facts, played, title
 
 
 # Shows looked up by hand on TVDB and found to be another show than the drawn one whose name theirs holds: {(the drawn
@@ -457,36 +488,18 @@ def played_id_find_of_longer_named_show(evidence, failure):
     check's own rule, a name search or a name rule kept it too, or every `tvtitle` is a name of the drawn show. Can't tell
     when no kept answer names its show, the indexers disagree, or nobody has looked the show up: an indexer reads
     `tvtitle` from the release name, so a subtitle of the drawn show looks the same."""
-    import quickcheck  # the judge's own title rule (it imports this module)
-    played, title = _played(evidence), _drawn(evidence)
-    if played is None:
-        return CANT, ['no played line: no release played to judge']
-    facts = [_played_text(played)]
-    if title is None:
-        return CANT, facts + ['the evidence names no drawn title']
-    if title[0] != 'series':
-        return NO, facts + [f'the drawn title is a {title[0]}, not an episode']
-    if 'flow' not in played:
-        return CANT, facts + ['the played line names no flow (a build before it)']
-    if played['flow'] != 'maybe':
-        return NO, facts + [f"Codename: Kaiju kept it as {played['flow']}, not maybe"]
-    searched = searched_names(evidence.steps) or []
-    fits = next((n for n in (played['title'], played.get('video')) if n and quickcheck.right_title(n, title, searched)[0]), None)
-    if fits:
-        return NO, facts + [f'it fits the drawn title: {fits}']
-    kept = _kept_by(evidence, played['title'])
-    if not kept:
-        return CANT, facts + ['no search line names it as kept']
-    facts += [f'kept by {source} {way}: {why}' for source, way, why in kept]
-    if not _id_find_alone(kept):
-        return NO, facts + ['a name search or a name rule kept it too']
+    import quickcheck  # the judge's episode label (it imports this module)
+    gate = _played_odd_name(evidence)
+    if gate[0] is not None:
+        return gate
+    _, facts, played, title = gate
     shows = _shows_named(evidence, played['title'])
     if not shows:
         return CANT, facts + ["no kept answer of the play's searches names its show (tvtitle)"]
     label = quickcheck.EPISODE_LABEL.match(title[2])
     name = label.group(1) if label else title[2]
     facts += [f'{slug} gives its show as "{show}", the drawn show is "{name}"' for slug, show in shows]
-    own = {name_norm(n) for n in [name, *searched]} - {''}  # '' is a name with no Latin letter or digit
+    own = {name_norm(n) for n in [name, *(searched_names(evidence.steps) or [])]} - {''}  # '' has no Latin letter or digit
     others = [show for _, show in shows if name_norm(show) not in own]
     if not others:
         return NO, facts + ['every indexer that names its show gives a name of the drawn one']
@@ -500,13 +513,16 @@ def played_id_find_of_longer_named_show(evidence, failure):
 
 
 DATE_WORDS = re.compile(r'((?:19|20)\d\d)\.(0[1-9]|1[0-2])\.(0[1-9]|[12]\d|3[01])$')
+COMPACT_DATE = re.compile(r'((?:19|20)\d\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$')
 
 
-def _dates_named(release):
-    """The dates (datetime.date) a release name holds as three words in a row, year, month and day (`2013.09.04`)."""
-    w, out = words(release), []
-    for i in range(len(w) - 2):
-        m = DATE_WORDS.match('.'.join(w[i:i + 3]))
+def _dates_named(name):
+    """The dates (datetime.date) a name holds: three words in a row, year, month and day (`2013.09.04`), or one word
+    (`20130904`). Not episode_item._dated, which reads a date at the spot after the show's name, and an odd name has
+    none."""
+    w, out = words(name), []
+    for i in range(len(w)):
+        m = COMPACT_DATE.match(w[i]) or DATE_WORDS.match('.'.join(w[i:i + 3]))
         if m:
             try:
                 out.append(datetime.date(int(m[1]), int(m[2]), int(m[3])))
@@ -515,50 +531,39 @@ def _dates_named(release):
     return out
 
 
-@clue('played-id-find-dated-otherwise', 'Is the played release an episode only an ID search kept, as a maybe neither name '
-      "rule fits, whose name dates it more than a day from the drawn episode's air date?")
+@clue('played-id-find-dated-otherwise', "Is the played release an episode that played as an odd name (only ID searches "
+      "kept it, its name fits none of the title's) whose name dates it to one night, more than a day from the drawn "
+      "episode's air date?")
 def played_id_find_dated_otherwise(evidence, failure):
     """A real wrong title (#287, Case log wrong-title-first-byte-6f7606e1, occurrence 4): DrunkenSlug files The Late Late
     Show with Craig Ferguson's 2013-09-04 show (TMDB's S10E03) as S10E01 under the show's IDs, the draw (TMDB) puts S10E01
-    on 2013-09-02, and Search Flow keeps an ID find no name rule fits, so another night's show played. A daily show's
-    release is dated by its night, so a date more than a day from the drawn air date is another episode (a day is left
-    for time zones). Yes when the drawn title is an episode with an air date, the played line says maybe, only ID
-    searches kept the release with no name rule fitting it, and every date its name holds is more than a day from the
-    air date. No for a film, a sure Source, a release the check's own rule passes, one a name search or rule kept, or a
-    name with no date or the air date's. Can't tell when the draw has no air date or no search line names it kept."""
-    import quickcheck  # the judge's own title rule (it imports this module)
-    played, title = _played(evidence), _drawn(evidence)
-    if played is None:
-        return CANT, ['no played line: no release played to judge']
-    facts = [_played_text(played)]
-    if title is None:
-        return CANT, facts + ['the evidence names no drawn title']
-    if title[0] != 'series':
-        return NO, facts + [f'the drawn title is a {title[0]}, not an episode']
-    if 'flow' not in played:
-        return CANT, facts + ['the played line names no flow (a build before it)']
-    if played['flow'] != 'maybe':
-        return NO, facts + [f"Codename: Kaiju kept it as {played['flow']}, not maybe"]
-    searched = searched_names(evidence.steps) or []
-    fits = next((n for n in (played['title'], played.get('video')) if n and quickcheck.right_title(n, title, searched)[0]), None)
-    if fits:
-        return NO, facts + [f'it fits the drawn title: {fits}']
+    on 2013-09-02, and Search Flow keeps an odd name, so another night's show played. A daily show's release is dated by
+    its night, so one date more than a day from the drawn air date is another episode (a day is left for time zones).
+    Yes when the drawn title is an episode with an air date, it played as an odd name kept as maybe, its name holds one
+    date and no season or episode marker, and neither that date nor any its video names is within a day of the air date.
+    No for a film, a sure Source, a release the check's own rule passes, one a name search kept, a name with no date,
+    more than one date (a range, a pack) or an episode marker, or a date of the release or its video within a day. Can't
+    tell when the draw has no air date or no search line names it kept."""
+    import quickcheck  # the episode markers of the judge's own title rule
+    gate = _played_odd_name(evidence)
+    if gate[0] is not None:
+        return gate
+    _, facts, played, title = gate
     try:
         aired = datetime.date.fromisoformat(title[4] or '')
     except ValueError:
         return CANT, facts + [f'the draw gives the episode no air date ({title[4]})']
-    kept = _kept_by(evidence, played['title'])
-    if not kept:
-        return CANT, facts + ['no search line names it as kept']
-    facts += [f'kept by {source} {way}: {why}' for source, way, why in kept]
-    if not _id_find_alone(kept):
-        return NO, facts + ['a name search or a name rule kept it too']
+    episodes, seasons = quickcheck._markers(quickcheck.words(played['title']))
+    if episodes or seasons:
+        return NO, facts + ['its name gives a season or episode marker, so its date is not its only number']
     dates = _dates_named(played['title'])
     if not dates:
         return NO, facts + [f'its name holds no date; the drawn episode aired {aired}']
-    near = [d for d in dates if abs((d - aired).days) <= 1]
+    if len(set(dates)) > 1:
+        return NO, facts + [f"its name holds {len(set(dates))} dates, a range or a pack, not one night's show"]
+    near = [d for d in dates + _dates_named(played.get('video') or '') if abs((d - aired).days) <= 1]
     if near:
-        return NO, facts + [f'its name dates it {near[0]}, within a day of the drawn air date {aired}']
+        return NO, facts + [f'it or its video is dated {near[0]}, within a day of the drawn air date {aired}']
     return YES, facts + [f'its name dates it {dates[0]}, the drawn episode aired {aired}: another night\'s show']
 
 
@@ -854,8 +859,26 @@ def altmount_refused_import(evidence, failure):
 
 PERSIST_MOVED = 'msg="Moved NZB to persistent storage"'
 PERSIST_FAILED = 'msg="Failed to move NZB to persistent storage"'
+PERSIST_GAVE_UP = 'msg="Failed to ensure persistent NZB during queue addition"'
 OLD_PATH = re.compile(r'\bold_path=(\S+)')
+NEW_PATH = re.compile(r'\bnew_path=(\S+)')
 SRC_PATH = re.compile(r'\bsrc=(\S+)')
+FILE_PATH = re.compile(r'\bfile=(\S+)')
+NO_FILE = 'no such file or directory'
+UPLOAD_REFUSED = 'Failed to process NZB'  # the Stremio upload's 500 when AddToQueue fails (nzb_stremio_handlers.go)
+SAME_CLOCK = datetime.timedelta(milliseconds=100)  # both logs are stamped by Docker on one machine
+
+
+def _refused_upload(evidence, failure):
+    """The failure's failed import_wait line and the play_failed line right after it that says AltMount refused the
+    upload with 500 `Failed to process NZB`, or (that import_wait line, None)."""
+    step = failure.get('step') if isinstance(failure.get('step'), dict) else {}
+    if step.get('step') != 'import_wait' or step.get('ok'):
+        return None, None
+    at = br.parse_ts(step['t'])
+    said = next((s for s in source_steps(evidence, failure['release']) if s.get('step') == 'play_failed'
+                 and abs((br.parse_ts(s['t']) - at).total_seconds()) <= 1), None)
+    return step, said if said and UPLOAD_REFUSED in (said.get('reason') or '') and '500' in said['reason'] else None
 
 
 @clue('altmount-upload-moved-first', "Did AltMount's queue move the Source's uploaded NZB before the upload's own move, so "
@@ -864,27 +887,47 @@ def altmount_upload_moved_first(evidence, failure):
     """A race in AltMount v0.4.0 (#287, Case log check-miss-import-wait-78aa8fa4): AddToQueue inserts the queue row as
     Pending before it moves the uploaded NZB to /tmp/.altmount-queue (internal/importer/service.go), and a queue worker
     that claims the row in that gap moves the file first (processNzbItem). AddToQueue's own move then finds no file, it
-    rolls the row back, and the Stremio upload answers 500 `Failed to process NZB`, while the worker imports the NZB.
-    Yes when, among AltMount's lines while the Source was prepared, a failed move of an upload of its NZB (`src`) comes
-    after a move of the same upload (`old_path`). No when no move of its NZB failed. Can't tell when one failed with no
-    earlier move of the same upload."""
+    rolls the row back (`Failed to ensure persistent NZB during queue addition`), and the Stremio upload answers 500
+    `Failed to process NZB`, while the worker imports the NZB. Yes when the failure is that 500 for the Source, and while
+    its failed import_wait ran AltMount's move of the Source's upload (`src`) failed for a missing file and was given up
+    on, after another move of that same upload (`old_path`) that no `Added NZB file to queue` of its own followed (the
+    queue's, not the upload's). No when the failure is not that 500, or no such move failed then, or the upload's own
+    move won (the queue's then failed, and the upload got no 500). Can't tell when no earlier line moved the upload."""
     release = failure.get('release')
     if not release:
         return CANT, ['the failure names no Source, so no AltMount import is tied to it']
     lines = altmount_lines(evidence, release)
     if lines is None:
         return CANT, [f'{release} has no prepare step, so AltMount was not handed it']
+    step, refused = _refused_upload(evidence, failure)
+    if step is None:
+        return NO, [f'the failure is not a failed import_wait of {release}']
+    if refused is None:
+        return NO, [step_text(step), 'AltMount did not refuse the upload with 500 Failed to process NZB']
+    lo = br.parse_ts(step['t']) - datetime.timedelta(milliseconds=step.get('ms') or 0) - SAME_CLOCK
+    hi = br.parse_ts(step['t']) + SAME_CLOCK
     nzb = _nzb_of(release)
-    failed = [(i, line) for i, line in enumerate(lines) if PERSIST_FAILED in line and nzb.search(line)]
+    failed = [(i, line) for i, line in enumerate(lines) if PERSIST_FAILED in line and nzb.search(line)
+              and _ts(line) is not None and lo <= _ts(line) <= hi]
     if not failed:
-        return NO, [f"none of AltMount's {len(lines)} lines while {release} was prepared says a move of its NZB failed"]
+        return NO, [step_text(refused), f"no move of {release}'s NZB failed while its import_wait ran"]
     for i, line in failed:
         src = SRC_PATH.search(line)
-        first = next((m for m in lines[:i] if PERSIST_MOVED in m and src and OLD_PATH.search(m)
-                      and OLD_PATH.search(m).group(1) == src.group(1)), None)
-        if first:
-            return YES, [first, line]
-    return CANT, [failed[0][1], 'no earlier line moved the same upload, so what took the file is not in the log']
+        if NO_FILE not in line or not src:
+            continue
+        gave_up = any(PERSIST_GAVE_UP in m and (FILE_PATH.search(m) or [None, None])[1] == src.group(1) for m in lines[i + 1:])
+        if not gave_up:
+            continue
+        before = [(j, m) for j, m in enumerate(lines[:i]) if PERSIST_MOVED in m
+                  and (OLD_PATH.search(m) or [None, None])[1] == src.group(1)]
+        if not before:
+            return CANT, [line, 'no earlier line moved the same upload, so what took the file is not in the log']
+        j, first = before[-1]
+        new = (NEW_PATH.search(first) or [None, None])[1]
+        if any(QUEUED in m and (FILE_PATH.search(m) or [None, None])[1] == new for m in lines[j + 1:i]):
+            return NO, [first, line, "the upload's own move came first and added the queue row: the queue's move failed"]
+        return YES, [first, line, step_text(refused)]
+    return NO, [failed[0][1], 'the failed move was not of a file gone missing that the upload then gave up on']
 
 
 STAT_STALL = ('msg="Retrying inconclusive fast-fail STATs"', 'msg="Fast-fail release probe proceeding with unverified stragglers"')

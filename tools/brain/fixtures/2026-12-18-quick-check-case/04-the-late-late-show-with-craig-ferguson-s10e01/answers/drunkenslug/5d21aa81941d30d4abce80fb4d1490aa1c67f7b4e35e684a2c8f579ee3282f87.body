@@ -72,7 +72,7 @@
    <newznab:attr name="tmdbid" value="14981"/>
    <newznab:attr name="videos_id" value="10000835"/>
    
-   <newznab:attr name="info" value="@@STANDIN@@/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20vYXBpP3Q9aW5mbyZpZD0xMmZkODcyOTU3ODJkYWE0MzZkNGI4YTBlNDAxYThmMzc0NTllMmJmJnI9e0tFWX0"/>
+   
    <newznab:attr name="grabs" value="8"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -105,7 +105,7 @@
    <newznab:attr name="tmdbid" value="14981"/>
    <newznab:attr name="videos_id" value="10000835"/>
    
-   <newznab:attr name="info" value="@@STANDIN@@/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20vYXBpP3Q9aW5mbyZpZD02ODA1MDFkMjAzYmJmYzFiYjM5MjM4MjBiZjYxZWE2YTYxYTcyMjliJnI9e0tFWX0"/>
+   
    <newznab:attr name="grabs" value="6"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
@@ -138,7 +138,7 @@
    <newznab:attr name="tmdbid" value="14981"/>
    <newznab:attr name="videos_id" value="10000835"/>
    
-   <newznab:attr name="info" value="@@STANDIN@@/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20vYXBpP3Q9aW5mbyZpZD05YmM5YTczMjcwMGJlOWVmMTQ1YzYxMTA4Y2M5MDQxZjI1NWExOWJkJnI9e0tFWX0"/>
+   
    <newznab:attr name="grabs" value="5"/>
    <newznab:attr name="comments" value="0"/>
    <newznab:attr name="password" value="0"/>
