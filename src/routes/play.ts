@@ -9,6 +9,7 @@
  *   GET /:manifestKey/play/v      — video proxy (adds the Backend's auth server-side for ExoPlayer compat)
  */
 
+import { cleanFilePath } from '../backends/altmount.js';
 import { Router } from 'express';
 import http from 'http';
 import https from 'https';
@@ -648,9 +649,15 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
   }
 
   router.get('/v', async (req, res) => {
-    const videoPath = req.query.path as string;
-    if (!videoPath) {
+    const asked = req.query.path;
+    if (!asked || typeof asked !== 'string') {
       res.status(400).send('Missing path parameter');
+      return;
+    }
+    // The path is made plain before it goes anywhere: AltMount, the logs, the ready cache's keys.
+    const videoPath = cleanFilePath(asked);
+    if (videoPath === null) {
+      res.status(400).send('Bad path parameter');
       return;
     }
     // _norange=1: the previous /v hop just switched candidate files; the
