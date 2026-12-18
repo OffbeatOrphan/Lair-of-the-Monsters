@@ -71,6 +71,14 @@ export function archivePartOf(filename: string): ArchivePart | null {
   return null;
 }
 
+/** The name of the RAR volume at `order` (as `archivePartOf` counts, to .r99) in the set of the volume `name`, its number as wide. */
+export function volumeNameLike(name: string, naming: PartNaming, order: number): string {
+  const [, stem, digits = ''] = (naming === 'part.rar' ? /^(.+)\.part(\d+)\.rar$/i : /^(.+)\.r(?:ar|(\d+))$/i).exec(name)!;
+  const numbered = (n: number) => String(n).padStart(digits.length || 2, '0');
+  if (naming === 'part.rar') return `${stem}.part${numbered(order)}.rar`;
+  return order === 0 ? `${stem}.rar` : `${stem}.r${numbered(order - 1)}`;
+}
+
 /**
  * `archivePartOf` for each of these files, read beside the others: `x.part1.rar` beside an `x.part1.r00` is the first
  * volume of that old-style set (named Part1), not part 1 of a `.partN.rar` set.

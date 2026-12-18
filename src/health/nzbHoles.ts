@@ -15,12 +15,13 @@
  *   file can be among them, and two archives of one stem (`film.rar` beside `film.part01.rar`);
  * - an NZB with several videos or archive sets, unless each one the video can come from has a hole (`choicesFor`);
  * - a video or an archive beside other files half its size or more (not par2): the video can be in those;
- * - for a missing volume: a lone volume, a 7z set, and an NZB with a subject that quotes no file name.
+ * - for a missing volume: a lone volume, a 7z set, and an NZB with a file that can be the volume under another name
+ *   (`mayHoldAVolume`).
  */
 
 import type { NzbFile } from './types.js';
-import { extractFilename, postedBytes, quotedFilename } from './fileClassifier.js';
-import { archivePartsOf, archiveSets, type ArchiveSet, type PartNaming } from './archiveGrouper.js';
+import { extractFilename, postedBytes, quotedFilename, VIDEO_EXTENSIONS } from './fileClassifier.js';
+import { archivePartsOf, archiveSets, volumeNameLike, type ArchivePart, type ArchiveSet } from './archiveGrouper.js';
 
 /** What the NZB leaves out: an article (its number, and the file's name), or whole volumes of a RAR set (no `article`;
  *  `file` is the lowest one's name). */
@@ -65,10 +66,13 @@ function holeInEvery(all: Choice[], files: NzbFile[], episodePattern?: string): 
   if (postedBytes(unknown) * 2 >= postedBytes(choices.flatMap(c => c.files))) return undefined;
   const named = new Map<string, number>();
   for (const f of files) named.set(nameOf(f), (named.get(nameOf(f)) ?? 0) + 1);
-  const holes = choices.map((choice): NzbHole[] => choice.missingVolume !== undefined ? [{ file: choice.missingVolume }] : (choice.judged ? choice.files : []).flatMap(f => {
-    const article = named.get(nameOf(f)) === 1 ? leftOut(f) : undefined;
-    return article === undefined ? [] : [{ article, file: extractFilename(f.subject) }];
-  }));
+  const holes = choices.map((choice): NzbHole[] => {
+    if (choice.missingVolume !== undefined) return [{ file: choice.missingVolume }];
+    return (choice.judged ? choice.files : []).flatMap(f => {
+      const article = named.get(nameOf(f)) === 1 ? leftOut(f) : undefined;
+      return article === undefined ? [] : [{ article, file: extractFilename(f.subject) }];
+    });
+  });
   if (holes.length === 0 || holes.some(h => h.length === 0)) return undefined;
   return { ...holes.flat().reduce((a, b) => ((b.article ?? 0) < (a.article ?? 0) ? b : a)), episodeOnly: choices.length < all.length };
 }
@@ -78,22 +82,22 @@ export function holeInVideo(videoFiles: NzbFile[], names: string[], files: NzbFi
   return holeInEvery(videoFiles.map((f, i) => ({ files: [f], names: [names[i]], judged: true })), files, episodePattern);
 }
 
-/** How a RAR or 7z set's files are named, when they are all named one way and no place in the set is taken twice. */
-function namingOf(set: ArchiveSet): PartNaming | undefined {
+/** Each file's place in a RAR or 7z set, when they are all named one way and no place is taken twice. */
+function placesIn(set: ArchiveSet): ArchivePart[] | undefined {
   if (set.random) return undefined;
-  const parts = archivePartsOf(set.files);
+  const parts = archivePartsOf(set.files).filter(p => p !== null);
   const naming = parts[0]?.naming;
   return (naming === 'part.rar' || naming === 'rar' || naming === '7z')
-    && parts.every(p => p?.naming === naming)
-    && new Set(parts.map(p => p!.order)).size === parts.length ? naming : undefined;
+    && parts.length === set.files.length && parts.every(p => p.naming === naming)
+    && new Set(parts.map(p => p.order)).size === parts.length ? parts : undefined;
 }
 
 /** Whether the files are one RAR or 7z set by their names: a lone `.7z`, or a set named one way, an old-style one with
  *  its `.rar`. */
 function isOneSet(set: ArchiveSet): boolean {
   if (!set.random && set.files.length === 1 && nameOf(set.files[0]).endsWith('.7z')) return true;
-  const naming = namingOf(set);
-  return naming !== undefined && (naming !== 'rar' || archivePartsOf(set.files).some(p => p!.order === 0));
+  const places = placesIn(set);
+  return places !== undefined && (places[0].naming !== 'rar' || places.some(p => p.order === 0));
 }
 
 /**
@@ -102,29 +106,31 @@ function isOneSet(set: ArchiveSet): boolean {
  * of a set. A `.sNN` is not looked at: past `.r99` it is a volume, but a season's name (`Show.S01`) ends so too.
  */
 function missingVolume(set: ArchiveSet): string | undefined {
-  const naming = namingOf(set);
-  if (naming !== 'rar' && naming !== 'part.rar') return undefined;
-  const parts = archivePartsOf(set.files);
-  const volumes = set.files.map((f, i) => ({ name: extractFilename(f.subject), ...parts[i]! }))
+  const places = placesIn(set);
+  if (!places || places[0].naming === '7z') return undefined;
+  const volumes = places.map((p, i) => ({ name: extractFilename(set.files[i].subject), order: p.order, naming: p.naming }))
     .filter(v => !/\.s\d{2}$/i.test(v.name)).sort((a, b) => a.order - b.order);
   if (volumes.length < 2) return undefined;
-  const first = naming === 'rar' ? 0 : Math.min(1, volumes[0].order); // some number their parts from 0
-  const at = volumes.findIndex((v, i) => v.order !== first + i);
-  if (at < 0) return undefined;
-  const order = first + at;
-  const beside = volumes[Math.max(0, at - 1)]; // its number is as wide as the one before it
-  const stem = beside.name.slice(0, beside.set.length);
-  const numbered = (n: number) => String(n).padStart(/(\d+)(?:\.rar)?$/i.exec(beside.name.slice(beside.set.length))?.[1].length ?? 2, '0');
-  if (naming === 'part.rar') return `${stem}.part${numbered(order)}.rar`;
-  return order === 0 ? `${stem}.rar` : `${stem}.r${numbered(order - 1)}`;
+  const first = volumes[0].naming === 'rar' ? 0 : Math.min(1, volumes[0].order); // some number their parts from 0
+  const gap = volumes.findIndex((v, i) => v.order !== first + i);
+  if (gap < 0) return undefined;
+  return volumeNameLike(volumes[Math.max(0, gap - 1)].name, volumes[0].naming, first + gap);
+}
+
+/** Whether one of the NZB's other files can be a volume of the set under another name: its subject quotes none, or it is
+ *  no par2 or video and half the size of the set's largest volume or more. */
+function mayHoldAVolume(set: ArchiveSet, others: NzbFile[]): boolean {
+  const volumeSize = Math.max(...set.files.map(f => postedBytes([f])));
+  return others.some(f => quotedFilename(f.subject) === undefined
+    || (!['.par2', ...VIDEO_EXTENSIONS].some(ext => nameOf(f).endsWith(ext)) && postedBytes([f]) * 2 >= volumeSize));
 }
 
 /** The hole in the volumes of the archive set the video is in, or the volumes left out of it. Any volume's counts: which
- *  ones hold the video is not known. A file whose subject quotes no name can be any volume, so none is then missing. */
+ *  ones hold the video is not known. */
 export function holeInArchive(archiveFiles: NzbFile[], files: NzbFile[], episodePattern?: string) {
-  const allNamed = files.every(f => quotedFilename(f.subject) !== undefined);
+  const others = files.filter(f => !archiveFiles.includes(f) || quotedFilename(f.subject) === undefined);
   const choices = archiveSets(archiveFiles).map(s => ({
-    files: s.files, names: s.files.map(nameOf), judged: isOneSet(s), missingVolume: allNamed ? missingVolume(s) : undefined,
+    files: s.files, names: s.files.map(nameOf), judged: isOneSet(s), missingVolume: mayHoldAVolume(s, others) ? undefined : missingVolume(s),
   }));
   return holeInEvery(choices, files, episodePattern);
 }

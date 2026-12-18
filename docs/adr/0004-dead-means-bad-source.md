@@ -67,7 +67,7 @@ A season pack in one RAR set with a hole is dead for every episode, also those t
 The Cat in the Hat's only Source listed 23 of its RAR set's 35 volumes, and AltMount refused it. A RAR set whose NZB leaves out whole volumes is a hole like the above: blocked at the same step, before Usenet is asked, the same mark, for that indexer's Source only, and the lowest missing volume's name in the reason. A volume is missing when the names show a gap between the set's first (`.rar`, or `.part1.rar`) and the highest one listed. The same cases pass as above, but for an old-style set without its `.rar`, which lacks its first volume. These pass too:
 
 - a lone volume, and a 7z set;
-- any NZB with a file whose subject quotes no name: it can be any volume;
+- any NZB with a file that can be the volume under another name: its subject quotes no name, or it is no RAR volume, par2 or video by name and half the size of the set's largest volume or more;
 - volumes missing after the highest one listed, or only among the `.sNN` ones past `.r99`: the names don't show the first, and a season's name (`Show.S01`) ends like the second.
 
 `Movie.Part1.rar` beside `Movie.Part1.r00` is the first volume of an old-style set named Part1, not part 1 of a `.partN.rar` set (`archivePartsOf`).
