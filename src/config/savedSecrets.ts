@@ -60,11 +60,18 @@ const quoted = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A short one is taken out only where it stands alone, or a three-letter password would eat half a message. */
 const pattern = (s: string) => (s.length >= 8 ? quoted(s) : `(?<![\\p{L}\\p{N}])${quoted(s)}(?![\\p{L}\\p{N}])`);
 
-/** A message without any saved key or password, as it is or as an address writes it. */
-function hideSaved(text: string, secrets: string[]): string {
-  const forms = [...new Set(secrets.flatMap((s) => [s, encodeURIComponent(s), encodeURIComponent(s).replace(/%20/g, '+')]))];
-  if (!forms.length) return text;
-  return text.replace(new RegExp(forms.sort((a, b) => b.length - a.length).map(pattern).join('|'), 'gu'), '•••');
+/** The addresses approved on the Account page: the page lists them, so a message names them whole, even when a word of
+ *  one is also a password. */
+const approvedAddresses = (): string[] => (Array.isArray(configData.approvedAddresses) ? configData.approvedAddresses : []);
+
+/** A message without any saved key or password, as it is or as an address writes it. `open`: what it may name whole. */
+function hideSaved(text: string, secrets: string[], open: string[]): string {
+  const forms = new Set(secrets.flatMap((s) => [s, encodeURIComponent(s), encodeURIComponent(s).replace(/%20/g, '+')]));
+  if (!forms.size) return text;
+  const whole = new Set(open.filter((a) => !forms.has(a)));
+  const patterns = [...[...forms].map((s) => [s, pattern(s)]), ...[...whole].map((a) => [a, `(?<![\\p{L}\\p{N}.-])${quoted(a)}(?![\\p{L}\\p{N}-])`])];
+  const any = new RegExp(patterns.sort((a, b) => b[0].length - a[0].length).map(([, p]) => p).join('|'), 'gu');
+  return text.replace(any, (found) => (whole.has(found) ? found : '•••'));
 }
 
 /** The fields an answer says something in words in. The others are a page's own values: a username that is also a
@@ -75,9 +82,9 @@ const WORDS = new Set(['message', 'error', 'detail', 'reason', 'warning', 'why']
 export const noSavedSecretsInWords: RequestHandler = (_req, res, next) => {
   const json = res.json.bind(res);
   res.json = (body) => {
-    const secrets = savedSecrets();
+    const secrets = savedSecrets(), open = approvedAddresses();
     const clean = (value: unknown, field: string): unknown => {
-      if (typeof value === 'string') return WORDS.has(field) ? hideSaved(value, secrets) : value;
+      if (typeof value === 'string') return WORDS.has(field) ? hideSaved(value, secrets, open) : value;
       if (Array.isArray(value)) return value.map((v) => clean(v, field));
       if (value && Object.getPrototypeOf(value) === Object.prototype) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, clean(v, k)]));
       return value;
