@@ -21,5 +21,6 @@ export function marksIn(text, marked) {
   return Object.entries(marked).filter(([, word]) => written(word).some(holds)).map(([name]) => name);
 }
 
-/** All of an answer that can be read: where it came from, its headers and its body. */
-export const answerText = (response, body) => `${response.url}\n${JSON.stringify([...response.headers])}\n${body}`;
+/** All of an answer that can be read: where it was sent on to, if it was, its headers and its body. (The address a test
+ *  asked is its own word, not the app's.) */
+export const answerText = (response, body) => `${response.redirected ? response.url : ''}\n${JSON.stringify([...response.headers])}\n${body}`;
