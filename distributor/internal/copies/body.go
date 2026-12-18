@@ -10,9 +10,11 @@ import (
 
 const (
 	// A body read while no copy holds its piece is kept this long for a copy registered after it, the newest looseMost
-	// bytes of them: more than the first pieces of the largest set seen (210 parts, 166 MB).
+	// bytes of them: the first pieces of a set of 300 parts and more.
 	looseFor  = time.Minute
 	looseMost = 256 << 20
+	// emptyBody is an answer without data: its end alone.
+	emptyBody = ".\r\n"
 )
 
 // reading is a body under way from the provider, for everyone who waits for it.
@@ -32,8 +34,8 @@ type loose struct {
 
 // Body reads a piece's body for Codename: Kaiju itself (the gate, Unscramble), so that a first piece is downloaded once:
 // it is given from what is held, or by the download under way, else asked of up, and then held for the backend. A piece
-// of a copy that is not one of its first is only asked for. A 430 goes to who waited for it and is not remembered here:
-// who asks again asks the provider.
+// of a copy that is not one of its first is only asked for. A 430, or a body without data, goes to who waited for it and
+// is not remembered here: who asks again asks the provider.
 func (r *Registry) Body(ctx context.Context, up nntp.Upstream, req nntp.Request) nntp.Answer {
 	req.Verb = nntp.BODY
 	for {
@@ -48,10 +50,20 @@ func (r *Registry) Body(ctx context.Context, up nntp.Upstream, req nntp.Request)
 		}
 		rd, joined := r.readings[req.MsgID]
 		if !joined {
-			rd = r.readLocked(up, req)
+			rd = &reading{done: make(chan struct{})}
+			r.readings[req.MsgID] = rd
 		}
 		rd.waiters++
-		r.mu.Unlock()
+		owned := r.owner[req.MsgID] != ""
+		if joined {
+			r.mu.Unlock()
+		} else {
+			var of context.Context
+			of, rd.cancel = context.WithCancel(context.Background())
+			r.mu.Unlock()
+			p := up.Submit(of, req) // before Body can return: nothing is asked after its caller is done
+			go r.follow(of, rd, p, req.MsgID, owned)
+		}
 
 		select {
 		case <-rd.done:
@@ -66,32 +78,26 @@ func (r *Registry) Body(ctx context.Context, up nntp.Upstream, req nntp.Request)
 	}
 }
 
-// readLocked starts a download. It goes on for as long as someone waits for it.
-func (r *Registry) readLocked(up nntp.Upstream, req nntp.Request) *reading {
-	ctx, cancel := context.WithCancel(context.Background())
-	rd := &reading{cancel: cancel, done: make(chan struct{})}
-	r.readings[req.MsgID] = rd
-	owned := r.owner[req.MsgID] != ""
-	go func() {
-		defer cancel()
-		ans := nntp.Wait(ctx, up.Submit(ctx, req))
-		r.mu.Lock()
-		if r.readings[req.MsgID] == rd {
-			delete(r.readings, req.MsgID)
+// follow sees a download through, which goes on for as long as someone waits for it, and keeps what came. owned: a copy
+// held the piece when it was asked for.
+func (r *Registry) follow(ctx context.Context, rd *reading, p *nntp.Pending, msgid string, owned bool) {
+	defer rd.cancel()
+	ans := nntp.Wait(ctx, p)
+	r.mu.Lock()
+	if r.readings[msgid] == rd {
+		delete(r.readings, msgid)
+	}
+	if ans.Present() && len(ans.Body) > len(emptyBody) {
+		switch {
+		case r.first[msgid]:
+			r.held[msgid] = ans.Body
+		case !owned && r.owner[msgid] == "":
+			r.keepLooseLocked(msgid, ans.Body)
 		}
-		if ans.Present() && ans.Body != nil {
-			switch {
-			case r.first[req.MsgID]:
-				r.held[req.MsgID] = ans.Body
-			case !owned && r.owner[req.MsgID] == "":
-				r.keepLooseLocked(req.MsgID, ans.Body)
-			}
-		}
-		r.mu.Unlock()
-		rd.answer = ans
-		close(rd.done)
-	}()
-	return rd
+	}
+	r.mu.Unlock()
+	rd.answer = ans
+	close(rd.done)
 }
 
 func (r *Registry) leave(msgid string, rd *reading) {

@@ -121,6 +121,22 @@ func TestA430IsForWhoWaitedAndNotRemembered(t *testing.T) {
 	})
 }
 
+// A provider can send a body without data for a moment, and Unscramble then asks again (as after a 430).
+func TestAnEmptyBodyIsNotHeld(t *testing.T) {
+	empty := nntp.Answer{Code: 222, Body: []byte(".\r\n")}
+	inBubble(t, []nntp.Answer{empty, here, empty, here}, func(t *testing.T, r *Registry, up *slowUp) {
+		for _, m := range []string{"1", "no-copy"} { // of a copy, and of none
+			req := nntp.Request{MsgID: m}
+			if a := r.Body(t.Context(), up, req); string(a.Body) != string(empty.Body) {
+				t.Fatalf("got %+v, want what the provider said", a)
+			}
+			if a := r.Body(t.Context(), up, req); string(a.Body) != string(here.Body) {
+				t.Fatalf("asked again: %+v, want the provider's next answer", a)
+			}
+		}
+	})
+}
+
 func TestAPieceThatIsNotAFirstOneIsOnlyPassedOn(t *testing.T) {
 	inBubble(t, []nntp.Answer{here}, func(t *testing.T, r *Registry, up *slowUp) {
 		r.Body(t.Context(), up, nntp.Request{MsgID: "2"})
