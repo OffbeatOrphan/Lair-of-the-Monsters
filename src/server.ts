@@ -46,6 +46,7 @@ import { builtInAltmountError, ensureBuiltInAltmount, startBuiltInAltmountSetup 
 import { isAltmountBuiltIn } from './backends/altmountBuiltIn.js';
 import { distributor } from './distributor/index.js';
 import { getActiveBackend } from './backends/index.js';
+import { noSavedSecretsInWords } from './config/savedSecrets.js';
 import { configData, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, NEWEST_VERSION_FILE, appProvider } from './config/index.js';
 import { bindVerifyTlsCertificates } from './health/nntpConnection.js';
 import { createStatusRoutes } from './routes/status.js';
@@ -116,6 +117,9 @@ app.get('/health', (req, res) => {
     version: CODENAME_KAIJU_VERSION,
   });
 });
+
+// No /api answer holds a saved key or password, a failure's words neither.
+app.use('/api', noSavedSecretsInWords);
 
 // --- Auth endpoints (public, no auth required) ---
 // Mounted at /api so routes are /api/auth/status, /api/auth/setup, /api/auth/login

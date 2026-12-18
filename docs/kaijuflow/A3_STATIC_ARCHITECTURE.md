@@ -58,6 +58,7 @@ This is a conceptual dependency and call path. Actual runtime sequencing depends
 - `src/health/nntpConnection.ts:29`: `rejectUnauthorized: false` disables NNTP TLS certificate validation; Phase B fix requires compatibility tests. `src/idResolver.ts` has a TVDB missing-token response log concern recorded in prior AUDIT. Import is preserved.
 - `src/proxy.ts`: checks proxy/circuit IP and can invalidate search and Regeneration caches on a circuit change; replay with fabricated network responses only.
 - Route coverage: `src/server.ts` mounts `/api/indexers`, `/api/play`, `/api/usenet`, `/api/setup`, `/api/install`, `/api/lookups`, `/api/status`, `/api/distributor-settings`, `/api/profiles`, integration/settings/auth routes, `/stremio/:manifestKey` and `/:manifestKey` aliases.
+- Saved keys and passwords (#1123): `src/config/savedSecrets.ts` keeps them out of every `/api` answer (routes send named fields, `hasKey` and `shownAddress`; messages pass `noSavedSecretsInWords`) and says whether an address is the saved one (`sameAddress`), since a saved one is used only there.
 
 ## 4. Critical contracts for A4 fixture testing
 
