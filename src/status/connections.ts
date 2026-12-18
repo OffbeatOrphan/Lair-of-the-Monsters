@@ -8,6 +8,7 @@
  * page can be opened again and again without asking anyone; "Check again" asks at once.
  */
 import { config, getIndexers, appProvider } from '../config/index.js';
+import { shownAddress } from '../config/savedSecrets.js';
 import { getActiveBackend } from '../backends/index.js';
 import { isAltmountBuiltIn } from '../backends/altmountBuiltIn.js';
 import { distributor } from '../distributor/index.js';
@@ -54,7 +55,7 @@ async function checkAltmount(): Promise<Connections['altmount']> {
   const builtIn = isAltmountBuiltIn();
   if (!config.altmountUrl) return { tone: 'off', state: 'Not set up', detail: 'Codename: Kaiju has no AltMount address yet.' };
   const s = await getActiveBackend().status().catch((err) => ({ ok: false, message: words(err) }));
-  if (s.ok) return { tone: 'ok', state: builtIn ? 'Connected, built in' : 'Connected', detail: config.altmountUrl };
+  if (s.ok) return { tone: 'ok', state: builtIn ? 'Connected, built in' : 'Connected', detail: shownAddress(config.altmountUrl) };
   return { tone: 'danger', state: /not reachable/i.test(s.message) ? 'Not answering' : 'Not working', detail: s.message };
 }
 

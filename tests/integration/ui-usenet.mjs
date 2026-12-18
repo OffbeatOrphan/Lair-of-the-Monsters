@@ -115,6 +115,15 @@ try {
     assert.equal(altmount.state.providers.length, 1, 'AltMount updated its provider rather than adding one');
   });
 
+  await check('another port asks for the password again, and the saved provider stays as it was', async () => {
+    const before = await kept(), asked = usenet.logins.length;
+    await openUsenet();
+    await provider().getByLabel('Port').fill('564');
+    await save();
+    await provider().getByText('Enter the password for this account.').waitFor();
+    assert.deepEqual([await kept(), usenet.logins.length], [before, asked]);
+  });
+
   await check('"Verify TLS certificates" sits under Advanced, on; with TLS on, turning it off shows its warning', async () => {
     await openUsenet();
     const p = provider();
