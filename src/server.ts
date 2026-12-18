@@ -58,6 +58,8 @@ import { getSetupState, markSetupStarted, markSetupFinished } from './setup/setu
 import { tryIt } from './setup/tryIt.js';
 import { readHelperFile } from './setup/helperFile.js';
 import { playerAddressOf } from './setup/installAddress.js';
+import { settingsOnly, settingsPageOnly } from './setup/settingsAddress.js';
+import { createAddressRoutes } from './routes/addresses.js';
 import { createInstallRoutes } from './routes/install.js';
 import { isNewer, isVersion, readNewestVersion } from './setup/newestVersion.js';
 import { createVersionRoutes } from './routes/version.js';
@@ -80,18 +82,25 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Middleware
-// Other websites may ask for everything but /api/version, whose clicks restart Codename: Kaiju and can drop settings: with
-// sign-in off, any website open in the viewer's browser could send them. Its browser asks first there too, as they are
-// JSON, and gets no yes. Codename: Kaiju's own page needs none, at whatever address it is opened.
-app.use('/api/version', (_req, res, next) => { res.locals.ownPageOnly = true; next(); });
+// The settings (every /api route and every page) are for Codename: Kaiju's own page, at an address it knows. Only the
+// add-on's routes below, each behind its install key, answer every website: a Player's page can be anywhere.
+const approvedAddresses = (): string[] => (Array.isArray(configData.approvedAddresses) ? configData.approvedAddresses : []);
+const addresses = {
+  known: () => [process.env.BASE_URL, configData.baseUrl, readHelperFile(HELPER_FILE).addressUrl, ...approvedAddresses()]
+    .filter((a): a is string => typeof a === 'string'),
+  helperAddress: () => readHelperFile(HELPER_FILE).addressUrl,
+  port: PORT,
+};
+app.use('/api', settingsOnly(addresses));
+app.use(settingsPageOnly(addresses, path.join(__dirname, '..', 'ui', 'dist', 'index.html')));
 const anyWebsite = cors();
-app.use((req, res, next) => (res.locals.ownPageOnly ? next() : anyWebsite(req, res, next)));
 // A save from an old settings page can still carry its regex and SEL rules (deleted: dropped on save), which can
 // exceed Express's default 100 KB. 5 MB is headroom while still a hard cap against pathological payloads.
 app.use(express.json({ limit: '5mb' }));
 // Serve static files — hashed assets get long cache, non-hashed files (sw.js, index.html) get no-cache
 const staticMiddleware = express.static('ui/dist', {
   setHeaders: (res, filePath) => {
+    if (filePath.endsWith('icon-512.png')) res.setHeader('Access-Control-Allow-Origin', '*'); // the add-on's logo: a Player's page shows it
     if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('registerSW.js') || filePath.endsWith('manifest.webmanifest')) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     }
@@ -224,6 +233,12 @@ app.use('/api/install', createInstallRoutes({
   helperAddress: () => readHelperFile(HELPER_FILE).addressUrl,
 }));
 
+// The owner's own addresses the settings also open at (the Account page).
+app.use('/api/addresses', createAddressRoutes({
+  approved: approvedAddresses,
+  saveApproved: (list) => changeConfig(() => { configData.approvedAddresses = list; saveConfigFile(configData); }),
+}));
+
 // The Kaiju Version Helper's repair: the line to paste in a terminal when nothing else helped, else null.
 const helperRepair = new HelperRepair(path.dirname(CONFIG_FILE), CODENAME_KAIJU_VERSION);
 app.get('/api/helper', (_req, res) => { res.json({ line: helperRepair.line() ?? updating.repairLine() }); });
@@ -302,12 +317,12 @@ const rememberPlayerAddressOf = (req: express.Request, _res: express.Response, n
 
 // /stremio/ prefixed routes (recommended for new installations and reverse proxy setups)
 // Must be mounted BEFORE root-level routes so /stremio/:manifestKey matches before /:manifestKey captures "stremio"
-app.use('/stremio/:manifestKey/play', validateManifestKey, rememberPlayerAddressOf, playRoutes);
-app.use('/stremio/:manifestKey', validateManifestKey, rememberPlayerAddressOf, contextMiddleware('/stremio'), stremioRouter);
+app.use('/stremio/:manifestKey/play', anyWebsite, validateManifestKey, rememberPlayerAddressOf, playRoutes);
+app.use('/stremio/:manifestKey', anyWebsite, validateManifestKey, rememberPlayerAddressOf, contextMiddleware('/stremio'), stremioRouter);
 
 // Root-level routes (legacy, still works for existing installations)
-app.use('/:manifestKey/play', validateManifestKey, rememberPlayerAddressOf, playRoutes);
-app.use('/:manifestKey', validateManifestKey, rememberPlayerAddressOf, contextMiddleware(''), stremioRouter);
+app.use('/:manifestKey/play', anyWebsite, validateManifestKey, rememberPlayerAddressOf, playRoutes);
+app.use('/:manifestKey', anyWebsite, validateManifestKey, rememberPlayerAddressOf, contextMiddleware(''), stremioRouter);
 
 // SPA fallback — serve index.html for all non-API, non-asset routes
 app.get('*', (req, res) => {
