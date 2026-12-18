@@ -4,14 +4,14 @@ title: "The indexers gave the episode only inside multi-episode files, and Coden
 kind: nothing to play
 step: search
 whose: KaijuFlow
-status: open
+status: fix in progress
 match:
   - rules: 3
     sign: "nothing to play | indexer_page ok | the list held no Source: <app>'s search kept <n> Source* and its filters kept none*"
 confirm:
   - clue: episode-cut-inside-multi-episode-files
     answer: yes
-fix: none yet
+fix: "#1104 (fix ticket filed by Diagnosis)"
 seen:
   - check: 2026-12-18T064950Z-quick-check
     title: Tom & Jerry Kids Show S04E29
@@ -69,3 +69,4 @@ None yet.
 
 - 2026-12-18: written up from Case log `nothing-to-play-indexer-page-1ee0d82c` (proved) by the diagnosing agent (#287).
 - 2026-12-18: the review of #1100 replaced the recipe (indexer-answer-names-episode and season-pack-search, which the Case log still names): it said only that an indexer gave the episode, not which filter cut it.
+- 2026-12-18: fix ticket #1104 filed by Diagnosis, proved in 2026-12-18T075239Z-drill-down, Tom & Jerry Kids Show S04E29 (evidence/01-tom-jerry-kids-show-s04e29). (Diagnosis, #288)
