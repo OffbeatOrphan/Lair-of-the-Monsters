@@ -34,6 +34,18 @@ for (const on of [false, true]) {
     assert.equal(cleanLog('proxy rejected secretuser'), 'proxy rejected ***');
   });
 
+  test(`a URL query parameter value is taken out when echoed standalone (Detailed log ${on ? 'on' : 'off'})`, () => {
+    withDetailed(on);
+    keepOutOfLog(() => ({ settings: { indexerUrl: 'https://idx.example/api?key=secretqueryval' } }));
+    assert.equal(cleanLog('upstream refused secretqueryval'), 'upstream refused ***');
+  });
+
+  test(`a URL username with a password is hidden only with Detailed log off (Detailed log ${on ? 'on' : 'off'})`, () => {
+    withDetailed(on);
+    keepOutOfLog(() => ({ settings: { proxyUrl: 'http://proxyloginuser:proxyloginpass@proxy:8080' } }));
+    assert.equal(cleanLog('proxy login proxyloginuser with proxyloginpass'), `proxy login ${on ? 'proxyloginuser' : '<name>'} with ***`);
+  });
+
   test(`a short password is taken out where it stands alone, and a step line stays readable (Detailed log ${on ? 'on' : 'off'})`, () => {
     withDetailed(on);
     assert.equal(cleanLog('login pw7, not spw7x'), 'login ***, not spw7x');
