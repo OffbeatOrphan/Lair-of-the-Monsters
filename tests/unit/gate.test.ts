@@ -718,6 +718,36 @@ test('a copy let go and wanted again goes up only once AltMount gave the first u
   assert.equal(altmount.queued(tag), 'completed');
 });
 
+// ── A Head start per Device profile ───────────────────────────────────
+
+/** The title asked through a Device profile's own link (its manifest key). */
+const onProfile = (title: Title, manifestKey: string): Title =>
+  ({ ...title, play: makePlayContext({ manifestKey, type: 'movie', imdbId: title.play.imdbId }) });
+
+for (const which of ['another title', 'the same title'] as const) {
+  test(`a list on another Device profile, for ${which}, leaves a Head start running to its video`, async () => {
+    useDistributor();
+    const laptop = onProfile(movies('laptop'), 'laptop');
+    const { tag } = laptop.candidates[0];
+    const tv = onProfile(which === 'the same title' ? laptop : movies('tv'), 'tv');
+    altmount.slowImports(tag, 60_000);
+    let video!: PreparedVideo;
+    await captureLogs(async () => {
+      const head = hunt(laptop);
+      await until(() => altmount.queued(tag) === 'processing', 'the laptop\'s Head start prepares it');
+      listAsked('tv', tv.play.sessionKey);
+      await turns();
+      altmount.finishImport(tag);
+      const h = await head;
+      video = h.video;
+      await h.ended;
+    });
+    altmount.slowImports(tag, 0);
+    assert.ok(video.videoPath.includes(tag), 'the laptop\'s video arrived');
+    assert.ok(!fake.calls.includes(`refuse ${idOf(tag)}`), 'its copy was never let go');
+  });
+}
+
 // ── A ready copy ──────────────────────────────────────────────────────
 
 test('a copy remembered as ready plays at once with no new check, registered or not', async () => {
