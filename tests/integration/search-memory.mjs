@@ -292,6 +292,33 @@ const scenarios = [
     }),
   },
   {
+    // A show remembered by its main name counted straight through, whose next episode no source names in time: it plays
+    // by the name held, and its play leaves that name in Search memory, never the title's empty one.
+    name: 'a play of a title no source named in time keeps the name Search memory holds',
+    run: async w => withKeys(w, async () => {
+      const show = 'tt0387301', name = 'Codename Kaiju Memory Quay';
+      const episodes = [1, 2, 3].map(episode => ({ season: 1, episode }));
+      w.cinemeta.addShow(show, { name, year: '2026', episodes });
+      w.tvdb.addShow(show, name, episodes.map((e, i) => ({ ...e, aired: `2026-04-${pad(i + 1)}` })));
+      // As after a play of its first episode, found by "Codename Kaiju Memory Quay E01".
+      (await w.load('play/searchMemory')).playedFrom({ show, type: 'series', flow: { name } }, { title: name, foundBy: ['name:main:absolute'] });
+      const title = 'Codename.Kaiju.Memory.Quay.E02.1080p.WEB.H264-CKMQ2', media = mediaFor('CKMQ2');
+      w.indexer.offerByName(`${name} E02`, [{ title, link: w.backend.addSeries('CKMQ2', title, [{ season: 1, episode: 2, media }]), size: 2 * GB }]);
+      const sources = [w.cinemeta.source, w.tmdb.source, w.tvdb.source];
+      for (const s of sources) s.hold(4000);
+      let held;
+      try { held = await listAndPlay(w, 2, show); } finally { for (const s of sources) s.hold(0); }
+      assert.deepEqual(held.queries, [`${name} E02`], 'asked by the name held alone');
+      assertBytes(held.answer.body, media, 'the episode plays');
+      await Promise.all(sources.map(s => s.answered()));
+      await new Promise(r => setTimeout(r, 500)); // TVDB's requests after its held ones
+      const next = await listOnly(w, 3, show);
+      assert.ok(next.queries.includes(`${name} E03`), `the next episode is asked by it: ${JSON.stringify(next.queries)}`);
+      assert.deepEqual(next.queries.filter(q => !q.startsWith(name)), [], 'and by no empty name');
+      return { held, next };
+    }),
+  },
+  {
     // The played line lets a release named by the episode's number be judged (`right_number`): it is the
     // line that names the numbers Codename: Kaiju asked the episode by (dev switch on).
     // Frieren S01E20 plays "Sousou.no.Frieren.20...", TVDB's own number 20, found by the main name counted straight through.

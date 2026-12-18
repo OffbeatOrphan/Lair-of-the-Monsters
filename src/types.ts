@@ -165,12 +165,20 @@ export interface PlayConfig {
   oddNamesLookedUp: 'before-list' | 'at-play';
 }
 
-// Device manifest — each represents a Stremio installation
+// Device manifest — each represents a Stremio installation: a Device profile, its install key (`id`) and name.
+// The first of a user's manifests is the default profile, whose Results settings are config.json's `filters`;
+// every other one keeps its own here (src/config/deviceProfiles.ts).
 export interface Manifest {
   id: string;
   name: string;
   createdAt: string;
   lastUsedAt?: string;
+  /** A Device profile's own three Results settings (not the default profile's). */
+  filters?: FilterConfig;
+  /** The address this profile's player last reached the add-on at, such as "http://192.168.1.20:1337" (the address warning). */
+  playerAddress?: string;
+  /** A Device profile's free-text note; absent when none. */
+  note?: string;
 }
 
 // User account for authentication
@@ -195,6 +203,8 @@ export interface UsersData {
   users: User[];
   /** False when Codename: Kaiju has no sign-in (setup's "No sign-in", or turned off on Account). Absent: on. */
   signIn?: boolean;
+  /** The one-time move to Device profiles has run: each user's first manifest named King of the Kaiju. */
+  deviceProfiles?: true;
 }
 
 // Raw search result from Newznab API

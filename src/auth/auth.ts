@@ -54,7 +54,17 @@ function loadUsersFile(): void {
     saveUsersFile();
     console.log('✅ Migrated users to multi-manifest format');
   }
+  // Device profiles: each user's install key, today's link, is the default profile, named King of the Kaiju.
+  if (!usersData.deviceProfiles) {
+    for (const user of usersData.users) if (user.manifests[0]) user.manifests[0].name = DEFAULT_PROFILE_NAME;
+    usersData.deviceProfiles = true;
+    saveUsersFile();
+    if (usersData.users.length > 0) console.log(`✅ Device profiles: the install link is the default profile, "${DEFAULT_PROFILE_NAME}"`);
+  }
 }
+
+/** The default Device profile's name: today's install link becomes it, and a new setup's first link has it. */
+export const DEFAULT_PROFILE_NAME = 'King of the Kaiju';
 
 /** The config folder Codename: Kaiju keeps its files in (users.json, config.json, reset-code.txt). */
 export const CONFIG_DIR = path.dirname(USERS_FILE);
@@ -192,7 +202,7 @@ export async function createLogin(username: string, password: string): Promise<{
     id: uuidv4(),
     username,
     passwordHash,
-    manifests: [{ id: uuidv4(), name: 'Default', createdAt: now }],
+    manifests: [{ id: uuidv4(), name: DEFAULT_PROFILE_NAME, createdAt: now }],
     createdAt: now,
     recoveryKeyHash: recovery.hash,
   };
@@ -204,7 +214,7 @@ export async function createLogin(username: string, password: string): Promise<{
 /** Setup's "No sign-in": the user the settings act as, with its install key and no password. */
 export function createWithoutSignIn(): User {
   const now = new Date().toISOString();
-  const user: User = { id: uuidv4(), username: '', passwordHash: '', manifests: [{ id: uuidv4(), name: 'Default', createdAt: now }], createdAt: now };
+  const user: User = { id: uuidv4(), username: '', passwordHash: '', manifests: [{ id: uuidv4(), name: DEFAULT_PROFILE_NAME, createdAt: now }], createdAt: now };
   commit(d => { d.users.push(user); d.signIn = false; });
   console.log('✅ Set up with no sign-in: anyone on the network can open the settings');
   return user;
@@ -327,6 +337,30 @@ export function verifyToken(token: string): { userId: string; username: string }
 export function getManifests(userId: string): Manifest[] {
   const user = usersData.users.find(u => u.id === userId);
   return user?.manifests ?? [];
+}
+
+/** Add a manifest (a Device profile's install key) to a user's list, last; written at once. Null: no such user. */
+export function addManifest(userId: string, manifest: Manifest): Manifest | null {
+  if (!usersData.users.some(u => u.id === userId)) return null;
+  commit(d => { d.users.find(u => u.id === userId)!.manifests.push(manifest); });
+  return getManifests(userId).find(m => m.id === manifest.id) ?? null;
+}
+
+/** Change one of a user's manifests, by its key; written at once. Null: the user has no such key. */
+export function changeManifest(userId: string, key: string, change: (m: Manifest) => void): Manifest | null {
+  if (!getManifests(userId).some(m => m.id === key)) return null;
+  commit(d => { change(d.users.find(u => u.id === userId)!.manifests.find(m => m.id === key)!); });
+  return getManifests(userId).find(m => m.id === key) ?? null;
+}
+
+/** Remove one of a user's manifests, by its key; written at once. Its link stops working. False: the user has no such key. */
+export function removeManifest(userId: string, key: string): boolean {
+  if (!getManifests(userId).some(m => m.id === key)) return false;
+  commit(d => {
+    const u = d.users.find(u => u.id === userId)!;
+    u.manifests = u.manifests.filter(m => m.id !== key);
+  });
+  return true;
 }
 
 export function updateManifestLastUsed(manifestKey: string): void {

@@ -297,7 +297,7 @@ export async function resolveTitle(
     ]);
     if (!record) {
       console.warn(`⚠️  TVDB record not found for tvdb:${tvdbIdHint}`);
-      return { title: '', cinemetaTitle: '', isAnime: false, otherNames: noOtherNames(false), ids: {}, ...lateFactsOf(missed) };
+      return { title: '', cinemetaTitle: '', isAnime: false, otherNames: { ...noOtherNames(false), nameless: 'no name' }, ids: {}, ...lateFactsOf(missed) };
     }
     year = record.year;
     resolvedTitle = record.title;
@@ -592,7 +592,7 @@ export async function resolveTitle(
   const otherNames: OtherNames = {
     list: [...tagged(additionalTitles, 'asked'), ...tagged(searchAliases, 'short'), ...tagged(knownNames, 'proof')],
     atOnce: isAnime || foreignAsked,
-    ...(title && !inLatinLetters(title) ? { nameless: true as const } : {}),
+    ...(!title.trim() ? { nameless: 'no name' as const } : !inLatinLetters(title) ? { nameless: 'other script' as const } : {}),
     ...(isAnime && type === 'series' && anilist?.romaji && anilistAt && anilistAt.before > 0 && isReleaseName(anilist.romaji)
       ? { anilistSeason: { name: anilist.romaji, episode: anilistAt.episode } } : {}),
   };

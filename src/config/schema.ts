@@ -74,8 +74,8 @@ export interface ConfigData {
    */
   baseUrl?: string;
   /**
-   * The address a player last reached Codename: Kaiju's add-on at (the manifest, the stream lists, the plays), such as
-   * "http://192.168.1.20:1337"; never localhost. The address warning compares it with the Install page's link.
+   * The address a player last reached Codename: Kaiju's add-on at, kept before Device profiles: each profile now keeps its
+   * own (its manifest's `playerAddress`). Read only as the default profile's until its player is heard again.
    */
   playerAddress?: string;
   /** The highest Version the user said Not now to, or that was gone back from: the line on every page comes back only for a higher one. */
