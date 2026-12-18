@@ -243,6 +243,33 @@ test('a name search keeps a release the strict rule passes though the loose rule
   assert.deepEqual(results.map(r => r.title), [reacher]);
 });
 
+// A show posted in files of several episodes: no episode search finds S04E29 inside S04E28E29E30, only the season's
+// search does. Real release names, from the indexers' answers for Tom & Jerry Kids Show S04E29.
+const kidsShow: SearchContext = { type: 'series', imdbId: 'tt0198254', title: 'Tom & Jerry Kids Show', year: '1990', season: 4, episode: 29, episodesInSeason: 39, isAnime: false };
+const CHAINED = 'Tom.and.Jerry.Kids.Show.S04E28E29E30.Bride.of.McWolfenstein..Hillbilly.Hootenanny..El.Smoocho.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor';
+const RANGE = 'Tom and Jerry Kids Show (1990) - S04E28-E30 - Bride of McWolfenstein and Hillbilly Hootenanny and El Smoocho [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor';
+const SEASON_4 = 'Tom.and.Jerry.Kids.Show.S04.1080p.WEB-DL.H.264-GRP';
+const OTHER_EPISODES = [
+  'Tom.and.Jerry.Kids.Show.S04E31E32E33.Droopy.Hockey..Hawkeye.Tom..No.Tom.Like.the.Present.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor',
+  'Tom and Jerry Kids Show (1990) - S04E25-E27 - Mutton for Punishment and Cat Counselor Cal and Termite Terminator [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor',
+  'Tom and Jerry Kids Show (1990) - S04E18 - Droopnet [HDTV-1080p][AAC 1.0][h265]',
+  'Tom.and.Jerry.Kids.Show.S03E28E29E30.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor',
+];
+
+for (const [how, supports] of [['by name only', []], ['by ID and by name', ['imdbid']]] as const) {
+  test(`the season's search keeps a file of several episodes that holds the episode, as an episode's file of its own size (asked ${how})`, async () => {
+    const url = await listen(fakeIndexer('Ninja', [...supports], {}, { 'Tom & Jerry Kids Show S04': [CHAINED, RANGE, SEASON_4, ...OTHER_EPISODES] }, []));
+    configData.indexers = [{ name: 'Ninja', url, apiKey: 'k', enabled: true, caps: { movieSearchParams: ['q'], tvSearchParams: ['q', ...supports] } }];
+    const results = await quiet(() => indexerSearch(...withListRule(kidsShow)));
+    const listed = Object.fromEntries(results.map(r => [r.title, { pack: r.isSeasonPack ?? false, perEpisode: r.estimatedEpisodeSize }]));
+    assert.deepEqual(listed, {
+      [CHAINED]: { pack: false, perEpisode: undefined },
+      [RANGE]: { pack: false, perEpisode: undefined },
+      [SEASON_4]: { pack: true, perEpisode: 102564103 }, // the fake's 4 GB over the season's 39 episodes
+    });
+  });
+}
+
 // Extra proof: a release that fits another TMDB/TVDB name of the title is kept, and sure. Real release names
 // from the shared table: Blow Out (1981) as released in Germany, under TMDB's German title.
 test('a name search keeps a release that fits another TMDB/TVDB name of the title', async () => {

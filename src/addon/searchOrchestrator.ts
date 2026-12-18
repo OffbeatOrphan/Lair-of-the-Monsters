@@ -468,7 +468,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
               (includeMultiSeasonPacks && (season > 1 || !!episodesInSeason))
               || (includeSeasonPacks && !!episodesInSeason);
             if (anyPackFeatureEnabled) {
-              tasks.push(withSubBuffer('Pack queries', () => searcher.searchTVShowPacks(title, season, episodesInSeason, year, country, additionalTitles, titleYear)).then(r => foundByName(r, title, 'season')));
+              tasks.push(withSubBuffer('Pack queries', () => searcher.searchTVShowPacks(title, season, episode, episodesInSeason, year, country, additionalTitles, titleYear)).then(r => foundByName(r, title, 'season')));
             }
           }
 

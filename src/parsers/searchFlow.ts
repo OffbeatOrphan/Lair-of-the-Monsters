@@ -137,6 +137,13 @@ function markers(tokens: string[]): { episodes: [number, number][]; seasons: Set
   return { episodes: [...episodes.values()], seasons };
 }
 
+/** Whether a release is a file of several episodes of the season, the asked one among them: `S04E28E29E30` and
+ *  `S04E28-E30` for S04E29. */
+export function holdsEpisodeInRun(release: string, season: number, episode: number): boolean {
+  const run = markers(words(release)).episodes.filter(([s]) => s === season);
+  return run.length > 1 && run.some(([, e]) => e === episode);
+}
+
 // The words a release may put between an episode's show name and its marker, and between a film's name and its year:
 // each seen in a real release name.
 const SHOW_TAGS = new Set(['us', 'uk', 'au', 'tv', 'complete']);
