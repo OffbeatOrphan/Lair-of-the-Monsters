@@ -46,7 +46,8 @@ const FILM = 'tt6718170', SHOW = 'tt9100001';
 const LINK_KEY = 'marked-indexer-key';
 const media = (tag) => Buffer.from(`synthetic stream-links bytes of ${tag}, 0123456789abcdefghijklmnopqrstuvwxyz`);
 const NAME = 'The.Super.Mario.Bros.Movie.2023';
-const FILMS = [1, 2, 3, 4].map((n) => ({ tag: `linkfilm${n}`, title: `${NAME}.2160p.UHD.BluRay.x265-LINK${n}`, size: (40 - 5 * n) * GB }));
+// Each 30 % smaller than the one above, so none is another's Gemini: the first healthy one in list order plays.
+const FILMS = [1, 2, 3, 4].map((n) => ({ tag: `linkfilm${n}`, title: `${NAME}.2160p.UHD.BluRay.x265-LINK${n}`, size: Math.round(50 * 0.7 ** n * GB) }));
 const PACK = { tag: 'linkpack', title: 'Linked.Monsters.S01.1080p.WEB-DL.H264-LINK', size: 30 * GB };
 const EPISODES = [1, 2, 3].map((episode) => ({ season: 1, episode, media: media(`e${episode}`) }));
 
