@@ -4,14 +4,14 @@ title: "The right film played, but the check's title rule does not try the names
 kind: wrong title
 step: played
 whose: test-only
-status: open
+status: fixed awaiting proof
 match:
   - rules: 3
     sign: "wrong title | first_byte ok | the wrong title played: <release> (the name \"<title>\" is not followed by a year (<n> wanted))"
 confirm:
   - clue: right-by-proof-name
     answer: yes
-fix: none yet
+fix: "#1088: the check's title rule tries the names Codename: Kaiju held for proof only, for a release an ID search of the drawn title found"
 seen:
   - check: 2026-12-18T064950Z-quick-check
     title: "Crayon Shinchan the Movie: Action Kamen VS Leotard Devil"
@@ -50,8 +50,9 @@ Written up from Case log `wrong-title-first-byte-0ce8b70a` (the notes repo, `dia
 
 ## Fix
 
-None yet. A cause that is test-only's gets a workaround, no ticket.
+Built by #1088, in the check, not Codename: Kaiju: `quickcheck.judge` tries the play's proof-only names for a release an ID search of the drawn title (IMDb, TMDB or TVDB) found, with the same year and episode rules. A name that is only the start of a longer name of the title (`Crayon Shin-chan`) does not count, since the series' other films fit it too. The Clue right-by-proof-name and the judge ask one shared rule (`clues.proof_names_fitting`). Proof waits on a Drill-down of Crayon Shinchan the Movie: Action Kamen VS Leotard Devil.
 
 ## History
 
 - 2026-12-18: written up from Case log `wrong-title-first-byte-0ce8b70a` (probable) by the diagnosing agent (#287).
+- 2026-12-18: fixed by #1088 (the check's title rule tries the proof-only names, for a release an ID search found), awaiting proof.

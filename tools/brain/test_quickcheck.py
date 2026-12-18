@@ -1449,12 +1449,65 @@ class ProofNamesTest(unittest.TestCase):
     """#1088: a release named by a name Codename: Kaiju held for proof only is the right title when an ID search of the
     drawn title found it, and only then."""
 
-    def judged(self, change=lambda text: text, names=lambda: []):
-        return qc.judge(captured_visit(CRAYON, {'plays': True, 'first_byte_s': 0.01, 'note': None}, change), names=names)
+    OTHER_LABEL = 'Action Kamen VS Leotard Devil'  # a label that does not itself start with a short name of the series
+
+    def judged(self, change=lambda text: text, names=lambda: [], label=None):
+        v = captured_visit(CRAYON, {'plays': True, 'first_byte_s': 0.01, 'note': None}, change)
+        v['title'][2] = label or v['title'][2]
+        return qc.judge(v, names=names)
 
     def test_the_drawn_film_under_a_proof_only_name_that_its_id_search_found_is_right(self):
         o = self.judged()
         self.assertEqual((o['outcome'], o['why']), ('played', ''))
+
+    @staticmethod
+    def by_name_only(text):
+        """The play with every ID search's finds made a name search's."""
+        return text.replace('"way": "id:', '"way": "name:')
+
+    @staticmethod
+    def other_film(short, held=None):
+        """The play with the series' next film (1994) released under `short`, which the title holds for proof only, beside
+        its other names (or only `held`, [(name, from)])."""
+        def change(text):
+            out = []
+            for line in text.splitlines():
+                s = json.loads(line.replace('Crayon.Shin-CHAN.ACTION.KAMEN.vs.HAIGURE.MAOU.(1993)',
+                                            short.replace(' ', '.') + '.(1994).Buriburi.Oukoku.no.Hihou'))
+                if 'other_names' in s:
+                    rest = s['other_names'] if held is None else [{'name': n, 'from': f, 'ask': 'proof'} for n, f in held]
+                    s['other_names'] = [*rest, {'name': short, 'from': 'manami', 'ask': 'proof'}]
+                out.append(json.dumps(s))
+            return '\n'.join(out)
+        return change
+
+    def assert_wrong(self, o, release):
+        self.assertEqual(o['outcome'], 'fail')
+        self.assertIn(f'the wrong title played: {release}', o['why'])
+
+    def test_the_same_release_found_by_a_name_search_only_is_the_wrong_title(self):
+        self.assert_wrong(self.judged(self.by_name_only), 'Crayon.Shin-CHAN.ACTION.KAMEN')
+
+    def test_the_series_next_film_under_a_short_proof_name_no_id_search_found_is_the_wrong_title(self):
+        # `Kureshin`, the series' nickname, starts no longer name of the title: only the missing ID search stops it
+        for short in ('Crayon Shin-chan', 'Kureshin'):
+            with self.subTest(short):
+                change = self.other_film(short)
+                self.assert_wrong(self.judged(lambda text: self.by_name_only(change(text))), short.replace(' ', '.'))
+
+    def test_the_series_next_film_under_a_short_proof_name_an_id_search_found_is_the_wrong_title(self):
+        self.assert_wrong(self.judged(self.other_film('Crayon Shin-chan')), 'Crayon.Shin-chan.(1994)')
+
+    def test_a_short_proof_name_is_held_against_tmdbs_longer_names_too(self):
+        longer = 'Crayon Shin-chan: Action Kamen vs Haigure Mao'
+        on_the_line = self.other_film('Crayon Shin-chan', [(longer, 'tmdb')])
+        self.assert_wrong(self.judged(on_the_line, names=lambda: None, label=self.OTHER_LABEL), 'Crayon.Shin-chan.(1994)')
+        read_by_the_check = self.judged(self.other_film('Crayon Shin-chan', []), names=lambda: [longer], label=self.OTHER_LABEL)
+        self.assert_wrong(read_by_the_check, 'Crayon.Shin-chan.(1994)')
+
+    def test_a_short_proof_name_split_into_words_otherwise_is_still_a_short_name(self):
+        held = [('Crayon Shin-chan: Action Kamen vs Haigure Maou', 'manami')]
+        self.assert_wrong(self.judged(self.other_film('Crayon Shinchan', held), label=self.OTHER_LABEL), 'Crayon.Shinchan.(1994)')
 
 
 class VideoWorld(CheckWorld):

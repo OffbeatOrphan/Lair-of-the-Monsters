@@ -410,11 +410,12 @@ def proof_names(steps):
 
 def _starts_a_longer_name(name, names):
     """Whether some spelling of `name`'s words is the start, and only the start, of another of `names`' (by
-    quickcheck.name_words): `Crayon Shin-chan` of `Crayon Shin-chan: Action Kamen vs Haigure Maou`, a franchise's name."""
+    quickcheck.name_words): `Crayon Shin-chan` of `Crayon Shin-chan: Action Kamen vs Haigure Maou`, a franchise's name,
+    and `Crayon Shinchan` too, the same letters split into words otherwise."""
     import quickcheck
-    own = quickcheck.name_words(name)
-    return any(len(w) < len(o) and o[:len(w)] == w for w in own for other in names if other != name
-               for o in quickcheck.name_words(other))
+    own = {''.join(w) for w in quickcheck.name_words(name)}
+    return any(''.join(o[:n]) in own for other in names if other != name
+               for o in quickcheck.name_words(other) for n in range(1, len(o)))
 
 
 def proof_names_fitting(release, title, steps, more=()):
