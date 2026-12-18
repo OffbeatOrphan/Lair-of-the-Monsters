@@ -948,16 +948,29 @@ UPLOAD_REFUSED = 'Failed to process NZB'  # the Stremio upload's 500 when AddToQ
 SAME_CLOCK = datetime.timedelta(milliseconds=100)  # both logs are stamped by Docker on one machine
 
 
-def _refused_upload(evidence, failure):
-    """The failure's failed import_wait line and the play_failed line right after it that says AltMount refused the
-    upload with 500 `Failed to process NZB`, or (that import_wait line, None)."""
+def _failed_import_answer(evidence, failure, says):
+    """The failure's failed import_wait line and the play_failed line of the same Source (its indexer too: a same-named
+    Source's answer is not this one's) right after it whose reason `says(reason)` passes, or (that import_wait line,
+    None); (None, None) when the failure is no failed import_wait."""
     step = failure.get('step') if isinstance(failure.get('step'), dict) else {}
     if step.get('step') != 'import_wait' or step.get('ok'):
         return None, None
     at = br.parse_ts(step['t'])
     said = next((s for s in source_steps(evidence, failure['release']) if s.get('step') == 'play_failed'
-                 and abs((br.parse_ts(s['t']) - at).total_seconds()) <= 1), None)
-    return step, said if said and UPLOAD_REFUSED in (said.get('reason') or '') and '500' in said['reason'] else None
+                 and s.get('source') == step.get('source') and abs((br.parse_ts(s['t']) - at).total_seconds()) <= 1),
+                None)
+    return step, said if said and says(said.get('reason') or '') else None
+
+
+def _refused_upload(evidence, failure):
+    """_failed_import_answer for AltMount's refusal of the upload with 500 `Failed to process NZB`."""
+    return _failed_import_answer(evidence, failure, lambda reason: UPLOAD_REFUSED in reason and '500' in reason)
+
+
+def _field(pattern, line):
+    """The value `pattern` reads from `line`, or None."""
+    m = pattern.search(line)
+    return m.group(1) if m else None
 
 
 @clue('altmount-upload-moved-first', "Did AltMount's queue move the Source's uploaded NZB before the upload's own move, so "
@@ -1008,6 +1021,66 @@ def altmount_upload_moved_first(evidence, failure):
         return YES, [first, line, step_text(refused)]
     return NO, [failed[0][1], 'the failed move was not of a file gone missing that the upload then gave up on']
 
+
+ITEM_PERSIST_FAILED = 'failed to ensure persistent NZB'  # processNzbItem's error when its own move fails (service.go)
+PROCESSING_FAILED = 'msg="Processing failed"'
+
+
+def _item_refused(evidence, failure):
+    """_failed_import_answer for the queue item's own `failed to ensure persistent NZB` error as AltMount's answer."""
+    return _failed_import_answer(evidence, failure, lambda reason: ITEM_PERSIST_FAILED in reason)
+
+
+@clue('altmount-queue-move-lost', "Did AltMount's upload move the Source's uploaded NZB and add its queue row, while a "
+      "queue worker holding the row's old upload path moved it too, found no file, and failed the item, so the upload "
+      'answered 500 with that error?')
+def altmount_queue_move_lost(evidence, failure):
+    """The other side of the race `altmount-upload-moved-first` reads (#287, Case log check-miss-import-wait-7fba5aa2):
+    a queue worker claims the Pending row AddToQueue inserted before AddToQueue moves the upload (internal/importer/
+    service.go). When AddToQueue's move wins, it writes the new path and adds the row (`Added NZB file to queue`), but the
+    worker still holds the upload path: its processNzbItem finds the plain name taken, renames the upload to the
+    `<id>-` name, finds no file, and the item fails with `failed to ensure persistent NZB`, which the Stremio upload
+    answers as 500 with that error (nzb_stremio_handlers.go). Nothing imports the NZB then. Yes when the failure is that
+    answer for the Source, and while its failed import_wait ran a queue item of the Source's NZB failed so on a missing
+    file, naming the upload path, and a move of that same upload whose new path `Added NZB file to queue` gave that
+    item, in any order of the lines (two threads write them). No when the failure is not that answer from the same
+    Source, or no item failed so then, or no move of the upload added that row (the queue's own move,
+    `altmount-upload-moved-first`'s side, whose row is rolled back). Can't tell when no line moved the upload."""
+    release = failure.get('release')
+    if not release:
+        return CANT, ['the failure names no Source, so no AltMount import is tied to it']
+    lines = altmount_lines(evidence, release)
+    if lines is None:
+        return CANT, [f'{release} has no prepare step, so AltMount was not handed it']
+    step, refused = _item_refused(evidence, failure)
+    if step is None:
+        return NO, [f'the failure is not a failed import_wait of {release}']
+    if refused is None:
+        return NO, [step_text(step), "AltMount's answer was not the queue item's failed to ensure persistent NZB"]
+    lo = br.parse_ts(step['t']) - datetime.timedelta(milliseconds=step.get('ms') or 0) - SAME_CLOCK
+    hi = br.parse_ts(step['t']) + SAME_CLOCK
+    nzb = _nzb_of(release)
+    failed = [(i, line) for i, line in enumerate(lines) if PROCESSING_FAILED in line and nzb.search(line)
+              and ITEM_PERSIST_FAILED in line and _ts(line) is not None and lo <= _ts(line) <= hi]
+    if not failed:
+        return NO, [step_text(refused), f"no queue item of {release}'s NZB failed to make it persistent while its "
+                                        'import_wait ran']
+    for _, line in failed:
+        src, qid = _field(FILE_PATH, line), _field(QUEUE_ID, line)
+        if NO_FILE not in line or not src or not qid:
+            continue
+        # two threads write these lines, in no order AltMount fixes: the upload's move may be logged after the item's
+        # failure, so every line of the Source is read; the other side never adds the row (it is rolled back)
+        moves = [m for m in lines if PERSIST_MOVED in m and _field(OLD_PATH, m) == src]
+        if not moves:
+            return CANT, [line, 'no line moved the same upload, so what took the file is not in the log']
+        for move in moves:
+            added = next((m for m in lines if QUEUED in m and _field(FILE_PATH, m) == _field(NEW_PATH, move)
+                          and _field(QUEUE_ID, m) == qid), None)
+            if added:
+                return YES, [move, added, line, step_text(refused)]
+        return NO, [moves[-1], line, f'that move added no queue row {qid}: it was the queue\'s own move']
+    return NO, [failed[0][1], 'the queue item did not fail on a file gone missing']
 
 STAT_STALL = ('msg="Retrying inconclusive fast-fail STATs"', 'msg="Fast-fail release probe proceeding with unverified stragglers"')
 IMPORT_ENDS = ('Successfully processed queue item', 'Processing failed', 'Item failed')
