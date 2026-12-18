@@ -553,3 +553,10 @@ When the owner writes, the lead answers them in its next words, before any more 
 
 - **Why:** the owner asked three times in a row and got no word, because the lead sat in an eight-minute wait during the release of 0.4.0; without an answer they cannot tell whether anything still goes on or what to do next (owner, 2026-12-17).
 - **Enforced by:** no tool; by hand.
+
+### A grilling ends with the owner's /to-spec and /to-tickets
+
+When a grilling is settled, the session stops and waits for the owner to run `/to-spec` and then `/to-tickets`, and never writes the spec or its tickets by hand.
+
+- **Why:** the owner wants to run those two steps themselves; a session that wrote the Device profiles spec and its tickets by hand straight after the grilling skipped them, and the three issues had to be closed and made again (owner, 2026-12-17, #1050, #1051, #1052).
+- **Enforced by:** no tool; by hand.
