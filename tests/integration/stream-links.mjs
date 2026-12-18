@@ -21,13 +21,14 @@ const report = {
   boundaries: [...UI_WORLD_BOUNDARIES.slice(0, 2), 'A fake Newznab indexer and a fake Cinemeta', 'A Player: plain HTTP requests to the install link and the links of its list'],
   results: [],
 };
+let world;
 const check = async (id, fn) => {
-  const started = Date.now();
+  const started = Date.now(), from = world.log().length;
   try {
     await fn();
     report.results.push({ id, status: 'pass', ms: Date.now() - started });
   } catch (e) {
-    report.results.push({ id, status: 'fail', error: String(e?.stack || e).slice(0, 3000) });
+    report.results.push({ id, status: 'fail', error: String(e?.stack || e).slice(0, 3000), log: world.log().slice(from).slice(-6000) });
   }
 };
 
@@ -62,7 +63,6 @@ const withContents = (url, contents) => {
   return u.href;
 };
 
-let world;
 try {
   const indexer = await createReleaseIndexer(listen);
   const cinemeta = await createFakeCinemeta(listen, fixture('movie-tt7286456.json'), fixture('series-tt0804503.json'));
@@ -117,10 +117,11 @@ try {
   await check('an entry plays, and a seek of it', async () => {
     const url = entryOf(await filmList(), films[1]);
     assertBytes((await play(url)).body, media(films[1].tag), 'the entry\'s own Source');
+    const submits = backend.submitsFor(films[1].tag);
     const seek = await play(url, 'bytes=10-29');
     assert.equal(seek.status, 206);
     assertBytes(seek.body, media(films[1].tag).subarray(10, 30));
-    assert.equal(backend.submitsFor(films[1].tag), 1);
+    assert.equal(backend.submitsFor(films[1].tag), submits, 'a seek hands nothing over again');
   });
 
   await check('after a restart the links of an open list play: one watched before, one not, and Pulse Hunt', async () => {
@@ -169,7 +170,6 @@ try {
   await world?.stop().catch(() => {});
   servers.forEach((s) => { s.closeAllConnections?.(); s.close(); });
 }
-if (report.status !== 'pass' && world) report.log = world.log().slice(-6000);
 fs.writeFileSync(output, JSON.stringify(report, null, 2));
 console.log('INTEGRATION RESULT', JSON.stringify(report));
 process.exit(report.status === 'pass' ? 0 : 1);
