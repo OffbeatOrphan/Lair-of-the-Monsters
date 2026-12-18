@@ -8,6 +8,7 @@ import os from 'node:os';
 import http from 'node:http';
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
+import { linkContents } from './parity/links.mjs';
 import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
@@ -99,9 +100,12 @@ try {
   // Two real presses of a list entry through the play route: one whose Source is healthy plays, one whose articles are
   // missing does not (the Play-time check blocks it, and the press ends on the failure video).
   world.backend.useNews(world.news);
-  const press = async (tag, title, opts, key = user.manifestKey) => {
-    const link = world.backend.addMovie(tag, title, Buffer.alloc(64 * 1024, 7), opts);
-    const t = Buffer.from(JSON.stringify({ url: link, title, indexer: 'Fake indexer' })).toString('base64url');
+  const links = {};
+  const offer = (tag, title, opts) => {
+    links[tag] = linkContents({ nzbUrl: world.backend.addMovie(tag, title, Buffer.alloc(64 * 1024, 7), opts), title, indexerName: 'Fake indexer' });
+  };
+  const press = async (tag, title, key = user.manifestKey) => {
+    const t = links[tag];
     const ac = new AbortController();
     const r = await fetch(`${base}/${key}/play/stream/${encodeURIComponent(title)}?t=${t}`, { signal: ac.signal });
     assert.equal(r.status, 200, `${tag} answers with a video`);
@@ -109,10 +113,15 @@ try {
   };
   const GOOD = 'Codename.Kaiju.Status.Good.2026.1080p.WEB-DL.H264-GRP';
   const DEAD = 'Codename.Kaiju.Status.Dead.2026.1080p.WEB-DL.H264-GRP';
+  const TV_GOOD = 'Codename.Kaiju.Status.Tv.2026.1080p.WEB-DL.H264-GRP';
+  offer('status-good', GOOD);
+  offer('status-dead', DEAD, { dead: true });
+  offer('status-tv', TV_GOOD);
+  await world.restart(); // the server reads the links' Sources when it starts
 
   await check('recent plays show a play that played in N s and a failed play with its reason; Today counts them', async () => {
     await press('status-good', GOOD);
-    await press('status-dead', DEAD, { dead: true });
+    await press('status-dead', DEAD);
     const { plays } = await (await api('/api/status')).json();
     const failed = plays.find((p) => p.title === DEAD);
     assert.ok(failed?.reason && failed.result === 'failed', `the failed play has a reason: ${JSON.stringify(plays)}`);
@@ -131,12 +140,11 @@ try {
   });
 
   // A showing through each Device profile's link is labelled with that profile's name.
-  const TV_GOOD = 'Codename.Kaiju.Status.Tv.2026.1080p.WEB-DL.H264-GRP';
   await check('each play is labelled with the Device profile whose link it came through', async () => {
     const made = await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: "Mom's TV" }) });
     assert.equal(made.status, 200, await made.clone().text());
     const tv = await made.json();
-    await press('status-tv', TV_GOOD, undefined, tv.key);
+    await press('status-tv', TV_GOOD, tv.key);
     const { plays } = await (await api('/api/status')).json();
     assert.deepEqual(plays.map((p) => [p.title, p.profile]), [[TV_GOOD, "Mom's TV"], [DEAD, 'King of the Kaiju'], [GOOD, 'King of the Kaiju']]);
     assert.ok(!JSON.stringify(plays).includes(tv.key), 'the Status page is not sent an install key');

@@ -26,6 +26,7 @@ import { requireHealthySource, SourceOnlyError } from './playTimeCheck.js';
 import { hasBigHole, prepareWithGate, type GateCopy } from './gate.js';
 import { WalkLimits, WALK_MAX_GRABS } from './walk.js';
 import { grabRelease, markSourceAlone, refusedBy } from './releaseGrab.js';
+import { linkedSource, linkRefsOf } from './streamLinks.js';
 import { encodeTileEnvelope, parseTilePayload } from './redirectHelpers.js';
 import { serveVideo } from './delivery.js';
 import { keepAlive } from './keepAlive.js';
@@ -357,20 +358,20 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
 // Failure Video
 // ============================================================================
 
-const FAILURE_VIDEO_PATH = path.resolve(
-  fs.existsSync(path.resolve('ui/dist/nzb_failure_video.mp4'))
-    ? 'ui/dist/nzb_failure_video.mp4'
-    : 'ui/public/nzb_failure_video.mp4'
-);
+const videoFile = (name: string): string =>
+  path.resolve(fs.existsSync(path.resolve(`ui/dist/${name}`)) ? `ui/dist/${name}` : `ui/public/${name}`);
+const FAILURE_VIDEO_PATH = videoFile('nzb_failure_video.mp4');
+/** "This link is too old. Go back and open the title again": made as the failure video is, 3 hours of one still. */
+const OPEN_AGAIN_VIDEO_PATH = videoFile('open_title_again_video.mp4');
 
 /**
- * Serve the failure video (a 3-hour static "Stream Unavailable" screen).
+ * Serve a video that says why nothing plays (the failure video: a 3-hour static "Stream Unavailable" screen).
  * The extreme duration ensures Stremio never considers the episode "completed"
  * so it won't mark it as watched or auto-advance to the next episode.
  */
-async function sendFailureVideo(req: Request, res: ExpressResponse): Promise<void> {
+async function sendFailureVideo(req: Request, res: ExpressResponse, file = FAILURE_VIDEO_PATH): Promise<void> {
   try {
-    const stat = fs.statSync(FAILURE_VIDEO_PATH);
+    const stat = fs.statSync(file);
     const fileSize = stat.size;
 
     res.setHeader('Content-Type', 'video/mp4');
@@ -394,7 +395,7 @@ async function sendFailureVideo(req: Request, res: ExpressResponse): Promise<voi
         res.status(206);
         res.setHeader('Content-Range', `bytes ${start}-${end}/${fileSize}`);
         res.setHeader('Content-Length', end - start + 1);
-        const readStream = fs.createReadStream(FAILURE_VIDEO_PATH, { start, end });
+        const readStream = fs.createReadStream(file, { start, end });
         try {
           await pipelineAsync(readStream, res);
         } catch (err) {
@@ -408,7 +409,7 @@ async function sendFailureVideo(req: Request, res: ExpressResponse): Promise<voi
 
     res.status(200);
     res.setHeader('Content-Length', fileSize);
-    const readStream = fs.createReadStream(FAILURE_VIDEO_PATH);
+    const readStream = fs.createReadStream(file);
     try {
       await pipelineAsync(readStream, res);
     } catch (err) {
@@ -520,8 +521,8 @@ export async function handleStream(
   let tPackUserPick = false;
   let tPackRc: number | undefined;
   let tPackCi: number | undefined;
-  // Search-time exit IP sourced from the FBG candidate (if `idx` points to one)
-  // or the envelope's `ip` field. Hydrates the sentinel candidate built below so
+  // Search-time exit IP sourced from the FBG candidate (if the group holds the Source)
+  // or the Source the link names. Hydrates the sentinel candidate built below so
   // verifyProxyCircuit has a baseline when the FBG is missing (the Play entry off, no
   // `fbg` in URL, or group TTL expired).
   let tPackSearchExitIp: string | undefined;
@@ -542,17 +543,23 @@ export async function handleStream(
     play = regenerationGroupId ? getRegenerationGroup(regenerationGroupId)?.context : undefined;
     contentType = play?.type;
   } else {
-    // Regular result tile. fbg+idx points into the in-memory Regeneration group;
-    // url/title/indexer ride along as a stand-in for when the group has been
-    // evicted (TTL elapsed) so a single-shot resolution is still possible.
+    // Regular result tile. Its Source is the one Codename: Kaiju keeps under the link's reference; the
+    // Regeneration group, while it is there, adds the Release's other Sources. A link from before references, and
+    // one whose Source is no longer kept, plays nothing: the viewer is told to open the title again.
+    const linked = linkedSource(payload.ref);
+    if (!linked) {
+      console.log('🔗 A link made before an update, or no longer known: the viewer is told to open the title again');
+      await sendFailureVideo(req, res, OPEN_AGAIN_VIDEO_PATH);
+      return;
+    }
     const group = regenerationGroupId ? getRegenerationGroup(regenerationGroupId) : undefined;
-    const cand = payload.idx !== undefined && group ? group.candidates[payload.idx] : undefined;
-    nzbUrl = cand?.nzbUrl ?? payload.url ?? '';
-    title = cand?.title ?? payload.title ?? '';
-    indexerName = cand?.indexerName ?? payload.indexer ?? '';
+    const cand = group?.candidates.find(c => c.nzbUrl === linked.nzbUrl && c.title === linked.title);
+    nzbUrl = linked.nzbUrl;
+    title = linked.title;
+    indexerName = cand?.indexerName ?? linked.indexerName;
     play = group?.context ?? playContextOfTile(payload);
     contentType = group?.context.type ?? payload.ty;
-    tPackSearchExitIp = cand?.searchExitIp ?? payload.ip;
+    tPackSearchExitIp = cand?.searchExitIp ?? linked.searchExitIp;
     clickedSources = cand?.sources;
     tPackSp = payload.seasonpack === 1 ? '1' : undefined;
     tPackUserPick = true;
@@ -561,7 +568,7 @@ export async function handleStream(
   const sessionKey = tPackSessionKey;
 
   // Play entry clicks send only `sk` (no nzb/title) and rely on the lobby block below.
-  // Regular requests must still provide nzb+title.
+  // Regular requests name a kept Source by now.
   const isPlayEntryRequest = !userPick && !!sessionKey && !nzbUrl && isPlayEntryActive();
   if (!isPlayEntryRequest && (!nzbUrl || !title)) {
     res.status(400).send('Missing required parameters: nzb, title');
@@ -769,8 +776,7 @@ export async function handleStream(
     }
     // Fall-through: after Play-entry-vetted backups exhausted, redirect to the first
     // untried Regeneration group candidate. Encoded as the canonical tile
-    // envelope so the handler's user-pick path takes over (presence of
-    // url/title/indexer in the payload implies user-pick); sequential
+    // envelope so the handler's user-pick path takes over; sequential
     // iteration walks the rest of the chain in one handleStream invocation,
     // skipping broken candidates via prepareStream's library-pre-check + dedup.
     const groupForFallthrough = regenerationGroupId ? getRegenerationGroup(regenerationGroupId) : undefined;
@@ -780,15 +786,14 @@ export async function handleStream(
       const remaining = groupForFallthrough.candidates.filter(c => !triedUrls.has(c.nzbUrl)).length;
       const filename = encodeURIComponent(nextCandidate.title || 'stream');
       const fallthroughT = encodeTileEnvelope({
-        url: nextCandidate.nzbUrl,
+        ref: linkRefsOf([nextCandidate])[0],
         title: nextCandidate.title,
-        indexer: nextCandidate.indexerName,
         // Carry the resolved type so an install whose Regeneration group
         // is later evicted still files this candidate under the right category.
         ...(contentType === 'movie' || contentType === 'series' ? { ty: contentType } : {}),
         ...(regenerationGroupId ? { fbg: regenerationGroupId } : {}),
         ...(sessionKey ? { sk: sessionKey } : {}),
-        ...(nextCandidate.isSeasonPack ? episodeForTile(groupForFallthrough.context) : {}),
+        ...episodeForTile(groupForFallthrough.context, nextCandidate.isSeasonPack),
       });
       const fallthroughUrl = new URL(`${resolveBaseUrl(req)}${req.baseUrl}/stream/${filename}?t=${fallthroughT}`);
       console.log(`▶️ Play entry: ${playBackups?.backupStreams?.length ?? 0} Play entry backup(s) exhausted — falling through to Regeneration group (${remaining} candidate(s) remaining)`);

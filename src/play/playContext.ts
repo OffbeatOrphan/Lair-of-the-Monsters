@@ -72,12 +72,13 @@ export function makePlayContext(title: {
   };
 }
 
-/** What a season pack's tile envelope carries of its play context, so a play of it finds the episode once the
- *  Regeneration group is gone (expired, or not kept over a restart). Nothing without a season and an episode. */
-export function episodeForTile(play: PlayContext): { season?: number; episode?: number; seasonpack?: 1; epcount?: number; aired?: string } {
+/** What a list entry's tile envelope carries of its play context, so a play of it finds the episode once the
+ *  Regeneration group is gone (expired, or not kept over a restart). `pack`: the entry is marked a season pack. Nothing
+ *  without a season and an episode. */
+export function episodeForTile(play: PlayContext, pack = false): { season?: number; episode?: number; seasonpack?: 1; epcount?: number; aired?: string } {
   if (play.season === undefined || play.episode === undefined) return {};
   return {
-    season: play.season, episode: play.episode, seasonpack: 1,
+    season: play.season, episode: play.episode, ...(pack ? { seasonpack: 1 as const } : {}),
     ...(play.episodesInSeason ? { epcount: play.episodesInSeason } : {}),
     ...(play.aired ? { aired: play.aired } : {}),
   };
