@@ -61,7 +61,8 @@ try {
   const indexers = [
     { name: 'Answering', url: good.url, apiKey: SECRET.answering, enabled: true, caps: CAPS },
     { name: 'Refusing', url: refusing.url, apiKey: SECRET.refused, enabled: true, caps: CAPS },
-    { name: 'Login in its address', url: `http://viewer:${SECRET.inAddress}@${refusing.host}/api?key=${SECRET.inQuery}`, apiKey: SECRET.refused, enabled: true, caps: CAPS },
+    { name: 'Login in its address', url: `http://viewer:${SECRET.inAddress}@${refusing.host}/api`, apiKey: SECRET.refused, enabled: true, caps: CAPS },
+    { name: 'Key in its address', url: `${good.url}?key=${SECRET.inQuery}`, apiKey: SECRET.answering, enabled: true, caps: CAPS },
   ];
   const PROXY = `http://viewer:${SECRET.proxy}@10.0.0.2:8888`;
   world = await createUiWorld({
@@ -181,12 +182,69 @@ try {
 
   await check('the pages are told that a key or password is saved', async () => {
     const { json: list } = await ask('GET', '/api/indexers');
-    assert.deepEqual(list.map((i) => [i.name, i.hasKey]), ['Answering', 'Refusing', 'Login in its address', 'Seeded', 'Added'].map((n) => [n, true]));
+    assert.deepEqual(list.map((i) => [i.name, i.hasKey]), ['Answering', 'Refusing', 'Login in its address', 'Key in its address', 'Seeded', 'Added'].map((n) => [n, true]));
     const { json: table } = await ask('GET', '/api/indexers/table');
-    assert.equal(table.indexers.find((i) => i.name === 'Login in its address').url, refusing.url, 'the address without its login and key');
+    assert.equal(table.indexers.find((i) => i.name === 'Login in its address').url, refusing.url, 'the address without its login');
+    assert.equal(table.indexers.find((i) => i.name === 'Key in its address').url, good.url, 'the address without its key');
     assert.deepEqual([table.proxy.address, table.proxy.hasLogin], ['http://10.0.0.2:8888', true]);
     assert.equal((await ask('GET', '/api/usenet/provider')).json.provider.hasPassword, true);
     assert.deepEqual((await ask('GET', '/api/lookups')).json, { tmdb: { saved: true }, tvdb: { saved: true, hasPin: true } });
+  });
+
+  /** Refused in words that `said` matches, with nothing saved. */
+  const refused = async (path, json, said) => {
+    const before = onDisk();
+    const r = await post(path, json);
+    assert.equal(r.status, 400, JSON.stringify(r.json));
+    assert.match(r.json.message, said);
+    assert.deepEqual(onDisk(), before, 'nothing is saved');
+  };
+
+  await check('an indexer\'s new address asks for its key again: without it the save is refused and the address is not asked', async () => {
+    const path = at('Answering') + '/update';
+    for (const url of [elsewhere.url, good.url + '/v2', good.url.replace('127.0.0.1', 'localhost')]) {
+      for (const apiKey of [undefined, '', '  ']) await refused(path, { url, apiKey }, /Paste the API key too/);
+    }
+    assert.deepEqual(elsewhere.asked, []);
+    assert.equal((await post(path, { url: elsewhere.url, apiKey: SECRET.answering })).status, 200, 'with its key it is saved');
+    assert.equal((await post(path, { url: good.url, apiKey: SECRET.answering })).status, 200);
+  });
+
+  await check('an indexer\'s new key is saved beside its address as it was, when the page sends the address it was shown', async () => {
+    const path = at('Key in its address') + '/update';
+    for (const url of [good.url, good.url + '/', undefined]) assert.equal((await post(path, { url, apiKey: SECRET.answering })).status, 200);
+    assert.equal(onDisk().indexers.find((i) => i.name === 'Key in its address').url, `${good.url}?key=${SECRET.inQuery}`);
+  });
+
+  await check('testing AltMount at another address needs its key: without it nothing is sent there', async () => {
+    const path = '/api/play/test', saved = onDisk().altmountUrl;
+    for (const altmountUrl of [elsewhere.url, [elsewhere.url], saved.replace('127.0.0.1', 'localhost')]) {
+      for (const altmountApiKey of [undefined, null]) await refused(path, { altmountUrl, altmountApiKey }, /Enter its API key too/);
+    }
+    assert.equal(elsewhere.asked.filter((k) => k !== SECRET.answering).length, 0);
+    for (const altmountUrl of [saved, saved + '/', undefined]) assert.equal((await post(path, { altmountUrl })).status, 200, 'the saved address keeps its key');
+  });
+
+  await check('a proxy\'s new address asks for its login again; a save of the shown address keeps it', async () => {
+    const path = '/api/indexers/proxy';
+    await refused(path, { address: 'http://10.0.0.3:8888' }, /username and password/);
+    await refused(path, { address: 'http://10.0.0.2:8889' }, /username and password/);
+    assert.equal((await post(path, { address: 'http://10.0.0.2:8888/', through: ['Refusing'] })).status, 200);
+    assert.deepEqual([onDisk().proxyUrl, onDisk().proxyIndexers.Refusing, onDisk().proxyIndexers.Answering], [PROXY, true, false]);
+    assert.equal((await post(path, { address: `http://other:${SECRET.proxy}@10.0.0.3:8888` })).status, 200, 'a new login is saved');
+    assert.equal((await post(path, { address: '' })).status, 200);
+    assert.equal((await post(path, { address: 'http://10.0.0.3:8888' })).status, 200, 'turned off first, one with no login is saved');
+    assert.equal(onDisk().proxyUrl, 'http://10.0.0.3:8888');
+    assert.equal((await post(path, { address: PROXY })).status, 200);
+  });
+
+  await check('the provider\'s new server or port asks for its password again: without it nothing is sent there', async () => {
+    const before = usenet.logins.length;
+    await refused('/api/usenet/provider', { ...provider, host: 'localhost' }, /Enter the password/);
+    await refused('/api/usenet/provider', { ...provider, port: Number(new URL(elsewhere.url).port) }, /Enter the password/);
+    assert.equal(usenet.logins.length, before);
+    assert.equal((await post('/api/usenet/provider', { ...provider, connections: 12 })).status, 200, 'another setting keeps it');
+    assert.deepEqual([world.savedProviders()[0].password, world.savedProviders()[0].connections], [USENET_LOGIN.password, 12]);
   });
 
   await check('after all those saves every key and password is still saved as it was', async () => {
