@@ -1434,6 +1434,56 @@ const scenarios = [
       return { held };
     }))),
   },
+  {
+    // An indexer that searches by no ID has nothing to be asked for a title with no name; the list comes back all the same.
+    name: 'an indexer that searches by no ID is asked nothing of an episode no source named in time',
+    run: async w => withTmdb(w, () => withTvdb(w, () => withIds(w, [], async () => {
+      const show = 'tt0481007';
+      w.cinemeta.addShow(show, { name: 'Codename Kaiju Unnamed Lock', year: '2026', episodes: [{ season: 1, episode: 1 }] });
+      const [first] = w.configData.indexers;
+      const byId = { ...w.second.entry, caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid'] } };
+      w.configData.indexers = [first, byId];
+      w.second.offer(show, [episodeRelease(w, 'Codename Kaiju Unnamed Lock', 1, 'CKNL', 900)]);
+      const from = askedSoFar(w.indexer), secondFrom = askedSoFar(w.second);
+      const { result: streams, search } = await withSearchLines(w, () => withSourcesHeld(w, () => listAndLate(w, 'series', `${show}:1:1`)));
+      assert.deepEqual(askedSince(w.indexer, from), { ids: [], names: [], byNoId: 0 });
+      assert.deepEqual(askedSince(w.second, secondFrom), { ids: ['imdbid=0481007'], names: [], byNoId: 0 });
+      assert.ok(JSON.stringify(streams).includes('CKNL'), `the other indexer's Source is listed: ${JSON.stringify(streams)}`);
+      assert.deepEqual(search.filter(l => l.source === first.name), [], 'no search line of the indexer not asked');
+      await sourcesAnswered(w);
+      // Alone, so that nothing is found at all: an empty list, no error.
+      w.configData.indexers = [first];
+      const alone = 'tt0481008';
+      const errors = [], error = console.error;
+      console.error = (...a) => { errors.push(a.map(String).join(' ')); error(...a); };
+      let empty;
+      try { empty = await withSourcesHeld(w, () => w.list('series', `${alone}:1:1`)); } finally { console.error = error; }
+      assert.deepEqual(askedSince(w.indexer, from), { ids: [], names: [], byNoId: 0 });
+      assert.deepEqual([empty, errors], [[], []]);
+      await sourcesAnswered(w);
+      return { streams: streams.length };
+    }))),
+  },
+  {
+    // A film too: its empty name would ask for nothing but its category, the yearless film search included.
+    name: 'a film no source named in time is searched by its ID and by no name, the backup too, and later by its name',
+    run: async w => withTmdb(w, () => withTvdb(w, () => withIds(w, ['imdbid'], async () => {
+      const film = 'tt0481009', name = 'Codename Kaiju Unnamed Lantern';
+      w.cinemeta.add(film, name, '2026');
+      const [first] = w.configData.indexers;
+      w.configData.indexers = [first, { ...w.second.entry, caps: first.caps, backup: true }];
+      const from = askedSoFar(w.indexer), backupFrom = askedSoFar(w.second);
+      await withSourcesHeld(w, () => listAndLate(w, 'movie', film));
+      const byIdOnly = { ids: ['imdbid=0481009'], names: [], byNoId: 0 };
+      assert.deepEqual([askedSince(w.indexer, from), askedSince(w.second, backupFrom)], [byIdOnly, byIdOnly]);
+      await sourcesAnswered(w);
+      const nextFrom = askedSoFar(w.indexer);
+      await listAndLate(w, 'movie', film);
+      const next = askedSince(w.indexer, nextFrom);
+      assert.equal(next.names[0], `${name} 2026`, `the next request is asked by the late name: ${JSON.stringify(next)}`);
+      return { next };
+    }))),
+  },
 ];
 
 try {
