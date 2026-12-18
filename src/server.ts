@@ -17,12 +17,12 @@ import { handleStream, isStreamCached, saveCacheToDisk } from './play/index.js';
 import { proxyFetch } from './proxy.js';
 import { fetchIndexerCaps } from './parsers/newznabClient.js';
 import { prefetchIndexerCaps } from './addon/searchOrchestrator.js';
-import { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, getUserById, getManifests } from './auth/auth.js';
+import { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, getUserById } from './auth/auth.js';
 import * as login from './auth/auth.js';
 import { createRecovery } from './auth/recovery.js';
 import { requireAuth, validateManifestKey } from './auth/authMiddleware.js';
 import { createProfileRoutes } from './routes/profiles.js';
-import { profilesOf, addProfile, newProfileName, saveProfileResults } from './config/deviceProfiles.js';
+import { profilesOf, addProfile, newProfileName, saveProfileResults, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
 import { requestContext } from './requestContext.js';
 import { answerRouteErrors } from './routeErrors.js';
 import { resolveBaseUrl } from './utils/urlHelpers.js';
@@ -218,11 +218,10 @@ app.use('/api/setup', createSetupRoutes({
 app.use('/api/profiles', createProfileRoutes({ profilesOf, addProfile, newProfileName, saveProfileResults }));
 
 app.use('/api/install', createInstallRoutes({
-  manifestKeyOf: (userId) => getManifests(userId)[0]?.id,
+  linksOf,
   savedAddress: () => configData.baseUrl,
   saveAddress: (base) => changeConfig(() => { configData.baseUrl = base; saveConfigFile(configData); }),
   helperAddress: () => readHelperFile(HELPER_FILE).addressUrl,
-  playerAddress: () => configData.playerAddress,
 }));
 
 // The Kaiju Version Helper's repair: the line to paste in a terminal when nothing else helped, else null.
@@ -260,6 +259,7 @@ app.use('/api/lookups', createTitleLookupRoutes({
 app.use('/api/status', createStatusRoutes({
   version: CODENAME_KAIJU_VERSION,
   clearCache: () => ({ searches: clearSearchCache(), sources: clearReadyCache() + forgetDeadSources() }),
+  profileNameOf,
 }));
 
 // --- The settings app's pages: each page address answers with the app, ahead of the manifest-key routes ---
@@ -287,12 +287,12 @@ const contextMiddleware = (pathPrefix: string) => (req: express.Request, _res: e
   requestContext.run({ manifestKey: req.params.manifestKey, baseUrl: resolveBaseUrl(req), pathPrefix }, () => next());
 };
 
-// The address a player reached the add-on at, kept in the settings when it changes, for the address warning.
-const rememberPlayerAddress = (req: express.Request, _res: express.Response, next: express.NextFunction) => {
+// The address a player reached the add-on at, kept as its Device profile's when it changes, for the address warning.
+const rememberPlayerAddressOf = (req: express.Request, _res: express.Response, next: express.NextFunction) => {
   const address = playerAddressOf(req.get('host'), req.protocol);
-  if (address && address !== configData.playerAddress) {
+  if (address) {
     try {
-      changeConfig(() => { configData.playerAddress = address; saveConfigFile(configData); });
+      rememberPlayerAddress(req.params.manifestKey, address);
     } catch (e) {
       console.warn(`[install] Couldn't keep the address a player reached Codename: Kaiju at: ${(e as Error).message}`);
     }
@@ -302,12 +302,12 @@ const rememberPlayerAddress = (req: express.Request, _res: express.Response, nex
 
 // /stremio/ prefixed routes (recommended for new installations and reverse proxy setups)
 // Must be mounted BEFORE root-level routes so /stremio/:manifestKey matches before /:manifestKey captures "stremio"
-app.use('/stremio/:manifestKey/play', validateManifestKey, rememberPlayerAddress, playRoutes);
-app.use('/stremio/:manifestKey', validateManifestKey, rememberPlayerAddress, contextMiddleware('/stremio'), stremioRouter);
+app.use('/stremio/:manifestKey/play', validateManifestKey, rememberPlayerAddressOf, playRoutes);
+app.use('/stremio/:manifestKey', validateManifestKey, rememberPlayerAddressOf, contextMiddleware('/stremio'), stremioRouter);
 
 // Root-level routes (legacy, still works for existing installations)
-app.use('/:manifestKey/play', validateManifestKey, rememberPlayerAddress, playRoutes);
-app.use('/:manifestKey', validateManifestKey, rememberPlayerAddress, contextMiddleware(''), stremioRouter);
+app.use('/:manifestKey/play', validateManifestKey, rememberPlayerAddressOf, playRoutes);
+app.use('/:manifestKey', validateManifestKey, rememberPlayerAddressOf, contextMiddleware(''), stremioRouter);
 
 // SPA fallback — serve index.html for all non-API, non-asset routes
 app.get('*', (req, res) => {

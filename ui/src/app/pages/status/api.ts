@@ -27,6 +27,8 @@ export interface PlayRecord {
   reason?: string;
   /** Setup's Try it's showing, not a Player's. */
   by?: ShowingBy;
+  /** The name of the Device profile whose link it came through. */
+  profile?: string;
 }
 
 /** Whose showing it is when not a Player's: the server's `ShowingBy` (src/utils/stepTiming.ts), setup's Try it. */

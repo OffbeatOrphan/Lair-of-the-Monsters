@@ -175,6 +175,8 @@ export interface Manifest {
   lastUsedAt?: string;
   /** A Device profile's own three Results settings (not the default profile's). */
   filters?: FilterConfig;
+  /** The address this profile's player last reached the add-on at, such as "http://192.168.1.20:1337" (the address warning). */
+  playerAddress?: string;
 }
 
 // User account for authentication

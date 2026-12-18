@@ -197,6 +197,13 @@ function RecentPlays({ data, now }: { data: StatusData | null; now: number }) {
                 <span className="[overflow-wrap:anywhere]">
                   <span className="font-semibold">{p.title}</span>
                   {p.by === 'try-it' && <span className="text-[13px] whitespace-nowrap text-text-muted"> · Try it</span>}
+                  {p.profile && (
+                    <span className="text-[13px] text-text-muted">
+                      {' · '}
+                      <span className="sr-only">Device profile </span>
+                      <span className="[overflow-wrap:anywhere]">{p.profile}</span>
+                    </span>
+                  )}
                 </span>
                 <span className={cn('text-[13px] [overflow-wrap:anywhere]', p.result === 'failed' ? 'text-danger' : 'text-text-muted')}>{playDetail(p)}</span>
               </span>
