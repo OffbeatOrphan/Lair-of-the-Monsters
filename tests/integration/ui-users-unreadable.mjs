@@ -1,7 +1,8 @@
 // A login file that is there but can't be read when Codename: Kaiju starts (cut off, damaged, not a login file) is never
 // taken for a new copy, and never written over: the settings stay closed and say why in words, the Players get a clear
 // answer, and the file is left as it was, byte for byte. Mended, it works again after a restart.
-// The real server (ui-world/world.mjs) over a config folder written as the suite wants it; plain HTTP requests.
+// The real server (ui-world/world.mjs) over a config folder written as the suite wants it; plain HTTP requests, and headless
+// Chromium for the page.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,7 +15,7 @@ const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
-const report = { id: 'INT-USERS-UNREADABLE-001', boundaries: [...UI_WORLD_BOUNDARIES.slice(0, 2), 'A browser or Player: plain HTTP requests'], results: [] };
+const report = { id: 'INT-UI-USERS-UNREADABLE-001', boundaries: [...UI_WORLD_BOUNDARIES.slice(0, 2), 'A browser or Player: plain HTTP requests'], results: [] };
 const check = async (id, fn) => {
   try {
     await fn();
@@ -99,7 +100,6 @@ try {
         assert.equal(await page.getByRole('button', { name: /sign in|create login/i }).count(), 0);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scroll at ${width}`);
         assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), [], `axe at ${width}`);
-        await page.screenshot({ path: `/tmp/kf1125-users-unreadable-${width}.png` });
       }
     } finally {
       await browser.close();
