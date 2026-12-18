@@ -12,7 +12,8 @@ import fs from 'fs';
 
 export function replaceFile(file: string, text: string): void {
   const part = `${file}.${process.pid}.tmp`;
-  const old = fs.statSync(file, { throwIfNoEntry: false });
+  let old: fs.Stats | undefined;
+  try { old = fs.statSync(file); } catch { /* no file there yet */ }
   try {
     fs.rmSync(part, { force: true }); // one left by a process that ended halfway keeps its own permissions otherwise
     fs.writeFileSync(part, text, { encoding: 'utf-8', mode: old ? old.mode & 0o777 : 0o666 });
