@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import { createUiWorld, UI_WORLD_BOUNDARIES, TMDB_KEY, TVDB_SUBSCRIBER, USENET_LOGIN } from './ui-world/world.mjs';
+import { answerText, marksIn } from './ui-world/leaks.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
@@ -81,12 +82,7 @@ try {
   const ask = async (method, path, json) => {
     const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: json === undefined ? undefined : JSON.stringify(json) });
     const text = await r.text();
-    const all = text + JSON.stringify([...r.headers]);
-    for (const [name, s] of Object.entries(SECRET)) {
-      // The PIN is four digits, as a port can be: only as a value of its own.
-      const forms = name === 'tvdbPin' ? [`"${s}"`] : [s, encodeURIComponent(s), Buffer.from(s).toString('base64')];
-      assert.ok(!forms.some((f) => all.includes(f)), `${method} ${path} answers with the saved ${name}: ${text.slice(0, 600)}`);
-    }
+    assert.deepEqual(marksIn(answerText(r, text), SECRET), [], `${method} ${path} answers with what is saved: ${text.slice(0, 600)}`);
     let body; try { body = JSON.parse(text); } catch { /* not JSON */ }
     if (typeof body?.token === 'string') token = body.token;
     return { status: r.status, json: body };
@@ -254,6 +250,11 @@ try {
     assert.deepEqual(c.searchConfig, { tmdbApiKey: TMDB_KEY, tvdbApiKey: TVDB_SUBSCRIBER.key, tvdbPin: TVDB_SUBSCRIBER.pin });
     assert.equal(world.savedProviders()[0].password, USENET_LOGIN.password);
     assert.deepEqual([c.altmountApiKey, c.altmountBuiltIn.password, c.distributor.altmountLogin.password], [SECRET.altmount, SECRET.builtIn, SECRET.distributor]);
+  });
+
+  await check('and the log of all that was asked holds none, nor the login\'s password', async () => {
+    const marked = { ...SECRET, login: password };
+    assert.deepEqual(world.log().split('\n').filter((line) => marksIn(line, marked).length), []);
   });
 
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';
