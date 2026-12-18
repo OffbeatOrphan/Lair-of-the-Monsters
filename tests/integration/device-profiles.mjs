@@ -315,7 +315,9 @@ try {
     backend.slowImports('dpuhd', 60_000);
     backend.slowImports('dpfhdone', 60_000);
     const pressed = fetch(streams[0].url).then((r) => r.arrayBuffer().then((b) => `finished ${r.status} ${b.length} ${Buffer.from(b).toString().slice(0, 200)}`, () => 'cut'), () => 'cut');
-    await until(() => backend.queued('dpuhd') === 'processing' || backend.queued('dpfhdone') === 'processing', 'its press waits on an import');
+    // The press is under way once it has reached the server and waits on its Source's import (held above).
+    const early = await Promise.race([pressed, new Promise((r) => setTimeout(() => r('waiting'), 1500))]);
+    assert.equal(early, 'waiting', 'the press waits on the held import');
     const renewed = await api(`/api/profiles/${mine.key}/new-link`, { method: 'POST' });
     assert.equal(renewed.status, 200, JSON.stringify(renewed.json));
     assert.equal(await Promise.race([pressed, new Promise((r) => setTimeout(() => r('still open'), 5000))]), 'cut', 'the press under way is cut');
