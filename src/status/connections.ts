@@ -78,8 +78,8 @@ async function checkProvider(): Promise<Connections['provider']> {
 async function checkProviderOfDistributor(p: UsenetProvider): Promise<Connections['provider']> {
   const notAnswering = (why: string): Connections['provider'] => ({ tone: 'danger', state: 'Not answering', detail: `${p.host}: ${why}` });
   const h = await distributor.health();
-  if (!h) return notAnswering('Codename: Kaiju\'s Distributor, which connects to it, is not running');
-  if (!h.configured) return notAnswering('Codename: Kaiju\'s Distributor, which connects to it, does not have its login yet');
+  if (!h) return notAnswering('Codename: Kaiju\'s Yamata Reactor, which connects to it, is not running');
+  if (!h.configured) return notAnswering('Codename: Kaiju\'s Yamata Reactor, which connects to it, does not have its login yet');
   if (h.open > 0) {
     return h.loginError ? { tone: 'warn', state: 'Connected in part', detail: `${p.host} refused one more connection: ${h.loginError}` }
       : { tone: 'ok', state: 'Connected', detail: p.host };

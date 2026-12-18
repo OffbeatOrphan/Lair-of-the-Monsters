@@ -377,7 +377,7 @@ export function DistributorTuning() {
     <form noValidate data-search-target="distributor-tuning" className="flex flex-col gap-4 p-4" onSubmit={onSubmit}>
       {!inUse && (
         <p className="m-0 text-[13px] text-text-muted">
-          Saved for when the built-in Distributor is running.
+          Saved for when the built-in Yamata Reactor is running.
         </p>
       )}
 

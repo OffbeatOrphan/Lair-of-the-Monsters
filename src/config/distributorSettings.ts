@@ -104,13 +104,13 @@ export function parseDistributorSettings(input: unknown): {
   overrides: DistributorSettings;
 } {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new Error('Distributor settings must be a JSON object.');
+    throw new Error('The Yamata Reactor\'s settings must be a JSON object.');
   }
 
   const raw = input as Record<string, unknown>;
   for (const key of Object.keys(raw)) {
     if (!ALLOWED_KEYS.has(key)) {
-      throw new Error(`Unknown Distributor setting: ${key}.`);
+      throw new Error(`Unknown Yamata Reactor setting: ${key}.`);
     }
   }
 
