@@ -23,6 +23,7 @@ from test_quickcheck import CheckWorld, check_cfg, read, visit
 from test_settings import make_copies, tempdir
 
 MB = 1_000_000
+LONG_BASELINE_S = 90  # the long film's watch before the second film starts (fullcheck.watch_stress_scene)
 
 
 class Clock:
@@ -617,10 +618,14 @@ class FullWorld(CheckWorld):
             self.calls.append(('watch-stress', vid))
             if on_phase:
                 on_phase('baseline')
+            # the second film starts at 'contention', in its own thread: the baseline has passed by then, as in a real
+            # watch, so its visit never reaches back to this film's played line, whichever thread runs first (#1091)
+            self.takes(LONG_BASELINE_S)
+            if on_phase:
                 on_phase('contention')
                 on_phase('pause')
                 on_phase('resume')
-            self.takes(fc.LONG_FILM_S)
+            self.takes(fc.LONG_FILM_S - LONG_BASELINE_S)
             w = {'watched_s': 525, 'after_skip_s': None, 'freeze': None, 'min_buffer_s': 24.5,
                  'quiet_seek_s': 0.45, 'busy_seek_s': 0.85, 'resume_seek_s': 0.50, 'pause_s': fc.LONG_PAUSE_S,
                  'lag_warnings': [], 'stress': True}
