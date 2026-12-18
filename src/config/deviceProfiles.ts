@@ -7,11 +7,13 @@
  *
  *  - `resultsSettingsFor(key)`: the settings a list asked through that key is filtered and sorted by.
  *  - `profilesOf`, `addProfile`, `newProfileName`, `saveProfileResults`: the settings API's (src/routes/profiles.ts).
+ *  - `rememberPlayerAddress`, `linksOf`: the address each profile's player last used, for the Install page's rows and
+ *    their address warnings (src/routes/install.ts).
  */
 
 import { v4 as uuidv4 } from 'uuid';
 import { addManifest, changeManifest, getManifests, getUserByManifestKey } from '../auth/auth.js';
-import { config, updateSettings } from './index.js';
+import { config, configData, updateSettings } from './index.js';
 import { PROFILE_NAME_MAX, pickKaijuName } from './profileNames.js';
 import { defaultResultsSettings, savedResultsSettings } from './resultsSettings.js';
 import type { FilterConfig, Manifest } from '../types.js';
@@ -94,4 +96,28 @@ export function saveProfileResults(userId: string, key: string, sent: unknown): 
   const filters = savedResultsSettings(sent) as unknown as FilterConfig;
   const saved = changeManifest(userId, key, m => { m.filters = filters; });
   return saved && profileOf(saved, false);
+}
+
+/** Keep the address a player reached the add-on at through `manifestKey`, as that profile's, when it changed. */
+export function rememberPlayerAddress(manifestKey: string, address: string): void {
+  const user = getUserByManifestKey(manifestKey);
+  if (!user || user.manifests.find(m => m.id === manifestKey)?.playerAddress === address) return;
+  changeManifest(user.id, manifestKey, m => { m.playerAddress = address; });
+}
+
+/** A profile as the Install page shows it: its name, whether it is the default, and the address its player last used. */
+export interface ProfileLink {
+  key: string;
+  name: string;
+  default: boolean;
+  playerAddress?: string;
+}
+
+/** A user's profiles for the Install page, the default first. The default's player address, until its player is heard
+ *  again, is the one kept for the whole app before Device profiles: then there was only its link. */
+export function linksOf(userId: string): ProfileLink[] {
+  return getManifests(userId).map((m, i) => {
+    const playerAddress = m.playerAddress ?? (i === 0 ? configData.playerAddress : undefined);
+    return { key: m.id, name: m.name, default: i === 0, ...(playerAddress ? { playerAddress } : {}) };
+  });
 }
