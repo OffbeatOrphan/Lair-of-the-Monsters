@@ -49,7 +49,7 @@ const SOURCES = [
 const media = (tag) => Buffer.from(`synthetic login-needed bytes ${tag}`);
 const ROUTES = root + '/routes.json';
 
-// As 0.4.0 writes them: setup's "No sign-in", later Device profiles of its own.
+// As the Version before writes them: setup's "No sign-in", and a Device profile added.
 const LINK = '11111111-1111-4111-8111-111111111111', TV_LINK = '22222222-2222-4222-8222-222222222222';
 const TV = { sortOrder: ['quality', 'videoTag', 'size', 'visualTag', 'audioTag'], enabledPriorities: { resolution: { '4k': false } } };
 const OLD_USER = { id: 'synthetic-user', username: '', passwordHash: '', createdAt: '2026-11-01T00:00:00.000Z', manifests: [
