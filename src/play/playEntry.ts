@@ -18,7 +18,7 @@ import { logPrepareStart } from './streamCache.js';
 import { remember, recall, sourcesOf } from './sourceMemory.js';
 import { logPlayFailed } from '../utils/stepTiming.js';
 import { grabRelease, markSourceAlone, refusedBy, linkGone } from './releaseGrab.js';
-import { mergeLate, placesOf, shiftPlaces } from './lateSources.js';
+import { mergeLate, placeLate, placesOf, shiftPlaces } from './lateSources.js';
 import { getActiveBackend, PrepareCancelledError } from '../backends/index.js';
 import { isBadGrab } from '../backends/nzbGrab.js';
 import { sourceFailure, isSourceFailure, GoesLastError } from '../backends/types.js';
@@ -684,7 +684,6 @@ export async function playEntryFromCandidates(
     controller.signal.addEventListener('abort', () => { pool?.stop(); post({ type: 'stop' }); }, { once: true });
     // Late Sources: put in the list where the Walk takes them, the library hits after them moved along.
     const insert = (at: number, late: RegenerationCandidate[]) => {
-      if (late.length === 0) return;
       list.splice(at, 0, ...late);
       shiftPlaces(hits, at, late.length);
       post({ type: 'more', at, count: late.length });
@@ -700,17 +699,7 @@ export async function playEntryFromCandidates(
       for (const [index, r] of runs) {
         if (r.grabbedOf !== undefined && sourcesOf(list[index]).length > r.grabbedOf) post({ type: 'joined', index });
       }
-      // The sure ones, a run at a time: those that go before the same Source of the list are put in together.
-      const sure = fresh.filter(c => c.flow !== 'maybe');
-      for (let from = walk.reached; sure.length > 0;) {
-        from = Math.max(from, walk.reached);
-        while (from < list.length && list[from].flow !== 'maybe' && place(list[from]) < place(sure[0])) from++;
-        const next = from < list.length && list[from].flow !== 'maybe' ? place(list[from]) : Infinity;
-        const run = sure.splice(0, Math.max(1, sure.findIndex(c => place(c) > next) < 0 ? sure.length : sure.findIndex(c => place(c) > next)));
-        insert(from, run);
-        from += run.length;
-      }
-      insert(list.length, fresh.filter(c => c.flow === 'maybe'));
+      placeLate(list, fresh, place, () => walk.reached, insert);
       if (fresh.length > 0) console.log(`${tag} ➕ ${fresh.length} late Source(s) from ${from} joined the Walk`);
     };
 

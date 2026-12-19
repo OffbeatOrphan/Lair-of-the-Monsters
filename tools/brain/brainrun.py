@@ -1362,6 +1362,7 @@ def preflight(cfg, io, seen=None, stop_everyday=None):
     problems, rebuilt = image_problems(cfg, io, seen)
     rep, readable, more = setup_problems(cfg, io)
     problems += more + key_file_problems(cfg, io, rep, readable) + copies_problems(cfg, io, rep, readable)
+    problems += recording_problems(cfg)
     # (#560) before the load and the searches, which the everyday KaijuFlow would share; stopped only when nothing above
     # refused, so a check that cannot start never stops it (#554 review)
     problems += everyday_problems(cfg, io, seen, None if problems else stop_everyday)
@@ -1385,6 +1386,15 @@ def preflight(cfg, io, seen=None, stop_everyday=None):
     if not problems:
         problems += ping_problems(io, rep, readable)
     return problems
+
+
+def recording_problems(cfg):
+    """No Head start recording runs, a paused one too (#1035): it spends the same indexers' whole allowance and the Usenet login."""
+    import headstart_record  # not at the top: most commands here never need it
+    if cfg.get('runs_root') and headstart_record.running(cfg['runs_root']):
+        return ['A Head start recording is running or paused, and it uses every indexer\'s whole allowance: stop it first '
+                '(Ctrl-C where it runs; the same command goes on later).']
+    return []
 
 
 def image_problems(cfg, io, seen=None):

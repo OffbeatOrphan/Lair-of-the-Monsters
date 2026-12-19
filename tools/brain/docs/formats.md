@@ -76,6 +76,26 @@ A drawn title counts as played. The ledger is written before the title list, so 
 
 **The capture.** `test_draw.py` replays TMDB's real answers to one draw of every kind (`fixtures/2026-12-06-tmdb-draw/`). A change to the order of the draw's TMDB calls or its random picks needs a new one: `python3 -I tools/brain/test_draw.py --capture tools/brain/fixtures/<day>-tmdb-draw` (with the test copy's key, which it never writes), then point the test at it.
 
+## The Head start recording (`headstart.py`)
+
+`<runs root>/<name>/` (#1035). No key and no link in any of it. What is checked for both before it is written: every title's line (one that holds either is not written, and the title is swapped), each reason in `titles.json` (it then says only that the reason is not kept) and `downloads.json` (not written then). The stand-in leaves the keys out of `logs/standin.log` by itself; `split.json` and `report.md` are made from the checked files.
+
+| File | What it holds |
+|---|---|
+| `recording.jsonl` | One JSON line per finished title, below |
+| `titles.json` | `{"v", "kinds": {kind: n}, "depths": {indexer: n}, "titles": [{"type", "id", "label", "kind", "date", "state": "waiting|done|swapped", "why", "put_last"}]}`: the place it goes on from. `kinds`: how many titles there are to be. `depths`: how many copies of each indexer it records, as it began (by the key file's names; `DEPTH` in `headstart_record.py`). `why`: why a title was swapped. `put_last`: why it was put at the end of the list, after three refusals; `state` says what became of it since |
+| `downloads.json` | The app's own times of its NZB downloads (`stats.json`), kept through a pause |
+| `logs/standin.log` | The stand-in's request lines, which `allowance.py` counts |
+| `split.json` | Which half each title is in, drawn once with its seed |
+| `report.md` | The last report |
+
+**A title's line:** `v`, `id`, `type`, `label`, `kind`, `date`, `recorded_at`; `indexers` (the app's names, as listed); `first_answerer` (whose answer sent the list out, null when the list waited for all); `download_ms` (each indexer's recent NZB download time as the app knew it at the title's start); `in_flight` (copies tried at once); `length` (the title's, in seconds); `arrivals` (`indexer`, `ms` from the list request, `results`, one per search answer); `list_ms` (list request to the Head start's beginning); `lists`, `clues`, `copies`.
+
+- `lists`: what the hunt gets, each `{"what": "list|look|whole", "at": ms from the Head start's beginning, "candidates"}`. A candidate is the app's own, each link replaced by a source id `<indexer>/<n>`. One entry only: the list waited for everyone.
+- `clues`: source id -> `age_days`, `group`, `files`, `size`, `also_on`, as the search answer gave them, for every copy listed, the maybes too, fetched or not; null when it did not say.
+- `copies`: the copies that were fetched and checked, each indexer's first `depths` in the order the app's hunt would try them: first the `in_flight` ones it begins at once on the first list, then the whole list's, sure before maybe in both. So a maybe is recorded where the hunt would come to it. Source id -> `indexer`, `title`, `clues` (with `files_nzb`, counted in the NZB, known only after the grab), `grab` (`ms`, `ok`, or `fault` and `reason`) and `check` (`ms`, `verdict`, `episode_only`, `source_only`, `sure`, `length`, `reason`; null without an NZB). `sure`: a maybe whose NZB holds a video file that fits the title, which the hunt takes for sure from then on; false for a copy that was sure already. **A source id that is not in it is not known, never failed.**
+- `fault`: `gone` (the link), `slow` (over the app's download limit), `bad` (the upload's NZB, or that copy alone got something that is no NZB every time). Whose: `gone`, `slow` and a check's `source_only` (a hole in that indexer's NZB) are the indexer's; `error` (the check could not answer) is nobody's; the rest is the copy's. A limit or a refusal is never written: it pauses the recording and the title is done again.
+
 ## Check folder
 
 A real-use check (`brainrun.py check --quick`, #270; rules: [Checks and verdicts](rules.md#checks-and-verdicts)) writes a folder in the runs root, named `<start>-quick-check` (`--name` names another), and one INDEX.md row: result `pass`, `FAIL`, `NULL` (the cap rule) or `stopped`, the headline as the report's first line. It holds:

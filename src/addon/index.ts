@@ -125,7 +125,7 @@ const showTvdbIdOf = (imdbId: string, tvdbIdFromRequest: number | undefined, ani
  * Anime via Kitsu/MAL/AniList/AniDB without IMDB mappings is named by the offline
  * anime lists, with TVDB's episode details alone (`resolveNamedAnime`).
  */
-async function resolveTitleAndBuildSearchCtx(args: {
+export async function resolveTitleAndBuildSearchCtx(args: {
   type: string;
   imdbId: string;
   season: number | undefined;

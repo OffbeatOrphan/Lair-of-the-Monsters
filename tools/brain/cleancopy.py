@@ -48,6 +48,7 @@ APP = ('src/', 'ui/', 'distributor/', 'tests/', 'installer/', 'release/', 'scrip
 LAIR = ('tools/', 'docs/', '.claude/', 'CLAUDE.md', 'GLOSSARY.md',
         '.github/workflows/altmount-watch.yml',  # it makes tickets, which are the Lair's
         '.github/workflows/measure-brain-reads.yml',  # measures tools/brain tests, which are the Lair's (#953)
+        'tests/unit/head-start-record.test.ts', 'tests/unit/head-start-replay.test.ts',  # they test tools/brain/headstart
         '.github/required-checks.txt')  # the checks a PR to main must pass; the app has main's lock instead (#939)
 
 # (file, what is there now, what the app has instead). In a Markdown file, DROP takes a whole `## ` section out.
@@ -55,6 +56,7 @@ DROP = object()
 EDITS = (
     ('package.json', '    "check:brain": "bash tools/brain/check.sh",\n', ''),
     ('package.json', ' && npm run check:brain"', '"'),
+    ('tsconfig.test.json', ', "tools/brain/headstart/**/*.ts"', ''),
     # The public app has no brain tools or rules-only short path: app and release run side by side, then Small tests (#945, #953)
     ('package.json', '    "check:rules": "python3 -I tools/brain/rules_only.py test",\n', ''),
     ('.github/workflows/ci.yml', '# Six jobs side by side (app, release, four brain lanes) plus Small tests, which passes only when all six do (#945).\n',
