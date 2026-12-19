@@ -415,6 +415,18 @@ class JudgeTest(unittest.TestCase):
         kept = qc.visit_steps(steps, 'tt6723592', '2026-12-19T05:43:24.000Z')
         self.assertEqual([s['title'] for s in kept if s['step'] == 'played'], ['Tenet.2020.REMUX'])
 
+    def test_judge_picks_matching_played_line_when_concurrent_films_overlap(self):
+        # Even if an earlier concurrent film's play_check was outside `docker logs --since`, judge matches the title.
+        steps = [
+            {'step': 'played', 'title': 'Fjord.2026.2160p.WEB-DL-Kitsune', 'ok': True},
+            {'step': 'played', 'title': 'Demon.Slayer.Kimetsu.no.Yaiba.Infinity.Castle.I.2025.2160p-BiOMA', 'ok': True},
+            {'step': 'played', 'title': 'The.Mandalorian.and.Grogu.2026.2160p.REMUX-ADDICTION', 'ok': True},
+        ]
+        mando = ['movie', 'tt30825738', 'The Mandalorian and Grogu', 'popular-film', '2026-05-22']
+        o = qc.judge(visit(title=mando, steps=steps))
+        self.assertEqual(o['outcome'], qc.PLAYED)
+        self.assertEqual(o['release'], 'The.Mandalorian.and.Grogu.2026.2160p.REMUX-ADDICTION')
+
     def test_a_list_that_did_not_come_or_has_no_best_entry_is_a_fail(self):
         o = qc.judge(visit(status=None, sources=0, best=False, note='timed out'))
         self.assertEqual((o['outcome'], o['why']), ('fail', "Codename: Kaiju's list did not come: timed out"))
