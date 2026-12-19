@@ -398,6 +398,27 @@ def played_line_of_another_title(evidence, failure):
                                                [f'no played line after it follows a Lobby line of this title (…{title_part})'])
 
 
+@clue('own-played-line-names-title', "Does this title's own played line, the first written just after a Lobby line "
+      "serving its session key, name the drawn title by the check's title rule?")
+def own_played_line_names_title(evidence, failure):
+    """What Codename: Kaiju played for this title itself, whatever played line the check judged (#287): the first played
+    line tied to a Lobby line with this title's session key (_played_serves), judged by the check's title rule
+    (quickcheck.right_title) on the label's name and the names Codename: Kaiju searched by. With
+    played-line-of-another-title it tells the check's misreading (yes: the right title played) from Codename: Kaiju's
+    own wrong title (no). A right release named only by another name answers no: the safe side, it never puts a real
+    wrong title on the check."""
+    import quickcheck  # the judge's own title rule (it imports this module)
+    title, title_part = _drawn(evidence), session_key_title_part(evidence)
+    if title is None or title_part is None:
+        return CANT, ['the evidence names no title, so no session key can be told as its own']
+    own = next((s for s in _played_serves(evidence.kf_lines) if s.key and s.key.endswith(title_part)), None)
+    if own is None:
+        return CANT, [f'no played line follows a Lobby line of this title (…{title_part})']
+    name = own.step.get('title') or ''
+    ok, why = quickcheck.right_title(name, title, searched_names(evidence.steps) or ())
+    return (YES, [own.lobby, own.line]) if ok else (NO, [own.lobby, own.line, why])
+
+
 def searched_names(steps):
     """The other names of the title the play's search line (among `steps`) says KaijuFlow searched by (`other_names`,
     each a name or {name, from, ask}; only `asked` and `short` ones are searched by, a `proof` one is kept for Search

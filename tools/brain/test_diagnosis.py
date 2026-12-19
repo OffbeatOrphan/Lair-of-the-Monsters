@@ -292,6 +292,7 @@ CLUE_CAPTURES = [
     ('altmount-queue-move-lost', ANGRY_BEAVERS, MUSCULAR, LATE_LATE, CRAIG),  # Craig's upload lost the race, not its queue
     ('episode-cut-inside-multi-episode-files', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
     ('played-line-of-another-title', SECOND_FILM, None, CRAYON, None),  # Crayon's played line follows its own Lobby line
+    ('own-played-line-names-title', SECOND_FILM, None, CASUALTY, None),  # Casualty 1900s, served under Casualty's key
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -336,6 +337,7 @@ RECIPE_CAPTURES = [
     ('nzb-left-out-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
     ('only-source-nzb-lacks-volumes', CAT_DRILL, None, ROCKY, None),  # Rocky's one Source: a whole RAR4 set
     ('multi-episode-files-cut-at-season-pack-filter', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
+    ('long-film-played-line-judged-for-second-film', SECOND_FILM, None, CRAYON, None),  # Crayon's line follows its own Lobby line
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -1099,6 +1101,40 @@ class PlayedLineOfAnotherTitleTest(unittest.TestCase):
     def test_no_release_judged_cannot_tell(self):
         got = self.run_on(release='')
         self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def own_line_named(self, name):
+        """The capture with this title's own played line (after Tenet's Lobby line) naming `name`: Codename: Kaiju
+        really played the wrong title, and the check's judged line is still the long film's."""
+        def log(lines):
+            i = self.played_at(lines, self.TENET)
+            lines[i] = lines[i].replace(self.TENET, name)
+        copy = edited_copy(self, SECOND_FILM)
+        path = os.path.join(copy, self.LOG)
+        with open(path) as f:
+            lines = f.read().splitlines(True)
+        log(lines)
+        with open(path, 'w') as f:
+            f.writelines(lines)
+        return copy
+
+    def test_this_titles_own_played_line_names_the_drawn_title(self):
+        got = clues.run('own-played-line-names-title', evidence.read(SECOND_FILM), {'release': None})
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn(self.TENET, got['facts'][1])
+
+    def test_this_titles_own_played_line_naming_another_film_is_no(self):
+        for name in (self.AVATAR, 'Inception.2010.1080p.BluRay.x264-GRP'):
+            with self.subTest(name=name):
+                got = clues.run('own-played-line-names-title', evidence.read(self.own_line_named(name)), {'release': None})
+                self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_real_wrong_title_beside_a_long_film_is_not_put_on_the_check(self):
+        # the Spec review of #1173: Codename: Kaiju really played the wrong film as the second film, and a long film's
+        # line was judged first; the entry must not be found, so the check is not blamed for Codename: Kaiju's fault
+        for name in (self.AVATAR, 'Inception.2010.1080p.BluRay.x264-GRP'):
+            with self.subTest(name=name):
+                [f] = diagnosis.diagnose(self.own_line_named(name))['failures']
+                self.assertNotEqual(f['cause'], 'long-film-played-line-judged-for-second-film', f['says'])
 
 
 class CluesOnRealCapturesTest(unittest.TestCase):
