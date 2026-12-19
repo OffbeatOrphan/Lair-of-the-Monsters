@@ -5,6 +5,19 @@ package copies
 import (
 	"slices"
 	"sync"
+
+	"kaiju/distributor/internal/api"
+)
+
+// PieceMark records what the Distributor knows about a piece for live bucketed visualization.
+type PieceMark byte
+
+const (
+	PieceUnchecked PieceMark = iota
+	PieceChecked             // verified by the gate
+	PieceAhead               // verified by check-ahead while playing
+	PieceRead                // requested/served for playback
+	PieceMissing             // provider answered 430
 )
 
 // Copy is one copy as Codename: Kaiju registered it.
@@ -38,6 +51,10 @@ type entry struct {
 	copy    Copy
 	state   State
 	overdue map[string]bool // pieces
+	idx     map[string]int  // piece msgid -> index in copy.Pieces (for live snapshots)
+	marks   []PieceMark     // parallel to copy.Pieces
+	playIdx int             // highest/latest index read for playback (-1 before any read)
+	aheadIx int             // highest index checked ahead (-1 before any ahead check)
 }
 
 func (e *entry) standing() State {
@@ -78,7 +95,13 @@ func (r *Registry) Register(c Copy) {
 		}
 	}
 	r.forget(c.ID)
-	r.copies[c.ID] = &entry{copy: c, overdue: map[string]bool{}}
+	idx := make(map[string]int, len(c.Pieces))
+	for i, m := range c.Pieces {
+		if _, dup := idx[m]; !dup {
+			idx[m] = i
+		}
+	}
+	r.copies[c.ID] = &entry{copy: c, overdue: map[string]bool{}, idx: idx, marks: make([]PieceMark, len(c.Pieces)), playIdx: -1, aheadIx: -1}
 	for _, m := range c.Pieces {
 		r.owner[m] = c.ID
 	}
@@ -185,9 +208,114 @@ func (r *Registry) Piece(msgid string) Piece {
 func (r *Registry) MarkMissing(msgid string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.owner[msgid] != "" {
+	if id := r.owner[msgid]; id != "" {
 		r.missing[msgid] = true
+		if e := r.copies[id]; e != nil {
+			if i, ok := e.idx[msgid]; ok {
+				e.marks[i] = PieceMissing
+			}
+		}
 	}
+}
+
+// MarkPiece updates the live visualization state for one piece of a registered copy.
+// Higher-priority states (missing > read > ahead > checked) are never downgraded.
+func (r *Registry) MarkPiece(id, msgid string, mark PieceMark) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if id == "" {
+		id = r.owner[msgid]
+	}
+	e := r.copies[id]
+	if e == nil {
+		return
+	}
+	i, ok := e.idx[msgid]
+	if !ok {
+		return
+	}
+	cur := e.marks[i]
+	if mark == PieceMissing || (cur != PieceMissing && mark > cur) {
+		e.marks[i] = mark
+	}
+	if mark == PieceRead && i >= 0 {
+		e.playIdx = i
+	}
+	if mark == PieceAhead && i > e.aheadIx {
+		e.aheadIx = i
+	}
+}
+
+// LiveCopies returns privacy-safe bucketed piece summaries (no Message-IDs) for active copies.
+func (r *Registry) LiveCopies(backend string, buckets int) []api.LiveCopy {
+	if buckets < 1 {
+		buckets = 160
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]api.LiveCopy, 0, len(r.copies))
+	for _, e := range r.copies {
+		if !e.state.Playing && !e.state.Verified {
+			continue
+		}
+		total := len(e.marks)
+		if total == 0 {
+			continue
+		}
+		nb := min(buckets, total)
+		buf := make([]byte, nb)
+		for b := range nb {
+			buf[b] = '0'
+		}
+		var checked, ahead, read, missing int
+		for i, m := range e.marks {
+			b := i * nb / total
+			if b >= nb {
+				b = nb - 1
+			}
+			var ch byte = '0'
+			switch m {
+			case PieceChecked:
+				checked++
+				ch = '1'
+			case PieceAhead:
+				ahead++
+				ch = '2'
+			case PieceRead:
+				read++
+				ch = '3'
+			case PieceMissing:
+				missing++
+				ch = '4'
+			}
+			// Bucket precedence: missing ('4') > playing/read ('3') > ahead ('2') > checked ('1') > unchecked ('0').
+			if ch > buf[b] {
+				buf[b] = ch
+			}
+		}
+		playBkt := -1
+		if e.playIdx >= 0 {
+			playBkt = min(nb-1, e.playIdx*nb/total)
+		}
+		aheadBkt := -1
+		if e.aheadIx >= 0 {
+			aheadBkt = min(nb-1, e.aheadIx*nb/total)
+		}
+		out = append(out, api.LiveCopy{
+			ID:         e.copy.ID,
+			Backend:    backend,
+			Playing:    e.state.Playing,
+			Total:      total,
+			Checked:    checked,
+			Ahead:      ahead,
+			Read:       read,
+			Missing:    missing,
+			PlayBucket: playBkt,
+			AheadBkt:   aheadBkt,
+			Buckets:    string(buf),
+		})
+	}
+	return out
 }
 
 // Unanswered and Late note it of the copy the piece belongs to, unless that plays.

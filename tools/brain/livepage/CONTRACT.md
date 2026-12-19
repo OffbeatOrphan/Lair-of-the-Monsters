@@ -16,7 +16,12 @@ A check writes `live.jsonl` in its folder, one JSON object a line, only ever add
 | `check` | `kind` (`full check`, `quick check`), `version`, `planned` (videos), `plan_connections`, `send_threshold`, `gate_threshold`, `head_start` (optional boolean, default `true`; `false` labels the check `(no Head start)`), `distributor_settings` [{`key`, `label`, `value`, `default`}], `features` [{`id`, `name`, `what`}] |
 | `stage` | `name` (`reset`, `titles`, `long film`, `distributor stopped`, `old list`, `ending`), `say` |
 | `show` | a video's turn begins: `show` (its id), `title`, `kind`, `role` (`title`, `next episode`, `stopped early`, `long film`, `second film`, `distributor stopped`, `old list`) |
-| `show_step` | `show`, `step` (`list`, `pause`, `press`, `video`, `watch`, `skip`, `done`), `ms` (for `pause`, the browse wait duration in ms, rendered as `Wait N s`), `sources` (with `list`) |
+| `show_step` | `show`, `step` (`list`, `pause`, `press`, `video`, `watch`, `skip`, `done`), `ms` (for `pause`, the browse wait duration in ms, rendered as `Wait N s`), `sources` (with `list`), `planned_s` (optional, with `watch`, drives live countdown) |
+| `conn_split` | optional, from Distributor `GET /v1/live`: `plan`, `open`, `busy`, `other`, `by_copy` [{`copy`, `label`, `count`, `playing`}] |
+| `pieces` | optional, bucketed piece map (no Message-IDs): `copy`, `label`, `playing`, `total`, `checked`, `ahead`, `read`, `missing`, `play_bucket`, `ahead_bucket`, `play_pct`, `ahead_pct`, `buckets` (`0` unchecked, `1` checked, `2` ahead, `3` read/playing, `4` missing) |
+| `buffer` | optional, live smoothness/speed sample: `show`, `buf_s`, `buf_after_s`, `buf_cap_s`, `read_mb_s`, `need_mb_s`, `ratio`, `pct`, `phase`, `state` (`smooth`, `dipping`, `buffering`), `watched_s`, `planned_s` |
+| `seek` | optional, skip/seek lifecycle: `show`, `pct`, `label`, `state` (`started`, `resumed`, `froze`), `seek_s`, `verdict` (`instant`, `fast`, `slow`, `lagged`), `why` |
+| `scene_phase` | optional, Scene 1 phase timer: `phase` (`baseline`, `contention`, `pause`, `resume`), `duration_s`, `third_in_s`, `browse_deltas` |
 | `copy` | one copy Pulse Hunt tries: `show`, `copy` (its id), `rank` (the order tried), `name`, `indexer`, `step`, `state` (`now`, `ok`, `no`), `ms`, `why`, `yes` (pieces found, gate steps). Steps in order: `nzb`, `health`, `gate_send`, `altmount`, `gate_open`, `playing`. `gate_open` and `altmount` overlap. A later line of the same copy and step replaces the earlier. |
 | `show_end` | `show`, `result` (`right video`, `nothing to show`, `fail`), `why`, `list_ms`, `start_ms`, `watched_s`, `freezes` |
 | `connections` | every second: `total` (counted from outside Kaiju), `open` (the Distributor's own count, or null) |

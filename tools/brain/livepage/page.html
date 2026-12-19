@@ -147,7 +147,7 @@
       min-height: 0;
       overflow-y: auto;
       overflow-x: hidden;
-      overscroll-behavior: contain;
+      overscroll-behavior: auto;
       scrollbar-gutter: stable;
     }
 
@@ -156,11 +156,22 @@
       height: 152px;
     }
     #pulse-hunt {
-      height: 520px;
+      height: 780px;
+    }
+    #pulse-hunt.is-expanded {
+      height: auto;
+      min-height: 780px;
+    }
+    #pulse-hunt.is-expanded .card-body {
+      overflow-y: visible;
+    }
+    #playback-card {
+      height: auto;
+      min-height: 360px;
     }
     #connections-card,
     #features-card {
-      height: 320px;
+      height: 360px;
     }
     #videos-card {
       height: 392px;
@@ -549,6 +560,14 @@
     .hunt-grid[data-count="2"] {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     }
+    .hunt-grid[data-count="3"] {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    }
+    @media (max-width: 980px) {
+      .hunt-grid[data-count="3"] {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
 
     .hunt-empty {
       height: 100%;
@@ -651,11 +670,331 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      padding: 10px 12px;
+      padding: 6px 9px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 4px;
       min-width: 0;
+    }
+
+    /* Live playback, smoothness, skips & two-tier article/piece tile map */
+    .pb-body {
+      padding: 12px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pb-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+    }
+    .pb-timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--raised);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+    .pb-timer-pill[data-tone="warn"] {
+      border-color: var(--warn);
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+    .pb-timer-pill[data-tone="danger"] {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .pb-timer-pill[data-tone="ok"] {
+      border-color: var(--ok);
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+    .pb-gauge {
+      display: grid;
+      grid-template-columns: auto minmax(120px, 1fr) auto auto;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--raised);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+    }
+    .pb-buf-track {
+      height: 8px;
+      border-radius: 4px;
+      background: var(--sunken);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .pb-buf-fill {
+      height: 100%;
+      background: var(--ok);
+      transition: width 180ms linear;
+    }
+    .pb-buf-fill[data-state="dipping"] { background: var(--warn); }
+    .pb-buf-fill[data-state="buffering"] { background: var(--danger); }
+    .pb-seeks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 22px;
+      align-items: center;
+    }
+    .seek-chip {
+      padding: 2px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .seek-chip[data-state="started"] { border-color: var(--accent-text); color: var(--accent-text); }
+    .seek-chip[data-verdict="instant"],
+    .seek-chip[data-verdict="fast"] { border-color: var(--ok); color: var(--ok); background: var(--ok-soft); }
+    .seek-chip[data-verdict="slow"] { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
+    .seek-chip[data-verdict="lagged"],
+    .seek-chip[data-state="froze"] { border-color: var(--danger); color: var(--danger); background: var(--danger-soft); }
+
+    /* Two-tier square-tile article visualizer (big summary row -> small detail row) */
+    .pieces-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 10px;
+    }
+    .piece-stage {
+      background: #0f1114;
+      color: #edeef0;
+      border: 1px solid #262930;
+      border-radius: 8px;
+      padding: 10px 12px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .piece-stage-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .piece-stage-title {
+      font-weight: 600;
+      color: #edeef0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 55%;
+    }
+    .piece-stage-stats {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #b0b4ba;
+      font-variant-numeric: tabular-nums;
+    }
+    .piece-row-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #8b929e;
+      margin-top: 2px;
+    }
+    /* Top tier: 12 CHUNKY summary squares spanning the whole movie (much bigger than bottom) */
+    .piece-tier-top-wrap {
+      position: relative;
+    }
+    .piece-tier-top {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 6px;
+      align-items: center;
+    }
+    .piece-zoom-rect {
+      position: absolute;
+      top: -3px;
+      bottom: -3px;
+      border: 1.5px solid #6b7280;
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .piece-tile {
+      aspect-ratio: 1 / 1;
+      border-radius: 2px;
+      background: #232933; /* unchecked (slate) */
+      border: 1px solid #303846;
+      position: relative;
+      transform: scale(1);
+      transition: transform 180ms ease-out, background-color 280ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out;
+    }
+    .piece-tile[data-s="1"],
+    .piece-tile[data-s="2"] { background: #edeef0; border-color: #d4d7dd; } /* checked (white) */
+    .piece-tile[data-s="3"] { background: #050608; border-color: #15181e; } /* already played (solid black) */
+    .piece-tile[data-s="4"] {
+      background: #ef4444;
+      border-color: #fca5a5;
+    }
+    .piece-tile.is-playhead {
+      background: #edeef0;
+      border: 2px solid #f5b942;
+      box-shadow: 0 0 0 1px #b88212, 0 0 12px 2px rgba(245, 185, 66, 0.78);
+      transform: scale(1.24);
+      z-index: 5;
+    }
+    .piece-tier-top .piece-tile.is-playhead {
+      transform: scale(1.06);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .piece-tile {
+        transition: none;
+      }
+      .piece-tile.is-playhead,
+      .piece-tier-top .piece-tile.is-playhead {
+        transform: scale(1);
+      }
+    }
+    .piece-connectors {
+      width: 100%;
+      height: 20px;
+      display: block;
+    }
+    /* Bottom tier: 32 SMALL detail squares (borderless) */
+    .piece-tier-bottom {
+      display: grid;
+      grid-template-columns: repeat(32, minmax(0, 1fr));
+      gap: 3px;
+      padding: 6px 2px;
+      background: transparent;
+    }
+    .piece-tier-bottom .piece-tile {
+      border-radius: 1px;
+      border-width: 0;
+    }
+    .piece-callout {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #b0b4ba;
+      padding-top: 1px;
+    }
+    .piece-callout-tag {
+      color: #f5b942;
+      font-weight: 700;
+    }
+    .piece-callout-tag.is-missing {
+      color: #f87171;
+    }
+    .piece-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      font-size: 11px;
+      color: #cbd5e1;
+      background: #0f1114;
+      border: 1px solid #262930;
+      border-radius: 6px;
+      padding: 6px 10px;
+      align-items: center;
+    }
+    .piece-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .piece-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+    .piece-swatch.is-playhead {
+      background: #edeef0;
+      border: 2px solid #f5b942;
+      box-shadow: 0 0 6px 1px rgba(245, 185, 66, 0.65);
+    }
+
+    /* Connection split stacked bar */
+    .conn-split {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 4px 0 6px;
+      min-height: 36px;
+    }
+    .conn-split-bar {
+      height: 14px;
+      width: 100%;
+      border-radius: 4px;
+      background: var(--sunken);
+      border: 1px solid var(--border);
+      display: flex;
+      overflow: hidden;
+    }
+    .conn-split-seg {
+      height: 100%;
+      transition: width 180ms linear;
+    }
+    .conn-split-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .conn-split-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .hunt-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .timer-inline {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-text);
+      margin-left: 4px;
+    }
+    @media (max-width: 720px) {
+      .piece-tier-top, .piece-tier-bottom {
+        grid-template-columns: repeat(16, minmax(0, 1fr));
+      }
+      .pb-gauge {
+        grid-template-columns: auto 1fr;
+      }
+      #playback-card { height: 500px; }
+      #connections-card { height: 390px; }
     }
 
     .copy-card[data-outcome="playing"] {
@@ -1302,16 +1641,38 @@
     </section>
 
     <!-- Main Box: Pulse Hunt at work -->
-    <section class="card" id="pulse-hunt" aria-labelledby="hunt-heading">
+    <section class="card is-expanded" id="pulse-hunt" aria-labelledby="hunt-heading">
       <div class="card-head">
         <div class="card-title-group">
           <h2 class="card-title" id="hunt-heading">Pulse Hunt at work</h2>
           <span class="card-summary" id="hunt-summary">Waiting for the first showing</span>
         </div>
-        <button type="button" class="btn" id="btn-back-live" disabled>Following live</button>
+        <div class="hunt-head-actions">
+          <button type="button" class="btn btn-sm" id="btn-toggle-hunt" aria-pressed="true">Collapse box</button>
+          <button type="button" class="btn" id="btn-back-live" disabled>Following live</button>
+        </div>
       </div>
       <div class="card-body hunt-body" id="hunt-body" tabindex="0">
         <div class="hunt-empty" id="hunt-empty">Waiting for the first video to start its hunt...</div>
+      </div>
+    </section>
+
+    <!-- Live Playback, Smoothness, Skips & Article Piece Map -->
+    <section class="card" id="playback-card" aria-labelledby="playback-heading">
+      <div class="card-head">
+        <div class="card-title-group">
+          <h2 class="card-title" id="playback-heading">Live playback &amp; pieces</h2>
+          <span class="card-summary" id="playback-summary">Buffer, skip timing, and piece map appear once a video plays</span>
+        </div>
+        <span class="pb-timer-pill" id="pb-eta-pill">ETA: --</span>
+      </div>
+      <div class="card-body pb-body" id="playback-body" tabindex="0">
+        <div class="pb-top-row" id="pb-timers"></div>
+        <div id="pb-gauge-wrap"></div>
+        <div class="pb-seeks" id="pb-seeks"></div>
+        <div id="pb-pieces-wrap">
+          <div class="empty-msg">Waiting for live piece telemetry (requires updated Yamata Reactor image).</div>
+        </div>
       </div>
     </section>
 
@@ -1323,21 +1684,25 @@
             <h2 class="card-title" id="conn-heading">Connections over time</h2>
             <span class="card-summary" id="conn-summary">Plan limit not set yet</span>
           </div>
-          <span class="badge badge-neutral" id="dist-badge">Distributor: waiting</span>
+          <span class="badge badge-neutral" id="dist-badge">Yamata Reactor: waiting</span>
         </div>
         <div class="card-body conn-body">
           <div class="conn-metrics">
             <span class="metric-item"><span class="metric-label">Outside:</span><span class="metric-num" id="m-conn-total">--</span></span>
-            <span class="metric-item"><span class="metric-label">Distributor:</span><span class="metric-num" id="m-conn-open">--</span></span>
+            <span class="metric-item"><span class="metric-label">Reactor:</span><span class="metric-num" id="m-conn-open">--</span></span>
             <span class="metric-item"><span class="metric-label">Plan:</span><span class="metric-num" id="m-conn-plan">--</span></span>
             <span class="card-summary" id="conn-time-span">US Central</span>
+          </div>
+          <div class="conn-split" id="conn-split">
+            <div class="conn-split-bar" id="conn-split-bar" role="img" aria-label="Connection split across active videos"></div>
+            <div class="conn-split-legend" id="conn-split-legend">Waiting for per-video connection split…</div>
           </div>
           <div class="chart-wrap">
             <svg class="chart-svg" id="conn-chart" viewBox="0 0 600 176" preserveAspectRatio="none" role="img" aria-label="Connections over time chart"></svg>
           </div>
           <div class="chart-legend" aria-hidden="true">
             <span class="legend-item"><span class="legend-swatch" style="background:var(--accent-text)"></span>Outside count</span>
-            <span class="legend-item"><span class="legend-swatch" style="background:var(--ok)"></span>Distributor count</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--ok)"></span>Yamata Reactor count</span>
             <span class="legend-item"><span class="legend-swatch-dash"></span>Plan limit</span>
           </div>
         </div>
@@ -1455,16 +1820,16 @@
       </div>
     </section>
 
-    <!-- Distributor tuning -->
+    <!-- Yamata Reactor tuning -->
     <section class="card" id="tuning-card" aria-labelledby="tuning-heading">
       <div class="card-head">
         <div class="card-title-group">
-          <h2 class="card-title" id="tuning-heading">Distributor tuning</h2>
+          <h2 class="card-title" id="tuning-heading">Yamata Reactor tuning</h2>
           <span class="card-summary" id="tuning-summary">Waiting for settings</span>
         </div>
       </div>
       <div class="card-body" id="tuning-body" tabindex="0">
-        <table class="data-table" aria-label="Distributor tuning settings">
+        <table class="data-table" aria-label="Yamata Reactor tuning settings">
           <colgroup>
             <col class="col-t-name">
             <col class="col-t-val">
@@ -1494,14 +1859,14 @@
         { id: 'reset', label: 'Reset' },
         { id: 'titles', label: 'Titles' },
         { id: 'long film', label: 'Long film' },
-        { id: 'distributor stopped', label: 'Distributor stopped' },
+        { id: 'distributor stopped', label: 'Reactor stopped' },
         { id: 'old list', label: 'Old list' },
         { id: 'ending', label: 'Ending' }
       ];
 
       var COPY_STEPS = [
         { id: 'nzb', label: 'NZB' },
-        { id: 'health', label: 'Health' },
+        { id: 'health', label: 'Taste Test' },
         { id: 'gate_send', label: 'Gate send' },
         { id: 'altmount', label: 'AltMount' },
         { id: 'gate_open', label: 'Gate open' },
@@ -1524,6 +1889,7 @@
         'stopped early': 'Stopped early',
         'long film': 'Long film',
         'second film': 'Second film',
+        'third film': 'Third film',
         'distributor stopped': 'After stop',
         'old list': 'Old list'
       };
@@ -1597,6 +1963,14 @@
           activeShowIds: [],
           lastShowId: null,
           connections: [],
+          connSplit: null,
+          piecesByCopy: Object.create(null),
+          piecesOrder: [],
+          bufferNow: null,
+          seeks: [],
+          scenePhase: null,
+          startedAt: null,
+          endedAtMs: null,
           distributor: { state: 'waiting', ms: null, t: null },
           viewer: [],
           featuresOrder: [],
@@ -1717,6 +2091,7 @@
             sh.steps[event.step] = {
               ms: event.ms !== undefined ? event.ms : null,
               sources: event.sources !== undefined ? event.sources : null,
+              planned_s: typeof event.planned_s === 'number' ? event.planned_s : null,
               t: event.t || null
             };
             sh.currentStep = event.step;
@@ -1774,11 +2149,98 @@
           }
 
           case 'connections': {
+            if (!state.startedAt && event.t) state.startedAt = event.t;
             state.connections.push({
               t: event.t || null,
               total: typeof event.total === 'number' ? event.total : 0,
               open: typeof event.open === 'number' ? event.open : null
             });
+            break;
+          }
+
+          case 'conn_split': {
+            state.connSplit = {
+              t: event.t || null,
+              plan: typeof event.plan === 'number' ? event.plan : (state.check.plan_connections || 0),
+              open: typeof event.open === 'number' ? event.open : 0,
+              busy: typeof event.busy === 'number' ? event.busy : 0,
+              other: typeof event.other === 'number' ? event.other : 0,
+              by_copy: Array.isArray(event.by_copy) ? event.by_copy.slice() : []
+            };
+            break;
+          }
+
+          case 'pieces': {
+            if (!event.copy || !event.buckets) break;
+            if (!state.piecesByCopy[event.copy]) {
+              state.piecesOrder.push(event.copy);
+            }
+            state.piecesByCopy[event.copy] = {
+              copy: event.copy,
+              label: event.label || event.copy,
+              playing: Boolean(event.playing),
+              total: typeof event.total === 'number' ? event.total : 0,
+              checked: typeof event.checked === 'number' ? event.checked : 0,
+              ahead: typeof event.ahead === 'number' ? event.ahead : 0,
+              read: typeof event.read === 'number' ? event.read : 0,
+              missing: typeof event.missing === 'number' ? event.missing : 0,
+              play_bucket: typeof event.play_bucket === 'number' ? event.play_bucket : -1,
+              ahead_bucket: typeof event.ahead_bucket === 'number' ? event.ahead_bucket : -1,
+              play_pct: typeof event.play_pct === 'number' ? event.play_pct : null,
+              ahead_pct: typeof event.ahead_pct === 'number' ? event.ahead_pct : null,
+              buckets: String(event.buckets),
+              t: event.t || null
+            };
+            break;
+          }
+
+          case 'buffer': {
+            state.bufferNow = {
+              show: event.show || null,
+              buf_s: typeof event.buf_s === 'number' ? event.buf_s : null,
+              buf_after_s: typeof event.buf_after_s === 'number' ? event.buf_after_s : null,
+              buf_cap_s: typeof event.buf_cap_s === 'number' ? event.buf_cap_s : 30,
+              read_mb_s: typeof event.read_mb_s === 'number' ? event.read_mb_s : null,
+              need_mb_s: typeof event.need_mb_s === 'number' ? event.need_mb_s : null,
+              ratio: typeof event.ratio === 'number' ? event.ratio : null,
+              pct: typeof event.pct === 'number' ? event.pct : null,
+              phase: event.phase || null,
+              state: event.state || 'smooth',
+              watched_s: typeof event.watched_s === 'number' ? event.watched_s : null,
+              planned_s: typeof event.planned_s === 'number' ? event.planned_s : null,
+              t: event.t || null
+            };
+            break;
+          }
+
+          case 'seek': {
+            if (!event.show) break;
+            var key = event.show + ':' + String(event.pct) + ':' + (event.label || '');
+            var found = null;
+            for (var sx = 0; sx < state.seeks.length; sx++) {
+              if (state.seeks[sx].key === key) { found = state.seeks[sx]; break; }
+            }
+            if (!found) {
+              found = { key: key, show: event.show, pct: event.pct, label: event.label || '', state: 'started', seek_s: null, verdict: null, why: null, t: event.t || null };
+              state.seeks.push(found);
+              if (state.seeks.length > 24) state.seeks.shift();
+            }
+            found.state = event.state || found.state;
+            if (typeof event.seek_s === 'number') found.seek_s = event.seek_s;
+            if (event.verdict) found.verdict = event.verdict;
+            if (event.why) found.why = event.why;
+            if (event.t) found.t = event.t;
+            break;
+          }
+
+          case 'scene_phase': {
+            state.scenePhase = {
+              phase: event.phase || null,
+              duration_s: typeof event.duration_s === 'number' ? event.duration_s : null,
+              third_in_s: typeof event.third_in_s === 'number' ? event.third_in_s : null,
+              browse_deltas: Array.isArray(event.browse_deltas) ? event.browse_deltas.slice() : null,
+              t: event.t || null
+            };
             break;
           }
 
@@ -1842,6 +2304,7 @@
               state.completedStages[state.currentStage] = true;
             }
             state.ended = true;
+            state.endedAtMs = Date.now();
             state.end = {
               verdict: event.verdict || 'no verdict',
               headline: event.headline || 'Check ended',
@@ -1991,7 +2454,7 @@
       function renderBanner() {
         var titleEl = document.getElementById('check-title');
         var kindLabel = titleCaseKind(state.check.kind);
-        if (state.check.head_start === false) kindLabel += ' (no Head start)';
+        if (state.check.head_start === false) kindLabel += ' (no Ambush)';
         var titleText = 'Codename: Kaiju — ' + kindLabel + (state.check.version ? ' · Version ' + state.check.version : '');
         titleEl.textContent = titleText;
         titleEl.setAttribute('title', titleText);
@@ -2173,7 +2636,16 @@
             if (sk === 'list' && typeof sinfo.sources === 'number') {
               chipText += ' (' + sinfo.sources + ')';
             } else if (sk === 'pause' && sinfo.ms !== null && sinfo.ms !== undefined) {
-              chipText = 'Wait ' + Math.round(sinfo.ms / 1000) + ' s';
+              var pSec = sinfo.ms / 1000;
+              if (!show.ended && show.currentStep === 'pause' && sinfo.t && !isArticleMode) {
+                var pRem = Math.max(0, pSec - (Date.now() - Date.parse(sinfo.t)) / 1000);
+                chipText = pRem > 0 ? 'Best in ' + pRem.toFixed(1) + ' s' : 'Pressing Best…';
+              } else {
+                chipText = 'Wait ' + Math.round(pSec) + ' s';
+              }
+            } else if (sk === 'watch' && sinfo.planned_s && !show.ended && show.currentStep === 'watch' && sinfo.t && !isArticleMode) {
+              var wRem = Math.max(0, sinfo.planned_s - (Date.now() - Date.parse(sinfo.t)) / 1000);
+              chipText = 'Watch ' + fmtClock(wRem) + ' left';
             } else if (sinfo.ms !== null && sinfo.ms !== undefined) {
               chipText += ' ' + formatMs(sinfo.ms);
             }
@@ -2289,7 +2761,13 @@
                 }
               } else if (st && !clearedNow) {
                 var stWord = st.state === 'ok' ? 'OK' : st.state === 'no' ? 'Dropped' : 'Now';
-                valText = st.ms !== null ? stWord + ' · ' + formatMs(st.ms) : stWord;
+                if (st.state === 'now' && st.t && !isArticleMode) {
+                  var elS = Math.max(0, (Date.now() - Date.parse(st.t)) / 1000);
+                  var cutS = def.id === 'altmount' ? 10 : def.id === 'health' ? 4.5 : null;
+                  valText = 'Now · ' + elS.toFixed(1) + (cutS ? ' / ' + cutS.toFixed(1) + ' s' : ' s');
+                } else {
+                  valText = st.ms !== null ? stWord + ' · ' + formatMs(st.ms) : stWord;
+                }
               }
               cell.appendChild(el('div', 'step-val', valText));
 
@@ -2374,7 +2852,7 @@
           body.replaceChildren(el('div', 'hunt-empty', 'Waiting for the first video to start its hunt...'));
         } else {
           var grid = el('div', 'hunt-grid');
-          grid.dataset.count = String(Math.min(2, showsToRender.length));
+          grid.dataset.count = String(Math.min(3, showsToRender.length));
           for (var j = 0; j < showsToRender.length; j++) {
             grid.appendChild(buildShowPane(showsToRender[j]));
           }
@@ -2388,19 +2866,19 @@
         var dState = state.distributor.state;
         if (dState === 'running') {
           distBadge.className = 'badge badge-ok';
-          distBadge.textContent = 'Distributor: running';
+          distBadge.textContent = 'Yamata Reactor: running';
         } else if (dState === 'back') {
           distBadge.className = 'badge badge-ok';
-          distBadge.textContent = 'Distributor: back' + (state.distributor.ms ? ' (' + formatMs(state.distributor.ms) + ')' : '');
+          distBadge.textContent = 'Yamata Reactor: back' + (state.distributor.ms ? ' (' + formatMs(state.distributor.ms) + ')' : '');
         } else if (dState === 'stopped by the check') {
           distBadge.className = 'badge badge-warn';
-          distBadge.textContent = 'Distributor: stopped by check';
+          distBadge.textContent = 'Yamata Reactor: stopped by check';
         } else if (dState === 'crashed') {
           distBadge.className = 'badge badge-danger';
-          distBadge.textContent = 'Distributor: crashed';
+          distBadge.textContent = 'Yamata Reactor: crashed';
         } else {
           distBadge.className = 'badge badge-neutral';
-          distBadge.textContent = 'Distributor: waiting';
+          distBadge.textContent = 'Yamata Reactor: waiting';
         }
 
         var plan = state.check.plan_connections;
@@ -2419,7 +2897,7 @@
             openEl.removeAttribute('title');
           } else {
             openEl.textContent = '—';
-            openEl.title = 'Distributor internal count is not exposed outside the container';
+            openEl.title = 'Yamata Reactor internal count is not exposed outside the container';
           }
         } else {
           openEl.textContent = '--';
@@ -2886,10 +3364,354 @@
         body.scrollTop = prevScroll;
       }
 
+      var SPLIT_COLORS = ['#34d399', '#22d3ee', '#facc15', '#3b82f6', '#94a3b8'];
+      function fmtClock(sec) {
+        var s = Math.max(0, Math.round(sec));
+        var m = Math.floor(s / 60);
+        var r = s % 60;
+        return m > 0 ? m + ':' + (r < 10 ? '0' : '') + r : r + ' s';
+      }
+
+      function renderConnSplit() {
+        var bar = document.getElementById('conn-split-bar');
+        var leg = document.getElementById('conn-split-legend');
+        if (!bar || !leg) return;
+        var sp = state.connSplit;
+        if (!sp || !sp.plan) {
+          bar.replaceChildren();
+          leg.textContent = 'Per-video split updates when Yamata Reactor reports /v1/live';
+          return;
+        }
+        var plan = Math.max(1, sp.plan);
+        var segFrag = document.createDocumentFragment();
+        var legFrag = document.createDocumentFragment();
+        var used = 0;
+        for (var i = 0; i < sp.by_copy.length; i++) {
+          var row = sp.by_copy[i];
+          var col = SPLIT_COLORS[i % (SPLIT_COLORS.length - 1)];
+          var pct = Math.min(100, (row.count / plan) * 100);
+          used += row.count;
+          var seg = el('div', 'conn-split-seg');
+          seg.style.width = pct.toFixed(1) + '%';
+          seg.style.background = col;
+          seg.title = row.label + ': ' + row.count + ' / ' + plan;
+          segFrag.appendChild(seg);
+          var li = el('span', null);
+          var dot = el('span', 'conn-split-dot');
+          dot.style.background = col;
+          li.appendChild(dot);
+          li.appendChild(document.createTextNode(row.label + ': ' + row.count));
+          legFrag.appendChild(li);
+        }
+        if (sp.other > 0) {
+          var oSeg = el('div', 'conn-split-seg');
+          oSeg.style.width = Math.min(100, (sp.other / plan) * 100).toFixed(1) + '%';
+          oSeg.style.background = '#6b717b';
+          segFrag.appendChild(oSeg);
+          used += sp.other;
+          var oLi = el('span', null);
+          var oDot = el('span', 'conn-split-dot');
+          oDot.style.background = '#6b717b';
+          oLi.appendChild(oDot);
+          oLi.appendChild(document.createTextNode('Other: ' + sp.other));
+          legFrag.appendChild(oLi);
+        }
+        bar.replaceChildren(segFrag);
+        if (!sp.by_copy.length && !sp.other) {
+          leg.textContent = 'Idle: 0 active / ' + plan + ' plan';
+        } else {
+          legFrag.appendChild(document.createTextNode(' · ' + used + ' / ' + plan));
+          leg.replaceChildren(legFrag);
+        }
+      }
+
+      // Reuse piece-stage DOM nodes per copy so CSS scale/color transitions animate smoothly on live updates.
+      var pieceStageCache = Object.create(null);
+
+      function buildPieceStage(p) {
+        var cached = pieceStageCache[p.copy];
+        var raw = p.buckets;
+        var nb = raw.length;
+        var topN = 12;
+        var focusStart = 0;
+        if (p.play_bucket >= 0) {
+          focusStart = Math.max(0, Math.min(Math.max(0, nb - 32), p.play_bucket - 8));
+        } else if (p.ahead_bucket >= 0) {
+          focusStart = Math.max(0, Math.min(Math.max(0, nb - 32), p.ahead_bucket - 16));
+        }
+        var focusEnd = Math.min(nb, focusStart + 32);
+        var focusTopStart = Math.floor((focusStart / Math.max(1, nb)) * topN);
+        var focusTopEnd = Math.max(focusTopStart + 1, Math.ceil((focusEnd / Math.max(1, nb)) * topN));
+        var playTopIdx = p.play_bucket >= 0 ? Math.min(topN - 1, Math.floor((p.play_bucket / Math.max(1, nb)) * topN)) : -1;
+
+        if (!cached) {
+          var stage = el('div', 'piece-stage');
+          var head = el('div', 'piece-stage-head');
+          var title = el('span', 'piece-stage-title', '');
+          var statsEl = el('span', 'piece-stage-stats', '');
+          head.appendChild(title);
+          head.appendChild(statsEl);
+          stage.appendChild(head);
+
+          var topLabel = el('div', 'piece-row-label');
+          topLabel.appendChild(el('span', null, 'Whole film · 0%'));
+          topLabel.appendChild(el('span', null, '100%'));
+          stage.appendChild(topLabel);
+
+          var topWrap = el('div', 'piece-tier-top-wrap');
+          var topGrid = el('div', 'piece-tier-top');
+          var topTiles = [];
+          for (var ti0 = 0; ti0 < topN; ti0++) {
+            var t0 = el('div', 'piece-tile');
+            topGrid.appendChild(t0);
+            topTiles.push(t0);
+          }
+          topWrap.appendChild(topGrid);
+          var zoomRect = el('div', 'piece-zoom-rect');
+          topWrap.appendChild(zoomRect);
+          stage.appendChild(topWrap);
+
+          var svgNS = 'http://www.w3.org/2000/svg';
+          var connSvg = document.createElementNS(svgNS, 'svg');
+          connSvg.setAttribute('class', 'piece-connectors');
+          connSvg.setAttribute('viewBox', '0 0 1000 20');
+          connSvg.setAttribute('preserveAspectRatio', 'none');
+          var drop = document.createElementNS(svgNS, 'line');
+          drop.setAttribute('y1', '0'); drop.setAttribute('y2', '20');
+          drop.setAttribute('stroke', '#6b7280'); drop.setAttribute('stroke-width', '1.5');
+          connSvg.appendChild(drop);
+          stage.appendChild(connSvg);
+
+          var botGrid = el('div', 'piece-tier-bottom');
+          var botTiles = [];
+          for (var bi0 = 0; bi0 < 32; bi0++) {
+            var b0 = el('div', 'piece-tile');
+            botGrid.appendChild(b0);
+            botTiles.push(b0);
+          }
+          stage.appendChild(botGrid);
+
+          var callout = el('div', 'piece-callout');
+          var leftTag = el('span', 'piece-callout-tag', '');
+          var rightTag = el('span', null, '');
+          callout.appendChild(leftTag);
+          callout.appendChild(rightTag);
+          stage.appendChild(callout);
+
+          cached = { stage: stage, title: title, statsEl: statsEl, topTiles: topTiles, zoomRect: zoomRect, drop: drop, botTiles: botTiles, leftTag: leftTag, rightTag: rightTag };
+          pieceStageCache[p.copy] = cached;
+        }
+
+        cached.title.textContent = (p.playing ? '▶ ' : '') + p.label;
+        cached.title.title = p.label;
+        var pctPlayed = p.play_pct !== null ? Math.round(p.play_pct) : (p.total ? Math.round((p.read / p.total) * 100) : 0);
+        var pctReady = p.ahead_pct !== null ? Math.round(p.ahead_pct) : pctPlayed;
+        cached.statsEl.textContent = 'Played ' + pctPlayed + '% · Ready to ' + pctReady + '% · ' + p.missing + ' missing';
+        cached.statsEl.title = p.read + ' read, ' + p.ahead + ' ahead, ' + p.checked + ' gate-checked, ' + p.missing + ' missing of ' + p.total + ' pieces';
+
+        for (var ti = 0; ti < topN; ti++) {
+          var a = Math.floor((ti * nb) / topN);
+          var b = Math.max(a + 1, Math.floor(((ti + 1) * nb) / topN));
+          var c0 = 0, c1 = 0, c2 = 0, c3 = 0, c4 = 0;
+          for (var k = a; k < b && k < nb; k++) {
+            var ch = raw.charAt(k);
+            if (ch === '4') c4++;
+            else if (ch === '3') c3++;
+            else if (ch === '2') c2++;
+            else if (ch === '1') c1++;
+            else c0++;
+          }
+          var span = Math.max(1, c0 + c1 + c2 + c3 + c4);
+          var tileState = '0';
+          if (c4 > 0) tileState = '4';
+          else if (c3 * 2 >= span) tileState = '3';
+          else if ((c2 + c1) * 2 >= span) tileState = '2';
+          else tileState = '0';
+          var tile = cached.topTiles[ti];
+          tile.dataset.s = tileState;
+          tile.classList.toggle('is-playhead', ti === playTopIdx);
+          tile.title = Math.round((ti * 100) / topN) + '%–' + Math.round(((ti + 1) * 100) / topN) + '%'
+            + (c3 ? ' · ' + Math.round((c3 * 100) / span) + '% played' : '')
+            + (c2 ? ' · ' + Math.round((c2 * 100) / span) + '% ahead' : '')
+            + (c1 ? ' · ' + c1 + ' gate sample' + (c1 === 1 ? '' : 's') : '')
+            + (c4 ? ' · ' + c4 + ' missing' : '');
+        }
+
+        cached.zoomRect.style.left = 'calc(' + ((focusTopStart / topN) * 100).toFixed(3) + '% - 2px)';
+        cached.zoomRect.style.width = 'calc(' + (((focusTopEnd - focusTopStart) / topN) * 100).toFixed(3) + '% + 4px)';
+
+        var xMid = (((focusTopStart + focusTopEnd) / 2) / topN) * 1000;
+        cached.drop.setAttribute('x1', String(xMid));
+        cached.drop.setAttribute('x2', String(xMid));
+
+        for (var bi = 0; bi < 32; bi++) {
+          var idx = focusStart + bi;
+          var bt = cached.botTiles[bi];
+          bt.dataset.s = idx < nb ? raw.charAt(idx) : '0';
+          bt.classList.toggle('is-playhead', idx === p.play_bucket);
+          bt.title = Math.round((idx / Math.max(1, nb)) * 100) + '%';
+        }
+
+        var zFrom = Math.round((focusStart / Math.max(1, nb)) * 100);
+        var zTo = Math.round((focusEnd / Math.max(1, nb)) * 100);
+        var tagText = p.missing > 0
+          ? '⚠ ' + p.missing + ' missing (red)'
+          : (p.play_pct !== null ? '▶ You are here: ' + p.play_pct + '%' : (p.ahead_pct !== null ? 'Ahead to ' + p.ahead_pct + '%' : 'Scanning'));
+        cached.leftTag.className = 'piece-callout-tag' + (p.missing > 0 ? ' is-missing' : '');
+        cached.leftTag.textContent = tagText;
+        cached.rightTag.textContent = 'Zoomed: ' + zFrom + '%–' + zTo + '% (' + p.total + ' pcs)';
+        return cached.stage;
+      }
+
+      function renderPlayback() {
+        var timersEl = document.getElementById('pb-timers');
+        var gaugeWrap = document.getElementById('pb-gauge-wrap');
+        var seeksEl = document.getElementById('pb-seeks');
+        var piecesWrap = document.getElementById('pb-pieces-wrap');
+        var summaryEl = document.getElementById('playback-summary');
+        var etaPill = document.getElementById('pb-eta-pill');
+        if (!timersEl || !gaugeWrap || !seeksEl || !piecesWrap) return;
+
+        var nowMs = Date.now();
+        var tFrag = document.createDocumentFragment();
+
+        // Whole-check ETA
+        if (state.ended) {
+          if (!isArticleMode && state.endedAtMs) {
+            var closeRem = Math.max(0, 60 - Math.floor((nowMs - state.endedAtMs) / 1000));
+            etaPill.textContent = closeRem > 0 ? 'Server closes in ' + closeRem + ' s' : 'Server closed (page kept)';
+          } else {
+            etaPill.textContent = 'Finished';
+          }
+        } else if (state.check.planned > 0) {
+          var doneCount = 0;
+          for (var d = 0; d < state.showsOrder.length; d++) {
+            if (state.showsById[state.showsOrder[d]].ended) doneCount++;
+          }
+          var leftCount = Math.max(0, state.check.planned - doneCount);
+          var avgS = (state.check.kind === 'full check') ? 95 : 22;
+          var estS = leftCount * avgS;
+          etaPill.textContent = 'ETA: ~' + Math.max(1, Math.round(estS / 60)) + ' min left';
+        } else {
+          etaPill.textContent = 'ETA: --';
+        }
+
+        // Scene 1 phase timer
+        if (state.scenePhase && state.scenePhase.phase && !state.ended) {
+          var sp = state.scenePhase;
+          var spEl = sp.t && !isArticleMode ? Math.max(0, (nowMs - Date.parse(sp.t)) / 1000) : 0;
+          var spRem = sp.duration_s ? Math.max(0, sp.duration_s - spEl) : null;
+          var phLabel = sp.phase === 'pause' ? 'Pause — resume in ' + fmtClock(spRem || 0)
+            : 'Scene 1: ' + sp.phase + (spRem !== null ? ' · ' + fmtClock(spRem) + ' left' : '');
+          var pPill = el('span', 'pb-timer-pill', phLabel);
+          if (sp.phase === 'pause') pPill.dataset.tone = 'warn';
+          tFrag.appendChild(pPill);
+          if (sp.third_in_s && spEl < sp.third_in_s) {
+            tFrag.appendChild(el('span', 'pb-timer-pill', 'Third film in ' + fmtClock(sp.third_in_s - spEl)));
+          }
+        }
+
+        // Scene 2 recovery clock
+        if (state.distributor.state === 'stopped by the check' && state.distributor.t && !state.ended && !isArticleMode) {
+          var dEl = Math.max(0, (nowMs - Date.parse(state.distributor.t)) / 1000);
+          var dPill = el('span', 'pb-timer-pill', 'Yamata Reactor recovery: ' + dEl.toFixed(1) + ' / 30 s');
+          dPill.dataset.tone = dEl > 20 ? 'danger' : 'warn';
+          tFrag.appendChild(dPill);
+        }
+        timersEl.replaceChildren(tFrag);
+
+        // Smoothness / Buffer / Speed gauge
+        if (state.bufferNow) {
+          var b = state.bufferNow;
+          var g = el('div', 'pb-gauge');
+          var badge = el('span', 'badge ' + (b.state === 'smooth' ? 'badge-ok' : b.state === 'dipping' ? 'badge-warn' : 'badge-danger'),
+            b.state === 'smooth' ? 'Smooth' : b.state === 'dipping' ? 'Dipping' : 'Buffering');
+          g.appendChild(badge);
+          var track = el('div', 'pb-buf-track');
+          var fill = el('div', 'pb-buf-fill');
+          fill.dataset.state = b.state;
+          var pct = b.buf_cap_s ? Math.min(100, Math.round(((b.buf_s || 0) / b.buf_cap_s) * 100)) : 0;
+          fill.style.width = pct + '%';
+          track.appendChild(fill);
+          g.appendChild(track);
+          g.appendChild(el('span', null, 'Buffer: ' + (b.buf_s !== null ? b.buf_s.toFixed(1) : '--') + ' / ' + b.buf_cap_s + ' s'));
+          var spd = (b.read_mb_s !== null && b.need_mb_s !== null)
+            ? b.read_mb_s.toFixed(1) + ' / ' + b.need_mb_s.toFixed(1) + ' MB/s' + (b.ratio ? ' (' + b.ratio.toFixed(1) + '×)' : '')
+            : '';
+          g.appendChild(el('span', null, spd));
+          gaugeWrap.replaceChildren(g);
+          summaryEl.textContent = 'Live smoothness: ' + badge.textContent + (b.pct !== null ? ' · position ' + b.pct + '%' : '');
+        } else {
+          gaugeWrap.replaceChildren();
+        }
+
+        // Skip / Seek lifecycle chips
+        var sFrag = document.createDocumentFragment();
+        var recentSeeks = state.seeks.slice(-8);
+        for (var si = 0; si < recentSeeks.length; si++) {
+          var sk = recentSeeks[si];
+          var txt = 'Skip → ' + sk.pct + '%';
+          if (sk.state === 'started') {
+            var waitS = sk.t && !isArticleMode ? ' (' + Math.max(0, (nowMs - Date.parse(sk.t)) / 1000).toFixed(1) + ' s)' : '';
+            txt += ' · Waiting…' + waitS;
+          } else if (sk.state === 'resumed') {
+            txt += ' · Resumed — ' + (sk.verdict || 'ok') + ' (' + (sk.seek_s !== null ? sk.seek_s.toFixed(2) + ' s' : '?') + ')';
+          } else {
+            txt += ' · Froze';
+          }
+          var ch = el('span', 'seek-chip', txt);
+          ch.dataset.state = sk.state;
+          if (sk.verdict) ch.dataset.verdict = sk.verdict;
+          sFrag.appendChild(ch);
+        }
+        seeksEl.replaceChildren(sFrag);
+
+        // Two-tier monochrome piece maps (prefer playing copies, latest 3)
+        var playingCopies = [];
+        for (var pi = state.piecesOrder.length - 1; pi >= 0; pi--) {
+          var po = state.piecesByCopy[state.piecesOrder[pi]];
+          if (po && po.playing) playingCopies.push(po);
+          if (playingCopies.length >= 3) break;
+        }
+        if (playingCopies.length === 0 && state.piecesOrder.length > 0) {
+          playingCopies.push(state.piecesByCopy[state.piecesOrder[state.piecesOrder.length - 1]]);
+        }
+        if (playingCopies.length > 0) {
+          var pFrag = document.createDocumentFragment();
+          var leg = el('div', 'piece-legend');
+          var items = [
+            ['#050608', 'Played', false],
+            ['#edeef0', 'You are here', true],
+            ['#edeef0', 'Checked', false],
+            ['#232933', 'Unchecked', false],
+            ['#ef4444', 'Missing (430)', false]
+          ];
+          for (var li = 0; li < items.length; li++) {
+            var it = el('span', 'piece-legend-item');
+            var sw = el('span', 'piece-swatch' + (items[li][2] ? ' is-playhead' : ''));
+            sw.style.background = items[li][0];
+            it.appendChild(sw);
+            it.appendChild(document.createTextNode(items[li][1]));
+            leg.appendChild(it);
+          }
+          pFrag.appendChild(leg);
+          var gridWrap = el('div', 'pieces-grid');
+          for (var pj = 0; pj < playingCopies.length; pj++) {
+            gridWrap.appendChild(buildPieceStage(playingCopies[pj]));
+          }
+          pFrag.appendChild(gridWrap);
+          piecesWrap.replaceChildren(pFrag);
+        } else {
+          piecesWrap.replaceChildren(el('div', 'empty-msg', 'Waiting for live piece telemetry (populated while Yamata Reactor serves a copy).'));
+        }
+      }
+
       function render() {
         renderBanner();
         renderPulseHunt();
+        renderPlayback();
         renderConnections();
+        renderConnSplit();
         renderFeatures();
         renderVideos();
         renderFails();
@@ -2949,9 +3771,12 @@
             es.close();
           }
           if (ev && !state.ended) {
-            if (ev.type === 'connections' || ev.type === 'distributor') {
+            if (ev.type === 'connections' || ev.type === 'distributor' || ev.type === 'conn_split') {
               renderBanner();
               renderConnections();
+              renderConnSplit();
+            } else if (ev.type === 'pieces' || ev.type === 'buffer' || ev.type === 'seek' || ev.type === 'scene_phase') {
+              renderPlayback();
             } else if (ev.type === 'copy') {
               renderBanner();
               renderPulseHunt();
@@ -2993,6 +3818,17 @@
         };
       }
 
+      // Expand/collapse Pulse Hunt toggle + 250 ms live countdown ticker
+      var toggleHuntBtn = document.getElementById('btn-toggle-hunt');
+      var huntSection = document.getElementById('pulse-hunt');
+      if (toggleHuntBtn && huntSection) {
+        toggleHuntBtn.addEventListener('click', function () {
+          var expanded = huntSection.classList.toggle('is-expanded');
+          toggleHuntBtn.setAttribute('aria-pressed', expanded ? 'true' : 'false');
+          toggleHuntBtn.textContent = expanded ? 'Collapse box' : 'Expand full hunt';
+        });
+      }
+
       window.__livepage = {
         apply: apply,
         createState: createState,
@@ -3000,6 +3836,14 @@
       };
 
       boot();
+
+      if (!isArticleMode) {
+        setInterval(function () {
+          if (state.ended && state.endedAtMs && Date.now() - state.endedAtMs > 62000) return;
+          renderPlayback();
+          if (!state.ended) renderPulseHunt();
+        }, 250);
+      }
     })();
   </script>
 </body>

@@ -455,8 +455,8 @@ def visit_steps(steps, vid, since):
         except (KeyError, TypeError, ValueError):
             return False
     recent = [s for s in steps if from_then(s)]
-    own = {s.get('title') for s in recent if s.get('step') == 'play_check' and s.get('ref') == vid and s.get('title')}
-    other = {s.get('title') for s in recent if s.get('step') == 'play_check' and s.get('ref') not in (None, vid) and s.get('title')}
+    own = {s.get('title') for s in steps if s.get('step') == 'play_check' and s.get('ref') == vid and s.get('title')}
+    other = {s.get('title') for s in steps if s.get('step') == 'play_check' and s.get('ref') not in (None, vid) and s.get('title')}
     foreign = other - own
     return [s for s in recent if (s.get('step') in KEPT_STEPS or _says_backups(s) or (s.get('step') in LOOKUP_STEPS and s.get('ref') == vid))
             and s.get('ref') in (None, vid)
