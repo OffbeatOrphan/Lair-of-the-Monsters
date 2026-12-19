@@ -715,6 +715,30 @@
       "last_seen": "2026-11-13"
     },
     {
+      "id": "long-film-played-line-judged-for-second-film",
+      "file": "long-film-played-line-judged-for-second-film.md",
+      "title": "The check judged the long film's played line as the second film's, so a right play failed as the wrong title",
+      "kind": "wrong title",
+      "step": "played",
+      "whose": "test-only",
+      "status": "open",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "wrong title | play_check not ok | the wrong title played: <release> (the name \"<title>\" is not in it)"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "played-line-of-another-title",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 1,
+      "first_seen": "2026-12-19",
+      "last_seen": "2026-12-19"
+    },
+    {
       "id": "martian-refused-2026-11-09",
       "file": "martian-refused-2026-11-09.md",
       "title": "A Martian release was refused by AltMount on 2026-11-09, and why was not recorded.",

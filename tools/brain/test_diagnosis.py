@@ -336,6 +336,7 @@ RECIPE_CAPTURES = [
     ('nzb-left-out-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
     ('only-source-nzb-lacks-volumes', CAT_DRILL, None, ROCKY, None),  # Rocky's one Source: a whole RAR4 set
     ('multi-episode-files-cut-at-season-pack-filter', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
+    ('long-film-played-line-judged-for-second-film', SECOND_FILM, None, CRAYON, None),  # Crayon's line follows its own Lobby line
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
