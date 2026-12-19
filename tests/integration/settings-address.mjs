@@ -134,6 +134,33 @@ try {
     assert.ok(r.json.message.includes('http://laptop:8080') && r.json.message.includes('/account'), r.json.message);
   });
 
+  await check('the settings app\'s pages carry the security headers and a player\'s answers are as they were', async () => {
+    const SHUT = ['content-security-policy', 'x-frame-options', 'referrer-policy', 'permissions-policy'];
+    const pages = [await ask('/'), await ask('/results'), await ask('/index.html'), await ask('/account'), await ask('/', { headers: { Host: 'website.example' } })];
+    for (const page of pages) {
+      assert.match(page.headers['content-type'], /^text\/html/);
+      const csp = page.headers['content-security-policy'];
+      assert.match(csp, /frame-ancestors 'none'/);
+      assert.match(csp, /script-src 'self'(?:;|$)/);
+      assert.match(csp, /font-src 'self' data:/);
+      assert.equal(page.headers['x-frame-options'], 'DENY');
+      assert.equal(page.headers['referrer-policy'], 'no-referrer');
+      assert.equal(page.headers['x-content-type-options'], 'nosniff');
+    }
+    const file = (/src="(\/assets\/[^"]+\.js)"/.exec(pages[0].text) ?? [])[1];
+    if (file) assert.equal((await ask(file)).headers['x-content-type-options'], 'nosniff', 'the app\'s own files');
+    for (const link of [`/stremio/${user.manifestKey}`, `/${user.manifestKey}`]) {
+      const manifest = await ask(link + '/manifest.json');
+      const list = await ask(link + '/stream/movie/tt0000001.json');
+      const logo = await ask(new URL(manifest.json.logo).pathname);
+      for (const answer of [manifest, list, logo]) {
+        assert.equal(answer.status, 200);
+        for (const h of SHUT) assert.equal(answer.headers[h], undefined, `${link}: ${h}`);
+        assert.equal(answer.headers['access-control-allow-origin'], '*');
+      }
+    }
+  });
+
   await check('a player is answered from every website and at every address: the add-on, its list, a play and its logo', async () => {
     const players = async () => {
       for (const link of [`/stremio/${user.manifestKey}`, `/${user.manifestKey}`]) {

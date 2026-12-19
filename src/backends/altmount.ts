@@ -63,7 +63,9 @@ async function testAltmountConnection(settings: AltmountSettings): Promise<Backe
   if (!apiKey) return fail(400, 'AltMount API key is required');
   let target: string;
   try {
-    target = new URL('/api/nzb/streams', url).toString();
+    const base = new URL(url);
+    if (base.protocol !== 'http:' && base.protocol !== 'https:') return fail(400, 'AltMount URL must be a web address starting with http or https');
+    target = new URL('/api/nzb/streams', base).toString();
   } catch {
     return fail(400, 'AltMount URL is not a valid URL');
   }
@@ -155,6 +157,24 @@ export function readyMediaOf(raw: string, base: string, releaseName = ''): { que
 }
 
 /** Paths of every file AltMount offered in its reply, in its order: the pick above and the first-byte log line. */
+/**
+ * A file path made plain before it goes on to AltMount: backslashes become slashes, doubled slashes and "." steps
+ * go. Null for one that is empty, climbs up with "..", or holds a control character. (AltMount tidies a path
+ * itself, but a leading ".." survives its tidying, so the path is checked here first.)
+ */
+export function cleanFilePath(raw: string): string | null {
+  if (typeof raw !== 'string' || /[\u0000-\u001f\u007f]/.test(raw)) return null;
+  const rooted = raw.replace(/\\/g, '/').startsWith('/');
+  const parts: string[] = [];
+  for (const part of raw.replace(/\\/g, '/').split('/')) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') return null;
+    parts.push(part);
+  }
+  if (parts.length === 0) return null;
+  return (rooted ? '/' : '') + parts.join('/');
+}
+
 export function offeredPathsOf(raw: string, base: string): string[] {
   try {
     const reply = JSON.parse(raw) as StreamsReply;
@@ -206,8 +226,10 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
     }
   };
 
-  const mediaRequest = (mediaPath: string): MediaRequest => {
+  const mediaRequest = (rawPath: string): MediaRequest => {
     if (!settings.apiKey) throw configError('API key');
+    const mediaPath = cleanFilePath(rawPath);
+    if (mediaPath === null) throw new Error('AltMount file path is not a plain path inside its folder');
     const url = new URL('/api/files/stream', baseUrl());
     url.searchParams.set('path', mediaPath);
     url.searchParams.set('download_key', downloadKey(settings.apiKey));
