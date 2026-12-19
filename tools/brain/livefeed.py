@@ -563,25 +563,24 @@ class LogFollower:
         self._thread.join(timeout=5)
 
 
-# Runs inside kaijuflow-test to query the Distributor's read-only GET /v1/live over its unix control socket.
-_DIST_LIVE_PY = (
-    "import glob,http.client,socket,sys\n"
-    "socks=sorted(glob.glob('/tmp/kaiju-distributor-*/control.sock'))\n"
-    "if not socks: sys.exit(1)\n"
-    "c=http.client.HTTPConnection('unix',timeout=2)\n"
-    "s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)\n"
-    "s.settimeout(2); s.connect(socks[-1]); c.sock=s\n"
-    "c.request('GET','/v1/live')\n"
-    "r=c.getresponse()\n"
-    "if r.status!=200: sys.exit(2)\n"
-    "sys.stdout.write(r.read().decode('utf-8','replace'))\n"
+# Runs inside kaijuflow-test (node:24-alpine, no python3) to query the Distributor's read-only GET /v1/live over its unix control socket.
+_DIST_LIVE_JS = (
+    "const fs=require('fs'),http=require('http');"
+    "const ds=fs.readdirSync('/tmp').filter(d=>d.startsWith('kaiju-distributor-')).sort();"
+    "if(!ds.length)process.exit(1);"
+    "const sock='/tmp/'+ds[ds.length-1]+'/control.sock';"
+    "const req=http.get({socketPath:sock,path:'/v1/live',timeout:2000},r=>{"
+    "let b='';r.on('data',c=>b+=c);r.on('end',()=>{if(r.statusCode!==200)process.exit(2);process.stdout.write(b);});"
+    "});"
+    "req.on('timeout',()=>{req.destroy();process.exit(4);});"
+    "req.on('error',()=>process.exit(3));"
 )
 
 
 def fetch_distributor_live(container, run=subprocess.run):
     """Queries GET /v1/live from the Distributor's unix socket inside `container`, or None when unavailable."""
     try:
-        r = run(['docker', 'exec', container, 'python3', '-c', _DIST_LIVE_PY],
+        r = run(['docker', 'exec', container, 'node', '-e', _DIST_LIVE_JS],
                 capture_output=True, text=True, timeout=4)
     except (OSError, subprocess.SubprocessError):
         return None

@@ -263,34 +263,46 @@ func (r *Registry) LiveCopies(backend string, buckets int) []api.LiveCopy {
 			continue
 		}
 		nb := min(buckets, total)
-		buf := make([]byte, nb)
-		for b := range nb {
-			buf[b] = '0'
-		}
+		type bktCount struct{ c0, c1, c2, c3, c4 int }
+		counts := make([]bktCount, nb)
 		var checked, ahead, read, missing int
 		for i, m := range e.marks {
 			b := i * nb / total
 			if b >= nb {
 				b = nb - 1
 			}
-			var ch byte = '0'
 			switch m {
 			case PieceChecked:
 				checked++
-				ch = '1'
+				counts[b].c1++
 			case PieceAhead:
 				ahead++
-				ch = '2'
+				counts[b].c2++
 			case PieceRead:
 				read++
-				ch = '3'
+				counts[b].c3++
 			case PieceMissing:
 				missing++
-				ch = '4'
+				counts[b].c4++
+			default:
+				counts[b].c0++
 			}
-			// Bucket precedence: missing ('4') > playing/read ('3') > ahead ('2') > checked ('1') > unchecked ('0').
-			if ch > buf[b] {
-				buf[b] = ch
+		}
+		buf := make([]byte, nb)
+		for b, bc := range counts {
+			span := max(1, bc.c0+bc.c1+bc.c2+bc.c3+bc.c4)
+			// Missing ('4') always surfaces. Sparse gate samples ('1') do not paint an unchecked bucket white.
+			switch {
+			case bc.c4 > 0:
+				buf[b] = '4'
+			case bc.c3 > 0 && (e.playIdx < 0 || b < min(nb-1, e.playIdx*nb/total)):
+				buf[b] = '3'
+			case bc.c3*2 >= span:
+				buf[b] = '3'
+			case (bc.c2+bc.c1)*2 >= span:
+				buf[b] = '2'
+			default:
+				buf[b] = '0'
 			}
 		}
 		playBkt := -1
