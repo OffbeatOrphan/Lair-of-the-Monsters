@@ -340,24 +340,30 @@ def _drawn(evidence):
 # The Lobby's line for a press it serves, with the press's session key (src/play/streamHandler.ts, logLobbyServe): the
 # first `serving the Play entry's result for <key>`, a repeat `cached resolve served (sk=<key>)`.
 LOBBY_KEY = re.compile(r"Lobby: (?:serving the Play entry's result for |cached resolve served \(sk=)([^\s)]+)")
-PLAYED_STEP = '"step":"played"'
-LOBBY_GAP_S = 0.1  # how soon before a played line its Lobby line is written, for the two to be one serve
+LOBBY_GAP_S = 0.02  # how soon after its Lobby line a played line is written, for the two to be one serve: at most 6 ms
+# in the real logs of 2026-11 to 2026-12 (197 pairs)
+Serve = collections.namedtuple('Serve', 'lobby key line step')  # a played line, its step, and its Lobby line and key
 
 
 def _played_serves(lines):
-    """[(Lobby line, its session key, played line)] for each played line of KaijuFlow's log (`lines`, in order) written
-    within LOBBY_GAP_S after a Lobby line. Codename: Kaiju writes the Lobby line, then the played line, for one serve
-    (streamHandler.ts); each is held back on its own for 15 s, so a played line with no Lobby line just before it is
-    tied to none (Lobby line and key None)."""
+    """[Serve] for each played line of Codename: Kaiju's log (`lines`, in order). Codename: Kaiju writes the Lobby line,
+    then at once the played line, for one serve (streamHandler.ts); each is held back on its own for 15 s, so a played
+    line may come with no Lobby line. A played line is tied to the Lobby line just before it, with no other played line
+    between and at most LOBBY_GAP_S before it; each Lobby line to one played line. Any other is tied to none (lobby and
+    key None)."""
     out, lobby = [], None
     for line in lines:
         m = LOBBY_KEY.search(line)
         if m:
             lobby = (line, m.group(1), _ts(line))
-        elif PLAYED_STEP in line:
-            at = _ts(line)
-            near = lobby and at and lobby[2] and 0 <= (at - lobby[2]).total_seconds() <= LOBBY_GAP_S
-            out.append((lobby[0], lobby[1], line) if near else (None, None, line))
+            continue
+        step = next(iter(br.parse_step_lines(line)), None)
+        if not step or step.get('step') != 'played':
+            continue
+        at = _ts(line)
+        near = lobby and at and lobby[2] and 0 <= (at - lobby[2]).total_seconds() <= LOBBY_GAP_S
+        out.append(Serve(lobby[0], lobby[1], line, step) if near else Serve(None, None, line, step))
+        lobby = None  # used, or too old to be this line's: the next played line needs a Lobby line of its own
     return out
 
 
@@ -369,26 +375,27 @@ def played_line_of_another_title(evidence, failure):
     key and a played line, which names no title's id. One written in the 1 s before the second film's visit began falls
     in the window the check reads (brainrun.collect_check_visit), and quickcheck.visit_steps keeps it, since that film
     had no play_check line in the window (#1006). The judge then reads the other film's release as this title's (Tenet,
-    2026-12-19). A played line is tied to its title by the Lobby line written just before it (_played_serves)."""
-    played = _played(evidence)
-    if played is None:
-        return CANT, ['the play has no played line for the check to judge']
+    2026-12-19). The line judged is the first played line of the release the check judged (the outcome's `release`):
+    visit_steps may have left out an earlier played line of another title. It is tied to its title by the Lobby line
+    written just before it (_played_serves)."""
+    release = (evidence.meta.get('outcome') or {}).get('release')
+    if not release:
+        return CANT, ['the check judged no release played']
     title_part = session_key_title_part(evidence)
     if title_part is None:
         return CANT, ['the evidence names no title, so no session key can be told as its own']
     serves = _played_serves(evidence.kf_lines)
-    judged = next((s for s in serves if f'"t":"{played.get("t")}"' in s[2] and played.get('title', '') in s[2]), None)
-    if judged is None:
-        return CANT, [step_text(played), "Codename: Kaiju's log does not hold this played line"]
-    lobby, key, line = judged
-    if key is None:
-        return CANT, [line, f'no Lobby line was written in the {LOBBY_GAP_S} s before it, so it is tied to no title']
-    if key.endswith(title_part):
-        return NO, [lobby, line]
-    later = serves[serves.index(judged) + 1:]
-    own = next((s for s in later if s[1] and s[1].endswith(title_part)), None)
-    return YES, [lobby, line] + ([own[0], own[2]] if own else
-                                 [f'no played line after it follows a Lobby line of this title (…{title_part})'])
+    at = next((i for i, s in enumerate(serves) if s.step.get('title') == release), None)
+    if at is None:
+        return CANT, [f"Codename: Kaiju's log holds no played line of {release}, the release the check judged"]
+    judged = serves[at]
+    if judged.key is None:
+        return CANT, [judged.line, 'no Lobby line was written just before it, so it is tied to no title']
+    if judged.key.endswith(title_part):
+        return NO, [judged.lobby, judged.line]
+    own = next((s for s in serves[at + 1:] if s.key and s.key.endswith(title_part)), None)
+    return YES, [judged.lobby, judged.line] + ([own.lobby, own.line] if own else
+                                               [f'no played line after it follows a Lobby line of this title (…{title_part})'])
 
 
 def searched_names(steps):
