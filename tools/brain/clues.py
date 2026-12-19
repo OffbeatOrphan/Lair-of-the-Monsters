@@ -337,6 +337,60 @@ def _drawn(evidence):
     return title if isinstance(title, list) and len(title) == 5 else None
 
 
+# The Lobby's line for a press it serves, with the press's session key (src/play/streamHandler.ts, logLobbyServe): the
+# first `serving the Play entry's result for <key>`, a repeat `cached resolve served (sk=<key>)`.
+LOBBY_KEY = re.compile(r"Lobby: (?:serving the Play entry's result for |cached resolve served \(sk=)([^\s)]+)")
+PLAYED_STEP = '"step":"played"'
+LOBBY_GAP_S = 0.1  # how soon before a played line its Lobby line is written, for the two to be one serve
+
+
+def _played_serves(lines):
+    """[(Lobby line, its session key, played line)] for each played line of KaijuFlow's log (`lines`, in order) written
+    within LOBBY_GAP_S after a Lobby line. Codename: Kaiju writes the Lobby line, then the played line, for one serve
+    (streamHandler.ts); each is held back on its own for 15 s, so a played line with no Lobby line just before it is
+    tied to none (Lobby line and key None)."""
+    out, lobby = [], None
+    for line in lines:
+        m = LOBBY_KEY.search(line)
+        if m:
+            lobby = (line, m.group(1), _ts(line))
+        elif PLAYED_STEP in line:
+            at = _ts(line)
+            near = lobby and at and lobby[2] and 0 <= (at - lobby[2]).total_seconds() <= LOBBY_GAP_S
+            out.append((lobby[0], lobby[1], line) if near else (None, None, line))
+    return out
+
+
+@clue('played-line-of-another-title', "Is the played line the check judged another title's: was it written just after "
+      "a Lobby line that serves another title's session key?")
+def played_line_of_another_title(evidence, failure):
+    """A fault of the check (#287): when two videos run at once (the full check's Stress & lag scene, #1009), the long
+    film's player asks again about every 15 s, and each time Codename: Kaiju writes a Lobby line with that film's session
+    key and a played line, which names no title's id. One written in the 1 s before the second film's visit began falls
+    in the window the check reads (brainrun.collect_check_visit), and quickcheck.visit_steps keeps it, since that film
+    had no play_check line in the window (#1006). The judge then reads the other film's release as this title's (Tenet,
+    2026-12-19). A played line is tied to its title by the Lobby line written just before it (_played_serves)."""
+    played = _played(evidence)
+    if played is None:
+        return CANT, ['the play has no played line for the check to judge']
+    title_part = session_key_title_part(evidence)
+    if title_part is None:
+        return CANT, ['the evidence names no title, so no session key can be told as its own']
+    serves = _played_serves(evidence.kf_lines)
+    judged = next((s for s in serves if f'"t":"{played.get("t")}"' in s[2] and played.get('title', '') in s[2]), None)
+    if judged is None:
+        return CANT, [step_text(played), "Codename: Kaiju's log does not hold this played line"]
+    lobby, key, line = judged
+    if key is None:
+        return CANT, [line, f'no Lobby line was written in the {LOBBY_GAP_S} s before it, so it is tied to no title']
+    if key.endswith(title_part):
+        return NO, [lobby, line]
+    later = serves[serves.index(judged) + 1:]
+    own = next((s for s in later if s[1] and s[1].endswith(title_part)), None)
+    return YES, [lobby, line] + ([own[0], own[2]] if own else
+                                 [f'no played line after it follows a Lobby line of this title (…{title_part})'])
+
+
 def searched_names(steps):
     """The other names of the title the play's search line (among `steps`) says KaijuFlow searched by (`other_names`,
     each a name or {name, from, ask}; only `asked` and `short` ones are searched by, a `proof` one is kept for Search

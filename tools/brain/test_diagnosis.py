@@ -81,6 +81,7 @@ BATTLE_DRILL = os.path.join(DEC03, '01-battle-through-the-heavens-drill')  # the
 CASUALTY = os.path.join(HERE, 'fixtures', '2026-12-08-full-check-case', '15-casualty-s01e02')  # another show, filed under the drawn one's IDs
 KURULUS = os.path.join(HERE, 'fixtures', '2026-12-09-full-check-case', '01-kurulu-osman-s06e30')  # the right episode, its ş mis-encoded
 CRAYON = os.path.join(HERE, 'fixtures', '2026-12-18-proof-name', '03-crayon-shinchan-the-movie')  # the right film, by a proof-only name
+SECOND_FILM = os.path.join(HERE, 'fixtures', '2026-12-19-second-film', '18-tenet')  # the right film; the long film's played line judged
 TOM_JERRY = os.path.join(HERE, 'fixtures', '2026-12-18-multi-episode-files', '05-tom-jerry-kids-show-s04e29')  # the episode only in 3-episode files, cut
 TWENTY_TWO = os.path.join(HERE, 'fixtures', '2026-12-10-quick-check-case', '05-this-hour-has-22-minutes-s01e04')  # no indexer holds it (#829)
 CLOSER_SAME = os.path.join(HERE, 'fixtures', '2026-12-03-same-name-nzbs', '06-the-closer-s04e04')  # its own episode search found it
@@ -290,6 +291,7 @@ CLUE_CAPTURES = [
     ('played-id-find-dated-otherwise', LATE_LATE, None, FALLON, None),  # Fallon's names the drawn air date, kept as sure
     ('altmount-queue-move-lost', ANGRY_BEAVERS, MUSCULAR, LATE_LATE, CRAIG),  # Craig's upload lost the race, not its queue
     ('episode-cut-inside-multi-episode-files', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
+    ('played-line-of-another-title', SECOND_FILM, None, CRAYON, None),  # Crayon's played line follows its own Lobby line
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
