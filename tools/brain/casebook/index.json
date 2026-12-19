@@ -725,12 +725,16 @@
       "match": [
         {
           "rules": 3,
-          "sign": "wrong title | play_check not ok | the wrong title played: <release> (the name \"<title>\" is not in it)"
+          "sign": "wrong title | * | the wrong title played: <release> (the name \"<title>\" is not in it)"
         }
       ],
       "confirm": [
         {
           "clue": "played-line-of-another-title",
+          "answer": "yes"
+        },
+        {
+          "clue": "own-played-line-names-title",
           "answer": "yes"
         }
       ],
