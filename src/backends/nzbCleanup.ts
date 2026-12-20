@@ -410,6 +410,10 @@ function readAttribute(
       i++;
     }
     const nameLen = i - nameStart;
+    if (nameLen === 0 && xml.charCodeAt(i) !== 61) {
+      i++; // a "/" or ">" where a name would start: passed over
+      continue;
+    }
     let matches = nameLen === targetLen;
     if (matches) {
       for (let k = 0; k < targetLen; k++) {
