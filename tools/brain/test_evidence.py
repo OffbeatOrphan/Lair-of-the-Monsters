@@ -405,14 +405,42 @@ class SameFilesOnTwoIndexersTest(unittest.TestCase):
         with open(os.path.join(out, 'nzbs', FRAMESTOR + '.nzb'), 'rb') as f:
             self.assertEqual(f.read(), self.althub_nzb())
 
-    def test_a_step_line_naming_a_file_of_both_gives_the_nzb_of_its_own_indexer(self):
-        """Rule 1 the same way: Unscramble's `why` (its line says ok) names a part both NZBs hold; the one kept under
-        the indexer that line names is the failed one."""
-        nzbs = evidence._nzbs_of(TWICE, FRAMESTOR)
-        why = {'step': 'unscramble', 'ok': True, 'title': FRAMESTOR, 'source': 'NinjaCentral',
-               'why': f'{FRAMESTOR}.part002.rar: Newshosting: 430 No Such Article'}
-        self.assertEqual([slug for slug, _ in nzbs], ['althub', 'ninjacentral'])
-        self.assertEqual(evidence.failed_nzb(nzbs, FRAMESTOR, [why], ''), nzbs[1][1])
+    def with_steps(self, steps_of_name):
+        """A copy of the X-Men folder whose FraMeSToR step lines are `steps_of_name` (each given the name)."""
+        folder = os.path.join(tempdir(self), '01')
+        shutil.copytree(TWICE, folder)
+        with open(os.path.join(folder, 'steps.jsonl')) as f:
+            steps = [json.loads(line) for line in f if line.strip()]
+        kept = [s for s in steps if s.get('title') != FRAMESTOR] + [dict(s, title=FRAMESTOR) for s in steps_of_name]
+        with open(os.path.join(folder, 'steps.jsonl'), 'w') as f:
+            f.writelines(json.dumps(s) + '\n' for s in kept)
+        return folder
+
+    def kept_nzb(self, slug):
+        return dict(evidence._nzbs_of(TWICE, FRAMESTOR))[slug]
+
+    def test_a_step_line_naming_a_file_of_both_gives_the_nzb_of_its_failed_indexer(self):
+        """Rule 1 the same way: Unscramble's `why` (its line says ok) names a part both NZBs hold, and that indexer's
+        Source then failed (play_failed); the one kept under it is the failed one."""
+        folder = self.with_steps([
+            {'step': 'unscramble', 'ok': True, 'source': 'NinjaCentral', 'result': 'read-error',
+             'why': f'{FRAMESTOR}.part002.rar: Newshosting: 430 No Such Article'},
+            {'step': 'play_failed', 'ok': False, 'source': 'NinjaCentral', 'reason': 'AltMount returned no ready file'}])
+        self.assertEqual(evidence.read(folder).nzb(FRAMESTOR), self.kept_nzb('ninjacentral'))
+
+    def test_a_step_line_naming_a_file_of_the_source_that_played_does_not_pick_it(self):
+        """altHUB's copy had an Unscramble read-error naming part002.rar, was retried and played; NinjaCentral's copy
+        failed its import. Rule 1 must not take the one that played: it gives none, and rule 2 (AltMount's log names
+        part001.rar, the failed import_wait is NinjaCentral's) gives NinjaCentral's."""
+        folder = self.with_steps([
+            {'step': 'import_wait', 'ok': False, 'source': 'NinjaCentral'},
+            {'step': 'play_failed', 'ok': False, 'source': 'NinjaCentral', 'reason': 'AltMount returned no ready file'},
+            {'step': 'unscramble', 'ok': True, 'source': 'altHUB', 'result': 'read-error',
+             'why': f'{FRAMESTOR}.part002.rar: Newshosting: getaddrinfo EAI_AGAIN host'},
+            {'step': 'unscramble', 'ok': True, 'source': 'altHUB', 'result': 'unscrambled'},
+            {'step': 'import_wait', 'ok': True, 'source': 'altHUB'},
+            {'step': 'played', 'ok': True, 'source': 'altHUB'}])
+        self.assertEqual(evidence.read(folder).nzb(FRAMESTOR), self.kept_nzb('ninjacentral'))
 
     def test_a_failed_step_line_naming_another_indexer_gives_no_nzb(self):
         """Had the import failed on an indexer that kept no NZB of the name, neither kept NZB is the failed one."""

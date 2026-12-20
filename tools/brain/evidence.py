@@ -277,7 +277,8 @@ def failed_nzb(nzbs, release, steps, altmount_log):
        stalled; a Source its check blocked never reached AltMount);
     in 1 and 2, when more than one NZB holds the file (two indexers carry one posting, #1216), the one kept under the
        answers folder of the indexer the step line names (its `source`, `altHUB` -> answers/althub/): in 1 the line
-       whose text names the file, in 2 the failed import_wait;
+       whose text names the file, in 2 the failed import_wait; and only an indexer with a failed line of the name (a
+       `play_failed`, or an `import_wait` not ok), so a `why` on a Source that then played never picks it;
     3. the name's only NZB, when the play checked only one Source of the name;
     4. the first, when every Source of the name was blocked by its check (each is one that failed);
     else none, so a Clue says it can't tell rather than answer about another Source."""
@@ -296,11 +297,12 @@ def failed_nzb(nzbs, release, steps, altmount_log):
                 if any(n in text for n in names):
                     hits.setdefault(i, set()).update(said_by)
         if len(hits) > 1:
-            hits = {i: said_by for i, said_by in hits.items() if nzbs[i][0] in said_by}
+            hits = {i: said_by for i, said_by in hits.items() if nzbs[i][0] in said_by & failed_indexers}
         return nzbs[next(iter(hits))][1] if len(hits) == 1 else None
     steps_of_name = [s for s in steps if s.get('title') == release]
-    body = the_one_named_in([(str(s[k]), indexers([s])) for s in steps_of_name for k in ('why', 'reason') if s.get(k)])
     failed_imports = [s for s in steps_of_name if s.get('step') == 'import_wait' and not s.get('ok')]
+    failed_indexers = indexers(failed_imports + [s for s in steps_of_name if s.get('step') == 'play_failed'])
+    body = the_one_named_in([(str(s[k]), indexers([s])) for s in steps_of_name for k in ('why', 'reason') if s.get(k)])
     if body is None and failed_imports:
         body = the_one_named_in([(altmount_log, indexers(failed_imports))])
     if body is not None:
