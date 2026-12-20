@@ -1,0 +1,88 @@
+{
+ "format": 1,
+ "check": "2026-12-20T173255Z-quick-check",
+ "kind": "quick check",
+ "title": [
+  "movie",
+  "tt1877832",
+  "X-Men: Days of Future Past",
+  "popular-film",
+  "2014-05-15"
+ ],
+ "label": "X-Men: Days of Future Past",
+ "id": "tt1877832",
+ "kept_because": "regeneration",
+ "outcome": {
+  "label": "X-Men: Days of Future Past",
+  "id": "tt1877832",
+  "kind": "popular-film",
+  "sources": 36,
+  "release": "X-Men.Days.of.Future.Past.2014.BluRay.2160p.Remux.DV.HDR10+.HEVC.DTS-HD.MA.7.1-DepraveD",
+  "video": true,
+  "checked": [
+   {
+    "release": "X-Men.Days.of.Future.Past.2014.4K.HDR.2160p.BDRemux.Ita.Eng.x265-NAHOM",
+    "ok": true,
+    "status": "verified"
+   },
+   {
+    "release": "X-Men.Days.of.Future.Past.2014.BluRay.2160p.Remux.DV.HDR10+.HEVC.DTS-HD.MA.7.1-DepraveD",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR",
+    "ok": true,
+    "status": "verified_stored"
+   }
+  ],
+  "regenerations": 1,
+  "check_misses": [
+   {
+    "release": "X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR",
+    "reason": "AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"RAR archive \\\"X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR"
+   }
+  ],
+  "start_s": 13.47,
+  "title_to_video": 14.06,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "waited": null,
+  "outcome": "played",
+  "why": ""
+ },
+ "t_start": "2026-12-20T17:33:06.930Z",
+ "t_end": "2026-12-20T17:33:25.995Z",
+ "commit": "4107d637268ad354ef649e64d3e6d09020d9842f",
+ "head": "4107d637268ad354ef649e64d3e6d09020d9842f",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0@sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 53,
+  "of": 53
+ },
+ "failed_sources": [
+  {
+   "release": "X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR",
+   "failed": "import",
+   "status": null,
+   "nzb": null
+  }
+ ],
+ "altmount_nzbs": [
+  {
+   "from": "/config/.nzbs/failed/kaijuflow/X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR.kj-3cb076d5.nzb",
+   "nzb": null
+  }
+ ],
+ "answers": {
+  "list": "answers",
+  "kept": 16,
+  "not_stored": []
+ }
+}

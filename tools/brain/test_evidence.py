@@ -383,6 +383,48 @@ def folder_without_why(case):
     return folder
 
 
+TWICE = os.path.join(HERE, 'fixtures', '2026-12-20-segments-listed-twice', '01-x-men-days-of-future-past')
+FRAMESTOR = 'X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR'
+ALTHUB_KEY = '89be9ef951683c78e6d2b527998c2db926746ee7986a93ac4ba65f4b3bf83502'  # altHUB's stored NZB of FRAMESTOR
+
+
+class SameFilesOnTwoIndexersTest(unittest.TestCase):
+    """Two indexers carry one posting of a release (#1216): X-Men's FraMeSToR on altHUB and on NinjaCentral, whose NZBs
+    name the same files, so AltMount's log names a file of both. The failed one is the NZB kept under the indexer the
+    name's failed step line names (`"source": "altHUB"` on its import_wait), not none."""
+
+    def althub_nzb(self):
+        with open(os.path.join(TWICE, evidence.ANSWERS, 'althub', ALTHUB_KEY + '.body'), 'rb') as f:
+            return f.read()
+
+    def test_the_reader_gives_the_nzb_of_the_indexer_the_failed_step_line_names(self):
+        self.assertEqual(evidence.read(TWICE).nzb(FRAMESTOR), self.althub_nzb())
+
+    def test_the_saver_keeps_the_nzb_of_the_indexer_the_failed_step_line_names(self):
+        out = save_again(self, '01-x-men-days-of-future-past', TWICE)
+        with open(os.path.join(out, 'nzbs', FRAMESTOR + '.nzb'), 'rb') as f:
+            self.assertEqual(f.read(), self.althub_nzb())
+
+    def test_a_step_line_naming_a_file_of_both_gives_the_nzb_of_its_own_indexer(self):
+        """Rule 1 the same way: Unscramble's `why` (its line says ok) names a part both NZBs hold; the one kept under
+        the indexer that line names is the failed one."""
+        nzbs = evidence._nzbs_of(TWICE, FRAMESTOR)
+        why = {'step': 'unscramble', 'ok': True, 'title': FRAMESTOR, 'source': 'NinjaCentral',
+               'why': f'{FRAMESTOR}.part002.rar: Newshosting: 430 No Such Article'}
+        self.assertEqual([slug for slug, _ in nzbs], ['althub', 'ninjacentral'])
+        self.assertEqual(evidence.failed_nzb(nzbs, FRAMESTOR, [why], ''), nzbs[1][1])
+
+    def test_a_failed_step_line_naming_another_indexer_gives_no_nzb(self):
+        """Had the import failed on an indexer that kept no NZB of the name, neither kept NZB is the failed one."""
+        folder = os.path.join(tempdir(self), '01')
+        shutil.copytree(TWICE, folder)
+        with open(os.path.join(folder, 'steps.jsonl')) as f:
+            steps = [json.loads(line) for line in f if line.strip()]
+        with open(os.path.join(folder, 'steps.jsonl'), 'w') as f:
+            f.writelines(json.dumps(dict(s, source='NZBGeek') if s.get('title') == FRAMESTOR else s) + '\n' for s in steps)
+        self.assertTrue(evidence.read(folder).nzb(FRAMESTOR) is None)
+
+
 class SameNameNzbsTest(unittest.TestCase):
     """Two Sources of one play share a release name (#467): a Clue reads the failed one's NZB, never the other's. Captures
     from the full check 2026-12-02T135955Z (fixtures/2026-12-03-same-name-nzbs/): An Officer and a Spy's ROCCaT, a

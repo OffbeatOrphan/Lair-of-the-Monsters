@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+<channel>
+<atom:link href="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvYXBpP2NhdD0yMDAwJmV4dGVuZGVkPTEmb2Zmc2V0PTk4JnE9WC1NZW4lMjBEYXlzJTIwb2YlMjBGdXR1cmUlMjBQYXN0JTIwMjAxNCZ0PXNlYXJjaCZhcGlrZXk9e0tFWX0" rel="self" type="application/rss+xml" />
+<title>NinjaCentral</title>
+<description>NinjaCentral Feed</description>
+<link>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEv</link>
+<language>en-gb</language>
+<webMaster>admin@ninjacentral.co.za (NinjaCentral)</webMaster>
+<category></category>
+<image>
+	<url>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvdGVtcGxhdGVzL25pbmphL2ltYWdlcy9uaW5qYS1ib3JkZXJlZC5wbmc</url>
+	<title>NinjaCentral</title>
+	<link>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEv</link>
+	<description>Visit NinjaCentral - Home of the NZB Harvester</description>
+</image>
+
+<newznab:response offset="98" total="269" />
+<item>
+	<title>X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR</title>
+	<guid isPermaLink="true">@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy8yMjFmMjI0MzVkNTgzNzQwNjViNmM4NTk1ZjA4N2ZhNA</guid>
+	<link>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzIyMWYyMjQzNWQ1ODM3NDA2NWI2Yzg1OTVmMDg3ZmE0Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy8yMjFmMjI0MzVkNTgzNzQwNjViNmM4NTk1ZjA4N2ZhNCNjb21tZW50cw</comments> 	
+	<pubDate>Thu, 19 May 2022 13:08:09 +0200</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR</description>
+	<enclosure url="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzIyMWYyMjQzNWQ1ODM3NDA2NWI2Yzg1OTVmMDg3ZmE0Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="53438099453" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="53438099453" />
+	<newznab:attr name="guid" value="221f22435d58374065b6c8595f087fa4" />
+	<newznab:attr name="sha1" value="ff80744dcaecca992ef75d415207690999f710c7" />
+	<newznab:attr name="files" value="496" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 17 May 2022 20:06:41 +0200" />
+	<newznab:attr name="group" value="alt.binaries.misc" />
+
+</item>
+<item>
+	<title>X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR</title>
+	<guid isPermaLink="true">@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9iMGZjMzFmOWZlNWYyMzczNjc5MDJkMWQzYTExMzJjZQ</guid>
+	<link>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2IwZmMzMWY5ZmU1ZjIzNzM2NzkwMmQxZDNhMTEzMmNlLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9iMGZjMzFmOWZlNWYyMzczNjc5MDJkMWQzYTExMzJjZSNjb21tZW50cw</comments> 	
+	<pubDate>Thu, 19 May 2022 13:08:09 +0200</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR</description>
+	<enclosure url="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2IwZmMzMWY5ZmU1ZjIzNzM2NzkwMmQxZDNhMTEzMmNlLm56YiZpPTk0MDkyJnI9e0tFWX0" length="53438099453" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="53438099453" />
+	<newznab:attr name="guid" value="b0fc31f9fe5f237367902d1d3a1132ce" />
+	<newznab:attr name="sha1" value="ff80744dcaecca992ef75d415207690999f710c7" />
+	<newznab:attr name="files" value="496" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 17 May 2022 20:06:41 +0200" />
+	<newznab:attr name="group" value="alt.binaries.misc" />
+
+</item>
+<item>
+	<title>X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR</title>
+	<guid isPermaLink="true">@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9hM2RlY2RjNDRjMTE4YjdjNjkxNmU1NmYzOTY1MjExNw</guid>
+	<link>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2EzZGVjZGM0NGMxMThiN2M2OTE2ZTU2ZjM5NjUyMTE3Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9hM2RlY2RjNDRjMTE4YjdjNjkxNmU1NmYzOTY1MjExNyNjb21tZW50cw</comments> 	
+	<pubDate>Thu, 29 Sep 2022 00:09:48 +0200</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR</description>
+	<enclosure url="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2EzZGVjZGM0NGMxMThiN2M2OTE2ZTU2ZjM5NjUyMTE3Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="63911136042" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="63911136042" />
+	<newznab:attr name="guid" value="a3decdc44c118b7c6916e56f39652117" />
+	<newznab:attr name="sha1" value="b86eb8bab718fd553ea5fef1e9372fbe2a6d96e2" />
+	<newznab:attr name="files" value="265" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
+	<newznab:attr name="imdb" value="1877832" />
+	<newznab:attr name="grabs" value="162" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Thu, 14 Dec 2017 05:45:06 +0100" />
+	<newznab:attr name="group" value="alt.binaries.warez" />
+
+</item>
+</channel>
+</rss>

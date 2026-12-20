@@ -13,6 +13,7 @@ import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import allowance  # noqa: E402
 import brainreport as br  # noqa: E402
 import indexer_standin  # noqa: E402
 import nzbfile  # noqa: E402
@@ -239,10 +240,10 @@ def _read_bytes(path):
 
 
 def _nzbs_of(folder, release, kept=None):
-    """The NZB bodies an evidence folder keeps for one release name, each once, in the order the stand-in's links name
-    them (indexer_standin.nzb_titles: each link takes the release before it): several when several Sources share the
-    name (#467). An NZB is a kept answer at the stored key of a link the name gives; `kept` the (slug, key) pairs kept,
-    else every answer in the folder."""
+    """[(slug, body)]: the NZBs an evidence folder keeps for one release name, each once with the indexer folder it is
+    kept under (answers/<slug>/, #1216), in the order the stand-in's links name them (indexer_standin.nzb_titles: each
+    link takes the release before it): several when several Sources share the name (#467). An NZB is a kept answer at
+    the stored key of a link the name gives; `kept` the (slug, key) pairs kept, else every answer in the folder."""
     bodies, seen = [], set()
     root = os.path.join(folder, ANSWERS)
     try:
@@ -258,43 +259,56 @@ def _nzbs_of(folder, release, kept=None):
                 continue
             if os.path.exists(path):
                 seen.add((slug, key))
-                bodies.append(_read_bytes(path))
+                bodies.append((slug, _read_bytes(path)))
     return bodies
 
 
 MIN_FILE_NAME = 8  # a file name shorter than this is not looked for in a log (it would match ordinary words)
 
 
-def failed_nzb(bodies, release, steps, altmount_log):
-    """Which of the NZBs of one failed release name (`bodies`, _nzbs_of's) is the Source that failed, or None (#467).
+def failed_nzb(nzbs, release, steps, altmount_log):
+    """Which of the NZBs of one failed release name (`nzbs`, _nzbs_of's (slug, body) pairs) is the Source that failed:
+    its body, or None (#467).
     This is the one statement of the rule; `save` keeps by it, `Saved.nzb` reads by it, and formats.md points here.
     Several Sources can share a name (one played, one failed). The failed one is, in this order:
     1. the NZB holding a file the name's own step lines name (Unscramble's `why` names the part it could not read,
        `46aed1c5….133: Newshosting: 430 No Such Article`);
     2. when an import of the name failed, the one holding a file AltMount's log (`altmount_log`) names (an import that
        stalled; a Source its check blocked never reached AltMount);
+    in 1 and 2, when more than one NZB holds the file (two indexers carry one posting, #1216), the one kept under the
+       answers folder of the indexer the step line names (its `source`, `altHUB` -> answers/althub/): in 1 the line
+       whose text names the file, in 2 the failed import_wait;
     3. the name's only NZB, when the play checked only one Source of the name;
     4. the first, when every Source of the name was blocked by its check (each is one that failed);
     else none, so a Clue says it can't tell rather than answer about another Source."""
-    if not bodies:
+    if not nzbs:
         return None
-    file_names = [{n for n in nzbfile.quoted_names(b) if len(n) >= MIN_FILE_NAME} for b in bodies]
+    file_names = [{n for n in nzbfile.quoted_names(b) if len(n) >= MIN_FILE_NAME} for _, b in nzbs]
 
-    def the_one_named_in(text):
-        hits = [b for b, names in zip(bodies, file_names) if any(n in text for n in names)]
-        return hits[0] if len(hits) == 1 else None
+    def indexers(lines):
+        return {allowance.norm(s['source']) for s in lines if s.get('source')}
+
+    def the_one_named_in(texts):
+        """The body of the one NZB holding a file `texts` name ([(text, the indexers of the step lines it stands for)])."""
+        hits = {}
+        for text, said_by in texts:
+            for i, names in enumerate(file_names):
+                if any(n in text for n in names):
+                    hits.setdefault(i, set()).update(said_by)
+        if len(hits) > 1:
+            hits = {i: said_by for i, said_by in hits.items() if nzbs[i][0] in said_by}
+        return nzbs[next(iter(hits))][1] if len(hits) == 1 else None
     steps_of_name = [s for s in steps if s.get('title') == release]
-    step_text = '\n'.join(str(s.get(k)) for s in steps_of_name for k in ('why', 'reason') if s.get(k))
-    body = the_one_named_in(step_text) if step_text else None
-    import_failed = any(s.get('step') == 'import_wait' and not s.get('ok') for s in steps_of_name)
-    if body is None and import_failed:
-        body = the_one_named_in(altmount_log)
+    body = the_one_named_in([(str(s[k]), indexers([s])) for s in steps_of_name for k in ('why', 'reason') if s.get(k)])
+    failed_imports = [s for s in steps_of_name if s.get('step') == 'import_wait' and not s.get('ok')]
+    if body is None and failed_imports:
+        body = the_one_named_in([(altmount_log, indexers(failed_imports))])
     if body is not None:
         return body
     checks = [s for s in steps_of_name if s.get('step') == 'play_check']
-    only_nzb_of_one_checked_source = len(bodies) == 1 and len(checks) <= 1
+    only_nzb_of_one_checked_source = len(nzbs) == 1 and len(checks) <= 1
     every_source_blocked = bool(checks) and not any(s.get('ok') for s in checks)
-    return bodies[0] if only_nzb_of_one_checked_source or every_source_blocked else None
+    return nzbs[0][1] if only_nzb_of_one_checked_source or every_source_blocked else None
 
 
 # --------------------------------------------------------------------------- reading a saved folder (Diagnosis, #283)
