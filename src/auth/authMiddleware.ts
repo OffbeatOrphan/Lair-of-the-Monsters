@@ -7,15 +7,24 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { verifyToken, getUserByManifestKey, getUserById, updateManifestLastUsed, loginNeeded, LOGIN_NEEDED, usersUnreadable, USERS_UNREADABLE } from './auth.js';
+import { configUnreadable } from '../config/schema.js';
 
-/** While the login file can't be read, every /api answer says so but the status, which says it too in its own words. */
-export function refuseWhileUsersUnreadable(req: Request, res: Response, next: NextFunction): void {
-  if (!usersUnreadable()) return next();
+/** The file of Codename: Kaiju's own that can't be read, the login file first, and the words for it; null when both were. */
+function unreadableFile(): { status: 'users_unreadable' | 'config_unreadable'; error: string } | null {
+  if (usersUnreadable()) return { status: 'users_unreadable', error: USERS_UNREADABLE };
+  const error = configUnreadable();
+  return error === null ? null : { status: 'config_unreadable', error };
+}
+
+/** While the login or settings file can't be read, every /api answer says so but the status, which says it too in its own words. */
+export function refuseWhileFileUnreadable(req: Request, res: Response, next: NextFunction): void {
+  const file = unreadableFile();
+  if (!file) return next();
   if (req.method === 'GET' && req.path === '/auth/status') {
-    res.json({ status: 'users_unreadable', error: USERS_UNREADABLE });
+    res.json(file);
     return;
   }
-  res.status(503).json({ error: USERS_UNREADABLE });
+  res.status(503).json({ error: file.error });
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
@@ -51,8 +60,9 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
 }
 
 export function validateManifestKey(req: Request, res: Response, next: NextFunction): void {
-  if (usersUnreadable()) {
-    res.status(503).json({ error: USERS_UNREADABLE }); // a Player is told why, not "not found"
+  const file = unreadableFile();
+  if (file) {
+    res.status(503).json({ error: file.error }); // a Player is told why, not "not found"
     return;
   }
   const { manifestKey } = req.params;
