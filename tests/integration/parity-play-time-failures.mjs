@@ -1,4 +1,4 @@
-// Parity suite for the Play-time check when a Source fails (dead, refused, gone, or without the episode), in the play-time
+// Parity suite for the Health check when a Source fails (dead, refused, gone, or without the episode), in the play-time
 // world (parity/play-time-world.mjs). The rest is in parity-play-time-check.mjs, since each suite process has 120 s.
 // Application modules are real; indexer, news server and Backend are fake.
 import assert from 'node:assert/strict';

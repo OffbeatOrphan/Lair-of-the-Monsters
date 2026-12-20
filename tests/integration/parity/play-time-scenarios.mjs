@@ -1481,7 +1481,7 @@ export const playTimeScenarios = [
 ];
 
 /**
- * The Play-time check's other scenarios, in a suite of their own (parity-play-time-failures.mjs), since each suite process has
+ * The Health check's other scenarios, in a suite of their own (parity-play-time-failures.mjs), since each suite process has
  * 120 s: which Source plays when one is dead, refused, gone or lacks the episode, and what a walk on asks.
  */
 export const playTimeFailureScenarios = [
