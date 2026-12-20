@@ -167,7 +167,8 @@ try {
   const refused = `ftp://viewer:${SECRETS['the password in a refused address']}@127.0.0.1/api?key=${SECRETS['the key in a refused address']}`;
   const refusals = async () => ({
     indexer: await post('/api/indexers/add', { name: 'Refused indexer', url: refused, apiKey: SECRETS['the indexer key'] }),
-    altmount: await call('/api/settings', { method: 'PUT', body: JSON.stringify({ altmountUrl: refused }) }),
+    altmount: await post('/api/play/test', { altmountUrl: refused, altmountApiKey: SECRETS['the AltMount key'] }),
+    proxy: await post('/api/indexers/proxy', { address: refused }),
     path: await asked(`${base}/stremio/${installKey}/play/v?path=${encodeURIComponent('../../marked-path-word/film.mkv')}`),
   });
   const said = () => world.log().slice(from);
@@ -193,14 +194,14 @@ try {
 
   await check('an NZB and an indexer answer past the largest size, an address that is no web address and a path that climbs out: skipped or refused, and none repeats a title, key, login or path', async () => {
     from = world.log().length;
-    const { indexer, altmount, path } = await refusals();
-    for (const r of [indexer, altmount]) { assert.equal(r.status, 400, r.text); const said = JSON.parse(r.text); assert.match(said.error ?? said.message, /web address/i, r.text); }
+    const { indexer, altmount, proxy, path } = await refusals();
+    for (const r of [indexer, altmount, proxy]) { const said = JSON.parse(r.text); assert.match(said.error ?? said.message, /web address/i, r.text); }
+    for (const r of [indexer, proxy]) assert.equal(r.status, 400, r.text);
     assert.equal(path.status, 400);
     assert.equal(path.text, 'Bad path parameter');
     noSecret(said());
     noName(said());
     assert.match(world.log(), /larger than the limit \(32768 bytes\)/, 'the NZB past the limit was skipped, and the log says so');
-    assert.ok(!JSON.parse((await call('/api/config')).text).altmountUrl?.includes('ftp'), 'the refused address was not saved');
     const answered = (await call(`/stremio/${installKey}/stream/movie/${FILM}.json`)).text;
     assert.ok(JSON.parse(answered).streams.length >= 3, 'the other releases are still listed');
     assert.ok(world.log().split('\n').some((l) => /Oversized indexer/.test(l)), 'the indexer past its limit is named in the log');
