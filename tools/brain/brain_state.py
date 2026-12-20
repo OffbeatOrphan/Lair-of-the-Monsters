@@ -17,12 +17,25 @@ FOR_OWNER = 'for-owner'
 NOW_FOLDER = 'now'
 AGENTS_FOLDER = 'agents'
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ERROR_NAME = re.compile(r'\b(?:[a-z_]\w*\.)*[A-Z]\w*(?:Error|Exception|Expired)\b')  # as a program that broke off prints it
 DONE = re.compile(r'DONE(?: ([\w./-]+)(?: ([0-9a-f]{7,40}))?)?$')
 
 
 def iso(epoch):
     """An epoch as a UTC ISO time, to the second."""
     return datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def in_words(e):
+    """What went wrong, for a line the owner reads: never a Python error's name (#1180)."""
+    if isinstance(e, subprocess.TimeoutExpired):
+        program = e.cmd if isinstance(e.cmd, str) else e.cmd[0]
+        return f'{os.path.basename(program)} gave no answer within {e.timeout:g} seconds'
+    if isinstance(e, OSError) and e.strerror:
+        return f'{e.strerror}{f": {e.filename}" if e.filename else ""}'
+    if isinstance(e, (ValueError, KeyError, TypeError, AttributeError)):
+        return 'an answer could not be read'
+    return ERROR_NAME.sub('an error', str(e)) or 'no reason was given'
 
 
 def path_of(where, name):

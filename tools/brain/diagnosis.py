@@ -704,7 +704,7 @@ def record(run_dir, folder=casebook.FOLDER):
         suspects = marked.get('suspects') or []
         marked = drill.mark(run_dir, suspects, folder)
         if marked.get('batch') and any(m['result'] == 'proved fixed' for m in marked['marks']):
-            why = batchgo.went_in(marked['batch']['fixes'])
+            why = batchgo.went_in(marked['batch']['fixes'], copy=marked['batch'].get('commit'))
             marked = drill.mark(run_dir, suspects, folder, no_proof=why) if why else marked
     texts = {}
     for i, e in entries.items():
