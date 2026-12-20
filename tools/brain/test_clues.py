@@ -26,7 +26,7 @@ import evidence
 import indexer_standin
 import nntp
 import yenc
-from test_evidence import CHECK, FailedPlayWorld
+from test_evidence import ALTHUB_KEY, CHECK, FRAMESTOR, NINJACENTRAL_KEY, TWICE, FailedPlayWorld
 from test_quickcheck import DRAWN, CheckWorld, check_cfg, read, run_check
 from test_diagnosis import (TOM_JERRY, NOGRP, WALKING_DEAD, CAT_IN_HAT, CAT_DRILL, ROCKY, DDL_IL, LION_KING, LION_4K4U, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
                             WIRE_S0407, ERAI, INUYASHA, SLAM_DUNK, SLAM_IVY, casebook_copy)
@@ -39,7 +39,8 @@ PLAYWEB = 'The Witcher S01E01 The Ends Beginning 2160p NF WEB-DL DD 5 1 Atmos Do
 SIC_NZB = os.path.join(LIVE, 'sic-asrequested.nzb')  # every article there, its sampled bodies whole
 DEAD_NZB = os.path.join(LIVE, 'aaf-tz-s02e06-dead.nzb')  # its articles gone from the provider
 # The Clues this file tries on two captures (test_diagnosis.CLUE_CAPTURES tries the others).
-TRIED_HERE = ('altmount-refused-import', 'segment-crc-bad', 'rar-volume-start-unsigned', 'season-pack-search')
+TRIED_HERE = ('altmount-refused-import', 'segment-crc-bad', 'rar-volume-start-unsigned', 'season-pack-search',
+              'nzb-segments-listed-twice')
 
 
 def recorded():
@@ -419,6 +420,75 @@ class RarVolumeStartUnlistedTest(unittest.TestCase):
                           ((1, b'r00'), (2, b'rar'), (3, b'r01')))
                + b'</nzb>')
         self.assertEqual([v.name for v in clues._rar_volumes(nzb)], ['x.rar', 'x.r00', 'x.r01'])
+
+
+class NzbSegmentsListedTwiceTest(unittest.TestCase):
+    """nzb-segments-listed-twice on two real captures (#1216). Cause present: X-Men's FraMeSToR
+    (fixtures/2026-12-20-segments-listed-twice/), whose altHUB NZB lists two postings of a RAR volume under one file, so
+    AltMount sized the set at their sum and refused it as truncated; NinjaCentral's NZB of the same files, kept beside
+    it, lists each number once, and the Clue reads altHUB's because the failed step line names altHUB. Cause absent: The
+    Iron Giant's PoF, a refused RAR import whose 129 volumes list each number once. The fixtures keep five numbers a
+    file, every posting of each."""
+
+    def ask(self, folder=TWICE, release=FRAMESTOR, nzb=None):
+        ev = evidence.read(folder)
+        if nzb is not None:
+            ev.nzb = lambda r: nzb
+        return clues.run('nzb-segments-listed-twice', ev, {'release': release})
+
+    def kept(self, slug, key):
+        """The bytes of an NZB the X-Men folder keeps under answers/<slug>/."""
+        with open(os.path.join(TWICE, evidence.ANSWERS, slug, key + '.body'), 'rb') as f:
+            return f.read()
+
+    def test_two_postings_under_one_file_say_yes_with_the_bytes_listed_and_counted_once(self):
+        got = self.ask()
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertEqual(got['facts'], [
+            "2 of the NZB's 3 files (par2 left out) list a segment number more than once, each time under another "
+            'message-id: two postings under one file',
+            'the 3 files list 17,521,851 bytes; counted once per number, 10,513,444',
+            f'{FRAMESTOR}.part001.rar: 5 of its 5 segment numbers listed 2 times',
+            f'{FRAMESTOR}.part002.rar: 5 of its 5 segment numbers listed 2 times'])
+
+    def test_each_number_listed_once_says_no(self):
+        got = self.ask(folder=IRON_GIANT, release=POF)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+        self.assertEqual(got['facts'], ["each of the NZB's 129 files (par2 left out) lists each segment number once"])
+
+    def test_the_other_indexers_nzb_of_the_same_files_says_no(self):
+        """NinjaCentral's NZB of the same release lists the first posting only."""
+        got = self.ask(nzb=self.kept('ninjacentral', NINJACENTRAL_KEY))
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_par2_files_listed_twice_are_left_out(self):
+        body = self.kept('althub', ALTHUB_KEY)
+        rars = re.findall(rb'<file [^>]*part00[12]\.rar&quot;.*?</file>\s*', body, flags=re.S)
+        self.assertEqual(len(rars), 2)
+        for rar in rars:
+            body = body.replace(rar, b'')
+        got = self.ask(nzb=body)  # its .par2 still lists number 1 twice
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_number_listed_again_under_the_same_message_id_is_one_posting(self):
+        body = re.sub(rb'(f\d+-\d+)\.2@fixture', rb'\1@fixture', self.kept('althub', ALTHUB_KEY))
+        got = self.ask(nzb=body)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_segments_without_a_number_are_not_taken_for_repeats(self):
+        """nzbfile reads a missing `number` as 0: a file whose segments carry none is not two postings of number 0."""
+        body = re.sub(rb' number="\d+"', b'', self.kept('althub', ALTHUB_KEY))
+        got = self.ask(nzb=body)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertEqual(got['facts'], ['25 segments of the NZB (par2 left out) carry no segment number, so a repeat '
+                                        'among them cannot be told'])
+
+    def test_no_nzb_kept_or_no_source_cannot_tell(self):
+        ev = evidence.read(TWICE)
+        ev.nzb = lambda r: None
+        got = clues.run('nzb-segments-listed-twice', ev, {'release': FRAMESTOR})
+        self.assertEqual((got['answer'], got['facts']), ("can't tell", [f'no NZB of {FRAMESTOR} was kept']))
+        self.assertEqual(clues.run('nzb-segments-listed-twice', ev, {'release': None})['answer'], "can't tell")
 
 
 class NzbLacksRarVolumesTest(unittest.TestCase):

@@ -1826,6 +1826,52 @@ def nzb_lacks_rar_volumes(evidence, failure):
     return NO, whole + tail
 
 
+# --------------------------------------------------------------------------- two postings under one file (#1216)
+#
+# An NZB can list two postings of a file under one <file>: X-Men's FraMeSToR on altHUB lists 198 of its 255 RAR volumes
+# with every segment number twice, under message-ids of two posting runs. AltMount v0.4.0 sizes a file as the sum of its
+# listed segments when that is larger than the yEnc/PAR2 size (internal/importer/parser/parser.go), so the set came to
+# 93 GB instead of 52, and checkVolumeCoverage refused it as truncated (followed 56%, under its 80%).
+
+@clue('nzb-segments-listed-twice', "Does the failed Source's NZB list a segment number of one of its files more than "
+      'once, two postings under one file, so that AltMount sizes the file as their sum?')
+def nzb_segments_listed_twice(evidence, failure):
+    release = failure.get('release')
+    if not release:
+        return CANT, ['the failure names no Source, so there is no NZB to ask about']
+    body = evidence.nzb(release)
+    if body is None:
+        return CANT, [f'no NZB of {release} was kept']
+    files = [(name, segs) for name, segs in nzb_files(body) if not _par2(name) and segs]
+    if not files:
+        return CANT, [f'the NZB of {release} lists no article outside its par2 files']
+    listed = once = unnumbered = 0
+    twice = []
+    for name, segs in files:
+        # number -> {message-id: bytes}, first posting first: nzb_files sorts by number alone (a stable sort), so a
+        # number's postings keep the NZB's order and `once` takes the first
+        postings = collections.defaultdict(dict)
+        for number, size, mid in segs:
+            if number < 1:  # no `number` (nzbfile reads it as 0; an NZB numbers from 1): not compared, counted once
+                unnumbered += 1
+                once += size
+                continue
+            postings[number].setdefault(mid, size)
+        listed += sum(size for _, size, _ in segs)
+        once += sum(next(iter(p.values())) for p in postings.values())
+        repeated = [len(p) for p in postings.values() if len(p) > 1]
+        if repeated:
+            twice.append(f'{name}: {len(repeated)} of its {len(postings)} segment numbers listed {max(repeated)} times')
+    if not twice and unnumbered:
+        return CANT, [f'{unnumbered} segments of the NZB (par2 left out) carry no segment number, so a repeat among '
+                      'them cannot be told']
+    if not twice:
+        return NO, [f"each of the NZB's {len(files)} files (par2 left out) lists each segment number once"]
+    return YES, [f"{len(twice)} of the NZB's {len(files)} files (par2 left out) list a segment number more than once, "
+                 'each time under another message-id: two postings under one file',
+                 f'the {len(files)} files list {listed:,} bytes; counted once per number, {once:,}'] + twice[:4]
+
+
 BLOCK_LINE = re.compile(r'\[([^\]]+)\] → Blocked: (.*)$')  # the Health check's verdict, `[<first 25 of the name>]`
 MISSING_VOLUMES = 'The NZB leaves out whole volumes of its RAR set, the lowest '  # #1084's reason
 

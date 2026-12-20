@@ -115,7 +115,7 @@ try {
   });
 
   await check('a name that only looks like one of those stays closed, and its page says how to approve it', async () => {
-    for (const host of ['laptop.website.example', 'saved.example.org.website.example', 'evil-saved.example.org', '192.168.1.20.website.example:1337', 'localhost.website.example', 'local.example', 'website.example']) await closedAt(host);
+    for (const host of ['laptop.website.example', 'saved.example.org.website.example', 'evil-saved.example.org', '192.168.1.20.website.example:1337', 'localhost.website.example', '127.example.com', `127.example.com:${port}`, 'local.example', 'website.example']) await closedAt(host);
     const odd = await ask('/', { headers: { Host: '"><script>x</script>' } });
     assert.equal(odd.status, 403);
     assert.ok(!odd.text.includes('<script'), odd.text);
