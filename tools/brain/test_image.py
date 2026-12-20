@@ -156,5 +156,46 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual(test, dev)
 
 
+def service(text, name):
+    """The lines of one service of a compose file (up to the next service or the next top-level key)."""
+    found = re.search(rf'(?ms)^  {name}:\n(.*?)(?=^  \w[\w-]*:\n|^\w|\Z)', text)
+    assert found, name
+    return found.group(1)
+
+
+class PowersTest(unittest.TestCase):
+    """Security work, part T5: each container keeps only the powers it uses; none runs as root unless the folder says so."""
+
+    def test_codename_kaiju_keeps_no_power_and_runs_as_the_folders_user(self):
+        kaiju = service(read(DEV_COMPOSE), 'codename-kaiju')
+        self.assertIn('user: "${CODENAME_KAIJU_UID:-1000}:${CODENAME_KAIJU_GID:-1000}"', kaiju)
+        self.assertIn('cap_drop: [ALL]', kaiju)
+        self.assertNotIn('cap_add', kaiju)
+        self.assertIn('no-new-privileges:true', kaiju)
+
+    def test_altmount_keeps_only_what_its_start_up_needs_to_hand_its_folder_to_its_user(self):
+        text = read(DEV_COMPOSE)
+        altmount = service(text, 'altmount')
+        self.assertIn('cap_drop: [ALL]', altmount)
+        kept = re.search(r'cap_add: \[([^\]]*)\]', altmount)[1].replace(' ', '').split(',')
+        self.assertEqual(sorted(kept), sorted(['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'FSETID', 'KILL', 'SETGID', 'SETUID', 'SETPCAP']))
+        code = re.sub(r'(?m)\s*#.*$', '', text)  # the lines, not the comments about them
+        for never in ('privileged', 'SYS_ADMIN', '/dev/fuse', 'devices', 'docker.sock', 'network_mode', 'pid:'):
+            self.assertNotIn(never, code, never)
+
+    def test_the_development_copys_old_root_made_folder_is_given_to_its_user_before_it_starts(self):
+        text = read(DEV_COMPOSE)
+        owner = service(text, 'config-owner')
+        self.assertIn('chown -R -h', owner)
+        self.assertIn('chmod -R go-rwx', owner)
+        self.assertIn('cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]', owner)
+        self.assertIn('cap_drop: [ALL]', owner)
+        self.assertNotIn('ports', owner)
+        self.assertIn('config-owner: { condition: service_completed_successfully }', service(text, 'codename-kaiju'))
+        # the owner it gives is the one Codename: Kaiju runs as
+        self.assertEqual(re.findall(r'CODENAME_KAIJU_[UG]ID: "\$\{(CODENAME_KAIJU_[UG]ID:-\d+)\}"', owner),
+                         ['CODENAME_KAIJU_UID:-1000', 'CODENAME_KAIJU_GID:-1000'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -54,6 +54,7 @@ Code: `brainreport.py` (log parsing, the step lines, shared helpers; pure logic)
 The app is worked on here, in one repo. Its public repo gets one clean copy of its files per Version.
 
 - `cleancopy.py` makes the copy from a commit, as one commit in its own folder, and searches it. It also says when the Version's written notes (`release/notes/<X.Y.Z>.md`) or its number are missing. It never pushes.
+- `SECURITY.md` at the Lair's root is the app's security page (#1134): the copy carries it, GitHub shows it on the app's repo, and its report link is the app's own private form.
 - `cleancopy.py --test` then runs the copy's tests, once nothing is found (#824), with `npm ci` and `npm run <test>`.
 - `cleansearch.py` is the clean test: the one search for anything old or private, with one answer, the finds or nothing. Not able to run is a find. Whatever guards the public repo asks it; its docstring has the interface.
 - `apppush.py` is door 1 (#753): the check the app's clone runs before every push, from the pre-push hook `cleancopy.py` puts there. It refuses finds, another author, and any history that does not come only from the public repo's own first commit.
