@@ -252,7 +252,7 @@ test('duplicate-segment RAR NZB checks only first-occurrence posting articles an
   }
 });
 
-test('a file with repeated positive numbers and a gap passes the hole check (ADR 0004) while header reads still use deduplicated segments', async () => {
+test('a file with repeated positive numbers and a gap passes the hole check (duplicate-number pass rule) while header reads still use deduplicated segments', async () => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
   <file subject="&quot;${RAR(1)}&quot; yEnc (1/4)"><segments>
@@ -282,7 +282,7 @@ test('a file with repeated positive numbers and a gap passes the hole check (ADR
   ]);
   const news = await startFakeNntp({ articles });
   try {
-    const url = 'http://indexer.invalid/dup-rar-gap-adr0004.nzb';
+    const url = 'http://indexer.invalid/dup-rar-dup-gap.nzb';
     cacheNzbContent(url, xml);
     const { result, asked } = await checked({ url, provider: news.provider(), state: news.state }, FILM);
     assert.doesNotMatch(result.message, /leaves out/);
