@@ -106,6 +106,20 @@ class Git:
     def holds(self, commit, sha):
         return self.run('merge-base', '--is-ancestor', sha, commit, codes=(0, 1)).returncode == 0
 
+    def branch_with(self, sha):
+        """A branch on GitHub that holds `sha` now, None when none does. A remote-tracking ref may be old, so none is asked."""
+        tips = [line.split('\t') for line in self.out('ls-remote', '--heads', 'origin').splitlines()]
+        exact = next((ref.removeprefix('refs/heads/') for tip, ref in tips if tip == sha), None)
+        if exact or not tips:
+            return exact
+        self.run('fetch', '-q', '--no-tags', '--no-write-fetch-head', 'origin', *sorted({tip for tip, _ in tips}))
+        if self.commits(sha, *[tip for tip, _ in tips]):
+            return None
+        while len(tips) > 1:  # by halves: with hundreds of branches, one look at each takes many seconds
+            half = tips[:len(tips) // 2]
+            tips = tips[len(half):] if self.commits(sha, *[tip for tip, _ in half]) else half
+        return tips[0][1].removeprefix('refs/heads/')
+
     def commits(self, sha, *without):
         return set(self.out('rev-list', sha, '--not', *without).split())
 

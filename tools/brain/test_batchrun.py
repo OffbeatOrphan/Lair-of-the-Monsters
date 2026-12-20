@@ -398,7 +398,7 @@ class EverydayTest(Case):
                 self.in_lead('switch', '-q', '-C', 'work')
                 self.docker.error = error
                 self.assertEqual(self.tool('start', '--pr', 1), 1)
-                self.assertIn('is on a branch', self.out)
+                self.assertIn('is on the branch work', self.out)
                 self.assertIn(words, self.out)
                 self.assertEqual(sorted(self.docker.running), sorted(left))
 
@@ -439,23 +439,185 @@ class StartTest(Case):
         self.assertEqual(argv[3:], ['-I', os.path.join(self.lead, 'tools/brain/batchrun.py'), 'run', '--pr', '1', '--job', job])
         self.assertEqual(cwd, self.lead)
 
-    def test_a_checkout_in_use_is_left_alone(self):
-        def branch():
+    def on_a_branch_commit(self, then='', new='src/new.ts'):
+        """The checkout on the commit of PR #1's branch, as a check by hand leaves it, with main moved on by the file `new`; `then`: a later
+        commit on that branch, which the checkout has never seen. (The commit, its branch, main)."""
+        sha = self.change(1)
+        branch = self.git('branch', '--format=%(refname:short)', '--contains', sha)
+        self.in_lead('fetch', '-q', 'origin', sha)
+        self.in_lead('switch', '-q', '--detach', sha)
+        if then:
+            self.git('switch', '-q', branch)
+            self.commit('src/then.ts', then)
+            self.git('switch', '-q', 'main')
+        return sha, branch, self.commit(new, f'newer {sha}')
+
+    def test_a_commit_that_is_on_a_branch_on_github_is_left_for_main(self):
+        for then in ('', 'pushed since'):
+            with self.subTest(then=then):
+                sha, branch, main = self.on_a_branch_commit(then)
+                self.in_lead('branch', '-f', 'keep', sha)
+                job = self.start()  # prints one line of JSON, as ever
+                self.assertEqual((self.in_lead('rev-parse', 'HEAD'), self.in_lead('branch', '--show-current')), (main, ''))
+                self.assertEqual(self.in_lead('rev-parse', 'keep'), sha)
+                [line] = self.world.read(job)['tell']
+                self.assertIn(f'was at {sha[:7]}, which is on the branch {branch} on GitHub', line)
+
+    def write(self, path, text='mine'):
+        with open(os.path.join(self.lead, path), 'w') as f:
+            f.write(text)
+
+    def assert_left_alone(self, *words):
+        """`start` refuses with `words`, and the checkout, its branches and its files are as they were."""
+        def stands():
+            return [self.in_lead(*a) for a in (('rev-parse', 'HEAD'), ('status', '--porcelain', '--branch', '--ignored'), ('diff', 'HEAD'),
+                                               ('for-each-ref', 'refs/heads'), ('stash', 'list'))]
+        before = stands()
+        self.assertEqual(self.tool('start', '--pr', 1), 1, self.out)
+        self.assertEqual((self.spawned, stands()), ([], before))
+        for word in ('nothing was started', *words):
+            self.assertIn(word, self.out)
+
+    def printed_line(self):
+        """What a refusal says to run, run as it stands there."""
+        line = self.out[self.out.index('git -C'):].strip().replace('<new name>', f'kept-{self.now[0]}').replace('<what it is>', 'mine')
+        env = {**os.environ, **{f'GIT_{w}_{k}': 't@t' for w in ('AUTHOR', 'COMMITTER') for k in ('NAME', 'EMAIL')}}
+        return subprocess.run(['sh', '-ec', line], capture_output=True, text=True, env=env)
+
+    def to_main_by_hand(self):
+        """The printed line, and the next start then goes on."""
+        done = self.printed_line()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.start()
+        self.spawned.clear()
+
+    def test_a_checkout_on_a_branch_is_left_alone(self):
+        sha, _, main = self.on_a_branch_commit()
+        self.in_lead('switch', '-q', '-c', 'work')
+        self.assert_left_alone('is on the branch work')
+        self.to_main_by_hand()
+        self.assertEqual((self.in_lead('rev-parse', 'work'), self.in_lead('rev-parse', 'HEAD')), (sha, main))
+
+    def test_changed_files_are_left_alone(self):
+        _, _, main = self.on_a_branch_commit()
+        self.write('src/server.ts')
+        self.assert_left_alone('has changed files')
+        self.to_main_by_hand()
+        self.assertEqual(self.in_lead('rev-parse', 'HEAD'), main)
+        self.assertIn('+mine', self.in_lead('log', '-p', '--branches'))
+
+    def test_a_commit_that_is_on_no_branch_on_github_now_is_left_alone(self):
+        def own():
+            self.in_lead('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'mine')
+
+        def own_on_a_local_branch():
+            own()
+            self.in_lead('branch', 'mine')
+
+        def deleted_on_github():
+            _, branch, _ = self.on_a_branch_commit()
+            self.in_lead('fetch', '-q', 'origin')  # its remote-tracking ref stays
+            self.git('branch', '-q', '-D', branch)
+            self.assertIn(f'origin/{branch}', self.in_lead('branch', '-r', '--contains', 'HEAD'))
+        for what in (own, own_on_a_local_branch, deleted_on_github):
+            with self.subTest(what.__name__):
+                what()
+                sha = self.in_lead('rev-parse', 'HEAD')
+                self.assert_left_alone(f'is at {sha[:7]}', 'on no branch on GitHub')
+                self.to_main_by_hand()
+                self.assertTrue(self.in_lead('branch', '--contains', sha))
+
+    def test_a_file_git_does_not_track_is_never_overwritten(self, exclude=''):
+        self.on_a_branch_commit()
+        self.write('.git/info/exclude', exclude)
+        self.write('src/new.ts')  # main has one too
+        self.assert_left_alone('src/new.ts', 'status')
+        with open(os.path.join(self.lead, 'src/new.ts')) as f:
+            self.assertEqual(f.read(), 'mine')
+
+    def test_nor_is_one_that_git_ignores(self):
+        self.test_a_file_git_does_not_track_is_never_overwritten('src/new.ts')
+
+    def test_the_printed_line_overwrites_no_ignored_file_either(self):
+        def on_a_branch():
             self.in_lead('switch', '-q', '-c', 'work')
 
         def changed():
-            self.in_lead('switch', '-q', '--detach', 'main')
-            with open(os.path.join(self.lead, 'src/server.ts'), 'w') as f:
-                f.write('mine')
+            self.write('src/server.ts')
 
         def own():
-            self.in_lead('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-a', '-m', 'mine')
-        for what in (branch, changed, own):
+            self.in_lead('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'mine')
+        for what in (on_a_branch, changed, own):
             with self.subTest(what.__name__):
+                new = f'src/{what.__name__}.ts'
+                self.on_a_branch_commit(new=new)
                 what()
-                head = self.in_lead('rev-parse', 'HEAD')
+                self.write('.git/info/exclude', new)
+                self.write(new, 'only here')
+                self.assert_left_alone()
+                done = self.printed_line()
+                with open(os.path.join(self.lead, new)) as f:
+                    self.assertEqual(f.read(), 'only here')
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn(new, done.stderr)
+                os.remove(os.path.join(self.lead, new))
+
+    def while_github_is_asked(self, act):
+        """The shell line `act` is run in the checkout when `start` asks GitHub for its branches: its second question, after main."""
+        script, count = os.path.join(self.tmp, 'upload-pack'), os.path.join(self.tmp, 'asked')
+        with open(script, 'w') as f:
+            f.write(f"""#!/bin/sh
+echo >> '{count}'
+if [ "$(wc -l < '{count}')" = 2 ]; then (unset $(git rev-parse --local-env-vars); cd '{self.lead}' && {act}) >&2; fi
+exec git-upload-pack "$@"
+""")
+        os.chmod(script, 0o755)
+        if os.path.exists(count):
+            os.remove(count)
+        self.in_lead('config', 'remote.origin.uploadpack', script)
+
+    def test_work_done_while_github_is_asked_is_left_alone(self):
+        commit = 'git -c user.name=t -c user.email=t@t commit -q --allow-empty -m mine'
+        for act, words in ((commit, 'mine'), ('git switch -q -c work', 'HEAD -> work'), ('echo mine > src/server.ts', '')):
+            with self.subTest(act):
+                self.in_lead('config', '--unset', 'remote.origin.uploadpack', ok=None)
+                sha, _, _ = self.on_a_branch_commit(new=f'src/new{len(act)}.ts')
+                self.while_github_is_asked(act)
                 self.assertEqual(self.tool('start', '--pr', 1), 1, self.out)
-                self.assertEqual((self.spawned, self.in_lead('rev-parse', 'HEAD')), ([], head))
+                self.assertIn('changed while GitHub was asked', self.out)
+                self.assertEqual(self.spawned, [])
+                self.assertIn(words, self.in_lead('log', '-1', '--format=%s %D'))
+                self.assertEqual(self.in_lead('rev-parse', 'HEAD~1' if act == commit else 'HEAD'), sha)
+                self.assertEqual(self.in_lead('status', '--porcelain'), 'M src/server.ts' if 'echo' in act else '')
+
+    def test_a_bisect_under_way_is_left_alone(self):
+        self.on_a_branch_commit()
+        for n in range(4):
+            self.commit('src/more.ts', str(n))
+        self.in_lead('fetch', '-q', 'origin')
+        self.in_lead('bisect', 'start', 'origin/main', 'origin/main~4')
+        at = self.in_lead('rev-parse', 'HEAD')
+        self.assert_left_alone('git bisect is under way')
+        done = self.printed_line()
+        self.assertEqual((done.returncode, self.in_lead('rev-parse', 'HEAD')), (0, at), done.stderr)
+        self.start()
+        self.assertEqual(self.in_lead('rev-parse', 'HEAD'), self.git('rev-parse', 'main'))
+
+    def test_a_rebase_under_way_is_left_alone(self):
+        self.on_a_branch_commit()
+        self.in_lead('-c', 'user.name=t', '-c', 'user.email=t@t', 'rebase', '-q', '--exec', 'false', 'HEAD~1', ok=False)
+        self.assert_left_alone('rebas')
+        self.in_lead('rebase', '--abort')
+
+    def test_an_unmerged_commit_stays_while_another_run_waits(self):
+        self.change(1)
+        job = self.start()
+        self.spawned.clear()
+        _, _, main = self.on_a_branch_commit()
+        with turns.grab(self.world.lock_of(job)):  # as that run does, from its start to its end
+            self.assert_left_alone(job)
+        self.start()
+        self.assertEqual(self.in_lead('rev-parse', 'HEAD'), main)
 
     def test_while_a_check_runs_the_checkout_stays_and_the_run_waits(self):
         head = self.in_lead('rev-parse', 'HEAD')
@@ -465,11 +627,15 @@ class StartTest(Case):
         self.running = [('7', 'python3 -I tools/brain/brainrun.py drill --title tt1')]
         self.start()
         self.assertEqual((self.in_lead('rev-parse', 'HEAD'), len(self.spawned)), (head, 2))
+        sha, _, _ = self.on_a_branch_commit()
+        self.start()
+        self.assertEqual((self.in_lead('rev-parse', 'HEAD'), len(self.spawned)), (sha, 3))
 
     def test_no_network_starts_nothing(self):
+        sha, _, _ = self.on_a_branch_commit()
         self.in_lead('remote', 'set-url', 'origin', os.path.join(self.tmp, 'gone'))
         self.assertEqual(self.tool('start', '--pr', 1), 2)
-        self.assertEqual(self.spawned, [])
+        self.assertEqual((self.spawned, self.in_lead('rev-parse', 'HEAD')), ([], sha))
 
     def test_an_unknown_job_is_no_answer_about_a_check(self):
         self.assertEqual(self.tool('job', 'nothing'), 1)
