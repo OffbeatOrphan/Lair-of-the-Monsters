@@ -3,9 +3,11 @@ test_quickcheck) saves one evidence folder per failed or fallen-back play, from 
 really wrote in one failed play (fixtures/2026-11-23-failed-play/), and nothing more for a play that went fine.
     python3 -I -m unittest discover -s tools/brain -p 'test_evidence.py'
 """
+import base64
 import datetime
 import json
 import os
+import re
 import shutil
 import threading
 import unittest
@@ -381,6 +383,90 @@ def folder_without_why(case):
     with open(os.path.join(folder, 'steps.jsonl'), 'w') as f:
         f.writelines(json.dumps({k: v for k, v in s.items() if k != 'why'}) + '\n' for s in steps)
     return folder
+
+
+TWICE = os.path.join(HERE, 'fixtures', '2026-12-20-segments-listed-twice', '01-x-men-days-of-future-past')
+FRAMESTOR = 'X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR'
+ALTHUB_KEY = 'a0aed7f61acd8e0f4dc06f2835c132a2cf72ada06af6bd431ef3a1e49bf610ec'  # altHUB's stored NZB of FRAMESTOR
+NINJACENTRAL_KEY = '24f7258d15131b0c36604f802c3dd9def9a661579311365ea19f8a81f7b29507'  # NinjaCentral's, each number once
+
+
+class SameFilesOnTwoIndexersTest(unittest.TestCase):
+    """Two indexers carry one posting of a release (#1216): X-Men's FraMeSToR on altHUB and on NinjaCentral, whose NZBs
+    name the same files, so AltMount's log names a file of both. The failed one is the NZB kept under the indexer the
+    name's failed step line names (`"source": "altHUB"` on its import_wait), not none."""
+
+    def althub_nzb(self):
+        with open(os.path.join(TWICE, evidence.ANSWERS, 'althub', ALTHUB_KEY + '.body'), 'rb') as f:
+            return f.read()
+
+    def test_the_links_the_fixture_keeps_carry_a_stand_in_account(self):
+        """An indexer's download link names the account (`&i=<user id>`): the fixture, public, keeps `i=0` in its place
+        (its README's script rewrites each link and renames the NZB it gives)."""
+        accounts = []
+        for root, _, names in os.walk(TWICE):
+            for name in names:
+                with open(os.path.join(root, name), errors='replace') as f:
+                    for token in re.findall(r'/nzb/([A-Za-z0-9_-]{20,})', f.read()):
+                        url = base64.urlsafe_b64decode(token + '=' * (-len(token) % 4)).decode('utf-8', 'replace')
+                        accounts += re.findall(r'[?&]i=([^&]*)', url)
+        self.assertTrue(accounts)
+        self.assertEqual(set(accounts), {'0'})
+
+    def test_the_reader_gives_the_nzb_of_the_indexer_the_failed_step_line_names(self):
+        self.assertEqual(evidence.read(TWICE).nzb(FRAMESTOR), self.althub_nzb())
+
+    def test_the_saver_keeps_the_nzb_of_the_indexer_the_failed_step_line_names(self):
+        out = save_again(self, '01-x-men-days-of-future-past', TWICE)
+        with open(os.path.join(out, 'nzbs', FRAMESTOR + '.nzb'), 'rb') as f:
+            self.assertEqual(f.read(), self.althub_nzb())
+
+    def with_steps(self, steps_of_name):
+        """A copy of the X-Men folder whose FraMeSToR step lines are `steps_of_name` (each given the name)."""
+        folder = os.path.join(tempdir(self), '01')
+        shutil.copytree(TWICE, folder)
+        with open(os.path.join(folder, 'steps.jsonl')) as f:
+            steps = [json.loads(line) for line in f if line.strip()]
+        kept = [s for s in steps if s.get('title') != FRAMESTOR] + [dict(s, title=FRAMESTOR) for s in steps_of_name]
+        with open(os.path.join(folder, 'steps.jsonl'), 'w') as f:
+            f.writelines(json.dumps(s) + '\n' for s in kept)
+        return folder
+
+    def kept_nzb(self, slug):
+        return dict(evidence._nzbs_of(TWICE, FRAMESTOR))[slug]
+
+    def test_a_step_line_naming_a_file_of_both_gives_the_nzb_of_its_failed_indexer(self):
+        """Rule 1 the same way: Unscramble's `why` (its line says ok) names a part both NZBs hold, and that indexer's
+        Source then failed (play_failed); the one kept under it is the failed one."""
+        folder = self.with_steps([
+            {'step': 'unscramble', 'ok': True, 'source': 'NinjaCentral', 'result': 'read-error',
+             'why': f'{FRAMESTOR}.part002.rar: Newshosting: 430 No Such Article'},
+            {'step': 'play_failed', 'ok': False, 'source': 'NinjaCentral', 'reason': 'AltMount returned no ready file'}])
+        self.assertEqual(evidence.read(folder).nzb(FRAMESTOR), self.kept_nzb('ninjacentral'))
+
+    def test_a_step_line_naming_a_file_of_the_source_that_played_does_not_pick_it(self):
+        """altHUB's copy had an Unscramble read-error naming part002.rar, was retried and played; NinjaCentral's copy
+        failed its import. Rule 1 must not take the one that played: it gives none, and rule 2 (AltMount's log names
+        part001.rar, the failed import_wait is NinjaCentral's) gives NinjaCentral's."""
+        folder = self.with_steps([
+            {'step': 'import_wait', 'ok': False, 'source': 'NinjaCentral'},
+            {'step': 'play_failed', 'ok': False, 'source': 'NinjaCentral', 'reason': 'AltMount returned no ready file'},
+            {'step': 'unscramble', 'ok': True, 'source': 'altHUB', 'result': 'read-error',
+             'why': f'{FRAMESTOR}.part002.rar: Newshosting: getaddrinfo EAI_AGAIN host'},
+            {'step': 'unscramble', 'ok': True, 'source': 'altHUB', 'result': 'unscrambled'},
+            {'step': 'import_wait', 'ok': True, 'source': 'altHUB'},
+            {'step': 'played', 'ok': True, 'source': 'altHUB'}])
+        self.assertEqual(evidence.read(folder).nzb(FRAMESTOR), self.kept_nzb('ninjacentral'))
+
+    def test_a_failed_step_line_naming_another_indexer_gives_no_nzb(self):
+        """Had the import failed on an indexer that kept no NZB of the name, neither kept NZB is the failed one."""
+        folder = os.path.join(tempdir(self), '01')
+        shutil.copytree(TWICE, folder)
+        with open(os.path.join(folder, 'steps.jsonl')) as f:
+            steps = [json.loads(line) for line in f if line.strip()]
+        with open(os.path.join(folder, 'steps.jsonl'), 'w') as f:
+            f.writelines(json.dumps(dict(s, source='NZBGeek') if s.get('title') == FRAMESTOR else s) + '\n' for s in steps)
+        self.assertTrue(evidence.read(folder).nzb(FRAMESTOR) is None)
 
 
 class SameNameNzbsTest(unittest.TestCase):

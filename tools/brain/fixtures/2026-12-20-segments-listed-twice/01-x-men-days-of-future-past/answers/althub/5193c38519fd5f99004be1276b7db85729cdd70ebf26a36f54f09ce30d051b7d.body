@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+<channel>
+<atom:link href="@@STANDIN@@/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2FwaT9leHRlbmRlZD0xJmltZGJpZD0xODc3ODMyJnQ9bW92aWUmYXBpa2V5PXtLRVl9" rel="self" type="application/rss+xml" />
+<title>altHUB</title>
+<description>altHUB Feed</description>
+<link>@@STANDIN@@/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphLw</link>
+<language>en-gb</language>
+<webMaster>admin@althub.co.za (altHUB)</webMaster>
+<category></category>
+<image>
+	<url>@@STANDIN@@/nzb/aHR0cHM6Ly9hbHRodWIuY28uemEvYmFubmVyLmpwZw</url>
+	<title>altHUB</title>
+	<link>@@STANDIN@@/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphLw</link>
+	<description>Visit altHUB - The alt.binary hub</description>
+</image>
+
+
+<newznab:response offset="0" total="40" />
+<item>
+	<title>X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR</title>
+	<guid isPermaLink="true">@@STANDIN@@/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2RldGFpbHMvNDA1YzdlOWFkNmZlYTA3YTlhMjRiZGJkMDYyYTA3YTU</guid>
+	<link>@@STANDIN@@/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2dldG56Yi80MDVjN2U5YWQ2ZmVhMDdhOWEyNGJkYmQwNjJhMDdhNS5uemImaT0wJnI9e0tFWX0</link>
+	<comments>@@STANDIN@@/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2RldGFpbHMvNDA1YzdlOWFkNmZlYTA3YTlhMjRiZGJkMDYyYTA3YTUjY29tbWVudHM</comments> 	
+		<pubDate>Sun, 04 May 2025 21:06:28 +0000</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR</description>
+	<enclosure url="@@STANDIN@@/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2dldG56Yi80MDVjN2U5YWQ2ZmVhMDdhOWEyNGJkYmQwNjJhMDdhNS5uemImaT0wJnI9e0tFWX0" length="53159561367" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="53159561367" />
+	<newznab:attr name="guid" value="405c7e9ad6fea07a9a24bdbd062a07a5" />
+	<newznab:attr name="sha1" value="f282e870db5f54d9c968c96489c926503d515302" />
+	<newznab:attr name="files" value="109" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
+	<newznab:attr name="imdb" value="1877832" />
+	<newznab:attr name="imdbtitle" value="X-Men: Days of Future Past" />
+	<newznab:attr name="imdbtagline" value="To save the future, they must alter the past." />
+	<newznab:attr name="imdbplot" value="The ultimate X-Men ensemble fights a war for the survival of the species across two time periods as they join forces with their younger selves in an epic battle that must change the past – to save our future." />
+	<newznab:attr name="imdbscore" value="7.5" />
+	<newznab:attr name="genre" value="Action, Adventure, Science Fiction" />
+	<newznab:attr name="imdbyear" value="2014" />
+	<newznab:attr name="grabs" value="396" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 04 May 2025 21:06:28 +0000" />
+	<newznab:attr name="group" value="alt.binaries.newznzb.delta" />
+
+</item>
+<item>
+	<title>X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR</title>
+	<guid isPermaLink="true">@@STANDIN@@/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2RldGFpbHMvZjlhOTA5OGRjN2IwMjA1YTVjYTk1Nzc1YjI1YjQ3MmQ</guid>
+	<link>@@STANDIN@@/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2dldG56Yi9mOWE5MDk4ZGM3YjAyMDVhNWNhOTU3NzViMjViNDcyZC5uemImaT0wJnI9e0tFWX0</link>
+	<comments>@@STANDIN@@/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2RldGFpbHMvZjlhOTA5OGRjN2IwMjA1YTVjYTk1Nzc1YjI1YjQ3MmQjY29tbWVudHM</comments> 	
+		<pubDate>Thu, 14 Dec 2017 06:45:06 +0000</pubDate> 
+	<category>Movies &gt; BluRay</category> 	
+	<description>X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR</description>
+	<enclosure url="@@STANDIN@@/nzb/aHR0cHM6Ly9hcGkuYWx0aHViLmNvLnphL2dldG56Yi9mOWE5MDk4ZGM3YjAyMDVhNWNhOTU3NzViMjViNDcyZC5uemImaT0wJnI9e0tFWX0" length="101244119784" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2050" />
+		<newznab:attr name="size" value="101244119784" />
+	<newznab:attr name="guid" value="f9a9098dc7b0205a5ca95775b25b472d" />
+	<newznab:attr name="sha1" value="" />
+	<newznab:attr name="files" value="265" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
+	<newznab:attr name="imdb" value="1877832" />
+	<newznab:attr name="imdbtitle" value="X-Men: Days of Future Past" />
+	<newznab:attr name="imdbtagline" value="To save the future, they must alter the past." />
+	<newznab:attr name="imdbplot" value="The ultimate X-Men ensemble fights a war for the survival of the species across two time periods as they join forces with their younger selves in an epic battle that must change the past – to save our future." />
+	<newznab:attr name="imdbscore" value="7.5" />
+	<newznab:attr name="genre" value="Action, Adventure, Science Fiction" />
+	<newznab:attr name="imdbyear" value="2014" />
+	<newznab:attr name="grabs" value="698" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Thu, 14 Dec 2017 06:45:06 +0000" />
+	<newznab:attr name="group" value="alt.binaries.warez" />
+
+</item>
+</channel>
+</rss>
