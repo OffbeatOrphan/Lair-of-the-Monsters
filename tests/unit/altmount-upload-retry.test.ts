@@ -172,3 +172,21 @@ test('does not retry HTTP 500 "NZB processing failed" when preparation is cancel
   );
   assert.equal(attempts, 1);
 });
+
+test('does not send a second upload when cancelled during the retry delay', async () => {
+  const stop = new AbortController();
+  let attempts = 0;
+  handler = (_req, _body, res) => {
+    attempts++;
+    res.writeHead(500, { 'Content-Type': 'application/json' });
+    res.end(RACE_500_BODY);
+    setTimeout(() => stop.abort(), 20);
+  };
+
+  const backend = createAltmountBackend({ url: baseUrl, apiKey: 'test-key' });
+  await assert.rejects(
+    () => backend.prepare(cachedSource(), { stop: stop.signal }),
+    err => err instanceof PrepareCancelledError,
+  );
+  assert.equal(attempts, 1);
+});

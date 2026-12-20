@@ -445,6 +445,7 @@ func isUploadRace500(status int, raw string) bool {
 // On AltMount v0.4.0's AddToQueue/ensurePersistentNzb race (HTTP 500 "NZB processing failed"),
 // it pauses briefly and retries the upload once.
 func (am *AltMount) SubmitNZB(ctx context.Context, nzb []byte, uploadName string, timeoutSec, season, episode int) (SubmitResult, error) {
+	start := time.Now()
 	res, err := am.submitNZBOnce(ctx, nzb, uploadName, timeoutSec, season, episode)
 	if err != nil || !isUploadRace500(res.StatusCode, res.RawBody) {
 		return res, err
@@ -453,10 +454,13 @@ func (am *AltMount) SubmitNZB(ctx context.Context, nzb []byte, uploadName string
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
+		res.Elapsed = time.Since(start)
 		return res, ctx.Err()
 	case <-timer.C:
 	}
-	return am.submitNZBOnce(ctx, nzb, uploadName, timeoutSec, season, episode)
+	res, err = am.submitNZBOnce(ctx, nzb, uploadName, timeoutSec, season, episode)
+	res.Elapsed = time.Since(start)
+	return res, err
 }
 
 func (am *AltMount) submitNZBOnce(ctx context.Context, nzb []byte, uploadName string, timeoutSec, season, episode int) (SubmitResult, error) {
