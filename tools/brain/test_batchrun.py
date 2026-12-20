@@ -522,17 +522,16 @@ class StartTest(Case):
                 self.to_main_by_hand()
                 self.assertTrue(self.in_lead('branch', '--contains', sha))
 
-    def test_files_git_does_not_track_are_never_overwritten(self):
-        for ignored in (False, True):
-            with self.subTest(ignored=ignored):
-                self.on_a_branch_commit()
-                with open(os.path.join(self.lead, '.git/info/exclude'), 'w') as f:
-                    f.write('src/new.ts' if ignored else '')
-                self.write('src/new.ts')  # main has one too
-                self.assert_left_alone('src/new.ts', 'status')
-                with open(os.path.join(self.lead, 'src/new.ts')) as f:
-                    self.assertEqual(f.read(), 'mine')
-                os.remove(os.path.join(self.lead, 'src/new.ts'))
+    def test_a_file_git_does_not_track_is_never_overwritten(self, exclude=''):
+        self.on_a_branch_commit()
+        self.write('.git/info/exclude', exclude)
+        self.write('src/new.ts')  # main has one too
+        self.assert_left_alone('src/new.ts', 'status')
+        with open(os.path.join(self.lead, 'src/new.ts')) as f:
+            self.assertEqual(f.read(), 'mine')
+
+    def test_nor_is_one_that_git_ignores(self):
+        self.test_a_file_git_does_not_track_is_never_overwritten('src/new.ts')
 
     def test_a_rebase_under_way_is_left_alone(self):
         self.on_a_branch_commit()
