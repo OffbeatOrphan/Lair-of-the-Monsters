@@ -110,7 +110,7 @@ function saveUsersFile(): void {
   writeUsersFile(usersData);
 }
 
-// Debounced save for lastUsedAt updates (avoids excessive disk I/O from Stremio polling)
+// Debounced save for lastUsedAt and playerAddress updates (avoids excessive disk I/O from Stremio polling)
 let lastUsedSaveTimer: ReturnType<typeof setTimeout> | null = null;
 function saveUsersFileDebounced(): void {
   if (lastUsedSaveTimer) return; // already scheduled
@@ -122,6 +122,7 @@ function saveUsersFileDebounced(): void {
       console.warn(`⚠️  The install links' last use was not saved (${(error as NodeJS.ErrnoException).code ?? 'error'}): the next visit tries again`);
     }
   }, 60_000);
+  lastUsedSaveTimer.unref();
 }
 
 // Load on module init
@@ -406,9 +407,20 @@ export function addManifest(userId: string, manifest: Manifest): Manifest | null
   return getManifests(userId).find(m => m.id === manifest.id) ?? null;
 }
 
-/** Change one of a user's manifests, by its key; written at once. Null: the user has no such key. */
-export function changeManifest(userId: string, key: string, change: (m: Manifest) => void): Manifest | null {
-  if (!getManifests(userId).some(m => m.id === key)) return null;
+/** Change one of a user's manifests, by its key; written at once unless `deferSave` coalesces the save. Null: the user has no such key. */
+export function changeManifest(
+  userId: string,
+  key: string,
+  change: (m: Manifest) => void,
+  options?: { deferSave?: boolean }
+): Manifest | null {
+  const manifest = getManifests(userId).find(m => m.id === key);
+  if (!manifest) return null;
+  if (options?.deferSave) {
+    change(manifest);
+    saveUsersFileDebounced();
+    return manifest;
+  }
   commit(d => { change(d.users.find(u => u.id === userId)!.manifests.find(m => m.id === key)!); });
   return getManifests(userId).find(m => m.id === key) ?? null;
 }

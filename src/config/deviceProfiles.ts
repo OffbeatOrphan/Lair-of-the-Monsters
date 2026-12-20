@@ -156,7 +156,7 @@ export function deleteProfile(userId: string, key: string): boolean {
 export function rememberPlayerAddress(manifestKey: string, address: string): void {
   const user = getUserByManifestKey(manifestKey);
   if (!user || user.manifests.find(m => m.id === manifestKey)?.playerAddress === address) return;
-  changeManifest(user.id, manifestKey, m => { m.playerAddress = address; });
+  changeManifest(user.id, manifestKey, m => { m.playerAddress = address; }, { deferSave: true });
 }
 
 /** A profile as the Install page shows it: its name, whether it is the default, and the address its player last used. */
