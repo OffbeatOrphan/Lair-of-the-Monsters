@@ -250,7 +250,7 @@ async function quiet<T>(fn: () => Promise<T>): Promise<T> {
 
 async function askStreams(type: 'movie' | 'series', id: string) {
   const before: [number, number] = [alpha.searches, beta.searches];
-  const out = await quiet(() =>
+  const out = await quiet<{ streams: any[] }>(() =>
     requestContext.run(
       { baseUrl: 'http://127.0.0.1:7000', pathPrefix: '', manifestKey: 'unit-test-manifest' },
       () => addon.get('stream', type, id),
