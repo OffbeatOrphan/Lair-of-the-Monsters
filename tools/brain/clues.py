@@ -494,8 +494,12 @@ def _starts_a_longer_name(name, names):
     """Whether some spelling of `name`'s words is the start, and only the start, of another of `names`' (by
     quickcheck.name_words): `Crayon Shin-chan` of `Crayon Shin-chan: Action Kamen vs Haigure Maou`, a franchise's name,
     and `Crayon Shinchan` too, the same letters split into words otherwise. A longer name may go on in another script
-    (`Crayon Shin-chan アクション仮面`), which name_words leaves out: such a name is longer than its words, its own too."""
+    (`Crayon Shin-chan アクション仮面`), which name_words leaves out: such a name is longer than its words, its own too.
+    A mixed-script name itself has already matched verbatim (#1212) and is not a short Latin franchise prefix."""
+    import namefold
     import quickcheck
+    if namefold.has_other_script(name):
+        return False
     own = {''.join(w) for w in quickcheck.name_words(name)}
     return any(''.join(o[:n]) in own for other in names for o in quickcheck.name_words(other)
                for n in range(1, len(o) + _ends_in_another_script(other)))

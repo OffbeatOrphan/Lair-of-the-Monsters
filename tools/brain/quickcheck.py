@@ -241,7 +241,9 @@ def right_title(release, title, names=()):
     rel = words(release)
     m = EPISODE_LABEL.match(label) if title_type == 'series' else None
     name = m.group(1) if m else label
-    names = [w for n in [name, *names] for w in name_words(n)]  # Einzelgaenger, KuruluAY: namefold.spellings (#776)
+    # Einzelgaenger, KuruluAY: namefold.spellings (#776); drop leftover-only mixed-script names (#1212)
+    tried = [n for n in [name, *names] if not namefold.is_leftover_only(n, release)]
+    names = [w for n in tried for w in name_words(n)]
     gap = _gaps(release)
     found = [place for n in names for place in _places(rel, n, gap)]
     if not found:
@@ -322,6 +324,8 @@ def right_number(release, title, numbers=(), searched=()):
                 continue
             names = [n for n in names if words(n) in [words(x) for x in searched]]
         for name in names:
+            if namefold.is_leftover_only(name, release):
+                continue
             for _, j in _places(rel, words(name), gap):
                 while j < len(rel) and rel[j] in NUMBER_WORDS:
                     j += 1

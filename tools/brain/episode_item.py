@@ -239,7 +239,8 @@ def read(release, drawn):
         if (drawn.season, drawn.episode) in episodes or (len(date) == 3 and quickcheck._holds(rel, date)):
             return EPISODE, ''
         return PACK, f'is a pack of season {drawn.season}, which may hold it'
-    searched = [w for n in [drawn.show, *drawn.names] for w in quickcheck.name_words(n)]
+    searched = [w for n in [drawn.show, *drawn.names] if not quickcheck.namefold.is_leftover_only(n, release)
+                for w in quickcheck.name_words(n)]
     named = searched + [w for n in drawn.known for w in quickcheck.name_words(n) if w and w not in searched]
     found = []
     for name in named:
