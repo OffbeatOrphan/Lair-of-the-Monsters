@@ -658,7 +658,7 @@ test('a slash or a > in odd places of a file tag is passed over, and its subject
   }
 });
 
-// --- Duplicate <segment number="..."> deduplication (#1214) ---
+// --- Duplicate <segment number="..."> deduplication ---
 
 test('scrubbed X-Men fixture: cleanNzb and dedupeDuplicateSegments drop repeated positive segment numbers', () => {
   const xmen = readFileSync(

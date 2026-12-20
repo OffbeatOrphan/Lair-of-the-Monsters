@@ -1,5 +1,5 @@
 // Non-Distributor AltMount upload fallback deduplicates repeated positive <segment number="..."> entries
-// (alongside SSEE episode renaming) before POSTing to /api/nzb/streams (#1214).
+// (alongside SSEE episode renaming) before POSTing to /api/nzb/streams.
 // Reaches the caller (createAltmountBackend().prepare without gateUpload).
 // Run: node --import tsx --test --test-force-exit tests/unit/altmount-dedupe-upload.test.ts
 import { test, after, afterEach } from 'node:test';

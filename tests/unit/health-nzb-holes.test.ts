@@ -245,7 +245,7 @@ test('duplicate-segment RAR NZB checks only first-occurrence posting articles an
     const { result, asked } = await checked({ url, provider: news.provider(), state: news.state }, FILM);
     assert.equal(result.status, 'verified_stored', result.message);
     assert.ok(asked > 0);
-    const touched = [...news.state.reads, ...news.state.stats];
+    const touched: string[] = [...news.state.reads, ...news.state.stats];
     assert.ok(touched.every(id => !id.endsWith('b@fake')), `unexpected second-posting article requested: ${touched.join(', ')}`);
   } finally {
     await news.close();
