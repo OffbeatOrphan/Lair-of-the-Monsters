@@ -244,10 +244,11 @@ KeptNzb = collections.namedtuple('KeptNzb', 'slug body')  # an NZB and the answe
 
 
 def _nzbs_of(folder, release, kept=None):
-    """[KeptNzb(slug, body)]: the NZBs an evidence folder keeps for one release name, each once with the indexer folder it is
-    kept under (answers/<slug>/, #1216), in the order the stand-in's links name them (indexer_standin.nzb_titles: each
-    link takes the release before it): several when several Sources share the name (#467). An NZB is a kept answer at
-    the stored key of a link the name gives; `kept` the (slug, key) pairs kept, else every answer in the folder."""
+    """[KeptNzb(slug, body)]: the NZBs an evidence folder keeps for one release name, each once with the indexer
+    folder it is kept under (answers/<slug>/, #1216), in the order the stand-in's links name them
+    (indexer_standin.nzb_titles: each link takes the release before it): several when several Sources share the name
+    (#467). An NZB is a kept answer at the stored key of a link the name gives; `kept` the (slug, key) pairs kept, else
+    every answer in the folder."""
     bodies, seen = [], set()
     root = os.path.join(folder, ANSWERS)
     try:
@@ -294,7 +295,8 @@ def failed_nzb(nzbs, release, steps, altmount_log):
         return {allowance.norm(s['source']) for s in lines if s.get('source')}
 
     def the_one_named_in(texts):
-        """The body of the one NZB holding a file `texts` name ([(text, the indexers of the step lines it stands for)])."""
+        """The body of the one NZB holding a file `texts` names: [(text, the indexers of the step lines it stands
+        for)]."""
         hits = {}
         for text, said_by in texts:
             for i, names in enumerate(file_names):
