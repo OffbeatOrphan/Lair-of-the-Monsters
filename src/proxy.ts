@@ -22,6 +22,7 @@ import { requestContext } from './requestContext.js';
 import { configuredBaseUrl } from './utils/urlHelpers.js';
 import { BodyTooLargeError, limits } from './limits.js';
 import { requireWebAddress } from './webAddress.js';
+import { isLoopback } from './setup/installAddress.js';
 
 /**
  * Deterministic short hash of a proxy egress IP. Used as the stable stamp on
@@ -94,17 +95,15 @@ function isProxyApplicable(indexerName?: string): boolean {
 }
 
 /**
- * URL-based bypass: true when the URL is reached directly (localhost) and not
- * through the proxy tunnel.
+ * URL-based bypass: true when the URL is reached directly (this machine's
+ * loopback addresses or localhost) and not through the proxy tunnel.
  * Mirrors the bypass branches inside proxyFetch so IP verification and
  * IP logging skip URLs the actual fetch would never proxy.
  */
 function isDirectUrl(targetUrl: string): boolean {
   try {
     const parsed = new URL(targetUrl);
-    const host = parsed.hostname;
-    if (['localhost', '127.0.0.1', '::1'].includes(host) || host.startsWith('127.')) return true;
-    return false;
+    return isLoopback(parsed.hostname.replace(/^\[|\]$/g, ''));
   } catch {
     return false;
   }
