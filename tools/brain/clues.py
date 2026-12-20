@@ -1845,17 +1845,26 @@ def nzb_segments_listed_twice(evidence, failure):
     files = [(name, segs) for name, segs in nzb_files(body) if not _par2(name) and segs]
     if not files:
         return CANT, [f'the NZB of {release} lists no article outside its par2 files']
-    listed = once = 0
+    listed = once = unnumbered = 0
     twice = []
     for name, segs in files:
-        postings = collections.defaultdict(dict)  # number -> {message-id: bytes}, in the NZB's order
+        # number -> {message-id: bytes}, first posting first: nzb_files sorts by number alone (a stable sort), so a
+        # number's postings keep the NZB's order and `once` takes the first
+        postings = collections.defaultdict(dict)
         for number, size, mid in segs:
+            if number < 1:  # no `number` (nzbfile reads it as 0; an NZB numbers from 1): not compared, counted once
+                unnumbered += 1
+                once += size
+                continue
             postings[number].setdefault(mid, size)
         listed += sum(size for _, size, _ in segs)
         once += sum(next(iter(p.values())) for p in postings.values())
         repeated = [len(p) for p in postings.values() if len(p) > 1]
         if repeated:
             twice.append(f'{name}: {len(repeated)} of its {len(postings)} segment numbers listed {max(repeated)} times')
+    if not twice and unnumbered:
+        return CANT, [f'{unnumbered} segments of the NZB (par2 left out) carry no segment number, so a repeat among '
+                      'them cannot be told']
     if not twice:
         return NO, [f"each of the NZB's {len(files)} files (par2 left out) lists each segment number once"]
     return YES, [f"{len(twice)} of the NZB's {len(files)} files (par2 left out) list a segment number more than once, "

@@ -476,6 +476,16 @@ class NzbSegmentsListedTwiceTest(unittest.TestCase):
         got = self.ask(nzb=body)
         self.assertEqual(got['answer'], 'no', got['facts'])
 
+    def test_segments_without_a_number_are_not_taken_for_repeats(self):
+        """nzbfile reads a missing `number` as 0: a file whose segments carry none is not two postings of number 0."""
+        with open(os.path.join(TWICE, evidence.ANSWERS, 'althub',
+                               '89be9ef951683c78e6d2b527998c2db926746ee7986a93ac4ba65f4b3bf83502.body'), 'rb') as f:
+            body = re.sub(rb' number="\d+"', b'', f.read())
+        got = self.ask(nzb=body)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+        self.assertEqual(got['facts'], ['25 segments of the NZB (par2 left out) carry no segment number, so a repeat '
+                                        'among them cannot be told'])
+
     def test_no_nzb_kept_or_no_source_cannot_tell(self):
         ev = evidence.read(TWICE)
         ev.nzb = lambda r: None
