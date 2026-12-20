@@ -14,7 +14,7 @@ import { DEFAULT_ALTMOUNT_CATEGORY } from '../types.js';
 import { createHash } from 'node:crypto';
 import { ALTMOUNT_CAPABILITIES } from './capabilities.js';
 import { kindOfStatus, kindOfFetchError, firstByteKeptError, logFirstByteFailure, type FirstByteKind } from './firstByte.js';
-import { dedupeDuplicateSegments } from './nzbCleanup.js';
+import { stripDuplicateSegments } from './nzbCleanup.js';
 import { grabSourceNzb } from './sourceNzb.js';
 import { loginAltmountJwt } from './altmountSetup.js';
 import { renameEpisodeFiles } from '../archive/episodeRename.js';
@@ -324,7 +324,7 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
       } else {
         // Deduplicate repeated positive segment numbers per <file> (matching cleanNzb) so external AltMount does not
         // double-count volume bytes when an indexer merges two posting runs into one <file>.
-        const deduped = dedupeDuplicateSegments(grabbed.nzb);
+        const deduped = stripDuplicateSegments(grabbed.nzb);
         if (deduped.removed > 0) console.log(`${logPrefix}  \u2702\uFE0F Removed ${deduped.removed} duplicate segment(s) from NZB before AltMount upload`);
         // A pack naming the episode only as S0407 goes up with its files named S04E07, which AltMount v0.4.0's matcher
         // reads (kipsilabs/altmount#1096); the health check passed it on those names.

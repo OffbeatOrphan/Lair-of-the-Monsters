@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
-import { cleanNzb, dedupeDuplicateSegments } from '../../src/backends/nzbCleanup.js';
+import { cleanNzb, stripDuplicateSegments } from '../../src/backends/nzbCleanup.js';
 import { altmountUploadName } from '../../src/backends/altmount.js';
 
 interface SpecFile {
@@ -660,7 +660,7 @@ test('a slash or a > in odd places of a file tag is passed over, and its subject
 
 // --- Duplicate <segment number="..."> deduplication ---
 
-test('scrubbed X-Men fixture: cleanNzb and dedupeDuplicateSegments drop repeated positive segment numbers', () => {
+test('scrubbed X-Men fixture: cleanNzb and stripDuplicateSegments drop repeated positive segment numbers', () => {
   const xmen = readFileSync(
     new URL('../fixtures/nzbs/segments-listed-twice-framestor.nzb', import.meta.url),
     'utf8',
@@ -696,7 +696,7 @@ test('scrubbed X-Men fixture: cleanNzb and dedupeDuplicateSegments drop repeated
   assert.equal(out.nameTag, singleOut.nameTag);
 
   // Pure helper removes all 11 duplicate segments (1 in .par2 + 5 in part001 + 5 in part002) while leaving .par2 files intact.
-  const deduped = dedupeDuplicateSegments(xmen);
+  const deduped = stripDuplicateSegments(xmen);
   assert.equal(deduped.removed, 11);
   assert.equal(deduped.nzb, singlePosting);
   assert.ok(deduped.nzb.includes('.par2'));
@@ -812,7 +812,7 @@ test('segments with missing, 0, or negative number are left untouched, and clean
   assert.equal(outNonPos.nzb, nonPositiveOnly);
   assert.deepEqual(outNonPos.pieces, ['n1@x', 'n2@x', 'z1@x', 'z2@x', 'm1@x', 'm2@x']);
 
-  const dedupNonPos = dedupeDuplicateSegments(nonPositiveOnly);
+  const dedupNonPos = stripDuplicateSegments(nonPositiveOnly);
   assert.equal(dedupNonPos.removed, 0);
   assert.equal(dedupNonPos.nzb, nonPositiveOnly);
 
@@ -844,11 +844,43 @@ test('segments with missing, 0, or negative number are left untouched, and clean
   assert.equal(outMixed.nzb.includes('p1b@x'), false);
   assert.deepEqual(outMixed.pieces, ['n1@x', 'n2@x', 'z1@x', 'z2@x', 'm1@x', 'p1a@x']);
 
-  // Single-posting NZB stays byte-for-byte identical under dedupeDuplicateSegments.
+  // Single-posting NZB stays byte-for-byte identical under stripDuplicateSegments.
   const cleanSingle = buildNzb([
     { subject: '&quot;Single.mkv&quot; yEnc (1/3)', segments: makeSegs('s', 3) },
   ]);
-  const dedupSingle = dedupeDuplicateSegments(cleanSingle);
+  const dedupSingle = stripDuplicateSegments(cleanSingle);
   assert.equal(dedupSingle.removed, 0);
   assert.equal(dedupSingle.nzb, cleanSingle);
+});
+
+test('malformed empty or self-closing segment tags do not shadow a following valid segment of the same number', () => {
+  const xml =
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">\n' +
+    '  <file poster="p@x" date="1" subject="&quot;Malformed.mkv&quot; yEnc (1/2)">\n' +
+    '    <groups><group>alt.binaries.example</group></groups>\n' +
+    '    <segments>\n' +
+    '      <segment bytes="700000" number="1"/>\n' +
+    '      <segment bytes="700000" number="1">real-1@x</segment>\n' +
+    '      <segment bytes="700000" number="1">dup-1@x</segment>\n' +
+    '      <segment bytes="700000" number="2"></segment>\n' +
+    '      <segment bytes="700000" number="2">real-2@x</segment>\n' +
+    '      <segment bytes="700000" number="2">dup-2@x</segment>\n' +
+    '    </segments>\n' +
+    '  </file>\n' +
+    '</nzb>\n';
+
+  const out = cleanNzb(xml, { title: 'Malformed' });
+  assert.deepEqual(out.pieces, ['real-1@x', 'real-2@x']);
+  assert.ok(out.nzb.includes('real-1@x'));
+  assert.ok(out.nzb.includes('real-2@x'));
+  assert.equal(out.nzb.includes('dup-1@x'), false);
+  assert.equal(out.nzb.includes('dup-2@x'), false);
+
+  const stripped = stripDuplicateSegments(xml);
+  assert.equal(stripped.removed, 2);
+  assert.ok(stripped.nzb.includes('real-1@x'));
+  assert.ok(stripped.nzb.includes('real-2@x'));
+  assert.equal(stripped.nzb.includes('dup-1@x'), false);
+  assert.equal(stripped.nzb.includes('dup-2@x'), false);
 });

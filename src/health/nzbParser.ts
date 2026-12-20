@@ -97,20 +97,27 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
     for (const file of parsed.nzb.file) {
       const subject = file.$.subject || '';
       const segments: Array<{ messageId: string; bytes: number; number: number }> = [];
+      let hadDuplicateNumbers = false;
 
       if (file.segments?.[0]?.segment) {
         const seenNumbers = new Set<number>();
         for (const seg of file.segments[0].segment) {
           const isObj = typeof seg === 'object' && seg !== null;
+          const rawId = isObj ? seg._ : String(seg);
+          const messageId = typeof rawId === 'string' ? rawId : '';
+          if (messageId.trim().length === 0) continue;
           const number = isObj ? (parseInt(seg.$?.number, 10) || 0) : 0;
           // Keep the first occurrence of each positive segment number in XML document order
-          // (matching cleanNzb / dedupeDuplicateSegments); leave missing or <= 0 numbers untouched.
+          // (matching cleanNzb / stripDuplicateSegments); leave missing or <= 0 numbers untouched.
           if (number > 0) {
-            if (seenNumbers.has(number)) continue;
+            if (seenNumbers.has(number)) {
+              hadDuplicateNumbers = true;
+              continue;
+            }
             seenNumbers.add(number);
           }
           segments.push({
-            messageId: isObj ? seg._ : String(seg),
+            messageId,
             bytes: isObj ? (parseInt(seg.$?.bytes, 10) || 0) : 0,
             number
           });
@@ -119,7 +126,7 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
 
       // In segment-number order, whatever order the NZB lists them in: the archive header is the first segment.
       segments.sort((a, b) => a.number - b.number);
-      files.push({ subject, segments });
+      files.push(hadDuplicateNumbers ? { subject, segments, hadDuplicateNumbers } : { subject, segments });
     }
   }
 

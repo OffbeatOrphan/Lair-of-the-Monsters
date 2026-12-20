@@ -31,6 +31,7 @@ const nameOf = (file: NzbFile): string => extractFilename(file.subject).toLowerC
 
 /** The lowest article number the NZB leaves out of a file; undefined with none, or when its numbers can't be judged. */
 function leftOut(file: NzbFile): number | undefined {
+  if (file.hadDuplicateNumbers) return undefined;
   const numbers = file.segments.map(s => s.number).sort((a, b) => a - b);
   if (numbers.some((n, i) => n < 1 || n === numbers[i - 1])) return undefined;
   const at = numbers.findIndex((n, i) => n !== i + 1);

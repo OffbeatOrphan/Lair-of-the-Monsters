@@ -1,11 +1,11 @@
 /**
  * NZB cleanup before AltMount receives it, plus the piece lists the Distributor needs.
  *
- * Pure and synchronous (no network, no clock): strips noise files, rewrites obfuscated
- * single-video subjects, renames SSEE episode packs via `episodeRename`, lists past-end
- * segments in `extras`, flags unpadded scrambled parts as dead, computes a content-based
- * `nameTag`, and lists the film's `pieces` and AltMount v0.4.0's prepare `firstPieces`.
- * Untouched parts of the NZB stay byte for byte.
+ * Pure and synchronous (no network, no clock): strips noise files, removes repeated positive
+ * segment numbers per file, rewrites obfuscated single-video subjects, renames SSEE episode
+ * packs via `episodeRename`, lists past-end segments in `extras`, flags unpadded scrambled
+ * parts as dead, computes a content-based `nameTag`, and lists the film's `pieces` and
+ * AltMount v0.4.0's prepare `firstPieces`. Untouched parts of the NZB stay byte for byte.
  */
 
 import { createHash } from 'node:crypto';
@@ -46,6 +46,7 @@ interface ScannedFile {
   msgIds: string[];
   segBytes: number[];
   segNumbers: number[];
+  /** Flat stride-2 `[start, end, ...]` byte-offset pairs of duplicate positive `<segment>` tags to remove. */
   dupSpans: number[];
   totalBytes: number;
   role: FileRole;
@@ -91,7 +92,7 @@ interface SegmentMarks { open: NextOf; close: NextOf; commentEnd: NextOf; cdataE
  * occurrence of each `number > 0` in XML document order; leaving missing or `<= 0` numbers
  * untouched). Returns the original string byte-for-byte when no duplicate segments exist.
  */
-export function dedupeDuplicateSegments(nzb: string): { nzb: string; removed: number } {
+export function stripDuplicateSegments(nzb: string): { nzb: string; removed: number } {
   const files = scanNzbFiles(nzb);
   const edits: TextEdit[] = [];
   pushDupSegmentEdits(nzb, files, edits);
@@ -566,6 +567,12 @@ function scanSegments(
       closeEnd = found.end;
     }
 
+    const messageId = extractMessageId(nzb, parsed.openEnd + 1, closeStart, hasAmp);
+    if (messageId.length === 0) {
+      pos = closeEnd;
+      continue;
+    }
+
     if (parsed.number > 0) {
       if (seenNumbers.has(parsed.number)) {
         dupSpans.push(lt, closeEnd);
@@ -575,15 +582,12 @@ function scanSegments(
       seenNumbers.add(parsed.number);
     }
 
-    const messageId = extractMessageId(nzb, parsed.openEnd + 1, closeStart, hasAmp);
-    if (messageId.length > 0) {
-      if (parsed.number < prevNum) outOfOrder = true;
-      prevNum = parsed.number;
-      totalBytes += parsed.bytes;
-      msgIds.push(messageId);
-      segBytes.push(parsed.bytes);
-      segNumbers.push(parsed.number);
-    }
+    if (parsed.number < prevNum) outOfOrder = true;
+    prevNum = parsed.number;
+    totalBytes += parsed.bytes;
+    msgIds.push(messageId);
+    segBytes.push(parsed.bytes);
+    segNumbers.push(parsed.number);
     pos = closeEnd;
   }
 

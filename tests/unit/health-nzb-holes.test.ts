@@ -95,8 +95,8 @@ const cases: Array<{ what: string; files: F[]; says: string; episode?: [number, 
   { what: 'repeated zero numbers stay unjudgeable', files: [file(RAR(1), [0, 0, 1, 3]), file(RAR(2))], says: '' },
   { what: 'repeated negative numbers stay unjudgeable', files: [file(RAR(1), [-1, -1, 1, 3]), file(RAR(2))], says: '' },
   { what: 'repeated missing numbers stay unjudgeable', files: [file(RAR(1), [1, '', '', 4]), file(RAR(2))], says: '' },
-  { what: 'a duplicate positive number beside a real hole', files: [file(RAR(1), [1, 2, 2, 4]), file(RAR(2))], says: `article 3 of ${RAR(1)}` },
-  { what: 'non-interleaved duplicate postings with a real hole', files: [file(RAR(1), [1, 2, 4, 1, 2, 4]), file(RAR(2))], says: `article 3 of ${RAR(1)}` },
+  { what: 'the same number twice', files: [file(RAR(1), [1, 2, 2, 4]), file(RAR(2))], says: '' },
+  { what: 'non-interleaved duplicate postings with a gap stay unjudgeable', files: [file(RAR(1), [1, 2, 4, 1, 2, 4]), file(RAR(2))], says: '' },
   { what: 'interleaved duplicate postings with no hole', files: [file(RAR(1), [1, 1, 2, 2, 3, 3, 4, 4]), file(RAR(2))], says: '' },
   { what: 'non-interleaved duplicate postings with no hole', files: [file(RAR(1), [1, 2, 3, 4, 1, 2, 3, 4]), file(RAR(2))], says: '' },
   { what: 'a file listed twice, one of them short', files: [file(RAR(1)), file(RAR(2)), file(RAR(2), HOLE)], says: '' },
@@ -246,6 +246,51 @@ test('duplicate-segment RAR NZB checks only first-occurrence posting articles an
     assert.equal(result.status, 'verified_stored', result.message);
     assert.ok(asked > 0);
     const touched: string[] = [...news.state.reads, ...news.state.stats];
+    assert.ok(touched.every(id => !id.endsWith('b@fake')), `unexpected second-posting article requested: ${touched.join(', ')}`);
+  } finally {
+    await news.close();
+  }
+});
+
+test('a file with repeated positive numbers and a gap passes the hole check (ADR 0004) while header reads still use deduplicated segments', async () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+  <file subject="&quot;${RAR(1)}&quot; yEnc (1/4)"><segments>
+    <segment bytes="700000" number="1">gap-p1-1a@fake</segment>
+    <segment bytes="700000" number="1">gap-p1-1b@fake</segment>
+    <segment bytes="700000" number="2">gap-p1-2a@fake</segment>
+    <segment bytes="700000" number="2">gap-p1-2b@fake</segment>
+    <segment bytes="700000" number="4">gap-p1-4a@fake</segment>
+    <segment bytes="700000" number="4">gap-p1-4b@fake</segment>
+  </segments></file>
+  <file subject="&quot;${RAR(2)}&quot; yEnc (1/4)"><segments>
+    <segment bytes="700000" number="1">gap-p2-1a@fake</segment>
+    <segment bytes="700000" number="2">gap-p2-2a@fake</segment>
+    <segment bytes="700000" number="3">gap-p2-3a@fake</segment>
+    <segment bytes="700000" number="4">gap-p2-4a@fake</segment>
+  </segments></file>
+</nzb>`;
+  // Only first-occurrence (*a) articles exist on Usenet; duplicate (*b) articles are missing (430).
+  const articles = new Map<string, Buffer>([
+    ['gap-p1-1a@fake', rar5VideoFirstArticle(0)],
+    ['gap-p1-2a@fake', Buffer.alloc(100, 0x41)],
+    ['gap-p1-4a@fake', Buffer.alloc(100, 0x41)],
+    ['gap-p2-1a@fake', Buffer.alloc(100, 0x41)],
+    ['gap-p2-2a@fake', Buffer.alloc(100, 0x41)],
+    ['gap-p2-3a@fake', Buffer.alloc(100, 0x41)],
+    ['gap-p2-4a@fake', Buffer.alloc(100, 0x41)],
+  ]);
+  const news = await startFakeNntp({ articles });
+  try {
+    const url = 'http://indexer.invalid/dup-rar-gap-adr0004.nzb';
+    cacheNzbContent(url, xml);
+    const { result, asked } = await checked({ url, provider: news.provider(), state: news.state }, FILM);
+    assert.doesNotMatch(result.message, /leaves out/);
+    assert.notEqual(result.sourceOnly, true);
+    assert.equal(result.status, 'verified_stored', result.message);
+    assert.ok(asked > 0, 'the check goes on to read headers and sample Usenet');
+    const touched: string[] = [...news.state.reads, ...news.state.stats];
+    assert.ok(touched.includes('gap-p1-1a@fake'), 'first-occurrence header article is read');
     assert.ok(touched.every(id => !id.endsWith('b@fake')), `unexpected second-posting article requested: ${touched.join(', ')}`);
   } finally {
     await news.close();
