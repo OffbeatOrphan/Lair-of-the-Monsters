@@ -410,6 +410,13 @@ No Version is published before its security check: an automatic look for known f
 - **Why:** the owner wants Codename: Kaiju secure and private, and new work can bring new holes (owner, 2026-12-18, the grilling of #730).
 - **Enforced by:** no tool; by hand.
 
+### The Lair stays public until the owner says otherwise
+
+The Lair (`OffbeatOrphan/Lair-of-the-Monsters`) is public on purpose until the owner says otherwise, so every session writes there as if anyone reads it, and none reports its being public as a problem or asks whether it should be private, while its notes repo stays private.
+
+- **Why:** GitHub runs the tests of a public repo for free, the owner has decided to keep it so, and the question kept coming back in new sessions (owner, 2026-12-20, #1191).
+- **Enforced by:** `appguard.py` refuses to make any other repo public (`test_appguard.py`); that nobody raises it again: no tool; by hand.
+
 ## Secrets and the guard
 
 ### The guard

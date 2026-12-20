@@ -9,7 +9,7 @@ The owner's maintained fork of the upstream addon at v1.4.1, continued because t
 _Avoid_: KaijuFlow (for the app today), KF (in docs), UU fork
 
 **Lair**:
-The owner's private home repo, `OffbeatOrphan/Lair-of-the-Monsters`: the app's code with everything only its making needs (the speed-check and agent tools, the agent pages, the tickets and pull requests). The app's public repo, `OffbeatOrphan/Codename-Kaiju`, gets a clean copy of the app from it and nothing else. Its notes are in a second private repo, `OffbeatOrphan/Lair-Notes`. Both were renamed in the split (#718); their folders keep their old names.
+The owner's home repo, `OffbeatOrphan/Lair-of-the-Monsters`, public until the owner says otherwise: the app's code with everything only its making needs (the speed-check and agent tools, the agent pages, the tickets and pull requests). The app's public repo, `OffbeatOrphan/Codename-Kaiju`, gets a clean copy of the app from it and nothing else. Its notes are in a private repo, `OffbeatOrphan/Lair-Notes`. Both were renamed in the split (#718); their folders keep their old names.
 _Avoid_: the KaijuFlow repo, the home repo (in docs)
 
 **Upstream**:
