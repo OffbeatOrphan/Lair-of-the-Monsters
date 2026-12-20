@@ -12,6 +12,7 @@ Plain is lower-case ASCII: mis-decoded text repaired first (UTF-8 read as Window
 e), apostrophes gone and `&` read as `and`. A name with ä, ø or å also has its spelt-out spelling (UMLAUTS, NORDIC: ä as
 ae, ø as oe, å as aa), as German, Danish and Norwegian releases write them. Only the standard library: the two code
 pages are a table here, so a copy in another language needs no codec."""
+import itertools
 import re
 import unicodedata
 
@@ -89,14 +90,52 @@ LATIN = ((0x00C0, 0x00D6), (0x00D8, 0x00F6), (0x00F8, 0x02AF), (0x1D00, 0x1D25),
          (0x1DF00, 0x1DF1E), (0x1DF25, 0x1DF2A))
 
 
+# Unicode 16 NFKD-stable letters past ASCII whose script is Latin, Common or Inherited and not in LATIN
+# (modifier letters like ʼ, ː, ー, turned Latin letters, etc.), so has_other_script agrees with nameFold.ts
+# (`(?![\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}])\p{L}` after NFKD, matching #1208).
+COMMON_LETTERS = ((0x02B9, 0x02C1), (0x02C6, 0x02D1), (0x02EC, 0x02EC), (0x02EE, 0x02EE), (0x0640, 0x0640),
+                  (0x1CE9, 0x1CEC), (0x1CEE, 0x1CF3), (0x1CF5, 0x1CF6), (0x1CFA, 0x1CFA), (0x1D2F, 0x1D2F),
+                  (0x1D3B, 0x1D3B), (0x1D4E, 0x1D4E), (0x2132, 0x2132), (0x214E, 0x214E), (0x2183, 0x2183),
+                  (0x2E2F, 0x2E2F), (0x3006, 0x3006), (0x3031, 0x3035), (0x303C, 0x303C), (0x30FC, 0x30FC),
+                  (0xA717, 0xA71F), (0xA788, 0xA788), (0xA9CF, 0xA9CF), (0x10780, 0x10780))
+
+
+def _in_ranges(n, ranges):
+    return any(a <= n <= b for a, b in ranges)
+
+
 def _latin(name):
     """Whether every letter of the name is a Latin one, ASCII or in LATIN (`Kuruluş Osman`, not `Ёлки`, `東京物語` or `Nº`)."""
-    return all(c.isascii() or any(a <= ord(c) <= b for a, b in LATIN) for c in name if c.isalpha())
+    return all(c.isascii() or _in_ranges(ord(c), LATIN) for c in name if c.isalpha())
 
 
 def _repaired(name):
     """The name with its mis-decoded text repaired twice, so a name mis-decoded twice comes back too."""
     return repair(repair(str(name or '')))
+
+
+def has_other_script(name):
+    """Whether the repaired name holds a letter of another script than Latin, after NFKD (matching src/parsers/nameFold.ts
+    and #1208's src/lookups/nameLookup.ts)."""
+    return any(c.isalpha() and not c.isascii() and not _in_ranges(ord(c), LATIN)
+               and not _in_ranges(ord(c), COMMON_LETTERS)
+               for c in unicodedata.normalize('NFKD', _repaired(name)))
+
+
+def _whole_words(text):
+    """A repaired name as NFKC lower-case words, keeping letters of every script, marks and digits."""
+    s = unicodedata.normalize('NFKC', _repaired(text)).lower()
+    return ' '.join(''.join(g) for ok, g in itertools.groupby(s, lambda c: unicodedata.category(c)[0] in ('L', 'M', 'N'))
+                    if ok)
+
+
+def is_leftover_only(name, release):
+    """Whether `name` holds another script's letters whose full form (NFKC lower-case words) does not appear in
+    `release`: then its plain spelling holds only the stripped Latin or digit leftover, which must not make a release sure."""
+    if not has_other_script(name):
+        return False
+    whole = _whole_words(name)
+    return not whole or f' {whole} ' not in f' {_whole_words(release)} '
 
 
 def plain(name):

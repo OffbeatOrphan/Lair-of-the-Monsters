@@ -2502,5 +2502,22 @@ class GrabPastStandinTest(unittest.TestCase):
         self.assertEqual(got['answer'], "can't tell", got['facts'])
 
 
+class MixedScriptSeasonsLeftTest(unittest.TestCase):
+    """_seasons_left (#1212): a concurrent play's season search matching only a mixed-script leftover in drawn.known
+    is not attributed to this play, while a full mixed-script query still is."""
+
+    def test_seasons_left_ignores_leftover_only_query_and_keeps_verbatim_mixed_script_query(self):
+        import episode_item
+        drawn = episode_item.Drawn(['series', 'tt1:1:1', 'Some Show S01E01', 'popular-episode', None],
+                                   'Some Show', [], ['카3: 새로운 도전'], 1, 1, set())
+        page = {'params': {'q': '3 S01'}, 'total': 500, 'by_offset': {0: [object()] * 100}}
+        full_page = {'params': {'q': '카3 새로운 도전 S01'}, 'total': 500, 'by_offset': {0: [object()] * 100}}
+        parts, need, _, _ = clues._seasons_left(drawn, {('idx', 'q=3 S01'): page})
+        self.assertEqual((parts, dict(need)), ({}, {}))
+        parts_full, need_full, _, _ = clues._seasons_left(drawn, {('idx', 'q=카3 새로운 도전 S01'): full_page})
+        self.assertIn(('idx', 'q=카3 새로운 도전 S01'), parts_full)
+        self.assertEqual(need_full['idx'], 4)
+
+
 if __name__ == '__main__':
     unittest.main()
