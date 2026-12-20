@@ -28,17 +28,31 @@ export const USERS_UNREADABLE = 'Codename: Kaiju can\'t read its login file, con
 let unreadable = false;
 export const usersUnreadable = (): boolean => unreadable;
 
+/** The login file's users, or why it has none, in words of our own, as parseConfig's (src/config/schema.ts). */
+function readUsers(): UsersData | string {
+  let text: string;
+  try {
+    text = fs.readFileSync(USERS_FILE, 'utf-8');
+  } catch (error) {
+    return (error as Error).message;
+  }
+  try {
+    const read = JSON.parse(text);
+    return read && typeof read === 'object' && Array.isArray(read.users) ? read : 'it is not a login file';
+  } catch {
+    return text === '' ? 'it is empty' : 'it is not whole JSON';
+  }
+}
+
 function loadUsersFile(): void {
   if (fs.existsSync(USERS_FILE)) {
-    try {
-      const read = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8'));
-      if (!read || typeof read !== 'object' || !Array.isArray(read.users)) throw new Error('it is not a login file');
-      usersData = read;
-    } catch (error) {
+    const read = readUsers();
+    if (typeof read === 'string') {
       unreadable = true;
-      console.error(`\n❌ ${USERS_UNREADABLE} (${(error as Error).message})\n`);
+      console.error(`\n❌ ${USERS_UNREADABLE} What is wrong with it: ${read}.\n`);
       return;
     }
+    usersData = read;
   }
 
   if (!usersData.jwtSecret) {

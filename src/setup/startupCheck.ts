@@ -9,7 +9,8 @@
  *   startedAt       when this start began; checkedAt, when the file was last written
  *   altmount        "reached" or "not reached"; altmountDetail, what went wrong, in words
  *   provider        "logged in", "failed" or "not set up" (not set up is a pass); providerDetail, the login's answer
- *   config          "lost" when config.json can't be read or was emptied; configDetail, in words. Left out when all is well.
+ *   config          "lost" when config.json or users.json can't be read, or config.json was emptied; configDetail, in words.
+ *                   Left out when all is well.
  *                   The provider is then "failed", never "not set up": a helper from before this field reads only that
  *
  * An earlier start's file is removed before Codename: Kaiju listens, so a file there always stands for this start. Compose
