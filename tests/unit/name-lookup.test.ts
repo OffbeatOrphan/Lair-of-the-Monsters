@@ -85,8 +85,8 @@ test('the list path drops Casualty 1900s under Casualty: TMDB and TVDB both know
   assert.ok(!asked.some(k => k.includes('cinemeta')), 'Cinemeta is not asked when a key is set');
 });
 
-/** Frozen II (tt4520988) and the odd name "Ii" (2019): TVDB holds a film called "II" from 2019; TMDB gives "II" as a
- *  name of Frozen II (the trial's `Ii.2019.1080p.AMZN.WEB-DL…`). */
+/** Frozen II (tt4520988) and the odd name "Ii" (2019): TVDB holds a film called "II" from 2019; TMDB is made to give
+ *  "II" as a name of Frozen II here (the trial's `Ii.2019.1080p.AMZN.WEB-DL…`; its real names are in a test below). */
 const FROZEN: Record<string, Reply> = {
   ...TVDB_LOGIN,
   'api.themoviedb.org/3/search/movie?include_adult=false&query=Ii': [200, { page: 1, results: [], total_results: 0 }],
@@ -179,6 +179,18 @@ test("another title's name in another script does not drop a Source that only ha
   const { rule } = listRuleForTitle({ manifestKey: 'unit-test', type: 'movie', imdbId: 'tt34491649' }, { flow: zeroAD }, { names: serviceNameLookup() });
   let kept: any[] = [];
   await captureLogs(async () => { await rule.lookUp([onlyAD]); kept = rule.keeps([onlyAD]); });
+  assert.deepEqual(kept.map(r => [r.flow, r.nameCheck]), [['maybe', 'unsure']]);
+});
+
+/** Frozen II again, with the names the trial recorded: no service gives "II" alone, only names in another script that end in it. */
+test("a name that is only the Latin letters left of the asked title's name is neither sure nor dropped as another title's", async () => {
+  withKeys({ tmdb: true, tvdb: true });
+  replies = { ...FROZEN, 'api.themoviedb.org/3/movie/330457?append_to_response=alternative_titles%2Ctranslations': [200, {
+    id: 330457, title: 'Frozen II', original_title: 'Frozen II', alternative_titles: { titles: [{ title: 'Frozen 2' }] },
+    translations: { translations: [{ data: { title: '겨울왕국 II' } }, { data: { title: 'Замръзналото кралство II' } }] } }] };
+  const { rule } = listRuleForTitle({ manifestKey: 'unit-test', type: 'movie', imdbId: 'tt4520988' }, { flow: frozenII }, { names: serviceNameLookup() });
+  let kept: any[] = [];
+  await captureLogs(async () => { await rule.lookUp([ii]); kept = rule.keeps([ii]); });
   assert.deepEqual(kept.map(r => [r.flow, r.nameCheck]), [['maybe', 'unsure']]);
 });
 
