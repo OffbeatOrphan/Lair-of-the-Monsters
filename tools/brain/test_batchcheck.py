@@ -102,7 +102,8 @@ class Case(test_needscheck.Case):
 
     def in_lead(self, *args, ok=True):
         r = subprocess.run(['git', '-C', self.lead, *args], capture_output=True, text=True)
-        self.assertEqual(r.returncode == 0, ok, r.stderr)
+        if ok is not None:
+            self.assertEqual(r.returncode == 0, ok, r.stderr)
         return r.stdout.strip()
 
     def change(self, n, path=None, text='changed', base='main', **more):
