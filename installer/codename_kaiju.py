@@ -338,7 +338,7 @@ def no_other_copy(laptop):
             health = json.loads(laptop.ask_codename_kaiju(port, '/health', 5, SMALL))
         except (Unreachable, ValueError):
             continue
-        if isinstance(health, dict) and health.get('status') == 'ok' and {'indexers', 'animeDbLoaded'} <= set(health):
+        if isinstance(health, dict) and health.get('status') in ('ok', 'config_unreadable') and {'indexers', 'animeDbLoaded'} <= set(health):
             raise Stop(f'Another copy of this app is running on this computer, on port {port}: two at once would share one Usenet account.\n'
                        'Turn that copy off first, then copy this line again. Nothing was changed.')
 
@@ -2065,6 +2065,7 @@ def put_also(laptop, source, place, name):
 # then above `to` in every mark and in the result (by_hand). Until A passed, now/ is still B's, so what goes back from a
 # failed update returns to B.
 UPDATE_LOG = 'update.log'  # in ~/codename-kaiju, for the user to read
+SETTINGS_FILE = 'config.json'  # in Codename: Kaiju's settings folder (src/config/schema.ts)
 STARTUP_CHECK = 'startup-check.json'  # in Codename: Kaiju's settings folder (src/setup/startupCheck.ts)
 COPIES_KEPT = 3  # of the copies updates made
 COPY_OF_BEFORE = 'copy'  # in before/: the name of the copy of that Version's settings, made by the update from it
@@ -2227,6 +2228,7 @@ class Update:
 
     def change(self, files, settings=None):
         """Puts in the Version whose files these are, with the settings in the copy `settings`, or the ones there are."""
+        self.settings_are_whole(settings)
         begun, why = self.begin(files), None
         try:
             self.stop()
@@ -2249,6 +2251,23 @@ class Update:
         except (Stop, OSError) as e:  # HandOver.look tries again
             print(f'The update could not be finished yet: {e}', file=sys.stderr, flush=True)
             return False
+
+    def settings_are_whole(self, copy=None):
+        """Stops, with nothing changed yet, when the settings file the next Version would start with (the one there, or the
+        copy's) is missing or can't be read. That Version would refuse it, and a Version from before the guard in
+        src/config/schema.ts, gone back to, would save blank settings over it and say that all is well."""
+        try:
+            with folder_fd(self.folder, (COPIES, copy, 'config') if copy else ('config',)) as config, \
+                    open_entry(config, SETTINGS_FILE) as fd:
+                if not stat.S_ISREG(os.fstat(fd).st_mode):
+                    raise ValueError
+                with open(fd, 'rb', closefd=False) as f:
+                    settings = json.loads(f.read().decode())
+            if not isinstance(settings, dict) or not isinstance(settings.get('indexers'), (list, type(None))):
+                raise ValueError
+        except (OSError, ValueError, RecursionError) as e:
+            where = f'{COPIES}/{copy}/config' if copy else 'config'
+            raise Stop(f"The settings file, {where}/{SETTINGS_FILE}, can't be read. Mend or restore it, then try again.") from e
 
     @contextlib.contextmanager
     def step(self, words, limit):
@@ -2403,6 +2422,8 @@ class Update:
             says = read_facts(config, STARTUP_CHECK)
         if says.get('version') != number:
             return f'Codename: Kaiju {number} did not say whether it works.'
+        if says.get('config') == 'lost':  # first: nothing else it says counts without them
+            return f"Codename: Kaiju {number} does not have its settings: {one_line(says.get('configDetail', ''))}"
         if says.get('altmount') != 'reached':
             return f"Codename: Kaiju {number} did not reach AltMount: {one_line(says.get('altmountDetail', ''))}"
         if says.get('provider') not in ('logged in', 'not set up'):

@@ -10,7 +10,7 @@
 
 import fs from 'fs';
 
-export function replaceFile(file: string, text: string, mode = 0o666): void {
+export function replaceFile(file: string, text: string | Buffer, mode = 0o666): void {
   const part = `${file}.${process.pid}.tmp`;
   let old: fs.Stats | undefined;
   try { old = fs.statSync(file); } catch { /* no file there yet */ }
