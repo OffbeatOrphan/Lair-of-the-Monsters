@@ -439,6 +439,30 @@ class StartTest(Case):
         self.assertEqual(argv[3:], ['-I', os.path.join(self.lead, 'tools/brain/batchrun.py'), 'run', '--pr', '1', '--job', job])
         self.assertEqual(cwd, self.lead)
 
+    def on_a_branch_commit(self, then=''):
+        """The checkout on the commit of PR #1's branch, as a check by hand leaves it, with main moved on; `then`: a later commit on that
+        branch, which the checkout has never seen. (The commit, its branch, main)."""
+        sha = self.change(1)
+        branch = self.git('branch', '--format=%(refname:short)', '--contains', sha)
+        self.in_lead('fetch', '-q', 'origin', sha)
+        self.in_lead('switch', '-q', '--detach', sha)
+        if then:
+            self.git('switch', '-q', branch)
+            self.commit('src/then.ts', then)
+            self.git('switch', '-q', 'main')
+        return sha, branch, self.commit('src/new.ts', f'newer {sha}')
+
+    def test_a_commit_that_is_on_a_branch_on_github_is_left_for_main(self):
+        for then in ('', 'pushed since'):
+            with self.subTest(then=then):
+                sha, branch, main = self.on_a_branch_commit(then)
+                self.in_lead('branch', '-f', 'keep', sha)
+                job = self.start()  # prints one line of JSON, as ever
+                self.assertEqual((self.in_lead('rev-parse', 'HEAD'), self.in_lead('branch', '--show-current')), (main, ''))
+                self.assertEqual(self.in_lead('rev-parse', 'keep'), sha)
+                [line] = self.world.read(job)['tell']
+                self.assertIn(f'was at {sha[:7]}, which is on the branch {branch} on GitHub', line)
+
     def test_a_checkout_in_use_is_left_alone(self):
         def branch():
             self.in_lead('switch', '-q', '-c', 'work')
