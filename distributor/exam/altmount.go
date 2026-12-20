@@ -636,8 +636,9 @@ func parseSlogLine(ln string) (slogEntry, bool) {
 	}, true
 }
 
-// own502 finds 502 as a number of its own, not as the end of a longer one such as a duration (0.001120502).
-var own502 = regexp.MustCompile(`(^|[^0-9.])502[ :]`)
+// own502 finds 502 as a number of its own (in lower-cased text), not as the end of a longer one such as a duration
+// (0.001120502) or of a release's tag (kj-d8dea502). A line break written out (\n) may stand before it.
+var own502 = regexp.MustCompile(`(^|[^0-9a-z.]|\\[nrt])502[ :]`)
 
 func mentions502(s string) bool {
 	lower := strings.ToLower(s)

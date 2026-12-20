@@ -112,13 +112,13 @@ export function videoFilesOf<T extends { subject: string; segments: Array<{ byte
   const videos = files.filter(f => hasVideoExtension(nameOf(f)));
   const plain = videos.filter(f => !namesSample(nameOf(f)));
   if (plain.length === videos.length) return videos;
-  const marks = plain.map(f => episodeMark(nameOf(f)));
-  const ownEpisode = (name: string) => marks.some(Boolean) && !!episodeMark(name) && !marks.includes(episodeMark(name));
-  const titled = videos.filter(f => !plain.includes(f) && (namesSample(releaseName) ? ownTitle(nameOf(f), releaseName) : ownEpisode(nameOf(f))));
+  const marks = new Set(plain.map(f => episodeMark(nameOf(f))).filter(Boolean));
+  const ownEpisode = (name: string) => marks.size > 0 && !!episodeMark(name) && !marks.has(episodeMark(name));
+  const titled = videos.filter(f => namesSample(nameOf(f)) && (namesSample(releaseName) ? ownTitle(nameOf(f), releaseName) : ownEpisode(nameOf(f))));
   if (titled.length === 0) return plain;
-  const largest = Math.max(postedBytes(files.filter(f => isCompressedArchive(f.subject))), ...files.map(f => postedBytes([f])));
-  const kept = titled.filter(f => postedBytes([f]) * CLIP_PART >= largest && altMountKeeps(nameOf(f), postedBytes([f]) / POSTED));
-  return videos.filter(f => plain.includes(f) || kept.includes(f));
+  const largest = files.reduce((most, f) => Math.max(most, postedBytes([f])), postedBytes(files.filter(f => isCompressedArchive(f.subject))));
+  const kept = new Set(titled.filter(f => postedBytes([f]) * CLIP_PART >= largest && altMountKeeps(nameOf(f), postedBytes([f]) / POSTED)));
+  return videos.filter(f => !namesSample(nameOf(f)) || kept.has(f));
 }
 
 /** The files' bytes by the NZB's count. */

@@ -64,6 +64,7 @@ Not seen yet. The confirming test is the live search Clue `posted-under-native-n
 - 2026-12-18, 2026-12-18T075239Z-drill-down, Tom & Jerry Kids Show S04E29 (evidence/01-tom-jerry-kids-show-s04e29): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-18, 2026-12-18T113558Z-quick-check, Diepe Waters S03E138 (evidence/04-diepe-waters-s03e138): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-18, 2026-12-18T120756Z-quick-check, The Shine S14E01 (evidence/04-the-shine-s14e01): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-20, 2026-12-20T173255Z-quick-check, HANAKAPPA S01E62 (evidence/04-hanakappa-s01e62): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 

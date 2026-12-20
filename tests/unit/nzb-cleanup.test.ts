@@ -612,3 +612,47 @@ test('20 MB NZB cleans accurately and scales linearly with size', () => {
   assert.ok(bigMs < 5000, `20 MB NZB took ${bigMs.toFixed(1)} ms (5 MB took ${smallMs.toFixed(1)} ms)`);
   assert.ok(bigMs < Math.max(smallMs * 10, 500), `non-linear scaling: 5 MB=${smallMs.toFixed(1)} ms, 20 MB=${bigMs.toFixed(1)} ms`);
 });
+
+// --- Tags that never end, or end far away ---
+
+const MANY = 20_000;
+/** Of the processor's own time, so a busy machine fails nothing: read once, each takes well under half a second. */
+const LIMIT_MS = 1500;
+const BROKEN_TAGS: [what: string, nzb: string][] = [
+  ['files that never close', '<file subject="a.mkv">'.repeat(MANY)],
+  ['files that never close, a comment in each', '<file subject="a.mkv"><!-- c -->'.repeat(MANY)],
+  ['files and articles closed in upper case', '<file subject="a.mkv"><segment number="1">x</SEGMENT></FILE>'.repeat(MANY)],
+  ['one file, its articles closed in upper case', `<file subject="a.mkv">${'<segment number="1">x</SEGMENT>'.repeat(MANY)}</file>`],
+  ['files with no article', '<file subject="a.mkv"><groups></groups></file>'.repeat(MANY)],
+  ['files whose article never closes', '<file subject="a.mkv"><segment number="1">x</file>'.repeat(MANY)],
+  ['files whose article tag never ends', '<file subject="a.mkv"><segment number="1</file>'.repeat(MANY)],
+  ['files with CDATA that never ends, behind a comment opened in a quote', '<file subject="a.mkv"><segment a="<!--">x</segment><![CDATA[ --></file>'.repeat(3 * MANY)],
+  ['small numbered sets beside a film', `<file subject="&quot;film.mkv&quot;"><segment bytes="9999999" number="1">f</segment></file>${
+    Array.from({ length: MANY }, (_, i) => `<file subject="&quot;s${i >> 1}.${(i % 2) + 1}&quot;"><segment bytes="1" number="1">s${i}</segment></file>`).join('')}`],
+];
+// The NZB is cleaned as the stream list opens, so its tags are read once, however they are written.
+for (const [what, files] of BROKEN_TAGS) {
+  test(`the cleanup reads an NZB of thousands of tags at once: ${what}`, () => {
+    const start = process.cpuUsage();
+    cleanNzb(`<nzb>${files}</nzb>`, { title: 'Film' });
+    const ms = process.cpuUsage(start).user / 1000;
+    assert.ok(ms < LIMIT_MS, `it took ${Math.round(ms)} ms, over ${LIMIT_MS}`);
+  });
+}
+
+test('tags in upper case, with no article or cut off are read as before', () => {
+  const pieces = (files: string) => cleanNzb(`<nzb>${files}</nzb>`, { title: 'Film' }).pieces;
+  const good = '<file subject="b.mkv"><segment bytes="9" number="1">b1</segment></file>';
+  assert.deepEqual(pieces(`<FILE subject="a.mkv"><SEGMENT number="2">a2</SEGMENT><segment number="1">a1</segment ></FILE>`), ['a1', 'a2']);
+  assert.deepEqual(pieces(`<file subject="a.mkv"></file>${good}`), ['b1']);
+  assert.deepEqual(pieces(`<file subject="a.mkv"><segment number="1">a1</file>${good}`), ['b1']);
+  assert.deepEqual(pieces(`<file subject="a.mkv"><!-- </file> --><segment number="1">a1</segment></file>${good}`), ['a1', 'b1']);
+  assert.deepEqual(pieces(`${good}<file subject="a.mkv"><segment number="1">a1</segment>`), ['b1'], 'a file that never closes is none');
+});
+
+test('a slash or a > in odd places of a file tag is passed over, and its subject still read', () => {
+  for (const tag of ['<file / subject="b.mkv">', '<file poster=a/b subject="b.mkv">', '<file a">" subject="b.mkv">', '<file //a=/ subject="b.mkv">']) {
+    const { pieces, firstPieces } = cleanNzb(`<nzb>${tag}<segment bytes="9" number="1">b1</segment></file></nzb>`, { title: 'Film' });
+    assert.deepEqual([pieces, firstPieces], [['b1'], ['b1']], tag);
+  }
+});
