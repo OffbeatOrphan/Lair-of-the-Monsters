@@ -162,15 +162,14 @@ function readSources(): void {
   if (moreNames) matchUsernames = anyOf(usernames);
 }
 
-/** The keys and passwords given by the environment (the .env file). RESET_PASSWORD may be `username:password`. */
+/** The keys and passwords given by the environment (the .env file). */
 function fromEnvironment(): Secrets {
   const set = Object.entries(process.env).filter(([name]) => /(KEY|PASS|PASSWORD|SECRET|TOKEN|PIN)$/i.test(name));
   const users = Object.entries(process.env).filter(([name]) => /_USER(NAME)?$/i.test(name)).map(([, value]) => value);
-  const reset = process.env.RESET_PASSWORD ?? '';
   return {
     settings: Object.fromEntries(Object.entries(process.env).filter(([name]) => /URL|PROXY/i.test(name))),
-    secrets: [...set.map(([, value]) => value), reset.slice(reset.indexOf(':') + 1)],
-    usernames: reset.includes(':') ? [...users, reset.slice(0, reset.indexOf(':'))] : users,
+    secrets: set.map(([, value]) => value),
+    usernames: users,
   };
 }
 
