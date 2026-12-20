@@ -207,9 +207,9 @@ function ManifestLinks({ link, onAddressSaved }: { link: Link; onAddressSaved: (
           )}
         </p>
       </div>
-      {/* By name, which no two profiles share: a new link changes the key, and its row, with the focus in it, stays. */}
+      {/* By place and name, not by install key: a new link changes the key, and its row, with the focus in it, stays. */}
       {link.profiles.map((p, i) => (
-        <ProfileRow key={p.name} profile={p} first={i === 0} only={link.profiles.length === 1} fresh={fresh === p.key} onRenewed={(k) => { setFresh(k); onAddressSaved(); }} />
+        <ProfileRow key={`${i} ${p.name}`} profile={p} first={i === 0} only={link.profiles.length === 1} fresh={fresh === p.key} onRenewed={(k) => { setFresh(k); onAddressSaved(); }} />
       ))}
     </>
   );
