@@ -127,6 +127,7 @@ try {
     'POST /api/lookups/tmdb': [[422, { key: 'typed-now' }], [200, { key: TMDB_KEY }]],
     'POST /api/lookups/tvdb': [[422, { key: 'typed-now' }], [200, { key: TVDB_SUBSCRIBER.key, pin: TVDB_SUBSCRIBER.pin }]],
     'POST /api/status/clear-cache': [[200, {}]],
+    'POST /api/status/clear-history': [[200, {}]],
     'POST /api/addresses': [[400, { address: '' }]],
     'POST /api/addresses/remove': [[200, { address: 'nothing' }]],
     'POST /api/auth/setup': [[403, { username, password }]],
