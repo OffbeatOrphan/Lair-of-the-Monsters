@@ -59,6 +59,16 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   next();
 }
 
+/** What each install link has open right now (a list being built, a video being sent), so a replaced link can cut it. */
+const openUnder = new Map<string, Set<Response>>();
+
+/** Cut every request still open under an install key: its connection is closed, so a video under way stops. */
+export function cutOpenRequests(manifestKey: string): void {
+  const open = openUnder.get(manifestKey);
+  openUnder.delete(manifestKey);
+  for (const res of open ?? []) res.destroy();
+}
+
 export function validateManifestKey(req: Request, res: Response, next: NextFunction): void {
   const file = unreadableFile();
   if (file) {
@@ -71,5 +81,9 @@ export function validateManifestKey(req: Request, res: Response, next: NextFunct
     return;
   }
   updateManifestLastUsed(manifestKey);
+  const open = openUnder.get(manifestKey) ?? new Set<Response>();
+  openUnder.set(manifestKey, open);
+  open.add(res);
+  res.once('close', () => { open.delete(res); if (!open.size && openUnder.get(manifestKey) === open) openUnder.delete(manifestKey); });
   next();
 }
