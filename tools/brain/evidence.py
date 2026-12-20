@@ -5,6 +5,7 @@ The quick check calls `save` for every play `kept_because` names, the Drill-down
 `save` reads only what it is handed and what the io gives (the check's stored indexer answers, the stand-in's request
 lines, AltMount's copy of a failed import, the test copies' secret values for scrubbing); it never asks an indexer.
 """
+import collections
 import datetime
 import json
 import os
@@ -239,8 +240,11 @@ def _read_bytes(path):
         return f.read()
 
 
+KeptNzb = collections.namedtuple('KeptNzb', 'slug body')  # an NZB and the answers/<slug>/ folder it is kept under
+
+
 def _nzbs_of(folder, release, kept=None):
-    """[(slug, body)]: the NZBs an evidence folder keeps for one release name, each once with the indexer folder it is
+    """[KeptNzb(slug, body)]: the NZBs an evidence folder keeps for one release name, each once with the indexer folder it is
     kept under (answers/<slug>/, #1216), in the order the stand-in's links name them (indexer_standin.nzb_titles: each
     link takes the release before it): several when several Sources share the name (#467). An NZB is a kept answer at
     the stored key of a link the name gives; `kept` the (slug, key) pairs kept, else every answer in the folder."""
@@ -259,7 +263,7 @@ def _nzbs_of(folder, release, kept=None):
                 continue
             if os.path.exists(path):
                 seen.add((slug, key))
-                bodies.append((slug, _read_bytes(path)))
+                bodies.append(KeptNzb(slug, _read_bytes(path)))
     return bodies
 
 
@@ -267,7 +271,7 @@ MIN_FILE_NAME = 8  # a file name shorter than this is not looked for in a log (i
 
 
 def failed_nzb(nzbs, release, steps, altmount_log):
-    """Which of the NZBs of one failed release name (`nzbs`, _nzbs_of's (slug, body) pairs) is the Source that failed:
+    """Which of the NZBs of one failed release name (`nzbs`, _nzbs_of's KeptNzbs) is the Source that failed:
     its body, or None (#467).
     This is the one statement of the rule; `save` keeps by it, `Saved.nzb` reads by it, and formats.md points here.
     Several Sources can share a name (one played, one failed). The failed one is, in this order:
@@ -284,7 +288,7 @@ def failed_nzb(nzbs, release, steps, altmount_log):
     else none, so a Clue says it can't tell rather than answer about another Source."""
     if not nzbs:
         return None
-    file_names = [{n for n in nzbfile.quoted_names(b) if len(n) >= MIN_FILE_NAME} for _, b in nzbs]
+    file_names = [{n for n in nzbfile.quoted_names(nzb.body) if len(n) >= MIN_FILE_NAME} for nzb in nzbs]
 
     def indexers(lines):
         return {allowance.norm(s['source']) for s in lines if s.get('source')}
@@ -297,8 +301,8 @@ def failed_nzb(nzbs, release, steps, altmount_log):
                 if any(n in text for n in names):
                     hits.setdefault(i, set()).update(said_by)
         if len(hits) > 1:
-            hits = {i: said_by for i, said_by in hits.items() if nzbs[i][0] in said_by & failed_indexers}
-        return nzbs[next(iter(hits))][1] if len(hits) == 1 else None
+            hits = {i: said_by for i, said_by in hits.items() if nzbs[i].slug in said_by & failed_indexers}
+        return nzbs[next(iter(hits))].body if len(hits) == 1 else None
     steps_of_name = [s for s in steps if s.get('title') == release]
     failed_imports = [s for s in steps_of_name if s.get('step') == 'import_wait' and not s.get('ok')]
     failed_indexers = indexers(failed_imports + [s for s in steps_of_name if s.get('step') == 'play_failed'])
@@ -310,7 +314,7 @@ def failed_nzb(nzbs, release, steps, altmount_log):
     checks = [s for s in steps_of_name if s.get('step') == 'play_check']
     only_nzb_of_one_checked_source = len(nzbs) == 1 and len(checks) <= 1
     every_source_blocked = bool(checks) and not any(s.get('ok') for s in checks)
-    return nzbs[0][1] if only_nzb_of_one_checked_source or every_source_blocked else None
+    return nzbs[0].body if only_nzb_of_one_checked_source or every_source_blocked else None
 
 
 # --------------------------------------------------------------------------- reading a saved folder (Diagnosis, #283)

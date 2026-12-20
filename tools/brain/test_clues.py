@@ -26,7 +26,7 @@ import evidence
 import indexer_standin
 import nntp
 import yenc
-from test_evidence import CHECK, FRAMESTOR, TWICE, FailedPlayWorld
+from test_evidence import ALTHUB_KEY, CHECK, FRAMESTOR, NINJACENTRAL_KEY, TWICE, FailedPlayWorld
 from test_quickcheck import DRAWN, CheckWorld, check_cfg, read, run_check
 from test_diagnosis import (TOM_JERRY, NOGRP, WALKING_DEAD, CAT_IN_HAT, CAT_DRILL, ROCKY, DDL_IL, LION_KING, LION_4K4U, BLOOM, BY_NAME, CTRLHD, GRAB_PAST, IVY, LOG_CUT, RENT_EXTRAS, STAR_WARS_ONE_FILE, TRASH, DEAD_PACK, GHOST, HEAVENS, HHWEB, IMPORT_STALL, IRON_GIANT, POF, READ_ERROR, SIC, SOUL_MATE, TWILIGHT, TWO_REFUSALS,
                             WIRE_S0407, ERAI, INUYASHA, SLAM_DUNK, SLAM_IVY, casebook_copy)
@@ -436,6 +436,11 @@ class NzbSegmentsListedTwiceTest(unittest.TestCase):
             ev.nzb = lambda r: nzb
         return clues.run('nzb-segments-listed-twice', ev, {'release': release})
 
+    def kept(self, slug, key):
+        """The bytes of an NZB the X-Men folder keeps under answers/<slug>/."""
+        with open(os.path.join(TWICE, evidence.ANSWERS, slug, key + '.body'), 'rb') as f:
+            return f.read()
+
     def test_two_postings_under_one_file_say_yes_with_the_bytes_listed_and_counted_once(self):
         got = self.ask()
         self.assertEqual(got['answer'], 'yes', got['facts'])
@@ -453,15 +458,11 @@ class NzbSegmentsListedTwiceTest(unittest.TestCase):
 
     def test_the_other_indexers_nzb_of_the_same_files_says_no(self):
         """NinjaCentral's NZB of the same release lists the first posting only."""
-        with open(os.path.join(TWICE, evidence.ANSWERS, 'ninjacentral',
-                               'db0ca10bd35822a21612b16631fca2c182f5466f0a395c38ed91ae7fc3c14a7a.body'), 'rb') as f:
-            got = self.ask(nzb=f.read())
+        got = self.ask(nzb=self.kept('ninjacentral', NINJACENTRAL_KEY))
         self.assertEqual(got['answer'], 'no', got['facts'])
 
     def test_par2_files_listed_twice_are_left_out(self):
-        with open(os.path.join(TWICE, evidence.ANSWERS, 'althub',
-                               '89be9ef951683c78e6d2b527998c2db926746ee7986a93ac4ba65f4b3bf83502.body'), 'rb') as f:
-            body = f.read()
+        body = self.kept('althub', ALTHUB_KEY)
         rars = re.findall(rb'<file [^>]*part00[12]\.rar&quot;.*?</file>\s*', body, flags=re.S)
         self.assertEqual(len(rars), 2)
         for rar in rars:
@@ -470,17 +471,13 @@ class NzbSegmentsListedTwiceTest(unittest.TestCase):
         self.assertEqual(got['answer'], 'no', got['facts'])
 
     def test_a_number_listed_again_under_the_same_message_id_is_one_posting(self):
-        with open(os.path.join(TWICE, evidence.ANSWERS, 'althub',
-                               '89be9ef951683c78e6d2b527998c2db926746ee7986a93ac4ba65f4b3bf83502.body'), 'rb') as f:
-            body = re.sub(rb'(f\d+-\d+)\.2@fixture', rb'\1@fixture', f.read())
+        body = re.sub(rb'(f\d+-\d+)\.2@fixture', rb'\1@fixture', self.kept('althub', ALTHUB_KEY))
         got = self.ask(nzb=body)
         self.assertEqual(got['answer'], 'no', got['facts'])
 
     def test_segments_without_a_number_are_not_taken_for_repeats(self):
         """nzbfile reads a missing `number` as 0: a file whose segments carry none is not two postings of number 0."""
-        with open(os.path.join(TWICE, evidence.ANSWERS, 'althub',
-                               '89be9ef951683c78e6d2b527998c2db926746ee7986a93ac4ba65f4b3bf83502.body'), 'rb') as f:
-            body = re.sub(rb' number="\d+"', b'', f.read())
+        body = re.sub(rb' number="\d+"', b'', self.kept('althub', ALTHUB_KEY))
         got = self.ask(nzb=body)
         self.assertEqual(got['answer'], "can't tell", got['facts'])
         self.assertEqual(got['facts'], ['25 segments of the NZB (par2 left out) carry no segment number, so a repeat '

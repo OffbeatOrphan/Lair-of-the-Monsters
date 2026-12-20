@@ -386,6 +386,7 @@ def folder_without_why(case):
 TWICE = os.path.join(HERE, 'fixtures', '2026-12-20-segments-listed-twice', '01-x-men-days-of-future-past')
 FRAMESTOR = 'X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR'
 ALTHUB_KEY = '89be9ef951683c78e6d2b527998c2db926746ee7986a93ac4ba65f4b3bf83502'  # altHUB's stored NZB of FRAMESTOR
+NINJACENTRAL_KEY = 'db0ca10bd35822a21612b16631fca2c182f5466f0a395c38ed91ae7fc3c14a7a'  # NinjaCentral's, each number once
 
 
 class SameFilesOnTwoIndexersTest(unittest.TestCase):
