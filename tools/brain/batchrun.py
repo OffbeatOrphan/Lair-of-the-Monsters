@@ -144,8 +144,7 @@ def failed_before(change, failed, repo):
 def outcome(pr, sha, batch, w):
     """How the ended check of a batch leaves PR `pr` at `sha`: (code, line, folder)."""
     ended = batch['ended']
-    cleared = needscheck.covered(sha, w.runs_root, w.repo) and not needscheck.failed_title(sha, w.runs_root, w.repo)
-    return 0 if cleared else ended['code'] or 5, ended['line'], batch.get('folder')
+    return 0 if needscheck.standing(sha, w.runs_root, w.repo)[0] else ended['code'] or 5, ended['line'], batch.get('folder')
 
 
 def one_check(pr, job, asked, w, lock):

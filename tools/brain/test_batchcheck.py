@@ -515,6 +515,36 @@ class TitleTest(Case):
         self.change(1, closes=[45])
         self.change(2)
 
+    def test_what_can_go_in_is_said_by_needscheck_alone(self):
+        self.change(1)
+        self.result = lambda argv, cwd: 'fail' if 'drill' in argv else 'pass'
+        self.go(self.ask('--title', '1=tt5180504'))
+        self.commit('docs/a.md', 'a')
+        self.git('switch', '-q', 'b1-1')
+        self.git('merge', '-q', '--no-ff', '-m', 'Merge', 'main')
+        self.hub.prs[1]['headRefOid'] = self.git('rev-parse', 'HEAD')
+        self.change(2)
+        batch = self.ask()  # names no title this time
+        self.assertEqual(self.go(batch), 0)
+        self.assertEqual(self.waiting(), [1])
+        self.assertIn('Passed: PR #2 can go in', self.ended(batch)['line'])
+        self.assertIn('PR #1 still waits', self.ended(batch)['line'])
+
+    def test_a_fix_waits_while_its_title_plays_and_when_it_could_not_be_played(self):
+        self.hub.issues[45] = ('A title', self.DRILL)
+        self.change(1, closes=[45])
+        self.change(2)
+        seen = []
+        self.result = lambda argv, cwd: seen.append(self.waiting()) or 'refused' if 'drill' in argv else 'pass'
+        batch = self.ask()
+        self.assertEqual(self.go(batch), 1)
+        self.assertEqual((seen, self.waiting()), ([[1]], [1]))
+        self.assertIn('Passed: PR #2 can go in', self.ended(batch)['line'])
+        self.assertIn('was not played to its end', self.ended(batch)['line'])
+        self.result = lambda argv, cwd: 'pass'
+        self.assertEqual(self.go(self.ask()), 0)  # unlike one that failed, it is simply played again
+        self.assertEqual(self.waiting(), [])
+
     def test_a_fix_for_one_title_gets_that_title_played_on_the_same_go(self):
         batch = self.ask()
         self.assertIn('The Witcher starts with a sample', self.out)
@@ -623,10 +653,10 @@ class TitleTest(Case):
         self.in_lead('fetch', '-q', 'origin')
         self.assertEqual(self.waiting(), [])
 
-    def test_a_title_stopped_or_passed_elsewhere_does_not_count_as_failed_or_passed(self):
+    def test_a_title_stopped_or_passed_elsewhere_still_waits_for_its_play(self):
         self.result = lambda argv, cwd: 'stopped' if 'drill' in argv else 'pass'
         self.go(self.ask())
-        self.assertEqual(self.waiting(), [])
+        self.assertEqual(self.waiting(), [1])
         self.change(1, text='again', closes=[45])
         self.result = lambda argv, cwd: 'fail' if 'drill' in argv else 'pass'
         self.go(self.ask())

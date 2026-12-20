@@ -200,7 +200,113 @@ class BroughtUpToDateTest(Case):
         self.check(sha, stamp='2026-12-06T220000Z')  # a later quick check of the new commit plays no title of the fix
         self.assertIn('the title it fixes failed', self.watch(1)[1])
 
-    def went_in(self, head, state='MERGED'):
+    def played_with(self, *shas, stamp='2026-12-07T000000Z'):
+        """A passed check of a batch's copy that holds the PR's commit and `shas`; the copy."""
+        mine, self.repo = self.repo, self.hub_repo
+        self.git('switch', '-q', '--detach', self.old)
+        for sha in shas:
+            self.git('merge', '-q', '--no-ff', '-m', 'copy', sha)
+        copy = self.git('rev-parse', 'HEAD')
+        self.repo = mine
+        self.git('fetch', '-q', 'origin', copy)
+        self.check(copy, stamp=stamp)
+        return copy
+
+    def other(self, path='src/play/2.ts', text='two'):
+        """Another pull request's one commit, on GitHub's side."""
+        mine, self.repo = self.repo, self.hub_repo
+        sha = self.branch('b2', path, text)
+        self.repo = mine
+        return sha
+
+    def on_main(self, *steps):
+        """Runs git `steps` on GitHub's main, then merges main into the PR's branch there; the PR's new head."""
+        mine, self.repo = self.repo, self.hub_repo
+        self.git('switch', '-q', 'main')
+        for step in steps:
+            step() if callable(step) else self.git(*step)
+        self.git('switch', '-q', 'b1')
+        self.git('merge', '-q', '--no-ff', '-m', 'Merge', 'main')
+        sha = self.git('rev-parse', 'HEAD')
+        self.repo = mine
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        return sha
+
+    GOES_IN = ('merge', '-q', '--no-ff', '-m', 'PR 2', 'b2')
+
+    def test_another_change_of_the_same_check_that_went_in_first_costs_no_new_check(self):
+        copy = self.played_with(self.other())
+        sha = self.on_main(self.GOES_IN)
+        self.assert_green(1)
+        self.assertIn('changed after this play', self.went_in(sha))
+        with self.assertRaisesRegex(batchgo.NotYet, 'is not in main yet'):  # it is the code that was played
+            self.went_in(sha, copy=copy)
+        self.on_main(lambda: self.commit('docs/a.md', 'a'))
+        self.assert_green(1)
+
+    def test_code_that_was_not_in_the_played_copy_always_costs_a_check(self):
+        def by_hand():  # a merge on main that git did not make by itself: its commits were played, what it holds was not
+            self.git('merge', '-q', '--no-ff', '--no-commit', 'b2')
+            self.commit('src/play/2.ts', 'changed in the merge')
+
+        def pushed():  # another push to the other change, after the check
+            self.git('switch', '-q', 'b2')
+            self.commit('src/play/2.ts', 'three')
+            self.git('switch', '-q', 'main')
+        for name, steps in (('squashed', [('merge', '-q', '--squash', 'b2'), ('commit', '-q', '-m', 'squashed')]), ('merged by hand', [by_hand]),
+                            ('only its record', [('merge', '-q', '-s', 'ours', '--no-ff', '-m', 'ours', 'b2'), lambda: self.commit('src/x.ts', 'x')]),
+                            ('pushed to', [pushed, self.GOES_IN]), ('with another', [self.GOES_IN, lambda: self.commit('src/new.ts', 'new')]),
+                            ('a name git quotes', [self.GOES_IN, lambda: self.commit('src/\u00e9 \n.ts', 'new')])):
+            with self.subTest(name):
+                self.setUp()
+                self.played_with(self.other())
+                self.on_main(*steps)
+                self.assert_waits(1)
+                self.on_main(lambda: self.commit('docs/a.md', 'a'))  # nor does a later harmless one hide it
+                self.assert_waits(1)
+
+    def test_what_two_checks_held_apart_was_not_played_together(self):
+        sha = self.other()
+        self.git('fetch', '-q', 'origin', sha)
+        self.check(sha, stamp='2026-12-07T000000Z')  # the other change alone; the PR's own check is older
+        self.on_main(self.GOES_IN)
+        self.assert_waits(1)
+
+    def test_a_merge_of_three_or_of_two_histories_is_checked_again(self):
+        mine, self.repo = self.repo, self.hub_repo
+        self.branch('x', 'docs/x.md')
+        self.git('switch', '-q', 'main')
+        self.commit('docs/y.md', 'y')
+        self.git('switch', '-q', 'b1')
+        self.git('merge', '-q', '-m', 'three', 'main', 'x')
+        sha, self.repo = self.git('rev-parse', 'HEAD'), mine
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        self.assert_waits(1)
+
+    def test_a_fix_waits_until_its_own_title_was_played(self):
+        folder = self.check(self.old, stamp='2026-12-07T000000Z')
+        with open(os.path.join(folder, 'batch.json'), 'w') as f:
+            json.dump({'fixes': [], 'titles': [{'title': 'tt1:1:2', 'fixes': [{'pr': 1, 'sha': self.old}]}, {'title': 'tt2', 'fixes': [{'pr': 2, 'sha': 'x'}]}]}, f)
+        self.hub.pr(1, self.old, 'src/play/1.ts')
+        for new in (lambda: None, lambda: self.update('docs/a.md'),
+                    lambda: self.check(self.old, stamp='2026-12-07T000001Z', kind=checkkinds.DRILL, status='stopped', verdict=None, titles=[['series', 'tt1:1:2', 'x', 'x', None]]),
+                    lambda: self.check(self.old, stamp='2026-12-07T000002Z', kind=checkkinds.DRILL, titles=[['series', 'tt1:1:3', 'x', 'x', None]]),
+                    lambda: self.check(self.old, stamp='2026-12-07T000003Z')):
+            new()
+            code, line = self.watch(1)
+            self.assertEqual(code, 5)
+            self.assertIn('the title it fixes was not played to its end: tt1:1:2', line)
+        self.check(self.old, stamp='2026-12-07T000004Z', kind=checkkinds.DRILL, titles=[['series', 'tt1:1:2', 'x', 'x', None]])
+        self.assert_green(1)
+
+    def test_a_check_whose_batch_could_not_be_read_clears_nothing(self):
+        for f in os.listdir(self.runs):
+            with open(os.path.join(self.runs, f, 'batch.json'), 'w') as out:
+                json.dump({'batch': None, 'fixes': [], 'titles': None}, out)
+        self.hub.pr(1, self.old, 'src/play/1.ts')
+        self.assert_waits(1)
+
+    def went_in(self, head, state='MERGED', copy=None):
         """Whether the fix played at the old commit is proved, with the PR at `head` (batchgo.went_in); `gh` is a stand-in program."""
         bins = os.path.join(os.path.dirname(self.repo), 'bin')
         os.makedirs(bins, exist_ok=True)
@@ -208,7 +314,7 @@ class BroughtUpToDateTest(Case):
             f.write(f"""#!/bin/sh\necho '{json.dumps({'state': state, 'headRefOid': head})}'\n""")
         os.chmod(f.name, 0o755)
         with mock.patch.dict(os.environ, PATH=f"{bins}:{os.environ['PATH']}"):
-            return batchgo.went_in([{'pr': 1, 'sha': self.old}], self.repo)
+            return batchgo.went_in([{'pr': 1, 'sha': self.old}], self.repo, copy)
 
     def test_a_fix_played_before_main_was_merged_into_it_is_still_proved(self):
         sha = self.update('docs/a.md')

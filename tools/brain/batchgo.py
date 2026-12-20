@@ -7,6 +7,7 @@ the fix's proof (rules.md, "A fix is proved by a drill-down"), once the fix is i
 """
 import json
 import os
+import re
 import subprocess
 import time
 
@@ -65,7 +66,8 @@ def use(commit, where=BATCHES):
 
 def played(commit, title=None, where=BATCHES):
     """What a check of the code at `commit` keeps as batch.json; None when it is no batch's copy. `fixes`: the changes (PR and
-    commit) that fix `title`, the Drill-down's (IMDb id, episode or None); none when the batch cannot be read."""
+    commit) that fix `title`, the Drill-down's (IMDb id, episode or None); none when the batch cannot be read. `titles`: every title
+    the batch owes a play, as a check's record names it, with its fixes; None when the batch cannot be read."""
     try:
         batch = read(commit, where)
         if batch is None:
@@ -73,18 +75,23 @@ def played(commit, title=None, where=BATCHES):
         fixes = {f['pr']: f for t in batch['titles'] if title and (t['argv'][1], _episode(t['argv'])) == (title[0], (title[1] or '').upper())
                  for f in t['fixes']}
         return {'batch': batch['id'], 'commit': commit, 'changes': [{'pr': c['pr'], 'sha': c['sha']} for c in batch['changes']],
-                'fixes': list(fixes.values())}
+                'fixes': list(fixes.values()), 'titles': [{'title': _recorded(t['argv']), 'fixes': t['fixes']} for t in batch['titles'] + batch.get('left', [])]}
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
-        return {'batch': None, 'commit': commit, 'changes': [], 'fixes': []}
+        return {'batch': None, 'commit': commit, 'changes': [], 'fixes': [], 'titles': None}
+
+
+def _recorded(argv):
+    """The title a Drill-down's `argv` asks for, as its meta.json names it: tt1, or tt1:2:3 for S02E03."""
+    return ':'.join([argv[1], *(str(int(n)) for n in re.findall(r'\d+', _episode(argv)))])
 
 
 def _episode(argv):
     return argv[argv.index('--episode') + 1].upper() if '--episode' in argv else ''
 
 
-def went_in(fixes, repo=kf_state.REPO_DIR):
-    """None when each change of `fixes` is in main at the very commit that was played, or at one that only brought main in since
-    (needscheck.lineage, #1180); why not when that can no longer be; NotYet while it still can, or when GitHub or git gave no answer."""
+def went_in(fixes, repo=kf_state.REPO_DIR, copy=None):
+    """None when each change of `fixes` is in main at the very commit that was played, or at one that only brought main in since,
+    with nothing that counts which the played `copy` did not hold (needscheck.lineage, #1180); why not when that can no longer be; NotYet while it still can, or when GitHub or git gave no answer."""
     import needscheck  # it imports this module
 
     def run(*argv):
@@ -100,7 +107,7 @@ def went_in(fixes, repo=kf_state.REPO_DIR):
         pr = json.loads(r.stdout)
         if pr['headRefOid'] != f['sha'] and run('git', 'fetch', '-q', '--no-tags', 'origin', 'refs/heads/main', pr['headRefOid']).returncode:
             raise NotYet(f"the newest commit of PR #{f['pr']} could not be fetched")
-        if f['sha'] not in needscheck.lineage(pr['headRefOid'], repo):
+        if not any(c == f['sha'] and (not brought or copy and needscheck.holds(repo, copy, brought)) for c, brought in needscheck.lineage(pr['headRefOid'], repo)):
             return f"PR #{f['pr']} changed after this play"
         if pr['state'] == 'CLOSED':
             return f"PR #{f['pr']} was closed and never went in"

@@ -312,7 +312,7 @@ def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate):
         return f'PR #{pr} HELD at {sha}{draft}: {why}', 7
     why = needscheck.needs(pr, answer['headRefOid'], run_gh, runs_root, repo)
     if why:
-        but = why if why.startswith(needscheck.TITLE_FAILED) else f'no passed quick check held this commit ({why})'
+        but = why if why.startswith((needscheck.TITLE_FAILED, needscheck.TITLE_UNPLAYED)) else f'{needscheck.UNCHECKED} ({why})'
         return f"PR #{pr} needs a quick check first at {sha}{draft}: {'' if private else 'its tests passed, but '}{but}", 5
     if gate and (stop := merge_stop(pr, answer, run_gh)):
         return f'PR #{pr} {stop[0]} at {sha}{draft}: {stop[1]}', stop[2]

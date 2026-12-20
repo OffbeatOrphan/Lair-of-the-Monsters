@@ -180,7 +180,7 @@ def describe(change, say, run_gh):
 
 def pairs(changes, repo=None):
     """{(PR, commit)} of some changes; with `repo`, each earlier commit that is the same code to a check too (needscheck.lineage)."""
-    return {(c['pr'], sha) for c in changes for sha in (needscheck.lineage(c['sha'], repo) if repo else [c['sha']])}
+    return {(c['pr'], sha) for c in changes for sha, brought in (needscheck.lineage(c['sha'], repo) if repo else [(c['sha'], ())]) if not brought}
 
 
 def failed_batches(batches):
@@ -334,9 +334,9 @@ def play_batch(batch, git, runs_root, batches, play, clock, lock):
         git.run('worktree', 'remove', '--force', where)
     print()
     if code == 0:
-        unfixed = [c for c in batch['changes'] if needscheck.failed_title(c['sha'], runs_root, git.repo)]
-        cleared = [c for c in batch['changes'] if c not in unfixed and needscheck.covered(c['sha'], runs_root, git.repo)]
-        waits = [c for c in batch['changes'] if c not in cleared + unfixed]
+        why = {c['pr']: needscheck.standing(c['sha'], runs_root, git.repo)[1] for c in batch['changes']}
+        cleared, waits = ([c for c in batch['changes'] if why[c['pr']] == got] for got in (None, needscheck.UNCHECKED))
+        unfixed = [c for c in batch['changes'] if c not in cleared + waits]
         line = []
         if cleared:
             print('Passed. These can go in now, once prwatch.py says GREEN, or READY:', *[f'- {named(c)}' for c in cleared], sep='\n')
@@ -345,12 +345,13 @@ def play_batch(batch, git, runs_root, batches, play, clock, lock):
             print('These still wait, since the check showed nothing of them:', *[f'- {named(c)}' for c in waits], sep='\n')
             line.append(f'The check showed nothing of {prs(waits)} ({folder}).')
         if unfixed:
-            print('These still wait, until the title they fix passes or they change:', *[f'- {named(c)}' for c in unfixed], sep='\n')
+            print('These still wait, until the title they fix passes or they change:', *[f"- {named(c)}: {why[c['pr']]}" for c in unfixed], sep='\n')
         for t, _, its in good:
             print(title_line(t, its))
-        for t, _, its in failed:
+        for t, got, its in failed:
             print(f"The title of a fix did not pass, so it proves nothing: {t['words']}, {t['argv'][1]}. Look at it before that change goes in: {its or 'the lines above'}")
-            line.append(f"The title of {prs(t['fixes'])} did not pass: {t['words']}, {t['argv'][1]} ({its or 'no check folder'}).")
+            line.append(f"The title of {prs(t['fixes'])} {'did not pass' if got == 4 else 'was not played to its end'}: {t['words']}, {t['argv'][1]} ({its or 'no check folder'}).")
+        line += [f"PR #{c['pr']} still waits: {why[c['pr']]}." for c in unfixed]
         return failed[0][1] if failed else 0, ' '.join(line)
     if code == 4:
         print(f'Failed: none of these changes can go in until the cause is known ({folder}/report.md).')
