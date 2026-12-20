@@ -141,17 +141,21 @@ class ThinkPadTest(unittest.TestCase):
 
         def slow(*_, **kw):
             raise subprocess.TimeoutExpired('ssh', kw['timeout'])
-        self.pad.run = slow
-        with self.assertRaises(thinkpad.NoAnswer):
-            self.pad.job('j-1')
+        for at in ('dell', 'brain'):
+            pad = self.settings(at)
+            pad.run = slow
+            with self.assertRaisesRegex(thinkpad.NoAnswer, 'gave no answer within 300 seconds') as e:
+                pad.job('j-1')
+            self.assertNotIn('Expired', str(e.exception))
 
     def test_a_refusal_and_an_answer_nobody_knows_are_said(self):
-        for out, code, err, words in (('kf is on a branch: nothing was started.', 1, '', 'is on a branch'), ('', 2, "can't open file", "can't open file"),
+        for out, code, err, words in (('kf is on a branch: nothing was started.', 1, '', 'is on a branch'), ('', 2, "can't open file", "can't open file"), ('', 137, '', 'exit 137'),
                                       ('no JSON', 0, '', 'no JSON'), ('{"job": null}', 0, '', 'null'), ('[]', 0, '', '[]')):
             with self.subTest(out=out):
                 self.says(out, code, err)
-                with self.assertRaisesRegex(thinkpad.Trouble, words.replace('[', r'\[')):
+                with self.assertRaisesRegex(thinkpad.Trouble, words.replace('[', r'\[')) as e:
                     self.pad.start(12)
+                self.assertEqual(isinstance(e.exception, thinkpad.NotStarted), code in (1, 2))  # else one may have started
         self.says('{"job": "another", "state": "ended", "ended": {"code": 0}}')
         with self.assertRaises(thinkpad.Trouble):
             self.pad.job('j-1')

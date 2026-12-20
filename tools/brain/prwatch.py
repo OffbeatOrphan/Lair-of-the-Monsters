@@ -67,6 +67,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import brain_state as kf_state  # noqa: E402
 import needscheck  # noqa: E402
 
 FIELDS = 'baseRefName,headRefName,headRefOid,isDraft,mergeable,state,statusCheckRollup'
@@ -92,7 +93,7 @@ def gh(args, cwd=None):
     try:
         done = subprocess.run(['gh', *args], cwd=cwd, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise GhError(str(e)) from e
+        raise GhError(kf_state.in_words(e)) from e
     if done.returncode:
         raise GhError((done.stderr or done.stdout).strip() or f'gh exited {done.returncode}')
     return done.stdout
@@ -103,7 +104,7 @@ def git(args):
     try:
         done = subprocess.run(['git', *args], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise GitError(str(e)) from e
+        raise GitError(kf_state.in_words(e)) from e
     if done.returncode:
         raise GitError((done.stderr or done.stdout).strip() or f'git exited {done.returncode}')
     return done.stdout.strip()

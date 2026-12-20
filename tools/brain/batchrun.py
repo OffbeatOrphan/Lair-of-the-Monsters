@@ -13,11 +13,15 @@ a check before. A check of N's very commit that ended after this run was asked f
 change that failed before, or that goes into another branch, is left out. When anything cannot be told, nothing is played.
 
 The everyday Codename: Kaiju's containers are written down before the play. One that does not run after it is started again, also
-when the run itself was killed: the next `run`, or `job`, does it then.
+when the run itself was killed (the power went, say): the next `start`, `run` or `job` does it then, unless a check plays. Only those
+written down are started, and once.
 
 `job` prints the run's record (~/kaijuflow-notes/batches/runs/<id>.json): job, pr, asked, `state` (waiting, running, ended, or
 died: no process holds it any more and it wrote no end), `plays` (true: it died, the everyday
-Codename: Kaiju is stopped, and a check still plays, so it cannot be started yet) and, once ended, `ended`: {at, code, line, folder}. The code:
+Codename: Kaiju is stopped, and a check still plays, so it cannot be started yet), `everyday` (the containers written down, until they
+are known to run again), `everyday_line` (what to say of them, None when they came back by themselves), `tell` (more sentences for the
+owner: notes that did not reach GitHub, titles not played, an earlier run that left the app stopped) and, once ended, `ended`: {at,
+code, line (how it ended), folder}. landing.py puts all of these in its last line. The code:
 
     0    PR N was cleared, or waited for no check. Never a pass by itself: needscheck.py alone says what is cleared
     1    refused: nothing was played, the line says why (a preflight's refusal too)
@@ -29,7 +33,6 @@ Codename: Kaiju is stopped, and a check still plays, so it cannot be started yet
 Exit codes: `job` 0, or 1 for a run nobody knows; `start` 0, 1 refused, 2 no answer; `run` its own code.
 """
 import argparse
-import contextlib
 import dataclasses
 import json
 import os
@@ -37,6 +40,7 @@ import signal
 import subprocess
 import sys
 import time
+import traceback
 from typing import Callable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
@@ -89,8 +93,11 @@ class World:
     def lock_of(self, job):
         return kf_state.path_of(self.jobs, job)[:-len('.json')] + '.lock'
 
+    def read(self, job):
+        return kf_state.read(self.jobs, job) or {}
+
     def save(self, job, /, **more):
-        kf_state.write(self.jobs, job, {**(kf_state.read(self.jobs, job) or {}), **more})
+        kf_state.write(self.jobs, job, {**self.read(job), **more})
 
 
 def bring_back(names, w):
@@ -103,22 +110,25 @@ def bring_back(names, w):
         return True, None
     error = brainrun.docker_verb('start', missing, w.docker)
     if error:
-        return False, f"The everyday Codename: Kaiju is STOPPED and did not start again (docker: {error}): docker start {' '.join(missing)}"
-    return True, f"The everyday Codename: Kaiju had not started again by itself, and was started ({', '.join(missing)})."
+        return False, (f"The everyday Codename: Kaiju is STOPPED on the ThinkPad and did not start again (docker: {error}). To start it, run there: "
+                       f"docker start {' '.join(missing)}")
+    return True, f"The everyday Codename: Kaiju had not started again by itself after a check, and was started ({', '.join(missing)})."
 
 
 def after_killed_runs(w):
-    """Starts the everyday Codename: Kaiju again where a killed run left it stopped. Only for who has the turn."""
+    """Starts the everyday Codename: Kaiju's containers again that a killed run left stopped, and only those it had written down. Only for who
+    has the turn. (What to say where it was started, where it is still stopped)."""
+    started, stopped = [], []
     for name in sorted(os.listdir(w.jobs)) if os.path.isdir(w.jobs) else []:
         job = name[:-len('.json')]
-        left = (kf_state.read(w.jobs, job) or {}).get('everyday') if name.endswith('.json') else None
+        left = w.read(job).get('everyday') if name.endswith('.json') else None
         lock = left and turns.grab(w.lock_of(job))
         if lock:
             with lock:
                 ok, line = bring_back(left, w)
                 w.save(job, everyday=None if ok else left, everyday_line=line)
-                if line:
-                    print(line, flush=True)
+                (started if ok else stopped).extend(filter(None, [line]))
+    return started, stopped
 
 
 def after_killed_checks(w):
@@ -143,22 +153,26 @@ def failed_before(change, failed, repo):
 
 
 def outcome(pr, sha, batch, w):
-    """How the ended check of a batch leaves PR `pr` at `sha`: (code, line, folder)."""
+    """How the ended check of a batch leaves PR `pr` at `sha`: (code, line, folder, what the owner must know besides)."""
     ended = batch['ended']
-    return 0 if needscheck.standing(sha, w.runs_root, w.repo)[0] else ended['code'] or 5, ended['line'], batch.get('folder')
+    return 0 if needscheck.standing(sha, w.runs_root, w.repo)[0] else ended['code'] or 5, ended['line'], batch.get('folder'), ended.get('tell') or []
 
 
 def one_check(pr, job, asked, w, lock):
-    """The check PR `pr` waits for, played or shared: (code, line, folder). Refused when it may not be played."""
+    """The check PR `pr` waits for, played or shared, as `outcome` gives it. Refused when it may not be played."""
     git = batchcheck.Git(w.repo)
     for _ in range(3):
         ready, later = prwatch.waiting(w.run_gh, w.runs_root, w.repo)
         mine = next((c for c in ready + later if c['pr'] == pr), None)
-        if not mine:
-            return 0, f'PR #{pr} is not on the list of changes that wait for a quick check, so nothing was played.', None
-        shared = [b for b in batchcheck.all_batches(w.batches) if (pr, mine['sha']) in batchcheck.pairs(b['changes']) and (b.get('ended') or {}).get('at', 0) >= asked]
+        shared = [(b, c['sha']) for b in batchcheck.all_batches(w.batches) for c in b['changes']
+                  if c['pr'] == pr and (not mine or c['sha'] == mine['sha']) and (b.get('ended') or {}).get('at', 0) >= asked]
         if shared:
-            return outcome(pr, mine['sha'], max(shared, key=lambda b: b['ended']['at']), w)
+            batch, sha = max(shared, key=lambda s: s[0]['ended']['at'])
+            got = outcome(pr, sha, batch, w)
+            if mine or got[0] == 0:
+                return got
+        if not mine:
+            return 0, f'PR #{pr} is not on the list of changes that wait for a quick check, so nothing was played.', None, []
         failed = batchcheck.failed_batches(w.batches)
         why = (mine['not_yet'] or (mine['draft'] and 'it is a draft') or (mine['base'] != 'main' and f"it goes into {mine['base']}, not main")
                or failed_before(mine, failed, w.repo))
@@ -171,8 +185,7 @@ def one_check(pr, job, asked, w, lock):
         batch, left = batchcheck.gather(git, [mine] + [c for c in others if c['base'] == 'main'], later + elsewhere, w.run_gh, w.batches, w.clock(), without)
         if not batch or pr not in [c['pr'] for c in batch['changes']]:
             raise Refused(f"PR #{pr} was not played: {next((why for c, why in left if c['pr'] == pr), 'it is in no batch')}.")
-        w.save(job, everyday=names, batch=batch['id'])
-        ok, said = False, None
+        w.save(job, everyday=names, everyday_line=None, batch=batch['id'])
         try:
             batchcheck.check(batch['id'], w.run_gh, git, w.runs_root, w.batches, w.play, w.clock, lock)
         except batchcheck.Changed as e:
@@ -180,36 +193,35 @@ def one_check(pr, job, asked, w, lock):
             continue
         finally:
             ok, said = bring_back(names, w)
-            w.save(job, everyday=None if ok else names)
-            if said:
-                print(said, flush=True)
-                w.save(job, everyday_line=said)
-        code, line, folder = outcome(pr, mine['sha'], batchgo.read(batch['commit'], w.batches), w)
-        error = w.backup()
-        return code, ' '.join(filter(None, [line, error and f'The notes did not reach GitHub: {error}'])), folder
+            w.save(job, everyday=None if ok else names, everyday_line=said)
+        return outcome(pr, mine['sha'], batchgo.read(batch['commit'], w.batches), w)
     raise Refused(f'PR #{pr} was not played: the waiting changes changed at every look.')
 
 
 def run(pr, job, w):
-    asked, code, line, folder = kf_state.read(w.jobs, job)['asked'], 2, 'The run broke off before its end.', None
+    record, code, line, folder = w.read(job), 2, 'The run broke off before its end.', None
+    tell = record.get('tell') or []
     try:
         with batchcheck.turn(w.batches, w.sleep, w.clock, w.processes, f'the check for PR #{pr} (batchrun.py)') as lock:
             w.save(job, state='running')
-            after_killed_runs(w)
+            started, stopped = after_killed_runs(w)
+            tell += started + stopped
             error = w.freshen()
             if error:
                 raise Refused(f'PR #{pr} was not played: the notes could not be brought up to date ({error}), and old ones repeat titles.')
             after_killed_checks(w)
-            code, line, folder = one_check(pr, job, asked, w, lock)
+            code, line, folder, more = one_check(pr, job, record['asked'], w, lock)
+            tell += more
+            if folder and (error := w.backup()):
+                tell.append(f'The notes of this check did not reach GitHub from the ThinkPad ({error}): run tools/brain/backup.sh there.')
     except Refused as e:
         code, line = 1, str(e)
     except NO_ANSWER as e:
-        code, line = 2, f'Could not finish: {type(e).__name__}: {e}'
+        code, line = 2, f'The live check could not be finished: {kf_state.in_words(e)}'
+        traceback.print_exc()  # for the log
     finally:
-        said = (kf_state.read(w.jobs, job) or {}).get('everyday_line')
-        line = ' '.join(filter(None, [line, said]))
-        w.save(job, state='ended', ended={'at': w.clock(), 'code': code, 'line': line, 'folder': folder})
-        print(line, flush=True)
+        w.save(job, state='ended', tell=tell, ended={'at': w.clock(), 'code': code, 'line': line, 'folder': folder})
+        print(*filter(None, [line, *tell, w.read(job).get('everyday_line')]), sep='\n', flush=True)
     return code
 
 
@@ -230,13 +242,19 @@ def start(pr, w):
     os.makedirs(w.jobs, exist_ok=True)
     with turns.grab(os.path.join(w.batches, 'start.lock'), wait=True):  # two at once: one moves the checkout, then the other looks
         turn, _ = turns.take(w.batches, 'batchrun.py, which only looks', w.processes)
+        started = []
         if turn:
             with turn:
-                to_main(batchcheck.Git(w.repo))
+                started, stopped = after_killed_runs(w)  # first: the everyday app does not wait for a check that can start
+                try:
+                    to_main(batchcheck.Git(w.repo))
+                except BaseException:
+                    print(*started, *stopped, sep='\n')
+                    raise
         job = f"{time.strftime('%Y-%m-%dT%H%M%SZ', time.gmtime(w.clock()))}-pr{pr}-{os.getpid()}"
         log = w.lock_of(job)[:-len('.lock')] + '.log'
         with turns.grab(w.lock_of(job)) as lock:
-            w.save(job, job=job, pr=pr, asked=w.clock(), state='waiting', log=log)
+            w.save(job, job=job, pr=pr, asked=w.clock(), state='waiting', log=log, tell=started)
             w.spawn(['timeout', LONGEST, sys.executable, '-I', os.path.join(w.repo, 'tools', 'brain', 'batchrun.py'), 'run', '--pr', str(pr), '--job', job], w.repo, log, lock)
     print(json.dumps({'job': job, 'log': log}))
     return 0
@@ -255,9 +273,9 @@ def show(job, w):
         if record.get('everyday'):
             turn, plays = turns.take(w.batches, 'batchrun.py, which only looks', w.processes)
             if turn:
-                with turn, contextlib.redirect_stdout(sys.stderr):
+                with turn:
                     after_killed_runs(w)
-                    record = kf_state.read(w.jobs, job) or record
+                    record = w.read(job) or record
         if not record.get('ended'):
             record = dict(record, state='died', **({'plays': True} if plays else {}))
     print(json.dumps(record))
@@ -285,7 +303,7 @@ def main(argv, w=None):
         print(e)
         return 1
     except NO_ANSWER as e:
-        print(f'Could not start: {type(e).__name__}: {e}')
+        print(f'The live check could not be started: {kf_state.in_words(e)}')
         return 2
 
 

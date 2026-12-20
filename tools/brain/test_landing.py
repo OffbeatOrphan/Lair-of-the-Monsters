@@ -471,7 +471,7 @@ class LiveCheckTest(Case):
         self.assertIn('its check still plays', self.out)
 
     def test_a_check_that_cannot_start_or_whose_result_does_not_come_is_said(self):
-        for error, words in ((thinkpad.Trouble('it is on a branch'), 'on a branch'), (thinkpad.NoAnswer('no route'), 'no live check is known to have started')):
+        for error, words in ((thinkpad.NotStarted('it is on a branch'), 'on a branch'), (thinkpad.NoAnswer('no route'), 'no live check is known to have started')):
             self.pad.start_error = error
             self.assertIn(words, self.land()[1])
         self.pad.start_error, self.pad.copies = None, 'no such folder'
@@ -481,8 +481,56 @@ class LiveCheckTest(Case):
     def test_the_everyday_app_left_stopped_is_asked_about_again_and_said(self):
         self.pad = Pad({'state': 'died', 'everyday': ['kaiju-app']}, {'state': 'died', 'everyday': None, 'everyday_line': 'It was started again.'})
         self.assertIn('It was started again.', self.land()[1])
-        self.pad = Pad({'state': 'died', 'everyday': ['kaiju-app']})
-        self.assertIn('docker start kaiju-app', self.land()[1])
+        self.pad = Pad({'state': 'died', **self.STOPPED})
+        self.assertIn(self.STOPPED['everyday_line'], self.land()[1])
+
+    STOPPED = {'everyday': ['kaiju-app'], 'everyday_line': 'The app does not run: docker start kaiju-app'}
+    MAY = 'The everyday Codename: Kaiju may be stopped on the ThinkPad'
+
+    def test_the_everyday_app_is_in_every_last_line_until_its_check_is_known_to_be_over(self):
+        lost, runs = thinkpad.NoAnswer('no route'), {'state': 'running', 'everyday': ['kaiju-app'], 'everyday_line': 'It was started again.'}
+        for jobs in ([lost], [{'state': 'waiting'}, lost], [runs, lost], [{'state': 'running'}, thinkpad.Trouble('garbage')], [{'state': 'unknown'}],
+                     [{'state': 'died', 'everyday': ['kaiju-app']}], [{'state': 'running'}, KeyError('x')]):
+            with self.subTest(jobs):
+                self.pad = Pad(*jobs)
+                line = self.land()[1]
+                self.assertIn(self.MAY, line)
+                self.assertIn('python3 -I tools/brain/batchrun.py job j-1', line)
+                self.assertNotIn('It was started again.', line)  # of an earlier stop
+        for error, may in ((lost, True), (thinkpad.Trouble('garbage'), True), (thinkpad.NotStarted('it is on a branch'), False)):
+            with self.subTest(error):
+                self.pad.start_error = error
+                line = self.land()[1]
+                self.assertEqual(self.MAY in line, may, line)
+                self.assertNotIn('batchrun.py job', line)
+        self.pad = Pad(ended(4, 'It failed.'))
+        self.assertNotIn('ThinkPad', self.land()[1])
+
+    def test_what_the_owner_must_know_is_said_after_a_merge_a_fail_and_no_answer_alike(self):
+        tell = ['The notes did not reach GitHub.', 'A title was not played.']
+
+        def merged_by_hand():
+            self.hub.prs[1]['state'] = 'MERGED'
+        for code, at_the_end, words in ((0, self.cleared, 'is merged into main'), (4, lambda: None, 'was not merged'), (4, merged_by_hand, 'is merged into main'),
+                                        (4, lambda: setattr(self.hub, 'down', 99), 'It is not known whether')):
+            with self.subTest(code=code, words=words):
+                self.hub.prs[1]['state'], self.hub.down = 'OPEN', 0
+                self.pad, self.freshen = Pad(ended(code, 'How it ended.', tell=tell, **self.STOPPED)), at_the_end
+                line = self.land()[1]
+                for part in (words, *tell, self.STOPPED['everyday_line']):
+                    self.assertEqual(line.count(part), 1, line)
+                for f in os.listdir(self.runs):  # cleared no more
+                    shutil.rmtree(os.path.join(self.runs, f))
+
+    def test_no_last_line_names_an_error_of_pythons(self):
+        for error in (KeyError('state'), json.JSONDecodeError('x', 'y', 0), subprocess.TimeoutExpired(['git', 'fetch'], 60), OSError(28, 'No space left on device'),
+                      thinkpad.Trouble("KeyError: 'state'"), prwatch.GhError('HTTP 502')):
+            for pad in (Pad(error), Pad(ended(4, f'It failed: {type(error).__name__}: {error}'))):
+                with self.subTest(error, jobs=pad.jobs):
+                    self.pad = pad
+                    line = self.land()[1]
+                    self.assertIn('was not merged', line)
+                    self.assertNotRegex(line, r'[A-Za-z](Error|Expired|Exception)')
 
     def test_a_new_push_during_the_check_is_checked_itself(self):
         new = self.branch('p2', 'src/play/2.ts')

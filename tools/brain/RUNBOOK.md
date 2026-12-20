@@ -44,6 +44,7 @@ Every change that `prwatch.py` says "needs a quick check first" about, in one ch
 
 - `~/.config/codename-kaiju/thinkpad.json` (mode 600, never in the notes) says how to reach the ThinkPad and which checkout there plays (its form: the docstring of `thinkpad.py`). Without it the watcher stops and says so. That checkout stays on no branch, with no changed files: each start brings it to main.
 - The watcher prints the run's name. On the ThinkPad, in that checkout, `python3 -I tools/brain/batchrun.py job <name>` says how it stands and where its log is. A lost connection stops nothing there.
+- **The everyday app left stopped** (the power went during a check, say): the next check asked for there starts it again before anything else, and so does that `job <name>` line, unless a check still plays. Until a watcher knows that the app runs again, its last line says that it may be stopped.
 - The run backs the notes up itself. Steps 1, 2 and 4 of a quick check are still yours, for the folder its last line names.
 - A change that failed a check is not played again by itself until it changes: find the cause, then go on by hand.
 

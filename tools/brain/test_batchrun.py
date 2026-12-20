@@ -100,6 +100,37 @@ class RunTest(Case):
         self.assertEqual((self.waiting(), self.saved), ([], [1]))
         self.assertEqual(self.docker.running, APP)
 
+    def test_what_the_owner_must_know_besides_stands_apart_from_how_it_ended(self):
+        """Notes that did not reach GitHub and titles not played: after a pass, and for who shares the result."""
+        self.hub.issues[45] = ('A title', '\n'.join(f'brainrun.py drill --title tt{n}' for n in range(1, batchcheck.MOST_TITLES + 2)))
+        self.change(1)
+        self.change(2, closes=[45])
+        self.world.backup = lambda: 'no network'
+        first, second = self.start(1), self.start(1)
+        for job in (first, second):
+            ended = self.check_for(1, job)
+            self.assertEqual((ended['code'], bool(ended['folder'])), (0, True), ended)
+            tell = ' '.join(self.job(job)['tell'])
+            for words in ('did not reach GitHub from the ThinkPad (no network)', f'--title 2=tt{batchcheck.MOST_TITLES + 1}'):
+                self.assertIn(words, tell)
+                self.assertNotIn(words, ended['line'])
+        self.assertEqual(len(self.played), 1 + batchcheck.MOST_TITLES)
+
+    def test_a_run_that_breaks_off_names_no_error_of_pythons(self):
+        self.change(1)
+        for error, words in ((KeyError('state'), 'could not be read'), (subprocess.TimeoutExpired(['docker', 'ps'], 60), 'docker gave no answer within 60 seconds'),
+                             (OSError(28, 'No space left on device', '/x'), 'No space left on device'), (json.JSONDecodeError('x', 'y', 0), 'could not be read')):
+            with self.subTest(words):
+                self.change(1, text=repr(error))
+
+                def play(*a, error=error):
+                    raise error
+                self.play = play
+                ended = self.check_for()
+                self.assertEqual(ended['code'], 2)
+                self.assertIn(words, ended['line'])
+                self.assertNotRegex(ended['line'], r'Error|Expired|Exception')
+
     def test_a_fail_names_the_change_and_is_not_played_again(self):
         self.change(1)
         self.result = lambda argv, cwd: 'fail'
@@ -250,9 +281,10 @@ class EverydayTest(Case):
                 self.stops_it(APP[0])
                 self.result = lambda argv, cwd, got=got: got
                 self.change(1, text=got)
-                ended = self.check_for()
+                job = self.start()
+                self.check_for(1, job)
                 self.assertEqual(sorted(self.docker.running), sorted(APP))
-                self.assertIn('had not started again by itself', ended['line'])
+                self.assertIn('had not started again by itself', self.job(job)['everyday_line'])
 
     def test_one_that_does_not_start_is_said_after_a_pass_too(self):
         real = self.play
@@ -265,9 +297,14 @@ class EverydayTest(Case):
         job = self.start()
         ended = self.check_for(1, job)
         self.assertEqual(ended['code'], 0)
-        self.assertIn('is STOPPED', ended['line'])
+        record = self.job(job)
+        self.assertEqual(sorted(record['everyday']), sorted(APP))
+        self.assertIn('is STOPPED on the ThinkPad', record['everyday_line'])
+        self.assertIn('is STOPPED on the ThinkPad', self.world.read(job)['everyday_line'])
         self.docker.error, self.docker.running = None, []
-        self.assertIsNone(self.job(job)['everyday'])  # and the next look tries again
+        record = self.job(job)  # the next look tries again, and says so in place of it
+        self.assertIsNone(record['everyday'])
+        self.assertNotIn('STOPPED', json.dumps(record))
         self.assertEqual(sorted(self.docker.running), sorted(APP))
 
     def test_a_check_that_breaks_off_brings_it_back(self):
@@ -329,6 +366,53 @@ class EverydayTest(Case):
             child.terminate()
             self.assertEqual(child.wait(20), 143)
         self.assertEqual(batchrun.kf_state.read(world.jobs, 'a')['ended']['code'], 2)
+
+    def dead_run(self, names):
+        """A run that died (the power went, say) after it had written down that `names` ran, and stopped them."""
+        job = self.start()
+        self.world.save(job, state='running', everyday=names)
+        self.docker.running = []
+        self.now[0] += 1
+        return job
+
+    def test_the_next_start_brings_back_only_what_a_dead_run_left_stopped(self):
+        dead = self.dead_run(APP[:1])  # the other one did not run before it
+        self.running = [('7', 'python3 -I tools/brain/brainrun.py check --quick')]
+        self.start()  # a check plays: not now
+        self.assertEqual(self.docker.running, [])
+        self.running, self.docker.calls = [], []
+        job = self.start()  # prints one line of JSON, as ever
+        self.assertEqual(self.docker.running, APP[:1])
+        self.assertEqual([c for c in self.docker.calls if c[1] == 'start'], [['docker', 'start', APP[0]]])
+        self.assertIsNone(self.world.read(dead)['everyday'])
+        self.assertIn('had not started again by itself', ' '.join(self.world.read(job)['tell']))
+        self.docker.running = []  # stopped by the owner since: nothing starts it
+        self.start()
+        self.assertEqual(self.docker.running, [])
+
+    def test_a_start_that_refuses_brings_it_back_too_or_says_that_it_is_stopped(self):
+        for error, left, words in ((None, APP, 'was started'), ('no space left', [], 'To start it, run there: docker start kaiju-app kaiju-altmount')):
+            with self.subTest(error=error):
+                self.in_lead('switch', '-q', '--detach')
+                self.dead_run(APP)
+                self.in_lead('switch', '-q', '-C', 'work')
+                self.docker.error = error
+                self.assertEqual(self.tool('start', '--pr', 1), 1)
+                self.assertIn('is on a branch', self.out)
+                self.assertIn(words, self.out)
+                self.assertEqual(sorted(self.docker.running), sorted(left))
+
+    def test_a_run_says_that_an_earlier_one_left_it_stopped(self):
+        self.docker.error = None
+        self.dead_run(APP)
+        real = self.docker
+
+        def docker(argv, timeout=60):  # one that answers, and cannot start them
+            return subprocess.CompletedProcess(argv, 1, '', 'no space left') if argv[1] == 'start' else real(argv, timeout)
+        self.world.docker = docker
+        job = self.start()
+        self.check_for(1, job)
+        self.assertIn('is STOPPED on the ThinkPad', ' '.join(self.world.read(job)['tell']))
 
     def test_or_by_the_next_run(self):
         self.world.save(self.start(), state='running', everyday=APP)

@@ -14,7 +14,8 @@ change that came later waits for the next. So it does when the batch was not use
 Then the copy's own brainrun.py plays it, in a checkout of its own that is removed after, with the go open (batchgo.py): one
 stop of the everyday Codename: Kaiju for the quick check and, after a pass, one for each title a change fixes (a Drill-down). That
 play is the fix's proof (rules.md, "A fix is proved by a drill-down"); the title is not played again after the merge. How it
-ended is kept in the batch's file: `ended`, {at, code (as below), line (one line: what can go in, or what failed and why)}.
+ended is kept in the batch's file: `ended`, {at, code (as below), line (one line: what can go in, or what failed and why), tell (a
+sentence for each title that did not pass, and one for those not played)}.
 
 The copy is a commit on no branch, made without a checkout and never pushed; refs/kf-batch/<commit> keeps it, since
 needscheck.py reads from it which changes a passed check held. Nothing here says what is cleared: needscheck.py does.
@@ -303,20 +304,20 @@ def check(wanted, run_gh, git, runs_root, batches, play, clock, lock):
     if changed:
         raise Changed('The batch changed since it was put together: ' + ', '.join(
             f"PR #{c['pr']} {'got a new push' if c['pr'] in now else 'no longer waits'}" for c in changed) + f'. Nothing was stopped; ask again ({TOOL} ask).')
-    ended = {'code': 2, 'line': 'The check broke off before its end.'}
+    ended = {'code': 2, 'line': 'The check broke off before its end.', 'tell': []}
     try:
-        code, ended['line'] = play_batch(batch, git, runs_root, batches, play, clock, lock)
-        ended['code'] = code
-        return code
+        ended['code'], ended['line'], ended['tell'] = play_batch(batch, git, runs_root, batches, play, clock, lock)
+        return ended['code']
     except Exception as e:
-        ended['line'] += f' {type(e).__name__}: {e}'
+        ended['line'] = f'The check broke off before its end: {kf_state.in_words(e)}.'
         raise
     finally:
         batchgo.write({**batchgo.read(batch['commit'], batches), 'ended': {'at': clock(), **ended}}, batches)
 
 
 def play_batch(batch, git, runs_root, batches, play, clock, lock):
-    """The batch's quick check and, after a pass, its titles: (exit code, how it ended in one line)."""
+    """The batch's quick check and, after a pass, its titles: (exit code, how it ended in one line, the sentences on titles that did not
+    pass or were not played)."""
     where = os.path.join(os.path.dirname(git.repo), f"KF-wt-batch-{batch['id']}")
     env = {**os.environ, brainrun.AGENT_DIR: git.repo, **turns.hand_down(lock)}
 
@@ -351,7 +352,7 @@ def play_batch(batch, git, runs_root, batches, play, clock, lock):
         why = {c['pr']: needscheck.standing(c['sha'], runs_root, git.repo)[1] for c in batch['changes']}
         cleared, waits = ([c for c in batch['changes'] if why[c['pr']] == got] for got in (None, needscheck.UNCHECKED))
         unfixed = [c for c in batch['changes'] if c not in cleared + waits]
-        line = []
+        line, tell = [], []
         if cleared:
             print('Passed. These can go in now, once prwatch.py says GREEN, or READY:', *[f'- {named(c)}' for c in cleared], sep='\n')
             line.append(f'Passed: {prs(cleared)} can go in ({folder}).')
@@ -364,20 +365,20 @@ def play_batch(batch, git, runs_root, batches, play, clock, lock):
             print(title_line(t, its))
         for t, got, its in failed:
             print(f"The title of a fix did not pass, so it proves nothing: {t['words']}, {t['argv'][1]}. Look at it before that change goes in: {its or 'the lines above'}")
-            line.append(f"The title of {prs(t['fixes'])} {'did not pass' if got == 4 else 'was not played to its end'}: {t['words']}, {t['argv'][1]} ({its or 'no check folder'}).")
-        line += [left_titles(batch)] if batch.get('left') else []
+            tell.append(f"The title of {prs(t['fixes'])} {'did not pass' if got == 4 else 'was not played to its end'}: {t['words']}, {t['argv'][1]} ({its or 'no check folder'}).")
+        tell += [left_titles(batch)] if batch.get('left') else []
         line += [f"PR #{c['pr']} still waits: {why[c['pr']]}." for c in unfixed]
-        return failed[0][1] if failed else 0, ' '.join(line)
+        return failed[0][1] if failed else 0, ' '.join(line), tell
     if code == 4:
         print(f'Failed: none of these changes can go in until the cause is known ({folder}/report.md).')
         if len(batch['changes']) > 1:
             print('To check the others without the suspect, use the one line that leaves it out:')
             print(*[f"  {TOOL} ask --without {c['pr']}    # {c['words']}" for c in batch['changes']], sep='\n')
-        return code, f"The quick check of {prs(batch['changes'])} failed: {what_failed(folder, last) if folder else ' '.join(last)} ({folder or 'no check folder'})."
+        return code, f"The quick check of {prs(batch['changes'])} failed: {what_failed(folder, last) if folder else ' '.join(last)} ({folder or 'no check folder'}).", []
     again = batchgo.read(batch['commit'], batches)['used']
     print('No verdict: every change still waits. ' + (f'The go is used, so ask again: {TOOL} ask' if again else
           'Nothing was stopped, so this batch still counts for an hour after its first try: fix what the lines above say and run this command again.'))
-    return code, f"No verdict (exit {code}): {' '.join(last) or 'the check said nothing'}{f' ({folder})' if folder else ''}"
+    return code, f"No verdict (exit {code}): {' '.join(last) or 'the check said nothing'}{f' ({folder})' if folder else ''}", []
 
 
 def parse(argv):

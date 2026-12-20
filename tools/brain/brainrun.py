@@ -821,7 +821,7 @@ def docker_verb(verb, names, command):
     try:
         r = command(['docker', verb, *names], timeout=180)
     except (OSError, subprocess.SubprocessError) as e:
-        return f'{type(e).__name__}: {e}'
+        return batchgo.kf_state.in_words(e)
     return _first_line(r.stderr) if r.returncode != 0 else None
 
 

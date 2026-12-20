@@ -526,8 +526,8 @@ class TitleTest(Case):
         self.go(batch)
         self.assertEqual((len(self.played), self.waiting()), (7, [1]))
         for words in ('tt15', 'tt16', '--title 1=tt15'):
-            self.assertIn(words, self.ended(batch)['line'])
-        self.assertNotIn('tt9', self.ended(batch)['line'] + self.out)
+            self.assertIn(words, ' '.join(self.ended(batch)['tell']))
+        self.assertNotIn('tt9', str(self.ended(batch)) + self.out)
 
     def test_what_can_go_in_is_said_by_needscheck_alone(self):
         self.change(1)
@@ -634,7 +634,7 @@ class TitleTest(Case):
         batch = self.ask()
         self.assertEqual(self.go(batch), 4)
         self.assertEqual(self.ended(batch)['code'], 4)
-        self.assertIn('The Witcher starts with a sample', self.ended(batch)['line'])
+        self.assertIn('The Witcher starts with a sample', self.ended(batch)['tell'][0])
         self.assertIn('The Witcher starts with a sample', self.out)
         self.assertIn('did not pass', self.out)
         self.assertIn('proves nothing', self.out)

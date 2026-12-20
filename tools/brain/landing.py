@@ -15,8 +15,9 @@ tests of an updated branch included, and is let go before a live check is asked 
 ThinkPad) is taken there by batchrun.py, which never asks for LOCK. Both end with the process that holds them.
 
 The last line is for the owner, in plain words (`Landing.outcome`). It says "merged into main" only when GitHub shows it there at the
-commit judged, "was not merged" only when GitHub shows it open or closed, and else that it is not known, and how to see. It names
-the live check's folder when one was played. Exit codes: 0 merged, already merged, or GREEN and left alone (the last line says
+commit judged, "was not merged" only when GitHub shows it open or closed, and else that it is not known, and how to see. After each
+of these, a merge too, it tells what batchrun.py's record wants told, that the everyday app is stopped or may be (`Landing.besides`),
+and the live check's folder. Exit codes: 0 merged, already merged, or GREEN and left alone (the last line says
 which); 5 also when its check did not clear it; 8 also when main moved at every round; 2 also when GitHub refused or gave no
 answer, or it was merged somewhere else; 3 also when its turn never came; else prwatch.py's own.
 """
@@ -26,6 +27,7 @@ import os
 import subprocess
 
 import batchgo
+import brain_state as kf_state
 import needscheck
 import prwatch
 import thinkpad
@@ -54,13 +56,20 @@ def land(pr, seen, again, run_gh, sleep, clock, repo, runs_root=needscheck.RUNS,
         landing.run(seen)
     except Stop as e:
         end = e.args
-    except ERRORS as e:
-        end = 2, f'no clear answer ({type(e).__name__}: {e})', f'start prwatch.py {pr} again', None
+    except Exception as e:  # noqa: BLE001  # whatever it was, the owner gets a last line
+        landing.say(f'for who repairs this: {type(e).__name__}: {e}')
+        end = 2, f'no clear answer ({kf_state.in_words(e)})', f'start prwatch.py {pr} again', None
     code, line = landing.outcome(*end)
+    line = ' '.join([line, *landing.besides()])
     if landing.folder and os.path.basename(landing.folder) not in line:
         line += f' Its live check: {landing.folder}'
-    print(line, flush=True)
+    print(kf_state.ERROR_NAME.sub('an error', ' '.join(line.split())), flush=True)
     return code
+
+
+def over(record):
+    """Whether nothing of the live check that `record` tells of plays any more."""
+    return record.get('state') in ('ended', 'died') and not record.get('plays')
 
 
 class Landing:
@@ -70,6 +79,8 @@ class Landing:
         self.rounds, self.checked = 0, {}  # {commit: how its check ended}
         self.folder = None  # the newest live check's, for the last line
         self.ready = None  # the newest commit whose tests passed
+        self.job, self.record = None, None  # the live check asked for last and the newest answer about it; {}: asked for, no answer yet
+        self.tell = []  # what the newest live check that is over wants told (batchrun.py)
 
     def say(self, words):
         print(f'PR #{self.pr}: {words}', flush=True)
@@ -91,6 +102,17 @@ class Landing:
             return code, f'PR #{self.pr} was not merged: {why}. Next: {then}.'
         return code or 2, (f'It is not known whether PR #{self.pr} was merged: {why}. To see: gh pr view {self.pr} --json state,baseRefName,headRefOid. '
                            f'Next: {then}.')
+
+    def besides(self):
+        """The sentences the owner must be told whatever came of the pull request. The everyday app may be stopped from the moment a live
+        check is asked for until a record shows that it is over and that the app runs again."""
+        r = self.record
+        if r is None or over(r) and (r.get('everyday_line') or not r.get('everyday')):
+            return [*self.tell, *filter(None, [r and r.get('everyday_line')])]
+        then = (f'run there, in the checkout that plays: python3 -I tools/brain/batchrun.py job {self.job}. It starts the app again if that check '
+                'died and left it stopped, and says how the check stands.' if self.job
+                else f'start prwatch.py {self.pr} again: that has the app started again if a check died and left it stopped.')
+        return [*self.tell, f'The everyday Codename: Kaiju may be stopped on the ThinkPad. Once the ThinkPad answers, {then}']
 
     def look(self):
         """The pull request's facts, asked for up to LOOKS times; {} when GitHub gives none."""
@@ -235,19 +257,23 @@ class Landing:
             self.stop(5, f'its live check ended, but nothing here shows that it cleared {sha[:7]} ({self.checked[sha]})', 'look at the check folder')
         if len(self.checked) >= MOST_CHECKS:
             self.stop(5, f'{MOST_CHECKS} live checks were played and it changed each time', again)
+        earlier = self.job, self.record
         try:
             pad = self.pad()
-            job = self.reach(lambda: pad.start(self.pr), NEVER_REACHED, 'no live check is known to have started')
-            self.say(f'{sha[:7]} needs a live check: asked for on the ThinkPad ({job})')
-            record = self.until_ended(pad, job)
+            self.job, self.record = None, {}
+            self.job = self.reach(lambda: pad.start(self.pr), NEVER_REACHED, 'no live check is known to have started')
+            self.say(f'{sha[:7]} needs a live check: asked for on the ThinkPad ({self.job})')
+            record = self.until_ended(pad)
+        except thinkpad.NotStarted as e:
+            self.job, self.record = earlier
+            self.stop(5, f'its live check was not started ({e})', f'{again} once that is settled')
         except thinkpad.Trouble as e:
-            self.stop(5, f'its live check could not be played ({e})', again)
-        ended = record.get('ended') or {'code': None, 'line': f"its live check on the ThinkPad broke off with no result. {record.get('everyday_line') or ''}".strip()}
+            self.stop(5, f'no result came of its live check ({e})', again)
+        self.tell = record.get('tell') or []
+        ended = record.get('ended') or {'code': None, 'line': 'its live check on the ThinkPad broke off with no result'}
         line = str(ended['line']).strip()
         if ended.get('folder'):  # the notes bring it to the same place on this machine
             self.folder = os.path.join(self.runs_root, os.path.basename(ended['folder']))
-        if record.get('everyday') and 'STOPPED' not in line:
-            line += f" The everyday Codename: Kaiju is STOPPED on the ThinkPad: docker start {' '.join(record['everyday'])}"
         missing = pad.fetch_copies(self.repo) or self.freshen()
         if ended['code'] == 4:
             self.trouble(5, line, 'find out why before it is checked again')
@@ -258,18 +284,18 @@ class Landing:
         self.checked[sha] = line
         self.say(line)
 
-    def until_ended(self, pad, job):
+    def until_ended(self, pad):
         now, since = None, 0
         while True:  # a run there ends by itself after 3 h
-            record = self.reach(lambda: pad.job(job), LOST, 'the check goes on there by itself')
+            self.record = record = self.reach(lambda: pad.job(self.job), LOST, 'the check may still play there')
             state, before = record.get('state'), now
             now = f'{state}, but its check still plays' if record.get('plays') else state
             if now != before:
                 since = self.clock()
                 self.say(f'the live check: {now}')
             if state not in ('waiting', 'running', 'ended', 'died'):
-                raise thinkpad.Trouble(f'the ThinkPad says {state} of {job}')
-            if state == 'ended' or state == 'died' and not record.get('plays') and (not record.get('everyday') or self.clock() - since >= LOST):
+                raise thinkpad.Trouble(f'the ThinkPad says {state} of {self.job}')
+            if state == 'ended' or over(record) and (not record.get('everyday') or self.clock() - since >= LOST):
                 return record  # a run that died with the everyday app stopped: each look has it started again
             self.sleep(30)
 

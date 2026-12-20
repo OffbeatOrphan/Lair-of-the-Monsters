@@ -33,6 +33,10 @@ class Trouble(Exception):
     """The ThinkPad answered, and not with what was asked for; the words say why."""
 
 
+class NotStarted(Trouble):
+    """batchrun.py there refused, so no live check was started."""
+
+
 class ThinkPad:
     """Its settings are read at the first use. `hostname` is this machine's name, `run` starts a program here."""
 
@@ -47,7 +51,8 @@ class ThinkPad:
             if not all((self.login, self.key, name, self.checkout)):
                 raise ValueError('an empty value')
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-            raise Trouble(f'{settings} does not say how to reach the ThinkPad ({type(e).__name__}: {e}): write {FORM} there, '
+            why = str(e) if type(e) is ValueError else kf_state.in_words(e)  # the two sentences above
+            raise Trouble(f'{settings} does not say how to reach the ThinkPad ({why}): write {FORM} there, '
                           'then chmod 600 it, and never in the notes or a repo') from e
         self.run = run
 
@@ -62,7 +67,7 @@ class ThinkPad:
         try:
             r = self.run(command, cwd=os.path.expanduser('~'), capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
         except (OSError, subprocess.TimeoutExpired) as e:
-            raise NoAnswer(f'{type(e).__name__}' if self.here else f'no answer over SSH ({type(e).__name__})') from e
+            raise NoAnswer(kf_state.in_words(e)) from e
         if r.returncode == NO_CONNECTION and not self.here:
             raise NoAnswer(self.nameless((r.stderr.strip().splitlines() or ['the connection was lost'])[-1]))
         return r
@@ -89,7 +94,7 @@ class ThinkPad:
         """Starts the one live check PR `pr` waits for, cut loose from this connection: its job. Asking twice is harmless."""
         r = self.ask('start', '--pr', str(pr), timeout=900)
         if r.returncode:
-            raise Trouble(self._words(r))
+            raise (NotStarted if r.returncode in (1, 2) else Trouble)(self._words(r))
         return self._said(r)['job']
 
     def job(self, job):
@@ -110,7 +115,7 @@ def _run(argv, timeout, env=None):
         r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
                            env={**os.environ, 'GIT_TERMINAL_PROMPT': '0', **(env or {})})
     except (OSError, subprocess.TimeoutExpired) as e:
-        return f'{type(e).__name__}: {e}'
+        return kf_state.in_words(e)
     return ' '.join((r.stderr.strip() or r.stdout.strip() or f'exit {r.returncode}').split()) if r.returncode else None
 
 
@@ -124,7 +129,7 @@ def freshen(notes=kf_state.NOTES, script=BACKUP):
     try:
         on = subprocess.run(['git', '-C', notes, 'symbolic-ref', '--short', '-q', 'HEAD'], capture_output=True, text=True, timeout=60).stdout.strip()
     except (OSError, subprocess.TimeoutExpired) as e:
-        return f'{type(e).__name__}: {e}'
+        return kf_state.in_words(e)
     if on != 'main':
         return f"{notes} is on {on or 'no branch'}, not main"
     error = _run(['git', '-C', notes, 'fetch', '-q', 'origin', 'refs/heads/main'], 300)
