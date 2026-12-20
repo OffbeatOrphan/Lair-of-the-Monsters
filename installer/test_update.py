@@ -497,6 +497,11 @@ class TheCheck(Update):
         self.fails('did not answer', silent=('0.1.2',))
         self.fails('not as 0.1.2', answers_with='0.1.1')
 
+    def test_a_b_without_its_settings_fails_it_whatever_else_is_good(self):
+        lost = {'config': 'lost', 'configDetail': "it can't read config/config.json"}
+        self.fails("0.1.2 does not have its settings: it can't read config/config.json", (5, {**GOOD, **lost}))
+        self.fails('does not have its settings', (5, {'altmount': 'not reached', 'provider': 'not set up', **lost}))
+
     def test_good_only_after_3_minutes_is_too_late(self):
         self.fails('could not log in', (5, {**GOOD, 'provider': 'failed'}), (200, GOOD))
 
