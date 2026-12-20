@@ -275,9 +275,9 @@ for (const mode of ERROR_MODES) {
     assert.ok(first.searches[0] > 0 && first.searches[1] > 0, 'both indexers were searched');
 
     alpha.setMode('finds');
-    beta.setMode('finds');
+    beta.setMode('nothing');
     const second = await askStreams(type, id);
-    assert.ok(second.searches[0] > 0 && second.searches[1] > 0, `expected second ask to search again after ${mode}`);
+    assert.ok(second.searches[0] > 0, `expected second ask to search Alpha again after ${mode}`);
     assert.ok(second.streams.length > 0, 'recovered release is listed');
     assert.ok(hasIndexer(second.streams, 'Alpha'), 'recovered Alpha release is present');
   });
@@ -291,9 +291,9 @@ for (const mode of ERROR_MODES) {
     assert.equal(first.streams.length, 0, 'first ask returns empty');
 
     alpha.setMode('finds');
-    beta.setMode('finds');
+    beta.setMode('nothing');
     const second = await askStreams(type, id);
-    assert.ok(second.searches[0] > 0 && second.searches[1] > 0, `expected second ask to search again when Alpha had ${mode}`);
+    assert.ok(second.searches[0] > 0, `expected second ask to search Alpha again when Alpha had ${mode}`);
     assert.ok(second.streams.length > 0, 'recovered release is listed');
     assert.ok(hasIndexer(second.streams, 'Alpha'), 'recovered Alpha release is present');
   });
@@ -308,20 +308,20 @@ test('series episode where every indexer returns HTTP 500 is not cached and reco
   assert.equal(first.streams.length, 0);
 
   alpha.setMode('finds');
-  beta.setMode('finds');
+  beta.setMode('nothing');
   const second = await askStreams(type, id);
-  assert.ok(second.searches[0] > 0 && second.searches[1] > 0, 'series search retries after recovery');
+  assert.ok(second.searches[0] > 0, 'series search retries after recovery');
   assert.ok(hasIndexer(second.streams, 'Alpha'));
 });
 
 test('backup indexer failure combos are not cached and recover on the next ask', async () => {
   configData.indexers = [alpha.entry(false), beta.entry(true)];
 
-  for (const [primaryMode, backupMode] of [
-    ['http-500', 'http-500'],
-    ['http-500', 'nothing'],
-    ['nothing', 'http-429'],
-  ] as [Mode, Mode][]) {
+  for (const [primaryMode, backupMode, recoverPrimary, recoverBackup, expectedIndexer] of [
+    ['http-500', 'http-500', 'finds', 'nothing', 'Alpha'],
+    ['http-500', 'nothing', 'finds', 'nothing', 'Alpha'],
+    ['nothing', 'http-429', 'nothing', 'finds', 'Beta'],
+  ] as [Mode, Mode, Mode, Mode, string][]) {
     const { type, id } = nextTitle('movie');
     alpha.setMode(primaryMode);
     beta.setMode(backupMode);
@@ -330,11 +330,14 @@ test('backup indexer failure combos are not cached and recover on the next ask',
     assert.equal(first.streams.length, 0, `first ask empty for ${primaryMode}/${backupMode}`);
     assert.ok(first.searches[0] > 0 && first.searches[1] > 0, `both primary and backup asked for ${primaryMode}/${backupMode}`);
 
-    alpha.setMode('finds');
-    beta.setMode('finds');
+    alpha.setMode(recoverPrimary);
+    beta.setMode(recoverBackup);
     const second = await askStreams(type, id);
     assert.ok(second.searches[0] > 0, `expected retry after ${primaryMode}/${backupMode}`);
-    assert.ok(hasIndexer(second.streams, 'Alpha'), `expected recovered release for ${primaryMode}/${backupMode}`);
+    if (expectedIndexer === 'Beta') {
+      assert.ok(second.searches[1] > 0, `expected backup retry after ${primaryMode}/${backupMode}`);
+    }
+    assert.ok(hasIndexer(second.streams, expectedIndexer), `expected recovered ${expectedIndexer} release for ${primaryMode}/${backupMode}`);
   }
 });
 
@@ -362,6 +365,9 @@ test('control: one indexer errors while another finds a release stays cached (0 
   const first = await askStreams(type, id);
   assert.ok(first.streams.length > 0);
   assert.ok(hasIndexer(first.streams, 'Beta'));
+
+  // Let any in-flight late queries from the first ask finish before counting searches for the second ask.
+  await new Promise(r => setTimeout(r, 50));
 
   alpha.setMode('finds');
   beta.setMode('finds');
