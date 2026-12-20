@@ -14,6 +14,7 @@ import { DEFAULT_INDEXER_TIMEOUT_SECONDS } from '../types.js';
 import type { EntryStyle } from './entryStyle.js';
 import { keepOutOfLog } from '../utils/appLog.js';
 import { replaceFile } from '../utils/replaceFile.js';
+import { wholeJson } from '../utils/wholeJson.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -131,15 +132,11 @@ let unreadable: string | null = null;
 /** Why the settings are closed, in words for the page, or null when config.json was read. */
 export const configUnreadable = (): string | null => unreadable;
 
-/** The file's settings, or why they are none. Never JSON.parse's own words: they quote the file, which holds keys. */
+/** The file's settings, or why they are none. */
 function parseConfig(bytes: Buffer): ConfigData | string {
-  let read: unknown;
-  try {
-    // Bytes that are no UTF-8 are refused too: read loosely, the next save would write other letters over them.
-    read = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes));
-  } catch {
-    return bytes.length === 0 ? 'it is empty' : 'it is not whole JSON';
-  }
+  const json = wholeJson(bytes);
+  if ('wrong' in json) return json.wrong;
+  const read = json.value;
   if (!read || typeof read !== 'object' || Array.isArray(read)) return 'it is not a settings file';
   const { indexers } = read as Partial<ConfigData>;
   if (indexers !== undefined && indexers !== null && !Array.isArray(indexers)) return 'its indexers are not a list';

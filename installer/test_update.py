@@ -527,17 +527,19 @@ class TheCheck(Update):
 
     def test_a_login_file_that_cannot_be_read_stops_it_too_and_none_does_not(self):
         """Gone back to, 0.1.1 would make a new one over it: no login, and no install link works."""
-        for text in ('{"cut', '', '[]', '{"users": {}}', '{"jwtSecret": "made up"}'):
+        for text in ('{"cut', '', '[]', '{"users": {}}', '{"jwtSecret": "made up"}', '{"users": [null]}',
+                     '{"users": [{"manifests": [null]}]}', '{"users": [], "at": NaN}', b'{"users": [{"username": "\xe9"}]}'):
             with self.subTest(text):
                 self.setUp()
-                self.mine('config/users.json', text)
+                with open(self.mine('config/users.json', ''), 'wb') as f:
+                    f.write(text if isinstance(text, bytes) else text.encode())
                 before = self.folder_now()
                 self.click()
                 self.assertEqual(self.told()['state'], 'nothing changed', self.told())
                 self.assertIn("The login file, config/users.json, can't be read", self.told()['failed'])
                 self.assertEqual((self.folder_now(), self.laptop.runs()), (before, '0.1.1'))
                 self.assertNotIn('stop', self.names())
-        for text in ('{"users": []}', None):
+        for text in ('{"users": []}', '{"users": [{"username": "é", "manifestKey": "of an older Version"}]}', None):
             with self.subTest(text):
                 self.setUp()
                 if text:

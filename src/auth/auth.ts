@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { User, UsersData, Manifest } from '../types.js';
 import { keepOutOfLog, named } from '../utils/appLog.js';
 import { replaceFile } from '../utils/replaceFile.js';
+import { wholeJson } from '../utils/wholeJson.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,32 +29,35 @@ export const USERS_UNREADABLE = 'Codename: Kaiju can\'t read its login file, con
 let unreadable = false;
 export const usersUnreadable = (): boolean => unreadable;
 
-/** The login file's users, or why it has none, in words of our own, as parseConfig's (src/config/schema.ts). */
-function readUsers(): UsersData | string {
-  let text: string;
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+/** A list of records, as `users` and each user's `manifests` are (an older Version's user has no `manifests`). */
+const areRecords = (v: unknown): v is Record<string, unknown>[] => Array.isArray(v) && v.every(isRecord);
+
+/** The login file's users, null when there is no file (a new copy), or why it can't be read, in words of our own. */
+function readUsers(): UsersData | string | null {
+  let bytes: Buffer;
   try {
-    text = fs.readFileSync(USERS_FILE, 'utf-8');
+    bytes = fs.readFileSync(USERS_FILE);
   } catch (error) {
-    return (error as Error).message;
+    const { code, message } = error as NodeJS.ErrnoException;
+    return code === 'ENOENT' ? null : message;
   }
-  try {
-    const read = JSON.parse(text);
-    return read && typeof read === 'object' && Array.isArray(read.users) ? read : 'it is not a login file';
-  } catch {
-    return text === '' ? 'it is empty' : 'it is not whole JSON';
-  }
+  const json = wholeJson(bytes);
+  if ('wrong' in json) return json.wrong;
+  const read = json.value;
+  if (!isRecord(read) || !areRecords(read.users)) return 'it is not a login file';
+  if (!read.users.every(u => u.manifests === undefined || u.manifests === null || areRecords(u.manifests))) return 'its install links are not a list';
+  return read as unknown as UsersData;
 }
 
 function loadUsersFile(): void {
-  if (fs.existsSync(USERS_FILE)) {
-    const read = readUsers();
-    if (typeof read === 'string') {
-      unreadable = true;
-      console.error(`\n❌ ${USERS_UNREADABLE} What is wrong with it: ${read}.\n`);
-      return;
-    }
-    usersData = read;
+  const read = readUsers();
+  if (typeof read === 'string') {
+    unreadable = true;
+    console.error(`\n❌ ${USERS_UNREADABLE} What is wrong with it: ${read}.\n`);
+    return;
   }
+  if (read) usersData = read;
 
   if (!usersData.jwtSecret) {
     usersData.jwtSecret = crypto.randomBytes(64).toString('hex');

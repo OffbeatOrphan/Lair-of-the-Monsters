@@ -2228,7 +2228,7 @@ class Update:
 
     def change(self, files, settings=None):
         """Puts in the Version whose files these are, with the settings in the copy `settings`, or the ones there are."""
-        self.settings_are_whole(settings)
+        self.files_are_whole(settings)
         begun, why = self.begin(files), None
         try:
             self.stop()
@@ -2252,11 +2252,16 @@ class Update:
             print(f'The update could not be finished yet: {e}', file=sys.stderr, flush=True)
             return False
 
-    def settings_are_whole(self, copy=None):
+    def files_are_whole(self, copy=None):
         """Stops, with nothing changed yet, when the settings or login file the next Version would start with (those there,
         or the copy's) can't be read, or there is no settings file. That Version would refuse it, and a Version from before the
         guards in src/config/schema.ts and src/auth/auth.ts, gone back to, would save a blank one over it and say that all is
         well. No login file is a copy whose setup has not begun."""
+        def records(v):
+            return isinstance(v, list) and all(isinstance(r, dict) for r in v)
+
+        def no_json(word):  # Python reads NaN and Infinity, Codename: Kaiju does not
+            raise ValueError(word)
         where = (COPIES, copy, 'config') if copy else ('config',)
         for what, name, rows in (('settings', SETTINGS_FILE, 'indexers'), ('login', LOGIN_FILE, 'users')):
             try:
@@ -2264,9 +2269,11 @@ class Update:
                     if not stat.S_ISREG(os.fstat(fd).st_mode):
                         raise ValueError
                     with open(fd, 'rb', closefd=False) as f:
-                        held = json.loads(f.read().decode())
+                        held = json.loads(f.read().decode(), parse_constant=no_json)
                 listed = held.get(rows) if isinstance(held, dict) else False
                 if not isinstance(listed, list) and not (what == 'settings' and listed is None):  # indexers may be left out
+                    raise ValueError
+                if what == 'login' and not (records(listed) and all(u.get('manifests') is None or records(u['manifests']) for u in listed)):
                     raise ValueError
             except (OSError, ValueError, RecursionError) as e:
                 if what == 'login' and isinstance(e, FileNotFoundError):
