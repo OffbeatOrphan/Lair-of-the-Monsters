@@ -169,7 +169,7 @@ test('probeSearchExitIp and verifyProxyCircuit treat 127.example.com as proxied 
       `http://localhost:${v4Port}/api`,
       `http://sub.localhost:${v4Port}/api`,
     ]) {
-      const beforeProbes = ipProbes;
+      const beforeProbes: number = ipProbes;
       assert.equal(await probeSearchExitIp(url, 'test', 'Indexer', true), undefined, url);
       await verifyProxyCircuit(url, 'test', 'Indexer', undefined);
       assert.equal(ipProbes, beforeProbes, url);
