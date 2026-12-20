@@ -457,6 +457,16 @@
       "tools/brain/indexers.example.json",
       "tools/brain/masking-rules.json"
     ],
+    "test_batchrun.py": [
+      "release/",
+      "tests/fixtures/indexer-answers/ninjacentral-search-girlfriends-s04e04.xml",
+      "tests/integration/parity/",
+      "tools/brain/",
+      "tools/brain/batchrun.py",
+      "tools/brain/fixtures/2026-12-09-checks-refused/pr-715-view.err",
+      "tools/brain/test_batchrun.py",
+      "tools/brain/thinkpad.py"
+    ],
     "test_board_agents.py": [
       "release/",
       "release/versionfile.py",
@@ -3178,6 +3188,12 @@
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
       "ui/"
+    ],
+    "test_thinkpad.py": [
+      "release/",
+      "tests/integration/parity/",
+      "tools/brain/",
+      "tools/brain/test_thinkpad.py"
     ],
     "test_tvdb_switch.py": [
       "release/",

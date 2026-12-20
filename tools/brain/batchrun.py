@@ -28,6 +28,7 @@ died: no process holds it any more and it wrote no end) and, once ended, `ended`
 Exit codes: `job` 0, or 1 for a run nobody knows; `start` 0, 1 refused, 2 no answer; `run` its own code.
 """
 import argparse
+import contextlib
 import dataclasses
 import json
 import os
@@ -253,7 +254,7 @@ def show(job, w):
         if record.get('everyday'):
             turn = batchcheck.grab(os.path.join(w.batches, batchcheck.LOCK))
             if turn:
-                with turn, batchcheck.contextlib.redirect_stdout(sys.stderr):
+                with turn, contextlib.redirect_stdout(sys.stderr):
                     if not batchcheck.checks_running(w.processes):
                         after_killed_runs(w)
                         record = kf_state.read(w.jobs, job) or record
