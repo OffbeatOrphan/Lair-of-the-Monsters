@@ -13,7 +13,7 @@
            fix, --fix runs the safe ones and the preflight again, #303)
     any of the three with --version 0.1.0 (or 0.1.0-test.1) in place of --rebuild-image: on that Version's image, downloaded
            by its fingerprint from its GitHub Release's Version file, never built here (#558, ADR 0018)
-    any of the three with --stop-everyday-kaijuflow, only on the owner's word: while the everyday KaijuFlow
+    any of the three with --stop-everyday-kaijuflow, by the owner's standing go: while the everyday KaijuFlow
            runs, the preflight refuses; with it, the check's preflight stops it before its load
            reading and its searches, and the check starts it again when it ends, however it ends (#560, ADR 0018); --fix
            never stops it
@@ -465,7 +465,8 @@ class RealIO:
         return check_visit_answer(got, lambda s: fullcheck.watched_press(
             common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), s, kind, watch,
             started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None),
-            on_phase=getattr(step, 'on_phase', None)), browse_pause_s, self.sleep, step)
+            on_phase=getattr(step, 'on_phase', None), on_seek=getattr(step, 'on_seek', None),
+            on_buffer=getattr(step, 'on_buffer', None)), browse_pause_s, self.sleep, step)
 
     def check_visit_stress(self, kind, vid, browse_pause_s, on_phase=None, step=no_step):
         """Scene 1 (#1009): list, pause, press Best, then run the 10-minute stress & lag watch."""
@@ -473,7 +474,8 @@ class RealIO:
         return check_visit_answer(got, lambda s: fullcheck.watched_press(
             common.play_stream(s, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), s, kind, fullcheck.LONG_FILM,
             started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None),
-            on_phase=on_phase), browse_pause_s, self.sleep, step)
+            on_phase=on_phase, on_seek=getattr(step, 'on_seek', None),
+            on_buffer=getattr(step, 'on_buffer', None)), browse_pause_s, self.sleep, step)
 
     def check_visit_distributor_stop(self, kind, vid, browse_pause_s, stop_distributor, step=no_step):
         """Scene 2 (#1006): list, pause, press Best, then watch while stopping the Distributor mid-film."""
@@ -669,6 +671,10 @@ class RealIO:
     def distributor_open(self):
         """The Distributor's own open-connection count, or None when not exposed outside the container (#1006)."""
         return None
+
+    def distributor_live(self):
+        """The Distributor's live piece-map and connection-split snapshot, or None when unavailable."""
+        return livefeed.fetch_distributor_live(KF_CONTAINER)
 
 
 def build_image(commit, repo, popen=subprocess.Popen, run=subprocess.run):
@@ -1472,7 +1478,7 @@ def altmount_version_problem(number, v, io):
 def everyday_problems(cfg, io, seen=None, stop=None):
     """(#560, ADR 0018) No check runs beside the everyday KaijuFlow: both share the Usenet
     provider's connections and the indexers' allowance. While any of its containers runs the preflight refuses, unless
-    the check was told to stop it (`stop_everyday`, the flag, only on the owner's word; never one of --fix's fixes): then
+    the check was told to stop it (`stop_everyday`, the flag, by the owner's standing go; never one of --fix's fixes): then
     `seen` gets its containers as 'everyday', and a check's preflight stops them here (`stop(names)` -> Docker's error or
     None, play_check's), before the load is read and the indexers searched; a stop that fails refuses the check. The
     preflight command stops nothing. Nothing of it running: nothing to do."""
@@ -1495,7 +1501,7 @@ def everyday_problems(cfg, io, seen=None, stop=None):
                     f"yourself (docker stop {' '.join(names)}) and run the check again."]
         return []
     return [f"{everyday_text(names)} is running, and a check beside it would share the Usenet provider's connections and "
-            f"the indexers' allowance with it: stop it yourself, or, only on the owner's word, run the check with "
+            f"the indexers' allowance with it: without asking the owner, run the check with "
             f'{EVERYDAY_FLAG}, which stops it and starts it again when the check ends (--fix never stops it).']
 
 
@@ -2048,7 +2054,7 @@ def play_check(cfg, io, kind, steps):
     written however it ends (write_check_ending)."""
     seen, stopped = {}, {}
 
-    def stop(names):  # the preflight's everyday step (#560), on the owner's word: before its load reading and searches
+    def stop(names):  # the preflight's everyday step (#560), by the owner's standing go: before its load reading and searches
         stopped['names'] = names  # set before the stop, so a stop cut short still starts them again
         error = io.stop_everyday(names)
         stopped['at'] = br.iso(io.now())
@@ -2081,7 +2087,7 @@ def play_check(cfg, io, kind, steps):
     say = check_say(io, check)
     live = livefeed.Live(run_dir, io.now)
     live_lock, active_shows, showing, hunting_shows, show_seq, names_cache = threading.Lock(), {}, [], [], [0], {}
-    log_follower, conn_counter = None, None
+    log_follower, conn_counter, dist_live = None, None, None
     secrets = ()
 
     def current_showing():
@@ -2166,6 +2172,11 @@ def play_check(cfg, io, kind, steps):
                         live, io.provider_connections, plan_conns, showing=current_showing,
                         open_=getattr(io, 'distributor_open', lambda: None),
                         every=cfg.get('conn_poll_s', 1.0)).start()
+                if hasattr(io, 'distributor_live'):
+                    dist_live = livefeed.DistributorLive(
+                        live, io.distributor_live,
+                        label_for=lambda cid: current_showing() if cid is None else None,
+                        every=cfg.get('dist_live_poll_s', 0.75)).start()
                 check['stage'] = 'the plays'
                 live.write('stage', name='titles', say=f"Playing {check['planned']} videos")
 
@@ -2183,6 +2194,21 @@ def play_check(cfg, io, kind, steps):
                     skip_emitted = [False]
                     pause_emitted = [False]
 
+                    def _planned_watch_s(mode):
+                        if mode == fullcheck.LONG_FILM:
+                            return fullcheck.LONG_FILM_S + fullcheck.LONG_PAUSE_S
+                        if mode == fullcheck.SECOND_FILM:
+                            return fullcheck.SECOND_FILM_S
+                        if mode == fullcheck.THIRD_FILM:
+                            return fullcheck.THIRD_FILM_S
+                        if mode == fullcheck.STOPPED_EARLY:
+                            return fullcheck.STOP_AFTER_S
+                        if mode == fullcheck.DIST_STOPPED:
+                            return fullcheck.DIST_STOP_BEFORE_S + fullcheck.DIST_STOP_AFTER_S
+                        if mode == fullcheck.WATCHED:
+                            return fullcheck.WATCH_S + len(fullcheck.SEEK_FRACTIONS) * fullcheck.AFTER_SKIP_S
+                        return None
+
                     def step(name):  # the visit's steps as they start (#496): its list, the Browse pause, the press, the watch
                         say(f"{STEP}{name}: {title[2]}" + (f' ({role})' if role and name == 'list' else ''))
                         if name == VISIT_STEPS['pause']:
@@ -2193,6 +2219,8 @@ def play_check(cfg, io, kind, steps):
                                 pause_emitted[0] = True
                                 live.write('show_step', show=show_id, step='pause', ms=0)
                             live.write('show_step', show=show_id, step='press')
+                        elif name == VISIT_STEPS['watch']:
+                            live.write('show_step', show=show_id, step='watch', planned_s=_planned_watch_s(watch))
                         elif name in LIVE_STEP_MAP:
                             live.write('show_step', show=show_id, step=LIVE_STEP_MAP[name])
                         if name == VISIT_STEPS['watch']:
@@ -2206,6 +2234,8 @@ def play_check(cfg, io, kind, steps):
                         skip_emitted[0] = True
                         live.write('show_step', show=show_id, step='skip')
                     step.on_skip = on_skip
+                    step.on_seek = lambda ev: live.write('seek', show=show_id, **ev)
+                    step.on_buffer = lambda ev: live.write('buffer', show=show_id, **ev)
                     with live_lock:
                         after = check['visits'][-1]['t_end'] if check['visits'] else None
                     play_entry = []
@@ -2319,6 +2349,8 @@ def play_check(cfg, io, kind, steps):
                 restore_signals = check_stopped(io, check, e)
             finally:
                 try:
+                    if dist_live:
+                        dist_live.stop()
                     if conn_counter:
                         check['connections'] = conn_counter.stop()
                         check['connection_samples'] = list(conn_counter.samples)
@@ -2467,10 +2499,11 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
     live.write('stage', name='long film',
                say='10-minute stress & lag scene: baseline, overlapping second film & rapid browses, 75 s pause, resume')
     say(f'{STEP}scene: long film')
-    beside = {'thread': None, 'browsed': [], 'second': None, 'error': None, 'cap': None}
+    beside = {'thread': None, 'browsed': [], 'second': None, 'third': None, 'error': None, 'cap': None}
     cancel_beside = threading.Event()
     gap_s = cfg.get('scene_gap_s')
     browse_deltas = (5, 15, 140) if gap_s is None else tuple(d * (gap_s / 60.0) for d in (5, 15, 140))
+    third_delay_s = fullcheck.THIRD_FILM_DELAY_S if gap_s is None else fullcheck.THIRD_FILM_DELAY_S * (gap_s / 60.0)
 
     def run_second():
         try:
@@ -2484,9 +2517,27 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
         except Exception as e:  # noqa: BLE001
             beside['error'] = br.scrub_text(f'{type(e).__name__}: {e}')
 
+    def run_third():
+        if third_delay_s > 0 and cancel_beside.wait(third_delay_s):
+            return
+        if cancel_beside.is_set():
+            return
+        try:
+            beside['third'] = play_with_replace(
+                fullcheck.THIRD_FILM,
+                lambda t: play(t, fullcheck.THIRD_FILM, fullcheck.THIRD_FILM,
+                               pause_s=fullcheck.SCENE_PAUSES[fullcheck.THIRD_FILM]))
+        except CapReached as e:
+            beside['cap'] = e
+            cancel_beside.set()
+        except Exception as e:  # noqa: BLE001
+            beside['error'] = br.scrub_text(f'{type(e).__name__}: {e}')
+
     def run_beside():
         second_thread = threading.Thread(target=run_second, daemon=True)
+        third_thread = threading.Thread(target=run_third, daemon=True)
         second_thread.start()
+        third_thread.start()
         try:
             for idx in range(fullcheck.LONG_BROWSE_COUNT):
                 wait_s = browse_deltas[idx] if idx < len(browse_deltas) else browse_deltas[-1]
@@ -2511,7 +2562,9 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
         except Exception as e:  # noqa: BLE001
             beside['error'] = br.scrub_text(f'{type(e).__name__}: {e}')
         finally:
-            second_thread.join(timeout=10 if cancel_beside.is_set() else None)
+            join_to = 10 if cancel_beside.is_set() else None
+            second_thread.join(timeout=join_to)
+            third_thread.join(timeout=join_to)
 
     def start_beside():
         if beside['thread'] is None:
@@ -2520,6 +2573,10 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
             th.start()
 
     def on_phase(phase):
+        phase_dur = {'baseline': 90, 'contention': 240, 'pause': fullcheck.LONG_PAUSE_S, 'resume': 195}.get(phase)
+        live.write('scene_phase', phase=phase, duration_s=phase_dur,
+                   third_in_s=(round(third_delay_s) if phase == 'contention' else None),
+                   browse_deltas=list(browse_deltas) if phase == 'contention' else None)
         if phase == 'contention':
             start_beside()
 
@@ -2547,6 +2604,8 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
         raise beside['cap']
     sec = beside['second']
     t2, v2, o2, err2 = sec if sec else (None, None, None, 'second film did not run')
+    thd = beside['third']
+    t3, v3, o3, err3 = thd if thd else (None, None, None, None)
     s1_why = []
     if err1:
         s1_why.append(f'long film: {err1}')
@@ -2558,6 +2617,10 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
         s1_why.append(f'second film: {err2}')
     elif o2 and o2['outcome'] != quickcheck.PLAYED:
         s1_why.append(f"second film {t2[2]}: {o2['why']}")
+    if err3:
+        s1_why.append(f'third film: {err3}')
+    elif o3 and o3['outcome'] != quickcheck.PLAYED:
+        s1_why.append(f"third film {t3[2]}: {o3['why']}")
     w1 = ((v1 or {}).get('play') or {}).get('watch') or {}
     w2 = ((v2 or {}).get('play') or {}).get('watch') or {}
     conn_peak = None
@@ -2576,6 +2639,7 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
           'name': 'Stress & lag scene (10 min with overlapping second film, rapid browses & 75 s pause)',
           'ok': not s1_why, 'why': '; '.join(s1_why) if s1_why else None,
           'long_film': t1[2] if t1 else None, 'second_film': t2[2] if t2 else None,
+          'third_film': t3[2] if t3 else None,
           'browsed': beside['browsed'],
           'lag_warnings': list(w1.get('lag_warnings') or []),
           'min_buffer_s': w1.get('min_buffer_s'),
@@ -2991,7 +3055,7 @@ def build_parser():
                     "its fingerprint and made the test image, never built here; refused when the test copy's AltMount is not "
                     "the Version's")
     ap.add_argument('--stop-everyday-kaijuflow', dest='stop_everyday', action='store_true',
-                    help="check, drill and preflight, only on the owner's word: the check stops the everyday Codename: Kaiju "
+                    help="check, drill and preflight, on every live check, by the owner's standing go: the check stops the everyday Codename: Kaiju "
                     'when it runs, writes so in its folder, and starts it again when the check '
                     "ends, however it ends (#560, ADR 0018); never one of --fix's fixes. The preflight alone stops nothing")
     return ap
@@ -3068,7 +3132,7 @@ def main(argv):
         cfg.update(name=a.name or checkkinds.DRILL, drill_title=a.drill_title, drill_episode=a.episode, drill_entries=a.entry,
                    check_titles=1, drill_full=a.full)
         return drill_command(cfg, RealIO(cfg))
-    if a.full:  # the owner's go each time, or a standing go that names it (rules.md, "When to check, and who says go")
+    if a.full:  # every live check has a standing go (rules.md, "When to check, and who says go")
         default_name = 'full-check-no-head-start' if a.no_head_start else 'full-check'
         cfg.update(name=a.name or default_name, check_titles=fullcheck.ALLOWANCE_TITLES)
         return quick_check_command(cfg, RealIO(cfg), full_check_all)

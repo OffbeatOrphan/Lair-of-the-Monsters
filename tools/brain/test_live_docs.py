@@ -92,7 +92,7 @@ class OldInstallPiecesTest(unittest.TestCase):
             with self.subTest(rel=rel):
                 with open(os.path.join(REPO, rel)) as f:
                     text = f.read()
-                for words in ('Release page', 'Linux', 'Docker already installed', 'install line', 'removal line'):
+                for words in ('release page', 'Linux', 'Docker already installed', 'install line', 'removal line'):
                     self.assertIn(words, text)
                 self.assertLess(len(text.splitlines()), 40, 'a pointer is a few lines; the full guide is #1022')
 

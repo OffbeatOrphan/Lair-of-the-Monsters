@@ -31,11 +31,12 @@ class Hub:
 
     def pr(self, n, sha, *files, checks=PASSED, **more):
         self.prs[n] = {'headRefOid': sha, 'files': files, 'statusCheckRollup': checks, 'baseRefName': 'main', 'isDraft': False,
-                       'headRefName': f'b{n}', 'mergeable': 'MERGEABLE', 'state': 'OPEN', 'title': f'Change {n}', **more}
+                       'headRefName': f'b{n}', 'mergeable': 'MERGEABLE', 'state': 'OPEN', 'title': f'Change {n}',
+                       'author': {'is_bot': False, 'login': 'Owner'}, 'isCrossRepository': False, **more}
 
     def __call__(self, args):
         if args[0] == 'repo':
-            return json.dumps({'isPrivate': self.private})
+            return json.dumps({f: {'isPrivate': self.private, 'owner': {'id': 'U_1', 'login': 'Owner'}}[f] for f in args[-1].split(',')})
         if args[0] == 'api' and '/contents/.github/required-checks.txt' in args[1]:  # the checks a PR to main must pass (#939)
             return 'Small tests\n'
         if args[0] == 'api':
@@ -344,6 +345,27 @@ class WaitingTest(Case):
     def test_a_rerun_test_github_leaves_out_has_not_passed(self):  # #590
         self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts', checks=[dict(PASSED[0], name='another')])
         self.assertEqual([(c['pr'], c['not_yet']) for c in self.waiting()[1]], [(1, 'its tests are still running')])
+
+    def test_only_the_owners_own_pull_requests_are_listed(self):
+        for n, more in enumerate((dict(author={'login': 'someone'}), dict(isCrossRepository=True), dict(author=None), dict(author={}),
+                                  dict(isCrossRepository=None), dict(author={'is_bot': True, 'login': 'app/owner'})), 2):
+            self.hub.pr(n, self.branch(f'b{n}', f'src/play/{n}.ts'), f'src/play/{n}.ts', title=f'Words {n}', **more)
+        self.assertEqual(self.waiting(), ([], []))
+        self.assertEqual(self.watch('--waiting'), (0, 'No change needs a quick check.'))
+        self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts', author={'login': 'owner'})  # a login has no case
+        self.assertEqual([c['pr'] for part in self.waiting() for c in part], [1])
+        self.watch('--waiting')
+        self.assertNotIn('Words', self.out)
+
+    def test_no_list_when_the_owner_is_not_known(self):
+        self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts')
+        for owner in ({}, {'owner': None}, {'owner': {'login': ''}}):
+            with self.subTest(owner=owner):
+                real, self.hub = self.hub, lambda args: json.dumps(owner) if args[-1] == 'owner' else real(args)
+                code, line = self.watch('--waiting')
+                self.hub = real
+                self.assertEqual(code, 2)
+                self.assertIn('Cannot tell', line)
 
     def test_more_prs_than_gh_lists_by_itself(self):
         sha = self.branch('b1', 'src/play/1.ts')

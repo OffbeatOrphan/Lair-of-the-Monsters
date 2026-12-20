@@ -258,6 +258,14 @@ class FilesAndTextTest(SearchCase):
             with self.subTest(text):
                 self.assertEqual(search(Text('the notes', text)), [])
 
+    def test_the_login_every_copy_gets_is_no_secret(self):  # #1155: it is the app's own name in files
+        kept = os.path.join(self.home, cleansearch.TEST_DIR[2:], 'copy.json')
+        with open(kept, 'w') as f:
+            json.dump({'login': 'codename-kaiju', 'password': 'made-up-password-of-a-copy'}, f)
+        self.addCleanup(os.remove, kept)
+        self.assertEqual(self.found('a.txt', 'cd ~/codename-kaiju'), [])
+        self.one(self.found('a.txt', 'made-up-password-of-a-copy'), 'a key or a login of the test folder')
+
     def test_the_private_list_is_read_from_its_fixed_place_outside_every_repo(self):
         """#718's review: not from a build's work folder, which is pruned."""
         with open(os.path.join(self.home, '.config/kf-private/private-words.txt'), 'a') as f:

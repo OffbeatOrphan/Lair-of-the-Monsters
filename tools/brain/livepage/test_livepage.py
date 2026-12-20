@@ -531,7 +531,7 @@ class TestArticleBuilder(unittest.TestCase):
             parsed = json.loads(m.group(1))
             self.assertEqual(parsed, events)
             self.assertIs(parsed[0]["head_start"], False)
-            self.assertIn("(no Head start)", html)
+            self.assertIn("(no Ambush)", html)
             self.assertNotRegex(html, r'(?i)<(script|link)\b[^>]*(src|href)\s*=\s*["\']https?://')
 
 

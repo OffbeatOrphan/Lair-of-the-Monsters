@@ -104,7 +104,7 @@ try {
   };
 
   await check('the settings open at any IP address, at localhost, at the computer\'s own names and at the saved address, with nothing to set up', async () => {
-    for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`, `192.168.1.20:${port}`, '10.0.0.5', '[fd00::20]:1337', `laptop:${port}`, 'laptop', `Ryan-Laptop:${port}`,
+    for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`, `192.168.1.20:${port}`, '10.0.0.5', '[fd00::20]:1337', `laptop:${port}`, 'laptop', `My-Laptop:${port}`,
       `laptop.local:${port}`, 'laptop.local.:1337', 'laptop.lan:1337', 'laptop.home:1337', 'laptop.home.arpa:1337', 'laptop.localdomain']) {
       const browser = new URL(`http://${host}`).host; // a browser sends a name in lower case
       await openAt(browser);

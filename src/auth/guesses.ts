@@ -5,10 +5,14 @@
  *
  * Counted for each connection's own address, so one device's wrong tries don't slow another. What a request says about
  * where it comes from (X-Forwarded-For, which `trust proxy` makes `req.ip` of) is not looked at: anyone can write it.
- * Devices that reach Codename: Kaiju through one address, such as a reverse proxy's, share one count.
+ * Devices that reach Codename: Kaiju through one address, such as a reverse proxy's, share one count, except a browser that
+ * signed in before: it carries a signed mark (src/auth/mark.ts) and is counted by that mark and the address, apart from
+ * strangers. A mark of its own is slowed like any other try, and one from before the login changed shares one count with
+ * the others of its kind; one that can't be read counts as none.
  */
 
 import type { Request, Response } from 'express';
+import { whose } from './mark.js';
 
 const FREE_TRIES = 5;
 const FIRST_WAIT_MS = 1000;
@@ -52,12 +56,13 @@ export function createGuesses(now: () => number = () => performance.now()) {
   return {
     /** A try begins. It counts as wrong until it is known to be right, so many at once are no way round the wait. */
     begin(req: Request): Try {
-      const address = req.socket.remoteAddress ?? '';
+      const mark = whose(req);
+      const address = `${typeof mark === 'object' ? `mark ${mark.browser} at ` : mark === 'old' ? 'old marks at ' : ''}${req.socket.remoteAddress ?? ''}`;
       const c = countOf(address);
       const left = c.until - now();
       if (left > 0) return { wait: seconds(left), right: () => {}, wrong: () => undefined, none: () => {} };
       c.wrong++;
-      c.until = now() + waitAfter(c.wrong);
+      const own = (c.until = now() + waitAfter(c.wrong));
       return {
         wait: 0,
         right: () => { counts.delete(address); },
@@ -68,7 +73,7 @@ export function createGuesses(now: () => number = () => performance.now()) {
         },
         none: () => {
           c.wrong--;
-          c.until = 0;
+          if (c.until === own) c.until = 0; // a wait another try began meanwhile stays
         },
       };
     },

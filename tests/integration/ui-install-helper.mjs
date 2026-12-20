@@ -74,6 +74,7 @@ try {
     assert.equal(await box.inputValue(), link());
     await page.getByText("Built from this computer's address on your network, which Codename: Kaiju's helper found, http://192.168.1.20:1338", { exact: false }).waitFor();
     assert.equal(await page.getByLabel("This computer's address", { exact: true }).count(), 0, 'nothing to type');
+    await page.getByText("Codename: Kaiju is for use at home. Don't forward its port from your router.", { exact: false }).waitFor({ timeout: 3000 });
   };
 
   await check('without the helper\'s file the Install page is as today: opened at localhost it asks for the address, opened at a network address it uses that', async () => {

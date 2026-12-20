@@ -171,9 +171,9 @@ function refusalPage(address: string, deps: AddressDeps, indexFile: string): str
         <h2 id="approve">Is it your own address? Approve it once</h2>
         <ol>
           <li>${helper
-    ? `At home, open <a href="${account}">${account}</a>`
-    : `On the computer Codename: Kaiju runs on, open <a href="${account}">${account}</a><span class="note">${escaped(String(deps.port))} is its port unless you changed it. From another device at home, use that computer's IP address instead of localhost.</span>`}</li>
-          <li>Under <strong>Web addresses</strong>, approve ${name}.</li>
+    ? `At home, open <a href="${account}">${account}</a>.`
+    : `On the computer Codename: Kaiju runs on, open <a href="${account}">${account}</a>.<span class="note">${escaped(String(deps.port))} is its port unless you changed it. From another device at home, use that computer's IP address instead of localhost.</span>`}</li>
+          <li>On that page, under <strong>Web addresses</strong>, approve ${name}.</li>
           <li>Come back here and reload this page.</li>
         </ol>
       </section>

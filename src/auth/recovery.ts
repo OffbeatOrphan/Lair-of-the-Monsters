@@ -4,7 +4,7 @@
  *   - the recovery key, shown once when a login is made (stored hashed, src/auth/auth.ts);
  *   - the password of any Usenet provider Codename: Kaiju holds (main or block/backup, switched on or not);
  *   - the last resort: a one-time code Codename: Kaiju writes to config/reset-code.txt alone (readable by its user), valid 15 minutes and once,
- *     so it only works for someone who can open the config folder. A new press replaces it.
+ *     so it only works for someone who can open the config folder. A press while one waits keeps it.
  * Wrong answers are said in words, and wait as wrong passwords do (src/auth/guesses.ts).
  */
 
@@ -34,7 +34,7 @@ const same = (a: string, b: string) => crypto.timingSafeEqual(digest(a), digest(
 export function createRecovery(deps: RecoveryDeps) {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? ((line: string) => console.warn(line));
-  let code: { value: string; expiresAt: number } | null = null;
+  let code: { value: string; /** As written in the file. */ shown: string; expiresAt: number } | null = null;
 
   const voidCode = () => {
     code = null;
@@ -45,10 +45,17 @@ export function createRecovery(deps: RecoveryDeps) {
     /** What the sign-in page may offer: the provider password only when a provider has one. */
     offers: () => ({ providerPassword: deps.providerPasswords().some(Boolean) }),
 
-    /** "Lost both?": a new one-time code in config/reset-code.txt, never in the log; it replaces any earlier one. */
+    /**
+     * "Lost both?": a one-time code in config/reset-code.txt, never in the log. Pressed while a code waits, it keeps that
+     * code and its end (so no one can spoil the owner's code, or make one last longer), and writes its file again if it
+     * was taken away. Once a code has run out, or was used, a press makes a new one.
+     */
     issueCode(): void {
-      const value = randomCode(2, 4);
-      code = { value: normaliseCode(value), expiresAt: now() + CODE_LIFETIME_MS };
+      if (code && now() > code.expiresAt) voidCode();
+      const kept = code;
+      const value = kept?.shown ?? randomCode(2, 4);
+      code = kept ?? { value: normaliseCode(value), shown: value, expiresAt: now() + CODE_LIFETIME_MS };
+      if (kept && fs.existsSync(RESET_CODE_FILE)) return;
       fs.mkdirSync(CONFIG_DIR, { recursive: true });
       fs.rmSync(RESET_CODE_FILE, { force: true }); // an earlier one keeps its own permissions otherwise
       fs.writeFileSync(RESET_CODE_FILE, [
