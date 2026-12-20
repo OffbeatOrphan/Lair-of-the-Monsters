@@ -226,16 +226,21 @@ def run(pr, job, w):
 
 
 def to_main(git):
-    """Brings the checkout, on no branch and with nothing changed, to GitHub's main."""
+    """Brings the checkout, on no branch and with nothing changed, to GitHub's main: what to say of a commit it left that is not in main."""
     if git.run('symbolic-ref', '-q', 'HEAD', codes=(0, 1)).returncode == 0:
         raise Refused(f'{git.repo} is on a branch, so it is in use: nothing was started.')
     if git.out('status', '--porcelain', '--untracked-files=no'):
         raise Refused(f'{git.repo} has changed files: nothing was started.')
     main, here = git.fetch([]), git.out('rev-parse', 'HEAD')
+    left = None
     if not git.holds(main, here):
-        raise Refused(f'{git.repo} is at {here[:7]}, which is not in main: nothing was started.')
+        branch = git.branch_with(here)
+        if not branch:
+            raise Refused(f'{git.repo} is at {here[:7]}, which is not in main: nothing was started.')
+        left = f"The ThinkPad's checkout was at {here[:7]}, which is on the branch {branch} on GitHub, and was moved to main."
     if here != main:
         git.run('checkout', '-q', '--detach', main)
+    return left
 
 
 def start(pr, w):
@@ -247,7 +252,7 @@ def start(pr, w):
             with turn:
                 started, stopped = after_killed_runs(w)  # first: the everyday app does not wait for a check that can start
                 try:
-                    to_main(batchcheck.Git(w.repo))
+                    started += filter(None, [to_main(batchcheck.Git(w.repo))])
                 except BaseException:
                     print(*started, *stopped, sep='\n')
                     raise

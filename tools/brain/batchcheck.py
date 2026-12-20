@@ -106,6 +106,13 @@ class Git:
     def holds(self, commit, sha):
         return self.run('merge-base', '--is-ancestor', sha, commit, codes=(0, 1)).returncode == 0
 
+    def branch_with(self, sha):
+        """A branch on GitHub that holds `sha` now, None when none does. A remote-tracking ref may be old, so none is asked."""
+        tips = [line.split('\t') for line in self.out('ls-remote', '--heads', 'origin').splitlines()]
+        self.run('fetch', '-q', '--no-tags', '--no-write-fetch-head', 'origin', *sorted({tip for tip, _ in tips}))
+        tips.sort(key=lambda t: t[0] != sha)  # most often it is a branch's newest commit
+        return next((ref.removeprefix('refs/heads/') for tip, ref in tips if self.holds(tip, sha)), None)
+
     def commits(self, sha, *without):
         return set(self.out('rev-list', sha, '--not', *without).split())
 
