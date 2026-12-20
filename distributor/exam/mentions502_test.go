@@ -9,6 +9,7 @@ func TestMentions502(t *testing.T) {
 		`level=INFO msg="RAR analysis completed" duration_s=0.001120502 files_in_archive=3`: false,
 		`level=INFO msg="done" duration_s=0.502 files=3`:                                    false,
 		`level=INFO msg="read" bytes=1502 files=3`:                                          false,
+		`level=DEBUG msg="not sent" path=/complete/Film.2026.kj-d8dea502 error="none"`:      false,
 		`502 Too Many Connections`:                                                          true,
 		`nntp: 502 access denied`:                                                           true,
 		`dial failed (502: limit)`:                                                          true,
