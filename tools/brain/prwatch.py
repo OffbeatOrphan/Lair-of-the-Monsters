@@ -4,6 +4,10 @@
     python3 -I tools/brain/prwatch.py <pr> --now [--sha COMMIT]     one look, one line, no waiting
     python3 -I tools/brain/prwatch.py --waiting                     every open PR of the owner's own that needs a quick check first (#666)
 
+After its verdict the command does the next step itself (#1180, landing.py): it brings a finished PR of the owner's own up to date
+with main, has its live check played on the ThinkPad and merges it; its last line says in one plain sentence what came of it.
+`--now` and `--waiting` only read. Start it with the shell's longest time (2 hours): a live check can take that long.
+
 Run it with the shell's background mode: it prints one line at once (how many checks, how many still running, the head
 commit), then polls every --interval seconds (default 5) and exits on the first final state with one line:
 
@@ -216,7 +220,7 @@ def is_owners(pr, owner):
 def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
     """Every open PR of the owner's own that needs a quick check first (needscheck.py), worked out now, oldest first: (those whose tests
     passed, those not ready for a check yet). Each is {'pr', 'title', 'sha', 'branch', 'base', 'draft', 'why' (what it
-    changes), 'not_yet' (why it is not ready, None in the first list)}. Any failure is raised, so a list is never short."""
+    changes), 'held' (why only the owner's click merges it, or None), 'not_yet' (why it is not ready, None in the first list)}. Any failure is raised, so a list is never short."""
     ready, later, locks, owner = [], [], {}, repo_owner(run_gh)
     prs = json.loads(run_gh(['pr', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title,author,isCrossRepository']))
     for pr in sorted((p for p in prs if is_owners(p, owner)), key=lambda p: p['number']):
@@ -225,6 +229,7 @@ def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
             answer = read_pr(n, run_gh)
             try:
                 why = needscheck.needs(n, answer['headRefOid'], run_gh, runs_root, repo)
+                held = why and owners_only(n, answer['headRefOid'], run_gh)
                 break
             except needscheck.Moved as e:  # pushed to during the look
                 if not left:
@@ -235,7 +240,7 @@ def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
         not_yet = (f'it clashes with {base}' if answer['mergeable'] == 'CONFLICTING' else f"its tests failed: {', '.join(v[1])}" if v[0] == 'red'
                    else 'its tests are still running' if v[0] == 'running' else UNREAD if v[0] == 'unreadable' else None)
         (later if not_yet else ready).append({'pr': n, 'title': pr['title'], 'sha': answer['headRefOid'], 'branch': answer['headRefName'],
-                                              'base': base, 'draft': answer['isDraft'], 'why': why, 'not_yet': not_yet})
+                                              'base': base, 'draft': answer['isDraft'], 'why': why, 'held': held, 'not_yet': not_yet})
     return ready, later
 
 
@@ -270,21 +275,31 @@ def stranger(pr, run_gh):
     return f'{who} opened it, and only an approved account\'s PR from a branch of this repo is acted on; leave it alone and tell the owner'
 
 
+def behind(sha, run_gh):
+    """How many commits main has that `sha` does not hold."""
+    return int(json.loads(run_gh(['api', f'repos/{{owner}}/{{repo}}/compare/main...{sha}']))['behind_by'])
+
+
+def owners_only(pr, sha, run_gh):
+    """Why only the owner's own click merges PR `pr` at its newest commit `sha`, else None."""
+    files, whole = needscheck.changed_files(pr, sha, run_gh)
+    mine = [f for f in files if owners_click(f)]
+    if not mine and whole:
+        return None
+    why = (f"it changes {mine[0]}{f' and {len(mine) - 1} more like it' if len(mine) > 1 else ''}" if mine
+           else 'GitHub did not list all its files, so it may change the workflows or the agents\' instructions')
+    return f"{why}; only the owner's own click merges it"
+
+
 def merge_stop(pr, answer, run_gh):
     """(word, why, exit code) when an agent may not merge an open PR that passed everything else; None when it may.
     BEHIND comes first, so that a PR is up to date by the time the owner is asked to click."""
-    if answer.get('baseRefName') == 'main':
-        behind = json.loads(run_gh(['api', f"repos/{{owner}}/{{repo}}/compare/main...{answer['headRefOid']}"]))['behind_by']
-        if behind:
-            return 'BEHIND', (f"main has {behind} commit{'s' if behind != 1 else ''} it does not hold; once no other PR is merging, "
-                              f'gh pr update-branch {pr}, then watch it again'), 8
-    files, whole = needscheck.changed_files(pr, answer['headRefOid'], run_gh)
-    mine = [f for f in files if owners_click(f)]
-    if mine or not whole:
-        why = (f"it changes {mine[0]}{f' and {len(mine) - 1} more like it' if len(mine) > 1 else ''}" if mine
-               else 'GitHub did not list all its files, so it may change the workflows or the agents\' instructions')
-        return 'HELD', f"{why}; only the owner's own click merges it", 7
-    return None
+    n = behind(answer['headRefOid'], run_gh) if answer.get('baseRefName') == 'main' else 0
+    if n:
+        return 'BEHIND', (f"main has {n} commit{'s' if n != 1 else ''} it does not hold; once no other PR is merging, "
+                          f'gh pr update-branch {pr}, then watch it again'), 8
+    why = owners_only(pr, answer['headRefOid'], run_gh)
+    return ('HELD', why, 7) if why else None
 
 
 def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate):
@@ -306,8 +321,9 @@ def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate):
 
 
 def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, runs_root=needscheck.RUNS,
-         repo=needscheck.REPO, gate=False):
-    """`gate`: say HELD or BEHIND too. The command always does (below); a caller that stands in for GitHub asks for it."""
+         repo=needscheck.REPO, gate=False, land=None):
+    """`gate`: say HELD or BEHIND too. The command always does (below); a caller that stands in for GitHub asks for it.
+    `land`: does the next step itself once the verdict is known (landing.land), never after `--now`; it always gets the gate."""
     if argv == ['--waiting']:
         return print_waiting(run_gh, runs_root, repo)
     args = [a for a in argv if a != '--now']
@@ -328,63 +344,69 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
     if pr is None:
         print('Usage: prwatch.py <pr number> [--now] [--sha COMMIT] [--interval S] [--timeout S]\n       prwatch.py --waiting', file=sys.stderr)
         return 2
-    want = want.lower() if want else None
-    start, head, first, arrived, said_wait, said_unknown = clock(), None, True, False, False, False
+
+    def look(want, find_local):
+        return watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, gate or land is not None)
+    seen = look(want.lower() if want else None, True)
+    if now or not land:
+        return seen[0]
+    return land(pr, seen, lambda: look(None, False), run_gh, sleep, clock, repo)
+
+
+def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, gate):
+    """Waits for PR `pr`'s verdict and prints it: (exit code, the full commit it judged or None, its last line). `want`: the
+    commit to wait for; without it the local checkout's when it is on the branch (`find_local`), else GitHub's newest."""
+    def end(line, code):
+        print(line, flush=True)
+        return code, full, line
+    start, head, first, arrived, said_wait, said_unknown, full = clock(), None, True, False, False, False, None
     locks = {}  # each base branch's expected checks, asked for once
     while True:
         try:
             answer = read_pr(pr, run_gh)
         except (GhError, json.JSONDecodeError) as e:
-            print(f'PR #{pr}: cannot read its checks: {e}', flush=True)
-            return 2
+            return end(f'PR #{pr}: cannot read its checks: {e}', 2)
         full = (answer.get('headRefOid') or '').lower()
         sha = full[:7]
         draft = ' (draft)' if answer.get('isDraft') else ''
         if not arrived:
-            if want is None and head is None:
+            if want is None and head is None and find_local:
                 want = local_head(answer.get('headRefName'), run_git)
             if want and not full.startswith(want):
                 if now:
-                    print(f'PR #{pr} NOT JUDGED: GitHub has {sha}, not {want[:7]} (not pushed, just pushed, or this checkout is behind)', flush=True)
-                    return 0
+                    return end(f'PR #{pr} NOT JUDGED: GitHub has {sha}, not {want[:7]} (not pushed, just pushed, or this checkout is behind)', 0)
                 if not said_wait:
                     print(f'PR #{pr}: head still at {sha}, waiting for {want[:7]} to arrive', flush=True)
                     said_wait = True
                 if clock() - start >= opts['--timeout']:
-                    print(f"PR #{pr} TIMEOUT at {sha}{draft}: {want[:7]} never became the head after {opts['--timeout']:.0f} s", flush=True)
-                    return 3
+                    return end(f"PR #{pr} TIMEOUT at {sha}{draft}: {want[:7]} never became the head after {opts['--timeout']:.0f} s", 3)
                 head = ''  # not None: the local head is looked up once
                 sleep(opts['--interval'])
                 continue
             arrived, head, start = True, sha, clock()
         if answer.get('mergeable') == 'CONFLICTING':  # before the checks: GitHub starts none on a clashing push (#665)
             base = answer.get('baseRefName') or 'its base'
-            print(f'PR #{pr} CONFLICT at {sha}{draft}: it clashes with {base}; stop merging and tell the owner, never guess past it', flush=True)
-            return 4
+            return end(f'PR #{pr} CONFLICT at {sha}{draft}: it clashes with {base}; stop merging and tell the owner, never guess past it', 4)
         try:
             v, checks, missing = judge(answer, locks, run_gh)
         except (GhError, ValueError, KeyError, TypeError) as e:
-            print(f"PR #{pr}: cannot read which tests {answer.get('baseRefName') or 'main'} expects: {e}", flush=True)
-            return 2
+            return end(f"PR #{pr}: cannot read which tests {answer.get('baseRefName') or 'main'} expects: {e}", 2)
         if head is not None and sha != head:
             print(f'PR #{pr}: new push, now at {sha}; waiting for its checks again', flush=True)
             start = clock()
         head = sha
         if v[0] == 'unreadable':  # it never becomes readable: nothing to wait for
             then = '; the repo is private, so GitHub runs no tests on its pull requests' if locks.get(PRIVATE) is True else ''
-            print(f'PR #{pr} CANNOT TELL at {sha}{draft}: {UNREAD}{then}', flush=True)
-            return 6
+            return end(f'PR #{pr} CANNOT TELL at {sha}{draft}: {UNREAD}{then}', 6)
         if v[0] == 'green' and answer.get('mergeable') == 'UNKNOWN' and answer.get('state') == 'OPEN':
             # GitHub works this out anew after each merge to the base, asked by this very look; a merged PR stays UNKNOWN
             base, n = answer.get('baseRefName') or 'its base', len(checks)
             passed = f'{n} of {n} checks passed' if n else 'no tests on GitHub to wait for'
             if now:
-                print(f'PR #{pr} STILL RUNNING at {sha}{draft}: {passed}; GitHub has not said yet whether it clashes with {base}', flush=True)
-                return 0
+                return end(f'PR #{pr} STILL RUNNING at {sha}{draft}: {passed}; GitHub has not said yet whether it clashes with {base}', 0)
             if clock() - start >= opts['--timeout']:
-                print(f"PR #{pr} TIMEOUT at {sha}{draft}: {passed}, but GitHub did not say within {opts['--timeout']:.0f} s "
-                      f'whether it clashes with {base}', flush=True)
-                return 3
+                return end(f"PR #{pr} TIMEOUT at {sha}{draft}: {passed}, but GitHub did not say within {opts['--timeout']:.0f} s "
+                           f'whether it clashes with {base}', 3)
             if not said_unknown:
                 print(f"PR #{pr}: {f'{n} checks passed' if n else 'no tests on GitHub to wait for'} at {sha}{draft}, waiting for GitHub to say whether it clashes with {base}", flush=True)
                 said_unknown = True
@@ -395,35 +417,30 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
                 line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, locks.get(PRIVATE) is True, gate)
             except needscheck.Moved as e:
                 if now:
-                    print(f'PR #{pr} NOT JUDGED: a new push came during this look, GitHub now has {str(e)[:7]}, not {sha}', flush=True)
-                    return 0
+                    return end(f'PR #{pr} NOT JUDGED: a new push came during this look, GitHub now has {str(e)[:7]}, not {sha}', 0)
                 sleep(opts['--interval'])
                 continue
             except (GhError, ValueError, KeyError, TypeError) as e:
-                print(f'PR #{pr}: cannot read which files it changes: {e}', flush=True)
-                return 2
-            print(line, flush=True)
-            return code
+                return end(f'PR #{pr}: cannot read which files it changes: {e}', 2)
+            return end(line, code)
         if v[0] == 'red':
             still = f" ({v[2]} check{'s' if v[2] != 1 else ''} still running)" if v[2] else ''
-            print(f"PR #{pr} RED at {sha}{draft}: {', '.join(v[1])}{still}", flush=True)
-            return 1
+            return end(f"PR #{pr} RED at {sha}{draft}: {', '.join(v[1])}{still}", 1)
         if now:
             waiting = ', '.join(name(c) for c in checks if outcome(c) == 'running')
-            print(f'PR #{pr} STILL RUNNING at {sha}{draft}: '
-                  + (f'{v[2] - v[1]} of {v[2]} checks passed, none failed; waiting for {waiting}' if v[2] else 'no check has started yet'),
-                  flush=True)
-            return 0
+            return end(f'PR #{pr} STILL RUNNING at {sha}{draft}: '
+                       + (f'{v[2] - v[1]} of {v[2]} checks passed, none failed; waiting for {waiting}' if v[2] else 'no check has started yet'), 0)
         if first:
             print(f'PR #{pr}: watching {v[2]} checks at {sha}{draft}, {v[1]} still running' if v[2]
                   else f'PR #{pr}: watching at {sha}{draft}, no check has started yet', flush=True)
             first = False
         if clock() - start >= opts['--timeout']:
-            print(f"PR #{pr} TIMEOUT at {sha}{draft}: {v[1]} of {v[2]} checks still running after {opts['--timeout']:.0f} s"
-                  + (f"; not listed by GitHub: {', '.join(missing)}" if missing else ''), flush=True)
-            return 3
+            return end(f"PR #{pr} TIMEOUT at {sha}{draft}: {v[1]} of {v[2]} checks still running after {opts['--timeout']:.0f} s"
+                       + (f"; not listed by GitHub: {', '.join(missing)}" if missing else ''), 3)
         sleep(opts['--interval'])
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:], gate=True))
+    import landing  # by name, with its own prwatch: one copy of GhError for both
+    import prwatch
+    sys.exit(prwatch.main(sys.argv[1:], gate=True, land=landing.land))

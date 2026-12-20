@@ -82,6 +82,15 @@ class Case(test_batchcheck.Case):
 
 
 class RunTest(Case):
+    def test_a_change_only_the_owner_clicks_is_never_played_with_or_without_another(self):
+        held = self.change(1)
+        self.hub.prs[1]['files'] = ('src/play/f1.ts', '.claude/settings.json')
+        self.assert_refused("only the owner's own click")
+        self.change(2)
+        self.assertEqual(self.check_for(2)['code'], 0)
+        batch = batchcheck.newest(self.batches)
+        self.assertEqual((self.in_batch(batch), self.holds(batch, held)), ([2], False))
+
     def test_a_pass_clears_the_change_and_saves_the_notes(self):
         self.change(1)
         self.change(2)

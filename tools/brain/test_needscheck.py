@@ -393,8 +393,8 @@ class WaitingTest(Case):
         self.hub.pr(8, self.branch('b8', 'docs/a.md'), 'docs/a.md')
         ready, later = self.waiting()
         self.assertEqual(ready, [
-            {'pr': 1, 'title': 'Change 1', 'sha': sha[1], 'branch': 'b1', 'base': 'main', 'draft': False, 'why': 'it changes src/play/1.ts', 'not_yet': None},
-            {'pr': 2, 'title': 'Change 2', 'sha': sha[2], 'branch': 'b2', 'base': 'main', 'draft': True, 'why': 'it changes src/play/2.ts', 'not_yet': None}])
+            {'pr': 1, 'title': 'Change 1', 'sha': sha[1], 'branch': 'b1', 'base': 'main', 'draft': False, 'why': 'it changes src/play/1.ts', 'held': None, 'not_yet': None},
+            {'pr': 2, 'title': 'Change 2', 'sha': sha[2], 'branch': 'b2', 'base': 'main', 'draft': True, 'why': 'it changes src/play/2.ts', 'held': None, 'not_yet': None}])
         self.assertEqual([(c['pr'], c['not_yet']) for c in later], [
             (3, 'its tests are still running'), (4, 'its tests failed: Small tests'), (5, 'it clashes with main'),
             (6, 'its tests are still running')])

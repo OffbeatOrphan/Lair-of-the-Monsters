@@ -150,6 +150,8 @@ def make_copy(git, ready, later, without, with_, at):
             left[c['pr']] = 'left out of this check on purpose'
         elif c['draft'] and c['pr'] not in with_:
             left[c['pr']] = 'a draft, still being built'
+        elif c['held'] and c['pr'] not in with_:
+            left[c['pr']] = c['held']
         elif has:
             left[c['pr']] = f'it holds PR #{has[0]}, which is left out'
         elif not git.holds(copy, c['sha']):
