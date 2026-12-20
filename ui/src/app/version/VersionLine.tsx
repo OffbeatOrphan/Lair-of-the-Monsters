@@ -74,6 +74,9 @@ export function UpdateNow({ kind = 'primary' }: { kind?: 'primary' | 'secondary'
   return newest && <StartButton what="update" version={newest.version} kind={kind} />;
 }
 
+/** The login file is put back with the settings, and the install links are in it. */
+const LINKS_GO_BACK = 'Install links go back too: one replaced since then works again, and its new link stops.';
+
 /** Back to the Version before, with the settings copied before the update from it. */
 export function GoBack({ running }: { running: string | null }) {
   const { before, update } = useNewestVersion();
@@ -82,9 +85,9 @@ export function GoBack({ running }: { running: string | null }) {
   if (repair) return <p className="m-0 text-text-muted">To go back to {before}, repair updates first</p>;
   return (
     <div className="flex flex-col items-start gap-2">
-      <StartButton what="go-back" version={before} kind="secondary" describedBy="go-back-loses" loses={`Settings changed since the update to ${running} are lost.`} />
+      <StartButton what="go-back" version={before} kind="secondary" describedBy="go-back-loses" loses={`Settings changed since the update to ${running} are lost. ${LINKS_GO_BACK}`} />
       <p id="go-back-loses" className="m-0">
-        Going back to {before} brings back the settings from before the update to {running}. Settings changed since then are lost.
+        Going back to {before} brings back the settings from before the update to {running}. Settings changed since then are lost. {LINKS_GO_BACK}
       </p>
     </div>
   );
