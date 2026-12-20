@@ -4,8 +4,10 @@
     python3 -I tools/brain/batchrun.py job ID                 how that run stands, as one line of JSON
     python3 -I tools/brain/batchrun.py run --pr N --job ID    what `start` starts; not for use by hand
 
-`start` first brings this checkout to GitHub's main, unless a live check runs. It refuses on a branch, with changed files or
-with a commit that is not in main. Starting twice is harmless: the second run waits, then shares the first one's result.
+`start` first brings this checkout to GitHub's main, unless a live check runs. From a commit that is not in main it does so only when
+a branch on GitHub holds that commit at that moment and no other run waits; `tell` then names the commit it left (#1207). It refuses,
+changes nothing and says what to run: on a branch, with changed files, with a commit that only this machine has, during a rebase, a merge
+or a bisect, when somebody worked in it while GitHub was asked, or when git would overwrite a file it does not track. Starting twice is harmless: the second run waits, then shares the first one's result.
 
 `run` waits its turn (batchcheck.turn: one live check at a time), brings the notes up to date and looks afresh. It plays the
 batch (batchcheck.py) that holds PR N, unless N waits for no check, is not ready, is a draft, does not go into main, or failed
@@ -20,7 +22,7 @@ written down are started, and once.
 died: no process holds it any more and it wrote no end), `plays` (true: it died, the everyday
 Codename: Kaiju is stopped, and a check still plays, so it cannot be started yet), `everyday` (the containers written down, until they
 are known to run again), `everyday_line` (what to say of them, None when they came back by themselves), `tell` (more sentences for the
-owner: notes that did not reach GitHub, titles not played, an earlier run that left the app stopped) and, once ended, `ended`: {at,
+owner: notes that did not reach GitHub, titles not played, an earlier run that left the app stopped, a commit `start` left) and, once ended, `ended`: {at,
 code, line (how it ended), folder}. landing.py puts all of these in its last line. The code:
 
     0    PR N was cleared, or waited for no check. Never a pass by itself: needscheck.py alone says what is cleared
@@ -36,6 +38,7 @@ import argparse
 import dataclasses
 import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -115,13 +118,26 @@ def bring_back(names, w):
     return True, f"The everyday Codename: Kaiju had not started again by itself after a check, and was started ({', '.join(missing)})."
 
 
+def all_jobs(w):
+    return [name[:-len('.json')] for name in sorted(os.listdir(w.jobs)) if name.endswith('.json')] if os.path.isdir(w.jobs) else []
+
+
+def lives(job, w):
+    """Whether a process still holds that run, waiting for its turn or playing."""
+    if w.read(job).get('ended'):
+        return False
+    lock = turns.grab(w.lock_of(job))
+    if lock:
+        lock.close()
+    return not lock
+
+
 def after_killed_runs(w):
     """Starts the everyday Codename: Kaiju's containers again that a killed run left stopped, and only those it had written down. Only for who
     has the turn. (What to say where it was started, where it is still stopped)."""
     started, stopped = [], []
-    for name in sorted(os.listdir(w.jobs)) if os.path.isdir(w.jobs) else []:
-        job = name[:-len('.json')]
-        left = w.read(job).get('everyday') if name.endswith('.json') else None
+    for job in all_jobs(w):
+        left = w.read(job).get('everyday')
         lock = left and turns.grab(w.lock_of(job))
         if lock:
             with lock:
@@ -225,36 +241,68 @@ def run(pr, job, w):
     return code
 
 
-def to_main(git):
-    """Brings the checkout, on no branch and with nothing changed, to GitHub's main."""
-    if git.run('symbolic-ref', '-q', 'HEAD', codes=(0, 1)).returncode == 0:
-        raise Refused(f'{git.repo} is on a branch, so it is in use: nothing was started.')
-    if git.out('status', '--porcelain', '--untracked-files=no'):
-        raise Refused(f'{git.repo} has changed files: nothing was started.')
-    main, here = git.fetch([]), git.out('rev-parse', 'HEAD')
+def how_it_stands(git):
+    """What `to_main` must find unchanged right before it moves: (the branch or '', the changed files, the commit, whether a bisect is under way)."""
+    return (git.out('symbolic-ref', '-q', '--short', 'HEAD', codes=(0, 1)), git.out('status', '--porcelain', '--untracked-files=no'),
+            git.out('rev-parse', 'HEAD'), git.run('bisect', 'log', codes=(0, 1)).returncode == 0)
+
+
+def to_main(w):
+    """Brings the checkout to GitHub's main where nothing can be lost by it: what to say of a commit it left that is not in main, or
+    None. Otherwise Refused, with nothing changed, and the words say what to run. It never forces, resets, cleans or stashes."""
+    git = batchcheck.Git(w.repo)
+    at = f'git -C {shlex.quote(w.repo)}'
+    by_hand = f'{at} fetch origin main && {at} switch --no-overwrite-ignore --detach FETCH_HEAD'
+    found = branch, changed, here, bisects = how_it_stands(git)
+    if bisects:  # `switch` refuses during a rebase or a merge by itself, not during this
+        raise Refused(f'In {w.repo} a git bisect is under way, so it is in use: nothing was started. When nobody needs it, run there and ask again '
+                      f'(it ends the bisect and moves nothing): {at} bisect reset HEAD')
+    if branch:
+        raise Refused(f'{w.repo} is on the branch {branch}, so it is in use: nothing was started. When nobody needs it there, run there and ask '
+                      f'again (the branch stays): {by_hand}')
+    if changed:
+        raise Refused(f'{w.repo} has changed files: nothing was started. When nobody works on them, run there and ask again (a local branch '
+                      f"keeps them): {at} switch -c '<new name>' && {at} commit -a -m '<what it is>' && {by_hand}")
+    main, left = git.fetch([]), None
     if not git.holds(main, here):
-        raise Refused(f'{git.repo} is at {here[:7]}, which is not in main: nothing was started.')
+        job = next((job for job in all_jobs(w) if lives(job, w)), None)
+        if job:
+            raise Refused(f'{w.repo} is at {here[:7]}, which is not in main, and another run uses it: nothing was started. Ask again when that '
+                          f'run has ended; run in that checkout, this says how it stands: python3 -I tools/brain/batchrun.py job {job}')
+        branch = git.branch_with(here)
+        if not branch:
+            raise Refused(f'{w.repo} is at {here[:7]}, which is not in main and on no branch on GitHub: nothing was started. Run there and ask '
+                          f"again (a local branch keeps the commit): {at} branch '<new name>' {here} && {by_hand}")
+        left = f"The ThinkPad's checkout was at {here[:7]}, which is on the branch {branch} on GitHub, and was moved to main."
+    if how_it_stands(git) != found:
+        raise Refused(f'{w.repo} changed while GitHub was asked, so somebody works in it: nothing was started. Ask again when they are done; '
+                      f'this shows how it stands: {at} status')
     if here != main:
-        git.run('checkout', '-q', '--detach', main)
+        try:  # `checkout` would move during a rebase too, and both overwrite ignored files unless told not to
+            git.run('switch', '-q', '--no-overwrite-ignore', '--detach', main)
+        except prwatch.GitError as e:
+            raise Refused(f"{w.repo} is at {here[:7]}, and git did not move it to main: nothing was started. {' '.join(str(e).split())} "
+                          f'Settle that there and ask again; this shows how it stands: {at} status') from e
+    return left
 
 
 def start(pr, w):
     os.makedirs(w.jobs, exist_ok=True)
     with turns.grab(os.path.join(w.batches, 'start.lock'), wait=True):  # two at once: one moves the checkout, then the other looks
         turn, _ = turns.take(w.batches, 'batchrun.py, which only looks', w.processes)
-        started = []
+        tell = []
         if turn:
             with turn:
                 started, stopped = after_killed_runs(w)  # first: the everyday app does not wait for a check that can start
                 try:
-                    to_main(batchcheck.Git(w.repo))
+                    tell = [*started, *filter(None, [to_main(w)])]
                 except BaseException:
                     print(*started, *stopped, sep='\n')
                     raise
         job = f"{time.strftime('%Y-%m-%dT%H%M%SZ', time.gmtime(w.clock()))}-pr{pr}-{os.getpid()}"
         log = w.lock_of(job)[:-len('.lock')] + '.log'
         with turns.grab(w.lock_of(job)) as lock:
-            w.save(job, job=job, pr=pr, asked=w.clock(), state='waiting', log=log, tell=started)
+            w.save(job, job=job, pr=pr, asked=w.clock(), state='waiting', log=log, tell=tell)
             w.spawn(['timeout', LONGEST, sys.executable, '-I', os.path.join(w.repo, 'tools', 'brain', 'batchrun.py'), 'run', '--pr', str(pr), '--job', job], w.repo, log, lock)
     print(json.dumps({'job': job, 'log': log}))
     return 0
