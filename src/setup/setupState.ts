@@ -38,7 +38,7 @@ export function hasMainProvider(): boolean {
 export function settingsEmptied(hasLogin: boolean): boolean {
   const { tmdbApiKey, tvdbApiKey } = config.searchConfig ?? {};
   return hasLogin && configData.setupFinished === undefined && config.indexers.length === 0
-    && !configData.healthChecks?.providers?.length && !process.env.HEALTH_CHECK_NNTP_HOST && !tmdbApiKey && !tvdbApiKey;
+    && !configData.healthChecks?.providers?.length && !tmdbApiKey && !tvdbApiKey;
 }
 
 export function getSetupState(hasLogin: boolean): SetupState {
