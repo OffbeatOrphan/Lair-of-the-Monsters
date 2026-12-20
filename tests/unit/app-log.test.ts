@@ -117,7 +117,7 @@ test('an error nothing caught ends the app as before, said in a cleaned line wit
     console.log('set outside the app: from-the-environment, env-news-account');
     process.emitWarning('a warning with kept-word-of-it');
     setTimeout(() => { throw new Error('fell over on https://x.example/a?k=kept-word-of-it'); }, 50);
-  `], { encoding: 'utf8', env: { ...process.env, SOME_API_KEY: 'from-the-environment', HEALTH_CHECK_NNTP_USER: 'env-news-account' } });
+  `], { encoding: 'utf8', env: { ...process.env, SOME_API_KEY: 'from-the-environment', SOME_SERVICE_USER: 'env-news-account' } });
   const out = r.stdout + r.stderr;
   assert.equal(r.status, 1, out);
   assert.doesNotMatch(out, /kept-word-of-it|in-the-request/);
