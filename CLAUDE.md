@@ -1,6 +1,6 @@
 # Codename: Kaiju
 
-The app is **Codename: Kaiju**. **KaijuFlow** is its old name: the same app. This repo is the **Lair**, the owner's private home repo (`OffbeatOrphan/Lair-of-the-Monsters`); its notes are the private repo `OffbeatOrphan/Lair-Notes`, and the app's public repo is `OffbeatOrphan/Codename-Kaiju`. Old notes, tickets and folder names still say KaijuFlow (the folders keep it: `~/code/KaijuFlow`, `~/kaijuflow-notes`); write Codename: Kaiju in anything new.
+The app is **Codename: Kaiju**. **KaijuFlow** is its old name: the same app. This repo is the **Lair**, the owner's home repo (`OffbeatOrphan/Lair-of-the-Monsters`). It is **public** on purpose until the owner says otherwise, so that GitHub runs its tests: don't raise it or ask about it. Anyone can read what is pushed here, on any branch, and every ticket, pull request and comment. Its notes are the private repo `OffbeatOrphan/Lair-Notes`, and the app's public repo is `OffbeatOrphan/Codename-Kaiju`. Old notes, tickets and folder names still say KaijuFlow (the folders keep it: `~/code/KaijuFlow`, `~/kaijuflow-notes`); write Codename: Kaiju in anything new.
 
 ## Process safety
 
