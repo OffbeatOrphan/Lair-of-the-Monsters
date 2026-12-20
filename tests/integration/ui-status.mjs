@@ -275,7 +275,8 @@ try {
     for (let r; !(r = await film.read()).done;) got += r.value.length;
     assert.equal(got, 64 * 1024);
     const seek = await fetch(watching.url, { headers: { Range: 'bytes=1000-1999' } });
-    assert.deepEqual([seek.status, (await seek.arrayBuffer()).byteLength], [206, 1000]);
+    assert.equal(seek.status, 206);
+    assert.equal((await seek.arrayBuffer()).byteLength, 1000);
     await press('status-good', GOOD);
     const now = await (await api('/api/status')).json();
     assert.deepEqual([now.plays, now.today], [[], { plays: 0, failed: 0, medianSeconds: null }]);
