@@ -50,7 +50,7 @@ after(() => {
 
 test('non-Distributor AltMount upload deduplicates repeated positive segments on the scrubbed X-Men fixture', async () => {
   const xmen = readFileSync(
-    new URL('../../tools/brain/fixtures/2026-12-20-segments-listed-twice/01-x-men-days-of-future-past/answers/althub/a0aed7f61acd8e0f4dc06f2835c132a2cf72ada06af6bd431ef3a1e49bf610ec.body', import.meta.url),
+    new URL('../fixtures/nzbs/segments-listed-twice-framestor.nzb', import.meta.url),
     'utf8',
   );
   const singlePosting = xmen

@@ -218,10 +218,8 @@ test('the Health check deduplicates repeated positive segment numbers per file w
   </segments></file>
 </nzb>`;
   const { files } = await parsed(xml);
-  assert.deepEqual(
-    files[0].segments.map(s => [s.number, s.messageId, s.bytes]),
-    [[1, 'i-1a@x', 700000], [2, 'i-2a@x', 700000], [3, 'i-3a@x', 700000]],
-  );
+  const firstArticles = files[0].segments.map(s => [s.number, s.messageId, s.bytes]);
+  assert.deepEqual(firstArticles, [[1, 'i-1a@x', 700000], [2, 'i-2a@x', 700000], [3, 'i-3a@x', 700000]]);
   assert.deepEqual(
     files[1].segments.map(s => [s.number, s.messageId]),
     [[-1, 'n1@x'], [-1, 'n2@x'], [0, 'z1@x'], [0, 'z2@x'], [0, 'm1@x'], [1, 'p1a@x']],
