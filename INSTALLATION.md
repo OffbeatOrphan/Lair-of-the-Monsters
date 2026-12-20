@@ -23,4 +23,6 @@ To go back, follow the copy's `HOW-TO-GO-BACK.txt` (the install shows the same w
 2. Copy the line in `HOW-TO-GO-BACK.txt`. It sets the newer settings aside in a folder named `left-...` and puts the copied ones back, with the old compose file. The old AltMount can't use a database a newer one has changed, so don't skip it.
 3. Copy the install line on the old version's release page.
 
+Going back to version 0.4.0 or older restores the settings from before the update to a version that did not require a login, which can reopen your settings without a sign-in.
+
 The full guide is #1022. The old install guide and upstream's auto-installers are archived in [docs/upstream/install/](docs/upstream/install/README.md).
