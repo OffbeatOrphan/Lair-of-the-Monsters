@@ -3052,7 +3052,7 @@ def build_parser():
     ap.add_argument('--entry', action='append', default=[],
                     help='drill only: a Casebook entry to mark besides the ones proved on the title before (repeatable)')
     ap.add_argument('--full', action='store_true', help="check: the full check, 12 new titles played live and watched, with a "
-                    "viewer's browsing (#271, #1009; the owner's go each time); drill: watch the play as the full check does; "
+                    "viewer's browsing, by the standing go every live check has (#271, #1009, #1180); drill: watch the play as the full check does; "
                     "preflight: the full check's preflight")
     ap.add_argument('--no-head-start', dest='no_head_start', action='store_true',
                     help='check: disable Head start (play.whenToResolve=on-tile-selection) and set Browse '

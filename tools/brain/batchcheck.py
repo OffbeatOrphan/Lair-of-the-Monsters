@@ -293,7 +293,7 @@ def check(wanted, run_gh, git, runs_root, batches, play, clock, lock):
     if batch['used']:
         raise Refused(f'Batch {wanted} was played: one batch is good for one check. Ask again ({TOOL} ask).')
     if batchgo.ran_out(batch, clock()):
-        raise Refused(f'Batch {wanted} ran out, unused for over an hour. Nothing was stopped; ask again ({TOOL} ask).')
+        raise Refused(f'Batch {wanted} is too old, unused for over an hour. Nothing was stopped; ask again ({TOOL} ask).')
     if not batch.get('said_at'):
         batch = dict(batch, said=STANDING_GO, said_at=clock())
         batchgo.write(batch, batches)

@@ -39,12 +39,13 @@ class GoAtTheStopTest(unittest.TestCase):
         code, out = run_check(self.cfg, world)
         return code, out, world.docker.verbs('stop', 'start')
 
-    def test_a_copy_without_the_owners_go_stops_nothing(self):
+    def test_a_copy_played_by_hand_stops_nothing(self):
         for go in (None, {'said': 'go', 'stops': 0}):
             with self.subTest(go=go):
                 code, out, docker = self.run_on_copy({'id': 'abc', 'go': go})
                 self.assertEqual((code, docker), (1, []), out)
-                self.assertIn("no go from the owner", out)
+                self.assertIn('the standing go opens it only through batchcheck.py', out)
+                self.assertNotIn("the owner", out)
 
     def test_an_open_go_is_used_up_by_the_stop(self):
         code, out, docker = self.run_on_copy({'id': 'abc', 'go': {'said': 'go', 'stops': 1}})
@@ -442,7 +443,7 @@ class CheckTest(Case):
         batchgo.write({**batch, 'said_at': self.now[0], 'go': {'said': 'go', 'stops': 1}}, self.batches)
         self.now[0] += 3601
         with mock.patch.object(batchgo, 'time', mock.Mock(time=lambda: self.now[0]), create=True):
-            self.assertIn('ran out', batchgo.use(batch['commit'], self.batches) or '')
+            self.assertIn('is too old', batchgo.use(batch['commit'], self.batches) or '')
 
     def test_a_failed_change_is_known_again_after_main_is_merged_into_it(self):
         self.result = lambda argv, cwd: 'fail'

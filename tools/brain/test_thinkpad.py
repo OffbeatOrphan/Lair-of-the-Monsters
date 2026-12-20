@@ -98,6 +98,7 @@ class ThinkPadTest(unittest.TestCase):
         path = os.path.join(self.home, 'thinkpad.json')
         with open(path, 'w') as f:
             json.dump({'login': 'me@10.0.0.9', 'key': '~/.ssh/k', 'hostname': 'Brain', 'checkout': 'kf', **more}, f)
+        os.chmod(path, 0o600)
         return thinkpad.ThinkPad(path, hostname=lambda: at)
 
     def says(self, out, code=0, err=''):
@@ -163,6 +164,19 @@ class ThinkPadTest(unittest.TestCase):
         for make in (lambda: thinkpad.ThinkPad(os.path.join(self.home, 'none.json')), lambda: self.settings(login=''), lambda: self.settings(key=None)):
             with self.assertRaisesRegex(thinkpad.Trouble, 'json does not say how to reach'):
                 make()
+
+    def test_its_settings_are_outside_the_notes_and_only_the_owners_to_read(self):
+        self.assertTrue(thinkpad.SETTINGS.endswith('/.config/codename-kaiju/thinkpad.json'), thinkpad.SETTINGS)
+        with self.assertRaises(thinkpad.Trouble) as missing:
+            thinkpad.ThinkPad(os.path.join(self.home, 'none.json'))
+        for word in ('"login"', '"key"', '"hostname"', '"checkout"', 'chmod 600', 'never in the notes'):
+            self.assertIn(word, str(missing.exception))
+        self.settings()
+        path = os.path.join(self.home, 'thinkpad.json')
+        for mode in (0o640, 0o604):
+            os.chmod(path, mode)
+            with self.assertRaisesRegex(thinkpad.Trouble, 'others can read it'):
+                thinkpad.ThinkPad(path)
 
     def test_the_copies_a_check_played_are_brought_here(self):
         mine = os.path.join(self.home, 'mine')

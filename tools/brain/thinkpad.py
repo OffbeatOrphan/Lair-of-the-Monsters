@@ -2,7 +2,7 @@
 on the ThinkPad itself, without; `freshen` and `backup` keep the notes the same on both machines: they say what was played, how much
 of the allowance is left and what each check showed.
 
-Where it is stands in ~/kaijuflow-notes/thinkpad.json and nowhere in this repo, which is public:
+Where it is stands in ~/.config/codename-kaiju/thinkpad.json (mode 600) and nowhere in this repo, which is public, or in the notes:
 
     {"login": "<user>@<address>", "key": "~/.ssh/<key>", "hostname": "<its hostname>", "checkout": "<its checkout, from its home folder>"}
 
@@ -20,7 +20,8 @@ import brain_state as kf_state  # noqa: E402
 
 BACKUP = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'backup.sh')
 
-SETTINGS = os.path.join(kf_state.NOTES, 'thinkpad.json')
+SETTINGS = os.path.expanduser('~/.config/codename-kaiju/thinkpad.json')
+FORM = '{"login": "<user>@<address>", "key": "~/.ssh/<key>", "hostname": "<its hostname>", "checkout": "<its checkout, from its home folder>"}'
 NO_CONNECTION = 255  # ssh's own exit code; a command's is passed on as it is
 
 
@@ -38,13 +39,16 @@ class ThinkPad:
     def __init__(self, settings=SETTINGS, hostname=socket.gethostname, run=subprocess.run):
         try:
             with open(settings, encoding='utf-8') as f:
+                if os.fstat(f.fileno()).st_mode & 0o077:
+                    raise ValueError('others can read it')
                 got = json.load(f)
             self.login, self.key, name, self.checkout = (got[k] for k in ('login', 'key', 'hostname', 'checkout'))
             self.here = hostname().lower() == name.lower()
             if not all((self.login, self.key, name, self.checkout)):
                 raise ValueError('an empty value')
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-            raise Trouble(f'{settings} does not say how to reach the ThinkPad ({type(e).__name__}: {e})') from e
+            raise Trouble(f'{settings} does not say how to reach the ThinkPad ({type(e).__name__}: {e}): write {FORM} there, '
+                          'then chmod 600 it, and never in the notes or a repo') from e
         self.run = run
 
     def ssh(self):

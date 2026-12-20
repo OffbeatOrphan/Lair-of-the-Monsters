@@ -141,6 +141,13 @@ class PlayTest(Case):
         code, out = run_check(check_cfg(self), world)
         self.assertEqual((code, out.strip(), world.calls), (1, 'Another live check runs.', []))
 
+    def test_the_help_of_a_full_check_asks_for_no_go_of_its_own(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
+            brainrun.main(['--help'])
+        words = ' '.join(out.getvalue().split())
+        self.assertNotIn('go each time', words)
+        self.assertIn('by the standing go every live check has', words)
+
 
 if __name__ == '__main__':
     unittest.main()
