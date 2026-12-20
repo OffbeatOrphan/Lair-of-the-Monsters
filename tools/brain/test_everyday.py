@@ -116,7 +116,7 @@ class EverydayPreflightTest(unittest.TestCase):
         self.assertEqual(code, 1, text)
         self.assertIn('The everyday Codename: Kaiju (kaijuflow-altmount, kaijuflow-app) is running', text)
         self.assertIn(FLAG, text)
-        self.assertIn("only on the owner's word", text)
+        self.assertIn("without asking the owner", text)
         self.assertEqual(world.docker.verbs('stop', 'start'), [])
         self.assertEqual(world.pinged, [])  # a refused check spends no indexer request
 
