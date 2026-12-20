@@ -1,6 +1,6 @@
 """The guard's part that keeps full test runs off the Dell while GitHub does them (#878): decided by the owner on 2026-12-11,
 since GitHub runs the same tests for every pull request and nothing merges before they pass (prwatch.py's GREEN on the list
-of required checks; main has no lock on GitHub). stopguard.py gives it each command as it reads it: wrappers
+of required checks, and main's lock on GitHub). stopguard.py gives it each command as it reads it: wrappers
 (`timeout`), shells, `npx` and `ssh` around it gone, the line's variables in.
 
 Refused while the repo is public:

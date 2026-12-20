@@ -401,6 +401,32 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(o['outcome'], 'fail')
         self.assertIn('no list_filter line', o['why'])
 
+    def test_visit_steps_drops_earlier_concurrent_films_played_heartbeat(self):
+        # Scene 1: long film's play_check happened before second film's `since`, but its periodic `played`
+        # heartbeat (ref None) repeats inside second film's window.
+        steps = [
+            {'step': 'play_check', 'ref': 'tt1757678', 'title': 'Avatar.Fire.And.Ash.2025.REMUX', 'ok': True, 't': '2026-12-19T05:41:52.349Z'},
+            {'step': 'played', 'title': 'Avatar.Fire.And.Ash.2025.REMUX', 'ok': True, 't': '2026-12-19T05:41:54.639Z'},
+            {'step': 'played', 'title': 'Avatar.Fire.And.Ash.2025.REMUX', 'ok': True, 't': '2026-12-19T05:43:24.689Z'},
+            {'step': 'play_check', 'ref': 'tt6723592', 'title': 'Tenet.2020.REMUX', 'ok': True, 't': '2026-12-19T05:43:31.971Z'},
+            {'step': 'played', 'title': 'Tenet.2020.REMUX', 'ok': True, 't': '2026-12-19T05:43:42.983Z'},
+            {'step': 'played', 'title': 'Avatar.Fire.And.Ash.2025.REMUX', 'ok': True, 't': '2026-12-19T05:43:43.286Z'},
+        ]
+        kept = qc.visit_steps(steps, 'tt6723592', '2026-12-19T05:43:24.000Z')
+        self.assertEqual([s['title'] for s in kept if s['step'] == 'played'], ['Tenet.2020.REMUX'])
+
+    def test_judge_picks_matching_played_line_when_concurrent_films_overlap(self):
+        # Even if an earlier concurrent film's play_check was outside `docker logs --since`, judge matches the title.
+        steps = [
+            {'step': 'played', 'title': 'Fjord.2026.2160p.WEB-DL-Kitsune', 'ok': True},
+            {'step': 'played', 'title': 'Demon.Slayer.Kimetsu.no.Yaiba.Infinity.Castle.I.2025.2160p-BiOMA', 'ok': True},
+            {'step': 'played', 'title': 'The.Mandalorian.and.Grogu.2026.2160p.REMUX-ADDICTION', 'ok': True},
+        ]
+        mando = ['movie', 'tt30825738', 'The Mandalorian and Grogu', 'popular-film', '2026-05-22']
+        o = qc.judge(visit(title=mando, steps=steps))
+        self.assertEqual(o['outcome'], qc.PLAYED)
+        self.assertEqual(o['release'], 'The.Mandalorian.and.Grogu.2026.2160p.REMUX-ADDICTION')
+
     def test_a_list_that_did_not_come_or_has_no_best_entry_is_a_fail(self):
         o = qc.judge(visit(status=None, sources=0, best=False, note='timed out'))
         self.assertEqual((o['outcome'], o['why']), ('fail', "Codename: Kaiju's list did not come: timed out"))
@@ -2172,12 +2198,12 @@ class CheckPreflightTest(unittest.TestCase):
                       'and the check may need 180', text)
 
     def test_the_full_checks_preflight_alone_asks_for_the_full_checks_allowance(self):
-        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1051, 100)})  # 42 titles x 25 + 2 = 1052 searches (#1009)
+        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1126, 100)})  # 45 titles x 25 + 2 = 1127 searches
         full = dict(self.cfg, full_check=True)
         code, text = run_command(full, FakeWorld(full))
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 1051 searches left today, and the check may need 1052', text)
-        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1052, 100)})
+        self.assertIn('drunkenslug has 1126 searches left today, and the check may need 1127', text)
+        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1127, 100)})
         code, text = run_command(full, FakeWorld(full))
         self.assertEqual(code, 0, text)
 
@@ -2193,27 +2219,27 @@ class CheckPreflightTest(unittest.TestCase):
 
     def test_a_backup_indexer_needs_a_fifth_of_the_checks_searches(self):
         # #448 / #1009: a backup is asked only on a miss, so it is budgeted for a fifth of the check's
-        # titles: 42 x 25 / 5 = 210 searches, + 2 for the preflight's search and the caps fetch
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (211, 100)})
+        # titles: 45 x 25 / 5 = 225 searches, + 2 for the preflight's search and the caps fetch
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (226, 100)})
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 211 searches left today, and the check may need 212 of it as a backup indexer', text)
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (212, 100)})
+        self.assertIn('drunkenslug has 226 searches left today, and the check may need 227 of it as a backup indexer', text)
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (227, 100)})
         self.assertEqual(code, 0, text)
 
     def test_a_backup_indexer_needs_a_fifth_of_the_checks_downloads_and_the_others_hold_them_all(self):
-        # a fifth of 42 titles at 5 = 42 downloads for the backup; the others keep today's budget, all 210 between them
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 41)})
+        # a fifth of 45 titles at 5 = 45 downloads for the backup; the others keep today's budget, all 225 between them
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 44)})
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 41 downloads left today, and the check may need 42 of it as a backup indexer', text)
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 100)}, used=450 - 209)
+        self.assertIn('drunkenslug has 44 downloads left today, and the check may need 45 of it as a backup indexer', text)
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 100)}, used=450 - 224)
         self.assertEqual(code, 1, text)
-        self.assertIn('ninjacentral has 209 downloads left today, and the check may need 210', text)
+        self.assertIn('ninjacentral has 224 downloads left today, and the check may need 225', text)
         self.assertNotIn('between them', text)
 
     def test_every_indexer_a_backup_is_every_indexer_asked_at_once(self):
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1051, 100)}, backups=('ninjacentral', 'drunkenslug'))
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1126, 100)}, backups=('ninjacentral', 'drunkenslug'))
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 1051 searches left today, and the check may need 1052', text)
+        self.assertIn('drunkenslug has 1126 searches left today, and the check may need 1127', text)
         self.assertNotIn('as a backup', text)
 
     def test_a_drill_down_asks_for_one_titles_allowance(self):

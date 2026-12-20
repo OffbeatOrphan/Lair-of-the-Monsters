@@ -47,11 +47,11 @@ export function Profiles({
     <section aria-labelledby={hid} className="min-w-0" data-search-target="results-profiles">
       <div className="mb-2 flex min-h-7 flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 id={hid} className="m-0 text-[17px] leading-6 font-bold">
-          Device profiles
+          Biomes
         </h2>
         <span className="min-w-0 text-[13px] text-text-muted">One per screen, each with its own install link; pick one to set its list</span>
       </div>
-      <ul aria-label="Device profiles" className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
+      <ul aria-label="Biomes" className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
         {profiles.map((p) => (
           <ProfileBox key={p.key} p={p} picked={p.key === picked} unsaved={unsaved.has(p.key)} onPick={() => onPick(p.key)} open={(what, from) => openFrom({ what, profile: p }, from)} />
         ))}

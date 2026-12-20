@@ -135,7 +135,7 @@ try {
     const goodRow = recent.getByRole('listitem').filter({ hasText: GOOD });
     await goodRow.getByText(/^Played in \d+\.\d s$/).waitFor();
     const today = page.getByRole('region', { name: 'Today' });
-    assert.match(await today.innerText(), /Plays[\s\S]*\b2\b[\s\S]*Did not play[\s\S]*\b1\b[\s\S]*Title to video[\s\S]*\d\.\d s/);
+    assert.match(await today.innerText(), /Plays[\s\S]*\b2\b[\s\S]*Did not play[\s\S]*\b1\b[\s\S]*Time until the video starts[\s\S]*\d\.\d s/);
     await ctx.close();
   });
 
@@ -163,16 +163,16 @@ try {
     const rail = page.getByRole('region', { name: 'Codename: Kaiju' });
     await rail.getByRole('button', { name: 'Clear cache' }).click();
     // The play above left its Source remembered ready.
-    await rail.getByText(/^Cleared \d+ saved search(es)? and [1-9]\d* Sources? from Source memory\. Settings stay\.$/).waitFor();
+    await rail.getByText(/^Cleared \d+ saved search(es)? and what it remembered of [1-9]\d* Sources?\. Settings stay\.$/).waitFor();
     await rail.getByRole('button', { name: 'Clear cache' }).click();
     await rail.getByText('The cache was already empty. Settings stay.').waitFor();
     await ctx.close();
   });
 
-  await check('Detailed log is off as it comes, says what it writes, saves at once and stays on through a reload', async () => {
+  await check('Field Notes is off as it comes, says what it writes, saves at once and stays on through a reload', async () => {
     const { ctx, page } = await open();
     await page.goto(base + '/status');
-    const sw = page.getByRole('switch', { name: 'Detailed log' });
+    const sw = page.getByRole('switch', { name: 'Field Notes' });
     await sw.waitFor();
     assert.equal(await sw.getAttribute('aria-checked'), 'false');
     const described = () => sw.evaluate((e) => e.getAttribute('aria-describedby').split(' ').map((id) => document.getElementById(id)?.textContent).join(' '));
@@ -189,8 +189,8 @@ try {
     await page.goto(base + '/playback');
     await page.locator('main h1').first().waitFor();
     await page.keyboard.press('/');
-    await page.keyboard.type('detailed log');
-    await page.getByRole('option', { name: /Detailed log/ }).waitFor();
+    await page.keyboard.type('field notes');
+    await page.getByRole('option', { name: /Field Notes/ }).waitFor();
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'switch' && document.activeElement.closest('[data-search-target="detailed-log"]'));
     await ctx.close();

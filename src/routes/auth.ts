@@ -9,14 +9,15 @@
  *                             fresh install or while login_needed, then for the user that is there
  *   POST /api/auth/login    — Authenticate and receive JWT
  *   GET  /api/auth/recovery — What "Forgot your login?" may offer ({ providerPassword })
- *   POST /api/auth/recovery/code — "Lost both?": a one-time code written to config/reset-code.txt and the log
+ *   POST /api/auth/recovery/code — "Lost both?": a one-time code written to config/reset-code.txt
  *   POST /api/auth/recovery — { proof, login?: { username, password } }: with only the proof, says whether it is right;
  *                             with a new login it resets the sign-in and signs in.
  *                             Settings are untouched. src/auth/recovery.ts holds the proofs.
  *
  * Protected (mounted after requireAuth), createAccountRoutes — the Account page:
  *   POST /api/account/login   — { currentPassword, username, newPassword? }: change the username and/or password
- * Where a password or a proof is checked, wrong tries wait (src/auth/guesses.ts): 429 with the seconds left in `wait`, which
+ * A right login (setup, login, a reset, the Account page) leaves a signed mark in the browser (src/auth/mark.ts), and opening
+ * the settings keeps it for longer. Where a password or a proof is checked, wrong tries wait (src/auth/guesses.ts): 429 with the seconds left in `wait`, which
  * the wrong answer that starts a wait carries too.
  * Every answer that makes a login carries a new token for this session and the new recovery key; errors say in words
  * what to do, with `field` naming the form field they belong to.
@@ -26,6 +27,7 @@ import { Router, type Response } from 'express';
 import type { User } from '../types.js';
 import { isShort, LOGIN_NEEDED, LoginExists, MIN_PASSWORD_LENGTH, type LoginChange } from '../auth/auth.js';
 import type { Proof, Recovery } from '../auth/recovery.js';
+import { leaveMark, keepMark } from '../auth/mark.js';
 import { createGuesses, stillWaiting, type Guesses } from '../auth/guesses.js';
 
 interface AuthDeps {
@@ -96,6 +98,7 @@ export function createAuthRoutes(deps: AuthDeps): Router {
     // whether the password is short, and signing in again does.
     const { shortPassword } = payload;
     const renewed = shortPassword === undefined ? {} : { token: generateToken(user, shortPassword), shortPassword };
+    keepMark(req, res);
     res.json({ status: 'authenticated', username: user.username, manifests: user.manifests, ...renewed });
   });
 
@@ -111,6 +114,7 @@ export function createAuthRoutes(deps: AuthDeps): Router {
         : await (fresh ? L.createLogin : L.createMissingLogin)(username, password);
       if (fresh) deps.onFirstUserCreated?.(); // an older copy's setup stays as far as it was
       const token = generateToken(made.user);
+      leaveMark(req, res);
       res.json({ token, username: made.user.username, manifests: made.user.manifests, recoveryKey: made.recoveryKey });
     } catch (error) {
       if (error instanceof LoginExists) return exists();
@@ -134,6 +138,7 @@ export function createAuthRoutes(deps: AuthDeps): Router {
 
       guess.right();
       const shortPassword = isShort(password);
+      leaveMark(req, res);
       res.json({ token: generateToken(user, shortPassword), username: user.username, manifests: user.manifests, shortPassword });
     } catch (error) {
       guess.none();
@@ -176,6 +181,7 @@ export function createAuthRoutes(deps: AuthDeps): Router {
     try {
       const made = await L.setLogin(target.id, login);
       L.recovery.used(proof);
+      leaveMark(req, res);
       res.json({ ok: true, token: generateToken(made.user), username: made.user.username, recoveryKey: made.recoveryKey });
     } catch {
       couldNotSave(res);
@@ -214,6 +220,7 @@ export function createAccountRoutes(deps: AccountDeps): Router {
       guess.right();
       if (!r.ok) return res.status(400).json({ field: r.field, error: r.error });
       const shortPassword = isShort(newPassword || currentPassword);
+      leaveMark(req, res);
       res.json({ token: deps.generateToken(r.user, shortPassword), username: r.user.username, recoveryKey: r.recoveryKey, shortPassword });
     } catch {
       guess.none();

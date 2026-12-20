@@ -180,9 +180,12 @@ def _secrets():
         values = {*keys, *testbed.secret_values(folder)}
     except Exception:  # noqa: BLE001  its message could hold a key
         raise CannotRun(f'the key file ({TEST_DIR}/{KEY_FILE}) is missing or cannot be read') from None
-    return sorted(v.encode() for v in values if len(v) >= SHORTEST_KEY)
+    return sorted(v.encode() for v in values - PUBLIC_LOGINS if len(v) >= SHORTEST_KEY)
 
 
+# The login the app gives the AltMount it installs (USERNAME in src/backends/altmountSetup.ts): the same in every copy, and the
+# app's own name in files, so no secret though a test copy's config holds it (#1155).
+PUBLIC_LOGINS = {'codename-kaiju'}
 KEYS = (('a private key', re.compile(rb'-----BEGIN [A-Z ]*PRIVATE KEY')),
         ('a GitHub token', re.compile(rb'\b(?:gh[opsru]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})')),
         ("another service's key", re.compile(rb'\b(?:sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35})')),

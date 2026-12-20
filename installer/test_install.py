@@ -529,18 +529,18 @@ class ComposeReadsTheFolder(Install):
         self.assertIn(f'PGID: "{GID}"', service(text, 'altmount'))
         self.assertIn(f'\n    user: "{UID}:{GID}"\n', service(text, 'codename-kaiju'))  # its files are the user's too
 
-    def test_the_development_compose_file_with_no_such_values_starts_as_before(self):
+    def test_the_development_compose_file_with_no_such_values_starts_as_a_user(self):
         with open(os.path.join(REPO, 'docker-compose.yml')) as f:
             text = interpolate(f.read(), {})
         self.assertIn('ports: ["1337:1337"]', service(text, 'codename-kaiju'))
         self.assertIn('PUID: "1000"', service(text, 'altmount'))
         self.assertIn('PGID: "1000"', service(text, 'altmount'))
-        self.assertIn('\n    user: "0:0"\n', service(text, 'codename-kaiju'))  # root, as its image starts: its config is root's
+        self.assertIn('\n    user: "1000:1000"\n', service(text, 'codename-kaiju'))  # no longer root: a folder with no .env gets 1000, as AltMount does
 
 
 class TheImagesStart(unittest.TestCase):
     """scripts/docker-entrypoint.sh, the image's first step, run on a throwaway settings folder: as the
-    folder's user what Codename: Kaiju writes is readable by that user only; as root (the development copy and the tests'
+    folder's user what Codename: Kaiju writes is readable by that user only; as root (the tests'
     copies) it is as before."""
 
     def start(self, uid):

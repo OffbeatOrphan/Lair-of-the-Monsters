@@ -218,11 +218,11 @@ export interface KaijuAnswer { indexer: any[]; backup?: BackupAsked; askBackups?
 
 /** Kaiju Search's answer for the list. `late`: every indexer's answer, when the list goes out before every search is
  *  in (`notWaitedFor`: the indexers it holds nothing of, by name); the Releases already listed come first in it, in their order.
- *  `looks`: the Releases that had come at each of LATE_LOOKS_MS after the list went out, for the Head start (undefined
+ *  `looks`: the Releases that had come at each of LATE_LOOKS_MS after the list went out, for the Ambush (undefined
  *  when the whole answer was in by then: `late` has it). */
 export interface KaijuListAnswer extends KaijuAnswer { late?: Promise<KaijuAnswer>; looks?: Promise<any[] | undefined>[]; notWaitedFor?: string[] }
 
-/** When the Head start looks at what came since the list went out; the list itself waits for nothing. Two
+/** When the Ambush looks at what came since the list went out; the list itself waits for nothing. Two
  *  looks, not one per answer: a look runs the list's whole order, 47 ms at the median and 241 ms at the 90th percentile. */
 export const LATE_LOOKS_MS = [1000, 2000];
 

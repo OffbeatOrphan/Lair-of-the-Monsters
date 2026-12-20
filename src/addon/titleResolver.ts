@@ -18,7 +18,7 @@ import { seasonEntry } from '../anime/animeNumbering.js';
 import { logTitleLookup, timeTitleRequest } from '../utils/stepTiming.js';
 import type { NameFrom } from './kaijuSearch.js';
 import type { TmdbOriginal } from '../idResolver.js';
-import { named } from '../utils/appLog.js';
+import { aboutTitle, named } from '../utils/appLog.js';
 
 export interface ResolvedTitleInfo {
   /** Final title to use for search (TVDB/TMDB resolved, or Cinemeta fallback) */
@@ -175,7 +175,7 @@ function cinemetaFacts(meta: any, imdbId: string, season?: number): CinemetaFact
     const mins = parseInt(String(meta.runtime), 10);
     if (mins > 0) runtime = mins * 60;
   }
-  console.log(`🎯 Resolved ${imdbId} → "${named(meta.name)}" (${year || 'unknown year'}, ${country || 'unknown country'})${episodesInSeason ? ` [S${season}: ${episodesInSeason} episodes]` : ''}${genres ? ` [${genres.join(', ')}]` : ''}${runtime ? ` [${Math.round(runtime / 60)}min]` : ''}`);
+  console.log(`🎯 Resolved ${imdbId} → "${named(meta.name)}"${aboutTitle(` (${year || 'unknown year'}, ${country || 'unknown country'})${episodesInSeason ? ` [S${season}: ${episodesInSeason} episodes]` : ''}${genres ? ` [${genres.join(', ')}]` : ''}${runtime ? ` [${Math.round(runtime / 60)}min]` : ''}`)}`);
   return { title: meta.name, year, country, genres, episodesInSeason, priorSeasonsEpisodeCount, runtime };
 }
 
@@ -278,7 +278,7 @@ export async function resolveTitle(
   const takeEpisodes = (epData: Awaited<ReturnType<typeof resolveEpisodeCountFromTvdb>> | undefined) => {
     if (!epData) return;
     if (episodesInSeason && epData.count !== episodesInSeason) {
-      console.log(`📌 TVDB episode count (${epData.count}) differs from Cinemeta (${episodesInSeason}) — using TVDB`);
+      console.log(`📌 TVDB episode count${aboutTitle(` (${epData.count})`)} differs from Cinemeta${aboutTitle(` (${episodesInSeason})`)} — using TVDB`);
     }
     episodesInSeason = epData.count;
     if (epData.runtime) runtime = epData.runtime;
@@ -307,7 +307,7 @@ export async function resolveTitle(
     tvdbNativeTitle = record.nativeTitle;
     if (record.runtime) runtime = record.runtime;
     takeEpisodes(epData);
-    console.log(`📌 Title: "${named(resolvedTitle)}"${year ? ` (${year})` : ''}${episodesInSeason ? ` — ${episodesInSeason} eps in season` : ''}`);
+    console.log(`📌 Title: "${named(resolvedTitle)}"${aboutTitle(`${year ? ` (${year})` : ''}${episodesInSeason ? ` — ${episodesInSeason} eps in season` : ''}`)}`);
 
     // Mirror IMDB anime detection. Fribb-by-tvdb is the same primary signal the
     // imdb path uses. Fribb is an anime-only DB by
@@ -368,10 +368,10 @@ export async function resolveTitle(
     runtime = cinemeta.runtime;
     // Each fact from the best source that answered: TV TVDB > TMDB > Cinemeta; films TMDB > Cinemeta.
     year = (series ? tvdbTitle?.year : undefined) ?? tmdb?.year ?? cinemeta.year;
-    if (year !== cinemeta.year) console.log(`📅 Using ${series && tvdbTitle?.year ? 'TVDB' : 'TMDB'} year ${year} (Cinemeta: ${cinemeta.year})`);
+    if (year !== cinemeta.year) console.log(`📅 Using ${series && tvdbTitle?.year ? 'TVDB' : 'TMDB'} year${aboutTitle(` ${year} (Cinemeta: ${cinemeta.year})`)}`);
     takeEpisodes(tvdbEpisodes);
     if (!series && tmdb?.runtime) runtime = tmdb.runtime;
-    console.log(`📌 Title: "${named(cinemetaTitle)}"${year ? ` (${year})` : ''}${country ? ` [${country}]` : ''}${episodesInSeason ? ` — ${episodesInSeason} eps in season` : ''}`);
+    console.log(`📌 Title: "${named(cinemetaTitle)}"${aboutTitle(`${year ? ` (${year})` : ''}${country ? ` [${country}]` : ''}${episodesInSeason ? ` — ${episodesInSeason} eps in season` : ''}`)}`);
 
     // Anime detection — database lookup first (authoritative), then TMDB original language / Cinemeta fallback
     isAnime = isAnimeByImdbId(imdbId) || isAnimeMeta(meta, tmdb);
@@ -440,7 +440,7 @@ export async function resolveTitle(
       resolvedTitle = resolvedTitle.replace(/\s*\(\d{4}\)\s*$/, '');
       const minYear = Math.min(parseInt(titleYear, 10), year ? parseInt(year, 10) : parseInt(titleYear, 10)) - 1;
       const maxYear = Math.max(parseInt(titleYear, 10), year ? parseInt(year, 10) : parseInt(titleYear, 10)) + 1;
-      console.log(`📅 Stripped year suffix from resolved title: "${named(originalTitle)}" → "${named(resolvedTitle)}" (titleYear: ${titleYear}, accepted range: ${minYear}–${maxYear})`);
+      console.log(`📅 Stripped year suffix from resolved title: "${named(originalTitle)}" → "${named(resolvedTitle)}"${aboutTitle(` (titleYear: ${titleYear}, accepted range: ${minYear}–${maxYear})`)}`);
     }
   }
   // Detect stylized titles (digit-for-letter substitutions like 1→i, 3→e, 0→o)
@@ -478,7 +478,7 @@ export async function resolveTitle(
   // year earlier (TMDB's release_dates, asked with its runtime).
   const premiereYear = tmdb?.premiereYear;
   if (type === 'movie' && year && premiereYear && parseInt(year, 10) - parseInt(premiereYear, 10) === 1) {
-    console.log(`📅 Using premiere year ${premiereYear} from TMDB release_dates (theatrical: ${year})`);
+    console.log(`📅 Using premiere year${aboutTitle(` ${premiereYear}`)} from TMDB release_dates${aboutTitle(` (theatrical: ${year})`)}`);
     year = premiereYear;
   }
 

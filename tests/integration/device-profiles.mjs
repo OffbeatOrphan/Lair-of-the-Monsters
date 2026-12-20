@@ -146,7 +146,7 @@ try {
       assert.equal(none.json.error, 'The Results settings are missing.');
     }
 
-    // Each list's Head start prepares its top Source; the imports are held, so both are still under way below.
+    // Each list's Ambush prepares its top Source; the imports are held, so both are still under way below.
     backend.slowImports('dpfhdone', 60_000);
     backend.slowImports('dpuhd', 60_000);
     const tvList = tagsOf(await list(tv.key));
@@ -155,21 +155,21 @@ try {
     const laptopList = tagsOf(await list(user.manifestKey));
     assert.deepEqual(laptopList, ['dpuhd', 'dpfhdone', 'dpfhdtwo', 'dphd'], 'the default link: 4K first');
     assert.equal(indexer.searches.length, searched, 'the default link\'s list came from the same search (its cache)');
-    await until(() => backend.queued('dpfhdone') === 'processing' && backend.queued('dpuhd') === 'processing', 'both Head starts prepare their top Source');
+    await until(() => backend.queued('dpfhdone') === 'processing' && backend.queued('dpuhd') === 'processing', 'both Ambushs prepare their top Source');
   });
 
-  await step('a list of another title through the default\'s link stops the default\'s Head start, never the TV\'s', async () => {
-    indexer.offer([]); // the other title finds nothing, so it starts no Head start of its own
+  await step('a list of another title through the default\'s link stops the default\'s Ambush, never the TV\'s', async () => {
+    indexer.offer([]); // the other title finds nothing, so it starts no Ambush of its own
     try {
       assert.equal((await fetch(`${base}/stremio/${user.manifestKey}/stream/movie/${OTHER_FILM}.json`)).status, 200);
     } finally {
       indexer.offer(offered);
     }
-    // The log never holds an install key: each profile's lines carry its own short mark, and no title with Detailed log off.
+    // The log never holds an install key: each profile's lines carry its own short mark, and no title with Field Notes off.
     const mark = (key) => `profile-${createHash('sha256').update(key).digest('hex').slice(0, 6)}`;
-    const stopped = (key) => world.log().includes(`Play entry [${mark(key)}:movie:<id>::] Head start stopped`);
-    await until(() => stopped(user.manifestKey), 'the default\'s Head start stopped');
-    assert.equal(stopped(tv.key), false, 'the TV\'s Head start goes on');
+    const stopped = (key) => world.log().includes(`Play entry [${mark(key)}:movie:<id>::] Ambush stopped`);
+    await until(() => stopped(user.manifestKey), 'the default\'s Ambush stopped');
+    assert.equal(stopped(tv.key), false, 'the TV\'s Ambush goes on');
     assert.equal(backend.queued('dpfhdone'), 'processing', 'its import still under way');
     backend.slowImports('dpfhdone', 0);
     backend.slowImports('dpuhd', 0);
@@ -192,12 +192,12 @@ try {
     const streams = await list(tv.key);
     assert.match(streams[0].url, new RegExp(`/stremio/${tv.key}/play/stream/`), 'the Play entry, through the TV\'s link');
     assertBytes(await press(streams[0]), media('dpfhdone'), 'Pulse Hunt played the TV list\'s top Source, 1080p');
-    assert.equal(backend.submitsFor('dpfhdone'), 1, 'from its Head start: no new grab');
+    assert.equal(backend.submitsFor('dpfhdone'), 1, 'from its Ambush: no new grab');
   });
 
   await step('a clicked entry that fails hunts on down that profile\'s list only, never into 4K', async () => {
     // A 720p Source whose articles are missing, last on the TV's list: its hunt walks on from it, round to the list's
-    // top, which on the TV is 1080p (on the default it would be 4K). The Head start is off, so nothing checks it first.
+    // top, which on the TV is 1080p (on the default it would be 4K). The Ambush is off, so nothing checks it first.
     const gone = { tag: 'dpgone', title: `${NAME}.720p.WEB-DL.x264-DPGONE`, size: 1 * GB };
     SOURCES.push(gone);
     indexer.offer([...offered, { ...gone, link: backend.addMovie(gone.tag, gone.title, media(gone.tag), { dead: true }) }]);

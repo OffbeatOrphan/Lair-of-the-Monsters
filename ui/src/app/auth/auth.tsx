@@ -1,11 +1,11 @@
 // Who is looking: Codename: Kaiju's own word on it (/api/auth/status): no login made yet (a fresh install), a login
-// that isn't signed in, or signed in. Setup and every page that reads settings ask here first. `login_needed`: an older
+// that isn't signed in, or signed in. Setup and every page that reads settings ask here first. `users_unreadable`: config/users.json is there but can't be read, so nothing opens and nothing is written. `login_needed`: an older
 // Version ran this copy with no sign-in, and no page opens before its login is made (CreateLogin.tsx). Asking renews the
 // sign-in: it lasts 30 days from when the settings were last opened.
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, getToken, onSignedOut, setToken } from '@/lib/api';
 
-export type AuthStatus = 'loading' | 'setup_required' | 'login_needed' | 'login_required' | 'authenticated' | 'unreachable';
+export type AuthStatus = 'loading' | 'setup_required' | 'login_needed' | 'users_unreadable' | 'login_required' | 'authenticated' | 'unreachable';
 
 interface Auth {
   status: AuthStatus;
@@ -31,7 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (r.body?.token && getToken() === sent) setToken(r.body.token);
     setShortPassword(r.body?.shortPassword === true);
     const s = r.body?.status;
-    setStatus(s === 'setup_required' || s === 'login_needed' || s === 'login_required' || s === 'authenticated' ? s : 'unreachable');
+    setStatus(s === 'setup_required' || s === 'login_needed' || s === 'users_unreadable' || s === 'login_required' || s === 'authenticated' ? s : 'unreachable');
   }, []);
   useEffect(() => {
     void ask();

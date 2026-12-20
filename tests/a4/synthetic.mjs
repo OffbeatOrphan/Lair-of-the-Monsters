@@ -133,7 +133,7 @@ try {
   }));
   const s=await serve(app);
   try {
-    // A page's setting (the reduced settings shape: the Results settings and the Head start only).
+    // A page's setting (the reduced settings shape: the Results settings and the Ambush only).
     const one=await request(s.port,'/api/settings',jsonReq('PUT',{entryStyle:'compact'},jwt));
     assert.equal(one.status,200);
     assert.equal(one.json?.entryStyle,'compact');

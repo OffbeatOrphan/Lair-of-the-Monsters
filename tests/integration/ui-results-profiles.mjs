@@ -61,12 +61,12 @@ try {
     await ctx.addInitScript((t) => localStorage.setItem('auth_token', t), user.token);
     const page = await ctx.newPage();
     await page.goto(base + '/results');
-    await page.getByRole('list', { name: 'Device profiles' }).waitFor();
+    await page.getByRole('list', { name: 'Biomes' }).waitFor();
     return { ctx, page };
   };
   /** A profile's box on the page, by its name. */
-  const card = (page, name) => page.getByRole('list', { name: 'Device profiles' }).getByRole('listitem').filter({ has: page.getByRole('button', { name, exact: true }) });
-  const names = (page) => page.getByRole('list', { name: 'Device profiles' }).getByRole('listitem')
+  const card = (page, name) => page.getByRole('list', { name: 'Biomes' }).getByRole('listitem').filter({ has: page.getByRole('button', { name, exact: true }) });
+  const names = (page) => page.getByRole('list', { name: 'Biomes' }).getByRole('listitem')
     .evaluateAll((lis) => lis.map((li) => li.querySelector('[aria-pressed]').textContent.trim()));
   const bar = (page) => page.getByRole('status').filter({ hasText: /Unsaved changes|Saving|Saved|Not saved/ });
   const settingsFor = (page) => page.getByText(/^Settings for /).textContent();
@@ -244,7 +244,7 @@ try {
     for (const width of [1440, 390]) {
       const { ctx, page } = await open(width);
       const controls = await page.evaluate(() => {
-        const list = document.querySelector('[aria-label="Device profiles"]').closest('section');
+        const list = document.querySelector('[aria-label="Biomes"]').closest('section');
         return [...list.querySelectorAll('button:not([disabled])')].filter((e) => e.getClientRects().length > 0)
           .map((e, i) => { e.dataset.kbControl = String(i); return `${i} ${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 40)}`; });
       });
@@ -281,7 +281,7 @@ try {
         await ctx.addInitScript((t) => localStorage.setItem('auth_token', t), user.token);
         const page = await ctx.newPage();
         await page.goto(base + '/results');
-        await page.getByRole('list', { name: 'Device profiles' }).waitFor();
+        await page.getByRole('list', { name: 'Biomes' }).waitFor();
         await page.getByRole('button', { name: 'Rename Laptop', exact: true }).click();
         await page.getByRole('dialog', { name: 'Rename Laptop' }).waitFor();
         await page.waitForTimeout(400);

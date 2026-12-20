@@ -16,7 +16,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { userAgent } from '../userAgent.js';
 import { timeTitleRequest } from '../utils/stepTiming.js';
-import { named } from '../utils/appLog.js';
+import { aboutTitle, named } from '../utils/appLog.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STORE_FILE = path.join(__dirname, '..', '..', 'config', 'anime-db', 'anilist-seasons.json');
@@ -114,7 +114,7 @@ export async function anilistSeason(show: string, original: string, year: string
     const matches = found.filter(m => m.title?.native && nativeKey(m.title.native) === want && m.format === format
       && y !== undefined && yearOf(m) !== undefined && Math.abs(yearOf(m)! - y) <= 1);
     if (matches.length !== 1) {
-      console.log(`🎌 AniList: ${matches.length === 0 ? 'no match' : `${matches.length} matches`} for "${named(original)}" (${format}${year ? `, ${year}` : ''}); left out`);
+      console.log(`🎌 AniList: ${matches.length === 0 ? 'no match' : `${matches.length} matches`} for "${named(original)}"${aboutTitle(` (${format}${year ? `, ${year}` : ''})`)}; left out`);
       keep(show, null);
       keep(seasonKey, null);
       return null;

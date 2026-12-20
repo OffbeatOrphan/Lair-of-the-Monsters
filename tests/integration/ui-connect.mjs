@@ -122,11 +122,11 @@ try {
     await page.waitForFunction(() => document.activeElement?.textContent === 'Add another indexer');
   });
 
-  await check('with TVDB skipped, Connect is done and Next: Try it and install is open', async () => {
+  await check('with TVDB skipped, Connect is done and Next: Poke the Beast and install is open', async () => {
     const state = (await api('/api/setup/state')).json;
     assert.deepEqual([state.passed.tvdb, state.needed, state.installUnlocked], [false, [], true]);
     await tv().getByText('Optional').first().waitFor();
-    const next = page.getByRole('button', { name: 'Next: Try it and install' });
+    const next = page.getByRole('button', { name: 'Next: Poke the Beast and install' });
     await page.getByText('Everything needed is connected.').waitFor();
     assert.equal(await next.isEnabled(), true);
   });
