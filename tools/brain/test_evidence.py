@@ -3,9 +3,11 @@ test_quickcheck) saves one evidence folder per failed or fallen-back play, from 
 really wrote in one failed play (fixtures/2026-11-23-failed-play/), and nothing more for a play that went fine.
     python3 -I -m unittest discover -s tools/brain -p 'test_evidence.py'
 """
+import base64
 import datetime
 import json
 import os
+import re
 import shutil
 import threading
 import unittest
@@ -385,8 +387,8 @@ def folder_without_why(case):
 
 TWICE = os.path.join(HERE, 'fixtures', '2026-12-20-segments-listed-twice', '01-x-men-days-of-future-past')
 FRAMESTOR = 'X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR'
-ALTHUB_KEY = '89be9ef951683c78e6d2b527998c2db926746ee7986a93ac4ba65f4b3bf83502'  # altHUB's stored NZB of FRAMESTOR
-NINJACENTRAL_KEY = 'db0ca10bd35822a21612b16631fca2c182f5466f0a395c38ed91ae7fc3c14a7a'  # NinjaCentral's, each number once
+ALTHUB_KEY = 'a0aed7f61acd8e0f4dc06f2835c132a2cf72ada06af6bd431ef3a1e49bf610ec'  # altHUB's stored NZB of FRAMESTOR
+NINJACENTRAL_KEY = '24f7258d15131b0c36604f802c3dd9def9a661579311365ea19f8a81f7b29507'  # NinjaCentral's, each number once
 
 
 class SameFilesOnTwoIndexersTest(unittest.TestCase):
@@ -397,6 +399,19 @@ class SameFilesOnTwoIndexersTest(unittest.TestCase):
     def althub_nzb(self):
         with open(os.path.join(TWICE, evidence.ANSWERS, 'althub', ALTHUB_KEY + '.body'), 'rb') as f:
             return f.read()
+
+    def test_the_links_the_fixture_keeps_carry_a_stand_in_account(self):
+        """An indexer's download link names the account (`&i=<user id>`): the fixture, public, keeps `i=0` in its place
+        (its README's script rewrites each link and renames the NZB it gives)."""
+        accounts = []
+        for root, _, names in os.walk(TWICE):
+            for name in names:
+                with open(os.path.join(root, name), errors='replace') as f:
+                    for token in re.findall(r'/nzb/([A-Za-z0-9_-]{20,})', f.read()):
+                        url = base64.urlsafe_b64decode(token + '=' * (-len(token) % 4)).decode('utf-8', 'replace')
+                        accounts += re.findall(r'[?&]i=([^&]*)', url)
+        self.assertTrue(accounts)
+        self.assertEqual(set(accounts), {'0'})
 
     def test_the_reader_gives_the_nzb_of_the_indexer_the_failed_step_line_names(self):
         self.assertEqual(evidence.read(TWICE).nzb(FRAMESTOR), self.althub_nzb())

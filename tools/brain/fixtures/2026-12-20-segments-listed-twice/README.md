@@ -1,8 +1,8 @@
-Captured for the Case log `check-miss-import-wait-fa960df0` (#1216, #287): X-Men: Days of Future Past in the quick check `2026-12-20T173255Z-quick-check`. The folder is the check's own evidence folder (`evidence.save`, #280), kept as written less `settings.json`, `pool.jsonl` and `diagnosis.json`; its three logs run through `brainreport.scrub_text` (nothing changed). `answers/` keeps only one search answer of each indexer that links the failed release (altHUB's `5193c385…`, its IMDb search; NinjaCentral's `c45bb66b…`, its name search from offset 98), each cut to its `<item>`s titled with the release, the poster set to `poster@example.invalid`, and the release's two NZBs, each cut to five of its 265 files (`.par2`, `.part001.rar`, `.part002.rar`, `.part199.rar`, `.vol000+001.par2`) and scrubbed for a public repository with `tests/fixtures/nzbs/scrub.py` (13 MB and 7.8 MB to 4 KB each): message-ids replaced by `f<file>-<segment>@fixture` (a number's second posting `f<file>-<segment>.2@fixture`), posters by `poster@example.invalid`, five segment numbers kept a file with every posting of each. The subjects, dates, groups, numbers and byte counts are as the indexers gave them.
+Captured for the Case log `check-miss-import-wait-fa960df0` (#1216, #287): X-Men: Days of Future Past in the quick check `2026-12-20T173255Z-quick-check`. The folder is the check's own evidence folder (`evidence.save`, #280), kept as written less `settings.json`, `pool.jsonl` and `diagnosis.json`; its three logs run through `brainreport.scrub_text` (nothing changed). `answers/` keeps only one search answer of each indexer that links the failed release (altHUB's `5193c385…`, its IMDb search; NinjaCentral's `c45bb66b…`, its name search from offset 98), each cut to its `<item>`s titled with the release, the poster set to `poster@example.invalid`, and the release's two NZBs (stored as `89be9ef9…` and `db0ca10b…` in the capture), each cut to five of its 265 files (`.par2`, `.part001.rar`, `.part002.rar`, `.part199.rar`, `.vol000+001.par2`) and scrubbed for a public repository with `tests/fixtures/nzbs/scrub.py` (13 MB and 7.8 MB to 4 KB each): message-ids replaced by `f<file>-<segment>@fixture` (a number's second posting `f<file>-<segment>.2@fixture`), posters by `poster@example.invalid`, five segment numbers kept a file with every posting of each. The subjects, dates, groups, numbers and byte counts are as the indexers gave them. An indexer's download link names the account (`&i=<user id>`), so every link token in the folder (the answers' and KaijuFlow's log's) is re-encoded with `i=0`, and each NZB is renamed to the key its new link gives (altHUB's `a0aed7f6…`, NinjaCentral's `24f7258d…`), its `.meta.json` request and `standin.log` line with it.
 
 | Folder | Source | What happened |
 |---|---|---|
-| `01-x-men-days-of-future-past` | `X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR` (check miss; DepraveD played) | A RAR set of 255 volumes, on altHUB and on NinjaCentral. altHUB's NZB (`89be9ef9…`) lists two postings of 198 of its 255 RAR volumes (and of the `.par2`) under one `<file>` each: every segment number twice, with message-ids from two posting runs. Listed: 93,227,486,247 bytes (AltMount's `file_size`); counted once per number: 52,517,292,772. NinjaCentral's (`db0ca10b…`) lists each number once: 52,511,126,840. The Play-time check passed altHUB's Source (`verified_stored`), Unscramble left it as it came, and AltMount refused it: `RAR archive "…part001.rar" is truncated: followed 50842231357 of 90342049687 volume bytes across 255 of 255 volumes` (AltMount v0.4.0 sizes a file as the sum of its listed segments, and refuses a set it followed under 80% of). Its import_wait line names `"source": "altHUB"`; both NZBs name `part001.rar`, so `evidence.failed_nzb` picks altHUB's by that line (`SameFilesOnTwoIndexersTest` in `test_evidence.py`). In the fixture, altHUB's `.par2`, `part001.rar` and `part002.rar` keep both postings and `part199.rar` and the `.vol` par2 one. |
+| `01-x-men-days-of-future-past` | `X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR` (check miss; DepraveD played) | A RAR set of 255 volumes, on altHUB and on NinjaCentral. altHUB's NZB (`a0aed7f6…`) lists two postings of 198 of its 255 RAR volumes (and of the `.par2`) under one `<file>` each: every segment number twice, with message-ids from two posting runs. Listed: 93,227,486,247 bytes (AltMount's `file_size`); counted once per number: 52,517,292,772. NinjaCentral's (`24f7258d…`) lists each number once: 52,511,126,840. The Play-time check passed altHUB's Source (`verified_stored`), Unscramble left it as it came, and AltMount refused it: `RAR archive "…part001.rar" is truncated: followed 50842231357 of 90342049687 volume bytes across 255 of 255 volumes` (AltMount v0.4.0 sizes a file as the sum of its listed segments, and refuses a set it followed under 80% of). Its import_wait line names `"source": "altHUB"`; both NZBs name `part001.rar`, so `evidence.failed_nzb` picks altHUB's by that line (`SameFilesOnTwoIndexersTest` in `test_evidence.py`). In the fixture, altHUB's `.par2`, `part001.rar` and `part002.rar` keep both postings and `part199.rar` and the `.vol` par2 one. |
 
 Cause present: the Clue `nzb-segments-listed-twice` (yes). Absent: The Iron Giant's PoF in `../2026-12-03-rar-part-names/07-the-iron-giant` (a refused RAR import, each number once; its NZB is scrubbed the same way from the same full check's capture).
 
@@ -51,4 +51,37 @@ for slug, (search, nzb) in KEEP.items():
     for key in (search, nzb):
         shutil.copyfile(os.path.join(a, key + '.meta.json'), os.path.join(b, key + '.meta.json'))
     print(slug, nzb[:8], len(kept), 'files')
+# An indexer's download link names the account (&i=<user id>): each link token is re-encoded with i=0, and each NZB
+# renamed to the key its new link gives (indexer_standin.cache_key), with its .meta.json request and standin.log line.
+import base64, indexer_standin  # noqa: E402
+
+
+def stand_in(token):
+    url = base64.urlsafe_b64decode(token + '=' * (-len(token) % 4)).decode()
+    new = re.sub(r'([?&]i=)[^&]*', r'\g<1>0', url)
+    return token if new == url else base64.urlsafe_b64encode(new.encode()).decode().rstrip('=')
+
+
+tokens = {}
+for root, _, names in os.walk(dst):
+    for name in names:
+        path = os.path.join(root, name)
+        text = open(path, encoding='utf-8').read()
+        new = re.sub(r'(/nzb/)([A-Za-z0-9_-]{20,})', lambda m: m.group(1) + tokens.setdefault(m.group(2), stand_in(m.group(2))), text)
+        if new != text:
+            open(path, 'w', encoding='utf-8').write(new)
+standin_log = os.path.join(dst, 'logs', 'standin.log')
+for slug in KEEP:
+    for old, new in tokens.items():
+        was, now = (indexer_standin.cache_key('nzb', [('token', t)]) for t in (old, new))
+        folder = os.path.join(dst, 'answers', slug)
+        if was == now or not os.path.exists(os.path.join(folder, was + '.body')):
+            continue
+        for ext in ('.body', '.meta.json'):
+            os.rename(os.path.join(folder, was + ext), os.path.join(folder, now + ext))
+        for path in (os.path.join(folder, now + '.meta.json'), standin_log):
+            text = open(path, encoding='utf-8').read()
+            open(path, 'w', encoding='utf-8').write(text.replace(f'{slug} nzb {was[:12]}', f'{slug} nzb {now[:12]}')
+                                                    .replace(f'"nzb {was[:12]}"', f'"nzb {now[:12]}"'))
+        print(slug, was[:8], '->', now[:8])
 ```
