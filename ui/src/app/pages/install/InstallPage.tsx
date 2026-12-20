@@ -82,7 +82,7 @@ function NewLinkDialog({ profile, open, onClose, onRenewed, finalFocus }: {
     <Dialog open={open} onClose={onClose} finalFocus={finalFocus} title={`Make a new link for ${profile.name}?`}>
       <div className="flex flex-col gap-3">
         <p className="m-0">
-          The Player on {profile.name} must add the add-on again with the new link. Its old link stops working at once: until then that Player shows no list, and a video it is playing stops.
+          The player on {profile.name} must add the add-on again with the new link. Its old link stops working at once: until then that player shows no list, and a video it is playing stops.
         </p>
         <p className="m-0 text-text-muted">
           {profile.name} keeps its name and its settings{profile.default ? ', and stays the default profile' : ''}. Other profiles' links are not touched.
@@ -132,7 +132,7 @@ function ProfileRow({ profile, first, only, fresh, onRenewed }: { profile: Profi
         </h3>
         {fresh && (
           <StateLine tone="ok">
-            New link made. Add it to the Player on {profile.name}: in Stremio, paste it into the add-on search box, then press Install. The old link no longer works.
+            New link made. Add it to the player on {profile.name}: in Stremio, paste it into the add-on search box, then press Install. The old link no longer works.
           </StateLine>
         )}
         {profile.tvAddress && <AddressWarning name={profile.name} tvAddress={profile.tvAddress} />}

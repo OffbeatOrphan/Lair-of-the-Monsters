@@ -52,7 +52,7 @@ try {
     await button.click();
     const dialog = page.getByRole('dialog', { name: 'Make a new link for Bedroom?' });
     await dialog.waitFor();
-    await dialog.getByText('The Player on Bedroom must add the add-on again with the new link.').waitFor();
+    await dialog.getByText('The player on Bedroom must add the add-on again with the new link.').waitFor();
     await dialog.getByText('a video it is playing stops').waitFor();
     assert.equal((await api('/api/profiles')).json.find((p) => p.name === 'Bedroom').key, bedroom.key, 'nothing changed by opening it');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -69,7 +69,7 @@ try {
     const was = await linkOf('King of the Kaiju');
     await row('Bedroom').getByRole('button', { name: 'New link for Bedroom' }).click();
     await page.getByRole('button', { name: 'Make a new link for Bedroom' }).click();
-    await row('Bedroom').getByText('New link made. Add it to the Player on Bedroom').waitFor();
+    await row('Bedroom').getByText('New link made. Add it to the player on Bedroom').waitFor();
     await page.getByText('paste the link into the add-on search box, then press Install').first().waitFor();
     const now = (await api('/api/profiles')).json.find((p) => p.name === 'Bedroom');
     assert.notEqual(now.key, bedroom.key);
