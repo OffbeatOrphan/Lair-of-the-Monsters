@@ -88,7 +88,7 @@ function NewLinkDialog({ profile, open, onClose, onRenewed, finalFocus }: {
         <p className="m-0 text-text-muted">
           {profile.name} keeps its name and its settings{profile.default ? ', and stays the default profile' : ''}. Other profiles' links are not touched.
         </p>
-        {error && <StateLine tone="danger">{error}</StateLine>}
+        {error && <div role="alert"><StateLine tone="danger">{error}</StateLine></div>}
         <div className="flex flex-wrap items-center gap-3">
           <Button kind="danger" onClick={go} disabled={busy}>
             Make a new link for {profile.name}
