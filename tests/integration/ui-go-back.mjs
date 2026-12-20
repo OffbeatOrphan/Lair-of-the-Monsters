@@ -76,7 +76,7 @@ try {
     await visit();
     await button.waitFor();
     assert.equal(await button.evaluate((b) => document.getElementById(b.getAttribute('aria-describedby')).textContent),
-      'Going back to 0.1.1 brings back the settings from before the update to 0.1.2. Settings changed since then are lost.');
+      'Going back to 0.1.1 brings back the settings from before the update to 0.1.2. Settings changed since then are lost. Versions before 0.5.0 did not require a login: going back can reopen your settings with no sign-in.');
     assert.equal((await goBack({ version: '0.1.1' }, {})).status, 401);
     assert.equal((await goBack({ version: '0.1.0' })).status, 400);
     assert.equal(helper.request(), null);
@@ -87,7 +87,7 @@ try {
     helper.renew('playing');
     await button.click();
     const asks = page.getByRole('dialog', { name: 'Go back to Codename: Kaiju 0.1.1' });
-    await asks.getByText('A video is playing; it will stop for about a minute. Settings changed since the update to 0.1.2 are lost. Go back anyway?', { exact: true }).waitFor();
+    await asks.getByText('A video is playing; it will stop for about a minute. Settings changed since the update to 0.1.2 are lost. Versions before 0.5.0 did not require a login: going back can reopen your settings with no sign-in. Go back anyway?', { exact: true }).waitFor();
     assert.equal(helper.request(), null);
     await asks.getByRole('button', { name: 'Go back anyway' }).click();
     await says(WORKING);

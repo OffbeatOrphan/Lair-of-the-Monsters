@@ -7,6 +7,7 @@ import { Dialog } from '@/components/Dialog';
 import { cn } from '@/lib/utils';
 import { useRepairLine } from '@/shell/repairLine';
 import { isUnderWay, useNewestVersion, type Update } from './newest';
+import { goBackLoses, goBackNoLoginWarning } from './goBackWarning';
 import { WhatChanged } from './Notes';
 
 /** To the page, when the button that was clicked is gone. */
@@ -80,11 +81,20 @@ export function GoBack({ running }: { running: string | null }) {
   const repair = useRepairLine();
   if (!before || !running || isUnderWay(update)) return null;
   if (repair) return <p className="m-0 text-text-muted">To go back to {before}, repair updates first</p>;
+  const noLogin = goBackNoLoginWarning(before);
   return (
     <div className="flex flex-col items-start gap-2">
-      <StartButton what="go-back" version={before} kind="secondary" describedBy="go-back-loses" loses={`Settings changed since the update to ${running} are lost.`} />
+      <StartButton what="go-back" version={before} kind="secondary" describedBy="go-back-loses" loses={goBackLoses(running, before)} />
       <p id="go-back-loses" className="m-0">
         Going back to {before} brings back the settings from before the update to {running}. Settings changed since then are lost.
+        {noLogin && (
+          <>
+            {' '}
+            <StateLine tone="warn" className="mt-1.5 flex">
+              {noLogin}
+            </StateLine>
+          </>
+        )}
       </p>
     </div>
   );
