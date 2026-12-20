@@ -14,6 +14,7 @@ import { archivePartOf, archiveSets } from '../health/archiveGrouper.js';
 import { altMountEpisodeNames, altMountReadsEpisode, whyAltMountCannotFindEpisode } from '../health/altmountPassRule.js';
 import { xmlEscape, xmlUnescape } from '../archive/unscramble.js';
 import { renameEpisodeFiles } from '../archive/episodeRename.js';
+import { applyEdits, NextOf, type TextEdit } from '../archive/nzbText.js';
 
 export interface CleanedNzb {
   nzb: string;
@@ -49,12 +50,6 @@ interface ScannedFile {
   role: FileRole;
 }
 
-interface TextEdit {
-  start: number;
-  end: number;
-  replacement: string;
-}
-
 const NOISE_EXTENSIONS = [
   '.nfo', '.sfv', '.srr', '.srs', '.nzb', '.txt',
   '.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp',
@@ -86,25 +81,6 @@ const UNIFORM_MAX_RATIO = 1.15;
 const MAX_EXTRA_SEGMENTS = 10;
 /** Shared set key for unnamed/hash-named archive volumes (e.g., multi-part RAR5 sets). */
 const UNNAMED_VOLUME_SET = '\0unnamed';
-
-/**
- * Where `what` is next in the text. Asked at places that only go forward, it reads each stretch once: what it found (or
- * that there is none) holds until it is passed. A plain `indexOf` for each tag would read on to the end of the NZB, and
- * again for the next tag, when what it looks for is missing or far away.
- */
-class NextOf {
-  private askedFrom = Infinity;
-  private at = -1;
-  constructor(private readonly text: string, private readonly what: string) {}
-  /** The first place at or after `from`, or -1. */
-  from(from: number): number {
-    if (from < this.askedFrom || (this.at >= 0 && from > this.at)) {
-      this.askedFrom = from;
-      this.at = this.text.indexOf(this.what, from);
-    }
-    return this.at;
-  }
-}
 
 /** What the scan of a file's articles looks for past the tag it is at. */
 interface SegmentMarks { open: NextOf; close: NextOf; commentEnd: NextOf; cdataEnd: NextOf }
@@ -1232,20 +1208,4 @@ function escapeAttr(value: string, quote: '"' | "'"): string {
     return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&apos;');
   }
   return xmlEscape(value);
-}
-
-/** Apply non-overlapping text edits in a single linear pass; returns the original string when empty. */
-function applyEdits(text: string, edits: TextEdit[]): string {
-  if (edits.length === 0) return text;
-  edits.sort((a, b) => a.start - b.start);
-  const chunks: string[] = [];
-  let cursor = 0;
-  for (const edit of edits) {
-    if (edit.start < cursor) continue;
-    if (edit.start > cursor) chunks.push(text.slice(cursor, edit.start));
-    if (edit.replacement) chunks.push(edit.replacement);
-    cursor = edit.end;
-  }
-  if (cursor < text.length) chunks.push(text.slice(cursor));
-  return chunks.join('');
 }
