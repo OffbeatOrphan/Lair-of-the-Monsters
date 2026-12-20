@@ -66,6 +66,9 @@ function readLogin(body: any, passwordField = 'password'): { username: string; p
 const couldNotSave = (res: Response) =>
   res.status(500).json({ error: 'Not changed: Codename: Kaiju could not save the login. Check its config folder can be written, then try again.' });
 
+/** The install keys a user's profiles have now. A key that was replaced stays in the file, never in an answer. */
+const shown = (manifests: User['manifests']) => manifests.map(({ formerKeys: _kept, ...profile }) => profile);
+
 export function createAuthRoutes(deps: AuthDeps): Router {
   const router = Router();
   const { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, getUserById, login: L, guesses = createGuesses() } = deps;
@@ -99,7 +102,7 @@ export function createAuthRoutes(deps: AuthDeps): Router {
     const { shortPassword } = payload;
     const renewed = shortPassword === undefined ? {} : { token: generateToken(user, shortPassword), shortPassword };
     keepMark(req, res);
-    res.json({ status: 'authenticated', username: user.username, manifests: user.manifests, ...renewed });
+    res.json({ status: 'authenticated', username: user.username, manifests: shown(user.manifests), ...renewed });
   });
 
   router.post('/auth/setup', async (req, res) => {
@@ -115,7 +118,7 @@ export function createAuthRoutes(deps: AuthDeps): Router {
       if (fresh) deps.onFirstUserCreated?.(); // an older copy's setup stays as far as it was
       const token = generateToken(made.user);
       leaveMark(req, res);
-      res.json({ token, username: made.user.username, manifests: made.user.manifests, recoveryKey: made.recoveryKey });
+      res.json({ token, username: made.user.username, manifests: shown(made.user.manifests), recoveryKey: made.recoveryKey });
     } catch (error) {
       if (error instanceof LoginExists) return exists();
       couldNotSave(res);
@@ -139,7 +142,7 @@ export function createAuthRoutes(deps: AuthDeps): Router {
       guess.right();
       const shortPassword = isShort(password);
       leaveMark(req, res);
-      res.json({ token: generateToken(user, shortPassword), username: user.username, manifests: user.manifests, shortPassword });
+      res.json({ token: generateToken(user, shortPassword), username: user.username, manifests: shown(user.manifests), shortPassword });
     } catch (error) {
       guess.none();
       res.status(500).json({ error: 'Login failed' });

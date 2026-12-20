@@ -227,8 +227,6 @@ const ENV_OVERRIDES: readonly string[] = [
   'CODENAME_KAIJU_USER_AGENT',
   'SEARCH_TIMEOUT',
   'PROXY_MODE', 'PROXY_URL',
-  'HEALTH_CHECK_NNTP_HOST', 'HEALTH_CHECK_NNTP_PORT',
-  'HEALTH_CHECK_NNTP_TLS', 'HEALTH_CHECK_NNTP_USER', 'HEALTH_CHECK_NNTP_PASS',
 ] as const;
 const active = ENV_OVERRIDES.filter(name => process.env[name] !== undefined && process.env[name] !== '');
 if (active.length > 0) {

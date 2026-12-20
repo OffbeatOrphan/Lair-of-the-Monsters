@@ -109,6 +109,25 @@ class ReadTest(unittest.TestCase):
         self.assertEqual(episode_item.read('The.Wire.S0407-X', WIRE)[1],
                          "holds the name and may hold S04E07, but the check's title rule turns it away")
 
+    def test_mixed_script_leftovers_do_not_match_via_known_or_searched_names(self):
+        # #1212: leftover-only releases from mixed-script drawn.known or drawn.names return None; verbatim full matches stay.
+        pirate_known = drawn('Pirate King S01E05', known=['ONE PIECE ワンピース'])
+        self.assertIsNone(episode_item.read('One.Piece.S01E05.1080p.WEB-DL-GRP', pirate_known)[0])
+        self.assertIsNone(episode_item.read('One.Piece.S01-S05.1080p.WEB-DL-GRP', pirate_known)[0])
+        self.assertEqual(episode_item.read('ONE.PIECE.ワンピース.S01E05.1080p.WEB-DL-GRP', pirate_known)[0], MAYBE)
+
+        cars_known = drawn('Some Show S01E01', known=['카3: 새로운 도전'])
+        self.assertIsNone(episode_item.read('3.S01E01.1080p.WEB-DL-GRP', cars_known)[0])
+
+        aq_known = drawn('Aquaman and the Lost Kingdom S01E01', known=['Aquaman: Το Χαμένο Βασίλειο'])
+        self.assertIsNone(episode_item.read('Aquaman.S01E01.1080p.WEB-DL-GRP', aq_known)[0])
+
+        pirate_named = drawn('Pirate King S01E05', names=['ONE PIECE ワンピース'])
+        self.assertIsNone(episode_item.read('One.Piece.S01E05.1080p.WEB-DL-GRP', pirate_named)[0])
+        self.assertIsNone(episode_item.read('One.Piece.S01-05.1080p.WEB-DL-GRP', pirate_named)[0])
+        self.assertEqual(episode_item.read('ONE.PIECE.ワンピース.S01E05.1080p.WEB-DL-GRP', pirate_named)[0], EPISODE)
+        self.assertEqual(episode_item.read('ONE.PIECE.ワンピース.S01-05.1080p.WEB-DL-GRP', pirate_named)[0], PACK)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -909,6 +909,12 @@ class Dec09CaseTest(unittest.TestCase):
         got = self.answer(KURULUS)
         self.assertFalse([f for f in got['facts'] if re.search('[\x80-\x9f]', f)], got['facts'])
 
+    def test_a_mixed_script_native_name_leftover_does_not_mask_a_mis_encoded_latin_match(self):
+        # #1212: `Курулуш Osman` folds to ` osman`, which must not count as a plain spelling in `KuruluAY.Osman...`
+        folder = renamed(self, KURULUS, ('"other_names": [', '"other_names": [{"name": "Курулуш Osman", "from": "native", "ask": "proof"}, '))
+        got = self.answer(folder)
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+
     def test_diagnosis_finds_the_entry_by_its_first_byte_sign(self):
         # the stream lines that ended well are left out of the step since #778
         [f] = answers(KURULUS)

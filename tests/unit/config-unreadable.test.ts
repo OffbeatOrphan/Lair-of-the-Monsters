@@ -163,7 +163,7 @@ test('settings count as emptied only when a set-up copy holds nothing of the vie
   const emptied = (config: object, env = {}) => { write(JSON.stringify(config)); return start(env).emptied; };
   write('{"indexers":[]}');
   assert.equal(start().emptiedWithNoLogin, false, 'a new copy, with no login yet');
-  assert.equal(emptied({ indexers: [], healthChecks: {} }, { HEALTH_CHECK_NNTP_HOST: 'news.example' }), false, 'a provider from the environment');
+  assert.equal(emptied({ indexers: [], healthChecks: {} }, { HEALTH_CHECK_NNTP_HOST: 'news.example' }), true, 'HEALTH_CHECK_NNTP_HOST is ignored');
   assert.equal(emptied({ indexers: [], searchConfig: { tvdbApiKey: 'synthetic-tvdb-key' } }), false, 'a TVDB key');
   assert.equal(emptied({}), true, 'nothing at all');
   assert.equal(emptied({ indexers: [] }), true, 'the default a missing config.json is made as');
