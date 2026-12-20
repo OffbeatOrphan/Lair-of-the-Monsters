@@ -9,7 +9,6 @@
  *   GET /:manifestKey/play/v      — video proxy (adds the Backend's auth server-side for ExoPlayer compat)
  */
 
-import { cleanFilePath } from '../backends/altmount.js';
 import { Router } from 'express';
 import http from 'http';
 import https from 'https';
@@ -27,6 +26,7 @@ import { tuningInt } from '../config/tuning.js';
 import { videoSending } from '../play/playingFile.js';
 import { logStep } from '../utils/stepTiming.js';
 import { named } from '../utils/appLog.js';
+import { cleanFilePath } from '../utils/cleanFilePath.js';
 
 interface PlayDeps {
   config: Config;

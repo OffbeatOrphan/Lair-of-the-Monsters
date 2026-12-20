@@ -18,6 +18,7 @@ import { grabSourceNzb } from './sourceNzb.js';
 import { loginAltmountJwt } from './altmountSetup.js';
 import { renameEpisodeFiles } from '../archive/episodeRename.js';
 import { webAddressOf } from '../webAddress.js';
+import { cleanFilePath } from '../utils/cleanFilePath.js';
 import { timeStep } from '../utils/stepTiming.js';
 import { videoOverSample, VIDEO_EXTENSIONS } from '../health/fileClassifier.js';
 import { PrepareCancelledError, isSourceFailure, seasonEpisodeOf, sourceFailure, type Backend, type BackendStatus, type MediaRequest, type PreparedVideo } from './types.js';
@@ -155,23 +156,6 @@ export function readyMediaOf(raw: string, base: string, releaseName = ''): { que
   const videoPath = videoOverSample(offeredPathsOf(raw, base), releaseName);
   if (!videoPath) return null;
   return { queueId: String(reply._queue_item_id ?? ''), videoPath, cached: reply._cached === true, status: reply._queue_status ?? '' };
-}
-
-/**
- * A file path made plain before it goes on to AltMount: backslashes become slashes, doubled slashes and "." steps
- * go. Null for one that is empty, climbs up with "..", or holds a control character.
- */
-export function cleanFilePath(raw: string): string | null {
-  if (typeof raw !== 'string' || /[\u0000-\u001f\u007f]/.test(raw)) return null;
-  const rooted = raw.replace(/\\/g, '/').startsWith('/');
-  const parts: string[] = [];
-  for (const part of raw.replace(/\\/g, '/').split('/')) {
-    if (part === '' || part === '.') continue;
-    if (part === '..') return null;
-    parts.push(part);
-  }
-  if (parts.length === 0) return null;
-  return (rooted ? '/' : '') + parts.join('/');
 }
 
 /** Paths of every file AltMount offered in its reply, in its order: the pick above and the first-byte log line. */
