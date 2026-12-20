@@ -111,18 +111,32 @@ function saveUsersFile(): void {
   writeUsersFile(usersData);
 }
 
-// Debounced save for lastUsedAt updates (avoids excessive disk I/O from Stremio polling)
+// Debounced save for lastUsedAt and playerAddress updates (avoids excessive disk I/O from Stremio polling)
 let lastUsedSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function saveDeferredUsersFile(retryNote: string): void {
+  try {
+    saveUsersFile();
+  } catch (error) {
+    console.warn(`⚠️  The install links' last use was not saved (${(error as NodeJS.ErrnoException).code ?? 'error'})${retryNote}`);
+  }
+}
+
 function saveUsersFileDebounced(): void {
   if (lastUsedSaveTimer) return; // already scheduled
   lastUsedSaveTimer = setTimeout(() => {
     lastUsedSaveTimer = null;
-    try {
-      saveUsersFile();
-    } catch (error) {
-      console.warn(`⚠️  The install links' last use was not saved (${(error as NodeJS.ErrnoException).code ?? 'error'}): the next visit tries again`);
-    }
+    saveDeferredUsersFile(': the next visit tries again');
   }, 60_000);
+  lastUsedSaveTimer.unref();
+}
+
+/** Flush any pending deferred users.json save (called on graceful shutdown). */
+export function flushPendingUsersSave(): void {
+  if (!lastUsedSaveTimer) return;
+  clearTimeout(lastUsedSaveTimer);
+  lastUsedSaveTimer = null;
+  saveDeferredUsersFile('');
 }
 
 // Load on module init
@@ -148,6 +162,10 @@ function commit(change: (d: UsersData) => void): void {
   change(next);
   writeUsersFile(next);
   usersData = next;
+  if (lastUsedSaveTimer) {
+    clearTimeout(lastUsedSaveTimer);
+    lastUsedSaveTimer = null;
+  }
 }
 
 /** A login change: tokens issued before it stop working (the one returned to the asking page is issued after). */
@@ -191,8 +209,17 @@ export async function createUser(username: string, password: string): Promise<Us
   return (await createLogin(username, password)).user;
 }
 
+/** The maximum password length in UTF-8 bytes (matching bcrypt's 72-byte input limit). */
+export const MAX_PASSWORD_BYTES = 72;
+/** Plain-English error when a password exceeds MAX_PASSWORD_BYTES. */
+export const PASSWORD_TOO_LONG = `Use at most ${MAX_PASSWORD_BYTES} bytes.`;
+/** Whether a password exceeds the maximum UTF-8 byte length. */
+export const isTooLong = (password: string): boolean =>
+  password.length > MAX_PASSWORD_BYTES || Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES;
+
 /** The first login (setup's Create login): sign-in on, with a new recovery key shown once. */
 export async function createLogin(username: string, password: string): Promise<{ user: User; recoveryKey: string }> {
+  if (isTooLong(password)) throw new Error(PASSWORD_TOO_LONG);
   if (usernameTaken(usersData, username)) throw new Error('Username already exists');
   const passwordHash = await bcrypt.hash(password, 10);
   const recovery = await newRecoveryKey();
@@ -219,19 +246,27 @@ export async function createMissingLogin(username: string, password: string): Pr
   return setLogin(usersData.users[0].id, { username, password }, true);
 }
 
-const passwordMatches = async (u: User, password: string) => !!u.passwordHash && bcrypt.compare(password, u.passwordHash);
+/** Cost-10 hash compared against when a username has no account, so login checks do matching work either way. */
+const DUMMY_PASSWORD_HASH = '$2b$10$XNqevzI69TrPvr523XOXzueHuiKEsF0HRjPJuzRNWrPxygHqXNgKy';
+
+const passwordMatches = async (u: User, password: string) =>
+  !isTooLong(password) && !!u.passwordHash && bcrypt.compare(password, u.passwordHash);
 
 export async function authenticateUser(username: string, password: string): Promise<User | null> {
+  if (isTooLong(password)) return null;
   const user = usersData.users.find(
     u => u.username.toLowerCase() === username.toLowerCase()
   );
-  if (!user) return null;
+  if (!user || !user.passwordHash) {
+    await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+    return null;
+  }
   return (await passwordMatches(user, password)) ? user : null;
 }
 
 export type LoginChange =
   | { ok: true; user: User; recoveryKey: string }
-  | { ok: false; field: 'currentPassword' | 'username'; error: string };
+  | { ok: false; field: 'currentPassword' | 'username' | 'newPassword'; error: string };
 
 /**
  * Change the signed-in login's username and/or password (the Account page), confirmed by the current password. Every
@@ -239,6 +274,9 @@ export type LoginChange =
  * a new recovery key replaces the old one. A blank new password keeps the current one.
  */
 export async function changeLogin(userId: string, currentPassword: string, change: { username: string; newPassword?: string }): Promise<LoginChange> {
+  if (change.newPassword && isTooLong(change.newPassword)) {
+    return { ok: false, field: 'newPassword', error: PASSWORD_TOO_LONG };
+  }
   const user = usersData.users.find(u => u.id === userId);
   if (!user || !(await passwordMatches(user, currentPassword))) return { ok: false, field: 'currentPassword', error: 'The current password is wrong.' };
   if (usernameTaken(usersData, change.username, userId)) return { ok: false, field: 'username', error: 'Another login has that username.' };
@@ -258,6 +296,7 @@ export async function changeLogin(userId: string, currentPassword: string, chang
  * login?", or its first one (`first`: refused once there is one). Returns the new recovery key.
  */
 export async function setLogin(userId: string, login: { username: string; password: string }, first = false): Promise<{ user: User; recoveryKey: string }> {
+  if (isTooLong(login.password)) throw new Error(PASSWORD_TOO_LONG);
   const passwordHash = await bcrypt.hash(login.password, 10);
   const recovery = await newRecoveryKey();
   commit(d => {
@@ -279,7 +318,8 @@ export function resetTarget(): User | null {
 /** Whether `typed` is the recovery key of the user a reset acts on. */
 export async function recoveryKeyMatches(typed: string): Promise<boolean> {
   const hash = resetTarget()?.recoveryKeyHash;
-  return !!hash && !!normaliseCode(typed) && bcrypt.compare(normaliseCode(typed), hash);
+  const code = normaliseCode(typed);
+  return !!hash && !!code && !isTooLong(code) && bcrypt.compare(code, hash);
 }
 
 export function getUserByManifestKey(key: string): User | null {
@@ -301,14 +341,14 @@ export function generateToken(user: User, shortPassword = false): string {
   return jwt.sign(
     { userId: user.id, username: user.username, v: user.loginVersion ?? 0, short: shortPassword },
     usersData.jwtSecret,
-    { expiresIn: '30d' }
+    { algorithm: 'HS256', expiresIn: '30d' }
   );
 }
 
 /** `shortPassword` is undefined for a sign-in an older Version gave. */
 export function verifyToken(token: string): { userId: string; username: string; shortPassword?: boolean } | null {
   try {
-    const payload = jwt.verify(token, usersData.jwtSecret) as { userId: string; username: string; iat?: number; v?: number; short?: boolean };
+    const payload = jwt.verify(token, usersData.jwtSecret, { algorithms: ['HS256'] }) as { userId: string; username: string; iat?: number; v?: number; short?: boolean };
     const user = usersData.users.find(u => u.id === payload.userId);
     if (!user || !hasLogin(user)) return null;
     if ((payload.v ?? 0) !== (user.loginVersion ?? 0)) return null; // issued before the login changed, even in the same second
@@ -333,9 +373,20 @@ export function addManifest(userId: string, manifest: Manifest): Manifest | null
   return getManifests(userId).find(m => m.id === manifest.id) ?? null;
 }
 
-/** Change one of a user's manifests, by its key; written at once. Null: the user has no such key. */
-export function changeManifest(userId: string, key: string, change: (m: Manifest) => void): Manifest | null {
-  if (!getManifests(userId).some(m => m.id === key)) return null;
+/** Change one of a user's manifests, by its key; written at once unless `deferSave` coalesces the save. Null: the user has no such key. */
+export function changeManifest(
+  userId: string,
+  key: string,
+  change: (m: Manifest) => void,
+  options?: { deferSave?: boolean }
+): Manifest | null {
+  const manifest = getManifests(userId).find(m => m.id === key);
+  if (!manifest) return null;
+  if (options?.deferSave) {
+    change(manifest);
+    saveUsersFileDebounced();
+    return manifest;
+  }
   commit(d => { change(d.users.find(u => u.id === userId)!.manifests.find(m => m.id === key)!); });
   return getManifests(userId).find(m => m.id === key) ?? null;
 }
