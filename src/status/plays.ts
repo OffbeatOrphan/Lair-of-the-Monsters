@@ -18,6 +18,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { replaceFile } from '../utils/replaceFile.js';
 import { onStepLine, type ShowingBy } from '../utils/stepTiming.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -64,7 +65,7 @@ function load(): PlayRecord[] {
 function save(): void {
   try {
     fs.mkdirSync(path.dirname(PLAYS_FILE), { recursive: true });
-    fs.writeFileSync(PLAYS_FILE, JSON.stringify({ plays }));
+    replaceFile(PLAYS_FILE, JSON.stringify({ plays }), 0o600);
   } catch (err) {
     console.warn(`⚠️  Could not save the plays for Status: ${(err as Error).message}`);
   }
