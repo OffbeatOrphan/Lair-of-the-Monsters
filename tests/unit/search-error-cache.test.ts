@@ -3,7 +3,7 @@
 // Honest empty results (every indexer answered cleanly) and non-empty partial results (one indexer
 // failed while another found a release) stay cached.
 // Run: node --import tsx --test --test-force-exit tests/unit/search-error-cache.test.ts
-import { test, after, beforeEach } from 'node:test';
+import { test, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
@@ -13,6 +13,7 @@ import { kaijuSearch, type SearchContext } from '../../src/addon/searchOrchestra
 import { requestContext } from '../../src/requestContext.ts';
 import { listRuleOf } from './list-rule-of.ts';
 import { captureLogs } from './capture-logs.ts';
+import { quiet } from './fake-indexers.ts';
 
 type Mode =
   | 'finds'
@@ -30,6 +31,13 @@ interface FakeRelease {
   link: string;
   size: number;
 }
+
+interface HeldRequest {
+  res: http.ServerResponse;
+  respond: () => void;
+}
+
+const WAIT_TIMEOUT_MS = 5000;
 
 const CAPS =
   '<?xml version="1.0" encoding="UTF-8"?><caps><searching><search available="yes" supportedParams="q"/>'
@@ -50,9 +58,38 @@ async function makeFakeIndexer(name: string) {
   let mode: Mode = 'finds';
   let searches = 0;
   let release: FakeRelease | undefined;
-  const held: (() => void)[] = [];
+  const held: HeldRequest[] = [];
   const hung: http.ServerResponse[] = [];
-  let finishedWaiters: (() => void)[] = [];
+  const heldWaiters: { count: number; resolve: () => void }[] = [];
+
+  const hold = (res: http.ServerResponse, respond: () => void) => {
+    held.push({ res, respond });
+    for (let i = heldWaiters.length - 1; i >= 0; i--) {
+      if (held.length >= heldWaiters[i].count) {
+        const [{ resolve }] = heldWaiters.splice(i, 1);
+        resolve();
+      }
+    }
+  };
+
+  const waitForHeld = (count: number, timeoutMs = WAIT_TIMEOUT_MS): Promise<void> => {
+    if (held.length >= count) return Promise.resolve();
+    return new Promise<void>((resolve, reject) => {
+      const waiter = {
+        count,
+        resolve: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+      };
+      const timer = setTimeout(() => {
+        const idx = heldWaiters.indexOf(waiter);
+        if (idx >= 0) heldWaiters.splice(idx, 1);
+        reject(new Error(`${name}: timed out waiting for ${count} held request(s) (got ${held.length})`));
+      }, timeoutMs);
+      heldWaiters.push(waiter);
+    });
+  };
 
   const server = http.createServer((req, res) => {
     const u = new URL(req.url ?? '', 'http://127.0.0.1');
@@ -90,25 +127,15 @@ async function makeFakeIndexer(name: string) {
         res.socket?.destroy();
         return;
       case 'held-500':
-        held.push(() => {
+        hold(res, () => {
           res.writeHead(500);
           res.end('broken');
-          res.on('finish', () => {
-            if (held.length === 0) {
-              for (const w of finishedWaiters.splice(0)) w();
-            }
-          });
         });
         return;
       case 'held-finds':
-        held.push(() => {
+        hold(res, () => {
           res.writeHead(200, { 'Content-Type': 'application/xml' });
           res.end(rss(release ? [release] : []));
-          res.on('finish', () => {
-            if (held.length === 0) {
-              for (const w of finishedWaiters.splice(0)) w();
-            }
-          });
         });
         return;
     }
@@ -124,16 +151,33 @@ async function makeFakeIndexer(name: string) {
     get searches() { return searches; },
     setMode(m: Mode) { mode = m; },
     setRelease(r: FakeRelease) { release = r; },
-    heldCount() { return held.length; },
-    releaseHeld() {
+    waitForHeld,
+    async releaseHeld(expectedCount?: number): Promise<void> {
+      if (expectedCount !== undefined) await waitForHeld(expectedCount);
       if (mode === 'held-500') mode = 'http-500';
       if (mode === 'held-finds') mode = 'finds';
-      const done = new Promise<void>(resolve => {
-        if (held.length === 0) { resolve(); return; }
-        finishedWaiters.push(resolve);
+      const batch = held.splice(0);
+      if (batch.length === 0) return;
+      await new Promise<void>((resolve, reject) => {
+        let remaining = batch.length;
+        const timer = setTimeout(() => {
+          reject(new Error(`${name}: timed out waiting for ${remaining}/${batch.length} released response(s) to finish`));
+        }, WAIT_TIMEOUT_MS);
+        for (const entry of batch) {
+          let settled = false;
+          const onDone = () => {
+            if (settled) return;
+            settled = true;
+            if (--remaining === 0) {
+              clearTimeout(timer);
+              resolve();
+            }
+          };
+          entry.res.once('finish', onDone);
+          entry.res.once('close', onDone);
+          entry.respond();
+        }
       });
-      for (const go of held.splice(0)) go();
-      return done;
     },
     dropHung() {
       for (const r of hung.splice(0)) r.socket?.destroy();
@@ -152,6 +196,62 @@ async function makeFakeIndexer(name: string) {
     },
   };
 }
+
+// Track late search completion deterministically via the stream handler's post-cacheList log line,
+// without any fixed sleeps. Installed once around captureLogs so no microtask gap exists.
+const lateDone = new Set<string>();
+const lateWaiters = new Map<string, (() => void)[]>();
+const pendingSettles: (() => Promise<void>)[] = [];
+
+function observeLateLine(line: string): void {
+  const match = /Late answer for (?:movie|series) (tt\d+):/.exec(line);
+  if (!match) return;
+  const imdbId = match[1];
+  lateDone.add(imdbId);
+  const waiters = lateWaiters.get(imdbId);
+  if (waiters) {
+    lateWaiters.delete(imdbId);
+    for (const resolve of waiters) resolve();
+  }
+}
+
+function waitForLateDone(imdbId: string, timeoutMs = WAIT_TIMEOUT_MS): Promise<void> {
+  if (lateDone.has(imdbId)) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const onDone = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      const list = lateWaiters.get(imdbId);
+      if (list) {
+        const idx = list.indexOf(onDone);
+        if (idx >= 0) list.splice(idx, 1);
+        if (list.length === 0) lateWaiters.delete(imdbId);
+      }
+      reject(new Error(`timed out waiting for late answer to settle for ${imdbId}`));
+    }, timeoutMs);
+    const list = lateWaiters.get(imdbId) ?? [];
+    list.push(onDone);
+    lateWaiters.set(imdbId, list);
+  });
+}
+
+const origConsoleLog = console.log;
+const origConsoleError = console.error;
+const origConsoleWarn = console.warn;
+let suppressLateNoise = false;
+console.log = (...args: unknown[]) => {
+  const line = args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
+  observeLateLine(line);
+  if (!suppressLateNoise) origConsoleLog(...args);
+};
+console.error = (...args: unknown[]) => {
+  if (!suppressLateNoise) origConsoleError(...args);
+};
+console.warn = (...args: unknown[]) => {
+  if (!suppressLateNoise) origConsoleWarn(...args);
+};
 
 // Serve synthetic Cinemeta metadata and refuse any other external host; allow loopback indexers through.
 const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestConfig) => {
@@ -208,11 +308,16 @@ const saved = {
 
 const alpha = await makeFakeIndexer('Alpha');
 const beta = await makeFakeIndexer('Beta');
+const gamma = await makeFakeIndexer('Gamma');
 
 after(() => {
+  console.log = origConsoleLog;
+  console.error = origConsoleError;
+  console.warn = origConsoleWarn;
   axios.interceptors.request.eject(interceptor);
   alpha.dropHung();
   beta.dropHung();
+  gamma.dropHung();
   for (const s of servers) {
     s.closeAllConnections();
     s.close();
@@ -222,11 +327,16 @@ after(() => {
 });
 
 beforeEach(() => {
+  lateDone.clear();
   clearSearchCache();
   configData.searchConfig = {};
   configData.devDiagnostics = false;
   configData.play = { ...saved.play, whenToResolve: 'on-tile-selection' };
   configData.indexers = [alpha.entry(false), beta.entry(false)];
+});
+
+afterEach(async () => {
+  for (const settle of pendingSettles.splice(0)) await settle();
 });
 
 let seq = 100;
@@ -237,28 +347,41 @@ function nextTitle(type: 'movie' | 'series' = 'movie') {
   const stem = `Synthetic.Title.${n}.${type === 'movie' ? '2020' : 'S01E01'}.1080p.WEB.H264`;
   alpha.setRelease({ title: `${stem}-ALPHA`, link: `${alpha.baseUrl}/${n}.nzb`, size: 8_000_000_000 });
   beta.setRelease({ title: `${stem}-BETA`, link: `${beta.baseUrl}/${n}.nzb`, size: 5_000_000_000 });
+  gamma.setRelease({ title: `${stem}-GAMMA`, link: `${gamma.baseUrl}/${n}.nzb`, size: 4_000_000_000 });
   return { type, id };
 }
 
 const hasIndexer = (streams: any[], name: string) => JSON.stringify(streams).includes(`🗂️ ${name}`);
 
-async function quiet<T>(fn: () => Promise<T>): Promise<T> {
-  let out!: T;
-  await captureLogs(async () => { out = await fn(); });
-  return out;
-}
-
 async function askStreams(type: 'movie' | 'series', id: string) {
+  const imdbId = id.split(':')[0];
+  lateDone.delete(imdbId);
   const before: [number, number] = [alpha.searches, beta.searches];
-  const out = await quiet<{ streams: any[] }>(() =>
-    requestContext.run(
+  let out!: { streams: any[] };
+  const logs = await captureLogs(async () => {
+    out = await requestContext.run(
       { baseUrl: 'http://127.0.0.1:7000', pathPrefix: '', manifestKey: 'unit-test-manifest' },
       () => addon.get('stream', type, id),
-    ),
-  );
+    );
+  });
+  for (const line of logs.split('\n')) observeLateLine(line);
+  const hasLate = logs.includes(`The list for ${type} ${imdbId} goes out while a search is still out`);
+  let settled = !hasLate;
+  const settle = async () => {
+    if (settled) return;
+    suppressLateNoise = true;
+    try {
+      await waitForLateDone(imdbId);
+      settled = true;
+    } finally {
+      suppressLateNoise = false;
+    }
+  };
+  if (hasLate) pendingSettles.push(settle);
   return {
     streams: out.streams,
     searches: [alpha.searches - before[0], beta.searches - before[1]] as [number, number],
+    settle,
   };
 }
 
@@ -277,6 +400,7 @@ for (const mode of ERROR_MODES) {
     alpha.setMode('finds');
     beta.setMode('nothing');
     const second = await askStreams(type, id);
+    await second.settle();
     assert.ok(second.searches[0] > 0, `expected second ask to search Alpha again after ${mode}`);
     assert.ok(second.streams.length > 0, 'recovered release is listed');
     assert.ok(hasIndexer(second.streams, 'Alpha'), 'recovered Alpha release is present');
@@ -293,6 +417,7 @@ for (const mode of ERROR_MODES) {
     alpha.setMode('finds');
     beta.setMode('nothing');
     const second = await askStreams(type, id);
+    await second.settle();
     assert.ok(second.searches[0] > 0, `expected second ask to search Alpha again when Alpha had ${mode}`);
     assert.ok(second.streams.length > 0, 'recovered release is listed');
     assert.ok(hasIndexer(second.streams, 'Alpha'), 'recovered Alpha release is present');
@@ -310,6 +435,7 @@ test('series episode where every indexer returns HTTP 500 is not cached and reco
   alpha.setMode('finds');
   beta.setMode('nothing');
   const second = await askStreams(type, id);
+  await second.settle();
   assert.ok(second.searches[0] > 0, 'series search retries after recovery');
   assert.ok(hasIndexer(second.streams, 'Alpha'));
 });
@@ -333,6 +459,7 @@ test('backup indexer failure combos are not cached and recover on the next ask',
     alpha.setMode(recoverPrimary);
     beta.setMode(recoverBackup);
     const second = await askStreams(type, id);
+    await second.settle();
     assert.ok(second.searches[0] > 0, `expected retry after ${primaryMode}/${backupMode}`);
     if (expectedIndexer === 'Beta') {
       assert.ok(second.searches[1] > 0, `expected backup retry after ${primaryMode}/${backupMode}`);
@@ -365,9 +492,7 @@ test('control: one indexer errors while another finds a release stays cached (0 
   const first = await askStreams(type, id);
   assert.ok(first.streams.length > 0);
   assert.ok(hasIndexer(first.streams, 'Beta'));
-
-  // Let any in-flight late queries from the first ask finish before counting searches for the second ask.
-  await new Promise(r => setTimeout(r, 50));
+  await first.settle();
 
   alpha.setMode('finds');
   beta.setMode('finds');
@@ -385,9 +510,9 @@ test('control: fast release from one indexer with late HTTP 500 from another sta
   assert.ok(first.streams.length > 0);
   assert.ok(hasIndexer(first.streams, 'Beta'));
 
-  // Release Alpha's late 500s and let the late cache update finish.
-  await alpha.releaseHeld();
-  await new Promise(r => setTimeout(r, 50));
+  // Wait for both of Alpha's movie queries (imdb + text) to be held, release all, then wait for late cache write.
+  await alpha.releaseHeld(2);
+  await first.settle();
 
   alpha.setMode('finds');
   beta.setMode('finds');
@@ -428,7 +553,7 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   answer = await quiet(() => kaijuSearch(ctx2, listRuleOf(ctx2)));
   assert.ok(answer.late, 'expected early answer with pending late promise');
   assert.equal(answer.allAnswered, false, 'early answer is incomplete while slow indexer is still out');
-  await alpha.releaseHeld();
+  await alpha.releaseHeld(2);
   let late = await quiet(() => answer.late!);
   assert.equal(late.allAnswered, true, 'late answer is complete once slow indexer succeeds');
   assert.ok(late.indexer.length > 0);
@@ -437,11 +562,11 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   beta.setMode('finds');
   answer = await quiet(() => kaijuSearch(ctx2, listRuleOf(ctx2)));
   assert.ok(answer.late);
-  await alpha.releaseHeld();
+  await alpha.releaseHeld(2);
   late = await quiet(() => answer.late!);
   assert.equal(late.allAnswered, false, 'late answer reports false when slow indexer fails');
 
-  // Deferred askBackups: reports true when backup answers cleanly, false when backup errors.
+  // Deferred askBackups: reports true when primary and backup answered, false when backup errors.
   configData.indexers = [alpha.entry(false), beta.entry(true)];
   alpha.setMode('finds');
   beta.setMode('nothing');
@@ -454,4 +579,16 @@ test('kaijuSearch reports allAnswered accurately across main, late, and deferred
   beta.setMode('http-500');
   deferred = await quiet(() => answer.askBackups!());
   assert.equal(deferred.allAnswered, false, 'deferred backup answer reports false when backup errored');
+
+  // Multi-primary deferred askBackups: one primary finds sure, another primary errors (firstAnswered === false),
+  // backup answers cleanly -> deferred askBackups still reports allAnswered === false.
+  configData.indexers = [alpha.entry(false), beta.entry(false), gamma.entry(true)];
+  alpha.setMode('finds');
+  beta.setMode('http-500');
+  gamma.setMode('nothing');
+  answer = await quiet(() => kaijuSearch(ctx2, listRuleOf(ctx2)));
+  assert.equal(answer.backup?.backup, 'not needed');
+  assert.ok(answer.askBackups, 'askBackups is offered when one primary found a sure release');
+  deferred = await quiet(() => answer.askBackups!());
+  assert.equal(deferred.allAnswered, false, 'deferred backup answer keeps firstAnswered === false even when backup succeeds');
 });
