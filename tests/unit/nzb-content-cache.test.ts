@@ -25,27 +25,42 @@ const base = `http://127.0.0.1:${(indexer.address() as AddressInfo).port}`;
 after(() => indexer.close());
 
 const START = Date.parse('2026-12-20T12:00:00Z');
-let now = START;
-/** Time goes by: the timers that came due run. */
-const pass = (ms: number) => { now += ms; mock.timers.tick(ms); };
-/** Whether the NZB is still in memory. Asking drops one that is too old, so it is asked as at `START`, when none is. */
+let wallOffset = 0; // NTP-like wall-clock shift: moves Date.now() without moving monotonic performance.now()
+let freezeAt: number | undefined; // holds both clocks at START while inMemory() peeks without evicting
+let realDateNow!: () => number;
+/** Time goes by in lockstep: each timer fires at its own virtual time, not at the end of the jump. */
+const pass = (ms: number) => { mock.timers.tick(ms); };
+/** Whether the NZB is still in memory. Asking drops one that is too old, so it peeks as at `START`, when none is. */
 const inMemory = (url: string): boolean => {
-  const at = now;
-  now = START;
-  try { return getCachedNzbContent(url) !== undefined; } finally { now = at; }
+  freezeAt = START;
+  try { return getCachedNzbContent(url) !== undefined; } finally { freezeAt = undefined; }
 };
 const urls = (n: number) => Array.from({ length: n }, (_, i) => `http://indexer.test/${i}.nzb`);
 
 let timers = 0; // every timer set
+let waits: number[] = []; // every delay passed to setTimeout
+let lastTimerFn: (() => void) | undefined;
 beforeEach(() => {
-  now = START;
-  mock.timers.enable({ apis: ['setTimeout'] });
-  mock.method(Date, 'now', () => now);
+  wallOffset = 0;
+  freezeAt = undefined;
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: START });
+  realDateNow = Date.now;
+  mock.method(performance, 'now', () => freezeAt ?? realDateNow());
+  mock.method(Date, 'now', () => freezeAt ?? (realDateNow() + wallOffset));
   const faked = globalThis.setTimeout;
   timers = 0;
-  mock.method(globalThis, 'setTimeout', ((...args: Parameters<typeof setTimeout>) => { timers++; return faked(...args); }) as typeof setTimeout);
+  waits = [];
+  lastTimerFn = undefined;
+  mock.method(globalThis, 'setTimeout', ((fn: (...a: any[]) => void, delay?: number, ...rest: any[]) => {
+    timers++;
+    waits.push(delay ?? 0);
+    lastTimerFn = () => fn(...rest);
+    return faked(fn, delay, ...rest);
+  }) as typeof setTimeout);
 });
 afterEach(() => {
+  wallOffset = 0;
+  freezeAt = undefined;
   pass(2 * TEN_MINUTES); // nothing is left for the next test
   mock.restoreAll();
   mock.timers.reset();
@@ -62,20 +77,27 @@ test('an NZB stays in memory up to its 10 minutes and then leaves by itself, wit
   assert.equal(inMemory(url), false, 'just after');
 });
 
-test('each NZB leaves at its own 10 minutes, and one stored again starts anew', () => {
-  const [a, b, c] = urls(3);
+test('re-storing the oldest URL moves it to the tail so newer entries behind it still leave on time', () => {
+  const [a, b] = urls(2);
   cacheNzbContent(a, NZB);
+  pass(100_000);
   cacheNzbContent(b, NZB);
-  pass(240_000);
-  cacheNzbContent(c, NZB);
-  cacheNzbContent(a, NZB);
-  pass(TEN_MINUTES - 240_000 + 1);
-  assert.deepEqual([a, b, c].map(inMemory), [true, false, true]);
-  pass(240_000);
-  assert.deepEqual([a, b, c].map(inMemory), [false, false, false]);
+  pass(100_000);
+  cacheNzbContent(a, NZB); // moves a behind b
+  // Initial timer from a@0 fires at 600_001 with 0 evictions and must re-arm for b@100_000 (700_001), not a@200_000.
+  pass(400_001);
+  assert.deepEqual([a, b].map(inMemory), [true, true], 'neither expired at 600_001');
+  pass(99_999);
+  assert.deepEqual([a, b].map(inMemory), [true, true], 'b still kept at its 10 minutes');
+  pass(1);
+  assert.deepEqual([a, b].map(inMemory), [true, false], 'b left at 700_001 while refreshed a stayed');
+  pass(99_999);
+  assert.deepEqual([a, b].map(inMemory), [true, false], 'a still kept at its refreshed 10 minutes');
+  pass(1);
+  assert.deepEqual([a, b].map(inMemory), [false, false], 'a left at 800_001');
 });
 
-test('49 and 50 NZBs are all kept; the 51st pushes out the oldest alone', () => {
+test('49 and 50 NZBs are all kept; the 51st pushes out the oldest alone, and the timer re-arms cleanly', () => {
   const all = urls(51);
   const kept = () => all.filter(inMemory).length;
   for (const url of all.slice(0, 49)) { cacheNzbContent(url, NZB); pass(1); }
@@ -86,15 +108,67 @@ test('49 and 50 NZBs are all kept; the 51st pushes out the oldest alone', () => 
   cacheNzbContent(all[50], NZB);
   assert.equal(kept(), 50);
   assert.equal(inMemory(all[0]), false, 'the oldest');
-  pass(TEN_MINUTES + 1);
+  // Initial timer for evicted all[0] fires at 600_001 with 0 evictions and re-arms for all[1] (600_002).
+  pass(TEN_MINUTES - 49);
+  assert.equal(kept(), 50, 'all[1] is at exact 10 minutes at 600_001');
+  assert.equal(timers, 2, 'timer re-armed after 0-eviction wake');
+  pass(1);
+  assert.equal(inMemory(all[1]), false, 'all[1] left at 600_002');
+  assert.equal(kept(), 49);
+  pass(49);
   assert.equal(kept(), 0);
 });
 
-test('an NZB stored again while 50 are kept pushes none out', () => {
-  const all = urls(50);
-  for (const url of all) { cacheNzbContent(url, NZB); pass(1); }
-  cacheNzbContent(all[49], NZB);
+test('re-storing the oldest URL while 50 are kept pushes none out and moves it behind the rest', () => {
+  const all = urls(51);
+  for (const url of all.slice(0, 50)) { cacheNzbContent(url, NZB); pass(1); }
+  cacheNzbContent(all[0], NZB);
+  assert.equal(all.slice(0, 50).filter(inMemory).length, 50, 'none evicted on re-store');
+  cacheNzbContent(all[50], NZB);
+  assert.equal(inMemory(all[0]), true, 're-stored oldest moved to tail and stayed');
+  assert.equal(inMemory(all[1]), false, 'next-oldest was evicted instead');
   assert.equal(all.filter(inMemory).length, 50);
+});
+
+test('wall-clock jumps (backward or forward) do not break eviction order or prematurely expire NZBs', () => {
+  const [a, b] = urls(2);
+  cacheNzbContent(a, NZB);
+  pass(1_000);
+  wallOffset = -5 * 60_000; // NTP steps wall clock backward 5 minutes
+  cacheNzbContent(b, NZB);
+  pass(TEN_MINUTES - 1_000);
+  assert.deepEqual([a, b].map(inMemory), [true, true], 'a at 10m, b at 9m59s');
+  pass(1);
+  assert.deepEqual([a, b].map(inMemory), [false, true], 'a left at 10m+1ms despite backward wall jump');
+  pass(1_000);
+  assert.deepEqual([a, b].map(inMemory), [false, false], 'b left at 10m+1ms despite backward wall jump');
+
+  const [c] = urls(1);
+  cacheNzbContent(c, NZB);
+  pass(1_000);
+  wallOffset = 15 * 60_000; // NTP steps wall clock forward 15 minutes
+  assert.equal(getCachedNzbContent(c), NZB, 'c is still reused despite forward wall jump');
+  pass(TEN_MINUTES - 1_000);
+  assert.equal(getCachedNzbContent(c), NZB, 'c still valid at 10m monotonic');
+  pass(1);
+  assert.equal(inMemory(c), false, 'c left at 10m+1ms monotonic');
+});
+
+test('timer delay is never negative even when the clock advances between expiry check and re-arm', () => {
+  const [url] = urls(1);
+  cacheNzbContent(url, NZB);
+  pass(TEN_MINUTES); // exact TTL_MS boundary: entry is not expired yet
+  // Simulate an early timer wake where the clock advances 2 ms between isExpired and watchExpiry.
+  let reads = 0;
+  const skewed = () => (reads++ === 0 ? realDateNow() : realDateNow() + 2);
+  mock.method(Date, 'now', skewed);
+  mock.method(performance, 'now', skewed);
+  lastTimerFn!();
+  assert.ok(waits.every(w => w >= 1), `expected all setTimeout delays >= 1, got ${JSON.stringify(waits)}`);
+  mock.method(Date, 'now', () => freezeAt ?? (realDateNow() + wallOffset));
+  mock.method(performance, 'now', () => freezeAt ?? realDateNow());
+  pass(1);
+  assert.equal(inMemory(url), false, 're-armed timer evicts on next ms');
 });
 
 test('one timer serves them all, and none is set once the last NZB has left', () => {
