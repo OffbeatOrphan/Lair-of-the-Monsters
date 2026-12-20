@@ -79,6 +79,19 @@ test("this machine's names and IPv6 addresses count however they are written", (
   }
 });
 
+test("opened at this machine's own address, the link uses its LAN address however that was written", () => {
+  for (const requestHost of ['127.1:1337', '127.0.0.1.:1337', '[0:0:0:0:0:0:0:1]:1337', '[::ffff:127.0.0.1]:1337']) {
+    assert.deepEqual(installAddress({ ...facts, requestHost }), { base: 'http://192.168.1.20:1337', from: 'lan' }, requestHost);
+    assert.equal(installAddress({ ...facts, interfaces: container, inContainer: true, requestHost }).base, null, requestHost);
+  }
+});
+
+test('any other address is in the link as it was sent', () => {
+  for (const host of ['192.168.1.20', '192.168.1.20:8080', 'laptop', 'laptop.local.:1337', 'kaiju.example.org', '[FD00:0::20]:1337', '[fd00::20]']) {
+    assert.deepEqual(installAddress({ ...facts, requestHost: host }), { base: `http://${host}`, from: 'browser' });
+  }
+});
+
 test('opened at a name that begins with 127., the link uses that name', () => {
   assert.deepEqual(installAddress({ ...facts, requestHost: '127.example.com:1337' }), { base: 'http://127.example.com:1337', from: 'browser' });
 });
@@ -94,10 +107,14 @@ test("a typed address is refused when it is this machine's own, however it is wr
 });
 
 test("a player's address is kept unless it is this machine's own, however it is written", () => {
-  for (const host of ['127.0.0.1:1337', '127.0.0.0', '127.255.255.255', '127.1:1337', '[::1]:1337', '[0:0:0:0:0:0:0:1]:1337', '[::ffff:127.0.0.1]:1337', '[::1%lo]:1337', 'localhost:1337', '127.0.0.256:1337']) {
+  for (const host of ['127.0.0.1:1337', '127.0.0.0', '127.255.255.255', '127.1:1337', '[::1]:1337', '[0:0:0:0:0:0:0:1]:1337', '[::ffff:127.0.0.1]:1337', '[::1%lo]:1337', 'localhost:1337']) {
     assert.equal(playerAddressOf(host, 'http'), undefined, host);
   }
   for (const host of ['127.example.com:1337', '126.255.255.255:1337', '128.0.0.0:1337', '192.168.1.20:1337', '[fd00::20]:1337']) {
     assert.equal(playerAddressOf(host, 'http'), `http://${host}`);
   }
+});
+
+test("a player's Host that is no address is not kept", () => {
+  assert.equal(playerAddressOf('127.0.0.256:1337', 'http'), undefined);
 });
