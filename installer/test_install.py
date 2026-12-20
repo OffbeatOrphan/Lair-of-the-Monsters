@@ -354,7 +354,7 @@ def snapshot(folder):
         for d in dirs:
             found[os.path.relpath(os.path.join(root, d), folder) + '/'] = None
         for name in (n for n in files if os.path.isfile(os.path.join(root, n))):
-            with open(os.path.join(root, name)) as f:
+            with open(os.path.join(root, name), errors='surrogateescape') as f:
                 found[os.path.relpath(os.path.join(root, name), folder)] = f.read()
     return found
 

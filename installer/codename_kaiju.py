@@ -2263,7 +2263,7 @@ class Update:
                     raise ValueError
                 with open(fd, 'rb', closefd=False) as f:
                     settings = json.loads(f.read().decode())
-            if not isinstance(settings, dict) or not isinstance(settings.get('indexers') or [], list):
+            if not isinstance(settings, dict) or not isinstance(settings.get('indexers'), (list, type(None))):
                 raise ValueError
         except (OSError, ValueError, RecursionError) as e:
             where = f'{COPIES}/{copy}/config' if copy else 'config'
