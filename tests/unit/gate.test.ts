@@ -5,8 +5,11 @@
 // Run: node --import tsx --test tests/unit/gate.test.ts
 import { test, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { createAltmountBackend } from '../../src/backends/altmount.ts';
+import { cleanNzb } from '../../src/backends/nzbCleanup.ts';
 import { distributor } from '../../src/distributor/index.ts';
 import { config, configData } from '../../src/config/index.ts';
 import { checkWithGate, hasBigHole, letGo, prepareWithGate, streamOpened, GATE_WAIT_MS, MAX_READY, SEND_LIMIT_MS, SHOWING_OVER_MS } from '../../src/play/gate.ts';
@@ -994,4 +997,75 @@ test('letting a copy go twice, or once it is ready, does nothing more', async ()
     await letGo(gate, 'late');
   });
   assert.deepEqual(callsFor(idOf(source.tag)), ['check']);
+});
+
+test('a duplicate-segment NZB sends deduplicated pieces and firstPieces to the Distributor and a deduplicated NZB to AltMount via gateUpload', async () => {
+  useDistributor();
+  const xmen = readFileSync(
+    new URL('../fixtures/nzbs/segments-listed-twice-framestor.nzb', import.meta.url),
+    'utf8',
+  );
+  const singlePosting = xmen
+    .split('\n')
+    .filter(line => !line.includes('.2@fixture'))
+    .join('\n');
+  const title = 'X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR';
+  const expectedCleaned = cleanNzb(singlePosting, { title });
+  const tag = `${run}${++n}-dup`;
+  const nzbUrl = `http://indexer.invalid/${tag}.nzb`;
+  cacheNzbContent(nzbUrl, xmen);
+
+  let uploadedNzb = '';
+  const uploadUrl = await listen((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', chunk => chunks.push(chunk));
+    req.on('end', () => {
+      const m = /boundary=([^\s;]+)/i.exec(req.headers['content-type'] ?? '');
+      assert.ok(m, 'expected multipart boundary');
+      const filePart = Buffer.concat(chunks).toString('utf8').split(`--${m[1]}`).find(p => p.includes('name="file"'));
+      assert.ok(filePart, 'expected multipart "file" field');
+      uploadedNzb = filePart.slice(filePart.indexOf('\r\n\r\n') + 4).replace(/\r\n$/, '');
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        _queue_item_id: 77,
+        _queue_status: 'completed',
+        streams: [{ url: `/api/files/stream?path=/movies/${tag}.mkv` }],
+      }));
+    });
+  });
+
+  const source = { nzbUrl, title, indexerName: 'Parity' };
+  const backend = createAltmountBackend({ url: uploadUrl, apiKey: 'test-key' });
+  let reCleanedNzb = '';
+  await captureLogs(async () => {
+    const { gate } = await checkWithGate(source, async () => HEALTHY);
+    assert.ok(gate);
+    const registered = fake.checks.at(-1)!.copy;
+    assert.equal(registered.pieces.length, 15);
+    assert.ok(registered.pieces.every((id: string) => !id.includes('.2@fixture')));
+    assert.deepEqual(registered.pieces, expectedCleaned.pieces);
+    assert.deepEqual(registered.firstPieces, [
+      'f2-1@fixture',
+      'f2-2@fixture',
+      'f3-1@fixture',
+      'f4-1@fixture',
+      'f4-261@fixture',
+    ]);
+
+    await prepareWithGate(gate, backend, { source }, {
+      prepare: (stop, onJob, gateUpload) => {
+        const reCleaned = gateUpload(xmen.replace('newznab 0.2.3p', 'unscrambled'), { title });
+        assert.ok(reCleaned);
+        reCleanedNzb = reCleaned.nzb;
+        return backend.prepare(source, { stop, onJob, gateUpload });
+      },
+      probe: async () => {},
+    });
+  });
+
+  assert.equal(uploadedNzb.includes('.2@fixture'), false);
+  assert.equal(uploadedNzb.includes('.par2'), false);
+  assert.equal(uploadedNzb, expectedCleaned.nzb);
+  assert.equal(reCleanedNzb.includes('.2@fixture'), false);
+  assert.equal(reCleanedNzb.includes('.par2'), false);
 });
