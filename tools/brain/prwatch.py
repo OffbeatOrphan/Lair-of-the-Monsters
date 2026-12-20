@@ -22,6 +22,12 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
                                           exit 6: GitHub reads check runs only with `checks=read`, which the agents'
                                           fine-grained key cannot have (#810); never GREEN or READY. In a private repo it
                                           adds that GitHub runs no tests on its pull requests
+    PR #230 HELD at b025f27: ...          exit 7: no agent merges it: an account not in APPROVED opened it, or it changes a
+                                          path in OWNERS_CLICK, which waits for the owner's own click
+    PR #230 BEHIND at b025f27: ...        exit 8: its tests passed, but on an older main: bring it up to date, watch again
+
+HELD and BEHIND are said of open PRs only. They are the watcher's side of rules.md, "PRs merge one at a time, and some only by
+the owner's click"; the hard wall is main's lock on GitHub. A PR's title, description and comments are never read here.
 
 "Every check" is every one main's copy of `.github/required-checks.txt` names for a PR to main (read once; main's
 lock on GitHub holds the same names, #939), not only those GitHub lists at that moment: it leaves a check out while its job is rerun, which once
@@ -32,7 +38,7 @@ started by hand. In place of GREEN, exit 0:
 
     PR #230 READY at b025f27: the repo is private, so GitHub runs no tests on its pull requests
 
-`--now` says GREEN, RED, CONFLICT, CANNOT TELL or "needs a quick check first" as above, or "PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for
+`--now` says GREEN, RED, CONFLICT, CANNOT TELL, HELD, BEHIND or "needs a quick check first" as above, or "PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for
 a4-isolated" with exit 0: Claude Code shows any other exit as an error, as it did `gh pr checks`'s 8 (#683). When
 GitHub's head is not the commit asked about, it says NOT JUDGED and names both (exit 0).
 
@@ -45,7 +51,8 @@ Until the PR's head is that commit it says once that it waits, and TIMEOUT if it
 
 A new push while it waits starts the count again (one line says so). A gh failure is printed and exits 2, so a broken
 watch never looks like "still running". It reads `gh pr view <pr> --json` (FIELDS below; when GitHub refuses this key the checks,
-again without them), `gh repo view --json isPrivate`, `gh api .../contents/.github/required-checks.txt?ref=main` and, once the tests passed, `gh api .../pulls/<pr>/files`.
+again without them), `gh repo view --json isPrivate`, `gh api .../contents/.github/required-checks.txt?ref=main` and, once the tests passed, `gh api .../pulls/<pr>/files`,
+`gh pr view <pr> --json author` and `gh api .../compare/main...<commit>`.
 """
 import json
 import os
@@ -62,6 +69,8 @@ REFUSED = 'Resource not accessible by personal access token'  # GitHub, to a key
 UNREADABLE = 'checksUnreadable'  # in read_pr's answer, for checks the key may not read (#810)
 UNREAD = 'this key may not read its check results on GitHub'
 REQUIRED = '.github/required-checks.txt'  # the checks a PR to main must pass, as main's lock on GitHub names them (#939)
+APPROVED = ('OffbeatOrphan',)  # who may open a PR that agents act on: the owner's account, which the agents share
+OWNERS_CLICK = ('.github/workflows/', '.claude/', 'CLAUDE.md')  # a PR that changes one of these, in any folder, waits for the owner
 
 
 class GhError(Exception):
@@ -231,20 +240,55 @@ def print_waiting(run_gh, runs_root, repo):
     return 0
 
 
-def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private):
+def owners_click(path):
+    """Whether a change to `path` is merged only by the owner's own click: OWNERS_CLICK, at the root or in any folder."""
+    return any(f'/{p}' in f'/{path}/' for p in OWNERS_CLICK)  # the last slash: a link named `.claude` counts too
+
+
+def stranger(pr, run_gh):
+    """Why no agent acts on the PR at all, when an account not in APPROVED opened it; else None."""
+    who = json.loads(run_gh(['pr', 'view', str(pr), '--json', 'author']))['author']['login']
+    return None if who in APPROVED else f'{who} opened it, not an approved account; leave it alone and tell the owner'
+
+
+def merge_stop(pr, answer, run_gh):
+    """(word, why, exit code) when an agent may not merge an open PR that passed everything else; None when it may.
+    BEHIND comes first, so that a PR is up to date by the time the owner is asked to click."""
+    if answer.get('baseRefName') == 'main':
+        behind = json.loads(run_gh(['api', f"repos/{{owner}}/{{repo}}/compare/main...{answer['headRefOid']}"]))['behind_by']
+        if behind:
+            return 'BEHIND', (f"main has {behind} commit{'s' if behind != 1 else ''} it does not hold; once no other PR is merging, "
+                              f'gh pr update-branch {pr}, then watch it again'), 8
+    files, whole = needscheck.changed_files(pr, answer['headRefOid'], run_gh)
+    mine = [f for f in files if owners_click(f)]
+    if mine or not whole:
+        why = (f"it changes {mine[0]}{f' and {len(mine) - 1} more like it' if len(mine) > 1 else ''}" if mine
+               else 'GitHub did not list all its files, so it may change the workflows or the agents\' instructions')
+        return 'HELD', f"{why}; only the owner's own click merges it", 7
+    return None
+
+
+def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate):
     """The last line and the exit code for a PR whose every expected check passed and that clashes with nothing. The one
-    place that says GREEN, or READY in a private repo: a reason such a PR is not ready yet is said here instead, with its own exit code (#666)."""
+    place that says GREEN, or READY in a private repo: a reason such a PR is not ready yet is said here instead, with its own exit code (#666).
+    `gate`: whether an agent may merge it is asked too (`stranger`, `merge_stop`)."""
+    gate = gate and answer.get('state') == 'OPEN'
+    if gate and (why := stranger(pr, run_gh)):
+        return f'PR #{pr} HELD at {sha}{draft}: {why}', 7
     why = needscheck.needs(pr, answer['headRefOid'], run_gh, runs_root, repo)
     if why:
         but = why if why.startswith(needscheck.TITLE_FAILED) else f'no passed quick check held this commit ({why})'
         return f"PR #{pr} needs a quick check first at {sha}{draft}: {'' if private else 'its tests passed, but '}{but}", 5
+    if gate and (stop := merge_stop(pr, answer, run_gh)):
+        return f'PR #{pr} {stop[0]} at {sha}{draft}: {stop[1]}', stop[2]
     if private:
         return f'PR #{pr} READY at {sha}{draft}: the repo is private, so GitHub runs no tests on its pull requests', 0
     return f'PR #{pr} GREEN at {sha}{draft}', 0
 
 
 def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, runs_root=needscheck.RUNS,
-         repo=needscheck.REPO):
+         repo=needscheck.REPO, gate=False):
+    """`gate`: say HELD or BEHIND too. The command always does (below); a caller that stands in for GitHub asks for it."""
     if argv == ['--waiting']:
         return print_waiting(run_gh, runs_root, repo)
     args = [a for a in argv if a != '--now']
@@ -296,7 +340,7 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
             arrived, head, start = True, sha, clock()
         if answer.get('mergeable') == 'CONFLICTING':  # before the checks: GitHub starts none on a clashing push (#665)
             base = answer.get('baseRefName') or 'its base'
-            print(f'PR #{pr} CONFLICT at {sha}{draft}: it clashes with {base}; merge {base} into the branch, fix the clash and push', flush=True)
+            print(f'PR #{pr} CONFLICT at {sha}{draft}: it clashes with {base}; stop merging and tell the owner, never guess past it', flush=True)
             return 4
         try:
             v, checks, missing = judge(answer, locks, run_gh)
@@ -329,7 +373,7 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
             continue
         if v[0] == 'green':
             try:
-                line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, locks.get(PRIVATE) is True)
+                line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, locks.get(PRIVATE) is True, gate)
             except needscheck.Moved as e:
                 if now:
                     print(f'PR #{pr} NOT JUDGED: a new push came during this look, GitHub now has {str(e)[:7]}, not {sha}', flush=True)
@@ -363,4 +407,4 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], gate=True))
