@@ -118,7 +118,7 @@ function saveDeferredUsersFile(retryNote: string): void {
   try {
     saveUsersFile();
   } catch (error) {
-    console.warn(`⚠️  The install links' updates were not saved (${(error as NodeJS.ErrnoException).code ?? 'error'})${retryNote}`);
+    console.warn(`⚠️  The install links' last use was not saved (${(error as NodeJS.ErrnoException).code ?? 'error'})${retryNote}`);
   }
 }
 
