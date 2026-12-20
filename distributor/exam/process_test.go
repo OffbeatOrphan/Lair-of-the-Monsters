@@ -3,6 +3,7 @@ package exam
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,12 +16,59 @@ import (
 	"kaiju/distributor/internal/settings"
 )
 
-func TestTheDistributorRunsUntilStopped(t *testing.T) {
-	dir := t.TempDir()
-	bin := filepath.Join(dir, "kaiju-distributor")
+func builtDistributor(t *testing.T) string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "kaiju-distributor")
 	if out, err := exec.Command("go", "build", "-o", bin, "../cmd/kaiju-distributor").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
+	return bin
+}
+
+// Another program can take the door's port before the Distributor listens. Only that makes it pick another.
+func TestATakenPortPicksAnother(t *testing.T) {
+	bin := builtDistributor(t)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	taken := ln.Addr().(*net.TCPAddr)
+	picks := 0
+	takenFirst := func() (*net.TCPAddr, error) {
+		picks++
+		if picks == 1 {
+			return taken, nil
+		}
+		return freeTCPAddr("127.0.0.1")
+	}
+
+	d, err := startDistributorAt(ctx, bin, filepath.Join(t.TempDir(), "s"), takenFirst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Stop()
+	if picks != 2 || d.AltMountPort == taken.Port {
+		t.Errorf("%d picks, the door on port %d; want 2, and not the taken %d", picks, d.AltMountPort, taken.Port)
+	}
+
+	// A file in the socket's place ends it as early, with the same exit code.
+	noSocket := filepath.Join(t.TempDir(), "s")
+	if err := os.WriteFile(noSocket, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	picks = 1
+	_, err = startDistributorAt(ctx, bin, noSocket, takenFirst)
+	if picks != 2 || err == nil || !strings.Contains(err.Error(), "failed to open control socket") {
+		t.Errorf("%d more picks and %v; want 1, and what the program said", picks-1, err)
+	}
+}
+
+func TestTheDistributorRunsUntilStopped(t *testing.T) {
+	dir := t.TempDir()
+	bin := builtDistributor(t)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	d, err := StartDistributor(ctx, bin, filepath.Join(dir, "s"), "127.0.0.1")

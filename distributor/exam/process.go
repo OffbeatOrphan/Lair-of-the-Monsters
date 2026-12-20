@@ -77,17 +77,13 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
-// freeTCPAddrs are addresses nobody listens on, one for each host. All are held until the last is picked: the kernel may
-// give a port it got back a second time.
-func freeTCPAddrs(hosts ...string) ([]*net.TCPAddr, error) {
-	var addrs []*net.TCPAddr
-	for _, host := range hosts {
-		ln, err := net.Listen("tcp", net.JoinHostPort(host, "0"))
-		if err != nil {
-			return nil, err
-		}
-		defer ln.Close()
-		addrs = append(addrs, ln.Addr().(*net.TCPAddr))
+// freeTCPAddr is an address nobody listens on. It is let go again, so another program can still take it before ours
+// listens there: who uses it must pick another then.
+func freeTCPAddr(host string) (*net.TCPAddr, error) {
+	ln, err := net.Listen("tcp", net.JoinHostPort(host, "0"))
+	if err != nil {
+		return nil, err
 	}
-	return addrs, nil
+	defer ln.Close()
+	return ln.Addr().(*net.TCPAddr), nil
 }
