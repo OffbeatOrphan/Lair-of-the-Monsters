@@ -92,8 +92,12 @@ class Case(test_needscheck.Case):
         self.tmp = os.path.dirname(self.repo)
         self.lead, self.batches = os.path.join(self.tmp, 'lead'), os.path.join(self.tmp, 'batches')
         subprocess.run(['git', 'clone', '-q', self.repo, self.lead], check=True)
-        self.now, self.played = [1000.0], []
+        self.now, self.played, self.running, self.while_waiting = [1000.0], [], [], lambda: None
         self.result = lambda argv, cwd: 'pass'
+
+    def sleep(self, s):
+        self.now[0] += s
+        self.while_waiting()
 
     def in_lead(self, *args, ok=True):
         r = subprocess.run(['git', '-C', self.lead, *args], capture_output=True, text=True)
@@ -132,7 +136,8 @@ class Case(test_needscheck.Case):
         self.now[0] += 60
         with contextlib.redirect_stdout(out):
             code = batchcheck.main([str(a) for a in argv], run_gh=self.hub, repo=self.lead, runs_root=self.runs,
-                                   batches=self.batches, play=self.play, clock=lambda: self.now[0])
+                                   batches=self.batches, play=self.play, clock=lambda: self.now[0], sleep=self.sleep,
+                                   processes=lambda: self.running)
         self.out = out.getvalue()
         return code
 

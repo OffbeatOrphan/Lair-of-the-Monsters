@@ -9,7 +9,7 @@ named and left out; so are drafts (`--with` adds one). A change that failed a qu
 one that only brought main in since, is taken again only without one of the others it failed with, to find the suspect; else
 `--cause` must say why they failed, for the suspect left alone too.
 
-`check` plays the newest batch. If any of its changes was pushed to, closed, merged or cleared since, it needs a new `ask`; a
+`check` plays the newest batch, after any other live check on this machine has ended (`turn`). If any of its changes was pushed to, closed, merged or cleared since, it needs a new `ask`; a
 change that came later waits for the next. So it does when the batch was not used within batchgo.GO_LASTS of its first try.
 Then the copy's own brainrun.py plays it, in a checkout of its own that is removed after, with the go open (batchgo.py): one
 stop of the everyday KaijuFlow for the quick check and, after a pass, one for each title a change fixes (a Drill-down). That
@@ -24,6 +24,8 @@ git gave no answer.
 """
 import argparse
 import collections
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -37,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 import batchgo  # noqa: E402
 import brainrun  # noqa: E402
 import brain_state as kf_state  # noqa: E402
+import checkwatch  # noqa: E402
 import needscheck  # noqa: E402
 import prwatch  # noqa: E402
 import quickcheck  # noqa: E402
@@ -55,6 +58,45 @@ class Refused(Exception):
 
 class Changed(Refused):
     """A change of the batch was pushed to, closed or cleared since the batch was put together."""
+
+
+LOCK = 'live-check.lock'  # in the batches' folder, held by whoever's turn it is
+LONGEST_WAIT = 2 * 60 * 60  # seconds for another live check to end
+
+
+def grab(path, wait=False):
+    """The file `path` open and locked, until it is closed or its process ends; None when another holds it (`wait`: waits)."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    f = open(path, 'a')
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+    except BlockingIOError:
+        f.close()
+        return None
+    return f
+
+
+def checks_running(processes):
+    """Whether any check or Drill-down runs on this machine, one started by hand too (brainrun.py has no lock)."""
+    return any(checkwatch.CHECK_CMD.match(cmd) for _, cmd in processes())
+
+
+@contextlib.contextmanager
+def turn(batches, sleep, clock, processes):
+    """One live check at a time (#1180): waits until no other runs, then keeps the turn. Refused after LONGEST_WAIT."""
+    lock, began, said = None, clock(), False
+    try:
+        while not (lock := lock or grab(os.path.join(batches, LOCK))) or checks_running(processes):
+            if clock() - began >= LONGEST_WAIT:
+                raise Refused('Another live check still ran after two hours, so nothing was played.')
+            if not said:
+                print('Another live check runs: waiting for it to end.', flush=True)
+                said = True
+            sleep(5)
+        yield
+    finally:
+        if lock:
+            lock.close()
 
 
 class Git:
@@ -244,15 +286,15 @@ def what_failed(folder, last):
     return '; '.join(fails) or (last[-1] if last else 'its record does not say what')
 
 
-def check(a, run_gh, git, runs_root, batches, play, clock):
-    """Plays the batch `a.batch` and keeps how it ended; its exit code. Refused, with nothing stopped or kept, when it may not."""
+def check(wanted, run_gh, git, runs_root, batches, play, clock):
+    """Plays the batch `wanted` and keeps how it ended; its exit code. Refused, with nothing stopped or kept, when it may not."""
     batch = newest(batches)
-    if not batch or batch['id'] != a.batch:
-        raise Refused(f"Batch {a.batch} is not the newest one ({batch['id'] if batch else 'there is none'}), and only that one is played.")
+    if not batch or batch['id'] != wanted:
+        raise Refused(f"Batch {wanted} is not the newest one ({batch['id'] if batch else 'there is none'}), and only that one is played.")
     if batch['used']:
-        raise Refused(f'Batch {a.batch} was played: one batch is good for one check. Ask again ({TOOL} ask).')
+        raise Refused(f'Batch {wanted} was played: one batch is good for one check. Ask again ({TOOL} ask).')
     if batchgo.ran_out(batch, clock()):
-        raise Refused(f'Batch {a.batch} ran out, unused for over an hour. Nothing was stopped; ask again ({TOOL} ask).')
+        raise Refused(f'Batch {wanted} ran out, unused for over an hour. Nothing was stopped; ask again ({TOOL} ask).')
     if not batch.get('said_at'):
         batch = dict(batch, said=STANDING_GO, said_at=clock())
         batchgo.write(batch, batches)
@@ -359,12 +401,14 @@ def parse(argv):
     return a
 
 
-def main(argv, run_gh=prwatch.gh, repo=needscheck.REPO, runs_root=needscheck.RUNS, batches=batchgo.BATCHES, play=run_check, clock=time.time):
+def main(argv, run_gh=prwatch.gh, repo=needscheck.REPO, runs_root=needscheck.RUNS, batches=batchgo.BATCHES, play=run_check, clock=time.time,
+         sleep=time.sleep, processes=checkwatch.processes):
     a = parse(argv)
     try:
         if a.cmd == 'ask':
             return ask(a, run_gh, Git(repo), runs_root, batches, clock)
-        return check(a, run_gh, Git(repo), runs_root, batches, play, clock)
+        with turn(batches, sleep, clock, processes):
+            return check(a.batch, run_gh, Git(repo), runs_root, batches, play, clock)
     except Refused as e:
         print(e)
         return 1
