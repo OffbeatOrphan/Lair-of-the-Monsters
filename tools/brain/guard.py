@@ -255,7 +255,7 @@ def _ci_by_commit(words):
 
 REFUSE_PR_CHECKS = ('`gh pr checks` ends in an error (exit 8) while a check still runs, which reads as a failure (owner, 2026-12-06, '
                     '#683). One look at a PR\'s tests: `python3 -I tools/brain/prwatch.py <n> --now [--sha <commit>]`; to wait for them, the same '
-                    'without `--now`, in the background.')
+                    'with `--watch` in place of `--now`, in the background. Without either it also does the next step, up to the merge.')
 
 
 def _pr_checks(words):

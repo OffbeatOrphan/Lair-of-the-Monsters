@@ -83,8 +83,8 @@ def git_on(branch, sha):
     return lambda args: {'rev-parse --abbrev-ref HEAD': branch, 'rev-parse HEAD': sha}[' '.join(args)]
 
 
-def run(argv, fake, slept=None, git=no_git, gate=False):
-    """main's exit code and lines; `slept`, when given, gets each wait main asks for; `gate`: as the command asks (#1186)."""
+def run(argv, fake, slept=None, git=no_git, land=None):
+    """main's exit code and lines; `slept`, when given, gets each wait main asks for; `land`: as the command passes it."""
     out, t = io.StringIO(), [0.0]
 
     def sleep(s):
@@ -92,7 +92,7 @@ def run(argv, fake, slept=None, git=no_git, gate=False):
         if slept is not None:
             slept.append(s)
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-        code = prwatch.main(argv, run_gh=fake, sleep=sleep, clock=lambda: t[0], run_git=git, gate=gate)
+        code = prwatch.main(argv, run_gh=fake, sleep=sleep, clock=lambda: t[0], run_git=git, land=land)
     return code, out.getvalue().splitlines()
 
 
@@ -361,12 +361,16 @@ class GateGh(FakeGh):
         return super().__call__(args)
 
 
+def never(*args):
+    raise AssertionError('only a look was asked for')
+
+
 class GateTest(unittest.TestCase):
     """HELD and BEHIND (#1182, #1186): a PR that passed every check and that no agent may merge, or not yet, is never GREEN."""
 
     def assert_says(self, code, word, fake, *parts):
-        for argv in (['230'], ['230', '--now']):
-            got, lines = run(argv, fake, gate=True)
+        for argv in (['230', '--watch'], ['230', '--now']):
+            got, lines = run(argv, fake, land=never)
             self.assertEqual((got, len(lines)), (code, 1), lines)
             self.assertTrue(lines[0].startswith(f'PR #230 {word} at b025f27'), lines)
             for part in parts:
@@ -400,16 +404,16 @@ class GateTest(unittest.TestCase):
                 self.assert_says(0, 'GREEN', GateGh(path))
 
     def test_a_pr_tested_on_an_older_main_is_behind_before_it_is_held(self):
-        self.assert_says(8, 'BEHIND', GateGh(behind=1), 'main has 1 commit ', 'gh pr update-branch 230')
+        self.assert_says(8, 'BEHIND', GateGh(behind=1), 'main has 1 commit ', 'python3 -I tools/brain/prwatch.py 230 ')
         self.assert_says(8, 'BEHIND', GateGh('CLAUDE.md', behind=2), 'main has 2 commits ')
         self.assert_says(0, 'GREEN', GateGh(behind=2, baseRefName='retro-218'))  # main's lock asks it of PRs to main only
 
     def test_what_else_stops_a_pr_is_said_as_before(self):
-        self.assertEqual(run(['230'], GateGh('CLAUDE.md', statusCheckRollup=RED['statusCheckRollup']), gate=True)[0], 1)
-        self.assertEqual(run(['230'], GateGh('CLAUDE.md', mergeable='CONFLICTING'), gate=True)[0], 4)
+        self.assertEqual(run(['230', '--watch'], GateGh('CLAUDE.md', statusCheckRollup=RED['statusCheckRollup']), land=never)[0], 1)
+        self.assertEqual(run(['230', '--watch'], GateGh('CLAUDE.md', mergeable='CONFLICTING'), land=never)[0], 4)
         with mock.patch.object(needscheck, 'covered', return_value=None):  # no check folder is read
             for more in ({}, {'behind': 1}):
-                self.assertEqual(run(['230'], GateGh('src/a.ts', 'CLAUDE.md', **more), gate=True)[0], 5)
+                self.assertEqual(run(['230', '--watch'], GateGh('src/a.ts', 'CLAUDE.md', **more), land=never)[0], 5)
         self.assert_says(0, 'GREEN', GateGh('CLAUDE.md', who='someone', behind=1, state='MERGED'))  # nothing left to merge
 
     def test_what_cannot_be_read_is_never_green(self):
@@ -421,7 +425,7 @@ class GateTest(unittest.TestCase):
                     raise prwatch.GhError('HTTP 502')
                 return fake(args)
             with self.subTest(asked=asked):
-                code, lines = run(['230'], broken, gate=True)
+                code, lines = run(['230', '--watch'], broken, land=never)
                 self.assertEqual(code, 2)
                 self.assertIn('HTTP 502', lines[0])
 
