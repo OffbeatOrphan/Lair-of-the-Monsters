@@ -91,11 +91,20 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
       const segments: Array<{ messageId: string; bytes: number; number: number }> = [];
 
       if (file.segments?.[0]?.segment) {
+        const seenNumbers = new Set<number>();
         for (const seg of file.segments[0].segment) {
+          const isObj = typeof seg === 'object' && seg !== null;
+          const number = isObj ? (parseInt(seg.$?.number, 10) || 0) : 0;
+          // Keep the first occurrence of each positive segment number in XML document order
+          // (matching cleanNzb / dedupeDuplicateSegments); leave missing or <= 0 numbers untouched.
+          if (number > 0) {
+            if (seenNumbers.has(number)) continue;
+            seenNumbers.add(number);
+          }
           segments.push({
-            messageId: seg._,
-            bytes: parseInt(seg.$.bytes) || 0,
-            number: parseInt(seg.$.number) || 0
+            messageId: isObj ? seg._ : String(seg),
+            bytes: isObj ? (parseInt(seg.$?.bytes, 10) || 0) : 0,
+            number
           });
         }
       }

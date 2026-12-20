@@ -195,3 +195,35 @@ for (const [what, head] of HOSTILE_HEADS) {
 test('the Health check reads a very long NZB address at once', async () => {
   await quickly('the address', () => parsed(withHead(''), `/${long('{')}.nzb`));
 });
+
+test('the Health check deduplicates repeated positive segment numbers per file while keeping <= 0 untouched', async () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+  <file poster="p" date="1" subject="&quot;Interleaved.rar&quot; yEnc (1/3)"><segments>
+    <segment bytes="700000" number="2">i-2a@x</segment>
+    <segment bytes="700001" number="2">i-2b@x</segment>
+    <segment bytes="700000" number="1">i-1a@x</segment>
+    <segment bytes="700001" number="1">i-1b@x</segment>
+    <segment bytes="700000" number="3">i-3a@x</segment>
+    <segment bytes="700001" number="3">i-3b@x</segment>
+  </segments></file>
+  <file poster="p" date="1" subject="&quot;NonPositive.rar&quot; yEnc (1/4)"><segments>
+    <segment bytes="700000" number="0">z1@x</segment>
+    <segment bytes="700000" number="0">z2@x</segment>
+    <segment bytes="700000">m1@x</segment>
+    <segment bytes="700000" number="-1">n1@x</segment>
+    <segment bytes="700000" number="-1">n2@x</segment>
+    <segment bytes="700000" number="1">p1a@x</segment>
+    <segment bytes="700000" number="1">p1b@x</segment>
+  </segments></file>
+</nzb>`;
+  const { files } = await parsed(xml);
+  assert.deepEqual(
+    files[0].segments.map(s => [s.number, s.messageId, s.bytes]),
+    [[1, 'i-1a@x', 700000], [2, 'i-2a@x', 700000], [3, 'i-3a@x', 700000]],
+  );
+  assert.deepEqual(
+    files[1].segments.map(s => [s.number, s.messageId]),
+    [[-1, 'n1@x'], [-1, 'n2@x'], [0, 'z1@x'], [0, 'z2@x'], [0, 'm1@x'], [1, 'p1a@x']],
+  );
+});
