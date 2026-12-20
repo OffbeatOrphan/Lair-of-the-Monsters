@@ -12,6 +12,7 @@ func TestMentions502(t *testing.T) {
 		`level=DEBUG msg="not sent" path=/complete/Film.2026.kj-d8dea502 error="none"`:      false,
 		`502 Too Many Connections`:                                                          true,
 		`nntp: 502 access denied`:                                                           true,
+		`level=ERROR error="all failed\n502 service unavailable"`:                           true,
 		`dial failed (502: limit)`:                                                          true,
 		`err="code=502"`:                                                                    true,
 		`answered with code 502`:                                                            true,
