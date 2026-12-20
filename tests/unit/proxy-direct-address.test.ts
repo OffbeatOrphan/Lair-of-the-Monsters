@@ -39,7 +39,7 @@ proxyServer.on('connect', (req, socket) => {
   socket.on('error', () => upstream.destroy());
 });
 
-const DIRECT_LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '[::ffff:7f00:1]', '0.0.0.0']);
+const DIRECT_LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '[::]', '[::ffff:7f00:1]', '0.0.0.0']);
 
 before(async () => {
   await new Promise<void>(resolve => v4Server.listen(0, '127.0.0.1', resolve));
@@ -123,6 +123,8 @@ test('IPv6 loopback addresses go direct without using the proxy', async () => {
   for (const [host, port, expectedBody, expectedHost] of [
     ['[::1]', v6Port, 'v6-ok', '[::1]'],
     ['[0:0:0:0:0:0:0:1]', v6Port, 'v6-ok', '[::1]'],
+    ['[::]', v6Port, 'v6-ok', '[::]'],
+    ['[0:0:0:0:0:0:0:0]', v6Port, 'v6-ok', '[::]'],
     ['[::ffff:127.0.0.1]', v4Port, 'v4-ok', '[::ffff:7f00:1]'],
   ] as const) {
     proxyConnects.length = 0;
@@ -164,6 +166,8 @@ test('probeSearchExitIp and verifyProxyCircuit treat 127.example.com as proxied 
 
     for (const url of [
       `http://[::1]:${v6Port}/api`,
+      `http://[::]:${v6Port}/api`,
+      `http://[0:0:0:0:0:0:0:0]:${v6Port}/api`,
       `http://[::ffff:127.0.0.1]:${v4Port}/api`,
       `http://127.0.0.1:${v4Port}/api`,
       `http://localhost:${v4Port}/api`,
