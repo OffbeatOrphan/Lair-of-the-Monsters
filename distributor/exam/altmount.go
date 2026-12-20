@@ -424,8 +424,46 @@ func (am *AltMount) writeProvider(ctx context.Context, prov map[string]any) erro
 	return nil
 }
 
+const uploadRaceRetryDelay = 100 * time.Millisecond
+
+// isUploadRace500 matches pinned AltMount v0.4.0's AddToQueue/ensurePersistentNzb race response:
+// HTTP 500 with error.message == "NZB processing failed" (distinct from genuine import errors
+// whose error.message carries the specific reason, such as truncated RAR archives).
+func isUploadRace500(status int, raw string) bool {
+	if status != http.StatusInternalServerError {
+		return false
+	}
+	var env struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	return json.Unmarshal([]byte(raw), &env) == nil && env.Error.Message == "NZB processing failed"
+}
+
 // SubmitNZB uploads an NZB via POST /api/nzb/streams and returns the resolved video path.
+// On AltMount v0.4.0's AddToQueue/ensurePersistentNzb race (HTTP 500 "NZB processing failed"),
+// it pauses briefly and retries the upload once.
 func (am *AltMount) SubmitNZB(ctx context.Context, nzb []byte, uploadName string, timeoutSec, season, episode int) (SubmitResult, error) {
+	start := time.Now()
+	res, err := am.submitNZBOnce(ctx, nzb, uploadName, timeoutSec, season, episode)
+	if err != nil || !isUploadRace500(res.StatusCode, res.RawBody) {
+		return res, err
+	}
+	timer := time.NewTimer(uploadRaceRetryDelay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		res.Elapsed = time.Since(start)
+		return res, ctx.Err()
+	case <-timer.C:
+	}
+	res, err = am.submitNZBOnce(ctx, nzb, uploadName, timeoutSec, season, episode)
+	res.Elapsed = time.Since(start)
+	return res, err
+}
+
+func (am *AltMount) submitNZBOnce(ctx context.Context, nzb []byte, uploadName string, timeoutSec, season, episode int) (SubmitResult, error) {
 	if !strings.HasSuffix(uploadName, ".nzb") {
 		uploadName += ".nzb"
 	}
