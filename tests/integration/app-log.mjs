@@ -193,14 +193,14 @@ try {
   });
 
   await check('an NZB and an indexer answer past the largest size, an address that is no web address and a path that climbs out: skipped or refused, and none repeats a title, key, login or path', async () => {
-    from = world.log().length;
+    const start = world.log().length, mine = () => world.log().slice(start);
     const { indexer, altmount, proxy, path } = await refusals();
     for (const r of [indexer, altmount, proxy]) { const said = JSON.parse(r.text); assert.match(said.error ?? said.message, /web address/i, r.text); }
     for (const r of [indexer, proxy]) assert.equal(r.status, 400, r.text);
     assert.equal(path.status, 400);
     assert.equal(path.text, 'Bad path parameter');
-    noSecret(said());
-    noName(said());
+    noSecret(mine());
+    noName(mine());
     assert.match(world.log(), /larger than the limit \(32768 bytes\)/, 'the NZB past the limit was skipped, and the log says so');
     const answered = (await call(`/stremio/${installKey}/stream/movie/${FILM}.json`)).text;
     assert.ok(JSON.parse(answered).streams.length >= 3, 'the other releases are still listed');
