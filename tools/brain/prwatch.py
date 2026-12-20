@@ -5,7 +5,8 @@
     python3 -I tools/brain/prwatch.py --waiting                     every open PR of the owner's own that needs a quick check first (#666)
 
 After its verdict the command does the next step itself (#1180, landing.py): it brings a finished PR of the owner's own up to date
-with main, has its live check played on the ThinkPad and merges it; its last line says in one plain sentence what came of it.
+with main, has its live check played on the ThinkPad and merges it; its last line says in one plain sentence what came of it,
+and landing.py says which exit code that gives.
 `--now` and `--waiting` only read. Start it with the shell's longest time (2 hours): a live check can take that long.
 
 Run it with the shell's background mode: it prints one line at once (how many checks, how many still running, the head

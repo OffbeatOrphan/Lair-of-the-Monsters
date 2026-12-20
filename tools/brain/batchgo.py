@@ -1,4 +1,4 @@
-"""The owner's go for one batch of waiting changes (#667). batchcheck.py writes each batch it asks about to
+"""The go for one batch of waiting changes (#667), the owner's standing one (#1180). batchcheck.py writes each batch it puts together to
 `~/kaijuflow-notes/batches/<the copy's commit>.json` and opens its go only while it runs the check; brainrun.py asks here
 (`use`) right before it stops the everyday KaijuFlow, so a check of a batch's copy never stops it on any other word.
 

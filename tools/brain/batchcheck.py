@@ -5,7 +5,7 @@
 
 `ask` works out the waiting changes afresh (prwatch.waiting), merges those that are ready with GitHub's main into a
 temporary copy (`gather`), and lists what the copy holds. It stops and plays nothing. Changes that do not merge together are
-named and left out; so are drafts (`--with` adds one). A change that failed a quick check in a batch, at the same commit or
+named and left out; so are drafts and changes only the owner's click merges (`--with` adds one). A change that failed a quick check in a batch, at the same commit or
 one that only brought main in since, is taken again only without one of the others it failed with, to find the suspect; else
 `--cause` must say why they failed, for the suspect left alone too.
 
@@ -369,7 +369,7 @@ def parse(argv):
     sub = ap.add_subparsers(dest='cmd', required=True)
     q = sub.add_parser('ask', help='put a batch together of every change that waits, and list it')
     q.add_argument('--without', type=int, action='append', default=[], metavar='PR', help='leave this change out (the suspect after a fail)')
-    q.add_argument('--with', dest='with_', type=int, action='append', default=[], metavar='PR', help='take this draft in')
+    q.add_argument('--with', dest='with_', type=int, action='append', default=[], metavar='PR', help='take in this draft, or this change that only the owner merges')
     q.add_argument('--say', action='append', default=[], metavar='PR=WORDS', help='what a change does, in plainer words than its PR')
     q.add_argument('--title', action='append', default=[], metavar='PR=tt123[:S01E02]', help='a title that change fixes, when its ticket names no drill-down')
     q.add_argument('--cause', help='why changes of this batch failed a quick check before, once it is known')

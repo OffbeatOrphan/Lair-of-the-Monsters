@@ -27,6 +27,8 @@ A lead session is handed one short page at its start; what to do after it: `docs
 
 Issues are tracked in this repo's GitHub Issues (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
 
+After every push start `python3 -I tools/brain/prwatch.py <n>` in the background with the shell's longest time: it updates the pull request, has its live check played and merges it by itself, so never ask the owner about those; one that must not go in yet stays a draft ("Watch a PR" on that page).
+
 ### Triage labels
 
 Default labels: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
