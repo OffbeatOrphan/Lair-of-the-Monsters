@@ -13,7 +13,7 @@
            fix, --fix runs the safe ones and the preflight again, #303)
     any of the three with --version 0.1.0 (or 0.1.0-test.1) in place of --rebuild-image: on that Version's image, downloaded
            by its fingerprint from its GitHub Release's Version file, never built here (#558, ADR 0018)
-    any of the three with --stop-everyday-kaijuflow, only on the owner's word: while the everyday KaijuFlow
+    any of the three with --stop-everyday-kaijuflow, by the owner's standing go: while the everyday KaijuFlow
            runs, the preflight refuses; with it, the check's preflight stops it before its load
            reading and its searches, and the check starts it again when it ends, however it ends (#560, ADR 0018); --fix
            never stops it
@@ -1478,7 +1478,7 @@ def altmount_version_problem(number, v, io):
 def everyday_problems(cfg, io, seen=None, stop=None):
     """(#560, ADR 0018) No check runs beside the everyday KaijuFlow: both share the Usenet
     provider's connections and the indexers' allowance. While any of its containers runs the preflight refuses, unless
-    the check was told to stop it (`stop_everyday`, the flag, only on the owner's word; never one of --fix's fixes): then
+    the check was told to stop it (`stop_everyday`, the flag, by the owner's standing go; never one of --fix's fixes): then
     `seen` gets its containers as 'everyday', and a check's preflight stops them here (`stop(names)` -> Docker's error or
     None, play_check's), before the load is read and the indexers searched; a stop that fails refuses the check. The
     preflight command stops nothing. Nothing of it running: nothing to do."""
@@ -1501,7 +1501,7 @@ def everyday_problems(cfg, io, seen=None, stop=None):
                     f"yourself (docker stop {' '.join(names)}) and run the check again."]
         return []
     return [f"{everyday_text(names)} is running, and a check beside it would share the Usenet provider's connections and "
-            f"the indexers' allowance with it: stop it yourself, or, only on the owner's word, run the check with "
+            f"the indexers' allowance with it: without asking the owner, run the check with "
             f'{EVERYDAY_FLAG}, which stops it and starts it again when the check ends (--fix never stops it).']
 
 
@@ -2054,7 +2054,7 @@ def play_check(cfg, io, kind, steps):
     written however it ends (write_check_ending)."""
     seen, stopped = {}, {}
 
-    def stop(names):  # the preflight's everyday step (#560), on the owner's word: before its load reading and searches
+    def stop(names):  # the preflight's everyday step (#560), by the owner's standing go: before its load reading and searches
         stopped['names'] = names  # set before the stop, so a stop cut short still starts them again
         error = io.stop_everyday(names)
         stopped['at'] = br.iso(io.now())
@@ -3055,7 +3055,7 @@ def build_parser():
                     "its fingerprint and made the test image, never built here; refused when the test copy's AltMount is not "
                     "the Version's")
     ap.add_argument('--stop-everyday-kaijuflow', dest='stop_everyday', action='store_true',
-                    help="check, drill and preflight, only on the owner's word: the check stops the everyday Codename: Kaiju "
+                    help="check, drill and preflight, on every live check, by the owner's standing go: the check stops the everyday Codename: Kaiju "
                     'when it runs, writes so in its folder, and starts it again when the check '
                     "ends, however it ends (#560, ADR 0018); never one of --fix's fixes. The preflight alone stops nothing")
     return ap
@@ -3132,7 +3132,7 @@ def main(argv):
         cfg.update(name=a.name or checkkinds.DRILL, drill_title=a.drill_title, drill_episode=a.episode, drill_entries=a.entry,
                    check_titles=1, drill_full=a.full)
         return drill_command(cfg, RealIO(cfg))
-    if a.full:  # the owner's go each time, or a standing go that names it (rules.md, "When to check, and who says go")
+    if a.full:  # every live check has a standing go (rules.md, "When to check, and who says go")
         default_name = 'full-check-no-head-start' if a.no_head_start else 'full-check'
         cfg.update(name=a.name or default_name, check_titles=fullcheck.ALLOWANCE_TITLES)
         return quick_check_command(cfg, RealIO(cfg), full_check_all)

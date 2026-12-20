@@ -2,7 +2,7 @@
 
     python3 -I tools/brain/prwatch.py <pr> [--sha COMMIT] [--interval S] [--timeout S]
     python3 -I tools/brain/prwatch.py <pr> --now [--sha COMMIT]     one look, one line, no waiting
-    python3 -I tools/brain/prwatch.py --waiting                     every open PR that needs a quick check first (#666)
+    python3 -I tools/brain/prwatch.py --waiting                     every open PR of the owner's own that needs a quick check first (#666)
 
 Run it with the shell's background mode: it prints one line at once (how many checks, how many still running, the head
 commit), then polls every --interval seconds (default 5) and exits on the first final state with one line:
@@ -22,8 +22,8 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
                                           exit 6: GitHub reads check runs only with `checks=read`, which the agents'
                                           fine-grained key cannot have (#810); never GREEN or READY. In a private repo it
                                           adds that GitHub runs no tests on its pull requests
-    PR #230 HELD at b025f27: ...          exit 7: no agent merges it: an account not in APPROVED opened it, or it changes a
-                                          path in OWNERS_CLICK, which waits for the owner's own click
+    PR #230 HELD at b025f27: ...          exit 7: no agent merges it: it is not the owner's or an APPROVED account's own, from a
+                                          branch of this repo, or it changes a path in OWNERS_CLICK and waits for the owner's click
     PR #230 BEHIND at b025f27: ...        exit 8: its tests passed, but on an older main: bring it up to date, watch again
 
 HELD and BEHIND are said of open PRs only. They are the watcher's side of rules.md, "PRs merge one at a time, and some only by
@@ -52,7 +52,7 @@ Until the PR's head is that commit it says once that it waits, and TIMEOUT if it
 A new push while it waits starts the count again (one line says so). A gh failure is printed and exits 2, so a broken
 watch never looks like "still running". It reads `gh pr view <pr> --json` (FIELDS below; when GitHub refuses this key the checks,
 again without them), `gh repo view --json isPrivate`, `gh api .../contents/.github/required-checks.txt?ref=main` and, once the tests passed, `gh api .../pulls/<pr>/files`,
-`gh pr view <pr> --json author` and `gh api .../compare/main...<commit>`.
+`gh pr view <pr> --json author,isCrossRepository`, `gh repo view --json owner` and `gh api .../compare/main...<commit>`.
 """
 import json
 import os
@@ -69,7 +69,7 @@ REFUSED = 'Resource not accessible by personal access token'  # GitHub, to a key
 UNREADABLE = 'checksUnreadable'  # in read_pr's answer, for checks the key may not read (#810)
 UNREAD = 'this key may not read its check results on GitHub'
 REQUIRED = '.github/required-checks.txt'  # the checks a PR to main must pass, as main's lock on GitHub names them (#939)
-APPROVED = ('OffbeatOrphan',)  # who may open a PR that agents act on: the owner's account, which the agents share
+APPROVED = ()  # accounts besides the repo owner's whose PRs agents act on, such as one for the agents alone; today they share the owner's
 OWNERS_CLICK = ('.github/workflows/', '.claude/', 'CLAUDE.md')  # a PR that changes one of these, in any folder, waits for the owner
 
 
@@ -198,12 +198,28 @@ def judge(answer, locks, run_gh):
     return verdict(dict(answer, statusCheckRollup=checks)), checks, missing
 
 
+def repo_owner(run_gh):
+    """The login of the repo's owner; GhError when GitHub does not name one."""
+    login = (json.loads(run_gh(['repo', 'view', '--json', 'owner'])).get('owner') or {}).get('login')
+    if not login:
+        raise GhError("GitHub did not name the repo's owner")
+    return login
+
+
+def is_owners(pr, owner):
+    """Whether a PR (its `author` and `isCrossRepository`) is the owner's own, or of an account in APPROVED, from a branch of
+    this repo; False when it does not say. The one answer to whose PRs agents act on: `waiting` and `stranger` ask it."""
+    login = (pr.get('author') or {}).get('login') or ''
+    return pr.get('isCrossRepository') is False and login.lower() in [a.lower() for a in (owner, *APPROVED)]
+
+
 def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
-    """Every open PR that needs a quick check first (needscheck.py), worked out now, oldest first: (those whose tests
+    """Every open PR of the owner's own that needs a quick check first (needscheck.py), worked out now, oldest first: (those whose tests
     passed, those not ready for a check yet). Each is {'pr', 'title', 'sha', 'branch', 'base', 'draft', 'why' (what it
     changes), 'not_yet' (why it is not ready, None in the first list)}. Any failure is raised, so a list is never short."""
-    ready, later, locks = [], [], {}
-    for pr in sorted(json.loads(run_gh(['pr', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title'])), key=lambda p: p['number']):
+    ready, later, locks, owner = [], [], {}, repo_owner(run_gh)
+    prs = json.loads(run_gh(['pr', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title,author,isCrossRepository']))
+    for pr in sorted((p for p in prs if is_owners(p, owner)), key=lambda p: p['number']):
         n = pr['number']
         for left in (2, 1, 0):
             answer = read_pr(n, run_gh)
@@ -246,9 +262,12 @@ def owners_click(path):
 
 
 def stranger(pr, run_gh):
-    """Why no agent acts on the PR at all, when an account not in APPROVED opened it; else None."""
-    who = json.loads(run_gh(['pr', 'view', str(pr), '--json', 'author']))['author']['login']
-    return None if who in APPROVED else f'{who} opened it, not an approved account; leave it alone and tell the owner'
+    """Why no agent acts on the PR at all, when it is not the owner's or an approved account's own (`is_owners`); else None."""
+    got = json.loads(run_gh(['pr', 'view', str(pr), '--json', 'author,isCrossRepository']))
+    if is_owners(got, repo_owner(run_gh)):
+        return None
+    who = (got.get('author') or {}).get('login') or 'an unknown account'
+    return f'{who} opened it, and only an approved account\'s PR from a branch of this repo is acted on; leave it alone and tell the owner'
 
 
 def merge_stop(pr, answer, run_gh):
