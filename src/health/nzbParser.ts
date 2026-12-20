@@ -9,6 +9,8 @@
 import { parseStringPromise } from 'xml2js';
 import { proxyFetch, verifyProxyCircuit, ProxyCircuitAbortError } from '../proxy.js';
 import type { NzbFile, NzbParseResult, NzbPassword } from './types.js';
+import { BodyTooLargeError, limits } from '../limits.js';
+import { sourceFailure } from '../backends/types.js';
 import { cacheNzbContent, getCachedNzbContent } from './nzbContentCache.js';
 
 /** Thrown when proxy IP changed between search and grab — grab must be skipped */
@@ -43,15 +45,21 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
       }
       throw err;
     }
-    const response = await proxyFetch(nzbUrl, {
-      headers: { 'User-Agent': userAgent }
-    }, indexerName);
+    try {
+      const response = await proxyFetch(nzbUrl, {
+        headers: { 'User-Agent': userAgent },
+        maxBytes: limits.nzbBytes,
+      }, indexerName);
 
-    if (!response.ok) {
-      throw new Error(`Failed to download NZB: ${response.status}`);
+      if (!response.ok) {
+        throw new Error(`Failed to download NZB: ${response.status}`);
+      }
+      nzbXml = await response.text();
+    } catch (err) {
+      // Past the limit, with a proxy (proxyFetch itself throws) or without (reading the text does).
+      if (err instanceof BodyTooLargeError) throw sourceFailure(`NZB is larger than the limit (${limits.nzbBytes} bytes), skipped`);
+      throw err;
     }
-
-    nzbXml = await response.text();
     // Cache raw NZB XML so other consumers can reuse it without re-downloading
     cacheNzbContent(nzbUrl, nzbXml);
   }

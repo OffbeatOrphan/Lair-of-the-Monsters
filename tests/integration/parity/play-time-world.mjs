@@ -222,7 +222,7 @@ export async function createPlayTimeWorld({ root, listen, anime }) {
   app = express();
   // The player's mount, as server.ts has it (Codename: Kaiju makes no self-request).
   app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStream }));
-  // Setup's Try it: its route as server.ts mounts it, with Try it as server.ts runs it; setup's lock is open.
+  // Setup's Poke the Beast: its route as server.ts mounts it, with Poke the Beast as server.ts runs it; setup's lock is open.
   const { createSetupRoutes } = await load('routes/setup');
   const { tryIt } = await load('setup/tryIt');
   app.use('/api/setup', createSetupRoutes({ getSetupState: () => ({ installUnlocked: true }), tryIt, finish: () => {} }));

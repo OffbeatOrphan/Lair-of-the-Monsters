@@ -5,7 +5,7 @@
  * `docker logs`: the tag `[KAIJU-STEP] ` followed by a single-line JSON object.
  * Fields: step, source, ms, ok, t (end time, ISO), then ref / title / extras.
  * Lines never carry URLs or keys: callers pass names and numbers only.
- * With Detailed log off (src/utils/appLog.ts) the log gets no title, ref or other name of them; a listener still does.
+ * With Field Notes off (src/utils/appLog.ts) the log gets no title, ref or other name of them; a listener still does.
  * The dev switch (the `devDiagnostics` setting, off in a release): with it on, every line ends with `dev: true`,
  * and diagnostic lines and fields are written only while `devSwitchOn()`; with it off, the lines are exactly a release's.
  */
@@ -39,7 +39,7 @@ export interface StepFields {
 }
 
 const refStore = new AsyncLocalStorage<string>();
-/** Whose showing it is when not a Player's: `try-it`, setup's Try it. Its step lines and its Status page entry
+/** Whose showing it is when not a Player's: `try-it`, setup's Poke the Beast. Its step lines and its Status page entry
  *  are marked so (`by`). */
 export type ShowingBy = 'try-it';
 
@@ -63,7 +63,7 @@ export function withStepRef<T>(ref: string, fn: () => T): T {
   return refStore.run(ref, fn);
 }
 
-/** Run `fn` with every step line inside it marked as `by`'s (`by: "try-it"`): setup's Try it, a showing with no Player
+/** Run `fn` with every step line inside it marked as `by`'s (`by: "try-it"`): setup's Poke the Beast, a showing with no Player
  *  , so a tool tells its lines from a Player's. */
 export function withStepMark<T>(by: ShowingBy, fn: () => T): T {
   return byStore.run(by, fn);

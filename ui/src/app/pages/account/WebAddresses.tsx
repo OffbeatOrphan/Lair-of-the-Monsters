@@ -65,8 +65,7 @@ export function WebAddresses() {
   return (
     <Block title="Web addresses" note="Where these settings open">
       <p className="m-0 border-b border-border px-4 py-3">
-        These settings open at this computer's own address and name by themselves. Approve any other address of yours here, such as one behind a reverse
-        proxy. Players need no approval.
+        These settings open at this computer's own address and name by themselves. Approve any other address you open them at here, such as your own web address. Players need no approval.
       </p>
       {loadError && (
         <p className="m-0 border-b border-border px-4 py-3">
@@ -74,7 +73,7 @@ export function WebAddresses() {
         </p>
       )}
       {!!list?.length && (
-        <ul ref={items} aria-label="Approved addresses" className="m-0 list-none border-b border-border p-0">
+        <ul ref={items} aria-label="Addresses you approved" className="m-0 list-none border-b border-border p-0">
           {list.map((i) => (
             <li key={i.address} data-address={i.address} className={cn(row, 'flex flex-wrap items-center justify-between gap-x-4 gap-y-1')}>
               <span role={i.removed ? 'status' : undefined} className={cn('min-w-0 [overflow-wrap:anywhere]', !i.removed && 'font-medium')}>

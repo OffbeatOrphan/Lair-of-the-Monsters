@@ -291,7 +291,7 @@ try {
   });
 
   await check('title lookups: TMDB says its key works; TVDB is set up with a subscriber key and PIN and then says it works', async () => {
-    const lookups = page.getByRole('region', { name: 'Title lookups' });
+    const lookups = page.getByRole('region', { name: 'Finding titles' });
     await lookups.getByRole('listitem').filter({ hasText: 'TMDB' }).getByText('Key works').waitFor();
     await lookups.getByRole('listitem').filter({ hasText: 'TVDB' }).getByText('Not set').waitFor();
     await lookups.getByRole('button', { name: 'Set up TVDB' }).click();

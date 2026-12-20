@@ -31,6 +31,8 @@ STOP_AFTER_S = 15  # a play the viewer stops early: seconds watched before anoth
 LONG_FILM_S = 10 * 60  # scene 1 (#1009): 10-minute stress & lag scene
 SECOND_FILM_S = 4 * 60  # scene 1 (#1009): 4-minute second film beside the long film
 SECOND_FILM_SEEK_AT_S = 150  # scene 1 (#1009): seek to 50% at 2:30 into Film B (4:00 of Scene 1)
+THIRD_FILM_S = 90  # scene 1 bonus: 90 s third overlapping film during contention
+THIRD_FILM_DELAY_S = 45  # seconds into contention before starting the third film
 LONG_PAUSE_S = 75  # scene 1 (#1009): 75 s pause past upstream idleLimit=60 s
 LONG_BROWSE_COUNT = 3  # scene 1 (#1009): rapid browses during contention
 BUFFER_START_S = 15.0  # scene 1 (#1009): simulated player buffer level at start / after seek / after pause
@@ -52,8 +54,29 @@ def bitrate(size, title_type):
     return size // (RUNTIME_MIN.get(title_type, RUNTIME_MIN['movie']) * 60)
 
 
+def seek_verdict(seek_s):
+    """Plain-word rating for how fast video resumed after a seek."""
+    if seek_s is None:
+        return None
+    if seek_s <= 1.2:
+        return 'instant'
+    if seek_s <= 2.5:
+        return 'fast'
+    if seek_s <= 5.0:
+        return 'slow'
+    return 'lagged'
+
+
+def _buf_state(buf_s):
+    if buf_s <= 1.0:
+        return 'buffering'
+    if buf_s < BUFFER_WARN_S:
+        return 'dipping'
+    return 'smooth'
+
+
 def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SKIP_S, stall_s=STALL_LIMIT_S,
-          on_skip=None, seeks=None):
+          on_skip=None, on_seek=None, on_buffer=None, seeks=None):
     """A viewer watching a video: `watch_s` seconds from the start, read CHUNK_S seconds at a time at about `rate` bytes
     a second (paced by `sleep`, as a player keeps pace), then seeks to each fraction in `seeks` (default SEEK_FRACTIONS:
     30%, 65%, 90%) and reads `after_skip_s` seconds at each (none when `after_skip_s == 0`). `read(offset, length,
@@ -66,7 +89,7 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
     planned, began_watch = watch_s + len(seek_points) * after_skip_s, clock()
     late = []
 
-    def phase(name, start, seconds):
+    def phase(name, start, seconds, seek_pct=None):
         began, at, offset, first_s = clock(), 0, start, None
         while at < seconds and offset < size:
             if clock() - began_watch >= LATE_STOP * planned:
@@ -78,8 +101,20 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
             dt = clock() - t0
             if first_s is None:
                 first_s = round(dt, 3)
+                if seek_pct is not None and on_seek:
+                    if ok:
+                        on_seek({'state': 'resumed', 'pct': seek_pct, 'seek_s': first_s, 'verdict': seek_verdict(first_s)})
+                    else:
+                        on_seek({'state': 'froze', 'pct': seek_pct, 'seek_s': first_s, 'why': why})
             if not ok:
                 return at, {'phase': name, 'at_s': at, 'offset': offset, 'why': why}, first_s
+            if on_buffer and dt > 0:
+                read_mb_s = round((n / 1_048_576) / dt, 2)
+                need_mb_s = round(rate / 1_048_576, 2) if rate else 0
+                on_buffer({'read_mb_s': read_mb_s, 'need_mb_s': need_mb_s,
+                           'ratio': round(read_mb_s / need_mb_s, 2) if need_mb_s > 0 else None,
+                           'pct': round(min(100.0, (offset + n) * 100.0 / size), 1) if size else 0,
+                           'phase': name})
             offset += n
             at += CHUNK_S
             ahead = at - (clock() - began)
@@ -98,10 +133,13 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
         on_skip()
     total_skip = 0
     for frac in seek_points:
-        got_s, freeze, first_s = phase('skip', int(size * frac), after_skip_s)
+        pct = int(round(frac * 100))
+        if on_seek:
+            on_seek({'state': 'started', 'pct': pct, 'at_s': watched + total_skip})
+        got_s, freeze, first_s = phase('skip', int(size * frac), after_skip_s, seek_pct=pct)
         total_skip += got_s
         if not (late and got_s == 0 and first_s is None):
-            out['seeks'].append({'pct': int(round(frac * 100)), 'watched_s': got_s, 'seek_s': first_s})
+            out['seeks'].append({'pct': pct, 'watched_s': got_s, 'seek_s': first_s, 'verdict': seek_verdict(first_s)})
         if freeze:
             out['freeze'] = freeze
             break
@@ -111,7 +149,7 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
     return ended(out)
 
 
-def watch_stress_scene(read, size, rate, clock, sleep, on_phase=None, on_skip=None,
+def watch_stress_scene(read, size, rate, clock, sleep, on_phase=None, on_skip=None, on_seek=None, on_buffer=None,
                        total_s=LONG_FILM_S, pause_s=None, stall_s=STALL_LIMIT_S):
     """Scene 1 (#1009): 10-minute stress & lag watch with 4 phases (scaled proportionally if `total_s != 600`):
       - 0:00–1:30 (90 s, 15%) baseline, quiet seek to 25% at 1:15 (75 s)
@@ -152,12 +190,15 @@ def watch_stress_scene(read, size, rate, clock, sleep, on_phase=None, on_skip=No
     skip_called = False
     late = []
 
-    def stream_segment(phase_name, seconds, seek_to=None, seek_label=None):
+    def stream_segment(phase_name, seconds, seek_to=None, seek_label=None, scene_phase=None):
         nonlocal offset, watched, buf, min_buffer_s, skip_called
+        seek_pct = int(round(seek_to * 100)) if seek_to is not None else None
         if seek_to is not None:
             if not skip_called and on_skip:
                 skip_called = True
                 on_skip()
+            if on_seek:
+                on_seek({'state': 'started', 'pct': seek_pct, 'label': seek_label, 'at_s': watched})
             offset = int(size * seek_to)
             buf = BUFFER_START_S
         began, at, first_chunk = clock(), 0, True
@@ -170,20 +211,42 @@ def watch_stress_scene(read, size, rate, clock, sleep, on_phase=None, on_skip=No
             ok, why = read(offset, n, stall_s)
             dt = clock() - t0
             if not ok:
+                if first_chunk and seek_label and on_seek:
+                    on_seek({'state': 'froze', 'pct': seek_pct, 'label': seek_label, 'seek_s': round(dt, 3), 'why': why})
                 err_phase = 'busy_seek' if (first_chunk and seek_label == 'busy') else phase_name
                 return {'phase': err_phase, 'at_s': watched, 'offset': offset, 'why': why}
             if first_chunk and seek_label:
                 seek_times[seek_label] = round(dt, 3)
-                seeks.append({'pct': int(round(seek_to * 100)), 'label': seek_label, 'seek_s': round(dt, 3)})
+                verdict = seek_verdict(dt)
+                seeks.append({'pct': seek_pct, 'label': seek_label, 'seek_s': round(dt, 3), 'verdict': verdict})
+                if on_seek:
+                    on_seek({'state': 'resumed', 'pct': seek_pct, 'label': seek_label, 'seek_s': round(dt, 3), 'verdict': verdict})
                 if seek_label == 'busy' and dt > BUSY_SEEK_FAIL_S:
                     return {'phase': 'busy_seek', 'at_s': watched, 'offset': offset,
                             'why': f'busy seek took {dt:.2f} s (limit {BUSY_SEEK_FAIL_S:g} s)'}
             buf_low = buf - dt
             min_buffer_s = min(min_buffer_s, max(0.0, buf_low))
+            buf_after = 0.0 if buf_low <= 0 else min(BUFFER_CAP_S, buf_low + CHUNK_S)
+            if on_buffer:
+                read_mb_s = round((n / 1_048_576) / max(dt, 0.001), 2)
+                need_mb_s = round(rate / 1_048_576, 2) if rate else 0
+                on_buffer({
+                    'buf_s': round(max(0.0, buf_low), 1),
+                    'buf_after_s': round(buf_after, 1),
+                    'buf_cap_s': BUFFER_CAP_S,
+                    'read_mb_s': read_mb_s,
+                    'need_mb_s': need_mb_s,
+                    'ratio': round(read_mb_s / need_mb_s, 2) if need_mb_s > 0 else None,
+                    'pct': round(min(100.0, (offset + n) * 100.0 / size), 1) if size else 0,
+                    'phase': scene_phase or phase_name,
+                    'state': _buf_state(buf_low),
+                    'watched_s': watched,
+                    'planned_s': planned,
+                })
             if buf_low <= 0:
                 return {'phase': 'rebuffer', 'at_s': watched, 'offset': offset,
                         'why': f'buffer drained (read took {dt:.1f} s)'}
-            buf = min(BUFFER_CAP_S, buf_low + CHUNK_S)
+            buf = buf_after
             first_chunk = False
             offset += n
             at += CHUNK_S
@@ -218,7 +281,7 @@ def watch_stress_scene(read, size, rate, clock, sleep, on_phase=None, on_skip=No
         ('skip', baseline_s - q_before, 0.25, 'quiet'),
     ):
         if dur > 0 or seek_to is not None:
-            freeze = stream_segment(phase_name, dur, seek_to=seek_to, seek_label=seek_label)
+            freeze = stream_segment(phase_name, dur, seek_to=seek_to, seek_label=seek_label, scene_phase='baseline')
             if freeze or late:
                 return finish(freeze)
 
@@ -230,7 +293,7 @@ def watch_stress_scene(read, size, rate, clock, sleep, on_phase=None, on_skip=No
         ('skip', contention_s - b_before, 0.60, 'busy'),
     ):
         if dur > 0 or seek_to is not None:
-            freeze = stream_segment(phase_name, dur, seek_to=seek_to, seek_label=seek_label)
+            freeze = stream_segment(phase_name, dur, seek_to=seek_to, seek_label=seek_label, scene_phase='contention')
             if freeze or late:
                 return finish(freeze)
 
@@ -249,7 +312,7 @@ def watch_stress_scene(read, size, rate, clock, sleep, on_phase=None, on_skip=No
         ('resume', resume_s - r_before, 0.85, 'resume'),
     ):
         if dur > 0 or seek_to is not None:
-            freeze = stream_segment(phase_name, dur, seek_to=seek_to, seek_label=seek_label)
+            freeze = stream_segment(phase_name, dur, seek_to=seek_to, seek_label=seek_label, scene_phase='resume')
             if freeze or late:
                 return finish(freeze)
 
@@ -373,11 +436,11 @@ BROWSED, SEARCHED, STOPPED = 2, 1, 1  # extra titles whose list is opened and le
 EXTRA_KINDS = {'popular-film': 2, 'popular-episode': 2}  # the extra titles' kinds: BROWSED + SEARCHED + STOPPED (4)
 BROWSE_PAUSES_REGULAR = (1, 1, 1, 1, 1, 1, 3, 3, 3, 3, 5, 5)  # realistic Browse pause mix across 12 titles (#1009)
 WATCHED, STOPPED_EARLY = 'watched', 'stopped early'  # how a play is watched: in full with seeks, or stopped early
-LONG_FILM, SECOND_FILM = 'long film', 'second film'  # scene 1 (#1006, #1009)
+LONG_FILM, SECOND_FILM, THIRD_FILM = 'long film', 'second film', 'third film'  # scene 1 (#1006, #1009, 3-way bonus)
 DIST_STOPPED, OLD_LIST = 'distributor stopped', 'old list'  # scenes 2 and 3 (#1006)
-SCENE_ROLES = (LONG_FILM, SECOND_FILM, DIST_STOPPED, OLD_LIST)
-SCENE_PAUSES = {LONG_FILM: 3, SECOND_FILM: 1, DIST_STOPPED: 1, OLD_LIST: 0}  # Browse pauses for scenes (#1009)
-SCENE_PLAYED = 4  # long film, second film, distributor stopped, old list
+SCENE_ROLES = (LONG_FILM, SECOND_FILM, THIRD_FILM, DIST_STOPPED, OLD_LIST)
+SCENE_PAUSES = {LONG_FILM: 3, SECOND_FILM: 1, THIRD_FILM: 2, DIST_STOPPED: 1, OLD_LIST: 0}  # Browse pauses for scenes (#1009)
+SCENE_PLAYED = 5  # long film, second film, third film, distributor stopped, old list
 SCENE_REPLACE_TRIES = 2  # replacements drawn for a scene title with nothing to play
 SCENE_RELIST = 1  # the old-list scene searches its title a second time when pressed after forgetting
 FULL_CHECK = checkkinds.FULL  # the check's kind (meta.json, the report's name)
@@ -478,6 +541,7 @@ WATCH_MODES = {
     STOPPED_EARLY: {'watch_s': STOP_AFTER_S, 'after_skip_s': 0},
     LONG_FILM: {'watch_s': LONG_FILM_S, 'after_skip_s': 0},
     SECOND_FILM: {'watch_s': SECOND_FILM_SEEK_AT_S, 'after_skip_s': SECOND_FILM_S - SECOND_FILM_SEEK_AT_S, 'seeks': (0.50,)},
+    THIRD_FILM: {'watch_s': 45, 'after_skip_s': THIRD_FILM_S - 45, 'seeks': (0.40,)},
 }
 
 
@@ -503,7 +567,7 @@ def head_start(kf_text, kind, vid):
 
 
 def watched_press(play, stream, title_type, mode, read=url_reader, clock=None, sleep=None, started=None,
-                  on_skip=None, on_phase=None):
+                  on_skip=None, on_phase=None, on_seek=None, on_buffer=None):
     """A press of Best (`play`, common.play_stream's result for `stream`) then watched as `mode` says (WATCHED: the
     whole watch with its seeks; STOPPED_EARLY: STOP_AFTER_S seconds, no seek; LONG_FILM: 10-minute stress & lag scene),
     when it gave video: the press's result with the watch's in 'watch'. A press with no video is not watched.
@@ -515,10 +579,10 @@ def watched_press(play, stream, title_type, mode, read=url_reader, clock=None, s
     clk, slp = clock or time.monotonic, sleep or time.sleep
     if mode == LONG_FILM:
         got = watch_stress_scene(read(stream['url']), play['size'], bitrate(play['size'], title_type), clk, slp,
-                                 on_phase=on_phase, on_skip=on_skip)
+                                 on_phase=on_phase, on_skip=on_skip, on_seek=on_seek, on_buffer=on_buffer)
     else:
         got = watch(read(stream['url']), play['size'], bitrate(play['size'], title_type), clk, slp,
-                    on_skip=on_skip, **WATCH_MODES[mode])
+                    on_skip=on_skip, on_seek=on_seek, on_buffer=on_buffer, **WATCH_MODES[mode])
     return {**play, 'watch': got}
 
 

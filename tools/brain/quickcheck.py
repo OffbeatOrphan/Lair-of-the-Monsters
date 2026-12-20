@@ -455,8 +455,8 @@ def visit_steps(steps, vid, since):
         except (KeyError, TypeError, ValueError):
             return False
     recent = [s for s in steps if from_then(s)]
-    own = {s.get('title') for s in recent if s.get('step') == 'play_check' and s.get('ref') == vid and s.get('title')}
-    other = {s.get('title') for s in recent if s.get('step') == 'play_check' and s.get('ref') not in (None, vid) and s.get('title')}
+    own = {s.get('title') for s in steps if s.get('step') == 'play_check' and s.get('ref') == vid and s.get('title')}
+    other = {s.get('title') for s in steps if s.get('step') == 'play_check' and s.get('ref') not in (None, vid) and s.get('title')}
     foreign = other - own
     return [s for s in recent if (s.get('step') in KEPT_STEPS or _says_backups(s) or (s.get('step') in LOOKUP_STEPS and s.get('ref') == vid))
             and s.get('ref') in (None, vid)
@@ -549,10 +549,26 @@ def judge(visit, names=lambda: (), indexers=()):
     for s in steps:
         if s['step'] == 'play_failed' and s.get('title') not in {f.get('title') for f in failed}:
             failed.append(s)
-    played = next((s for s in steps if s['step'] == 'played'), None)
+    played_all = []
+    for s in steps:
+        if s['step'] == 'played' and s.get('title') not in {p.get('title') for p in played_all}:
+            played_all.append(s)
+    played = played_all[0] if played_all else None
     play = visit.get('play') or {}
     video = bool(play.get('plays'))
     title = visit['title']
+    # When multiple concurrent plays share the log window (Scene 1), prefer the played line matching this title.
+    if len(played_all) > 1:
+        for cand in played_all:
+            if right_title(cand.get('title') or '', title)[0]:
+                played = cand
+                break
+        else:
+            cand_other = list(visit.get('asked_names') or [])
+            for cand in played_all:
+                if cand_other and right_title(cand.get('title') or '', title, cand_other)[0]:
+                    played = cand
+                    break
     out = {'label': title[2], 'id': title[1], 'kind': title[3], 'sources': visit.get('sources') or 0,
            'release': played.get('title') if played else None, 'video': video, 'checked': checked,
            'regenerations': len(failed),

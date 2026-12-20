@@ -1,5 +1,5 @@
 """The guard's part that keeps direct pushes and merges off main once the repo is private (#756), where GitHub runs no tests by
-itself. While it is public main has no lock on GitHub either: the gate is prwatch.py's GREEN on the list of required checks
+itself. While it is public the gate is main's lock on GitHub, and prwatch.py's GREEN on the list of required checks
 (docs/agents/testing.md, "The required checks"). appguard.py gives it each `git` and `gh` call as it reads them: the line's
 variables in (`b=main; ... HEAD:$b`), and the wrapper (`sudo`, `bash -c`) and git alias (`-c alias.p=push`, a saved one) around them gone.
 When appguard.py fails on a call, it gives the words as written.

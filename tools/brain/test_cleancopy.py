@@ -1,6 +1,7 @@
 """cleancopy.py (#752): the app's clean copy can be made at any commit, one commit per Version, and the search reads what was made."""
 import contextlib
 import io
+import json
 import os
 import re
 import shutil
@@ -13,6 +14,7 @@ from unittest import mock
 import apppush
 import cleancopy
 import cleansearch
+import plainwords
 from test_cleansearch import stand_in_home
 
 
@@ -44,6 +46,14 @@ class ThisRepoTest(CopyCase):
             self.assertNotIn('brain', f.read())
         self.assertEqual(cleancopy.broken_links(self.app), [])
         self.assertTrue(os.access(os.path.join(self.app, 'release', 'check.sh'), os.R_OK))
+
+    def test_the_copy_holds_the_security_page(self):  # #1134: GitHub shows the one it finds first, in .github, the root or docs
+        cleancopy.make('0.2.0', folder=self.app)
+        self.assertEqual([f for f in self.git('ls-files').splitlines() if os.path.basename(f).upper().startswith('SECURITY.')], ['SECURITY.md'])
+        with open(os.path.join(self.app, 'SECURITY.md'), encoding='utf-8') as f:
+            page = f.read()
+        self.assertIn(f'(https://github.com/{apppush.APP}/security/advisories/new)', page)  # the private form of the app's own repo
+        self.assertNotIn('@', page)  # no address, no account name to write to
 
     def test_the_copys_tests_named_in_reads_read_the_same_files_as_this_repos(self):  # #824: else none is ever taken
         cleancopy.make('0.2.0', folder=self.app)
@@ -274,3 +284,36 @@ class ListsTest(unittest.TestCase):
     def test_an_edit_that_no_longer_fits_is_refused(self):
         with self.assertRaisesRegex(cleancopy.Stop, 'README.md no longer holds'):
             cleancopy.edited('README.md', b'another page\n')
+
+
+class PlainWordsTest(unittest.TestCase):
+    """What users read holds none of the GLOSSARY's words but the features' names (#1155)."""
+
+    def found(self, path, text):
+        words = ''.join(f'**{w}**:\nx\n\n' for w in ('Pulse Hunt', 'Version', 'Title lookup'))
+        with tempfile.TemporaryDirectory() as top:
+            for name, data in ((path, text), ('GLOSSARY.md', words), ('tools/brain/plain-words.txt', '# names\nPulse Hunt\n')):
+                os.makedirs(os.path.dirname(os.path.join(top, name)), exist_ok=True)
+                with open(os.path.join(top, name), 'w', encoding='utf-8') as f:
+                    f.write(data)
+            subprocess.run(['git', '-C', top, 'init', '-q'], check=True)
+            subprocess.run(['git', '-C', top, 'add', '-A'], check=True)
+            return [(f.split(': ')[0], f.split('"')[1]) for f in plainwords.finds(top, '0.5.0', top)]
+
+    def test_our_own_words_are_found_where_users_read(self):
+        for path, text, want in (('release/notes/0.5.0.md', 'One\nTitle lookups wait less.\n', [('release/notes/0.5.0.md:2', 'Title lookups')]),
+                                 ('INSTALLATION.md', 'Open the newest Version.', [('INSTALLATION.md:1', 'Version')]),
+                                 ('ui/src/app/A.tsx', '// Title lookup\nconst a = <p>A Title lookup</p>;', [('ui/src/app/A.tsx:2', 'Title lookup')]),
+                                 ('src/routes/a.ts', "res.json({ message: 'No Title lookup yet' });", [('src/routes/a.ts:1', 'Title lookup')])):
+            with self.subTest(path):
+                self.assertEqual(self.found(path, text), want)
+
+    def test_feature_names_everyday_words_and_what_nobody_reads_are_fine(self):
+        for path, text in (('README.md', 'Pulse Hunt plays. Version 1 is out.\n## Version'), ('release/notes/0.4.0.md', 'A Title lookup'),
+                           ('docs/a.md', 'A Title lookup'), ('release/notes/0.5.0.md', 'The wait (called the Title lookup in 0.4.0) is shorter.'),
+                           ('src/routes/a.ts', "// A Title lookup\nconst titleLookup = 1; console.log('x');"), ('src/addon/a.ts', "'A Title lookup'")):
+            with self.subTest(path):
+                self.assertEqual(self.found(path, text), [])
+
+    def test_what_users_read_today_is_plain(self):
+        self.assertEqual(plainwords.finds(cleancopy.REPO, json.loads(cleancopy.git(cleancopy.REPO, 'show', 'HEAD:package.json'))['version']), [])

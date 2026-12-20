@@ -5,18 +5,18 @@
  * The file beside it is per process: the unit test files run in parallel processes on one config folder, and a shared
  * name let one process rename another's away (ENOENT).
  * The save keeps the owner and permissions of the file it replaces: otherwise a container run as root would leave the
- * file root-owned, and its user could no longer write it. A new file gets what the process gives one.
+ * file root-owned, and its user could no longer write it. A new file gets `mode`, or what the process gives one.
  */
 
 import fs from 'fs';
 
-export function replaceFile(file: string, text: string): void {
+export function replaceFile(file: string, text: string, mode = 0o666): void {
   const part = `${file}.${process.pid}.tmp`;
   let old: fs.Stats | undefined;
   try { old = fs.statSync(file); } catch { /* no file there yet */ }
   try {
     fs.rmSync(part, { force: true }); // one left by a process that ended halfway keeps its own permissions otherwise
-    fs.writeFileSync(part, text, { encoding: 'utf-8', mode: old ? old.mode & 0o777 : 0o666 });
+    fs.writeFileSync(part, text, { encoding: 'utf-8', mode: old ? old.mode & 0o777 : mode });
     if (old) keepOwner(file, old, part);
     fs.renameSync(part, file);
   } catch (error) {

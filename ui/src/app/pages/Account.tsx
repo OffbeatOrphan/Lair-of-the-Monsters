@@ -162,7 +162,7 @@ export function AccountPage() {
   const { status } = useAuth();
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title="Account" sub="Your login, where these settings open, the Version Codename: Kaiju runs, and the credits it owes." />
+      <PageHead title="Account" sub="Your login, where these settings open, the version Codename: Kaiju runs, and the credits it owes." />
       <MainAndRail main={<><Login />{status === 'authenticated' && <WebAddresses />}</>} rail={<><VersionBlock /><Credits /></>} />
     </div>
   );

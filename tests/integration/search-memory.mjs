@@ -133,7 +133,7 @@ const scenarios = [
       const remembered = episodeSource(w, FOURTH, 12, 'CKSM12F', 2, { sound: 'AAC2.0.' });
       w.indexer.offer(FRIEREN, [main]);
       w.indexer.offerByName(`${FOURTH} S01E12`, [remembered]);
-      // With no Head start the hunt begins at the press, with every search in; one begun on the list's first Source goes
+      // With no Ambush the hunt begins at the press, with every search in; one begun on the list's first Source goes
       // on with it, whatever comes after.
       const play = w.configData.play;
       w.configData.play = { ...play, whenToResolve: 'on-tile-selection' };
@@ -212,7 +212,7 @@ const scenarios = [
     // one of the title's names. Money Heist's alias query for episode 5 also brings back episode 3 (the bigger, listed
     // first): a maybe, which the Walk does not try before episode 5's Source, so nothing fails and the memory stays.
     // (No TMDB key, as above.)
-    name: 'what the remembered way finds is never sure when its name says another episode, and the Walk does not try it first',
+    name: 'what the remembered way finds is never sure when its name says another episode, and the Walk does not poke the beast first',
     run: async w => withKeys(w, async () => {
       const wrong = heistSource(w, 3, 'CKSMH5W', 5), right = heistSource(w, 5, 'CKSMH5', 2);
       w.indexer.offer(HEIST, []);

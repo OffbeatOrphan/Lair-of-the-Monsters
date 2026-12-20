@@ -20,6 +20,7 @@ import unittest
 import brainreport as br
 import brainrun
 import evidence
+import fullcheck
 import peaks
 import test_drill
 from test_diagnosis import casebook_copy
@@ -29,7 +30,6 @@ from test_quickcheck import CheckWorld, check_cfg, read, run_check
 
 USER, PASSWORD, TOKEN = 'kaijuflow', 'not-a-real-password', 'tok-1'
 JWT_SECRET, API_KEY, USER_ID = 'not-a-real-jwt-secret', 'not-a-real-api-key-32-characters', 'kaijuflow-user-id'
-LONG_FILM, SECOND_FILM = 'tt0000901', 'tt0000902'  # the full check's scene of two films at once (test_fullcheck.FullWorld)
 IDLE, MAX = 2, 20  # AltMount's warm sessions between plays, and its provider's max_connections
 
 
@@ -136,7 +136,7 @@ def with_altmount(world_cls):
     class World(world_cls):
         def setup(self, fake, test_dir, busy, conns, overlap=(), pool=True):
             self.fake, self.test_dir, self.busy, self.conns, self.overlap, self.pool = fake, test_dir, busy, conns, set(overlap), pool
-            self.pool_reads, self.beside = [], set()  # (thread, used) of each answered read; the plays another runs beside
+            self.pool_reads = []  # (thread, used) of each answered read
             return self
 
         def altmount_pool(self):
@@ -152,12 +152,15 @@ def with_altmount(world_cls):
             return pool
 
         def until_read(self, vid, since):
-            """Waits until `busy[vid]` was read after the first `since` reads: by one poller, or by two (each play's poller
-            is a thread of its own) for a play in `beside`."""
-            need, give_up = 2 if vid in self.beside else 1, time.monotonic() + 30
-            while len({who for who, used in self.pool_reads[since:] if used == self.busy.get(vid)}) < need:
+            """Waits until `busy[vid]` was read after the first `since` reads."""
+            self.until_read_by(1, self.busy.get(vid), since, vid)
+
+        def until_read_by(self, need, busy, since, who):
+            """Waits until `need` pollers (each play's is a thread of its own) read `busy` after the first `since` reads."""
+            give_up = time.monotonic() + 30
+            while len({reader for reader, used in self.pool_reads[since:] if used == busy}) < need:
                 if time.monotonic() > give_up:
-                    raise AssertionError(f'{vid}: its connections were not read by {need} poller(s) in 30 s')
+                    raise AssertionError(f'{who}: its connections were not read by {need} poller(s) in 30 s')
                 time.sleep(0.002)
 
         def check_visit(self, kind, vid, pause_s, *rest, step=None):
@@ -380,7 +383,7 @@ class FullCheckPeaksTest(Fake):
     def test_a_full_check_writes_the_peaks_of_every_play_watched(self):
         self.full_check_peaks()
 
-    def test_the_long_film_sees_the_second_films_peak_however_late_the_second_film_starts(self):
+    def test_the_films_played_at_once_see_one_peak_however_late_the_second_film_starts(self):
         self.full_check_peaks(second_film_late_s=0.3)  # #1091: as on a loaded runner
 
     def full_check_peaks(self, second_film_late_s=0):
@@ -388,7 +391,24 @@ class FullCheckPeaksTest(Fake):
         world = with_altmount(FullWorld)()
         played = []
         world.setup(self.fake, cfg['test_dir'], busy={}, conns={})
-        world.beside = {SECOND_FILM}
+        # The long film, the second and the third run at once over one pool. The last two draw their titles at the same
+        # moment, so each is known by how it is watched, never by its ID. Every key is here from the start: threads read it.
+        films = dict.fromkeys((fullcheck.LONG_FILM, fullcheck.SECOND_FILM, fullcheck.THIRD_FILM))
+        scene = {}
+
+        def all_play():  # run once, when the last of them plays: the pool is at the highest of the three
+            scene.update(busy=max(world.busy[v] for v in films.values()), since=len(world.pool_reads))
+            world.fake.used = scene['busy']
+        all_playing, all_read = threading.Barrier(len(films), all_play, timeout=30), threading.Barrier(len(films), timeout=30)
+        read_alone = world.until_read
+
+        def until_read(vid, since):
+            if vid not in films.values():
+                return read_alone(vid, since)
+            all_playing.wait()  # none of them ends before every one's poller read that peak (#1091)
+            world.until_read_by(len(films), scene['busy'], scene['since'], 'the films played at once')
+            all_read.wait()
+        world.until_read = until_read
         original = world.check_visit
         orig_stress = world.check_visit_stress
         orig_dist = world.check_visit_distributor_stop
@@ -399,18 +419,21 @@ class FullCheckPeaksTest(Fake):
             world.busy[vid] = 5 + len(played) % 7
             world.conns[vid] = 1 + len(played) % 5
 
-        def visit(kind, vid, pause_s, *rest, step=None):
-            if vid == SECOND_FILM:
+        def visit(kind, vid, pause_s, watch=None, step=None):
+            if watch == fullcheck.SECOND_FILM:
                 time.sleep(second_film_late_s)
             record_peak(vid)
-            return original(kind, vid, pause_s, *rest, step=step)
+            if watch in films:
+                films[watch] = vid
+            return original(kind, vid, pause_s, watch, step=step)
 
         def visit_stress(kind, vid, pause_s, on_phase=None, step=None):
             record_peak(vid)
+            films[fullcheck.LONG_FILM] = vid
             t_start, since = world.clock, len(world.pool_reads)
             world.fake.used = world.busy[vid]
             got = orig_stress(kind, vid, pause_s, on_phase=on_phase, step=step)
-            world.until_read(SECOND_FILM, since)  # it plays beside this one: this one ends once both pollers read its peak
+            world.until_read(vid, since)
             world.fake.used = IDLE
             t = t_start + datetime.timedelta(seconds=0.5)
             world.log.append(f'{br.iso(t)} [KAIJU-STEP] ' + json.dumps({
@@ -452,17 +475,14 @@ class FullCheckPeaksTest(Fake):
         code, out = run_full(cfg, world)
         self.assertEqual(code, 0, out)
         saved = json.loads(read(os.path.join(cfg['runs_root'], FULL_FOLDER, peaks.PEAKS_FILE)))
-        # the long film and the second film run at once, so either may end, and be saved, first (#1091)
-        together = (LONG_FILM, SECOND_FILM)
+        # the three films run at once, so any of them may end, and be saved, first (#1091)
+        together = list(films.values())
         ids = [p['id'] for p in saved['plays']]
         self.assertEqual([i for i in ids if i not in together], [v for v in played if v not in together], 'every play, in order')
-        at = played.index(LONG_FILM)
-        self.assertCountEqual(ids[at:at + 2], together, 'the two films beside each other, where they were played')
-        # long film and second film overlap on the shared fake AltMount pool, so both observe the higher peak
-        expected_busy = [world.busy[v] for v in played]
-        i1, i2 = played.index(LONG_FILM), played.index(SECOND_FILM)
-        both = max(expected_busy[i1], expected_busy[i2])
-        expected_busy[i1] = expected_busy[i2] = both
+        at = played.index(films[fullcheck.LONG_FILM])
+        self.assertCountEqual(ids[at:at + len(together)], together, 'the three films beside each other, where they were played')
+        # they share the fake AltMount's pool, so each one's peak is the highest of the three
+        expected_busy = [scene['busy'] if v in together else world.busy[v] for v in played]
         by_id = {p['id']: p for p in saved['plays']}
         self.assertEqual([by_id[v]['altmount']['peak'] for v in played], expected_busy)
         self.assertEqual([by_id[v]['kaijuflow']['peak'] for v in played], [world.conns[v] for v in played])

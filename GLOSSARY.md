@@ -9,7 +9,7 @@ The owner's maintained fork of the upstream addon at v1.4.1, continued because t
 _Avoid_: KaijuFlow (for the app today), KF (in docs), UU fork
 
 **Lair**:
-The owner's private home repo, `OffbeatOrphan/Lair-of-the-Monsters`: the app's code with everything only its making needs (the speed-check and agent tools, the agent pages, the tickets and pull requests). The app's public repo, `OffbeatOrphan/Codename-Kaiju`, gets a clean copy of the app from it and nothing else. Its notes are in a second private repo, `OffbeatOrphan/Lair-Notes`. Both were renamed in the split (#718); their folders keep their old names.
+The owner's home repo, `OffbeatOrphan/Lair-of-the-Monsters`, public until the owner says otherwise: the app's code with everything only its making needs (the speed-check and agent tools, the agent pages, the tickets and pull requests). The app's public repo, `OffbeatOrphan/Codename-Kaiju`, gets a clean copy of the app from it and nothing else. Its notes are in a private repo, `OffbeatOrphan/Lair-Notes`. Both were renamed in the split (#718); their folders keep their old names.
 _Avoid_: the KaijuFlow repo, the home repo (in docs)
 
 **Upstream**:
@@ -31,7 +31,7 @@ The one setting that turns on what only development needs: Diagnosis's recording
 _Avoid_: debug mode, developer options
 
 **Detailed log**:
-The Status page's switch that lets Codename: Kaiju's log name titles, releases and usernames; off unless turned on to find a fault, and on in the test copies. Saved keys and passwords, install links and what follows an address's `?` are never in the log, on or off.
+The Status page's switch that lets Codename: Kaiju's log name titles, releases and usernames; off unless turned on to find a fault, and on in the test copies. With it off, a title another program repeats in its own error text is left out too. Saved keys and passwords, install links and what follows an address's `?` are never in the log, on or off.
 _Avoid_: verbose, debug log, the Dev switch (that one adds lines for development and has no switch in the app)
 
 **Installer**:
@@ -158,6 +158,10 @@ _Avoid_: machine (that is the test machine), device (alone), screen profile, use
 **Approved address**:
 An address of the owner's own, such as one behind a reverse proxy, that the settings also open at once it is approved under Web addresses on the Account page. The computer's own addresses and names, and the address saved on the Install page, need no approval, and a **Player** is answered at every address.
 _Avoid_: allowed host, trusted origin, whitelist
+
+**Sign-in**:
+The login Codename: Kaiju's settings always need; there is no way to turn it off, and a copy an older Version ran without one asks for it to be made first (its install links go on working meanwhile). After five wrong tries at the sign-in, "Forgot your login?" or Account's current password, each next try waits longer (1 second, doubling to a minute), and nobody is locked out. A new password has at least 10 characters, and a sign-in lasts 30 days from the last time the settings were opened. A **Player** never signs in: it uses its install link.
+_Avoid_: optional login, no-login mode, authentication
 
 **Showing**:
 One press, of Pulse Hunt or of a list entry, from the press until its video arrives or it fails. Its **start** is the moment the video arrives. Only the noun changed (2026-12-02): Codename: Kaiju still *plays* a Source, and a viewer *plays* a title.

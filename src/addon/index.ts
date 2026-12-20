@@ -205,7 +205,7 @@ builder.defineStreamHandler(({ type, id }) => withStepRef(id, async () => {
 }));
 
 // A Play entry pressed after its list's Regeneration group expired: the list of its title is searched again, as a
-// player's list request (its Head start begins the Walk the press waits on), in the press's own manifest key.
+// player's list request (its Ambush begins the Walk the press waits on), in the press's own manifest key.
 setRelist(async sessionKey => {
   const parts = sessionKey.split(':');
   if (parts.length < 5) return undefined;
@@ -317,13 +317,13 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     // before this list's search.
     listAsked(requestManifestKey, sessionKeyOf(requestManifestKey, type, imdbId, season, episode));
 
-    // === SHARED: the Head start: the Play entry's check and prepare begin when the list is asked for ===
+    // === SHARED: the Ambush: the Play entry's check and prepare begin when the list is asked for ===
     // On-tile-selection turns it off: the Play entry's Walk waits for its press (the lobby in streamHandler.ts).
     const headStartOn = () => isPlayEntryActive() && !!config.play && config.play.whenToResolve !== 'on-tile-selection';
     // `more`: the whole list's candidates, when a slower search is still out; `looks`: those that had come
     // at each look just after the list.
     const startHeadStart = (regenerationCandidates: any[] | undefined, play: PlayContext, more?: Promise<RegenerationCandidate[]>, looks?: Promise<RegenerationCandidate[]>[]) => {
-      // Head start: the list goes out now; the Play entry's check and prepare begin in the background.
+      // Ambush: the list goes out now; the Play entry's check and prepare begin in the background.
       if (headStartOn()) timeStepSync({ step: 'head_start' }, () => headStart(play, regenerationCandidates ?? [], config.play!, more, looks));
     };
 
@@ -512,10 +512,10 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
 }
 
 /**
- * A title's Sources as its list ranks them, top first (setup's Try it): the list's own search and the list's
+ * A title's Sources as its list ranks them, top first (setup's Poke the Beast): the list's own search and the list's
  * rule (dedup and pre-filter, Search Flow's marks, dead marks, the viewer's Results filters and sort), waiting for
  * every indexer, and the play context a showing of them hunts in, whose list it is (`manifestKey`). It builds no list,
- * keeps nothing in the search cache and starts no Head start: the caller's hunt follows, offered the backups' later ask.
+ * keeps nothing in the search cache and starts no Ambush: the caller's hunt follows, offered the backups' later ask.
  */
 export async function findSources(type: 'movie' | 'series', imdbId: string, manifestKey: string): Promise<{ title?: string; year?: string; sources: RegenerationCandidate[]; play: PlayContext }> {
   const { titleInfo, searchCtx } = await resolveTitleAndBuildSearchCtx({

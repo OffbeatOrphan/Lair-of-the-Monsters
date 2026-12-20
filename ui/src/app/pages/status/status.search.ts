@@ -6,7 +6,7 @@ export const entries: SearchEntry[] = [
   { id: 'action-clear-history', group: 'Actions', label: 'Clear history', detail: 'Status, Recent plays', words: 'recent plays watched played forget delete', to: '/status', target: 'clear-history' },
   { id: 'action-check-connections', group: 'Actions', label: 'Check connections again', detail: 'Status, Connections', words: 'altmount usenet provider tmdb tvdb recheck', to: '/status', target: 'check-connections' },
   {
-    id: 'setting-detailed-log', group: 'Settings', label: 'Detailed log', detail: 'Status, Codename: Kaiju',
+    id: 'setting-detailed-log', group: 'Settings', label: 'Field Notes', detail: 'Status, Codename: Kaiju',
     words: 'logs titles release names usernames privacy fault help', to: '/status', target: 'detailed-log',
   },
 ];
