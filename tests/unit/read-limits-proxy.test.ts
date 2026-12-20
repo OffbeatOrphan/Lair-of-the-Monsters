@@ -1,5 +1,5 @@
 // The largest size of an NZB, through a proxy: the health check's download stops at the limit and is a Source failure,
-// and an honest large NZB is read whole.
+// and an honest one, a small one here, is read and parsed (the large honest one is in read-limits.test.ts, without a proxy).
 // Run: npm run test:unit
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
