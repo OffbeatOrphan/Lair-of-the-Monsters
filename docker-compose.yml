@@ -7,7 +7,8 @@
 # never taken for the everyday Codename: Kaiju (project codename-kaiju), whose compose file comes with a Version.
 # A Version's compose file is made from this one, and its folder's .env (CODENAME_KAIJU_PORT, CODENAME_KAIJU_UID,
 # CODENAME_KAIJU_GID, written by the Installer) sets what this file leaves at today's values: port 1337, Codename:
-# Kaiju's user 1000, AltMount's user 1000. Neither container runs as root, and each keeps only the powers it uses.
+# Kaiju's user 1000, AltMount's user 1000. Codename: Kaiju never runs as root (but for the development copy's one-off step below); AltMount's own start-up does, then hands
+# each program to its user, so it keeps the few powers that takes (below). Each container keeps only the powers it uses.
 name: codename-kaiju-dev
 
 x-logging: &logging

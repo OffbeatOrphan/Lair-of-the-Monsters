@@ -163,6 +163,14 @@ _Avoid_: allowed host, trusted origin, whitelist
 The login Codename: Kaiju's settings always need; there is no way to turn it off, and a copy an older Version ran without one asks for it to be made first (its install links go on working meanwhile). After five wrong tries at the sign-in, "Forgot your login?" or Account's current password, each next try waits longer (1 second, doubling to a minute), and nobody is locked out. A new password has at least 10 characters, and a sign-in lasts 30 days from the last time the settings were opened. A **Player** never signs in: it uses its install link.
 _Avoid_: optional login, no-login mode, authentication
 
+**Play history**:
+The saved plays behind Recent plays and Today. The Status page's button for it (security work, part T2), after asking, empties them: Recent plays and Today go empty, and stay so after a restart. It touches nothing else: settings, install links and a video that is playing stay; the log, the saved searches, the remembered **Sources** and any copy or backup of the settings folder keep what they hold (Clear cache and the log's own rotation empty some of those).
+_Avoid_: wipe, reset
+
+**Reading limit**:
+The most Codename: Kaiju reads of one NZB (256 MB) or one indexer answer (16 MB); reading stops there, with a proxy or without, and a **Source** past it fails like any other bad one (security work, part T4). Set far above anything measured in real use, and fixed in the program (`src/limits.ts`), not a setting. A web address the settings make the app fetch must start with http or https.
+_Avoid_: size cap, quota
+
 **Showing**:
 One press, of Pulse Hunt or of a list entry, from the press until its video arrives or it fails. Its **start** is the moment the video arrives. Only the noun changed (2026-12-02): Codename: Kaiju still *plays* a Source, and a viewer *plays* a title.
 _Avoid_: play (the noun), playback, stream (a Stream is the link), screening (it also means checking)
