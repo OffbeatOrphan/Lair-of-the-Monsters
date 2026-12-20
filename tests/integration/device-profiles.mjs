@@ -328,6 +328,56 @@ try {
     await api(`/api/profiles/${renewed.json.key}`, { method: 'DELETE' });
   });
 
+  /** The short mark an install key has in the log, which never holds the key. */
+  const markOf = (key) => `profile-${createHash('sha256').update(key).digest('hex').slice(0, 6)}`;
+  const sessionsOnDisk = () => fs.readFileSync(root + '/config/play-sessions.json', 'utf8');
+
+  // A list, or a press that searches its title again, asked while the indexer still answers: each `begin` gets it
+  // going, and `end` is what becomes of the link meanwhile.
+  const newLink = (key) => api(`/api/profiles/${key}/new-link`, { method: 'POST' });
+  for (const { tag, what, when, begin, end } of [
+    { tag: 'listnew', what: 'a list still being built when its link is replaced', when: 'on-results', end: newLink },
+    { tag: 'listgone', what: 'a list still being built when its profile is deleted', when: 'on-results', end: (key) => api(`/api/profiles/${key}`, { method: 'DELETE' }) },
+    { tag: 'pressnew', what: 'a press still searching its title again when its link is replaced', when: 'on-tile-selection', end: newLink,
+      begin: async (key) => {
+        const [entry] = await list(key);
+        assert.equal((await api('/api/status/clear-cache', { method: 'POST' })).status, 200); // its list expired
+        return () => fetch(entry.url);
+      } },
+  ]) {
+    await step(`${what} begins no hunt once the indexer answers; another profile's does`, async () => {
+      // Sources of its own, so every NZB fetched below is this step's: 4K on top, which the TV profile never lists.
+      const top = { tag: `${tag}uhd`, title: `${NAME}.2160p.WEB-DL.x265-${tag.toUpperCase()}UHD`, size: 20 * GB };
+      const tvs = { tag: `${tag}fhd`, title: `${NAME}.1080p.WEB-DL.x264-${tag.toUpperCase()}FHD`, size: 5 * GB };
+      indexer.offer([top, tvs].map((s) => ({ ...s, link: backend.addMovie(s.tag, s.title, media(s.tag)) })));
+      assert.equal((await api('/api/settings', { method: 'PUT', body: JSON.stringify({ play: { whenToResolve: when } }) })).status, 200);
+      assert.equal((await api('/api/status/clear-cache', { method: 'POST' })).status, 200);
+      const { key } = (await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: `Attic ${tag}` }) })).json;
+      const ask = await begin?.(key) ?? (() => fetch(`${base}/stremio/${key}/stream/movie/${FILM}.json`));
+
+      const searched = indexer.searches.length, listed = world.log().split('Results Processing').length;
+      const release = indexer.hold();
+      let asked, ended;
+      try {
+        asked = ask().then((r) => r.arrayBuffer()).catch(() => 'cut');
+        await until(() => indexer.searches.length > searched, 'its search reached the indexer');
+        ended = await end(key);
+      } finally { release(); }
+      assert.equal(ended.status, 200, JSON.stringify(ended.json));
+      await asked;
+      await until(() => world.log().split('Results Processing').length > listed, 'its list built');
+
+      // The TV's press of the same title, begun after it: once it plays, the first one's hunt would be well under way.
+      assertBytes(await press((await list(tv.key))[0]), media(tvs.tag), 'the TV\'s plays its own top Source');
+      assert.equal(backend.grabs.filter((g) => g.tag === tvs.tag).length, 1, 'the TV\'s one NZB');
+      assert.equal(backend.grabs.filter((g) => g.tag === top.tag).length, 0, 'no NZB is fetched for the ended link');
+      assert.equal(backend.submitsFor(top.tag), 0, 'nothing is prepared for it');
+      assert.ok(sessionsOnDisk().includes(tv.key) && !sessionsOnDisk().includes(key), 'and nothing is saved under it');
+      assert.ok(world.log().includes(`Play entry [${markOf(key)}:movie:<id>::] no hunt: its link was replaced, or its profile deleted`));
+      if (end === newLink) await api(`/api/profiles/${ended.json.key}`, { method: 'DELETE' });
+    });
+  }
+
   await step('Delete makes a profile\'s link stop working, on the old routes too, and frees its name; the default is never deleted', async () => {
     const gone = await api(`/api/profiles/${user.manifestKey}`, { method: 'DELETE' });
     assert.equal(gone.status, 400, JSON.stringify(gone.json));
