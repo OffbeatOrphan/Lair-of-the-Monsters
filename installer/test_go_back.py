@@ -120,6 +120,11 @@ class AGoodGoingBack(GoBack):
         self.go_back()
         self.assertEqual((self.told()['state'], self.laptop.runs()), ('nothing changed', '0.1.2'), self.told())
         self.assertIn(self.AS_COPY + "config/config.json, can't be read", self.told()['failed'])
+        self.setUp()
+        self.mine(self.AS_COPY + 'config/users.json', '{"cut')
+        self.go_back()
+        self.assertEqual((self.told()['state'], self.laptop.runs()), ('nothing changed', '0.1.2'), self.told())
+        self.assertIn(self.AS_COPY + "config/users.json, can't be read", self.told()['failed'])
         self.assertEqual(self.names(), [])
 
     def test_bs_settings_are_copied_first_and_the_copy_gone_back_to_stays_among_3(self):

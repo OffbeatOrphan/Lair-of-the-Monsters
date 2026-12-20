@@ -497,11 +497,12 @@ class Port(Install):
 
     def test_another_copy_that_cannot_read_its_settings_stops_the_install_too(self):
         self.laptop.published = ['0.0.0.0:1337->1337/tcp, [::]:1337->1337/tcp']
-        self.laptop.other_copy = {1337: b'{"status":"config_unreadable","indexers":0,"animeDbLoaded":true,"version":"0.2.0"}'}
-        code, out = self.install()
-        self.assertEqual(code, 1, out)
-        self.assertIn('Another copy of this app is running on this computer, on port 1337', out)
-        self.made_nothing()
+        for status in (b'config_unreadable', b'users_unreadable'):
+            self.laptop.other_copy = {1337: b'{"status":"%s","indexers":0,"animeDbLoaded":true,"version":"0.2.0"}' % status}
+            code, out = self.install()
+            self.assertEqual(code, 1, out)
+            self.assertIn('Another copy of this app is running on this computer, on port 1337', out)
+            self.made_nothing()
 
     def test_another_apps_health_page_on_a_published_port_is_no_copy(self):
         self.laptop.published = ['0.0.0.0:1337->8080/tcp']

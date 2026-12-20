@@ -530,11 +530,11 @@ class TitleTest(Case):
         self.assertNotIn('tt9', str(self.ended(batch)) + self.out)
 
     def test_what_can_go_in_is_said_by_needscheck_alone(self):
-        self.change(1)
+        fix = self.change(1)  # not setUp's commit, unless both were made in the same second
         self.result = lambda argv, cwd: 'fail' if 'drill' in argv else 'pass'
         self.go(self.ask('--title', '1=tt5180504'))
         self.commit('docs/a.md', 'a')
-        self.git('switch', '-q', 'b1-1')
+        self.git('switch', '-q', '-c', 'b1-with-main', fix)
         self.git('merge', '-q', '--no-ff', '-m', 'Merge', 'main')
         self.hub.prs[1]['headRefOid'] = self.git('rev-parse', 'HEAD')
         self.change(2)
