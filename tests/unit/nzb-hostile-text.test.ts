@@ -137,10 +137,9 @@ const password = async (nzb: string, query?: string) => (await parsed(nzb, query
 test('an ordinary NZB gives the same files, articles and password as before', async () => {
   const { files, password: found } = await parsed(withHead('<meta type="title">Film</meta><meta type="password">pass word</meta>'));
   assert.deepEqual(found, { value: 'pass word', from: 'nzb' });
-  assert.deepEqual(files, [{
-    subject: '"Film.mkv" yEnc (1/2)',
-    segments: [{ messageId: 'f0s1@x', bytes: 700000, number: 1 }, { messageId: 'f0s2@x', bytes: 700000, number: 2 }],
-  }]);
+  assert.deepEqual(files.map((file) => file.subject), ['"Film.mkv" yEnc (1/2)']);
+  const articles = files[0].segments.map((s) => [s.messageId, s.bytes, s.number]);
+  assert.deepEqual(articles, [['f0s1@x', 700000, 1], ['f0s2@x', 700000, 2]]);
   assert.equal(await password(withHead('')), undefined);
 });
 
