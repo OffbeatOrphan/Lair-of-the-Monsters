@@ -61,8 +61,39 @@ class SpellingsTest(unittest.TestCase):
         self.assertEqual(latin, {n for n in range(0x80, 0x110000) if chr(n).isalpha()
                                  and unicodedata.name(chr(n), '').startswith('LATIN')})
 
+    def test_the_common_letters_table_is_sorted_disjoint_and_nfkd_stable(self):
+        latin = {n for a, b in namefold.LATIN for n in range(a, b + 1)}
+        prev_end = 0x7F
+        common = set()
+        for a, b in namefold.COMMON_LETTERS:
+            self.assertLessEqual(a, b, f'inverted range {(hex(a), hex(b))}')
+            self.assertGreater(a, prev_end + 1 if prev_end > 0x7F else prev_end, f'unsorted or unmerged at {hex(a)}')
+            prev_end = b
+            for n in range(a, b + 1):
+                c = chr(n)
+                self.assertNotIn(n, latin, hex(n))
+                self.assertTrue(c.isalpha(), hex(n))
+                self.assertEqual(unicodedata.normalize('NFKD', c), c, hex(n))
+                common.add(n)
+        # Representative entries from Common, Latin-extra, and Inherited categories are not flagged as other-script
+        for ch in ('ʼ', 'ː', 'ー', 'Ⅎ', 'ⅎ', 'ᳩ'):
+            self.assertIn(ord(ch), common, hex(ord(ch)))
+            self.assertFalse(namefold.has_other_script(f'Film {ch} 2024'), hex(ord(ch)))
+
 
 class SharedListTest(unittest.TestCase):
+    def test_a_mixed_script_name_is_leftover_only_unless_the_full_name_is_in_the_release(self):
+        self.assertTrue(namefold.is_leftover_only('제로 A.D.: 새로운 시대', 'A.D.2026.1080p.VOSTFR.CAM.x264-FS'))
+        self.assertFalse(namefold.is_leftover_only('제로 A.D.: 새로운 시대', '제로.A.D.새로운.시대.2026.1080p.WEB-DL.H264-GRP'))
+        self.assertTrue(namefold.is_leftover_only('카3: 새로운 도전', '3.2017.HDRip.XviD.AC3-EVO'))
+        self.assertFalse(namefold.is_leftover_only('카3: 새로운 도전', '카3.새로운.도전.2017.1080p.BluRay.x264-GRP'))
+        self.assertTrue(namefold.is_leftover_only('Aquaman: Το Χαμένο Βασίλειο', 'Aquaman.2023.1080p.WEB-DL.H264-GRP'))
+        self.assertFalse(namefold.is_leftover_only('Aquaman: Το Χαμένο Βασίλειο',
+                                                   'Aquaman.Το.Χαμένο.Βασίλειο.2023.1080p.WEB-DL.H264-GRP'))
+        self.assertFalse(namefold.is_leftover_only('Kuruluş Osman', 'KuruluAY.Osman.S06E30.1080p.WEB-DL'))
+        self.assertFalse(namefold.is_leftover_only('Titleː Subtitle', 'Title.Subtitle.2024.1080p.WEB-DL'))
+        self.assertFalse(namefold.is_leftover_only('Oʼzbek', 'Ozbek.2024.1080p.WEB-DL'))
+
     def test_every_name_of_the_shared_list_has_its_spellings(self):
         # tests/fixtures/name-spellings/spellings.json: the app's copy (src/parsers/nameFold.ts) is held to the same list
         here = os.path.dirname(os.path.abspath(__file__))
@@ -70,8 +101,9 @@ class SharedListTest(unittest.TestCase):
             names = json.load(f)
         for n in names:
             with self.subTest(name=n['name']):
-                self.assertEqual((namefold.spellings(n['name']), namefold.plain_spellings(n['name']), namefold.plain(n['name'])),
-                                 (n['spellings'], n['plain'], n['spellings'][0]))
+                self.assertEqual((namefold.spellings(n['name']), namefold.plain_spellings(n['name']),
+                                  namefold.plain(n['name']), namefold.has_other_script(n['name'])),
+                                 (n['spellings'], n['plain'], n['spellings'][0], bool(n.get('otherScript'))))
 
     def test_the_apps_copy_holds_the_same_tables(self):
         # the shared list tries a few names; the two tables decide every other one

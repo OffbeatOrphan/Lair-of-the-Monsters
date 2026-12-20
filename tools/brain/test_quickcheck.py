@@ -249,11 +249,63 @@ class GarbledNameTest(unittest.TestCase):
         head, *lines = read(HERE, '..', '..', 'tests', 'fixtures', 'name-spellings', 'table.tsv').rstrip('\n').split('\n')
         rows = [dict(zip(head.split('\t'), line.split('\t'))) for line in lines]
         self.assertEqual({r['language'] for r in rows}, {'Turkish', 'German', 'French', 'Spanish', 'Polish', 'Czech', 'Nordic',
-                                                         'Japanese', 'Russian', 'Danish', 'Norwegian', 'Romanian', 'Swedish'})  # #776's and #777's
+                                                         'Japanese', 'Russian', 'Danish', 'Norwegian', 'Romanian', 'Swedish',
+                                                         'Korean', 'Greek'})  # #776's, #777's and #1212's
         for r in rows:
             with self.subTest(language=r['language'], form=r['form'], release=r['release'], label=r['label']):
                 ok, why = qc.right_title(r['release'], [r['type'], 'tt1', r['label'], 'kind', r['date']])
                 self.assertEqual('yes' if ok else 'no', r['right'], why)
+
+    def test_mixed_script_leftovers_do_not_pass_right_number_proof_names_or_judge(self):
+        # #1212: leftover-only matches from mixed-script names fail right_number, proof_names_fitting, and judge;
+        # full verbatim mixed-script names still pass.
+        import clues
+        ep_title = ['series', 'tt1:1:5', 'Pirate King S01E05', 'anime', '2020-01-01']
+        numbers = [{'names': ['ONE PIECE ワンピース'], 'episode': 5}]
+        self.assertFalse(qc.right_number('[Group] One Piece - 05 (1080p)', ep_title, numbers))
+        self.assertTrue(qc.right_number('[Group] ONE PIECE ワンピース - 05 (1080p)', ep_title, numbers))
+
+        cars3 = ['movie', 'tt3606752', 'Cars 3', 'popular-film', '2017-06-16']
+        held = [{'step': 'search', 'other_names': [{'name': '카3: 새로운 도전', 'from': 'tvdb', 'ask': 'proof'}]}]
+        self.assertEqual(clues.proof_names_fitting('3.2017.HDRip.XviD.AC3-EVO', cars3, held), ([], []))
+        self.assertEqual(clues.proof_names_fitting('카3.새로운.도전.2017.1080p.BluRay.x264-GRP', cars3, held),
+                         (['카3: 새로운 도전'], []))
+
+        aq2 = ['movie', 'tt9663764', 'Aquaman and the Lost Kingdom', 'popular-film', '2023-12-20']
+        aq_held = [{'step': 'search', 'other_names': [{'name': 'Aquaman: Το Χαμένο Βασίλειο', 'from': 'tvdb', 'ask': 'proof'}]}]
+        self.assertEqual(clues.proof_names_fitting('Aquaman.2023.1080p.WEB-DL.H264-GRP', aq2, aq_held), ([], []))
+        self.assertEqual(clues.proof_names_fitting('Aquaman.Το.Χαμένο.Βασίλειο.2023.1080p.WEB-DL.H264-GRP', aq2, aq_held),
+                         (['Aquaman: Το Χαμένο Βασίλειο'], []))
+
+        # A short mixed-script franchise prefix still falls under `franchise` when a longer mixed-script title is held
+        red = ['movie', 'tt16183464', 'One Piece Film Red', 'anime', '2022-08-06']
+        red_held = [{'step': 'search', 'other_names': [
+            {'name': 'ONE PIECE ワンピース', 'from': 'tvdb', 'ask': 'proof'},
+            {'name': 'ONE PIECE ワンピース FILM RED', 'from': 'tvdb', 'ask': 'proof'},
+        ]}]
+        self.assertEqual(clues.proof_names_fitting('ONE.PIECE.ワンピース.2022.1080p.WEB-DL-GRP', red, red_held),
+                         ([], ['ONE PIECE ワンピース']))
+
+        zero_ad = ['movie', 'tt34491649', 'Zero A.D.: The Birth of Christ', 'popular-film', '2026-04-03']
+        visit = {'title': zero_ad, 'list_status': 200, 'list_s': 1.0, 'sources': 1, 'best': True,
+                 'play': {'plays': True, 'first_byte_s': 2.0},
+                 'steps': [{'step': 'played', 'title': 'A.D.2026.1080p.VOSTFR.CAM.x264-FS'}]}
+        o = qc.judge(visit, names=lambda: ['제로 A.D.: 새로운 시대'])
+        self.assertEqual(o['outcome'], qc.FAIL)
+        full_visit = dict(visit, steps=[{'step': 'played', 'title': '제로.A.D.새로운.시대.2026.1080p.WEB-DL.H264-GRP'}])
+        self.assertEqual(qc.judge(full_visit, names=lambda: ['제로 A.D.: 새로운 시대'])['outcome'], qc.PLAYED)
+
+        # Yearless maybe film fallback (clues.release_of) must also reject leftover-only mixed-script titles/names
+        aq_greek = ['movie', 'tt9663764', 'Aquaman: Το Χαμένο Βασίλειο', 'popular-film', '2023-12-20']
+        maybe_aq = dict(visit, title=aq_greek, steps=[{'step': 'played', 'title': 'Aquaman.1080p.WEB-DL-GRP', 'flow': 'maybe'}])
+        self.assertEqual(qc.judge(maybe_aq)['outcome'], qc.FAIL)
+        full_maybe_aq = dict(visit, title=aq_greek,
+                             steps=[{'step': 'played', 'title': 'Aquaman.Το.Χαμένο.Βασίλειο.1080p.WEB-DL-GRP', 'flow': 'maybe'}])
+        self.assertEqual(qc.judge(full_maybe_aq)['outcome'], qc.PLAYED)
+
+        cars_part2 = dict(visit, title=cars3,
+                          steps=[{'step': 'played', 'title': 'Cars.3.Part2.1080p.WEB-DL-GRP', 'flow': 'maybe'}])
+        self.assertEqual(qc.judge(cars_part2, names=lambda: ['カーズ3 Part2'])['outcome'], qc.FAIL)
 
 
 class TmdbNamesTest(unittest.TestCase):
