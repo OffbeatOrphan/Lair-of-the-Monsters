@@ -324,8 +324,8 @@ export function looseMatch(release: string, title: FlowTitle): boolean {
   return isTextSearchMatch(title.name, release, title.year, title.country, title.otherNames, title.titleYear);
 }
 
-/** The loose rule with leftover-only mixed-script names omitted, so a leftover alone never earns `id` or `size` proof
- *  in `markSources` and an ID-found leftover stays an odd name (`nameCheck: 'unsure'`). */
+/** The loose rule with leftover-only mixed-script names omitted, so an ID-found leftover alone never earns `id` or
+ *  `size` proof in `markSources` and stays an odd name (`nameCheck: 'unsure'`). */
 function looseWithoutLeftovers(release: string, title: FlowTitle): boolean {
   const main = isLeftoverOnly(title.name, release) ? '' : title.name;
   const others = (title.otherNames ?? []).filter(n => !isLeftoverOnly(n, release));
@@ -380,15 +380,14 @@ export function nameKeeps(name: string, release: string, year?: string, country?
   if (isTextSearchMatch(name, release, year, country, otherNames, titleYear)) return true;
   const s = searching.getStore();
   if (s === undefined) return false;
-  const strict = strictMatch(release, s.title);
-  if (strict.ok || fitsKnownName(release, s.title) || fitsNumber(release, s.title, saysAnother(release, s.title))) return true;
-  // Never drop a release that matches only a mixed-script name's Latin leftover: keep it so markSources marks it maybe.
+  const against = saysAnother(release, s.title);
+  // Allow mixed-script leftovers here so a leftover-only release is never dropped (markSources keeps it maybe).
   if (strictCheck(release, s.title, true).ok || fitsKnownName(release, s.title, true)
-    || fitsNumber(release, s.title, saysAnother(release, s.title), s.title.numbers, true)) return true;
+    || fitsNumber(release, s.title, against, s.title.numbers, true)) return true;
   if (s.dropped) {
     const key = s.indexer ?? '';
     if (!s.dropped.has(key)) s.dropped.set(key, new Map());
-    s.dropped.get(key)!.set(release, strict.why);
+    s.dropped.get(key)!.set(release, strictMatch(release, s.title).why);
   }
   return false;
 }

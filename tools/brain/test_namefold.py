@@ -61,6 +61,25 @@ class SpellingsTest(unittest.TestCase):
         self.assertEqual(latin, {n for n in range(0x80, 0x110000) if chr(n).isalpha()
                                  and unicodedata.name(chr(n), '').startswith('LATIN')})
 
+    def test_the_common_letters_table_is_sorted_disjoint_and_nfkd_stable(self):
+        latin = {n for a, b in namefold.LATIN for n in range(a, b + 1)}
+        prev_end = 0x7F
+        common = set()
+        for a, b in namefold.COMMON_LETTERS:
+            self.assertLessEqual(a, b, f'inverted range {(hex(a), hex(b))}')
+            self.assertGreater(a, prev_end + 1 if prev_end > 0x7F else prev_end, f'unsorted or unmerged at {hex(a)}')
+            prev_end = b
+            for n in range(a, b + 1):
+                c = chr(n)
+                self.assertNotIn(n, latin, hex(n))
+                self.assertTrue(c.isalpha(), hex(n))
+                self.assertEqual(unicodedata.normalize('NFKD', c), c, hex(n))
+                common.add(n)
+        # Representative entries from Common, Latin-extra, and Inherited categories are not flagged as other-script
+        for ch in ('ʼ', 'ː', 'ー', 'Ⅎ', 'ⅎ', 'ᳩ'):
+            self.assertIn(ord(ch), common, hex(ord(ch)))
+            self.assertFalse(namefold.has_other_script(f'Film {ch} 2024'), hex(ord(ch)))
+
 
 class SharedListTest(unittest.TestCase):
     def test_a_mixed_script_name_is_leftover_only_unless_the_full_name_is_in_the_release(self):

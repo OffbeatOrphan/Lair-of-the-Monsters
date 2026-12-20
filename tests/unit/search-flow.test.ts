@@ -309,6 +309,23 @@ test('a mixed-script leftover never causes nameKeeps to drop a text-search relea
   assert.equal(withFlowTitle(cars3, () => nameKeeps(cars3.name, leftover, cars3.year)), true);
   const [m] = markSources([{ title: leftover, foundBy: ['name:main'] }], cars3);
   assert.deepEqual([m.flow, m.proof], ['maybe', undefined]);
+
+  // Also covers nameKeeps's strictCheck(..., true) branch via s.title.otherNames when isTextSearchMatch returns false
+  const zeroAD: FlowTitle = { type: 'movie', name: 'Zero A.D.: The Birth of Christ', year: '2026', otherNames: ['제로 A.D.: 새로운 시대'] };
+  const adLeftover = 'A.D.2026.1080p.VOSTFR.CAM.x264-FS';
+  assert.equal(withFlowTitle(zeroAD, () => nameKeeps(zeroAD.name, adLeftover, zeroAD.year)), true);
+});
+
+test('a mixed-script name in otherNames or title.name keeps an ID-found leftover unsure even with matching size', () => {
+  const zeroAD: FlowTitle = { type: 'movie', name: 'Zero A.D.: The Birth of Christ', year: '2026', otherNames: ['제로 A.D.: 새로운 시대'] };
+  const sure = { title: 'Zero.A.D.The.Birth.of.Christ.2026.1080p.WEB-DL.x264-GRP', size: 4_000_000_000, foundBy: ['id:imdb'] };
+  const adLeftover = { title: 'A.D.2026.1080p.VOSTFR.CAM.x264-FS', size: 4_000_000_000, foundBy: ['id:imdb'] };
+  const [, markedOther] = markSources([sure, adLeftover], zeroAD);
+  assert.deepEqual([markedOther.flow, markedOther.proof, markedOther.nameCheck], ['maybe', undefined, 'unsure']);
+
+  const nativeMain: FlowTitle = { type: 'movie', name: '제로 A.D.: 새로운 시대', year: '2026' };
+  const [markedMain] = markSources([adLeftover], nativeMain);
+  assert.deepEqual([markedMain.flow, markedMain.proof, markedMain.nameCheck], ['maybe', undefined, 'unsure']);
 });
 
 test('a mixed-script name does not prove an anime episode number or NZB video file by its Latin leftover alone', () => {
@@ -325,6 +342,7 @@ test('a mixed-script name does not prove an anime episode number or NZB video fi
 
   const zeroAD: FlowTitle = { type: 'movie', name: 'Zero A.D.: The Birth of Christ', year: '2026', otherNames: ['제로 A.D.: 새로운 시대'] };
   const [maybe] = markSources([{ title: 'A.D.2026.1080p.VOSTFR.CAM.x264-FS', foundBy: ['id:imdb'] }], zeroAD);
+  assert.deepEqual([maybe.flow, maybe.proof, maybe.nameCheck], ['maybe', undefined, 'unsure']);
   assert.equal(videoProof(maybe, 'A.D.2026.1080p.mkv', zeroAD), undefined);
   const proved = videoProof(maybe, '제로.A.D.새로운.시대.2026.1080p.mkv', zeroAD);
   assert.deepEqual(proved && [proved.flow, proved.proof], ['sure', 'nzb video']);
