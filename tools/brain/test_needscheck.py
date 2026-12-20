@@ -8,7 +8,9 @@ import os
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
+import batchgo
 import brainrun
 import checkkinds
 import prwatch
@@ -197,6 +199,38 @@ class BroughtUpToDateTest(Case):
         self.assertIn('the title it fixes failed', self.watch(1)[1])
         self.check(sha, stamp='2026-12-06T220000Z')  # a later quick check of the new commit plays no title of the fix
         self.assertIn('the title it fixes failed', self.watch(1)[1])
+
+    def went_in(self, head, state='MERGED'):
+        """Whether the fix played at the old commit is proved, with the PR at `head` (batchgo.went_in); `gh` is a stand-in program."""
+        bins = os.path.join(os.path.dirname(self.repo), 'bin')
+        os.makedirs(bins, exist_ok=True)
+        with open(os.path.join(bins, 'gh'), 'w') as f:
+            f.write(f"""#!/bin/sh\necho '{json.dumps({'state': state, 'headRefOid': head})}'\n""")
+        os.chmod(f.name, 0o755)
+        with mock.patch.dict(os.environ, PATH=f"{bins}:{os.environ['PATH']}"):
+            return batchgo.went_in([{'pr': 1, 'sha': self.old}], self.repo)
+
+    def test_a_fix_played_before_main_was_merged_into_it_is_still_proved(self):
+        sha = self.update('docs/a.md')
+        with self.assertRaisesRegex(batchgo.NotYet, 'not merged yet'):
+            self.went_in(sha, 'OPEN')
+        self.go_in(sha)
+        self.assertIsNone(self.went_in(sha))
+
+    def test_a_fix_changed_since_or_with_new_playing_code_from_main_is_not(self):
+        for path, by_hand in (('src/play/2.ts', None), ('docs/a.md', 'src/play/1.ts')):
+            with self.subTest(path):
+                sha = self.update(path, text=path, by_hand=by_hand)
+                self.go_in(sha)
+                self.assertIn('changed after this play', self.went_in(sha))
+
+    def test_a_commit_that_cannot_be_fetched_is_asked_about_again(self):
+        with self.assertRaisesRegex(batchgo.NotYet, 'could not be fetched'):
+            self.went_in('c' * 40)
+
+    def go_in(self, sha):
+        subprocess.run(['git', '-C', self.hub_repo, 'switch', '-q', 'main'], check=True)
+        subprocess.run(['git', '-C', self.hub_repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-ff', '-m', 'in', sha], check=True)
 
 
 class ClearedTest(Case):

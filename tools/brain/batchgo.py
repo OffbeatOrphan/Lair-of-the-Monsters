@@ -83,8 +83,10 @@ def _episode(argv):
 
 
 def went_in(fixes, repo=kf_state.REPO_DIR):
-    """None when each change of `fixes` is in main at the very commit that was played; why not when that can no longer be;
-    NotYet while it still can, or when GitHub or git gave no answer."""
+    """None when each change of `fixes` is in main at the very commit that was played, or at one that only brought main in since
+    (needscheck.lineage, #1180); why not when that can no longer be; NotYet while it still can, or when GitHub or git gave no answer."""
+    import needscheck  # it imports this module
+
     def run(*argv):
         try:
             return subprocess.run(argv, cwd=repo, capture_output=True, text=True, timeout=120)
@@ -96,7 +98,9 @@ def went_in(fixes, repo=kf_state.REPO_DIR):
         if r.returncode:
             raise NotYet(f"GitHub could not be asked about PR #{f['pr']} ({r.stderr.strip()[:200]})")
         pr = json.loads(r.stdout)
-        if pr['headRefOid'] != f['sha']:
+        if pr['headRefOid'] != f['sha'] and run('git', 'fetch', '-q', '--no-tags', 'origin', 'refs/heads/main', pr['headRefOid']).returncode:
+            raise NotYet(f"the newest commit of PR #{f['pr']} could not be fetched")
+        if f['sha'] not in needscheck.lineage(pr['headRefOid'], repo):
             return f"PR #{f['pr']} changed after this play"
         if pr['state'] == 'CLOSED':
             return f"PR #{f['pr']} was closed and never went in"
