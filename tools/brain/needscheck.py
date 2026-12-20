@@ -1,7 +1,7 @@
 """Whether a pull request still needs a quick check before it merges (#666, spec #664): it changes playing, Health check or
 search code, and no passed quick check held its newest commit. prwatch.py asks this before it says GREEN, and lists every
 such PR with `prwatch.py --waiting`. So does a fix whose own title failed in the batch that played it (#667), until the fix
-changes or that title passes with it. Worked out fresh each time from GitHub and the check folders; nothing is kept.
+changes or that title passes with it. A commit that only brings main into a cleared one stays cleared (#1180, `lineage`). Worked out fresh each time from GitHub and the check folders; nothing is kept.
 
 When it cannot tell, the PR waits.
 """
@@ -101,6 +101,47 @@ def covered(sha, runs_root=RUNS, repo=REPO):
     return None
 
 
+def _git(repo, *args):
+    """(exit code, stdout) of a git command in `repo`; (None, '') when it gave no answer."""
+    try:
+        r = subprocess.run(['git', '-C', repo, *args], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None, ''
+    return r.returncode, r.stdout
+
+
+def _has(repo, sha):
+    """Whether `repo` holds the commit `sha`, fetched from GitHub when it does not."""
+    def here():
+        return _git(repo, 'cat-file', '-e', sha + '^{commit}')[0] == 0
+    return here() or _git(repo, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', 'origin', sha)[0] == 0 and here()
+
+
+def lineage(sha, repo=REPO):
+    """`sha`, then each earlier commit of its branch that is the same code to a quick check (#1180), newest first. A commit
+    is the same as its first parent when it merges a commit of GitHub's main into it just as git does by itself (nothing
+    changed by hand) and that changed no file that `counts`. When git cannot say, the list ends there."""
+    out, main = [sha], None
+    while _has(repo, out[-1]):
+        now = out[-1]
+        code, parents = _git(repo, 'rev-parse', now + '^@')
+        parents = parents.split()
+        if code or len(parents) != 2:
+            break
+        ours, theirs = parents
+        main = main or (_git(repo, 'ls-remote', 'origin', 'refs/heads/main')[1].split() or [None])[0]
+        if not main or not _has(repo, main) or _git(repo, 'merge-base', '--is-ancestor', theirs, main)[0] != 0:
+            break
+        (clean, merged), (known, tree) = _git(repo, 'merge-tree', '--write-tree', ours, theirs), _git(repo, 'rev-parse', now + '^{tree}')
+        if clean != 0 or known != 0 or merged.strip() != tree.strip():
+            break
+        code, files = _git(repo, 'diff', '--name-only', '--no-renames', '-z', ours, now)
+        if code != 0 or any(counts(f) for f in files.split('\0') if f):
+            break
+        out.append(ours)
+    return out
+
+
 def failed_title(sha, runs_root=RUNS, repo=REPO):
     """(title, check folder) of a title the commit `sha` fixes whose Drill-down failed in its batch, and that has not passed
     since on code that holds the commit; None when there is none."""
@@ -130,8 +171,9 @@ def needs(pr, sha, run_gh, runs_root=RUNS, repo=REPO):
     files = [f for f in files if counts(f)]
     if whole and not files:
         return None
-    if covered(sha, runs_root, repo):
-        title = failed_title(sha, runs_root, repo)
+    same = lineage(sha, repo)  # whole, also when `sha` itself is covered: a title that failed before main came in still counts
+    if any(covered(c, runs_root, repo) for c in same):
+        title = next(filter(None, (failed_title(c, runs_root, repo) for c in same)), None)
         return title and f'{TITLE_FAILED}: {title[0]} ({title[1]})'
     if not files:
         return 'GitHub did not list all its files, so it may change playing, Health checks or search'

@@ -134,6 +134,70 @@ class WaitsTest(Case):
                                            'this commit (it changes src/play/walk.ts)')
 
 
+class BroughtUpToDateTest(Case):
+    """(#1180) Main's lock wants a branch up to date, so a checked change gets main merged in before it goes in."""
+
+    def setUp(self):
+        super().setUp()
+        self.old = self.branch('b1', 'src/play/1.ts')
+        self.check(self.old)
+        self.hub_repo, self.repo = self.repo, os.path.join(os.path.dirname(self.repo), 'lead')
+        subprocess.run(['git', 'clone', '-q', self.hub_repo, self.repo], check=True)  # the watcher's checkout: it has none of what follows
+
+    def update(self, path, text='main', by_hand=None, other='main'):
+        """Main (or `other`) gets a commit that writes `path`, and is merged into the PR's branch on GitHub's side; the new head."""
+        mine, self.repo = self.repo, self.hub_repo
+        self.git('switch', '-q', *(['main'] if other == 'main' else ['-c', other, 'main']))
+        self.commit(path, text)
+        self.git('switch', '-q', 'b1')
+        self.git('merge', '-q', '--no-ff', '--no-commit', other)
+        if by_hand:
+            with open(os.path.join(self.repo, by_hand), 'w') as f:
+                f.write('by hand')
+            self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'Merge')
+        sha = self.git('rev-parse', 'HEAD')
+        self.repo = mine
+        self.hub.pr(1, sha, 'src/play/1.ts')
+        return sha
+
+    def test_main_brought_in_keeps_a_checked_change_cleared_time_after_time(self):
+        for n in (1, 2):
+            self.update(f'docs/{n}.md')
+            self.assert_green(1)
+
+    def test_a_file_that_counts_from_main_is_checked_again(self):
+        self.update('src/server.ts', 'newer')
+        self.assert_waits(1)
+        self.update('docs/a.md')  # nor does a later harmless one hide it
+        self.assert_waits(1)
+
+    def test_a_merge_changed_by_hand_is_checked_again(self):
+        for path in ('src/play/1.ts', 'docs/b.md'):
+            with self.subTest(path=path):
+                self.update(f'docs/{path[:3]}.md', by_hand=path)
+                self.assert_waits(1)
+
+    def test_another_branch_brought_in_is_checked_again(self):
+        self.update('docs/a.md', other='not-main')
+        self.assert_waits(1)
+
+    def test_a_change_never_checked_still_waits(self):
+        for f in os.listdir(self.runs):
+            os.rename(os.path.join(self.runs, f), os.path.join(self.repo, '..', f))
+        self.update('docs/a.md')
+        self.assert_waits(1)
+
+    def test_a_fix_whose_title_failed_is_not_let_in_by_bringing_main_in(self):
+        folder = self.check(self.old, stamp='2026-12-06T210000Z', kind=checkkinds.DRILL, verdict='fail', titles=[['movie', 'tt1', 'x', 'x', None]])
+        with open(os.path.join(folder, 'batch.json'), 'w') as f:
+            json.dump({'fixes': [{'pr': 1, 'sha': self.old}]}, f)
+        sha = self.update('docs/a.md')
+        self.assertIn('the title it fixes failed', self.watch(1)[1])
+        self.check(sha, stamp='2026-12-06T220000Z')  # a later quick check of the new commit plays no title of the fix
+        self.assertIn('the title it fixes failed', self.watch(1)[1])
+
+
 class ClearedTest(Case):
     def test_one_passed_check_clears_every_pr_it_held_and_a_new_commit_waits_again(self):
         one, two, three = (self.branch(f'b{n}', f'src/play/{n}.ts') for n in (1, 2, 3))
