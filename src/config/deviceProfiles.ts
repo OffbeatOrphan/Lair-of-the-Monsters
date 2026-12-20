@@ -13,7 +13,7 @@
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import { addManifest, changeManifest, getManifests, getUserByManifestKey, removeManifest } from '../auth/auth.js';
+import { addManifest, changeManifest, getManifests, getUserByManifestKey, manifestEverNamed, removeManifest, renewManifestKey } from '../auth/auth.js';
 import { config, configData, updateSettings } from './index.js';
 import { PROFILE_NAME_MAX, pickKaijuName } from './profileNames.js';
 import { defaultResultsSettings, savedResultsSettings } from './resultsSettings.js';
@@ -152,6 +152,17 @@ export function deleteProfile(userId: string, key: string): boolean {
   return removeManifest(userId, key);
 }
 
+/** Replace a profile's install key, the default's too: its place, name, note and settings stay, the old link answers
+ *  nothing from now on. `ended` runs with the old key, to stop what that link has under way. Null: no such profile. */
+export function renewProfileLink(userId: string, key: string, ended: (oldKey: string) => void = () => {}): DeviceProfile | null {
+  const found = findProfile(userId, key);
+  if (!found) return null;
+  const made = renewManifestKey(userId, key);
+  if (!made) return null;
+  ended(key);
+  return profileOf({ manifest: made, isDefault: found.isDefault });
+}
+
 /** Keep the address a player reached the add-on at through `manifestKey`, as that profile's, when it changed. */
 export function rememberPlayerAddress(manifestKey: string, address: string): void {
   const user = getUserByManifestKey(manifestKey);
@@ -178,7 +189,8 @@ export function linksOf(userId: string): ProfileLink[] {
   });
 }
 
-/** The current name of the profile with this install key; none when no profile has it (a deleted one). */
+/** The current name of the profile with this install key, or that had it before its link was replaced; none when no
+ *  profile has or had it (a deleted one). */
 export function profileNameOf(manifestKey: string): string | undefined {
-  return getUserByManifestKey(manifestKey)?.manifests.find(m => m.id === manifestKey)?.name;
+  return manifestEverNamed(manifestKey)?.name;
 }

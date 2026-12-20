@@ -22,9 +22,10 @@ import { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, 
 import * as login from './auth/auth.js';
 import { createRecovery } from './auth/recovery.js';
 import { createGuesses } from './auth/guesses.js';
-import { refuseWhileFileUnreadable, requireAuth, unreadableFile, validateManifestKey } from './auth/authMiddleware.js';
+import { refuseWhileFileUnreadable, requireAuth, unreadableFile, validateManifestKey, cutOpenRequests } from './auth/authMiddleware.js';
+import { endProfileSessions } from './play/playEntry.js';
 import { createProfileRoutes } from './routes/profiles.js';
-import { profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
+import { profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile, renewProfileLink, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
 import { bindDetailedLog } from './utils/appLog.js';
 import { requestContext } from './requestContext.js';
 import { answerRouteErrors } from './routeErrors.js';
@@ -61,6 +62,7 @@ import { getSetupState, markSetupStarted, markSetupFinished, settingsEmptied } f
 import { tryIt } from './setup/tryIt.js';
 import { readHelperFile } from './setup/helperFile.js';
 import { playerAddressOf } from './setup/installAddress.js';
+import { pageHeaders } from './securityHeaders.js';
 import { settingsOnly, settingsPageOnly } from './setup/settingsAddress.js';
 import { createAddressRoutes } from './routes/addresses.js';
 import { createInstallRoutes } from './routes/install.js';
@@ -98,6 +100,9 @@ const addresses = {
   port: PORT,
 };
 app.use('/api', settingsOnly(addresses));
+// The settings app's own pages carry the security headers; what Players are answered does not.
+const isSettingsPage = (reqPath: string) => /^\/(?:stremio\/?)?(?:index\.html)?$/.test(reqPath) || UI_PAGE_PATH.test(reqPath) || OLD_UI_PATH.test(reqPath);
+app.use((req, res, next) => { if (isSettingsPage(req.path)) pageHeaders(res); next(); });
 app.use(settingsPageOnly(addresses, path.join(__dirname, '..', 'ui', 'dist', 'index.html')));
 const anyWebsite = cors();
 // A save from an old settings page can still carry its regex and SEL rules (deleted: dropped on save), which can
@@ -107,6 +112,8 @@ app.use(express.json({ limit: '5mb' }));
 const staticMiddleware = express.static('ui/dist', {
   setHeaders: (res, filePath) => {
     if (filePath.endsWith('icon-512.png')) res.setHeader('Access-Control-Allow-Origin', '*'); // the add-on's logo: a Player's page shows it
+    else res.setHeader('X-Content-Type-Options', 'nosniff'); // the app's own files are never read as another kind
+    if (filePath.endsWith('.html')) pageHeaders(res);
     if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('registerSW.js') || filePath.endsWith('manifest.webmanifest')) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     }
@@ -236,7 +243,8 @@ app.use('/api/setup', createSetupRoutes({
 }));
 
 // Device profiles: each install link's own Results settings (src/config/deviceProfiles.ts).
-app.use('/api/profiles', createProfileRoutes({ profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile }));
+app.use('/api/profiles', createProfileRoutes({ profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile,
+  renewProfileLink: (userId, key) => renewProfileLink(userId, key, (old) => { cutOpenRequests(old); endProfileSessions(old); }) }));
 
 app.use('/api/install', createInstallRoutes({
   linksOf,
@@ -338,6 +346,7 @@ app.use('/:manifestKey', anyWebsite, validateManifestKey, rememberPlayerAddressO
 
 // SPA fallback — serve index.html for all non-API, non-asset routes
 app.get('*', (req, res) => {
+  pageHeaders(res);
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.sendFile(path.join(__dirname, '..', 'ui', 'dist', 'index.html'));
 });

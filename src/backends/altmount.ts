@@ -17,6 +17,8 @@ import { kindOfStatus, kindOfFetchError, firstByteKeptError, logFirstByteFailure
 import { grabSourceNzb } from './sourceNzb.js';
 import { loginAltmountJwt } from './altmountSetup.js';
 import { renameEpisodeFiles } from '../archive/episodeRename.js';
+import { webAddressOf } from '../webAddress.js';
+import { cleanFilePath } from '../utils/cleanFilePath.js';
 import { timeStep } from '../utils/stepTiming.js';
 import { videoOverSample, VIDEO_EXTENSIONS } from '../health/fileClassifier.js';
 import { PrepareCancelledError, isSourceFailure, seasonEpisodeOf, sourceFailure, type Backend, type BackendStatus, type MediaRequest, type PreparedVideo } from './types.js';
@@ -63,7 +65,9 @@ async function testAltmountConnection(settings: AltmountSettings): Promise<Backe
   if (!apiKey) return fail(400, 'AltMount API key is required');
   let target: string;
   try {
-    target = new URL('/api/nzb/streams', url).toString();
+    const base = new URL(url);
+    if (!webAddressOf(url)) return fail(400, 'AltMount URL must be a web address starting with http or https');
+    target = new URL('/api/nzb/streams', base).toString();
   } catch {
     return fail(400, 'AltMount URL is not a valid URL');
   }
@@ -206,8 +210,10 @@ export function createAltmountBackend(settings: AltmountSettings): Backend {
     }
   };
 
-  const mediaRequest = (mediaPath: string): MediaRequest => {
+  const mediaRequest = (rawPath: string): MediaRequest => {
     if (!settings.apiKey) throw configError('API key');
+    const mediaPath = cleanFilePath(rawPath);
+    if (mediaPath === null) throw new Error('AltMount file path is not a plain path inside its folder');
     const url = new URL('/api/files/stream', baseUrl());
     url.searchParams.set('path', mediaPath);
     url.searchParams.set('download_key', downloadKey(settings.apiKey));
