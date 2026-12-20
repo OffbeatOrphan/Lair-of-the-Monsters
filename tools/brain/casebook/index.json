@@ -953,6 +953,34 @@
       "last_seen": "2026-12-18"
     },
     {
+      "id": "nzb-segments-listed-twice",
+      "file": "nzb-segments-listed-twice.md",
+      "title": "The indexer's NZB lists two postings of the same RAR volumes under one file (each segment number twice), so AltMount sums both postings as the set's size and its 80% coverage guard refuses the intact set as truncated.",
+      "kind": "check miss",
+      "step": "import_wait",
+      "whose": "indexer",
+      "status": "open",
+      "match": [
+        {
+          "rules": 3,
+          "sign": "* | import_wait not ok | *\"message\":\"RAR archive \\\"*"
+        }
+      ],
+      "confirm": [
+        {
+          "clue": "nzb-segments-listed-twice",
+          "answer": "yes"
+        },
+        {
+          "clue": "altmount-refused-import",
+          "answer": "yes"
+        }
+      ],
+      "occurrences": 2,
+      "first_seen": "2026-12-20",
+      "last_seen": "2026-12-20"
+    },
+    {
       "id": "only-source-nzb-lacks-volumes",
       "file": "only-source-nzb-lacks-volumes.md",
       "title": "The only Source the indexers held is a post whose NZB leaves out whole RAR volumes, and the Health check rightly blocks it, so there is nothing to play.",

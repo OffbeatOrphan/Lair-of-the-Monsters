@@ -89,6 +89,8 @@ LATE_LATE = os.path.join(HERE, 'fixtures', '2026-12-18-quick-check-case', '04-th
 CRAIG = 'Craig.Ferguson.2013.09.04.Elijah.Wood.720p.HDTV.x264-2HD'  # AltMount's queue moved its upload first; another night's show
 ANGRY_BEAVERS = os.path.join(HERE, 'fixtures', '2026-12-18-quick-check-case', '05-the-angry-beavers-s03e09')  # #287
 MUSCULAR = 'The.Angry.Beavers.S03E09.Muscular.Beaver.4.Act.Your.Age.480i.DVDRip.DD5.1.MPEG-AndreMor'  # its queue's move lost
+X_MEN = os.path.join(HERE, 'fixtures', '2026-12-20-segments-listed-twice', '01-x-men-days-of-future-past')  # #1216: two postings under one file
+X_MEN_FRAMESTOR = 'X-Men.Days.of.Future.Past.2014.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.REMUX-FraMeSToR'
 
 
 def answers(folder):
@@ -338,6 +340,7 @@ RECIPE_CAPTURES = [
     ('only-source-nzb-lacks-volumes', CAT_DRILL, None, ROCKY, None),  # Rocky's one Source: a whole RAR4 set
     ('multi-episode-files-cut-at-season-pack-filter', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
     ('long-film-played-line-judged-for-second-film', SECOND_FILM, None, CRAYON, None),  # Crayon's line follows its own Lobby line
+    ('nzb-segments-listed-twice', X_MEN, X_MEN_FRAMESTOR, IRON_GIANT, POF),  # PoF lists each segment number once
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
