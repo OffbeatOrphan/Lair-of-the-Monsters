@@ -8,6 +8,8 @@
 //    profile's list only;
 //  - a profile added with no name gets a kaiju name from the list that no other profile has, the page can ask for one
 //    first, and past the 25 a sequel of one, never a number;
+//  - a new link for a profile: the old one answers nothing, and what it had under way ends (a list being built, a hunt, a
+//    press, a video being sent), another profile's not; the plays' history keeps the profile's name;
 //  - a profile is renamed (the default too, which stays the default) and keeps a note; Delete makes its link stop
 //    working and the default can't be deleted;
 //  - today's link, unchanged, is the default profile "King of the Kaiju" after the upgrade, on the old routes without
@@ -274,7 +276,10 @@ try {
     await api(`/api/profiles/${made.key}`, { method: 'PUT', body: JSON.stringify({ filters: TV }) });
     await api(`/api/profiles/${made.key}`, { method: 'PATCH', body: JSON.stringify({ note: 'Over the bed' }) });
     const before = (await api('/api/profiles')).json;
-    assert.equal((await list(made.key)).length > 1, true, 'the old link lists');
+    assertBytes(await press((await list(made.key))[0]), media('dpfhdone'), 'the old link lists and plays');
+    /** The Status page's plays that name this profile: the one through its first link. */
+    const playsOfIt = async () => (await api('/api/status')).json.plays.filter((p) => p.profile === 'Bedroom').map((p) => p.result);
+    assert.deepEqual(await playsOfIt(), ['played'], 'the play through the old link is the profile\'s');
     const renewed = await api(`/api/profiles/${made.key}/new-link`, { method: 'POST' });
     assert.equal(renewed.status, 200, JSON.stringify(renewed.json));
     assert.notEqual(renewed.json.key, made.key, 'a new key');
@@ -301,8 +306,10 @@ try {
     assert.deepEqual([mine.id, mine.formerKeys, mine.note], [renewed.json.key, [made.key], 'Over the bed']);
     // The app's log holds neither key, now or from its own start-up reading the file.
     assert.ok(!world.log().includes(made.key) && !world.log().includes(renewed.json.key), 'no install key in the log');
-    // The plays' history still names it.
+    // The plays' history still names it, after a second new link too.
+    assert.deepEqual(await playsOfIt(), ['played'], 'the play keeps the profile\'s name once its link is replaced');
     await api(`/api/profiles/${renewed.json.key}/new-link`, { method: 'POST' });
+    assert.deepEqual(await playsOfIt(), ['played'], 'and once that one is replaced');
     const third = (await api('/api/profiles')).json.find((p) => p.name === 'Bedroom');
     assert.deepEqual(JSON.parse(fs.readFileSync(root + '/config/users.json', 'utf8')).users[0].manifests.find((m) => m.name === 'Bedroom').formerKeys,
       [made.key, renewed.json.key], 'both earlier keys are kept');
@@ -377,6 +384,76 @@ try {
       if (end === newLink) await api(`/api/profiles/${ended.json.key}`, { method: 'DELETE' });
     });
   }
+
+  await step('a new link stops what the old link was hunting for and forgets what it had prepared; another profile\'s goes on', async () => {
+    assert.equal((await api('/api/settings', { method: 'PUT', body: JSON.stringify({ play: { whenToResolve: 'on-results' } }) })).status, 200);
+    assert.equal((await api('/api/status/clear-cache', { method: 'POST' })).status, 200);
+    const top = { tag: 'enduhd', title: `${NAME}.2160p.WEB-DL.x265-ENDUHD`, size: 20 * GB };
+    const tvs = { tag: 'endfhd', title: `${NAME}.1080p.WEB-DL.x264-ENDFHD`, size: 5 * GB };
+    indexer.offer([top, tvs].map((s) => ({ ...s, link: backend.addMovie(s.tag, s.title, media(s.tag)) })));
+    const add = async (name) => (await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name }) })).json.key;
+
+    // Hunting: both screens' lists prepare their top Source, its import held, when the first one's link is replaced.
+    backend.slowImports('end', 60_000);
+    const hunting = await add('Hunting');
+    await list(hunting);
+    await list(tv.key);
+    await until(() => backend.queued(top.tag) === 'processing' && backend.queued(tvs.tag) === 'processing', 'both prepare their top Source');
+    const renewed = await newLink(hunting);
+    assert.equal(renewed.status, 200, JSON.stringify(renewed.json));
+    backend.finishImport(top.tag);
+    await until(() => backend.queued(top.tag) === 'completed', 'the first one\'s import done');
+    backend.finishImport(tvs.tag);
+    backend.slowImports('end', 0);
+    await until(() => sessionsOnDisk().includes(tv.key), 'the TV\'s is prepared');
+    const readyFor = (key) => world.log().split('\n').filter((l) => l.includes(`Play entry [${markOf(key)}:`) && /✅ (Stream ready|Resolved)/.test(l));
+    assert.notDeepEqual(readyFor(tv.key), []);
+    assert.deepEqual(readyFor(hunting), [], 'the replaced link\'s hunt stopped: nothing is made ready for it');
+    assert.equal(sessionsOnDisk().includes(hunting), false);
+
+    // Prepared: a list whose top Source is ready is saved for its press, until the link is replaced.
+    const prepared = await add('Prepared');
+    await list(prepared);
+    await until(() => sessionsOnDisk().includes(prepared), 'its top Source is ready');
+    const again = await newLink(prepared);
+    assert.equal(again.status, 200, JSON.stringify(again.json));
+    assert.equal(sessionsOnDisk().includes(prepared), false, 'what the old link had prepared is forgotten');
+    assert.equal(sessionsOnDisk().includes(tv.key), true, 'the TV\'s stays');
+    for (const r of [renewed, again]) await api(`/api/profiles/${r.json.key}`, { method: 'DELETE' });
+  });
+
+  await step('a new link stops a video the old link is sending; the same video on another profile goes on to its end', async () => {
+    const { key } = (await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: 'Study' }) })).json;
+    await api(`/api/profiles/${key}`, { method: 'PUT', body: JSON.stringify({ filters: TV }) });
+    /** Press an entry until the video's first bytes are here; `rest` is the whole video once it ends, or 'cut'. */
+    const watch = async ([entry]) => {
+      const r = await fetch(entry.url);
+      assert.equal(r.status, 200);
+      assert.match(r.url, /\/play\/v\?/, 'the video itself');
+      const reader = r.body.getReader();
+      const got = [Buffer.from((await reader.read()).value)];
+      const rest = (async () => {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) return Buffer.concat(got);
+          got.push(Buffer.from(value));
+        }
+      })().catch(() => 'cut');
+      return { first: got[0].length, rest };
+    };
+    const release = backend.holdStreams('endfhd');
+    let old, other;
+    try {
+      old = await watch(await list(key));
+      other = await watch(await list(tv.key));
+      for (const w of [old, other]) assert.ok(w.first > 0 && w.first < media('endfhd').length, `part of the video: ${w.first} bytes`);
+      const renewed = await newLink(key);
+      assert.equal(renewed.status, 200, JSON.stringify(renewed.json));
+      assert.equal(await Promise.race([old.rest, new Promise((r) => setTimeout(() => r('still open'), 5000))]), 'cut', 'the old link\'s video stops');
+      await api(`/api/profiles/${renewed.json.key}`, { method: 'DELETE' });
+    } finally { release(); }
+    assertBytes(await other.rest, media('endfhd'), 'the TV\'s video goes on to its end');
+  });
 
   await step('Delete makes a profile\'s link stop working, on the old routes too, and frees its name; the default is never deleted', async () => {
     const gone = await api(`/api/profiles/${user.manifestKey}`, { method: 'DELETE' });
