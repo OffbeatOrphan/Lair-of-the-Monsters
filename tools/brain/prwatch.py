@@ -23,11 +23,11 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
                                           fine-grained key cannot have (#810); never GREEN or READY. In a private repo it
                                           adds that GitHub runs no tests on its pull requests
 
-"Every check" is every one main's copy of `.github/required-checks.txt` names for a PR to main (read once; main has no
-lock on GitHub, #939), not only those GitHub lists at that moment: it leaves a check out while its job is rerun, which once
+"Every check" is every one main's copy of `.github/required-checks.txt` names for a PR to main (read once; main's
+lock on GitHub holds the same names, #939), not only those GitHub lists at that moment: it leaves a check out while its job is rerun, which once
 gave a GREEN too early (#590). One left out counts as running. An open PR is not GREEN either while GitHub is still working out whether it clashes.
 
-In a private repo (#757) GitHub runs no tests by itself and main has no lock, so there is nothing to wait for but a run someone
+In a private repo (#757) GitHub runs no tests by itself and main has no lock (GitHub drops it there), so there is nothing to wait for but a run someone
 started by hand. In place of GREEN, exit 0:
 
     PR #230 READY at b025f27: the repo is private, so GitHub runs no tests on its pull requests
@@ -61,7 +61,7 @@ PASSED = ('SUCCESS', 'NEUTRAL', 'SKIPPED')
 REFUSED = 'Resource not accessible by personal access token'  # GitHub, to a key that may not read what was asked
 UNREADABLE = 'checksUnreadable'  # in read_pr's answer, for checks the key may not read (#810)
 UNREAD = 'this key may not read its check results on GitHub'
-REQUIRED = '.github/required-checks.txt'  # the checks a PR to main must pass; main has no lock on GitHub (#939)
+REQUIRED = '.github/required-checks.txt'  # the checks a PR to main must pass, as main's lock on GitHub names them (#939)
 
 
 class GhError(Exception):
