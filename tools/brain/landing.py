@@ -7,15 +7,18 @@ the owner's click merges is brought up to date and checked too, and then left to
 1. Behind main: `gh pr update-branch`, then the new commit is watched.
 2. Needs a quick check: one is started on the ThinkPad (thinkpad.py, batchrun.py), at most one for a commit and MOST_CHECKS in all.
    Its record only says when to look again: needscheck.py alone says that the commit is cleared.
-3. GREEN under the gate: merged, with `--match-head-commit` on the commit judged. Refused since something moved: round again.
+3. GREEN under the gate: one more look at the pull request, and it is merged, with `--match-head-commit` on the commit judged.
+   Refused since something moved: round again.
 
 Two locks, never held together by one who waits: LOCK (this machine's watchers) is held from a fresh verdict to the merge, the
 tests of an updated branch included, and is let go before a live check is asked for. The live check's own lock (turns.LIVE, on the
 ThinkPad) is taken there by batchrun.py, which never asks for LOCK. Both end with the process that holds them.
 
-The last line is one plain sentence for the owner, with the live check's folder when one was played. Exit codes: 0 merged, already merged, or GREEN and left alone (the last line
-says which); 5 also when its check did not clear it; 8 also when main moved at every round; 2 also when GitHub refused or gave no
-answer; 3 also when its turn never came; else prwatch.py's own.
+The last line is for the owner, in plain words (`Landing.outcome`). It says "merged into main" only when GitHub shows it there at the
+commit judged, "was not merged" only when GitHub shows it open or closed, and else that it is not known, and how to see. It names
+the live check's folder when one was played. Exit codes: 0 merged, already merged, or GREEN and left alone (the last line says
+which); 5 also when its check did not clear it; 8 also when main moved at every round; 2 also when GitHub refused or gave no
+answer, or it was merged somewhere else; 3 also when its turn never came; else prwatch.py's own.
 """
 import contextlib
 import json
@@ -33,6 +36,7 @@ GO_ON = {0: 'GREEN', 5: 'needs a check', 7: 'HELD', 8: 'BEHIND'}  # the verdicts
 STOPS = {1: ('a test failed', 'fix it and push'), 3: ('its tests did not end in time', 'look at them on GitHub, then start prwatch.py again'),
          4: ('it clashes with main', 'the owner is told, and nobody guesses past it'), 6: ('its test results cannot be read', 'the owner looks on GitHub')}
 ROUNDS, MOST_CHECKS = 10, 3
+LOOKS = 6  # at what GitHub shows, 5 seconds apart, after a merge and for the last line
 LONGEST_TURN = 2 * 3600  # seconds to wait for another watcher
 NEW_HEAD = 180  # for an updated branch to show its new commit
 LOST, NEVER_REACHED = 30 * 60, 5 * 60  # without an answer from the ThinkPad: once a check was started, and before
@@ -40,7 +44,7 @@ ERRORS = (prwatch.GhError, prwatch.GitError, needscheck.Moved, subprocess.Subpro
 
 
 class Stop(Exception):
-    """The end: (exit code, the last line)."""
+    """The end: (exit code, why it was not merged or '', what is next or '', the facts this comes from: None to ask GitHub for them)."""
 
 
 def land(pr, seen, again, run_gh, sleep, clock, repo, runs_root=needscheck.RUNS, batches=batchgo.BATCHES, pad=thinkpad.ThinkPad, freshen=thinkpad.freshen):
@@ -49,9 +53,10 @@ def land(pr, seen, again, run_gh, sleep, clock, repo, runs_root=needscheck.RUNS,
     try:
         landing.run(seen)
     except Stop as e:
-        code, line = e.args
+        end = e.args
     except ERRORS as e:
-        code, line = 2, f'PR #{pr} was not merged: no clear answer ({type(e).__name__}: {e}). Next: start prwatch.py {pr} again.'
+        end = 2, f'no clear answer ({type(e).__name__}: {e})', f'start prwatch.py {pr} again', None
+    code, line = landing.outcome(*end)
     if landing.folder and os.path.basename(landing.folder) not in line:
         line += f' Its live check: {landing.folder}'
     print(line, flush=True)
@@ -64,12 +69,37 @@ class Landing:
         self.batches, self.pad, self.freshen = batches, pad, freshen
         self.rounds, self.checked = 0, {}  # {commit: how its check ended}
         self.folder = None  # the newest live check's, for the last line
+        self.ready = None  # the newest commit whose tests passed
 
     def say(self, words):
         print(f'PR #{self.pr}: {words}', flush=True)
 
-    def stop(self, code, why, then):
-        raise Stop(code, f'PR #{self.pr} was not merged: {why.rstrip(".")}. Next: {then}.')
+    def stop(self, code, why, then, got=None):
+        raise Stop(code, why.rstrip('.'), then, got)
+
+    def outcome(self, code, why, then, got):
+        """(exit code, the last line): whether it was merged is said only as GitHub shows it, in `got` or else now."""
+        got = got or self.look()
+        base, head, state = got.get('baseRefName'), (got.get('headRefOid') or '').lower(), got.get('state')
+        if state == 'MERGED':
+            right = base == 'main' and head == self.ready
+            line = (f'PR #{self.pr} is merged into main, at {head[:7]}, the commit whose tests passed.' if right
+                    else f'PR #{self.pr} was merged into main at {head[:7]}, a commit this watcher did not find ready.' if base == 'main'
+                    else f'PR #{self.pr} was merged into {base}, not main, at {head[:7]}.')
+            return 0 if right and not why else code, line + (f' Before that: {why}.' if why else '') + (f' Next: {then}.' if then and not right else '')
+        if state in ('OPEN', 'CLOSED'):
+            return code, f'PR #{self.pr} was not merged: {why}. Next: {then}.'
+        return code or 2, (f'It is not known whether PR #{self.pr} was merged: {why}. To see: gh pr view {self.pr} --json state,baseRefName,headRefOid. '
+                           f'Next: {then}.')
+
+    def look(self):
+        """The pull request's facts, asked for up to LOOKS times; {} when GitHub gives none."""
+        for n in range(LOOKS):
+            if n:
+                self.sleep(5)
+            with contextlib.suppress(*ERRORS):
+                return dict(self.facts())
+        return {}
 
     def run(self, seen):
         self.go_on(seen)
@@ -98,6 +128,7 @@ class Landing:
         if code not in GO_ON or not sha:
             why, then = STOPS.get(code, ('there is no clear verdict', f'start prwatch.py {self.pr} again'))
             (self.trouble if code in (1, 4) else self.stop)(code or 2, f"{why} ({line.split(': ', 1)[-1]})", then)
+        self.ready = sha
 
     def trouble(self, code, why, then):
         """A clash with main, a failed test or a failed live check. The one place that says whom it stops: only this pull request's own
@@ -109,24 +140,25 @@ class Landing:
 
     def mine(self, code):
         """The pull request's facts now; stops, with the verdict's own `code`, when it is not one to act on."""
-        got = self.facts()
         hub = json.loads(self.run_gh(['repo', 'view', '--json', 'nameWithOwner,isPrivate']))
         origin = subprocess.run(['git', '-C', self.repo, 'remote', 'get-url', 'origin'], capture_output=True, text=True, timeout=30).stdout.strip()
         name = '/'.join(origin.removesuffix('/').removesuffix('.git').replace(':', '/').split('/')[-2:]).lower()
+        owner = prwatch.repo_owner(self.run_gh)
+        got = self.facts()  # the last thing asked, since a merge may follow
         if got['state'] == 'MERGED':
-            raise Stop(0, f'PR #{self.pr} is merged already; nothing is left to do.')
+            self.stop(code, '', '', got)
         if name != hub['nameWithOwner'].lower():
-            self.stop(code, f"it is in {hub['nameWithOwner']}, and only {name}'s go in by themselves", 'merge it there by hand')
+            self.stop(code, f"it is in {hub['nameWithOwner']}, and only {name}'s go in by themselves", 'merge it there by hand', got)
         if hub['isPrivate'] is not False:
-            self.stop(code, 'the repo is private, so GitHub tests nothing there', 'the owner decides')
+            self.stop(code, 'the repo is private, so GitHub tests nothing there', 'the owner decides', got)
         if got['state'] != 'OPEN':
-            self.stop(code, f"it is {got['state'].lower()}", 'open it again if it is still wanted')
-        if not prwatch.is_owners(got, prwatch.repo_owner(self.run_gh)):
-            self.stop(7, "it is not the owner's own, from a branch of this repo", 'leave it alone; the owner looks at it')
+            self.stop(code, f"it is {got['state'].lower()}", 'open it again if it is still wanted', got)
+        if not prwatch.is_owners(got, owner):
+            self.stop(7, "it is not the owner's own, from a branch of this repo", 'leave it alone; the owner looks at it', got)
         if got['isDraft'] is not False:
-            self.stop(code, 'it is a draft', f'gh pr ready {self.pr} once it is built and had its review, then start prwatch.py {self.pr} again')
+            self.stop(code, 'it is a draft', f'gh pr ready {self.pr} once it is built and had its review, then start prwatch.py {self.pr} again', got)
         if got['baseRefName'] != 'main':
-            self.stop(code, f"it goes into {got['baseRefName']}, not main", 'its lead merges it there')
+            self.stop(code, f"it goes into {got['baseRefName']}, not main", 'its lead merges it there', got)
         return got
 
     def to_the_merge(self):
@@ -137,14 +169,17 @@ class Landing:
             seen = self.again()
             self.go_on(seen)
             code, sha, _ = seen
-            if self.mine(code)['headRefOid'].lower() != sha:
+            try:
+                n, held = prwatch.behind(sha, self.run_gh), prwatch.owners_only(self.pr, sha, self.run_gh)
+            except needscheck.Moved:
                 continue  # pushed to since the verdict
-            n = prwatch.behind(sha, self.run_gh)
+            if self.mine(code)['headRefOid'].lower() != sha:  # right before any step
+                continue
             if n:
                 self.update(sha, n)
             elif code == 5:
                 return sha
-            elif held := prwatch.owners_only(self.pr, sha, self.run_gh):
+            elif held:
                 self.stop(7, f'{held}. It is up to date with main, its tests passed, and {self.checked_how(sha)}', 'the owner clicks')
             elif code == 0:
                 self.merge(sha)
@@ -172,22 +207,26 @@ class Landing:
 
     def merge(self, sha):
         """Merges exactly `sha`. Returns when GitHub refused since main or the branch moved."""
-        error = None
+        error, got = None, {}
         try:
             self.run_gh(['pr', 'merge', str(self.pr), '--merge', '--match-head-commit', sha])
         except prwatch.GhError as e:
             error = e
-        for _ in range(6):
-            got = self.facts()
-            if got['state'] == 'MERGED' and got['headRefOid'].lower() == sha:
-                raise Stop(0, f'PR #{self.pr} is merged into main, at {sha[:7]}, the commit whose tests passed.')
-            if error:
-                break
-            self.sleep(5)
-        if got['state'] == 'OPEN' and (got['headRefOid'].lower() != sha or prwatch.behind(sha, self.run_gh)):
-            self.say('something moved right before the merge, so nothing was merged: looking again')
-            return
-        self.stop(2, f"GitHub did not merge it ({error or 'it gave no reason'})", 'the owner is told what GitHub said')
+        for n in range(LOOKS):  # an answer that was lost says nothing of the merge itself
+            if n:
+                self.sleep(5)
+            got = {}
+            with contextlib.suppress(*ERRORS):
+                got = self.facts()
+                if got['state'] == 'MERGED':
+                    self.stop(2, '', 'the owner is told where it went', got)
+                if got['state'] == 'OPEN' and error and (got['headRefOid'].lower() != sha or prwatch.behind(sha, self.run_gh)):
+                    self.say('something moved right before the merge, so nothing was merged: looking again')
+                    return
+        if error and got:
+            self.stop(2, f'GitHub did not merge it ({error})', 'the owner is told what GitHub said', got)
+        self.stop(2, f"GitHub was asked to merge it at {sha[:7]}, and does not show what came of it{f' ({error})' if error else ''}",
+                  f'start prwatch.py {self.pr} again when GitHub answers', {'state': None})
 
     def live_check(self, sha):
         """Has `sha` checked on the ThinkPad and brings the result here. Returns when a fresh verdict is due."""

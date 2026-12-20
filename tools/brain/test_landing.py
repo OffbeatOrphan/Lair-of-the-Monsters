@@ -23,13 +23,20 @@ from test_needscheck import FAILED, RUNNING
 
 class Hub(test_needscheck.Hub):
     """GitHub that also updates a branch (`updated`: the new heads, in turn) and merges, only at the commit it is told. `did`: both, in
-    order. `before_merge`: what happens right before a merge arrives."""
+    order. `before_merge`: what happens right before a merge arrives. `calls`: all it was asked; `at`: {a call's number: what happens right
+    before its answer}; `down`: how many of the next calls get no answer; `silent`: it takes a merge and goes on showing the PR open."""
 
     def __init__(self):
         super().__init__()
         self.behind, self.did, self.updated, self.before_merge, self.refuses, self.name = {}, [], [], None, None, 'Owner/Kaiju'
+        self.calls, self.at, self.down, self.silent = [], {}, 0, False
 
     def __call__(self, args):
+        self.at.get(len(self.calls), lambda: None)()
+        self.calls.append(args[:2])
+        if self.down:
+            self.down -= 1
+            raise prwatch.GhError('HTTP 502')
         if args[:2] == ['repo', 'view'] and 'nameWithOwner' in args[-1]:
             return json.dumps({'nameWithOwner': self.name, 'isPrivate': self.private})
         if args[0] == 'api' and '/compare/main...' in args[1]:
@@ -48,7 +55,7 @@ class Hub(test_needscheck.Hub):
             if self.refuses or pr['headRefOid'] != sha or self.behind.get(sha):
                 raise prwatch.GhError(self.refuses or 'Head branch was modified')
             self.did.append(sha)
-            pr['state'] = 'MERGED'
+            pr['state'] = 'OPEN' if self.silent else 'MERGED'
             return ''
         return super().__call__(args)
 
@@ -190,6 +197,66 @@ class MergeTest(Case):
         self.hub.before_merge = lost
         self.assertIn('is merged into main', self.land()[1])
 
+    def test_the_last_look_comes_right_before_the_merge(self):
+        """A draft again, another base, closed or a new push, at any moment up to and with the last look: nothing is merged."""
+        self.land()
+        merge = self.hub.calls.index(['pr', 'merge'])
+        for more in ({'isDraft': True}, {'baseRefName': 'spec-1'}, {'state': 'CLOSED'}, {'headRefOid': 'c' * 40, 'statusCheckRollup': FAILED}):
+            for n in range(merge):
+                with self.subTest(more, before_call=n):
+                    self.hub.pr(1, self.sha, 'docs/a.md')
+                    self.hub.did, self.hub.calls, self.hub.at = [], [], {n: lambda: self.hub.prs[1].update(more)}
+                    _, line = self.land()
+                    self.assertEqual(self.hub.did, [], line)
+                    self.assertIn('was not merged', line)
+
+    def test_retargeted_at_the_very_merge_says_where_it_went(self):
+        self.hub.before_merge = lambda: self.hub.prs[1].update(baseRefName='spec-1')
+        code, line = self.land()
+        self.assertEqual((code, self.hub.did), (2, [self.sha]))
+        self.assertIn('PR #1 was merged into spec-1, not main', line)
+        self.assertNotIn('merged into main', line)
+
+    def test_merged_by_another_at_a_commit_not_judged_is_not_said_to_be_the_one_judged(self):
+        def other():
+            self.hub.prs[1].update(state='MERGED', headRefOid='c' * 40)
+            raise prwatch.GhError('it is merged already')
+        self.hub.before_merge = other
+        code, line = self.land()
+        self.assertEqual(code, 2)
+        self.assertIn('was merged into main at ccccccc, a commit this watcher did not find ready', line)
+
+    def test_what_github_does_not_show_after_the_merge_is_not_known(self):
+        for down, refuses, silent, code in ((1, None, False, 0), (4, None, False, 0), (99, None, False, 2), (99, 'a review is needed', False, 2), (0, None, True, 2)):
+            with self.subTest(down=down, refuses=refuses, silent=silent):
+                self.hub.pr(1, self.sha, 'docs/a.md')
+                self.hub.refuses, self.hub.silent, self.hub.down = refuses, silent, 0
+                self.hub.before_merge = lambda: setattr(self.hub, 'down', down)
+                got, line = self.land()
+                self.assertEqual(got, code, line)
+                self.assertNotIn('was not merged', line)
+                if code:
+                    self.assertIn('It is not known whether PR #1 was merged', line)
+                    self.assertIn('gh pr view 1 --json state,baseRefName,headRefOid', line)
+                    self.assertNotIn('merged into main', line)
+                else:
+                    self.assertIn('is merged into main', line)
+
+    def test_whatever_ends_it_the_last_line_says_what_github_shows_then(self):
+        self.hub.prs[1]['statusCheckRollup'] = FAILED
+        judged = len(self.hub.calls)
+        self.land()
+        last = len(self.hub.calls) - judged - 1  # the look that the last line is made from
+        for change, words, not_words in ((lambda: self.hub.prs[1].update(state='MERGED'), 'was merged into main at', 'was not merged'),
+                                         (lambda: setattr(self.hub, 'down', 99), 'It is not known whether PR #1 was merged', 'was not merged')):
+            self.hub.pr(1, self.sha, 'docs/a.md', statusCheckRollup=FAILED)
+            self.hub.calls, self.hub.at = [], {last: change}
+            code, line = self.land()
+            self.assertEqual(code, 1)
+            self.assertIn(words, line)
+            self.assertIn('a test failed', line)
+            self.assertNotIn(not_words, line)
+
 
 class CommandTest(Case):
     """The command as an agent types it, as a process of its own: a copy of it in a throwaway repo, a home folder of its own, and a `gh`
@@ -312,7 +379,10 @@ class LeftAloneTest(Case):
 
     def test_one_already_merged_is_said(self):
         self.hub.prs[1]['state'] = 'MERGED'
-        self.assertEqual(self.land(), (0, 'PR #1 is merged already; nothing is left to do.'))
+        self.assertEqual(self.land(), (0, f'PR #1 is merged into main, at {self.sha[:7]}, the commit whose tests passed.'))
+        self.hub.prs[1]['baseRefName'] = 'spec-1'
+        self.assertEqual(self.land()[1], f'PR #1 was merged into spec-1, not main, at {self.sha[:7]}.')
+        self.assertEqual(self.hub.did, [])
 
 
 class LiveCheckTest(Case):
