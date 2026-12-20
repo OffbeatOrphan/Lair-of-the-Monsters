@@ -50,6 +50,17 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   next();
 }
 
+/** What each install link has open right now (a list being built, a video being sent), so a replaced link can cut it. */
+const openUnder = new Map<string, Set<Response>>();
+
+/** Cut every request still open under an install key: its connection is closed, so a video under way stops. Returns how many. */
+export function cutOpenRequests(manifestKey: string): number {
+  const open = openUnder.get(manifestKey);
+  openUnder.delete(manifestKey);
+  for (const res of open ?? []) res.destroy();
+  return open?.size ?? 0;
+}
+
 export function validateManifestKey(req: Request, res: Response, next: NextFunction): void {
   if (usersUnreadable()) {
     res.status(503).json({ error: USERS_UNREADABLE }); // a Player is told why, not "not found"
@@ -61,5 +72,9 @@ export function validateManifestKey(req: Request, res: Response, next: NextFunct
     return;
   }
   updateManifestLastUsed(manifestKey);
+  const open = openUnder.get(manifestKey) ?? new Set<Response>();
+  openUnder.set(manifestKey, open);
+  open.add(res);
+  res.once('close', () => { open.delete(res); if (!open.size && openUnder.get(manifestKey) === open) openUnder.delete(manifestKey); });
   next();
 }

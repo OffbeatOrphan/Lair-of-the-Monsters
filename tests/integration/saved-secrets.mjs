@@ -117,6 +117,7 @@ try {
     'POST /api/profiles': [[200, { name: 'Bedroom' }, undefined, (j) => { profile = j.key ?? j.id; }]],
     'PUT /api/profiles/:key': [[404, { filters: {} }, '/api/profiles/nobody']],
     'PATCH /api/profiles/:key': [[200, { name: 'Den' }, () => `/api/profiles/${profile}`]],
+    'POST /api/profiles/:key/new-link': [[404, undefined, '/api/profiles/nobody/new-link'], [200, undefined, () => `/api/profiles/${profile}/new-link`, (j) => { profile = j.key; }]],
     'DELETE /api/profiles/:key': [[200, undefined, () => `/api/profiles/${profile}`]],
     'POST /api/install/address': [[200, { address: HOME }], [400, { address: '' }]],
     'POST /api/version/update': [[400, {}]],

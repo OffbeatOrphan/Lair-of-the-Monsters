@@ -111,7 +111,8 @@ try {
   indexer.offer([...films, ...episodes]);
 
   const user = await world.setupUser(VIEWER.username, VIEWER.password);
-  SECRETS['the install key'] = user.manifestKey;
+  let installKey = user.manifestKey;
+  SECRETS['the install key'] = installKey;
   /** One request; no saved word is in its answer. */
   const asked = async (url, init) => {
     const r = await fetch(url, init);
@@ -135,14 +136,14 @@ try {
    *  requests that go wrong. */
   const anEvening = async () => {
     await ok(post('/api/status/clear-cache', {}));
-    await ok(asked(`${base}/stremio/${user.manifestKey}/manifest.json`));
+    await ok(asked(`${base}/stremio/${installKey}/manifest.json`));
     for (const [type, id] of [['movie', FILM], ['series', `${SHOW}:1:2`]]) {
-      const list = JSON.parse((await ok(call(`/stremio/${user.manifestKey}/stream/${type}/${id}.json`))).text).streams;
+      const list = JSON.parse((await ok(call(`/stremio/${installKey}/stream/${type}/${id}.json`))).text).streams;
       assert.ok(list.length >= 3, `the list of ${id}: ${JSON.stringify(list).slice(0, 600)}`);
       for (const s of [list[0], list.at(-1), ...list.slice(1, -1)]) await play(s.url);
     }
     await everyPage();
-    await call(`/stremio/${user.manifestKey}/stream/movie/%E0%A4%A.json?apikey=${SECRETS['the indexer key']}`);
+    await call(`/stremio/${installKey}/stream/movie/%E0%A4%A.json?apikey=${SECRETS['the indexer key']}`);
     await call('/api/settings', { method: 'PUT', body: `{"apiKey":"${SECRETS['the indexer key']}", broken` });
     await post('/api/indexers/add', { name: 'Gone indexer', url: `${gone}/api`, apiKey: SECRETS['the indexer key'] });
     await post('/api/usenet/provider', { host: news.host, port: 9, useTLS: false, username: 'marked-news-user', password: SECRETS['the Usenet password'], connections: 4 });
@@ -213,6 +214,23 @@ try {
     await anEvening();
     noSecret(world.log());
     noName(said());
+  });
+
+  await check('a replaced install link: the new key stays out of the log at once, the old one too, through a restart', async () => {
+    const was = installKey;
+    const renewed = JSON.parse((await ok(post(`/api/profiles/${was}/new-link`, {}))).text);
+    assert.notEqual(renewed.key, was);
+    installKey = renewed.key;
+    SECRETS['the new install key'] = installKey;
+    from = world.log().length;
+    await anEvening();
+    noSecret(said());
+    await world.restart();
+    from = world.log().length;
+    await anEvening();
+    await fetch(`${base}/stremio/${was}/manifest.json`);
+    noSecret(said());
+    assert.ok(world.log().includes('profile-'), 'the log still names the profile by its short mark');
   });
 
   report.status = report.results.every((r) => r.status === 'pass') ? 'pass' : 'fail';

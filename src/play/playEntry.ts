@@ -242,6 +242,23 @@ export function listAsked(manifestKey: string, sessionKey: string): void {
   }
 }
 
+/** A replaced link's Play entry sessions end: running ones are stopped, and every one of that profile (played or not) is
+ *  forgotten, so nothing is served from them under the old key. */
+export function endProfileSessions(manifestKey: string): void {
+  for (const [key, controller] of activeSessions) if (sessionOfProfile(key, manifestKey)) controller.abort();
+  for (const key of [...sessionPromises.keys()]) {
+    if (!sessionOfProfile(key, manifestKey)) continue;
+    sessionPromises.get(key)?.reject(new Error('Play entry cancelled'));
+    const timer = cleanupTimers.get(key);
+    if (timer) clearTimeout(timer);
+    cleanupTimers.delete(key);
+    sessionPromises.delete(key);
+    activeSessions.delete(key);
+    claimedSessions.delete(key);
+  }
+  saveSessionsToDisk();
+}
+
 /**
  * Ambush: a title's stream list was asked for, so the Play entry's check and prepare begin now in the
  * background (listAsked has stopped the one before). A title whose Play entry already runs or is done keeps that
