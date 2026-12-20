@@ -283,6 +283,29 @@ class BroughtUpToDateTest(Case):
         self.hub.pr(1, sha, 'src/play/1.ts')
         self.assert_waits(1)
 
+    def test_histories_that_cross_hide_no_code_that_was_not_played(self):
+        """Main took the checked commit in while the branch took main's: the next merge of main then starts from two points at once."""
+        for path, look in (('docs/b.md', self.assert_green), ('src/server.ts', self.assert_waits)):
+            with self.subTest(path):
+                self.setUp()
+                self.update('docs/a.md')
+                mine, self.repo = self.repo, self.hub_repo
+                self.git('switch', '-q', 'main')
+                self.git('merge', '-q', '--no-ff', '-m', 'PR 1 as it was', self.old)
+                self.repo = mine
+                self.on_main(lambda: self.commit(path, 'new'))
+                self.assertEqual(len(self.hub_git('merge-base', '--all', 'b1^1', 'b1^2').split()), 2)
+                look(1)
+                self.on_main(lambda: self.commit('docs/c.md', 'c'))  # nor does a later harmless one hide it
+                look(1)
+
+    def hub_git(self, *args):
+        mine, self.repo = self.repo, self.hub_repo
+        try:
+            return self.git(*args)
+        finally:
+            self.repo = mine
+
     def test_a_fix_waits_until_its_own_title_was_played(self):
         folder = self.check(self.old, stamp='2026-12-07T000000Z')
         with open(os.path.join(folder, 'batch.json'), 'w') as f:
