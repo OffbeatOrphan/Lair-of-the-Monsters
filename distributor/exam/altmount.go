@@ -692,8 +692,8 @@ func dropLines(lines []string) []string {
 
 // ProbeDropLog is the positive control: it points the real pinned AltMount at a stub that answers 502, and returns the
 // log lines that tell of the drop. AltMount asks for the film's piece twice at once (STAT and BODY) and drops the server at
-// the first 502, so the log holds the 502 itself only when the STAT was answered first. That the server is gone it says
-// every time, and that is what must be found.
+// the first 502, so the log holds the 502 itself only when it takes the STAT's first. That the server is gone it says every
+// time, and that is what must be found.
 func ProbeDropLog(ctx context.Context, image string) ([]string, error) {
 	probeAM, err := StartAltMount(ctx, image)
 	if err != nil {
