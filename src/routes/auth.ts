@@ -25,7 +25,7 @@
 
 import { Router, type Response } from 'express';
 import type { User } from '../types.js';
-import { isShort, isTooLong, LOGIN_NEEDED, LoginExists, MAX_PASSWORD_BYTES, MIN_PASSWORD_LENGTH, type LoginChange } from '../auth/auth.js';
+import { isShort, isTooLong, LOGIN_NEEDED, LoginExists, MIN_PASSWORD_LENGTH, PASSWORD_TOO_LONG, type LoginChange } from '../auth/auth.js';
 import type { Proof, Recovery } from '../auth/recovery.js';
 import { leaveMark, keepMark } from '../auth/mark.js';
 import { createGuesses, stillWaiting, type Guesses } from '../auth/guesses.js';
@@ -60,7 +60,7 @@ function readLogin(body: any, passwordField = 'password'): { username: string; p
   const password = typeof body?.[passwordField] === 'string' ? body[passwordField] : '';
   if (!username) return { field: 'username', error: 'Choose a username.' };
   if (password.length < MIN_PASSWORD_LENGTH) return { field: passwordField, error: `Use at least ${MIN_PASSWORD_LENGTH} characters.` };
-  if (isTooLong(password)) return { field: passwordField, error: `Use at most ${MAX_PASSWORD_BYTES} bytes.` };
+  if (isTooLong(password)) return { field: passwordField, error: PASSWORD_TOO_LONG };
   return { username, password };
 }
 
@@ -217,7 +217,7 @@ export function createAccountRoutes(deps: AccountDeps): Router {
       return res.status(400).json({ field: 'newPassword', error: `Use at least ${MIN_PASSWORD_LENGTH} characters.` });
     }
     if (newPassword && isTooLong(newPassword)) {
-      return res.status(400).json({ field: 'newPassword', error: `Use at most ${MAX_PASSWORD_BYTES} bytes.` });
+      return res.status(400).json({ field: 'newPassword', error: PASSWORD_TOO_LONG });
     }
     const guess = deps.guesses.begin(req);
     if (guess.wait) return stillWaiting(res, guess.wait, 'currentPassword');

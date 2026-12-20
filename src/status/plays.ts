@@ -195,7 +195,7 @@ export function pressOf(info: PressInfo): Press {
 export function clearPlays(): number {
   const n = plays.length;
   fs.mkdirSync(path.dirname(PLAYS_FILE), { recursive: true });
-  replaceFile(PLAYS_FILE, JSON.stringify({ plays: [] })); // whole or not at all: a failed clear keeps the old plays
+  replaceFile(PLAYS_FILE, JSON.stringify({ plays: [] }), 0o600); // whole or not at all: a failed clear keeps the old plays
   plays = [];
   for (const o of open.values()) if (!o.ended) o.cleared = true;
   return n;

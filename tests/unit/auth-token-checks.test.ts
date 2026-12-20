@@ -1,56 +1,52 @@
-// Session token algorithm checks: only HS256 tokens are issued and accepted.
-// Redirects config/users.json writes to a temp folder so parallel unit tests stay isolated.
+// Session token algorithm checks: only HS256 tokens are issued and accepted,
+// verified directly and through the real HTTP callers (requireAuth and GET /api/auth/status).
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { after, mock, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import http from 'node:http';
+import { after, test } from 'node:test';
+import express from 'express';
 import jwt from 'jsonwebtoken';
+import { redirectConfigDir } from './redirect-config.ts';
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const REAL_USERS_FILE = path.join(repoRoot, 'config', 'users.json');
-
-const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-auth-token-'));
-const mapPath = (p: fs.PathLike): fs.PathLike => {
-  const s = String(p);
-  if (s === REAL_USERS_FILE || s.startsWith(`${REAL_USERS_FILE}.`)) return path.join(tmpDir, path.basename(s));
-  return p;
-};
-
-const real = {
-  existsSync: fs.existsSync,
-  statSync: fs.statSync,
-  readFileSync: fs.readFileSync,
-  writeFileSync: fs.writeFileSync,
-  rmSync: fs.rmSync,
-  renameSync: fs.renameSync,
-  unlinkSync: fs.unlinkSync,
-};
-
-mock.method(fs, 'existsSync', (p: fs.PathLike) => real.existsSync(mapPath(p)));
-mock.method(fs, 'statSync', (p: fs.PathLike, ...rest: unknown[]) =>
-  (real.statSync as (...a: unknown[]) => fs.Stats)(mapPath(p), ...rest));
-mock.method(fs, 'readFileSync', (p: fs.PathLike, ...rest: unknown[]) =>
-  (real.readFileSync as (...a: unknown[]) => unknown)(mapPath(p), ...rest));
-mock.method(fs, 'writeFileSync', (p: fs.PathLike, data: unknown, ...rest: unknown[]) =>
-  (real.writeFileSync as (...a: unknown[]) => void)(mapPath(p), data, ...rest));
-mock.method(fs, 'rmSync', (p: fs.PathLike, ...rest: unknown[]) =>
-  (real.rmSync as (...a: unknown[]) => void)(mapPath(p), ...rest));
-mock.method(fs, 'renameSync', (from: fs.PathLike, to: fs.PathLike) =>
-  real.renameSync(mapPath(from), mapPath(to)));
-mock.method(fs, 'unlinkSync', (p: fs.PathLike) => real.unlinkSync(mapPath(p)));
+const redirected = redirectConfigDir('ck-auth-token-');
 
 const auth = await import('../../src/auth/auth.ts');
+const { requireAuth } = await import('../../src/auth/authMiddleware.ts');
+const { createAuthRoutes } = await import('../../src/routes/auth.ts');
 const { user } = await auth.createLogin('viewer', 'synthetic-password-1');
 const { secret } = auth.markBasis();
 
-after(() => {
-  mock.restoreAll();
-  fs.rmSync(tmpDir, { recursive: true, force: true });
+const app = express();
+app.use(express.json());
+app.use('/api', createAuthRoutes({
+  hasAnyUsers: auth.hasAnyUsers,
+  createUser: auth.createUser,
+  authenticateUser: auth.authenticateUser,
+  generateToken: auth.generateToken,
+  verifyToken: auth.verifyToken,
+  getUserById: auth.getUserById,
+}));
+app.get('/api/protected', requireAuth, (req, res) => {
+  res.json({ ok: true, userId: (req as any).user.userId });
 });
 
-test('generateToken signs with HS256 and verifyToken accepts a valid HS256 token', () => {
+const server = http.createServer(app);
+await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+const port = (server.address() as { port: number }).port;
+
+after(async () => {
+  server.closeAllConnections();
+  await new Promise<void>(resolve => server.close(() => resolve()));
+  redirected.restore();
+});
+
+async function getWithToken(route: string, token: string): Promise<{ status: number; json: any }> {
+  const res = await fetch(`http://127.0.0.1:${port}${route}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return { status: res.status, json: await res.json() };
+}
+
+test('generateToken signs with HS256 and callers accept a valid HS256 token', async () => {
   const token = auth.generateToken(user, false);
   const header = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString('utf8'));
   assert.equal(header.alg, 'HS256');
@@ -59,9 +55,17 @@ test('generateToken signs with HS256 and verifyToken accepts a valid HS256 token
     username: user.username,
     shortPassword: false,
   });
+
+  const statusRes = await getWithToken('/api/auth/status', token);
+  assert.equal(statusRes.status, 200);
+  assert.equal(statusRes.json.status, 'authenticated');
+
+  const protectedRes = await getWithToken('/api/protected', token);
+  assert.equal(protectedRes.status, 200);
+  assert.equal(protectedRes.json.userId, user.id);
 });
 
-test('verifyToken rejects tokens signed with algorithms other than HS256 (none, HS384, HS512)', () => {
+test('verifyToken, requireAuth, and GET /api/auth/status reject tokens signed with non-HS256 algorithms (none, HS384, HS512)', async () => {
   const payload = { userId: user.id, username: user.username, v: user.loginVersion ?? 0, short: false };
 
   const hs384 = jwt.sign(payload, secret, { algorithm: 'HS384', expiresIn: '30d' });
@@ -70,7 +74,14 @@ test('verifyToken rejects tokens signed with algorithms other than HS256 (none, 
   const noneBody = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const algNone = `${noneHeader}.${noneBody}.`;
 
-  assert.equal(auth.verifyToken(hs384), null, 'HS384 token must be rejected');
-  assert.equal(auth.verifyToken(hs512), null, 'HS512 token must be rejected');
-  assert.equal(auth.verifyToken(algNone), null, 'alg: none token must be rejected');
+  for (const [label, badToken] of [['HS384', hs384], ['HS512', hs512], ['alg: none', algNone]] as const) {
+    assert.equal(auth.verifyToken(badToken), null, `${label} token must be rejected by verifyToken`);
+
+    const protectedRes = await getWithToken('/api/protected', badToken);
+    assert.equal(protectedRes.status, 401, `${label} token must be rejected with 401 by requireAuth`);
+
+    const statusRes = await getWithToken('/api/auth/status', badToken);
+    assert.equal(statusRes.status, 200);
+    assert.equal(statusRes.json.status, 'login_required', `${label} token must be rejected by GET /api/auth/status`);
+  }
 });

@@ -1,47 +1,13 @@
 // Login and password checks through the auth module and routes.
-// Redirects config/users.json writes to a temp folder so parallel unit tests stay isolated.
+// Redirects config/ writes to a temp folder so parallel unit tests stay isolated.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
-import path from 'node:path';
 import { after, mock, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import express from 'express';
+import { redirectConfigDir } from './redirect-config.ts';
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const REAL_USERS_FILE = path.join(repoRoot, 'config', 'users.json');
-
-const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-auth-login-'));
-const mapPath = (p: fs.PathLike): fs.PathLike => {
-  const s = String(p);
-  if (s === REAL_USERS_FILE || s.startsWith(`${REAL_USERS_FILE}.`)) return path.join(tmpDir, path.basename(s));
-  return p;
-};
-
-const real = {
-  existsSync: fs.existsSync,
-  statSync: fs.statSync,
-  readFileSync: fs.readFileSync,
-  writeFileSync: fs.writeFileSync,
-  rmSync: fs.rmSync,
-  renameSync: fs.renameSync,
-  unlinkSync: fs.unlinkSync,
-};
-
-mock.method(fs, 'existsSync', (p: fs.PathLike) => real.existsSync(mapPath(p)));
-mock.method(fs, 'statSync', (p: fs.PathLike, ...rest: unknown[]) =>
-  (real.statSync as (...a: unknown[]) => fs.Stats)(mapPath(p), ...rest));
-mock.method(fs, 'readFileSync', (p: fs.PathLike, ...rest: unknown[]) =>
-  (real.readFileSync as (...a: unknown[]) => unknown)(mapPath(p), ...rest));
-mock.method(fs, 'writeFileSync', (p: fs.PathLike, data: unknown, ...rest: unknown[]) =>
-  (real.writeFileSync as (...a: unknown[]) => void)(mapPath(p), data, ...rest));
-mock.method(fs, 'rmSync', (p: fs.PathLike, ...rest: unknown[]) =>
-  (real.rmSync as (...a: unknown[]) => void)(mapPath(p), ...rest));
-mock.method(fs, 'renameSync', (from: fs.PathLike, to: fs.PathLike) =>
-  real.renameSync(mapPath(from), mapPath(to)));
-mock.method(fs, 'unlinkSync', (p: fs.PathLike) => real.unlinkSync(mapPath(p)));
+const redirected = redirectConfigDir('ck-auth-login-');
 
 const auth = await import('../../src/auth/auth.ts');
 const { createAuthRoutes, createAccountRoutes } = await import('../../src/routes/auth.ts');
@@ -105,8 +71,7 @@ const port = (server.address() as { port: number }).port;
 after(async () => {
   server.closeAllConnections();
   await new Promise<void>(resolve => server.close(() => resolve()));
-  mock.restoreAll();
-  fs.rmSync(tmpDir, { recursive: true, force: true });
+  redirected.restore();
 });
 
 async function postJson(route: string, body: unknown): Promise<{ status: number; json: any }> {
@@ -198,8 +163,9 @@ test('setup enforces 4-point password byte boundaries (0, 71, 72, 73 bytes) incl
 
   const hashSpy = mock.method(bcrypt, 'hash');
   try {
+    await assert.rejects(() => auth.createLogin('other-user', BYTES_73_ACCENT), /72/);
     await assert.rejects(() => auth.setLogin(user.id, { username: user.username, password: BYTES_73_ACCENT }), /72/);
-    assert.equal(hashSpy.mock.callCount(), 0, 'setLogin rejects >72 bytes before bcrypt.hash');
+    assert.equal(hashSpy.mock.callCount(), 0, 'createLogin and setLogin reject >72 bytes before bcrypt.hash');
   } finally {
     hashSpy.mock.restore();
   }
@@ -269,8 +235,22 @@ test('recovery enforces 4-point password byte boundaries and skips bcrypt on ove
     }
     assert.equal(hashSpy.mock.callCount(), 0, 'over-length recovery password skips bcrypt.hash');
 
-    assert.equal(await auth.recoveryKeyMatches('A'.repeat(73)), false);
-    assert.equal(compareSpy.mock.callCount(), 0, 'over-length recovery key skips bcrypt.compare');
+    // 4-point boundary test on recovery-key proof through POST /api/auth/recovery (0, 71, 72, 73 bytes)
+    const emptyProof = await postJson('/api/auth/recovery', { proof: { kind: 'recovery-key', value: EMPTY } });
+    assert.equal(emptyProof.status, 403);
+    assert.equal(compareSpy.mock.callCount(), 0, '0-byte recovery key skips bcrypt.compare');
+
+    const proof71 = await postJson('/api/auth/recovery', { proof: { kind: 'recovery-key', value: 'A'.repeat(71) } });
+    assert.equal(proof71.status, 403);
+    assert.equal(compareSpy.mock.callCount(), 1, '71-byte recovery key reaches bcrypt.compare');
+
+    const proof72 = await postJson('/api/auth/recovery', { proof: { kind: 'recovery-key', value: 'A'.repeat(72) } });
+    assert.equal(proof72.status, 403);
+    assert.equal(compareSpy.mock.callCount(), 2, '72-byte recovery key reaches bcrypt.compare');
+
+    const proof73 = await postJson('/api/auth/recovery', { proof: { kind: 'recovery-key', value: 'A'.repeat(73) } });
+    assert.equal(proof73.status, 403);
+    assert.equal(compareSpy.mock.callCount(), 2, '73-byte recovery key skips bcrypt.compare');
   } finally {
     hashSpy.mock.restore();
     compareSpy.mock.restore();

@@ -113,15 +113,20 @@ function saveUsersFile(): void {
 
 // Debounced save for lastUsedAt and playerAddress updates (avoids excessive disk I/O from Stremio polling)
 let lastUsedSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function saveDeferredUsersFile(retryNote: string): void {
+  try {
+    saveUsersFile();
+  } catch (error) {
+    console.warn(`⚠️  The install links' updates were not saved (${(error as NodeJS.ErrnoException).code ?? 'error'})${retryNote}`);
+  }
+}
+
 function saveUsersFileDebounced(): void {
   if (lastUsedSaveTimer) return; // already scheduled
   lastUsedSaveTimer = setTimeout(() => {
     lastUsedSaveTimer = null;
-    try {
-      saveUsersFile();
-    } catch (error) {
-      console.warn(`⚠️  The install links' last use was not saved (${(error as NodeJS.ErrnoException).code ?? 'error'}): the next visit tries again`);
-    }
+    saveDeferredUsersFile(': the next visit tries again');
   }, 60_000);
   lastUsedSaveTimer.unref();
 }
@@ -131,11 +136,7 @@ export function flushPendingUsersSave(): void {
   if (!lastUsedSaveTimer) return;
   clearTimeout(lastUsedSaveTimer);
   lastUsedSaveTimer = null;
-  try {
-    saveUsersFile();
-  } catch (error) {
-    console.warn(`⚠️  The install links' last use was not saved (${(error as NodeJS.ErrnoException).code ?? 'error'})`);
-  }
+  saveDeferredUsersFile('');
 }
 
 // Load on module init
@@ -215,6 +216,10 @@ function commit(change: (d: UsersData) => void): void {
   change(next);
   writeUsersFile(next);
   usersData = next;
+  if (lastUsedSaveTimer) {
+    clearTimeout(lastUsedSaveTimer);
+    lastUsedSaveTimer = null;
+  }
 }
 
 /** A login change: tokens issued before it stop working (the one returned to the asking page is issued after). */
@@ -260,13 +265,15 @@ export async function createUser(username: string, password: string): Promise<Us
 
 /** The maximum password length in UTF-8 bytes (matching bcrypt's 72-byte input limit). */
 export const MAX_PASSWORD_BYTES = 72;
+/** Plain-English error when a password exceeds MAX_PASSWORD_BYTES. */
+export const PASSWORD_TOO_LONG = `Use at most ${MAX_PASSWORD_BYTES} bytes.`;
 /** Whether a password exceeds the maximum UTF-8 byte length. */
 export const isTooLong = (password: string): boolean =>
   password.length > MAX_PASSWORD_BYTES || Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES;
 
 /** The first login (setup's Create login): sign-in on, with a new recovery key shown once. */
 export async function createLogin(username: string, password: string): Promise<{ user: User; recoveryKey: string }> {
-  if (isTooLong(password)) throw new Error(`Use at most ${MAX_PASSWORD_BYTES} bytes.`);
+  if (isTooLong(password)) throw new Error(PASSWORD_TOO_LONG);
   if (usernameTaken(usersData, username)) throw new Error('Username already exists');
   const passwordHash = await bcrypt.hash(password, 10);
   const recovery = await newRecoveryKey();
@@ -322,7 +329,7 @@ export type LoginChange =
  */
 export async function changeLogin(userId: string, currentPassword: string, change: { username: string; newPassword?: string }): Promise<LoginChange> {
   if (change.newPassword && isTooLong(change.newPassword)) {
-    return { ok: false, field: 'newPassword', error: `Use at most ${MAX_PASSWORD_BYTES} bytes.` };
+    return { ok: false, field: 'newPassword', error: PASSWORD_TOO_LONG };
   }
   const user = usersData.users.find(u => u.id === userId);
   if (!user || !(await passwordMatches(user, currentPassword))) return { ok: false, field: 'currentPassword', error: 'The current password is wrong.' };
@@ -343,7 +350,7 @@ export async function changeLogin(userId: string, currentPassword: string, chang
  * login?", or its first one (`first`: refused once there is one). Returns the new recovery key.
  */
 export async function setLogin(userId: string, login: { username: string; password: string }, first = false): Promise<{ user: User; recoveryKey: string }> {
-  if (isTooLong(login.password)) throw new Error(`Use at most ${MAX_PASSWORD_BYTES} bytes.`);
+  if (isTooLong(login.password)) throw new Error(PASSWORD_TOO_LONG);
   const passwordHash = await bcrypt.hash(login.password, 10);
   const recovery = await newRecoveryKey();
   commit(d => {
