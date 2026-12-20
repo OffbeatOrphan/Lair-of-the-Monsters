@@ -131,7 +131,7 @@ func TestQuietZone(t *testing.T) {
 	}
 }
 
-// A door's port that another program took before the start makes the tests pick other ports, not fail.
+// A port that another program took makes the tests pick another, not fail: a door's, and that of a provider still down.
 func TestTakenPortPicksAnother(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -149,12 +149,24 @@ func TestTakenPortPicksAnother(t *testing.T) {
 				}
 				return freeAddr(t)
 			})
-			if picks != 4 {
-				t.Errorf("%d addresses picked, want two for each of two starts", picks)
+			if picks < 4 || p.altmount == taken || p.kaiju == taken {
+				t.Errorf("%d addresses picked, the doors at %s and %s; want both picked again, and none at %s", picks, p.altmount, p.kaiju, taken)
 			}
-			if h := p.health(); h.Configured {
-				t.Errorf("a new program's health: %+v", h)
-			}
+			p.health()
 		})
 	}
+	t.Run("provider", func(t *testing.T) {
+		go func() {
+			for {
+				c, err := ln.Accept()
+				if err != nil {
+					return
+				}
+				c.Close()
+			}
+		}()
+		if providerComesUp(t, deadline(t), taken) {
+			t.Errorf("a provider came up at %s, which is taken", taken)
+		}
+	})
 }

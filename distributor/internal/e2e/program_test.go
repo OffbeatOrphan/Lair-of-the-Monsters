@@ -180,8 +180,9 @@ type program struct {
 	providerAddr    string // never to be seen in its log
 }
 
-// given holds every address freeAddr gave out.
-var given sync.Map
+// pickedAddrs holds every address freeAddr gave: a test can count on one long before anything listens there, so it is
+// given to nobody else.
+var pickedAddrs sync.Map
 
 // freeAddr is an address nobody listens on, never the same one twice. Its port is below those the kernel gives out by
 // itself, or a connection of this very test could take it before the program does.
@@ -191,7 +192,7 @@ func freeAddr(t testing.TB) string {
 		addr := fmt.Sprintf("127.0.0.1:%d", 15000+rand.N(15000))
 		if ln, err := net.Listen("tcp", addr); err == nil {
 			_ = ln.Close()
-			if _, again := given.LoadOrStore(addr, true); !again {
+			if _, again := pickedAddrs.LoadOrStore(addr, true); !again {
 				return addr
 			}
 		}
@@ -278,19 +279,17 @@ func (p *program) start() bool {
 	select {
 	case line = <-ready:
 	case <-p.ctx.Done():
-		p.t.Cleanup(p.stop)
-		p.t.Fatalf("the program never got ready; its log:\n%s", p.log)
 	}
 	if line == "" { // it closed its output, so it is ending: its log is whole once it has
 		select {
 		case <-p.exited:
-			if portTaken.MatchString(p.log.String()) {
+			if p.cmd.ProcessState.ExitCode() == 1 && portTaken.MatchString(p.log.String()) {
 				return false
 			}
 		case <-p.ctx.Done():
 		}
 	}
-	p.t.Cleanup(p.stop)
+	p.t.Cleanup(p.stop) // only now: to stop, an end for a taken port is a failure
 	if line != "ready\n" {
 		p.t.Fatalf("the program said %q, want ready; its log:\n%s", line, p.log)
 	}
