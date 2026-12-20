@@ -972,6 +972,29 @@ class TitleLookupLinesTest(unittest.TestCase):
         self.assertEqual((f['where'], f['fingerprint']), (before['where'], before['fingerprint']))
 
 
+def hole_line(title, t, big):
+    """The line of a hole the Distributor's check ahead found in a copy that plays."""
+    return {'step': 'check_ahead_hole', 'source': 'NinjaCentral', 'ms': 0, 'ok': not big, 't': t, 'title': title,
+            'result': 'big_hole' if big else 'hole', 'missing': 5 if big else 1, 'at': 40, 'of': 900}
+
+
+class CheckAheadHoleLinesTest(unittest.TestCase):
+    """A hole's line says what a copy that plays lacks further on (051-05): never the step where a play failed."""
+
+    def test_a_hole_in_the_copy_that_plays_is_not_where_the_play_failed(self):
+        [before] = answers(CASUALTY)
+        for big in (False, True):
+            with self.subTest(big=big):
+                [f] = answers(streamed(self, CASUALTY, [hole_line('Any.Release', '2026-12-08T21:13:50.000Z', big)]))
+                self.assertEqual((f['where'], f['fingerprint']), (before['where'], before['fingerprint']))
+
+    def test_a_slow_play_with_a_hole_is_still_told_by_its_first_byte(self):
+        folder = variant(self, TWO_REFUSALS, {'outcome': 'played', 'why': '', 'slow': True, 'start_s': 75.0})
+        playweb = diagnosis._played(evidence.read(folder))
+        [f] = answers(streamed(self, folder, [hole_line(playweb, '2026-11-23T18:37:00.000Z', True)]))
+        self.assertEqual((f['where'], f['reason']), ('first_byte ok', 'most time in play_check'))
+
+
 class SameNameRefusalTest(unittest.TestCase):
     """Several Sources can share one release name: a refusal by AltMount of one is a failure even when another of the
     same name failed its Health check first (Case log check-miss-import-wait-ba6c483f)."""
