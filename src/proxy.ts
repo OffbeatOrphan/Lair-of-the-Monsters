@@ -20,6 +20,8 @@ import { createHash } from 'crypto';
 import { config } from './config/index.js';
 import { requestContext } from './requestContext.js';
 import { configuredBaseUrl } from './utils/urlHelpers.js';
+import { BodyTooLargeError, limits } from './limits.js';
+import { requireWebAddress } from './webAddress.js';
 
 /**
  * Deterministic short hash of a proxy egress IP. Used as the stable stamp on
@@ -251,6 +253,30 @@ export async function probeSearchExitIp(targetUrl: string, label: string, indexe
   return ip === PROBE_UNKNOWN ? undefined : hashIp(ip);
 }
 
+/** The body of a native fetch answer as text, read chunk by chunk and cut off at `maxBytes`. */
+async function readTextUpTo(res: Response, maxBytes: number): Promise<string> {
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    await res.body?.cancel().catch(() => {});
+    throw new BodyTooLargeError(maxBytes);
+  }
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.length;
+    if (received > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new BodyTooLargeError(maxBytes);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf-8');
+}
+
 /**
  * A fetch()-compatible function that routes through the configured proxy.
  * Node's native fetch (undici) doesn't support http.Agent, so we use
@@ -260,12 +286,12 @@ export async function probeSearchExitIp(targetUrl: string, label: string, indexe
  */
 export async function proxyFetch(
   url: string,
-  options?: { headers?: Record<string, string>; method?: string; signal?: AbortSignal; body?: any },
+  options?: { headers?: Record<string, string>; method?: string; signal?: AbortSignal; body?: any; maxBytes?: number },
   indexerName?: string
 ): Promise<{ ok: boolean; status: number; statusText: string; text: () => Promise<string>; json: () => Promise<any>; headers: Map<string, string> }> {
   // Bypass via the same gates as getAxiosProxyConfig and verifyProxyCircuit
   // so search, verify, and grab decide identically.
-  const parsed = new URL(url);
+  const parsed = requireWebAddress(url);
   const proxyBypass = !isProxyApplicable(indexerName);
   const urlDirect = isDirectUrl(url);
   if (proxyBypass || urlDirect) {
@@ -273,8 +299,9 @@ export async function proxyFetch(
     const fallbackMaxRedirects = 5;
     let currentUrl = url;
     let redirectCount = 0;
+    const { maxBytes, ...fetchOptions } = options ?? {};
     while (true) {
-      const res = await fetch(currentUrl, { ...options, redirect: 'manual' });
+      const res = await fetch(currentUrl, { ...fetchOptions, redirect: 'manual' });
       const isRedirect = [301, 302, 303, 307, 308].includes(res.status);
       const location = res.headers.get('location');
       if (isRedirect && location) {
@@ -287,7 +314,7 @@ export async function proxyFetch(
             headers: headersMap,
           };
         }
-        currentUrl = new URL(location, currentUrl).toString();
+        currentUrl = requireWebAddress(new URL(location, currentUrl).toString()).toString();
         console.log(`  ↪️  Redirect ${res.status} → ${currentUrl}`);
         redirectCount++;
         continue;
@@ -298,8 +325,8 @@ export async function proxyFetch(
         ok: res.ok,
         status: res.status,
         statusText: res.statusText,
-        text: () => res.text(),
-        json: () => res.json(),
+        text: () => maxBytes === undefined ? res.text() : readTextUpTo(res, maxBytes),
+        json: async () => JSON.parse(maxBytes === undefined ? await res.text() : await readTextUpTo(res, maxBytes)),
         headers: headersMap,
       };
     }
@@ -348,7 +375,8 @@ export async function proxyFetch(
   // download URL redirects to).
   const doRequest = (targetUrl: string, redirectCount: number): Promise<{ ok: boolean; status: number; statusText: string; text: () => Promise<string>; json: () => Promise<any>; headers: Map<string, string> }> => {
     return new Promise((resolve, reject) => {
-      const targetParsed = new URL(targetUrl);
+      let targetParsed: URL;
+      try { targetParsed = requireWebAddress(targetUrl); } catch (err) { reject(err); return; }
       const targetIsHttps = targetParsed.protocol === 'https:';
       const targetMod = targetIsHttps ? https : http;
 
@@ -389,7 +417,25 @@ export async function proxyFetch(
         }
 
         const chunks: Buffer[] = [];
-        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        const maxBytes = options?.maxBytes;
+        let received = 0;
+        const declared = Number(res.headers['content-length']);
+        if (maxBytes !== undefined && Number.isFinite(declared) && declared > maxBytes) {
+          req.destroy();
+          reject(new BodyTooLargeError(maxBytes));
+          return;
+        }
+        res.on('data', (chunk: Buffer) => {
+          received += chunk.length;
+          if (maxBytes !== undefined && received > maxBytes) {
+            // Past the limit: stop reading here, drop what was read and end the connection.
+            chunks.length = 0;
+            req.destroy();
+            reject(new BodyTooLargeError(maxBytes));
+            return;
+          }
+          chunks.push(chunk);
+        });
         res.on('end', () => {
           const body = Buffer.concat(chunks).toString('utf-8');
           const headersMap = new Map<string, string>();
@@ -579,13 +625,15 @@ export async function verifyProxyCircuit(targetUrl: string, label: string, index
  * Get an axios httpAgent/httpsAgent config object for the active proxy.
  * Returns empty object if proxy is disabled or disabled for this indexer.
  */
-export function getAxiosProxyConfig(targetUrl: string, indexerName?: string): { httpAgent?: HttpsProxyAgent<string>; httpsAgent?: HttpsProxyAgent<string> } {
-  if (indexerName && !isProxyEnabledForIndexer(indexerName)) return {};
+export function getAxiosProxyConfig(targetUrl: string, indexerName?: string): { httpAgent?: HttpsProxyAgent<string>; httpsAgent?: HttpsProxyAgent<string>; maxContentLength: number } {
+  // Every indexer answer read through here stops being read at the limit.
+  const maxContentLength = limits.indexerAnswerBytes;
+  if (indexerName && !isProxyEnabledForIndexer(indexerName)) return { maxContentLength };
   if (isProxyEnabled()) {
     const agent = getProxyAgent();
-    return { httpAgent: agent, httpsAgent: agent };
+    return { httpAgent: agent, httpsAgent: agent, maxContentLength };
   }
-  return {};
+  return { maxContentLength };
 }
 
 // --- Proxy IP keepalive ---
