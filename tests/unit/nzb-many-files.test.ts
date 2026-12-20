@@ -69,7 +69,7 @@ test('a volume left out of one set is no hole when another set has it at about i
   }
 });
 
-test('a pack named with no E is renamed in its subjects alone, its sample by its size', () => {
+test('a pack named with no E is renamed in its subjects alone', () => {
   const nzb = `<nzb><!-- kept -->\n${tag('Show.S0406.mkv')}<file poster="a&gt;b" subject='x'></file>\n${tag('Show.S0407.A&amp;B.mkv', 2)}${tag('notes.nfo', 3)}</nzb>`;
   const out = renameEpisodeFiles(nzb, 4, 7, 'Show');
   assert.equal(out.renamed, 2);

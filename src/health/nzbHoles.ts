@@ -16,7 +16,7 @@
  * - an NZB with several videos or archive sets, unless each one the video can come from has a hole (`choicesFor`);
  * - a video or an archive beside other files half its size or more (not par2): the video can be in those;
  * - for a missing volume: a lone volume, a 7z set, and an NZB with a file that can be the volume under another name
- *   (`mayHoldAVolume`), also in another archive set that can be the rest of this one (`otherHasVolume`).
+ *   (`largestUnknown`), also in another archive set that can be the rest of this one (`otherHasVolume`).
  */
 
 import type { NzbFile } from './types.js';
