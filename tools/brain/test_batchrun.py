@@ -13,9 +13,6 @@ import unittest
 import batchcheck
 import batchgo
 import batchrun
-import brain_state
-import brainrun
-import checkkinds
 import test_batchcheck
 import test_needscheck
 from test_settings import tempdir
@@ -170,6 +167,7 @@ class RunTest(Case):
         real, pushed = self.world.docker, []
 
         def docker(argv, timeout=60):
+            self.now[0] += 1
             if not pushed:
                 pushed.append(self.change(2, text='again'))
             return real(argv, timeout)
