@@ -398,7 +398,7 @@ class EverydayTest(Case):
                 self.in_lead('switch', '-q', '-C', 'work')
                 self.docker.error = error
                 self.assertEqual(self.tool('start', '--pr', 1), 1)
-                self.assertIn('is on a branch', self.out)
+                self.assertIn('is on the branch work', self.out)
                 self.assertIn(words, self.out)
                 self.assertEqual(sorted(self.docker.running), sorted(left))
 
@@ -463,23 +463,92 @@ class StartTest(Case):
                 [line] = self.world.read(job)['tell']
                 self.assertIn(f'was at {sha[:7]}, which is on the branch {branch} on GitHub', line)
 
-    def test_a_checkout_in_use_is_left_alone(self):
-        def branch():
-            self.in_lead('switch', '-q', '-c', 'work')
+    def write(self, path, text='mine'):
+        with open(os.path.join(self.lead, path), 'w') as f:
+            f.write(text)
 
-        def changed():
-            self.in_lead('switch', '-q', '--detach', 'main')
-            with open(os.path.join(self.lead, 'src/server.ts'), 'w') as f:
-                f.write('mine')
+    def assert_left_alone(self, *words):
+        """`start` refuses with `words`, and the checkout, its branches and its files are as they were."""
+        def stands():
+            return [self.in_lead(*a) for a in (('rev-parse', 'HEAD'), ('status', '--porcelain', '--branch', '--ignored'), ('diff', 'HEAD'),
+                                               ('for-each-ref', 'refs/heads'), ('stash', 'list'))]
+        before = stands()
+        self.assertEqual(self.tool('start', '--pr', 1), 1, self.out)
+        self.assertEqual((self.spawned, stands()), ([], before))
+        for word in ('nothing was started', *words):
+            self.assertIn(word, self.out)
 
+    def to_main_by_hand(self):
+        """What a refusal says to run, run as it stands there; the next start then goes on."""
+        line = self.out[self.out.index('git -C'):].split(' (')[0].strip().replace('<new name>', f'kept-{self.now[0]}').replace('<what it is>', 'mine')
+        env = {**os.environ, **{f'GIT_{w}_{k}': 't@t' for w in ('AUTHOR', 'COMMITTER') for k in ('NAME', 'EMAIL')}}
+        subprocess.run(['sh', '-ec', line], check=True, capture_output=True, env=env)
+        self.start()
+        self.spawned.clear()
+
+    def test_a_checkout_on_a_branch_is_left_alone(self):
+        sha, _, main = self.on_a_branch_commit()
+        self.in_lead('switch', '-q', '-c', 'work')
+        self.assert_left_alone('is on the branch work')
+        self.to_main_by_hand()
+        self.assertEqual((self.in_lead('rev-parse', 'work'), self.in_lead('rev-parse', 'HEAD')), (sha, main))
+
+    def test_changed_files_are_left_alone(self):
+        _, _, main = self.on_a_branch_commit()
+        self.write('src/server.ts')
+        self.assert_left_alone('has changed files')
+        self.to_main_by_hand()
+        self.assertEqual(self.in_lead('rev-parse', 'HEAD'), main)
+        self.assertIn('+mine', self.in_lead('log', '-p', '--branches'))
+
+    def test_a_commit_that_is_on_no_branch_on_github_now_is_left_alone(self):
         def own():
-            self.in_lead('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-a', '-m', 'mine')
-        for what in (branch, changed, own):
+            self.in_lead('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'mine')
+
+        def own_on_a_local_branch():
+            own()
+            self.in_lead('branch', 'mine')
+
+        def deleted_on_github():
+            _, branch, _ = self.on_a_branch_commit()
+            self.in_lead('fetch', '-q', 'origin')  # its remote-tracking ref stays
+            self.git('branch', '-q', '-D', branch)
+            self.assertIn(f'origin/{branch}', self.in_lead('branch', '-r', '--contains', 'HEAD'))
+        for what in (own, own_on_a_local_branch, deleted_on_github):
             with self.subTest(what.__name__):
                 what()
-                head = self.in_lead('rev-parse', 'HEAD')
-                self.assertEqual(self.tool('start', '--pr', 1), 1, self.out)
-                self.assertEqual((self.spawned, self.in_lead('rev-parse', 'HEAD')), ([], head))
+                sha = self.in_lead('rev-parse', 'HEAD')
+                self.assert_left_alone(f'is at {sha[:7]}', 'on no branch on GitHub')
+                self.to_main_by_hand()
+                self.assertTrue(self.in_lead('branch', '--contains', sha))
+
+    def test_files_git_does_not_track_are_never_overwritten(self):
+        for ignored in (False, True):
+            with self.subTest(ignored=ignored):
+                self.on_a_branch_commit()
+                with open(os.path.join(self.lead, '.git/info/exclude'), 'w') as f:
+                    f.write('src/new.ts' if ignored else '')
+                self.write('src/new.ts')  # main has one too
+                self.assert_left_alone('src/new.ts', 'status')
+                with open(os.path.join(self.lead, 'src/new.ts')) as f:
+                    self.assertEqual(f.read(), 'mine')
+                os.remove(os.path.join(self.lead, 'src/new.ts'))
+
+    def test_a_rebase_under_way_is_left_alone(self):
+        self.on_a_branch_commit()
+        self.in_lead('-c', 'user.name=t', '-c', 'user.email=t@t', 'rebase', '-q', '--exec', 'false', 'HEAD~1', ok=False)
+        self.assert_left_alone('rebas')
+        self.in_lead('rebase', '--abort')
+
+    def test_an_unmerged_commit_stays_while_another_run_waits(self):
+        self.change(1)
+        job = self.start()
+        self.spawned.clear()
+        _, _, main = self.on_a_branch_commit()
+        with turns.grab(self.world.lock_of(job)):  # as that run does, from its start to its end
+            self.assert_left_alone(job)
+        self.start()
+        self.assertEqual(self.in_lead('rev-parse', 'HEAD'), main)
 
     def test_while_a_check_runs_the_checkout_stays_and_the_run_waits(self):
         head = self.in_lead('rev-parse', 'HEAD')
@@ -489,11 +558,15 @@ class StartTest(Case):
         self.running = [('7', 'python3 -I tools/brain/brainrun.py drill --title tt1')]
         self.start()
         self.assertEqual((self.in_lead('rev-parse', 'HEAD'), len(self.spawned)), (head, 2))
+        sha, _, _ = self.on_a_branch_commit()
+        self.start()
+        self.assertEqual((self.in_lead('rev-parse', 'HEAD'), len(self.spawned)), (sha, 3))
 
     def test_no_network_starts_nothing(self):
+        sha, _, _ = self.on_a_branch_commit()
         self.in_lead('remote', 'set-url', 'origin', os.path.join(self.tmp, 'gone'))
         self.assertEqual(self.tool('start', '--pr', 1), 2)
-        self.assertEqual(self.spawned, [])
+        self.assertEqual((self.spawned, self.in_lead('rev-parse', 'HEAD')), ([], sha))
 
     def test_an_unknown_job_is_no_answer_about_a_check(self):
         self.assertEqual(self.tool('job', 'nothing'), 1)
