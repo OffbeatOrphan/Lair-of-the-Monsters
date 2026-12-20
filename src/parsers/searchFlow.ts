@@ -324,6 +324,15 @@ export function looseMatch(release: string, title: FlowTitle): boolean {
   return isTextSearchMatch(title.name, release, title.year, title.country, title.otherNames, title.titleYear);
 }
 
+/** The loose rule with leftover-only mixed-script names omitted, so a leftover alone never earns `id` or `size` proof
+ *  in `markSources` and an ID-found leftover stays an odd name (`nameCheck: 'unsure'`). */
+function looseWithoutLeftovers(release: string, title: FlowTitle): boolean {
+  const main = isLeftoverOnly(title.name, release) ? '' : title.name;
+  const others = (title.otherNames ?? []).filter(n => !isLeftoverOnly(n, release));
+  if (!main && others.length === 0) return false;
+  return isTextSearchMatch(main || others[0], release, title.year, title.country, main ? others : others.slice(1), title.titleYear);
+}
+
 /**
  * Search Flow's answer for one release of a title: **sure** when the strict rule passes it (kept even where the loose
  * rule would drop it: a sure Source is never dropped), **maybe** when only the loose rule keeps it, **dropped** when
@@ -601,7 +610,11 @@ function listProof(source: FlowSource, title: FlowTitle, loose: boolean, against
 
 /** The strict and loose rules' verdict on a release name for a title, kept by the name as long as the title's facts are. */
 const keptVerdicts = new WeakMap<FlowTitle, ReturnType<typeof readVerdicts>>();
-const readVerdicts = (title: FlowTitle) => keptByName(name => ({ v: searchFlow(name, title), against: saysAnother(name, title) }));
+const readVerdicts = (title: FlowTitle) => keptByName(name => ({
+  v: searchFlow(name, title),
+  loose: looseWithoutLeftovers(name, title),
+  against: saysAnother(name, title),
+}));
 function verdictsOf(title: FlowTitle): ReturnType<typeof readVerdicts> {
   let kept = keptVerdicts.get(title);
   if (!kept) keptVerdicts.set(title, kept = readVerdicts(title));
@@ -622,9 +635,8 @@ export function markSources<T extends FlowSource>(sources: T[], title: FlowTitle
   const byName = verdictsOf(title);
   const verdicts = sources.map(source => ({ source, ...byName(source.title) }));
   const sure = verdicts.filter(x => x.v.flow === 'sure').map(x => x.source);
-  return verdicts.map(({ source, v, against }) => {
+  return verdicts.map(({ source, v, loose, against }) => {
     if (v.flow === 'sure') return { ...source, flow: v.flow, flowWhy: v.why };
-    const loose = v.flow === 'maybe';
     const why = loose ? v.why : `${v.why}; the loose rule does not fit it either`;
     if (!loose && !foundById(source) && yearlessFilmMatch(source.title, title).ok) {
       // Only the last search's yearless film rule kept it: a maybe, never sure, so no extra proof is sought
