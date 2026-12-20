@@ -1,6 +1,7 @@
 /**
- * The one check of a web address the app is told to fetch: it must be http or https. Every place that takes such an
- * address from the settings (or follows one an indexer hands over, or a redirect's next hop) asks here.
+ * The one check that an address is a web address (http or https). Asked where an address is typed (AltMount's, the
+ * proxy's, an indexer's as it is added or edited, the install address), by every request to AltMount's setup API, and by
+ * `proxyFetch` (src/proxy.ts) for the address it is given and each redirect it follows.
  */
 
 /** The address as a URL when it is a web address (http or https), else null. */

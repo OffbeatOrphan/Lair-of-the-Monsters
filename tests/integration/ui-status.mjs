@@ -117,6 +117,9 @@ try {
   offer('status-good', GOOD);
   offer('status-dead', DEAD, { dead: true });
   offer('status-tv', TV_GOOD);
+  // Three whose video is still to come when the history is cleared: one that then plays, one that then fails, one pressed again.
+  const COMING = ['plays', 'fails', 'again'].map((how) => ({ tag: `status-${how}`, title: `Codename.Kaiju.Status.Coming.${how}.2026.1080p.WEB-DL.H264-GRP` }));
+  for (const { tag, title } of COMING) offer(tag, title);
   await world.restart(); // the server reads the links' Sources when it starts
 
   await check('recent plays show a play that played in N s and a failed play with its reason; Today counts them', async () => {
@@ -287,6 +290,54 @@ try {
     await press('status-good', GOOD);
     assert.deepEqual((await (await api('/api/status')).json()).plays.map((p) => p.title), [GOOD]);
     await ctx.close();
+  });
+
+  await check('a press from before Clear history stays out of it, whether its video comes or not; a press after it is recorded', async () => {
+    const history = async () => (await (await api('/api/status')).json()).plays.map((p) => [p.title, p.result]);
+    const clear = async () => assert.equal((await api('/api/status/clear-history', { method: 'POST' })).status, 200);
+    const [plays, fails, again] = COMING;
+    for (const { tag } of COMING) world.backend.slowImports(tag, 60_000);
+    /** Press an entry and wait until its import is under way: `video` is the bytes the Player gets, still to come. */
+    const pressed = async ({ tag, title }, signal) => {
+      const video = fetch(`${base}/${user.manifestKey}/play/stream/${encodeURIComponent(title)}?t=${links[tag]}`, { signal })
+        .then(async (r) => { assert.equal(r.status, 200); return (await r.arrayBuffer()).byteLength; });
+      video.catch(() => {});
+      for (const until = Date.now() + 20_000; world.backend.queued(tag) !== 'processing';) {
+        assert.ok(Date.now() < until, `${tag}'s import under way within 20 s`);
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      return { video };
+    };
+
+    // Its video comes after the clearing: it plays, and neither it nor a seek in it is written into the history.
+    const film = await pressed(plays);
+    await clear();
+    world.backend.finishImport(plays.tag);
+    assert.equal(await film.video, 64 * 1024, 'the film itself is not touched');
+    assert.deepEqual(await history(), [], 'it was pressed before the clearing');
+    await press(plays.tag, plays.title);
+    assert.deepEqual(await history(), [], 'a seek in it is no new play');
+    assert.ok(!fs.readFileSync(root + '/config/plays.json', 'utf8').includes(plays.title), 'nor is it on the disk');
+
+    // Its video never comes: no failed play is written either. Pressed again after that, it is a play of its own.
+    const lost = await pressed(fails);
+    await clear();
+    world.backend.giveUp(fails.tag);
+    assert.notEqual(await lost.video, 64 * 1024, 'the failure video');
+    assert.deepEqual(await history(), [], 'its failure is not written');
+    await press(fails.tag, fails.title);
+    assert.deepEqual(await history(), [[fails.title, 'failed']], 'pressed after the clearing: recorded');
+
+    // Pressed, left, cleared and pressed again at once, its video still to come: the second press is recorded, once.
+    const left = new AbortController();
+    await pressed(again, left.signal);
+    await clear();
+    left.abort();
+    const second = await pressed(again);
+    world.backend.finishImport(again.tag);
+    assert.equal(await second.video, 64 * 1024);
+    assert.deepEqual(await history(), [[again.title, 'played']]);
+    for (const { tag } of COMING) world.backend.slowImports(tag, 0);
   });
 
   await check('the search box finds Clear history and Enter puts focus on its button, which asks', async () => {

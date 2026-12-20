@@ -325,6 +325,17 @@ try {
         await page.getByRole('dialog').waitFor();
         await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'); // its fade-in
       },
+      // The same, with Codename: Kaiju stopped meanwhile: what the dialog says when there is no answer.
+      'new-link-no-answer': async (page) => {
+        await page.unrouteAll();
+        await page.route('**/api/install/link', (r) => r.fulfill({ json: twoProfiles }));
+        await page.route('**/api/profiles/*/new-link', (r) => r.abort());
+        await page.reload();
+        await page.getByRole('button', { name: "New link for Mom's TV" }).click();
+        await page.getByRole('button', { name: "Make a new link for Mom's TV" }).click();
+        await page.getByText("Codename: Kaiju didn't answer.", { exact: false }).waitFor();
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1');
+      },
       'new-link-made': async (page) => {
         const renewed = { ...twoProfiles, profiles: twoProfiles.profiles.map((p) => p.key === 'synthetic-tv-key'
           ? { key: 'synthetic-new-key', name: p.name, default: false, url: 'http://192.168.1.20:1337/stremio/synthetic-new-key/manifest.json' } : p) };

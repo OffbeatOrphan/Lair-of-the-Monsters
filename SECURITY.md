@@ -13,7 +13,7 @@ Please do not open a public ticket, post it in a discussion, or write it anywher
 
 ### What to put in a report
 
-- The Version you ran (it is on the release page you installed it from).
+- The Version you ran. The settings' Account page shows it, under Version.
 - What you did, step by step, so that someone else can do it again.
 - What happened, and what you expected instead.
 - What you think someone could do with it.

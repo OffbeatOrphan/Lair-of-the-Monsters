@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { User, UsersData, Manifest } from '../types.js';
 import { keepOutOfLog, named } from '../utils/appLog.js';
 import { replaceFile } from '../utils/replaceFile.js';
+import { linkEnds } from './endedLinks.js';
 import { wholeJson } from '../utils/wholeJson.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -400,6 +401,7 @@ export function removeManifest(userId: string, key: string): boolean {
     const u = d.users.find(u => u.id === userId)!;
     u.manifests = u.manifests.filter(m => m.id !== key);
   });
+  linkEnds(key);
   return true;
 }
 
@@ -425,6 +427,7 @@ export function renewManifestKey(userId: string, key: string): Manifest | null {
     m.id = fresh;
     if (u.manifestKey === key) u.manifestKey = fresh;
   });
+  linkEnds(key);
   return getManifests(userId).find(m => m.id === fresh) ?? null;
 }
 

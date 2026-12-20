@@ -76,8 +76,15 @@ import { proxyFetch } from '../../src/proxy.ts';
 const RSS_HEAD = '<?xml version="1.0"?><rss version="2.0"><channel><title>x</title>';
 let sentToEndlessAnswer = 0;
 let answerClosed: Promise<void> = Promise.resolve();
+/** A full search page, 100 releases, larger than the largest measured from a real indexer (344 KB, src/limits.ts). */
+const PAGE_ITEMS = 100;
+const LARGEST_MEASURED = 344 * 1024;
+const FULL_PAGE = `<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><title>x</title><newznab:response offset="0" total="${PAGE_ITEMS}"/>`
+  + Array.from({ length: PAGE_ITEMS }, (_, i) => `<item><title>Synthetic.Film.${i}.2026.1080p.WEB-DL.H264-GRP</title><link>http://127.0.0.1/${i}.nzb</link>`
+    + `<pubDate>Sat, 07 Nov 2026 00:00:00 GMT</pubDate><description>${'d'.repeat(4096)}</description><newznab:attr name="size" value="${5e9 + i}"/><newznab:attr name="category" value="2040"/></item>`).join('')
+  + '</channel></rss>';
 const answers = http.createServer((req, res) => {
-  if ((req.url ?? '').startsWith('/small')) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end(`${RSS_HEAD}</channel></rss>`); return; }
+  if ((req.url ?? '').startsWith('/full')) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end(FULL_PAGE); return; }
   answerClosed = new Promise<void>(r => res.on('close', () => r()));
   res.writeHead(200, { 'Content-Type': 'application/xml' }); res.write(RSS_HEAD);
   const pump = () => {
@@ -120,7 +127,12 @@ test('an indexer answer over the limit stops being read: the settings test searc
   assert.match(r.message, /larger than/);
 }));
 
-test('a large but honest indexer answer is read whole', async () => {
-  const r = await runTestSearch(proxyFetch, `${answersBase.replace('/api', '/small')}`, 'k', 'FakeIndexer', 'ua');
+test('a large but honest indexer answer is read whole: the settings test search and a search page', async () => {
+  assert.ok(Buffer.byteLength(FULL_PAGE) > LARGEST_MEASURED, `${Buffer.byteLength(FULL_PAGE)} bytes, at least the largest measured`);
+  const full = answersBase.replace('/api', '/full');
+  const r = await runTestSearch(proxyFetch, full, 'k', 'FakeIndexer', 'ua');
   assert.equal(r.ok, true, r.message);
+  let found: { title: string }[] = [];
+  await captureLogs(async () => { found = await new UsenetSearcher({ name: 'FakeIndexer', url: full, apiKey: 'k' } as any).search('anything'); });
+  assert.equal(found.length, PAGE_ITEMS, 'every release of the page, the last one too');
 });

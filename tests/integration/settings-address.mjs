@@ -148,7 +148,8 @@ try {
       assert.equal(page.headers['x-content-type-options'], 'nosniff');
     }
     const file = (/src="(\/assets\/[^"]+\.js)"/.exec(pages[0].text) ?? [])[1];
-    if (file) assert.equal((await ask(file)).headers['x-content-type-options'], 'nosniff', 'the app\'s own files');
+    assert.ok(file, 'the page names its script');
+    assert.equal((await ask(file)).headers['x-content-type-options'], 'nosniff', 'the app\'s own files');
     for (const link of [`/stremio/${user.manifestKey}`, `/${user.manifestKey}`]) {
       const manifest = await ask(link + '/manifest.json');
       const list = await ask(link + '/stream/movie/tt0000001.json');
