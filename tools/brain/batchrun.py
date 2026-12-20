@@ -12,11 +12,12 @@ batch (batchcheck.py) that holds PR N, unless N waits for no check, is not ready
 a check before. A check of N's very commit that ended after this run was asked for is shared, never played again. Another
 change that failed before, or that goes into another branch, is left out. When anything cannot be told, nothing is played.
 
-The everyday KaijuFlow's containers are written down before the play. One that does not run after it is started again, also
+The everyday Codename: Kaiju's containers are written down before the play. One that does not run after it is started again, also
 when the run itself was killed: the next `run`, or `job`, does it then.
 
 `job` prints the run's record (~/kaijuflow-notes/batches/runs/<id>.json): job, pr, asked, `state` (waiting, running, ended, or
-died: no process holds it any more and it wrote no end) and, once ended, `ended`: {at, code, line, folder}. The code:
+died: no process holds it any more and it wrote no end), `plays` (true: it died, the everyday
+Codename: Kaiju is stopped, and a check still plays, so it cannot be started yet) and, once ended, `ended`: {at, code, line, folder}. The code:
 
     0    PR N was cleared, or waited for no check. Never a pass by itself: needscheck.py alone says what is cleared
     1    refused: nothing was played, the line says why (a preflight's refusal too)
@@ -51,7 +52,7 @@ import thinkpad  # noqa: E402
 import turns  # noqa: E402
 from batchcheck import Refused  # noqa: E402
 
-LONGEST = '3h'  # for a whole run: `timeout` then asks it to stop, and the check starts the everyday KaijuFlow again
+LONGEST = '3h'  # for a whole run: `timeout` then asks it to stop, and the check starts the everyday Codename: Kaiju again
 NO_ANSWER = (prwatch.GhError, prwatch.GitError, brainrun.EverydayUnknown, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError)
 
 
@@ -93,7 +94,7 @@ class World:
 
 
 def bring_back(names, w):
-    """(whether the everyday KaijuFlow's containers `names` run, what to say about it or None), those that did not started again."""
+    """(whether the everyday Codename: Kaiju's containers `names` run, what to say about it or None), those that did not started again."""
     try:
         missing = sorted(set(names) - set(brainrun.everyday_containers(w.docker)))
     except NO_ANSWER:
@@ -107,7 +108,7 @@ def bring_back(names, w):
 
 
 def after_killed_runs(w):
-    """Starts the everyday KaijuFlow again where a killed run left it stopped. Only for who has the turn."""
+    """Starts the everyday Codename: Kaiju again where a killed run left it stopped. Only for who has the turn."""
     for name in sorted(os.listdir(w.jobs)) if os.path.isdir(w.jobs) else []:
         job = name[:-len('.json')]
         left = (kf_state.read(w.jobs, job) or {}).get('everyday') if name.endswith('.json') else None
@@ -228,11 +229,10 @@ def to_main(git):
 def start(pr, w):
     os.makedirs(w.jobs, exist_ok=True)
     with turns.grab(os.path.join(w.batches, 'start.lock'), wait=True):  # two at once: one moves the checkout, then the other looks
-        turn = turns.grab(os.path.join(w.batches, turns.LIVE), who='batchrun.py, which only looks')
+        turn, _ = turns.take(w.batches, 'batchrun.py, which only looks', w.processes)
         if turn:
             with turn:
-                if not turns.checks(w.processes):
-                    to_main(batchcheck.Git(w.repo))
+                to_main(batchcheck.Git(w.repo))
         job = f"{time.strftime('%Y-%m-%dT%H%M%SZ', time.gmtime(w.clock()))}-pr{pr}-{os.getpid()}"
         log = w.lock_of(job)[:-len('.lock')] + '.log'
         with turns.grab(w.lock_of(job)) as lock:
@@ -251,15 +251,15 @@ def show(job, w):
     if lock:  # nobody runs it
         lock.close()
         record = kf_state.read(w.jobs, job) or record
+        plays = False
         if record.get('everyday'):
-            turn = turns.grab(os.path.join(w.batches, turns.LIVE), who='batchrun.py, which only looks')
+            turn, plays = turns.take(w.batches, 'batchrun.py, which only looks', w.processes)
             if turn:
                 with turn, contextlib.redirect_stdout(sys.stderr):
-                    if not turns.checks(w.processes):
-                        after_killed_runs(w)
-                        record = kf_state.read(w.jobs, job) or record
+                    after_killed_runs(w)
+                    record = kf_state.read(w.jobs, job) or record
         if not record.get('ended'):
-            record = dict(record, state='died')
+            record = dict(record, state='died', **({'plays': True} if plays else {}))
     print(json.dumps(record))
     return 0
 

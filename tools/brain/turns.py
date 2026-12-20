@@ -1,8 +1,8 @@
 """Whose turn it is (#1180): locks that end with the process that holds them, however it ends, so a killed run never blocks the next.
 
-`live_play` is the one lock of every check and Drill-down on this machine: the file LIVE in ~/kaijuflow-notes/batches. batchcheck.py
-and batchrun.py wait for it (batchcheck.turn) and hand it down to the brainrun.py they start (`hand_down`), which plays under it.
-A brainrun.py started by hand takes it itself, or refuses. A lock is free once no process has its file open any more: a check whose
+The one lock of every check and Drill-down on this machine is the file LIVE in ~/kaijuflow-notes/batches, and `take` is the only way
+to it. batchcheck.py and batchrun.py wait for it (batchcheck.turn) and hand it down to the brainrun.py they start (`hand_down`), which
+plays under it. A brainrun.py started by hand takes it itself, or refuses (`live_play`). A lock is free once no process has its file open any more: a check whose
 batchrun.py was killed still holds it until that check has ended.
 """
 import fcntl
@@ -66,23 +66,25 @@ def inherited(path, env):
 
 def live_play(folder, who, env, processes, sleep=time.sleep, clock=time.monotonic):
     """The lock for one live play: (lock, None), or (None, who plays now). A brainrun.py from before this lock is seen by its process."""
-    path = os.path.join(folder, LIVE)
-    lock = inherited(path, env)
-    if lock:
-        return lock, None
-    began = clock()
+    lock = inherited(os.path.join(folder, LIVE), env)
+    return (lock, None) if lock else take(folder, who, processes, A_MOMENT, LEAVING, lambda: sleep(0.5), clock)
+
+
+def take(folder, who, processes, for_lock=0, for_checks=0, pause=None, clock=time.monotonic):
+    """The lock LIVE in `folder` once nobody holds it and no check or Drill-down runs on this machine: (lock, None), or (None, who plays
+    now) after `for_lock` seconds of waiting for the lock, `for_checks` for the rest (0: one look). `pause()` waits between two looks."""
+    path, began = os.path.join(folder, LIVE), clock()
     while not (lock := grab(path, who=who)):
-        if clock() - began >= A_MOMENT:
+        if clock() - began >= for_lock:
             return None, holder(path) or 'it does not say which'
-        sleep(0.5)
-    while others := checks(processes):
-        if clock() - began >= LEAVING:
-            lock.close()
-            return None, others[0]
-        sleep(0.5)
+        pause()
+    try:
+        while others := [cmd for _, cmd in processes() if checkwatch.CHECK_CMD.match(cmd)]:
+            if clock() - began >= for_checks:
+                lock.close()
+                return None, others[0]
+            pause()
+    except BaseException:
+        lock.close()
+        raise
     return lock, None
-
-
-def checks(processes):
-    """The commands of the checks and Drill-downs that run on this machine."""
-    return [cmd for _, cmd in processes() if checkwatch.CHECK_CMD.match(cmd)]

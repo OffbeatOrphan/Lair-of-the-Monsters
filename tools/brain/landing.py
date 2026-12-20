@@ -13,7 +13,7 @@ Two locks, never held together by one who waits: LOCK (this machine's watchers) 
 tests of an updated branch included, and is let go before a live check is asked for. The live check's own lock (turns.LIVE, on the
 ThinkPad) is taken there by batchrun.py, which never asks for LOCK. Both end with the process that holds them.
 
-The last line is one plain sentence for the owner. Exit codes: 0 merged, already merged, or GREEN and left alone (the last line
+The last line is one plain sentence for the owner, with the live check's folder when one was played. Exit codes: 0 merged, already merged, or GREEN and left alone (the last line
 says which); 5 also when its check did not clear it; 8 also when main moved at every round; 2 also when GitHub refused or gave no
 answer; 3 also when its turn never came; else prwatch.py's own.
 """
@@ -35,7 +35,6 @@ STOPS = {1: ('a test failed', 'fix it and push'), 3: ('its tests did not end in 
 ROUNDS, MOST_CHECKS = 10, 3
 LONGEST_TURN = 2 * 3600  # seconds to wait for another watcher
 NEW_HEAD = 180  # for an updated branch to show its new commit
-LONGEST_CHECK = 6 * 3600  # with its wait for others; a run there ends by itself after 3 h
 LOST, NEVER_REACHED = 30 * 60, 5 * 60  # without an answer from the ThinkPad: once a check was started, and before
 ERRORS = (prwatch.GhError, prwatch.GitError, needscheck.Moved, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, AttributeError)
 
@@ -46,12 +45,15 @@ class Stop(Exception):
 
 def land(pr, seen, again, run_gh, sleep, clock, repo, runs_root=needscheck.RUNS, batches=batchgo.BATCHES, pad=thinkpad.ThinkPad, freshen=thinkpad.freshen):
     """`seen`: prwatch.watch's verdict; `again()` takes a fresh one of the newest commit. Prints the last line; the exit code."""
+    landing = Landing(pr, again, run_gh, sleep, clock, repo, runs_root, batches, pad, freshen)
     try:
-        Landing(pr, again, run_gh, sleep, clock, repo, runs_root, batches, pad, freshen).run(seen)
+        landing.run(seen)
     except Stop as e:
         code, line = e.args
     except ERRORS as e:
         code, line = 2, f'PR #{pr} was not merged: no clear answer ({type(e).__name__}: {e}). Next: start prwatch.py {pr} again.'
+    if landing.folder and os.path.basename(landing.folder) not in line:
+        line += f' Its live check: {landing.folder}'
     print(line, flush=True)
     return code
 
@@ -61,6 +63,7 @@ class Landing:
         self.runs_root, self.pr, self.again, self.run_gh, self.sleep, self.clock, self.repo = runs_root, pr, again, run_gh, sleep, clock, repo
         self.batches, self.pad, self.freshen = batches, pad, freshen
         self.rounds, self.checked = 0, {}  # {commit: how its check ended}
+        self.folder = None  # the newest live check's, for the last line
 
     def say(self, words):
         print(f'PR #{self.pr}: {words}', flush=True)
@@ -94,7 +97,12 @@ class Landing:
         code, sha, line = seen
         if code not in GO_ON or not sha:
             why, then = STOPS.get(code, ('there is no clear verdict', f'start prwatch.py {self.pr} again'))
-            self.stop(code or 2, f"{why} ({line.split(': ', 1)[-1]})", then)
+            (self.trouble if code in (1, 4) else self.stop)(code or 2, f"{why} ({line.split(': ', 1)[-1]})", then)
+
+    def trouble(self, code, why, then):
+        """A clash with main, a failed test or a failed live check. The one place that says whom it stops: only this pull request's own
+        watcher, and the others go on (#1180)."""
+        self.stop(code, why, then)
 
     def facts(self):
         return json.loads(self.run_gh(['pr', 'view', str(self.pr), '--json', 'state,isDraft,baseRefName,headRefOid,author,isCrossRepository']))
@@ -116,7 +124,7 @@ class Landing:
         if not prwatch.is_owners(got, prwatch.repo_owner(self.run_gh)):
             self.stop(7, "it is not the owner's own, from a branch of this repo", 'leave it alone; the owner looks at it')
         if got['isDraft'] is not False:
-            self.stop(code, 'it is a draft', f'gh pr ready {self.pr} once it is finished, then start prwatch.py {self.pr} again')
+            self.stop(code, 'it is a draft', f'gh pr ready {self.pr} once it is built and had its review, then start prwatch.py {self.pr} again')
         if got['baseRefName'] != 'main':
             self.stop(code, f"it goes into {got['baseRefName']}, not main", 'its lead merges it there')
         return got
@@ -197,29 +205,34 @@ class Landing:
             self.stop(5, f'its live check could not be played ({e})', again)
         ended = record.get('ended') or {'code': None, 'line': f"its live check on the ThinkPad broke off with no result. {record.get('everyday_line') or ''}".strip()}
         line = str(ended['line']).strip()
+        if ended.get('folder'):  # the notes bring it to the same place on this machine
+            self.folder = os.path.join(self.runs_root, os.path.basename(ended['folder']))
         if record.get('everyday') and 'STOPPED' not in line:
             line += f" The everyday Codename: Kaiju is STOPPED on the ThinkPad: docker start {' '.join(record['everyday'])}"
         missing = pad.fetch_copies(self.repo) or self.freshen()
+        if ended['code'] == 4:
+            self.trouble(5, line, 'find out why before it is checked again')
         if ended['code'] != 0:
-            self.stop(5, line, 'find out why before it is checked again')
+            self.stop(5, line, {1: f'{again} once that is settled', 2: again, 130: again, None: again}.get(ended['code'], 'find out why before it is checked again'))
         if missing:
             self.stop(5, f'its live check ended ({line}), but the result did not reach this machine ({missing})', again)
         self.checked[sha] = line
         self.say(line)
 
     def until_ended(self, pad, job):
-        began, state, since = self.clock(), None, 0
-        while self.clock() - began < LONGEST_CHECK:
+        now, since = None, 0
+        while True:  # a run there ends by itself after 3 h
             record = self.reach(lambda: pad.job(job), LOST, 'the check goes on there by itself')
-            if record.get('state') != state:
-                state, since = record.get('state'), self.clock()
-                self.say(f'the live check: {state}')
+            state, before = record.get('state'), now
+            now = f'{state}, but its check still plays' if record.get('plays') else state
+            if now != before:
+                since = self.clock()
+                self.say(f'the live check: {now}')
             if state not in ('waiting', 'running', 'ended', 'died'):
                 raise thinkpad.Trouble(f'the ThinkPad says {state} of {job}')
-            if state == 'ended' or state == 'died' and (not record.get('everyday') or self.clock() - since >= LOST):
+            if state == 'ended' or state == 'died' and not record.get('plays') and (not record.get('everyday') or self.clock() - since >= LOST):
                 return record  # a run that died with the everyday app stopped: each look has it started again
             self.sleep(30)
-        raise thinkpad.Trouble(f'{job} did not end within {LONGEST_CHECK // 3600} hours')
 
     def reach(self, ask, longest, meanwhile):
         """What `ask` gives, asked again while the ThinkPad does not answer."""

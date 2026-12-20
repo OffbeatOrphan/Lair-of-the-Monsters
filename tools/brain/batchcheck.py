@@ -12,7 +12,7 @@ one that only brought main in since, is taken again only without one of the othe
 `check` plays the newest batch, after any other live check on this machine has ended (`turn`). If any of its changes was pushed to, closed, merged or cleared since, it needs a new `ask`; a
 change that came later waits for the next. So it does when the batch was not used within batchgo.GO_LASTS of its first try.
 Then the copy's own brainrun.py plays it, in a checkout of its own that is removed after, with the go open (batchgo.py): one
-stop of the everyday KaijuFlow for the quick check and, after a pass, one for each title a change fixes (a Drill-down). That
+stop of the everyday Codename: Kaiju for the quick check and, after a pass, one for each title a change fixes (a Drill-down). That
 play is the fix's proof (rules.md, "A fix is proved by a drill-down"); the title is not played again after the merge. How it
 ended is kept in the batch's file: `ended`, {at, code (as below), line (one line: what can go in, or what failed and why)}.
 
@@ -68,19 +68,18 @@ LONGEST_WAIT = 2 * 60 * 60  # seconds for another live check to end
 def turn(batches, sleep, clock, processes, who):
     """One live check at a time (#1180, turns.py): waits until no other runs, then keeps the turn and gives its lock, for `check` to hand
     down. `who` has it, for the others. Refused after LONGEST_WAIT."""
-    lock, began, said = None, clock(), False
-    try:
-        while not (lock := lock or turns.grab(os.path.join(batches, turns.LIVE), who=who)) or turns.checks(processes):
-            if clock() - began >= LONGEST_WAIT:
-                raise Refused('Another live check still ran after two hours, so nothing was played.')
-            if not said:
-                print('Another live check runs: waiting for it to end.', flush=True)
-                said = True
-            sleep(5)
+    said = []
+
+    def pause():
+        if not said:
+            print('Another live check runs: waiting for it to end.', flush=True)
+            said.append(True)
+        sleep(5)
+    lock, _ = turns.take(batches, who, processes, LONGEST_WAIT, LONGEST_WAIT, pause, clock)
+    if not lock:
+        raise Refused('Another live check still ran after two hours, so nothing was played.')
+    with lock:
         yield lock
-    finally:
-        if lock:
-            lock.close()
 
 
 class Git:
@@ -245,7 +244,7 @@ def ask(a, run_gh, git, runs_root, batches, clock):
 
 def run_check(argv, cwd, env):
     """Runs a check, passing its lines on: (exit code, its folder or None, its last lines). A stop signal (Ctrl-C, `timeout`) reaches the check
-    by itself, which then ends its record and starts the everyday KaijuFlow again: this waits for that."""
+    by itself, which then ends its record and starts the everyday Codename: Kaiju again: this waits for that."""
     earlier = {s: signal.signal(s, lambda *_: None) for s in (signal.SIGINT, signal.SIGTERM)}  # not SIG_IGN: the check would inherit it
     try:
         folder, last = None, collections.deque(maxlen=5)
@@ -337,7 +336,7 @@ def play_batch(batch, git, runs_root, batches, play, clock, lock):
             save(used=True, result=code, folder=folder)
         if code == 0:
             for t in batch['titles']:
-                if failed and failed[-1][1] != 4:  # stopped, a limit, a refusal: the everyday KaijuFlow is not stopped again
+                if failed and failed[-1][1] != 4:  # stopped, a limit, a refusal: the everyday Codename: Kaiju is not stopped again
                     failed.append((t, failed[-1][1], 'it was not played'))
                     continue
                 got, its, _ = run('drill', *t['argv'])

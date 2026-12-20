@@ -6,8 +6,10 @@ import contextlib
 import io
 import json
 import os
+import signal
 import subprocess
 import sys
+import time
 import unittest
 
 import batchcheck
@@ -22,7 +24,7 @@ APP = ['kaiju-app', 'kaiju-altmount']
 
 
 class Docker:
-    """The everyday KaijuFlow's containers: `running` of APP. `error`: Docker's answer to every command."""
+    """The everyday Codename: Kaiju's containers: `running` of APP. `error`: Docker's answer to every command."""
 
     def __init__(self):
         self.running, self.error, self.calls = list(APP), None, []
@@ -233,7 +235,7 @@ class EverydayTest(Case):
         self.change(1)
 
     def stops_it(self, *leaves):
-        """The check stops the everyday KaijuFlow and leaves only `leaves` running."""
+        """The check stops the everyday Codename: Kaiju and leaves only `leaves` running."""
         real = self.play
 
         def play(*a):
@@ -286,10 +288,47 @@ class EverydayTest(Case):
         self.world.save(job, state='running', everyday=APP)  # as it stood when it was killed
         self.docker.running = []
         self.running = [('7', 'python3 -I tools/brain/brainrun.py check --quick')]  # its check still plays
-        self.assertEqual((self.job(job)['state'], self.docker.running), ('died', []))
+        record = self.job(job)
+        self.assertEqual((record['state'], record['plays'], self.docker.running), ('died', True, []))
         self.running = []
-        self.assertEqual(self.job(job)['state'], 'died')
+        record = self.job(job)
+        self.assertEqual((record['state'], 'plays' in record), ('died', False))
         self.assertEqual(sorted(self.docker.running), sorted(APP))
+
+    def test_a_run_killed_together_with_its_check_is_seen_at_the_next_question(self):
+        job = self.start()
+        self.world.save(job, state='running', everyday=APP)
+        self.docker.running = []
+        code = ('import subprocess, sys, time\nsys.path.insert(0, sys.argv[1])\nimport turns\nrun, live = turns.grab(sys.argv[2]), turns.grab(sys.argv[3])\n'
+                'subprocess.Popen(["sleep", "60"], pass_fds=(live.fileno(),))\nprint("plays", flush=True)\ntime.sleep(60)')
+        child = subprocess.Popen([sys.executable, '-I', '-c', code, os.path.dirname(os.path.abspath(__file__)), self.world.lock_of(job),
+                                  os.path.join(self.batches, turns.LIVE)], stdout=subprocess.PIPE, text=True, start_new_session=True)
+        self.addCleanup(child.stdout.close)
+        try:
+            self.assertEqual(child.stdout.readline(), 'plays\n')
+            self.assertEqual((self.job(job)['state'], self.docker.running), ('running', []))
+        finally:
+            os.killpg(child.pid, signal.SIGKILL)  # both at once, as when the power goes; only this test's own two
+            child.wait(20)
+        for _ in range(100):  # until the system has closed the check's lock too
+            if self.job(job)['state'] == 'died' and self.docker.running:
+                break
+            time.sleep(0.05)
+        self.assertEqual(sorted(self.docker.running), sorted(APP))
+
+    def test_asked_to_stop_it_still_writes_its_end(self):
+        """The real `run`, waiting for its turn in a home folder of its own, gets the signal `timeout` sends after LONGEST."""
+        home, here = tempdir(self), os.path.dirname(os.path.abspath(__file__))
+        world = batchrun.World(batches=os.path.join(home, 'kaijuflow-notes', 'batches'))
+        world.save('a', job='a', pr=1, asked=1, state='waiting')
+        with turns.grab(os.path.join(world.batches, turns.LIVE), who='this test'):
+            child = subprocess.Popen([sys.executable, '-I', os.path.join(here, 'batchrun.py'), 'run', '--pr', '1', '--job', 'a'], cwd=home,
+                                     env={**os.environ, 'HOME': home}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            self.addCleanup(child.stdout.close)
+            self.assertIn('waiting for it to end', child.stdout.readline())
+            child.terminate()
+            self.assertEqual(child.wait(20), 143)
+        self.assertEqual(batchrun.kf_state.read(world.jobs, 'a')['ended']['code'], 2)
 
     def test_or_by_the_next_run(self):
         self.world.save(self.start(), state='running', everyday=APP)

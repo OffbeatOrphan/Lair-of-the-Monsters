@@ -1,13 +1,14 @@
 """Wait for a pull request's CI and say once whether it is ready to merge (#231).
 
     python3 -I tools/brain/prwatch.py <pr> [--sha COMMIT] [--interval S] [--timeout S]
+    python3 -I tools/brain/prwatch.py <pr> --watch [the same]       waits for the verdict and never acts
     python3 -I tools/brain/prwatch.py <pr> --now [--sha COMMIT]     one look, one line, no waiting
     python3 -I tools/brain/prwatch.py --waiting                     every open PR of the owner's own that needs a quick check first (#666)
 
-After its verdict the command does the next step itself (#1180, landing.py): it brings a finished PR of the owner's own up to date
+After its verdict the plain command does the next step itself (#1180, landing.py): it brings a finished PR of the owner's own up to date
 with main, has its live check played on the ThinkPad and merges it; its last line says in one plain sentence what came of it,
 and landing.py says which exit code that gives.
-`--now` and `--waiting` only read. Start it with the shell's longest time (2 hours): a live check can take that long.
+`--watch`, `--now` and `--waiting` only read: to wait for another agent's PR, use `--watch`. Start it with the shell's longest time (2 hours): a live check can take that long.
 
 Run it with the shell's background mode: it prints one line at once (how many checks, how many still running, the head
 commit), then polls every --interval seconds (default 5) and exits on the first final state with one line:
@@ -29,7 +30,7 @@ commit), then polls every --interval seconds (default 5) and exits on the first 
                                           adds that GitHub runs no tests on its pull requests
     PR #230 HELD at b025f27: ...          exit 7: no agent merges it: it is not the owner's or an APPROVED account's own, from a
                                           branch of this repo, or it changes a path in OWNERS_CLICK and waits for the owner's click
-    PR #230 BEHIND at b025f27: ...        exit 8: its tests passed, but on an older main: bring it up to date, watch again
+    PR #230 BEHIND at b025f27: ...        exit 8: its tests passed, but on an older main; the plain command brings it up to date
 
 HELD and BEHIND are said of open PRs only. They are the watcher's side of rules.md, "PRs merge one at a time, and some only by
 the owner's click"; the hard wall is main's lock on GitHub. A PR's title, description and comments are never read here.
@@ -291,21 +292,22 @@ def owners_only(pr, sha, run_gh):
     return f"{why}; only the owner's own click merges it"
 
 
-def merge_stop(pr, answer, run_gh):
+def merge_stop(pr, answer, run_gh, acts):
     """(word, why, exit code) when an agent may not merge an open PR that passed everything else; None when it may.
-    BEHIND comes first, so that a PR is up to date by the time the owner is asked to click."""
+    BEHIND comes first, so that a PR is up to date by the time the owner is asked to click. `acts`: this command brings it up to date itself."""
     n = behind(answer['headRefOid'], run_gh) if answer.get('baseRefName') == 'main' else 0
     if n:
-        return 'BEHIND', (f"main has {n} commit{'s' if n != 1 else ''} it does not hold; once no other PR is merging, "
-                          f'gh pr update-branch {pr}, then watch it again'), 8
+        then = ('a draft is left as it is' if answer.get('isDraft') else 'this watcher brings it up to date' if acts
+                else f'python3 -I tools/brain/prwatch.py {pr} brings it up to date')
+        return 'BEHIND', f"main has {n} commit{'s' if n != 1 else ''} it does not hold; {then}", 8
     why = owners_only(pr, answer['headRefOid'], run_gh)
     return ('HELD', why, 7) if why else None
 
 
-def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate):
+def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate, acts):
     """The last line and the exit code for a PR whose every expected check passed and that clashes with nothing. The one
     place that says GREEN, or READY in a private repo: a reason such a PR is not ready yet is said here instead, with its own exit code (#666).
-    `gate`: whether an agent may merge it is asked too (`stranger`, `merge_stop`)."""
+    `gate`: whether an agent may merge it is asked too (`stranger`, `merge_stop`, which gets `acts`)."""
     gate = gate and answer.get('state') == 'OPEN'
     if gate and (why := stranger(pr, run_gh)):
         return f'PR #{pr} HELD at {sha}{draft}: {why}', 7
@@ -313,7 +315,7 @@ def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate):
     if why:
         but = why if why.startswith((needscheck.TITLE_FAILED, needscheck.TITLE_UNPLAYED)) else f'{needscheck.UNCHECKED} ({why})'
         return f"PR #{pr} needs a quick check first at {sha}{draft}: {'' if private else 'its tests passed, but '}{but}", 5
-    if gate and (stop := merge_stop(pr, answer, run_gh)):
+    if gate and (stop := merge_stop(pr, answer, run_gh, acts)):
         return f'PR #{pr} {stop[0]} at {sha}{draft}: {stop[1]}', stop[2]
     if private:
         return f'PR #{pr} READY at {sha}{draft}: the repo is private, so GitHub runs no tests on its pull requests', 0
@@ -321,13 +323,13 @@ def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate):
 
 
 def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, runs_root=needscheck.RUNS,
-         repo=needscheck.REPO, gate=False, land=None):
-    """`gate`: say HELD or BEHIND too. The command always does (below); a caller that stands in for GitHub asks for it.
-    `land`: does the next step itself once the verdict is known (landing.land), never after `--now`; it always gets the gate."""
+         repo=needscheck.REPO, land=None):
+    """`land`: landing.land, as the command passes it (below): HELD and BEHIND are said too, and without `--watch` or `--now` it does
+    the next step once the verdict is known. None: only a verdict, for a caller that stands in for GitHub."""
     if argv == ['--waiting']:
         return print_waiting(run_gh, runs_root, repo)
-    args = [a for a in argv if a != '--now']
-    now = len(args) < len(argv)
+    args, now = [a for a in argv if a not in ('--now', '--watch')], '--now' in argv
+    acts = bool(land) and len(args) == len(argv)
     opts = {'--interval': 5.0, '--timeout': 1800.0, '--sha': None}
     try:
         for flag in opts:
@@ -342,18 +344,18 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
     except (ValueError, IndexError):
         pr = None
     if pr is None:
-        print('Usage: prwatch.py <pr number> [--now] [--sha COMMIT] [--interval S] [--timeout S]\n       prwatch.py --waiting', file=sys.stderr)
+        print('Usage: prwatch.py <pr number> [--watch | --now] [--sha COMMIT] [--interval S] [--timeout S]\n       prwatch.py --waiting', file=sys.stderr)
         return 2
 
     def look(want, find_local):
-        return watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, gate or land is not None)
+        return watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, bool(land), acts)
     seen = look(want.lower() if want else None, True)
-    if now or not land:
+    if not acts:
         return seen[0]
     return land(pr, seen, lambda: look(None, False), run_gh, sleep, clock, repo, runs_root)
 
 
-def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, gate):
+def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, gate, acts):
     """Waits for PR `pr`'s verdict and prints it: (exit code, the full commit it judged or None, its last line). `want`: the
     commit to wait for; without it the local checkout's when it is on the branch (`find_local`), else GitHub's newest."""
     def end(line, code):
@@ -414,7 +416,7 @@ def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_r
             continue
         if v[0] == 'green':
             try:
-                line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, locks.get(PRIVATE) is True, gate)
+                line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, locks.get(PRIVATE) is True, gate, acts)
             except needscheck.Moved as e:
                 if now:
                     return end(f'PR #{pr} NOT JUDGED: a new push came during this look, GitHub now has {str(e)[:7]}, not {sha}', 0)
@@ -443,4 +445,4 @@ def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_r
 if __name__ == '__main__':
     import landing  # by name, with its own prwatch: one copy of GhError for both
     import prwatch
-    sys.exit(prwatch.main(sys.argv[1:], gate=True, land=landing.land))
+    sys.exit(prwatch.main(sys.argv[1:], land=landing.land))

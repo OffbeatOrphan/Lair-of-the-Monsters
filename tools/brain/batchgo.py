@@ -1,6 +1,6 @@
 """The go for one batch of waiting changes (#667), the owner's standing one (#1180). batchcheck.py writes each batch it puts together to
 `~/kaijuflow-notes/batches/<the copy's commit>.json` and opens its go only while it runs the check; brainrun.py asks here
-(`use`) right before it stops the everyday KaijuFlow, so a check of a batch's copy never stops it on any other word.
+(`use`) right before it stops the everyday Codename: Kaiju, so a check of a batch's copy never stops it on any other word.
 
 A check played from a batch's copy keeps what it played in its folder (`batch.json`, `played`). A fix's title played there is
 the fix's proof (rules.md, "A fix is proved by a drill-down"), once the fix is in main as it was played (`went_in`).
@@ -45,7 +45,7 @@ def ran_out(batch, now):
 
 
 def use(commit, where=BATCHES):
-    """Right before a check of the code at `commit` stops the everyday KaijuFlow: None when it may (no batch's copy, or one
+    """Right before a check of the code at `commit` stops the everyday Codename: Kaiju: None when it may (no batch's copy, or one
     with an open go, which this stop uses up), else why not."""
     try:
         batch = read(commit, where)

@@ -2072,7 +2072,7 @@ def play_check(cfg, io, kind, steps):
         error = io.stop_everyday(names)
         stopped['at'] = br.iso(io.now())
         return error
-    busy = io.take_turn()  # before the preflight: it builds the image and stops the everyday KaijuFlow
+    busy = io.take_turn()  # before the preflight: it builds the image and stops the everyday Codename: Kaiju
     if busy:
         raise PreflightFailed([busy])
     try:  # until the check's folder is made, a refusal or an error starts again what the preflight stopped

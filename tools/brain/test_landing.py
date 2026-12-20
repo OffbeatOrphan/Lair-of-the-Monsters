@@ -7,6 +7,10 @@ import functools
 import io
 import json
 import os
+import pickle
+import shutil
+import subprocess
+import sys
 import unittest
 
 import landing
@@ -23,7 +27,7 @@ class Hub(test_needscheck.Hub):
 
     def __init__(self):
         super().__init__()
-        self.behind, self.did, self.updated, self.before_merge, self.refuses, self.name = {}, [], [], lambda: None, None, 'Owner/Kaiju'
+        self.behind, self.did, self.updated, self.before_merge, self.refuses, self.name = {}, [], [], None, None, 'Owner/Kaiju'
 
     def __call__(self, args):
         if args[:2] == ['repo', 'view'] and 'nameWithOwner' in args[-1]:
@@ -37,7 +41,8 @@ class Hub(test_needscheck.Hub):
             self.prs[int(args[2])].update(headRefOid=self.updated.pop(0))
             return ''
         if args[:2] == ['pr', 'merge']:
-            self.before_merge()
+            if self.before_merge:
+                self.before_merge()
             pr, sha = self.prs[int(args[2])], args[args.index('--match-head-commit') + 1]
             assert '--merge' in args and not {'--auto', '--admin'} & set(args), args
             if self.refuses or pr['headRefOid'] != sha or self.behind.get(sha):
@@ -72,7 +77,7 @@ class Pad:
 
 
 def ended(code=0, line='Passed: PR #1 can go in.', **more):
-    return {'state': 'ended', 'ended': {'at': 1, 'code': code, 'line': line, 'folder': None}, **more}
+    return {'state': 'ended', 'ended': {'at': 1, 'code': code, 'line': line, 'folder': '/on/the/thinkpad/2026-12-20T000000Z-quick-check'}, **more}
 
 
 class Case(test_needscheck.Case):
@@ -117,10 +122,33 @@ class MergeTest(Case):
         self.assertEqual((code, self.hub.did), (0, [self.sha]))
         self.assertEqual(line, f'PR #1 is merged into main, at {self.sha[:7]}, the commit whose tests passed.')
 
-    def test_a_look_never_acts(self):
-        self.land(1, '--now')
-        self.land('--waiting')
-        self.assertEqual((self.hub.did, self.pad.started), ([], []))
+    def test_a_look_never_acts_and_neither_does_only_watching(self):
+        for path, behind in (('docs/a.md', 0), ('docs/a.md', 2), ('src/play/1.ts', 0)):
+            self.hub.pr(1, self.sha, path)
+            self.hub.behind[self.sha], self.hub.updated = behind, ['b' * 40]
+            for argv in ((1, '--now'), (1, '--watch'), ('--watch', 1, '--sha', self.sha), (1, '--watch', '--now'), ('--waiting',)):
+                with self.subTest(argv, path=path, behind=behind):
+                    self.land(*argv)
+                    self.assertEqual((self.hub.did, self.pad.started), ([], []))
+
+    def test_only_watching_waits_for_the_tests(self):
+        self.hub.prs[1]['statusCheckRollup'] = RUNNING
+        self.on_sleep = lambda: self.hub.prs[1].update(statusCheckRollup=test_needscheck.PASSED)
+        self.assertEqual(self.land(1, '--watch'), (0, f'PR #1 GREEN at {self.sha[:7]}'))
+        self.assertEqual(self.hub.did, [])
+
+    def test_behind_says_what_the_watcher_does_and_names_a_command_only_to_who_just_looks(self):
+        self.hub.behind[self.sha], self.hub.updated = 1, ['b' * 40]
+        for argv in ((1, '--now'), (1, '--watch')):
+            self.assertIn('python3 -I tools/brain/prwatch.py 1 brings it up to date', self.land(*argv)[1])
+        self.land()
+        line = next(x for x in self.out.splitlines() if 'BEHIND' in x)
+        self.assertIn('this watcher brings it up to date', line)
+        self.assertNotIn('prwatch.py', line)
+        self.hub.prs[1].update(headRefOid=self.sha, state='OPEN', isDraft=True)
+        self.land()
+        self.assertIn('a draft is left as it is', next(x for x in self.out.splitlines() if 'BEHIND' in x))
+        self.assertNotIn('update-branch', self.out)
 
     def test_behind_main_is_updated_and_only_the_new_commit_merged(self):
         self.hub.behind[self.sha], self.hub.updated = 2, ['b' * 40]
@@ -134,7 +162,7 @@ class MergeTest(Case):
 
     def test_a_push_right_before_the_merge_is_judged_first(self):
         def push():
-            self.hub.before_merge = lambda: None
+            self.hub.before_merge = None
             self.hub.prs[1].update(headRefOid='c' * 40, statusCheckRollup=RUNNING)
             self.on_sleep = lambda: self.hub.prs[1].update(statusCheckRollup=FAILED)
         self.hub.before_merge = push
@@ -163,23 +191,94 @@ class MergeTest(Case):
         self.assertIn('is merged into main', self.land()[1])
 
 
+class CommandTest(Case):
+    """The command as an agent types it, as a process of its own: a copy of it in a throwaway repo, a home folder of its own, and a `gh`
+    first on PATH that answers as Hub does and keeps what it did. `land` taken out of prwatch.py's last line fails it."""
+    GH = """#!{python}
+import pickle, sys
+sys.path.insert(0, {here!r})
+import prwatch, test_landing
+with open({kept!r}, 'rb') as f:
+    hub = pickle.load(f)
+try:
+    print(hub(sys.argv[1:]))
+except prwatch.GhError as e:
+    sys.exit(str(e))
+finally:
+    with open({kept!r}, 'wb') as f:
+        pickle.dump(hub, f)
+"""
+
+    def setUp(self):
+        super().setUp()
+        here, self.top = os.path.dirname(os.path.abspath(__file__)), os.path.dirname(self.repo)
+        self.kept, tools, programs = os.path.join(self.top, 'hub'), os.path.join(self.repo, 'tools', 'brain'), os.path.join(self.top, 'bin')
+        shutil.copytree(here, tools, ignore=lambda folder, names: [n for n in names if not n.endswith('.py') or n.startswith('test_')])
+        steps = os.path.join('tests', 'integration', 'parity')
+        os.makedirs(os.path.join(self.repo, steps))
+        shutil.copy(os.path.join(here, '..', '..', steps, 'steplines.py'), os.path.join(self.repo, steps))
+        os.makedirs(programs)
+        with open(os.path.join(programs, 'gh'), 'w') as f:
+            f.write(self.GH.format(python=sys.executable, here=here, kept=self.kept))
+        os.chmod(f.name, 0o755)
+        self.command = [sys.executable, '-I', os.path.join(tools, 'prwatch.py'), '1', '--interval', '0.01']
+        self.env = {**os.environ, 'HOME': self.top, 'PATH': programs + os.pathsep + os.environ['PATH']}
+
+    def typed(self, *more):
+        """(exit code, last line, what GitHub was made to do) of the command with `more`."""
+        with open(self.kept, 'wb') as f:
+            pickle.dump(self.hub, f)
+        r = subprocess.run([*self.command, *more], capture_output=True, text=True, timeout=60, cwd=self.top, env=self.env)
+        with open(self.kept, 'rb') as f:
+            return r.returncode, (r.stdout.splitlines() or [r.stderr])[-1], pickle.load(f).did
+
+    def test_it_merges_and_only_looking_or_watching_does_not(self):
+        for more in (['--now'], ['--watch']):
+            self.assertEqual(self.typed(*more), (0, f'PR #1 GREEN at {self.sha[:7]}', []))
+        self.assertEqual(self.typed(), (0, f'PR #1 is merged into main, at {self.sha[:7]}, the commit whose tests passed.', [self.sha]))
+
+    def test_it_leaves_a_strangers_and_the_owners_click_alone(self):
+        for more, files in (({'author': {'login': 'someone'}}, ['docs/a.md']), ({}, ['CLAUDE.md'])):
+            self.hub.pr(1, self.sha, *files, **more)
+            for argv in ([], ['--watch'], ['--now']):
+                with self.subTest(files, argv=argv):
+                    code, line, did = self.typed(*argv)
+                    self.assertEqual((code, did), (7, []), line)
+                    self.assertIn('was not merged' if not argv else 'HELD', line)
+
+
 class LeftAloneTest(Case):
     def test_what_it_never_acts_on(self):
-        for more, code, words in (({'isDraft': True}, 0, 'it is a draft'), ({'baseRefName': 'spec-1'}, 0, 'it goes into spec-1'),
-                                  ({'author': {'login': 'someone'}}, 7, 'not an'), ({'isCrossRepository': True}, 7, "not an"),
-                                  ({'statusCheckRollup': FAILED}, 1, 'a test failed (Small tests)'), ({'mergeable': 'CONFLICTING'}, 4, 'clashes with main'),
-                                  ({'state': 'CLOSED'}, 0, 'it is closed')):
-            for path in ('docs/a.md', 'src/play/1.ts'):  # a live check is due too, with the second
-                for n in (0, 3):  # and behind main
-                    with self.subTest(more, path=path, behind=n):
-                        self.hub.behind[self.sha] = n
-                        self.hub.pr(1, self.sha, path, **more)
-                        self.assert_nothing_done(self.watch(1)[0] if code == 0 else code, words if code != 7 else 'the owner')
-                        self.assertEqual(self.hub.did, [])
+        for more, codes, words in (({'isDraft': True}, (0, 8, 5, 5), 'it is a draft'), ({'baseRefName': 'spec-1'}, (0, 0, 5, 5), 'it goes into spec-1'),
+                                   ({'author': {'login': 'someone'}}, (7,) * 4, 'the owner'), ({'isCrossRepository': True}, (7,) * 4, 'the owner'),
+                                   ({'statusCheckRollup': FAILED}, (1,) * 4, 'a test failed (Small tests)'),
+                                   ({'mergeable': 'CONFLICTING'}, (4,) * 4, 'clashes with main'), ({'state': 'CLOSED'}, (0, 0, 5, 5), 'it is closed')):
+            for code, path, n in zip(codes, ('docs/a.md', 'docs/a.md', 'src/play/1.ts', 'src/play/1.ts'), (0, 3, 0, 3)):  # n commits behind main
+                with self.subTest(more, path=path, behind=n):
+                    self.hub.behind[self.sha] = n
+                    self.hub.pr(1, self.sha, path, **more)
+                    self.assert_nothing_done(code, words)
 
-    def watch(self, n):
-        with contextlib.redirect_stdout(io.StringIO()):
-            return prwatch.main([str(n)], run_gh=self.hub, sleep=lambda s: None, clock=lambda: 0, run_git=lambda a: 'x', runs_root=self.runs, repo=self.repo, gate=True), ''
+    def test_what_changes_while_it_waits_for_its_turn_stops_it_too(self):
+        """After the first look: a draft again, another base, closed, or a file only the owner's click merges."""
+        for path in ('docs/a.md', 'src/play/1.ts'):
+            for more, words in (({'isDraft': True}, 'it is a draft'), ({'baseRefName': 'spec-1'}, 'it goes into spec-1'), ({'state': 'CLOSED'}, 'it is closed'),
+                                ({'isCrossRepository': True}, "not the owner's own"), ({'files': ('CLAUDE.md',)}, "only the owner's own click")):
+                with self.subTest(more, path=path):
+                    self.hub.pr(1, self.sha, path)
+                    other = turns.grab(os.path.join(self.batches, landing.LOCK))
+
+                    def change():
+                        self.hub.prs[1].update(more)
+                        other.close()
+                    self.on_sleep = change
+                    _, line = self.land()
+                    self.assertEqual((self.hub.did, self.pad.started), ([], []), self.out)
+                    self.assertIn(words, line)
+
+    def test_a_draft_goes_in_once_it_is_built_and_reviewed(self):
+        self.hub.prs[1]['isDraft'] = True
+        self.assertIn('once it is built and had its review', self.land()[1])
 
     def test_one_the_owner_clicks_is_updated_and_checked_and_then_left_to_the_owner(self):
         for files, behind, check in ((('CLAUDE.md',), 0, 'it needed no live check'), (('CLAUDE.md',), 3, 'it needed no live check'),
@@ -260,6 +359,46 @@ class LiveCheckTest(Case):
                 code, line = self.land()
                 self.assertEqual((code, self.hub.did, self.pad.started), (5, [], [1]), self.out)
                 self.assertIn(words, line)
+
+    def test_the_last_line_names_the_checks_folder_after_a_pass_and_a_fail(self):
+        folder = os.path.join(self.runs, '2026-12-20T000000Z-quick-check')  # where the notes bring it on this machine
+        self.pad = Pad(ended(4, f'The quick check of PR #1 failed: The Witcher (/on/the/thinkpad/{os.path.basename(folder)}).'))
+        self.assertEqual(self.land()[1].count(os.path.basename(folder)), 1)
+        self.pad = Pad(ended(5))
+        self.assertIn(f'Its live check: {folder}', self.land()[1])
+        self.pad, self.freshen = Pad(ended()), self.cleared
+        line = self.land()[1]
+        self.assertIn('is merged into main', line)
+        self.assertIn(f'Its live check: {folder}', line)
+
+    def test_the_next_step_after_a_fail_is_not_the_one_after_a_refusal(self):
+        for code, next_step in ((4, 'Next: find out why before it is checked again.'), (1, 'Next: start prwatch.py 1 again once that is settled.'),
+                                (2, 'Next: start prwatch.py 1 again.'), (130, 'Next: start prwatch.py 1 again.')):
+            with self.subTest(code=code):
+                self.pad = Pad(ended(code, 'Some words.'))
+                self.assertIn(next_step, self.land()[1])
+        self.pad = Pad({'state': 'died'})
+        self.assertIn('Next: start prwatch.py 1 again.', self.land()[1])
+
+    def test_a_branch_that_changes_at_every_check_ends_it(self):
+        shas = [self.sha, *(self.branch(f'q{n}', f'src/play/q{n}.ts') for n in range(9))]
+
+        def result():
+            self.sha = shas[len(self.freshened)]
+            self.cleared()
+            self.hub.prs[1].update(headRefOid=shas[len(self.freshened)])
+        self.freshen = result
+        code, line = self.land()
+        self.assertEqual((code, self.hub.did, len(self.pad.started)), (5, [], landing.MOST_CHECKS), self.out)
+        self.assertIn('changed each time', line)
+
+    def test_a_check_that_outlives_its_run_is_waited_for(self):
+        plays = {'state': 'died', 'everyday': ['kaiju-app'], 'plays': True}
+        self.pad = Pad(*[plays] * 100, {'state': 'died', 'everyday': None, 'everyday_line': 'It was started again.'})
+        line = self.land()[1]
+        self.assertIn('It was started again.', line)
+        self.assertNotIn('docker start', line)
+        self.assertIn('its check still plays', self.out)
 
     def test_a_check_that_cannot_start_or_whose_result_does_not_come_is_said(self):
         for error, words in ((thinkpad.Trouble('it is on a branch'), 'on a branch'), (thinkpad.NoAnswer('no route'), 'no live check is known to have started')):
