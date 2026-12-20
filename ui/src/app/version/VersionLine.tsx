@@ -93,7 +93,7 @@ export function GoBack({ running }: { running: string | null }) {
         {noLogin && (
           <>
             {' '}
-            <StateLine tone="warn" className="mt-1.5 flex">
+            <StateLine tone="warn" className="mt-2 flex">
               {noLogin}
             </StateLine>
           </>

@@ -32,8 +32,7 @@ export function hasMainProvider(): boolean {
 /**
  * Whether the settings of a copy that was set up are gone: there is a login, config.json holds nothing of the viewer's, and
  * it lacks the mark a new copy's setup makes with the login (markSetupStarted). A missing config.json is made anew
- * at start (scripts/docker-entrypoint.sh), so this is how a lost one looks. A copy set up by environment variables alone
- * has an empty config.json by design, and is not one.
+ * at start (scripts/docker-entrypoint.sh), so this is how a lost one looks.
  */
 export function settingsEmptied(hasLogin: boolean): boolean {
   const { tmdbApiKey, tvdbApiKey } = config.searchConfig ?? {};
