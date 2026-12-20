@@ -112,7 +112,7 @@ test('runtime config/state writers create 0o600 files and tighten pre-existing 0
   const { createRegenerationGroup } = await import('../../src/play/regeneration.ts');
   real.writeFileSync(regenPath, '[]', { mode: 0o644 });
   real.chmodSync(regenPath, 0o644);
-  createRegenerationGroup('g1', [], { type: 'movie', imdbId: 'tt1234567', title: 'Film' });
+  createRegenerationGroup('g1', [], { sessionKey: 'k1:movie:tt1234567::', type: 'movie', imdbId: 'tt1234567' });
   assert.equal(modeOf(regenPath), 0o600, 'regeneration-groups.json tightened to 0o600');
 
   // stream-links.jsonl (both create and append tightening a pre-existing 0o644 file)
