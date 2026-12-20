@@ -374,14 +374,14 @@ export function generateToken(user: User, shortPassword = false): string {
   return jwt.sign(
     { userId: user.id, username: user.username, v: user.loginVersion ?? 0, short: shortPassword },
     usersData.jwtSecret,
-    { expiresIn: '30d' }
+    { algorithm: 'HS256', expiresIn: '30d' }
   );
 }
 
 /** `shortPassword` is undefined for a sign-in an older Version gave. */
 export function verifyToken(token: string): { userId: string; username: string; shortPassword?: boolean } | null {
   try {
-    const payload = jwt.verify(token, usersData.jwtSecret) as { userId: string; username: string; iat?: number; v?: number; short?: boolean };
+    const payload = jwt.verify(token, usersData.jwtSecret, { algorithms: ['HS256'] }) as { userId: string; username: string; iat?: number; v?: number; short?: boolean };
     const user = usersData.users.find(u => u.id === payload.userId);
     if (!user || !hasLogin(user)) return null;
     if ((payload.v ?? 0) !== (user.loginVersion ?? 0)) return null; // issued before the login changed, even in the same second
