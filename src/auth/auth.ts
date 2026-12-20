@@ -244,8 +244,15 @@ export async function createUser(username: string, password: string): Promise<Us
   return (await createLogin(username, password)).user;
 }
 
+/** The maximum password length in UTF-8 bytes (matching bcrypt's 72-byte input limit). */
+export const MAX_PASSWORD_BYTES = 72;
+/** Whether a password exceeds the maximum UTF-8 byte length. */
+export const isTooLong = (password: string): boolean =>
+  password.length > MAX_PASSWORD_BYTES || Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES;
+
 /** The first login (setup's Create login): sign-in on, with a new recovery key shown once. */
 export async function createLogin(username: string, password: string): Promise<{ user: User; recoveryKey: string }> {
+  if (isTooLong(password)) throw new Error(`Use at most ${MAX_PASSWORD_BYTES} bytes.`);
   if (usernameTaken(usersData, username)) throw new Error('Username already exists');
   const passwordHash = await bcrypt.hash(password, 10);
   const recovery = await newRecoveryKey();
@@ -275,9 +282,11 @@ export async function createMissingLogin(username: string, password: string): Pr
 /** Cost-10 hash compared against when a username has no account, so login checks do matching work either way. */
 const DUMMY_PASSWORD_HASH = '$2b$10$XNqevzI69TrPvr523XOXzueHuiKEsF0HRjPJuzRNWrPxygHqXNgKy';
 
-const passwordMatches = async (u: User, password: string) => !!u.passwordHash && bcrypt.compare(password, u.passwordHash);
+const passwordMatches = async (u: User, password: string) =>
+  !isTooLong(password) && !!u.passwordHash && bcrypt.compare(password, u.passwordHash);
 
 export async function authenticateUser(username: string, password: string): Promise<User | null> {
+  if (isTooLong(password)) return null;
   const user = usersData.users.find(
     u => u.username.toLowerCase() === username.toLowerCase()
   );
@@ -290,7 +299,7 @@ export async function authenticateUser(username: string, password: string): Prom
 
 export type LoginChange =
   | { ok: true; user: User; recoveryKey: string }
-  | { ok: false; field: 'currentPassword' | 'username'; error: string };
+  | { ok: false; field: 'currentPassword' | 'username' | 'newPassword'; error: string };
 
 /**
  * Change the signed-in login's username and/or password (the Account page), confirmed by the current password. Every
@@ -298,6 +307,9 @@ export type LoginChange =
  * a new recovery key replaces the old one. A blank new password keeps the current one.
  */
 export async function changeLogin(userId: string, currentPassword: string, change: { username: string; newPassword?: string }): Promise<LoginChange> {
+  if (change.newPassword && isTooLong(change.newPassword)) {
+    return { ok: false, field: 'newPassword', error: `Use at most ${MAX_PASSWORD_BYTES} bytes.` };
+  }
   const user = usersData.users.find(u => u.id === userId);
   if (!user || !(await passwordMatches(user, currentPassword))) return { ok: false, field: 'currentPassword', error: 'The current password is wrong.' };
   if (usernameTaken(usersData, change.username, userId)) return { ok: false, field: 'username', error: 'Another login has that username.' };
@@ -317,6 +329,7 @@ export async function changeLogin(userId: string, currentPassword: string, chang
  * login?", or its first one (`first`: refused once there is one). Returns the new recovery key.
  */
 export async function setLogin(userId: string, login: { username: string; password: string }, first = false): Promise<{ user: User; recoveryKey: string }> {
+  if (isTooLong(login.password)) throw new Error(`Use at most ${MAX_PASSWORD_BYTES} bytes.`);
   const passwordHash = await bcrypt.hash(login.password, 10);
   const recovery = await newRecoveryKey();
   commit(d => {
@@ -338,7 +351,8 @@ export function resetTarget(): User | null {
 /** Whether `typed` is the recovery key of the user a reset acts on. */
 export async function recoveryKeyMatches(typed: string): Promise<boolean> {
   const hash = resetTarget()?.recoveryKeyHash;
-  return !!hash && !!normaliseCode(typed) && bcrypt.compare(normaliseCode(typed), hash);
+  const code = normaliseCode(typed);
+  return !!hash && !!code && !isTooLong(code) && bcrypt.compare(code, hash);
 }
 
 export function getUserByManifestKey(key: string): User | null {
