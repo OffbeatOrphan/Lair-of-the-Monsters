@@ -54,16 +54,12 @@ type DistributorProc struct {
 
 // StartDistributor launches kaiju-distributor with its altmount door bound to altmountHost (the Docker bridge gateway).
 func StartDistributor(ctx context.Context, bin, socketPath, altmountHost string) (*DistributorProc, error) {
-	altAddr, altPort, err := freeTCPAddr(altmountHost)
+	doors, err := freeTCPAddrs(altmountHost, "127.0.0.1")
 	if err != nil {
-		return nil, fmt.Errorf("pick altmount door port on %s: %w", altmountHost, err)
-	}
-	kaijuAddr, _, err := freeTCPAddr("127.0.0.1")
-	if err != nil {
-		return nil, fmt.Errorf("pick kaiju door port: %w", err)
+		return nil, fmt.Errorf("pick the doors' ports on %s and 127.0.0.1: %w", altmountHost, err)
 	}
 
-	proc, err := startProcess(bin, "-socket", socketPath, "-altmount", altAddr, "-kaiju", kaijuAddr)
+	proc, err := startProcess(bin, "-socket", socketPath, "-altmount", doors[0].String(), "-kaiju", doors[1].String())
 	if err != nil {
 		return nil, fmt.Errorf("start kaiju-distributor: %w", err)
 	}
@@ -76,7 +72,7 @@ func StartDistributor(ctx context.Context, bin, socketPath, altmountHost string)
 	}
 
 	d := &DistributorProc{
-		AltMountPort: altPort,
+		AltMountPort: doors[0].Port,
 		process:      proc,
 		client:       &http.Client{Transport: transport},
 	}

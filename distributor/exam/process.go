@@ -77,12 +77,17 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
-func freeTCPAddr(host string) (string, int, error) {
-	ln, err := net.Listen("tcp", net.JoinHostPort(host, "0"))
-	if err != nil {
-		return "", 0, err
+// freeTCPAddrs are addresses nobody listens on, one for each host. All are held until the last is picked: the kernel may
+// give a port it got back a second time.
+func freeTCPAddrs(hosts ...string) ([]*net.TCPAddr, error) {
+	var addrs []*net.TCPAddr
+	for _, host := range hosts {
+		ln, err := net.Listen("tcp", net.JoinHostPort(host, "0"))
+		if err != nil {
+			return nil, err
+		}
+		defer ln.Close()
+		addrs = append(addrs, ln.Addr().(*net.TCPAddr))
 	}
-	defer ln.Close()
-	addr := ln.Addr().(*net.TCPAddr)
-	return net.JoinHostPort(host, fmt.Sprintf("%d", addr.Port)), addr.Port, nil
+	return addrs, nil
 }

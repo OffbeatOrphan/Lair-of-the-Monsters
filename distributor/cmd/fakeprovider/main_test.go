@@ -51,44 +51,32 @@ type provider struct {
 	exited      chan error
 }
 
-func freeAddr(t *testing.T) string {
+// startAsExam starts the program with the exam's flags and reads from it where it listens, as the exam does.
+func startAsExam(t *testing.T, films, faults string) *provider {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	p := &provider{exited: make(chan error, 1)}
+	p.cmd = exec.Command(os.Args[0], "-listen", "127.0.0.1:0", "-films", films, "-user", "viewer", "-pass", "pw123",
+		"-stats", "127.0.0.1:0", "-faults", faults)
+	p.cmd.Env = append(os.Environ(), "FAKEPROVIDER_TEST_RUN=1")
+	out, err := p.cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
-	return ln.Addr().String()
-}
-
-// startAsExam starts the program with the exam's flags and waits for both its ports.
-func startAsExam(t *testing.T, films, faults string) *provider {
-	t.Helper()
-	p := &provider{addr: freeAddr(t), stats: freeAddr(t), exited: make(chan error, 1)}
-	p.cmd = exec.Command(os.Args[0], "-listen", p.addr, "-films", films, "-user", "viewer", "-pass", "pw123",
-		"-stats", p.stats, "-faults", faults)
-	p.cmd.Env = append(os.Environ(), "FAKEPROVIDER_TEST_RUN=1")
-	var out bytes.Buffer
-	p.cmd.Stdout, p.cmd.Stderr = &out, &out
 	if err := p.cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	go func() { p.exited <- p.cmd.Wait() }()
 	t.Cleanup(func() { _ = p.cmd.Process.Kill() })
-	for _, addr := range []string{p.addr, p.stats} {
-		for {
-			c, err := net.Dial("tcp", addr)
-			if err == nil {
-				c.Close()
-				break
-			}
-			select {
-			case err := <-p.exited:
-				t.Fatalf("it stopped at once: %v: %s", err, out.String())
-			case <-time.After(10 * time.Millisecond):
-			}
-		}
+	r := bufio.NewReader(out)
+	line, _ := r.ReadString('\n')
+	if n, err := fmt.Sscanf(line, "listening on %s stats on %s\n", &p.addr, &p.stats); n != 2 {
+		rest, _ := io.ReadAll(r)
+		t.Fatalf("it said %q (%v), want where it listens: %s", line, err, rest)
 	}
+	p.addr = strings.TrimSuffix(p.addr, ",")
+	go func() {
+		_, _ = io.Copy(io.Discard, r)
+		p.exited <- p.cmd.Wait()
+	}()
 	return p
 }
 
