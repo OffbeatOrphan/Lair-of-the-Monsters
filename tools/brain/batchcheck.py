@@ -25,7 +25,6 @@ git gave no answer.
 import argparse
 import collections
 import contextlib
-import fcntl
 import json
 import os
 import re
@@ -43,6 +42,7 @@ import checkwatch  # noqa: E402
 import needscheck  # noqa: E402
 import prwatch  # noqa: E402
 import quickcheck  # noqa: E402
+import turns  # noqa: E402
 from board_words import purpose  # noqa: E402
 
 REFS = 'refs/kf-batch/'
@@ -60,40 +60,23 @@ class Changed(Refused):
     """A change of the batch was pushed to, closed or cleared since the batch was put together."""
 
 
-LOCK = 'live-check.lock'  # in the batches' folder, held by whoever's turn it is
 LONGEST_WAIT = 2 * 60 * 60  # seconds for another live check to end
 
 
-def grab(path, wait=False):
-    """The file `path` open and locked, until it is closed or its process ends; None when another holds it (`wait`: waits)."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    f = open(path, 'a')
-    try:
-        fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
-    except BlockingIOError:
-        f.close()
-        return None
-    return f
-
-
-def checks_running(processes):
-    """Whether any check or Drill-down runs on this machine, one started by hand too (brainrun.py has no lock)."""
-    return any(checkwatch.CHECK_CMD.match(cmd) for _, cmd in processes())
-
-
 @contextlib.contextmanager
-def turn(batches, sleep, clock, processes):
-    """One live check at a time (#1180): waits until no other runs, then keeps the turn. Refused after LONGEST_WAIT."""
+def turn(batches, sleep, clock, processes, who):
+    """One live check at a time (#1180, turns.py): waits until no other runs, then keeps the turn and gives its lock, for `check` to hand
+    down. `who` has it, for the others. Refused after LONGEST_WAIT."""
     lock, began, said = None, clock(), False
     try:
-        while not (lock := lock or grab(os.path.join(batches, LOCK))) or checks_running(processes):
+        while not (lock := lock or turns.grab(os.path.join(batches, turns.LIVE), who=who)) or turns.checks(processes):
             if clock() - began >= LONGEST_WAIT:
                 raise Refused('Another live check still ran after two hours, so nothing was played.')
             if not said:
                 print('Another live check runs: waiting for it to end.', flush=True)
                 said = True
             sleep(5)
-        yield
+        yield lock
     finally:
         if lock:
             lock.close()
@@ -257,7 +240,7 @@ def run_check(argv, cwd, env):
     earlier = {s: signal.signal(s, lambda *_: None) for s in (signal.SIGINT, signal.SIGTERM)}  # not SIG_IGN: the check would inherit it
     try:
         folder, last = None, collections.deque(maxlen=5)
-        with subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as p:
+        with subprocess.Popen(argv, cwd=cwd, env=env, pass_fds=turns.handed(env), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as p:
             for line in p.stdout:
                 print(line, end='', flush=True)
                 if line.startswith('Folder: '):
@@ -286,8 +269,8 @@ def what_failed(folder, last):
     return '; '.join(fails) or (last[-1] if last else 'its record does not say what')
 
 
-def check(wanted, run_gh, git, runs_root, batches, play, clock):
-    """Plays the batch `wanted` and keeps how it ended; its exit code. Refused, with nothing stopped or kept, when it may not."""
+def check(wanted, run_gh, git, runs_root, batches, play, clock, lock):
+    """Plays the batch `wanted` under the turn's `lock` and keeps how it ended; its exit code. Refused, with nothing stopped or kept, when it may not."""
     batch = newest(batches)
     if not batch or batch['id'] != wanted:
         raise Refused(f"Batch {wanted} is not the newest one ({batch['id'] if batch else 'there is none'}), and only that one is played.")
@@ -306,7 +289,7 @@ def check(wanted, run_gh, git, runs_root, batches, play, clock):
             f"PR #{c['pr']} {'got a new push' if c['pr'] in now else 'no longer waits'}" for c in changed) + f'. Nothing was stopped; ask again ({TOOL} ask).')
     ended = {'code': 2, 'line': 'The check broke off before its end.'}
     try:
-        code, ended['line'] = play_batch(batch, git, runs_root, batches, play, clock)
+        code, ended['line'] = play_batch(batch, git, runs_root, batches, play, clock, lock)
         ended['code'] = code
         return code
     except Exception as e:
@@ -316,10 +299,10 @@ def check(wanted, run_gh, git, runs_root, batches, play, clock):
         batchgo.write({**batchgo.read(batch['commit'], batches), 'ended': {'at': clock(), **ended}}, batches)
 
 
-def play_batch(batch, git, runs_root, batches, play, clock):
+def play_batch(batch, git, runs_root, batches, play, clock, lock):
     """The batch's quick check and, after a pass, its titles: (exit code, how it ended in one line)."""
     where = os.path.join(os.path.dirname(git.repo), f"KF-wt-batch-{batch['id']}")
-    env = {**os.environ, brainrun.AGENT_DIR: git.repo}
+    env = {**os.environ, brainrun.AGENT_DIR: git.repo, **turns.hand_down(lock)}
 
     def run(*args):
         return play([sys.executable, '-I', 'tools/brain/brainrun.py', *args, '--rebuild-image', brainrun.EVERYDAY_FLAG], where, env)
@@ -407,8 +390,8 @@ def main(argv, run_gh=prwatch.gh, repo=needscheck.REPO, runs_root=needscheck.RUN
     try:
         if a.cmd == 'ask':
             return ask(a, run_gh, Git(repo), runs_root, batches, clock)
-        with turn(batches, sleep, clock, processes):
-            return check(a.batch, run_gh, Git(repo), runs_root, batches, play, clock)
+        with turn(batches, sleep, clock, processes, f'the batch {a.batch} (batchcheck.py)') as lock:
+            return check(a.batch, run_gh, Git(repo), runs_root, batches, play, clock, lock)
     except Refused as e:
         print(e)
         return 1

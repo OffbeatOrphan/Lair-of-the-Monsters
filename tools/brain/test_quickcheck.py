@@ -1127,6 +1127,12 @@ class CheckWorld:
     def takes(self, s):
         self.clock += datetime.timedelta(seconds=s)
 
+    def take_turn(self):  # no other live check runs in this world (#1180; test_turns.py has one)
+        return None
+
+    def end_turn(self):
+        pass
+
     def usenet(self):  # this world has no news server: the live Clues' connection is refused (#284)
         raise OSError('no news server in this world')
 

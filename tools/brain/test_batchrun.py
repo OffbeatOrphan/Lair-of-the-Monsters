@@ -15,6 +15,7 @@ import batchgo
 import batchrun
 import test_batchcheck
 import test_needscheck
+import turns
 from test_settings import tempdir
 
 APP = ['kaiju-app', 'kaiju-altmount']
@@ -207,14 +208,14 @@ class TurnTest(Case):
     def test_the_turn_is_one_for_all(self):
         self.change(1)
         batch = self.ask()
-        with batchcheck.grab(os.path.join(self.batches, batchcheck.LOCK)):
+        with turns.grab(os.path.join(self.batches, turns.LIVE)):
             self.assertEqual(self.go(batch), 1)
             self.assert_refused('two hours')
 
     def test_nobody_else_gets_the_turn_during_the_play(self):
         self.change(1)
         seen = []
-        self.result = lambda argv, cwd: seen.append(batchcheck.grab(os.path.join(self.batches, batchcheck.LOCK))) or 'pass'
+        self.result = lambda argv, cwd: seen.append(turns.grab(os.path.join(self.batches, turns.LIVE))) or 'pass'
         self.check_for()
         self.assertEqual(seen, [None])
 
@@ -329,7 +330,7 @@ class StartTest(Case):
     def test_while_a_check_runs_the_checkout_stays_and_the_run_waits(self):
         head = self.in_lead('rev-parse', 'HEAD')
         self.commit('src/new.ts', 'newer')
-        with batchcheck.grab(os.path.join(self.batches, batchcheck.LOCK)):
+        with turns.grab(os.path.join(self.batches, turns.LIVE)):
             self.start()
         self.running = [('7', 'python3 -I tools/brain/brainrun.py drill --title tt1')]
         self.start()
@@ -348,7 +349,7 @@ class StartTest(Case):
         folder = tempdir(self)
         world = batchrun.World(batches=folder, docker=self.docker, processes=lambda: [])
         go = os.path.join(folder, 'go')
-        with batchcheck.grab(world.lock_of('a')) as lock:
+        with turns.grab(world.lock_of('a')) as lock:
             world.save('a', job='a', pr=1, asked=1, state='waiting')
             child = batchrun.spawn([sys.executable, '-I', '-c', f'import os, time\nwhile not os.path.exists({go!r}): time.sleep(0.05)\nprint("done", os.getsid(0) == os.getpid())'],
                            folder, os.path.join(folder, 'log'), lock)

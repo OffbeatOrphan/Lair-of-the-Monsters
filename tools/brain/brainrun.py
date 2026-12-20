@@ -87,6 +87,7 @@ import searches  # noqa: E402
 import searchrecord  # noqa: E402
 import starts  # noqa: E402
 import testbed  # noqa: E402
+import turns  # noqa: E402
 import videolength  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
@@ -275,6 +276,7 @@ class RealIO:
         self.cfg = cfg
         self.testbed = testbed
         self.repo = REPO
+        self.turn = None
 
     def now(self):
         return datetime.datetime.now(datetime.timezone.utc)
@@ -388,6 +390,17 @@ class RealIO:
                 return False
         return True
 
+
+    def take_turn(self):
+        """The live-check lock (#1180, turns.py), kept until `end_turn`: None, or why this check may not start."""
+        who = f"brainrun.py {' '.join(sys.argv[1:])}, started by hand"
+        self.turn, other = turns.live_play(self.cfg.get('batches', batchgo.BATCHES), who, os.environ, processes, self.sleep)
+        return None if self.turn else (f'Another live check runs on this machine: {other}. Only one plays at a time, so this one did not start: nothing was '
+                                       'stopped or played. Wait until that one has ended, then give this command again.')
+
+    def end_turn(self):
+        if self.turn:
+            self.turn.close()
 
     def preflight(self, seen=None, stop_everyday=None):
         return checked(self.cfg, self, seen, stop_everyday)
@@ -2059,6 +2072,9 @@ def play_check(cfg, io, kind, steps):
         error = io.stop_everyday(names)
         stopped['at'] = br.iso(io.now())
         return error
+    busy = io.take_turn()  # before the preflight: it builds the image and stops the everyday KaijuFlow
+    if busy:
+        raise PreflightFailed([busy])
     try:  # until the check's folder is made, a refusal or an error starts again what the preflight stopped
         problems = io.preflight(seen, stop if cfg.get('stop_everyday') else None)
         if problems:
@@ -3004,6 +3020,8 @@ def quick_check_command(cfg, io, run=quick_check_all):
             for p in e.problems:
                 print(p)
             return 1
+        finally:
+            io.end_turn()
         print(check['headline'])
         print(f"Folder: {check['dir']}")
         return check_exit(check)

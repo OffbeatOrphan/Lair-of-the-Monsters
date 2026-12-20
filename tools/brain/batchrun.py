@@ -48,6 +48,7 @@ import checkwatch  # noqa: E402
 import needscheck  # noqa: E402
 import prwatch  # noqa: E402
 import thinkpad  # noqa: E402
+import turns  # noqa: E402
 from batchcheck import Refused  # noqa: E402
 
 LONGEST = '3h'  # for a whole run: `timeout` then asks it to stop, and the check starts the everyday KaijuFlow again
@@ -110,7 +111,7 @@ def after_killed_runs(w):
     for name in sorted(os.listdir(w.jobs)) if os.path.isdir(w.jobs) else []:
         job = name[:-len('.json')]
         left = (kf_state.read(w.jobs, job) or {}).get('everyday') if name.endswith('.json') else None
-        lock = left and batchcheck.grab(w.lock_of(job))
+        lock = left and turns.grab(w.lock_of(job))
         if lock:
             with lock:
                 ok, line = bring_back(left, w)
@@ -147,7 +148,7 @@ def outcome(pr, sha, batch, w):
     return 0 if cleared else ended['code'] or 5, ended['line'], batch.get('folder')
 
 
-def one_check(pr, job, asked, w):
+def one_check(pr, job, asked, w, lock):
     """The check PR `pr` waits for, played or shared: (code, line, folder). Refused when it may not be played."""
     git = batchcheck.Git(w.repo)
     for _ in range(3):
@@ -173,7 +174,7 @@ def one_check(pr, job, asked, w):
         w.save(job, everyday=names, batch=batch['id'])
         ok, said = False, None
         try:
-            batchcheck.check(batch['id'], w.run_gh, git, w.runs_root, w.batches, w.play, w.clock)
+            batchcheck.check(batch['id'], w.run_gh, git, w.runs_root, w.batches, w.play, w.clock, lock)
         except batchcheck.Changed as e:
             print(f'{e}\nLooking again.', flush=True)
             continue
@@ -192,14 +193,14 @@ def one_check(pr, job, asked, w):
 def run(pr, job, w):
     asked, code, line, folder = kf_state.read(w.jobs, job)['asked'], 2, 'The run broke off before its end.', None
     try:
-        with batchcheck.turn(w.batches, w.sleep, w.clock, w.processes):
+        with batchcheck.turn(w.batches, w.sleep, w.clock, w.processes, f'the check for PR #{pr} (batchrun.py)') as lock:
             w.save(job, state='running')
             after_killed_runs(w)
             error = w.freshen()
             if error:
                 raise Refused(f'PR #{pr} was not played: the notes could not be brought up to date ({error}), and old ones repeat titles.')
             after_killed_checks(w)
-            code, line, folder = one_check(pr, job, asked, w)
+            code, line, folder = one_check(pr, job, asked, w, lock)
     except Refused as e:
         code, line = 1, str(e)
     except NO_ANSWER as e:
@@ -227,15 +228,15 @@ def to_main(git):
 
 def start(pr, w):
     os.makedirs(w.jobs, exist_ok=True)
-    with batchcheck.grab(os.path.join(w.batches, 'start.lock'), wait=True):  # two at once: one moves the checkout, then the other looks
-        turn = batchcheck.grab(os.path.join(w.batches, batchcheck.LOCK))
+    with turns.grab(os.path.join(w.batches, 'start.lock'), wait=True):  # two at once: one moves the checkout, then the other looks
+        turn = turns.grab(os.path.join(w.batches, turns.LIVE), who='batchrun.py, which only looks')
         if turn:
             with turn:
-                if not batchcheck.checks_running(w.processes):
+                if not turns.checks(w.processes):
                     to_main(batchcheck.Git(w.repo))
         job = f"{time.strftime('%Y-%m-%dT%H%M%SZ', time.gmtime(w.clock()))}-pr{pr}-{os.getpid()}"
         log = w.lock_of(job)[:-len('.lock')] + '.log'
-        with batchcheck.grab(w.lock_of(job)) as lock:
+        with turns.grab(w.lock_of(job)) as lock:
             w.save(job, job=job, pr=pr, asked=w.clock(), state='waiting', log=log)
             w.spawn(['timeout', LONGEST, sys.executable, '-I', os.path.join(w.repo, 'tools', 'brain', 'batchrun.py'), 'run', '--pr', str(pr), '--job', job], w.repo, log, lock)
     print(json.dumps({'job': job, 'log': log}))
@@ -247,15 +248,15 @@ def show(job, w):
     if not record:
         print(json.dumps({'job': job, 'state': 'unknown'}))
         return 1
-    lock = batchcheck.grab(w.lock_of(job))
+    lock = turns.grab(w.lock_of(job))
     if lock:  # nobody runs it
         lock.close()
         record = kf_state.read(w.jobs, job) or record
         if record.get('everyday'):
-            turn = batchcheck.grab(os.path.join(w.batches, batchcheck.LOCK))
+            turn = turns.grab(os.path.join(w.batches, turns.LIVE), who='batchrun.py, which only looks')
             if turn:
                 with turn, contextlib.redirect_stdout(sys.stderr):
-                    if not batchcheck.checks_running(w.processes):
+                    if not turns.checks(w.processes):
                         after_killed_runs(w)
                         record = kf_state.read(w.jobs, job) or record
         if not record.get('ended'):
