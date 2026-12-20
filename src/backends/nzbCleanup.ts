@@ -14,6 +14,7 @@ import { archivePartOf, archiveSets } from '../health/archiveGrouper.js';
 import { altMountEpisodeNames, altMountReadsEpisode, whyAltMountCannotFindEpisode } from '../health/altmountPassRule.js';
 import { xmlEscape, xmlUnescape } from '../archive/unscramble.js';
 import { renameEpisodeFiles } from '../archive/episodeRename.js';
+import { applyEdits, NextOf, type TextEdit } from '../archive/nzbText.js';
 
 export interface CleanedNzb {
   nzb: string;
@@ -49,12 +50,6 @@ interface ScannedFile {
   role: FileRole;
 }
 
-interface TextEdit {
-  start: number;
-  end: number;
-  replacement: string;
-}
-
 const NOISE_EXTENSIONS = [
   '.nfo', '.sfv', '.srr', '.srs', '.nzb', '.txt',
   '.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp',
@@ -86,6 +81,9 @@ const UNIFORM_MAX_RATIO = 1.15;
 const MAX_EXTRA_SEGMENTS = 10;
 /** Shared set key for unnamed/hash-named archive volumes (e.g., multi-part RAR5 sets). */
 const UNNAMED_VOLUME_SET = '\0unnamed';
+
+/** What the scan of a file's articles looks for past the tag it is at. */
+interface SegmentMarks { open: NextOf; close: NextOf; commentEnd: NextOf; cdataEnd: NextOf }
 
 export function cleanNzb(nzb: string, about: CleanNzbAbout): CleanedNzb {
   const files = scanNzbFiles(nzb);
@@ -249,6 +247,13 @@ function scanNzbFiles(nzb: string): ScannedFile[] {
   let nextComment = hasComments ? nzb.indexOf('<!--') : -1;
   let nextCdata = hasCdata ? nzb.indexOf('<![CDATA[') : -1;
   let nextAmp = nzb.indexOf('&');
+  const fileClose = new NextOf(nzb, '</file>');
+  const marks: SegmentMarks = {
+    open: new NextOf(nzb, '<segment'),
+    close: new NextOf(nzb, '</segment>'),
+    commentEnd: new NextOf(nzb, '-->'),
+    cdataEnd: new NextOf(nzb, ']]>'),
+  };
   let pos = 0;
 
   while (pos < len) {
@@ -293,11 +298,8 @@ function scanNzbFiles(nzb: string): ScannedFile[] {
       if (!selfClosing) {
         if (nextComment >= 0 && nextComment < bodyStart) nextComment = nzb.indexOf('<!--', bodyStart);
         if (nextCdata >= 0 && nextCdata < bodyStart) nextCdata = nzb.indexOf('<![CDATA[', bodyStart);
-        const closeTag = findClosingFileTag(nzb, bodyStart, nextComment, nextCdata);
-        if (closeTag.start < 0) {
-          pos = openEnd + 1;
-          continue;
-        }
+        const closeTag = findClosingFileTag(nzb, bodyStart, fileClose.from(bodyStart), nextComment, nextCdata);
+        if (closeTag.start < 0) break; // broken XML: what follows is inside this file
         bodyEnd = closeTag.start;
         blockEnd = closeTag.end;
         bodyHasSkip =
@@ -305,7 +307,7 @@ function scanNzbFiles(nzb: string): ScannedFile[] {
           (nextCdata >= 0 && nextCdata < bodyEnd);
         if (nextAmp >= 0 && nextAmp < bodyStart) nextAmp = nzb.indexOf('&', bodyStart);
         const bodyHasAmp = nextAmp >= 0 && nextAmp < bodyEnd;
-        const scanned = scanSegments(nzb, bodyStart, bodyEnd, bodyHasSkip, bodyHasAmp, hasUpperSeg);
+        const scanned = scanSegments(nzb, bodyStart, bodyEnd, bodyHasSkip, bodyHasAmp, hasUpperSeg, marks);
         msgIds = scanned.msgIds;
         segBytes = scanned.segBytes;
         segNumbers = scanned.segNumbers;
@@ -385,6 +387,10 @@ function readAttribute(
       i++;
     }
     const nameLen = i - nameStart;
+    if (nameLen === 0 && xml.charCodeAt(i) !== 61) {
+      i++; // a "/" or ">" where a name would start: passed over
+      continue;
+    }
     let matches = nameLen === targetLen;
     if (matches) {
       for (let k = 0; k < targetLen; k++) {
@@ -419,14 +425,14 @@ function isXmlSpace(ch: number): boolean {
   return ch === 32 || ch === 9 || ch === 10 || ch === 13;
 }
 
-/** Find matching `</file>` tag starting from `bodyStart`, skipping XML comments and CDATA if present. */
+/** Find matching `</file>` tag starting from `bodyStart` (`fastClose`: the next one written so), skipping XML comments and CDATA if present. */
 function findClosingFileTag(
   xml: string,
   bodyStart: number,
+  fastClose: number,
   nextComment: number,
   nextCdata: number,
 ): { start: number; end: number } {
-  const fastClose = xml.indexOf('</file>', bodyStart);
   if (fastClose >= 0) {
     if ((nextComment < 0 || nextComment > fastClose) && (nextCdata < 0 || nextCdata > fastClose)) {
       return { start: fastClose, end: fastClose + 7 };
@@ -470,6 +476,7 @@ function scanSegments(
   hasSkipBlocks: boolean,
   hasAmp: boolean,
   hasUpperSeg: boolean,
+  marks: SegmentMarks,
 ): { msgIds: string[]; segBytes: number[]; segNumbers: number[]; totalBytes: number } {
   const msgIds: string[] = [];
   const segBytes: number[] = [];
@@ -483,7 +490,7 @@ function scanSegments(
   while (pos < bodyEnd) {
     let lt: number;
     if (fastTagSearch) {
-      lt = nzb.indexOf('<segment', pos);
+      lt = marks.open.from(pos);
       if (lt < 0 || lt >= bodyEnd) break;
       const after = nzb.charCodeAt(lt + 8);
       if (!isXmlSpace(after) && after !== 62 && after !== 47) {
@@ -496,12 +503,12 @@ function scanSegments(
       const c1 = nzb.charCodeAt(lt + 1);
       if (hasSkipBlocks && c1 === 33) {
         if (nzb.startsWith('<!--', lt)) {
-          const end = nzb.indexOf('-->', lt + 4);
+          const end = marks.commentEnd.from(lt + 4);
           pos = end < 0 ? bodyEnd : end + 3;
           continue;
         }
         if (nzb.startsWith('<![CDATA[', lt)) {
-          const end = nzb.indexOf(']]>', lt + 9);
+          const end = marks.cdataEnd.from(lt + 9);
           pos = end < 0 ? bodyEnd : end + 3;
           continue;
         }
@@ -519,7 +526,7 @@ function scanSegments(
       continue;
     }
 
-    let closeStart = nzb.indexOf('</segment>', parsed.openEnd + 1);
+    let closeStart = marks.close.from(parsed.openEnd + 1);
     let closeEnd = closeStart + 10;
     if (closeStart < 0 || closeStart >= bodyEnd) {
       const found = findClosingSegmentTag(nzb, parsed.openEnd + 1, bodyEnd);
@@ -787,6 +794,9 @@ function promoteOtherFiles(files: ScannedFile[]): void {
   }
 }
 
+const filmBytesOf = (files: ScannedFile[]): number =>
+  files.reduce((sum, f) => (f.role === 'media' || f.role === 'volume' ? sum + f.totalBytes : sum), 0);
+
 /**
  * Detect scrambled number-named part sets where any part is numbered with a single digit (.1 to .9).
  * Requires at least two parts sharing a stem (so a lone name ending in `.1` like `Film.DD5.1` is ignored),
@@ -794,7 +804,7 @@ function promoteOtherFiles(files: ScannedFile[]): void {
  * sitting beside a dominant valid film (`media`/`volume`).
  */
 function findUnpaddedScrambledReason(files: ScannedFile[]): string | undefined {
-  const groups = new Map<string, { nums: string[]; files: Set<ScannedFile>; bytes: number }>();
+  const groups = new Map<string, { nums: string[]; files: ScannedFile[]; bytes: number }>();
   for (const f of files) {
     const m = UNPADDED_PART_RE.exec(f.filename);
     if (!m) continue;
@@ -804,21 +814,16 @@ function findUnpaddedScrambledReason(files: ScannedFile[]): string | undefined {
     const entry = groups.get(key);
     if (entry) {
       entry.nums.push(m[2]);
-      entry.files.add(f);
+      entry.files.push(f);
       entry.bytes += f.totalBytes;
     } else {
-      groups.set(key, { nums: [m[2]], files: new Set([f]), bytes: f.totalBytes });
+      groups.set(key, { nums: [m[2]], files: [f], bytes: f.totalBytes });
     }
   }
+  const filmBytes = filmBytesOf(files);
   for (const group of groups.values()) {
     if (group.nums.length >= 2 && group.nums.some(n => n.length === 1) && group.bytes > 0) {
-      let nonGroupFilmBytes = 0;
-      for (const f of files) {
-        if (!group.files.has(f) && (f.role === 'media' || f.role === 'volume')) {
-          nonGroupFilmBytes += f.totalBytes;
-        }
-      }
-      if (group.bytes >= nonGroupFilmBytes) {
+      if (group.bytes >= filmBytes - filmBytesOf(group.files)) {
         return 'Scrambled archive parts numbered .1 to .9: volume order cannot be determined';
       }
     }
@@ -1203,20 +1208,4 @@ function escapeAttr(value: string, quote: '"' | "'"): string {
     return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&apos;');
   }
   return xmlEscape(value);
-}
-
-/** Apply non-overlapping text edits in a single linear pass; returns the original string when empty. */
-function applyEdits(text: string, edits: TextEdit[]): string {
-  if (edits.length === 0) return text;
-  edits.sort((a, b) => a.start - b.start);
-  const chunks: string[] = [];
-  let cursor = 0;
-  for (const edit of edits) {
-    if (edit.start < cursor) continue;
-    if (edit.start > cursor) chunks.push(text.slice(cursor, edit.start));
-    if (edit.replacement) chunks.push(edit.replacement);
-    cursor = edit.end;
-  }
-  if (cursor < text.length) chunks.push(text.slice(cursor));
-  return chunks.join('');
 }
