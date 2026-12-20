@@ -158,11 +158,12 @@ function cinemeta(): Service {
 // --------------------------------------------------------------------------- the rule
 
 /** A name as the lookup compares it: lower-case letters and digits, accents and umlauts folded, `&` as `and`, a
- *  "(2004)" at its end left out (TVDB names a remake so). */
+ *  "(2004)" at its end left out (TVDB names a remake so). Letters of another script stay: without them `제로 A.D.:
+ *  새로운 시대`, a name of Zero A.D., would be `ad`, the name of any release called `A.D.`. */
 export function comparable(name: string): string {
   let s = name.replace(/\s*\(\d{4}\)\s*$/, '').toLowerCase();
   for (const [a, b] of [['ä', 'ae'], ['ö', 'oe'], ['ü', 'ue'], ['ß', 'ss'], ['&', 'and']]) s = s.split(a).join(b);
-  return s.normalize('NFKD').replace(/[^\x00-\x7f]/g, '').replace(/[^a-z0-9]/g, '');
+  return s.normalize('NFKD').replace(/(?![a-z0-9])[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]|[^\p{L}\p{M}\p{N}]/gu, '');
 }
 
 /** One service's answer: `asked` when it gives the name for the title asked for (its own names of it, or those its
