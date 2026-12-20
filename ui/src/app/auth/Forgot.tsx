@@ -154,7 +154,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
       {kind === 'code' && (
         <p role="status" className="m-0">
           <StateLine tone="ok">
-            Codename: Kaiju wrote a one-time code to reset-code.txt in its config folder. It works once, for 15 minutes.
+            Codename: Kaiju wrote a one-time code to reset-code.txt in its config folder. It works once, for 15 minutes from when it was first written.
           </StateLine>
         </p>
       )}
@@ -176,7 +176,7 @@ function ForgotBody({ onFinished }: { onFinished: (after: () => void) => void })
       </div>
       <div className="flex flex-col gap-1.5 border-t border-border pt-3">
         <Button kind="quiet" className="self-start" onClick={sendCode} disabled={busy}>
-          {kind === 'code' ? 'Write a new code' : 'Lost both?'}
+          {kind === 'code' ? 'Write the code again' : 'Lost both?'}
         </Button>
         <p className="m-0 text-[13px] text-text-muted">
           Codename: Kaiju writes a one-time code into its config folder. Only someone who can open that folder can use it.

@@ -10,6 +10,7 @@
 import type { RequestHandler } from 'express';
 import { config } from './accessors.js';
 import { configData } from './schema.js';
+import { alone, formsOf, quoted, urlSecrets } from '../utils/appLog.js';
 
 /** An address without its login: up to the last @ before its path. One that can't be read may have it anywhere. */
 const withoutLogin = (address: string): string =>
@@ -31,16 +32,7 @@ export const sameAddress = (sent: string, saved: string): boolean =>
   written(sent) === written(saved) || written(sent) === written(shownAddress(saved));
 
 /** The secrets in an address: its password (or the name, where it has no password) and its query's values. */
-function secretsIn(address: string | undefined): string[] {
-  if (!address || !URL.canParse(address)) return [];
-  const u = new URL(address);
-  const login = u.password || u.username;
-  return [login, plain(login), ...u.searchParams.values()];
-}
-
-function plain(encoded: string): string {
-  try { return decodeURIComponent(encoded); } catch { return encoded; }
-}
+const secretsIn = (address: string | undefined): string[] => urlSecrets(address).secrets;
 
 /** Every saved key and password, those set on this machine (the .env file) too. */
 function savedSecrets(): string[] {
@@ -56,9 +48,6 @@ function savedSecrets(): string[] {
   return [...new Set(all.filter((s): s is string => typeof s === 'string' && s.length >= 3))];
 }
 
-const quoted = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** A short one is taken out only where it stands alone, or a three-letter password would eat half a message. */
-const pattern = (s: string) => (s.length >= 8 ? quoted(s) : `(?<![\\p{L}\\p{N}])${quoted(s)}(?![\\p{L}\\p{N}])`);
 
 /** The addresses approved on the Account page: the page lists them, so a message names them whole, even when a word of
  *  one is also a password. */
@@ -66,10 +55,10 @@ const approvedAddresses = (): string[] => (Array.isArray(configData.approvedAddr
 
 /** A message without any saved key or password, as it is or as an address writes it. `open`: what it may name whole. */
 function hideSaved(text: string, secrets: string[], open: string[]): string {
-  const forms = new Set(secrets.flatMap((s) => [s, encodeURIComponent(s), encodeURIComponent(s).replace(/%20/g, '+')]));
+  const forms = new Set(secrets.flatMap(formsOf));
   if (!forms.size) return text;
   const whole = new Set(open.filter((a) => !forms.has(a)));
-  const patterns = [...[...forms].map((s) => [s, pattern(s)]), ...[...whole].map((a) => [a, `(?<![\\p{L}\\p{N}.-])${quoted(a)}(?![\\p{L}\\p{N}-])`])];
+  const patterns = [...[...forms].map((s) => [s, alone(s)]), ...[...whole].map((a) => [a, `(?<![\\p{L}\\p{N}.-])${quoted(a)}(?![\\p{L}\\p{N}-])`])];
   const any = new RegExp(patterns.sort((a, b) => b[0].length - a[0].length).map(([, p]) => p).join('|'), 'gu');
   return text.replace(any, (found) => (whole.has(found) ? found : '•••'));
 }

@@ -5,7 +5,7 @@
  * is written, whoever wrote it. Always taken out: every saved key and password, install keys, and what follows the `?`
  * of a web address. An error is written as its message and stack, never with the request it carries.
  *
- * Detailed log (the `detailedLog` setting, off by default; Status page) decides about names. Off: no title, release
+ * Field Notes (the `detailedLog` setting, off by default; Status page) decides about names. Off: no title, release
  * name, title ID or username. A call that writes one wraps it in `named()`; the rest is caught here as the line goes out
  * (a step line keeps only the words in STEP_WORDS, an address its site, and anything that reads as a title ID, a
  * release's name or a video file's is taken out). A new call that writes a name must use `named()`.
@@ -21,14 +21,38 @@ export const HIDDEN_NAME = '<name>';
 let installed = false;
 let detailed: () => boolean = () => !installed;
 
-/** Read the Detailed log setting through `read` (server.ts binds it); until then the app's log is the short one. */
+/** Read the Field Notes setting through `read` (server.ts binds it); until then the app's log is the short one. */
 export function bindDetailedLog(read: () => boolean): void {
   detailed = read;
 }
 
 /** A title, a release or file name, a search's words or a username, as a log line may carry it. */
 export function named(name: unknown): string {
+  if (typeof name === 'string') rememberName(name);
   return detailed() || name === '' ? String(name) : HIDDEN_NAME;
+}
+
+/** Words that describe a title (its year, countries, genres, length), as `named` but never looked for in other lines: a year
+ *  alone is in every time. Without Field Notes they are left out. */
+export const aboutTitle = (words: string): string => (detailed() ? words : '');
+
+/** Names the app has written (last written last): another program's answer can repeat one, in words no pattern reads as a
+ *  name. Each line is looked through for them as plain words: one pattern of them all, made again at every new name, held a
+ *  long list up for seconds. */
+const KNOWN_NAMES_MAX = 300;
+const knownNames = new Set<string>();
+function rememberName(name: string): void {
+  const word = name.trim().toLowerCase();
+  if (word.length < 4 || word.length > 200) return;
+  knownNames.delete(word);
+  knownNames.add(word);
+  if (knownNames.size > KNOWN_NAMES_MAX) knownNames.delete(knownNames.values().next().value as string);
+}
+
+function hideKnownNames(text: string): string {
+  const low = text.toLowerCase();
+  const found = [...knownNames].filter((name) => low.includes(name)).sort((a, b) => b.length - a.length);
+  return found.reduce((out, name) => out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${quoted(name)}(?![\\p{L}\\p{N}])`, 'giu'), HIDDEN_NAME), text);
 }
 
 // --- What is saved and must not be written ---
@@ -58,16 +82,16 @@ const SECRET_FIELD = /(pass(word)?|password_?hash|api_?key|token|secret|pin)$/i;
 const USERNAME_FIELD = /username$/i;
 const MIN_LENGTH = 3;
 
-const quoted = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const quoted = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A short word is taken out only where it stands alone, or a three-letter password would eat half the log. */
-const alone = (s: string) => (s.length >= 8 ? quoted(s) : `(?<![\\p{L}\\p{N}])${quoted(s)}(?![\\p{L}\\p{N}])`);
+export const alone = (s: string) => (s.length >= 8 ? quoted(s) : `(?<![\\p{L}\\p{N}])${quoted(s)}(?![\\p{L}\\p{N}])`);
 const anyOf = (words: Iterable<string>) => {
   const list = [...words].sort((a, b) => b.length - a.length);
   return list.length ? new RegExp(list.map(alone).join('|'), 'gu') : null;
 };
 
 /** The ways a value is written: as it is, in a web address, in a form, in JSON and in base64. */
-function formsOf(value: string): string[] {
+export function formsOf(value: string): string[] {
   const forms = [value, JSON.stringify(value).slice(1, -1), Buffer.from(value).toString('base64')];
   try {
     const encoded = encodeURIComponent(value);
@@ -84,6 +108,28 @@ function hide(value: string | undefined, as = HIDDEN): boolean {
 
 const profileMark = (key: string) => `profile-${crypto.createHash('sha256').update(key).digest('hex').slice(0, 6)}`;
 
+const plain = (encoded: string): string => {
+  try { return decodeURIComponent(encoded); } catch { return encoded; }
+};
+const rawAndPlain = (s: string): string[] => (s ? [s, plain(s)] : []);
+
+/** The secrets (login password or bare username, and query values) and username held in a web address. */
+export function urlSecrets(address: string | undefined): { secrets: string[]; usernames: string[] } {
+  if (!address || !URL.canParse(address)) {
+    const login = address && /^[a-z][a-z0-9+.-]*:\/\/([^/?#@:]*)(?::([^/?#]*))?@/i.exec(address); // an address with a login in it (a proxy's)
+    if (!login) return { secrets: [], usernames: [] };
+    return {
+      secrets: rawAndPlain(login[2] || login[1]),
+      usernames: login[2] ? rawAndPlain(login[1]) : [],
+    };
+  }
+  const u = new URL(address);
+  return {
+    secrets: [...rawAndPlain(u.password || u.username), ...u.searchParams.values()],
+    usernames: u.password ? rawAndPlain(u.username) : [],
+  };
+}
+
 function readSources(): void {
   let more = false, moreNames = false;
   const username = (name: unknown) => {
@@ -96,11 +142,9 @@ function readSources(): void {
       if (SECRET_FIELD.test(field)) more = hide(value) || more;
       else if (USERNAME_FIELD.test(field)) username(value);
       else {
-        const login = /^[a-z][a-z0-9+.-]*:\/\/([^/?#@:]*):([^/?#]*)@/i.exec(value); // an address with a login in it (a proxy's)
-        if (login) {
-          more = hide(login[2]) || more;
-          try { more = hide(decodeURIComponent(login[2])) || more; } catch { /* not written as an address writes it */ }
-        }
+        const found = urlSecrets(value);
+        for (const s of found.secrets) more = hide(s) || more;
+        for (const name of found.usernames) username(name);
       }
     } else if (value && typeof value === 'object') {
       for (const [k, v] of Object.entries(value)) walk(v, Array.isArray(value) ? field : k);
@@ -174,8 +218,9 @@ function cleanText(text: string, names: boolean): string {
     .replace(KEY_IN_TEXT, `$1$2${HIDDEN}`);
   if (names) return out;
   if (matchUsernames) out = out.replace(matchUsernames, HIDDEN_NAME);
+  out = hideKnownNames(out);
   return out
-    .replace(/\{".*\}/g, '{…}') // another program's answer, quoted whole
+    .replace(/\{"[^\n]*/g, '{…}') // another program's answer, quoted whole or cut short
     .replace(FILE_PATH, `/${HIDDEN_NAME}`)
     .replace(FILE_NAME, HIDDEN_NAME)
     .replace(DOTTED, (word) => (readsAsRelease(word) ? HIDDEN_NAME : word))
@@ -185,7 +230,7 @@ function cleanText(text: string, names: boolean): string {
 
 // The step lines ([KAIJU-STEP] and JSON: src/utils/stepTiming.ts) stay JSON a tool can read.
 const STEP_LINE = /^(.*?\[KAIJU-STEP\] )(\{.*\})(\r?)$/;
-/** The only fields of a step line whose words are written with Detailed log off. Numbers, yes and no always are. */
+/** The only fields of a step line whose words are written with Field Notes off. Numbers, yes and no always are. */
 const STEP_WORDS = new Set(['step', 'source', 't', 'by', 'place', 'status', 'result', 'reason', 'why', 'ended', 'again', 'detail']);
 /** Said by the app itself, so never mistaken for a saved word. */
 const STEP_OWN = new Set(['step', 't']);

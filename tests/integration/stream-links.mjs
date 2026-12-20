@@ -10,6 +10,7 @@ import os from 'node:os';
 import { createUiWorld, UI_WORLD_BOUNDARIES } from './ui-world/world.mjs';
 import { createFakeCinemeta } from './parity/fake-cinemeta.mjs';
 import { createReleaseIndexer } from './ui-world/release-indexer.mjs';
+import { marksIn } from './ui-world/leaks.mjs';
 import { assertBytes } from './parity/bytes.mjs';
 
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
@@ -107,10 +108,9 @@ try {
   await check('a list\'s links hold nothing of the indexer\'s, for a film and an episode', async () => {
     const streams = [...await filmList(), ...await list('series', `${SHOW}:1:2`, [pack])];
     for (const s of streams) {
-      const held = `${decodeURIComponent(s.url)} ${JSON.stringify(decoded(s.url))} ${JSON.stringify(s)}`;
-      for (const word of [LINK_KEY, 'synthetic-indexer-key', new URL(films[0].link).host, new URL(indexer.url).host, '.nzb']) {
-        assert.ok(!held.includes(word), `${word} is in a link: ${held}`);
-      }
+      const theirs = { 'the link\'s key': LINK_KEY, 'the indexer\'s key': 'synthetic-indexer-key', 'the NZB\'s site': new URL(films[0].link).host, 'the indexer\'s site': new URL(indexer.url).host };
+      assert.deepEqual(marksIn(JSON.stringify(s), theirs), [], JSON.stringify(s));
+      assert.ok(!`${decodeURIComponent(s.url)} ${JSON.stringify(decoded(s.url))}`.includes('.nzb'), s.url);
       assert.ok(!JSON.stringify(decoded(s.url)).includes('://'), 'the link names its Source by reference');
     }
   });

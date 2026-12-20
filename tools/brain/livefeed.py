@@ -57,7 +57,7 @@ TS_PREFIX = re.compile(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s')
 
 # 0.4.0 features shown on the live page and in report.md (release/notes/0.4.0.md, #1006).
 FEATURES_040 = [
-    {'id': 'distributor', 'name': 'The Distributor',
+    {'id': 'distributor', 'name': 'Yamata Reactor',
      'what': 'AltMount and Kaiju both reach the Usenet provider through one local Go program.'},
     {'id': 'connection_plan', 'name': 'Never over the plan',
      'what': 'Provider connections counted from outside Kaiju never exceed the plan.'},
@@ -68,9 +68,9 @@ FEATURES_040 = [
     {'id': 'check_ahead', 'name': 'Check-ahead while watching',
      'what': 'Scans unchecked pieces on spare connections while a film plays and marks big holes dead after.'},
     {'id': 'priority_share', 'name': 'Playing films come first',
-     'what': 'A long playing film stays smooth while browsing and while a second film opens beside it.'},
-    {'id': 'distributor_recovery', 'name': 'Distributor recovery',
-     'what': 'When the Distributor stops mid-film, Kaiju starts it again and playback resumes within 30 s.'},
+     'what': 'A long playing film stays smooth while browsing and while other films open beside it.'},
+    {'id': 'distributor_recovery', 'name': 'Yamata Reactor recovery',
+     'what': 'When the Yamata Reactor stops mid-film, Kaiju starts it again and playback resumes within 30 s.'},
     {'id': 'faster_lists', 'name': 'Faster lists',
      'what': 'A list goes out as soon as one search finds a confirmed match, without waiting for slower indexers.'},
     {'id': 'old_list', 'name': 'Playing from an older list',
@@ -151,7 +151,7 @@ def evaluate_features(check, outcomes, steps=(), kf_text=''):
     if s2:
         results['distributor_recovery'] = ('worked' if s2['ok'] else 'failed', s2.get('summary') or s2.get('why') or '', None)
     else:
-        results['distributor_recovery'] = ('never came up', 'Only exercised by a full check (Distributor stopped scene).', None)
+        results['distributor_recovery'] = ('never came up', 'Only exercised by a full check (Yamata Reactor stopped scene).', None)
 
     # 8. faster_lists
     if early_lists:
@@ -269,7 +269,7 @@ class Hunt:
         now_showing = list(self.showing())
         t = self.live.write('distributor', state='crashed', say=said)
         self.crashes.append({'t': t, 'said': said, 'showing': now_showing})
-        self.live.write('fail', show=None, say=f"the Distributor stopped on its own ({said}) during "
+        self.live.write('fail', show=None, say=f"the Yamata Reactor stopped on its own ({said}) during "
                         f"{', '.join(now_showing) or 'no video'}")
         return t
 
@@ -561,3 +561,150 @@ class LogFollower:
             except OSError:
                 pass
         self._thread.join(timeout=5)
+
+
+# Runs inside kaijuflow-test (node:24-alpine, no python3) to query the Distributor's read-only GET /v1/live over its unix control socket.
+_DIST_LIVE_JS = (
+    "const fs=require('fs'),http=require('http');"
+    "const ds=fs.readdirSync('/tmp').filter(d=>d.startsWith('kaiju-distributor-')).sort();"
+    "if(!ds.length)process.exit(1);"
+    "const sock='/tmp/'+ds[ds.length-1]+'/control.sock';"
+    "const req=http.get({socketPath:sock,path:'/v1/live',timeout:2000},r=>{"
+    "let b='';r.on('data',c=>b+=c);r.on('end',()=>{if(r.statusCode!==200)process.exit(2);process.stdout.write(b);});"
+    "});"
+    "req.on('timeout',()=>{req.destroy();process.exit(4);});"
+    "req.on('error',()=>process.exit(3));"
+)
+
+
+def fetch_distributor_live(container, run=subprocess.run):
+    """Queries GET /v1/live from the Distributor's unix socket inside `container`, or None when unavailable."""
+    try:
+        r = run(['docker', 'exec', container, 'node', '-e', _DIST_LIVE_JS],
+                capture_output=True, text=True, timeout=4)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 0 or not r.stdout.strip():
+        return None
+    try:
+        data = json.loads(r.stdout)
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+class DistributorLive:
+    """Polls GET /v1/live and writes `conn_split` and `pieces` events into `live.jsonl`."""
+
+    def __init__(self, live, fetch, label_for=None, every=0.75):
+        self.live, self._fetch, self._label_for, self._every = live, fetch, label_for, every
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._known_labels = {}
+        self._order = []
+        self._last_buckets = {}
+
+    def _resolve_label(self, copy_id, is_playing, active_names):
+        if self._label_for:
+            got = self._label_for(copy_id)
+            if got:
+                self._known_labels[copy_id] = got
+                return got
+        if copy_id in self._known_labels:
+            return self._known_labels[copy_id]
+        if is_playing:
+            used = set(self._known_labels.values())
+            for name in active_names:
+                if name not in used:
+                    self._known_labels[copy_id] = name
+                    return name
+        if copy_id not in self._order:
+            self._order.append(copy_id)
+        return copy_id[:12]
+
+    def _tick(self):
+        snap = self._fetch()
+        if not isinstance(snap, dict):
+            return
+        copies = snap.get('copies') or []
+        by_copy = snap.get('by_copy') or {}
+        active_names = []
+        if self._label_for:
+            extra = self._label_for(None)
+            if isinstance(extra, list):
+                active_names = extra
+        copy_map = {c.get('id'): c for c in copies if isinstance(c, dict) and c.get('id')}
+        # Prune forgotten copy labels so a new play can claim its show name cleanly.
+        for cid in list(self._known_labels):
+            if cid not in copy_map and cid not in by_copy:
+                self._known_labels.pop(cid, None)
+
+        split_rows = []
+        for cid, count in sorted(by_copy.items(), key=lambda kv: (-kv[1], kv[0])):
+            if count <= 0:
+                continue
+            info = copy_map.get(cid) or {}
+            lbl = self._resolve_label(cid, bool(info.get('playing')), active_names)
+            split_rows.append({'copy': cid, 'label': lbl, 'count': int(count), 'playing': bool(info.get('playing'))})
+        self.live.write(
+            'conn_split',
+            plan=int(snap.get('plan') or 0),
+            open=int(snap.get('open') or 0),
+            busy=int(snap.get('busy') or 0),
+            other=int(snap.get('other') or 0),
+            by_copy=split_rows,
+        )
+
+        # Emit bucketed piece maps only for playing copies (or ones whose buckets changed).
+        for c in copies:
+            if not isinstance(c, dict):
+                continue
+            cid = c.get('id')
+            buckets = c.get('buckets') or ''
+            if not cid or not buckets:
+                continue
+            playing = bool(c.get('playing'))
+            if not playing and self._last_buckets.get(cid) == buckets:
+                continue
+            total = int(c.get('total') or 0)
+            sig = (playing, buckets, c.get('play_bucket'), c.get('ahead_bucket'), c.get('missing'))
+            if self._last_buckets.get(cid) == sig:
+                continue
+            self._last_buckets[cid] = sig
+            lbl = self._resolve_label(cid, playing, active_names)
+            nb = len(buckets)
+            pb = c.get('play_bucket')
+            ab = c.get('ahead_bucket')
+            self.live.write(
+                'pieces',
+                copy=cid,
+                label=lbl,
+                playing=playing,
+                total=total,
+                checked=int(c.get('checked') or 0),
+                ahead=int(c.get('ahead') or 0),
+                read=int(c.get('read') or 0),
+                missing=int(c.get('missing') or 0),
+                play_bucket=pb if isinstance(pb, int) and pb >= 0 else -1,
+                ahead_bucket=ab if isinstance(ab, int) and ab >= 0 else -1,
+                play_pct=round((pb + 0.5) * 100.0 / nb, 1) if isinstance(pb, int) and pb >= 0 and nb else None,
+                ahead_pct=round((ab + 0.5) * 100.0 / nb, 1) if isinstance(ab, int) and ab >= 0 and nb else None,
+                buckets=buckets,
+            )
+
+    def _run(self):
+        while not self._stop.is_set():
+            try:
+                self._tick()
+            except Exception:  # noqa: BLE001
+                pass
+            if self._stop.wait(self._every):
+                break
+
+    def start(self):
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop.set()
+        self._thread.join(timeout=4)

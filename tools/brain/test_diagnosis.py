@@ -81,6 +81,7 @@ BATTLE_DRILL = os.path.join(DEC03, '01-battle-through-the-heavens-drill')  # the
 CASUALTY = os.path.join(HERE, 'fixtures', '2026-12-08-full-check-case', '15-casualty-s01e02')  # another show, filed under the drawn one's IDs
 KURULUS = os.path.join(HERE, 'fixtures', '2026-12-09-full-check-case', '01-kurulu-osman-s06e30')  # the right episode, its ş mis-encoded
 CRAYON = os.path.join(HERE, 'fixtures', '2026-12-18-proof-name', '03-crayon-shinchan-the-movie')  # the right film, by a proof-only name
+SECOND_FILM = os.path.join(HERE, 'fixtures', '2026-12-19-second-film', '18-tenet')  # the right film; the long film's played line judged
 TOM_JERRY = os.path.join(HERE, 'fixtures', '2026-12-18-multi-episode-files', '05-tom-jerry-kids-show-s04e29')  # the episode only in 3-episode files, cut
 TWENTY_TWO = os.path.join(HERE, 'fixtures', '2026-12-10-quick-check-case', '05-this-hour-has-22-minutes-s01e04')  # no indexer holds it (#829)
 CLOSER_SAME = os.path.join(HERE, 'fixtures', '2026-12-03-same-name-nzbs', '06-the-closer-s04e04')  # its own episode search found it
@@ -290,6 +291,8 @@ CLUE_CAPTURES = [
     ('played-id-find-dated-otherwise', LATE_LATE, None, FALLON, None),  # Fallon's names the drawn air date, kept as sure
     ('altmount-queue-move-lost', ANGRY_BEAVERS, MUSCULAR, LATE_LATE, CRAIG),  # Craig's upload lost the race, not its queue
     ('episode-cut-inside-multi-episode-files', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
+    ('played-line-of-another-title', SECOND_FILM, None, CRAYON, None),  # Crayon's played line follows its own Lobby line
+    ('own-played-line-names-title', SECOND_FILM, None, CASUALTY, None),  # Casualty 1900s, served under Casualty's key
 ]
 # Clues with a real cause-present capture and no real capture of the cause absent yet: (Clue, its yes capture, its failed
 # Source, a real capture with the cause absent that can only answer can't tell, why no capture answers no).
@@ -334,6 +337,7 @@ RECIPE_CAPTURES = [
     ('nzb-left-out-rar-volumes', CAT_IN_HAT, DDL_IL, IRON_GIANT, POF),  # PoF lists all 129 parts
     ('only-source-nzb-lacks-volumes', CAT_DRILL, None, ROCKY, None),  # Rocky's one Source: a whole RAR4 set
     ('multi-episode-files-cut-at-season-pack-filter', TOM_JERRY, None, TWENTY_TWO, None),  # no answer names 22 Minutes S01E04
+    ('long-film-played-line-judged-for-second-film', SECOND_FILM, None, CRAYON, None),  # Crayon's line follows its own Lobby line
 ]
 # A confirming recipe that runs but has no capture to rule it out yet (its Clue is in NO_ABSENT_CAPTURE_YET): (cause, the
 # capture it is proved on, its Source, a capture where it can only say can't tell, why none rules it out).
@@ -1006,6 +1010,131 @@ class SameNameRefusalTest(unittest.TestCase):
 def failure_of(folder, release):
     ev = evidence.read(folder)
     return ev, next(f for f in diagnosis.failures(ev) if f['release'] == release)
+
+
+class PlayedLineOfAnotherTitleTest(unittest.TestCase):
+    """played-line-of-another-title on the Tenet capture, edited: a played line is tied only to the Lobby line written
+    just before it, each Lobby line to one played line, and the line judged is the release the check judged."""
+    LOG = os.path.join('logs', 'kaijuflow-test.log')
+    AVATAR = 'Avatar.Fire.And.Ash.2025.2160p.UHD.BluRay.REMUX.DV.P7.HDR.MULTi-Ben.The.Men'
+    TENET = 'Tenet.2020.UHD.BluRay.2160p.DTS-HD.MA.5.1.DV.HEVC.HYBRID.REMUX-FraMeSToR'
+    TENET_LOBBY = ("2026-12-19T05:43:42.982061856Z \u25b6\ufe0f Lobby: serving the Play entry's result for "
+                   'profile-03d221:movie:tt6723592::')
+
+    def avatar_played(self, ts):
+        """An Avatar played line stamped `ts` (seconds past 05:43), as Codename: Kaiju writes one."""
+        return (f'2026-12-19T05:43:{ts:09.6f}000Z [KAIJU-STEP] {{"step":"played","source":"altHUB","ms":0,"ok":true,'
+                f'"t":"2026-12-19T05:43:{ts:06.3f}Z","title":"{self.AVATAR}","flow":"sure","dev":true}}\n')
+
+    def run_on(self, log=None, release=None, steps=None):
+        """The Clue on a copy of the capture whose log lines `log(lines)` changed and whose judged release is
+        `release` (unchanged when None; '' for none)."""
+        copy = edited_copy(self, SECOND_FILM, steps=steps)
+        path = os.path.join(copy, self.LOG)
+        with open(path) as f:
+            lines = f.read().splitlines(True)
+        if log:
+            log(lines)
+        with open(path, 'w') as f:
+            f.writelines(lines)
+        if release is not None:
+            path = os.path.join(copy, 'evidence.json')
+            with open(path) as f:
+                meta = json.load(f)
+            meta['outcome']['release'] = release or None
+            with open(path, 'w') as f:
+                json.dump(meta, f)
+        return clues.run('played-line-of-another-title', evidence.read(copy), {'release': None})
+
+    def at(self, lines, text):
+        return next(i for i, line in enumerate(lines) if text in line)
+
+    def played_at(self, lines, title):
+        """Where the first played line of `title` is."""
+        return next(i for i, line in enumerate(lines) if '"step":"played"' in line and f'"title":"{title}"' in line)
+
+    def test_its_yes_quotes_the_other_titles_lobby_line_and_this_titles_own_later_one(self):
+        got = self.run_on()
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn('sk=profile-03d221:movie:tt1757678::', got['facts'][0])
+        self.assertIn(self.AVATAR, got['facts'][1])
+        self.assertIn("serving the Play entry's result for profile-03d221:movie:tt6723592::", got['facts'][2])
+        self.assertIn(self.TENET, got['facts'][3])
+
+    def test_this_titles_played_line_with_no_lobby_line_of_its_own_cannot_tell(self):
+        # Avatar's Lobby line is used by Avatar's played line; Tenet's, 2 ms later, has none and is tied to no title
+        def log(lines):
+            i = self.at(lines, "serving the Play entry's result for profile-03d221:movie:tt6723592::")
+            lines[i:i + 1] = ['2026-12-19T05:43:42.982061856Z \u25b6\ufe0f Lobby: cached resolve served '
+                              '(sk=profile-03d221:movie:tt1757678::)\n', self.avatar_played(42.9825)]
+        got = self.run_on(log, release=self.TENET)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_another_titles_played_line_with_no_lobby_line_of_its_own_cannot_tell(self):
+        # Avatar's line just after Tenet's Lobby and played lines is not Tenet's: Tenet's Lobby line is used up
+        def log(lines):
+            del lines[self.at(lines, 'sk=profile-03d221:movie:tt1757678::)'):self.played_at(lines, self.AVATAR) + 1]
+            lines.insert(self.played_at(lines, self.TENET) + 1, self.avatar_played(42.985))
+
+        def steps(lines):
+            next(s for s in lines if s.get('step') == 'played')['t'] = '2026-12-19T05:43:42.985Z'
+        got = self.run_on(log, steps=steps)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_the_line_judged_is_the_release_the_check_judged_not_the_first_played_line(self):
+        # the check skipped Avatar's line (#1006) and judged this title's own, misnamed: not the check's fault
+        wrong = 'Wrong.Film.2020.1080p.WEB-DL-GRP'
+
+        def log(lines):
+            i = self.played_at(lines, self.TENET)
+            lines[i] = lines[i].replace(self.TENET, wrong)
+        got = self.run_on(log, release=wrong)
+        self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_lobby_line_half_a_second_before_the_played_line_cannot_tell(self):
+        def log(lines):
+            i = self.at(lines, "serving the Play entry's result for profile-03d221:movie:tt6723592::")
+            lines[i] = lines[i].replace('05:43:42.982061856Z', '05:43:42.482061856Z', 1)
+        got = self.run_on(log, release=self.TENET)
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def test_no_release_judged_cannot_tell(self):
+        got = self.run_on(release='')
+        self.assertEqual(got['answer'], "can't tell", got['facts'])
+
+    def own_line_named(self, name):
+        """The capture with this title's own played line (after Tenet's Lobby line) naming `name`: Codename: Kaiju
+        really played the wrong title, and the check's judged line is still the long film's."""
+        def log(lines):
+            i = self.played_at(lines, self.TENET)
+            lines[i] = lines[i].replace(self.TENET, name)
+        copy = edited_copy(self, SECOND_FILM)
+        path = os.path.join(copy, self.LOG)
+        with open(path) as f:
+            lines = f.read().splitlines(True)
+        log(lines)
+        with open(path, 'w') as f:
+            f.writelines(lines)
+        return copy
+
+    def test_this_titles_own_played_line_names_the_drawn_title(self):
+        got = clues.run('own-played-line-names-title', evidence.read(SECOND_FILM), {'release': None})
+        self.assertEqual(got['answer'], 'yes', got['facts'])
+        self.assertIn(self.TENET, got['facts'][1])
+
+    def test_this_titles_own_played_line_naming_another_film_is_no(self):
+        for name in (self.AVATAR, 'Inception.2010.1080p.BluRay.x264-GRP'):
+            with self.subTest(name=name):
+                got = clues.run('own-played-line-names-title', evidence.read(self.own_line_named(name)), {'release': None})
+                self.assertEqual(got['answer'], 'no', got['facts'])
+
+    def test_a_real_wrong_title_beside_a_long_film_is_not_put_on_the_check(self):
+        # the Spec review of #1173: Codename: Kaiju really played the wrong film as the second film, and a long film's
+        # line was judged first; the entry must not be found, so the check is not blamed for Codename: Kaiju's fault
+        for name in (self.AVATAR, 'Inception.2010.1080p.BluRay.x264-GRP'):
+            with self.subTest(name=name):
+                [f] = diagnosis.diagnose(self.own_line_named(name))['failures']
+                self.assertNotEqual(f['cause'], 'long-film-played-line-judged-for-second-film', f['says'])
 
 
 class CluesOnRealCapturesTest(unittest.TestCase):

@@ -13,6 +13,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { STREAM_LINK_TTL_SECONDS, STREAM_LINKS_MAX } from '../config/fixedValues.js';
+import { replaceFile } from '../utils/replaceFile.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STREAM_LINKS_FILE = path.join(__dirname, '..', '..', 'config', 'stream-links.jsonl');
@@ -68,9 +69,7 @@ function save(added: string[]): void {
   if (!added.length && !writeWhole) return;
   try {
     if (writeWhole || lines + added.length > 2 * STREAM_LINKS_MAX) {
-      const part = `${STREAM_LINKS_FILE}.part`;
-      fs.writeFileSync(part, [...kept].map(([ref, entry]) => lineOf(ref, entry)).join(''), { mode: 0o600 });
-      fs.renameSync(part, STREAM_LINKS_FILE);
+      replaceFile(STREAM_LINKS_FILE, [...kept].map(([ref, entry]) => lineOf(ref, entry)).join(''), 0o600);
       lines = kept.size;
       writeWhole = false;
     } else {
@@ -104,7 +103,7 @@ function load(): void {
   }
   dropOld(now);
   // Lines no longer needed, or a last line cut off, which the next one would run into.
-  writeWhole = lines !== kept.size || !raw.endsWith('\n');
+  writeWhole = lines !== kept.size || (raw !== '' && !raw.endsWith('\n'));
   save([]);
   if (kept.size) console.log(`💾 Loaded ${kept.size} Source(s) the stream lists' links name`);
 }
