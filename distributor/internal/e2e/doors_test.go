@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"net"
 	"testing"
 	"time"
 
@@ -127,5 +128,33 @@ func TestQuietZone(t *testing.T) {
 		t.Errorf("a split piece in the quiet zone: %d after %v, want 222 at 2.5 s or later", code, d)
 	} else if err := f.check(2, body); err != nil {
 		t.Errorf("a split piece in the quiet zone came out wrong: %v", err)
+	}
+}
+
+// A door's port that another program took before the start makes the tests pick other ports, not fail.
+func TestTakenPortPicksAnother(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	taken := ln.Addr().String()
+	for i, door := range []string{"altmount", "kaiju"} {
+		t.Run(door, func(t *testing.T) {
+			picks := 0
+			p := startProgramAt(t, deadline(t), func() string {
+				picks++
+				if picks == i+1 {
+					return taken
+				}
+				return freeAddr(t)
+			})
+			if picks != 4 {
+				t.Errorf("%d addresses picked, want two for each of two starts", picks)
+			}
+			if h := p.health(); h.Configured {
+				t.Errorf("a new program's health: %+v", h)
+			}
+		})
 	}
 }
