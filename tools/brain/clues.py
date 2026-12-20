@@ -495,11 +495,15 @@ def _starts_a_longer_name(name, names):
     quickcheck.name_words): `Crayon Shin-chan` of `Crayon Shin-chan: Action Kamen vs Haigure Maou`, a franchise's name,
     and `Crayon Shinchan` too, the same letters split into words otherwise. A longer name may go on in another script
     (`Crayon Shin-chan アクション仮面`), which name_words leaves out: such a name is longer than its words, its own too.
-    A mixed-script name itself has already matched verbatim (#1212) and is not a short Latin franchise prefix."""
+    For a mixed-script name, compare its NFKC whole words so a short mixed-script franchise prefix still guards against
+    a longer mixed-script title without self-matching (#1212)."""
     import namefold
     import quickcheck
     if namefold.has_other_script(name):
-        return False
+        whole = namefold._whole_words(name)
+        return bool(whole) and any(
+            namefold._whole_words(other).startswith(whole + ' ') for other in names
+        )
     own = {''.join(w) for w in quickcheck.name_words(name)}
     return any(''.join(o[:n]) in own for other in names for o in quickcheck.name_words(other)
                for n in range(1, len(o) + _ends_in_another_script(other)))
@@ -783,7 +787,8 @@ def played_name_mis_encoded(evidence, failure):
 
     def held(spelling):
         return bool(quickcheck._places(rel, re.findall(r'[a-z0-9]+', spelling), gap))
-    plain = [(n, s) for n in names for s in namefold.plain_spellings(n) if held(s)]
+    plain = [(n, s) for n in names if not namefold.is_leftover_only(n, played['title'])
+             for s in namefold.plain_spellings(n) if held(s)]
     if plain:
         return NO, facts + [f'it holds "{n}" as spelt plain: "{s}"' for n, s in plain]
     mis = [(n, s) for n in names for s in namefold.spellings(n) if s not in namefold.plain_spellings(n) and held(s)]
@@ -2883,12 +2888,17 @@ def _seasons_left(drawn, pages):
     """(the play's own season searches read only in part, as _pages has them, {slug: how many more pages that is}, the facts
     of them, the facts of those whose pages cannot be counted: no first page kept, or no total). Its own: by one of its
     names, for its season or season 1; its log also holds what another play beside it asked."""
+    import namefold
     import quickcheck  # the judge's own reading of a name (it imports this module)
-    own = [w for n in [drawn.show, *drawn.names, *drawn.known] for w in quickcheck.name_words(n)]
+    own_names = [drawn.show, *drawn.names, *drawn.known]
     parts, need, facts, untold = {}, collections.Counter(), [], []
     for (slug, query), p in pages.items():
         m = SEASON_SEARCH.search(p['params'].get('q', ''))
-        if not m or int(m.group(2)) not in (1, drawn.season) or quickcheck.words(m.group(1)) not in own:
+        if not m or int(m.group(2)) not in (1, drawn.season):
+            continue
+        q_name = m.group(1)
+        q_words = quickcheck.words(q_name)
+        if not any(not namefold.is_leftover_only(n, q_name) and q_words in quickcheck.name_words(n) for n in own_names):
             continue
         end = _read_to(p)
         if p['total'] is None or 0 not in p['by_offset'] or (p['total'] and not end):

@@ -277,6 +277,15 @@ class GarbledNameTest(unittest.TestCase):
         self.assertEqual(clues.proof_names_fitting('Aquaman.Το.Χαμένο.Βασίλειο.2023.1080p.WEB-DL.H264-GRP', aq2, aq_held),
                          (['Aquaman: Το Χαμένο Βασίλειο'], []))
 
+        # A short mixed-script franchise prefix still falls under `franchise` when a longer mixed-script title is held
+        red = ['movie', 'tt16183464', 'One Piece Film Red', 'anime', '2022-08-06']
+        red_held = [{'step': 'search', 'other_names': [
+            {'name': 'ONE PIECE ワンピース', 'from': 'tvdb', 'ask': 'proof'},
+            {'name': 'ONE PIECE ワンピース FILM RED', 'from': 'tvdb', 'ask': 'proof'},
+        ]}]
+        self.assertEqual(clues.proof_names_fitting('ONE.PIECE.ワンピース.2022.1080p.WEB-DL-GRP', red, red_held),
+                         ([], ['ONE PIECE ワンピース']))
+
         zero_ad = ['movie', 'tt34491649', 'Zero A.D.: The Birth of Christ', 'popular-film', '2026-04-03']
         visit = {'title': zero_ad, 'list_status': 200, 'list_s': 1.0, 'sources': 1, 'best': True,
                  'play': {'plays': True, 'first_byte_s': 2.0},
