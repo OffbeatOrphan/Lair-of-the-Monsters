@@ -33,7 +33,7 @@ Every builder of a Codename: Kaiju ticket, and every agent that repairs a review
 
 The rules: [The test commands](../../tools/brain/docs/rules.md#the-test-commands), [Suites take turns](../../tools/brain/docs/rules.md#suites-take-turns).
 
-- **Builders test on GitHub; only single test files run while building, on the ThinkPad (never the Dell)** ([The test commands](../../tools/brain/docs/rules.md#the-test-commands)): the guard refuses `npm run check`, `check:brain` and a whole `test:integration`. Run only the single test files you touch (and lint/typecheck) while building; every suite run (`test:integration`, `test:a4`, `npm run check`) is your draft pull request's on GitHub. Live tests stay on the Dell, the lead's.
+- **Builders test on GitHub; only single test files run while building, on the ThinkPad (never the Dell)** ([The test commands](../../tools/brain/docs/rules.md#the-test-commands)): the guard refuses `npm run check`, `check:brain` and a whole `test:integration`. Run only the single test files you touch (and lint/typecheck) while building; every suite run (`test:integration`, `test:a4`, `npm run check`) is your draft pull request's on GitHub. Live checks run on the ThinkPad, the lead's.
 - Each alone on its line; at most a redirect or a pipe to `tail`, `head`, `grep`, `tee` or `cat` may follow. Anything else is no proof of a pass.
 - On a clean, committed tree that you leave alone until the run ends ([The test runners' conditions](../../tools/brain/docs/rules.md#the-test-runners-conditions)).
 - While you build, one file: `python3 -I -m unittest discover -s tools/brain -p 'test_<name>.py'` or `node --import tsx --test tests/unit/<name>.test.ts`.

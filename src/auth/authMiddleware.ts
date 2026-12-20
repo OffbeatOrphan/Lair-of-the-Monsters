@@ -10,7 +10,7 @@ import { verifyToken, getUserByManifestKey, getUserById, updateManifestLastUsed,
 import { configUnreadable } from '../config/schema.js';
 
 /** The file of Codename: Kaiju's own that can't be read, the login file first, and the words for it; null when both were. */
-function unreadableFile(): { status: 'users_unreadable' | 'config_unreadable'; error: string } | null {
+export function unreadableFile(): { status: 'users_unreadable' | 'config_unreadable'; error: string } | null {
   if (usersUnreadable()) return { status: 'users_unreadable', error: USERS_UNREADABLE };
   const error = configUnreadable();
   return error === null ? null : { status: 'config_unreadable', error };
