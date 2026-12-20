@@ -96,7 +96,7 @@ try {
     await dialog.getByText('stays the default profile').waitFor();
     await page.route('**/api/profiles/*/new-link', (r) => r.fulfill({ status: 404, json: { error: 'No such profile.' } }));
     await dialog.getByRole('button', { name: 'Make a new link for King of the Kaiju' }).click();
-    await dialog.getByText('No such profile.').waitFor();
+    await dialog.getByRole('alert').getByText('No such profile.').waitFor();
     await page.unroute('**/api/profiles/*/new-link');
     // Opened again, it starts afresh: the old refusal is gone.
     const opener = row('King of the Kaiju').getByRole('button', { name: 'New link for King of the Kaiju' });
@@ -108,7 +108,7 @@ try {
     // Codename: Kaiju stopped, or the network is down: what to do, in its own words.
     await page.route('**/api/profiles/*/new-link', (r) => r.abort());
     await dialog.getByRole('button', { name: 'Make a new link for King of the Kaiju' }).click();
-    await dialog.getByText("Codename: Kaiju didn't answer. Check it is running, then try again.").waitFor();
+    await dialog.getByRole('alert').getByText("Codename: Kaiju didn't answer. Check it is running, then try again.").waitFor();
     await page.unroute('**/api/profiles/*/new-link');
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
