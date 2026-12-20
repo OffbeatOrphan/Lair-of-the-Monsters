@@ -20,7 +20,7 @@ const USERS = path.join(app, 'config', 'users.json');
 
 function start(text?: string | Buffer): { unreadable: boolean; log: string } {
   if (text !== undefined) fs.writeFileSync(USERS, text);
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(RESET_PASSWORD|NODE_TEST_CONTEXT|NODE_OPTIONS)/.test(k)));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(NODE_TEST_CONTEXT|NODE_OPTIONS)/.test(k)));
   const r = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e',
     "const a = await import('./src/auth/auth.ts'); console.log('UNREADABLE ' + a.usersUnreadable());"], { cwd: app, env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);

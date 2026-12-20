@@ -137,60 +137,6 @@ export const MIN_PASSWORD_LENGTH = 10;
 /** Whether a password, one from an older Version, is shorter than that: it signs in, and the pages remind of it. */
 export const isShort = (password: string): boolean => password.length < MIN_PASSWORD_LENGTH;
 
-// RESET_PASSWORD (upstream's reset, kept for old setups): RESET_PASSWORD=username:newpassword, or RESET_PASSWORD=newpassword
-// with one user; restart, then remove it. The sign-in page's "Forgot your login?" is the way now (src/auth/recovery.ts).
-async function checkPasswordReset(): Promise<void> {
-  const resetValue = process.env.RESET_PASSWORD;
-  if (!resetValue) return;
-  if (usersData.users.length === 0) return;
-
-  let targetUsername: string;
-  let newPassword: string;
-
-  if (resetValue.includes(':')) {
-    const colonIndex = resetValue.indexOf(':');
-    targetUsername = resetValue.slice(0, colonIndex);
-    newPassword = resetValue.slice(colonIndex + 1);
-  } else {
-    // Single user shorthand — reset the only user
-    if (usersData.users.length > 1) {
-      console.error(`\n❌ Multiple users exist. Specify which user: RESET_PASSWORD=username:newpassword\n`);
-      return;
-    }
-    targetUsername = usersData.users[0].username;
-    newPassword = resetValue;
-  }
-
-  const user = usersData.users.find(
-    u => u.username.toLowerCase() === targetUsername.toLowerCase()
-  );
-  if (!user) {
-    console.error(`\n❌ User "${named(targetUsername)}" not found. Cannot reset password.\n`);
-    return;
-  }
-  if (!hasLogin(user)) {
-    console.error('\n❌ Codename: Kaiju has no login yet. Open its settings to make one, and remove RESET_PASSWORD.\n');
-    return;
-  }
-
-  if (newPassword.length < MIN_PASSWORD_LENGTH) {
-    console.error(`\n❌ RESET_PASSWORD is too short: use at least ${MIN_PASSWORD_LENGTH} characters. The login stays as it was.\n`);
-    return;
-  }
-
-  const passwordHash = await bcrypt.hash(newPassword, 10);
-  commit(d => {
-    const u = d.users.find(x => x.id === user.id)!;
-    u.passwordHash = passwordHash;
-    loginChanged(u); // signs out every browser signed in with the old password
-    d.signIn = true;
-  });
-  console.warn(`\n⚠️  Password for "${named(user.username)}" has been reset via RESET_PASSWORD env var.`);
-  console.warn(`⚠️  REMOVE the RESET_PASSWORD variable now and restart! Next time, "Forgot your login?" on the sign-in page resets it.\n`);
-}
-// Top-level await is supported in ESM — ensures reset completes before server accepts requests
-await checkPasswordReset();
-
 /**
  * Change the users file all or nothing: `change` edits a copy, the copy is written, and only then does it become the
  * one in memory. A write that fails (a read-only or full config folder) throws and changes nothing, so a change the
