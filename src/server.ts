@@ -375,7 +375,7 @@ process.on('SIGINT', () => shutdown('SIGINT'));
   void startStartupCheck({
     configDir: path.dirname(CONFIG_FILE),
     version: CODENAME_KAIJU_VERSION,
-    settingsLost: () => configUnreadable() ?? (settingsEmptied(hasAnyUsers())
+    settingsLost: () => configUnreadable() ?? (settingsEmptied(hasAnyUsers() || login.usersUnreadable())
       ? 'config/config.json holds no settings, though there is a login: no indexer, Usenet provider or TMDB or TVDB key.' : null),
     altmount: altmountState,
     providerLogin: () => {

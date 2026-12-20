@@ -135,7 +135,8 @@ export const configUnreadable = (): string | null => unreadable;
 function parseConfig(bytes: Buffer): ConfigData | string {
   let read: unknown;
   try {
-    read = JSON.parse(bytes.toString('utf-8'));
+    // Bytes that are no UTF-8 are refused too: read loosely, the next save would write other letters over them.
+    read = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes));
   } catch {
     return bytes.length === 0 ? 'it is empty' : 'it is not whole JSON';
   }
@@ -170,8 +171,8 @@ function loadConfigFile(): ConfigData {
     if (code === 'ENOENT') return { indexers: [] }; // a new copy
     why = message;
   }
-  unreadable = CONFIG_UNREADABLE + (copy ? ` A copy of it is in config/${copy}.` : '');
-  console.error(`\n❌ ${unreadable} (${why})\n`);
+  unreadable = `${CONFIG_UNREADABLE} What is wrong with it: ${why}.${copy ? ` A copy of it is in config/${copy}.` : ''}`;
+  console.error(`\n❌ ${unreadable}\n`);
   return { indexers: [] }; // in memory only: saveConfigFile refuses
 }
 

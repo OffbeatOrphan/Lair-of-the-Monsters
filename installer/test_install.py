@@ -566,6 +566,17 @@ class TheImagesStart(unittest.TestCase):
                        input=script, text=True, capture_output=True, env={'PATH': f'{app}/bin:/usr/bin:/bin'})
         return tuple(os.stat(os.path.join(app, 'config', n)).st_mode & 0o777 for n in ('config.json', 'users.json'))
 
+    def test_a_settings_file_that_could_not_be_written_is_not_left_there_empty(self):
+        """An empty one would be taken for a damaged one at every start after; with none, Codename: Kaiju makes it."""
+        app = tempfile.mkdtemp(prefix='ck-app-')
+        self.addCleanup(shutil.rmtree, app)
+        os.makedirs(os.path.join(app, 'config'))
+        with open(os.path.join(REPO, 'scripts', 'docker-entrypoint.sh')) as f:
+            script = f.read().replace('/app/', app + '/')
+        full = 'ulimit -f 0; trap "" XFSZ; . "$0"'  # no file may hold a byte, as on a full disk
+        subprocess.run(['sh', '-c', full, '/dev/stdin', 'true'], input=script, text=True, capture_output=True)
+        self.assertEqual(os.listdir(os.path.join(app, 'config')), [])
+
     def test_as_the_folders_user_its_files_are_readable_by_that_user_only(self):
         self.assertEqual(self.start(UID), (0o600, 0o600))
 

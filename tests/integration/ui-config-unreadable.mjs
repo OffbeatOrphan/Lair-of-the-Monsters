@@ -78,7 +78,8 @@ try {
   });
 
   await check('AltMount is not set up anew with a login of its own', async () => {
-    await startupCheck();
+    // The first pass would stop at the refused save; the one a second later would reach AltMount with a login never saved.
+    await new Promise((r) => setTimeout(r, 4000));
     assert.deepEqual(world.altmount.requests.slice(askedBefore).filter((r) => !r.startsWith('GET ')), []);
   });
 
@@ -102,7 +103,7 @@ try {
         const page = await (await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, reducedMotion: 'reduce' })).newPage();
         await page.goto(world.base + '/indexers');
         await page.locator('main h1').filter({ hasText: "Your settings file can't be read" }).waitFor();
-        assert.match(await page.locator('main').innerText(), /config\/config\.json.*left it as it is/s);
+        assert.match(await page.locator('main').innerText(), /config\/config\.json.*left it as it is.*config\.json\.unreadable-/s);
         assert.equal(await page.getByRole('button', { name: /sign in|create login/i }).count(), 0);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `no sideways scroll at ${width}`);
         assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), [], `axe at ${width}`);
@@ -117,6 +118,16 @@ try {
     const says = await startupCheck();
     assert.deepEqual([says.config, says.provider], ['lost', 'failed'], JSON.stringify(says));
     assert.match(says.configDetail, /holds no settings/);
+  });
+
+  await check('emptied settings fail it with a damaged login file too', async () => {
+    const users = fs.readFileSync(FOLDER + '/users.json', 'utf8');
+    await world.kill();
+    fs.writeFileSync(FOLDER + '/users.json', users.slice(0, 40));
+    await restartOn('{"indexers":[]}\n');
+    assert.equal((await startupCheck()).config, 'lost');
+    await world.kill();
+    fs.writeFileSync(FOLDER + '/users.json', users);
   });
 
   await check('one that only lacks its indexers starts, with every other setting kept', async () => {

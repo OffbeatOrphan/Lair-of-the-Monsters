@@ -27,17 +27,17 @@ const write = (text: string) => {
 };
 const copies = () => fs.readdirSync(FOLDER).filter(f => f.startsWith('config.json.')).sort();
 
-interface Started { refused: string | null; indexers: { name: string }[]; saved: string; emptied: boolean }
+interface Started { refused: string | null; indexers: { name: string }[]; saved: string; emptied: boolean; emptiedWithNoLogin: boolean }
 
 /** Loads the settings as the server does, saves them once, and says how that went. Fails when the start crashes. */
 function start(env: Record<string, string> = {}): Started & { log: string } {
   const code = `
     const c = await import('./src/config/index.ts');
     const { settingsEmptied } = await import('./src/setup/setupState.ts');
-    const emptied = settingsEmptied(true);
+    const emptied = settingsEmptied(true), emptiedWithNoLogin = settingsEmptied(false);
     let saved = 'saved';
     try { c.saveConfigFile(c.configData); } catch (e) { saved = e.message; }
-    console.log('RESULT ' + JSON.stringify({ refused: c.configUnreadable(), indexers: c.config.indexers, saved, emptied }));`;
+    console.log('RESULT ' + JSON.stringify({ refused: c.configUnreadable(), indexers: c.config.indexers, saved, emptied, emptiedWithNoLogin }));`;
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(INDEXER_|HEALTH_CHECK_|NODE_TEST_CONTEXT|NODE_OPTIONS)/.test(k)));
   const r = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', code], { cwd: app, env: { ...clean, ...env }, encoding: 'utf8' });
   const line = r.stdout.split('\n').find(l => l.startsWith('RESULT '));
@@ -83,6 +83,14 @@ test('bytes that are no text are copied as they are', () => {
   assert.ok(start().refused);
   assert.ok(fs.readFileSync(CONFIG).equals(bytes), 'the file is as it was');
   assert.ok(fs.readFileSync(path.join(FOLDER, copies()[0])).equals(bytes), 'the copy holds the same bytes');
+});
+
+test('a password saved in another encoding is not silently changed: the file is refused', () => {
+  fs.mkdirSync(FOLDER, { recursive: true });
+  const bytes = Buffer.from(JSON.stringify({ ...GOOD, altmountCategory: 'é' }), 'latin1');
+  fs.writeFileSync(CONFIG, bytes);
+  assert.ok(start().refused);
+  assert.ok(fs.readFileSync(CONFIG).equals(bytes), 'the file is as it was');
 });
 
 test('a config.json that can\'t be opened is refused and left alone, with no copy promised', t => {
@@ -152,7 +160,11 @@ test('a new copy with no config.json still gets one', () => {
 });
 
 test('settings count as emptied only when a set-up copy holds nothing of the viewer\'s', () => {
-  const emptied = (config: object) => { write(JSON.stringify(config)); return start().emptied; };
+  const emptied = (config: object, env = {}) => { write(JSON.stringify(config)); return start(env).emptied; };
+  write('{"indexers":[]}');
+  assert.equal(start().emptiedWithNoLogin, false, 'a new copy, with no login yet');
+  assert.equal(emptied({ indexers: [], healthChecks: {} }, { HEALTH_CHECK_NNTP_HOST: 'news.example' }), false, 'a provider from the environment');
+  assert.equal(emptied({ indexers: [], searchConfig: { tvdbApiKey: 'synthetic-tvdb-key' } }), false, 'a TVDB key');
   assert.equal(emptied({}), true, 'nothing at all');
   assert.equal(emptied({ indexers: [] }), true, 'the default a missing config.json is made as');
   assert.equal(emptied({ indexers: [INDEXER] }), false, 'one indexer');

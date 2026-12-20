@@ -10,6 +10,8 @@ export type AuthStatus = 'loading' | 'setup_required' | 'login_needed' | 'users_
 
 interface Auth {
   status: AuthStatus;
+  /** Codename: Kaiju's own words for a file it can't read. */
+  why: string;
   /** A login was made or signed in: keep its token. */
   signedIn: (token: string, shortPassword?: boolean) => void;
   /** The password is shorter than a new one may be (PasswordReminder.tsx). */
@@ -19,18 +21,20 @@ interface Auth {
   forgetReminder: () => void;
 }
 
-const Ctx = createContext<Auth>({ status: 'loading', signedIn: () => {}, shortPassword: false, remind: false, forgetReminder: () => {} });
+const Ctx = createContext<Auth>({ status: 'loading', why: '', signedIn: () => {}, shortPassword: false, remind: false, forgetReminder: () => {} });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
+  const [why, setWhy] = useState('');
   const [shortPassword, setShortPassword] = useState(false);
   const [remind, setRemind] = useState(false);
   const ask = useCallback(async () => {
     const sent = getToken();
-    const r = await api<{ status?: AuthStatus; token?: string; shortPassword?: boolean }>('/api/auth/status');
+    const r = await api<{ status?: AuthStatus; error?: string; token?: string; shortPassword?: boolean }>('/api/auth/status');
     // Only in place of the one asked with: a login made or changed meanwhile has its own.
     if (r.body?.token && getToken() === sent) setToken(r.body.token);
     setShortPassword(r.body?.shortPassword === true);
+    setWhy(r.body?.error ?? '');
     const s = r.body?.status;
     setStatus(s === 'setup_required' || s === 'login_needed' || s === 'users_unreadable' || s === 'config_unreadable' || s === 'login_required' || s === 'authenticated' ? s : 'unreachable');
   }, []);
@@ -48,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }, []);
   const forgetReminder = useCallback(() => setRemind(false), []);
-  return <Ctx.Provider value={{ status, signedIn, shortPassword, remind, forgetReminder }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ status, why, signedIn, shortPassword, remind, forgetReminder }}>{children}</Ctx.Provider>;
 }
 
 export const useAuth = () => useContext(Ctx);

@@ -502,6 +502,29 @@ class TheCheck(Update):
         self.fails("0.1.2 does not have its settings: it can't read config/config.json", (5, {**GOOD, **lost}))
         self.fails('does not have its settings', (5, {'altmount': 'not reached', 'provider': 'not set up', **lost}))
 
+    def test_an_a_without_its_settings_is_said_and_the_going_back_ends(self):
+        lost = {**GOOD, 'provider': 'failed', 'config': 'lost', 'configDetail': 'emptied'}
+        self.fails('Codename: Kaiju 0.1.1 runs again, but: Codename: Kaiju 0.1.1 does not have its settings: emptied',
+                   (5, lost), a_says=[(5, lost)])
+
+    def test_a_settings_file_that_cannot_be_read_stops_the_update_before_anything_changes(self):
+        """Gone back to, an A from before the guard would save blank settings over it and say it works."""
+        for text in ('{"cut', '', '[]', '{"indexers": {}}', b'{"name": "\xe9"}', None):
+            with self.subTest(text):
+                self.setUp()
+                path = self.mine('config/config.json', '')
+                if text is None:
+                    os.remove(path)
+                else:
+                    with open(path, 'wb') as f:
+                        f.write(text if isinstance(text, bytes) else text.encode())
+                before = self.folder_now()
+                self.click()
+                self.assertEqual(self.told()['state'], 'nothing changed', self.told())
+                self.assertIn("config/config.json, can't be read", self.told()['failed'])
+                self.assertEqual((self.folder_now(), self.laptop.runs()), (before, '0.1.1'))
+                self.assertNotIn('stop', self.names())
+
     def test_good_only_after_3_minutes_is_too_late(self):
         self.fails('could not log in', (5, {**GOOD, 'provider': 'failed'}), (200, GOOD))
 
