@@ -111,7 +111,12 @@ class Git:
         tips = [line.split('\t') for line in self.out('ls-remote', '--heads', 'origin').splitlines()]
         self.run('fetch', '-q', '--no-tags', '--no-write-fetch-head', 'origin', *sorted({tip for tip, _ in tips}))
         tips.sort(key=lambda t: t[0] != sha)  # most often it is a branch's newest commit
-        return next((ref.removeprefix('refs/heads/') for tip, ref in tips if self.holds(tip, sha)), None)
+        if self.commits(sha, *[tip for tip, _ in tips]):
+            return None
+        while len(tips) > 1:  # by halves: with hundreds of branches, one look at each takes many seconds
+            half = tips[:len(tips) // 2]
+            tips = tips[len(half):] if self.commits(sha, *[tip for tip, _ in half]) else half
+        return tips[0][1].removeprefix('refs/heads/')
 
     def commits(self, sha, *without):
         return set(self.out('rev-list', sha, '--not', *without).split())
