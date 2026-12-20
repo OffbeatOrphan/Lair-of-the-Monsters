@@ -10,6 +10,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { replaceFile } from '../utils/replaceFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -140,7 +141,10 @@ function saveSessionsToDisk(): void {
       });
     }
   }
-  try { fs.writeFileSync(PLAY_SESSIONS_FILE, JSON.stringify(data, null, 2)); } catch {}
+  try {
+    fs.mkdirSync(path.dirname(PLAY_SESSIONS_FILE), { recursive: true });
+    replaceFile(PLAY_SESSIONS_FILE, JSON.stringify(data, null, 2), 0o600);
+  } catch {}
 }
 
 loadSessionsFromDisk();
