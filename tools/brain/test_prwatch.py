@@ -5,8 +5,13 @@ import io
 import json
 import os
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
+from unittest import mock
 
+import needscheck
 import prwatch
 
 GREEN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', '2026-11-23-prwatch',
@@ -78,8 +83,8 @@ def git_on(branch, sha):
     return lambda args: {'rev-parse --abbrev-ref HEAD': branch, 'rev-parse HEAD': sha}[' '.join(args)]
 
 
-def run(argv, fake, slept=None, git=no_git):
-    """main's exit code and lines; `slept`, when given, gets each wait main asks for."""
+def run(argv, fake, slept=None, git=no_git, land=None):
+    """main's exit code and lines; `slept`, when given, gets each wait main asks for; `land`: as the command passes it."""
     out, t = io.StringIO(), [0.0]
 
     def sleep(s):
@@ -87,7 +92,7 @@ def run(argv, fake, slept=None, git=no_git):
         if slept is not None:
             slept.append(s)
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-        code = prwatch.main(argv, run_gh=fake, sleep=sleep, clock=lambda: t[0], run_git=git)
+        code = prwatch.main(argv, run_gh=fake, sleep=sleep, clock=lambda: t[0], run_git=git, land=land)
     return code, out.getvalue().splitlines()
 
 
@@ -216,7 +221,7 @@ class PrWatchTest(unittest.TestCase):
             code, lines = run(['230'], FakeGh(red, lock=lock))
             self.assertEqual((code, lines), (1, ['PR #230 RED at b025f27: a4-isolated']))
 
-    # #939: main has no lock on GitHub, and the agents' key may not read one anyway (HTTP 403): the list in the repo says.
+    # #939: the list in the repo says, not main's lock on GitHub: a key may not be allowed to read a lock (HTTP 403).
     def test_a_pr_to_another_base_is_judged_on_the_checks_listed(self):
         fake = FakeGh(dict(GREEN, baseRefName='retro-218'), lock=prwatch.GhError('gh: Not Found (HTTP 404)'))
         self.assertEqual(run(['230'], fake), (0, ['PR #230 GREEN at b025f27']))
@@ -333,6 +338,114 @@ class PrWatchTest(unittest.TestCase):
             self.assertEqual(run(argv, FakeGh(GREEN))[0], 2, argv)
 
 
+class GateGh(FakeGh):
+    """FakeGh with what HELD and BEHIND ask for too (#1182): whose PR it is, the files it changes (a path, or (old path, new
+    path) for a moved one) and how many commits of main it does not hold."""
+
+    def __init__(self, *files, who='Owner', fork=False, behind=0, **more):
+        super().__init__(dict(GREEN, **more))
+        self.files, self.who, self.fork, self.behind = files or ('docs/a.md',), who, fork, behind
+
+    def __call__(self, args):
+        if args == ['repo', 'view', '--json', 'owner']:
+            return json.dumps({'owner': {'id': 'U_1', 'login': 'Owner'}})
+        if args[-1] == 'author,isCrossRepository':
+            return json.dumps({'author': self.who and {'is_bot': False, 'login': self.who}, 'isCrossRepository': self.fork})
+        if args[0] == 'api' and '/compare/' in args[-1]:
+            assert args[-1].endswith(f"/compare/main...{GREEN['headRefOid']}"), args
+            return json.dumps({'behind_by': self.behind})
+        if args[0] == 'api' and '/files' in args[-1]:
+            return json.dumps([[{'filename': f} if isinstance(f, str) else {'previous_filename': f[0], 'filename': f[1]} for f in self.files]])
+        if args[-1] == 'headRefOid,changedFiles':
+            return json.dumps({'headRefOid': GREEN['headRefOid'], 'changedFiles': len(self.files)})
+        return super().__call__(args)
+
+
+def never(*args):
+    raise AssertionError('only a look was asked for')
+
+
+class GateTest(unittest.TestCase):
+    """HELD and BEHIND (#1182, #1186): a PR that passed every check and that no agent may merge, or not yet, is never GREEN."""
+
+    def assert_says(self, code, word, fake, *parts):
+        for argv in (['230', '--watch'], ['230', '--now']):
+            got, lines = run(argv, fake, land=never)
+            self.assertEqual((got, len(lines)), (code, 1), lines)
+            self.assertTrue(lines[0].startswith(f'PR #230 {word} at b025f27'), lines)
+            for part in parts:
+                self.assertIn(part, lines[0])
+
+    def test_the_owners_own_up_to_date_pr_is_green(self):
+        self.assert_says(0, 'GREEN', GateGh())
+        self.assert_says(0, 'GREEN', GateGh(who='owner'))  # a login has no case
+
+    def test_a_pr_of_another_account_or_from_a_fork_is_held(self):
+        for more in (dict(who='someone'), dict(who=None), dict(fork=True), dict(fork=None)):
+            with self.subTest(**more):
+                self.assert_says(7, 'HELD', GateGh(**more), 'leave it alone and tell the owner')
+        self.assert_says(7, 'HELD', GateGh('src/a.ts', who='someone'))  # not "needs a quick check first": nothing of it is played
+
+    def test_an_approved_account_is_held_to_the_same_as_the_owner(self):
+        self.assert_says(7, 'HELD', GateGh(who='an-agent'))
+        with mock.patch.object(prwatch, 'APPROVED', ('An-Agent',)):
+            self.assert_says(0, 'GREEN', GateGh(who='an-agent'))
+            self.assert_says(7, 'HELD', GateGh(who='an-agent', fork=True))
+            self.assert_says(7, 'HELD', GateGh('CLAUDE.md', who='an-agent'))
+
+    def test_the_workflows_and_the_agents_settings_and_instructions_wait_for_the_owners_click(self):
+        for path in ('.github/workflows/ci.yml', '.claude/settings.json', 'CLAUDE.md', 'ui/CLAUDE.md', 'tools/.claude/a.json',
+                     'tools/.claude', ('CLAUDE.md', 'docs/old.md')):  # a link named .claude; one moved away
+            with self.subTest(path=path):
+                self.assert_says(7, 'HELD', GateGh('docs/a.md', path), path if isinstance(path, str) else path[0], "only the owner's own click")
+        self.assert_says(7, 'HELD', GateGh('CLAUDE.md', isDraft=True), '(draft)')
+        for path in ('.github/required-checks.txt', 'docs/claude.md', 'docs/NOTCLAUDE.md', 'docs/my.claude/a.md'):
+            with self.subTest(path=path):
+                self.assert_says(0, 'GREEN', GateGh(path))
+
+    def test_a_pr_tested_on_an_older_main_is_behind_before_it_is_held(self):
+        self.assert_says(8, 'BEHIND', GateGh(behind=1), 'main has 1 commit ', 'python3 -I tools/brain/prwatch.py 230 ')
+        self.assert_says(8, 'BEHIND', GateGh('CLAUDE.md', behind=2), 'main has 2 commits ')
+        self.assert_says(0, 'GREEN', GateGh(behind=2, baseRefName='retro-218'))  # main's lock asks it of PRs to main only
+
+    def test_what_else_stops_a_pr_is_said_as_before(self):
+        self.assertEqual(run(['230', '--watch'], GateGh('CLAUDE.md', statusCheckRollup=RED['statusCheckRollup']), land=never)[0], 1)
+        self.assertEqual(run(['230', '--watch'], GateGh('CLAUDE.md', mergeable='CONFLICTING'), land=never)[0], 4)
+        with mock.patch.object(needscheck, 'covered', return_value=None):  # no check folder is read
+            for more in ({}, {'behind': 1}):
+                self.assertEqual(run(['230', '--watch'], GateGh('src/a.ts', 'CLAUDE.md', **more), land=never)[0], 5)
+        self.assert_says(0, 'GREEN', GateGh('CLAUDE.md', who='someone', behind=1, state='MERGED'))  # nothing left to merge
+
+    def test_what_cannot_be_read_is_never_green(self):
+        for asked in ('owner', 'author,isCrossRepository', f"repos/{{owner}}/{{repo}}/compare/main...{GREEN['headRefOid']}"):
+            fake = GateGh()
+
+            def broken(args):
+                if args[-1] == asked:
+                    raise prwatch.GhError('HTTP 502')
+                return fake(args)
+            with self.subTest(asked=asked):
+                code, lines = run(['230', '--watch'], broken, land=never)
+                self.assertEqual(code, 2)
+                self.assertIn('HTTP 502', lines[0])
+
+    def test_the_command_itself_asks_for_both(self):
+        """The command as an agent types it, with a stand-in `gh` first on PATH that answers as GateGh does."""
+        here = os.path.dirname(os.path.abspath(__file__))
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, 'gh'), 'w') as f:
+                f.write(f'#!{sys.executable}\nimport json, os, sys\nsys.path.insert(0, {here!r})\nimport test_prwatch\n'
+                        "print(test_prwatch.GateGh(**json.loads(os.environ['GATE']))(sys.argv[1:]))\n")
+            os.chmod(f.name, 0o755)
+            for more, code, word in (({}, 0, 'GREEN'), ({'who': 'someone'}, 7, 'HELD'), ({'behind': 1}, 8, 'BEHIND')):
+                env = {**os.environ, 'PATH': folder + os.pathsep + os.environ['PATH'], 'GATE': json.dumps(more)}
+                with self.subTest(word=word):
+                    r = subprocess.run([sys.executable, '-I', os.path.join(here, 'prwatch.py'), '230', '--now', '--sha', 'b025f27'],
+                                       capture_output=True, text=True, timeout=60, cwd=folder, env=env)
+                    self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+                    self.assertTrue(r.stdout.startswith(f'PR #230 {word} at b025f27'), r.stdout)
+
+
 def workflow_checks(text):
     """The checks a workflow file makes for a pull request to main, by the name GitHub gives each job: its `name:` (a
     matrix's `${{ matrix.x }}` filled in from its `x: [...]` line), else its id; none when it does not run for one."""
@@ -355,7 +468,7 @@ def workflow_checks(text):
 
 
 class RequiredChecksTest(unittest.TestCase):
-    """The list of the checks a PR to main must pass is the only gate before a merge while main has no lock (#939): it
+    """The list of the checks a PR to main must pass is what prwatch.py's GREEN goes by (#939): it
     names exactly the jobs the workflows run for such a PR, so a renamed or added job fails here, not every PR's wait."""
     GITHUB = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '.github')
 

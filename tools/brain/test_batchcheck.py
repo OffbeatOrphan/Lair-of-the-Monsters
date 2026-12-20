@@ -1,5 +1,5 @@
-"""Tests for the owner's one go for the whole waiting batch (#667): batchcheck.py (the question, the temporary copy, the
-check) and batchgo.py (the go, asked for by brainrun.py at the very stop of the everyday KaijuFlow).
+"""Tests for one check of the whole waiting batch (#667) on the standing go (#1180): batchcheck.py (the list, the temporary copy,
+the check) and batchgo.py (the go, asked for by brainrun.py at the very stop of the everyday KaijuFlow).
 
 Git is real, in throwaway repos with a throwaway remote; GitHub, Docker and the check itself are stand-ins.
     python3 -I -m unittest discover -s tools/brain -p 'test_batchcheck.py'
@@ -39,12 +39,13 @@ class GoAtTheStopTest(unittest.TestCase):
         code, out = run_check(self.cfg, world)
         return code, out, world.docker.verbs('stop', 'start')
 
-    def test_a_copy_without_the_owners_go_stops_nothing(self):
+    def test_a_copy_played_by_hand_stops_nothing(self):
         for go in (None, {'said': 'go', 'stops': 0}):
             with self.subTest(go=go):
                 code, out, docker = self.run_on_copy({'id': 'abc', 'go': go})
                 self.assertEqual((code, docker), (1, []), out)
-                self.assertIn("no go from the owner", out)
+                self.assertIn('the standing go opens it only through batchcheck.py', out)
+                self.assertNotIn("the owner", out)
 
     def test_an_open_go_is_used_up_by_the_stop(self):
         code, out, docker = self.run_on_copy({'id': 'abc', 'go': {'said': 'go', 'stops': 1}})
@@ -71,7 +72,7 @@ class Hub(test_needscheck.Hub):
 
     def __init__(self):
         super().__init__()
-        self.issues = {}
+        self.issues, self.by = {}, {}  # `by`: who opened a ticket, when not the owner
 
     def pr(self, n, sha, *files, body='', closes=(), **more):
         super().pr(n, sha, *files, body=body, closingIssuesReferences=[{'number': c} for c in closes], **more)
@@ -79,7 +80,7 @@ class Hub(test_needscheck.Hub):
     def __call__(self, args):
         if args[:2] == ['issue', 'view']:
             title, body = self.issues[int(args[2])]
-            return json.dumps({'title': title, 'body': body})
+            return json.dumps({'title': title, 'body': body, 'author': {'login': self.by.get(int(args[2]), 'Owner')}})
         return super().__call__(args)
 
 
@@ -92,8 +93,12 @@ class Case(test_needscheck.Case):
         self.tmp = os.path.dirname(self.repo)
         self.lead, self.batches = os.path.join(self.tmp, 'lead'), os.path.join(self.tmp, 'batches')
         subprocess.run(['git', 'clone', '-q', self.repo, self.lead], check=True)
-        self.now, self.played = [1000.0], []
+        self.now, self.played, self.running, self.while_waiting = [1000.0], [], [], lambda: None
         self.result = lambda argv, cwd: 'pass'
+
+    def sleep(self, s):
+        self.now[0] += s
+        self.while_waiting()
 
     def in_lead(self, *args, ok=True):
         r = subprocess.run(['git', '-C', self.lead, *args], capture_output=True, text=True)
@@ -109,13 +114,13 @@ class Case(test_needscheck.Case):
         return sha
 
     def play(self, argv, cwd, env):
-        """The check, stood in: it uses the go as brainrun.py's stop does, and writes its folder as brainrun.py does."""
+        """The check, stood in (its exit code, folder and last lines): it uses the go as brainrun.py's stop does, and writes its folder as brainrun.py does."""
         with mock.patch.object(batchgo, 'time', mock.Mock(time=lambda: self.now[0]), create=True):
             refused = batchgo.use(subprocess.check_output(['git', '-C', cwd, 'rev-parse', 'HEAD'], text=True).strip(), self.batches)
         self.played.append({'argv': argv, 'cwd': cwd, 'env': env, 'refused': refused})
         got = self.result(argv, cwd)
         if refused or got == 'refused':
-            return 1, None
+            return 1, None, ['The indexer gave no answer.']
         head = subprocess.check_output(['git', '-C', cwd, 'rev-parse', 'HEAD'], text=True).strip()
         kind = 'drill-down' if 'drill' in argv else 'quick check'
         status = 'ok' if got in ('pass', 'fail') else got
@@ -125,14 +130,15 @@ class Case(test_needscheck.Case):
                             verdict=got if status == 'ok' else None, titles=[['series', imdb + ':1:1' * bool(episode), 'The Witcher', kind, None]] if imdb else [])
         with open(os.path.join(folder, batchgo.PLAYED), 'w') as f:
             json.dump(batchgo.played(head, (imdb, episode), self.batches), f)
-        return {'pass': 0, 'fail': 4, 'null': 2, 'stopped': 130}[got], folder
+        return {'pass': 0, 'fail': 4, 'null': 2, 'stopped': 130}[got], folder, [f'The headline: {got}.']
 
     def run_tool(self, *argv):
         out = io.StringIO()
         self.now[0] += 60
         with contextlib.redirect_stdout(out):
             code = batchcheck.main([str(a) for a in argv], run_gh=self.hub, repo=self.lead, runs_root=self.runs,
-                                   batches=self.batches, play=self.play, clock=lambda: self.now[0])
+                                   batches=self.batches, play=self.play, clock=lambda: self.now[0], sleep=self.sleep,
+                                   processes=lambda: self.running)
         self.out = out.getvalue()
         return code
 
@@ -140,8 +146,11 @@ class Case(test_needscheck.Case):
         self.assertEqual(self.run_tool('ask', *argv), 0, self.out)
         return batchcheck.newest(self.batches)
 
-    def go(self, batch, said='go'):
-        return self.run_tool('check', batch['id'], '--owner-said', said)
+    def go(self, batch):
+        return self.run_tool('check', batch['id'])
+
+    def ended(self, batch):
+        return batchgo.read(batch['commit'], self.batches).get('ended')
 
     def in_batch(self, batch):
         return [c['pr'] for c in batch['changes']]
@@ -155,15 +164,17 @@ class Case(test_needscheck.Case):
 
 
 class AskTest(Case):
-    def test_one_question_names_every_waiting_change_in_plain_words(self):
+    def test_one_list_names_every_waiting_change_in_plain_words_and_asks_nobody(self):
         self.change(1, body='Best no longer stops after one bad Source. More text.')
         self.change(2, title='Search asks once')
         self.change(3, checks=test_needscheck.RUNNING, title='Slow one')
         batch = self.ask()
         self.assertEqual(self.in_batch(batch), [1, 2])
         for words in ('Best no longer stops after one bad Source', 'Search asks once', 'PR #1', 'PR #2', 'Slow one',
-                      'its tests are still running', 'about 80 seconds', 'everything else still goes in'):
+                      'its tests are still running'):
             self.assertIn(words, self.out)
+        for words in ('?', 'owner', '`go`'):
+            self.assertNotIn(words, self.out)
         self.assertEqual(self.played, [])  # asking stops and plays nothing
         self.assertIsNone(batch['go'])
 
@@ -173,11 +184,11 @@ class AskTest(Case):
         self.assertIn('Best starts sooner (PR #1)', self.out)
         self.assertNotIn('refactor', self.out)
 
-    def test_the_printed_question_lists_the_changes_and_check_command(self):
+    def test_the_list_gives_the_check_command(self):
         self.change(1, title="Best's `Walk` costs $HOME")
         self.change(2, title='Search asks once')
         self.ask()
-        for words in ('Best\'s `Walk` costs $HOME (PR #1)', 'Search asks once (PR #2)', '80 seconds', 'batchcheck.py check '):
+        for words in ('Best\'s `Walk` costs $HOME (PR #1)', 'Search asks once (PR #2)', 'batchcheck.py check ' + batchcheck.newest(self.batches)['id']):
             self.assertIn(words, self.out)
 
     def test_nothing_ready_asks_nothing(self):
@@ -267,6 +278,21 @@ class CopyTest(Case):
             self.assertEqual(self.run_tool('ask', flag, 9), 1)
             self.assertIn('PR #9', self.out)
 
+    def test_the_batch_takes_only_the_owners_own_pull_requests(self):
+        self.change(1)
+        theirs = [self.change(2, author={'login': 'someone'}, title='Their words'), self.change(3, isCrossRepository=True, title='Their words')]
+        self.hub.pr(4, self.hub.prs[1]['headRefOid'], 'src/play/f1.ts', isCrossRepository=True, title='Their words')  # on the owner's very commit
+        batch = self.ask()
+        self.assertEqual(self.in_batch(batch), [1])
+        self.assertNotIn('Their words', self.out)
+        for sha in theirs:  # not even fetched
+            self.in_lead('cat-file', '-e', sha, ok=False)
+        for flag in ('--with', '--without'):
+            self.assertEqual(self.run_tool('ask', flag, 2), 1)
+        self.hub.prs[1].update(author={'login': 'someone'})
+        self.assertEqual(self.go(batch), 1)
+        self.assertEqual(self.played, [])
+
 
 class CheckTest(Case):
     def setUp(self):
@@ -283,7 +309,7 @@ class CheckTest(Case):
             return 'pass'
         self.result = look
         batch = self.ask()
-        self.assertEqual(self.go(batch, 'yes go'), 0, self.out)
+        self.assertEqual(self.go(batch), 0, self.out)
         [played] = self.played
         self.assertIsNone(played['refused'])
         self.assertEqual(played['argv'][1:], ['-I', 'tools/brain/brainrun.py', 'check', '--quick', '--rebuild-image',
@@ -291,7 +317,7 @@ class CheckTest(Case):
         self.assertEqual(seen, {'head': batch['commit'], 'dirty': '', 'branch': ''})
         self.assertEqual(played['env'][brainrun.AGENT_DIR], self.lead)  # a diagnosing agent never works in the copy
         self.assertFalse(os.path.exists(played['cwd']))
-        self.assertEqual(batchgo.read(batch['commit'], self.batches)['said'], 'yes go')
+        self.assertEqual(batchgo.read(batch['commit'], self.batches)['said'], batchcheck.STANDING_GO)
 
     def test_a_pass_clears_exactly_the_changes_in_the_copy(self):
         batch = self.ask()
@@ -351,15 +377,7 @@ class CheckTest(Case):
         self.assertEqual(self.in_batch(self.ask('--without', 2)), [1])
         self.ask('--cause', 'PR #1 asked twice; repaired')
 
-    def test_no_go_no_check(self):
-        batch = self.ask()
-        for argv in (['check', batch['id']], ['check', batch['id'], '--owner-said', ' ']):
-            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                self.run_tool(*argv)
-        self.assertEqual(self.played, [])
-        self.assertEqual(self.waiting(), [1, 2])
-
-    def test_a_changed_batch_needs_a_new_go(self):
+    def test_a_changed_batch_is_not_played(self):
         def push():
             self.change(2, text='again')
 
@@ -377,8 +395,9 @@ class CheckTest(Case):
                 self.assertIn('PR #2', self.out)
                 self.assertIn('ask again', self.out)
                 self.assertEqual(self.played, [])
+                self.assertIsNone(self.ended(batch))
 
-    def test_a_go_is_for_the_newest_question_only(self):
+    def test_a_go_is_for_the_newest_list_only(self):
         first = self.ask('--without', 2)
         self.ask()
         self.assertEqual(self.go(first), 1)
@@ -393,14 +412,14 @@ class CheckTest(Case):
 
     def test_a_check_refused_before_the_stop_keeps_the_go(self):
         batch, real = self.ask(), self.play
-        self.play = lambda argv, cwd, env: (1, None)  # an image that does not build, say: nothing was stopped
+        self.play = lambda argv, cwd, env: (1, None, [])  # an image that does not build, say: nothing was stopped
         self.assertEqual(self.go(batch), 1)
         self.assertIsNone(batchgo.read(batch['commit'], self.batches)['go'])  # closed all the same
         self.play = real
         self.assertEqual(self.go(batch), 0, self.out)
 
     def test_an_unused_go_runs_out_after_an_hour(self):
-        real, refuses = self.play, lambda argv, cwd, env: (1, None)
+        real, refuses = self.play, lambda argv, cwd, env: (1, None, [])
         for minutes, code in ((55, 0), (61, 1)):
             with self.subTest(minutes):
                 batch = self.ask()
@@ -424,7 +443,63 @@ class CheckTest(Case):
         batchgo.write({**batch, 'said_at': self.now[0], 'go': {'said': 'go', 'stops': 1}}, self.batches)
         self.now[0] += 3601
         with mock.patch.object(batchgo, 'time', mock.Mock(time=lambda: self.now[0]), create=True):
-            self.assertIn('ran out', batchgo.use(batch['commit'], self.batches) or '')
+            self.assertIn('is too old', batchgo.use(batch['commit'], self.batches) or '')
+
+    def test_a_failed_change_is_known_again_after_main_is_merged_into_it(self):
+        self.result = lambda argv, cwd: 'fail'
+        self.go(self.ask('--without', 2))
+        self.commit('docs/a.md', 'main')
+        self.git('switch', '-q', '--detach', self.a)
+        self.git('merge', '-q', '--no-ff', '-m', 'Merge main', 'main')
+        self.hub.pr(1, self.git('rev-parse', 'HEAD'), 'src/play/f1.ts')
+        self.git('switch', '-q', 'main')
+        self.assertEqual(self.run_tool('ask'), 1, self.out)
+        self.assertIn('PR #1', self.out)
+        self.assertIn('--cause', self.out)
+
+    def test_the_batch_keeps_how_its_check_ended(self):
+        for got, code, words in (('pass', 0, 'PR #1 and PR #2 can go in'), ('stopped', 130, 'The headline: stopped.'), ('refused', 1, 'The indexer gave no answer.')):
+            with self.subTest(got):
+                self.result = lambda argv, cwd, got=got: got
+                batch = self.ask()
+                self.assertIsNone(self.ended(batch))
+                self.assertEqual(self.go(batch), code)
+                ended = self.ended(batch)
+                self.assertEqual((ended['code'], ended['at']), (code, self.now[0]))
+                self.assertIn(words, ended['line'])
+                self.change(1, text=got)
+                self.change(2, text=got)
+
+    def test_a_fail_names_the_titles_that_failed_and_why(self):
+        real = self.play
+
+        def play(argv, cwd, env):
+            code, folder, last = real(argv, cwd, env)
+            with open(os.path.join(folder, 'raw.json'), 'w') as f:
+                json.dump({'outcomes': outcomes}, f)
+            return code, folder, last
+        self.play, self.result = play, lambda argv, cwd: 'fail'
+        outcomes = [{'outcome': 'played', 'label': 'Heat', 'why': None}, {'outcome': 'fail', 'label': 'Clue', 'why': 'no video came'}]
+        batch = self.ask()
+        self.assertEqual(self.go(batch), 4)
+        line = self.ended(batch)['line']
+        self.assertIn('Clue: no video came', line)
+        self.assertNotIn('Heat', line)
+        self.change(1, text='again')
+        self.change(2, text='again')
+        outcomes = outcomes[:1]  # every title played and another part of the check failed: its own headline says which
+        batch = self.ask()
+        self.assertEqual(self.go(batch), 4)
+        self.assertIn('The headline: fail.', self.ended(batch)['line'])
+
+    def test_a_check_that_breaks_off_is_never_kept_as_a_pass(self):
+        def broken(argv, cwd, env):
+            raise OSError('no python')
+        batch, self.play = self.ask(), broken
+        self.assertEqual(self.go(batch), 2)
+        self.assertEqual(self.ended(batch)['code'], 2)
+        self.assertIn('no python', self.ended(batch)['line'])
+        self.assertEqual(self.waiting(), [1, 2])
 
     def test_after_the_check_the_go_is_closed(self):
         batch = self.ask()
@@ -440,6 +515,49 @@ class TitleTest(Case):
         self.hub.issues[45] = ('The Witcher starts with a sample', self.DRILL)
         self.change(1, closes=[45])
         self.change(2)
+
+    def test_only_the_owners_tickets_name_titles_and_one_batch_plays_five(self):
+        self.hub.issues[45] = ('Theirs', '\n'.join(f'brainrun.py drill --title tt9{n}' for n in range(25)))
+        self.hub.issues[46] = ('Ours', '\n'.join(f'brainrun.py drill --title tt1{n}' for n in range(7)))
+        self.hub.by[45] = 'someone'
+        self.change(1, closes=[45, 46])
+        batch = self.ask('--title', '1=tt5')
+        self.assertEqual([t['argv'][1] for t in batch['titles']], ['tt5', 'tt10', 'tt11', 'tt12', 'tt13', 'tt14'])
+        self.go(batch)
+        self.assertEqual((len(self.played), self.waiting()), (7, [1]))
+        for words in ('tt15', 'tt16', '--title 1=tt15'):
+            self.assertIn(words, ' '.join(self.ended(batch)['tell']))
+        self.assertNotIn('tt9', str(self.ended(batch)) + self.out)
+
+    def test_what_can_go_in_is_said_by_needscheck_alone(self):
+        self.change(1)
+        self.result = lambda argv, cwd: 'fail' if 'drill' in argv else 'pass'
+        self.go(self.ask('--title', '1=tt5180504'))
+        self.commit('docs/a.md', 'a')
+        self.git('switch', '-q', 'b1-1')
+        self.git('merge', '-q', '--no-ff', '-m', 'Merge', 'main')
+        self.hub.prs[1]['headRefOid'] = self.git('rev-parse', 'HEAD')
+        self.change(2)
+        batch = self.ask()  # names no title this time
+        self.assertEqual(self.go(batch), 0)
+        self.assertEqual(self.waiting(), [1])
+        self.assertIn('Passed: PR #2 can go in', self.ended(batch)['line'])
+        self.assertIn('PR #1 still waits', self.ended(batch)['line'])
+
+    def test_a_fix_waits_while_its_title_plays_and_when_it_could_not_be_played(self):
+        self.hub.issues[45] = ('A title', self.DRILL)
+        self.change(1, closes=[45])
+        self.change(2)
+        seen = []
+        self.result = lambda argv, cwd: seen.append(self.waiting()) or 'refused' if 'drill' in argv else 'pass'
+        batch = self.ask()
+        self.assertEqual(self.go(batch), 1)
+        self.assertEqual((seen, self.waiting()), ([[1]], [1]))
+        self.assertIn('Passed: PR #2 can go in', self.ended(batch)['line'])
+        self.assertIn('was not played to its end', self.ended(batch)['line'])
+        self.result = lambda argv, cwd: 'pass'
+        self.assertEqual(self.go(self.ask()), 0)  # unlike one that failed, it is simply played again
+        self.assertEqual(self.waiting(), [])
 
     def test_a_fix_for_one_title_gets_that_title_played_on_the_same_go(self):
         batch = self.ask()
@@ -468,11 +586,11 @@ class TitleTest(Case):
         real = self.play
 
         def play(argv, cwd, env):
-            code, folder = real(argv, cwd, env)
+            code, folder, last = real(argv, cwd, env)
             if 'drill' in argv:
                 with open(os.path.join(folder, 'diagnosis.json'), 'w') as f:
                     json.dump({'drill': {'marks': [mark]}}, f)
-            return code, folder
+            return code, folder, last
         self.play = play
         self.assertEqual(self.go(self.ask()), 0, self.out)
         return self.out
@@ -513,7 +631,10 @@ class TitleTest(Case):
 
     def test_a_title_that_fails_is_said(self):
         self.result = lambda argv, cwd: 'fail' if 'drill' in argv else 'pass'
-        self.assertEqual(self.go(self.ask()), 4)
+        batch = self.ask()
+        self.assertEqual(self.go(batch), 4)
+        self.assertEqual(self.ended(batch)['code'], 4)
+        self.assertIn('The Witcher starts with a sample', self.ended(batch)['tell'][0])
         self.assertIn('The Witcher starts with a sample', self.out)
         self.assertIn('did not pass', self.out)
         self.assertIn('proves nothing', self.out)
@@ -546,10 +667,10 @@ class TitleTest(Case):
         self.in_lead('fetch', '-q', 'origin')
         self.assertEqual(self.waiting(), [])
 
-    def test_a_title_stopped_or_passed_elsewhere_does_not_count_as_failed_or_passed(self):
+    def test_a_title_stopped_or_passed_elsewhere_still_waits_for_its_play(self):
         self.result = lambda argv, cwd: 'stopped' if 'drill' in argv else 'pass'
         self.go(self.ask())
-        self.assertEqual(self.waiting(), [])
+        self.assertEqual(self.waiting(), [1])
         self.change(1, text='again', closes=[45])
         self.result = lambda argv, cwd: 'fail' if 'drill' in argv else 'pass'
         self.go(self.ask())
@@ -584,21 +705,21 @@ class RunTest(unittest.TestCase):
             return batchcheck.run_check([sys.executable, 'x.py'], folder, dict(os.environ)), out.getvalue()
 
     def test_its_lines_are_passed_on_and_its_folder_is_read(self):
-        (code, folder), out = self.run_script("print('Pass: 0 fails')\nprint('Folder: /runs/x')\nraise SystemExit(4)")
-        self.assertEqual((code, folder), (4, '/runs/x'))
+        (code, folder, last), out = self.run_script("print('Pass: 0 fails')\nprint('Folder: /runs/x')\nraise SystemExit(4)")
+        self.assertEqual((code, folder, last), (4, '/runs/x', ['Pass: 0 fails']))
         self.assertIn('Pass: 0 fails', out)
 
     def test_a_stop_signal_leaves_the_check_time_to_start_the_everyday_kaijuflow_again(self):
         text = ('import os, signal, time\nsignal.signal(signal.SIGTERM, lambda *a: None)\nos.kill(os.getppid(), signal.SIGTERM)\n'
                 "time.sleep(0.3)\nprint('started again', flush=True)\nraise SystemExit(130)")
         began = time.monotonic()
-        (code, _), out = self.run_script(text)
+        (code, *_), out = self.run_script(text)
         self.assertEqual(code, 130)
         self.assertIn('started again', out)
         self.assertGreaterEqual(time.monotonic() - began, 0.3)
 
     def test_the_check_itself_can_still_be_stopped(self):
-        (_, _), out = self.run_script('import signal\nprint(signal.getsignal(signal.SIGTERM) == signal.SIG_DFL, '
+        _, out = self.run_script('import signal\nprint(signal.getsignal(signal.SIGTERM) == signal.SIG_DFL, '
                                       'signal.getsignal(signal.SIGINT) == signal.default_int_handler)')
         self.assertIn('True True', out)
 

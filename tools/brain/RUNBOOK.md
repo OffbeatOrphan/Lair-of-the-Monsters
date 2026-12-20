@@ -7,7 +7,7 @@ KaijuFlow is tested by real-use checks ([ADR 0010](../../docs/adr/0010-testing-p
 Every command runs from the repo root. Long ones use this one filter:
 
 ```
-timeout 1h python3 -I tools/brain/brainrun.py check --quick --rebuild-image > check.log 2>&1; echo "EXIT $?" >> check.log
+timeout 1h python3 -I tools/brain/brainrun.py check --quick --rebuild-image --stop-everyday-kaijuflow > check.log 2>&1; echo "EXIT $?" >> check.log
 grep -E 'no video|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' check.log    # failed plays, errors, limits, the verdict, the exit
 tail -1 check.log                                                         # how far it is
 ```
@@ -16,14 +16,16 @@ tail -1 check.log                                                         # how 
 
 **Stopping a check on purpose.** `python3 -I tools/brain/brainrun.py stop --by-owner` stops the running check (as SIGTERM does: it finishes its record and ends `stopped`, exit 130) and first writes `stopped by the owner` into its folder (the file `stopped-by-owner`; none while it is still in its preflight). The status board leaves such a check out; a check that ended any other way without a verdict (the cap rule, a failure, Ctrl-C, `timeout`, killed) shows there as didn't finish, with a magenta ⚠ and why (#508). Exit 0, or 1 when no check runs.
 
-**The everyday KaijuFlow runs.** The preflight (every check kind and the Drill-down) refuses while any container of the compose project `kaijuflow` or `codename-kaiju` (its new name, #757) runs: that is the owner's everyday KaijuFlow on `brain` (the Installer's, ADR 0016), and a check beside it would share the Usenet provider's connections and the indexers' allowance with it, so a check could break the evening's viewing or be broken by it (ADR 0018, #560). The refusal names its containers. Either the owner stops it, or the check does with `--stop-everyday-kaijuflow`, used **only on the owner's word** ([When to check, and who says go](docs/rules.md#when-to-check-and-who-says-go)): for a quick check they are asked each time, a standing go for Drill-downs or a full check is not that word, and `--fix` never stops it. With the flag the check's preflight stops it once nothing before it has refused, before it reads the machine's load and sends its one search per indexer; the check writes so in its folder (the file `stopped-everyday-kaijuflow`, and `everyday_stopped` in `meta.json`), and starts exactly those containers again when the check ends: a pass, a fail, the owner's stop (`stop --by-owner`) or an error. A preflight that refuses after the stop (an indexer that does not answer its search, say) makes no folder and starts them again at once; a stop that fails is its refusal. One that does not start again is said with its `docker start` line and the owner is alerted. A check that stopped nothing starts nothing. The development project (`kaijuflow-dev`) and the test copies (`kaijuflow-test`) are never taken for it; until the Installer exists nothing runs under that name and checks go on as before. `preflight --stop-everyday-kaijuflow` stops nothing: it says the check would.
+**The everyday KaijuFlow runs.** The preflight (every check kind and the Drill-down) refuses while any container of the compose project `kaijuflow` or `codename-kaiju` (its new name, #757) runs: that is the owner's everyday KaijuFlow on the ThinkPad (the Installer's, ADR 0016), and a check beside it would share the Usenet provider's connections and the indexers' allowance with it, so a check could break the evening's viewing or be broken by it (ADR 0018, #560). The refusal names its containers. The check stops it with `--stop-everyday-kaijuflow`: give every live check that flag, **without asking the owner** ([When to check, and who says go](docs/rules.md#when-to-check-and-who-says-go)), and tell them in one line that the check runs. `--fix` never stops it. With the flag the check's preflight stops it once nothing before it has refused, before it reads the machine's load and sends its one search per indexer; the check writes so in its folder (the file `stopped-everyday-kaijuflow`, and `everyday_stopped` in `meta.json`), and starts exactly those containers again when the check ends: a pass, a fail, the owner's stop (`stop --by-owner`) or an error. A preflight that refuses after the stop (an indexer that does not answer its search, say) makes no folder and starts them again at once; a stop that fails is its refusal. One that does not start again is said with its `docker start` line and the owner is alerted. A check that stopped nothing starts nothing. The development project (`kaijuflow-dev`) and the test copies (`kaijuflow-test`) are never taken for it; until the Installer exists nothing runs under that name and checks go on as before. `preflight --stop-everyday-kaijuflow` stops nothing: it says the check would. A check that a pull request's watcher asked for looks once more at its end whether the app runs; if that run was killed, the next such run, or the watcher's next look, starts the app again (`batchrun.py`).
+
+**One live check at a time.** Every check and Drill-down takes one lock on the machine it plays on (`turns.py`, #1180). One you start by hand while another plays refuses, names the one that plays, and stops and plays nothing: wait until that one has ended, then give the command again. `batchcheck.py check` and a watcher's check wait for their turn instead, up to two hours. The lock ends with the check that holds it, so there is never one to clear away.
 
 **Reading the test setup.** The settings with secrets as `***`: `python3 -I tools/brain/testbed.py read-settings [side]`; the indexers, their switches and limits: `python3 -I tools/brain/testbed.py indexer list`.
 
 ## A quick check
 
 ```
-timeout 1h python3 -I tools/brain/brainrun.py check --quick --rebuild-image > check.log 2>&1; echo "EXIT $?" >> check.log
+timeout 1h python3 -I tools/brain/brainrun.py check --quick --rebuild-image --stop-everyday-kaijuflow > check.log 2>&1; echo "EXIT $?" >> check.log
 grep -E 'no video|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' check.log
 ```
 
@@ -36,29 +38,38 @@ grep -E 'no video|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' check.log
 
 ## The waiting batch
 
-Every change that `prwatch.py` says "needs a quick check first" about, in one check on one go of the owner's (#667; [When to check, and who says go](docs/rules.md#when-to-check-and-who-says-go), [Alerts and questions](docs/rules.md#alerts-and-questions)). Run it from the main checkout.
+Every change that `prwatch.py` says "needs a quick check first" about, in one check, without asking the owner (#667; [When to check, and who says go](docs/rules.md#when-to-check-and-who-says-go)).
 
-1. `python3 -I tools/brain/batchcheck.py ask` stops nothing. It merges the waiting changes into a temporary copy and prints the question. Where a change's line is not plain words, run it again with `--say <PR>="<what the owner will notice>"`. A fix whose ticket names no drill-down command: add `--title <PR>=tt123[:S01E02]`. A draft is left out unless you add `--with <PR>`.
-2. Put the question in the chat as printed.
-3. **No answer:** go on with other work; every other PR still merges.
-4. **The owner says go to this question:** run in the background:
+**By itself (#1180).** `prwatch.py <n>`, started after the push, has the batch that holds its pull request played on the ThinkPad, waits for the result, and merges after a pass ([issue-tracker.md](../../docs/agents/issue-tracker.md), "Watch a PR"). You start nothing. What it needs, and where to look:
+
+- `~/.config/codename-kaiju/thinkpad.json` (mode 600, never in the notes) says how to reach the ThinkPad and which checkout there plays (its form: the docstring of `thinkpad.py`). Without it the watcher stops and says so. That checkout stays on no branch, with no changed files: each start brings it to main.
+- The watcher prints the run's name. On the ThinkPad, in that checkout, `python3 -I tools/brain/batchrun.py job <name>` says how it stands and where its log is. A lost connection stops nothing there.
+- **The everyday app left stopped** (the power went during a check, say): the next check asked for there starts it again before anything else, and so does that `job <name>` line, unless a check still plays. Until a watcher knows that the app runs again, its last line says that it may be stopped.
+- The run backs the notes up itself. Steps 1, 2 and 4 of a quick check are still yours, for the folder its last line names.
+- A change that failed a check is not played again by itself until it changes: find the cause, then go on by hand.
+
+**By hand**, for what the watcher leaves out: a draft, or a check without the suspect after a fail. All of it on the ThinkPad ([Real-use checks run on the ThinkPad](docs/rules.md#real-use-checks-run-on-the-thinkpad)), from the checkout that file names.
+
+1. `python3 -I tools/brain/batchcheck.py ask` stops nothing. It merges the waiting changes into a temporary copy and lists what is in it, and what is left out and why. Where a change's line is not plain words, run it again with `--say <PR>="<what the owner will notice>"`. A fix whose ticket names no drill-down command: add `--title <PR>=tt123[:S01E02]`. Only a ticket the repo's owner opened is read for drill-down commands, and one batch plays at most 5 titles from tickets; the line names the others, each with its `--title`. A draft is left out unless you add `--with <PR>`.
+2. Tell the owner in one line which changes are being checked.
+3. Run the line `ask` ends with, in the background:
 
 ```
-timeout 2h python3 -I tools/brain/batchcheck.py check <batch> --owner-said "<the owner's words>" > check.log 2>&1; echo "EXIT $?" >> check.log
+timeout 3h python3 -I tools/brain/batchcheck.py check <batch> > check.log 2>&1; echo "EXIT $?" >> check.log
 ```
 
-It refuses, with nothing stopped, when a change in the batch got a new push, was closed or was cleared since: ask again. A go is good for one check, of the newest question, and unused it runs out an hour after your first try. The log's end says which changes can go in, or after a fail the `ask --without <PR>` line for each suspect; each new batch needs a new go. The suspect stays out, alone too, until it gets a new commit or you can say why they failed (`--cause`). A fix whose own title failed still waits, until it changes or that title passes with it. Then the four steps of a quick check, for the quick check's folder.
+It refuses, with nothing stopped, when a change in the batch got a new push, was closed or was cleared since: run `ask` again. One `ask` is good for one check, of the newest batch, and unused it is too old an hour after your first try. The log's end says which changes can go in, or after a fail the `ask --without <PR>` line for each suspect. The suspect stays out, alone too, until it gets a new commit (one that only brings main in does not count) or you can say why they failed (`--cause`). A fix whose own title failed, or was not played to its end, still waits, until it changes or that title passes with it; one only not played is simply asked for again (`prwatch.py <PR>`). Changes played together each go in on that one check, also after another of them went in first; code from main that was not in the played copy needs a new check. Then the four steps of a quick check, for the quick check's folder.
 
-5. **A fix's title that played** is the fix's proof, and is not played again ([A fix is proved by a drill-down](docs/rules.md#a-fix-is-proved-by-a-drill-down)). Once its PR is in main, make a new worktree of main, run the `diagnosis.py record <folder>` line the log gave, and commit the entries in a PR of their own: never on the fix's branch (a new commit there needs a new check) and never in the copy. Too early, it writes nothing and says so. If the fix got a commit after its play, that play is no proof, and the new commit's batch plays the title again.
+5. **A fix's title that played** is the fix's proof, and is not played again ([A fix is proved by a drill-down](docs/rules.md#a-fix-is-proved-by-a-drill-down)). Once its PR is in main, make a new worktree of main, run the `diagnosis.py record <folder>` line the check's log gave, and commit the entries in a PR of their own: never on the fix's branch (a new commit there needs a new check) and never in the copy. Too early, it writes nothing and says so. If the fix got a commit after its play, that play is no proof, and the new commit's batch plays the title again; a clean merge of main that brought no file needing a check keeps the proof.
 
 "already exists" for `KF-wt-batch-<batch>`: a check of that batch runs now, or one was killed. When none runs, `git worktree remove --force <the folder>`, then ask again. Never push or merge the copy, and leave `refs/kf-batch/` alone: `prwatch.py` reads there what a check held.
 
 ## A full check
 
-Only with the owner's go for this check ([When to check, and who says go](docs/rules.md#when-to-check-and-who-says-go)); no builder works while it plays ([Suites take turns](docs/rules.md#suites-take-turns)).
+Without asking the owner, when the rule calls for one ([When to check, and who says go](docs/rules.md#when-to-check-and-who-says-go)); no builder works while it plays ([Suites take turns](docs/rules.md#suites-take-turns)).
 
 ```
-timeout 2h python3 -I tools/brain/brainrun.py check --full --rebuild-image > check.log 2>&1; echo "EXIT $?" >> check.log
+timeout 2h python3 -I tools/brain/brainrun.py check --full --rebuild-image --stop-everyday-kaijuflow > check.log 2>&1; echo "EXIT $?" >> check.log
 grep -E 'no video|froze|broke|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' check.log
 ```
 
@@ -69,7 +80,7 @@ About 35 to 45 minutes: the preflight for a full check (a busy machine does not 
 ## A drill-down
 
 ```
-timeout 30m python3 -I tools/brain/brainrun.py drill --title tt5180504 --episode S01E01 > drill.log 2>&1; echo "EXIT $?" >> drill.log
+timeout 30m python3 -I tools/brain/brainrun.py drill --title tt5180504 --episode S01E01 --stop-everyday-kaijuflow > drill.log 2>&1; echo "EXIT $?" >> drill.log
 grep -E 'no video|Error|limit|^Pass|^Fail|^No verdict|^EXIT ' drill.log
 ```
 
@@ -91,7 +102,7 @@ What to work on next: `python3 -I tools/brain/frontier.py` prints the tickets th
 - `--rebuild-image` (check, drill, preflight): build `kaijuflow:test` from the current commit when the code in the image has changed since it was built (otherwise the image is left alone).
 - `--fix` (check, drill, preflight): run the preflight's safe fixes first, then the preflight again (#303).
 - `--version <number>` (check, drill, preflight; `0.1.0`, or a Test Version's `0.1.0-test.1`; #558, ADR 0018): run on that Version's image instead of one built here. The preflight reads the Version file (`codename-kaiju-version.json`) from the number's GitHub Release, draft or published (read only, through `gh`; a draft shows only with the owner's key, so the owner starts the check, with `ck-owner` before the line), downloads KaijuFlow's image by its fingerprint and makes it `kaijuflow:test`, judges the test image by fingerprint, not by commit, and refuses when the test copy's AltMount has another fingerprint than the Version's (again after the check's reset). `meta.json` (`version`, and `commit` the Version's) and the report name the Version, its commit and both fingerprints. Not with `--rebuild-image`.
-- `--stop-everyday-kaijuflow` (check, drill, preflight; only on the owner's word, #560): the check stops the everyday KaijuFlow when it runs and starts it again when it ends ("The everyday KaijuFlow runs", above). Never one of `--fix`'s fixes.
+- `--stop-everyday-kaijuflow` (check, drill, preflight; on every live check, by the owner's standing go, #560): the check stops the everyday KaijuFlow when it runs and starts it again when it ends ("The everyday KaijuFlow runs", above). Never one of `--fix`'s fixes.
 - `--full` (check, drill, preflight): the full check; a drill-down watched as the full check watches; the full check's preflight. `--standing-go` (check --full, preflight --full): the lead's standing go for it; it changes nothing in the preflight since #612 (no check waits for an idle machine).
 - `--no-head-start` (check --full): run a Full check (no Head start) with Head start switched off (`play.whenToResolve = on-tile-selection`, restored automatically when the check ends) and a 0 s Browse pause on every title ([How a title is played](docs/rules.md#how-a-title-is-played)).
 - `--tickets-dry-run` (check, drill): write the fix tickets of proved KaijuFlow causes into the check folder, file none.

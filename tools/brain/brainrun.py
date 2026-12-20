@@ -13,7 +13,7 @@
            fix, --fix runs the safe ones and the preflight again, #303)
     any of the three with --version 0.1.0 (or 0.1.0-test.1) in place of --rebuild-image: on that Version's image, downloaded
            by its fingerprint from its GitHub Release's Version file, never built here (#558, ADR 0018)
-    any of the three with --stop-everyday-kaijuflow, only on the owner's word: while the everyday KaijuFlow
+    any of the three with --stop-everyday-kaijuflow, by the owner's standing go: while the everyday KaijuFlow
            runs, the preflight refuses; with it, the check's preflight stops it before its load
            reading and its searches, and the check starts it again when it ends, however it ends (#560, ADR 0018); --fix
            never stops it
@@ -87,6 +87,7 @@ import searches  # noqa: E402
 import searchrecord  # noqa: E402
 import starts  # noqa: E402
 import testbed  # noqa: E402
+import turns  # noqa: E402
 import videolength  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
@@ -275,6 +276,7 @@ class RealIO:
         self.cfg = cfg
         self.testbed = testbed
         self.repo = REPO
+        self.turn = None
 
     def now(self):
         return datetime.datetime.now(datetime.timezone.utc)
@@ -388,6 +390,17 @@ class RealIO:
                 return False
         return True
 
+
+    def take_turn(self):
+        """The live-check lock (#1180, turns.py), kept until `end_turn`: None, or why this check may not start."""
+        who = f"brainrun.py {' '.join(sys.argv[1:])}, started by hand"
+        self.turn, other = turns.live_play(self.cfg.get('batches', batchgo.BATCHES), who, os.environ, processes, self.sleep)
+        return None if self.turn else (f'Another live check runs on this machine: {other}. Only one plays at a time, so this one did not start: nothing was '
+                                       'stopped or played. Wait until that one has ended, then give this command again.')
+
+    def end_turn(self):
+        if self.turn:
+            self.turn.close()
 
     def preflight(self, seen=None, stop_everyday=None):
         return checked(self.cfg, self, seen, stop_everyday)
@@ -808,7 +821,7 @@ def docker_verb(verb, names, command):
     try:
         r = command(['docker', verb, *names], timeout=180)
     except (OSError, subprocess.SubprocessError) as e:
-        return f'{type(e).__name__}: {e}'
+        return batchgo.kf_state.in_words(e)
     return _first_line(r.stderr) if r.returncode != 0 else None
 
 
@@ -1478,7 +1491,7 @@ def altmount_version_problem(number, v, io):
 def everyday_problems(cfg, io, seen=None, stop=None):
     """(#560, ADR 0018) No check runs beside the everyday KaijuFlow: both share the Usenet
     provider's connections and the indexers' allowance. While any of its containers runs the preflight refuses, unless
-    the check was told to stop it (`stop_everyday`, the flag, only on the owner's word; never one of --fix's fixes): then
+    the check was told to stop it (`stop_everyday`, the flag, by the owner's standing go; never one of --fix's fixes): then
     `seen` gets its containers as 'everyday', and a check's preflight stops them here (`stop(names)` -> Docker's error or
     None, play_check's), before the load is read and the indexers searched; a stop that fails refuses the check. The
     preflight command stops nothing. Nothing of it running: nothing to do."""
@@ -1501,7 +1514,7 @@ def everyday_problems(cfg, io, seen=None, stop=None):
                     f"yourself (docker stop {' '.join(names)}) and run the check again."]
         return []
     return [f"{everyday_text(names)} is running, and a check beside it would share the Usenet provider's connections and "
-            f"the indexers' allowance with it: stop it yourself, or, only on the owner's word, run the check with "
+            f"the indexers' allowance with it: without asking the owner, run the check with "
             f'{EVERYDAY_FLAG}, which stops it and starts it again when the check ends (--fix never stops it).']
 
 
@@ -2054,11 +2067,14 @@ def play_check(cfg, io, kind, steps):
     written however it ends (write_check_ending)."""
     seen, stopped = {}, {}
 
-    def stop(names):  # the preflight's everyday step (#560), on the owner's word: before its load reading and searches
+    def stop(names):  # the preflight's everyday step (#560), by the owner's standing go: before its load reading and searches
         stopped['names'] = names  # set before the stop, so a stop cut short still starts them again
         error = io.stop_everyday(names)
         stopped['at'] = br.iso(io.now())
         return error
+    busy = io.take_turn()  # before the preflight: it builds the image and stops the everyday Codename: Kaiju
+    if busy:
+        raise PreflightFailed([busy])
     try:  # until the check's folder is made, a refusal or an error starts again what the preflight stopped
         problems = io.preflight(seen, stop if cfg.get('stop_everyday') else None)
         if problems:
@@ -3004,6 +3020,8 @@ def quick_check_command(cfg, io, run=quick_check_all):
             for p in e.problems:
                 print(p)
             return 1
+        finally:
+            io.end_turn()
         print(check['headline'])
         print(f"Folder: {check['dir']}")
         return check_exit(check)
@@ -3034,7 +3052,7 @@ def build_parser():
     ap.add_argument('--entry', action='append', default=[],
                     help='drill only: a Casebook entry to mark besides the ones proved on the title before (repeatable)')
     ap.add_argument('--full', action='store_true', help="check: the full check, 12 new titles played live and watched, with a "
-                    "viewer's browsing (#271, #1009; the owner's go each time); drill: watch the play as the full check does; "
+                    "viewer's browsing, by the standing go every live check has (#271, #1009, #1180); drill: watch the play as the full check does; "
                     "preflight: the full check's preflight")
     ap.add_argument('--no-head-start', dest='no_head_start', action='store_true',
                     help='check: disable Head start (play.whenToResolve=on-tile-selection) and set Browse '
@@ -3055,7 +3073,7 @@ def build_parser():
                     "its fingerprint and made the test image, never built here; refused when the test copy's AltMount is not "
                     "the Version's")
     ap.add_argument('--stop-everyday-kaijuflow', dest='stop_everyday', action='store_true',
-                    help="check, drill and preflight, only on the owner's word: the check stops the everyday Codename: Kaiju "
+                    help="check, drill and preflight, on every live check, by the owner's standing go: the check stops the everyday Codename: Kaiju "
                     'when it runs, writes so in its folder, and starts it again when the check '
                     "ends, however it ends (#560, ADR 0018); never one of --fix's fixes. The preflight alone stops nothing")
     return ap
@@ -3132,7 +3150,7 @@ def main(argv):
         cfg.update(name=a.name or checkkinds.DRILL, drill_title=a.drill_title, drill_episode=a.episode, drill_entries=a.entry,
                    check_titles=1, drill_full=a.full)
         return drill_command(cfg, RealIO(cfg))
-    if a.full:  # the owner's go each time, or a standing go that names it (rules.md, "When to check, and who says go")
+    if a.full:  # every live check has a standing go (rules.md, "When to check, and who says go")
         default_name = 'full-check-no-head-start' if a.no_head_start else 'full-check'
         cfg.update(name=a.name or default_name, check_titles=fullcheck.ALLOWANCE_TITLES)
         return quick_check_command(cfg, RealIO(cfg), full_check_all)
