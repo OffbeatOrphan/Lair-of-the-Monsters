@@ -14,7 +14,7 @@
 import { keptByName } from '../utils/keptByName.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isTextSearchMatch } from './titleMatching.js';
-import { plain, spellings } from './nameFold.js';
+import { plain, spellings, isLeftoverOnly } from './nameFold.js';
 import { absoluteOf } from '../anime/animeNumbering.js';
 import { namesAsked, originsOf, type OtherNames } from '../anime/otherNames.js';
 import { isMemoryWay, type RememberedWay, type NameFrom, type Numbering } from '../addon/kaijuSearch.js';
@@ -229,11 +229,18 @@ const two = (n: number) => String(n).padStart(2, '0');
  * makes it sure).
  */
 export function strictMatch(release: string, title: FlowTitle): { ok: boolean; why: string; fits?: string; against?: true } {
+  return strictCheck(release, title, false);
+}
+
+/** The strict rule, optionally allowing mixed-script names' Latin leftovers (`allowLeftovers`, used only by `nameKeeps`
+ *  so a leftover-only release stays in the list as maybe instead of being dropped). */
+function strictCheck(release: string, title: FlowTitle, allowLeftovers: boolean): { ok: boolean; why: string; fits?: string; against?: true } {
   const rel = words(release);
   const { name } = title;
   const tried = [name, ...(title.otherNames ?? []).filter(Boolean)];
+  const usable = allowLeftovers ? tried : tried.filter(n => !isLeftoverOnly(n, release));
   // Einzelgaenger, KuruluAY: each of a name's spellings (./nameFold.ts)
-  const names = tried.flatMap(spellings).map(split);
+  const names = usable.flatMap(spellings).map(split);
   const gap = gaps(release);
   const found = names.flatMap(n => places(rel, n, gap));
   if (found.length === 0) return { ok: false, why: `the name "${name}" is not in it` };
@@ -366,6 +373,9 @@ export function nameKeeps(name: string, release: string, year?: string, country?
   if (s === undefined) return false;
   const strict = strictMatch(release, s.title);
   if (strict.ok || fitsKnownName(release, s.title) || fitsNumber(release, s.title, saysAnother(release, s.title))) return true;
+  // Never drop a release that matches only a mixed-script name's Latin leftover: keep it so markSources marks it maybe.
+  if (strictCheck(release, s.title, true).ok || fitsKnownName(release, s.title, true)
+    || fitsNumber(release, s.title, saysAnother(release, s.title), s.title.numbers, true)) return true;
   if (s.dropped) {
     const key = s.indexer ?? '';
     if (!s.dropped.has(key)) s.dropped.set(key, new Map());
@@ -463,8 +473,8 @@ export type Marked<T> = T & { flow: FlowMark['flow']; flowWhy: string; proof?: F
 export type NameAnswers = (release: string) => NameAnswer | undefined;
 
 /** The other TMDB/TVDB name of the title (`knownNames`) the release fits by the strict rule, if one. */
-function fitsKnownName(release: string, title: FlowTitle): string | undefined {
-  return (title.knownNames ?? []).find(n => strictMatch(release, { ...title, name: n, otherNames: [] }).ok);
+function fitsKnownName(release: string, title: FlowTitle, allowLeftovers = false): string | undefined {
+  return (title.knownNames ?? []).find(n => strictCheck(release, { ...title, name: n, otherNames: [] }, allowLeftovers).ok);
 }
 
 /** A word that numbers an episode: `1071`, `e1071`, `ep1071`, each maybe with a version (`1071v2`). */
@@ -479,11 +489,12 @@ const NUMBER_WORDS = new Set(['e', 'ep', 'episode']);
  * another season or episode (`against`, the strict rule's), as no proof makes that sure. `numbers`: the title's, or
  * only those that are proof.
  */
-function fitsNumber(release: string, title: FlowTitle, against: boolean, numbers = title.numbers): { name: string; episode: number; numbering: 'absolute' | 'own' } | undefined {
+function fitsNumber(release: string, title: FlowTitle, against: boolean, numbers = title.numbers, allowLeftovers = false): { name: string; episode: number; numbering: 'absolute' | 'own' } | undefined {
   if (against || !numbers?.length) return undefined;
   const rel = words(release), gap = gaps(release);
   for (const { names, episode, numbering } of numbers) {
     for (const name of names) {
+      if (!allowLeftovers && isLeftoverOnly(name, release)) continue;
       for (let { end: j } of places(rel, words(name), gap)) {
         while (NUMBER_WORDS.has(rel[j])) j++;
         const m = full(NUMBERED, rel[j]);
