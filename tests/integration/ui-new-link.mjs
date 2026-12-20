@@ -1,7 +1,8 @@
 // "New link" on the Install page, through a real browser and over HTTP: each profile's row has a button that first warns,
 // naming that profile, that its Player must add the add-on again; Cancel (or Escape) changes nothing; the button that
 // does it replaces the link, shows the new one at once with the install help the page already has, and the old link
-// answers nothing afterwards. The default profile has the button too. The real server on the UI world, with the
+// answers nothing afterwards; it is read out, and focus goes to the new link's Copy link. A refusal, or no answer, is said
+// in words and is gone when the dialog is opened again. The default profile has the button too. The real server on the UI world, with the
 // Installer's helper file written by the test so the links show (as in ui-address-warning).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -67,10 +68,19 @@ try {
 
   await check('the new link is shown at once with the install help; the old one answers nothing; the other profile is untouched', async () => {
     const was = await linkOf('King of the Kaiju');
+    const copy = row('Bedroom').getByRole('button', { name: 'Copy link' });
+    await copy.click();
+    await row('Bedroom').getByText(/^(Copied|Selected)/).waitFor();
+    // The row's live regions as they are before: only words that come into one already there are read out.
+    const live = await row('Bedroom').getByRole('status').elementHandles();
     await row('Bedroom').getByRole('button', { name: 'New link for Bedroom' }).click();
     await page.getByRole('button', { name: 'Make a new link for Bedroom' }).click();
     await row('Bedroom').getByText('New link made. Add it to the player on Bedroom').waitFor();
     await page.getByText('paste the link into the add-on search box, then press Install').first().waitFor();
+    const said = await Promise.all(live.map((e) => e.evaluate((n) => (n.isConnected ? n.textContent : 'gone'))));
+    assert.ok(said.some((t) => t.startsWith('New link made.')), `read out by a region that was there before: ${JSON.stringify(said)}`);
+    assert.ok(!said.some((t) => /Copied|Selected/.test(t)), 'the new link has not been copied yet');
+    assert.equal(await copy.evaluate((b) => document.activeElement === b), true, 'focus is on the new link\'s Copy link');
     const now = (await api('/api/profiles')).json.find((p) => p.name === 'Bedroom');
     assert.notEqual(now.key, bedroom.key);
     assert.match(await linkOf('Bedroom'), new RegExp(`/stremio/${now.key}/manifest.json$`), 'the new link is in its box');
@@ -88,6 +98,23 @@ try {
     await dialog.getByRole('button', { name: 'Make a new link for King of the Kaiju' }).click();
     await dialog.getByText('No such profile.').waitFor();
     await page.unroute('**/api/profiles/*/new-link');
+    // Opened again, it starts afresh: the old refusal is gone.
+    const opener = row('King of the Kaiju').getByRole('button', { name: 'New link for King of the Kaiju' });
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    await opener.click();
+    await dialog.getByText('stays the default profile').waitFor();
+    assert.equal(await dialog.getByText('No such profile.').count(), 0, 'the old refusal is gone');
+    // Codename: Kaiju stopped, or the network is down: what to do, in its own words.
+    await page.route('**/api/profiles/*/new-link', (r) => r.abort());
+    await dialog.getByRole('button', { name: 'Make a new link for King of the Kaiju' }).click();
+    await dialog.getByText("Codename: Kaiju didn't answer. Check it is running, then try again.").waitFor();
+    await page.unroute('**/api/profiles/*/new-link');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await opener.click();
+    await dialog.getByText('stays the default profile').waitFor();
+    assert.equal(await dialog.getByText("didn't answer").count(), 0);
     assert.equal((await fetch(`${world.base}/stremio/${manifestKey}/manifest.json`)).status, 200, 'a refused one changed nothing');
   });
 
