@@ -47,7 +47,7 @@ Every change that `prwatch.py` says "needs a quick check first" about, in one ch
 - The run backs the notes up itself. Steps 1, 2 and 4 of a quick check are still yours, for the folder its last line names.
 - A change that failed a check is not played again by itself until it changes: find the cause, then go on by hand.
 
-**By hand**, for what the watcher leaves out: a draft, a change only the owner's click merges, or a check without the suspect after a fail. All of it on the ThinkPad ([Real-use checks run on the ThinkPad](docs/rules.md#real-use-checks-run-on-the-thinkpad)), from its main checkout.
+**By hand**, for what the watcher leaves out: a draft, a change only the owner's click merges, or a check without the suspect after a fail. All of it on the ThinkPad ([Real-use checks run on the ThinkPad](docs/rules.md#real-use-checks-run-on-the-thinkpad)), from the checkout that file names.
 
 1. `python3 -I tools/brain/batchcheck.py ask` stops nothing. It merges the waiting changes into a temporary copy and lists what is in it, and what is left out and why. Where a change's line is not plain words, run it again with `--say <PR>="<what the owner will notice>"`. A fix whose ticket names no drill-down command: add `--title <PR>=tt123[:S01E02]`. A draft, or a change only the owner's click merges, is left out unless you add `--with <PR>`.
 2. Tell the owner in one line which changes are being checked.

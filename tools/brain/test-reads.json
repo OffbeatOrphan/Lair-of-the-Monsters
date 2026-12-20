@@ -2215,6 +2215,14 @@
       "src/",
       "src/health/altmountPassRule.ts"
     ],
+    "test_landing.py": [
+      "release/",
+      "tests/integration/parity/",
+      "tools/brain/",
+      "tools/brain/fixtures/2026-12-09-checks-refused/pr-715-view.err",
+      "tools/brain/landing.py",
+      "tools/brain/test_landing.py"
+    ],
     "test_live_docs.py": [
       "*"
     ],
@@ -3194,6 +3202,13 @@
       "tests/integration/parity/",
       "tools/brain/",
       "tools/brain/test_thinkpad.py"
+    ],
+    "test_turns.py": [
+      "release/",
+      "tests/fixtures/indexer-answers/ninjacentral-search-girlfriends-s04e04.xml",
+      "tests/integration/parity/",
+      "tools/brain/",
+      "tools/brain/test_turns.py"
     ],
     "test_tvdb_switch.py": [
       "release/",
