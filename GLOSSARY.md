@@ -152,7 +152,7 @@ An app that asks Codename: Kaiju for a title's list and plays its Streams: Strem
 _Avoid_: Platter (briefly its name on 2026-12-02), client, Stremio (when any Player is meant)
 
 **Device profile**:
-A named set of the Results page's sort and filter rules for one screen a **Player** plays on ("King of the Kaiju", the default: 4K first; "Mom's TV": 1080p first, 4K left out), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts from Codename: Kaiju's own defaults, and a deleted one's link stops working. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared.
+A named set of the Results page's sort and filter rules for one screen a **Player** plays on ("King of the Kaiju", the default: 4K first; "Mom's TV": 1080p first, 4K left out), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts from Codename: Kaiju's own defaults, and a deleted one's link stops working. The Install page's "New link" replaces a profile's link, the default's too (security work, part T1): the old link stops at once, with any press or video it had under way, and the profile keeps its name and settings; its Player must add the add-on again, which the page says before it does anything. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared.
 _Avoid_: machine (that is the test machine), device (alone), screen profile, user
 
 **Approved address**:
