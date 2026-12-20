@@ -221,7 +221,7 @@ def is_owners(pr, owner):
 def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
     """Every open PR of the owner's own that needs a quick check first (needscheck.py), worked out now, oldest first: (those whose tests
     passed, those not ready for a check yet). Each is {'pr', 'title', 'sha', 'branch', 'base', 'draft', 'why' (what it
-    changes), 'held' (why only the owner's click merges it, or None), 'not_yet' (why it is not ready, None in the first list)}. Any failure is raised, so a list is never short."""
+    changes), 'not_yet' (why it is not ready, None in the first list)}. Any failure is raised, so a list is never short."""
     ready, later, locks, owner = [], [], {}, repo_owner(run_gh)
     prs = json.loads(run_gh(['pr', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title,author,isCrossRepository']))
     for pr in sorted((p for p in prs if is_owners(p, owner)), key=lambda p: p['number']):
@@ -230,7 +230,6 @@ def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
             answer = read_pr(n, run_gh)
             try:
                 why = needscheck.needs(n, answer['headRefOid'], run_gh, runs_root, repo)
-                held = why and owners_only(n, answer['headRefOid'], run_gh)
                 break
             except needscheck.Moved as e:  # pushed to during the look
                 if not left:
@@ -241,7 +240,7 @@ def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
         not_yet = (f'it clashes with {base}' if answer['mergeable'] == 'CONFLICTING' else f"its tests failed: {', '.join(v[1])}" if v[0] == 'red'
                    else 'its tests are still running' if v[0] == 'running' else UNREAD if v[0] == 'unreadable' else None)
         (later if not_yet else ready).append({'pr': n, 'title': pr['title'], 'sha': answer['headRefOid'], 'branch': answer['headRefName'],
-                                              'base': base, 'draft': answer['isDraft'], 'why': why, 'held': held, 'not_yet': not_yet})
+                                              'base': base, 'draft': answer['isDraft'], 'why': why, 'not_yet': not_yet})
     return ready, later
 
 
@@ -351,7 +350,7 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
     seen = look(want.lower() if want else None, True)
     if now or not land:
         return seen[0]
-    return land(pr, seen, lambda: look(None, False), run_gh, sleep, clock, repo)
+    return land(pr, seen, lambda: look(None, False), run_gh, sleep, clock, repo, runs_root)
 
 
 def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, gate):

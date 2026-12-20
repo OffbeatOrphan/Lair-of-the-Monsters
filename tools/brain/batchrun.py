@@ -159,7 +159,7 @@ def one_check(pr, job, asked, w, lock):
         if shared:
             return outcome(pr, mine['sha'], max(shared, key=lambda b: b['ended']['at']), w)
         failed = batchcheck.failed_batches(w.batches)
-        why = (mine['not_yet'] or (mine['draft'] and 'it is a draft') or mine['held'] or (mine['base'] != 'main' and f"it goes into {mine['base']}, not main")
+        why = (mine['not_yet'] or (mine['draft'] and 'it is a draft') or (mine['base'] != 'main' and f"it goes into {mine['base']}, not main")
                or failed_before(mine, failed, w.repo))
         if why:
             raise Refused(f'PR #{pr} was not played: {why}.')

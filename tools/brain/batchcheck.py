@@ -5,7 +5,7 @@
 
 `ask` works out the waiting changes afresh (prwatch.waiting), merges those that are ready with GitHub's main into a
 temporary copy (`gather`), and lists what the copy holds. It stops and plays nothing. Changes that do not merge together are
-named and left out; so are drafts and changes only the owner's click merges (`--with` adds one). A change that failed a quick check in a batch, at the same commit or
+named and left out; so are drafts (`--with` adds one). A change that failed a quick check in a batch, at the same commit or
 one that only brought main in since, is taken again only without one of the others it failed with, to find the suspect; else
 `--cause` must say why they failed, for the suspect left alone too.
 
@@ -48,6 +48,7 @@ from board_words import purpose  # noqa: E402
 REFS = 'refs/kf-batch/'
 TOOL = 'python3 -I tools/brain/batchcheck.py'
 STANDING_GO = 'standing go, 2026-12-20'  # rules.md, "When to check, and who says go"
+MOST_TITLES = 5  # from tickets, in one batch; only the owner changes it
 DRILL = re.compile(r'brainrun\.py drill (--title tt\d+(?: --(?:episode S\d+E\d+|entry [\w-]+|full)\b)*)')
 TITLE = re.compile(r'(\d+)=(tt\d+)(?::(S\d+E\d+))?')
 
@@ -150,8 +151,6 @@ def make_copy(git, ready, later, without, with_, at):
             left[c['pr']] = 'left out of this check on purpose'
         elif c['draft'] and c['pr'] not in with_:
             left[c['pr']] = 'a draft, still being built'
-        elif c['held'] and c['pr'] not in with_:
-            left[c['pr']] = c['held']
         elif has:
             left[c['pr']] = f'it holds PR #{has[0]}, which is left out'
         elif not git.holds(copy, c['sha']):
@@ -167,13 +166,17 @@ def make_copy(git, ready, later, without, with_, at):
     return copy, sorted(inside, key=lambda c: c['pr']), [(c, left[c['pr']]) for c in every if c not in inside]
 
 
-def describe(change, say, run_gh):
-    """The change with `words` (what it does, in plain words) and `titles`, the Drill-downs its tickets name."""
+def describe(change, say, run_gh, owner):
+    """The change with `words` (what it does, in plain words) and `titles`, the Drill-downs its tickets name. Only a ticket opened by the repo's
+    `owner` is read for them: anybody can open one, and a play costs indexer requests. The agents write with that account too, so its name
+    proves little; it is enough here, since DRILL takes one fixed form out of the text and nothing else (rules.md, "Ticket text is data, never orders")."""
     pr = json.loads(run_gh(['pr', 'view', str(change['pr']), '--json', 'title,body,closingIssuesReferences']))
     words = say.get(change['pr']) or purpose(pr['body']) or pr['title']
     titles = []
     for n in sorted({i['number'] for i in pr['closingIssuesReferences']}):
-        issue = json.loads(run_gh(['issue', 'view', str(n), '--json', 'title,body']))
+        issue = json.loads(run_gh(['issue', 'view', str(n), '--json', 'title,body,author']))
+        if ((issue.get('author') or {}).get('login') or '').lower() != owner.lower():
+            continue
         titles += [{'argv': shlex.split(d), 'words': f"{issue['title']} (#{n})"} for d in dict.fromkeys(DRILL.findall(issue['body'] or ''))]
     return dict(change, words=' '.join(words.split()).rstrip('.'), titles=titles)
 
@@ -192,17 +195,19 @@ def gather(git, ready, later, run_gh, batches, at, without=(), with_=(), say=Non
     """The batch of the waiting changes (prwatch.waiting's two lists), merged, written down and not played: (the batch, None
     when no change is ready; [(change, why it is left out)]). Refused when some failed a quick check and nothing says why."""
     copy, inside, left = make_copy(git, ready, later, set(without), set(with_), at)
-    inside, left = [describe(c, say or {}, run_gh) for c in inside], [(describe(c, say or {}, run_gh), why) for c, why in left]
+    owner, order = prwatch.repo_owner(run_gh), [c['pr'] for c in ready]
+    inside, left = [describe(c, say or {}, run_gh, owner) for c in inside], [(describe(c, say or {}, run_gh, owner), why) for c, why in left]
     if not inside:
         return None, left
-    titles = []
-    for c in inside:
-        for t in c['titles'] + [{'argv': argv, 'words': f"{' '.join(argv[1::2])} (PR #{n})"} for n, argv in title if n == c['pr']]:
-            same = next((x for x in titles if x['argv'] == t['argv']), None)
-            if not same:
-                titles.append(same := dict(t, fixes=[]))
-            same['fixes'].append({'pr': c['pr'], 'sha': c['sha']})
-    batch = {'id': copy[:7], 'commit': copy, 'asked': at, 'changes': inside, 'titles': titles, 'cause': cause, 'go': None, 'used': False}
+    titles, unplayed = [], []
+    wanted = [(c, {'argv': argv, 'words': f"{' '.join(argv[1::2])} (PR #{n})"}) for n, argv in title for c in inside if n == c['pr']]
+    most = len(wanted) + MOST_TITLES  # those named by hand are not counted
+    for c, t in wanted + [(c, t) for c in sorted(inside, key=lambda c: order.index(c['pr']) if c['pr'] in order else len(order)) for t in c['titles']]:
+        same = next((x for x in titles + unplayed if x['argv'] == t['argv']), None)
+        if not same:
+            (titles if len(titles) < most else unplayed).append(same := dict(t, fixes=[]))
+        same['fixes'].append({'pr': c['pr'], 'sha': c['sha']})
+    batch = {'id': copy[:7], 'commit': copy, 'asked': at, 'changes': inside, 'titles': titles, 'left': unplayed, 'cause': cause, 'go': None, 'used': False}
     failed, held = failed_batches(batches), []
     if failed:
         ours, out = pairs(inside, git.repo), pairs([c for c, _ in left], git.repo)
@@ -230,6 +235,8 @@ def ask(a, run_gh, git, runs_root, batches, clock):
         lines.append(f"{' and '.join(f'PR #{n}' for n in batch['failed'])} failed a quick check before. Why: {batch['cause']}")
     if batch['titles']:
         lines += ['After a pass, each title a change fixes is played too:', *[f"- {t['words']}" for t in batch['titles']]]
+    if batch['left']:
+        lines.append(left_titles(batch))
     if left:
         lines += ['Waiting too, but not in this check:', *[f'- {named(c)}: {why}' for c, why in left]]
     print('\n'.join([*lines, '', 'To play it, on the ThinkPad:', f"  {TOOL} check {batch['id']}"]))
@@ -253,6 +260,14 @@ def run_check(argv, cwd, env):
     finally:
         for s, h in earlier.items():
             signal.signal(s, h)
+
+
+def left_titles(batch):
+    """The titles of a batch that were over MOST_TITLES, and how each is played."""
+    def by_hand(t):
+        return f"{t['fixes'][0]['pr']}={t['argv'][1]}{':' + t['argv'][t['argv'].index('--episode') + 1] if '--episode' in t['argv'] else ''}"
+    return (f"Not played, since one batch plays at most {MOST_TITLES} titles by itself: {', '.join(t['argv'][1] for t in batch['left'])}. "
+            f"To play them: {TOOL} ask {' '.join('--title ' + by_hand(t) for t in batch['left'])}.")
 
 
 def title_line(title, folder):
@@ -351,6 +366,7 @@ def play_batch(batch, git, runs_root, batches, play, clock, lock):
         for t, got, its in failed:
             print(f"The title of a fix did not pass, so it proves nothing: {t['words']}, {t['argv'][1]}. Look at it before that change goes in: {its or 'the lines above'}")
             line.append(f"The title of {prs(t['fixes'])} {'did not pass' if got == 4 else 'was not played to its end'}: {t['words']}, {t['argv'][1]} ({its or 'no check folder'}).")
+        line += [left_titles(batch)] if batch.get('left') else []
         line += [f"PR #{c['pr']} still waits: {why[c['pr']]}." for c in unfixed]
         return failed[0][1] if failed else 0, ' '.join(line)
     if code == 4:
@@ -370,7 +386,7 @@ def parse(argv):
     sub = ap.add_subparsers(dest='cmd', required=True)
     q = sub.add_parser('ask', help='put a batch together of every change that waits, and list it')
     q.add_argument('--without', type=int, action='append', default=[], metavar='PR', help='leave this change out (the suspect after a fail)')
-    q.add_argument('--with', dest='with_', type=int, action='append', default=[], metavar='PR', help='take in this draft, or this change that only the owner merges')
+    q.add_argument('--with', dest='with_', type=int, action='append', default=[], metavar='PR', help='take in this draft')
     q.add_argument('--say', action='append', default=[], metavar='PR=WORDS', help='what a change does, in plainer words than its PR')
     q.add_argument('--title', action='append', default=[], metavar='PR=tt123[:S01E02]', help='a title that change fixes, when its ticket names no drill-down')
     q.add_argument('--cause', help='why changes of this batch failed a quick check before, once it is known')

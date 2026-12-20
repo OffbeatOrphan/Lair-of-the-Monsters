@@ -71,7 +71,7 @@ class Hub(test_needscheck.Hub):
 
     def __init__(self):
         super().__init__()
-        self.issues = {}
+        self.issues, self.by = {}, {}  # `by`: who opened a ticket, when not the owner
 
     def pr(self, n, sha, *files, body='', closes=(), **more):
         super().pr(n, sha, *files, body=body, closingIssuesReferences=[{'number': c} for c in closes], **more)
@@ -79,7 +79,7 @@ class Hub(test_needscheck.Hub):
     def __call__(self, args):
         if args[:2] == ['issue', 'view']:
             title, body = self.issues[int(args[2])]
-            return json.dumps({'title': title, 'body': body})
+            return json.dumps({'title': title, 'body': body, 'author': {'login': self.by.get(int(args[2]), 'Owner')}})
         return super().__call__(args)
 
 
@@ -514,6 +514,19 @@ class TitleTest(Case):
         self.hub.issues[45] = ('The Witcher starts with a sample', self.DRILL)
         self.change(1, closes=[45])
         self.change(2)
+
+    def test_only_the_owners_tickets_name_titles_and_one_batch_plays_five(self):
+        self.hub.issues[45] = ('Theirs', '\n'.join(f'brainrun.py drill --title tt9{n}' for n in range(25)))
+        self.hub.issues[46] = ('Ours', '\n'.join(f'brainrun.py drill --title tt1{n}' for n in range(7)))
+        self.hub.by[45] = 'someone'
+        self.change(1, closes=[45, 46])
+        batch = self.ask('--title', '1=tt5')
+        self.assertEqual([t['argv'][1] for t in batch['titles']], ['tt5', 'tt10', 'tt11', 'tt12', 'tt13', 'tt14'])
+        self.go(batch)
+        self.assertEqual((len(self.played), self.waiting()), (7, [1]))
+        for words in ('tt15', 'tt16', '--title 1=tt15'):
+            self.assertIn(words, self.ended(batch)['line'])
+        self.assertNotIn('tt9', self.ended(batch)['line'] + self.out)
 
     def test_what_can_go_in_is_said_by_needscheck_alone(self):
         self.change(1)

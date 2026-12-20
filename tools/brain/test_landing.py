@@ -181,13 +181,26 @@ class LeftAloneTest(Case):
         with contextlib.redirect_stdout(io.StringIO()):
             return prwatch.main([str(n)], run_gh=self.hub, sleep=lambda s: None, clock=lambda: 0, run_git=lambda a: 'x', runs_root=self.runs, repo=self.repo, gate=True), ''
 
-    def test_one_the_owner_clicks_is_neither_updated_nor_played_nor_merged(self):
-        for files in (('CLAUDE.md',), ('.github/workflows/a.yml', 'src/play/1.ts')):
-            for n in (0, 3):
-                with self.subTest(files, behind=n):
-                    self.hub.pr(1, self.sha, *files)
-                    self.hub.behind[self.sha] = n
-                    self.assert_nothing_done(7, files[0], "only the owner's own click")
+    def test_one_the_owner_clicks_is_updated_and_checked_and_then_left_to_the_owner(self):
+        for files, behind, check in ((('CLAUDE.md',), 0, 'it needed no live check'), (('CLAUDE.md',), 3, 'it needed no live check'),
+                                     (('.github/workflows/a.yml', 'src/play/1.ts'), 0, 'its live check passed'), (('.claude/a', 'src/play/1.ts'), 3, 'its live check passed')):
+            with self.subTest(files, behind=behind):
+                self.setUp()
+                new = self.branch('p1', 'src/play/1.ts')
+                self.hub.pr(1, self.sha if behind else new, *files)
+                self.hub.behind[self.sha], self.hub.updated = behind, [new]
+                self.freshen = lambda: self.check(new) and None
+                code, line = self.land()
+                self.assertEqual((code, self.hub.did, len(self.pad.started)), (7, ['update'] * bool(behind), len(files) - 1), self.out)
+                for words in ('was not merged', files[0], "only the owner's own click", 'up to date with main', check, 'Next: the owner clicks'):
+                    self.assertIn(words, line)
+
+    def test_one_the_owner_clicks_whose_check_did_not_pass_gives_no_click(self):
+        self.hub.pr(1, self.sha, 'CLAUDE.md', 'src/play/1.ts')
+        self.pad = Pad(ended(4, 'The quick check failed.'))
+        code, line = self.land()
+        self.assertEqual((code, self.hub.did), (5, []))
+        self.assertNotIn('clicks', line)
 
     def test_another_or_a_private_repo_and_an_answer_nobody_knows(self):
         self.hub.name = 'Owner/Other'

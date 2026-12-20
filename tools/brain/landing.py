@@ -1,8 +1,8 @@
 """What prwatch.py does by itself once a pull request's tests are judged (#1180): brings it up to date with main, has its live check
 played on the ThinkPad, and merges it. rules.md: "PRs merge one at a time, and some only by the owner's click".
 
-It acts only on an open pull request to main, not a draft, the owner's own, in this very repo while that is public, and never on
-one only the owner's click merges. RED, CONFLICT, HELD and any answer it does not know stop it. The order, each round afresh:
+It acts only on an open pull request to main, not a draft, the owner's own, in this very repo while that is public. One only
+the owner's click merges is brought up to date and checked too, and then left to that click. RED, CONFLICT and any answer it does not know stop it. The order, each round afresh:
 
 1. Behind main: `gh pr update-branch`, then the new commit is watched.
 2. Needs a quick check: one is started on the ThinkPad (thinkpad.py, batchrun.py), at most one for a commit and MOST_CHECKS in all.
@@ -29,10 +29,9 @@ import thinkpad
 import turns
 
 LOCK = 'landing.lock'  # in the batches' folder
-GO_ON = {0: 'GREEN', 5: 'needs a check', 8: 'BEHIND'}  # the verdicts that have a next step; every other one is a stop
+GO_ON = {0: 'GREEN', 5: 'needs a check', 7: 'HELD', 8: 'BEHIND'}  # the verdicts that have a next step; every other one is a stop
 STOPS = {1: ('a test failed', 'fix it and push'), 3: ('its tests did not end in time', 'look at them on GitHub, then start prwatch.py again'),
-         4: ('it clashes with main', 'the owner is told, and nobody guesses past it'), 6: ('its test results cannot be read', 'the owner looks on GitHub'),
-         7: ("it is not an agent's to merge", 'the owner looks at it')}
+         4: ('it clashes with main', 'the owner is told, and nobody guesses past it'), 6: ('its test results cannot be read', 'the owner looks on GitHub')}
 ROUNDS, MOST_CHECKS = 10, 3
 LONGEST_TURN = 2 * 3600  # seconds to wait for another watcher
 NEW_HEAD = 180  # for an updated branch to show its new commit
@@ -45,10 +44,10 @@ class Stop(Exception):
     """The end: (exit code, the last line)."""
 
 
-def land(pr, seen, again, run_gh, sleep, clock, repo, batches=batchgo.BATCHES, pad=thinkpad.ThinkPad, freshen=thinkpad.freshen):
+def land(pr, seen, again, run_gh, sleep, clock, repo, runs_root=needscheck.RUNS, batches=batchgo.BATCHES, pad=thinkpad.ThinkPad, freshen=thinkpad.freshen):
     """`seen`: prwatch.watch's verdict; `again()` takes a fresh one of the newest commit. Prints the last line; the exit code."""
     try:
-        Landing(pr, again, run_gh, sleep, clock, repo, batches, pad, freshen).run(seen)
+        Landing(pr, again, run_gh, sleep, clock, repo, runs_root, batches, pad, freshen).run(seen)
     except Stop as e:
         code, line = e.args
     except ERRORS as e:
@@ -58,8 +57,8 @@ def land(pr, seen, again, run_gh, sleep, clock, repo, batches=batchgo.BATCHES, p
 
 
 class Landing:
-    def __init__(self, pr, again, run_gh, sleep, clock, repo, batches, pad, freshen):
-        self.pr, self.again, self.run_gh, self.sleep, self.clock, self.repo = pr, again, run_gh, sleep, clock, repo
+    def __init__(self, pr, again, run_gh, sleep, clock, repo, runs_root, batches, pad, freshen):
+        self.runs_root, self.pr, self.again, self.run_gh, self.sleep, self.clock, self.repo = runs_root, pr, again, run_gh, sleep, clock, repo
         self.batches, self.pad, self.freshen = batches, pad, freshen
         self.rounds, self.checked = 0, {}  # {commit: how its check ended}
 
@@ -132,18 +131,24 @@ class Landing:
             code, sha, _ = seen
             if self.mine(code)['headRefOid'].lower() != sha:
                 continue  # pushed to since the verdict
-            held = prwatch.owners_only(self.pr, sha, self.run_gh)
-            if held:
-                self.stop(7, held, 'the owner looks at it and clicks')
             n = prwatch.behind(sha, self.run_gh)
             if n:
                 self.update(sha, n)
             elif code == 5:
                 return sha
+            elif held := prwatch.owners_only(self.pr, sha, self.run_gh):
+                self.stop(7, f'{held}. It is up to date with main, its tests passed, and {self.checked_how(sha)}', 'the owner clicks')
             elif code == 0:
                 self.merge(sha)
             self.sleep(5)
         self.stop(code or 8, f'main or its branch moved at each of {ROUNDS} looks', f'start prwatch.py {self.pr} again when main is quiet')
+
+    def checked_how(self, sha):
+        files, whole = needscheck.changed_files(self.pr, sha, self.run_gh)
+        if whole and not any(map(needscheck.counts, files)):
+            return 'it needed no live check'
+        folder, why = needscheck.standing(sha, self.runs_root, self.repo)
+        return f'its live check passed ({folder})' if folder else f'a live check is still owed ({why})'
 
     def update(self, sha, n):
         self.say(f"main has {n} commit{'s' if n != 1 else ''} it does not hold: bringing it up to date")
