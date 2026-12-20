@@ -38,7 +38,7 @@ def reached(name):
 
 class NoBrainrunTest(unittest.TestCase):
     def test_the_watchers_reach_no_brainrun(self):
-        for name in ('askallow', 'testbed', 'cleansearch', 'needscheck', 'prwatch', 'checkwatch', 'expected_settings'):
+        for name in ('askallow', 'testbed', 'cleansearch', 'needscheck', 'prwatch', 'landing', 'checkwatch', 'expected_settings'):
             with self.subTest(name):
                 self.assertNotIn('brainrun', reached(name))
 
