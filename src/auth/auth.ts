@@ -272,13 +272,19 @@ export async function createMissingLogin(username: string, password: string): Pr
   return setLogin(usersData.users[0].id, { username, password }, true);
 }
 
+/** Cost-10 hash compared against when a username has no account, so login checks do matching work either way. */
+const DUMMY_PASSWORD_HASH = '$2b$10$XNqevzI69TrPvr523XOXzueHuiKEsF0HRjPJuzRNWrPxygHqXNgKy';
+
 const passwordMatches = async (u: User, password: string) => !!u.passwordHash && bcrypt.compare(password, u.passwordHash);
 
 export async function authenticateUser(username: string, password: string): Promise<User | null> {
   const user = usersData.users.find(
     u => u.username.toLowerCase() === username.toLowerCase()
   );
-  if (!user) return null;
+  if (!user || !user.passwordHash) {
+    await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+    return null;
+  }
   return (await passwordMatches(user, password)) ? user : null;
 }
 

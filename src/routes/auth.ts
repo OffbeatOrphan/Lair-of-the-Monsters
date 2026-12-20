@@ -125,7 +125,7 @@ export function createAuthRoutes(deps: AuthDeps): Router {
   router.post('/auth/login', async (req, res) => {
     if (L?.loginNeeded()) return res.status(409).json({ error: LOGIN_NEEDED });
     const { username, password } = req.body ?? {};
-    if (!username || !password) {
+    if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
       return res.status(400).json({ error: 'Username and password are required' });
     }
     const guess = guesses.begin(req);
