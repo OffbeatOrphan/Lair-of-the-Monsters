@@ -90,6 +90,23 @@ class OpensACaseLogTest(unittest.TestCase):
         self.assertIn('the first step whose output is wrong: indexer_page not ok', says)
         self.assertNotIn('title_', says)
 
+    def test_a_hole_found_as_a_source_played_is_not_the_step_where_it_went_wrong(self):
+        # The Source played before and had a big hole (051-05); now AltMount refuses it
+        folder = os.path.join(tempdir(self), os.path.basename(TWO_REFUSALS))
+        shutil.copytree(TWO_REFUSALS, folder)
+        steps = os.path.join(folder, 'steps.jsonl')
+        with open(steps) as f:
+            lines = f.read()
+        hole = {'step': 'check_ahead_hole', 'source': 'NinjaCentral', 'ms': 0, 'ok': False, 't': '2026-11-23T18:35:37.000Z',
+                'title': SIC, 'result': 'big_hole', 'missing': 5, 'at': 40, 'of': 900}
+        with open(steps, 'w') as f:
+            f.write(json.dumps(hole) + '\n' + lines)
+        root, run_dir, cases, summary = after(self, (folder,))
+        [log] = logs(cases).values()
+        says = log['observations'][0]['says']
+        self.assertIn('the first step whose output is wrong: import_wait not ok', says)
+        self.assertNotIn('check_ahead_hole', says)
+
     def test_a_proved_failure_opens_none_and_a_suspected_one_does(self):
         root, run_dir, cases, summary = after(self, (READ_ERROR, TWO_REFUSALS))
         [log] = logs(cases).values()  # HHWEB is found twice; SiC-AsRequested's look-alike has no confirming test

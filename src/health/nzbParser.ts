@@ -75,9 +75,9 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
 
   // Check URL for password patterns: {{password}} or password=xxx
   if (!password) {
-    const braceMatch = nzbUrl.match(/\{\{(.+?)\}\}/);
-    if (braceMatch) {
-      password = { value: braceMatch[1], from: 'url' };
+    const inBraces = passwordInBraces(nzbUrl);
+    if (inBraces !== undefined) {
+      password = { value: inBraces, from: 'url' };
       console.log(`  [health-check] NZB URL contains password pattern`);
     } else {
       try {
@@ -117,9 +117,19 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
   return { files, password };
 }
 
+/** The password an address holds as {{password}}. */
+function passwordInBraces(address: string): string | undefined {
+  const open = address.indexOf('{{');
+  const close = open < 0 ? -1 : address.indexOf('}}', open + 3);
+  return close < 0 ? undefined : address.slice(open + 2, close);
+}
+
+// An NZB's text comes from whoever posted it and is read as the stream list opens, so what follows reads it once, and
+// never again from each space or each tag that does not end.
+
 /** What Go's strings.TrimSpace cuts off both ends (unicode.IsSpace is Unicode's White_Space): AltMount trims the
  *  NZB's password so. */
-const SPACE_AT_ENDS = /^\p{White_Space}+|\p{White_Space}+$/gu;
+const SPACE_AT_ENDS = /^\p{White_Space}+|(?<!\p{White_Space})\p{White_Space}+$/gu;
 
 /** The meta types AltMount v0.4.0 takes a password from, compared as Go's strings.EqualFold does (parser.go,
  *  extractNzbPassword). Of these letters only "s" folds to one outside ASCII (U+017F ſ); JavaScript lower-cases no
@@ -159,11 +169,40 @@ function nzbOwnPassword(nzbXml: string, heads: unknown): string | undefined {
 /** Whether an XML declaration names an encoding other than UTF-8. AltMount's NZB library reads the XML in the encoding
  *  it names (golang.org/x/net/html/charset); the health check reads it as UTF-8, so outside ASCII they differ. */
 function namesAnEncodingOtherThanUtf8(nzbXml: string): boolean {
-  return [...nzbXml.matchAll(/<\?xml\b[^>]*?\bencoding\s*=\s*["']([^"']*)/gi)].some(m => m[1].toLowerCase() !== 'utf-8');
+  // One that names none is read up to its ">", where the next begins.
+  const declarations = nzbXml.matchAll(/<\?xml\b[^>]*?(?:\bencoding\s*=\s*["']([^"']*)|>|$)/gi);
+  return [...declarations].some(m => m[1] !== undefined && m[1].toLowerCase() !== 'utf-8');
 }
 
-/** A meta's opening tag: its attributes (a quoted value may hold ">"). */
-const META_TAG = /<meta\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
+/**
+ * Each meta's opening tag: its attributes (a quoted value may hold ">") and where the text after it starts. Text in which
+ * such a tag never ends (a quote left open) is read once, however many tags start in it: what follows a quote opened
+ * outside another is the same for all of them.
+ */
+function* metaTags(xml: string): Generator<{ attributes: string; textStart: number }> {
+  const mark = /[>"']/g;
+  const markFrom = (from: number): number => {
+    mark.lastIndex = from;
+    return mark.exec(xml)?.index ?? xml.length;
+  };
+  const opened = new Set<number>(); // the quotes a tag before this one opened: it did not end after them
+  let firstMark = 0;
+  let textStart = 0;
+  for (const { index } of xml.matchAll(/<meta\b/gi)) {
+    if (index < textStart) continue; // in a quoted value of the tag before
+    const start = index + '<meta'.length;
+    if (firstMark < start) firstMark = markFrom(start);
+    let at = firstMark;
+    while (at < xml.length && xml[at] !== '>' && !opened.has(at)) {
+      opened.add(at);
+      const close = xml.indexOf(xml[at], at + 1);
+      at = close < 0 ? xml.length : markFrom(close + 1);
+    }
+    if (xml[at] !== '>') continue;
+    textStart = at + 1;
+    yield { attributes: xml.slice(start, at), textStart };
+  }
+}
 
 /**
  * Whether the NZB holds a meta that may be a password one whose raw inner XML is not its text: an entity, CDATA, a
@@ -172,11 +211,10 @@ const META_TAG = /<meta\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
  * attributes hold "pass", "pwd" or an entity.
  */
 function rawPasswordMetaIsNotItsText(nzbXml: string): boolean {
-  for (const tag of nzbXml.matchAll(META_TAG)) {
-    if (tag[1].endsWith('/') || !/pass|pwd|&/i.test(tag[1])) continue;
-    const start = tag.index + tag[0].length;
-    const end = nzbXml.indexOf('</meta', start);
-    if (/[&<]/.test(nzbXml.slice(start, end < 0 ? undefined : end))) return true;
+  for (const { attributes, textStart } of metaTags(nzbXml)) {
+    if (attributes.endsWith('/') || !/pass|pwd|&/i.test(attributes)) continue;
+    const textEnd = nzbXml.indexOf('</meta', textStart);
+    if (/[&<]/.test(nzbXml.slice(textStart, textEnd < 0 ? undefined : textEnd))) return true;
   }
   return false;
 }

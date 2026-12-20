@@ -142,9 +142,10 @@ def _raw_line(folder, step):
 
 def _path_steps(ev, failure):
     import diagnosis  # noqa: PLC0415  (diagnosis imports this module)
+    steps = [s for s in ev.steps if s.get('step') not in diagnosis.EVIDENCE_LINES]
     if failure['release']:
-        return [s for s in ev.steps if s.get('title') == failure['release']]
-    return [s for s in ev.steps if s.get('step') not in diagnosis.EVENTS + diagnosis.EVIDENCE_LINES]
+        return [s for s in steps if s.get('title') == failure['release']]
+    return [s for s in steps if s.get('step') not in diagnosis.EVENTS]
 
 
 def _path_text(steps):
