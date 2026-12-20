@@ -44,7 +44,7 @@ for (const [what, segment] of [
   });
 }
 
-test('two postings of one segment number keep two message-ids, whole or trimmed (#1216)', () => {
+test('two postings of one segment number keep two message-ids, whole or trimmed', () => {
   const twice = Array.from({ length: 8 }, (_, i) => [
     `<segment bytes="10" number="${i + 1}">first-${i + 1}@news</segment>`,
     `<segment bytes="11" number="${i + 1}">second-${i + 1}@news</segment>`,

@@ -5,8 +5,8 @@ counters), dates, groups, segment numbers and byte counts. Scrubbed: message
 ids (replaced by `<file>-<segment>@fixture`, so no article can be fetched with
 them), posters and the <head> metadata. Trimmed: each file keeps five segments
 (the first two, the middle one and the last two), which still hold the first,
-middle and last segment the health check samples. A number listed more than once (two postings under one file,
-#1216) keeps every posting, each with its own id: the first `<file>-<segment>@fixture`, the next `<file>-<segment>.2@fixture`.
+middle and last segment the health check samples. A number listed more than once (two postings under one file)
+keeps every posting, each with its own id: the first `<file>-<segment>@fixture`, the next `<file>-<segment>.2@fixture`.
 
 Run from the repo root: python3 -I tests/fixtures/nzbs/scrub.py [--whole] <captured.nzb> <fixture.nzb>
 `--whole` keeps every segment, for a test of which article numbers an NZB lists; a name ending in `.gz` is
