@@ -126,6 +126,18 @@ function saveUsersFileDebounced(): void {
   lastUsedSaveTimer.unref();
 }
 
+/** Flush any pending deferred users.json save (called on graceful shutdown). */
+export function flushPendingUsersSave(): void {
+  if (!lastUsedSaveTimer) return;
+  clearTimeout(lastUsedSaveTimer);
+  lastUsedSaveTimer = null;
+  try {
+    saveUsersFile();
+  } catch (error) {
+    console.warn(`⚠️  The install links' last use was not saved (${(error as NodeJS.ErrnoException).code ?? 'error'})`);
+  }
+}
+
 // Load on module init
 loadUsersFile();
 

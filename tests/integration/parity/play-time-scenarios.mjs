@@ -3107,18 +3107,24 @@ function assertRefusingIndexerSkipped(w, refuser, prefix, candidateCount = 1, { 
 }
 
 /**
- * How many times Codename: Kaiju writes its Regeneration groups file (config/regeneration-groups.json) while fn runs: fs.writeFileSync
- * is counted for the time (synced into Codename: Kaiju's `import * as fs` with syncBuiltinESMExports), then put back.
+ * How many times Codename: Kaiju writes its Regeneration groups file (config/regeneration-groups.json) while fn runs:
+ * counts both direct fs.writeFileSync and atomic fs.renameSync (replaceFile) to that path, synced into Codename: Kaiju's
+ * `import * as fs` with syncBuiltinESMExports, then puts them back.
  */
 async function groupFileWrites(fn) {
-  const real = fs.writeFileSync;
+  const realWrite = fs.writeFileSync;
+  const realRename = fs.renameSync;
   let writes = 0;
   fs.writeFileSync = (file, ...rest) => {
     if (String(file).endsWith('/config/regeneration-groups.json')) writes++;
-    return real(file, ...rest);
+    return realWrite(file, ...rest);
+  };
+  fs.renameSync = (from, to) => {
+    if (String(to).endsWith('/config/regeneration-groups.json')) writes++;
+    return realRename(from, to);
   };
   syncBuiltinESMExports();
-  try { await fn(); } finally { fs.writeFileSync = real; syncBuiltinESMExports(); }
+  try { await fn(); } finally { fs.writeFileSync = realWrite; fs.renameSync = realRename; syncBuiltinESMExports(); }
   return writes;
 }
 

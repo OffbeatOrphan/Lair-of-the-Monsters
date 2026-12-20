@@ -59,7 +59,7 @@ after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('alternating rememberPlayerAddress and updateManifestLastUsed coalesce into one deferred users.json save', t => {
+test('first rememberPlayerAddress saves at once for restarts, then alternating A <-> B coalesces into one deferred save', t => {
   const addrA = 'http://192.168.1.10:1337';
   const addrB = 'http://192.168.1.20:1337';
 
@@ -67,8 +67,15 @@ test('alternating rememberPlayerAddress and updateManifestLastUsed coalesce into
   try {
     usersRenameCount = 0;
 
+    // First seen address for a profile persists immediately so an abrupt restart keeps it
     rememberPlayerAddress(manifestKey, addrA);
     assert.equal(linksOf(user.id)[0].playerAddress, addrA);
+    assert.equal(usersRenameCount, 1, 'first seen playerAddress is written once so restarts preserve it');
+    const initialSaved = JSON.parse(real.readFileSync(path.join(tmpDir, 'users.json'), 'utf8') as string);
+    assert.equal(initialSaved.users[0].manifests[0].playerAddress, addrA);
+
+    // Subsequent alternating requests (A -> B -> A -> B) never rewrite users.json synchronously
+    usersRenameCount = 0;
     auth.updateManifestLastUsed(manifestKey);
 
     rememberPlayerAddress(manifestKey, addrB);
@@ -81,7 +88,7 @@ test('alternating rememberPlayerAddress and updateManifestLastUsed coalesce into
     rememberPlayerAddress(manifestKey, addrB);
     assert.equal(linksOf(user.id)[0].playerAddress, addrB);
 
-    assert.equal(usersRenameCount, 0, 'alternating A -> B -> A -> B must not synchronously rewrite users.json');
+    assert.equal(usersRenameCount, 0, 'alternating B -> A -> B must not synchronously rewrite users.json');
 
     // One deferred save flushes the latest value after 60s
     t.mock.timers.tick(60_000);
@@ -93,6 +100,14 @@ test('alternating rememberPlayerAddress and updateManifestLastUsed coalesce into
     rememberPlayerAddress(manifestKey, addrB);
     t.mock.timers.tick(60_000);
     assert.equal(usersRenameCount, 1, 'unchanged address schedules no additional write');
+
+    // flushPendingUsersSave writes immediately when a deferred save is queued, and is a no-op otherwise
+    rememberPlayerAddress(manifestKey, addrA);
+    assert.equal(usersRenameCount, 1);
+    auth.flushPendingUsersSave();
+    assert.equal(usersRenameCount, 2, 'flushPendingUsersSave persists queued updates immediately');
+    auth.flushPendingUsersSave();
+    assert.equal(usersRenameCount, 2, 'flushPendingUsersSave is a no-op when nothing is pending');
   } finally {
     t.mock.timers.reset();
   }

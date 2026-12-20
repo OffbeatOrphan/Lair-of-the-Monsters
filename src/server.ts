@@ -368,6 +368,7 @@ const shutdown = (signal: string) => {
   console.log(`[shutdown] ${signal} received, saving caches...`);
   stopDailyRefresh();
   saveCacheToDisk();
+  login.flushPendingUsersSave();
   setTimeout(() => process.exit(0), STOP_WAIT_MS);
   void distributor.stop().finally(() => process.exit(0));
 };

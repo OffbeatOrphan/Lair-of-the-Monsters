@@ -163,11 +163,15 @@ export function renewProfileLink(userId: string, key: string, ended: (oldKey: st
   return profileOf({ manifest: made, isDefault: found.isDefault });
 }
 
-/** Keep the address a player reached the add-on at through `manifestKey`, as that profile's, when it changed. */
+/** Keep the address a player reached the add-on at through `manifestKey`, as that profile's, when it changed.
+ *  A profile's first seen address is written at once so it survives a restart; later changes coalesce onto the
+ *  deferred users.json save so alternating players on one profile never rewrite the file on every request. */
 export function rememberPlayerAddress(manifestKey: string, address: string): void {
   const user = getUserByManifestKey(manifestKey);
-  if (!user || user.manifests.find(m => m.id === manifestKey)?.playerAddress === address) return;
-  changeManifest(user.id, manifestKey, m => { m.playerAddress = address; }, { deferSave: true });
+  const manifest = user?.manifests.find(m => m.id === manifestKey);
+  if (!user || !manifest || manifest.playerAddress === address) return;
+  const deferSave = manifest.playerAddress !== undefined;
+  changeManifest(user.id, manifestKey, m => { m.playerAddress = address; }, { deferSave });
 }
 
 /** A profile as the Install page shows it: its name, whether it is the default, and the address its player last used. */
