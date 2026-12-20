@@ -2,7 +2,7 @@
 
     python3 -I tools/brain/prwatch.py <pr> [--sha COMMIT] [--interval S] [--timeout S]
     python3 -I tools/brain/prwatch.py <pr> --now [--sha COMMIT]     one look, one line, no waiting
-    python3 -I tools/brain/prwatch.py --waiting                     every open PR that needs a quick check first (#666)
+    python3 -I tools/brain/prwatch.py --waiting                     every open PR of the owner's own that needs a quick check first (#666)
 
 Run it with the shell's background mode: it prints one line at once (how many checks, how many still running, the head
 commit), then polls every --interval seconds (default 5) and exits on the first final state with one line:
@@ -189,12 +189,27 @@ def judge(answer, locks, run_gh):
     return verdict(dict(answer, statusCheckRollup=checks)), checks, missing
 
 
+def repo_owner(run_gh):
+    """The login of the repo's owner; GhError when GitHub does not name one."""
+    login = (json.loads(run_gh(['repo', 'view', '--json', 'owner'])).get('owner') or {}).get('login')
+    if not login:
+        raise GhError("GitHub did not name the repo's owner")
+    return login
+
+
+def is_owners(pr, owner):
+    """Whether a PR (its `author` and `isCrossRepository`) is the owner's own, from a branch of this repo; False when it does not say."""
+    login = (pr.get('author') or {}).get('login') or ''
+    return pr.get('isCrossRepository') is False and login.lower() == owner.lower()
+
+
 def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
-    """Every open PR that needs a quick check first (needscheck.py), worked out now, oldest first: (those whose tests
+    """Every open PR of the owner's own that needs a quick check first (needscheck.py), worked out now, oldest first: (those whose tests
     passed, those not ready for a check yet). Each is {'pr', 'title', 'sha', 'branch', 'base', 'draft', 'why' (what it
     changes), 'not_yet' (why it is not ready, None in the first list)}. Any failure is raised, so a list is never short."""
-    ready, later, locks = [], [], {}
-    for pr in sorted(json.loads(run_gh(['pr', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title'])), key=lambda p: p['number']):
+    ready, later, locks, owner = [], [], {}, repo_owner(run_gh)
+    prs = json.loads(run_gh(['pr', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title,author,isCrossRepository']))
+    for pr in sorted((p for p in prs if is_owners(p, owner)), key=lambda p: p['number']):
         n = pr['number']
         for left in (2, 1, 0):
             answer = read_pr(n, run_gh)

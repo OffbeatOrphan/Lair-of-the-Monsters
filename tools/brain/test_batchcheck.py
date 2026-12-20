@@ -267,6 +267,21 @@ class CopyTest(Case):
             self.assertEqual(self.run_tool('ask', flag, 9), 1)
             self.assertIn('PR #9', self.out)
 
+    def test_the_batch_takes_only_the_owners_own_pull_requests(self):
+        self.change(1)
+        theirs = [self.change(2, author={'login': 'someone'}, title='Their words'), self.change(3, isCrossRepository=True, title='Their words')]
+        self.hub.pr(4, self.hub.prs[1]['headRefOid'], 'src/play/f1.ts', isCrossRepository=True, title='Their words')  # on the owner's very commit
+        batch = self.ask()
+        self.assertEqual(self.in_batch(batch), [1])
+        self.assertNotIn('Their words', self.out)
+        for sha in theirs:  # not even fetched
+            self.in_lead('cat-file', '-e', sha, ok=False)
+        for flag in ('--with', '--without'):
+            self.assertEqual(self.run_tool('ask', flag, 2), 1)
+        self.hub.prs[1].update(author={'login': 'someone'})
+        self.assertEqual(self.go(batch), 1)
+        self.assertEqual(self.played, [])
+
 
 class CheckTest(Case):
     def setUp(self):
