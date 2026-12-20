@@ -112,6 +112,23 @@ func TestAProgramThatExitsEarlyIsSaidAtOnce(t *testing.T) {
 	}
 }
 
+// Half of the fake provider's line would give half a port.
+func TestTheFakeProvidersLineIsReadWhole(t *testing.T) {
+	fp := &FakeProvider{process: &process{done: make(chan struct{})}}
+	_, _ = fp.output.Write([]byte("listening on 127.0.0.1:41234, stats on 127.0.0.1:4"))
+	short, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if err := fp.waitListening(short); err == nil {
+		t.Errorf("took half a line for an address: %s", fp.StatsAddr)
+	}
+	_, _ = fp.output.Write([]byte("5678\n"))
+	whole, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := fp.waitListening(whole); err != nil || fp.Port != 41234 || fp.StatsAddr != "127.0.0.1:45678" {
+		t.Errorf("port %d, stats on %s (%v); want 41234 and 127.0.0.1:45678", fp.Port, fp.StatsAddr, err)
+	}
+}
+
 // AltMount v0.4.0 takes stream_inflight_requests only in a save that changes another field of the provider too.
 func TestAltMountIsMadeToTakeStreamInflight(t *testing.T) {
 	var saved []map[string]any

@@ -667,6 +667,8 @@ func isProviderDropMsg(msg string) bool {
 // providerGone finds what AltMount v0.4.0 says once its only server is dropped: "no main providers" to every request until
 // it takes the server back 30 s later, and a bare "all providers exhausted" to one that was under way at the drop. With a
 // reason after it ("all providers exhausted: ...") a request failed, which is no drop by itself.
+// The bare one can also mean, very rarely, a request given up at the very moment its answer came, with the server still
+// there: what to think of if the exam's last step fails on such a line with no "no main providers" near it.
 var providerGone = regexp.MustCompile(`no main providers|all providers exhausted($|[^:])`)
 
 func saysProviderGone(s string) bool {
@@ -674,7 +676,9 @@ func saysProviderGone(s string) bool {
 }
 
 // dropLines are the lines that say AltMount dropped its server or was answered 502. The exam's last step and its positive
-// control both read the log with it, so the control proves what the last step relies on.
+// control both read the log with it. The control passes only on a line of saysProviderGone, so it proves that a real drop is
+// noticed by that one. It does not prove the other two, isProviderDropMsg and mentions502, which only make the last step
+// stricter.
 func dropLines(lines []string) []string {
 	var hits []string
 	for _, ln := range lines {

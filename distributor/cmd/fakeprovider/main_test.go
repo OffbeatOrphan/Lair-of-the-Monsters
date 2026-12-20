@@ -22,8 +22,13 @@ import (
 
 // The test binary is the program too, so the tests run it as its caller does.
 func TestMain(m *testing.M) {
-	if os.Getenv("FAKEPROVIDER_TEST_RUN") == "1" {
+	switch os.Getenv("FAKEPROVIDER_TEST_RUN") {
+	case "program":
 		main()
+		return
+	case "other line": // a program that says something else first, and runs on
+		fmt.Fprintln(os.Stderr, "hello from port 1")
+		time.Sleep(time.Minute)
 		return
 	}
 	os.Exit(m.Run())
@@ -54,30 +59,53 @@ type provider struct {
 // startAsExam starts the program with the exam's flags and reads from it where it listens, as the exam does.
 func startAsExam(t *testing.T, films, faults string) *provider {
 	t.Helper()
-	p := &provider{exited: make(chan error, 1)}
-	p.cmd = exec.Command(os.Args[0], "-listen", "127.0.0.1:0", "-films", films, "-user", "viewer", "-pass", "pw123",
-		"-stats", "127.0.0.1:0", "-faults", faults)
-	p.cmd.Env = append(os.Environ(), "FAKEPROVIDER_TEST_RUN=1")
-	out, err := p.cmd.StderrPipe()
+	p, err := start("program", films, faults)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := p.cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
 	t.Cleanup(func() { _ = p.cmd.Process.Kill() })
+	return p
+}
+
+// start runs the test binary as what TestMain knows by that name.
+func start(as, films, faults string) (*provider, error) {
+	p := &provider{exited: make(chan error, 1)}
+	p.cmd = exec.Command(os.Args[0], "-listen", "127.0.0.1:0", "-films", films, "-user", "viewer", "-pass", "pw123",
+		"-stats", "127.0.0.1:0", "-faults", faults)
+	p.cmd.Env = append(os.Environ(), "FAKEPROVIDER_TEST_RUN="+as)
+	out, err := p.cmd.StderrPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := p.cmd.Start(); err != nil {
+		return nil, err
+	}
 	r := bufio.NewReader(out)
 	line, _ := r.ReadString('\n')
 	if n, err := fmt.Sscanf(line, "listening on %s stats on %s\n", &p.addr, &p.stats); n != 2 {
+		_ = p.cmd.Process.Kill() // or the rest comes only once it ends by itself
 		rest, _ := io.ReadAll(r)
-		t.Fatalf("it said %q (%v), want where it listens: %s", line, err, rest)
+		_ = p.cmd.Wait()
+		return nil, fmt.Errorf("it said %q (%v), want where it listens: %s", line, err, rest)
 	}
 	p.addr = strings.TrimSuffix(p.addr, ",")
 	go func() {
 		_, _ = io.Copy(io.Discard, r)
 		p.exited <- p.cmd.Wait()
 	}()
-	return p
+	return p, nil
+}
+
+// A program that says something else and runs on fails the test at once, with what it said.
+func TestAnotherFirstLineIsSaidAtOnce(t *testing.T) {
+	asked := time.Now()
+	_, err := start("other line", t.TempDir(), examFaults)
+	if err == nil || !strings.Contains(err.Error(), "hello from port 1") {
+		t.Errorf("got %v, want the line it said", err)
+	}
+	if took := time.Since(asked); took > 30*time.Second {
+		t.Errorf("that took %v, as long as the program ran", took)
+	}
 }
 
 type client struct {

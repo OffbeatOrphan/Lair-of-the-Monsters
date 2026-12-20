@@ -79,8 +79,9 @@ func startFakeProviderOn(ctx context.Context, host, bin, filmsDir, user, pass st
 	return fp, nil
 }
 
-// listening is the line in which cmd/fakeprovider says its addresses once it listens on both.
-var listening = regexp.MustCompile(`(?m)^listening on \S+:(\d+), stats on (\S+)$`)
+// listening is the line in which cmd/fakeprovider says its addresses once it listens on both, whole: half a line would
+// give half a port.
+var listening = regexp.MustCompile(`(?m)^listening on \S+:(\d+), stats on (\S+)\n`)
 
 // waitListening sets the addresses the program says it listens on.
 func (fp *FakeProvider) waitListening(ctx context.Context) error {
