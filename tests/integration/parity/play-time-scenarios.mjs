@@ -1478,6 +1478,13 @@ export const playTimeScenarios = [
       assert.deepEqual(failed.read, { played_source: only.sources[0].title, cause: FIRST_BYTE_400 });
     }),
   },
+];
+
+/**
+ * The Health check's other scenarios, in a suite of their own (parity-play-time-failures.mjs), since each suite process has
+ * 120 s: which Source plays when one is dead, refused, gone or lacks the episode, and what a walk on asks.
+ */
+export const playTimeFailureScenarios = [
   {
     // The Play entry checks the top Sources and hands AltMount the first healthy one in list order; the dead top pick
     // (articles missing) never reaches AltMount. A second press plays the same Source without a new import.
@@ -3669,12 +3676,13 @@ export async function runPlayTimeParity(w, scenarios = playTimeScenarios) {
   const results = [];
   for (const s of scenarios) {
     const before = w.backend.requests.length;
+    const start = Date.now();
     try {
       const out = await s.run(w);
       // A scenario's captured log lines (`capture`) ride in its result.
-      results.push({ id: s.id, status: 'pass', ...(out?.capture ? { capture: out.capture } : {}) });
+      results.push({ id: s.id, status: 'pass', ms: Date.now() - start, ...(out?.capture ? { capture: out.capture } : {}) });
     } catch (e) {
-      results.push({ id: s.id, status: 'fail', error: String(e?.stack || e), requests: w.backend.requests.slice(before).slice(-15) });
+      results.push({ id: s.id, status: 'fail', ms: Date.now() - start, error: String(e?.stack || e), requests: w.backend.requests.slice(before).slice(-15) });
     }
   }
   return results;
