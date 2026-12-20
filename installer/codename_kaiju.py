@@ -338,7 +338,7 @@ def no_other_copy(laptop):
             health = json.loads(laptop.ask_codename_kaiju(port, '/health', 5, SMALL))
         except (Unreachable, ValueError):
             continue
-        if isinstance(health, dict) and health.get('status') == 'ok' and {'indexers', 'animeDbLoaded'} <= set(health):
+        if isinstance(health, dict) and health.get('status') in ('ok', 'config_unreadable') and {'indexers', 'animeDbLoaded'} <= set(health):
             raise Stop(f'Another copy of this app is running on this computer, on port {port}: two at once would share one Usenet account.\n'
                        'Turn that copy off first, then copy this line again. Nothing was changed.')
 
@@ -2403,6 +2403,8 @@ class Update:
             says = read_facts(config, STARTUP_CHECK)
         if says.get('version') != number:
             return f'Codename: Kaiju {number} did not say whether it works.'
+        if says.get('config') == 'lost':  # first: nothing else it says counts without them
+            return f"Codename: Kaiju {number} does not have its settings: {one_line(says.get('configDetail', ''))}"
         if says.get('altmount') != 'reached':
             return f"Codename: Kaiju {number} did not reach AltMount: {one_line(says.get('altmountDetail', ''))}"
         if says.get('provider') not in ('logged in', 'not set up'):

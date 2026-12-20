@@ -86,7 +86,8 @@ export function CreateLoginForm({ intro, doneText, onMade }: { intro?: string; d
 /** The settings app, or the page that asks for the login it still needs. */
 export function LoginNeeded({ children }: { children: ReactNode }) {
   const { status } = useAuth();
-  if (status === 'users_unreadable') return <UsersUnreadable />;
+  if (status === 'users_unreadable') return <FileUnreadable what="login" file="config/users.json" />;
+  if (status === 'config_unreadable') return <FileUnreadable what="settings" file="config/config.json" />;
   if (status !== 'login_needed') return children;
   return (
     <div className="flex flex-col gap-6">
@@ -105,16 +106,16 @@ export function LoginNeeded({ children }: { children: ReactNode }) {
   );
 }
 
-/** config/users.json is there but can't be read: Codename: Kaiju leaves it as it is and opens nothing until it is mended. */
-function UsersUnreadable() {
+/** One of Codename: Kaiju's own files is there but can't be read: it leaves it as it is and opens nothing until it is mended. */
+function FileUnreadable({ what, file }: { what: 'login' | 'settings'; file: string }) {
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title="Your login file can't be read" sub="Codename: Kaiju's settings stay closed until it can." />
+      <PageHead title={`Your ${what} file can't be read`} sub="Codename: Kaiju's settings stay closed until it can." />
       <MainAndRail
         main={
           <Block title="What happened" note="Nothing was changed">
             <p className="m-0">
-              Codename: Kaiju can't read its login file, config/users.json, in its config folder. It has left it as it is, so nothing in it is lost. Mend or restore the file, then restart Codename: Kaiju and reload this page. Your players can't open their install links until then.
+              Codename: Kaiju can't read its {what} file, {file}, in its config folder. It has left it as it is, so nothing in it is lost. Mend or restore the file, then restart Codename: Kaiju and reload this page. Your players can't open their install links until then.
             </p>
           </Block>
         }

@@ -22,7 +22,7 @@ import { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, 
 import * as login from './auth/auth.js';
 import { createRecovery } from './auth/recovery.js';
 import { createGuesses } from './auth/guesses.js';
-import { refuseWhileUsersUnreadable, requireAuth, validateManifestKey } from './auth/authMiddleware.js';
+import { refuseWhileFileUnreadable, requireAuth, validateManifestKey } from './auth/authMiddleware.js';
 import { createProfileRoutes } from './routes/profiles.js';
 import { profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
 import { bindDetailedLog } from './utils/appLog.js';
@@ -48,7 +48,7 @@ import { isAltmountBuiltIn } from './backends/altmountBuiltIn.js';
 import { distributor } from './distributor/index.js';
 import { getActiveBackend } from './backends/index.js';
 import { noSavedSecretsInWords } from './config/savedSecrets.js';
-import { configData, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, NEWEST_VERSION_FILE, appProvider } from './config/index.js';
+import { configData, configUnreadable, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, NEWEST_VERSION_FILE, appProvider } from './config/index.js';
 import { bindVerifyTlsCertificates } from './health/nntpConnection.js';
 import { createStatusRoutes } from './routes/status.js';
 import { clearReadyCache, forgetDeadSources } from './play/index.js';
@@ -57,7 +57,7 @@ import { createUsenetProviderRoutes } from './routes/usenetProvider.js';
 import { createTitleLookupRoutes } from './routes/titleLookups.js';
 import { testTmdbKey, testTvdbKey } from './lookups/keyTests.js';
 import { startTvdbTokenRenewals } from './idResolver.js';
-import { getSetupState, markSetupStarted, markSetupFinished } from './setup/setupState.js';
+import { getSetupState, markSetupStarted, markSetupFinished, settingsEmptied } from './setup/setupState.js';
 import { tryIt } from './setup/tryIt.js';
 import { readHelperFile } from './setup/helperFile.js';
 import { playerAddressOf } from './setup/installAddress.js';
@@ -115,11 +115,12 @@ const staticMiddleware = express.static('ui/dist', {
 app.use(staticMiddleware);
 app.use('/stremio', staticMiddleware);
 
-// Health check (public — used by Docker HEALTHCHECK)
+// Health check (public — used by Docker HEALTHCHECK). With a config.json that can't be read it still answers 200, so the
+// Updater can tell which Version runs (one going back is tried until it answers), but never says "ok".
 app.get('/health', (req, res) => {
   const animeDb = getDatabaseStatus();
   res.json({
-    status: 'ok',
+    status: configUnreadable() ? 'config_unreadable' : 'ok',
     indexers: config.indexers.length,
     animeDbLoaded: animeDb.loaded,
     animeDbLastRefresh: animeDb.lastRefresh,
@@ -131,8 +132,8 @@ app.get('/health', (req, res) => {
 // No /api answer holds a saved key or password, a failure's words neither.
 app.use('/api', noSavedSecretsInWords);
 
-// A login file that can't be read: nothing under /api answers, and nothing is written over it.
-app.use('/api', refuseWhileUsersUnreadable);
+// A login or settings file that can't be read: nothing under /api answers, and nothing is written over it.
+app.use('/api', refuseWhileFileUnreadable);
 
 // Wrong tries at the login, its reset and the Account page's current password share one count.
 const guesses = createGuesses();
@@ -374,6 +375,8 @@ process.on('SIGINT', () => shutdown('SIGINT'));
   void startStartupCheck({
     configDir: path.dirname(CONFIG_FILE),
     version: CODENAME_KAIJU_VERSION,
+    settingsLost: () => configUnreadable() ?? (settingsEmptied(hasAnyUsers())
+      ? 'config/config.json holds no settings, though there is a login: no indexer, Usenet provider or TMDB or TVDB key.' : null),
     altmount: altmountState,
     providerLogin: () => {
       const p = appProvider(getProviders());
@@ -395,14 +398,17 @@ process.on('SIGINT', () => shutdown('SIGINT'));
     console.error('⚠️  Anime database initialization failed (addon will still work for IMDB IDs):', (err as Error).message);
   }
 
-  // One-time best-effort migration. Fire-and-forget so it never blocks
-  // listening; gated internally by a config version flag.
-  runStaleIndexerStatsCleanup().catch(err =>
-    console.error('Stale indexer stats cleanup error:', err)
-  );
+  // Both save what they did in config.json. With one that can't be read, AltMount would get a login that is then lost.
+  if (!configUnreadable()) {
+    // One-time best-effort migration. Fire-and-forget so it never blocks
+    // listening; gated internally by a config version flag.
+    runStaleIndexerStatsCleanup().catch(err =>
+      console.error('Stale indexer stats cleanup error:', err)
+    );
 
-  // The built-in AltMount: set up through its API, tried again until it answers.
-  startBuiltInAltmountSetup();
+    // The built-in AltMount: set up through its API, tried again until it answers.
+    startBuiltInAltmountSetup();
+  }
 
   // Each enabled Newznab indexer with no caps saved has them fetched now, so the first search need not wait.
   prefetchIndexerCaps().catch(err => console.error('Indexer caps fetch error:', err));
@@ -413,7 +419,9 @@ process.on('SIGINT', () => shutdown('SIGINT'));
     console.log(`\u{1F4CB} Configured indexers: ${config.indexers.length} Newznab`);
     console.log(`\u{1F512} Auth: ${login.usersUnreadable() ? 'config/users.json can\'t be read: the settings stay closed and the file is left as it is' : !hasAnyUsers() ? 'Setup required (first run)' : login.loginNeeded() ? 'A login is needed: open the settings to make one' : 'Configured'}\n`);
 
-    if (config.indexers.length === 0) {
+    if (configUnreadable()) {
+      console.warn('⚠️  config/config.json can\'t be read: the settings stay closed and the file is left as it is\n');
+    } else if (config.indexers.length === 0) {
       console.warn('\u26A0\uFE0F  No indexers configured! Please add indexers on the Indexers page\n');
     }
 

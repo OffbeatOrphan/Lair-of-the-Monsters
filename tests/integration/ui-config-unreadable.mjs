@@ -86,7 +86,7 @@ try {
     const status = await call('/api/auth/status');
     assert.deepEqual([status.status, status.json.status], [200, 'config_unreadable']);
     assert.match(status.json.error, SAYS);
-    for (const [method, path] of [['GET', '/api/settings'], ['POST', '/api/settings'], ['GET', '/api/indexers'], ['POST', '/api/auth/login'], ['POST', '/api/auth/setup'],
+    for (const [method, path] of [['GET', '/api/config'], ['POST', '/api/settings'], ['GET', '/api/indexers'], ['POST', '/api/auth/login'], ['POST', '/api/auth/setup'],
       ['GET', `/${manifestKey}/manifest.json`], ['GET', `/stremio/${manifestKey}/stream/movie/tt6718170.json`]]) {
       const r = await call(path, { method, body: method === 'GET' ? undefined : { username: 'viewer', password: 'synthetic-password' }, headers: signedIn });
       assert.equal(r.status, 503, `${method} ${path}: ${r.status} ${r.text.slice(0, 200)}`);
@@ -132,7 +132,7 @@ try {
     await restartOn(good);
     assert.equal((await call('/health')).json.status, 'ok');
     assert.equal((await call('/api/auth/status')).json.status, 'login_required');
-    assert.equal((await call('/api/settings', { headers: signedIn })).status, 200);
+    assert.equal((await call('/api/config', { headers: signedIn })).status, 200);
     assert.equal((await call(`/${manifestKey}/manifest.json`)).status, 200);
     assert.ok(!('config' in await startupCheck()));
     assert.equal(copies().length, 1, 'the copy stays, for its user to remove');
