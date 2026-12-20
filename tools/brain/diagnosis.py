@@ -33,8 +33,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RULES = os.path.join(HERE, 'masking-rules.json')
 LIST_OWN = ('list_filter', 'list_sort', 'regeneration_group', 'list_build', 'head_start', 'list')
 EVENTS = ('played', 'play_failed')
-# Kaiju Search's evidence lines (dev switch only, #285) and the title lookup's (#1037): no step, so never where it failed
-EVIDENCE_LINES = ('search', 'title_lookup', 'title_request')
+# Kaiju Search's evidence lines (dev switch only, #285), the title lookup's (#1037) and the holes check ahead finds in a
+# copy that plays (051-05): no step, so never where it failed
+EVIDENCE_LINES = ('search', 'title_lookup', 'title_request', 'check_ahead_hole')
 
 
 def _stream_went_on(s):
@@ -703,7 +704,7 @@ def record(run_dir, folder=casebook.FOLDER):
         suspects = marked.get('suspects') or []
         marked = drill.mark(run_dir, suspects, folder)
         if marked.get('batch') and any(m['result'] == 'proved fixed' for m in marked['marks']):
-            why = batchgo.went_in(marked['batch']['fixes'])
+            why = batchgo.went_in(marked['batch']['fixes'], copy=marked['batch'].get('commit'))
             marked = drill.mark(run_dir, suspects, folder, no_proof=why) if why else marked
     texts = {}
     for i, e in entries.items():

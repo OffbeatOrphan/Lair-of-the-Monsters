@@ -22,7 +22,7 @@ import { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, 
 import * as login from './auth/auth.js';
 import { createRecovery } from './auth/recovery.js';
 import { createGuesses } from './auth/guesses.js';
-import { refuseWhileFileUnreadable, requireAuth, validateManifestKey } from './auth/authMiddleware.js';
+import { refuseWhileFileUnreadable, requireAuth, unreadableFile, validateManifestKey } from './auth/authMiddleware.js';
 import { createProfileRoutes } from './routes/profiles.js';
 import { profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile, linksOf, rememberPlayerAddress, profileNameOf } from './config/deviceProfiles.js';
 import { bindDetailedLog } from './utils/appLog.js';
@@ -115,12 +115,12 @@ const staticMiddleware = express.static('ui/dist', {
 app.use(staticMiddleware);
 app.use('/stremio', staticMiddleware);
 
-// Health check (public — used by Docker HEALTHCHECK). With a config.json that can't be read it still answers 200, so the
+// Health check (public — used by Docker HEALTHCHECK). With a login or settings file that can't be read it still answers 200, so the
 // Updater can tell which Version runs (one going back is tried until it answers), but never says "ok".
 app.get('/health', (req, res) => {
   const animeDb = getDatabaseStatus();
   res.json({
-    status: configUnreadable() ? 'config_unreadable' : 'ok',
+    status: unreadableFile()?.status ?? 'ok',
     indexers: config.indexers.length,
     animeDbLoaded: animeDb.loaded,
     animeDbLastRefresh: animeDb.lastRefresh,
@@ -375,7 +375,7 @@ process.on('SIGINT', () => shutdown('SIGINT'));
   void startStartupCheck({
     configDir: path.dirname(CONFIG_FILE),
     version: CODENAME_KAIJU_VERSION,
-    settingsLost: () => configUnreadable() ?? (settingsEmptied(hasAnyUsers() || login.usersUnreadable())
+    settingsLost: () => unreadableFile()?.error ?? (settingsEmptied(hasAnyUsers())
       ? 'config/config.json holds no settings, though there is a login: no indexer, Usenet provider or TMDB or TVDB key.' : null),
     altmount: altmountState,
     providerLogin: () => {

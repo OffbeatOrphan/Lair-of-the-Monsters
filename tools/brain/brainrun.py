@@ -87,6 +87,7 @@ import searches  # noqa: E402
 import searchrecord  # noqa: E402
 import starts  # noqa: E402
 import testbed  # noqa: E402
+import turns  # noqa: E402
 import videolength  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
@@ -275,6 +276,7 @@ class RealIO:
         self.cfg = cfg
         self.testbed = testbed
         self.repo = REPO
+        self.turn = None
 
     def now(self):
         return datetime.datetime.now(datetime.timezone.utc)
@@ -388,6 +390,17 @@ class RealIO:
                 return False
         return True
 
+
+    def take_turn(self):
+        """The live-check lock (#1180, turns.py), kept until `end_turn`: None, or why this check may not start."""
+        who = f"brainrun.py {' '.join(sys.argv[1:])}, started by hand"
+        self.turn, other = turns.live_play(self.cfg.get('batches', batchgo.BATCHES), who, os.environ, processes, self.sleep)
+        return None if self.turn else (f'Another live check runs on this machine: {other}. Only one plays at a time, so this one did not start: nothing was '
+                                       'stopped or played. Wait until that one has ended, then give this command again.')
+
+    def end_turn(self):
+        if self.turn:
+            self.turn.close()
 
     def preflight(self, seen=None, stop_everyday=None):
         return checked(self.cfg, self, seen, stop_everyday)
@@ -808,7 +821,7 @@ def docker_verb(verb, names, command):
     try:
         r = command(['docker', verb, *names], timeout=180)
     except (OSError, subprocess.SubprocessError) as e:
-        return f'{type(e).__name__}: {e}'
+        return batchgo.kf_state.in_words(e)
     return _first_line(r.stderr) if r.returncode != 0 else None
 
 
@@ -2059,6 +2072,9 @@ def play_check(cfg, io, kind, steps):
         error = io.stop_everyday(names)
         stopped['at'] = br.iso(io.now())
         return error
+    busy = io.take_turn()  # before the preflight: it builds the image and stops the everyday Codename: Kaiju
+    if busy:
+        raise PreflightFailed([busy])
     try:  # until the check's folder is made, a refusal or an error starts again what the preflight stopped
         problems = io.preflight(seen, stop if cfg.get('stop_everyday') else None)
         if problems:
@@ -3004,6 +3020,8 @@ def quick_check_command(cfg, io, run=quick_check_all):
             for p in e.problems:
                 print(p)
             return 1
+        finally:
+            io.end_turn()
         print(check['headline'])
         print(f"Folder: {check['dir']}")
         return check_exit(check)
@@ -3034,7 +3052,7 @@ def build_parser():
     ap.add_argument('--entry', action='append', default=[],
                     help='drill only: a Casebook entry to mark besides the ones proved on the title before (repeatable)')
     ap.add_argument('--full', action='store_true', help="check: the full check, 12 new titles played live and watched, with a "
-                    "viewer's browsing (#271, #1009; the owner's go each time); drill: watch the play as the full check does; "
+                    "viewer's browsing, by the standing go every live check has (#271, #1009, #1180); drill: watch the play as the full check does; "
                     "preflight: the full check's preflight")
     ap.add_argument('--no-head-start', dest='no_head_start', action='store_true',
                     help='check: disable Head start (play.whenToResolve=on-tile-selection) and set Browse '
