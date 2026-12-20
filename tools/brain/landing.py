@@ -168,7 +168,7 @@ class Landing:
         owner = prwatch.repo_owner(self.run_gh)
         got = self.facts()  # the last thing asked, since a merge may follow
         if got['state'] == 'MERGED':
-            self.stop(code, '', '', got)
+            self.stop(code, 'its live check is still owed' if code == 5 else '', '', got)
         if name != hub['nameWithOwner'].lower():
             self.stop(code, f"it is in {hub['nameWithOwner']}, and only {name}'s go in by themselves", 'merge it there by hand', got)
         if hub['isPrivate'] is not False:

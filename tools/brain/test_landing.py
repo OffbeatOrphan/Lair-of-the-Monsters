@@ -382,7 +382,11 @@ class LeftAloneTest(Case):
         self.assertEqual(self.land(), (0, f'PR #1 is merged into main, at {self.sha[:7]}, the commit whose tests passed.'))
         self.hub.prs[1]['baseRefName'] = 'spec-1'
         self.assertEqual(self.land()[1], f'PR #1 was merged into spec-1, not main, at {self.sha[:7]}.')
-        self.assertEqual(self.hub.did, [])
+        self.playing()
+        self.hub.prs[1]['state'] = 'MERGED'  # by somebody who did not wait for its live check
+        code, line = self.land()
+        self.assertEqual((code, self.hub.did, self.pad.started), (5, [], []))
+        self.assertIn('its live check is still owed', line)
 
 
 class LiveCheckTest(Case):
