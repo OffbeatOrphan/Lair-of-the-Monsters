@@ -70,7 +70,8 @@ const UNPADDED_EXCLUDED_STEM = /\.(?:7z|zip|rar|tar)$/i;
 const OLD_RAR_TAIL_RE = /^(.+)\.([s-z])(\d{2})$/;
 const SIDE_ARCHIVE_RE = /(?:^|[ ._-])(?:subs?|vobsubs?|subtitles?|proof|sample)(?:\.(?:7z|zip|rar))?$/i;
 const EXTENSIONLESS_SUBJ_RE = /^([^\s"\[]+?)\s+\[\d+\/\d+\]\s+"([^"]+)"(.*)$/;
-const SUBJECT_YENC_COUNT_RE = /\byEnc\b[^()]*\((\d+)\/(\d+)\)/i;
+const COUNT_RE = /\((\d+)\/(\d+)\)/g;
+const YENC_WORD_RE = /\byEnc\b/i;
 
 /** A video named "sample" that is at least half the size of the film (or median episode) is the title itself, not a clip. */
 const SAMPLE_TITLE_RATIO = 0.5;
@@ -689,10 +690,10 @@ function extractSubjectFilename(subject: string): string {
     }
   }
 
-  const beforeYenc = subject.trim().replace(/\s+yEnc\b.*$/is, '').trim();
+  const beforeYenc = subject.trim().replace(/(?<!\s)\s+yEnc\b.*$/is, '').trim();
   const afterCounter = beforeYenc.replace(/^(?:[\[(]\d+\/\d+[\])]\s*(?:-\s+)?)+/, '').trim();
-  const tagCounter = afterCounter.match(/^\[[^\]]+\]\s*-\s*\[\d+\/\d+\]\s*-\s*(.+)$/);
-  if (tagCounter && tagCounter[1].trim()) {
+  const tagCounter = afterCounter.match(/^\[[^\]]+\]\s*-\s*\[\d+\/\d+\]\s*-\s*(\S.*)$/);
+  if (tagCounter) {
     return tagCounter[1].trim();
   }
   return afterCounter || extractFilename(subject);
@@ -1032,11 +1033,15 @@ function findPastEndExtraStart(file: ScannedFile): number {
   return start;
 }
 
+/** The N of the first `(1/N)` with the word yEnc between it and the bracket before it, each stretch of the subject read once. */
 function subjectSegmentCount(subject: string): number | null {
-  const m = SUBJECT_YENC_COUNT_RE.exec(subject);
-  if (!m) return null;
-  const total = parseInt(m[2], 10);
-  return Number.isFinite(total) && total > 0 ? total : null;
+  for (const m of subject.matchAll(COUNT_RE)) {
+    const bracketBefore = m.index === 0 ? -1 : Math.max(subject.lastIndexOf('(', m.index - 1), subject.lastIndexOf(')', m.index - 1));
+    if (!YENC_WORD_RE.test(subject.slice(bracketBefore + 1, m.index))) continue;
+    const total = parseInt(m[2], 10);
+    return Number.isFinite(total) && total > 0 ? total : null;
+  }
+  return null;
 }
 
 /**
