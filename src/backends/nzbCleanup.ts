@@ -690,6 +690,7 @@ function extractSubjectFilename(subject: string): string {
     }
   }
 
+  // Only from the first of the spaces before yEnc: tried from each, a long run of them is read again and again.
   const beforeYenc = subject.trim().replace(/(?<!\s)\s+yEnc\b.*$/is, '').trim();
   const afterCounter = beforeYenc.replace(/^(?:[\[(]\d+\/\d+[\])]\s*(?:-\s+)?)+/, '').trim();
   const tagCounter = afterCounter.match(/^\[[^\]]+\]\s*-\s*\[\d+\/\d+\]\s*-\s*(\S.*)$/);

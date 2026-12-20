@@ -178,7 +178,8 @@ function fromEnvironment(): Secrets {
 // Any program's answer can be in a line, tens of thousands of characters long, and nothing else runs while it is cleaned.
 // So each pattern reads a stretch of it once, from where the stretch starts, never again from each character in it.
 
-/** Its scheme is the longest that ends at `://`; what stands before it in the same stretch (a digit, `-`) comes first. */
+/** An address, and what stands before it in the same stretch. A scheme starts with a letter that has no letter, digit or `_`
+ *  before it, so every other letter (`(?<=\w)[a-z]`), digit and mark is passed over first. */
 const ADDRESS = /(?<![a-z0-9+.-])((?:[0-9+.-]|(?<=\w)[a-z])*)\b([a-z][a-z0-9+.-]*):\/\/([^\s"'<>`]+)/gi;
 /** A path with what follows its `?`, as a request's own address is written. */
 const PATH_QUERY = /(?<![^\s"'<>`?])([^\s"'<>`?/]*\/[^\s"'<>`?]*)\?[^\s"'<>`]+/g;

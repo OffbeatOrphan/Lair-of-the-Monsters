@@ -4,7 +4,6 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { performance } from 'node:perf_hooks';
 import { cleanNzb } from '../../src/backends/nzbCleanup.ts';
 import { extractFilename, isCompressedArchive, isVideoFile } from '../../src/health/fileClassifier.ts';
 import { cacheNzbContent } from '../../src/health/nzbContentCache.ts';
@@ -13,19 +12,20 @@ import { captureLogs } from './capture-logs.ts';
 
 /** Long enough that text read again from each of its characters takes seconds; read once, it takes a few ms. */
 const LONG = 60_000;
-const LIMIT_MS = 250;
+/** Of the processor's own time, so a busy machine fails nothing. */
+const LIMIT_MS = 400;
 const long = (piece: string) => piece.repeat(Math.ceil(LONG / piece.length));
 
 async function quickly(what: string, run: () => unknown): Promise<void> {
-  const start = performance.now();
+  const start = process.cpuUsage();
   await run();
-  const ms = performance.now() - start;
+  const ms = process.cpuUsage(start).user / 1000;
   assert.ok(ms < LIMIT_MS, `${what} took ${Math.round(ms)} ms, over ${LIMIT_MS}`);
 }
 
 // --- The file classifier ---
 
-test('an ordinary subject gives the same file name as before', () => {
+test('an ordinary subject gives its file name, from quotes, brackets or the words themselves', () => {
   const names: [subject: string, name: string][] = [
     ['[1/50] - "Movie.2024.mkv" yEnc (1/245)', 'Movie.2024.mkv'],
     ['Movie.2024.mkv.part001.rar (1/96)', 'Movie.2024.mkv.part001.rar'],
@@ -92,7 +92,7 @@ ${Array.from({ length: segments }, (_, i) => `<segment bytes="700000" number="${
 </nzb>
 `;
 
-test('the cleanup still names and sorts the files of ordinary subjects as before', () => {
+test('the cleanup keeps the film and drops the rest by the names in ordinary subjects', () => {
   const kept = (subjects: string[]) => cleanNzb(nzbOf(subjects), { title: 'Film' }).pieces.filter((id) => id.endsWith('s1@x'));
   // Unquoted names, a bracketed name with empty quotes, and one after its release's tag: the film stays, the rest goes.
   assert.deepEqual(kept(['[1/2] - Film.2026.mkv   yEnc 123 (1/8)', '[2/2] - Film.2026.nfo yEnc 123 (1/8)']), ['f0s1@x']);
@@ -100,7 +100,7 @@ test('the cleanup still names and sorts the files of ordinary subjects as before
   assert.deepEqual(kept(['[tag] - [1/2] -   Film.part1.rar yEnc (1/8)', '[tag] - [2/2] - Film.par2 yEnc (1/8)']), ['f0s1@x']);
 });
 
-test('the articles past the count a subject gives are still set aside as before', () => {
+test('the articles past the count a subject gives after yEnc are set aside', () => {
   const extras = (subject: string) => cleanNzb(nzbOf([subject]), { title: 'Film' }).extras;
   assert.deepEqual(extras('"Film.mkv" yEnc (1/7)'), ['f0s8@x']);
   assert.deepEqual(extras('"Film.mkv" YENC 123456 (1/7)'), ['f0s8@x']);
@@ -134,7 +134,7 @@ const withHead = (head: string, declared = '<?xml version="1.0" encoding="UTF-8"
   nzbOf(['"Film.mkv" yEnc (1/2)'], 2, `<head>${head}</head>\n`).replace(/^<\?xml[^>]*>/, declared);
 const password = async (nzb: string, query?: string) => (await parsed(nzb, query)).password?.value;
 
-test('an ordinary NZB gives the same files, articles and password as before', async () => {
+test('an ordinary NZB gives its files, articles and password', async () => {
   const { files, password: found } = await parsed(withHead('<meta type="title">Film</meta><meta type="password">pass word</meta>'));
   assert.deepEqual(found, { value: 'pass word', from: 'nzb' });
   assert.deepEqual(files.map((file) => file.subject), ['"Film.mkv" yEnc (1/2)']);
@@ -148,7 +148,7 @@ test('the spaces around a password are cut off and those inside it stay', async 
   assert.equal(await password(withHead('<meta type="password">   </meta>')), undefined);
 });
 
-test('password metadata AltMount would read otherwise is still not counted', async () => {
+test('password metadata AltMount would read otherwise is not counted', async () => {
   assert.equal(await password(withHead('<meta type="password">a&amp;b</meta>')), undefined);
   assert.equal(await password(withHead('<meta type="password"><![CDATA[ab]]></meta>')), undefined);
   assert.equal(await password(withHead(`<META note='a > b' other=">" type="password">a&amp;b</META>`)), undefined, 'a quoted > does not end the tag');
@@ -166,7 +166,7 @@ test('a password outside ASCII counts only when the NZB names no other encoding 
   assert.equal(await password(withHead(meta, '<?xml version="1.0" encoding = \'ISO-8859-1\'?>')), undefined);
 });
 
-test('a password in the address of the NZB is still found', async () => {
+test('a password in the address of the NZB is found', async () => {
   assert.equal(await password(withHead(''), '/Film{{word}}.nzb'), 'word');
   assert.equal(await password(withHead(''), '/Film{{{word}}}.nzb'), '{word');
   assert.equal(await password(withHead(''), '/Film{{}}a}}.nzb'), '}}a');

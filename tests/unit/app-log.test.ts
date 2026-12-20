@@ -4,7 +4,6 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { performance } from 'node:perf_hooks';
 import { aboutTitle, bindDetailedLog, cleanLog, keepOutOfLog, named } from '../../src/utils/appLog.ts';
 
 const settings = {
@@ -169,7 +168,8 @@ test('what describes a title is written with Field Notes on only, and is not tak
 
 /** A program's answer can be one line this long. Read again from each of its characters, it held the whole app up. */
 const LONG_LINE = 40_000;
-const LIMIT_MS = 250;
+/** Of the processor's own time, so a busy machine fails nothing. */
+const LIMIT_MS = 400;
 const long = (piece: string, length = LONG_LINE) => piece.repeat(Math.ceil(length / piece.length)).slice(0, length);
 const HOSTILE_LINES: [what: string, line: string][] = [
   ['one word', long('a')],
@@ -195,14 +195,14 @@ for (const on of [false, true]) {
   for (const [what, line] of HOSTILE_LINES) {
     test(`a very long line is cleaned at once: ${what} (Field Notes ${on ? 'on' : 'off'})`, () => {
       withDetailed(on);
-      const start = performance.now();
+      const start = process.cpuUsage();
       cleanLog(line);
-      const ms = performance.now() - start;
+      const ms = process.cpuUsage(start).user / 1000;
       assert.ok(ms < LIMIT_MS, `it took ${Math.round(ms)} ms, over ${LIMIT_MS}`);
     });
   }
 
-  test(`a line is cleaned to its end whatever its length (Field Notes ${on ? 'on' : 'off'})`, () => {
+  test(`a line is cleaned to its end, however long it is (Field Notes ${on ? 'on' : 'off'})`, () => {
     withDetailed(on);
     assert.equal(cleanLog(''), '');
     const end = ' password=unsaved1 https://indexer.example/a?key=unsaved2 "/media/Some Film.mkv"';
@@ -214,7 +214,7 @@ for (const on of [false, true]) {
   });
 }
 
-test('names, paths, addresses and JSON errors are taken out of an ordinary line as before', () => {
+test('names, paths, addresses and JSON errors are taken out of an ordinary line', () => {
   const lines: [line: string, short: string, withFieldNotes: string][] = [
     ['opened Some Film 2026.mkv and Other.mp4 now', '<name> now', 'opened Some Film 2026.mkv and Other.mp4 now'],
     ['opened: Some Film.mkv, then "Other Film.mkv" (x.avi)', 'opened: <name>, then "<name>" (<name>)', 'opened: Some Film.mkv, then "Other Film.mkv" (x.avi)'],

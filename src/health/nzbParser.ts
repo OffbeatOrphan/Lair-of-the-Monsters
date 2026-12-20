@@ -171,7 +171,7 @@ function namesAnEncodingOtherThanUtf8(nzbXml: string): boolean {
  * such a tag never ends (a quote left open) is read once, however many tags start in it: what follows a quote opened
  * outside another is the same for all of them.
  */
-function* metaTags(xml: string): Generator<{ attributes: string; end: number }> {
+function* metaTags(xml: string): Generator<{ attributes: string; textStart: number }> {
   const mark = /[>"']/g;
   const markFrom = (from: number): number => {
     mark.lastIndex = from;
@@ -179,9 +179,9 @@ function* metaTags(xml: string): Generator<{ attributes: string; end: number }> 
   };
   const opened = new Set<number>(); // the quotes a tag before this one opened: it did not end after them
   let firstMark = 0;
-  let end = 0;
+  let textStart = 0;
   for (const { index } of xml.matchAll(/<meta\b/gi)) {
-    if (index < end) continue; // in a quoted value of the tag before
+    if (index < textStart) continue; // in a quoted value of the tag before
     const start = index + '<meta'.length;
     if (firstMark < start) firstMark = markFrom(start);
     let at = firstMark;
@@ -191,8 +191,8 @@ function* metaTags(xml: string): Generator<{ attributes: string; end: number }> 
       at = close < 0 ? xml.length : markFrom(close + 1);
     }
     if (xml[at] !== '>') continue;
-    end = at + 1;
-    yield { attributes: xml.slice(start, at), end };
+    textStart = at + 1;
+    yield { attributes: xml.slice(start, at), textStart };
   }
 }
 
@@ -203,10 +203,10 @@ function* metaTags(xml: string): Generator<{ attributes: string; end: number }> 
  * attributes hold "pass", "pwd" or an entity.
  */
 function rawPasswordMetaIsNotItsText(nzbXml: string): boolean {
-  for (const { attributes, end: start } of metaTags(nzbXml)) {
+  for (const { attributes, textStart } of metaTags(nzbXml)) {
     if (attributes.endsWith('/') || !/pass|pwd|&/i.test(attributes)) continue;
-    const end = nzbXml.indexOf('</meta', start);
-    if (/[&<]/.test(nzbXml.slice(start, end < 0 ? undefined : end))) return true;
+    const textEnd = nzbXml.indexOf('</meta', textStart);
+    if (/[&<]/.test(nzbXml.slice(textStart, textEnd < 0 ? undefined : textEnd))) return true;
   }
   return false;
 }
