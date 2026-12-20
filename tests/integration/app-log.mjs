@@ -194,7 +194,7 @@ try {
   await check('an NZB and an indexer answer past the largest size, an address that is no web address and a path that climbs out: skipped or refused, and none repeats a title, key, login or path', async () => {
     from = world.log().length;
     const { indexer, altmount, path } = await refusals();
-    for (const r of [indexer, altmount]) { assert.equal(r.status, 400, r.text); assert.match(JSON.parse(r.text).error, /web address/i); }
+    for (const r of [indexer, altmount]) { assert.equal(r.status, 400, r.text); const said = JSON.parse(r.text); assert.match(said.error ?? said.message, /web address/i, r.text); }
     assert.equal(path.status, 400);
     assert.equal(path.text, 'Bad path parameter');
     noSecret(said());
