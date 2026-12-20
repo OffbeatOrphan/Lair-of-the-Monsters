@@ -15,6 +15,7 @@
  */
 
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 
 export interface AddressFacts {
@@ -36,8 +37,21 @@ export type InstallAddress =
   | { base: string; from: 'base-url' | 'saved' | 'helper' | 'browser' | 'lan' }
   | { base: null; why: string };
 
-export const isLoopback = (host: string) =>
-  host === 'localhost' || host.endsWith('.localhost') || /^127\./.test(host) || host === '::1' || host === '0.0.0.0' || host === '::';
+/** This machine's own addresses: 127.0.0.0/8, ::1 and the two that mean "any of mine". An IPv6 address is compared by
+ *  its value, so its long form and an IPv4 address written as IPv6 (::ffff:127.0.0.1) match too. */
+const OWN_ADDRESSES = new net.BlockList();
+OWN_ADDRESSES.addSubnet('127.0.0.0', 8, 'ipv4');
+OWN_ADDRESSES.addAddress('0.0.0.0', 'ipv4');
+OWN_ADDRESSES.addAddress('::1', 'ipv6');
+OWN_ADDRESSES.addAddress('::', 'ipv6');
+
+/** Whether `host` (an IPv6 address without its brackets) is this machine itself: localhost, or a whole IP address that
+ *  is one of its own. A name is never read as an address. */
+export function isLoopback(host: string): boolean {
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  const version = net.isIP(host);
+  return version !== 0 && OWN_ADDRESSES.check(host, version === 6 ? 'ipv6' : 'ipv4');
+}
 
 /** Split "host:port", "[v6]:port" or a bare host. */
 function splitHost(hostHeader: string): { host: string; port?: string } {
@@ -94,9 +108,11 @@ export function installAddress(f: AddressFacts): InstallAddress {
 export function playerAddressOf(hostHeader: string | undefined, protocol: string): string | undefined {
   if (!hostHeader || hostHeader.length > 300) return undefined;
   const { host, port } = splitHost(hostHeader);
-  if (!host || isLoopback(host)) return undefined;
+  if (!host) return undefined;
   try {
     const u = new URL(`${protocol}://${host.includes(':') ? `[${host}]` : host}${port ? `:${port}` : ''}`);
+    // Asked of the host as the URL has it: that writes a short address (127.1) in full.
+    if (isLoopback(u.hostname.replace(/^\[|\]$/g, ''))) return undefined;
     return u.hostname && u.pathname === '/' && !u.username ? u.origin : undefined;
   } catch {
     return undefined;
