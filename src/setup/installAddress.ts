@@ -16,6 +16,7 @@
 
 import fs from 'node:fs';
 import os from 'node:os';
+import { webAddressOf } from '../webAddress.js';
 
 export interface AddressFacts {
   baseUrl?: string;
@@ -133,7 +134,7 @@ export function typedAddress(typed: unknown): { base: string } | { error: string
   } catch {
     return { error: 'That isn\'t an address. Type it as http://192.168.1.20:1337.' };
   }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { error: 'The address starts with http:// or https://.' };
+  if (!webAddressOf(u.href)) return { error: 'The address starts with http:// or https://.' };
   if (u.search || u.hash || u.username) return { error: 'Type only the address and port, such as http://192.168.1.20:1337.' };
   if (isLoopback(u.hostname.replace(/^\[|\]$/g, ''))) {
     return { error: 'That address only works on this computer. Type the one other devices use, such as http://192.168.1.20:1337.' };

@@ -21,6 +21,7 @@ import { config } from './config/index.js';
 import { requestContext } from './requestContext.js';
 import { configuredBaseUrl } from './utils/urlHelpers.js';
 import { BodyTooLargeError, limits } from './limits.js';
+import { requireWebAddress } from './webAddress.js';
 
 /**
  * Deterministic short hash of a proxy egress IP. Used as the stable stamp on
@@ -290,7 +291,7 @@ export async function proxyFetch(
 ): Promise<{ ok: boolean; status: number; statusText: string; text: () => Promise<string>; json: () => Promise<any>; headers: Map<string, string> }> {
   // Bypass via the same gates as getAxiosProxyConfig and verifyProxyCircuit
   // so search, verify, and grab decide identically.
-  const parsed = new URL(url);
+  const parsed = requireWebAddress(url);
   const proxyBypass = !isProxyApplicable(indexerName);
   const urlDirect = isDirectUrl(url);
   if (proxyBypass || urlDirect) {
@@ -313,7 +314,7 @@ export async function proxyFetch(
             headers: headersMap,
           };
         }
-        currentUrl = new URL(location, currentUrl).toString();
+        currentUrl = requireWebAddress(new URL(location, currentUrl).toString()).toString();
         console.log(`  ↪️  Redirect ${res.status} → ${currentUrl}`);
         redirectCount++;
         continue;
@@ -374,7 +375,8 @@ export async function proxyFetch(
   // download URL redirects to).
   const doRequest = (targetUrl: string, redirectCount: number): Promise<{ ok: boolean; status: number; statusText: string; text: () => Promise<string>; json: () => Promise<any>; headers: Map<string, string> }> => {
     return new Promise((resolve, reject) => {
-      const targetParsed = new URL(targetUrl);
+      let targetParsed: URL;
+      try { targetParsed = requireWebAddress(targetUrl); } catch (err) { reject(err); return; }
       const targetIsHttps = targetParsed.protocol === 'https:';
       const targetMod = targetIsHttps ? https : http;
 

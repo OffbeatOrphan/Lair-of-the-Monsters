@@ -17,6 +17,7 @@ import { kindOfStatus, kindOfFetchError, firstByteKeptError, logFirstByteFailure
 import { grabSourceNzb } from './sourceNzb.js';
 import { loginAltmountJwt } from './altmountSetup.js';
 import { renameEpisodeFiles } from '../archive/episodeRename.js';
+import { webAddressOf } from '../webAddress.js';
 import { timeStep } from '../utils/stepTiming.js';
 import { videoOverSample, VIDEO_EXTENSIONS } from '../health/fileClassifier.js';
 import { PrepareCancelledError, isSourceFailure, seasonEpisodeOf, sourceFailure, type Backend, type BackendStatus, type MediaRequest, type PreparedVideo } from './types.js';
@@ -64,7 +65,7 @@ async function testAltmountConnection(settings: AltmountSettings): Promise<Backe
   let target: string;
   try {
     const base = new URL(url);
-    if (base.protocol !== 'http:' && base.protocol !== 'https:') return fail(400, 'AltMount URL must be a web address starting with http or https');
+    if (!webAddressOf(url)) return fail(400, 'AltMount URL must be a web address starting with http or https');
     target = new URL('/api/nzb/streams', base).toString();
   } catch {
     return fail(400, 'AltMount URL is not a valid URL');
@@ -156,11 +157,9 @@ export function readyMediaOf(raw: string, base: string, releaseName = ''): { que
   return { queueId: String(reply._queue_item_id ?? ''), videoPath, cached: reply._cached === true, status: reply._queue_status ?? '' };
 }
 
-/** Paths of every file AltMount offered in its reply, in its order: the pick above and the first-byte log line. */
 /**
  * A file path made plain before it goes on to AltMount: backslashes become slashes, doubled slashes and "." steps
- * go. Null for one that is empty, climbs up with "..", or holds a control character. (AltMount tidies a path
- * itself, but a leading ".." survives its tidying, so the path is checked here first.)
+ * go. Null for one that is empty, climbs up with "..", or holds a control character.
  */
 export function cleanFilePath(raw: string): string | null {
   if (typeof raw !== 'string' || /[\u0000-\u001f\u007f]/.test(raw)) return null;
@@ -175,6 +174,7 @@ export function cleanFilePath(raw: string): string | null {
   return (rooted ? '/' : '') + parts.join('/');
 }
 
+/** Paths of every file AltMount offered in its reply, in its order: the pick above and the first-byte log line. */
 export function offeredPathsOf(raw: string, base: string): string[] {
   try {
     const reply = JSON.parse(raw) as StreamsReply;

@@ -45,18 +45,18 @@ export async function downloadAndParseNzb(nzbUrl: string, userAgent: string, ind
       }
       throw err;
     }
-    const response = await proxyFetch(nzbUrl, {
-      headers: { 'User-Agent': userAgent },
-      maxBytes: limits.nzbBytes,
-    }, indexerName);
-
-    if (!response.ok) {
-      throw new Error(`Failed to download NZB: ${response.status}`);
-    }
-
     try {
+      const response = await proxyFetch(nzbUrl, {
+        headers: { 'User-Agent': userAgent },
+        maxBytes: limits.nzbBytes,
+      }, indexerName);
+
+      if (!response.ok) {
+        throw new Error(`Failed to download NZB: ${response.status}`);
+      }
       nzbXml = await response.text();
     } catch (err) {
+      // Past the limit, with a proxy (proxyFetch itself throws) or without (reading the text does).
       if (err instanceof BodyTooLargeError) throw sourceFailure(`NZB is larger than the limit (${limits.nzbBytes} bytes), skipped`);
       throw err;
     }
