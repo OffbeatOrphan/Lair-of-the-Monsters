@@ -27,6 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { LoginResult, UsenetLogin } from '../health/usenetLoginTest.js';
+import { replaceFile } from '../utils/replaceFile.js';
 
 export const STARTUP_CHECK_FILE_NAME = 'startup-check.json';
 /** How long AltMount and the provider are asked again after a start: past the helper's own wait (about 3 minutes). */
@@ -90,14 +91,11 @@ export function startStartupCheck(deps: StartupCheckDeps): Promise<void> {
 
   let writeFailed = '';
   const write = (content: StartupCheckFile) => {
-    const tmp = `${file}.${process.pid}.tmp`;
     try {
       fs.mkdirSync(deps.configDir, { recursive: true });
-      fs.writeFileSync(tmp, JSON.stringify(content, null, 2) + '\n');
-      fs.renameSync(tmp, file);
+      replaceFile(file, JSON.stringify(content, null, 2) + '\n', 0o600);
       writeFailed = '';
     } catch (err) {
-      try { fs.rmSync(tmp, { force: true }); } catch { /* nothing more to do */ }
       if (words(err) !== writeFailed) console.warn(`⚠️  Start-up check: ${STARTUP_CHECK_FILE_NAME} could not be written: ${words(err)}`);
       writeFailed = words(err);
     }

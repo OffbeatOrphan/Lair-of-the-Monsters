@@ -14,7 +14,7 @@ import addonSDK from 'stremio-addon-sdk';
 import addon, { clearSearchCache, addonManifest } from './addon/index.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
-import { handleStream, isStreamCached, saveCacheToDisk } from './play/index.js';
+import { handleStream, isStreamCached } from './play/index.js';
 import { proxyFetch } from './proxy.js';
 import { fetchIndexerCaps } from './parsers/newznabClient.js';
 import { prefetchIndexerCaps } from './addon/searchOrchestrator.js';
@@ -31,7 +31,8 @@ import { requestContext } from './requestContext.js';
 import { answerRouteErrors } from './routeErrors.js';
 import { resolveBaseUrl } from './utils/urlHelpers.js';
 import { UI_PAGE_PATH, OLD_UI_PATH } from './uiPages.js';
-import { initAnimeDatabase, startDailyRefresh, stopDailyRefresh, getDatabaseStatus } from './anime/animeDatabase.js';
+import { initAnimeDatabase, startDailyRefresh, getDatabaseStatus } from './anime/animeDatabase.js';
+import { installShutdownHandlers } from './shutdown.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -359,20 +360,8 @@ answerRouteErrors(app);
 import fs from 'fs';
 try { fs.unlinkSync(path.join(__dirname, '..', 'config', 'segment-cache.json')); } catch {}
 
-// Graceful shutdown — persist caches and stop the Distributor, for which it waits 3 s at most
-const STOP_WAIT_MS = 3_000;
-let shuttingDown = false;
-const shutdown = (signal: string) => {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  console.log(`[shutdown] ${signal} received, saving caches...`);
-  stopDailyRefresh();
-  saveCacheToDisk();
-  setTimeout(() => process.exit(0), STOP_WAIT_MS);
-  void distributor.stop().finally(() => process.exit(0));
-};
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+// Graceful shutdown — persist caches and pending user updates, and stop the Distributor
+installShutdownHandlers(() => distributor.stop());
 
 // Async startup: start the Distributor, load anime databases, then start listening
 (async () => {
