@@ -138,8 +138,8 @@ test("a name in another script is the asked title's only when it is one of its n
   assert.deepEqual(kept.map(r => [r.flow, r.nameCheck]), [['maybe', 'unsure']], kept.map(r => r.flowWhy).join());
 });
 
-/** Zero A.D.: The Birth of Christ (tt34491649) and the odd name "A D" (2026), from a live check. TMDB's names of it are
- *  the ones its public page lists, the Korean one among them; the replies to the searches for "A D" were not captured. */
+/** Zero A.D.: The Birth of Christ (tt34491649) and the odd name "A D" (2026), from a live check. TMDB's names of it here
+ *  are some of those its public page lists, the Korean one among them; the replies to the searches for "A D" were not captured. */
 const ZERO_AD: Record<string, Reply> = {
   ...TVDB_LOGIN,
   'api.themoviedb.org/3/search/movie?include_adult=false&query=A+D': [200, { page: 1, results: [], total_results: 0 }],
@@ -192,6 +192,26 @@ test("a name that is only the Latin letters left of the asked title's name is ne
   let kept: any[] = [];
   await captureLogs(async () => { await rule.lookUp([ii]); kept = rule.keeps([ii]); });
   assert.deepEqual(kept.map(r => [r.flow, r.nameCheck]), [['maybe', 'unsure']]);
+});
+
+// Invented names: no release with a name in two scripts is recorded among the odd names. The second film has the
+// release's very name; the first one's differs only in a sound mark, which the comparison leaves out.
+test("a release named in two scripts is not dropped while its Latin letters are the asked title's name", async () => {
+  withKeys({ tmdb: true, tvdb: true });
+  const query = new URLSearchParams({ query: 'Elsa ガス' });
+  for (const other of ['Elsa カス', 'Elsa ガス']) {
+    replies = { ...FROZEN,
+      [`api.themoviedb.org/3/search/movie?include_adult=false&${query}`]: [200, { page: 1, results: [
+        { id: 2, title: other, original_title: other, release_date: '2019-01-01' }], total_results: 1 }],
+      'api.themoviedb.org/3/movie/330457?append_to_response=alternative_titles%2Ctranslations': [200, {
+        id: 330457, title: 'Frozen II', original_title: 'Frozen II', alternative_titles: { titles: [{ title: 'Elsa' }] } }],
+      [`api4.thetvdb.com/v4/search?${query}&type=movie`]: [200, { status: 'success', data: [] }] };
+    const { rule } = listRuleForTitle({ manifestKey: 'unit-test', type: 'movie', imdbId: 'tt4520988' }, { flow: frozenII }, { names: serviceNameLookup() });
+    const twoScripts = { ...ii, title: 'Elsa.ガス.2019.1080p.WEB.H264-GRP' };
+    let kept: any[] = [];
+    await captureLogs(async () => { await rule.lookUp([twoScripts]); kept = rule.keeps([twoScripts]); });
+    assert.deepEqual(kept.map(r => [r.flow, r.nameCheck]), [['maybe', 'unsure']], other);
+  }
 });
 
 test("a name's answer is remembered: the title's next list asks no service again", async () => {

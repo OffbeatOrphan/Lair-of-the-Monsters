@@ -3,9 +3,10 @@
  * found under a title that fits none of the title's names.
  *
  * - **another**: the name is exactly another title's main or original name (a film's year at most one off), and no
- *   service gives it for the title asked for: the Source is dropped.
+ *   service gives it for the title asked for, nor any name with the same Latin letters: the Source is dropped.
  * - **asked**: a service gives the name for the title asked for: the Source is sure.
- * - **unsure**: neither, or no answer in time: it plays last, with a mark.
+ * - **unsure**: neither, or no answer in time, or it shares only its Latin letters with a name of the title asked for
+ *   (`II` and `겨울왕국 II`): it plays last, with a mark.
  */
 
 import axios from 'axios';
@@ -43,7 +44,7 @@ export interface NameQuery {
 export type NameAnswer =
   | { verdict: 'another'; other: string; service: string }
   | { verdict: 'asked'; name: string; service: string }
-  /** `leftovers`: the name is all that is left of a name of the title asked for once another script's letters go. */
+  /** `leftovers`: the name and a name of the title asked for are the same only once another script's letters go. */
   | { verdict: 'unsure'; leftovers?: true };
 
 /** The name lookup at its boundary: the real one asks the services; a test hands in a stand-in. */
@@ -159,24 +160,29 @@ function cinemeta(): Service {
 // --------------------------------------------------------------------------- the rule
 
 /** A name as the lookup compares it: lower-case letters and digits, accents and umlauts folded, `&` as `and`, a
- *  "(2004)" at its end left out (TVDB names a remake so). Letters of another script stay: without them `제로 A.D.:
- *  새로운 시대`, a name of Zero A.D., would be `ad`, the name of any release called `A.D.`. */
+ *  "(2004)" at its end left out (TVDB names a remake so). Letters of another script stay, less their accents and
+ *  sound marks (`バス` and `パス` are the same here, and `ー` goes): without them `제로 A.D.: 새로운 시대`, a name of Zero A.D.,
+ *  would be `ad`, the name of any release called `A.D.`. */
 export function comparable(name: string): string {
   let s = name.replace(/\s*\(\d{4}\)\s*$/, '').toLowerCase();
   for (const [a, b] of [['ä', 'ae'], ['ö', 'oe'], ['ü', 'ue'], ['ß', 'ss'], ['&', 'and']]) s = s.split(a).join(b);
   return s.normalize('NFKD').replace(/(?![a-z0-9])[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]|[^\p{L}\p{M}\p{N}]/gu, '');
 }
 
+/** The Latin letters and digits left of a comparable name once another script's go. */
+const latinPart = (name: string): string => name.replace(/[^a-z0-9]/g, '');
+
 /** One service's answer: `asked` when it gives the name for the title asked for (its own names of it, or those its
  *  search answer gives the title); else `another` when the name is exactly another title's main or original name (a
  *  film's year at most one off the release's), and only when the service placed the title asked for; else `unsure`.
- *  A name that fits only the Latin letters left of a name in another script (`II` of `겨울왕국 II`) proves neither: `unsure`. */
+ *  A name that fits one of the asked title's only by the Latin letters left of both (`II` and `겨울왕국 II`) proves
+ *  neither: `unsure`. */
 function judge(query: NameQuery, service: Service['name'], found: Found[], there: AskedThere): NameAnswer {
   const name = comparable(query.name);
   const isAsked = (f: Found) => (there.id !== undefined && f.id === there.id) || !!f.imdb?.includes(query.asked.imdbId);
   const askedNames = [...there.names, ...found.filter(isAsked).flatMap(f => [...f.names, ...f.also])].map(comparable);
   if (askedNames.includes(name)) return { verdict: 'asked', name: query.name, service };
-  if (askedNames.some(n => n.replace(/[^a-z0-9]/g, '') === name)) return { verdict: 'unsure', leftovers: true };
+  if (askedNames.some(n => latinPart(n) === latinPart(name))) return { verdict: 'unsure', leftovers: true };
   // A service that did not place the title asked for (no ID of it there, no hit with its IMDb id) cannot tell it from
   // another title: its search may have found the title itself, under a name the title lookup does not know.
   if (there.id === undefined && !found.some(isAsked)) return { verdict: 'unsure' };
@@ -188,8 +194,8 @@ function judge(query: NameQuery, service: Service['name'], found: Found[], there
 }
 
 /** The services' answers together: `asked` when one gives the name for the title asked for, else `another` when one
- *  says it is another title's (naming every service that did) and it is no leftover of the asked title's own name,
- *  else `unsure`. A service with no answer says nothing. */
+ *  says it is another title's (naming every service that did) and none found its Latin letters in a name of the title
+ *  asked for (`leftovers`), else `unsure`. A service with no answer says nothing. */
 function together(answers: NameAnswer[]): NameAnswer {
   const askedBy = answers.find(a => a.verdict === 'asked');
   if (askedBy) return askedBy;
@@ -217,8 +223,8 @@ export interface LookupTiming { waitMs?: number; capMs?: number; downMs?: number
  * - The first service that gives the name for the title asked for settles it at once.
  * - When the first answer is "another", the other is waited for SERVICE_WAIT_MS; when it is "can't tell", up to the
  *   title's TITLE_LOOKUP_CAP_MS.
- * - With two services a name is another title's only when both answered and neither gave it for the title asked for;
- *   else it stays unsure. With one service (one key, or Cinemeta) its answer stands.
+ * - With two services a name is another title's only when both answered and neither gave it, or a name with the same
+ *   Latin letters, for the title asked for; else it stays unsure. With one service (one key, or Cinemeta) its answer stands.
  * - A service whose request fails is down for SERVICE_DOWN_MS at once; one that gives no answer in its wait
  *   SLOW_STRIKES times in a row, too. While down it is neither asked nor waited for.
  */
