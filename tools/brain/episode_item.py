@@ -14,6 +14,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
+import namefold  # noqa: E402
 
 EPISODE, PACK, MAYBE = 'episode', 'pack', 'maybe'
 # title: the draw's [type, id, label, kind, date]; show: its name; names: the other names the play searched by; known:
@@ -239,9 +240,10 @@ def read(release, drawn):
         if (drawn.season, drawn.episode) in episodes or (len(date) == 3 and quickcheck._holds(rel, date)):
             return EPISODE, ''
         return PACK, f'is a pack of season {drawn.season}, which may hold it'
-    searched = [w for n in [drawn.show, *drawn.names] if not quickcheck.namefold.is_leftover_only(n, release)
+    searched = [w for n in [drawn.show, *drawn.names] if not namefold.is_leftover_only(n, release)
                 for w in quickcheck.name_words(n)]
-    named = searched + [w for n in drawn.known for w in quickcheck.name_words(n) if w and w not in searched]
+    named = searched + [w for n in drawn.known if not namefold.is_leftover_only(n, release)
+                        for w in quickcheck.name_words(n) if w and w not in searched]
     found = []
     for name in named:
         for start, at in _ends_of(rel, name):

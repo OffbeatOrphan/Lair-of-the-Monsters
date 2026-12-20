@@ -286,6 +286,18 @@ class GarbledNameTest(unittest.TestCase):
         full_visit = dict(visit, steps=[{'step': 'played', 'title': '제로.A.D.새로운.시대.2026.1080p.WEB-DL.H264-GRP'}])
         self.assertEqual(qc.judge(full_visit, names=lambda: ['제로 A.D.: 새로운 시대'])['outcome'], qc.PLAYED)
 
+        # Yearless maybe film fallback (clues.release_of) must also reject leftover-only mixed-script titles/names
+        aq_greek = ['movie', 'tt9663764', 'Aquaman: Το Χαμένο Βασίλειο', 'popular-film', '2023-12-20']
+        maybe_aq = dict(visit, title=aq_greek, steps=[{'step': 'played', 'title': 'Aquaman.1080p.WEB-DL-GRP', 'flow': 'maybe'}])
+        self.assertEqual(qc.judge(maybe_aq)['outcome'], qc.FAIL)
+        full_maybe_aq = dict(visit, title=aq_greek,
+                             steps=[{'step': 'played', 'title': 'Aquaman.Το.Χαμένο.Βασίλειο.1080p.WEB-DL-GRP', 'flow': 'maybe'}])
+        self.assertEqual(qc.judge(full_maybe_aq)['outcome'], qc.PLAYED)
+
+        cars_part2 = dict(visit, title=cars3,
+                          steps=[{'step': 'played', 'title': 'Cars.3.Part2.1080p.WEB-DL-GRP', 'flow': 'maybe'}])
+        self.assertEqual(qc.judge(cars_part2, names=lambda: ['カーズ3 Part2'])['outcome'], qc.FAIL)
+
 
 class TmdbNamesTest(unittest.TestCase):
     def test_a_films_other_names_from_tmdbs_real_answers(self):

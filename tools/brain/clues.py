@@ -2296,8 +2296,12 @@ def release_of(name, title, names, year):
     the title's names (`Star Wars: Episode IV`, `Blade Runner 2049`) is the title's own. Else (False, why). Search Flow's
     copy is `yearlessFilmMatch` (src/parsers/searchFlow.ts, #345); the quick check's judge passes a maybe film by it
     (#359)."""
+    import namefold
+    if namefold.is_leftover_only(title, name):
+        return False, f'a name not beginning with {main_name(title)}'
+    usable = [n for n in names if not namefold.is_leftover_only(n, name)]
     head = re.sub(r'^\s*"?(?:\s*[\[(【][^\])】]*[\])】])+', '', name)
-    own = {w for n in [title, *names] for w in words(n)}
+    own = {w for n in [title, *usable] for w in words(n)}
     marker = next((m for m in EPISODE.finditer(name) if not set(words(m.group(0))) <= own), None)
     if marker:
         return False, f'an episode or season marker ({marker.group(0).strip()})'
@@ -2306,9 +2310,9 @@ def release_of(name, title, names, year):
         return False, f'another year ({other[0]})'
     head = re.split(r'[\[(【]', head, maxsplit=1)[0]
     got, main = words(head), words(main_name(title))
-    if got[:len(main)] != main:
+    if not main or got[:len(main)] != main:
         return False, f'a name not beginning with {main_name(title)}'
-    allowed = FILLER | {w for n in names for w in words(n)}
+    allowed = FILLER | {w for n in usable for w in words(n)}
     for w in got[len(main):]:
         if w in TAG_WORDS or YEAR.fullmatch(w) or re.fullmatch(r'\d{3,4}p', w):
             break
