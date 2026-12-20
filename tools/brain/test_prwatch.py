@@ -216,7 +216,7 @@ class PrWatchTest(unittest.TestCase):
             code, lines = run(['230'], FakeGh(red, lock=lock))
             self.assertEqual((code, lines), (1, ['PR #230 RED at b025f27: a4-isolated']))
 
-    # #939: main has no lock on GitHub, and the agents' key may not read one anyway (HTTP 403): the list in the repo says.
+    # #939: the list in the repo says, not main's lock on GitHub: a key may not be allowed to read a lock (HTTP 403).
     def test_a_pr_to_another_base_is_judged_on_the_checks_listed(self):
         fake = FakeGh(dict(GREEN, baseRefName='retro-218'), lock=prwatch.GhError('gh: Not Found (HTTP 404)'))
         self.assertEqual(run(['230'], fake), (0, ['PR #230 GREEN at b025f27']))
@@ -355,7 +355,7 @@ def workflow_checks(text):
 
 
 class RequiredChecksTest(unittest.TestCase):
-    """The list of the checks a PR to main must pass is the only gate before a merge while main has no lock (#939): it
+    """The list of the checks a PR to main must pass is what prwatch.py's GREEN goes by (#939): it
     names exactly the jobs the workflows run for such a PR, so a renamed or added job fails here, not every PR's wait."""
     GITHUB = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '.github')
 
