@@ -76,7 +76,6 @@ try {
     await visit();
     await button.waitFor();
     assert.equal(await button.evaluate((b) => document.getElementById(b.getAttribute('aria-describedby')).textContent),
-    assert.equal(await button.evaluate((b) => document.getElementById(b.getAttribute('aria-describedby')).textContent),
       'Going back to 0.1.1 brings back the settings from before the update to 0.1.2. Settings changed since then are lost. Install links go back too: one replaced since then works again, and its new link stops. Versions before 0.5.0 did not require a login: going back can reopen your settings with no sign-in.');
     assert.equal((await goBack({ version: '0.1.1' }, {})).status, 401);
     assert.equal((await goBack({ version: '0.1.0' })).status, 400);
