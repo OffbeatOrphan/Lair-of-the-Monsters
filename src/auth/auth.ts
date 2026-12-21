@@ -118,6 +118,7 @@ function saveDeferredUsersFile(retryNote: string): void {
   try {
     saveUsersFile();
   } catch (error) {
+    // Exact wording asserted by tests/integration/config-write-fails.mjs
     console.warn(`⚠️  The install links' last use was not saved (${(error as NodeJS.ErrnoException).code ?? 'error'})${retryNote}`);
   }
 }
