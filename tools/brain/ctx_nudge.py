@@ -56,7 +56,8 @@ AFTER_OWNER = ("Context is {k}k tokens. First do what this message asks. Then, {
 
 def context_size(transcript_path):
     """The context of the session's last reply: input + cache read + cache creation tokens (0 if none can be read, or
-    none since a compact)."""
+    none since a compact). Supports both Claude Code JSONL (`type == 'assistant'`) and Antigravity JSONL
+    (`type == 'PLANNER_RESPONSE'`, resetting on `CHECKPOINT`)."""
     tokens = 0
     try:
         with open(transcript_path) as f:
@@ -65,9 +66,16 @@ def context_size(transcript_path):
                     entry = json.loads(line)
                 except ValueError:
                     continue
-                if entry.get('subtype') == 'compact_boundary':
+                etype = entry.get('type')
+                if entry.get('subtype') == 'compact_boundary' or etype == 'CHECKPOINT':
                     tokens = 0  # the file goes on after a compact; its next reply says how big the session is now
-                if entry.get('type') != 'assistant' or entry.get('isSidechain'):
+                    continue
+                if etype == 'PLANNER_RESPONSE':
+                    inp = entry.get('input_tokens', 0) + entry.get('cache_read_tokens', 0)
+                    if inp:
+                        tokens = inp
+                    continue
+                if etype != 'assistant' or entry.get('isSidechain'):
                     continue
                 u = (entry.get('message') or {}).get('usage') or {}
                 if u:
@@ -78,11 +86,24 @@ def context_size(transcript_path):
     return tokens
 
 
-def own_size():
-    """The tokens of the session this runs in, or 'unknown'."""
+def own_size(transcript_path=None):
+    """The tokens of the session this runs in, or 'unknown'. Checks an explicit path first, then CLAUDE_CODE_SESSION_ID,
+    then the most recently updated Antigravity transcript under ~/.gemini/antigravity-cli/brain/."""
+    if transcript_path:
+        return context_size(os.path.expanduser(transcript_path)) or 'unknown'
     session = os.environ.get('CLAUDE_CODE_SESSION_ID')
-    found = glob.glob(os.path.expanduser(f'~/.claude/projects/*/{glob.escape(session)}.jsonl')) if session else []
-    return max(map(context_size, found), default=0) or 'unknown'
+    if session:
+        found = glob.glob(os.path.expanduser(f'~/.claude/projects/*/{glob.escape(session)}.jsonl'))
+        return max(map(context_size, found), default=0) or 'unknown'
+    agy_id = os.environ.get('ANTIGRAVITY_CONVERSATION_ID')
+    if agy_id:
+        p = os.path.expanduser(f'~/.gemini/antigravity-cli/brain/{agy_id}/.system_generated/logs/transcript.jsonl')
+        return context_size(p) or 'unknown'
+    agy_logs = glob.glob(os.path.expanduser('~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl'))
+    if agy_logs:
+        newest = max(agy_logs, key=os.path.getmtime)
+        return context_size(newest) or 'unknown'
+    return 'unknown'
 
 
 def step_of(tokens):
@@ -92,8 +113,9 @@ def step_of(tokens):
 
 def is_lead(payload):
     """A session in the main checkout without KF_AGENT set."""
-    return (not os.environ.get('KF_AGENT')
-            and payload.get('cwd') == os.path.join(os.path.expanduser('~'), 'code', 'KaijuFlow'))
+    home = os.path.expanduser('~')
+    leads = {os.path.join(home, 'code', 'KaijuFlow'), os.path.join(home, 'code', 'Lair-of-the-Monsters')}
+    return not os.environ.get('KF_AGENT') and payload.get('cwd') in leads
 
 
 def state_file(payload):
@@ -160,8 +182,8 @@ def answer(payload):
 
 
 def main():
-    if sys.argv[1:] == ['size']:
-        print(own_size())
+    if sys.argv[1:2] == ['size']:
+        print(own_size(sys.argv[2] if len(sys.argv) > 2 else None))
         return 0
     try:
         out = answer(json.load(sys.stdin))

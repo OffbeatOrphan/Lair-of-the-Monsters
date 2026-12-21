@@ -77,7 +77,7 @@ UNREADABLE = 'checksUnreadable'  # in read_pr's answer, for checks the key may n
 UNREAD = 'this key may not read its check results on GitHub'
 REQUIRED = '.github/required-checks.txt'  # the checks a PR to main must pass, as main's lock on GitHub names them (#939)
 APPROVED = ()  # accounts besides the repo owner's whose PRs agents act on, such as one for the agents alone; today they share the owner's
-OWNERS_CLICK = ('.github/workflows/', '.claude/', 'CLAUDE.md')  # a PR that changes one of these, in any folder, waits for the owner
+OWNERS_CLICK = ('.github/workflows/', '.claude/', '.agents/', '.githooks/', 'CLAUDE.md')  # a PR that changes one of these, in any folder, waits for the owner
 
 
 class GhError(Exception):
@@ -329,6 +329,32 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
     the next step once the verdict is known. None: only a verdict, for a caller that stands in for GitHub."""
     if argv == ['--waiting']:
         return print_waiting(run_gh, runs_root, repo)
+    if argv[:1] == ['--queue']:
+        queue_args = list(argv[1:])
+        q_opts = {'--interval': 5.0, '--timeout': 1800.0}
+        try:
+            for flag in q_opts:
+                if flag in queue_args:
+                    i = queue_args.index(flag)
+                    q_opts[flag] = float(queue_args[i + 1])
+                    del queue_args[i:i + 2]
+            prs = [int(a) for a in queue_args]
+        except (ValueError, IndexError):
+            prs = []
+        if not prs:
+            print('Usage: prwatch.py --queue <pr1> [<pr2> ...] [--interval S] [--timeout S]', file=sys.stderr)
+            return 2
+        for idx, qpr in enumerate(prs, 1):
+            print(f'Queue [{idx}/{len(prs)}]: landing PR #{qpr}', flush=True)
+            sub_argv = [str(qpr), '--interval', str(q_opts['--interval']), '--timeout', str(q_opts['--timeout'])]
+            code = main(sub_argv, run_gh=run_gh, sleep=sleep, clock=clock, run_git=run_git, runs_root=runs_root, repo=repo, land=land)
+            if code != 0:
+                left = ', '.join(f'#{n}' for n in prs[idx:])
+                if left:
+                    print(f'Queue stopped at PR #{qpr} (exit {code}); remaining PRs held back: {left}', flush=True)
+                return code
+        print(f"Queue finished: all {len(prs)} PR(s) landed ({', '.join(f'#{n}' for n in prs)}).", flush=True)
+        return 0
     args, now = [a for a in argv if a not in ('--now', '--watch')], '--now' in argv
     acts = bool(land) and len(args) == len(argv)
     opts = {'--interval': 5.0, '--timeout': 1800.0, '--sha': None}

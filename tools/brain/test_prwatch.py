@@ -394,7 +394,7 @@ class GateTest(unittest.TestCase):
             self.assert_says(7, 'HELD', GateGh('CLAUDE.md', who='an-agent'))
 
     def test_the_workflows_and_the_agents_settings_and_instructions_wait_for_the_owners_click(self):
-        for path in ('.github/workflows/ci.yml', '.claude/settings.json', 'CLAUDE.md', 'ui/CLAUDE.md', 'tools/.claude/a.json',
+        for path in ('.github/workflows/ci.yml', '.claude/settings.json', '.agents/hooks.json', '.githooks/pre-push', 'CLAUDE.md', 'ui/CLAUDE.md', 'tools/.claude/a.json',
                      'tools/.claude', ('CLAUDE.md', 'docs/old.md')):  # a link named .claude; one moved away
             with self.subTest(path=path):
                 self.assert_says(7, 'HELD', GateGh('docs/a.md', path), path if isinstance(path, str) else path[0], "only the owner's own click")
@@ -490,6 +490,25 @@ class RequiredChecksTest(unittest.TestCase):
         self.assertEqual(workflow_checks(ci.replace('[main]', '[release]')), [])
         self.assertEqual(workflow_checks(ci.replace('  pull_request:\n    branches: [main]\n', '')), [])
         self.assertEqual(workflow_checks(ci.replace('  pull_request:\n    branches: [main]\n', '  pull_request:\n')), workflow_checks(ci))
+
+
+    def test_queue_lands_prs_strictly_in_order_and_stops_on_failure(self):
+        landed = []
+
+        def fake_land(pr, seen, again, run_gh, sleep, clock, repo, runs_root):
+            landed.append(pr)
+            return 0 if pr != 231 else 1
+
+        code, out = run(['--queue', '230', '231', '232'], GateGh(), land=fake_land)
+        self.assertEqual(code, 1)
+        self.assertEqual(landed, [230, 231])
+        self.assertIn('Queue stopped at PR #231 (exit 1); remaining PRs held back: #232', out)
+
+        landed.clear()
+        code2, out2 = run(['--queue', '230', '232'], GateGh(), land=fake_land)
+        self.assertEqual(code2, 0)
+        self.assertEqual(landed, [230, 232])
+        self.assertIn('Queue finished: all 2 PR(s) landed (#230, #232).', out2)
 
 
 if __name__ == '__main__':

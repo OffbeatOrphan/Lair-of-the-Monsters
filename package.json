@@ -13,6 +13,7 @@
     "test:unit": "node scripts/deps-guard.mjs && node --import tsx --test --test-force-exit tests/unit/*.test.ts",
     "typecheck:tests": "node scripts/deps-guard.mjs && tsc -p tsconfig.test.json",
     "check:brain": "bash tools/brain/check.sh",
+    "check:fast": "python3 -I tools/brain/fast_guard.py",
     "check:release": "bash release/check.sh",
     "check:rules": "python3 -I tools/brain/rules_only.py test",
     "check:upstream": "node scripts/upstream-guard.mjs && node scripts/upstream-guard.mjs --built",

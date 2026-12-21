@@ -1590,6 +1590,33 @@ class AfterACheckTest(unittest.TestCase):
         self.assertIn('Fixes: ', report)  # the scoreboard after every check (spec #279)
         self.assertIn('Failures per check by cause (the last 10 checks with a failure):', report)
 
+    def test_start_agent_skips_case_logs_already_paused_on_a_ticket(self):
+        cases = tempdir(self)
+        for cid, nxt in (('paused-case', {'do': 'ticket', 'what': 'waiting on #1174'}), ('active-case', None)):
+            d = os.path.join(cases, cid)
+            os.makedirs(d)
+            with open(os.path.join(d, diagnosis.caselog.CASE), 'w', encoding='utf-8') as f:
+                json.dump({'format': diagnosis.caselog.FORMAT, 'status': 'open',
+                           'attempts': [{'by': 'agent', 't': '2026-12-20T10:00:00Z', 'next': nxt}]}, f)
+        started = []
+        summary = {
+            'plays': [{'failures': [{'verdict': 'unexplained'}]}],
+            'cases': [
+                {'id': 'paused-case', 'status': diagnosis.caselog.OPEN, 'occurrences': 5, 'new': False},
+                {'id': 'active-case', 'status': diagnosis.caselog.OPEN, 'occurrences': 1, 'new': True},
+            ],
+        }
+        diagnosis._start_agent(summary, '/tmp/run', cases, lambda c, ids, r: started.append(ids) or 'gemini -p', None)
+        self.assertEqual(started, [['active-case']])
+
+        started.clear()
+        summary_only_paused = {
+            'plays': [{'failures': [{'verdict': 'unexplained'}]}],
+            'cases': [{'id': 'paused-case', 'status': diagnosis.caselog.OPEN, 'occurrences': 5, 'new': False}],
+        }
+        diagnosis._start_agent(summary_only_paused, '/tmp/run', cases, lambda c, ids, r: started.append(ids) or 'gemini -p', None)
+        self.assertEqual(started, [])
+
 
 if __name__ == '__main__':
     unittest.main()

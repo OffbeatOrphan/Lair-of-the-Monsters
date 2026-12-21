@@ -2125,16 +2125,42 @@ class LauncherTest(unittest.TestCase):
         said = caselog.start_agent('/n/cases', ['x'], '/n/runs/check', run=run, env={'HERDR_ENV': '1'}, name='diag-1124')
         self.assertEqual(said, 'herdr agent diag-1124 in pane w5:p12')
 
-    def test_outside_herdr_it_runs_claude_detached_with_its_output_beside_the_case_logs(self):
+    def test_outside_herdr_it_defaults_to_gemini_and_supports_claude_or_disabled(self):
         cases = tempdir(self)
         started = []
-        said = caselog.start_agent(cases, ['x'], '/n/runs/check', env={'PATH': '/bin'}, name='diag-1124',
+        missing_cfg = os.path.join(cases, 'no-diag.json')
+        said = caselog.start_agent(cases, ['x'], '/n/runs/check', env={'PATH': '/bin'}, name='diag-1124', settings=missing_cfg,
                                    popen=lambda cmd, **kw: started.append((cmd, kw)) or mock.Mock(pid=42))
         [(cmd, kw)] = started
-        self.assertEqual(cmd[:2], ['claude', '-p'])
+        self.assertEqual(cmd[:2], ['gemini', '-p'])
+        self.assertIn('--yolo', cmd)
+        self.assertIn('--skip-trust', cmd)
         self.assertTrue(kw['start_new_session'])
         self.assertEqual(kw['env'], {'PATH': '/bin', 'KF_AGENT': 'diag-1124'})
-        self.assertEqual(said, f"claude -p (pid 42), its output in {os.path.join(cases, 'diag-1124.log')}")
+        self.assertEqual(said, f"gemini -p (pid 42), its output in {os.path.join(cases, 'diag-1124.log')}")
+
+        started.clear()
+        said_claude = caselog.start_agent(cases, ['x'], '/n/runs/check', env={'PATH': '/bin', 'KF_DIAG_RUNNER': 'claude'},
+                                          name='diag-1125', settings=missing_cfg,
+                                          popen=lambda cmd, **kw: started.append((cmd, kw)) or mock.Mock(pid=43))
+        self.assertEqual(started[0][0][:2], ['claude', '-p'])
+        self.assertEqual(said_claude, f"claude -p (pid 43), its output in {os.path.join(cases, 'diag-1125.log')}")
+
+        started.clear()
+        said_off = caselog.start_agent(cases, ['x'], '/n/runs/check', env={'PATH': '/bin', 'KF_DIAG_RUNNER': 'disabled'},
+                                       name='diag-1126', settings=missing_cfg,
+                                       popen=lambda cmd, **kw: started.append((cmd, kw)) or mock.Mock(pid=44))
+        self.assertEqual(started, [])
+        self.assertIn('disabled', said_off)
+
+    def test_paused_on_ticket_detects_latest_agent_attempt(self):
+        log = {'attempts': [
+            {'by': 'agent', 't': '2026-12-20T10:00:00Z', 'next': {'do': 'ticket', 'what': 'waiting on #1174'}},
+            {'by': 'code', 't': '2026-12-20T11:00:00Z', 'next': None},
+        ]}
+        self.assertTrue(caselog.paused_on_ticket(log))
+        log['attempts'].append({'by': 'agent', 't': '2026-12-20T12:00:00Z', 'next': {'do': 'clue', 'what': 'run next'}})
+        self.assertFalse(caselog.paused_on_ticket(log))
 
 
 if __name__ == '__main__':
