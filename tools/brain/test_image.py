@@ -113,6 +113,24 @@ class NodeTest(unittest.TestCase):
         self.assertEqual({name for _, name in stages}, {'ui-builder', 'backend-builder', 'runtime'})
         self.assertEqual({name: major for major, name in stages}, dict.fromkeys(('ui-builder', 'backend-builder', 'runtime'), NODE))
 
+    def test_the_runtime_stage_trims_package_managers_and_keeps_node_and_wget(self):
+        with open(os.path.join(brainrun.REPO, 'Dockerfile')) as f:
+            dockerfile = f.read()
+        runtime = re.search(r'(?ms)^FROM node:\S+ AS runtime\n.*', dockerfile)
+        self.assertIsNotNone(runtime)
+        stage = runtime.group(0)
+        joined = re.sub(r'\\\r?\n\s*', ' ', stage)
+        install = re.search(r'(?m)^RUN\s+npm ci --omit=dev[^\n]*$', joined)
+        self.assertIsNotNone(install)
+        line = install.group(0)
+        for path in ('/usr/local/lib/node_modules/npm', '/usr/local/lib/node_modules/corepack',
+                     '/usr/local/bin/npm', '/usr/local/bin/npx', '/usr/local/bin/corepack',
+                     '/usr/local/bin/yarn', '/usr/local/bin/yarnpkg', '/opt/yarn*', '/root/.npm'):
+            self.assertIn(path, line)
+        self.assertNotRegex(line, r'/usr/local/bin/node\b|\bwget\b')
+        self.assertRegex(stage, r'(?ms)^HEALTHCHECK.*\bwget\b.*http://localhost:1337/health')
+        self.assertRegex(stage, r'(?m)^CMD \["node", "dist/server\.js"\]$')
+
     def test_cis_main_check_runs_on_the_node_the_image_ships(self):
         with open(os.path.join(brainrun.REPO, '.github', 'workflows', 'ci.yml')) as f:
             ci = f.read()

@@ -71,3 +71,33 @@ test('Dockerfile build stages guarantee no .map files reach Stage 4', () => {
   assert.match(uiStage, /find\s+dist\s+-name\s+['"]\*\.map['"]/, 'ui-builder stage must strip any .map files from dist');
   assert.match(backendStage, /find\s+dist\s+-name\s+['"]\*\.map['"]/, 'backend-builder stage must strip any .map files from dist');
 });
+
+test('Dockerfile Stage 4 runtime trims npm, corepack, and yarn while keeping node and wget', () => {
+  const dockerfile = readFileSync(join(REPO, 'Dockerfile'), 'utf8');
+  const runtimeStage = /^FROM node:24-alpine AS runtime[\s\S]*$/m.exec(dockerfile)?.[0] ?? '';
+  assert.ok(runtimeStage.length > 0, 'Dockerfile must define a node:24-alpine runtime stage');
+
+  // Join backslash-continued lines so we check the single RUN layer that installs prod deps and trims leftovers.
+  const joined = runtimeStage.replace(/\\\r?\n\s*/g, ' ');
+  const installLayer = /^RUN\s+npm ci --omit=dev[^\n]*$/m.exec(joined)?.[0] ?? '';
+  assert.ok(installLayer.length > 0, 'runtime stage must install production dependencies with npm ci --omit=dev');
+  assert.match(installLayer, /npm cache clean --force/);
+
+  for (const trimmed of [
+    '/usr/local/lib/node_modules/npm',
+    '/usr/local/lib/node_modules/corepack',
+    '/usr/local/bin/npm',
+    '/usr/local/bin/npx',
+    '/usr/local/bin/corepack',
+    '/usr/local/bin/yarn',
+    '/usr/local/bin/yarnpkg',
+    '/opt/yarn*',
+    '/root/.npm',
+  ]) {
+    assert.ok(installLayer.includes(trimmed), `runtime install layer must remove ${trimmed}`);
+  }
+
+  assert.doesNotMatch(installLayer, /\/usr\/local\/bin\/node\b|\/usr\/bin\/wget\b|\bwget\b/, 'runtime trim must keep node and wget');
+  assert.match(runtimeStage, /^HEALTHCHECK[\s\S]*\bwget\b.*\/health/m, 'HEALTHCHECK must keep using wget');
+  assert.match(runtimeStage, /^CMD\s+\["node",\s*"dist\/server\.js"\]$/m, 'runtime CMD must keep running node dist/server.js');
+});

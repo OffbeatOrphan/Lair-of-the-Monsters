@@ -42,7 +42,17 @@ LABEL org.opencontainers.image.source="https://github.com/OffbeatOrphan/Codename
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev && npm cache clean --force \
+  && rm -rf \
+    /usr/local/lib/node_modules/npm \
+    /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm \
+    /usr/local/bin/npx \
+    /usr/local/bin/corepack \
+    /usr/local/bin/yarn \
+    /usr/local/bin/yarnpkg \
+    /opt/yarn* \
+    /root/.npm
 
 # Copy built backend
 COPY --from=backend-builder /app/dist ./dist
