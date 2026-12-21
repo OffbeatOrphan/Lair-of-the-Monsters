@@ -1,6 +1,9 @@
 {
   "version": 1,
   "tests": {
+    "test_agy_guard.py": [
+      "tools/brain/"
+    ],
     "test_allowance.py": [
       "release/",
       "release/versionfile.py",
@@ -2002,6 +2005,13 @@
       "tools/brain/indexers.example.json",
       "tools/brain/masking-rules.json"
     ],
+    "test_fast_guard.py": [
+      "LICENSE",
+      "release/",
+      "tests/integration/parity/",
+      "tools/brain/",
+      "tools/brain/clean-words.txt"
+    ],
     "test_fixing.py": [
       "release/",
       "release/versionfile.py",
@@ -2345,6 +2355,9 @@
       "tools/brain/fixtures/2026-12-09-checks-refused/pr-715-view.err",
       "tools/brain/indexers.example.json",
       "tools/brain/masking-rules.json"
+    ],
+    "test_notes_push.py": [
+      "tools/brain/"
     ],
     "test_ownerallow.py": [
       "tools/brain/README.md",

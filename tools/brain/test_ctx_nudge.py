@@ -84,6 +84,25 @@ class ContextSizeTest(NudgeCase):
         self.assertEqual(size(CLAUDE_CODE_SESSION_ID='other'), 'unknown')
         self.assertEqual(size(), 'unknown')
 
+    def test_antigravity_transcript_context_size_and_checkpoint_reset(self):
+        self.write(
+            {'type': 'PLANNER_RESPONSE', 'input_tokens': 5000, 'cache_read_tokens': 115_000, 'output_tokens': 200},
+            {'type': 'GENERIC', 'content': 'ok'},
+        )
+        self.assertEqual(ctx_nudge.context_size(self.transcript), 120_000)
+        self.write(
+            {'type': 'PLANNER_RESPONSE', 'input_tokens': 5000, 'cache_read_tokens': 115_000},
+            {'type': 'CHECKPOINT'},
+            {'type': 'PLANNER_RESPONSE', 'input_tokens': 3000, 'cache_read_tokens': 20_000},
+        )
+        self.assertEqual(ctx_nudge.context_size(self.transcript), 23_000)
+
+    def test_lead_recognizes_lair_of_the_monsters_checkout(self):
+        lair = os.path.join(self.home, 'code', 'Lair-of-the-Monsters')
+        self.assertTrue(ctx_nudge.is_lead({'cwd': lair}))
+        self.assertTrue(ctx_nudge.is_lead({'cwd': self.lead}))
+        self.assertFalse(ctx_nudge.is_lead({'cwd': os.path.join(self.home, 'code', 'KF-other')}))
+
 
 class NudgeTest(NudgeCase):
     def test_under_100k_nothing_happens(self):

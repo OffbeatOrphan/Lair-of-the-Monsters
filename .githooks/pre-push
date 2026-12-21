@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Local git pre-push guardrail (enable once per clone with: git config core.hooksPath .githooks).
+# Works regardless of which AI or terminal pushes:
+#   1. Refuses direct pushes to main on this repo.
+#   2. Refuses pushes to the app's public repo (OffbeatOrphan/Codename-Kaiju) unless via owner key.
+#   3. Runs the fast local pre-push check (tools/brain/fast_guard.py) on changed files.
+set -euo pipefail
+
+remote="${1:-origin}"
+url="${2:-}"
+
+if echo "$url" | grep -qi 'OffbeatOrphan/Codename-Kaiju'; then
+  echo "Refused: agents never push to OffbeatOrphan/Codename-Kaiju (rules.md, 'Only the owner pushes to the app's public repo')." >&2
+  exit 1
+fi
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "${local_ref:-}" ] && continue
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "Refused: never push directly to main; push a branch and open a draft pull request." >&2
+    exit 1
+  fi
+done
+
+if [ "${KF_SKIP_FAST_GUARD:-0}" != "1" ]; then
+  repo_root="$(git rev-parse --show-toplevel)"
+  if [ -f "$repo_root/tools/brain/fast_guard.py" ]; then
+    python3 -I "$repo_root/tools/brain/fast_guard.py"
+  fi
+fi
