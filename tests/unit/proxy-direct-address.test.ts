@@ -222,9 +222,9 @@ test('proxyFetch re-evaluates direct vs. proxied routing on every redirect hop',
   await captureLogs(async () => {
     // Loopback -> external: initial hop direct, redirected hop through proxy.
     const toExternal = encodeURIComponent(`http://indexer.example:${v4Port}/ping`);
-    const r1 = await proxyFetch(`http://127.0.0.1:${v4Port}/redirect?to=${toExternal}`, undefined, 'Indexer');
-    assert.equal(r1.ok, true);
-    assert.equal(await r1.text(), 'v4-ok');
+    const loopbackToExternal = await proxyFetch(`http://127.0.0.1:${v4Port}/redirect?to=${toExternal}`, undefined, 'Indexer');
+    assert.equal(loopbackToExternal.ok, true);
+    assert.equal(await loopbackToExternal.text(), 'v4-ok');
     assert.deepEqual(directFetches, ['127.0.0.1']);
     assert.deepEqual(proxyConnects, [`indexer.example:${v4Port}`]);
 
@@ -232,9 +232,9 @@ test('proxyFetch re-evaluates direct vs. proxied routing on every redirect hop',
     proxyConnects.length = 0;
     directFetches.length = 0;
     const toLoopback = encodeURIComponent(`http://127.0.0.1:${v4Port}/ping`);
-    const r2 = await proxyFetch(`http://indexer.example:${v4Port}/redirect?to=${toLoopback}`, undefined, 'Indexer');
-    assert.equal(r2.ok, true);
-    assert.equal(await r2.text(), 'v4-ok');
+    const externalToLoopback = await proxyFetch(`http://indexer.example:${v4Port}/redirect?to=${toLoopback}`, undefined, 'Indexer');
+    assert.equal(externalToLoopback.ok, true);
+    assert.equal(await externalToLoopback.text(), 'v4-ok');
     assert.deepEqual(proxyConnects, [`indexer.example:${v4Port}`]);
     assert.deepEqual(directFetches, ['127.0.0.1']);
 
@@ -242,9 +242,9 @@ test('proxyFetch re-evaluates direct vs. proxied routing on every redirect hop',
     proxyConnects.length = 0;
     directFetches.length = 0;
     const toOtherExternal = encodeURIComponent(`http://cdn.example:${v4Port}/ping`);
-    const r3 = await proxyFetch(`http://indexer.example:${v4Port}/redirect?to=${toOtherExternal}`, undefined, 'Indexer');
-    assert.equal(r3.ok, true);
-    assert.equal(await r3.text(), 'v4-ok');
+    const externalToExternal = await proxyFetch(`http://indexer.example:${v4Port}/redirect?to=${toOtherExternal}`, undefined, 'Indexer');
+    assert.equal(externalToExternal.ok, true);
+    assert.equal(await externalToExternal.text(), 'v4-ok');
     assert.deepEqual(proxyConnects, [`indexer.example:${v4Port}`, `cdn.example:${v4Port}`]);
     assert.deepEqual(directFetches, []);
   });
