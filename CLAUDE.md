@@ -27,7 +27,7 @@ A lead session is handed one short page at its start; what to do after it: `docs
 
 Issues are tracked in this repo's GitHub Issues (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
 
-After every push start `python3 -I tools/brain/prwatch.py <n>` in the background with the shell's longest time: it updates the pull request, has its live check played and merges it by itself, so never ask the owner about those; one stays a draft, which it only reads, until it is built and had the review `docs/agents/review-brief.md` asks for. To wait for another's pull request without acting on it, add `--watch` ("Watch a PR" on that page).
+After every push start `python3 -I tools/brain/prwatch.py <n>` (or `--queue <n1> <n2> ...` for multiple ready PRs) in a detached/daemon terminal so incoming chat messages never kill it: it updates the pull request, has its live check played and merges it by itself, so never ask the owner about those; one stays a draft, which it only reads, until it is built and had the review `docs/agents/review-brief.md` asks for. To wait for another's pull request without acting on it, add `--watch` ("Watch a PR" on that page).
 
 ### Triage labels
 
@@ -59,4 +59,4 @@ Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agen
 
 ## Compact Instructions
 
-When compacting, keep: every decision of the owner's, in their words; the current task and its next step, open PRs and branches, herdr panes and agents by name, running watchers, and open alerts or questions to the owner. Point to the handoff note (the index `~/kaijuflow-notes/NEXT_SESSION.md` plus your lead's `leads/<ticket>.md`) for the rest. Drop file contents, diffs, logs and command output.
+When compacting, keep: every decision of the owner's, in their words; the current task and its next step, open PRs and branches, active Paseo agents by name, running watchers, and open alerts or questions to the owner. Point to the handoff note (the index `~/kaijuflow-notes/NEXT_SESSION.md` plus your lead's `leads/<ticket>.md`) for the rest. Drop file contents, diffs, logs and command output.

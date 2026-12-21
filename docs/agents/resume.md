@@ -1,6 +1,6 @@
 # Resuming a session
 
-A lead session started in `~/code/KaijuFlow` has been handed one short page (the hook `tools/brain/session_page.py`): the Milestone, the open leads, what waits on the owner, the checkout. This is what is left to do after it. Without the page, read the handoff note's index, `~/kaijuflow-notes/NEXT_SESSION.md`.
+A lead session started in `~/code/Lair-of-the-Monsters` (or `~/code/KaijuFlow`) has been handed one short page when `tools/brain/session_page.py` runs: the Milestone, the open leads, what waits on the owner, the checkout. Without it, read the handoff note's index, `~/kaijuflow-notes/NEXT_SESSION.md`.
 
 1. **Behind main:** on `main` with no uncommitted change, `git pull --ff-only`. On any other branch, or with changes, leave it and say so. Offline or diverged: say so and carry on.
 2. **With a task:** `git -C ~/kaijuflow-notes pull --ff-only` (when it fails, say so and carry on), then read only your own lead file, `~/kaijuflow-notes/leads/<ticket>.md` (with none there, its ticket). "Resume from the handoff note" means the same: the page already gave you the index, so open `NEXT_SESSION.md` only for a part the task needs (Board, the machine, gotchas) or when the page says a line was left out. Claim the ticket (`gh issue edit <n> --add-assignee @me`) when nobody holds it. Read more only when the task needs it: `rules.md` is looked up (search for the rule your step touches), never read through.
@@ -18,7 +18,7 @@ The session leading the work says, at every step, what it is doing, what comes n
 
 A lead re-sends all it has read at every step, so a helper does the reading (the owner, 2026-12-06, #664).
 
-- **A helper's report** opens with a summary of at most 15 lines. **Tell the owner what is under "For the owner" in the same turn**, in full, then close the finished helper's pane. Read the summary once, and open the full report only for a part you must act on yourself. An agent that repairs or builds on from a report gets its path, not a copy.
+- **A helper's report** opens with a summary of at most 15 lines. **Tell the owner what is under "For the owner" in the same turn**, in full, then unsubscribe (`unsubscribe_agent`) and archive (`archive_agent`) the finished Paseo subagent (or close its pane) so delayed notifications cannot wake an idle lead later. Read the summary once, and open the full report only for a part you must act on yourself. An agent that repairs or builds on from a report gets its path, not a copy.
 - **Past 60k tokens** the hook `tools/brain/ctx_nudge.py` tells you once, mid-turn: stop reading files, logs and long tickets, and send a read-only helper.
 - **Before a grilling**, one helper gathers the facts on one page: `docs/agents/facts-brief.md`.
 
@@ -73,4 +73,4 @@ When a session hands off to a fresh one: rules.md, [Fresh sessions at stopping p
 
 **Never at:** the middle of a check or a drill-down; the middle of a merge; a question to the owner still open; a parallel build (`implement-spec`) whose plan does not say so, since its watcher and merges live in that session; between grilling, `/to-spec` and `/to-tickets`; a `/milestone` plan before its first piece starts (it carries on in its own conversation).
 
-**The step:** update your lead's file `~/kaijuflow-notes/leads/<ticket>.md` and your line in the index's "Next command" (never another lead's: only `/milestone` marks those); pull, commit and push only your changed files in `~/kaijuflow-notes` (never `git add -A` or autostash, since other sessions write in the same folder), keeping both the index and your lead file under 4,000 characters (`python3 -I tools/brain/notesize.py "<task>"` checks both). When the next step needs the owner, stop and tell them instead.
+**The step:** update your lead's file `~/kaijuflow-notes/leads/<ticket>.md` and your line in the index's "Next command" (never another lead's: only `/milestone` marks those); sync only your changed files in `~/kaijuflow-notes` with `python3 -I tools/brain/notes_push.py "<msg>" <paths...>` (never `git add -A` or autostash, since other sessions write in the same folder), keeping both the index and your lead file under 4,000 characters (`python3 -I tools/brain/notesize.py "<task>"` checks both). When the next step needs the owner, stop and tell them instead.
