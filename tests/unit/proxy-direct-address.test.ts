@@ -23,11 +23,17 @@ const origHttpsRequest = https.request;
 const proxyConnects: string[] = [];
 const directFetches: string[] = [];
 let ipProbes = 0;
+let onStallRequest: (() => void) | null = null;
 
 const CAPS_XML = '<caps><searching><movie-search available="yes" supportedParams="q,imdbid"/><tv-search available="yes" supportedParams="q,tvdbid"/></searching></caps>';
 
 const v4Server = http.createServer((req, res) => {
   const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
+  if (reqUrl.pathname === '/stall') {
+    onStallRequest?.();
+    req.on('close', () => { if (!res.writableEnded) res.end(); });
+    return;
+  }
   if (reqUrl.pathname === '/caps') {
     res.writeHead(200, { 'Content-Type': 'application/xml' });
     res.end(CAPS_XML);
@@ -39,6 +45,11 @@ const v4Server = http.createServer((req, res) => {
   }
   if (reqUrl.pathname === '/redirect-to-external-search') {
     res.writeHead(302, { Location: `http://indexer.example:${v4Port}/search-xml` });
+    res.end();
+    return;
+  }
+  if (reqUrl.pathname === '/redirect-to-external-stall') {
+    res.writeHead(302, { Location: `http://indexer.example:${v4Port}/stall` });
     res.end();
     return;
   }
@@ -144,6 +155,7 @@ beforeEach(() => {
   proxyConnects.length = 0;
   directFetches.length = 0;
   ipProbes = 0;
+  onStallRequest = null;
 });
 
 after(() => {
@@ -358,5 +370,81 @@ test('fetchIndexerCaps sends loopback indexers directly and routes external inde
       assert.deepEqual(caps.movieSearchParams, ['q', 'imdbid'], host);
       assert.deepEqual(proxyConnects, [expectedConnect], host);
     }
+  });
+});
+
+/** Complete two loopback TCP handshakes/resets so any concurrently dialed socket on this host finishes its I/O turn. */
+async function flushLoopbackIo(port: number): Promise<void> {
+  for (let i = 0; i < 2; i++) {
+    await new Promise<void>(resolve => {
+      const probe = net.connect(port, '127.0.0.1');
+      probe.once('connect', () => { probe.destroy(); resolve(); });
+      probe.once('error', () => resolve());
+    });
+  }
+}
+
+test('proxyFetch with an already-aborted signal rejects without dialing the proxy or emitting an uncaught error', async () => {
+  const liveProxyPort = (proxyServer.address() as net.AddressInfo).port;
+  await assert.rejects(
+    () => proxyFetch(`http://indexer.example:${v4Port}/ping`, { signal: AbortSignal.abort() }, 'Indexer'),
+    (err: unknown) => err instanceof Error && err.name === 'AbortError',
+  );
+  await flushLoopbackIo(liveProxyPort);
+  assert.deepEqual(proxyConnects, []);
+
+  // Also confirm against an unreachable proxy port that no connection is attempted and no uncaught error fires.
+  const closedServer = net.createServer();
+  await new Promise<void>(resolve => closedServer.listen(0, '127.0.0.1', resolve));
+  const deadPort = (closedServer.address() as net.AddressInfo).port;
+  await new Promise<void>(resolve => closedServer.close(() => resolve()));
+
+  const previousProxyUrl = configData.proxyUrl;
+  try {
+    configData.proxyUrl = `http://127.0.0.1:${deadPort}`;
+    clearProxyCache();
+    await assert.rejects(
+      () => proxyFetch(`http://indexer.example:${v4Port}/ping`, { signal: AbortSignal.abort() }, 'Indexer'),
+      (err: unknown) => err instanceof Error && err.name === 'AbortError',
+    );
+    await flushLoopbackIo(deadPort);
+  } finally {
+    configData.proxyUrl = previousProxyUrl;
+    clearProxyCache();
+  }
+});
+
+test('proxyFetch preserves TimeoutError abort reasons on proxied hops and through runTestSearch', async () => {
+  await captureLogs(async () => {
+    const preAborted = AbortSignal.abort(new DOMException('timed out', 'TimeoutError'));
+    await assert.rejects(
+      () => proxyFetch(`http://indexer.example:${v4Port}/ping`, { signal: preAborted }, 'Indexer'),
+      (err: unknown) => err instanceof Error && err.name === 'TimeoutError',
+    );
+    assert.deepEqual(proxyConnects, []);
+
+    const hopController = new AbortController();
+    onStallRequest = () => hopController.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+    const toStall = encodeURIComponent(`http://indexer.example:${v4Port}/stall`);
+    await assert.rejects(
+      () => proxyFetch(`http://127.0.0.1:${v4Port}/redirect?to=${toStall}`, { signal: hopController.signal }, 'Indexer'),
+      (err: unknown) => err instanceof Error && err.name === 'TimeoutError',
+    );
+    assert.deepEqual(directFetches, ['127.0.0.1']);
+    assert.deepEqual(proxyConnects, [`indexer.example:${v4Port}`]);
+
+    proxyConnects.length = 0;
+    directFetches.length = 0;
+    const callerController = new AbortController();
+    onStallRequest = () => callerController.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+    const stalledSearch = await runTestSearch(
+      (u, opts, ix) => proxyFetch(u, { ...opts, signal: callerController.signal }, ix),
+      `http://127.0.0.1:${v4Port}/redirect-to-external-stall`,
+      'k',
+      'Indexer',
+      'ua',
+    );
+    assert.equal(stalledSearch.ok, false);
+    assert.match(stalledSearch.message, /no answer in 15 seconds/);
   });
 });

@@ -355,15 +355,28 @@ async function sendDirectHop(
   };
 }
 
-function sendProxiedHop(
-  targetParsed: URL,
-  options: ProxyFetchOptions | undefined,
-  headers: Record<string, string>,
-  bodyBuffer?: Buffer | string
-): Promise<HopOutcome> {
+interface ProxiedHopRequest {
+  method?: string;
+  headers: Record<string, string>;
+  bodyBuffer?: Buffer | string;
+  signal?: AbortSignal;
+  maxBytes?: number;
+}
+
+function abortReasonOf(signal: AbortSignal): Error {
+  return signal.reason instanceof Error
+    ? signal.reason
+    : new DOMException('The operation was aborted.', 'AbortError');
+}
+
+function sendProxiedHop(targetParsed: URL, hopReq: ProxiedHopRequest): Promise<HopOutcome> {
+  const { method, headers, bodyBuffer, signal, maxBytes } = hopReq;
+  if (signal?.aborted) {
+    return Promise.reject(abortReasonOf(signal));
+  }
+
   return new Promise((resolve, reject) => {
     let settled = false;
-    const signal = options?.signal;
     const finishResolve = (value: HopOutcome) => {
       if (settled) return;
       settled = true;
@@ -385,7 +398,7 @@ function sendProxiedHop(
       hostname: targetParsed.hostname,
       port: targetParsed.port || (targetIsHttps ? 443 : 80),
       path: targetParsed.pathname + targetParsed.search,
-      method: options?.method || 'GET',
+      method: method || 'GET',
       headers,
       agent: targetAgent,
     };
@@ -411,7 +424,6 @@ function sendProxiedHop(
       }
 
       const chunks: Buffer[] = [];
-      const maxBytes = options?.maxBytes;
       let received = 0;
       const declared = Number(res.headers['content-length']);
       if (maxBytes !== undefined && Number.isFinite(declared) && declared > maxBytes) {
@@ -447,15 +459,13 @@ function sendProxiedHop(
       res.on('error', finishReject);
     });
 
+    req.on('error', finishReject);
+
     const onAbort = () => {
+      finishReject(abortReasonOf(signal!));
       req.destroy();
-      finishReject(new DOMException('The operation was aborted.', 'AbortError'));
     };
     if (signal) {
-      if (signal.aborted) {
-        onAbort();
-        return;
-      }
       signal.addEventListener('abort', onAbort, { once: true });
     }
 
@@ -463,7 +473,6 @@ function sendProxiedHop(
       req.write(bodyBuffer);
     }
 
-    req.on('error', finishReject);
     req.end();
   });
 }
@@ -500,7 +509,13 @@ export async function proxyFetch(
       const { headers, bodyBuffer } = redirectCount === 0
         ? await serializeProxiedBody(options)
         : { headers: { ...(options?.headers || {}) }, bodyBuffer: undefined };
-      hop = await sendProxiedHop(currentParsed, options, headers, bodyBuffer);
+      hop = await sendProxiedHop(currentParsed, {
+        method: options?.method,
+        headers,
+        bodyBuffer,
+        signal: options?.signal,
+        maxBytes,
+      });
     }
 
     if (hop.kind === 'redirect') {
