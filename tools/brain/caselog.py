@@ -510,6 +510,15 @@ def under_no_cause(log):
     return [o['n'] for o in log['occurrences'] if o['n'] not in under]
 
 
+def paused_on_ticket(log):
+    """Whether the latest diagnosing agent attempt paused this Case log behind an open ticket (next.do == 'ticket')."""
+    agent_attempts = [a for a in log.get('attempts') or [] if a.get('by') == 'agent']
+    if not agent_attempts:
+        return False
+    last = sorted(agent_attempts, key=lambda a: a.get('t') or '')[-1]
+    return (last.get('next') or {}).get('do') == 'ticket'
+
+
 def _status(log):
     """open while an occurrence is under no cause; else proved when every cause is, probable otherwise."""
     if not log['conclusions'] or under_no_cause(log):
@@ -1485,6 +1494,25 @@ def main(argv):
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the agent works in the repo
 ROUTINE = 'tools/brain/docs/diagnosing-agent.md'
 TOOK_MS = '20000'  # how long a started agent has to take its prompt (herdr agent wait --timeout)
+DIAG_SETTINGS = '~/.config/codename-kaiju/diag.json'  # optional {"runner": "gemini"|"claude"|"disabled", "command": [...]}
+
+
+def diag_runner(env, settings=DIAG_SETTINGS):
+    """(runner name, custom command prefix or None) for detached Diagnosis runs.
+    Defaults to 'gemini' so ThinkPad live checks never silently burn Claude quota; set KF_DIAG_RUNNER or diag.json to change."""
+    choice = (env.get('KF_DIAG_RUNNER') or '').strip().lower()
+    custom = None
+    if not choice and settings:
+        try:
+            with open(os.path.expanduser(settings), encoding='utf-8') as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                choice = str(data.get('runner') or '').strip().lower()
+                if isinstance(data.get('command'), list) and all(isinstance(x, str) and x for x in data['command']):
+                    custom = list(data['command'])
+        except (OSError, ValueError):
+            pass
+    return (choice or 'gemini'), custom
 
 
 def prompt(cases, ids, run_dir):
@@ -1497,11 +1525,12 @@ def _json(r):
     return json.loads(r.stdout or '{}').get('result') or {}
 
 
-def start_agent(cases, ids, run_dir, run=subprocess.run, popen=subprocess.Popen, env=None, name=None, cwd=REPO):
-    """Starts the diagnosing agent and returns where it runs. Inside herdr (HERDR_ENV=1): a claude agent in a tab of its
-    own in the `agents` workspace (made when missing), prompted with the routine; outside it,
-    `claude -p` detached, its output in <cases>/<name>.log. Either way it has KF_AGENT=<name>:
-    it is no lead, so the lead's hooks (session_page.py, ctx_nudge.py) leave it alone."""
+def start_agent(cases, ids, run_dir, run=subprocess.run, popen=subprocess.Popen, env=None, name=None, cwd=REPO, settings=DIAG_SETTINGS):
+    """Starts the diagnosing agent and returns where it runs. Inside herdr (HERDR_ENV=1): an agent in a tab of its
+    own in the `agents` workspace (made when missing), prompted with the routine; outside it, detached `gemini -p`
+    by default (configurable via KF_DIAG_RUNNER or ~/.config/codename-kaiju/diag.json: gemini, claude, disabled, or
+    custom command), its output in <cases>/<name>.log. Either way it has KF_AGENT=<name>: it is no lead, so the lead's
+    hooks (session_page.py, ctx_nudge.py) leave it alone."""
     env = os.environ if env is None else env
     name = name or 'diag-' + datetime.datetime.now().strftime('%m%d-%H%M%S')
     text = prompt(cases, ids, run_dir)
@@ -1533,12 +1562,26 @@ def start_agent(cases, ids, run_dir, run=subprocess.run, popen=subprocess.Popen,
                 raise OSError(f'herdr agent {name} did not take the prompt (not working {int(TOOK_MS) // 1000} s after '
                               'it, nor after Enter)')
         return f'herdr agent {name} in pane {pane}'
+    runner, custom = diag_runner(env, settings=settings)
+    if runner == 'disabled':
+        return 'disabled (automatic diagnosis runner turned off)'
+    if custom:
+        cmd = [*custom, text]
+        label = custom[0]
+    elif runner == 'claude':
+        cmd = ['claude', '-p', text, '--dangerously-skip-permissions']
+        label = 'claude -p'
+    elif runner == 'gemini':
+        cmd = ['gemini', '-p', text, '--yolo', '--skip-trust']
+        label = 'gemini -p'
+    else:
+        raise ValueError(f'unknown diagnosis runner {runner!r} (use gemini, claude, or disabled)')
     os.makedirs(cases, exist_ok=True)
     out = os.path.join(cases, name + '.log')
     with open(out, 'w') as f:
-        p = popen(['claude', '-p', text, '--dangerously-skip-permissions'], cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
+        p = popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT,
                   env={**env, 'KF_AGENT': name}, stdin=subprocess.DEVNULL, start_new_session=True)
-    return f'claude -p (pid {p.pid}), its output in {out}'
+    return f'{label} (pid {p.pid}), its output in {out}'
 
 
 # --------------------------------------------------------------------------- the readable copy

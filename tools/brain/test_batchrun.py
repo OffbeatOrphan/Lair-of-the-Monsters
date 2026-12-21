@@ -641,6 +641,15 @@ exec git-upload-pack "$@"
         self.assertEqual(self.tool('job', 'nothing'), 1)
         self.assertEqual(json.loads(self.out)['state'], 'unknown')
 
+    def test_refuses_corrupted_zero_byte_git_file(self):
+        bad = os.path.join(self.lead, '.git', 'refs', 'tmp', 'broken-ref')
+        os.makedirs(os.path.dirname(bad), exist_ok=True)
+        open(bad, 'w').close()
+        self.assertEqual(self.tool('start', '--pr', 1), 1)
+        self.assertIn('0-byte git file', self.out)
+        self.assertEqual(self.spawned, [])
+        os.remove(bad)
+
     def test_the_real_start_outlives_its_shell_and_holds_its_lock(self):
         folder = tempdir(self)
         world = batchrun.World(batches=folder, docker=self.docker, processes=lambda: [])

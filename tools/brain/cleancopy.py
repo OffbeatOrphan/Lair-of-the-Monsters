@@ -45,7 +45,7 @@ APP = ('src/', 'ui/', 'distributor/', 'tests/', 'installer/', 'release/', 'scrip
        'docs/upstream/icons/pwa-512x512.png',  # tests/unit/upstream-guard.test.ts reads its bytes
        '.dockerignore', '.env.example', '.gitignore', 'DEVELOPING.md', 'Dockerfile', 'INSTALLATION.md', 'LICENSE', 'README.md', 'SECURITY.md', 'SETUP.md',
        'docker-compose.yml', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.test.json')
-LAIR = ('tools/', 'docs/', '.claude/', 'CLAUDE.md', 'GLOSSARY.md',
+LAIR = ('tools/', 'docs/', '.claude/', '.agents/', '.githooks/', 'CLAUDE.md', 'GLOSSARY.md',
         '.github/workflows/altmount-watch.yml',  # it makes tickets, which are the Lair's
         '.github/workflows/measure-brain-reads.yml',  # measures tools/brain tests, which are the Lair's (#953)
         '.github/required-checks.txt')  # the checks a PR to main must pass; the app has main's lock instead (#939)
@@ -54,6 +54,7 @@ LAIR = ('tools/', 'docs/', '.claude/', 'CLAUDE.md', 'GLOSSARY.md',
 DROP = object()
 EDITS = (
     ('package.json', '    "check:brain": "bash tools/brain/check.sh",\n', ''),
+    ('package.json', '    "check:fast": "python3 -I tools/brain/fast_guard.py",\n', ''),
     ('package.json', ' && npm run check:brain"', '"'),
     # The public app has no brain tools or rules-only short path: app and release run side by side, then Small tests (#945, #953)
     ('package.json', '    "check:rules": "python3 -I tools/brain/rules_only.py test",\n', ''),

@@ -531,9 +531,17 @@ def open_cases(run_dir, cases, library=None):
     return list(out.values())
 
 
+def _is_paused(cases, cid):
+    try:
+        return caselog.paused_on_ticket(caselog.load(os.path.join(cases, cid)))
+    except (OSError, ValueError, caselog.Refused):
+        return False
+
+
 def _start_agent(summary, run_dir, cases, agent, alert):
-    """Starts the diagnosing agent on the check's open Case logs and tells the owner in one line (story 49)."""
-    waiting = [k['id'] for k in summary.get('cases') or [] if k['status'] == caselog.OPEN]
+    """Starts the diagnosing agent on the check's open, unpaused Case logs and tells the owner in one line (story 49).
+    Case logs already paused behind an open ticket (next.do == 'ticket') record the new occurrence without re-spawning."""
+    waiting = [k['id'] for k in summary.get('cases') or [] if k['status'] == caselog.OPEN and not _is_paused(cases, k['id'])]
     if not waiting or agent is None:
         return
     try:

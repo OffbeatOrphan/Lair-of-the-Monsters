@@ -247,9 +247,38 @@ def how_it_stands(git):
             git.out('rev-parse', 'HEAD'), git.run('bisect', 'log', codes=(0, 1)).returncode == 0)
 
 
+def zero_byte_git_files(repo):
+    """Returns sorted paths of any 0-byte files under the repo's .git/refs or .git/objects (left by an unclean reboot)."""
+    r = subprocess.run(['git', '-C', repo, 'rev-parse', '--git-common-dir'], capture_output=True, text=True, timeout=30)
+    if r.returncode != 0 or not r.stdout.strip():
+        return []
+    common = r.stdout.strip()
+    if not os.path.isabs(common):
+        common = os.path.normpath(os.path.join(repo, common))
+    bad = []
+    for sub in ('refs', 'objects'):
+        root = os.path.join(common, sub)
+        if not os.path.isdir(root):
+            continue
+        for dirpath, _, filenames in os.walk(root):
+            for name in filenames:
+                p = os.path.join(dirpath, name)
+                try:
+                    if os.path.isfile(p) and os.path.getsize(p) == 0:
+                        bad.append(p)
+                except OSError:
+                    pass
+    return sorted(bad)
+
+
 def to_main(w):
     """Brings the checkout to GitHub's main where nothing can be lost by it: what to say of a commit it left that is not in main, or
     None. Otherwise Refused, with nothing changed, and the words say what to run. It never forces, resets, cleans or stashes."""
+    bad = zero_byte_git_files(w.repo)
+    if bad:
+        shown = ', '.join(bad[:5]) + (f' (+{len(bad) - 5} more)' if len(bad) > 5 else '')
+        raise Refused(f'{w.repo} has {len(bad)} corrupted 0-byte git file(s) (likely from an unclean reboot): {shown}. '
+                      f'Remove the 0-byte file(s) and run `git -C {shlex.quote(w.repo)} fetch --all` before trying again.')
     git = batchcheck.Git(w.repo)
     at = f'git -C {shlex.quote(w.repo)}'
     by_hand = f'{at} fetch origin main && {at} switch --no-overwrite-ignore --detach FETCH_HEAD'
