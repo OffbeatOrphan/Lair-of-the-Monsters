@@ -1,4 +1,4 @@
-// Direct vs. proxied addresses through proxyFetch, probeSearchExitIp, and verifyProxyCircuit:
+// Direct vs. proxied addresses through proxyFetch, getAxiosProxyConfig, probeSearchExitIp, and verifyProxyCircuit:
 // loopback addresses and localhost names go direct; other hosts go through the configured proxy.
 // Run: npm run test:unit
 import assert from 'node:assert/strict';
@@ -9,9 +9,10 @@ import net from 'node:net';
 import { syncBuiltinESMExports } from 'node:module';
 import { after, before, beforeEach, test } from 'node:test';
 import { configData } from '../../src/config/index.ts';
-import { BodyTooLargeError } from '../../src/limits.ts';
+import { BodyTooLargeError, limits } from '../../src/limits.ts';
 import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
-import { clearProxyCache, probeSearchExitIp, proxyFetch, verifyProxyCircuit } from '../../src/proxy.ts';
+import { fetchIndexerCaps } from '../../src/parsers/newznabClient.ts';
+import { clearProxyCache, getAxiosProxyConfig, probeSearchExitIp, proxyFetch, verifyProxyCircuit } from '../../src/proxy.ts';
 import { captureLogs } from './capture-logs.ts';
 
 const savedMode = configData.proxyMode;
@@ -23,8 +24,15 @@ const proxyConnects: string[] = [];
 const directFetches: string[] = [];
 let ipProbes = 0;
 
+const CAPS_XML = '<caps><searching><movie-search available="yes" supportedParams="q,imdbid"/><tv-search available="yes" supportedParams="q,tvdbid"/></searching></caps>';
+
 const v4Server = http.createServer((req, res) => {
   const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
+  if (reqUrl.pathname === '/caps') {
+    res.writeHead(200, { 'Content-Type': 'application/xml' });
+    res.end(CAPS_XML);
+    return;
+  }
   if (reqUrl.pathname === '/redirect') {
     const to = reqUrl.searchParams.get('to');
     if (to) { res.writeHead(302, { Location: to }); res.end(); return; }
@@ -59,7 +67,16 @@ const v4Server = http.createServer((req, res) => {
   res.writeHead(200);
   res.end('v4-ok');
 });
-const v6Server = http.createServer((_req, res) => { res.writeHead(200); res.end('v6-ok'); });
+const v6Server = http.createServer((req, res) => {
+  const reqUrl = new URL(req.url ?? '/', 'http://[::1]');
+  if (reqUrl.pathname === '/caps') {
+    res.writeHead(200, { 'Content-Type': 'application/xml' });
+    res.end(CAPS_XML);
+    return;
+  }
+  res.writeHead(200);
+  res.end('v6-ok');
+});
 const proxyServer = http.createServer((_req, res) => { res.writeHead(405); res.end(); });
 
 let v4Port = 0;
@@ -290,5 +307,56 @@ test('runTestSearch routes a loopback indexer redirect to an external host throu
     assert.equal(result.results, 1);
     assert.deepEqual(directFetches, ['127.0.0.1']);
     assert.deepEqual(proxyConnects, [`indexer.example:${v4Port}`]);
+  });
+});
+
+test('getAxiosProxyConfig bypasses the proxy for loopback URLs and proxies external URLs while keeping maxContentLength', () => {
+  for (const url of [
+    `http://127.0.0.1:${v4Port}/api`,
+    `http://localhost:${v4Port}/api`,
+    `http://[::1]:${v6Port}/api`,
+    `http://sub.localhost:${v4Port}/api`,
+    `http://[::ffff:127.0.0.1]:${v4Port}/api`,
+  ]) {
+    const cfg = getAxiosProxyConfig(url, 'Indexer');
+    assert.equal(cfg.httpAgent, undefined, url);
+    assert.equal(cfg.httpsAgent, undefined, url);
+    assert.equal(cfg.maxContentLength, limits.indexerAnswerBytes, url);
+  }
+
+  for (const url of [
+    'https://127.evil.example/api',
+    'https://indexer.example/api',
+    `http://127.example.com:${v4Port}/api`,
+  ]) {
+    const cfg = getAxiosProxyConfig(url, 'Indexer');
+    assert.ok(cfg.httpAgent, url);
+    assert.ok(cfg.httpsAgent, url);
+    assert.equal(cfg.maxContentLength, limits.indexerAnswerBytes, url);
+  }
+});
+
+test('fetchIndexerCaps sends loopback indexers directly and routes external indexers through the proxy', async () => {
+  await captureLogs(async () => {
+    for (const url of [
+      `http://127.0.0.1:${v4Port}/caps`,
+      `http://localhost:${v4Port}/caps`,
+      `http://[::1]:${v6Port}/caps`,
+    ]) {
+      proxyConnects.length = 0;
+      const caps = await fetchIndexerCaps(url, 'k', 'Indexer');
+      assert.deepEqual(caps.movieSearchParams, ['q', 'imdbid'], url);
+      assert.deepEqual(proxyConnects, [], url);
+    }
+
+    for (const [host, expectedConnect] of [
+      ['127.example.com', `127.example.com:${v4Port}`],
+      ['indexer.example', `indexer.example:${v4Port}`],
+    ] as const) {
+      proxyConnects.length = 0;
+      const caps = await fetchIndexerCaps(`http://${host}:${v4Port}/caps`, 'k', 'Indexer');
+      assert.deepEqual(caps.movieSearchParams, ['q', 'imdbid'], host);
+      assert.deepEqual(proxyConnects, [expectedConnect], host);
+    }
   });
 });

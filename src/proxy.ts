@@ -674,17 +674,15 @@ export async function verifyProxyCircuit(targetUrl: string, label: string, index
 
 /**
  * Get an axios httpAgent/httpsAgent config object for the active proxy.
- * Returns empty object if proxy is disabled or disabled for this indexer.
+ * Omits proxy agents when the proxy is disabled, opted out for this indexer,
+ * or the target URL is a direct loopback address.
  */
 export function getAxiosProxyConfig(targetUrl: string, indexerName?: string): { httpAgent?: HttpsProxyAgent<string>; httpsAgent?: HttpsProxyAgent<string>; maxContentLength: number } {
   // Every indexer answer read through here stops being read at the limit.
   const maxContentLength = limits.indexerAnswerBytes;
-  if (indexerName && !isProxyEnabledForIndexer(indexerName)) return { maxContentLength };
-  if (isProxyEnabled()) {
-    const agent = getProxyAgent();
-    return { httpAgent: agent, httpsAgent: agent, maxContentLength };
-  }
-  return { maxContentLength };
+  if (!isProxyApplicable(indexerName) || isDirectUrl(targetUrl)) return { maxContentLength };
+  const agent = getProxyAgent();
+  return { httpAgent: agent, httpsAgent: agent, maxContentLength };
 }
 
 // --- Proxy IP keepalive ---
