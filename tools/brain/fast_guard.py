@@ -112,6 +112,10 @@ def run_checks(repo, files):
         err = _run([sys.executable, '-m', 'py_compile', *py_files], repo)
         if err:
             failures.append(err)
+        if any(rel.startswith('tools/brain/test_') for rel in py_files) and os.path.isfile(os.path.join(repo, 'tools/brain/test_small_test.py')):
+            err = _run([sys.executable, '-I', '-m', 'unittest', 'discover', '-s', 'tools/brain', '-p', 'test_small_test.py'], repo)
+            if err:
+                failures.append(err)
 
     # 3. Clean-copy word / ticket / ADR / tools-path check on changed app files
     clean_finds = check_clean_app_files(repo, files)
