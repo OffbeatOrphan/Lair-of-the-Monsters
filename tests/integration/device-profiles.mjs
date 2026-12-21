@@ -422,25 +422,26 @@ try {
     for (const r of [renewed, again]) await api(`/api/profiles/${r.json.key}`, { method: 'DELETE' });
   });
 
+  /** Press an entry until the video's first bytes are here; `rest` is the whole video once it ends, or 'cut'. */
+  const watch = async ([entry]) => {
+    const r = await fetch(entry.url);
+    assert.equal(r.status, 200);
+    assert.match(r.url, /\/play\/v\?/, 'the video itself');
+    const reader = r.body.getReader();
+    const got = [Buffer.from((await reader.read()).value)];
+    const rest = (async () => {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return Buffer.concat(got);
+        got.push(Buffer.from(value));
+      }
+    })().catch(() => 'cut');
+    return { first: got[0].length, rest };
+  };
+
   await step('a new link stops a video the old link is sending; the same video on another profile goes on to its end', async () => {
     const { key } = (await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: 'Study' }) })).json;
     await api(`/api/profiles/${key}`, { method: 'PUT', body: JSON.stringify({ filters: TV }) });
-    /** Press an entry until the video's first bytes are here; `rest` is the whole video once it ends, or 'cut'. */
-    const watch = async ([entry]) => {
-      const r = await fetch(entry.url);
-      assert.equal(r.status, 200);
-      assert.match(r.url, /\/play\/v\?/, 'the video itself');
-      const reader = r.body.getReader();
-      const got = [Buffer.from((await reader.read()).value)];
-      const rest = (async () => {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) return Buffer.concat(got);
-          got.push(Buffer.from(value));
-        }
-      })().catch(() => 'cut');
-      return { first: got[0].length, rest };
-    };
     const release = backend.holdStreams('endfhd');
     let old, other;
     try {
@@ -451,6 +452,27 @@ try {
       assert.equal(renewed.status, 200, JSON.stringify(renewed.json));
       assert.equal(await Promise.race([old.rest, new Promise((r) => setTimeout(() => r('still open'), 5000))]), 'cut', 'the old link\'s video stops');
       await api(`/api/profiles/${renewed.json.key}`, { method: 'DELETE' });
+    } finally { release(); }
+    assertBytes(await other.rest, media('endfhd'), 'the TV\'s video goes on to its end');
+  });
+
+  await step('deleting a profile stops a video it is sending and forgets its prepared sessions; another profile\'s goes on', async () => {
+    const { key } = (await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: 'Guest' }) })).json;
+    await api(`/api/profiles/${key}`, { method: 'PUT', body: JSON.stringify({ filters: TV }) });
+    const guestList = await list(key);
+    await until(() => sessionsOnDisk().includes(key), 'its top Source is ready');
+    assert.equal(sessionsOnDisk().includes(tv.key), true, 'the TV\'s session is ready');
+    const release = backend.holdStreams('endfhd');
+    let gone, other;
+    try {
+      gone = await watch(guestList);
+      other = await watch(await list(tv.key));
+      for (const w of [gone, other]) assert.ok(w.first > 0 && w.first < media('endfhd').length, `part of the video: ${w.first} bytes`);
+      const deleted = await api(`/api/profiles/${key}`, { method: 'DELETE' });
+      assert.equal(deleted.status, 200, JSON.stringify(deleted.json));
+      assert.equal(await Promise.race([gone.rest, new Promise((r) => setTimeout(() => r('still open'), 5000))]), 'cut', 'the deleted profile\'s video stops');
+      assert.equal(sessionsOnDisk().includes(key), false, 'what the deleted profile had prepared is forgotten');
+      assert.equal(sessionsOnDisk().includes(tv.key), true, 'the TV\'s stays');
     } finally { release(); }
     assertBytes(await other.rest, media('endfhd'), 'the TV\'s video goes on to its end');
   });
