@@ -12,7 +12,7 @@ WORKDIR /app/ui
 COPY ui/package.json ui/package-lock.json* ./
 RUN npm ci
 COPY ui/ .
-RUN npm run build
+RUN npm run build && find dist -name '*.map' -exec rm -f {} +
 
 # Stage 2: Build the backend TypeScript
 FROM node:24-alpine AS backend-builder
@@ -21,7 +21,7 @@ COPY package.json package-lock.json* ./
 RUN npm ci
 COPY tsconfig.json ./
 COPY src/ ./src/
-RUN npm run build
+RUN npm run build && find dist -name '*.map' -exec rm -f {} +
 
 # Stage 3: Build the Distributor binary for the target architecture
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS distributor-builder
