@@ -244,8 +244,10 @@ app.use('/api/setup', createSetupRoutes({
 }));
 
 // Device profiles: each install link's own Results settings (src/config/deviceProfiles.ts).
-app.use('/api/profiles', createProfileRoutes({ profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile, deleteProfile,
-  renewProfileLink: (userId, key) => renewProfileLink(userId, key, (old) => { cutOpenRequests(old); endProfileSessions(old); }) }));
+const endProfile = (key: string) => { cutOpenRequests(key); endProfileSessions(key); };
+app.use('/api/profiles', createProfileRoutes({ profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile,
+  deleteProfile: (userId, key) => deleteProfile(userId, key, endProfile),
+  renewProfileLink: (userId, key) => renewProfileLink(userId, key, endProfile) }));
 
 app.use('/api/install', createInstallRoutes({
   linksOf,

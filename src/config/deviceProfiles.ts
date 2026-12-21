@@ -143,13 +143,16 @@ export function changeProfile(userId: string, key: string, sent: { name?: unknow
   return saved && profileOf({ manifest: saved, isDefault: found.isDefault });
 }
 
-/** Delete a profile: its link stops working at once, with no fallback to the default. The default is refused in words.
- *  False: no such profile. */
-export function deleteProfile(userId: string, key: string): boolean {
+/** Delete a profile: its link stops working at once, with no fallback to the default. `ended` runs with the deleted
+ *  key, to stop what that link has under way. The default is refused in words. False: no such profile. */
+export function deleteProfile(userId: string, key: string, ended: (key: string) => void = () => {}): boolean {
   const found = findProfile(userId, key);
   if (!found) return false;
   if (found.isDefault) throw new Error("The default profile can't be deleted: the links your devices already use go through it.");
-  return removeManifest(userId, key);
+  const removed = removeManifest(userId, key);
+  if (!removed) return false;
+  ended(key);
+  return true;
 }
 
 /** Replace a profile's install key, the default's too: its place, name, note and settings stay, the old link answers
