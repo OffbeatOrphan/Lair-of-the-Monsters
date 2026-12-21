@@ -276,70 +276,32 @@ async function readTextUpTo(res: Response, maxBytes: number): Promise<string> {
   return Buffer.concat(chunks).toString('utf-8');
 }
 
-/**
- * A fetch()-compatible function that routes through the configured proxy.
- * Node's native fetch (undici) doesn't support http.Agent, so we use
- * http/https.request directly and return a Response-like object.
- *
- * If proxy is disabled, falls back to native fetch().
- */
-export async function proxyFetch(
-  url: string,
-  options?: { headers?: Record<string, string>; method?: string; signal?: AbortSignal; body?: any; maxBytes?: number },
-  indexerName?: string
-): Promise<{ ok: boolean; status: number; statusText: string; text: () => Promise<string>; json: () => Promise<any>; headers: Map<string, string> }> {
-  // Bypass via the same gates as getAxiosProxyConfig and verifyProxyCircuit
-  // so search, verify, and grab decide identically.
-  const parsed = requireWebAddress(url);
-  const proxyBypass = !isProxyApplicable(indexerName);
-  const urlDirect = isDirectUrl(url);
-  if (proxyBypass || urlDirect) {
-    // Manual redirect loop so the fallback matches the proxy path's 5-redirect cap.
-    const fallbackMaxRedirects = 5;
-    let currentUrl = url;
-    let redirectCount = 0;
-    const { maxBytes, ...fetchOptions } = options ?? {};
-    while (true) {
-      const res = await fetch(currentUrl, { ...fetchOptions, redirect: 'manual' });
-      const isRedirect = [301, 302, 303, 307, 308].includes(res.status);
-      const location = res.headers.get('location');
-      if (isRedirect && location) {
-        if (redirectCount >= fallbackMaxRedirects) {
-          const headersMap = new Map<string, string>();
-          res.headers.forEach((v, k) => headersMap.set(k, v));
-          return {
-            ok: false, status: res.status, statusText: res.statusText,
-            text: () => Promise.resolve(''), json: () => Promise.resolve({}),
-            headers: headersMap,
-          };
-        }
-        currentUrl = requireWebAddress(new URL(location, currentUrl).toString()).toString();
-        console.log(`  ↪️  Redirect ${res.status} → ${currentUrl}`);
-        redirectCount++;
-        continue;
-      }
-      const headersMap = new Map<string, string>();
-      res.headers.forEach((v, k) => headersMap.set(k, v));
-      return {
-        ok: res.ok,
-        status: res.status,
-        statusText: res.statusText,
-        text: () => maxBytes === undefined ? res.text() : readTextUpTo(res, maxBytes),
-        json: async () => JSON.parse(maxBytes === undefined ? await res.text() : await readTextUpTo(res, maxBytes)),
-        headers: headersMap,
-      };
-    }
-  }
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECTS = 5;
 
-  const agent = getProxyAgent();
+type ProxyFetchOptions = {
+  headers?: Record<string, string>;
+  method?: string;
+  signal?: AbortSignal;
+  body?: any;
+  maxBytes?: number;
+};
 
-  const isHttps = parsed.protocol === 'https:';
-  const mod = isHttps ? https : http;
+type ProxyFetchResponse = {
+  ok: boolean;
+  status: number;
+  statusText: string;
+  text: () => Promise<string>;
+  json: () => Promise<any>;
+  headers: Map<string, string>;
+};
 
-  // If the body is FormData, serialize it to a Buffer with proper multipart headers
-  let bodyBuffer: Buffer | string | undefined;
+type HopOutcome =
+  | { kind: 'redirect'; status: number; statusText: string; location: string; headers: Map<string, string> }
+  | { kind: 'response'; response: ProxyFetchResponse };
+
+async function serializeProxiedBody(options?: ProxyFetchOptions): Promise<{ headers: Record<string, string>; bodyBuffer?: Buffer | string }> {
   const headers: Record<string, string> = { ...(options?.headers || {}) };
-
   if (options?.body instanceof FormData) {
     const boundary = '----ProxyFetchBoundary' + Date.now().toString(36);
     headers['Content-Type'] = `multipart/form-data; boundary=${boundary}`;
@@ -360,116 +322,206 @@ export async function proxyFetch(
       }
     }
     parts.push(Buffer.from(`--${boundary}--\r\n`));
-    bodyBuffer = Buffer.concat(parts);
+    const bodyBuffer = Buffer.concat(parts);
     headers['Content-Length'] = bodyBuffer.length.toString();
-  } else if (options?.body) {
-    bodyBuffer = options.body;
+    return { headers, bodyBuffer };
   }
+  return { headers, bodyBuffer: options?.body || undefined };
+}
 
-  const maxRedirects = 5;
+async function sendDirectHop(
+  targetUrl: string,
+  fetchOptions: Omit<ProxyFetchOptions, 'maxBytes'>,
+  maxBytes?: number
+): Promise<HopOutcome> {
+  const res = await fetch(targetUrl, { ...fetchOptions, redirect: 'manual' });
+  const headersMap = new Map<string, string>();
+  res.headers.forEach((v, k) => headersMap.set(k, v));
+  const location = res.headers.get('location');
+  if (REDIRECT_STATUSES.has(res.status) && location) {
+    await res.body?.cancel().catch(() => {});
+    return { kind: 'redirect', status: res.status, statusText: res.statusText, location, headers: headersMap };
+  }
+  return {
+    kind: 'response',
+    response: {
+      ok: res.ok,
+      status: res.status,
+      statusText: res.statusText,
+      text: () => maxBytes === undefined ? res.text() : readTextUpTo(res, maxBytes),
+      json: async () => JSON.parse(maxBytes === undefined ? await res.text() : await readTextUpTo(res, maxBytes)),
+      headers: headersMap,
+    },
+  };
+}
 
-  // Per-indexer bypass applies to the entire redirect chain. The indexerName
-  // scope is the originating indexer, not the destination host: if the indexer
-  // is opted-in to the proxy, every hop here uses it (including any CDN the
-  // download URL redirects to).
-  const doRequest = (targetUrl: string, redirectCount: number): Promise<{ ok: boolean; status: number; statusText: string; text: () => Promise<string>; json: () => Promise<any>; headers: Map<string, string> }> => {
-    return new Promise((resolve, reject) => {
-      let targetParsed: URL;
-      try { targetParsed = requireWebAddress(targetUrl); } catch (err) { reject(err); return; }
-      const targetIsHttps = targetParsed.protocol === 'https:';
-      const targetMod = targetIsHttps ? https : http;
+function sendProxiedHop(
+  targetParsed: URL,
+  options: ProxyFetchOptions | undefined,
+  headers: Record<string, string>,
+  bodyBuffer?: Buffer | string
+): Promise<HopOutcome> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const signal = options?.signal;
+    const finishResolve = (value: HopOutcome) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
+      resolve(value);
+    };
+    const finishReject = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
+      reject(err);
+    };
 
-      // Get a fresh agent for the redirect target
-      const targetAgent = getProxyAgent();
+    const targetIsHttps = targetParsed.protocol === 'https:';
+    const targetMod = targetIsHttps ? https : http;
+    const targetAgent = getProxyAgent();
 
-      const reqOptions: https.RequestOptions = {
-        hostname: targetParsed.hostname,
-        port: targetParsed.port || (targetIsHttps ? 443 : 80),
-        path: targetParsed.pathname + targetParsed.search,
-        method: options?.method || 'GET',
-        headers,
-        agent: targetAgent,
-      };
+    const reqOptions: https.RequestOptions = {
+      hostname: targetParsed.hostname,
+      port: targetParsed.port || (targetIsHttps ? 443 : 80),
+      path: targetParsed.pathname + targetParsed.search,
+      method: options?.method || 'GET',
+      headers,
+      agent: targetAgent,
+    };
 
-      const req = targetMod.request(reqOptions, (res) => {
-        const status = res.statusCode || 0;
+    const req = targetMod.request(reqOptions, (res) => {
+      const status = res.statusCode || 0;
+      const headersMap = new Map<string, string>();
+      for (const [k, v] of Object.entries(res.headers)) {
+        if (v) headersMap.set(k, Array.isArray(v) ? v.join(', ') : v);
+      }
 
-        // Handle redirects
-        if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
-          // Consume the response body to free the socket
-          res.resume();
-
-          if (redirectCount >= maxRedirects) {
-            resolve({
-              ok: false, status, statusText: res.statusMessage || '',
-              text: () => Promise.resolve(''), json: () => Promise.resolve({}),
-              headers: new Map(),
-            });
-            return;
-          }
-
-          // Resolve relative redirects against current URL
-          const redirectUrl = new URL(res.headers.location, targetUrl).toString();
-          console.log(`  ↪️  Redirect ${status} → ${redirectUrl}`);
-          resolve(doRequest(redirectUrl, redirectCount + 1));
-          return;
-        }
-
-        const chunks: Buffer[] = [];
-        const maxBytes = options?.maxBytes;
-        let received = 0;
-        const declared = Number(res.headers['content-length']);
-        if (maxBytes !== undefined && Number.isFinite(declared) && declared > maxBytes) {
-          req.destroy();
-          reject(new BodyTooLargeError(maxBytes));
-          return;
-        }
-        res.on('data', (chunk: Buffer) => {
-          received += chunk.length;
-          if (maxBytes !== undefined && received > maxBytes) {
-            // Past the limit: stop reading here, drop what was read and end the connection.
-            chunks.length = 0;
-            req.destroy();
-            reject(new BodyTooLargeError(maxBytes));
-            return;
-          }
-          chunks.push(chunk);
+      if (REDIRECT_STATUSES.has(status) && res.headers.location) {
+        // Consume the response body to free the socket
+        res.resume();
+        finishResolve({
+          kind: 'redirect',
+          status,
+          statusText: res.statusMessage || '',
+          location: res.headers.location,
+          headers: headersMap,
         });
-        res.on('end', () => {
-          const body = Buffer.concat(chunks).toString('utf-8');
-          const headersMap = new Map<string, string>();
-          for (const [k, v] of Object.entries(res.headers)) {
-            if (v) headersMap.set(k, Array.isArray(v) ? v.join(', ') : v);
-          }
-          resolve({
+        return;
+      }
+
+      const chunks: Buffer[] = [];
+      const maxBytes = options?.maxBytes;
+      let received = 0;
+      const declared = Number(res.headers['content-length']);
+      if (maxBytes !== undefined && Number.isFinite(declared) && declared > maxBytes) {
+        req.destroy();
+        finishReject(new BodyTooLargeError(maxBytes));
+        return;
+      }
+      res.on('data', (chunk: Buffer) => {
+        received += chunk.length;
+        if (maxBytes !== undefined && received > maxBytes) {
+          // Past the limit: stop reading here, drop what was read and end the connection.
+          chunks.length = 0;
+          req.destroy();
+          finishReject(new BodyTooLargeError(maxBytes));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      res.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf-8');
+        finishResolve({
+          kind: 'response',
+          response: {
             ok: status >= 200 && status < 300,
             status,
             statusText: res.statusMessage || '',
             text: () => Promise.resolve(body),
             json: () => Promise.resolve(JSON.parse(body)),
             headers: headersMap,
-          });
+          },
         });
-        res.on('error', reject);
       });
-
-      if (options?.signal) {
-        options.signal.addEventListener('abort', () => {
-          req.destroy();
-          reject(new DOMException('The operation was aborted.', 'AbortError'));
-        });
-      }
-
-      if (redirectCount === 0 && bodyBuffer) {
-        req.write(bodyBuffer);
-      }
-
-      req.on('error', reject);
-      req.end();
+      res.on('error', finishReject);
     });
-  };
 
-  return doRequest(url, 0);
+    const onAbort = () => {
+      req.destroy();
+      finishReject(new DOMException('The operation was aborted.', 'AbortError'));
+    };
+    if (signal) {
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    if (bodyBuffer) {
+      req.write(bodyBuffer);
+    }
+
+    req.on('error', finishReject);
+    req.end();
+  });
+}
+
+/**
+ * A fetch()-compatible function that routes through the configured proxy.
+ * Node's native fetch (undici) doesn't support http.Agent, so we use
+ * http/https.request directly and return a Response-like object.
+ *
+ * Each hop evaluates direct-address rules independently (loopback addresses
+ * go direct; external hosts route through the proxy when applicable).
+ */
+export async function proxyFetch(
+  url: string,
+  options?: ProxyFetchOptions,
+  indexerName?: string
+): Promise<ProxyFetchResponse> {
+  // Bypass via the same gates as getAxiosProxyConfig and verifyProxyCircuit
+  // so search, verify, and grab decide identically.
+  const proxyBypass = !isProxyApplicable(indexerName);
+  const { maxBytes, ...fetchOptions } = options ?? {};
+  let currentParsed = requireWebAddress(url);
+  let currentUrl = url;
+
+  for (let redirectCount = 0; ; redirectCount++) {
+    const useDirect = proxyBypass || isDirectUrl(currentUrl);
+    let hop: HopOutcome;
+    if (useDirect) {
+      const hopFetchOptions = redirectCount === 0
+        ? fetchOptions
+        : { headers: fetchOptions.headers, method: fetchOptions.method, signal: fetchOptions.signal };
+      hop = await sendDirectHop(currentUrl, hopFetchOptions, maxBytes);
+    } else {
+      const { headers, bodyBuffer } = redirectCount === 0
+        ? await serializeProxiedBody(options)
+        : { headers: { ...(options?.headers || {}) }, bodyBuffer: undefined };
+      hop = await sendProxiedHop(currentParsed, options, headers, bodyBuffer);
+    }
+
+    if (hop.kind === 'redirect') {
+      if (redirectCount >= MAX_REDIRECTS) {
+        return {
+          ok: false,
+          status: hop.status,
+          statusText: hop.statusText,
+          text: () => Promise.resolve(''),
+          json: () => Promise.resolve({}),
+          headers: hop.headers,
+        };
+      }
+      currentParsed = requireWebAddress(new URL(hop.location, currentUrl).toString());
+      currentUrl = currentParsed.toString();
+      console.log(`  ↪️  Redirect ${hop.status} → ${currentUrl}`);
+      continue;
+    }
+
+    return hop.response;
+  }
 }
 
 // Dedup concurrent circuit verification probes, keyed by expected IP.

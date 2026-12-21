@@ -9,6 +9,8 @@ import net from 'node:net';
 import { syncBuiltinESMExports } from 'node:module';
 import { after, before, beforeEach, test } from 'node:test';
 import { configData } from '../../src/config/index.ts';
+import { BodyTooLargeError } from '../../src/limits.ts';
+import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
 import { clearProxyCache, probeSearchExitIp, proxyFetch, verifyProxyCircuit } from '../../src/proxy.ts';
 import { captureLogs } from './capture-logs.ts';
 
@@ -21,7 +23,42 @@ const proxyConnects: string[] = [];
 const directFetches: string[] = [];
 let ipProbes = 0;
 
-const v4Server = http.createServer((_req, res) => { res.writeHead(200); res.end('v4-ok'); });
+const v4Server = http.createServer((req, res) => {
+  const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
+  if (reqUrl.pathname === '/redirect') {
+    const to = reqUrl.searchParams.get('to');
+    if (to) { res.writeHead(302, { Location: to }); res.end(); return; }
+  }
+  if (reqUrl.pathname === '/redirect-to-external-search') {
+    res.writeHead(302, { Location: `http://indexer.example:${v4Port}/search-xml` });
+    res.end();
+    return;
+  }
+  if (reqUrl.pathname === '/search-xml') {
+    res.writeHead(200, { 'Content-Type': 'application/xml' });
+    res.end('<rss><channel><item><title>Sample</title></item></channel></rss>');
+    return;
+  }
+  if (reqUrl.pathname === '/chain') {
+    const hops = Number(reqUrl.searchParams.get('hops') ?? '0');
+    const host = reqUrl.searchParams.get('host') ?? 'indexer.example';
+    if (hops > 0) {
+      res.writeHead(302, { Location: `http://${host}:${v4Port}/chain?hops=${hops - 1}&host=${encodeURIComponent(host)}` });
+      res.end();
+      return;
+    }
+    res.writeHead(200);
+    res.end('chain-ok');
+    return;
+  }
+  if (reqUrl.pathname === '/oversized') {
+    res.writeHead(200);
+    res.end('x'.repeat(100));
+    return;
+  }
+  res.writeHead(200);
+  res.end('v4-ok');
+});
 const v6Server = http.createServer((_req, res) => { res.writeHead(200); res.end('v6-ok'); });
 const proxyServer = http.createServer((_req, res) => { res.writeHead(405); res.end(); });
 
@@ -178,5 +215,80 @@ test('probeSearchExitIp and verifyProxyCircuit treat 127.example.com as proxied 
       await verifyProxyCircuit(url, 'test', 'Indexer', undefined);
       assert.equal(ipProbes, beforeProbes, url);
     }
+  });
+});
+
+test('proxyFetch re-evaluates direct vs. proxied routing on every redirect hop', async () => {
+  await captureLogs(async () => {
+    // Loopback -> external: initial hop direct, redirected hop through proxy.
+    const toExternal = encodeURIComponent(`http://indexer.example:${v4Port}/ping`);
+    const r1 = await proxyFetch(`http://127.0.0.1:${v4Port}/redirect?to=${toExternal}`, undefined, 'Indexer');
+    assert.equal(r1.ok, true);
+    assert.equal(await r1.text(), 'v4-ok');
+    assert.deepEqual(directFetches, ['127.0.0.1']);
+    assert.deepEqual(proxyConnects, [`indexer.example:${v4Port}`]);
+
+    // External -> loopback: initial hop through proxy, redirected hop direct.
+    proxyConnects.length = 0;
+    directFetches.length = 0;
+    const toLoopback = encodeURIComponent(`http://127.0.0.1:${v4Port}/ping`);
+    const r2 = await proxyFetch(`http://indexer.example:${v4Port}/redirect?to=${toLoopback}`, undefined, 'Indexer');
+    assert.equal(r2.ok, true);
+    assert.equal(await r2.text(), 'v4-ok');
+    assert.deepEqual(proxyConnects, [`indexer.example:${v4Port}`]);
+    assert.deepEqual(directFetches, ['127.0.0.1']);
+
+    // External -> external: both hops through proxy, no direct fetch.
+    proxyConnects.length = 0;
+    directFetches.length = 0;
+    const toOtherExternal = encodeURIComponent(`http://cdn.example:${v4Port}/ping`);
+    const r3 = await proxyFetch(`http://indexer.example:${v4Port}/redirect?to=${toOtherExternal}`, undefined, 'Indexer');
+    assert.equal(r3.ok, true);
+    assert.equal(await r3.text(), 'v4-ok');
+    assert.deepEqual(proxyConnects, [`indexer.example:${v4Port}`, `cdn.example:${v4Port}`]);
+    assert.deepEqual(directFetches, []);
+  });
+});
+
+test('proxyFetch enforces the 5-redirect cap at 0, 4, 5, and 6 hops across loopback-to-external redirects', async () => {
+  await captureLogs(async () => {
+    for (const [hops, expectedOk, expectedStatus, expectedBody] of [
+      [0, true, 200, 'chain-ok'],
+      [4, true, 200, 'chain-ok'],
+      [5, true, 200, 'chain-ok'],
+      [6, false, 302, ''],
+    ] as const) {
+      proxyConnects.length = 0;
+      directFetches.length = 0;
+      const res = await proxyFetch(`http://127.0.0.1:${v4Port}/chain?hops=${hops}&host=indexer.example`, undefined, 'Indexer');
+      assert.equal(res.ok, expectedOk, `hops=${hops}`);
+      assert.equal(res.status, expectedStatus, `hops=${hops}`);
+      assert.equal(await res.text(), expectedBody, `hops=${hops}`);
+      assert.deepEqual(directFetches, ['127.0.0.1'], `hops=${hops}`);
+      const expectedProxied = Math.min(hops, 5);
+      assert.equal(proxyConnects.length, expectedProxied, `hops=${hops}`);
+    }
+  });
+});
+
+test('proxyFetch keeps maxBytes enforcement when a loopback redirect lands on an external host', async () => {
+  await captureLogs(async () => {
+    const toBig = encodeURIComponent(`http://indexer.example:${v4Port}/oversized`);
+    await assert.rejects(
+      () => proxyFetch(`http://127.0.0.1:${v4Port}/redirect?to=${toBig}`, { maxBytes: 10 }, 'Indexer'),
+      BodyTooLargeError,
+    );
+    assert.deepEqual(directFetches, ['127.0.0.1']);
+    assert.deepEqual(proxyConnects, [`indexer.example:${v4Port}`]);
+  });
+});
+
+test('runTestSearch routes a loopback indexer redirect to an external host through the proxy', async () => {
+  await captureLogs(async () => {
+    const result = await runTestSearch(proxyFetch, `http://127.0.0.1:${v4Port}/redirect-to-external-search`, 'k', 'Indexer', 'ua');
+    assert.equal(result.ok, true, result.message);
+    assert.equal(result.results, 1);
+    assert.deepEqual(directFetches, ['127.0.0.1']);
+    assert.deepEqual(proxyConnects, [`indexer.example:${v4Port}`]);
   });
 });
