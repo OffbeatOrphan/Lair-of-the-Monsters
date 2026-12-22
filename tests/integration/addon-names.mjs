@@ -60,12 +60,40 @@ try {
       assert.equal(r.status, 200);
       const m = await r.json();
       report.manifest = m;
-      assert.equal(m.name, 'Codename: Kaiju');
+      assert.equal(m.name, 'Codename: Kaiju · King of the Kaiju');
       assert.equal(m.id, 'com.codenamekaiju.addon');
       assert.match(m.logo, /\/icon-512\.png$/, 'Codename: Kaiju\'s icon, not upstream\'s');
       const logo = await fetch(m.logo);
       assert.equal(logo.status, 200);
       assert.equal(logo.headers.get('content-type'), 'image/png');
+    });
+
+    await step('Stremio Configure redirects valid install keys to / without leaking the key and rejects invalid keys with 404', async () => {
+      for (const path of [`/stremio/${user.manifestKey}/configure`, `/${user.manifestKey}/configure`]) {
+        const r = await fetch(`${world.base}${path}`, { redirect: 'manual' });
+        const body = await r.text();
+        assert.equal(r.status, 302, path);
+        assert.equal(r.headers.get('location'), '/', path);
+        assert.equal(r.headers.get('referrer-policy'), 'no-referrer', path);
+        assert.equal(r.headers.get('cache-control'), 'no-cache, no-store, must-revalidate', path);
+        assert.equal(r.headers.get('access-control-allow-origin'), null, path);
+        assert.ok(!body.includes(user.manifestKey), `${path} body must not echo install key`);
+      }
+      for (const path of ['/stremio/00000000-0000-4000-8000-000000000000/configure', '/00000000-0000-4000-8000-000000000000/configure']) {
+        const r = await fetch(`${world.base}${path}`, { redirect: 'manual' });
+        assert.equal(r.status, 404, path);
+        assert.equal(r.headers.get('location'), null, path);
+        assert.deepEqual(await r.json(), { error: 'Not found' }, path);
+      }
+    });
+
+    await step('/health reports animeDbLoaded: false when anime databases could not load', async () => {
+      const r = await fetch(`${world.base}/health`);
+      assert.equal(r.status, 200);
+      const health = await r.json();
+      assert.equal(health.status, 'ok');
+      assert.equal(health.animeDbLoaded, false);
+      assert.equal(health.animeDbMappings, 0);
     });
 
     await step('a series\' Play entry and its entries share the binge group codename-kaiju', async () => {

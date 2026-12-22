@@ -9,7 +9,7 @@
 
 The owner types the first four, in a terminal window of their own: each asks for a password, and refuses inside Claude
 Code or without a terminal. The search asks for none, so the owner can type it in the session, with `!` before it. `ck-owner`
-gives the owner's own GitHub key: a draft shows only to a key that can write there, which the agents' cannot. A key is a file in ~/kaijuflow-test/signing-keys, locked with its own password by openssl
+gives the owner's passphrase-locked release key for the public app repo: a draft shows only to a key that can write there, which the agents' Lair-scoped key cannot. A signing key is a file in ~/kaijuflow-test/signing-keys, locked with its own password by openssl
 (scrypt, AES-256), so a copy of it can be in the owner's own cloud; unlocked it is only ever in memory. Never on GitHub.
 
 Before it asks for the password, signing looks through the whole draft with the clean test (#754): the title, the notes, every
