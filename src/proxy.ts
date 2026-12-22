@@ -20,7 +20,8 @@ import { createHash } from 'crypto';
 import { config } from './config/index.js';
 import { requestContext } from './requestContext.js';
 import { configuredBaseUrl } from './utils/urlHelpers.js';
-import { BodyTooLargeError, limits } from './limits.js';
+import { BodyTooLargeError } from './limits.js';
+import { fetchFromIndexer, indexerAxiosOptions, MAX_REDIRECTS } from './indexerFetch.js';
 import { requireWebAddress } from './webAddress.js';
 import { isLoopback } from './setup/installAddress.js';
 
@@ -277,7 +278,6 @@ async function readTextUpTo(res: Response, maxBytes: number): Promise<string> {
 }
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-const MAX_REDIRECTS = 5;
 
 type ProxyFetchOptions = {
   headers?: Record<string, string>;
@@ -494,6 +494,7 @@ export async function proxyFetch(
   // so search, verify, and grab decide identically.
   const proxyBypass = !isProxyApplicable(indexerName);
   const { maxBytes, ...fetchOptions } = options ?? {};
+  if (proxyBypass) return fetchFromIndexer(url, { headers: fetchOptions.headers, method: fetchOptions.method, signal: fetchOptions.signal, maxBytes });
   let currentParsed = requireWebAddress(url);
   let currentUrl = url;
 
@@ -692,12 +693,12 @@ export async function verifyProxyCircuit(targetUrl: string, label: string, index
  * Omits proxy agents when the proxy is disabled, opted out for this indexer,
  * or the target URL is a direct loopback address.
  */
-export function getAxiosProxyConfig(targetUrl: string, indexerName?: string): { httpAgent?: HttpsProxyAgent<string>; httpsAgent?: HttpsProxyAgent<string>; maxContentLength: number } {
-  // Every indexer answer read through here stops being read at the limit.
-  const maxContentLength = limits.indexerAnswerBytes;
-  if (!isProxyApplicable(indexerName) || isDirectUrl(targetUrl)) return { maxContentLength };
+export function getAxiosProxyConfig(targetUrl: string, indexerName?: string) {
+  // Every indexer answer read through here stops being read at the limit, after at most MAX_REDIRECTS redirects.
+  const direct = indexerAxiosOptions(targetUrl);
+  if (!isProxyApplicable(indexerName) || isDirectUrl(targetUrl)) return direct;
   const agent = getProxyAgent();
-  return { httpAgent: agent, httpsAgent: agent, maxContentLength };
+  return { ...direct, httpAgent: agent, httpsAgent: agent };
 }
 
 // --- Proxy IP keepalive ---

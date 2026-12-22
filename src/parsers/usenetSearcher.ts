@@ -13,6 +13,7 @@ import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { userAgent } from '../userAgent.js';
 import { getAxiosProxyConfig, probeSearchExitIp } from '../proxy.js';
+import { indexerLimitWords } from '../indexerFetch.js';
 import { parseNewznabXmlWithMeta, NewznabErrorReply } from './newznabClient.js';
 import { stripDiacritics, tagSeasonPack, normalizeTitle, extractTitleFromRelease, runSeriesPackQueries, buildSeriesPackPaginationMaxPages, buildSeasonPackPaginationMaxPages, extractSeasonTokens } from './titleMatching.js';
 import { slog, withSubBuffer } from './searchLogger.js';
@@ -40,6 +41,8 @@ export const YEARLESS_FILM_CATEGORIES = '2000,5070';
 /** A failed request in words: the indexer's error reply, its HTTP answer, or why it couldn't be reached. */
 function failureWords(error: any): string {
   if (error instanceof NewznabErrorReply) return error.message;
+  const limit = indexerLimitWords(error);
+  if (limit) return limit;
   const r = error?.response;
   if (r?.status) return `the indexer answered ${r.status}${r.statusText ? ` ${r.statusText}` : ''}`;
   return error?.code ? `couldn't reach the indexer (${error.code})` : error?.message || 'the request failed';
