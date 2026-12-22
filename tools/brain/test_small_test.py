@@ -199,5 +199,40 @@ class MeasureReadsParserTest(unittest.TestCase):
         self.assertEqual(whole, ['*'])
 
 
+class DockerScopeLairTest(unittest.TestCase):
+    """Lair-only paths that cannot appear in the public app copy (tests/unit/small-test.test.ts covers all app/docker triggers)."""
+
+    def needed_after(self, part, relpath):
+        repo = tempfile.mkdtemp(prefix='kf-small-docker-')
+        self.addCleanup(shutil.rmtree, repo, True)
+        # Strip GIT_* so running under a git hook (e.g. pre-push) never writes into the parent repo.
+        clean_env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+        git = lambda *a: subprocess.run(
+            ['git', '-c', 'user.email=t@t', '-c', 'user.name=t', *a],
+            cwd=repo, env=clean_env, check=True, capture_output=True, text=True,
+        )
+        os.makedirs(os.path.join(repo, 'src'), exist_ok=True)
+        with open(os.path.join(repo, 'src', 'a.ts'), 'w', encoding='utf-8') as f:
+            f.write('export const a = 1;\n')
+        git('init', '-q')
+        git('add', '-A')
+        git('commit', '-qm', 'base')
+        target = os.path.join(repo, relpath)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, 'w', encoding='utf-8') as f:
+            f.write('changed\n')
+        git('add', '-A')
+        git('commit', '-qm', 'change')
+        r = subprocess.run(['node', SCRIPT, 'needed', part, 'HEAD^1', 'HEAD'], cwd=repo, env=clean_env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def test_lair_only_files_skip_app_and_docker(self):
+        for relpath in ('GLOSSARY.md', 'tools/brain/prwatch.py'):
+            with self.subTest(relpath=relpath):
+                self.assertEqual(self.needed_after('app', relpath), 'no')
+                self.assertEqual(self.needed_after('docker', relpath), 'no')
+
+
 if __name__ == '__main__':
     unittest.main()
