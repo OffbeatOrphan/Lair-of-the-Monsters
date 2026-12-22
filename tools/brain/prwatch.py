@@ -4,6 +4,11 @@
     python3 -I tools/brain/prwatch.py <pr> --watch [the same]       waits for the verdict and never acts
     python3 -I tools/brain/prwatch.py <pr> --now [--sha COMMIT]     one look, one line, no waiting
     python3 -I tools/brain/prwatch.py --waiting                     every open PR of the owner's own that needs a quick check first (#666)
+    python3 -I tools/brain/prwatch.py <pr> --no-quick-check         (or `--queue ... --no-quick-check`) only when the owner waived the quick check
+
+`--no-quick-check` (#1246) skips only the quick check gate (needscheck.py, the ThinkPad): the PR is still brought up to date with main, every
+required check must pass, HELD still waits for the owner's click and merges still go one at a time at the commit judged; its GREEN says
+"(quick check skipped: --no-quick-check)".
 
 After its verdict the plain command does the next step itself (#1180, landing.py): it brings a finished PR of the owner's own up to date
 with main, has its live check played on the ThinkPad and merges it; its last line says in one plain sentence what came of it,
@@ -77,6 +82,7 @@ UNREADABLE = 'checksUnreadable'  # in read_pr's answer, for checks the key may n
 UNREAD = 'this key may not read its check results on GitHub'
 REQUIRED = '.github/required-checks.txt'  # the checks a PR to main must pass, as main's lock on GitHub names them (#939)
 APPROVED = ()  # accounts besides the repo owner's whose PRs agents act on, such as one for the agents alone; today they share the owner's
+NO_QUICK = '--no-quick-check'  # the owner waived the quick check: only its gate is skipped (#1246)
 OWNERS_CLICK = ('.github/workflows/', '.claude/', '.agents/', '.githooks/', 'CLAUDE.md')  # a PR that changes one of these, in any folder, waits for the owner
 
 
@@ -305,14 +311,14 @@ def merge_stop(pr, answer, run_gh, acts):
     return ('HELD', why, 7) if why else None
 
 
-def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate, acts):
+def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate, acts, quick_check=True):
     """The last line and the exit code for a PR whose every expected check passed and that clashes with nothing. The one
     place that says GREEN, or READY in a private repo: a reason such a PR is not ready yet is said here instead, with its own exit code (#666).
-    `gate`: whether an agent may merge it is asked too (`stranger`, `merge_stop`, which gets `acts`)."""
+    `gate`: whether an agent may merge it is asked too (`stranger`, `merge_stop`, which gets `acts`). `quick_check` False: NO_QUICK."""
     gate = gate and answer.get('state') == 'OPEN'
     if gate and (why := stranger(pr, run_gh)):
         return f'PR #{pr} HELD at {sha}{draft}: {why}', 7
-    why = needscheck.needs(pr, answer['headRefOid'], run_gh, runs_root, repo)
+    why = quick_check and needscheck.needs(pr, answer['headRefOid'], run_gh, runs_root, repo)
     if why:
         but = why if why.startswith((needscheck.TITLE_FAILED, needscheck.TITLE_UNPLAYED)) else f'{needscheck.UNCHECKED} ({why})'
         return f"PR #{pr} needs a quick check first at {sha}{draft}: {'' if private else 'its tests passed, but '}{but}", 5
@@ -320,7 +326,7 @@ def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate, a
         return f'PR #{pr} {stop[0]} at {sha}{draft}: {stop[1]}', stop[2]
     if private:
         return f'PR #{pr} READY at {sha}{draft}: the repo is private, so GitHub runs no tests on its pull requests', 0
-    return f'PR #{pr} GREEN at {sha}{draft}', 0
+    return f"PR #{pr} GREEN at {sha}{draft}{'' if quick_check else f' (quick check skipped: {NO_QUICK})'}", 0
 
 
 def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, runs_root=needscheck.RUNS,
@@ -329,6 +335,8 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
     the next step once the verdict is known. None: only a verdict, for a caller that stands in for GitHub."""
     if argv == ['--waiting']:
         return print_waiting(run_gh, runs_root, repo)
+    quick_check = NO_QUICK not in argv
+    argv = [a for a in argv if a != NO_QUICK]
     if argv[:1] == ['--queue']:
         queue_args = list(argv[1:])
         q_opts = {'--interval': 5.0, '--timeout': 1800.0}
@@ -342,11 +350,11 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
         except (ValueError, IndexError):
             prs = []
         if not prs:
-            print('Usage: prwatch.py --queue <pr1> [<pr2> ...] [--interval S] [--timeout S]', file=sys.stderr)
+            print(f'Usage: prwatch.py --queue <pr1> [<pr2> ...] [--interval S] [--timeout S] [{NO_QUICK}]', file=sys.stderr)
             return 2
         for idx, qpr in enumerate(prs, 1):
             print(f'Queue [{idx}/{len(prs)}]: landing PR #{qpr}', flush=True)
-            sub_argv = [str(qpr), '--interval', str(q_opts['--interval']), '--timeout', str(q_opts['--timeout'])]
+            sub_argv = [str(qpr), '--interval', str(q_opts['--interval']), '--timeout', str(q_opts['--timeout']), *([] if quick_check else [NO_QUICK])]
             code = main(sub_argv, run_gh=run_gh, sleep=sleep, clock=clock, run_git=run_git, runs_root=runs_root, repo=repo, land=land)
             if code != 0:
                 left = ', '.join(f'#{n}' for n in prs[idx:])
@@ -371,18 +379,18 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
     except (ValueError, IndexError):
         pr = None
     if pr is None:
-        print('Usage: prwatch.py <pr number> [--watch | --now] [--sha COMMIT] [--interval S] [--timeout S]\n       prwatch.py --waiting', file=sys.stderr)
+        print(f'Usage: prwatch.py <pr number> [--watch | --now] [--sha COMMIT] [--interval S] [--timeout S] [{NO_QUICK}]\n       prwatch.py --waiting', file=sys.stderr)
         return 2
 
     def look(want, find_local):
-        return watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, bool(land), acts)
+        return watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, bool(land), acts, quick_check)
     seen = look(want.lower() if want else None, True)
     if not acts:
         return seen[0]
-    return land(pr, seen, lambda: look(None, False), run_gh, sleep, clock, repo, runs_root)
+    return land(pr, seen, lambda: look(None, False), run_gh, sleep, clock, repo, runs_root, quick_check=quick_check)
 
 
-def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, gate, acts):
+def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, gate, acts, quick_check=True):
     """Waits for PR `pr`'s verdict and prints it: (exit code, the full commit it judged or None, its last line). `want`: the
     commit to wait for; without it the local checkout's when it is on the branch (`find_local`), else GitHub's newest."""
     def end(line, code):
@@ -443,7 +451,7 @@ def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_r
             continue
         if v[0] == 'green':
             try:
-                line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, locks.get(PRIVATE) is True, gate, acts)
+                line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, locks.get(PRIVATE) is True, gate, acts, quick_check)
             except needscheck.Moved as e:
                 if now:
                     return end(f'PR #{pr} NOT JUDGED: a new push came during this look, GitHub now has {str(e)[:7]}, not {sha}', 0)
