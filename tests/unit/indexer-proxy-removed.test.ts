@@ -183,7 +183,7 @@ test('the server starts by setting no axios request to read HTTP_PROXY, before a
   const imports = serverImports();
   const at = imports.indexOf('./utils/noEnvProxy.js');
   assert.ok(at >= 0, 'server.ts imports src/utils/noEnvProxy.ts');
-  assert.deepEqual(imports.slice(0, at), ['dotenv/config', './utils/appLogFirst.js'], 'only the env file and the log come before it');
+  assert.deepEqual(imports.slice(0, at), ['./utils/envFile.js', './utils/appLogFirst.js'], 'only the env file and the log come before it');
   // The server's own first imports, in a process of their own with HTTP_PROXY set: a later axios request (a title
   // lookup's, here to a loopback stand-in) goes straight to where it was sent.
   const firsts = imports.slice(0, at + 1).map(m => (m.startsWith('.') ? `./src/${m.slice(2).replace(/\.js$/, '.ts')}` : m));

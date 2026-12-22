@@ -13,7 +13,7 @@
  * and nothing reads them.
  */
 
-import 'dotenv/config';
+import '../utils/envFile.js';
 import { configData, configUnreadable, saveConfigFile } from './schema.js';
 import { dropDeletedSettings, dropIndexerProxy, INDEXER_PROXY_ENV } from './deletedSettingsMigration.js';
 import { foldResultsSettings } from './resultsSettings.js';
