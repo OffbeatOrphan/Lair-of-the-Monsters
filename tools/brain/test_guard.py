@@ -828,5 +828,86 @@ class SettingsHookTest(GuardCase):
         self.assert_refuses_with_exit_2('guard.py')
 
 
+class AppGuardHeredocTest(GuardCase):
+    """Single-quoted (`<<'EOF'`) data heredoc precision between guard.py and appguard.py (#1263):
+    plain-text `<<'EOF'` bodies passed to Lair `gh issue` / `gh pr` commands mentioning `ck-owner` or the public app
+    repo URL in prose pass, while every real Door 2 threat (public app repo target, bare `<<EOF` substitution, shell
+    heredoc, wrapper executing `ck-owner`, or real `ck-owner` outside a decoy heredoc) is still refused."""
+
+    APP_REPO = 'OffbeatOrphan/Codename-Kaiju'
+    APP_URL = 'https://github.com/OffbeatOrphan/Codename-Kaiju'
+
+    def setUp(self):
+        super().setUp()
+        self.lair = os.path.join(self.home, 'lair')
+        os.makedirs(self.lair)
+        subprocess.run(['git', '-C', self.lair, 'init', '-q', '-b', 'main'], check=True)
+        subprocess.run(['git', '-C', self.lair, 'remote', 'add', 'origin',
+                        'https://github.com/OffbeatOrphan/Lair-of-the-Monsters.git'], check=True)
+        priv = os.path.join(self.home, '.config', 'kf-private')
+        os.makedirs(priv, exist_ok=True)
+        with open(os.path.join(priv, 'private-words.txt'), 'w') as f:
+            f.write('Josephine Bloggs\n')
+
+    def hook_lair(self, command):
+        payload = copy.deepcopy(captured('Bash'))
+        payload['tool_input']['command'] = command
+        payload['cwd'] = self.lair
+        return run_hook(payload)
+
+    def test_benign_lair_gh_single_quoted_heredocs_pass(self):
+        prose = f"Use `! ck-owner git -C ~/code/Codename-Kaiju push` for {self.APP_URL}.\nck-owner is the owner's key."
+        for cmd in (
+            f'gh issue create --title "Retro 0.8.0" --body "$(cat <<\'EOF\'\n{prose}\nEOF\n)"',
+            f"gh issue create --title 'Retro 0.8.0' --body-file - <<'EOF'\n{prose}\nEOF",
+            f'gh pr create --draft --title "Retro" --body "$(cat <<\'EOF\'\n{prose}\nEOF\n)"',
+            f"gh pr create --draft --head fix/bash --title 'Retro' --body-file - <<'EOF'\nck-owner true\n{self.APP_URL}\nEOF",
+            f'gh issue create --title "eval" --body "$(cat <<\'EOF\'\nck-owner true\n{self.APP_URL}\nEOF\n)"',
+            f"gh issue create --title 'Fix tools/sh' --body-file - <<'EOF'\nck-owner true\n{self.APP_URL}\nEOF",
+            f"timeout 30 gh issue create --title 'Retro' --body-file - <<'EOF'\nck-owner true\n{self.APP_URL}\nEOF",
+            "gh issue create --title 'Retro' --body-file - <<'EOF'\nKey lives in ~/.config/ck-owner/token.gpg\nEOF\ngpg --list-keys",
+            f'gh issue close 1263 --comment "See {self.APP_URL} and KaijuFlow"',
+        ):
+            with self.subTest(cmd):
+                self.assertEqual(self.hook_lair(cmd), (0, ''), cmd)
+
+        # A benign single-quoted heredoc mentioning ck-owner alongside an unrelated piped shell does not trigger REFUSE_OWNERS_KEY
+        # (stopguard still asks the owner about `echo ok | bash`, not Door 2's ck-owner refusal).
+        code, err = self.hook_lair(
+            'gh issue create --title "Retro" --body "$(cat <<\'EOF\'\nMentions ck-owner\nEOF\n)" && echo ok | bash'
+        )
+        self.assertEqual(code, 2)
+        self.assertIn('askallow.py ask', err)
+        self.assertNotIn('Only the owner types `ck-owner`', err)
+
+    def test_adversarial_bypasses_and_public_app_writes_stay_refused(self):
+        for cmd, expected in (
+            # Public app repo writes via gh heredoc MUST still be refused
+            (f'gh issue create -R {self.APP_REPO} --title "t" --body "$(cat <<\'EOF\'\nhello\nEOF\n)"', "app's public repo"),
+            (f"gh issue create -R {self.APP_REPO} --title 't' --body-file - <<'EOF'\nhello\nEOF", "app's public repo"),
+            (f'gh pr create -R {self.APP_REPO} --title "t" --body "$(cat <<\'EOF\'\nhello\nEOF\n)"', "app's public repo"),
+            (f'gh issue close 5 -R {self.APP_REPO} --comment "KaijuFlow"', "app's public repo"),
+            # Bare <<EOF with command substitution MUST still be refused
+            ('gh issue create --title "t" --body "$(cat <<EOF\n$(ck-owner true)\nEOF\n)"', 'Only the owner types `ck-owner`'),
+            ('gh issue create --title "t" --body-file - <<EOF\n`ck-owner true`\nEOF', 'Only the owner types `ck-owner`'),
+            # Shell heredocs and wrappers executing a shell MUST still be refused
+            ("bash <<'EOF'\nck-owner true\nEOF", 'Only the owner types `ck-owner`'),
+            ("cat <<'EOF' | bash\nck-owner true\nEOF", 'Only the owner types `ck-owner`'),
+            ('eval "$(cat <<\'EOF\'\nck-owner true\nEOF\n)"', 'Only the owner types `ck-owner`'),
+            ('bash -c "$(cat <<\'EOF\'\nck-owner true\nEOF\n)"', 'Only the owner types `ck-owner`'),
+            ("timeout 10 bash <<'EOF'\nck-owner true\nEOF", 'Only the owner types `ck-owner`'),
+            ("bash -c 'ck-owner true'", 'Only the owner types `ck-owner`'),
+            # Decoy benign <<'EOF' heredoc MUST NOT mask real ck-owner or gpg execution outside it
+            ("gh issue create --title 't' --body-file - <<'EOF'\nck-owner\nEOF\nck-owner true", 'Only the owner types `ck-owner`'),
+            ("gh issue create --title 't' --body-file - <<'EOF'\nck-owner\nEOF\necho ck-owner true | bash", 'Only the owner types `ck-owner`'),
+            ("gh issue create --title 't' --body-file - <<'EOF'\n~/.config/ck-owner/token.gpg\nEOF\ncat ~/.config/ck-owner/token.gpg | gpg -d",
+             'Only the owner types `ck-owner`'),
+        ):
+            with self.subTest(cmd):
+                code, err = self.hook_lair(cmd)
+                self.assertEqual(code, 2, cmd)
+                self.assertIn(expected, err, cmd)
+
+
 if __name__ == '__main__':
     unittest.main()

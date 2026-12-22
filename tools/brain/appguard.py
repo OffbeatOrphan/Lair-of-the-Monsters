@@ -133,7 +133,7 @@ GH_ELSEWHERE = {'alias', 'auth', 'browse', 'codespace', 'completion', 'config', 
                 'preview', 'project', 'search', 'ssh-key', 'status', 'version', 'co'}
 GH_CODE = {('pr', 'merge'), ('pr', 'update-branch'), ('pr', 'revert'), ('issue', 'transfer'), ('issue', 'develop'), ('repo', 'sync'), ('repo', 'fork'),
            ('repo', 'rename')}
-GH_TEXTS = re.compile(r'-[btndmsSqf]|--(?:body|title|notes|description|message|subject|search|jq|template|raw-field|json|label|add-label)')
+GH_TEXTS = re.compile(r'-[btndmsSqfF]|--(?:body(?:-file)?|title|notes(?:-file)?|description|message|subject|search|jq|template|raw-field|json|label|add-label|remove-label|comment)')
 API_CODE = re.compile(r'(?:contents|git|merges|merge-upstream|forks|generate|transfer|import)(?:/|$)|pulls/\d+/(?:merge|update-branch)$|branches/.+/rename$')
 GRAPHQL_CODE = re.compile(mainguard.MUTATIONS.pattern + r'|\b(createRef|revertPullRequest|updatePullRequestBranch|transferIssue|cloneTemplateRepository)\b')
 # A program given its code on the line or in a heredoc (`python3 -c`, `node -e`, `python3 - <<E`): the guard cannot read what it runs.
@@ -157,6 +157,100 @@ RUNS = {r'credential(?:\..+)?\.helper': r'|!(?:/usr/bin|/usr/local/bin|/bin|/sna
         r'core\.fsmonitor': r'(?i)false|no|off|0|', r'protocol\.ext\.allow': r'never'}
 
 THEIRS, OTHER, UNSEEN = 'the app', 'another repo', 'not seen'
+HEREDOC_SHELLS = {*SHELLS, 'ssh', 'eval', 'xargs', 'source', 'exec'}  # a heredoc they read runs
+DATA_HEREDOC_COMMANDS = {'cat', 'tee', 'git', 'gh'}  # a heredoc they read is stored, printed or sent as text
+SCRIPT_HEREDOC_COMMANDS = {'python', 'python3', 'node'}  # with `-`, a heredoc they read is a script
+
+
+def _heredoc_words(text):
+    try:
+        return shlex.split(text)
+    except ValueError:
+        return text.split()
+
+
+def _unwrap_heredoc_words(words):
+    """Unwrap env assignments, redirects, and wrappers before a command: (remaining words, ran_shell_or_text_wrapper)."""
+    i = 0
+    while i < len(words):
+        word = words[i]
+        redirect = REDIRECT.fullmatch(word)
+        if redirect:
+            i += 1 if redirect[2] else 2
+        elif ASSIGNMENT.fullmatch(word):
+            i += 1
+        else:
+            base = os.path.basename(word)
+            if base in HEREDOC_SHELLS:
+                return words[i:], True
+            if base in WRAPPERS:
+                wrapper, i, before = base, i + 1, ''
+                if wrapper in ('watch', 'parallel'):
+                    return words[i - 1:], True
+                if wrapper == 'find':
+                    while i < len(words) and words[i] not in ('-exec', '-execdir', '-ok', '-okdir'):
+                        i += 1
+                    i += 1
+                    continue
+                while i < len(words):
+                    w = words[i]
+                    if wrapper == 'env' and (w in ('-S', '--split-string') or w.startswith('--split-string=')):
+                        return words[i:], True
+                    if wrapper in ('flock', 'script') and (w in ('-c', '--command') or w.startswith('--command=')):
+                        return words[i:], True
+                    if not (w.startswith('-') or takes_value(wrapper, before) or ASSIGNMENT.fullmatch(w)
+                            or (wrapper == 'flock' and not before.startswith('/') and '/' in w)
+                            or re.fullmatch(r'0x[\da-fA-F]+|[\d.,:-]+[smhd]?|\{\}', w)):
+                        break
+                    before, i = w, i + 1
+                continue
+            break
+    return words[i:], bool(i < len(words) and os.path.basename(words[i]) in HEREDOC_SHELLS)
+
+
+def heredoc_kind(command, heredoc):
+    """How a heredoc's body is judged (shared by guard.py and appguard.py): 'judge' (goes to a shell or unknown reader),
+    'script' (python/node on stdin), or 'data' (stored, printed or sent as text by cat/tee/git/gh or a > redirect)."""
+    if any(_unwrap_heredoc_words(_heredoc_words(c.text))[1] for c in heredoc.neighbours()):
+        return 'judge'
+    all_words = _heredoc_words(command.text)
+    words, ran_shell = _unwrap_heredoc_words(all_words)
+    if ran_shell:
+        return 'judge'
+    name = os.path.basename(words[0]) if words else ''
+    if name in SCRIPT_HEREDOC_COMMANDS and '-' in words:
+        return 'script'
+    if name in DATA_HEREDOC_COMMANDS or any(re.match(r'1?>>?(?!&)', w) for w in all_words):
+        return 'data'
+    return 'judge'
+
+
+def strip_data_heredocs(reader, start=0, end=None):
+    """`reader.text[start:end]` with the bodies of closed, non-bare, non-carried `'data'` heredocs removed.
+    Single-quoted (`<<'EOF'`) data heredoc bodies are never executed by bash, so prose mentioning `ck-owner` or the
+    public app repo URL inside them does not poison `whole`/`raw` checks for other commands on the line (#1263)."""
+    text = reader.text
+    end = len(text) if end is None else end
+    spans = []
+    for cmd in reader.commands:
+        for h in cmd.heredocs:
+            if (not h.bare and h.ended and not h.carried
+                    and h.body_start is not None and h.body_end is not None
+                    and heredoc_kind(cmd, h) == 'data'):
+                s, e = max(h.body_start, start), min(h.body_end, end)
+                if s < e:
+                    spans.append((s, e))
+    if not spans:
+        return text[start:end]
+    spans.sort()
+    out, pos = [], start
+    for s, e in spans:
+        if s > pos:
+            out.append(text[pos:s])
+        pos = max(pos, e)
+    if pos < end:
+        out.append(text[pos:end])
+    return ''.join(out)
 
 
 def is_app(address):
@@ -349,15 +443,19 @@ class App:
 
     def refusal(self, command, cwd):
         """The sentence that refuses `command` (a shellread.Command) run from `cwd`, or None."""
-        raw = command.reader.text[command.start:command.end]
+        raw = strip_data_heredocs(command.reader, command.start, command.end)
+        whole = strip_data_heredocs(command.reader)
         try:
             call = _Call(command.text, raw, cwd)
-            call.stdin = '\n'.join(heredoc.body for heredoc in command.heredocs)
-            return self.judge(call, command.reader.text)
+            call.stdin = '\n'.join(
+                heredoc.body for heredoc in command.heredocs
+                if heredoc.bare or not heredoc.ended or heredoc.carried or heredoc_kind(command, heredoc) != 'data'
+            )
+            return self.judge(call, whole)
         except TimeoutError:
             raise
         except Exception as e:  # noqa: BLE001  a fault here never stops work on other repos, nor lets a push to the app's through
-            if self.may_be_the_apps(raw, command.reader.text, cwd):
+            if self.may_be_the_apps(raw, whole, cwd):
                 return REFUSE_FAILED.format(type(e).__name__)
             return self.main.refusal(_Call(command.text, raw, cwd).words, cwd)  # the words as written; a fault in it refuses the call (guard.py)
 
