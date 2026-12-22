@@ -195,7 +195,7 @@ for (const hops of [0, 4, 5, 6]) {
   });
 }
 
-// --- The film and show searches, their first page and their later pages, are held to the same limits ---
+// --- Every search (by name, a film's, a show's), its first page and its later pages, is held to the same limits ---
 
 /** A page of a film or show search: one release of `total`, padded to past the cap when `big`. */
 function pageOf(offset: number, big: boolean): string {
@@ -234,6 +234,7 @@ before(async () => {
 after(() => { pages.close(); pages.closeAllConnections?.(); });
 
 const WAYS = {
+  'name search': (s: UsenetSearcher) => s.search('anything'),
   'film search': (s: UsenetSearcher) => s.searchMovie('tt0000001', 'Synthetic Film'),
   'show search': (s: UsenetSearcher) => s.searchTVShow('tt0000001', 'Synthetic Show', 1, 1, undefined, undefined, undefined, undefined, undefined, undefined, undefined, { includePacks: false }),
 };
