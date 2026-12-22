@@ -12,8 +12,10 @@ import shutil
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 import landing
+import needscheck
 import prwatch
 import test_needscheck
 import thinkpad
@@ -29,11 +31,12 @@ class Hub(test_needscheck.Hub):
     def __init__(self):
         super().__init__()
         self.behind, self.did, self.updated, self.before_merge, self.refuses, self.name = {}, [], [], None, None, 'Owner/Kaiju'
-        self.calls, self.at, self.down, self.silent = [], {}, 0, False
+        self.calls, self.at, self.down, self.silent, self.asked = [], {}, 0, False, []
 
     def __call__(self, args):
         self.at.get(len(self.calls), lambda: None)()
         self.calls.append(args[:2])
+        self.asked.append(list(args))
         if self.down:
             self.down -= 1
             raise prwatch.GhError('HTTP 502')
@@ -304,6 +307,11 @@ finally:
             self.assertEqual(self.typed(*more), (0, f'PR #1 GREEN at {self.sha[:7]}', []))
         self.assertEqual(self.typed(), (0, f'PR #1 is merged into main, at {self.sha[:7]}, the commit whose tests passed.', [self.sha]))
 
+    def test_no_quick_check_is_taken_as_typed(self):
+        code, line, did = self.typed('--no-quick-check')
+        self.assertEqual((code, did), (0, [self.sha]), line)
+        self.assertEqual(line, f'PR #1 is merged into main, at {self.sha[:7]}, the commit whose tests passed. Its quick check was skipped (--no-quick-check).')
+
     def test_it_leaves_a_strangers_and_the_owners_click_alone(self):
         for more, files in (({'author': {'login': 'someone'}}, ['docs/a.md']), ({}, ['CLAUDE.md'])):
             self.hub.pr(1, self.sha, *files, **more)
@@ -387,6 +395,83 @@ class LeftAloneTest(Case):
         code, line = self.land()
         self.assertEqual((code, self.hub.did, self.pad.started), (5, [], []))
         self.assertIn('its live check is still owed', line)
+
+
+class NoQuickCheckTest(Case):
+    """`--no-quick-check`, for a run the owner waived the quick check of: it skips only the live check. The branch is still brought up to
+    date, every required test must pass, HELD still waits for the owner, and merges still go one at a time at the commit judged."""
+    FLAG = '--no-quick-check'
+
+    def setUp(self):
+        super().setUp()
+        self.playing()  # it changes playing, so without the flag it needs a live check
+        self.waived = mock.patch.object(needscheck, 'needs', side_effect=AssertionError('the quick check gate was asked'))
+        self.waived.start()
+        self.addCleanup(self.waived.stop)
+
+    def test_without_the_flag_a_live_check_is_still_asked_for(self):
+        self.waived.stop()
+        self.pad = Pad(ended(4, 'The quick check failed.'))
+        code, line = self.land()
+        self.assertEqual((code, self.hub.did, self.pad.started), (5, [], [1]), self.out)
+        self.assertNotIn('skipped', self.out)
+
+    def test_green_is_merged_with_no_live_check_and_says_it_was_skipped(self):
+        code, line = self.land(1, self.FLAG)
+        self.assertEqual((code, self.hub.did, self.pad.started), (0, [self.sha], []), self.out)
+        self.assertTrue(line.startswith(f'PR #1 is merged into main, at {self.sha[:7]}, the commit whose tests passed.'), line)
+        self.assertIn('quick check was skipped (--no-quick-check)', line)
+
+    def test_behind_main_is_still_updated_and_its_new_commit_must_pass(self):
+        self.hub.behind[self.sha], self.hub.updated = 2, ['b' * 40]
+        self.assertEqual((self.land(1, self.FLAG)[0], self.hub.did, self.pad.started), (0, ['update', 'b' * 40], []), self.out)
+        self.hub.pr(1, self.sha, 'src/play/1.ts')
+        self.hub.behind[self.sha], self.hub.updated, self.hub.did = 1, ['c' * 40], []
+        self.on_sleep = lambda: self.hub.prs[1].update(statusCheckRollup=FAILED)
+        self.assertEqual((self.land(1, self.FLAG)[0], self.hub.did, self.pad.started), (1, ['update'], []), self.out)
+
+    def test_failed_or_running_tests_are_never_merged(self):
+        self.hub.prs[1]['statusCheckRollup'] = FAILED
+        code, line = self.land(1, self.FLAG)
+        self.assertEqual((code, self.hub.did, self.pad.started), (1, [], []), self.out)
+        self.assertNotIn('skipped', line)  # it stopped before any quick check
+        self.hub.prs[1].update(statusCheckRollup=test_needscheck.PASSED, mergeable='CONFLICTING')
+        self.assertNotIn('skipped', self.land(1, self.FLAG)[1])
+        self.hub.prs[1].update(statusCheckRollup=RUNNING, mergeable='MERGEABLE')
+        self.assertEqual((self.land(1, self.FLAG, '--timeout', 30)[0], self.hub.did, self.pad.started), (3, [], []), self.out)
+
+    def test_held_still_waits_for_the_owners_click(self):
+        for files, more, words in ((('CLAUDE.md', 'src/play/1.ts'), {}, "only the owner's own click"),
+                                   (('.github/workflows/a.yml',), {}, "only the owner's own click"),
+                                   (('src/play/1.ts',), {'author': {'login': 'someone'}}, "not the owner's own")):
+            with self.subTest(files, **more):
+                self.hub.pr(1, self.sha, *files, **more)
+                code, line = self.land(1, self.FLAG)
+                self.assertEqual((code, self.hub.did, self.pad.started), (7, [], []), self.out)
+                self.assertIn(words, line)
+        self.hub.pr(1, self.sha, 'CLAUDE.md', 'src/play/1.ts')
+        self.assertEqual(self.land(1, self.FLAG)[1].lower().count('quick check was skipped'), 1, self.out)
+        self.hub.pr(1, self.sha, 'CLAUDE.md')
+        line = self.land(1, self.FLAG)[1]
+        self.assertIn('it needed no live check', line)
+        self.assertNotIn('skipped', line)
+
+    def test_it_waits_its_turn_and_merges_under_the_lock_at_the_commit_judged(self):
+        path, seen = os.path.join(self.batches, landing.LOCK), []
+        other = turns.grab(path)
+        self.on_sleep = other.close
+
+        def look():
+            lock = turns.grab(path)
+            seen.append(bool(lock))
+            if lock:
+                lock.close()
+        self.hub.before_merge = look
+        code, _ = self.land(1, self.FLAG)
+        self.assertEqual((code, self.hub.did, seen), (0, [self.sha], [False]), self.out)
+        self.assertIn('waiting for its turn', self.out)
+        merge = next(c for c in self.hub.asked if c[:2] == ['pr', 'merge'])
+        self.assertEqual(merge[merge.index('--match-head-commit') + 1], self.sha)
 
 
 class LiveCheckTest(Case):

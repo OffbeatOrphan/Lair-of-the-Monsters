@@ -1,6 +1,9 @@
 """Tests for tools/brain/fast_guard.py (fast local pre-push check)."""
 import os
+import io
+import contextlib
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -47,6 +50,87 @@ class FastGuardTest(unittest.TestCase):
         failures = fast_guard.run_checks(self.repo, [bad_py])
         self.assertEqual(len(failures), 1)
         self.assertIn('py_compile', failures[0])
+
+    def ui_build_calls(self, files, failing=None):
+        """Run run_checks with _run stubbed; returns (failures, argv lists that ran the UI build)."""
+        calls = []
+
+        def fake_run(argv, cwd):
+            calls.append(list(argv))
+            return failing if argv == fast_guard.UI_BUILD else None
+        with mock.patch.object(fast_guard, '_run', side_effect=fake_run):
+            failures = fast_guard.run_checks(self.repo, files)
+        return failures, [c for c in calls if c == fast_guard.UI_BUILD]
+
+    def test_a_changed_ui_file_runs_the_ui_build_and_its_failure_fails_the_guard(self):
+        os.makedirs(os.path.join(self.repo, 'ui', 'node_modules'))
+        ui = self.write('ui/src/App.tsx', 'export const x = 1;\n')
+        self.assertEqual(fast_guard.UI_BUILD, ['npm', '--prefix', 'ui', 'run', 'build'])
+        failures, builds = self.ui_build_calls([ui], failing='npm --prefix ui run build failed:\nerror TS6133')
+        self.assertEqual(len(builds), 1)
+        self.assertIn('TS6133', '\n'.join(failures))
+        failures, builds = self.ui_build_calls([ui])
+        self.assertEqual(len(builds), 1)
+        self.assertNotIn('ui run build', '\n'.join(failures))
+
+    def test_the_ui_build_is_skipped_without_ui_node_modules_or_a_changed_ui_file(self):
+        ui = self.write('ui/src/App.tsx', 'export const x = 1;\n')
+        other = self.write('tools/brain/ok.py', 'x = 1\n')
+        self.assertEqual(self.ui_build_calls([ui])[1], [], 'ran with no ui/node_modules')
+        os.makedirs(os.path.join(self.repo, 'ui', 'node_modules'))
+        self.assertEqual(self.ui_build_calls([other])[1], [], 'ran with no ui/ file changed')
+        not_ui = self.write('tests/unit/ui-thing.mjs', 'const x = 1;\n')
+        self.assertEqual(self.ui_build_calls([not_ui])[1], [], 'ran for a file outside ui/')
+
+
+class FastGuardCommandTest(unittest.TestCase):
+    """`npm run check:fast` as it runs: main() works out the changed files from git in a throwaway repo; the UI build is a stand-in."""
+
+    def setUp(self):
+        self.top = tempfile.mkdtemp(prefix='kf-fastguard-cmd-')
+        self.addCleanup(shutil.rmtree, self.top, True)
+        self.repo, home = os.path.join(self.top, 'repo'), os.path.join(self.top, 'home')
+        stand_in_home(home)
+        self.enterContext(mock.patch.dict(os.environ, {'HOME': home}))
+        os.makedirs(os.path.join(self.repo, 'ui', 'src'))
+        for rel in ('ui/src/old.ts', 'ui/src/app.ts'):
+            with open(os.path.join(self.repo, rel), 'w') as f:
+                f.write('export const x = 1;\n')
+        self.git('init', '-q', '-b', 'main')
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'base')
+        self.base = self.git('rev-parse', 'HEAD')
+
+    def git(self, *args):
+        return subprocess.run(['git', '-C', self.repo, '-c', 'user.name=t', '-c', 'user.email=t@t', *args],
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    def main(self):
+        """(exit code, stdout, the UI builds asked for) of fast_guard.main on the throwaway repo."""
+        builds, out = [], io.StringIO()
+
+        def fake_run(argv, cwd):
+            if argv == fast_guard.UI_BUILD:
+                builds.append(cwd)
+                return 'npm --prefix ui run build failed:\nerror TS2307: Cannot find module ./old'
+            return None
+        with mock.patch.object(fast_guard, '_run', side_effect=fake_run), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(io.StringIO()):
+            code = fast_guard.main(['--repo', self.repo, '--base', self.base])
+        return code, out.getvalue(), builds
+
+    def test_a_ui_file_only_deleted_still_runs_the_ui_build(self):
+        os.makedirs(os.path.join(self.repo, 'ui', 'node_modules'))
+        self.git('rm', '-q', 'ui/src/old.ts')  # staged
+        self.assertEqual(self.main()[::2], (1, [self.repo]))
+        self.git('commit', '-qm', 'cleanup')  # committed
+        self.assertEqual(self.main()[::2], (1, [self.repo]))
+
+    def test_without_ui_node_modules_the_skipped_build_is_said(self):
+        self.git('rm', '-q', 'ui/src/old.ts')
+        code, out, builds = self.main()
+        self.assertEqual((code, builds), (0, []))
+        self.assertIn('UI build skipped: no ui/node_modules', out)
 
 
 if __name__ == '__main__':

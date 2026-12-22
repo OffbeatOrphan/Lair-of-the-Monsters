@@ -13,6 +13,7 @@ Every builder of a Codename: Kaiju ticket, and every repair agent, starts here. 
   - Byte comparisons: [Bytes are compared with assertBytes](../../tools/brain/docs/rules.md#bytes-are-compared-with-assertbytes). Flaky test: [A flaky test's fix goes to main at once](../../tools/brain/docs/rules.md#a-flaky-tests-fix-goes-to-main-at-once) (tell the lead).
   - Settings: [Tuning settings live in the app](../../tools/brain/docs/rules.md#tuning-settings-live-in-the-app). Search names: [Names are searched in Latin letters only](../../tools/brain/docs/rules.md#names-are-searched-in-latin-letters-only). Check folders: [One list of check kinds](../../tools/brain/docs/rules.md#one-list-of-check-kinds). Glossary: [A GLOSSARY entry for unbuilt behaviour names its ticket](../../tools/brain/docs/rules.md#a-glossary-entry-for-unbuilt-behaviour-names-its-ticket).
   - Refused command: [After the guard refuses](../../tools/brain/docs/rules.md#after-the-guard-refuses). Downloads: [Downloads are untrusted](../../tools/brain/docs/rules.md#downloads-are-untrusted).
+- **Deleting** a route, config key, migration or UI search item: [Parked Pre-1.0 seams stay intact](../../tools/brain/docs/rules.md#parked-pre-10-seams-stay-intact) first; before pushing, `grep -rn '<name>' tests/integration/ tests/a4/` for every removed name, and find its live callers with `git grep -n '<name>' origin/main`, never from older audit notes.
 - **A word:** `grep -A2 -i '^\*\*<word>' GLOSSARY.md`. **A decision:** file names in `docs/adr/`.
 - **Test fakes / errors:** `grep -i '<word>' docs/agents/testing.md`. **Code map:** `grep -i '<word>' docs/kaijuflow/A3_STATIC_ARCHITECTURE.md | cut -c1-300` (read the Backend slot row before touching stream preparation).
 - **Any page the owner sees:** `docs/agents/ui-design-check.md`, whole. **Tracker / `gh`:** `docs/agents/issue-tracker.md`.
@@ -31,7 +32,7 @@ Every builder of a Codename: Kaiju ticket, and every repair agent, starts here. 
 
 Rules: [The test commands](../../tools/brain/docs/rules.md#the-test-commands), [Suites take turns](../../tools/brain/docs/rules.md#suites-take-turns), [The test runners' conditions](../../tools/brain/docs/rules.md#the-test-runners-conditions).
 
-- **Run only single test files plus `npm run check:fast` (lint, typecheck, clean-copy, syntax, sleep/byte guards) while building, on the ThinkPad (never full suites on the Dell):** the guard refuses `npm run check`, `check:brain`, and whole `test:integration`. GitHub runs every suite on your draft PR.
+- **While building, run single test files and `npm run check:fast` in your own worktree on the Dell;** GitHub runs every suite on your draft PR, and the guard refuses `npm run check`, `check:brain` and whole `test:integration`.
 - Run each test command alone on its line on a clean, committed tree:
   - `python3 -I -m unittest discover -s tools/brain -p 'test_<name>.py'`
   - `timeout 120 node --import tsx --test --test-force-exit tests/unit/<name>.test.ts`
