@@ -37,11 +37,11 @@ const own = (h: http.IncomingHttpHeaders) => Object.fromEntries(Object.entries(h
 
 test('a request from any website is answered with Access-Control-Allow-Origin: * and goes on', async () => {
   await withApp(async (ask, reached) => {
-    for (const path of ['/stremio/key/manifest.json', '/stremio/key/stream/movie/tt1.json']) {
+    for (const [path, size] of [['/stremio/key/manifest.json', '12'], ['/stremio/key/stream/movie/tt1.json', '14']]) {
       const r = await ask('GET', path, { Origin: 'https://web.example' });
       assert.equal(r.status, 200, path);
       assert.deepEqual(own(r.headers), {
-        'access-control-allow-origin': '*', 'content-type': 'application/json; charset=utf-8', 'content-length': String(r.body.length),
+        'access-control-allow-origin': '*', 'content-type': 'application/json; charset=utf-8', 'content-length': size,
       }, path);
     }
     assert.equal(reached(), 2);
