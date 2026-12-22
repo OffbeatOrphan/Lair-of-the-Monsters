@@ -116,7 +116,7 @@ const staticMiddleware = express.static('ui/dist', {
     if (filePath.endsWith('icon-512.png')) res.setHeader('Access-Control-Allow-Origin', '*'); // the add-on's logo: a Player's page shows it
     else res.setHeader('X-Content-Type-Options', 'nosniff'); // the app's own files are never read as another kind
     if (filePath.endsWith('.html')) pageHeaders(res);
-    if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('registerSW.js') || filePath.endsWith('manifest.webmanifest')) {
+    if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     }
   }
