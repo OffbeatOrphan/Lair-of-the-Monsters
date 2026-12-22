@@ -1,19 +1,25 @@
 // The production build and container runtime keep only what the running app serves:
 // - The editable vector logo stays in ui/assets/icon.svg, never copied into ui/dist/, while ui/public/ keeps the
 //   served runtime assets.
+// - Production backend and UI builds emit no .js.map source maps.
+// - Dockerfile Stage 4 strips unused package-manager tools from the running container while keeping node and wget.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url));
+const TSC = join(REPO, 'node_modules/typescript/bin/tsc');
+const VITE = join(REPO, 'ui/node_modules/vite/bin/vite.js');
 
-function walk(dir: string): string[] {
+function walk(dir: string, base: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap((entry) => {
     const full = join(dir, entry);
-    return statSync(full).isDirectory() ? walk(full) : [relative(REPO, full)];
+    return statSync(full).isDirectory() ? walk(full, base) : [relative(base, full)];
   });
 }
 
@@ -36,46 +42,65 @@ test('editable vector logo lives in ui/assets/icon.svg and not in ui/public/', (
   }
 });
 
-test('built ui/dist/ omits icon.svg and keeps all required public assets', () => {
-  const uiDist = join(REPO, 'ui/dist');
-  assert.ok(existsSync(join(uiDist, 'index.html')), 'ui/dist/index.html missing — run npm run build:ui first');
-  assert.ok(!existsSync(join(uiDist, 'icon.svg')), 'ui/dist/ must not ship icon.svg');
-
-  for (const asset of REQUIRED_PUBLIC_ASSETS) {
-    assert.ok(existsSync(join(uiDist, asset)), `ui/dist/${asset} must be copied from ui/public/`);
-  }
-});
-
-test('production builds omit .js.map source maps from dist/ and ui/dist/', () => {
-  const tsconfig = JSON.parse(readFileSync(join(REPO, 'tsconfig.json'), 'utf8'));
-  assert.equal(tsconfig.compilerOptions?.sourceMap, false, 'tsconfig.json must not emit source maps into dist/');
-
+test('UI production build omits icon.svg and .map files while keeping required public assets', () => {
   const viteConfig = readFileSync(join(REPO, 'ui/vite.config.ts'), 'utf8');
   assert.match(viteConfig, /\bsourcemap:\s*false\b/, 'ui/vite.config.ts must disable source maps');
 
-  assert.ok(existsSync(join(REPO, 'dist/server.js')), 'dist/server.js missing — run npm run build first');
-  assert.ok(existsSync(join(REPO, 'ui/dist/index.html')), 'ui/dist/index.html missing — run npm run build:ui first');
+  const outDir = mkdtempSync(join(tmpdir(), 'ck-ui-build-'));
+  try {
+    const r = spawnSync(process.execPath, [VITE, 'build', '--outDir', outDir, '--emptyOutDir'], {
+      cwd: join(REPO, 'ui'),
+      encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, `vite build failed:\n${r.stdout}\n${r.stderr}`);
+    assert.ok(existsSync(join(outDir, 'index.html')), 'UI build must emit index.html');
+    assert.ok(!existsSync(join(outDir, 'icon.svg')), 'UI build must not copy icon.svg into served output');
 
-  const backendMaps = walk(join(REPO, 'dist')).filter((p) => p.endsWith('.map'));
-  assert.deepEqual(backendMaps, [], `dist/ must not contain source maps: ${backendMaps.slice(0, 5).join(', ')}`);
+    for (const asset of REQUIRED_PUBLIC_ASSETS) {
+      assert.ok(existsSync(join(outDir, asset)), `UI build must copy ${asset} from ui/public/`);
+    }
 
-  const uiMaps = walk(join(REPO, 'ui/dist')).filter((p) => p.endsWith('.map'));
-  assert.deepEqual(uiMaps, [], `ui/dist/ must not contain source maps: ${uiMaps.slice(0, 5).join(', ')}`);
+    const uiMaps = walk(outDir, outDir).filter((p) => p.endsWith('.map'));
+    assert.deepEqual(uiMaps, [], `UI build must not emit source maps: ${uiMaps.slice(0, 5).join(', ')}`);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 });
 
-test('Dockerfile build stages guarantee no .map files reach Stage 4', () => {
-  const dockerfile = readFileSync(join(REPO, 'Dockerfile'), 'utf8');
-  const uiStage = /^FROM node:24-alpine AS ui-builder[\s\S]*?(?=^FROM )/m.exec(dockerfile)?.[0] ?? '';
-  const backendStage = /^FROM node:24-alpine AS backend-builder[\s\S]*?(?=^FROM )/m.exec(dockerfile)?.[0] ?? '';
+test('backend TypeScript build omits .js.map source maps', () => {
+  const tsconfig = JSON.parse(readFileSync(join(REPO, 'tsconfig.json'), 'utf8'));
+  assert.equal(tsconfig.compilerOptions?.sourceMap, false, 'tsconfig.json must not emit source maps');
 
-  assert.match(uiStage, /find\s+dist\s+-name\s+['"]\*\.map['"]/, 'ui-builder stage must strip any .map files from dist');
-  assert.match(backendStage, /find\s+dist\s+-name\s+['"]\*\.map['"]/, 'backend-builder stage must strip any .map files from dist');
+  const outDir = mkdtempSync(join(tmpdir(), 'ck-backend-build-'));
+  try {
+    const r = spawnSync(process.execPath, [TSC, '-p', join(REPO, 'tsconfig.json'), '--outDir', outDir], {
+      cwd: REPO,
+      encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, `tsc failed:\n${r.stdout}\n${r.stderr}`);
+    assert.ok(existsSync(join(outDir, 'server.js')), 'backend build must emit server.js');
+
+    const backendMaps = walk(outDir, outDir).filter((p) => p.endsWith('.map'));
+    assert.deepEqual(backendMaps, [], `backend build must not emit source maps: ${backendMaps.slice(0, 5).join(', ')}`);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test('Dockerfile build stages delete any .map files before Stage 4 copies dist', () => {
+  const dockerfile = readFileSync(join(REPO, 'Dockerfile'), 'utf8');
+  const uiStage = /^FROM node:\S+ AS ui-builder[\s\S]*?(?=^FROM )/m.exec(dockerfile)?.[0] ?? '';
+  const backendStage = /^FROM node:\S+ AS backend-builder[\s\S]*?(?=^FROM )/m.exec(dockerfile)?.[0] ?? '';
+  const deleteMaps = /find\s+dist\s+-name\s+['"]\*\.map['"]\s+(?:-delete|-exec\s+rm\s+-f\s+\{\}\s+[+;])/;
+
+  assert.match(uiStage, deleteMaps, 'ui-builder stage must delete any .map files from dist');
+  assert.match(backendStage, deleteMaps, 'backend-builder stage must delete any .map files from dist');
 });
 
 test('Dockerfile Stage 4 runtime trims npm, corepack, and yarn while keeping node and wget', () => {
   const dockerfile = readFileSync(join(REPO, 'Dockerfile'), 'utf8');
-  const runtimeStage = /^FROM node:24-alpine AS runtime[\s\S]*$/m.exec(dockerfile)?.[0] ?? '';
-  assert.ok(runtimeStage.length > 0, 'Dockerfile must define a node:24-alpine runtime stage');
+  const runtimeStage = /^FROM node:\S+ AS runtime[\s\S]*$/m.exec(dockerfile)?.[0] ?? '';
+  assert.ok(runtimeStage.length > 0, 'Dockerfile must define a Node runtime stage');
 
   // Join backslash-continued lines so we check the single RUN layer that installs prod deps and trims leftovers.
   const joined = runtimeStage.replace(/\\\r?\n\s*/g, ' ');
