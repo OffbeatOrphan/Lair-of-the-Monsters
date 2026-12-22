@@ -42,10 +42,10 @@ One setting, `devDiagnostics` in `config/config.json`, turns on what only develo
 - the extra log lines and fields: with it on, every step line ends with `dev: true`, so a log made without it is never read as complete;
 - the tuning numbers below.
 
-It is off by default, so it is off in a Version. It is on in the test copies: [tools/brain/expected-settings.json](tools/brain/expected-settings.json) holds it, and a check's preflight stops when a copy does not have it. It has no switch in the settings app; set it in `config.json`:
+It is off by default, so it is off in a Version. It is on in the test copies: [tools/brain/expected-settings.json](tools/brain/expected-settings.json) holds it, and a check's preflight stops when a copy does not have it. It has no switch in the settings app; add `"devDiagnostics": true` as a top-level key inside the existing JSON object in `config/config.json` without replacing the other keys:
 
 ```json
-{ "devDiagnostics": true }
+"devDiagnostics": true
 ```
 
 ## The log
@@ -110,7 +110,7 @@ Not proved yet (2026-12-12): GitHub's documentation says a commit whose required
 - **"Resource not accessible" (line 2):** the key may not open pull requests. The owner opens it in the browser, logged in, with the same title: `https://github.com/OffbeatOrphan/Codename-Kaiju/compare/main...version-0.1.0`.
 - **"protected branch" (line 3):** the lead checks that the pull request's newest commit is the copy's, and that all six passed on it. If so, GitHub does not take the commit this way, and the owner decides. The way that keeps the same commit: the owner switches off "Do not allow bypassing the above settings" for `main` in the repo's settings, types line 3 again, and switches it on at once; the lead reads the setting back. Still never the merge button.
 
-**Whose key.** GitHub shows a draft Release only to a key that can write to its repo. The agents' key cannot, so for it a draft is "release not found". Every step below that reads or changes a draft is the owner's, with `ck-owner` before the command:
+**Whose key.** GitHub shows a draft Release only to a key that can write to its repo. The agents' GitHub key is scoped to the Lair and has no write access to `OffbeatOrphan/Codename-Kaiju`, so for it a draft is "release not found". Release pushes, tags and draft Release operations use the owner's passphrase-locked release key through `ck-owner`. Every step below that reads or changes a draft is the owner's, with `ck-owner` before the command:
 
 | Step | What it does with the draft | Who types it, and where |
 | --- | --- | --- |
@@ -122,7 +122,7 @@ Not proved yet (2026-12-12): GitHub's documentation says a commit whose required
 | 5, `ck-owner gh release edit` | Changes its notes | The owner, in the session with `!` before it |
 | 5, "Publish release" | Publishes it | The owner, in the browser |
 
-The lead needs no key to read what is public: the tests, `main`, a published Release, and `python3 -I tools/brain/lookout.py`, which never logs in. (Read from the code and from GitHub's documentation; the agents' key was not tried on a draft.)
+The lead needs no key to read what is public: the tests, `main`, a published Release, and `python3 -I tools/brain/lookout.py`, which never logs in.
 
 **The five steps:**
 
