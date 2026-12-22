@@ -251,7 +251,8 @@ class VersionTestCase(unittest.TestCase):
         self.home = self.path('home')
         for folder in ('home/kf-test-machine', 'releases', 'bin', 'inside', 'repo/tools/brain', 'repo/installer', 'repo/release'):
             os.makedirs(self.path(folder))
-        shutil.copy(os.path.join(REPO, 'release', 'versionfile.py'), self.path('repo/release'))
+        for name in ('versionfile.py', 'publishversion.py'):  # signversion.py imports both
+            shutil.copy(os.path.join(REPO, 'release', name), self.path('repo/release'))
         for name in ('signversion.py', 'versiontest.py', 'versiontest_inside.py'):
             shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
         stand_in_search(self.path('repo'))

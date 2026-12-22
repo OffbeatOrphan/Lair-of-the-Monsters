@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(REPO, 'release'), os.path.join(REPO, 'installer')]
 import cleansearch  # noqa: E402
+import publishversion  # noqa: E402  the publishing workflow's own making of a Version's compose file
 import rescue  # noqa: E402
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
@@ -76,6 +77,11 @@ else:
     assert args[:2] == ['pull', '--quiet'], args
 '''
 BUILT = sorted([versionfile.FILE, *versionfile.PARTS.values()])  # a draft's files before its signature
+ALTMOUNT = 'ghcr.io/kipsilabs/altmount@sha256:' + 'b' * 64
+PLACE = f'https://api.github.com/repos/{versionfile.REPO}/releases'  # the `place` the publishing workflow writes
+# The development compose file at the tagged commit, in the form publishversion.version_compose reads
+DEV_COMPOSE = ('name: codename-kaiju-dev\nservices:\n  codename-kaiju:\n    build: .\n    image: codename-kaiju:dev\n'
+               '  altmount:\n    image: ghcr.io/kipsilabs/altmount:v1@' + ALTMOUNT.split('@')[1] + '\n')
 
 
 def saved_image(files, label=''):
@@ -99,7 +105,8 @@ class SignCase(unittest.TestCase):
         self.keys = os.path.join(self.home, 'kaijuflow-test', 'signing-keys')
         for folder in (self.home, self.releases, self.path('bin'), self.path('repo/tools/brain'), self.path('repo/installer'), self.path('repo/release')):
             os.makedirs(folder)
-        shutil.copy(os.path.join(REPO, 'release', 'versionfile.py'), self.path('repo/release'))
+        for name in ('versionfile.py', 'publishversion.py'):
+            shutil.copy(os.path.join(REPO, 'release', name), self.path('repo/release'))
         shutil.copy(os.path.join(HERE, 'signversion.py'), self.path('repo/tools/brain'))
         stand_in_search(self.path('repo'))
         stand_in_home(self.home)
@@ -257,26 +264,54 @@ class VersionTest(SignCase):
         super().setUp()
         self.put_keys_in(self.locked_key('main', MAIN), self.locked_key('spare', SPARE))
 
-    def release(self, number, draft=True, names=None, files=(), image=(), label='', **about):
-        """A Release of `number` as the publishing workflow leaves it, but for what `files` (the Release's), `image` and
-        `label` (the image's) and `about` (its title and notes) change: its folder."""
+    def release(self, number, draft=True, names=None, files=(), image=(), label='', source=(), commit=None, altmount=ALTMOUNT,
+                app_repo=versionfile.IMAGE, place=PLACE, **about):
+        """A Release of `number` as the publishing workflow leaves it, built from the commit the owner tagged in the app's
+        clone, but for what `files` (the Release's), `image` and `label` (the image's), `about` (its title and notes), and
+        `source` (the tagged commit's files), `commit`, `altmount`, `app_repo` (the repository of its image) and `place`
+        (the Version file's) change: its folder."""
         folder = os.path.join(self.releases, 'v' + number)
         os.makedirs(folder)
         if draft:
             open(os.path.join(folder, '.draft'), 'w').close()
-        files = {**{name: b'# clean\n' for name in versionfile.PARTS.values()}, **dict(files)}
         digest, saved = saved_image({'usr/bin/node': b'mw-x', 'app/dist/a.js': b'// clean', **dict(image)}, label)
         os.makedirs(os.path.join(self.releases, 'images'), exist_ok=True)
         with open(os.path.join(self.releases, 'images', digest), 'wb') as f:
             f.write(saved)
-        version = {'version': names or number, 'commit': 'c' * 40, 'codename_kaiju': versionfile.IMAGE + '@sha256:' + digest,
-                   'altmount': 'ghcr.io/kipsilabs/altmount@sha256:' + 'b' * 64, 'later': 'é',
+        app = app_repo + '@sha256:' + digest
+        programs = {name: dict(files).get(name, b'# clean\n') for name in ('codename_kaiju.py', 'rescue.py')}
+        self.commit = self.tag(number, {**{f'installer/{n}': data for n, data in programs.items()},
+                                        'docker-compose.yml': DEV_COMPOSE.encode(), **dict(source)})
+        files = {**programs, 'docker-compose.yml': publishversion.version_compose(DEV_COMPOSE, number, app)[0].encode(), **dict(files)}
+        version = {'version': names or number, 'commit': commit or self.commit, 'codename_kaiju': app,
+                   'altmount': altmount, 'place': place, 'later': 'é',
                    **{part: versionfile.fingerprint(files[name]) for part, name in versionfile.PARTS.items()}}
         files[versionfile.FILE] = json.dumps(version, ensure_ascii=False).encode() + b'\r\n'  # signed byte for byte, whatever it holds
         for name, data in {**files, '.about': json.dumps({'name': f'App {number}', 'body': 'What changed', **about}).encode()}.items():
             with open(os.path.join(folder, name), 'wb') as f:
                 f.write(data)
         return folder
+
+    def app_git(self, *args):
+        """git in the app's clone, with an environment of its own: no GIT_* of the caller's reaches another repo."""
+        app = os.path.join(self.home, 'code', 'Codename-Kaiju')
+        env = {'HOME': self.home, 'PATH': '/usr/bin:/bin', 'GIT_CONFIG_NOSYSTEM': '1'}
+        return subprocess.run(['git', '-C', app, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args], env=env,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def tag(self, number, files):
+        """Commits `files` ({path: bytes}) in the app's clone, as the owner's tag line finds it, and tags it v<number>; its id."""
+        app, git = os.path.join(self.home, 'code', 'Codename-Kaiju'), self.app_git
+        os.makedirs(app, exist_ok=True)
+        git('init', '-q')
+        for path, data in files.items():
+            os.makedirs(os.path.dirname(os.path.join(app, path)), exist_ok=True)
+            with open(os.path.join(app, path), 'wb') as f:
+                f.write(data)
+        git('add', '-A')
+        git('commit', '-q', '--allow-empty', '-m', number)
+        git('tag', '-f', 'v' + number)
+        return git('rev-parse', 'HEAD')
 
     def on(self, draft):
         """The files on a draft."""
@@ -297,7 +332,7 @@ class VersionTest(SignCase):
             code, said = self.sign(number, typed=[MAIN])
             self.assertEqual(code, 0, said)
             self.assertIn('Codename: Kaiju 0.1.1', said)
-            self.assertIn('ccccccc', said)
+            self.assertIn(self.commit[:7], said)
             self.assertTrue(self.right(draft, self.kept('0.1.1')))
             self.assertTrue(self.right(self.kept('0.1.1'), self.kept('0.1.1')))
             self.assertEqual(self.on(draft), BUILT)
@@ -412,6 +447,49 @@ class VersionTest(SignCase):
                 self.assertNotIn('Josephine', said)
                 self.assertNotIn(versionfile.FILE + '.sig', os.listdir(folder))
                 self.assertFalse(os.path.exists(self.kept(version)))
+
+    def test_a_draft_unlike_the_commit_the_owner_tagged_is_refused_before_the_password(self):
+        """Each of the draft's files, and its Version file's commit and AltMount, against the tag in ~/code/Codename-Kaiju."""
+        other = b'# another\n'
+        for number, (draft, words) in enumerate((
+                ({'source': {'installer/codename_kaiju.py': other}}, 'codename_kaiju.py is not the one'),
+                ({'source': {'installer/rescue.py': other}}, 'rescue.py is not the one'),
+                ({'files': {'docker-compose.yml': b'name: codename-kaiju\n'}}, 'docker-compose.yml is not the one'),
+                ({'source': {'docker-compose.yml': DEV_COMPOSE.replace('image: codename-kaiju:dev\n', 'image: codename-kaiju:dev\n    privileged: true\n').encode()}},
+                 'docker-compose.yml is not the one'),
+                ({'source': {'docker-compose.yml': b'no compose file'}}, 'docker-compose.yml is not the one'),
+                ({'commit': 'd' * 40}, 'built from commit ddddddd'),
+                ({'altmount': 'ghcr.io/kipsilabs/altmount@sha256:' + 'f' * 64}, 'AltMount'),
+                # the image of another repository, its compose file made from the tagged commit with it: only its name differs
+                ({'app_repo': 'ghcr.io/someone/codename-kaiju'}, 'is not Codename: Kaiju\'s image'),
+                ({'app_repo': versionfile.IMAGE + '-x'}, 'is not Codename: Kaiju\'s image'),
+                # where installed computers look for Versions from then on
+                ({'place': 'https://api.github.com/repos/someone/else/releases'}, 'tells computers to look for Versions'),
+                ({'place': PLACE.replace('https', 'http')}, 'tells computers to look for Versions'),
+                ({'place': None}, 'tells computers to look for Versions')), 1):
+            with self.subTest(words, number=number):
+                version = f'0.3.{number}'
+                folder = self.release(version, **draft)
+                for args in (['search', version], [version]):  # nothing typed: no password was asked
+                    code, said = self.sign(*args)
+                    self.assertEqual(code, 1, said)
+                    self.assertIn(words, said)
+                    self.assertIn('Nothing was changed.', said)
+                    self.assertNotIn('password', said)
+                self.assertNotIn(versionfile.FILE + '.sig', os.listdir(folder))
+                self.assertFalse(os.path.exists(self.kept(version)))
+
+    def test_without_the_tag_in_the_apps_clone_nothing_is_signed(self):
+        self.release('0.3.0')
+        self.app_git('tag', '-d', 'v0.3.0')
+        code, said = self.sign('0.3.0')
+        self.assertEqual(code, 1, said)
+        self.assertIn('no tag v0.3.0', said)
+        self.assertNotIn('password', said)
+        shutil.rmtree(os.path.join(self.home, 'code'))
+        code, said = self.sign('0.3.0')
+        self.assertEqual(code, 1, said)
+        self.assertIn('no tag v0.3.0', said)
 
     def test_a_draft_that_could_not_be_searched_whole_is_refused(self):
         folder = self.release('0.2.0')

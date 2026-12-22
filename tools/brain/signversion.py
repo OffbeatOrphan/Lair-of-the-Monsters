@@ -13,7 +13,10 @@ gives the owner's passphrase-locked release key for the public app repo: a draft
 (scrypt, AES-256), so a copy of it can be in the owner's own cloud; unlocked it is only ever in memory. Never on GitHub.
 
 Before it asks for the password, signing looks through the whole draft with the clean test (#754): the title, the notes, every
-file and the whole image, which Docker downloads. One find, or a search that could not run, and nothing is signed.
+file and the whole image, which Docker downloads. One find, or a search that could not run, and nothing is signed. Then it holds
+the draft against the commit the owner tagged in the app's clone (~/code/Codename-Kaiju, where the tag line is typed): the
+Version file must name that commit and its AltMount, the two programs must be that commit's installer/ files and the compose
+file the one the publishing workflow makes from that commit's (#1254). One difference, or no such tag there, and nothing is signed.
 
 Signing reads the draft's Version file, signs exactly those bytes and checks the signature as a laptop will. Both files are
 kept in ~/.local/share/kaijuflow-signed/<tag>. A Test Version's signature then goes on its draft at once; a Version's stays
@@ -34,10 +37,13 @@ import warnings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, *(os.path.normpath(os.path.join(HERE, '..', '..', d)) for d in ('release', 'installer'))]  # python3 -I leaves them off
 import cleansearch  # noqa: E402  the clean test
+import publishversion  # noqa: E402  the publishing workflow's own making of a Version's compose file
 import rescue  # noqa: E402  the laptop's own check, with the keys it accepts
 import versionfile  # noqa: E402
 
 REPO = versionfile.REPO
+PLACE = f'https://api.github.com/repos/{REPO}/releases'  # the `place` the publishing workflow writes for a draft in REPO
+APP_FOLDER = os.path.expanduser('~/code/' + REPO.partition('/')[2])  # the app's clone, where the owner tags a Version
 KEY_FOLDER = os.path.expanduser('~/kaijuflow-test/signing-keys')  # rules.md, "Secrets stay out of both repos"
 SIGNED_FOLDER = os.path.expanduser('~/.local/share/kaijuflow-signed')
 SIGNATURE_FILE = versionfile.FILE + '.sig'
@@ -215,9 +221,10 @@ def save_image(ref, path):
         raise Stop(f'What Docker saved is not the whole image {ref}.') from None
 
 
-def refuse_finds(number, data, says, image=True):
+def refuse_finds(number, data, says, image=True, source=False):
     """Stop when the clean test finds anything in Version `number`'s draft, or cannot look at all of it: its title, its notes,
-    its files, which must be the ones the Version file (`data`, and what it `says`) names, and with `image` the whole image."""
+    its files, which must be the ones the Version file (`data`, and what it `says`) names, and with `image` the whole image.
+    With `source`, then also when the draft is not what the commit the owner tagged makes (refuse_unlike_source)."""
     about = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'name,body,assets'))
     with tempfile.TemporaryDirectory(prefix='kf-sign-') as top:
         files, saved = os.path.join(top, 'files'), os.path.join(top, 'image.tar')
@@ -237,15 +244,67 @@ def refuse_finds(number, data, says, image=True):
             save_image(says['codename_kaiju'], saved)
             things.append(cleansearch.Files(saved, OTHERS))
         finds = cleansearch.search(*things)
-    if finds:
-        more = [f'and {len(finds) - SHOWN} more'] if len(finds) > SHOWN else []
-        raise Stop('\n'.join([f'Something old or private is in the draft of Codename: Kaiju {number}, or it could not be searched, so it is',
-                              'not signed and must not be published. Tell the session:', *finds[:SHOWN], *more]))
+        if finds:
+            more = [f'and {len(finds) - SHOWN} more'] if len(finds) > SHOWN else []
+            raise Stop('\n'.join([f'Something old or private is in the draft of Codename: Kaiju {number}, or it could not be searched, so it is',
+                                  'not signed and must not be published. Tell the session:', *finds[:SHOWN], *more]))
+        if source:
+            refuse_unlike_source(number, says, files)
+
+
+def refuse_unlike_source(number, says, files):
+    """Stop unless the draft of Version `number`, its files in the folder `files` and its Version file saying `says`, is what
+    the commit the owner tagged v<number> in the app's clone makes: that commit named, its installer/ programs byte for byte,
+    and its development compose file made into the Version's as the publishing workflow makes it, AltMount's pin with it;
+    Codename: Kaiju's image in its own repository, and the place the workflow writes, where computers look from then on."""
+    image = versionfile.FINGERPRINT.match(says['codename_kaiju']).group(1)  # its form was checked (versionfile.fault)
+    if image != versionfile.IMAGE:
+        raise Stop(f"The draft of Codename: Kaiju {number} names the image {says['codename_kaiju']}, which is not Codename: Kaiju's image\n"
+                   f'in {versionfile.IMAGE}. Tell the session: nothing is signed.')
+    if says.get('place') != PLACE:
+        raise Stop(f"The draft of Codename: Kaiju {number} tells computers to look for Versions at {says.get('place')!r}, not at\n"
+                   f'{PLACE}. Tell the session: nothing is signed.')
+    tag = versionfile.tag(number)
+    commit = app_git('rev-parse', '--verify', '--quiet', f'refs/tags/{tag}^{{commit}}')
+    if commit is None:
+        raise Stop(f'There is no tag {tag} in {APP_FOLDER}, where you tag a Version, so its draft cannot be held against what\n'
+                   f'you tagged. Fetch the tags there first: git -C {APP_FOLDER} fetch origin --tags --force')
+    commit = commit.decode().strip()
+    if says['commit'] != commit:
+        raise Stop(f"The draft of Codename: Kaiju {number} was built from commit {says['commit'][:7]}, but {tag} in {APP_FOLDER} is\n"
+                   f'commit {commit[:7]}. Tell the session: nothing is signed until the two are the same.')
+    right = {name: app_git('show', f'{commit}:installer/{name}') for name in (publishversion.PROGRAM_FILE, publishversion.RESCUE_FILE)}
+    dev, altmount = app_git('show', f'{commit}:{publishversion.COMPOSE_FILE}'), None
+    right[publishversion.COMPOSE_FILE] = None  # when the commit has none, or one the workflow could not make a Version's from
+    if dev is not None:
+        try:
+            compose, altmount = publishversion.version_compose(dev.decode('utf-8'), number, says['codename_kaiju'])
+            right[publishversion.COMPOSE_FILE] = compose.encode()
+        except (UnicodeDecodeError, publishversion.Failed, publishversion.Refused):
+            pass
+    for name, data in right.items():
+        with open(os.path.join(files, name), 'rb') as f:
+            if data is None or f.read() != data:
+                raise Stop(f"The draft of Codename: Kaiju {number}'s {name} is not the one commit {commit[:7]} ({tag} in {APP_FOLDER})\n"
+                           'makes. Tell the session: nothing is signed until the draft is built again from that commit.')
+    if says['altmount'] != altmount:
+        raise Stop(f"The draft of Codename: Kaiju {number} names AltMount {says['altmount']}, but commit {commit[:7]} pins\n"
+                   f'{altmount}. Tell the session: nothing is signed until the draft is built again from that commit.')
+
+
+def app_git(*args):
+    """The bytes git writes for `args` in the app's clone, or None when it fails (no clone, no such tag or file)."""
+    try:
+        r = subprocess.run(['git', '-C', APP_FOLDER, *args], capture_output=True, stdin=subprocess.DEVNULL)
+    except OSError:
+        return None
+    return r.stdout if r.returncode == 0 else None
 
 
 def search_draft(number):
-    refuse_finds(number, *draft_version_file(number))
-    print(f'Codename: Kaiju {number}: Nothing old or private was found in its draft, its notes or its image.')
+    refuse_finds(number, *draft_version_file(number), source=True)
+    print(f'Codename: Kaiju {number}: Nothing old or private was found in its draft, its notes or its image, and it is what\n'
+          f'the commit tagged {versionfile.tag(number)} makes.')
 
 
 def kept(number, name):
@@ -296,7 +355,7 @@ def sign_version(number, which):
         raise Stop(f'Your {which} key is not on this computer. Copy its file from your cloud to this place:\n    {path}')
     data, says = draft_version_file(number)
     print(f'One or two minutes, please: Codename: Kaiju {number} is searched for anything old or private first.', flush=True)
-    refuse_finds(number, data, says)
+    refuse_finds(number, data, says, source=True)
     print(f"Codename: Kaiju {number} is ready to sign. GitHub built it from commit {says['commit'][:7]}.\n"
           'Nothing shows while you type. That is normal.\n')
     for left in (2, 1, 0):
