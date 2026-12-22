@@ -33,7 +33,7 @@
 
 ```text
 Browser/React -> /api auth + configuration/settings -> config/config.json / users.json
-Stremio -> /:manifestKey/* -> Express + request context -> addon.defineStreamHandler
+Stremio -> /:manifestKey/* -> Express + request context -> addonRouter (src/addon/addonRouter.ts) -> streamsFor
   -> title/ID/episode resolution -> kaijuSearch -> indexerSearch
   -> Newznab queries
   -> dedup/filter/rank (no health check on the list, #191)
