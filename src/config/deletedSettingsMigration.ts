@@ -38,6 +38,29 @@ const DELETED_PER_INDEXER: Record<'indexers', string[]> = {
   indexers: ['movieSearchMethod', 'tvSearchMethod', 'animeMovieSearchMethod', 'animeTvSearchMethod', 'zyclops', 'logo'],
 };
 
+/**
+ * The indexer proxy's settings, removed with it: every request to an indexer goes straight to it (src/indexerFetch.ts).
+ * Its older names go too: Tor's switch and Gluetun's address.
+ */
+const INDEXER_PROXY = ['proxyMode', 'proxyUrl', 'proxyIndexers', 'useTor', 'gluetunUrl'];
+
+/** The indexer proxy's env vars: set, they are ignored (startup says so, without their values). */
+export const INDEXER_PROXY_ENV = ['PROXY_MODE', 'PROXY_URL'];
+
+const filled = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '';
+
+/**
+ * Drop the indexer proxy's settings from a config, its address and login with them. `dropped`: anything was; `wasOn`:
+ * the proxy was on (an http or Gluetun mode, or an address saved), so the user is told once that indexer connections
+ * now go direct.
+ */
+export function dropIndexerProxy(c: Record<string, unknown>): { dropped: boolean; wasOn: boolean } {
+  const wasOn = c.proxyMode === 'http' || c.proxyMode === 'gluetun' || filled(c.proxyUrl) || filled(c.gluetunUrl);
+  const present = INDEXER_PROXY.filter(k => k in c);
+  for (const k of present) delete c[k];
+  return { dropped: present.length > 0, wasOn };
+}
+
 /** Top-level settings deleted: the legacy text-search switch the search methods came from, the priority
  *  dedup's order of indexers, the legacy season-pack switch and Zyclops's address. */
 const DELETED_TOP = ['useTextSearch', 'indexerPriority', 'includeSeasonPacks', 'zyclopsEndpoint',
@@ -53,7 +76,9 @@ const DELETED_TOP = ['useTextSearch', 'indexerPriority', 'includeSeasonPacks', '
   // false would empty every list for good. The addon is always on. Its card order went with the same Dashboard.
   'addonEnabled', 'cardOrder',
   // Auto-play: always on, a series' entries with the same binge tag.
-  'autoPlay'];
+  'autoPlay',
+  // The indexer proxy, removed: a page loaded before still sends them.
+  ...INDEXER_PROXY];
 
 /**
  * Top-level settings of the search services Codename: Kaiju no longer has (it searches only the user's own

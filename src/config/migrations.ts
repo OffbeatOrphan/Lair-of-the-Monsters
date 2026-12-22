@@ -4,6 +4,7 @@
  * Runs all one-time data migrations on startup:
  *  - .env indexer migration
  *  - Legacy single-provider health check → providers array
+ *  - The indexer proxy's settings dropped, its address and login with them; told once when it was on
  *  - One-time filter/sort reset (v1.3.0)
  *  - An old stream display layout → its nearest entry style
  *  - The removed search services' settings dropped, not saved
@@ -15,7 +16,7 @@ import 'dotenv/config';
 import crypto from 'crypto';
 import { configData, configUnreadable, saveConfigFile } from './schema.js';
 import { migrateLegacyCaps } from './capsMigration.js';
-import { dropDeletedSettings, dropRemovedServices, DELETED_ENV, FIXED_ENV } from './deletedSettingsMigration.js';
+import { dropDeletedSettings, dropIndexerProxy, dropRemovedServices, DELETED_ENV, FIXED_ENV, INDEXER_PROXY_ENV } from './deletedSettingsMigration.js';
 import { foldResultsSettings } from './resultsSettings.js';
 import { foldEntryStyle, ENTRY_STYLE_NAMES } from './entryStyle.js';
 import { migrateToHeadStart } from './headStartMigration.js';
@@ -64,6 +65,23 @@ if (configData.healthChecks?.usenetHost && !configData.healthChecks.providers?.l
   };
   saveConfigFile(configData);
   console.log('✅ Migrated health check config to multi-provider format');
+}
+
+// The indexer proxy was removed: its settings go from an old config, its address and login with them, saved at once.
+// When it was on, the user is told once (the save drops what told it) that indexer connections now go direct. Neither
+// line names the address.
+{
+  const { dropped, wasOn } = dropIndexerProxy(configData as unknown as Record<string, unknown>);
+  if (dropped) {
+    saveConfigFile(configData);
+    console.log(wasOn
+      ? '🔓 The indexer proxy was removed: searches and NZB downloads now go straight to each indexer. Its saved address and login were deleted.'
+      : '🧹 Removed the settings of the indexer proxy, which was off: it was removed');
+  }
+  const ignored = INDEXER_PROXY_ENV.filter(name => process.env[name] !== undefined && process.env[name] !== '');
+  if (ignored.length > 0) {
+    console.warn(`⚠️  Deprecated env vars set but ignored: ${ignored.join(', ')}. The indexer proxy was removed: searches and NZB downloads go straight to each indexer. Remove these from your environment.`);
+  }
 }
 
 // The drag-to-build stream display is gone: an old custom layout becomes the nearest ready-made entry style.

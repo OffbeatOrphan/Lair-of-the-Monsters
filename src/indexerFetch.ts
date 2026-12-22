@@ -5,8 +5,14 @@
  * fetchFromIndexer; the searches and the capabilities use axios with indexerAxiosOptions.
  */
 
+import axios from 'axios';
 import { BodyTooLargeError, limits } from './limits.js';
 import { requireWebAddress } from './webAddress.js';
+
+// No axios request of the app reads HTTP_PROXY / HTTPS_PROXY: a proxy set on the machine would send the searches one
+// way and the NZB grabs (fetch, which never reads them) another. Set as the server starts, since it loads this module
+// before it answers anything; each indexer request says so again (indexerAxiosOptions).
+axios.defaults.proxy = false;
 
 /** Redirects followed; the next one is not. */
 export const MAX_REDIRECTS = 5;

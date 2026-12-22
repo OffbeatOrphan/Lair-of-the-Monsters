@@ -234,7 +234,8 @@ try {
     const c = onDisk();
     const saved = Object.fromEntries(c.indexers.map((i) => [i.name, [i.url, i.apiKey]]));
     assert.deepEqual(saved, { ...Object.fromEntries(indexers.map((i) => [i.name, [i.url, i.apiKey]])), Seeded: [added.url, SECRET.added], Added: [added.url, SECRET.added] });
-    assert.equal(c.proxyUrl, PROXY);
+    assert.deepEqual([c.proxyMode, c.proxyUrl], [undefined, undefined], 'the indexer proxy, removed: its saved address went at startup');
+    assert.ok(!JSON.stringify(c).includes(SECRET.proxy), 'its password with it');
     assert.deepEqual(c.searchConfig, { tmdbApiKey: TMDB_KEY, tvdbApiKey: TVDB_SUBSCRIBER.key, tvdbPin: TVDB_SUBSCRIBER.pin });
     assert.equal(world.savedProviders()[0].password, USENET_LOGIN.password);
     assert.deepEqual([c.altmountApiKey, c.altmountBuiltIn.password, c.distributor.altmountLogin.password], [SECRET.altmount, SECRET.builtIn, SECRET.distributor]);
