@@ -1,4 +1,4 @@
-// The add-on's own routes (080-01, #1251): the manifest and the stream list, as a Player asks for them, mounted as
+// The add-on's own routes: the manifest and the stream list, as a Player asks for them, mounted as
 // server.ts mounts them. A Player sends an episode's id URL-encoded (`tt1%3A1%3A2`): it is decoded exactly once. The
 // real server's answer to it is asked in tests/integration/addon-names.mjs.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/addon-router.test.ts

@@ -1,7 +1,7 @@
 // The addon carries Codename: Kaiju's names. Through the real server over HTTP (ui-world/world.mjs):
 //  - the addon manifest is Codename: Kaiju's: its name, id and icon;
 //  - the stream list's Play entry and the entries of a series share the binge group `codename-kaiju`;
-//  - an episode id sent URL-encoded, as a Player sends it (`tt9000002%3A1%3A3`), is decoded exactly once (#1251).
+//  - an episode id sent URL-encoded, as a Player sends it (`tt9000002%3A1%3A3`), is decoded exactly once.
 // Upstream's old names in a config or env are no longer read; the upstream guard refuses upstream's names in
 // every file the manifest and the stream list are built from (`npm run check:upstream`, the built output too).
 import assert from 'node:assert/strict';

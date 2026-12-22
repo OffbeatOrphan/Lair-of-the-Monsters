@@ -1,6 +1,6 @@
 /**
  * The add-on's own routes, as a Player asks for them under an install link: its manifest and a title's stream list.
- * They answer as stremio-addon-sdk's `getRouter` did (#1251): JSON written as it is (no ETag), no Cache-Control, a list
+ * They answer as stremio-addon-sdk's `getRouter` did: JSON written as it is (no ETag), no Cache-Control, a list
  * that fails is a 500 with `{"err":"handler error"}`. A stream request may carry extra properties
  * (`/stream/movie/tt1/quality=4k.json`): the list is the same. Express decodes the id once (`tt1%3A1%3A2` is `tt1:1:2`).
  * Any other path, another resource's too, goes on to the next route.
