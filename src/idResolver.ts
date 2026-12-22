@@ -780,17 +780,6 @@ export async function resolveTitleFromTvdb(
   }
 }
 
-/**
- * Synchronous title lookup from the in-process cache. Returns the cached
- * TVDB title for the given IMDB ID, or the TMDB-cached fallback. Returns
- * undefined on cache miss; never makes API calls. Intended for runtime
- * recovery paths that need a title quickly without blocking on network.
- */
-export function getCachedTitleByImdb(imdbId: string): string | undefined {
-  return idCache.get<string>(`title:${imdbId}`)
-    ?? idCache.get<string>(`title:tmdb:${imdbId}`);
-}
-
 /** How long after a TVDB login its token is renewed, and after a failed one the login is tried again: fixed values, no
  *  settings. */
 const TVDB_RENEW_MS = 20 * 3_600_000;

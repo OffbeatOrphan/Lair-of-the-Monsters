@@ -138,7 +138,6 @@ export function capsOfReply(parsed: any): IndexerCaps | undefined {
 export async function fetchIndexerCaps(
   url: string,
   apiKey: string,
-  indexerName?: string,
 ): Promise<IndexerCaps> {
   const ua = userAgent();
 
