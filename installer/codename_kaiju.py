@@ -1238,8 +1238,9 @@ def compose_text(top, names):
 
 
 def image_refs(compose_text):
-    """The images a compose file names by fingerprint."""
-    return re.findall(r'^\s+image:\s*["\']?(\S+?@sha256:[0-9a-f]{64})', compose_text, re.M)
+    """The images a compose file names by fingerprint. The indent is spaces and tabs only, so blank lines are not tried
+    from every start."""
+    return re.findall(r'^[ \t]+image:\s*["\']?(\S+?@sha256:[0-9a-f]{64})', compose_text, re.M)
 
 
 def remove_these_images(laptop, refs):

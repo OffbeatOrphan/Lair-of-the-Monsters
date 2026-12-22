@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -1050,6 +1051,48 @@ class Remove(DockerWorld):
         for ref in (APP_IMAGE, ALTMOUNT_IMAGE):
             self.assertIn(['docker', 'image', 'rm', ref], self.laptop.ran)
         self.assertTrue(os.path.islink(compose))
+
+    OTHER = 'ghcr.io/example/someone-elses@sha256:' + 'c' * 64
+
+    def remove_with_compose(self, make):
+        """remove() with the settings folder's compose file made by `make(path)`: an image only it names is never asked
+        about, the helper's own copies still name both images and they go, and the line ends well."""
+        self.installed()
+        compose = os.path.join(self.folder, 'docker-compose.yml')
+        os.remove(compose)
+        make(compose)
+        self.laptop.ran.clear()
+        code, out = self.remove()
+        self.assertEqual(code, 0, out)
+        self.assertEqual([argv for argv in self.laptop.ran if self.OTHER in argv], [])
+        for ref in (APP_IMAGE, ALTMOUNT_IMAGE):
+            self.assertIn(['docker', 'image', 'rm', ref], self.laptop.ran)
+
+    def test_a_compose_file_that_is_a_pipe_is_not_read(self):
+        """A pipe in its place, with someone writing an image into it, is no file: it is not read, and nothing waits."""
+        def pipe(path):
+            os.mkfifo(path)
+            writer = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+            self.addCleanup(os.close, writer)
+            os.write(writer, f'services:\n  other:\n    image: {self.OTHER}\n'.encode())
+        self.remove_with_compose(pipe)
+
+    def test_a_compose_file_past_its_size_is_not_read(self):
+        def oversized(path):
+            with open(path, 'w') as f:
+                f.write(f'services:\n  other:\n    image: {self.OTHER}\n')
+                f.write('#' * codename_kaiju.COMPOSE_LIMIT)
+        self.remove_with_compose(oversized)
+
+    def test_a_compose_file_of_blank_lines_is_read_at_once(self):
+        """64k blank lines (well under the size limit) are read in milliseconds, not seconds; so is the removal."""
+        blank = '\n' * 65536 + f'services:\n  app:\n    image: {APP_IMAGE}\n'
+        start = time.monotonic()
+        self.assertEqual(codename_kaiju.image_refs(blank), [APP_IMAGE])
+        self.assertLess(time.monotonic() - start, 0.1)
+        start = time.monotonic()
+        self.remove_with_compose(lambda path: open(path, 'w').write(blank))
+        self.assertLess(time.monotonic() - start, 1)
 
     def test_a_second_remove_goes_through_and_says_each_piece_was_already_gone(self):
         kept = self.installed()

@@ -169,7 +169,8 @@ export function isRemakeFiltered(name: string, episodeName: string, year: string
   const parsedYear = parseYear(releaseTitle);
   if (!parsedYear) {
     // Yearless release — must contain the episode name to prove it's the correct version
-    const epNameNorm = normalizeTitle(episodeName.replace(/\s*\(\d+\)\s*$/, ''));
+    // A trailing "(2)" goes; trimmed first, so a long run of spaces is not tried at every start.
+    const epNameNorm = normalizeTitle(episodeName.trimEnd().replace(/\(\d+\)$/, ''));
     if (epNameNorm && !normalizeTitle(releaseTitle).includes(epNameNorm)) {
       return true;
     }

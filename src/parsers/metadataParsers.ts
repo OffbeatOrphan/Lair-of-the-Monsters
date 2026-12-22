@@ -53,9 +53,32 @@ export interface ParsedMetadata {
  */
 export const MAX_RELEASE_NAME_LENGTH = 512;
 
-/** A release name cut to MAX_RELEASE_NAME_LENGTH: no real name is longer, and every reader of names takes it first. */
+/** A release name cut to MAX_RELEASE_NAME_LENGTH: no real name is longer. The Newznab answer's names are cut where they
+ *  are read (newznabClient.ts), and the release parser and the title matcher cut what they are given too. */
 export function capReleaseName(title: string): string {
   return title.length > MAX_RELEASE_NAME_LENGTH ? title.slice(0, MAX_RELEASE_NAME_LENGTH) : title;
+}
+
+/** The letters the release parser's title cleaner reads slowly: its pattern for alternative titles (`altTitlesRegex`)
+ *  takes time growing with how many of them a name holds times the square of how far they are spread (a 512-letter
+ *  Kanji name took 0.18 s; Latin letters after them cost next to nothing). */
+const SLOW_PARSER_LETTER = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\u0400-\u04FF]/g;
+/** Their count times their spread squared at most (about 4 ms of the parser's time): a real name's Kanji, kana or
+ *  Cyrillic title is a few dozen letters close together, far below it. */
+const SLOW_PARSER_LETTER_BUDGET = 3_000_000;
+
+/** The name as the release parser is given it: cut to MAX_RELEASE_NAME_LENGTH, and before the letter of those it reads
+ *  slowly that would take it past its budget. */
+function forParser(title: string): string {
+  const capped = capReleaseName(title);
+  let first = -1;
+  let count = 0;
+  for (const m of capped.matchAll(SLOW_PARSER_LETTER)) {
+    if (first < 0) first = m.index;
+    const spread = m.index - first + 1;
+    if (++count * spread * spread > SLOW_PARSER_LETTER_BUDGET) return capped.slice(0, m.index);
+  }
+  return capped;
 }
 
 const readMetadataCached = keptByName(readMetadata);
@@ -71,7 +94,7 @@ function readMetadata(title: string): ParsedMetadata {
   // end-of-title with nothing after; trailing dashes/spaces are always
   // indexer-side formatting artifacts.
   const cleanedTitle = title.replace(/[\s\-]+$/, '');
-  const parsed = releaseParser.parse(cleanedTitle);
+  const parsed = releaseParser.parse(forParser(cleanedTitle));
 
   return {
     resolution: parseResolution(parsed, title),
@@ -382,7 +405,7 @@ export function parseCleanTitle(title: string): string {
 }
 
 export function parseYear(title: string): string | undefined {
-  return releaseParser.parse(capReleaseName(title)).year;
+  return releaseParser.parse(forParser(title)).year;
 }
 
 /**
@@ -392,7 +415,7 @@ export function parseYear(title: string): string | undefined {
  * the full search pipeline that normally tags pack results upstream.
  */
 export function parseSeasonPack(title: string): boolean {
-  const parsed = releaseParser.parse(capReleaseName(title));
+  const parsed = releaseParser.parse(forParser(title));
   return (parsed.seasons?.length ?? 0) > 0 && (parsed.episodes?.length ?? 0) === 0;
 }
 

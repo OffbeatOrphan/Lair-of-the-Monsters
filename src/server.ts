@@ -276,6 +276,9 @@ app.use('/api/status', createStatusRoutes({
   profileNameOf,
 }));
 
+// The end of /api: an address no route above answered is not found here, never read as an install key below.
+app.use('/api', (_req, res) => { res.status(404).json({ error: 'Not found' }); });
+
 // --- The settings app's pages: each page address answers with the app, ahead of the manifest-key routes ---
 const sendUiPage = (file: string) => (_req: express.Request, res: express.Response) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

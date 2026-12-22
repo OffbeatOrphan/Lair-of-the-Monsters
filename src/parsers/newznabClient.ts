@@ -12,6 +12,7 @@ import { config } from '../config/index.js';
 import { userAgent } from '../userAgent.js';
 import { indexerAxiosOptions } from '../indexerFetch.js';
 import { CAPS_VERSION } from '../config/capsMigration.js';
+import { capReleaseName } from './metadataParsers.js';
 
 // Parsed response with pagination metadata
 export interface NewznabParsedResponse {
@@ -99,7 +100,8 @@ export async function parseNewznabXmlWithMeta(xmlData: string): Promise<NewznabP
     const size = parseInt(attrs.size || enclosureLength || '0', 10);
 
     return {
-      title: (() => { const raw = item.title?.[0] || ''; if (!raw.includes('%')) return raw; try { return decodeURIComponent(raw); } catch { return raw; } })(),
+      // Cut where it is read, so every reader after this (Search Flow, the matcher, the parser) gets a short name.
+      title: capReleaseName((() => { const raw = item.title?.[0] || ''; if (!raw.includes('%')) return raw; try { return decodeURIComponent(raw); } catch { return raw; } })()),
       link: item.link?.[0] || item.guid?.[0]?._ || item.guid?.[0] || '',
       size,
       pubDate: item.pubDate?.[0] || '',

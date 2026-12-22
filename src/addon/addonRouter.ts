@@ -6,6 +6,7 @@
  * Any other path, another resource's too, goes on to the next route.
  */
 import express, { type Request, type Response } from 'express';
+import { MANIFEST_PATH, STREAM_LIST_PATH } from './playerPaths.js';
 
 export interface AddonAnswers {
   /** The manifest, built for the request (its icon's address is the one the Player reached). */
@@ -22,8 +23,8 @@ const sendJson = (res: Response, status: number, value: unknown) => {
 
 export function addonRouter(answers: AddonAnswers): express.Router {
   const router = express.Router();
-  router.get('/manifest.json', (req, res) => { sendJson(res, 200, answers.manifest(req)); });
-  router.get('/stream/:type/:id/:extra?.json', (req, res) => {
+  router.get(MANIFEST_PATH, (req, res) => { sendJson(res, 200, answers.manifest(req)); });
+  router.get(STREAM_LIST_PATH, (req, res) => {
     answers.streams(req.params.type, req.params.id).then(
       (list) => { sendJson(res, 200, list); },
       (err) => {

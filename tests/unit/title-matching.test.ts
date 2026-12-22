@@ -1,8 +1,12 @@
 // Title matching on release names an indexer sends: accents come off Latin letters only, edition words are dropped,
-// and a hostile name (tens of thousands of combining marks, dashes or spaces) is read in a few milliseconds, never
-// seconds: the matcher runs on the one thread that also serves every play.
-import { test } from 'node:test';
+// and a hostile name (tens of thousands of combining marks, dashes or spaces, or hundreds of CJK or Cyrillic letters)
+// is read in a few milliseconds, never seconds: the matcher runs on the one thread that also serves every play. A name
+// is cut to 512 characters where the Newznab answer is read, so every reader after it gets a short one.
+// Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/title-matching.test.ts
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { parseYear, parseMetadata, MAX_RELEASE_NAME_LENGTH } from '../../src/parsers/metadataParsers.ts';
+import { redirectConfigDir } from './redirect-config.ts';
 import {
   stripDiacritics,
   normalizeTitle,
@@ -11,6 +15,11 @@ import {
   isRemakeFiltered,
   titleContainsSeasonPack,
 } from '../../src/parsers/titleMatching.ts';
+
+const redirected = redirectConfigDir('ck-title-matching-');
+const { parseNewznabXmlWithMeta } = await import('../../src/parsers/newznabClient.ts');
+const { strictMatch, nameKeeps, withFlowTitle, flowTitleOf } = await import('../../src/parsers/searchFlow.ts');
+after(() => redirected.restore());
 
 const HOSTILE = 50_000;
 const LIMIT_MS = 100;
@@ -88,5 +97,47 @@ test('50,000 dashes and spaces are read in under 100 ms', () => {
       titleContainsSeasonPack(`Show S01${filler}`, 1);
     });
     assert.ok(ms < LIMIT_MS, `took ${ms.toFixed(1)} ms on ${JSON.stringify(filler.slice(0, 6))}…`);
+  }
+});
+
+test('a 512-character CJK or Cyrillic name is read in under 20 ms, and a real one keeps its year', () => {
+  parseYear('Movie.2001.1080p');
+  for (const [script, name] of [
+    ['CJK', '葬'.repeat(MAX_RELEASE_NAME_LENGTH)],
+    ['Cyrillic', 'Ж'.repeat(MAX_RELEASE_NAME_LENGTH)],
+    ['CJK and spaces', '葬 '.repeat(MAX_RELEASE_NAME_LENGTH / 2)],
+    ['Cyrillic words', 'Мастер и Маргарита '.repeat(30).slice(0, MAX_RELEASE_NAME_LENGTH)],
+  ]) {
+    const ms = timed(() => { parseYear(name); parseMetadata(`${name.slice(1)}x`); });
+    assert.ok(ms < 20, `${script}: took ${ms.toFixed(1)} ms`);
+  }
+  assert.equal(parseYear('Мастер и Маргарита / Master i Margarita (2024) WEB-DL 1080p'), '2024');
+  assert.equal(parseYear('[Group] 葬送のフリーレン - Sousou no Frieren 2023 1080p'), '2023');
+  assert.equal(parseMetadata('Мастер.и.Маргарита.2024.WEB-DL.1080p.x264-GRP').resolution, '1080p');
+});
+
+test('an episode name ending in 50,000 spaces is read in under 10 ms', () => {
+  const ms = timed(() => isRemakeFiltered('Show.S01E01.1080p', `Pilot${' '.repeat(HOSTILE)}`, '2001'));
+  assert.ok(ms < 10, `took ${ms.toFixed(1)} ms`);
+  assert.equal(isRemakeFiltered('Show.S01E01.Pilot.1080p', 'Pilot (2)   ', '2001'), false, 'the (2) still goes');
+  assert.equal(isRemakeFiltered('Show.S01E01.Other.1080p', 'Pilot (2)', '2001'), true);
+});
+
+test('a Newznab answer\'s names are cut to 512 characters, so Search Flow reads them in milliseconds', async () => {
+  const long = `Movie.2001.1080p.${'e\u0301'.repeat(400_000)}`;
+  const xml = `<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel>
+    <item><title>${long}</title><link>http://127.0.0.1/a.nzb</link><size>1</size></item>
+    <item><title>Movie.2001.1080p.WEB-DL.x264-GRP</title><link>http://127.0.0.1/b.nzb</link><size>1</size></item></channel></rss>`;
+  const { results } = await parseNewznabXmlWithMeta(xml);
+  assert.equal(results[0].title.length, MAX_RELEASE_NAME_LENGTH);
+  assert.equal(results[0].title, long.slice(0, MAX_RELEASE_NAME_LENGTH));
+  assert.equal(results[1].title, 'Movie.2001.1080p.WEB-DL.x264-GRP');
+  const title = flowTitleOf({ type: 'movie', title: 'Movie', year: '2001' });
+  for (const { title: release } of results) {
+    const ms = timed(() => {
+      strictMatch(release, title);
+      withFlowTitle(title, () => nameKeeps('Movie', release, '2001'));
+    });
+    assert.ok(ms < 100, `took ${ms.toFixed(1)} ms`);
   }
 });

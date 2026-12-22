@@ -23,6 +23,7 @@ import { videoSending } from '../play/playingFile.js';
 import { logStep } from '../utils/stepTiming.js';
 import { named } from '../utils/appLog.js';
 import { cleanFilePath } from '../utils/cleanFilePath.js';
+import { PLAY_PATHS } from '../addon/playerPaths.js';
 
 interface PlayDeps {
   config: Config;
@@ -48,7 +49,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
 
   // Stream endpoint (key-protected)
   // :filename? is cosmetic — external video players display the URL path as the stream name
-  router.get('/stream/:filename?', async (req, res) => {
+  router.get(PLAY_PATHS.stream, async (req, res) => {
     // One-liner for finding an external player's regressions. Throttled so Range
     // probes from an active player don't flood the log.
     const kind = req.params.filename === 'play-entry' ? 'play_entry'
@@ -624,7 +625,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     }
   }
 
-  router.get('/v', async (req, res) => {
+  router.get(PLAY_PATHS.video, async (req, res) => {
     const asked = req.query.path;
     if (!asked || typeof asked !== 'string') {
       res.status(400).send('Missing path parameter');

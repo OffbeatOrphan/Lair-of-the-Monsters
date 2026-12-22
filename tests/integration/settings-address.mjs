@@ -197,6 +197,25 @@ try {
     await players();
   });
 
+  await check('what is no player\'s own answer is for no website: an /api address no route answers, Configure, a wrong key and a path no route answers', async () => {
+    const none = (r, what, status) => {
+      assert.equal(r.status, status, `${what}: ${r.status} ${r.text.slice(0, 200)}`);
+      assert.equal(r.headers['access-control-allow-origin'], undefined, what);
+    };
+    const web = { Origin: 'https://web.stremio.com' };
+    none(await ask('/api/no-such-route', { headers: auth }), 'GET /api/no-such-route', 404);
+    none(await ask('/api/settings', { method: 'POST', headers: auth, json: {} }), 'POST /api/settings', 404);
+    for (const link of [`/stremio/${user.manifestKey}`, `/${user.manifestKey}`]) {
+      none(await ask(`${link}/configure`, { headers: web }), `${link}/configure`, 302);
+      none(await ask(`${link}/unknown`, { headers: web }), `${link}/unknown`, 404);
+    }
+    for (const link of ['/stremio/00000000-0000-4000-8000-000000000000', '/00000000-0000-4000-8000-000000000000']) {
+      for (const path of ['/manifest.json', '/configure', '/stream/movie/tt0000001.json', '/play/v']) {
+        none(await ask(link + path, { headers: web }), link + path, 404);
+      }
+    }
+  });
+
   await check('a change is taken as JSON only', async () => {
     const before = saved();
     for (const { method, path } of apiRoutes().filter((r) => r.method !== 'GET')) {
