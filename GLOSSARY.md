@@ -16,14 +16,62 @@ _Avoid_: the KaijuFlow repo, the home repo (in docs)
 The original project at v1.4.1, which Codename: Kaiju was forked from and no longer tracks (its own files: `docs/upstream/`). Codename: Kaiju carries none of its names or branding (#340).
 _Avoid_: upstream's name (when you mean Codename: Kaiju), original
 
+### The app's names
+
+Since 0.5.0 the settings app, the release notes and the live check page (`tools/brain/livepage/page.html`) call some features by names of their own, listed with the other feature names in `tools/brain/plain-words.txt`. The code's names, the docs and the checks keep this page's word, which has the full entry; the app's name has a short one pointing at it. The table names every feature on that list whose name differs from this page's word, and where users meet it (the settings app is `ui/src/`).
+
+| App name | This page's word | Where users meet it | In the code |
+|---|---|---|---|
+| Biome | Device profile | settings app, release notes | `deviceProfiles`, `src/config/deviceProfiles.ts` |
+| Ambush | Head start | settings app, release notes, live check page | `play.whenToResolve`, `headStart` |
+| Unravel | Unscramble | release notes only | `src/archive/unscramble.ts` |
+| Taste Test | Health check | release notes, live check page | `src/play/playTimeCheck.ts` |
+| Dredge | Kaiju Search | release notes only | `src/addon/kaijuSearch.ts` |
+| Poke the Beast | Try it | settings app, release notes | `by: "try-it"`, `/setup/try`, `ui/src/app/setup/TryIt.tsx` |
+| Field Notes | Detailed log | settings app, release notes | `detailedLog` |
+| Yamata Reactor | Distributor | settings app, release notes, live check page | `distributor/`, `src/distributor/` |
+| Egress | Gate | settings app, release notes | `src/play/gate.ts` |
+
+Pulse Hunt, Regeneration, Source and the Installer have one name everywhere. **Stalk** is on the list too, for the Hunt, but nothing users read uses it yet.
+
+**Biome**:
+The app's name for a **Device profile**: the Results page's list of Biomes, the Install page's install links ("One for each Biome") and the Biome named beside each of the Status page's Recent plays.
+
+**Ambush**:
+The app's name for the **Head start**: the Playback page's switch.
+
+**Unravel**:
+The release notes' name for **Unscramble**.
+
+**Taste Test**:
+The release notes' and the live check page's name for the **Health check**.
+
+**Stalk**:
+On `tools/brain/plain-words.txt` as a name for the **Hunt**, but neither the settings app nor the release notes use it yet.
+
+**Dredge**:
+The release notes' name for **Kaiju Search**.
+
+**Poke the Beast**:
+The app's name for **Try it**: setup's step 3, "Poke the Beast and install", and the mark on its showings on the Status page.
+
+**Field Notes**:
+The app's name for the **Detailed log**: the Status page's switch.
+
+**Yamata Reactor**:
+The app's and the release notes' name for the **Distributor**: the Playback page's section of its settings.
+
+**Egress**:
+The app's and the release notes' name for the **Gate**: its group of settings in the Yamata Reactor's section.
+
 ### Versions and the Beta
 
 **Version**:
-One numbered Codename: Kaiju, checked against the bar the owner sets for it alone and published on GitHub only by the owner, which the Installer installs and the Updater moves to; the Beta is 0.1.0 (from #484, #492; ADR 0018).
+One numbered Codename: Kaiju, checked against the bar the owner sets for it alone and published on GitHub only by the owner, which the Installer installs and the Updater moves to; the Beta is 0.1.0 (ADR 0018).
 _Avoid_: release (a Release is one upload of a title), build, drop
 
 **Test Version**:
-A Version numbered as a test (`0.1.0-test.1`) and published as a GitHub pre-release, only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday Codename: Kaiju (from #492).
+A Version numbered as a test (`0.1.0-test.1`) and published as a GitHub pre-release, only to prove the Installer and the Updater on a blank test machine, and never offered by the Updater to an everyday Codename: Kaiju.
 _Avoid_: beta (that is the first real Version), preview, nightly
 
 **Dev switch**:
@@ -31,15 +79,15 @@ The one setting that turns on what only development needs: Diagnosis's recording
 _Avoid_: debug mode, developer options
 
 **Detailed log**:
-The Status page's switch that lets Codename: Kaiju's log name titles, releases and usernames; off unless turned on to find a fault, and on in the test copies. With it off, a title another program repeats in its own error text is left out too. Saved keys and passwords, install links and what follows an address's `?` are never in the log, on or off.
+The Status page's switch that lets Codename: Kaiju's log name titles, releases and usernames; off unless turned on to find a fault, and on in the test copies. With it off, a title another program repeats in its own error text is left out too. Saved keys and passwords, install links and what follows an address's `?` are never in the log, on or off. In the app: Field Notes (`detailedLog` in the code).
 _Avoid_: verbose, debug log, the Dev switch (that one adds lines for development and has no switch in the app)
 
 **Installer**:
-What puts a Version of Codename: Kaiju, with its AltMount, on a Linux computer from one command copied from the Version's Release page, once, using the Docker already there (from #484; ADR 0016).
+What puts a Version of Codename: Kaiju, with its AltMount, on a Linux computer from one command copied from the Version's Release page, once, using the Docker already there (ADR 0016).
 _Avoid_: auto-installer (upstream's scripts), setup (that is first-time setup inside Codename: Kaiju)
 
 **Updater**:
-What tells the owner a newer Version is out and, when the owner clicks, moves Codename: Kaiju and its AltMount to it, keeping their settings and going back by itself when the new Version fails its check (from #484; ADR 0017).
+What tells the owner a newer Version is out and, when the owner clicks, moves Codename: Kaiju and its AltMount to it, keeping their settings and going back by itself when the new Version fails its check (ADR 0017).
 _Avoid_: upgrade script, auto-update (when it asks first)
 
 **Kaiju Version Helper**:
@@ -51,7 +99,7 @@ The second small program on the laptop, beside the Kaiju Version Helper, which d
 _Avoid_: second helper, watchdog
 
 **Beta**:
-The first Version the owner installs from GitHub with the Installer and uses every day, on the laptop and on the TV over home Wi-Fi (from #484).
+The first Version the owner installs from GitHub with the Installer and uses every day, on the laptop and on the TV over home Wi-Fi.
 _Avoid_: release candidate, v1, "beta" for a test image
 
 **Milestone**:
@@ -67,7 +115,7 @@ Said of a problem that is proved to stop a line of the current Milestone's Done 
 _Avoid_: "critical" for a matter of taste, or for a fault that breaks no line of the Done list
 
 **Road**:
-The work, in build order, that takes Codename: Kaiju from today to the current Milestone: drawn by its map, shown first on the status board (from #484).
+The work, in build order, that takes Codename: Kaiju from today to the current Milestone: drawn by its map, shown first on the status board.
 _Avoid_: roadmap, plan, backlog
 
 **Path**:
@@ -116,7 +164,7 @@ A Newznab site the owner added to Codename: Kaiju with its own address and key, 
 _Avoid_: index manager, synced indexer, Prowlarr, NZBHydra, EasyNews
 
 **Backup indexer**:
-An indexer whose Backup switch is on (the Indexers page; off by default): Kaiju Search asks it for a title only when the other indexers, asked first, found no sure Source the list keeps (only maybes, nothing, an error, "limit reached" or no answer in their time), and then asks it the ingredients they were asked. Once Kaiju Search asks by recipe, the others go through every pinch of the recipe first, and only then the backups go through the same recipe from pinch 1; a blind bake asks every ingredient of the others only, and the backups by this same rule. It is never switched to because another runs low on its allowance. A title never gives up while a backup has not been asked: when the list did not need them and every sure Source of the hunt failed, the hunt asks them then, once for the showing, and their sure Sources are hunted before the list's maybes (#537). The list a Device profile gets from the shared search cache asks them the same way: when the saved answer went out without them and holds no sure Source that profile keeps, the backups alone are asked, once for every profile, and their answer joins the saved one (#1054). With every indexer a backup, or none, all are asked at once (ADR 0014).
+An indexer whose Backup switch is on (the Indexers page; off by default): Kaiju Search asks it for a title only when the other indexers, asked first, found no sure Source the list keeps (only maybes, nothing, an error, "limit reached" or no answer in their time), and then asks it the ingredients they were asked. It is never switched to because another runs low on its allowance. A title never gives up while a backup has not been asked: when the list did not need them and every sure Source of the hunt failed, the hunt asks them then, once for the showing, and their sure Sources are hunted before the list's maybes (#537). The list a Device profile gets from the shared search cache asks them the same way: when the saved answer went out without them and holds no sure Source that profile keeps, the backups alone are asked, once for every profile, and their answer joins the saved one (#1054). With every indexer a backup, or none, all are asked at once (ADR 0014).
 _Avoid_: fallback indexer, secondary indexer, tier
 
 **Healthy Source**:
@@ -136,11 +184,11 @@ A separate service that takes one Source, prepares it, and serves its video file
 _Avoid_: streamer, engine, provider (providers are Usenet servers)
 
 **Distributor**:
-Codename: Kaiju's own program between AltMount and the Usenet provider. It holds the one set of connections to the provider, shares them between playback, preparing and checks (playback first), and holds the gate (ADR 0019).
+Codename: Kaiju's own program between AltMount and the Usenet provider. It holds the one set of connections to the provider, shares them between playback, preparing and checks (playback first), and holds the gate (ADR 0019). In the app: the Yamata Reactor.
 _Avoid_: proxy, relay, middleman
 
 **Gate**:
-The Distributor's check of one copy, in two steps. At the first (300 pieces found, as set) the copy may be sent to AltMount; at the second (750, for each episode of a whole-season set, and the first piece of every part) it opens and the film may play.
+The Distributor's check of one copy, in two steps. At the first (300 pieces found, as set) the copy may be sent to AltMount; at the second (750, for each episode of a whole-season set, and the first piece of every part) it opens and the film may play. In the app: Egress.
 _Avoid_: filter, lock, threshold (the number, not the gate)
 
 **Door**:
@@ -152,7 +200,7 @@ An app that asks Codename: Kaiju for a title's list and plays its Streams: Strem
 _Avoid_: Platter (briefly its name on 2026-12-02), client, Stremio (when any Player is meant)
 
 **Device profile**:
-A named set of the Results page's sort and filter rules for one screen a **Player** plays on ("King of the Kaiju", the default: 4K first; "Mom's TV": 1080p first, 4K left out), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts from Codename: Kaiju's own defaults, and a deleted one's link stops working. The Install page's "New link" replaces a profile's link, the default's too (security work, part T1): the old link stops at once, with any press or video it had under way, and the profile keeps its name and settings; its Player must add the add-on again, which the page says before it does anything. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared.
+A named set of the Results page's sort and filter rules for one screen a **Player** plays on ("King of the Kaiju", the default: 4K first; "Mom's TV": 1080p first, 4K left out), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts from Codename: Kaiju's own defaults, and a deleted one's link stops working. The Install page's "New link" replaces a profile's link, the default's too (security work, part T1): the old link stops at once, with any press or video it had under way, and the profile keeps its name and settings; its Player must add the add-on again, which the page says before it does anything. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared. In the app: a Biome.
 _Avoid_: machine (that is the test machine), device (alone), screen profile, user
 
 **Approved address**:
@@ -172,19 +220,19 @@ The most Codename: Kaiju reads of one NZB (256 MB) or one indexer answer (16 MB)
 _Avoid_: size cap, quota
 
 **Showing**:
-One press, of Pulse Hunt or of a list entry, from the press until its video arrives or it fails. Its **start** is the moment the video arrives. Only the noun changed (2026-12-02): Codename: Kaiju still *plays* a Source, and a viewer *plays* a title.
+One press, of Pulse Hunt or of a list entry, from the press until its video arrives or it fails. Its **start** is the moment the video arrives. Codename: Kaiju still *plays* a Source, and a viewer *plays* a title.
 _Avoid_: play (the noun), playback, stream (a Stream is the link), screening (it also means checking)
 
 **Cinema Street**:
-Codename: Kaiju's own address that every list entry and Pulse Hunt point at (`/play/stream/...`, and `/play/v` for the video bytes; the address in the code stays `/play/`): it hands the Source to the Backend and delivers the video. Called the Play route from #200 until 2026-12-02; before that it carried NzbDAV's name.
+Codename: Kaiju's own address that every list entry and Pulse Hunt point at (`/play/stream/...`, and `/play/v` for the video bytes; the address in the code stays `/play/`): it hands the Source to the Backend and delivers the video.
 _Avoid_: Play route, nzbdav route, stream proxy (unqualified)
 
 **Delivery**:
-How Cinema Street gets the video to the Player: through Codename: Kaiju's own buffer, by a redirect to its video route `/play/v` (the inline path, used only with Regeneration off, went with #332). There is one way and no setting (#334: `pipe` and `direct`, the `playDeliveryMethod` setting and both buffer sizes were deleted); Codename: Kaiju always plays through the Backend. The UI never names it.
+How Cinema Street gets the video to the Player: through Codename: Kaiju's own buffer, by a redirect to its video route `/play/v`. There is one way and no setting; Codename: Kaiju always plays through the Backend. The UI never names it.
 _Avoid_: delivery method, streaming method, streaming mode, proxy (as a choice)
 
 **Parity**:
-The bar a Backend's path through Codename: Kaiju must meet, tested by the shared Parity scenarios against the fake AltMount: a good Source plays, seeking works, and a Source that fails shows the failure video and is not offered again. (It began as "plays like NzbDAV" when NzbDAV was the reference Backend.)
+The bar a Backend's path through Codename: Kaiju must meet, tested by the shared Parity scenarios against the fake AltMount: a good Source plays, seeking works, and a Source that fails shows the failure video and is not offered again.
 _Avoid_: compatibility, support (unqualified)
 
 ### Preparing a Source
@@ -194,39 +242,35 @@ A Source whose RAR parts are named only by numbers that do not match their real 
 _Avoid_: obfuscated release (obfuscated names can still be in order), broken RAR, shuffled parts
 
 **Unscramble**:
-Renaming the parts of a Scrambled RAR set into a normal RAR volume series in their real volume order, before the Source goes to the Backend. It reads every part's first article to do so, which the Health check does not, so it is what finds one missing: such a set is a bad Source and is not sent to the Backend. When its reads fail for connection trouble it is tried once more, and a set it still can't unscramble that way is not sent to the Backend either (ADR 0005).
+Renaming the parts of a Scrambled RAR set into a normal RAR volume series in their real volume order, before the Source goes to the Backend. It reads every part's first article to do so, which the Health check does not, so it is what finds one missing: such a set is a bad Source and is not sent to the Backend. When its reads fail for connection trouble it is tried once more, and a set it still can't unscramble that way is not sent to the Backend either (ADR 0005). In the code: `src/archive/unscramble.ts`; in the release notes: Unravel.
 _Avoid_: reorder, repair, fix names
-
-**Auto-queue** (deleted, #226):
-Codename: Kaiju preparing the Healthy Sources of a list on the Backend in the background, right after the list was built and before any showing (setting `autoQueueMode`: the top one, all of them, or off). Deleted in #226 with its setting and UI control; an old config's `autoQueueMode` is dropped at startup. Head start replaces it (owner, 2026-11-20).
-_Avoid_: pre-warm, preload, prefetch
 
 **Entry style**:
 How each entry of Codename: Kaiju's stream list reads in a player: one of three ready-made styles, set on the Results page (#337). Detailed (the default) gives the title, then a line each for the language, codec and size, HDR and audio, and group, indexer and age; Compact gives two short lines; Release name gives the release's own name, then its size and indexer. Pulse Hunt reads the same in every style. It replaced upstream's drag-to-build stream display; an old layout loads as its nearest style.
 _Avoid_: stream display, display config, format, template
 
 **Head start**:
-The Health check of Pulse Hunt's Sources and the prepare of the first Healthy one, begun in the background as soon as any Player asks for a title's stream list, so a press of Pulse Hunt finds the check done and the video ready. In Stremio the list is asked for when a film's page opens or an episode is picked. Only the newest list request on each **Device profile** has a Head start: a new one on the same Device profile stops what is unfinished for the one before, unless a press of Pulse Hunt is waiting on it (a press makes it a showing). Once that showing's video arrives, the next list request on the same Device profile stops the rest of its hunt too. A list on another profile stops nothing, even for the same title (#1058); both share the Usenet connections. On by default (#206): upstream's "On Search" (`play.whenToResolve` on-results); "On Click" turns it off, and Pulse Hunt then starts on the press.
+The Health check of Pulse Hunt's Sources and the prepare of the first Healthy one, begun in the background as soon as any Player asks for a title's stream list, so a press of Pulse Hunt finds the check done and the video ready. In Stremio the list is asked for when a film's page opens or an episode is picked. Only the newest list request on each **Device profile** has a Head start: a new one on the same Device profile stops what is unfinished for the one before, unless a press of Pulse Hunt is waiting on it (a press makes it a showing). Once that showing's video arrives, the next list request on the same Device profile stops the rest of its hunt too. A list on another profile stops nothing, even for the same title (#1058); both share the Usenet connections. On by default; the Playback page's switch turns it off, and Pulse Hunt then starts on the press (`play.whenToResolve`: `on-results` on, `on-tile-selection` off). In the app: Ambush.
 _Avoid_: prefetch, pre-warm, auto-queue
 
 **Health check**:
-The check of a Source picked to be tried (by the Head start, a press of Pulse Hunt, or a click on an entry) after the list has already gone out; a Source is played only if it passes. The list goes out at once, unchecked. Before it asks Usenet anything it looks for a hole in the NZB: an article number missing between 1 and the highest one listed, in a file the video needs (its RAR or 7z volumes, or the plain video file), or whole volumes missing from its RAR set, below the highest one listed. A Source with a hole is dead, on that indexer only (ADR 0004); the totals in the subjects are never counted, and what cannot be judged passes. Codename: Kaiju's only health check: it replaced checking the list before it is shown (the list-time Smart and Fixed checks, deleted in #191), and no setting turns it off. Called the Play-time check until 2026-12-02 (`playTimeCheck.ts` in the code, which keeps the old name).
+The check of a Source picked to be tried (by the Head start, a press of Pulse Hunt, or a click on an entry) after the list has already gone out; a Source is played only if it passes. The list goes out at once, unchecked. Before it asks Usenet anything it looks for a hole in the NZB: an article number missing between 1 and the highest one listed, in a file the video needs (its RAR or 7z volumes, or the plain video file), or whole volumes missing from its RAR set, below the highest one listed. A Source with a hole is dead, on that indexer only (ADR 0004); the totals in the subjects are never counted, and what cannot be judged passes. Codename: Kaiju's only health check: the list is never checked before it is shown, and no setting turns it off; what it passes is ADR 0009's. In the code: the Play-time check (`playTimeCheck.ts`); in the release notes and on the live check page: Taste Test.
 _Avoid_: Play-time check, lazy check, on-demand check, deferred check, list-time check (deleted)
 
 **Pulse Hunt**:
-The entry on top of Codename: Kaiju's stream list, named "Pulse Hunt" with the description "Codename: Kaiju plays the first Source with a pulse", that plays the first Healthy Source of the list (or one below it, when that is its Gemini or its NZB is 15 s late: see Hunt), found by the Health check a few Sources at a time from the top down until one is healthy or the list runs out, rather than one chosen Source. Its way down the list is its **Hunt**. The Hunt tries the sure Sources first, then the maybes, the unsure odd names last (#746), each group in list order (Search Flow, #282); the list a viewer sees keeps its own sort. Named "KaijuFlow ▶ Best" until the settings UI redo, then "KaijuFlow ▶ Play" (the Play entry) until 2026-12-02; the button a viewer sees changed with the new app name (#758), the code keeps the old words.
+The entry on top of Codename: Kaiju's stream list, named "Pulse Hunt" with the description "Codename: Kaiju plays the first Source with a pulse", that plays the first Healthy Source of the list (or one below it, when that is its Gemini or its NZB is 15 s late: see Hunt), found by the Health check a few Sources at a time from the top down until one is healthy or the list runs out, rather than one chosen Source. Its way down the list is its **Hunt**. The Hunt tries the sure Sources first, then the maybes, the unsure odd names last (#746), each group in list order (Search Flow, #282); the list a viewer sees keeps its own sort. In the code: the Play entry (`playEntry.ts`).
 _Avoid_: Play entry, Play (the button), Best entry, Best (it read as "highest quality" when it means "the first that works"), auto entry, smart pick, top pick (the top pick is the first Source of a list), upstream's name for it and its settings (no umbrella name replaces it)
 
 **Hunt**:
-One showing's progress down a list: grabbing and checking Sources a few at a time from the top until one is healthy, the list runs out, or the hunt stops ("a hunt", "the hunt", "hunts on"). A Source found healthy goes before every one still hunted above it that it is the **Gemini** of, and plays at once (#658). A worse one waits for the one above, but when that one's NZB has not come 15 s after it was asked for, the ready one plays. With nothing ready an NZB has 30 s, its whole body, then its indexer has failed. A maybe waits for every sure Source, however slow, and so does a remade show's season pack with no year in its name, which may be the other version's. A failed grab is replaced once. Why it failed decides what follows (ADR 0004): an indexer that refuses a grab (a limit, an outage, refused credentials) is skipped for the rest of the hunt, while a Source the indexer says is gone is a bad Source and the hunt moves on. A hunt stops after 30 grabs and ends as if the list had run out, so a list of gone Sources can't be hunted to its end. A hunt ends when a Player on the same Device profile asks for another title's list (#1058; another profile's list never stops it): its unfinished grabs and checks stop, unless a press is still waiting on it for its video, and a video already playing goes on. While a slower indexer is still to answer after the list went out (#301), the hunt takes its Sources as they come: it does not run out before they do, and it plays no maybe while a sure Source may still come. A Head start begins a hunt; a press of Pulse Hunt joins it, and hunts on its own only when there is none (On Click, or the Head start was stopped), so the 30 grabs are one hunt's whether it began before or at the press, and a press whose video is gone goes on down the list in the same hunt, with the grabs it has left: one showing, one hunt. A clicked list entry that fails hunts on too (#255), one Source at a time: first Pulse Hunt's ready Source, then the Sources its Head start found healthy, when they are in the clicked entry's resolution band; then down the list from the entry to its end, and on from the top to the entry above it. It has the same grabs, the same skip of a refusing indexer and its own 30 grabs, kept across the self-redirects of its showing. A clicked Source still preparing after 25 s gets the next one prepared beside it and whichever is ready first plays; when every later one fails, the showing goes back to it (#192). A Player is always waiting on it for its video, so another title's list does not stop it; an Escape does: its unfinished grabs and checks stop, and a prepare already under way finishes, ready for the next showing. A Source that needs no grab (one the Backend already holds, or remembered ready) is never held back by a hunt's limits. A Source clearly too short goes last (#745): its video runs more than 5% under the title's length on TMDB (a film's, or that very episode's) and another Source the hunt checked runs more than 5% longer. It plays only when nothing else does and is never marked dead; copies within 5% of each other keep their order, and a length that can't be read never moves a Source down. The length is read from the file's first bytes by its Health check, or for a Scrambled RAR set after Unscramble. Called the Walk until 2026-12-02 (`walk.ts` in the code, which keeps the old name).
+One showing's progress down a list: grabbing and checking Sources a few at a time from the top until one is healthy, the list runs out, or the hunt stops ("a hunt", "the hunt", "hunts on"). A Source found healthy goes before every one still hunted above it that it is the **Gemini** of, and plays at once (#658). A worse one waits for the one above, but when that one's NZB has not come 15 s after it was asked for, the ready one plays. With nothing ready an NZB has 30 s, its whole body, then its indexer has failed. A maybe waits for every sure Source, however slow, and so does a remade show's season pack with no year in its name, which may be the other version's. A failed grab is replaced once. Why it failed decides what follows (ADR 0004): an indexer that refuses a grab (a limit, an outage, refused credentials) is skipped for the rest of the hunt, while a Source the indexer says is gone is a bad Source and the hunt moves on. A hunt stops after 30 grabs and ends as if the list had run out, so a list of gone Sources can't be hunted to its end. A hunt ends when a Player on the same Device profile asks for another title's list (#1058; another profile's list never stops it): its unfinished grabs and checks stop, unless a press is still waiting on it for its video, and a video already playing goes on. While a slower indexer is still to answer after the list went out (#301), the hunt takes its Sources as they come: it does not run out before they do, and it plays no maybe while a sure Source may still come. A Head start begins a hunt; a press of Pulse Hunt joins it, and hunts on its own only when there is none (On Click, or the Head start was stopped), so the 30 grabs are one hunt's whether it began before or at the press, and a press whose video is gone goes on down the list in the same hunt, with the grabs it has left: one showing, one hunt. A clicked list entry that fails hunts on too (#255), one Source at a time: first Pulse Hunt's ready Source, then the Sources its Head start found healthy, when they are in the clicked entry's resolution band; then down the list from the entry to its end, and on from the top to the entry above it. It has the same grabs, the same skip of a refusing indexer and its own 30 grabs, kept across the self-redirects of its showing. A clicked Source still preparing after 25 s gets the next one prepared beside it and whichever is ready first plays; when every later one fails, the showing goes back to it (#192). A Player is always waiting on it for its video, so another title's list does not stop it; an Escape does: its unfinished grabs and checks stop, and a prepare already under way finishes, ready for the next showing. A Source that needs no grab (one the Backend already holds, or remembered ready) is never held back by a hunt's limits. A Source clearly too short goes last (#745): its video runs more than 5% under the title's length on TMDB (a film's, or that very episode's) and another Source the hunt checked runs more than 5% longer. It plays only when nothing else does and is never marked dead; copies within 5% of each other keep their order, and a length that can't be read never moves a Source down. The length is read from the file's first bytes by its Health check, or for a Scrambled RAR set after Unscramble. In the code: the Walk (`walk.ts`).
 _Avoid_: walk, pool loop, fallback walk, search (search finds the list; the hunt checks it)
 
 **Gemini**:
-A ready Source no worse than one above it in the Hunt, which plays at once instead of waiting for it (#658; the owner's name, 2026-12-06). It has the same resolution, the same source (a Remux for a Remux), HDR and sound the same or better by the sort's order (but Dolby Vision alone, without HDR, is the Gemini only of another such Source), and the same cut. It is not a foreign dub: its name gives no other language, or the same ones as the Source above. And it has at least three quarters of the size, a season pack by its size per episode. What a name does not say is never the same. A maybe is never a sure Source's Gemini, and a remade show's season pack with no year in its name is only another such pack's. These are the rules for now: the owner's Wayfinder on sorting may change them (`src/play/gemini.ts`).
+A ready Source no worse than one above it in the Hunt, which plays at once instead of waiting for it (#658). It has the same resolution, the same source (a Remux for a Remux), HDR and sound the same or better by the sort's order (but Dolby Vision alone, without HDR, is the Gemini only of another such Source), and the same cut. It is not a foreign dub: its name gives no other language, or the same ones as the Source above. And it has at least three quarters of the size, a season pack by its size per episode. What a name does not say is never the same. A maybe is never a sure Source's Gemini, and a remade show's season pack with no year in its name is only another such pack's. These are the rules for now: the owner's Wayfinder on sorting may change them (`src/play/gemini.ts`).
 _Avoid_: twin, equivalent, comparable release, duplicate (the same upload on two indexers is one Release)
 
 **Try it**:
-Setup's last step before Install: a showing with no Player, as a press of Pulse Hunt would be (#391). Codename: Kaiju searches a well-known film (The Super Mario Bros. Movie, 2023: long lists on every indexer, family-friendly) by itself, as a Player's list would (#449), hunts down that list with Pulse Hunt's own Hunt (a few Sources at a time, sure first, the same 30 grabs and refusing-indexer skip, no resolution band), hands the first healthy Source to AltMount and waits for its video's first bytes, hunting on when AltMount refuses one. It says only what it proved: the video arrived, in how many seconds of its own (press to video, no Player's list counted), from which Source (its place in the list the Player gets, or a backup indexer's) and how many the hunt skipped above it (failed, or passed by for a refusing indexer); it fails only when Pulse Hunt would, with Pulse Hunt's words (the reason a Player's press records), and a hunt that ends in an error is said as an error. Past the Slow showing's 60 s the page says it is still waiting; a video that then arrives passes, named slow. It is seen as any showing: the Status page shows it, Search memory learns from it, its dead and ready marks are kept, and its step lines are a showing's, marked as Try it's (`by: "try-it"`). It is setup's only: nothing in search or showing calls it. It searched The Matrix (1999) and checked only the top Source until #391.
+Setup's last step before Install: a showing with no Player, as a press of Pulse Hunt would be (#391). Codename: Kaiju searches a well-known film (The Super Mario Bros. Movie, 2023: long lists on every indexer, family-friendly) by itself, as a Player's list would (#449), hunts down that list with Pulse Hunt's own Hunt (a few Sources at a time, sure first, the same 30 grabs and refusing-indexer skip, no resolution band), hands the first healthy Source to AltMount and waits for its video's first bytes, hunting on when AltMount refuses one. It says only what it proved: the video arrived, in how many seconds of its own (press to video, no Player's list counted), from which Source (its place in the list the Player gets, or a backup indexer's) and how many the hunt skipped above it (failed, or passed by for a refusing indexer); it fails only when Pulse Hunt would, with Pulse Hunt's words (the reason a Player's press records), and a hunt that ends in an error is said as an error. Past the Slow showing's 60 s the page says it is still waiting; a video that then arrives passes, named slow. It is seen as any showing: the Status page shows it, Search memory learns from it, its dead and ready marks are kept, and its step lines are a showing's, marked as Try it's (`by: "try-it"`). It is setup's only: nothing in search or showing calls it. In the app: Poke the Beast, setup's step 3 ("Poke the Beast and install").
 _Avoid_: test play, demo, smoke test
 
 **Escape**:
@@ -234,11 +278,11 @@ A showing the viewer leaves before its video arrives: backing out, picking anoth
 _Avoid_: skip (a skip happens inside a showing: a Source that fails its check, an indexer that refuses), cancel, fail
 
 **Regeneration**:
-A showing coming back on another Source after an import failed (the played entry's own, or with Pulse Hunt a checked Source that AltMount refused), instead of ending. A Source skipped because its check failed costs no import, so skipping it is no Regeneration. A showing that regenerated is counted as started, with its extra seconds in its title to video. It was called the fallback, after upstream's name for it, until 2026-12-01: a rename only.
+A showing coming back on another Source after an import failed (the played entry's own, or with Pulse Hunt a checked Source that AltMount refused), instead of ending. A Source skipped because its check failed costs no import, so skipping it is no Regeneration. A showing that regenerated is counted as started, with its extra seconds in its title to video.
 _Avoid_: fallback, upstream's name for it, UF
 
 **Showing context**:
-What a showing of a list is for: the title's type, season, episode, aired date and episodes in season, and Pulse Hunt's session for it. Made once when the list is built and kept with the list, so a Head start, a press of Pulse Hunt and a clicked list entry all look for the same episode; a daily show's episode is found by its aired date whichever of them plays it (#246). It says what is wanted, not how the caches remember it. Called the Play context until 2026-12-02 (`playContext` in the code).
+What a showing of a list is for: the title's type, season, episode, aired date and episodes in season, and Pulse Hunt's session for it. Made once when the list is built and kept with the list, so a Head start, a press of Pulse Hunt and a clicked list entry all look for the same episode; a daily show's episode is found by its aired date whichever of them plays it (#246). It says what is wanted, not how the caches remember it. In the code: the Play context (`playContext`).
 _Avoid_: Play context, play params, episode info, session data
 
 **Source memory**:
@@ -267,14 +311,6 @@ _Avoid_: variant, candidate, contestant
 The setup where the player gets its Streams from AltMount itself, with no Codename: Kaiju or upstream in front of it. A side of earlier runs only; Codename: Kaiju's runs no longer play it.
 _Avoid_: AltMount's own addon, addon, AltMount alone
 
-**Short run** (retired by ADR 0010):
-A timed run that is not the full plan: without Codename: Kaiju's own pass, one round instead of two, or fewer titles than the list, for a quick check while tuning. It says what it played, and it is never a baseline or a previous run.
-_Avoid_: partial run, quick run
-
-**Pass** (retired by ADR 0010):
-The sides that are played together, title by title in turn, through every round, with a reset of their test copies before each cold round. A timed run has a pass of Codename: Kaiju and, with the one-page side, a pass of that side after it. A record command's pass is one cold and one warm round, followed by its proof replay.
-_Avoid_: batch, phase (cold or warm is the phase)
-
 **Browse pause**:
 The wait in a check between a title's list arriving and its showing, standing for a viewer reading the page before pressing Pulse Hunt, so work begun when the list is asked for shows in the start: fixed at 5 s in a Quick check, a realistic mix weighted toward faster clicks in a Full check (0 s on next episodes; across the 12 base titles, 6 at 1 s, 4 at 3 s, and 2 at 5 s; scenes use 3 s for the long film, 1 s for the second film and Distributor-stopped film, and 0 s for the old list), and 0 s on every title in a Full check (no Head start). Not part of title to video. The rule is in `tools/brain/docs/rules.md` ("How a title is played").
 _Avoid_: think time, settle (the settle was the pause after a play, retired with `--settle`)
@@ -282,10 +318,6 @@ _Avoid_: think time, settle (the settle was the pause after a play, retired with
 **CPU probe**:
 A short fixed piece of single-thread work (about 1 s on Brain plugged in) that a check's preflight times before the check starts, the same work every check, so a check whose CPU was slower says so. It judges nothing; the check keeps it in `meta.json` (`machine`), and no check is held against an earlier one's (ADR 0010). Format in `tools/brain/docs/formats.md`.
 _Avoid_: benchmark (it measures the machine, not Codename: Kaiju)
-
-**Round** (retired by ADR 0010):
-Every title played once, cold or warm, on every side of a pass. A timed run plays four rounds: cold, warm, cold, warm. A side's figures for a round are made of its own showings in it; the time a round takes covers every side of the pass.
-_Avoid_: iteration, lap
 
 **Top pick**:
 The first Source in a side's list for a title. Two top picks are the same Source when their sizes match. A round plays the first entry of a side's list: the top pick, or on Codename: Kaiju's list (since #190) Pulse Hunt above it, which plays the first Healthy Source. Video that arrives only after an import failed (the played entry's own, or with Pulse Hunt a checked Source that AltMount refused) is a showing that regenerated (Regeneration).
@@ -296,7 +328,7 @@ A showing that gives no video: the viewer presses Pulse Hunt or an entry and get
 _Avoid_: miss (a check miss is a Source the Health check passed that the Backend then refused, counted apart), error
 
 **Nothing to show**:
-A title for which no indexer Codename: Kaiju asks has a Source the Backend can stream, shown to the viewer as such. It is not a fail, but it counts only once it is shown that no Source would have played; a Source that would have played but was marked dead or never reached makes it a fail. Called Nothing to play until 2026-12-02. The rule is in `tools/brain/docs/rules.md` ("What is reported but is not a fail").
+A title for which no indexer Codename: Kaiju asks has a Source the Backend can stream, shown to the viewer as such. It is not a fail, but it counts only once it is shown that no Source would have played; a Source that would have played but was marked dead or never reached makes it a fail. The rule is in `tools/brain/docs/rules.md` ("What is reported but is not a fail").
 _Avoid_: Nothing to play, no results (search may have found Sources that are all dead), fail (when nothing could play)
 
 **Real-use check**:
@@ -324,16 +356,12 @@ A Source the Health check passed that the Backend then refused, or whose video f
 _Avoid_: fail (when the showing regenerated), false positive
 
 **Slow showing**:
-A showing whose video arrives, but more than 60 s after the press, when a viewer would have given up. It is not a fail; it is counted and named apart, as the showings to speed up. Called a Slow play until 2026-12-02. The rule is in `tools/brain/docs/rules.md` ("What is reported but is not a fail").
+A showing whose video arrives, but more than 60 s after the press, when a viewer would have given up. It is not a fail; it is counted and named apart, as the showings to speed up. The rule is in `tools/brain/docs/rules.md` ("What is reported but is not a fail").
 _Avoid_: Slow play, fail (video arrived), timeout
 
 **Next-episode showing**:
-A showing of a TV episode whose Source Codename: Kaiju already prepared for an earlier episode, as a viewer watching on gets. It is reported apart from fresh showings, since it starts partly warm. Called a Next-episode play until 2026-12-02.
+A showing of a TV episode whose Source Codename: Kaiju already prepared for an earlier episode, as a viewer watching on gets. It is reported apart from fresh showings, since it starts partly warm.
 _Avoid_: Next-episode play, warm start (a warm start is the same Source and episode again), binge play
-
-**Previous run** (retired by ADR 0010):
-The run a run of Codename: Kaiju is judged against: the newest earlier finished run on the same Recording, not archived, not short and not marked never compared with. Per list, fails first, then the cold title to video, each better, same or worse; the change is **kept** when the fails are not higher and the cold title to video is not slower, otherwise **not kept**. Each list also shows its warm title to video, its fallbacks and their extra seconds against the previous run's, which never change the verdict. A run that was stopped or is short is not judged. The rule is archived in `tools/brain/archive/rules-retired.md` ("Judged against the previous run").
-_Avoid_: baseline (the baseline is one run; the previous run moves on with every run), last run (it may be on another recording)
 
 **Title to video**:
 Seconds from asking for a title until its video arrives: the list and the start, on one clock for every side, so checking before the list and checking at the showing cost the same. The Browse pause between them is not counted. A fail has no title-to-video time.
@@ -346,18 +374,6 @@ _Avoid_: baseline list, normal titles
 **Hard list**:
 A title list of the kinds where dead Sources are common (older releases, titles prone to takedowns, less popular titles), chosen by kind only and played as each app plays it, with no check beforehand; never chosen by which side failed. It shows what checking saves.
 _Avoid_: stress list, fail list
-
-**Speed test** (retired by ADR 0010):
-A timed run on an easy list and a hard list drawn from the pool, titles Codename: Kaiju has not played before. The first speed test that works is the baseline.
-_Avoid_: baseline, benchmark
-
-**Tuning test** (retired by ADR 0010):
-A timed run that plays a title list again, so a change to Codename: Kaiju or its AltMount can be judged against the run before it on the same titles.
-_Avoid_: speed test (when the titles are reused), rerun
-
-**Grouped run** (retired by ADR 0010):
-A tuning test that carries several changes at once and is judged as one against the previous run. When it is not kept, its changes are split in halves, each half run on its own, until the change that made it not kept shows.
-_Avoid_: batch run, combined test
 
 **Target**:
 A goal the Speed Check page holds Codename: Kaiju to, most of them against another setup: met, not met, or not measured when the run holds no figure for it; a time target is "inside the noise" when Codename: Kaiju's own two rounds of that kind differ by more than the target is met or missed by. A run itself is judged against the previous run, not on targets.
@@ -374,10 +390,6 @@ _Avoid_: baseline settings, golden config
 **Like for like**:
 One rule set for every side of a comparison of setups (the same list of Sources, 4K first, one try per showing), and Codename: Kaiju's top pick compared per title with each other setup's. Codename: Kaiju's runs alone need neither.
 _Avoid_: fair run, same settings
-
-**Recording** (retired by ADR 0010):
-The indexer answers stored once so that every run can replay them and no run asks the real indexer. It counts only after its proof replay missed nothing. The recordings themselves were deleted on 2026-11-24 (#312); the kaijuflow-notes history keeps them.
-_Avoid_: cache, snapshot
 
 **Stand-in**:
 The small stand-in indexer on port 1340 that every test copy talks to. In a real-use check it passes every request to the live indexer and keeps the answers in the check's own store, so the cap rule and the allowance count the check (its replay of a Recording is retired by ADR 0010).
@@ -414,15 +426,15 @@ The record of a failure with no proved cause yet: every observation, hypothesis 
 _Avoid_: ticket (a ticket is for a fix), notes, incident
 
 **Kaiju Search**:
-Codename: Kaiju's whole search: every indexer that is not a backup asked by ID (the IDs each indexer's capabilities list: IMDb, TMDB, TVDB; IMDb when they are unknown, none when they list no ID; Codename: Kaiju fetches an indexer's capabilities itself when it has none saved, and keeps them) and by name (the title's other names too) at once, by the IDs the title came with and those the Title lookup got (only TVDB's ID of a film is looked up then: it holds its own search alone, for at most 2 s, #476), the answers merged and each Source listed once with the ingredients that found it, then sorted by Search Flow. The list goes out as soon as one indexer's answer holds a sure Source the list keeps (after its dedup and the user's filters), without waiting for slower indexers; their Sources join their Releases, the running hunt and the title's next list (#301). With no sure Source yet it waits for every indexer, each bounded by its own timeout. When they have all answered (or failed, or timed out) with no sure Source the list keeps, the backup indexers are asked the same ingredients, and the list waits for them in the same way; with a sure Source, no backup is asked (#448, ADR 0014). There is nothing to set but each indexer's Backup switch: no search method. It ships in the release; it learns in dev.
+Codename: Kaiju's whole search: every indexer that is not a backup asked by ID (the IDs each indexer's capabilities list: IMDb, TMDB, TVDB; IMDb when they are unknown, none when they list no ID; Codename: Kaiju fetches an indexer's capabilities itself when it has none saved, and keeps them) and by name (the title's other names too) at once, by the IDs the title came with and those the Title lookup got (only TVDB's ID of a film is looked up then: it holds its own search alone, for at most 2 s, #476), the answers merged and each Source listed once with the ingredients that found it, then sorted by Search Flow. The list goes out as soon as one indexer's answer holds a sure Source the list keeps (after its dedup and the user's filters), without waiting for slower indexers; their Sources join their Releases, the running hunt and the title's next list (#301). With no sure Source yet it waits for every indexer, each bounded by its own timeout. When they have all answered (or failed, or timed out) with no sure Source the list keeps, the backup indexers are asked the same ingredients, and the list waits for them in the same way; with a sure Source, no backup is asked (#448, ADR 0014). There is nothing to set but each indexer's Backup switch: no search method. It ships in the release; it learns in dev. In the release notes: Dredge.
 _Avoid_: Ultimate text search, search method, text search (one ingredient only)
 
 **Title lookup**:
-What Codename: Kaiju learns about a requested title before Kaiju Search asks the indexers: its name and other names, year, kind, IDs and episode numbers (in its season and counted straight through), and from these its cake. Its main name is in Latin letters, the first a place gives; a title that no place gives a Latin name has none, and asks every ID ingredient at once instead of its recipe's pinches (not a blind bake). One that no place names in time is never asked by its empty name: it too asks every ID ingredient at once, and by the real names already held for it (Search memory's, and an anime's own cour's unless it was asked for by its TVDB ID). Cinemeta, TMDB, TVDB and the anime lists are asked at once, AniList for an anime once TMDB names its original title (and, for an anime the lists do not know, once Cinemeta says it is one), each within 2 s, and each fact is taken from the best place that answered; one that is slow or down only leaves its facts out, and its late answer is kept for the title's next request, a replay of the same episode too. Remake detection asks TVDB by the show's name once the name is known, within what is left of the same 2 s. An anime the lists name but give no IMDb ID for is asked of TVDB alone, by its TVDB ID, for its episode details, within the same 2 s.
+What Codename: Kaiju learns about a requested title before Kaiju Search asks the indexers: its name and other names, year, kind, IDs and episode numbers (in its season and counted straight through). Its main name is in Latin letters, the first a place gives; a title that no place gives a Latin name has none, and asks every ID ingredient at once. One that no place names in time is never asked by its empty name: it too asks every ID ingredient at once, and by the real names already held for it (Search memory's, and an anime's own cour's unless it was asked for by its TVDB ID). Cinemeta, TMDB, TVDB and the anime lists are asked at once, AniList for an anime once TMDB names its original title (and, for an anime the lists do not know, once Cinemeta says it is one), each within 2 s, and each fact is taken from the best place that answered; one that is slow or down only leaves its facts out, and its late answer is kept for the title's next request, a replay of the same episode too. Remake detection asks TVDB by the show's name once the name is known, within what is left of the same 2 s. An anime the lists name but give no IMDb ID for is asked of TVDB alone, by its TVDB ID, for its episode details, within the same 2 s.
 _Avoid_: title resolution, metadata fetch
 
 **Other names**:
-Every name a title is known by besides its main one: alternative and native-language titles, TVDB's short names ("Jimmy Fallon" for *The Tonight Show Starring Jimmy Fallon*), and for anime its romaji, English and alternative titles (from Manami, AniList, TVDB and TMDB), a later season's from AniList's entry for that season. Each keeps where it came from. A title of any cake is asked by at most 3 (the most common first), in the pinch its recipe puts them, and only by names in Latin letters (`tools/brain/docs/rules.md`, "Names are searched in Latin letters only"). An anime's and a foreign title's (TMDB's original language not English: a film, or a show whether TVDB knows it or not, #852) are asked at once, beside the main name; a foreign title's are TMDB's original title, then its alternative titles and a show's TVDB native name, the most given first, and a show TVDB knows keeps IMDb's name and TVDB's short names in the places these leave free. No prefix is cut from a name ("FPJ's"). A native-script name (기생충, 葬送のフリーレン) and the names not asked are only Search Flow's proof; a maybe whose name fits any of them is sure.
+Every name a title is known by besides its main one: alternative and native-language titles, TVDB's short names ("Jimmy Fallon" for *The Tonight Show Starring Jimmy Fallon*), and for anime its romaji, English and alternative titles (from Manami, AniList, TVDB and TMDB), a later season's from AniList's entry for that season. Each keeps where it came from. A title is asked by at most 3 (the most common first), and only by names in Latin letters (`tools/brain/docs/rules.md`, "Names are searched in Latin letters only"). An anime's and a foreign title's (TMDB's original language not English: a film, or a show whether TVDB knows it or not, #852) are asked at once, beside the main name; a foreign title's are TMDB's original title, then its alternative titles and a show's TVDB native name, the most given first, and a show TVDB knows keeps IMDb's name and TVDB's short names in the places these leave free. No prefix is cut from a name ("FPJ's"). A native-script name (기생충, 葬送のフリーレン) and the names not asked are only Search Flow's proof; a maybe whose name fits any of them is sure.
 _Avoid_: aliases, alt titles
 
 **Name lookup**:
@@ -434,81 +446,113 @@ A Source an ID search found whose name fits none of the title's names, not even 
 _Avoid_: wrong name, mismatch, bad name
 
 **Search memory**:
-What Codename: Kaiju remembers of how a show's played Sources were found, the other name and the numbering (in its season, counted straight through, or in an anime's own cour), so the show's next episode always asks by that ingredient and tries what it finds first. Its other name takes one of the 3 asked names' places, the last one's, when the title's other names are asked at once (an anime, a foreign title); a cour's own name takes none, since the cour is asked anyway. #428 (open) will ask it in pinch 1 beside the recipe's instead, taking no other name's place, and once if the recipe has it too: its finds are sure unless their name says another season or episode. One miss (that ingredient was asked and answered and found nothing, or its Source failed) forgets it; an indexer that did not answer is no miss.
+What Codename: Kaiju remembers of how a show's played Sources were found, the other name and the numbering (in its season, counted straight through, or in an anime's own cour), so the show's next episode always asks by that ingredient and tries what it finds first. Its other name takes one of the 3 asked names' places, the last one's, when the title's other names are asked at once (an anime, a foreign title); a cour's own name takes none, since the cour is asked anyway. One miss (that ingredient was asked and answered and found nothing, or its Source failed) forgets it; an indexer that did not answer is no miss.
 _Avoid_: name cache, preferred alias
 
 **Ingredient**:
-One way Kaiju Search asks an indexer for a title: by one of its IDs, or by one of its names in Latin letters (the main name or an other name, with its episode numbering, or for its whole season: a season search is an ingredient of its own, #428; a film by its name with no year is one too), named as its found-by names it (`id:imdb`, `name:main`, `name:main:season`, `name:main:yearless`, `name:anilist "Kimi no Na wa."`). An ingredient costs the searches it spends from the indexer's daily limit. Called a Way until 2026-12-02; "way" stays plain English.
+One way Kaiju Search asks an indexer for a title: by one of its IDs, or by one of its names in Latin letters (the main name or an other name, with its episode numbering; a film by its name with no year is one too), named as its found-by names it (`id:imdb`, `name:main`, `name:main:season`, `name:main:yearless`, `name:anilist "Kimi no Na wa."`). An ingredient costs the searches it spends from the indexer's daily limit. In the code: a way (`FoundBy`, `nameWay`); "way" stays plain English.
 _Avoid_: Way (the term), method, search type, query (one ingredient may send several queries)
 
-**Cake**:
-A kind of title that one recipe is for: anime series, anime film, foreign series, foreign film, series, film, daily. The Title lookup decides a title's cake, once, and everything after it reads that one. Called a Soup, briefly a Dish, until 2026-12-02.
-_Avoid_: Soup, Dish, title kind, category
-
-**Recipe**:
-A cake's ingredients in pinches, the order Kaiju Search asks them in: pinch 1 always, each later pinch only when the pinches before it found no sure Source the list keeps. A recipe names its ingredients without any title's own words: `name:anilist` stands for every AniList name a title is asked by, and an ID ingredient is skipped on an indexer that cannot search by that ID. A title's ingredients are its cake's recipe filled in from that title.
-_Avoid_: search plan, playbook
-
-**Pinch**:
-One step of a recipe: the ingredients asked together. Called a Dash until 2026-12-02.
-_Avoid_: Dash, round, stage, course, layer, salted
-
-**Wrong flavor**:
-A sure Source of the wrong title that an ingredient brought into a list, as the name search brought *Call Me by Your Name* in for *Your Name.*: it may play perfectly, it is just not what was asked for. Nigella marks them, and each counts against the recipe that asked that ingredient. Called Glazed until 2026-12-02.
-_Avoid_: Glazed, salted, spoiled, harm
-
-**Hollywood**:
-The judge of recipes: a development command in Codename: Kaiju's own code, never in the release, that runs Codename: Kaiju's real search, pinches and list rule on a check's stored indexer answers and shows what each recipe would have found and cost, without one search (ADR 0015). Nigella marks the wrong flavors among each recipe's sure Sources, and lucky breaks are counted by the release's own rule. Its scores are kept in the private notes repo beside the check folders, one scoreboard per cake, never overwritten (a rescore adds), each naming the Codename: Kaiju version and Nigella's table version (#427).
-_Avoid_: taste test, replay (the retired Recording replay)
-
 **Nigella**:
-The check's judge of the right title: the right-title, right-episode and maybe-film rules and the shared table of release names and allowed words that a check judges a showing by, kept as a copy of their own on purpose (ADR 0015; `tools/brain/docs/rules.md`, "What is a fail"). In Hollywood she marks each recipe's wrong flavors. She grows only by proven cases added through review.
+The check's judge of the right title: the right-title, right-episode and maybe-film rules and the shared table of release names and allowed words that a check judges a showing by, kept as a copy of their own on purpose (ADR 0015; `tools/brain/docs/rules.md`, "What is a fail"). She grows only by proven cases added through review.
 _Avoid_: the check's judge, the right-title judge (in docs), Codename: Kaiju's rule (she is not it)
 
-**Lucky break**:
-A blind-bake title that only asking every ingredient saved: the recipe alone would have found no sure Source, and either asking every ingredient found one, or the shown Source came only from ingredients outside the recipe, even if the recipe had other maybes. A single title cannot tell a false alarm from a real miss, so the rule takes the cheaper mistake: a false alarm costs searches, a missed one costs showings. In a check, a title of the second kind is a lucky break only when health-checking down the recipe's own list as Pulse Hunt would (no import) finds nothing that passes. Three close together send the cake back to asking every ingredient. The release (#429) and Hollywood count them by the same rule. Called a Close miss until 2026-12-02.
-_Avoid_: Close miss, Missing ingredient, miss (a check miss is something else), recipe fail
-
-**Blind bake**:
-The title drawn at random, unannounced, that asks every ingredient: each cake's titles are counted in blocks of 20, and exactly one title in each block, at a random place, is a blind bake (the chance rises from 1 in 20 to certain at the 20th if none came yet; each block starts again at 1 in 20). The longest gap is 38 titles; the cost stays 1 in 20. The draw uses the operating system's secure random source; tests fix it so they repeat.
-_Avoid_: the full ask, 1 title in 20, every 20th title, spot check, Sampler, Tasting menu
-
-**Trophied**:
-Said of a cake's recipe in the Cookbook, the one the release asks by; before the cake's first Bake-off, its starting recipe. A Showstopper or a Money Maker becomes trophied.
-_Avoid_: Championed, champion, Signature, solved (a Case log's word)
-
-**Cookbook**:
-The trophied recipes, one per cake.
-_Avoid_: search book, recipe book
-
-**Bake-off**:
-A cake's test: six cooks each make a recipe for the cake, and Hollywood scores every recipe against the trophied one on titles of that cake played while asking every ingredient; a recipe that wins becomes trophied.
-_Avoid_: re-test, tournament
-
-**Challenge**:
-One batch of a Bake-off: the cooks hand in their recipes for the cake, then new titles of it are played asking every ingredient, and Hollywood scores the recipes on those titles only.
-_Avoid_: round, course, heat
-
-**Showstopper**:
-A recipe that beat the trophied one in a Bake-off by finding more: at least five wins, no loss, and no more searches or wrong flavors than the trophied one. It becomes trophied ahead of a cheaper one. Called a Star Baker until 2026-12-02.
-_Avoid_: Star Baker, better recipe, winner
-
-**Money Maker**:
-A recipe that beat the trophied one in a Bake-off by costing less: no loss in at least thirty titles, at least a fifth fewer searches, and no more wrong flavors than the trophied one.
-_Avoid_: cheaper recipe, Maker
-
-**Soggy Bottom**:
-A recipe that is neither a Showstopper nor a Money Maker in a Bake-off; the trophied recipe stays ahead of it.
-_Avoid_: loser, failed recipe
-
-**Cook**:
-One of the six named agents (Jasmine, Rahul, Janusz, Reno, Reyes, Casper) that make a recipe for a cake in a Bake-off: it looks into the cake's record, tries recipes in Hollywood, and keeps a memory of its past trials and errors so it cooks better next time.
-_Avoid_: chef, solver
-
 **Search Flow**:
-What Kaiju Search does with each result: the loose rule (the inherited name match) decides what stays, and nothing the strict rule passes is dropped (#282); the strict rule (the right title: its name not the end of a longer name, #417, and only seen tags between the name and the year or episode; names read by their **plain spellings**, #777) only sorts, never removes, into **sure** (passes strict) and **maybe** (loose only); **extra proof** makes a maybe sure (#286): the ID search returned it too, the video file name inside its NZB fits (read when the Health check fetches it), its size is a sure Source's (never for an **odd name**, #747), the name lookup gives an odd name for the title (#746), it fits another TMDB/TVDB name of the title, an anime episode's number follows its name (counted straight through by TVDB, not one counted from the seasons before, or its own cour's under the cour's name: "One Piece - 1071", #384; never after a **subtitle name**, an other name that is the main name or another other name with more words after it, "Ah! My Goddess: Flights of Fancy", since TVDB gives a sequel's names as the show's own, #535: such a release stays a maybe whose why names it; except a cour's own number under its cour's name, which still proves though the cour's name is the show's name with more words, "Spy x Family Part 2 - 03", "Sousou no Frieren 2nd Season - 05": owner, 2026-12-03, "Keep the exception", #530's review), or Search memory's ingredient found it (#387). No proof makes sure a name that says another year, season or episode (anywhere in it, after a fansub's number too). Pulse Hunt tries sure Sources first. A maybe that played the right title offers its **odd word** (the one word that kept the strict rule from passing it) as a new allowed word, with that release as proof.
+What Kaiju Search does with each result: the loose rule (the inherited name match) decides what stays, and nothing the strict rule passes is dropped (#282); the strict rule (the right title: its name not the end of a longer name, #417, and only seen tags between the name and the year or episode; names read by their **plain spellings**, #777) only sorts, never removes, into **sure** (passes strict) and **maybe** (loose only); **extra proof** makes a maybe sure (#286): the ID search returned it too, the video file name inside its NZB fits (read when the Health check fetches it), its size is a sure Source's (never for an **odd name**, #747), the name lookup gives an odd name for the title (#746), it fits another TMDB/TVDB name of the title, an anime episode's number follows its name (counted straight through by TVDB, not one counted from the seasons before, or its own cour's under the cour's name: "One Piece - 1071", #384; never after a **subtitle name**, an other name that is the main name or another other name with more words after it, "Ah! My Goddess: Flights of Fancy", since TVDB gives a sequel's names as the show's own, #535: such a release stays a maybe whose why names it; except a cour's own number under its cour's name, which still proves though the cour's name is the show's name with more words, "Spy x Family Part 2 - 03", "Sousou no Frieren 2nd Season - 05": the owner kept this exception at #530's review, 2026-12-03), or Search memory's ingredient found it (#387). No proof makes sure a name that says another year, season or episode (anywhere in it, after a fansub's number too). Pulse Hunt tries sure Sources first. A maybe that played the right title offers its **odd word** (the one word that kept the strict rule from passing it) as a new allowed word, with that release as proof.
 _Avoid_: Name rule, name filter, strict filter
 
 **Plain spellings**:
 The spellings a name may take in a release name, by which the strict rule and the check's judge both read names (#776, #777): first the name itself, its mis-decoded text repaired (UTF-8 read as Windows-1252 or Latin-1), its special letters and accents made plain (ß as ss, ø as o, ş as s); then as German, Danish and Norwegian releases spell it (ä as ae, ø as oe, å as aa); then, for a name in Latin letters, the name mis-decoded and made plain (Kuruluş as kuruluay), unless that cuts a word in two (Bølgen as ba lgen). A release name is read by the first; a title's name fits by any of them. One copy on each side, the app's and the checks', held to one list of names and one table: the exception ADR 0015 makes for names, so the app and the checks always agree on them.
 _Avoid_: name rule, name fold, normalised name
+
+### Retired and dropped words
+
+Words for what was deleted, retired or never built: each points at where its full definition and history are kept. Use them only for the past. The old names of today's words, and what deleted features did, are in `docs/kaijuflow/word-history.md`.
+
+**Auto-queue** (deleted, #226):
+Deleted in #226 with its setting; the Head start replaced it. History: `docs/kaijuflow/word-history.md`.
+
+**Short run** (retired by ADR 0010):
+Retired with the timed runs; defined in ADR 0010, "The retired words".
+
+**Pass** (retired by ADR 0010):
+Retired with the timed runs; defined in ADR 0010, "The retired words".
+
+**Round** (retired by ADR 0010):
+Retired with the timed runs; defined in ADR 0010, "The retired words".
+
+**Previous run** (retired by ADR 0010):
+Retired with the timed runs; defined in ADR 0010, "The retired words".
+
+**Speed test** (retired by ADR 0010):
+Retired with the timed runs; defined in ADR 0010, "The retired words".
+
+**Tuning test** (retired by ADR 0010):
+Retired with the timed runs; defined in ADR 0010, "The retired words".
+
+**Grouped run** (retired by ADR 0010):
+Retired with the timed runs; defined in ADR 0010, "The retired words".
+
+**Recording** (retired by ADR 0010):
+Retired with the timed runs; defined in ADR 0010, "The retired words".
+
+**Cake**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Recipe**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Pinch**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Wrong flavor**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Hollywood**:
+The judge of the search recipes, which was not built; a check still keeps its search answers for it (#426). Defined in ADR 0012, "The recipes' words".
+
+**Lucky break**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Blind bake**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Trophied**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Cookbook**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Bake-off**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Challenge**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Showstopper**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Money Maker**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Soggy Bottom**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+**Cook**:
+A word of the search recipes, which were not built; defined in ADR 0012, "The recipes' words".
+
+## Parked Pre-1.0 Seams (Do Not Delete)
+
+Code that looks unused today, or used by one thing only, but is kept on purpose for work planned before 1.0 (another Backend, more than one Usenet provider; no ticket yet). A dead-code cleanup leaves these alone: deleting or narrowing one is the owner's decision, in its own ticket.
+
+**Backend slot**:
+The `Backend` interface (`src/backends/types.ts`) that every caller (stream handling, the Play entry, the status) goes through, with AltMount (`src/backends/altmount.ts`) its only Backend, and the **Parity** scenarios (`tests/integration/parity/`) that any Backend must pass. Kept so another Backend can be put behind it and judged by Parity. Keep the interface's shape and the scenarios, though one Backend uses them.
+
+**Library hit**:
+A Source the Backend already holds, which plays without a grab: the Hunt's `library` marks and its `via: 'library'` (`src/play/walk.ts`), found by the Backend's `findPrepared` (`src/backends/types.ts`, called from `src/play/playEntry.ts` and `src/play/streamHandler.ts`). AltMount's `findPrepared` always answers none, so no Hunt meets a library hit today; kept for a Backend that keeps what it prepared.
+
+**Pool and backup providers**:
+The `UsenetProvider[]` list and its `type: 'pool' | 'backup'` (`src/types.ts`), and `appProvider` in `src/config/providerCrud.ts`, the first switched-on provider that is not a backup and has an address. The pages hold one provider today, but the list and its pool and backup kinds stay, read by the Health check's article checks (`src/health/articleChecker.ts`, `src/health/healthCheckPipeline.ts`), for a backup provider.
+
+**POST /api/indexers**:
+The route (`src/routes/indexers.ts`) that saves an indexer as given, without the test search that `POST /api/indexers/add` needs, behind the sign-in like every `/api` route. No page calls it; the browser suites, the integration suites and `npm run ui:shots` seed an indexer with it. A deliberate test seam: keep it.
