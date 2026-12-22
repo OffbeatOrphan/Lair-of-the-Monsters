@@ -7,8 +7,8 @@
     python3 -I tools/brain/prwatch.py <pr> --no-quick-check         (or `--queue ... --no-quick-check`) only when the owner waived the quick check
 
 `--no-quick-check` (#1246) skips only the quick check gate (needscheck.py, the ThinkPad): the PR is still brought up to date with main, every
-required check must pass, HELD still waits for the owner's click and merges still go one at a time at the commit judged; its GREEN says
-"(quick check skipped: --no-quick-check)".
+required check must pass, HELD still waits for the owner's click and merges still go one at a time at the commit judged; its GREEN or
+READY ends "(quick check skipped: --no-quick-check)".
 
 After its verdict the plain command does the next step itself (#1180, landing.py): it brings a finished PR of the owner's own up to date
 with main, has its live check played on the ThinkPad and merges it; its last line says in one plain sentence what came of it,
@@ -83,6 +83,7 @@ UNREAD = 'this key may not read its check results on GitHub'
 REQUIRED = '.github/required-checks.txt'  # the checks a PR to main must pass, as main's lock on GitHub names them (#939)
 APPROVED = ()  # accounts besides the repo owner's whose PRs agents act on, such as one for the agents alone; today they share the owner's
 NO_QUICK = '--no-quick-check'  # the owner waived the quick check: only its gate is skipped (#1246)
+SKIPPED = f'(quick check skipped: {NO_QUICK})'  # at the end of a GREEN or READY it gave
 OWNERS_CLICK = ('.github/workflows/', '.claude/', '.agents/', '.githooks/', 'CLAUDE.md')  # a PR that changes one of these, in any folder, waits for the owner
 
 
@@ -324,9 +325,10 @@ def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate, a
         return f"PR #{pr} needs a quick check first at {sha}{draft}: {'' if private else 'its tests passed, but '}{but}", 5
     if gate and (stop := merge_stop(pr, answer, run_gh, acts)):
         return f'PR #{pr} {stop[0]} at {sha}{draft}: {stop[1]}', stop[2]
+    skipped = '' if quick_check else f' {SKIPPED}'
     if private:
-        return f'PR #{pr} READY at {sha}{draft}: the repo is private, so GitHub runs no tests on its pull requests', 0
-    return f"PR #{pr} GREEN at {sha}{draft}{'' if quick_check else f' (quick check skipped: {NO_QUICK})'}", 0
+        return f'PR #{pr} READY at {sha}{draft}: the repo is private, so GitHub runs no tests on its pull requests{skipped}', 0
+    return f'PR #{pr} GREEN at {sha}{draft}{skipped}', 0
 
 
 def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, runs_root=needscheck.RUNS,

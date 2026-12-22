@@ -439,6 +439,10 @@ class GateTest(unittest.TestCase):
             code, lines = run(['230', '--now', '--no-quick-check'], GateGh('src/a.ts', statusCheckRollup=RUNNING['statusCheckRollup']), land=never)
             self.assertTrue(lines[0].startswith('PR #230 STILL RUNNING'), lines)
         self.assertEqual(run(['--no-quick-check'], GateGh())[0], 2)
+        with mock.patch.object(needscheck, 'needs', side_effect=AssertionError('the quick check gate was asked')):
+            code, lines = run(['230', '--now', '--no-quick-check'], FakeGh(GREEN, private=True))
+        self.assertEqual((code, lines), (0, ['PR #230 READY at b025f27: the repo is private, so GitHub runs no tests on its pull requests '
+                                             '(quick check skipped: --no-quick-check)']))
 
     def test_what_cannot_be_read_is_never_green(self):
         for asked in ('owner', 'author,isCrossRepository', f"repos/{{owner}}/{{repo}}/compare/main...{GREEN['headRefOid']}"):

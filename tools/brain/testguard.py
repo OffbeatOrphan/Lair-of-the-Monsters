@@ -34,7 +34,7 @@ import appguard
 import mainguard
 
 REMEMBERED = '~/.local/share/kf-run/repo-private.json'
-REFUSE = ('Builders test on GitHub, not on the Dell, while the repo is public (#878, #1019; tools/brain/docs/rules.md, "The test '
+REFUSE = ('Full suites run on GitHub, not on the Dell, while the repo is public (#878, #1019; tools/brain/docs/rules.md, "The test '
           'commands"). On the Dell, run only single test files and `npm run check:fast` while building (`python3 -I -m unittest discover -s tools/brain -p '
           "'test_<name>.py'`, `node --import tsx --test tests/unit/<name>.test.ts`). Every suite run is your draft pull request's on "
           'GitHub (`gh pr create --draft --base main`). Live tests (checks, Drill-downs) run on the ThinkPad.')

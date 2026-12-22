@@ -432,8 +432,12 @@ class NoQuickCheckTest(Case):
 
     def test_failed_or_running_tests_are_never_merged(self):
         self.hub.prs[1]['statusCheckRollup'] = FAILED
-        self.assertEqual((self.land(1, self.FLAG)[0], self.hub.did, self.pad.started), (1, [], []), self.out)
-        self.hub.prs[1]['statusCheckRollup'] = RUNNING
+        code, line = self.land(1, self.FLAG)
+        self.assertEqual((code, self.hub.did, self.pad.started), (1, [], []), self.out)
+        self.assertNotIn('skipped', line)  # it stopped before any quick check
+        self.hub.prs[1].update(statusCheckRollup=test_needscheck.PASSED, mergeable='CONFLICTING')
+        self.assertNotIn('skipped', self.land(1, self.FLAG)[1])
+        self.hub.prs[1].update(statusCheckRollup=RUNNING, mergeable='MERGEABLE')
         self.assertEqual((self.land(1, self.FLAG, '--timeout', 30)[0], self.hub.did, self.pad.started), (3, [], []), self.out)
 
     def test_held_still_waits_for_the_owners_click(self):
@@ -446,7 +450,11 @@ class NoQuickCheckTest(Case):
                 self.assertEqual((code, self.hub.did, self.pad.started), (7, [], []), self.out)
                 self.assertIn(words, line)
         self.hub.pr(1, self.sha, 'CLAUDE.md', 'src/play/1.ts')
-        self.assertIn('its quick check was skipped', self.land(1, self.FLAG)[1])
+        self.assertEqual(self.land(1, self.FLAG)[1].lower().count('quick check was skipped'), 1, self.out)
+        self.hub.pr(1, self.sha, 'CLAUDE.md')
+        line = self.land(1, self.FLAG)[1]
+        self.assertIn('it needed no live check', line)
+        self.assertNotIn('skipped', line)
 
     def test_it_waits_its_turn_and_merges_under_the_lock_at_the_commit_judged(self):
         path, seen = os.path.join(self.batches, landing.LOCK), []

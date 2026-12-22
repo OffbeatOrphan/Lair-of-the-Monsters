@@ -11,8 +11,8 @@ the owner's click merges is brought up to date and checked too, and then left to
    Refused since something moved: round again.
 
 With `--no-quick-check` (`quick_check` False, #1246: only when the owner waived the quick check) step 2 never comes: the verdicts never ask
-for a quick check, and nothing is played on the ThinkPad. Steps 1 and 3, HELD, LOCK and `--match-head-commit` stay as they are, and the
-last line says that the quick check was skipped.
+for a quick check, and nothing is played on the ThinkPad. Steps 1 and 3, HELD, LOCK and `--match-head-commit` stay as they are; the
+last line of a merge, and the reason of a HELD that a live check would have cleared, say that the quick check was skipped.
 
 Two locks, never held together by one who waits: LOCK (this machine's watchers) is held from a fresh verdict to the merge, the
 tests of an updated branch included, and is let go before a live check is asked for. The live check's own lock (turns.LIVE, on the
@@ -100,7 +100,8 @@ class Landing:
         base, head, state = got.get('baseRefName'), (got.get('headRefOid') or '').lower(), got.get('state')
         if state == 'MERGED':
             right = base == 'main' and head == self.ready
-            line = (f'PR #{self.pr} is merged into main, at {head[:7]}, the commit whose tests passed.' if right
+            line = (f"PR #{self.pr} is merged into main, at {head[:7]}, the commit whose tests passed."
+                    f"{'' if self.quick_check else f' Its quick check was skipped ({prwatch.NO_QUICK}).'}" if right
                     else f'PR #{self.pr} was merged into main at {head[:7]}, a commit this watcher did not find ready.' if base == 'main'
                     else f'PR #{self.pr} was merged into {base}, not main, at {head[:7]}.')
             return 0 if right and not why else code, line + (f' Before that: {why}.' if why else '') + (f' Next: {then}.' if then and not right else '')
@@ -112,13 +113,13 @@ class Landing:
     def besides(self):
         """The sentences the owner must be told whatever came of the pull request. The everyday app may be stopped from the moment a live
         check is asked for until a record shows that it is over and that the app runs again."""
-        r, skipped = self.record, [] if self.quick_check else [f'Its quick check was skipped ({prwatch.NO_QUICK}).']
+        r = self.record
         if r is None or over(r) and (r.get('everyday_line') or not r.get('everyday')):
-            return [*skipped, *self.tell, *filter(None, [r and r.get('everyday_line')])]
+            return [*self.tell, *filter(None, [r and r.get('everyday_line')])]
         then = (f'run there, in the checkout that plays: python3 -I tools/brain/batchrun.py job {self.job}. It starts the app again if that check '
                 'died and left it stopped, and says how the check stands.' if self.job
                 else f'start prwatch.py {self.pr} again: that has the app started again if a check died and left it stopped.')
-        return [*skipped, *self.tell, f'The everyday Codename: Kaiju may be stopped on the ThinkPad. Once the ThinkPad answers, {then}']
+        return [*self.tell, f'The everyday Codename: Kaiju may be stopped on the ThinkPad. Once the ThinkPad answers, {then}']
 
     def look(self):
         """The pull request's facts, asked for up to LOOKS times; {} when GitHub gives none."""
