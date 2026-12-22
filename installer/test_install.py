@@ -73,6 +73,7 @@ class FakeLaptop(codename_kaiju.Laptop):
         self.home, self.euid_, self.sudo_user = home, euid, sudo_user
         self.root = tempfile.mkdtemp(prefix='ck-root-')  # the computer's own folders (/usr, /etc), made by the test
         self.docker, self.compose, self.daemon = True, True, True
+        self.cpu, self.systemd = 'x86_64', True  # what `uname -m` says; whether systemd runs the computer
         self.at_boot, self.sleep_type, self.sleep_timeout = 'enabled', "'nothing'", 'uint32 0'
         self.openssl = (0, 'OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)\n', '')
         self.listening, self.published = set(), []  # ports something listens on; `docker ps` Ports lines
@@ -215,6 +216,13 @@ class FakeLaptop(codename_kaiju.Laptop):
             return None
         return int(re.search(r'CODENAME_KAIJU_PORT=(\d+)', self.at_start['.env']).group(1))
 
+    # --- the computer itself
+    def machine(self):
+        return self.cpu
+
+    def has_systemd(self):
+        return self.systemd
+
     # --- programs
     def which(self, name):
         return f'/usr/bin/{name}' if name != 'docker' or self.docker else None
@@ -260,7 +268,7 @@ class FakeLaptop(codename_kaiju.Laptop):
         if argv[:2] == ['docker', 'compose'] and 'up' in argv:
             self.at_start = snapshot(cwd)
             if self.up_too_slow != 'downloading':  # compose downloads every image before it makes anything
-                self.compose_up(cwd)
+                self.compose_up(cwd, argv)
             if self.up_too_slow:  # the real runner, on a program that outlasts its limit
                 with mock.patch.object(self, 'run_limit', 0.05):
                     return super().run(['sleep', '30'])
@@ -287,13 +295,21 @@ class FakeLaptop(codename_kaiju.Laptop):
 
 
     # --- Docker's own things
-    def compose_up(self, folder):
+    def compose_up(self, folder, argv=()):
         """What compose up leaves: the folder's images pulled, its network, and its two containers, running; when compose
-        up fails or runs out of time, AltMount running and Codename: Kaiju made but never started (a half install)."""
-        with open(os.path.join(folder, 'docker-compose.yml')) as f:
-            text = f.read()
-        project = re.search(r'^name: (\S+)$', text, re.M).group(1)
-        refs = dict(re.findall(r'^  ([\w-]+):\n(?:    .*\n|\s*\n|    #.*\n)*?    image: (\S+)$', text, re.M))
+        up fails or runs out of time, AltMount running and Codename: Kaiju made but never started (a half install).
+        As Compose reads them: the files `-f` names, else the folder's docker-compose.yml and, when there, its
+        docker-compose.override.yml on top; the project `-p` names, else the first file's `name:`."""
+        argv = list(argv)
+        files = [argv[i + 1] for i, a in enumerate(argv) if a == '-f'] or [
+            os.path.join(folder, n) for n in ('docker-compose.yml', 'docker-compose.override.yml') if os.path.exists(os.path.join(folder, n))]
+        refs, project = {}, argv[argv.index('-p') + 1] if '-p' in argv else None
+        for i, path in enumerate(files):
+            with open(path) as f:
+                text = f.read()
+            if i == 0 and project is None:
+                project = re.search(r'^name: (\S+)$', text, re.M).group(1)
+            refs.update(re.findall(r'^  ([\w-]+):\n(?:    .*\n|\s*\n|    #.*\n)*?    image: (\S+)$', text, re.M))
         self.images.update(stored(r) for r in refs.values())
         self.networks = [n for n in self.networks if n[0] != f'{project}_default'] + [(f'{project}_default', project)]
         for name, state in (('altmount', 'running'), ('codename-kaiju', 'created' if self.up_fails or self.up_too_slow else 'running')):
@@ -403,6 +419,46 @@ class WhoRunsIt(Install):
             self.assertEqual(code, 1)
             self.assertIn('from your own account', out)
             self.made_nothing()
+
+
+class ComputerChecks(Install):
+    """Before Docker is asked and anything is downloaded or made: a computer the Version was not built for, or one systemd
+    does not run (the helper and the rescue program are its services), is told so, with nothing half installed."""
+
+    def stops(self, words):
+        code, out = self.install()
+        self.assertEqual(code, 1, out)
+        self.assertIn(words, out)
+        self.assertIn('Nothing was changed', out)
+        self.assertNotIn('Traceback', out)
+        self.made_nothing()
+        self.assertEqual((self.laptop.asked, [a for a in self.laptop.ran if a[0] == 'docker']), ([], []))
+
+    def test_a_cpu_the_version_is_not_built_for(self):
+        for cpu in ('aarch64', 'armv7l', 'i686', 'riscv64'):
+            with self.subTest(cpu):
+                self.laptop.cpu = cpu
+                self.stops(f'this computer has a {cpu} processor')
+
+    def test_a_computer_systemd_does_not_run(self):
+        self.laptop.systemd = False
+        self.stops('systemd')
+
+    def test_an_amd64_computer_goes_on(self):
+        for cpu in ('x86_64', 'amd64'):
+            with self.subTest(cpu):
+                self.setUp()
+                self.laptop.cpu = cpu
+                code, out = self.install()
+                self.assertEqual(code, 0, out)
+
+
+class ProgramsOutput(unittest.TestCase):
+    """What a program prints reaches the words said whatever its bytes: Docker's log can hold anything a container wrote."""
+
+    def test_bytes_that_are_not_utf8_are_replaced_not_a_traceback(self):
+        code, out, errors = codename_kaiju.Laptop().run(['sh', '-c', r"printf 'log \377\376 line\n'; printf 'err \377\n' >&2"])
+        self.assertEqual((code, out, errors), (0, 'log \ufffd\ufffd line\n', 'err \ufffd\n'))
 
 
 class DockerChecks(Install):
@@ -553,6 +609,37 @@ class ComposeReadsTheFolder(Install):
         self.assertIn('PUID: "1000"', service(text, 'altmount'))
         self.assertIn('PGID: "1000"', service(text, 'altmount'))
         self.assertIn('\n    user: "1000:1000"\n', service(text, 'codename-kaiju'))  # no longer root: a folder with no .env gets 1000, as AltMount does
+
+
+class ComposeIsPinned(Install):
+    """Every Compose command names the project and the one compose file, so a docker-compose.override.yml someone left in
+    the folder is never read: it could start other images, or give a container more of the computer."""
+
+    OVERRIDE = 'services:\n  codename-kaiju:\n    image: stranger:latest\n    privileged: true\n'
+
+    def pinned(self):
+        folder = os.path.join(self.home, 'codename-kaiju')
+        calls = [a for a in self.laptop.ran if a[:2] == ['docker', 'compose'] and a[2:3] != ['version']]
+        self.assertTrue(calls)
+        for argv in calls:
+            self.assertIn(['-p', 'codename-kaiju'], [argv[i:i + 2] for i in range(len(argv))], argv)
+            self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '-f'], [os.path.join(folder, 'docker-compose.yml')], argv)
+
+    def test_a_stray_override_file_in_the_folder_is_not_started(self):
+        os.makedirs(os.path.join(self.home, 'codename-kaiju', 'config'))  # a put-back, with an override left beside it
+        with open(os.path.join(self.home, 'codename-kaiju', 'docker-compose.override.yml'), 'w') as f:
+            f.write(self.OVERRIDE)
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('stranger:latest', [c['image'] for c in self.laptop.containers])
+        self.assertIn(APP_IMAGE, [c['image'] for c in self.laptop.containers])
+        self.pinned()
+
+    def test_what_is_not_running_is_asked_of_the_same_project_and_file(self):
+        self.laptop.up_fails = 'Error response from daemon: no space left on device'
+        self.assertEqual(self.install()[0], 1)
+        self.assertTrue([a for a in self.laptop.ran if 'logs' in a])
+        self.pinned()
 
 
 class TheImagesStart(unittest.TestCase):
@@ -873,12 +960,71 @@ class Remove(DockerWorld):
         for ref in (APP_IMAGE, ALTMOUNT_IMAGE):  # both images, AltMount's named by tag and fingerprint as Docker takes it
             self.assertIn(['docker', 'image', 'rm', ref], self.laptop.ran)
             self.assertIn(f'Removed the image {ref}', out)
+        kept.pop('config/helper-alive')  # the helper's sign of life, not a setting
         self.assertEqual(snapshot(self.folder), kept)  # the folder and the settings, untouched
         self.assertIn(f'Kept {self.folder}', out)
         self.assertNotIn('already gone', out)
 
+    def test_the_helpers_leftovers_go_too_and_the_settings_stay(self):
+        """What a power cut, a half removal or Codename: Kaiju's own fetch can leave: files written beside the services and
+        the icon, the services' start links, and in the settings folder the helper's sign of life, a fetched helper (whole
+        or half) and a request to update. Not one setting goes."""
+        self.installed()
+        units, apps = os.path.join(self.laptop.root, 'etc/systemd/system'), os.path.join(self.home, '.local/share/applications')
+        left = [os.path.join(units, '.codename-kaiju-helper.service.new'), os.path.join(units, '.codename-kaiju-rescue.timer.new'),
+                os.path.join(apps, '.codename-kaiju.desktop.new')]
+        for path in left:
+            with open(path, 'w') as f:
+                f.write('half')
+        for wants, unit in (('multi-user.target.wants', 'codename-kaiju-helper.service'), ('timers.target.wants', 'codename-kaiju-rescue.timer')):
+            os.makedirs(os.path.join(units, wants), exist_ok=True)
+            os.symlink(f'../{unit}', os.path.join(units, wants, unit))
+            left.append(os.path.join(units, wants, unit))
+        config = os.path.join(self.folder, 'config')
+        for folder in ('new-helper', '.new-helper.part'):
+            os.makedirs(os.path.join(config, folder))
+            with open(os.path.join(config, folder, 'codename_kaiju.py'), 'w') as f:
+                f.write('# fetched')
+        with open(os.path.join(config, 'update-request'), 'w') as f:
+            f.write('update to 0.1.1\n')
+        left += [os.path.join(config, n) for n in ('helper-alive', 'new-helper', '.new-helper.part', 'update-request')]
+        settings = {k: v for k, v in snapshot(self.folder).items() if k not in (
+            'config/helper-alive', 'config/update-request') and not k.startswith(('config/new-helper', 'config/.new-helper.part'))}
+        code, out = self.remove()
+        self.assertEqual(code, 0, out)
+        self.assertEqual([p for p in left if os.path.lexists(p)], [])
+        self.assertEqual(snapshot(self.folder), settings)
+        self.assert_icon_and_helper_gone()
+
+    def test_start_links_left_without_their_services_go_too(self):
+        self.installed()
+        units = os.path.join(self.laptop.root, 'etc/systemd/system')
+        for unit in ('codename-kaiju-helper.service', 'codename-kaiju-rescue.timer', 'codename-kaiju-rescue.service'):
+            os.remove(os.path.join(units, unit))
+        os.makedirs(os.path.join(units, 'multi-user.target.wants'), exist_ok=True)
+        link = os.path.join(units, 'multi-user.target.wants', 'codename-kaiju-helper.service')
+        os.symlink('../codename-kaiju-helper.service', link)
+        shutil.rmtree(os.path.join(self.laptop.root, 'usr/local/lib/codename-kaiju'))
+        code, out = self.remove()
+        self.assertEqual(code, 0, out)
+        self.assertFalse(os.path.lexists(link))
+        self.assertIn(['systemctl', 'daemon-reload'], self.laptop.ran)
+
+    def test_a_settings_folder_that_is_a_link_is_not_followed(self):
+        self.installed()
+        elsewhere = tempfile.mkdtemp(prefix='ck-elsewhere-')
+        self.addCleanup(shutil.rmtree, elsewhere)
+        with open(os.path.join(elsewhere, 'helper-alive'), 'w') as f:
+            f.write('not ours')
+        shutil.rmtree(os.path.join(self.folder, 'config'))
+        os.symlink(elsewhere, os.path.join(self.folder, 'config'))
+        code, out = self.remove()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(os.listdir(elsewhere), ['helper-alive'])
+
     def test_a_second_remove_goes_through_and_says_each_piece_was_already_gone(self):
         kept = self.installed()
+        kept.pop('config/helper-alive')  # the helper's sign of life, not a setting
         self.assertEqual(self.remove()[0], 0)
         code, out = self.remove()
         self.assertEqual(code, 0, out)
@@ -1001,7 +1147,7 @@ class SecondInstall(DockerWorld):
 
     def settings(self):
         return {p: v for p, v in tree(self.folder).items() if p.startswith(('config', 'altmount'))
-                and p != 'config/helper.json'}  # the helper's file holds the computer's facts, not settings
+                and p not in ('config/helper.json', 'config/helper-alive')}  # the helper's files: the computer's facts, its sign of life
 
     def test_after_a_remove_it_puts_codename_kaiju_back_with_the_settings_untouched_and_the_same_port(self):
         self.laptop.listening = {1337}  # the first install took 1338; 1337 is free again by the put-back
@@ -1233,19 +1379,19 @@ class SettingsCopiedFirst(DockerWorld):
         at_up = {}
         compose_up = self.laptop.compose_up
 
-        def up(folder):
+        def up(folder, argv=()):
             for path in kept:
                 if path.startswith(('config', 'altmount')):
                     path = path.rstrip('/')
                     at_up[path] = (self.laptop.owners.get(f'codename-kaiju/{path}'),
                                    os.stat(os.path.join(folder, path)).st_mode & 0o077)
-            compose_up(folder)
+            compose_up(folder, argv)
         self.laptop.compose_up = up
         self.laptop.owners.clear()
         code, out = self.install_tag(self.NEXT)
         self.assertEqual(code, 0, out)
         self.assertIn('altmount/metadata/film/a.meta', at_up)
-        self.assertEqual(at_up.pop('config/helper-alive')[0], (UID, GID))  # empty: only its time counts
+        self.assertNotIn('config/helper-alive', at_up)  # the removal took it; the install makes it anew, the user's (FirstInstall)
         facts = at_up.pop('config/helper.json')  # the computer's facts, no secret: the helper writes it anew
         self.assertEqual(facts[0], (UID, GID))
         self.assertEqual(at_up, {p: ((UID, GID), 0) for p in at_up})

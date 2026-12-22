@@ -108,13 +108,22 @@ class Laptop:
     def which(self, name):
         return shutil.which(name)
 
+    def machine(self):
+        """The processor's kind, as `uname -m` says it: x86_64 on a 64-bit Intel or AMD computer."""
+        return os.uname().machine
+
+    def has_systemd(self):
+        """Whether systemd runs the computer, as sd_booted(3) tells it."""
+        return os.path.isdir('/run/systemd/system')
+
     run_limit = 600  # seconds a program may take
 
     def run(self, argv, cwd=None, limit=None):
         """(exit code, output, errors) of a program; a program that cannot start answers 127, one stopped at the limit
         (run_limit, or `limit` seconds) TIMED_OUT."""
         try:
-            r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=limit or self.run_limit)
+            # errors='replace': a program's output may hold any bytes (Docker's log holds what a container wrote)
+            r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, errors='replace', timeout=limit or self.run_limit)
         except subprocess.TimeoutExpired as e:
             return TIMED_OUT, '', str(e)
         except OSError as e:
@@ -256,6 +265,7 @@ class Laptop:
 def install(laptop, tag):
     owner = owner_behind_sudo(laptop, 'installs')
     folder = owner.folder
+    check_computer(laptop)
     check_docker(laptop)
     not_running_already(laptop, folder)
     no_other_copy(laptop)
@@ -304,6 +314,21 @@ def owner_behind_sudo(laptop, does):
         raise Stop('Run the line with sudo from your own account, not as root: Codename: Kaiju goes in your home folder and\n'
                    'belongs to you.')
     return Owner(name, *found)
+
+
+# --- 0. The computer: one the Version's image runs on (it is built for linux/amd64 only, ADR 0018), and one systemd runs, as
+# the helper and the rescue program are its services. Asked before Docker, so nothing is downloaded or made.
+CPUS = ('x86_64', 'amd64')
+
+
+def check_computer(laptop):
+    cpu = laptop.machine()
+    if cpu not in CPUS:
+        raise Stop(f'Codename: Kaiju runs only on 64-bit Intel or AMD computers (x86_64), and this computer has a {cpu} processor.\n'
+                   'Nothing was changed.')
+    if not laptop.has_systemd():
+        raise Stop('Codename: Kaiju needs a Linux that systemd runs, such as Ubuntu: its helper is a systemd service, and this\n'
+                   'computer does not run systemd. Nothing was changed.')
 
 
 # --- 1. Docker checks: worded as upstream's auto-installers worded them, for Linux. Docker is never installed or changed.
@@ -1008,8 +1033,10 @@ def answers(laptop, port):
 
 
 def compose(folder):
-    """Docker Compose, on the folder's compose project."""
-    return ['docker', 'compose', '--project-directory', folder]
+    """Docker Compose, on the folder's compose project: the project and its one compose file named, so Compose never reads a
+    docker-compose.override.yml or another file left in the folder, which could start other images or give a container more
+    of the computer. The folder's .env is still read, from the project's folder."""
+    return ['docker', 'compose', '--project-directory', folder, '-p', PROJECT, '-f', os.path.join(folder, COMPOSE_FILE)]
 
 
 def not_running(laptop, folder):
@@ -1136,6 +1163,7 @@ def remove(laptop):
         left += remove_images(laptop, folder)
     remove_icon(owner)
     remove_helper(laptop)
+    remove_helper_marks(owner)
     done = 'Codename: Kaiju is partly removed (what is left is said below).' if left else 'Codename: Kaiju is removed.'
     if os.path.isdir(folder):
         print(f'\n{done} Kept {folder}, with your settings: copy the install line on a Release page to\n'
@@ -1220,34 +1248,60 @@ def remove_these_images(laptop, refs):
 def remove_icon(owner):
     found = False
     for names in (DESKTOP_ENTRY, ICON):
-        try:
-            with folder_fd(owner.home, names[:-1]) as folder:
-                os.unlink(names[-1], dir_fd=folder)  # a link there is taken off itself, never what it points at
-            found = True
-        except (FileNotFoundError, NotADirectoryError):
-            pass
-        except OSError as e:
-            if e.errno != errno.ELOOP:  # a folder on the way that is a link: not Codename: Kaiju's to touch
-                raise
+        for name in (names[-1], f'.{names[-1]}.new'):  # and what a write cut off left beside it (swap_in)
+            try:
+                with folder_fd(owner.home, names[:-1]) as folder:
+                    os.unlink(name, dir_fd=folder)  # a link there is taken off itself, never what it points at
+                found |= name == names[-1]
+            except (FileNotFoundError, NotADirectoryError):
+                pass
+            except OSError as e:
+                if e.errno != errno.ELOOP:  # a folder on the way that is a link: not Codename: Kaiju's to touch
+                    raise
     print('Removed the Codename: Kaiju icon' if found else 'The Codename: Kaiju icon was already gone')
 
 
+# Where `systemctl enable` links each service that starts by itself; disable takes the link off, and the removal does too.
+WANTS = {HELPER_UNIT: 'multi-user.target.wants', RESCUE_TIMER: 'timers.target.wants'}
+
+
 def remove_helper(laptop):
-    """The rescue program goes first, so it cannot put the helper back."""
-    units = [u for u in (RESCUE_TIMER, RESCUE_UNIT, HELPER_UNIT)
-             if os.path.lexists(os.path.join(laptop.system_path(UNIT_PLACE), u))]
+    """The rescue program goes first, so it cannot put the helper back. With them go their start links and what a write cut
+    off left beside them, also when the services themselves are gone already."""
+    units_place = laptop.system_path(UNIT_PLACE)
+    units = [u for u in (RESCUE_TIMER, RESCUE_UNIT, HELPER_UNIT) if os.path.lexists(os.path.join(units_place, u))]
+
+    def leftovers():
+        return [p for p in (*(os.path.join(units_place, f'.{u}.new') for u in (RESCUE_TIMER, RESCUE_UNIT, HELPER_UNIT)),
+                            *(os.path.join(units_place, wants, u) for u, wants in WANTS.items())) if os.path.lexists(p)]
     place = laptop.system_path(HELPER_PLACE)
-    if not units and not os.path.lexists(place):
+    if not units and not leftovers() and not os.path.lexists(place):
         print("Codename: Kaiju's helper was already gone")
         return
     for unit in units:
         laptop.run(['systemctl', 'stop', unit] if unit == RESCUE_UNIT else ['systemctl', 'disable', '--now', unit])
-        os.remove(os.path.join(laptop.system_path(UNIT_PLACE), unit))
-    if units:
-        laptop.run(['systemctl', 'daemon-reload'])
+        os.remove(os.path.join(units_place, unit))
+    for left in leftovers():
+        os.remove(left)  # a link goes itself, never what it points at
+    laptop.run(['systemctl', 'daemon-reload'])
     shutil.rmtree(place, ignore_errors=True)
     shutil.rmtree(laptop.system_path(RUN_PLACE), ignore_errors=True)
     print("Removed Codename: Kaiju's helper and its rescue program")
+
+
+def remove_helper_marks(owner):
+    """The helper's own files in the settings folder, which are no settings: its sign of life (Codename: Kaiju would look for
+    a helper that is not there), a helper Codename: Kaiju fetched for the rescue program, whole or half, and a request to
+    update. Everything else there stays. A settings folder that is a link is not followed."""
+    try:
+        with folder_fd(owner.home, (FOLDER, 'config')) as config:
+            for name in (ALIVE_FILE, NEW_HELPER, f'.{NEW_HELPER}.part', REQUEST_FILE):
+                take_away(config, name)
+    except (FileNotFoundError, NotADirectoryError):
+        pass
+    except OSError as e:
+        if e.errno != errno.ELOOP:
+            raise
 
 
 # --- run: the helper's loop, run as root by its service. It reads only fixed files, as data, and never runs
@@ -2420,8 +2474,7 @@ class Update:
                                 raise
                             os.replace(f'.{name}.old', name, src_dir_fd=folder, dst_dir_fd=folder)
                             os.fsync(folder)
-            this = [*compose(self.folder), '-p', PROJECT, '-f', os.path.join(self.folder, COMPOSE_FILE)]
-            code, _, errors = self.laptop.run([*this, 'up', '-d', '--remove-orphans'], cwd=self.folder, limit=START_LIMIT)
+            code, _, errors = self.laptop.run([*compose(self.folder), 'up', '-d', '--remove-orphans'], cwd=self.folder, limit=START_LIMIT)
         if code != 0:
             raise Stop(f'Codename: Kaiju {number} did not start: {one_line(errors)}')
 
