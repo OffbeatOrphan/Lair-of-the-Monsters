@@ -199,5 +199,62 @@ class MeasureReadsParserTest(unittest.TestCase):
         self.assertEqual(whole, ['*'])
 
 
+class DockerScopeTest(unittest.TestCase):
+    """needed app and needed docker on container-build inputs vs unrelated Lair/app files."""
+
+    CONTAINER_INPUTS = (
+        'Dockerfile',
+        '.dockerignore',
+        'tsconfig.json',
+        'ui/vite.config.ts',
+        'scripts/docker-entrypoint.sh',
+        'scripts/verify-container.sh',
+    )
+
+    def needed_after(self, part, relpath):
+        repo = tempfile.mkdtemp(prefix='kf-small-docker-')
+        self.addCleanup(shutil.rmtree, repo, True)
+        git = lambda *a: subprocess.run(
+            ['git', '-c', 'user.email=t@t', '-c', 'user.name=t', *a],
+            cwd=repo, check=True, capture_output=True, text=True,
+        )
+        os.makedirs(os.path.join(repo, 'src'), exist_ok=True)
+        with open(os.path.join(repo, 'src', 'a.ts'), 'w', encoding='utf-8') as f:
+            f.write('export const a = 1;\n')
+        git('init', '-q')
+        git('add', '-A')
+        git('commit', '-qm', 'base')
+        target = os.path.join(repo, relpath)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, 'w', encoding='utf-8') as f:
+            f.write('changed\n')
+        git('add', '-A')
+        git('commit', '-qm', 'change')
+        r = subprocess.run(['node', SCRIPT, 'needed', part, 'HEAD^1', 'HEAD'], cwd=repo, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def test_container_build_inputs_trigger_app_and_docker(self):
+        for relpath in self.CONTAINER_INPUTS:
+            with self.subTest(relpath=relpath):
+                self.assertEqual(self.needed_after('app', relpath), 'yes')
+                self.assertEqual(self.needed_after('docker', relpath), 'yes')
+
+    def test_unrelated_files_skip_docker_and_lair_files_skip_app(self):
+        for relpath, expected_app in (
+            ('src/types.ts', 'yes'),
+            ('GLOSSARY.md', 'no'),
+            ('tools/brain/prwatch.py', 'no'),
+        ):
+            with self.subTest(relpath=relpath):
+                self.assertEqual(self.needed_after('docker', relpath), 'no')
+                self.assertEqual(self.needed_after('app', relpath), expected_app)
+
+    def test_needed_docker_without_refs_returns_yes(self):
+        code, out, err = run('needed', 'docker')
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out, 'yes')
+
+
 if __name__ == '__main__':
     unittest.main()
