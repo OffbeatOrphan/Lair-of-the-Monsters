@@ -56,7 +56,7 @@ try {
       assert.equal(r.status, 200);
       const m = await r.json();
       report.manifest = m;
-      assert.equal(m.name, 'Codename: Kaiju');
+      assert.equal(m.name, 'Codename: Kaiju · King of the Kaiju');
       assert.equal(m.id, 'com.codenamekaiju.addon');
       assert.match(m.logo, /\/icon-512\.png$/, 'Codename: Kaiju\'s icon, not upstream\'s');
       const logo = await fetch(m.logo);

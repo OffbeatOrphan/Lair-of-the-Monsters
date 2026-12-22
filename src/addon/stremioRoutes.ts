@@ -12,6 +12,25 @@ export interface StremioMetaDeps {
   profileNameOf: (manifestKey: string) => string | undefined;
 }
 
+/** Format the Stremio manifest display name for a Biome, falling back cleanly when unnamed. */
+export function formatManifestName(baseName: string, profileName?: string): string {
+  const trimmed = profileName?.trim();
+  return trimmed ? `${baseName} · ${trimmed}` : baseName;
+}
+
+/** Build a Biome-specific manifest response object without mutating the base manifest. */
+export function buildProfileManifest<T extends { name: string }>(
+  baseManifest: T,
+  baseUrl: string,
+  profileName?: string,
+): T & { logo: string } {
+  return {
+    ...baseManifest,
+    name: formatManifestName(baseManifest.name, profileName),
+    logo: `${baseUrl}/icon-512.png`,
+  };
+}
+
 /** Redirect Stremio's Configure button cleanly to the settings UI without leaking the install key. */
 export function handleConfigure(_req: express.Request, res: express.Response): void {
   res.removeHeader('Access-Control-Allow-Origin');
@@ -24,11 +43,13 @@ export function handleConfigure(_req: express.Request, res: express.Response): v
 export function createStremioMetaRoutes(deps: StremioMetaDeps): express.Router {
   const router = express.Router({ mergeParams: false });
 
-  // Serve manifest with absolute logo URL (Stremio doesn't resolve relative paths correctly)
+  // Serve manifest with Biome name and absolute logo URL (Stremio doesn't resolve relative paths correctly)
   router.get('/manifest.json', (req, res) => {
-    const baseUrl = deps.getContext()?.baseUrl || deps.resolveBaseUrl(req);
+    const ctx = deps.getContext();
+    const baseUrl = ctx?.baseUrl || deps.resolveBaseUrl(req);
+    const profileName = ctx?.manifestKey ? deps.profileNameOf(ctx.manifestKey) : undefined;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.end(JSON.stringify({ ...deps.manifest, logo: `${baseUrl}/icon-512.png` }));
+    res.end(JSON.stringify(buildProfileManifest(deps.manifest, baseUrl, profileName)));
   });
 
   // Stremio's Configure button opens /:manifestKey/configure or /stremio/:manifestKey/configure
