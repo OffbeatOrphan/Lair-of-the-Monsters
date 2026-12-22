@@ -1,0 +1,82 @@
+2026-12-01T00:41:05.737783214Z 
+2026-12-01T00:41:05.737807739Z 
+2026-12-01T00:41:05.737809787Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-01T00:41:05.737813375Z ║  🔍 Searching for movie tt51165610 [newznab]
+2026-12-01T00:41:05.737815085Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-01T00:41:05.737817165Z 
+2026-12-01T00:41:05.737824507Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-01T00:41:05.885896520Z 🎯 Resolved tt51165610 → "Battle Through the Heavens Movie Duel of the Two Dou Emperors" (2026, China) [Animation]
+2026-12-01T00:41:05.885960400Z 📌 Title: "Battle Through the Heavens Movie Duel of the Two Dou Emperors" (2026) [China]
+2026-12-01T00:41:06.032445166Z 🎯 TMDB title resolved: tt51165610 → "Battle Through the Heavens: The Battle of Two Emperors"
+2026-12-01T00:41:06.033252911Z 🎯 Using resolved title "Battle Through the Heavens: The Battle of Two Emperors" for search (Cinemeta: "Battle Through the Heavens Movie Duel of the Two Dou Emperors")
+2026-12-01T00:41:06.130740003Z 
+2026-12-01T00:41:06.130795544Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-01T00:41:06.130807966Z 📋 Kaiju Search (Newznab): imdb, text across 2 indexer(s)
+2026-12-01T00:41:06.130822288Z    NinjaCentral: imdb, text
+2026-12-01T00:41:06.130895550Z    DrunkenSlug: imdb, text
+2026-12-01T00:41:06.388158459Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":254,"ok":true,"t":"2026-12-01T00:41:06.387Z","ref":"tt51165610","page":1,"dev":true}
+2026-12-01T00:41:06.399443712Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":267,"ok":true,"t":"2026-12-01T00:41:06.398Z","ref":"tt51165610","page":1,"dev":true}
+2026-12-01T00:41:06.614238472Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":477,"ok":true,"t":"2026-12-01T00:41:06.613Z","ref":"tt51165610","page":1,"dev":true}
+2026-12-01T00:41:07.171961449Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1034,"ok":true,"t":"2026-12-01T00:41:07.171Z","ref":"tt51165610","page":1,"dev":true}
+2026-12-01T00:41:07.173702275Z 🔄 Newznab alt-title retry: "Battle Through the Heavens Movie Duel of the Two Dou Emperors"
+2026-12-01T00:41:07.410506342Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":236,"ok":true,"t":"2026-12-01T00:41:07.410Z","ref":"tt51165610","page":1,"dev":true}
+2026-12-01T00:41:07.580552710Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":403,"ok":true,"t":"2026-12-01T00:41:07.579Z","ref":"tt51165610","page":1,"dev":true}
+2026-12-01T00:41:07.581788199Z 
+2026-12-01T00:41:07.581818396Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-01T00:41:07.581848224Z   ┌─ movie imdb search 
+2026-12-01T00:41:07.581857159Z   │ 🔍 Movie search for IMDB: tt51165610 [timeout=15s]
+2026-12-01T00:41:07.581864760Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-01T00:41:07.581963459Z   │ ✅ Response received (200), parsing...
+2026-12-01T00:41:07.581995502Z   │    📦 Found 0 results
+2026-12-01T00:41:07.582003348Z   └─
+2026-12-01T00:41:07.582010776Z   ┌─ movie text search 
+2026-12-01T00:41:07.582047335Z   │ 🔍 Movie text search for: Battle Through the Heavens: The Battle of Two Emperors 2026
+2026-12-01T00:41:07.582056140Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-01T00:41:07.582061092Z   │    Query: "Battle Through the Heavens The Battle of Two Emperors 2026", Category: 2000
+2026-12-01T00:41:07.582113922Z   │ ✅ Response received (200), parsing...
+2026-12-01T00:41:07.582125398Z   │    📦 Found 0 results
+2026-12-01T00:41:07.582174660Z   └─
+2026-12-01T00:41:07.582182277Z   ┌─ Alt-title retry: "Battle Through the Heavens Movie Duel of the Two Dou Emperors" 
+2026-12-01T00:41:07.582239306Z   │ 🔍 Movie text search for: Battle Through the Heavens Movie Duel of the Two Dou Emperors 2026
+2026-12-01T00:41:07.582251650Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-01T00:41:07.582279940Z   │    Query: "Battle Through the Heavens Movie Duel of the Two Dou Emperors 2026", Category: 2000
+2026-12-01T00:41:07.582330985Z   │ ✅ Response received (200), parsing...
+2026-12-01T00:41:07.582341748Z   │    📦 Found 0 results
+2026-12-01T00:41:07.582443801Z   └─
+2026-12-01T00:41:07.583183739Z 
+2026-12-01T00:41:07.583201353Z 
+2026-12-01T00:41:07.583206392Z ═══ DrunkenSlug ═════════════════════════════════════════════════
+2026-12-01T00:41:07.583213055Z   ┌─ movie imdb search 
+2026-12-01T00:41:07.583218071Z   │ 🔍 Movie search for IMDB: tt51165610 [timeout=15s]
+2026-12-01T00:41:07.583245617Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-01T00:41:07.583254125Z   │ ✅ Response received (200), parsing...
+2026-12-01T00:41:07.583263064Z   │    📦 Found 0 results
+2026-12-01T00:41:07.583271289Z   └─
+2026-12-01T00:41:07.583279177Z   ┌─ movie text search 
+2026-12-01T00:41:07.583286187Z   │ 🔍 Movie text search for: Battle Through the Heavens: The Battle of Two Emperors 2026
+2026-12-01T00:41:07.583344675Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-01T00:41:07.583408018Z   │    Query: "Battle Through the Heavens The Battle of Two Emperors 2026", Category: 2000
+2026-12-01T00:41:07.583427478Z   │ ✅ Response received (200), parsing...
+2026-12-01T00:41:07.583436902Z   │    📦 Found 0 results
+2026-12-01T00:41:07.583567153Z   └─
+2026-12-01T00:41:07.583577815Z   ┌─ Alt-title retry: "Battle Through the Heavens Movie Duel of the Two Dou Emperors" 
+2026-12-01T00:41:07.583599870Z   │ 🔍 Movie text search for: Battle Through the Heavens Movie Duel of the Two Dou Emperors 2026
+2026-12-01T00:41:07.583702234Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-01T00:41:07.583712364Z   │    Query: "Battle Through the Heavens Movie Duel of the Two Dou Emperors 2026", Category: 2000
+2026-12-01T00:41:07.583741632Z   │ ✅ Response received (200), parsing...
+2026-12-01T00:41:07.583848540Z   │    📦 Found 0 results
+2026-12-01T00:41:07.583858491Z   └─
+2026-12-01T00:41:07.583932713Z 
+2026-12-01T00:41:07.584289626Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-01T00:41:07.584Z","ref":"tt51165610","title":"Battle Through the Heavens: The Battle of Two Emperors","way":"id","asked":["imdb"],"count":0,"kept":0,"sure":0,"maybe":0,"results":[],"dev":true}
+2026-12-01T00:41:07.584795307Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-01T00:41:07.584Z","ref":"tt51165610","title":"Battle Through the Heavens: The Battle of Two Emperors","way":"name","asked":["name"],"count":0,"kept":0,"sure":0,"maybe":0,"results":[],"dev":true}
+2026-12-01T00:41:07.584829350Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-01T00:41:07.584Z","ref":"tt51165610","title":"Battle Through the Heavens: The Battle of Two Emperors","way":"id","asked":["imdb"],"count":0,"kept":0,"sure":0,"maybe":0,"results":[],"dev":true}
+2026-12-01T00:41:07.584844142Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-01T00:41:07.584Z","ref":"tt51165610","title":"Battle Through the Heavens: The Battle of Two Emperors","way":"name","asked":["name"],"count":0,"kept":0,"sure":0,"maybe":0,"results":[],"dev":true}
+2026-12-01T00:41:07.584923862Z 
+2026-12-01T00:41:07.584943458Z ═══ Results Processing ════════════════════════════════════════
+2026-12-01T00:41:07.585017533Z 📊 Found 0 total results (indexer: 0, easynews: 0)
+2026-12-01T00:41:07.586504366Z 📊 Returning 0 streams after filtering
+2026-12-01T00:41:07.586535199Z [KF-STEP] {"step":"list_filter","ms":1,"ok":true,"t":"2026-12-01T00:41:07.585Z","ref":"tt51165610","results":0,"kept":0,"dev":true}
+2026-12-01T00:41:07.586546316Z [KF-STEP] {"step":"list_sort","ms":0,"ok":true,"t":"2026-12-01T00:41:07.586Z","ref":"tt51165610","dev":true}
+2026-12-01T00:41:07.587189793Z [KF-STEP] {"step":"list_build","ms":0,"ok":true,"t":"2026-12-01T00:41:07.586Z","ref":"tt51165610","streams":0,"dev":true}
+2026-12-01T00:41:07.587632929Z [KF-STEP] {"step":"head_start","ms":0,"ok":true,"t":"2026-12-01T00:41:07.587Z","ref":"tt51165610","dev":true}
+2026-12-01T00:41:07.590007240Z [KF-STEP] {"step":"list","ms":1850,"ok":true,"t":"2026-12-01T00:41:07.589Z","ref":"tt51165610","cache":"miss","streams":0,"cpu_ms":141,"gc_ms":2,"gc_n":1,"loop_max_ms":9,"loop_p99_ms":1,"elu":0.1,"heap_mb":145,"dev":true}

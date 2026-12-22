@@ -1,0 +1,100 @@
+{
+ "format": 1,
+ "check": "2026-12-02T135955Z-full-check",
+ "kind": "full check",
+ "title": [
+  "series",
+  "tt2301807:1:34",
+  "NARUTO Spin-Off: Rock Lee & His Ninja Pals S01E34",
+  "rare-episode",
+  "2012-11-20"
+ ],
+ "label": "NARUTO Spin-Off: Rock Lee & His Ninja Pals S01E34",
+ "id": "tt2301807:1:34",
+ "kept_because": "nothing to play",
+ "outcome": {
+  "label": "NARUTO Spin-Off: Rock Lee & His Ninja Pals S01E34",
+  "id": "tt2301807:1:34",
+  "kind": "rare-episode",
+  "sources": 4,
+  "release": null,
+  "video": false,
+  "checked": [
+   {
+    "release": "HorribleSubs Naruto SD - Rock Lee no Seishun Full-Power Ninden - 34 720p",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "HorribleSubs Naruto SD - Rock Lee no Seishun Full-Power Ninden - 34 1080p",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "Naruto.SD.Rock.Lee.no.seishun.Full-Power.ninden.E34.MULTi.1080p.WEB.H264-AMB3R",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "HorribleSubs Naruto SD - Rock Lee no Seishun Full-Power Ninden - 34 480p",
+    "ok": false,
+    "status": "blocked"
+   }
+  ],
+  "regenerations": 0,
+  "check_misses": [],
+  "start_s": null,
+  "title_to_video": null,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "outcome": "nothing to play",
+  "why": "every Source KaijuFlow looked at failed its check (4 of 4)"
+ },
+ "t_start": "2026-12-02T14:48:40.116Z",
+ "t_end": "2026-12-02T14:48:47.955Z",
+ "commit": "0f077166ad559951a6e351086b0b4d6882e524a6",
+ "head": "0f077166ad559951a6e351086b0b4d6882e524a6",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 29,
+  "of": 29
+ },
+ "failed_sources": [
+  {
+   "release": "HorribleSubs Naruto SD - Rock Lee no Seishun Full-Power Ninden - 34 720p",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/HorribleSubs Naruto SD - Rock Lee no Seishun Full-Power Ninden - 34 720p.nzb"
+  },
+  {
+   "release": "HorribleSubs Naruto SD - Rock Lee no Seishun Full-Power Ninden - 34 1080p",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/HorribleSubs Naruto SD - Rock Lee no Seishun Full-Power Ninden - 34 1080p.nzb"
+  },
+  {
+   "release": "Naruto.SD.Rock.Lee.no.seishun.Full-Power.ninden.E34.MULTi.1080p.WEB.H264-AMB3R",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/Naruto.SD.Rock.Lee.no.seishun.Full-Power.ninden.E34.MULTi.1080p.WEB.H264-AMB3R.nzb"
+  },
+  {
+   "release": "HorribleSubs Naruto SD - Rock Lee no Seishun Full-Power Ninden - 34 480p",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/HorribleSubs Naruto SD - Rock Lee no Seishun Full-Power Ninden - 34 480p.nzb"
+  }
+ ],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 25,
+  "not_stored": []
+ }
+}

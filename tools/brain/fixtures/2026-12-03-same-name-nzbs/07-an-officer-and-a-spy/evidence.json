@@ -1,0 +1,106 @@
+{
+ "format": 1,
+ "check": "2026-12-02T135955Z-full-check",
+ "kind": "full check",
+ "title": [
+  "movie",
+  "tt2398149",
+  "An Officer and a Spy",
+  "foreign",
+  "2019-09-30"
+ ],
+ "label": "An Officer and a Spy",
+ "id": "tt2398149",
+ "kept_because": "regeneration",
+ "outcome": {
+  "label": "An Officer and a Spy",
+  "id": "tt2398149",
+  "kind": "foreign",
+  "sources": 24,
+  "release": "An.Officer.and.a.Spy.2019.2160p.WEB-DL.x265-ROCCaT",
+  "video": true,
+  "checked": [
+   {
+    "release": "An.Officer.and.a.Spy.2019.2160p.WEB-DL.x265-ROCCaT",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "An.Officer.and.A.Spy.2019.1080p.BluRay.Remux.AVC.DTS-HD.MA.5.1-BLURANiUM",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "An.Officer.and.a.Spy.2019.2160p.WEB-DL.x265-ROCCaT",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM",
+    "ok": true,
+    "status": "verified_stored"
+   }
+  ],
+  "regenerations": 1,
+  "check_misses": [
+   {
+    "release": "An.Officer.and.a.Spy.2019.2160p.WEB-DL.x265-ROCCaT",
+    "reason": "Unscramble found a part's first article missing (missing-article): not uploaded"
+   }
+  ],
+  "start_s": 2.64,
+  "title_to_video": 3.59,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "watch": {
+   "watched_s": 120,
+   "after_skip_s": 30,
+   "freeze": null,
+   "wall_s": 150.0,
+   "planned_s": 150,
+   "stopped_late": false
+  },
+  "outcome": "played",
+  "why": ""
+ },
+ "t_start": "2026-12-02T14:11:53.996Z",
+ "t_end": "2026-12-02T14:14:32.588Z",
+ "commit": "0f077166ad559951a6e351086b0b4d6882e524a6",
+ "head": "0f077166ad559951a6e351086b0b4d6882e524a6",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 38,
+  "of": 38
+ },
+ "failed_sources": [
+  {
+   "release": "An.Officer.and.a.Spy.2019.2160p.WEB-DL.x265-ROCCaT",
+   "failed": "play",
+   "status": null,
+   "nzb": "nzbs/An.Officer.and.a.Spy.2019.2160p.WEB-DL.x265-ROCCaT.nzb"
+  },
+  {
+   "release": "An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.nzb"
+  }
+ ],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 10,
+  "not_stored": []
+ }
+}

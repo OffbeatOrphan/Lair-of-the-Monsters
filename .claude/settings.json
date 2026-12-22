@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {"matcher": "Bash", "hooks": [{"type": "command", "command": "g=\"$HOME/code/KaijuFlow/tools/brain/guard.py\"; [ -f \"$g\" ] || g=\"$CLAUDE_PROJECT_DIR/tools/brain/guard.py\"; python3 -I \"$g\" || exit 2"}]},
+      {"matcher": "Read", "hooks": [{"type": "command", "command": "g=\"$HOME/code/KaijuFlow/tools/brain/guard.py\"; [ -f \"$g\" ] || g=\"$CLAUDE_PROJECT_DIR/tools/brain/guard.py\"; python3 -I \"$g\" || exit 2"}]},
+      {"matcher": "Grep", "hooks": [{"type": "command", "command": "g=\"$HOME/code/KaijuFlow/tools/brain/guard.py\"; [ -f \"$g\" ] || g=\"$CLAUDE_PROJECT_DIR/tools/brain/guard.py\"; python3 -I \"$g\" || exit 2"}]},
+      {"matcher": "Edit", "hooks": [{"type": "command", "command": "g=\"$HOME/code/KaijuFlow/tools/brain/guard.py\"; [ -f \"$g\" ] || g=\"$CLAUDE_PROJECT_DIR/tools/brain/guard.py\"; python3 -I \"$g\" || exit 2"}]},
+      {"matcher": "Write", "hooks": [{"type": "command", "command": "g=\"$HOME/code/KaijuFlow/tools/brain/guard.py\"; [ -f \"$g\" ] || g=\"$CLAUDE_PROJECT_DIR/tools/brain/guard.py\"; python3 -I \"$g\" || exit 2"}]},
+      {"matcher": "MultiEdit", "hooks": [{"type": "command", "command": "g=\"$HOME/code/KaijuFlow/tools/brain/guard.py\"; [ -f \"$g\" ] || g=\"$CLAUDE_PROJECT_DIR/tools/brain/guard.py\"; python3 -I \"$g\" || exit 2"}]},
+      {"matcher": "NotebookEdit", "hooks": [{"type": "command", "command": "g=\"$HOME/code/KaijuFlow/tools/brain/guard.py\"; [ -f \"$g\" ] || g=\"$CLAUDE_PROJECT_DIR/tools/brain/guard.py\"; python3 -I \"$g\" || exit 2"}]},
+      {"matcher": "AskUserQuestion", "hooks": [{"type": "command", "command": "g=\"$HOME/code/KaijuFlow/tools/brain/guard.py\"; [ -f \"$g\" ] || g=\"$CLAUDE_PROJECT_DIR/tools/brain/guard.py\"; python3 -I \"$g\" || exit 2"}]}
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+ "about": "The Speed Check page's targets (pagetargets.py, page code), held against the other setups of the runs before #185. check and report.md no longer judge them: a run is judged against the previous run (#187). They go with the page code (#195).",
+ "targets": [
+  {"target": "Top pick plays on 10 of 10 titles, cold and warm", "measure": "plays per round", "limit": 10, "margin": 0},
+  {"target": "Cold start no slower than Usenet Ultimate", "measure": "cold start", "against": "uu", "margin": 0},
+  {"target": "Warm list no slower than 4.7 s", "measure": "warm list", "limit": 4.7, "margin": 0},
+  {"target": "Top pick plays at least as often as AltMount direct, and more often unless both play every time", "measure": "plays", "against": "altmount-addon", "margin": 0},
+  {"target": "Warm start within 0.05 s of AltMount direct", "measure": "warm start", "against": "altmount-addon", "margin": 0.05},
+  {"target": "Cold start within 1 s of AltMount direct", "measure": "cold start", "against": "altmount-addon", "margin": 1}
+ ],
+ "speed_test": {
+  "targets": [
+   {"target": "KaijuFlow fails no more plays than any other setup, and none on the easy list", "measure": "fails"},
+   {"target": "KaijuFlow's median cold title to video is no slower than any setup with as few fails or fewer", "measure": "cold title to video"},
+   {"target": "Warm title to video under about 1 s", "measure": "warm title to video", "limit": 1}
+  ],
+  "final_bar": "On both lists, KaijuFlow has the fewest fails (a tie counts as fewest), and the fastest title to video among setups with as few fails."
+ }
+}

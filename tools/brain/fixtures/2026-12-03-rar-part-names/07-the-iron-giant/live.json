@@ -1,0 +1,24 @@
+{
+ "t": "2026-12-03T07:04:13.722Z",
+ "clues": {
+  "articles-missing": {
+   "The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF": {
+    "answer": "no",
+    "facts": [
+     "STAT of all 18457 articles of 129 files (par2 left out): 0 missing (430 when asked twice), 0 other answers"
+    ]
+   }
+  },
+  "segment-crc-bad": {
+   "The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF": {
+    "answer": "no",
+    "facts": [
+     "BODY of articles 1, 73, 144 of The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part080.rar (144 articles), checked in memory and dropped",
+     "The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part080.rar article 1: size and CRC32 match its trailer",
+     "The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part080.rar article 73: size and CRC32 match its trailer",
+     "The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part080.rar article 144: size and CRC32 match its trailer"
+    ]
+   }
+  }
+ }
+}

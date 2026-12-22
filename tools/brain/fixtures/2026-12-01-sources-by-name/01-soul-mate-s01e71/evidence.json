@@ -1,0 +1,72 @@
+{
+ "format": 1,
+ "check": "2026-12-01T043004Z-drill-down",
+ "kind": "drill-down",
+ "title": [
+  "series",
+  "tt0476078:1:71",
+  "Soul Mate S01E71",
+  "rare-episode",
+  "2005-09-09"
+ ],
+ "label": "Soul Mate S01E71",
+ "id": "tt0476078:1:71",
+ "kept_because": "fail",
+ "outcome": {
+  "label": "Soul Mate S01E71",
+  "id": "tt0476078:1:71",
+  "kind": "rare-episode",
+  "sources": 2,
+  "release": null,
+  "video": false,
+  "checked": [
+   {
+    "release": "Soul.Mate.S01.720p.NF.WEB-DL.DDP5.1.H.264-BLOOM",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "Soul.Mate.S01.720p.NF.WEB-DL.DDP5.1.H.264-BLOOM",
+    "ok": false,
+    "status": "blocked"
+   }
+  ],
+  "fallbacks": 0,
+  "check_misses": [],
+  "start_s": null,
+  "title_to_video": null,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "outcome": "fail",
+  "why": "no video (failure video), and only 1 of 2 Sources were checked"
+ },
+ "t_start": "2026-12-01T04:30:14.028Z",
+ "t_end": "2026-12-01T04:30:23.756Z",
+ "commit": "b9c906dc8d386a76cd43b8498984e7bbd384c4c9",
+ "head": "b9c906dc8d386a76cd43b8498984e7bbd384c4c9",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 24,
+  "of": 24
+ },
+ "failed_sources": [
+  {
+   "release": "Soul.Mate.S01.720p.NF.WEB-DL.DDP5.1.H.264-BLOOM",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/Soul.Mate.S01.720p.NF.WEB-DL.DDP5.1.H.264-BLOOM.nzb"
+  }
+ ],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 14,
+  "not_stored": []
+ }
+}

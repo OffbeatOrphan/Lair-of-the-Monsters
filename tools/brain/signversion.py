@@ -1,0 +1,355 @@
+"""signversion.py: the owner's two keys, and the owner's signature on a Version (#703, spec #574, ADR 0017).
+
+    python3 -I tools/brain/signversion.py make main              make the main key (once)
+    python3 -I tools/brain/signversion.py make spare             make the spare key (once)
+    ck-owner python3 -I tools/brain/signversion.py 0.1.1         sign Version 0.1.1, after GitHub built its draft and before it is published
+    ck-owner python3 -I tools/brain/signversion.py 0.1.1 spare   the same, with the spare key
+    ck-owner python3 -I tools/brain/signversion.py search 0.1.1  only look for anything old or private in its draft, as each signing does first
+    python3 -I tools/brain/signversion.py public                 show the keys' public lines, for KEYS in installer/rescue.py (not secret; a session runs it)
+
+The owner types the first four, in a terminal window of their own: each asks for a password, and refuses inside Claude
+Code or without a terminal. The search asks for none, so the owner can type it in the session, with `!` before it. `ck-owner`
+gives the owner's own GitHub key: a draft shows only to a key that can write there, which the agents' cannot. A key is a file in ~/kaijuflow-test/signing-keys, locked with its own password by openssl
+(scrypt, AES-256), so a copy of it can be in the owner's own cloud; unlocked it is only ever in memory. Never on GitHub.
+
+Before it asks for the password, signing looks through the whole draft with the clean test (#754): the title, the notes, every
+file and the whole image, which Docker downloads. One find, or a search that could not run, and nothing is signed.
+
+Signing reads the draft's Version file, signs exactly those bytes and checks the signature as a laptop will. Both files are
+kept in ~/.local/share/kaijuflow-signed/<tag>. A Test Version's signature then goes on its draft at once; a Version's stays
+on this computer until its test on the blank machine passed (#707): `attach` refuses before that, and versiontest.py
+calls it after. It searches the title, notes and files once more, as they can have changed since.
+"""
+import base64
+import getpass
+import json
+import os
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+import warnings
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, *(os.path.normpath(os.path.join(HERE, '..', '..', d)) for d in ('release', 'installer'))]  # python3 -I leaves them off
+import cleansearch  # noqa: E402  the clean test
+import rescue  # noqa: E402  the laptop's own check, with the keys it accepts
+import versionfile  # noqa: E402
+
+REPO = versionfile.REPO
+KEY_FOLDER = os.path.expanduser('~/kaijuflow-test/signing-keys')  # rules.md, "Secrets stay out of both repos"
+SIGNED_FOLDER = os.path.expanduser('~/.local/share/kaijuflow-signed')
+SIGNATURE_FILE = versionfile.FILE + '.sig'
+TESTED_FILE = 'tested.json'  # beside the signature: what the blank machine's test passed (#707)
+OTHER = {'main': 'spare', 'spare': 'main'}
+SHORTEST = 16  # letters in a password: the locked file will be in a cloud, where a short one could be guessed
+# In the image, the folders of Node's and Linux's files and the packages: any other folder is ours
+OTHERS = (*(f'{top}/*' for top in ('bin', 'etc', 'home', 'lib', 'opt', 'root', 'sbin', 'tmp', 'usr', 'var')), 'app/node_modules/*')
+SHOWN = 20  # finds
+TOOL = 'python3 -I tools/brain/signversion.py'
+USAGE = __doc__.split('\n\n')[1]
+
+
+class Stop(Exception):
+    """signversion.py stops here; the message says why, and `after` what that leaves."""
+
+    def __init__(self, message, after='Nothing was changed.'):
+        super().__init__(message)
+        self.after = after
+
+
+def key_path(which, kind='key'):
+    return os.path.join(KEY_FOLDER, f'kaijuflow-{which}.{kind}')
+
+
+def openssl(*args, password=None, data=None):
+    """openssl's answer. The password goes through a pipe, where no list of running programs shows it (`fd:PASSWORD`)."""
+    read, write = os.pipe()
+    try:
+        with os.fdopen(write, 'wb') as f:
+            f.write((password or '').encode('utf-8', 'surrogateescape') + b'\n')
+        return subprocess.run([rescue.OPENSSL, *(a.replace('fd:PASSWORD', f'fd:{read}') for a in args)], env={},
+                              input=data or b'', capture_output=True, pass_fds=[read])
+    finally:
+        os.close(read)
+
+
+def sign(path, password, data):
+    """The signature of `data` by the locked key file `path`, or None when the password does not open it."""
+    with tempfile.NamedTemporaryFile(prefix='kf-sign-') as f:
+        f.write(data)
+        f.flush()
+        r = openssl('pkeyutl', '-sign', '-rawin', '-inkey', path, '-passin', 'fd:PASSWORD', '-in', f.name, password=password)
+    return r.stdout if r.returncode == 0 else None
+
+
+def own_terminal():
+    """Stop unless the owner is at a terminal of their own: a password typed in a chat would be kept and sent."""
+    try:
+        os.close(os.open('/dev/tty', os.O_RDWR))
+        own = 'CLAUDECODE' not in os.environ
+    except OSError:
+        own = False
+    if not own:
+        raise Stop('This asks for your password, so it only runs in a terminal window of your own, never in a chat.\n'
+                   'Open a new terminal window and type the same line there.')
+
+
+def ask(question):
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', getpass.GetPassWarning)  # rather stop than show what is typed
+        return getpass.getpass(question)
+
+
+def new_password(which):
+    other = OTHER[which]
+    while True:
+        password = ask('New password: ')
+        if len(password) < SHORTEST:
+            print(f'That is too short: at least {SHORTEST} letters, please. Four or five words will do.')
+        elif ask('The same password: ') != password:
+            print('The two were not the same. Once more, from the start.')
+        elif os.path.exists(key_path(other)) and sign(key_path(other), password, b'a try') is not None:
+            print(f"That is your {other} key's password. Choose another, so that forgetting one leaves you the other.")
+        else:
+            return password
+
+
+def write_new(path, data):
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def make(which):
+    own_terminal()
+    if os.path.lexists(key_path(which)) or os.path.lexists(key_path(which, 'public')):
+        raise Stop(f'Your {which} key was already made, and it is never replaced. Its file is {key_path(which)},\n'
+                   'and the copy is in your cloud.')
+    print(f'This makes your {which} key: one small file, locked with a password you choose now.\n\n'
+          'Choose a long password: four or five words that have nothing to do with each other.\n'
+          'Write it down first, and not in the cloud where the file will be.\n'
+          'Nothing shows while you type. That is normal.\n')
+    password = new_password(which)
+    print('One moment...')
+    private = openssl('genpkey', '-algorithm', 'ED25519')
+    public = openssl('pkey', '-pubout', '-outform', 'DER', data=private.stdout)
+    # 16 rounds of scrypt: over a second for each guess at the password
+    locked = openssl('pkcs8', '-topk8', '-scrypt', '-scrypt_N', '16384', '-scrypt_r', '8', '-scrypt_p', '16', '-passout',
+                     'fd:PASSWORD', password=password, data=private.stdout)
+    for r in (private, public, locked):
+        if r.returncode != 0:
+            raise Stop(f'openssl could not make the key: {r.stderr.decode(errors="replace").strip()}')
+    line = base64.b64encode(public.stdout).decode()
+    os.makedirs(KEY_FOLDER, mode=0o700, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.new-', dir=KEY_FOLDER) as folder:  # tried first, then put in place whole
+        new = os.path.join(folder, 'key')
+        write_new(new, locked.stdout)
+        if not rescue.signed(b'a try', sign(new, password, b'a try') or b'', [line]):
+            raise Stop('The new key did not work when it was tried.')
+        signal.signal(signal.SIGINT, signal.SIG_IGN)  # from here the key is made: Ctrl+C is too late to stop it
+        os.link(new, key_path(which))  # never over another
+    write_new(key_path(which, 'public'), line.encode() + b'\n')
+    print(f'\nDone. Your {which} key is made, and it works. It is this file:\n\n    {key_path(which)}\n\n'
+          'Next: copy that file into your own cloud (not GitHub).\n'
+          f'Then tell the session: "the {which} key is made". Never type the password there.')
+
+
+def public():
+    for which in OTHER:
+        if os.path.exists(key_path(which, 'public')):
+            with open(key_path(which, 'public')) as f:
+                print(f'{which}: {f.read().strip()}')
+        else:
+            print(f'The {which} key is not made yet ({TOOL} make {which}).', file=sys.stderr)
+
+
+def gh(*args):
+    r = subprocess.run(['gh', *args, '--repo', REPO], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if r.returncode != 0:
+        unseen = "\nA draft shows only with the owner's key: the owner types the same line with `ck-owner` before it."
+        raise Stop(f'GitHub says: {r.stderr.strip() or "nothing"}' + (unseen if 'release not found' in r.stderr else ''))
+    return r.stdout
+
+
+def version_file(number):
+    """The exact bytes of the Version file on the Release of Version `number`, draft or published, and what it says."""
+    with tempfile.TemporaryDirectory(prefix='kf-sign-') as folder:
+        gh('release', 'download', versionfile.tag(number), '--pattern', versionfile.FILE, '--dir', folder)
+        with open(os.path.join(folder, versionfile.FILE), 'rb') as f:
+            data = f.read()
+    try:
+        says = json.loads(data)
+    except ValueError:
+        raise Stop(f"Codename: Kaiju {number}'s {versionfile.FILE} is not JSON.") from None
+    why = versionfile.fault(says, number)
+    if why:
+        raise Stop(f"Codename: Kaiju {number}'s {versionfile.FILE} cannot be used: {why}.")
+    return data, says
+
+
+def draft_version_file(number):
+    """The same, of a Version that is still a draft."""
+    if not json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'isDraft'))['isDraft']:
+        raise Stop(f'Codename: Kaiju {number} is already published, and a Version is signed before that.')
+    return version_file(number)
+
+
+def save_image(ref, path):
+    """The image `ref` names by its fingerprint, as `docker save` writes it, in the file `path`; Stop unless all of it is there."""
+    for argv in (['pull', '--quiet', ref], ['save', '--output', path, ref]):
+        r = subprocess.run(['docker', *argv], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        if r.returncode != 0:
+            raise Stop(f'Docker could not get the image: {r.stderr.strip() or "it does not say why"}')
+
+    def blob(digest):
+        return 'blobs/' + digest.replace(':', '/')
+    try:
+        with tarfile.open(path) as tar:
+            about = json.load(tar.extractfile(blob(versionfile.fingerprint_of(ref))))
+            for part in (about['config'], *about['layers']):  # a list of several images has neither
+                tar.getmember(blob(part['digest']))
+    except (KeyError, TypeError, ValueError, tarfile.TarError):
+        raise Stop(f'What Docker saved is not the whole image {ref}.') from None
+
+
+def refuse_finds(number, data, says, image=True):
+    """Stop when the clean test finds anything in Version `number`'s draft, or cannot look at all of it: its title, its notes,
+    its files, which must be the ones the Version file (`data`, and what it `says`) names, and with `image` the whole image."""
+    about = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'name,body,assets'))
+    with tempfile.TemporaryDirectory(prefix='kf-sign-') as top:
+        files, saved = os.path.join(top, 'files'), os.path.join(top, 'image.tar')
+        os.mkdir(files)
+        gh('release', 'download', versionfile.tag(number), '--dir', files)
+        for name, right in ((versionfile.FILE, versionfile.fingerprint(data)), *((name, says.get(part)) for part, name in versionfile.PARTS.items())):
+            try:
+                with open(os.path.join(files, name), 'rb') as f:
+                    same = versionfile.fingerprint(f.read()) == right
+            except FileNotFoundError:
+                same = False
+            if not same:
+                raise Stop(f"Codename: Kaiju {number}'s {name} is not the one its Version file names.")
+        things = [cleansearch.Text('its title', about['name']), cleansearch.Text('its notes', about['body']), cleansearch.Files(files),
+                  cleansearch.Text("the files' names", '\n'.join(f"{a['name']} {a['label']}" for a in about['assets']))]
+        if image:
+            save_image(says['codename_kaiju'], saved)
+            things.append(cleansearch.Files(saved, OTHERS))
+        finds = cleansearch.search(*things)
+    if finds:
+        more = [f'and {len(finds) - SHOWN} more'] if len(finds) > SHOWN else []
+        raise Stop('\n'.join([f'Something old or private is in the draft of Codename: Kaiju {number}, or it could not be searched, so it is',
+                              'not signed and must not be published. Tell the session:', *finds[:SHOWN], *more]))
+
+
+def search_draft(number):
+    refuse_finds(number, *draft_version_file(number))
+    print(f'Codename: Kaiju {number}: Nothing old or private was found in its draft, its notes or its image.')
+
+
+def kept(number, name):
+    """The path of a file kept on this computer with Version `number`'s signature."""
+    return os.path.join(SIGNED_FOLDER, versionfile.tag(number), name)
+
+
+def kept_signature(number, data):
+    """The signature kept for Version `number`, when it is right for `data`, the Version file on its Release now."""
+    try:
+        with open(kept(number, SIGNATURE_FILE), 'rb') as f:
+            signature = f.read()
+    except FileNotFoundError:
+        raise Stop(f'Codename: Kaiju {number} is not signed yet. The owner signs it: ck-owner {TOOL} {number}') from None
+    if not rescue.signed(data, signature):
+        raise Stop(f'The draft of Codename: Kaiju {number} changed since it was signed. Sign it again: ck-owner {TOOL} {number}')
+    return signature
+
+
+def tested(number, data):
+    """What the blank machine's test (versiontest.py, #707) passed with exactly this Version file: {'versionFile', 'passed':
+    [the steps], 'done': whether that was all of them}. A draft built again starts from nothing."""
+    fresh = {'versionFile': versionfile.fingerprint(data), 'passed': [], 'done': False}
+    try:
+        with open(kept(number, TESTED_FILE), encoding='utf-8') as f:
+            record = json.load(f)
+    except (FileNotFoundError, ValueError):
+        return fresh
+    return record if isinstance(record, dict) and record.get('versionFile') == fresh['versionFile'] else fresh
+
+
+def attach(number):
+    """Put the kept signature of Version `number` on its draft, if it is right for the Version file there now and, but for
+    a Test Version, the blank machine's test passed with that file: the hold before a publish (#707)."""
+    data, says = draft_version_file(number)
+    kept_signature(number, data)
+    if not versionfile.NUMBER.match(number).group(2) and tested(number, data)['done'] is not True:
+        raise Stop(f'Codename: Kaiju {number} has not passed its test on the blank machine, so its signature stays here.\n'
+                   f'The owner runs it: ck-owner python3 -I {HERE}/versiontest.py {number}')
+    refuse_finds(number, data, says, image=False)  # the image is the one searched before it was signed
+    gh('release', 'upload', versionfile.tag(number), kept(number, SIGNATURE_FILE), '--clobber')
+
+
+def sign_version(number, which):
+    own_terminal()
+    path = key_path(which)
+    if not os.path.exists(path):
+        raise Stop(f'Your {which} key is not on this computer. Copy its file from your cloud to this place:\n    {path}')
+    data, says = draft_version_file(number)
+    print(f'One or two minutes, please: Codename: Kaiju {number} is searched for anything old or private first.', flush=True)
+    refuse_finds(number, data, says)
+    print(f"Codename: Kaiju {number} is ready to sign. GitHub built it from commit {says['commit'][:7]}.\n"
+          'Nothing shows while you type. That is normal.\n')
+    for left in (2, 1, 0):
+        signature = sign(path, ask(f"Your {which} key's password: "), data)
+        if signature is not None:
+            break
+        print('That password does not open this key.' + (' Try again, or press Ctrl+C to stop.' if left else ''))
+    else:
+        raise Stop(f'To use your {OTHER[which]} key instead: ck-owner {TOOL} {number}{" spare" if which == "main" else ""}')
+    if not rescue.signed(data, signature):
+        raise Stop(f'Codename: Kaiju does not know this key: the public line of your {which} key is not in installer/rescue.py\n'
+                   'here. Tell the session.')
+    os.makedirs(os.path.join(SIGNED_FOLDER, versionfile.tag(number)), exist_ok=True)
+    for name, content in ((versionfile.FILE, data), (SIGNATURE_FILE, signature)):
+        with open(kept(number, name), 'wb') as f:
+            f.write(content)
+    if versionfile.NUMBER.match(number).group(2):
+        try:
+            attach(number)
+        except Stop as e:
+            raise Stop(str(e), after='It is signed, but the signature is not on GitHub yet. Type the same line again.') from None
+        print(f'\nDone. Codename: Kaiju {number} is signed, and the signature is on its draft. Tell the session: "signed".')
+    else:
+        print(f'\nDone. Codename: Kaiju {number} is signed. The signature stays on this computer until the test machine has tried\n'
+              'this Version. Do not publish it yet. Tell the session: "signed".')
+
+
+def main(argv):
+    os.umask(0o077)
+    number = argv[0].removeprefix('v') if argv else ''
+    try:
+        if len(argv) == 2 and argv[0] == 'make' and argv[1] in OTHER:
+            make(argv[1])
+        elif argv == ['public']:
+            public()
+        elif len(argv) == 2 and argv[0] == 'search' and versionfile.NUMBER.match(argv[1].removeprefix('v')):
+            search_draft(argv[1].removeprefix('v'))
+        elif versionfile.NUMBER.match(number) and (len(argv) == 1 or len(argv) == 2 and argv[1] in OTHER):
+            sign_version(number, argv[1] if len(argv) == 2 else 'main')
+        else:
+            print(USAGE, file=sys.stderr)
+            return 2
+    except (KeyboardInterrupt, EOFError):
+        print('\nStopped. Nothing was changed.', file=sys.stderr)
+        return 1
+    except Stop as e:
+        print(f'\n{e}\n{e.after}', file=sys.stderr)
+        return 1
+    except (OSError, getpass.GetPassWarning) as e:
+        print(f'\nIt did not work: {e}\nTell the session what this says.', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,8 @@
+Captured for the Case log `check-miss-import-wait-f98e6990` (#287): two check misses of the full check `2026-12-02T135955Z-full-check`. The Play-time check passed each Source, and AltMount then imported it and answered "No media file in Stremio release matched the requested episode". Each folder is the check's own evidence folder (`evidence.save`, #280), kept as written less `settings.json`, `nzbs/`, `answers/` and `logs/standin.log`; its logs run through `brainreport.scrub_text` (nothing changed).
+
+| Folder | Source | What happened |
+|---|---|---|
+| `04-star-wars-clone-wars-s01e04` | `Star Wars Clone Wars (2003) S01 1080p WEBRip 10bit EAC3 2 0 x265-iVy` (check miss) | The 'S01' release is one video, `Star.Wars.Clone.Wars.S01E01-E10.Chapter.I.-Chapter.X...mkv`. AltMount v0.4.0's matcher reads its marker as episodes 1 and 10 only, so it found no file for S1E4. `whyPackLacksEpisode` leaves a release of one video alone, so the check passed it. Cause present: `check-passed-episode-not-in-pack`. |
+| `08-rent-a-girlfriend-s01e41` | `[TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio]` (check miss) | The 'S01' NZB is one 7z whose only videos are the NCOP and NCED extras, so no file is episode 41. `whyPackLacksEpisode` passes videos that name no episode, so the check passed it. Cause present: `check-passed-episode-not-in-pack`. The Drill-down `2026-12-02T161012Z-drill-down` repeated it. |
+
+Cause absent: The Wire's CtrlHD pack (`../2026-12-01-episode-match/04-the-wire-s04e07`, the SSEE cause, AltMount's) and Soul Mate's BLOOM pack (`../2026-12-01-episode-match/05-soul-mate-s01e71`, a pack of other episodes, which #346's pass rule refuses).

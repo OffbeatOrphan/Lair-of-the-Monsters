@@ -1,0 +1,54 @@
+{
+ "format": 1,
+ "check": "2026-12-01T004045Z-quick-check",
+ "kind": "quick check",
+ "title": [
+  "movie",
+  "tt51165610",
+  "Battle Through the Heavens: The Battle of Two Emperors",
+  "popular-film",
+  "2026-11-22"
+ ],
+ "label": "Battle Through the Heavens: The Battle of Two Emperors",
+ "id": "tt51165610",
+ "kept_because": "nothing to play",
+ "outcome": {
+  "label": "Battle Through the Heavens: The Battle of Two Emperors",
+  "id": "tt51165610",
+  "kind": "popular-film",
+  "sources": 0,
+  "release": null,
+  "video": false,
+  "checked": [],
+  "fallbacks": 0,
+  "check_misses": [],
+  "start_s": null,
+  "title_to_video": null,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "outcome": "nothing to play",
+  "why": "the list held no Source: KaijuFlow's search kept 0 Sources and its filters kept none"
+ },
+ "t_start": "2026-12-01T00:41:05.735Z",
+ "t_end": "2026-12-01T00:41:07.589Z",
+ "commit": "5f14a52347b06aaf6c97d1dce05c97f99c877526",
+ "head": "5f14a52347b06aaf6c97d1dce05c97f99c877526",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 15,
+  "of": 15
+ },
+ "failed_sources": [],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 6,
+  "not_stored": []
+ }
+}

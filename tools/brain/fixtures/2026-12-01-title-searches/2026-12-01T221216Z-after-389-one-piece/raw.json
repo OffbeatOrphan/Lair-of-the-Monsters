@@ -1,0 +1,1586 @@
+{
+ "status": "ok",
+ "visits": [
+  {
+   "title": [
+    "series",
+    "tt0388629:23:24",
+    "One Piece S23E24",
+    "drill-down",
+    "2026-09-20"
+   ],
+   "label": "One Piece S23E24",
+   "id": "tt0388629:23:24",
+   "t_start": "2026-12-01T22:12:26.088Z",
+   "t_end": "2026-12-01T22:12:37.247Z",
+   "list_status": 200,
+   "list_s": 6.14,
+   "note": null,
+   "sources": 6,
+   "play": {
+    "plays": true,
+    "status": 206,
+    "ready_s": 0.01,
+    "first_byte_s": 0.01,
+    "total_s": 0.01,
+    "size": 1446465550,
+    "ctype": "video/x-matroska",
+    "note": null,
+    "sha": "5ad148250260becd",
+    "title": "KaijuFlow \u25b6\ufe0e Play Plays the first release that is checked and ready",
+    "listed_size": null
+   },
+   "browse_pause_s": 5,
+   "best": true,
+   "altmount_pool": {
+    "peak": 8,
+    "max": 25,
+    "reads": 13,
+    "unread": 0
+   },
+   "steps": [
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 229,
+     "ok": true,
+     "t": "2026-12-01T22:12:28.790Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 234,
+     "ok": true,
+     "t": "2026-12-01T22:12:28.792Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 238,
+     "ok": true,
+     "t": "2026-12-01T22:12:28.797Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 243,
+     "ok": true,
+     "t": "2026-12-01T22:12:28.801Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 257,
+     "ok": true,
+     "t": "2026-12-01T22:12:28.816Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 261,
+     "ok": true,
+     "t": "2026-12-01T22:12:28.818Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 271,
+     "ok": true,
+     "t": "2026-12-01T22:12:28.829Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 346,
+     "ok": true,
+     "t": "2026-12-01T22:12:28.909Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 441,
+     "ok": true,
+     "t": "2026-12-01T22:12:29.003Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 465,
+     "ok": true,
+     "t": "2026-12-01T22:12:29.030Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 613,
+     "ok": true,
+     "t": "2026-12-01T22:12:29.177Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 763,
+     "ok": true,
+     "t": "2026-12-01T22:12:29.328Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 402,
+     "ok": true,
+     "t": "2026-12-01T22:12:29.422Z",
+     "ref": "tt0388629:23:24",
+     "page": 2,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 1289,
+     "ok": true,
+     "t": "2026-12-01T22:12:29.850Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 1482,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.043Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 1484,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.044Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 1487,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.048Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 1487,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.049Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 1555,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.119Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 1594,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.158Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 1639,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.204Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 1695,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.259Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 1889,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.454Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 1925,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.488Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 2298,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.861Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 2367,
+     "ok": true,
+     "t": "2026-12-01T22:12:30.929Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 2679,
+     "ok": true,
+     "t": "2026-12-01T22:12:31.245Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 3027,
+     "ok": true,
+     "t": "2026-12-01T22:12:31.590Z",
+     "ref": "tt0388629:23:24",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 1359,
+     "ok": true,
+     "t": "2026-12-01T22:12:31.824Z",
+     "ref": "tt0388629:23:24",
+     "page": 2,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 759,
+     "ok": true,
+     "t": "2026-12-01T22:12:32.018Z",
+     "ref": "tt0388629:23:24",
+     "page": 2,
+     "dev": true
+    },
+    {
+     "step": "list_filter",
+     "ms": 6,
+     "ok": true,
+     "t": "2026-12-01T22:12:32.221Z",
+     "ref": "tt0388629:23:24",
+     "results": 6,
+     "kept": 6,
+     "dev": true
+    },
+    {
+     "step": "list",
+     "ms": 6139,
+     "ok": true,
+     "t": "2026-12-01T22:12:32.245Z",
+     "ref": "tt0388629:23:24",
+     "cache": "miss",
+     "streams": 7,
+     "cpu_ms": 1179,
+     "gc_ms": 29,
+     "gc_n": 32,
+     "loop_max_ms": 150,
+     "loop_p99_ms": 1,
+     "elu": 0.13,
+     "heap_mb": 155,
+     "dev": true
+    },
+    {
+     "step": "play_check",
+     "source": "DrunkenSlug",
+     "ms": 340,
+     "ok": true,
+     "t": "2026-12-01T22:12:33.097Z",
+     "ref": "tt0388629:23:24",
+     "title": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+     "status": "verified",
+     "video": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu.mkv",
+     "conns": 3,
+     "conns_cap": 12,
+     "dev": true
+    },
+    {
+     "step": "play_check",
+     "source": "DrunkenSlug",
+     "ms": 265,
+     "ok": true,
+     "t": "2026-12-01T22:12:33.114Z",
+     "ref": "tt0388629:23:24",
+     "title": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+     "status": "verified",
+     "video": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu.mkv",
+     "conns": 3,
+     "conns_cap": 12,
+     "dev": true
+    },
+    {
+     "step": "play_check",
+     "source": "DrunkenSlug",
+     "ms": 341,
+     "ok": true,
+     "t": "2026-12-01T22:12:33.149Z",
+     "ref": "tt0388629:23:24",
+     "title": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+     "status": "verified",
+     "video": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu.mkv",
+     "conns": 3,
+     "conns_cap": 12,
+     "dev": true
+    },
+    {
+     "step": "played",
+     "source": "DrunkenSlug",
+     "ms": 0,
+     "ok": true,
+     "t": "2026-12-01T22:12:37.240Z",
+     "title": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+     "flow": "sure",
+     "video": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu.mkv",
+     "numbers": [
+      {
+       "names": [
+        "One Piece",
+        "One Piece Log: Fish-Man Island Saga",
+        "Tutti All'arrembaggio",
+        "All'arrembaggio!",
+        "Budak Getah",
+        "One Piece: Egghead Island (1089-Current)",
+        "Ek Tukda",
+        "One Piece: Tutti All'arrembaggio!",
+        "Wan Pisu",
+        "ONE PIECE FAN LETTER",
+        "Rubber Boy",
+        "Jackpot",
+        "One Piece: Pirate King",
+        "One Piece: Pirate Island",
+        "Lastik Cocuk",
+        "OP TV",
+        "One Piece TV",
+        "OneP",
+        "Tek parca",
+        "Vua Hai Tac"
+       ],
+       "episode": 1179,
+       "numbering": "absolute"
+      }
+     ],
+     "dev": true
+    }
+   ],
+   "found": {
+    "NinjaCentral": [
+     [
+      "SubsPlease-One Piece-1179-1080p-A02F35FE-",
+      1617662037
+     ],
+     [
+      "SubsPlease-One Piece-1179-480p-104D6A8C-",
+      459511473
+     ],
+     [
+      "SubsPlease-One Piece-1179-720p-904B76E3-",
+      889438626
+     ],
+     [
+      "LEGO.ONE.PIECE.S01.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-playWEB",
+      null
+     ],
+     [
+      "LEGO ONE PIECE S01E01 1080p NF WEB-DL DDPA5 1 H 264-FLUX",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01.2160p.NF.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-LAZY",
+      null
+     ],
+     [
+      "Lego One Piece S01E02 720p 10bit WEBRip 2CH x265 HEVC-PSA",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01.DV.2160p.WEB.h265-GRACE",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01.2160p.WEB.h265-GRACE",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E01.Tall.Tales.From.the.East.Blue.720p.NF.WEB-DL.DD+5.1.Atmos.H.264-playWEB",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE S01.1080p.WEB.H264-CAKES",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01.720p.NF.WEB-DL.DD+5.1.Atmos.H.264-playWEB",
+      null
+     ],
+     [
+      "LEGO.One.Piece.S01E02.FiNAL.MULTi.1080p.WEB.x264-AMB3R",
+      null
+     ],
+     [
+      "LEGO.One.Piece.S01E01.MULTi.1080p.WEB.x264-AMB3R",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E01.720p.HEVC.x265-MeGusta",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E02.720p.HEVC.x265-MeGusta",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E02.2160p.WEB.h265-GRACE",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E01.2160p.WEB.h265-GRACE",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E02.DV.2160p.WEB.h265-GRACE",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E01.DV.2160p.WEB.h265-GRACE",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E02.HDR.2160p.WEB.h265-GRACE",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E01.HDR.2160p.WEB.h265-GRACE",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E01.1080p.HEVC.x265-MeGusta",
+      null
+     ],
+     [
+      "lego.one.piece.s01e01.1080p.web.h264-cakes",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E01.480p.x264-mSD",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E02.1080p.HEVC.x265-MeGusta",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E02.480p.x264-mSD",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E01.GERMAN.DL.1080p.WEB.h264-SCHOKOBONS",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E02.GERMAN.DL.1080p.WEB.h264-SCHOKOBONS",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E01.1080p.WEB.H264-CAKES",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E02.1080p.WEB.H264-CAKES",
+      null
+     ],
+     [
+      "Action.S01E12.One.Easy.Piece.AAC.x264",
+      null
+     ],
+     [
+      "ONE PIECE 2023 S01E06 The Chef And The Chore Boy with Audio Description 1080p NF WEB-DL DDP5 1 H 264-Kitsune",
+      null
+     ],
+     [
+      "ONE PIECE 2023 S01E07 The Girl With The Sawfish Tattoo with Audio Description 1080p NF WEB-DL DDP5 1 H 264-Kitsune",
+      null
+     ],
+     [
+      "ONE PIECE 2023 S01E03 Tell No Tales with Audio Description 1080p NF WEB-DL DDP5 1 H 264-Kitsune",
+      null
+     ],
+     [
+      "ONE PIECE 2023 S01E02 The Man In The Straw Hat with Audio Description 1080p NF WEB-DL DDP5 1 H 264-Kitsune",
+      null
+     ],
+     [
+      "ONE PIECE 2023 S01E08 Worst In The East with Audio Description 1080p NF WEB-DL DDP5 1 H 264-Kitsune",
+      null
+     ],
+     [
+      "ONE PIECE 2023 S01E04 The Pirates Are Coming with Audio Description 1080p NF WEB-DL DDP5 1 H 264-Kitsune",
+      null
+     ],
+     [
+      "ONE PIECE 2023 S01E01 Romance Dawn with Audio Description 1080p NF WEB-DL DDP5 1 H 264-Kitsune",
+      null
+     ],
+     [
+      "ONE PIECE 2023 S01E05 Eat At Baratie with Audio Description 1080p NF WEB-DL DDP5 1 H 264-Kitsune",
+      null
+     ],
+     [
+      "Action - S01E12 - One Easy Piece[DVD.AAC.x264.MaG]",
+      null
+     ],
+     [
+      "One Piece EP1160 Episode 1160 1080p NF WEB-DL JPN AAC2 0 H 264 MSubs-ToonsHub",
+      null
+     ],
+     [
+      "One Piece EP1159 Episode 1159 1080p NF WEB-DL JPN AAC2 0 H 264 MSubs-ToonsHub",
+      null
+     ],
+     [
+      "One Piece EP1158 Episode 1158 1080p NF WEB-DL JPN AAC2 0 H 264 MSubs-ToonsHub",
+      null
+     ],
+     [
+      "ONE PIECE 2023 S01E02 The Man In The Straw Hat REPACK 1080p NF WEB-DL DDP5 1 Atmos H 264-Kitsune",
+      null
+     ],
+     [
+      "ONE PIECE 2023 S01E01 Romance Dawn REPACK 1080p NF WEB-DL DDP5 1 Atmos H 264-Kitsune",
+      null
+     ],
+     [
+      "ONE PIECE 2023 S01E08 Worst In The East REPACK 1080p NF WEB-DL DDP5 1 Atmos H 264-Kitsune",
+      null
+     ],
+     [
+      "One Piece S01E06 2023 2160p NF WEB-DL DDP5 1 Atmos DV HDR H 265-HHWEB",
+      null
+     ],
+     [
+      "One Piece S01E03 2023 2160p NF WEB-DL DDP5 1 Atmos DV HDR H 265-HHWEB",
+      null
+     ],
+     [
+      "One Piece S01E05 2023 2160p NF WEB-DL DDP5 1 Atmos DV HDR H 265-HHWEB",
+      null
+     ],
+     [
+      "One Piece S01E02 2023 2160p NF WEB-DL DDP5 1 Atmos DV HDR H 265-HHWEB",
+      null
+     ],
+     [
+      "One Piece S01E07 2023 2160p NF WEB-DL DDP5 1 Atmos DV HDR H 265-HHWEB",
+      null
+     ],
+     [
+      "One Piece S01E04 2023 2160p NF WEB-DL DDP5 1 Atmos DV HDR H 265-HHWEB",
+      null
+     ],
+     [
+      "One Piece S01E08 2023 2160p NF WEB-DL DDP5 1 Atmos DV HDR H 265-HHWEB",
+      null
+     ],
+     [
+      "One Piece S01E01 2023 2160p NF WEB-DL DDP5 1 Atmos DV HDR H 265-HHWEB",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E14.Otohimes.Tragoedie.Hodys.Kriegserklaerung.German.2024.ANiME.DL.AC3D.WEBRip.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E15.Hodys.Wandel.Der.Widerstand.der.Prinzen.German.2024.ANiME.DL.AC3D.1080p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E16.Shirahoshis.Herzzerreissender.Schrei.Ruffy.zieht.in.den.Kampf.German.2024.ANiME.DL.AC3D.1080p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E17.Das.Grosse.Gefecht.Die.Strohhutbande.Gegen.100.000.Feinde.German.2024.Anime.DL.AC3d.WEBRip.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E17.Das.grosse.Gefecht.Die.Strohhutbande.gegen.100.000.Feinde.German.2024.ANiME.DL.AC3D.1080p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E17.Das.grosse.Gefecht.Die.Strohhutbande.gegen.100.000.Feinde.German.2024.ANiME.DL.AC3D.720p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E18.Krise.auf.der.Fischmenscheninsel.Die.Antike.Arche.Noah.German.2024.ANiME.DL.AC3D.1080p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E19.Ruffy.gegen.Hody.Red.Hawk.die.Feuerfaustpistole.German.2024.ANiME.DL.AC3D.1080p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E19.Ruffy.gegen.Hody.Red.Hawk.die.Feuerfaustpistole.German.2024.ANiME.DL.AC3D.WEBRip.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E20.Ein.Versprechen.fuer.die.Zukunft.Der.Weg.zum.Licht.der.Sonne.German.2024.ANiME.DL.AC3D.1080p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E01.Der.Neuanfang.Die.Wiedervereinigung.der.Strohhuete.German.2024.ANiME.DL.AC3D.1080p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E01.Der.Neuanfang.Die.Wiedervereinigung.der.Strohhuete.German.2024.ANiME.DL.AC3D.WEBRip.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E02.Segel.Setzten.Die.Morgendaemmerung.Eines.Abenteuers.Zur.Neuen.Welt.German.2024.Anime.DL.AC3d.1080p.WEBhd.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E02.Segel.setzten.Die.Morgendaemmerung.eines.Abenteuers.zur.neuen.Welt.German.2024.ANiME.DL.AC3D.WEBRip.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E03.Schockierende.Wahrheit.Baer.der.grosse.Wohltaeter.German.2024.ANiME.DL.AC3D.720p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E03.Schockierende.Wahrheit.Baer.der.grosse.Wohltaeter.German.2024.ANiME.DL.AC3D.WEBRip.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E06.Das.Paradies.der.Meerjungfrauen.Ankunft.auf.der.Fischmenscheninsel.German.2024.ANiME.DL.AC3D.720p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E06.Das.Paradies.der.Meerjungfrauen.Ankunft.auf.der.Fischmenscheninsel.German.2024.ANiME.DL.AC3D.WEBRip.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E05.Ausbruch.der.Tiefseevulkane.Die.Strohhuete.inmitten.von.Chaos.German.2024.ANiME.DL.AC3D.720p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E07.Der.Schrecken.der.Tiefsee.Hodys.Ambitionen.German.2024.ANiME.DL.AC3D.WEBRip.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E21.Auf.Wiedersehen.Fischmenscheninsel.Aufbruch.in.die.Neue.Welt.Das.Meer.der.maechtigen.German.2024.ANiME.DL.AC3D.WEBRiP.x264-STARS-FTP",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E21.Auf.Wiedersehen.Fischmenscheninsel.Aufbruch.in.die.Neue.Welt.Das.Meer.der.maechtigen.German.2024.ANiME.DL.AC3D.WEBRiP.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E21.Auf.Wiedersehen.Fischmenscheninsel.Aufbruch.in.die.Neue.Welt.Das.Meer.der.maechtigen.German.2024.ANiME.DL.AC3D.720p.WEBHD.x264-STARS-FTP",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E21.Auf.Wiedersehen.Fischmenscheninsel.Aufbruch.in.die.Neue.Welt.Das.Meer.der.maechtigen.German.2024.ANiME.DL.AC3D.720p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E21.Auf.Wiedersehen.Fischmenscheninsel.Aufbruch.in.die.Neue.Welt.Das.Meer.der.maechtigen.German.2024.ANiME.DL.AC3D.1080p.WEBHD.x264-STARS-FTP",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E21.Auf.Wiedersehen.Fischmenscheninsel.Aufbruch.in.die.Neue.Welt.Das.Meer.der.maechtigen.German.2024.ANiME.DL.AC3D.1080p.WEBHD.x264-STARS",
+      null
+     ],
+     [
+      "One.Piece.Log.Fish.Man.Island.Saga.E20.Ein.Versprechen.fuer.die.Zukunft.Der.Weg.zum.Licht.der.Sonne.German.2024.ANiME.DL.AC3D.WEBRiP.x264-STARS-FTP",
+      null
+     ]
+    ],
+    "DrunkenSlug": [
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1631832672
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1493913702
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1557046147
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1483258143
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1632013324
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1492591494
+     ],
+     [
+      "AnoZu One Piece S23E24 1080p CR WEB-DL AAC 2.0 H.264",
+      75712861
+     ],
+     [
+      "[AnoZu] One Piece S23E24 1080p CR WEB-DL AAC 2.0 H.264",
+      150647045
+     ],
+     [
+      "Naruto-Kun.Hu One Piece Elbaf arc - 1179 1080p",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E07 English Dub CR WEB-DL 1080p H264 AAC BD5C84F1",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E07 [English Dub] [CR WEB-DL 1080p H264 AAC] [BD5C84F1]",
+      null
+     ],
+     [
+      "\"[Yameii] ONE PIECE - S23E07 [English Dub] [CR WEB-DL 1080p H264 AAC] [BD5C84F1].mkv\"",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E06 English Dub CR WEB-DL 720p H264 AAC 8BEF059B",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E06 English Dub CR WEB-DL 1080p H264 AAC ADEDEDB8",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E06 [English Dub] [CR WEB-DL 1080p H264 AAC] [ADEDEDB8]",
+      null
+     ],
+     [
+      "\"[Yameii] ONE PIECE - S23E06 [English Dub] [CR WEB-DL 1080p H264 AAC] [ADEDEDB8].mkv\"",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E06 [English Dub] [CR WEB-DL 720p H264 AAC] [8BEF059B]",
+      null
+     ],
+     [
+      "\"[Yameii] ONE PIECE - S23E06 [English Dub] [CR WEB-DL 720p H264 AAC] [8BEF059B].mkv\"",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E05 [English Dub] [CR WEB-DL 1080p H264 AAC] [7B51F66C]",
+      null
+     ],
+     [
+      "[01/10] - \"One.Piece.1999.S23E05.1080p.CR.WEB-DL.DUAL.DDP2.0.H.264-AnoZu.mkv\"",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E05 English Dub CR WEB-DL 720p H264 AAC 6FCB94CD",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E05 English Dub CR WEB-DL 1080p H264 AAC 7B51F66C",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E05 [English Dub] [CR WEB-DL 720p H264 AAC] [6FCB94CD]",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E04 English Dub CR WEB-DL 1080p H264 AAC 094D8FC5",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E04 English Dub CR WEB-DL 720p H264 AAC 12A4AEFD",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E04 [English Dub] [CR WEB-DL 1080p H264 AAC] [094D8FC5]",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E04 [English Dub] [CR WEB-DL 720p H264 AAC] [12A4AEFD]",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E03 English Dub CR WEB-DL 720p H264 AAC D257A5C3",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E03 English Dub CR WEB-DL 1080p H264 AAC 97A5C98C",
+      null
+     ],
+     [
+      "[1/9] - \"One.Piece.1999.S23E03.1080p.CR.WEB-DL.DUAL.DDP2.0.H.264-AnoZu.mkv\"",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E03 [English Dub] [CR WEB-DL 1080p H264 AAC] [97A5C98C]",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E03 [English Dub] [CR WEB-DL 720p H264 AAC] [D257A5C3]",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E02 English Dub CR WEB-DL 1080p H264 AAC 758E6CDA",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E02 English Dub CR WEB-DL 720p H264 AAC 9F0C8CCB",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E02 [English Dub] [CR WEB-DL 1080p H264 AAC] [758E6CDA]",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E02 [English Dub] [CR WEB-DL 720p H264 AAC] [9F0C8CCB]",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E01 English Dub CR WEB-DL 1080p H264 AAC 48610B33",
+      null
+     ],
+     [
+      "Yameii ONE PIECE - S23E01 English Dub CR WEB-DL 720p H264 AAC ACF8D8C0",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E01 [English Dub] [CR WEB-DL 1080p H264 AAC] [48610B33]",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE - S23E01 [English Dub] [CR WEB-DL 720p H264 AAC] [ACF8D8C0]",
+      null
+     ],
+     [
+      "[AnoZu] One Piece S23E01 1080p CR WEB-DL Dual-Audio DDP 2.0 H.264",
+      null
+     ],
+     [
+      "AnoZu One Piece S23E25 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "[AnoZu] One Piece S23E25 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "AnoZu One Piece S23E20 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "AnoZu One Piece S23E23 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "[AnoZu] One Piece S23E23 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "[Delta] One Piece - S23E22 [1080p CR-WEB-DL H.264].mkv",
+      null
+     ],
+     [
+      "Delta One Piece - S23E22 1080p CR-WEB-DL H.264",
+      null
+     ],
+     [
+      "AnoZu One Piece S23E22 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "[AnoZu] One Piece S23E22 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "AnoZu One Piece S23E21 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "[AnoZu] One Piece S23E21 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "AnoZu One Piece S23E20 1080p CR WEB-DL AAC 2.0 H.264 {Tags_L0;V9;C1;A=ja;S=en;}",
+      null
+     ],
+     [
+      "[AnoZu] One Piece S23E20 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "AnoZu One Piece S23E19 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "[AnoZu] One Piece S23E19 1080p CR WEB-DL AAC 2.0 H.264",
+      null
+     ],
+     [
+      "VARYG One Piece S01E1162 A Gargantuan Wave of Emotion-The Dreamlike Scenery of Elbaph 1080p CR WEB-DL DUAL AAC2.0 H.264 Multi-Subs {Tags:L0;V9;C1;A=ja,en;S=en,ar,de,es419,eses,frfr,id,it,ptbr,th,vi;} [1/9] - \"One.Piece.S01E1162.A.Gargantuan.Wave.of.Emotio",
+      null
+     ],
+     [
+      "ONE.PIECE.FAN.LETTER.2024.S01E01.VOSTFR.1080p.WEB-DL.H264-2B1C",
+      null
+     ],
+     [
+      "ONE.PIECE.HEROINES.Nami.2026.S01E01.VOSTFR.1080p.WEB-DL.H264-2B1C",
+      null
+     ],
+     [
+      "VARYG One Piece S01E1161 A Dangerous Deal Loki of the Underworld and Luffy 1080p CR WEB-DL DUAL AAC2.0 H.264 Multi-Subs {Tags:L0;V9;C1;A=ja,en;S=en,de,es419,eses,ptbr;} [1/9] - \"One.Piece.S01E1161.A.Dangerous.Deal.Loki.of.the.Underworld.and.Luffy.1080p.CR",
+      null
+     ],
+     [
+      "[01/10] - \"One.Piece.S01E1160.An.Encounter.on.a.Snowfield-Loki.the.Accursed.Prince.1080p.CR.WEB-DL.DUAL.AAC2.0.H.264-VARYG.mkv\"",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E02.Grand.Line.Grand.Time.1080p.WEBRip.10bit.EAC3.5.1.x265-iVy",
+      null
+     ],
+     [
+      "[02/17] - \"LEGO.ONE.PIECE.S01E01.Tall.Tales.from.the.East.Blue.1080p.WEBRip.10bit.EAC3.5.1.x265-iVy.mkv.part1.rar\"",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E01.Tall.Tales.from.the.East.Blue.1080p.WEBRip.10bit.EAC3.5.1.x265-iVy",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.2026.S01.1080p.WEBRip.10bit.EAC3.5.1.x265-iVy",
+      null
+     ],
+     [
+      "[02/25] - \"LEGO ONE PIECE (2026) S01 1080p WEBRip 10bit EAC3 5 1 x265-iVy.part01.rar\"",
+      null
+     ],
+     [
+      "Yameii ONE PIECE HEROINES - S01E01 English Dub CR WEB-DL 720p H264 AAC 3A3EBFF2",
+      null
+     ],
+     [
+      "Yameii ONE PIECE HEROINES - S01E01 English Dub CR WEB-DL 1080p H264 AAC C8C84218",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE HEROINES - S01E01 [English Dub] [CR WEB-DL 1080p H264 AAC] [C8C84218]",
+      null
+     ],
+     [
+      "[Yameii] ONE PIECE HEROINES - S01E01 [English Dub] [CR WEB-DL 720p H264 AAC] [3A3EBFF2]",
+      null
+     ],
+     [
+      "VARYG One Piece S01E1180 1080p NF WEB-DL AAC2.0 H.264 Multi-Subs {Tags:L0;V9;C1;A=ja;S=en,ar,de,es419,eses,frfr,id,it,ms,pl,ptbr,ptpt,th,tr,vi;} [2/8] - \"VARYG One Piece S01E1180 1080p NF WEB-DL AAC2.0 H.264 Multi-Subs {Tags_L0;V9;C1;A=ja;S=en,ar,de,es419",
+      null
+     ],
+     [
+      "[VARYG] One Piece S01E1180 1080p NF WEB-DL AAC2.0 H.264 (Multi-Subs)",
+      null
+     ],
+     [
+      "A&C One Piece S01E61 0061 DVD HEVC 480p Multi-Audio-Subs 27DB0D0B",
+      null
+     ],
+     [
+      "A&C One Piece S01E60 0060 DVD HEVC 480p Multi-Audio-Subs 2D603210",
+      null
+     ],
+     [
+      "A&C One Piece S01E59 0059 DVD HEVC 480p Multi-Audio-Subs 70E488F8",
+      null
+     ],
+     [
+      "A&C One Piece S01E58 0058 DVD HEVC 480p Multi-Audio-Subs 2B22F3BE",
+      null
+     ],
+     [
+      "A&C One Piece S01E57 0057 DVD HEVC 480p Multi-Audio-Subs C35D75E6",
+      null
+     ],
+     [
+      "A&C One Piece S01E56 0056 DVD HEVC 480p Multi-Audio-Subs 40000029",
+      null
+     ],
+     [
+      "A&C One Piece S01E55 0055 DVD HEVC 480p Multi-Audio-Subs C0F3C0F8",
+      null
+     ],
+     [
+      "A&C One Piece S01E54 0054 DVD HEVC 480p Multi-Audio-Subs 46766287",
+      null
+     ],
+     [
+      "A&C One Piece S01E53 0053 DVD HEVC 480p Multi-Audio-Subs 8AF7B00B",
+      null
+     ],
+     [
+      "A&C One Piece S01E52 0052 DVD HEVC 480p Multi-Audio-Subs 07D0A9C6",
+      null
+     ],
+     [
+      "A&C One Piece S01E51 0051 DVD HEVC 480p Multi-Audio-Subs 484CF836",
+      null
+     ],
+     [
+      "A&C One Piece S01E50 0050 DVD HEVC 480p Multi-Audio-Subs 769BF509",
+      null
+     ],
+     [
+      "A&C One Piece S01E49 0049 DVD HEVC 480p Multi-Audio-Subs 5835DE86",
+      null
+     ],
+     [
+      "A&C One Piece S01E48 0048 DVD HEVC 480p Multi-Audio-Subs BD157EA3",
+      null
+     ],
+     [
+      "A&C One Piece S01E47 0047 DVD HEVC 480p Multi-Audio-Subs 725DB8D8",
+      null
+     ],
+     [
+      "A&C One Piece S01E46 0046 DVD HEVC 480p Multi-Audio-Subs 4A565716",
+      null
+     ],
+     [
+      "A&C One Piece S01E45 0045 DVD HEVC 480p Multi-Audio-Subs 857A8590",
+      null
+     ],
+     [
+      "A&C One Piece S01E44 0044 DVD HEVC 480p Multi-Audio-Subs BB3BC3C9",
+      null
+     ],
+     [
+      "A&C One Piece S01E43 0043 DVD HEVC 480p Multi-Audio-Subs 78357D13",
+      null
+     ],
+     [
+      "A&C One Piece S01E42 0042 DVD HEVC 480p Multi-Audio-Subs 4BD2D855",
+      null
+     ],
+     [
+      "A&C One Piece S01E41 0041 DVD HEVC 480p Multi-Audio-Subs F7B995E5",
+      null
+     ],
+     [
+      "A&C One Piece S01E40 0040 DVD HEVC 480p Multi-Audio-Subs 4E327201",
+      null
+     ],
+     [
+      "A&C One Piece S01E39 0039 DVD HEVC 480p Multi-Audio-Subs FC098928",
+      null
+     ],
+     [
+      "A&C One Piece S01E38 0038 DVD HEVC 480p Multi-Audio-Subs 02BC98EA",
+      null
+     ],
+     [
+      "A&C One Piece S01E37 0037 DVD HEVC 480p Multi-Audio-Subs F7E563AC",
+      null
+     ],
+     [
+      "A&C One Piece S01E36 0036 DVD HEVC 480p Multi-Audio-Subs 62BD2A6E",
+      null
+     ],
+     [
+      "A&C One Piece S01E35 0035 DVD HEVC 480p Multi-Audio-Subs AC007D0D",
+      null
+     ],
+     [
+      "A&C One Piece S01E34 0034 DVD HEVC 480p Multi-Audio-Subs 51844580",
+      null
+     ],
+     [
+      "A&C One Piece S01E33 0033 DVD HEVC 480p Multi-Audio-Subs 34F5CBEE",
+      null
+     ],
+     [
+      "A&C One Piece S01E32 0032 DVD HEVC 480p Multi-Audio-Subs 87EC2F05",
+      null
+     ],
+     [
+      "A&C One Piece S01E31 0031 DVD HEVC 480p Multi-Audio-Subs 6B720288",
+      null
+     ],
+     [
+      "A&C One Piece S01E30 0030 DVD HEVC 480p Multi-Audio-Subs C17710B2",
+      null
+     ],
+     [
+      "A&C One Piece S01E29 0029 DVD HEVC 480p Multi-Audio-Subs 3A2CF9F2",
+      null
+     ],
+     [
+      "A&C One Piece S01E28 0028 DVD HEVC 480p Multi-Audio-Subs DFC99F7C",
+      null
+     ],
+     [
+      "A&C One Piece S01E27 0027 DVD HEVC 480p Multi-Audio-Subs 7D491F5D",
+      null
+     ],
+     [
+      "A&C One Piece S01E26 0026 DVD HEVC 480p Multi-Audio-Subs 57E87D75",
+      null
+     ],
+     [
+      "A&C One Piece S01E25 0025 DVD HEVC 480p Multi-Audio-Subs F05CBD50",
+      null
+     ],
+     [
+      "A&C One Piece S01E24 0024 DVD HEVC 480p Multi-Audio-Subs 77913894",
+      null
+     ],
+     [
+      "A&C One Piece S01E23 0023 DVD HEVC 480p Multi-Audio-Subs 1CE3EFF5",
+      null
+     ],
+     [
+      "A&C One Piece S01E22 0022 DVD HEVC 480p Multi-Audio-Subs 11180EC3",
+      null
+     ],
+     [
+      "A&C One Piece S01E21 0021 DVD HEVC 480p Multi-Audio-Subs CBC5FFC1",
+      null
+     ],
+     [
+      "A&C One Piece S01E20 0020 DVD HEVC 480p Multi-Audio-Subs C401F29F",
+      null
+     ],
+     [
+      "A&C One Piece S01E19 0019 DVD HEVC 480p Multi-Audio-Subs 4BD10504",
+      null
+     ],
+     [
+      "A&C One Piece S01E18 0018 DVD HEVC 480p Multi-Audio-Subs 286C397D",
+      null
+     ],
+     [
+      "A&C One Piece S01E17 0017 DVD HEVC 480p Multi-Audio-Subs 895542AB",
+      null
+     ],
+     [
+      "A&C One Piece S01E16 0016 DVD HEVC 480p Multi-Audio-Subs 5BAFF420",
+      null
+     ],
+     [
+      "A&C One Piece S01E15 0015 DVD HEVC 480p Multi-Audio-Subs F414B2B4",
+      null
+     ],
+     [
+      "A&C One Piece S01E14 0014 DVD HEVC 480p Multi-Audio-Subs 1217C4C3",
+      null
+     ],
+     [
+      "A&C One Piece S01E13 0013 DVD HEVC 480p Multi-Audio-Subs 8C790B46",
+      null
+     ],
+     [
+      "A&C One Piece S01E12 0012 DVD HEVC 480p Multi-Audio-Subs 460600F1",
+      null
+     ],
+     [
+      "A&C One Piece S01E11 0011 DVD HEVC 480p Multi-Audio-S2026-12-01T22:12:32.146689619Z ubs A74E7FCA",
+      null
+     ],
+     [
+      "A&C One Piece S01E10 0010 DVD HEVC 480p Multi-Audio-Subs 3195DDC9",
+      null
+     ],
+     [
+      "A&C One Piece S01E09 0009 DVD HEVC 480p Multi-Audio-Subs 95DE71A9",
+      null
+     ],
+     [
+      "A&C One Piece S01E08 0008 DVD HEVC 480p Multi-Audio-Subs BBB7764F",
+      null
+     ],
+     [
+      "A&C One Piece S01E07 0007 DVD HEVC 480p Multi-Audio-Subs 28DBF68A",
+      null
+     ],
+     [
+      "A&C One Piece S01E06 0006 DVD HEVC 480p Multi-Audio-Subs 7F8A8BAF",
+      null
+     ],
+     [
+      "A&C One Piece S01E05 0005 DVD HEVC 480p Multi-Audio-Subs 2AD75CC9",
+      null
+     ],
+     [
+      "A&C One Piece S01E04 0004 DVD HEVC 480p Multi-Audio-Subs 1F70860D",
+      null
+     ],
+     [
+      "A&C One Piece S01E03 0003 DVD HEVC 480p Multi-Audio-Subs 771A4F62",
+      null
+     ],
+     [
+      "A&C One Piece S01E02 0002 DVD HEVC 480p Multi-Audio-Subs 5D49A3B5",
+      null
+     ],
+     [
+      "A&C One Piece S01E01 0001 DVD HEVC 480p Multi-Audio-Subs 43DA846C",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01.1080p.NF.WEB-DL.DD+5.1.Atmos.H.264-ANARCHY",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E02.1080p.NF.WEB-DL.DDPA5.1.H.264-FLUX",
+      null
+     ],
+     [
+      "[01/22] - \"LEGO.ONE.PIECE.S01E02.1080p.NF.WEB-DL.DDPA5.1.H.264-FLUX.mkv.par2\"",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01E01.1080p.NF.WEB-DL.DDPA5.1.H.264-FLUX",
+      null
+     ],
+     [
+      "[02/21] - \"LEGO.ONE.PIECE.S01E01.1080p.NF.WEB-DL.DDPA5.1.H.264-FLUX.mkv.part01.rar\"",
+      null
+     ],
+     [
+      "LEGO.ONE.PIECE.S01.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+      null
+     ],
+     [
+      "[01/35] - \"LEGO.ONE.PIECE.S01.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX.par2\"",
+      null
+     ]
+    ]
+   },
+   "ways": {
+    "id:imdb": [
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1631832672,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1493913702,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1557046147,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1483258143,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1632013324,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1492591494,
+      "DrunkenSlug"
+     ]
+    ],
+    "id:tvdb": [
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1631832672,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1493913702,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1557046147,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1483258143,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1632013324,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1492591494,
+      "DrunkenSlug"
+     ]
+    ],
+    "id:tvmaze": [
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1631832672,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1493913702,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1557046147,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1483258143,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1632013324,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1492591494,
+      "DrunkenSlug"
+     ]
+    ],
+    "name:main:absolute": [
+     [
+      "SubsPlease-One Piece-1179-1080p-A02F35FE-",
+      1617662037,
+      "NinjaCentral"
+     ],
+     [
+      "SubsPlease-One Piece-1179-480p-104D6A8C-",
+      459511473,
+      "NinjaCentral"
+     ],
+     [
+      "SubsPlease-One Piece-1179-720p-904B76E3-",
+      889438626,
+      "NinjaCentral"
+     ]
+    ],
+    "id:tmdb": [
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1631832672,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1493913702,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1557046147,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1483258143,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1632013324,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1492591494,
+      "DrunkenSlug"
+     ]
+    ],
+    "name:main:season": [
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1631832672,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1493913702,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1557046147,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1483258143,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1632013324,
+      "DrunkenSlug"
+     ],
+     [
+      "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+      1492591494,
+      "DrunkenSlug"
+     ],
+     [
+      "AnoZu One Piece S23E24 1080p CR WEB-DL AAC 2.0 H.264",
+      75712861,
+      "DrunkenSlug"
+     ],
+     [
+      "[AnoZu] One Piece S23E24 1080p CR WEB-DL AAC 2.0 H.264",
+      150647045,
+      "DrunkenSlug"
+     ]
+    ]
+   },
+   "imports": [
+    {
+     "name": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+     "queue_id": "1",
+     "start": "2026-12-01T22:12:33.136Z",
+     "end": "2026-12-01T22:12:33.752Z",
+     "seconds": 0.616,
+     "ok": true
+    }
+   ],
+   "limit": null
+  }
+ ],
+ "outcomes": [
+  {
+   "label": "One Piece S23E24",
+   "id": "tt0388629:23:24",
+   "kind": "drill-down",
+   "sources": 6,
+   "release": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+   "video": true,
+   "checked": [
+    {
+     "release": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+     "ok": true,
+     "status": "verified"
+    },
+    {
+     "release": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+     "ok": true,
+     "status": "verified"
+    },
+    {
+     "release": "One.Piece.1999.S23E24.1080p.CR.WEB-DL.AAC2.0.H.264-AnoZu",
+     "ok": true,
+     "status": "verified"
+    }
+   ],
+   "fallbacks": 0,
+   "check_misses": [],
+   "start_s": 0.01,
+   "title_to_video": 6.15,
+   "slow": false,
+   "allowed_word": null,
+   "role": null,
+   "outcome": "played",
+   "why": "",
+   "evidence": "evidence/01-one-piece-s23e24"
+  }
+ ],
+ "viewer": [],
+ "replaced": []
+}

@@ -1,0 +1,250 @@
+"""The test before every publish (#707, spec #574, ADR 0017): a Version's draft is tried on the blank test machine, and only
+when that passed does the owner's signature go on the draft. Installed copies take no Version without it.
+
+    ck-owner python3 -I tools/brain/versiontest.py 0.1.2                    the whole test, then the signature
+    python3 -I tools/brain/versiontest.py stand-in 0.1.2 [unsigned|changed] only the stand-in for the Releases list, on the
+                                                                            machine while it is on (#582)
+
+The owner types it, in a terminal window of their own, after signing the draft (`signversion.py`): only their GitHub key (`ck-owner`)
+sees a draft and can put the signature on it. Each step starts on a blank machine (~/kf-test-machine), with the draft's
+exact files and the signature given to it as a published Release (versiontest_inside.py):
+- the update from each older published Version that has the Updater. With none, as for 0.1.1, from the newest Test Version
+  before it; a Test Version is tried from that one too;
+- a forced failure, from the newest of them: it must go back by itself with the settings kept.
+A passed step is kept with the signature, for that exact Version file, so a run that was stopped goes on where it was. After a
+step that did not pass the machine is off with its disk kept, and the step's log says what happened.
+
+`stand-in` gives the machine a Release's files, draft or published: `unsigned` leaves the signature out, `changed` changes one
+letter of the Version file after it was signed.
+"""
+import contextlib
+import fcntl
+import io
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # python3 -I leaves it off
+import signversion  # noqa: E402  the signature, the record of what passed, and the hold (`attach`)
+import versionfile  # noqa: E402
+from signversion import Stop, gh  # noqa: E402
+
+MACHINE = os.path.expanduser('~/kf-test-machine')
+INSIDE = 'versiontest_inside.py'
+FOLDER = 'versiontest'  # in the machine's home folder
+USAGE = __doc__.split('\n\n')[1]
+
+
+def order(number):
+    """A number to sort by: a Test Version comes before its Version."""
+    base, test = versionfile.NUMBER.match(number).groups()
+    return [int(p) for p in base.split('.')], int(test.rpartition('.')[2]) if test else float('inf')
+
+
+def is_test(number):
+    return bool(versionfile.NUMBER.match(number).group(2))
+
+
+def older_versions(number):
+    """{number: its Version file, read} of the published Versions to update from, oldest first."""
+    releases = json.loads(gh('release', 'list', '--limit', '1000', '--json', 'tagName,isDraft'))
+    numbers = [r['tagName'][1:] for r in releases if not r['isDraft'] and versionfile.number_of_tag(r['tagName'])]
+    numbers = sorted((n for n in numbers if order(n) < order(number)), key=order)
+
+    def with_updater(some):
+        read = {n: signversion.version_file(n)[1] for n in some}
+        return {n: v for n, v in read.items() if 'rescue' in v}
+    found = {} if is_test(number) else with_updater(n for n in numbers if not is_test(n))
+    found = found or with_updater([n for n in numbers if is_test(n)][-1:])
+    if not found:
+        raise Stop(f'There is no published Version or Test Version with the Updater before {number}, so nothing to update from.')
+    return found
+
+
+def release_file(number, name):
+    """The bytes of a file on Version `number`'s Release."""
+    with tempfile.TemporaryDirectory(prefix='versiontest-') as folder:
+        gh('release', 'download', versionfile.tag(number), '--pattern', name, '--dir', folder)
+        with open(os.path.join(folder, name), 'rb') as f:
+            return f.read()
+
+
+def part(number, version, name):
+    """A file of PARTS, held against the Version file."""
+    data = release_file(number, versionfile.PARTS[name])
+    if version.get(name) != versionfile.fingerprint(data):
+        raise Stop(f"Codename: Kaiju {number}'s {versionfile.PARTS[name]} is not the one its Version file names.")
+    return data
+
+
+def served(number, data, version, signature):
+    """{path: bytes} for the stand-in: Version `number`'s Release."""
+    about = gh('release', 'view', versionfile.tag(number), '--json', 'name,body').encode()
+    files = {'.about.json': about, versionfile.FILE: data, signversion.SIGNATURE_FILE: signature,
+             **{file: part(number, version, name) for name, file in versionfile.PARTS.items()}}
+    return {f'releases/{versionfile.tag(number)}/{name}': content for name, content in files.items() if content is not None}
+
+
+# --- The blank machine, by its own commands
+def machine(*argv):
+    r = subprocess.run([os.path.join(MACHINE, argv[0]), *argv[1:]], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, text=True)
+    if r.returncode != 0:
+        raise Stop(f"The blank machine's `{argv[0]}` says: {r.stdout.strip()}")
+
+
+def machine_is_on():
+    return subprocess.run(['systemctl', '--user', '-q', 'is-active', 'kf-test-machine']).returncode == 0
+
+
+@contextlib.contextmanager
+def the_machine():
+    """The machine for this run alone."""
+    try:
+        fd = os.open(MACHINE, os.O_RDONLY)
+    except FileNotFoundError:
+        raise Stop(f'The blank test machine is not on this computer ({MACHINE}).') from None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    except BlockingIOError:
+        raise Stop('Another run of this test uses the blank machine.') from None
+    finally:
+        os.close(fd)
+
+
+def send(files):
+    """Puts {path: bytes} in the machine's FOLDER, with the program for it, in place of what was there."""
+    with open(os.path.join(HERE, INSIDE), 'rb') as f:
+        files = {INSIDE: f.read(), **files}
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode='w') as tar:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size, info.mode = len(data), 0o644
+            tar.addfile(info, io.BytesIO(data))
+    r = subprocess.run([os.path.join(MACHINE, 'ssh'), f'rm -rf {FOLDER} && mkdir {FOLDER} && tar -x -C {FOLDER}'],
+                       input=packed.getvalue(), capture_output=True)
+    if r.returncode != 0:
+        raise Stop(f'The files could not be put on the blank machine: {r.stderr.decode(errors="replace").strip()}')
+
+
+def inside(words, log):
+    """Runs the program on the machine as root: its exit code. What it says goes to `log`, and shown up to a "---" line."""
+    with open(os.path.join(MACHINE, 'password')) as f:
+        password = f.read().strip() + '\n'  # sudo's, on the machine
+    p = subprocess.Popen([os.path.join(MACHINE, 'ssh'), f'sudo -S /usr/bin/python3 -I {FOLDER}/{INSIDE} {words}'],
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    with contextlib.suppress(BrokenPipeError):
+        p.stdin.write(password)
+        p.stdin.close()
+    show = True
+    for line in p.stdout:
+        log.write(line)
+        show = show and not line.startswith('---')
+        if show:
+            print('  ' + line, end='', flush=True)
+    return p.wait()
+
+
+# --- The two commands
+def keep_record(number, record):
+    path = signversion.kept(number, signversion.TESTED_FILE)
+    with open(path + '.new', 'w') as f:
+        json.dump(record, f, indent=2)
+    os.replace(path + '.new', path)
+
+
+def test_version(number):
+    data, version = signversion.draft_version_file(number)
+    release = served(number, data, version, signversion.kept_signature(number, data))
+    older = older_versions(number)
+    steps = [('update', n, f'the update from {n}') for n in older]
+    steps.append(('failure', list(older)[-1], f'the forced failure from {list(older)[-1]}'))
+    record = signversion.tested(number, data)
+    with the_machine():
+        if machine_is_on():
+            raise Stop('The blank machine is on, so someone may be using it. Turn it off first: ~/kf-test-machine/stop')
+        for kind, old, step in steps:
+            if step in record['passed']:
+                print(f'Passed before: {step}', flush=True)
+                continue
+            print(f'Codename: Kaiju {number}: {step}', flush=True)
+            plan = json.dumps({'older': older[old], 'new': version}).encode()
+            files = {**release, 'plan.json': plan, versionfile.PARTS['helper']: part(old, older[old], 'helper')}
+            log_path = signversion.kept(number, re.sub(r'[^\w.-]+', '-', step) + '.log')
+            try:
+                machine('reset')
+                machine('start', '--wait')
+                send(files)
+                with open(log_path, 'w') as log:
+                    code = inside(f'{kind} {FOLDER}/plan.json', log)
+                if code != 0:
+                    raise Stop(f'Codename: Kaiju {number} did not pass: {step}. Do not publish it.\nWhat happened: {log_path}',
+                               after="The signature stays here. The machine is off, its disk kept until the next run.")
+            except BaseException:
+                try:
+                    machine('stop')
+                except Stop as e:
+                    print(f'The blank machine may still be on. {e}', file=sys.stderr)
+                raise
+            record['passed'].append(step)
+            keep_record(number, record)
+            print(f'Passed: {step}', flush=True)
+        machine('reset')
+    keep_record(number, {**record, 'done': True})
+    if is_test(number):
+        print(f'\nCodename: Kaiju {number} passed. A Test Version has its signature already.')
+        return
+    try:
+        signversion.attach(number)
+    except Stop as e:
+        raise Stop(str(e), after='It passed, but the signature is not on the draft. Run the same line again.') from None
+    print(f"\nCodename: Kaiju {number} passed, and the owner's signature is on its draft. The owner can publish it.")
+
+
+def stand_in(number, how):
+    data, version = signversion.version_file(number)
+    signature = signversion.kept_signature(number, data)
+    if how == 'changed':  # one letter of the commit: still a Version file in the right form
+        letter = version['commit'][:1].encode()
+        data = data.replace(version['commit'].encode(), (b'b' if letter == b'a' else b'a') + version['commit'][1:].encode())
+    files = served(number, data, version, None if how == 'unsigned' else signature)
+    with the_machine():
+        if not machine_is_on():
+            raise Stop('The blank machine is off. Turn it on first: ~/kf-test-machine/start --wait')
+        send(files)
+        if inside('stand-in', io.StringIO()) != 0:
+            raise Stop('The stand-in did not start on the blank machine.', after='')
+
+
+def main(argv):
+    os.umask(0o077)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))  # so that the machine is turned off
+    numbers = [a.removeprefix('v') for a in argv]
+    try:
+        if len(argv) == 1 and versionfile.NUMBER.match(numbers[0]):
+            test_version(numbers[0])
+        elif len(argv) in (2, 3) and argv[0] == 'stand-in' and versionfile.NUMBER.match(numbers[1]) and \
+                argv[2:] in ([], ['unsigned'], ['changed']):
+            stand_in(numbers[1], *(argv[2:] or ['signed']))
+        else:
+            print(USAGE, file=sys.stderr)
+            return 2
+    except KeyboardInterrupt:
+        print('\nStopped. What passed so far is kept.', file=sys.stderr)
+        return 1
+    except Stop as e:
+        print(f'\n{e}\n{e.after}', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

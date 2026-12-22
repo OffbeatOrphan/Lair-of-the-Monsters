@@ -1,0 +1,17 @@
+{
+ "play": {
+  "t": "2026-12-01T01:31:39.080Z",
+  "clues": {
+   "search-missed-yearless-release": {
+    "answer": "can't tell",
+    "facts": [
+     "searched ninjacentral: t=search&q=Ghost in the Shell (no year, no category, up to 100 hits)",
+     "a hit counts when its name, after any [group] tag, begins with Ghost in the Shell, adds only words of the title's names (or movie, film) before its tags, and holds no episode or season marker and no year but 1996",
+     "ninjacentral: 100 hits of 2358, 0 of them a release of the film",
+     "not counted: 94 with an episode or season marker, 6 with another year",
+     "ninjacentral: 100 of its 2358 hits were read, so a missed release may be among the rest"
+    ]
+   }
+  }
+ }
+}

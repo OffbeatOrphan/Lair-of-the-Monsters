@@ -1,0 +1,43 @@
+{
+ "t": "2026-12-01T22:17:33.932Z",
+ "clues": {
+  "articles-missing": {
+   "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.HYBRiD.REMUX-FraMeSToR": {
+    "answer": "no",
+    "facts": [
+     "STAT of all 71173 articles of 140 files (par2 left out): 0 missing (430 when asked twice), 0 other answers"
+    ]
+   },
+   "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR": {
+    "answer": "yes",
+    "facts": [
+     "STAT of 9690 of 76583 articles of 349 files (par2 left out): 11 missing (430 when asked twice), 0 other answers; the sweep stopped once 10 had not answered 223",
+     "cv1w6NmQ1pmlFuw4kieJiVR9Xdjw21Xc.7z.044: 8 of the 220 articles asked missing",
+     "cv1w6NmQ1pmlFuw4kieJiVR9Xdjw21Xc.7z.034: 1 of the 220 articles asked missing",
+     "cv1w6NmQ1pmlFuw4kieJiVR9Xdjw21Xc.7z.035: 1 of the 220 articles asked missing",
+     "cv1w6NmQ1pmlFuw4kieJiVR9Xdjw21Xc.7z.045: 1 of the 10 articles asked missing"
+    ]
+   }
+  },
+  "segment-crc-bad": {
+   "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.HYBRiD.REMUX-FraMeSToR": {
+    "answer": "no",
+    "facts": [
+     "BODY of articles 1, 258, 515 of 83c110c85b7a10dbe552390d02f8a068.57 (515 articles), checked in memory and dropped",
+     "83c110c85b7a10dbe552390d02f8a068.57 article 1: size and CRC32 match its trailer",
+     "83c110c85b7a10dbe552390d02f8a068.57 article 258: size and CRC32 match its trailer",
+     "83c110c85b7a10dbe552390d02f8a068.57 article 515: size and CRC32 match its trailer"
+    ]
+   },
+   "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR": {
+    "answer": "no",
+    "facts": [
+     "BODY of articles 1, 111, 220 of cv1w6NmQ1pmlFuw4kieJiVR9Xdjw21Xc.7z.335 (220 articles), checked in memory and dropped",
+     "cv1w6NmQ1pmlFuw4kieJiVR9Xdjw21Xc.7z.335 article 1: size and CRC32 match its trailer",
+     "cv1w6NmQ1pmlFuw4kieJiVR9Xdjw21Xc.7z.335 article 111: size and CRC32 match its trailer",
+     "cv1w6NmQ1pmlFuw4kieJiVR9Xdjw21Xc.7z.335 article 220: size and CRC32 match its trailer"
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,11 @@
+HIT ninjacentral api cat=5000&extended=1&q=The Closer S04&t=search wait_ms=0 from=172.18.0.3 t=1796220544901
+HIT ninjacentral api cat=5000&extended=1&q=The Closer S01&t=search wait_ms=0 from=172.18.0.3 t=1796220544901
+HIT ninjacentral api cat=5000&extended=1&offset=100&q=The Closer S04&t=search wait_ms=0 from=172.18.0.3 t=1796220545010
+HIT ninjacentral api cat=5000&extended=1&offset=100&q=The Closer S01&t=search wait_ms=0 from=172.18.0.3 t=1796220545011
+RECORD ninjacentral api ep=4&extended=1&imdbid=0458253&season=4&t=tvsearch -> 200 1000 bytes from=172.18.0.3 t=1796220545114
+RECORD ninjacentral api ep=4&extended=1&season=4&t=tvsearch&tvmazeid=775 -> 200 28086 bytes from=172.18.0.3 t=1796220545163
+RECORD ninjacentral api cat=5000&extended=1&q=The Closer S04E04&t=search -> 200 31757 bytes from=172.18.0.3 t=1796220545163
+RECORD ninjacentral api ep=4&extended=1&season=4&t=tvsearch&tvdbid=74875 -> 200 28086 bytes from=172.18.0.3 t=1796220545166
+RECORD ninjacentral nzb e3996ad04ad0 -> 200 217466 bytes from=172.18.0.3 t=1796220545784
+RECORD ninjacentral nzb bf7ac40a0ec4 -> 200 116473 bytes from=172.18.0.3 t=1796220545798
+RECORD ninjacentral nzb 1c915184e884 -> 200 665157 bytes from=172.18.0.3 t=1796220545962

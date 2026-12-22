@@ -1,0 +1,40 @@
+{
+ "folder": "01-pan-s-labyrinth",
+ "check": "2026-12-01T221648Z-after-389-pans-labyrinth",
+ "title": [
+  "movie",
+  "tt0457430",
+  "Pan's Labyrinth",
+  "drill-down",
+  "2006-10-11"
+ ],
+ "label": "Pan's Labyrinth",
+ "rules": 2,
+ "failures": [
+  {
+   "release": "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.HYBRiD.REMUX-FraMeSToR",
+   "kind": "check miss",
+   "where": "unscramble ok",
+   "reason": "Unscramble found a part's first article missing (missing-article): not uploaded",
+   "fingerprint": "check miss | unscramble ok | Unscramble found a part's first article missing (missing-article): not uploaded",
+   "leads": [],
+   "verdict": "new",
+   "cause": null,
+   "proved_by": [],
+   "says": "new: no Casebook entry matches"
+  },
+  {
+   "release": "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR",
+   "kind": "check miss",
+   "where": "import_wait not ok",
+   "reason": "AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"fast-fail segment check failed: no regular files were successfully processed (all files failed v",
+   "fingerprint": "check miss | import_wait not ok | AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"fast-fail segment check failed: no regular files were successfully processed (all files failed v",
+   "leads": [],
+   "verdict": "new",
+   "cause": null,
+   "proved_by": [],
+   "says": "new: no Casebook entry matches"
+  }
+ ],
+ "earlier": []
+}

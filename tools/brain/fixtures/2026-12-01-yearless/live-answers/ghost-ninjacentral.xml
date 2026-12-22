@@ -1,0 +1,443 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+<channel>
+<atom:link href="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvYXBpP2V4dGVuZGVkPTEmbGltaXQ9MTAwJnE9R2hvc3QlMjBpbiUyMHRoZSUyMFNoZWxsJnQ9c2VhcmNoJmFwaWtleT17S0VZfQ" rel="self" type="application/rss+xml" />
+<title>NinjaCentral</title>
+<description>NinjaCentral Feed</description>
+<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEv</link>
+<language>en-gb</language>
+<webMaster>admin@ninjacentral.co.za (NinjaCentral)</webMaster>
+<category></category>
+<image>
+	<url>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvdGVtcGxhdGVzL25pbmphL2ltYWdlcy9uaW5qYS1ib3JkZXJlZC5wbmc</url>
+	<title>NinjaCentral</title>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEv</link>
+	<description>Visit NinjaCentral - Home of the NZB Harvester</description>
+</image>
+
+<newznab:response offset="0" total="2358" />
+<item>
+	<title>Ghost.in.the.Shell.1995.2160p.MA.WEB-DL.DUAL.TrueHD.Atmos.7.1.DV.HDR.H.265-TheFarm</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy80YmFiMGJjMGY4MDM3YmQ0YmQ1M2E1NDY3MGViZGUyYw</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzRiYWIwYmMwZjgwMzdiZDRiZDUzYTU0NjcwZWJkZTJjLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy80YmFiMGJjMGY4MDM3YmQ0YmQ1M2E1NDY3MGViZGUyYyNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 29 Nov 2026 01:11:03 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>Ghost.in.the.Shell.1995.2160p.MA.WEB-DL.DUAL.TrueHD.Atmos.7.1.DV.HDR.H.265-TheFarm</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzRiYWIwYmMwZjgwMzdiZDRiZDUzYTU0NjcwZWJkZTJjLm56YiZpPTk0MDkyJnI9e0tFWX0" length="25116301110" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="25116301110" />
+	<newznab:attr name="guid" value="4bab0bc0f8037bd4bd53a54670ebde2c" />
+	<newznab:attr name="sha1" value="4cb3db20391fc1f20e3afbf8f6c005998529cf36" />
+	<newznab:attr name="files" value="121" />
+	<newznab:attr name="poster" value="thoon &lt;sdfsdfsdf@4324234wsdfsdf&gt;" />
+	<newznab:attr name="imdb" value="0113568" />
+	<newznab:attr name="grabs" value="61" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 29 Nov 2026 01:10:40 +0100" />
+	<newznab:attr name="group" value="alt.binaries.boneless" />
+
+</item>
+<item>
+	<title>At.The.Movies.S10E32.Getting.Away.with.Murder+James.and.the.Giant.Peach+Jane.Eyre+Kids.in.the.Hall.Brain.Candy+Ghost.in.the.Shell.AAC.x264</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy80YjgwZDQ5MWM4ZjFjMDM1MTEzYzEyYjZhZWEwMzg4MA</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzRiODBkNDkxYzhmMWMwMzUxMTNjMTJiNmFlYTAzODgwLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy80YjgwZDQ5MWM4ZjFjMDM1MTEzYzEyYjZhZWEwMzg4MCNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 22 Nov 2026 03:00:01 +0100</pubDate> 
+	<category>TV &gt; SD</category> 	
+	<description>At.The.Movies.S10E32.Getting.Away.with.Murder+James.and.the.Giant.Peach+Jane.Eyre+Kids.in.the.Hall.Brain.Candy+Ghost.in.the.Shell.AAC.x264</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzRiODBkNDkxYzhmMWMwMzUxMTNjMTJiNmFlYTAzODgwLm56YiZpPTk0MDkyJnI9e0tFWX0" length="291350605" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5030" />
+		<newznab:attr name="size" value="291350605" />
+	<newznab:attr name="guid" value="4b80d491c8f1c035113c12b6aea03880" />
+	<newznab:attr name="sha1" value="1366669b38d02710a0993d59f51e71f365d08da8" />
+	<newznab:attr name="files" value="6" />
+	<newznab:attr name="poster" value="Bob &amp;lt;bob@homef.me&amp;gt;" />
+	<newznab:attr name="season" value="S10" />
+	<newznab:attr name="episode" value="E32" />
+	<newznab:attr name="tvtitle" value="At The Movies" />
+	<newznab:attr name="grabs" value="2" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 22 Nov 2026 02:59:39 +0100" />
+	<newznab:attr name="group" value="alt.binaries.hdtv.x264" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.1995.1080p.x264-NOGRP</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy85YzI2YTNiYTVmZGJkM2IyZGI5NDI3MTJhMDM2ZTU4NQ</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzljMjZhM2JhNWZkYmQzYjJkYjk0MjcxMmEwMzZlNTg1Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy85YzI2YTNiYTVmZGJkM2IyZGI5NDI3MTJhMDM2ZTU4NSNjb21tZW50cw</comments> 	
+	<pubDate>Thu, 19 Nov 2026 12:38:02 +0100</pubDate> 
+	<category>Movies &gt; HD</category> 	
+	<description>Ghost.in.the.Shell.1995.1080p.x264-NOGRP</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzljMjZhM2JhNWZkYmQzYjJkYjk0MjcxMmEwMzZlNTg1Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="25093883355" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2040" />
+		<newznab:attr name="size" value="25093883355" />
+	<newznab:attr name="guid" value="9c26a3ba5fdbd3b2db942712a036e585" />
+	<newznab:attr name="sha1" value="6b964ffdc9f7c5a547d8c3cfc4a4c5b9eedf718d" />
+	<newznab:attr name="files" value="156" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="imdb" value="0113568" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Thu, 19 Nov 2026 12:37:02 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>The.Ghost.in.the.Shell.S01E01.1080p.HEVC.x265-MeGusta</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9kMDk5ZGIwYzEzYWFiY2VkNWI4MDIxNjFkOTIxNmYyOQ</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2QwOTlkYjBjMTNhYWJjZWQ1YjgwMjE2MWQ5MjE2ZjI5Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9kMDk5ZGIwYzEzYWFiY2VkNWI4MDIxNjFkOTIxNmYyOSNjb21tZW50cw</comments> 	
+	<pubDate>Wed, 18 Nov 2026 00:34:04 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>The.Ghost.in.the.Shell.S01E01.1080p.HEVC.x265-MeGusta</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2QwOTlkYjBjMTNhYWJjZWQ1YjgwMjE2MWQ5MjE2ZjI5Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="580697308" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="580697308" />
+	<newznab:attr name="guid" value="d099db0c13aabced5b802161d9216f29" />
+	<newznab:attr name="sha1" value="97056c8fc6d834317bb18035a8de7fe8737b707f" />
+	<newznab:attr name="files" value="6" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="season" value="S01" />
+	<newznab:attr name="episode" value="E01" />
+	<newznab:attr name="tvtitle" value="THE GHOST IN THE SHELL" />
+	<newznab:attr name="tvairdate" value="Tue, 07 Jul 2026 00:00:00 +0200" />
+	<newznab:attr name="grabs" value="12" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Wed, 18 Nov 2026 00:33:40 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E13.Complete-1080p</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9jMGY4Mjc2Yzk4MzMwYTNmYTI0OGE3OGVlZTNkNjI4ZQ</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2MwZjgyNzZjOTgzMzBhM2ZhMjQ4YTc4ZWVlM2Q2MjhlLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9jMGY4Mjc2Yzk4MzMwYTNmYTI0OGE3OGVlZTNkNjI4ZSNjb21tZW50cw</comments> 	
+	<pubDate>Tue, 17 Nov 2026 04:27:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E13.Complete-1080p</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2MwZjgyNzZjOTgzMzBhM2ZhMjQ4YTc4ZWVlM2Q2MjhlLm56YiZpPTk0MDkyJnI9e0tFWX0" length="843667907" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="843667907" />
+	<newznab:attr name="guid" value="c0f8276c98330a3fa248a78eee3d628e" />
+	<newznab:attr name="sha1" value="824a6646c2054240e18629baf7af5ccd9d160bdc" />
+	<newznab:attr name="files" value="8" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="season" value="S02" />
+	<newznab:attr name="episode" value="E13" />
+	<newznab:attr name="tvtitle" value="Ghost in the Shell Stand Alone Complex OZC" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 17 Nov 2026 04:26:07 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E14.Complete-1080p</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9jMzU4YTNkNzkzMDE5NDhiNDQ3Y2MzMWYxZjBjNzhhNQ</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2MzNThhM2Q3OTMwMTk0OGI0NDdjYzMxZjFmMGM3OGE1Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9jMzU4YTNkNzkzMDE5NDhiNDQ3Y2MzMWYxZjBjNzhhNSNjb21tZW50cw</comments> 	
+	<pubDate>Tue, 17 Nov 2026 04:16:03 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E14.Complete-1080p</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2MzNThhM2Q3OTMwMTk0OGI0NDdjYzMxZjFmMGM3OGE1Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="936655521" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="936655521" />
+	<newznab:attr name="guid" value="c358a3d79301948b447cc31f1f0c78a5" />
+	<newznab:attr name="sha1" value="721ee5a3fa8447d74532d315717f67f8966b8009" />
+	<newznab:attr name="files" value="8" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="season" value="S02" />
+	<newznab:attr name="episode" value="E14" />
+	<newznab:attr name="tvtitle" value="Ghost in the Shell Stand Alone Complex OZC" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 17 Nov 2026 04:15:33 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E21.Complete-1080p</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9hMTZiZTFhOTg5OWI2MGQ3MjYyMzI0Mzg2NTFkNWVmYg</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2ExNmJlMWE5ODk5YjYwZDcyNjIzMjQzODY1MWQ1ZWZiLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9hMTZiZTFhOTg5OWI2MGQ3MjYyMzI0Mzg2NTFkNWVmYiNjb21tZW50cw</comments> 	
+	<pubDate>Tue, 17 Nov 2026 04:07:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E21.Complete-1080p</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2ExNmJlMWE5ODk5YjYwZDcyNjIzMjQzODY1MWQ1ZWZiLm56YiZpPTk0MDkyJnI9e0tFWX0" length="977976289" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="977976289" />
+	<newznab:attr name="guid" value="a16be1a9899b60d726232438651d5efb" />
+	<newznab:attr name="sha1" value="588c6d284138afb5bf8dc6f25687bae902ab1edc" />
+	<newznab:attr name="files" value="9" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="season" value="S02" />
+	<newznab:attr name="episode" value="E21" />
+	<newznab:attr name="tvtitle" value="Ghost in the Shell Stand Alone Complex OZC" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 17 Nov 2026 04:06:17 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E03.Complete-1080p</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy84MWE2Y2FiNDNlMmU4MzE2OWE0N2Q5MjU5ZTY4YjdiYQ</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzgxYTZjYWI0M2UyZTgzMTY5YTQ3ZDkyNTllNjhiN2JhLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy84MWE2Y2FiNDNlMmU4MzE2OWE0N2Q5MjU5ZTY4YjdiYSNjb21tZW50cw</comments> 	
+	<pubDate>Tue, 17 Nov 2026 04:04:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E03.Complete-1080p</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzgxYTZjYWI0M2UyZTgzMTY5YTQ3ZDkyNTllNjhiN2JhLm56YiZpPTk0MDkyJnI9e0tFWX0" length="823161659" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="823161659" />
+	<newznab:attr name="guid" value="81a6cab43e2e83169a47d9259e68b7ba" />
+	<newznab:attr name="sha1" value="b7358a48b37a5e3e5edcf9506fd22115e93b50dd" />
+	<newznab:attr name="files" value="8" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="season" value="S02" />
+	<newznab:attr name="episode" value="E03" />
+	<newznab:attr name="tvtitle" value="Ghost in the Shell Stand Alone Complex OZC" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 17 Nov 2026 04:03:11 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E26.Complete-1080p</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy81YjFlNWNlNjNmNWEzMDYxZjI0ZjEzN2Y1ZGVhZmNlNg</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzViMWU1Y2U2M2Y1YTMwNjFmMjRmMTM3ZjVkZWFmY2U2Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy81YjFlNWNlNjNmNWEzMDYxZjI0ZjEzN2Y1ZGVhZmNlNiNjb21tZW50cw</comments> 	
+	<pubDate>Tue, 17 Nov 2026 04:02:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E26.Complete-1080p</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzViMWU1Y2U2M2Y1YTMwNjFmMjRmMTM3ZjVkZWFmY2U2Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="976387757" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="976387757" />
+	<newznab:attr name="guid" value="5b1e5ce63f5a3061f24f137f5deafce6" />
+	<newznab:attr name="sha1" value="b4647a35584267a3d03aecc05db7a11592ae0faf" />
+	<newznab:attr name="files" value="9" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="season" value="S02" />
+	<newznab:attr name="episode" value="E26" />
+	<newznab:attr name="tvtitle" value="Ghost in the Shell Stand Alone Complex OZC" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 17 Nov 2026 04:01:21 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E04.Complete-1080p</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy81NGU3YTMzZjhkNGRiMTNhMWNjYjYzYjI4NmE5NTg0YQ</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzU0ZTdhMzNmOGQ0ZGIxM2ExY2NiNjNiMjg2YTk1ODRhLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy81NGU3YTMzZjhkNGRiMTNhMWNjYjYzYjI4NmE5NTg0YSNjb21tZW50cw</comments> 	
+	<pubDate>Tue, 17 Nov 2026 03:57:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E04.Complete-1080p</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzU0ZTdhMzNmOGQ0ZGIxM2ExY2NiNjNiMjg2YTk1ODRhLm56YiZpPTk0MDkyJnI9e0tFWX0" length="994548366" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="994548366" />
+	<newznab:attr name="guid" value="54e7a33f8d4db13a1ccb63b286a9584a" />
+	<newznab:attr name="sha1" value="1a920fb75f5bab4871d78d59832aef257d2dfac7" />
+	<newznab:attr name="files" value="9" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="season" value="S02" />
+	<newznab:attr name="episode" value="E04" />
+	<newznab:attr name="tvtitle" value="Ghost in the Shell Stand Alone Complex OZC" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 17 Nov 2026 03:56:21 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E16.Complete-1080p</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9iY2EwYWNjZTE3NWI4NmI5ZWFjZDJjYzM4NTY0ZWI1Yg</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2JjYTBhY2NlMTc1Yjg2YjllYWNkMmNjMzg1NjRlYjViLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9iY2EwYWNjZTE3NWI4NmI5ZWFjZDJjYzM4NTY0ZWI1YiNjb21tZW50cw</comments> 	
+	<pubDate>Tue, 17 Nov 2026 03:50:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E16.Complete-1080p</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2JjYTBhY2NlMTc1Yjg2YjllYWNkMmNjMzg1NjRlYjViLm56YiZpPTk0MDkyJnI9e0tFWX0" length="1288623040" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="1288623040" />
+	<newznab:attr name="guid" value="bca0acce175b86b9eacd2cc38564eb5b" />
+	<newznab:attr name="sha1" value="a4d3c0fef076beb1e0d3cb6a6727bd87f007e629" />
+	<newznab:attr name="files" value="11" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="season" value="S02" />
+	<newznab:attr name="episode" value="E16" />
+	<newznab:attr name="tvtitle" value="Ghost in the Shell Stand Alone Complex OZC" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 17 Nov 2026 03:49:29 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E08.Complete-1080p</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9hNzgzOWM5ZGNjMDBmOWQ5ODRlMGQ4YTY4MDFlZDZhYg</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2E3ODM5YzlkY2MwMGY5ZDk4NGUwZDhhNjgwMWVkNmFiLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9hNzgzOWM5ZGNjMDBmOWQ5ODRlMGQ4YTY4MDFlZDZhYiNjb21tZW50cw</comments> 	
+	<pubDate>Tue, 17 Nov 2026 03:50:02 +0100</pubDate> 
+	<category>TV &gt; HD</category> 	
+	<description>Ghost.in.the.Shell.Stand.Alone.Complex.OZC.S02E08.Complete-1080p</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2E3ODM5YzlkY2MwMGY5ZDk4NGUwZDhhNjgwMWVkNmFiLm56YiZpPTk0MDkyJnI9e0tFWX0" length="854399632" type="application/x-nzb" />
+	<newznab:attr name="category" value="5000" />
+	<newznab:attr name="category" value="5040" />
+		<newznab:attr name="size" value="854399632" />
+	<newznab:attr name="guid" value="a7839c9dcc00f9d984e0d8a6801ed6ab" />
+	<newznab:attr name="sha1" value="3653d7380399514f7c516e7f0e1206caa575a204" />
+	<newznab:attr name="files" value="8" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="season" value="S02" />
+	<newznab:attr name="episode" value="E08" />
+	<newznab:attr name="tvtitle" value="Ghost in the Shell Stand Alone Complex OZC" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Tue, 17 Nov 2026 03:49:14 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.ARISE.border.3.Ghost.Tears.2014.1080p.BluRay.x264-DON</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy85YTM1OGVlZWQyYmZjMmE4OGI2MjYwNTAzYzFmMWNjOA</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzlhMzU4ZWVlZDJiZmMyYTg4YjYyNjA1MDNjMWYxY2M4Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy85YTM1OGVlZWQyYmZjMmE4OGI2MjYwNTAzYzFmMWNjOCNjb21tZW50cw</comments> 	
+	<pubDate>Sat, 07 Nov 2026 15:53:03 +0100</pubDate> 
+	<category>Movies &gt; HD</category> 	
+	<description>Ghost.in.the.Shell.ARISE.border.3.Ghost.Tears.2014.1080p.BluRay.x264-DON</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzlhMzU4ZWVlZDJiZmMyYTg4YjYyNjA1MDNjMWYxY2M4Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="10470387723" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2040" />
+		<newznab:attr name="size" value="10470387723" />
+	<newznab:attr name="guid" value="9a358eeed2bfc2a88b6260503c1f1cc8" />
+	<newznab:attr name="sha1" value="9a040630ec120ec58a9a2af9f3e768df4344edfa" />
+	<newznab:attr name="files" value="66" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="imdb" value="3579524" />
+	<newznab:attr name="grabs" value="44" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sat, 07 Nov 2026 15:52:21 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell-ARISE-border.2.Ghost.Whispers.2013.1080p.BluRay.x264-hatebit</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy82NjYzZjBlNmFlNzVmMDgyZTE2MmU2NWU5NDc2Y2VhYg</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzY2NjNmMGU2YWU3NWYwODJlMTYyZTY1ZTk0NzZjZWFiLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy82NjYzZjBlNmFlNzVmMDgyZTE2MmU2NWU5NDc2Y2VhYiNjb21tZW50cw</comments> 	
+	<pubDate>Sat, 07 Nov 2026 15:14:03 +0100</pubDate> 
+	<category>Movies &gt; HD</category> 	
+	<description>Ghost.in.the.Shell-ARISE-border.2.Ghost.Whispers.2013.1080p.BluRay.x264-hatebit</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzY2NjNmMGU2YWU3NWYwODJlMTYyZTY1ZTk0NzZjZWFiLm56YiZpPTk0MDkyJnI9e0tFWX0" length="6346052804" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2040" />
+		<newznab:attr name="size" value="6346052804" />
+	<newznab:attr name="guid" value="6663f0e6ae75f082e162e65e9476ceab" />
+	<newznab:attr name="sha1" value="a4f62f08f612815ccee7902fbdcc482d2e62c45a" />
+	<newznab:attr name="files" value="41" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="imdb" value="3017864" />
+	<newznab:attr name="grabs" value="19" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sat, 07 Nov 2026 15:13:31 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.2.Innocence.2004.REPACK.2160p.UHD.BluRay.REMUX.HDR10Plus.HEVC.Dual.Audio.TrueHD.5.1-MiLQ</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy8yMjRjMGVkMDRlOWRjNTUxYTM0ZTQyN2I1Y2I2YjM0Nw</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzIyNGMwZWQwNGU5ZGM1NTFhMzRlNDI3YjVjYjZiMzQ3Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy8yMjRjMGVkMDRlOWRjNTUxYTM0ZTQyN2I1Y2I2YjM0NyNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 01 Nov 2026 21:40:03 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>Ghost.in.the.Shell.2.Innocence.2004.REPACK.2160p.UHD.BluRay.REMUX.HDR10Plus.HEVC.Dual.Audio.TrueHD.5.1-MiLQ</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzIyNGMwZWQwNGU5ZGM1NTFhMzRlNDI3YjVjYjZiMzQ3Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="88070223149" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="88070223149" />
+	<newznab:attr name="guid" value="224c0ed04e9dc551a34e427b5cb6b347" />
+	<newznab:attr name="sha1" value="3f5fb798b5e940d5697d3c94b52421eafa4fdc95" />
+	<newznab:attr name="files" value="537" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="imdb" value="0347246" />
+	<newznab:attr name="grabs" value="24" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 01 Nov 2026 21:39:20 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Ghost.in.the.Shell.1995.2160p.UHD.BluRay.TrueHD.Atmos.7.1.DoVi.HDR.x265-PTer</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9kZTkzZmU3MGM5ZDVkM2NmMmYyM2UxZDIzMGM2ZTMxNA</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2RlOTNmZTcwYzlkNWQzY2YyZjIzZTFkMjMwYzZlMzE0Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9kZTkzZmU3MGM5ZDVkM2NmMmYyM2UxZDIzMGM2ZTMxNCNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 01 Nov 2026 14:16:03 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>Ghost.in.the.Shell.1995.2160p.UHD.BluRay.TrueHD.Atmos.7.1.DoVi.HDR.x265-PTer</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2RlOTNmZTcwYzlkNWQzY2YyZjIzZTFkMjMwYzZlMzE0Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="27990147699" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="27990147699" />
+	<newznab:attr name="guid" value="de93fe70c9d5d3cf2f23e1d230c6e314" />
+	<newznab:attr name="sha1" value="2fd18f383a90b937a53f07b80218453129f0a4c5" />
+	<newznab:attr name="files" value="173" />
+	<newznab:attr name="poster" value="mina.7OFJxA4ga50K@8tmAfFtX.Ch6" />
+	<newznab:attr name="imdb" value="0113568" />
+	<newznab:attr name="grabs" value="34" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 01 Nov 2026 14:15:49 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+
+
+</channel>
+</rss>

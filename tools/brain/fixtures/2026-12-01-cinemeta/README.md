@@ -1,0 +1,3 @@
+Captured for the Drill-down's Cinemeta naming (#401, spec #369): `curl -sL https://v3-cinemeta.strem.io/meta/series/tt0388629.json` on 2026-12-01 (07:20 UTC; public, no key, it redirects), Cinemeta's meta for One Piece, the show a Stremio viewer numbers S23E24 and TMDB numbers as one long season (TMDB answered HTTP 404 to `/tv/37854/season/23/episode/24`).
+
+`one-piece-tt0388629.json` is that reply trimmed for the repository: `meta` keeps `id`, `imdb_id`, `type`, `name`, `releaseInfo` and four of its 1242 `videos` (S01E01, S23E23, S23E24, S23E25), each with `id`, `season`, `episode`, `number`, `name`, `released`, `firstAired`, as Cinemeta wrote them. `test_drill.py` (CinemetaTest) serves it as Cinemeta's answer.

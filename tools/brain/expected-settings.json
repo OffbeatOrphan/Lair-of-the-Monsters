@@ -1,0 +1,46 @@
+{
+ "about": "The settings every test copy is expected to have; the preflight of brainrun.py compares each copy with this file (tools/brain/docs/rules.md). It holds KaijuFlow's default Results settings (#336: one set for films and episodes, filters.sortOrder resolution, source, size, HDR, audio; no resolution hidden; no limit per resolution). The standard rules of #109 (2026-11-13) went with #336: the size caps are deleted, and disc images are always dropped by KaijuFlow itself, with no setting (the owner's decision), so the drop rule \"No disc images\" is gone too. KaijuFlow alone (#185): its Regeneration is always on, with no switch since #332; a Regeneration counts as played. Since #190 that is the Play-time check: the list goes out unchecked with the Best entry on top; Best checks 3 Sources at a time (env only since #332) from the top down, at most 30 grabs per Walk (#228, not a setting), and plays the first healthy one in list order, begun as soon as the list is asked for, the Head start (whenToResolve on-results, #206; only the newest list request has one), and AltMount gets only the Source played, the next one only when it fails, and none of the other healthy Sources Best checked (#192; the setting that sent AltMount the other healthy Sources as backups went with #192's review: not the backup indexer below); a clicked list entry that fails walks on down the list, whatever its setting says (not named here: its name reads as a login to the settings reader). The Play entry \"On Search\" in the settings UI is whenToResolve on-results. Every indexer searches with Ultimate Text Search (search method \"text\" for films, TV and anime; indexers[*] covers each indexer the copy has, so the file names an indexer only for the backup switch below; #270), so a real-use check plays the shipped defaults. The dev switch (devDiagnostics, #280) is on: it is off in a release and on in the test copies only, so every step line says dev:true and the diagnostic lines and fields behind it are written. Detailed log (detailedLog, #1127) is on too: it is off as Codename: Kaiju comes, and its log then names no title, release or title ID, so a check, its evidence and the Clues could tell no play from another. The baseline (#189) ran before #190 and played one try per title. A backup indexer (#448, ADR 0014) is asked for a title only when the others found no sure Source: DrunkenSlug is the backup (owner's pick, 2026-12-02: NinjaCentral finds most titles and is the fastest, DrunkenSlug has the smaller allowance), named by its name since only its entry gets the switch. No host, address, login or key belongs here.",
+ "expected": [
+  {
+   "copies": ["kaijuflow"],
+   "settings": {
+    "filters": {
+     "sortOrder": ["quality", "videoTag", "size", "visualTag", "audioTag"],
+     "enabledPriorities": {
+      "resolution": {}
+     }
+    }
+   }
+  },
+  {
+   "copies": ["kaijuflow"],
+   "settings": {
+    "play.whenToResolve": "on-results"
+   }
+  },
+  {
+   "copies": ["kaijuflow"],
+   "settings": {
+    "devDiagnostics": true
+   }
+  },
+  {
+   "copies": ["kaijuflow"],
+   "settings": {
+    "detailedLog": true
+   }
+  },
+  {
+   "copies": ["kaijuflow"],
+   "settings": {
+    "indexers[DrunkenSlug].backup": true
+   }
+  },
+  {
+   "copies": ["kaijuflow"],
+   "settings": {
+    "healthChecks.providers[*].connections": 100
+   }
+  }
+ ]
+}

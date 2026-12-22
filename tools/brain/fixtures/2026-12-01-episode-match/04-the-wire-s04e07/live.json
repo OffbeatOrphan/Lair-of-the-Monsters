@@ -1,0 +1,25 @@
+{
+ "t": "2026-12-01T00:42:11.053Z",
+ "clues": {
+  "articles-missing": {
+   "The.Wire.S04.1080p.BluRay.DD5.1.x264-CtrlHD": {
+    "answer": "yes",
+    "facts": [
+     "STAT of 11840 of 112826 articles of 13 files (par2 left out): 10 missing (430 when asked twice), 0 other answers; the sweep stopped once 10 had not answered 223",
+     "The.Wire.S0402.1080p.BluRay.DD5.1.x264-CtrlHD.mkv: 10 of the 2770 articles asked missing"
+    ]
+   }
+  },
+  "segment-crc-bad": {
+   "The.Wire.S04.1080p.BluRay.DD5.1.x264-CtrlHD": {
+    "answer": "no",
+    "facts": [
+     "BODY of articles 1, 5642, 11282 of The.Wire.S0413.1080p.BluRay.DD5.1.x264-CtrlHD.mkv (11282 articles), checked in memory and dropped",
+     "The.Wire.S0413.1080p.BluRay.DD5.1.x264-CtrlHD.mkv article 1: size and CRC32 match its trailer",
+     "The.Wire.S0413.1080p.BluRay.DD5.1.x264-CtrlHD.mkv article 5642: size and CRC32 match its trailer",
+     "The.Wire.S0413.1080p.BluRay.DD5.1.x264-CtrlHD.mkv article 11282: size and CRC32 match its trailer"
+    ]
+   }
+  }
+ }
+}

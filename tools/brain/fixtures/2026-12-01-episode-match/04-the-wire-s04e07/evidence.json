@@ -1,0 +1,279 @@
+{
+ "format": 1,
+ "check": "2026-12-01T004045Z-quick-check",
+ "kind": "quick check",
+ "title": [
+  "series",
+  "tt0306414:4:7",
+  "The Wire S04E07",
+  "popular-episode",
+  "2006-10-29"
+ ],
+ "label": "The Wire S04E07",
+ "id": "tt0306414:4:7",
+ "kept_because": "fallback",
+ "outcome": {
+  "label": "The Wire S04E07",
+  "id": "tt0306414:4:7",
+  "kind": "popular-episode",
+  "sources": 53,
+  "release": "The.Wire.S04.1080p.BluRay.AV1-XILEF",
+  "video": true,
+  "checked": [
+   {
+    "release": "The.Wire.S04.2160p.Upscale.UHD.BluRay.DTS-HD.MA.5.1.AV1-R&H",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04.2160p.Upscale.UHD.BluRay.DTS-HD.MA.5.1.DV.HDR.AV1-R&H",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04.2160p.Upscale.BluRay.DTS-HD.MA.5.1.DV.HDR.AV1-RH",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04.2160p.Upscale.BluRay.DTS-HD.MA.5.1.DV.HDR.AV1-R and H",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04.2160p.Upscale.BluRay.DTS-HD.MA.5.1.AV1-R and H",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04.BluRay.1080p.DTS-HD.MA.5.1.AVC.REMUX-FraMeSToR",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04E07.1080p.BluRay.H264-GERUDO-FTP",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04E07.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-NOGRP",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04E07.1080p.BluRay.H264-GERUDO",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04E07.Unto.Others.BluRay.1080p.10Bit.Dts-HDMa5.1.HEVC-d3g",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The Wire S04 1080p BluRay DD5.1 x2644-CtrlHD multi sub",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04.1080p.BluRay.DD5.1.x264-CtrlHD",
+    "ok": true,
+    "status": "verified"
+   },
+   {
+    "release": "The.Wire.S04E07.1080p.BluRay.x264-ROVERS",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04E07.German.DL.1080p.BluRay.x264-iNTENTiON",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The Wire (2002) (79126) - S04E07 - Unto Others - [Bluray-1080p] [CtrlHD]",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04.1080p.BluRay.AV1-XILEF",
+    "ok": true,
+    "status": "verified"
+   },
+   {
+    "release": "The.Wire.S04E07.German.DL.1080p.BluRay.x264-iNTENTiON",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.2002.S04E07.Unto.Others.1080p.BluRay.x265.Silence",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04E07.1080p.Bluray.x265-HiQVE",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04E07.1080p.Bluray.x265-HiQVE",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Wire.S04E07.1080p.BluRay.x265-RARBG",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The Wire S04E07 Unto Others 1080p AMZN WEB-DL DDP5 1 H 264-Kitsune",
+    "ok": true,
+    "status": "verified_stored"
+   }
+  ],
+  "fallbacks": 1,
+  "check_misses": [
+   {
+    "release": "The.Wire.S04.1080p.BluRay.DD5.1.x264-CtrlHD",
+    "reason": "AltMount returned no ready file for this Source"
+   }
+  ],
+  "start_s": 27.5,
+  "title_to_video": 33.49,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "outcome": "played",
+  "why": ""
+ },
+ "t_start": "2026-12-01T00:41:14.426Z",
+ "t_end": "2026-12-01T00:41:52.914Z",
+ "commit": "5f14a52347b06aaf6c97d1dce05c97f99c877526",
+ "head": "5f14a52347b06aaf6c97d1dce05c97f99c877526",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 62,
+  "of": 62
+ },
+ "failed_sources": [
+  {
+   "release": "The.Wire.S04.2160p.Upscale.UHD.BluRay.DTS-HD.MA.5.1.AV1-R&H",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04.2160p.Upscale.UHD.BluRay.DTS-HD.MA.5.1.AV1-R&H.nzb"
+  },
+  {
+   "release": "The.Wire.S04.2160p.Upscale.UHD.BluRay.DTS-HD.MA.5.1.DV.HDR.AV1-R&H",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04.2160p.Upscale.UHD.BluRay.DTS-HD.MA.5.1.DV.HDR.AV1-R&H.nzb"
+  },
+  {
+   "release": "The.Wire.S04.2160p.Upscale.BluRay.DTS-HD.MA.5.1.DV.HDR.AV1-RH",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04.2160p.Upscale.BluRay.DTS-HD.MA.5.1.DV.HDR.AV1-RH.nzb"
+  },
+  {
+   "release": "The.Wire.S04.2160p.Upscale.BluRay.DTS-HD.MA.5.1.DV.HDR.AV1-R and H",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04.2160p.Upscale.BluRay.DTS-HD.MA.5.1.DV.HDR.AV1-R and H.nzb"
+  },
+  {
+   "release": "The.Wire.S04.2160p.Upscale.BluRay.DTS-HD.MA.5.1.AV1-R and H",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04.2160p.Upscale.BluRay.DTS-HD.MA.5.1.AV1-R and H.nzb"
+  },
+  {
+   "release": "The.Wire.S04.BluRay.1080p.DTS-HD.MA.5.1.AVC.REMUX-FraMeSToR",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04.BluRay.1080p.DTS-HD.MA.5.1.AVC.REMUX-FraMeSToR.nzb"
+  },
+  {
+   "release": "The.Wire.S04E07.1080p.BluRay.H264-GERUDO-FTP",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04E07.1080p.BluRay.H264-GERUDO-FTP.nzb"
+  },
+  {
+   "release": "The.Wire.S04E07.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-NOGRP",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04E07.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-NOGRP.nzb"
+  },
+  {
+   "release": "The.Wire.S04E07.1080p.BluRay.H264-GERUDO",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04E07.1080p.BluRay.H264-GERUDO.nzb"
+  },
+  {
+   "release": "The.Wire.S04E07.Unto.Others.BluRay.1080p.10Bit.Dts-HDMa5.1.HEVC-d3g",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04E07.Unto.Others.BluRay.1080p.10Bit.Dts-HDMa5.1.HEVC-d3g.nzb"
+  },
+  {
+   "release": "The Wire S04 1080p BluRay DD5.1 x2644-CtrlHD multi sub",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The Wire S04 1080p BluRay DD5.1 x2644-CtrlHD multi sub.nzb"
+  },
+  {
+   "release": "The.Wire.S04E07.1080p.BluRay.x264-ROVERS",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04E07.1080p.BluRay.x264-ROVERS.nzb"
+  },
+  {
+   "release": "The.Wire.S04E07.German.DL.1080p.BluRay.x264-iNTENTiON",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04E07.German.DL.1080p.BluRay.x264-iNTENTiON.nzb"
+  },
+  {
+   "release": "The Wire (2002) (79126) - S04E07 - Unto Others - [Bluray-1080p] [CtrlHD]",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The Wire (2002) (79126) - S04E07 - Unto Others - [Bluray-1080p] [CtrlHD].nzb"
+  },
+  {
+   "release": "The.Wire.2002.S04E07.Unto.Others.1080p.BluRay.x265.Silence",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.2002.S04E07.Unto.Others.1080p.BluRay.x265.Silence.nzb"
+  },
+  {
+   "release": "The.Wire.S04E07.1080p.Bluray.x265-HiQVE",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04E07.1080p.Bluray.x265-HiQVE.nzb"
+  },
+  {
+   "release": "The.Wire.S04E07.1080p.BluRay.x265-RARBG",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Wire.S04E07.1080p.BluRay.x265-RARBG.nzb"
+  },
+  {
+   "release": "The.Wire.S04.1080p.BluRay.DD5.1.x264-CtrlHD",
+   "failed": "import",
+   "status": null,
+   "nzb": "nzbs/The.Wire.S04.1080p.BluRay.DD5.1.x264-CtrlHD.nzb"
+  }
+ ],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 45,
+  "not_stored": []
+ }
+}

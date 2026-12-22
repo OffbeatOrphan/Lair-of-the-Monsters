@@ -1,0 +1,396 @@
+2026-12-18T06:50:24.680083916Z 
+2026-12-18T06:50:24.680140106Z 
+2026-12-18T06:50:24.680144773Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-18T06:50:24.680148606Z ║  🔍 Searching for series tt0198254 S4E29
+2026-12-18T06:50:24.680151176Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-18T06:50:24.680153716Z 
+2026-12-18T06:50:24.680155561Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-18T06:50:24.683085488Z 🔗 Using cached TVDB token
+2026-12-18T06:50:24.683108366Z 🔗 Using cached TVDB token
+2026-12-18T06:50:24.724843491Z [KAIJU-STEP] {"step":"title_request","ms":42,"ok":true,"t":"2026-12-18T06:50:24.724Z","ref":"tt0198254:4:29","place":"TMDB","ask":"title","dev":true}
+2026-12-18T06:50:24.725023440Z 🎯 TMDB title resolved: tt0198254 → "Tom & Jerry Kids Show"
+2026-12-18T06:50:24.725047037Z [KAIJU-STEP] {"step":"title_lookup","ms":42,"ok":true,"t":"2026-12-18T06:50:24.725Z","ref":"tt0198254:4:29","place":"TMDB","dev":true}
+2026-12-18T06:50:24.755755786Z [KAIJU-STEP] {"step":"title_request","ms":75,"ok":true,"t":"2026-12-18T06:50:24.755Z","ref":"tt0198254:4:29","place":"Cinemeta","ask":"title","dev":true}
+2026-12-18T06:50:24.755779222Z [KAIJU-STEP] {"step":"title_lookup","ms":75,"ok":true,"t":"2026-12-18T06:50:24.755Z","ref":"tt0198254:4:29","place":"Cinemeta","dev":true}
+2026-12-18T06:50:24.764169982Z [KAIJU-STEP] {"step":"title_request","ms":79,"ok":true,"t":"2026-12-18T06:50:24.763Z","ref":"tt0198254:4:29","place":"TVDB","ask":"title","dev":true}
+2026-12-18T06:50:24.764277512Z 🔗 TVDB remoteid result: series id=77973 name="Tom and Jerry Kids Show" (1990)
+2026-12-18T06:50:24.764433673Z 🔗 Using cached TVDB token
+2026-12-18T06:50:24.766428608Z [KAIJU-STEP] {"step":"title_request","ms":83,"ok":true,"t":"2026-12-18T06:50:24.766Z","ref":"tt0198254:4:29","place":"TVDB","ask":"title","dev":true}
+2026-12-18T06:50:24.766455531Z 🔗 TVDB remoteid result: series id=77973 name="Tom and Jerry Kids Show" (1990)
+2026-12-18T06:50:24.766577107Z 🎯 TVDB title resolved: tt0198254 → "Tom and Jerry Kids Show"
+2026-12-18T06:50:24.766591999Z [KAIJU-STEP] {"step":"title_lookup","ms":84,"ok":true,"t":"2026-12-18T06:50:24.766Z","ref":"tt0198254:4:29","place":"TVDB","dev":true}
+2026-12-18T06:50:24.855377269Z [KAIJU-STEP] {"step":"title_request","ms":91,"ok":true,"t":"2026-12-18T06:50:24.855Z","ref":"tt0198254:4:29","place":"TVDB","ask":"episodes","page":1,"dev":true}
+2026-12-18T06:50:24.856432498Z 🔗 TVDB episode count: tt0198254 S04 → 39 episodes (5min) [Hillbilly Hootenanny] [abs E371] [aired 1993-11-13]
+2026-12-18T06:50:24.856445616Z [KAIJU-STEP] {"step":"title_lookup","ms":173,"ok":true,"t":"2026-12-18T06:50:24.856Z","ref":"tt0198254:4:29","place":"TVDB episodes","dev":true}
+2026-12-18T06:50:24.856552656Z 🎯 Resolved tt0198254 → "Tom & Jerry Kids Show" (1990, United States, Australia, Taiwan, Philippines) [S4: 39 episodes] [Animation, Adventure, Comedy] [5min]
+2026-12-18T06:50:24.856583552Z 📌 Title: "Tom & Jerry Kids Show" (1990) [United States, Australia, Taiwan, Philippines] — 39 eps in season
+2026-12-18T06:50:24.856674112Z 🎯 Using resolved title "Tom and Jerry Kids Show" for search (Cinemeta: "Tom & Jerry Kids Show")
+2026-12-18T06:50:24.856714309Z 🔗 Using cached TVDB token
+2026-12-18T06:50:24.935845099Z [KAIJU-STEP] {"step":"title_request","ms":79,"ok":true,"t":"2026-12-18T06:50:24.935Z","ref":"tt0198254:4:29","place":"TVDB","ask":"remakes","dev":true}
+2026-12-18T06:50:24.935953592Z [KAIJU-STEP] {"step":"title_lookup","ms":79,"ok":true,"t":"2026-12-18T06:50:24.935Z","ref":"tt0198254:4:29","place":"TVDB remakes","dev":true}
+2026-12-18T06:50:24.936282646Z [KAIJU-STEP] {"step":"title_lookup","ms":257,"ok":true,"t":"2026-12-18T06:50:24.936Z","ref":"tt0198254:4:29","dev":true}
+2026-12-18T06:50:24.937105727Z 
+2026-12-18T06:50:24.937118797Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-18T06:50:24.937122049Z 📋 Kaiju Search (Newznab): imdb, tvdb, text across 3 indexer(s)
+2026-12-18T06:50:24.937123902Z    NinjaCentral: imdb, tvdb, text
+2026-12-18T06:50:24.937125558Z    altHUB: imdb, tvdb, text
+2026-12-18T06:50:24.937127358Z    NZBGeek: tvdb, text
+2026-12-18T06:50:24.986592772Z [KAIJU-STEP] {"step":"title_request","ms":50,"ok":true,"t":"2026-12-18T06:50:24.986Z","ref":"tt0198254:4:29","place":"TMDB","ask":"episode length","dev":true}
+2026-12-18T06:50:24.986641085Z 🎯 TMDB episode runtime: tt0198254 S4E29 → 7min
+2026-12-18T06:50:25.145697837Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":206,"ok":true,"t":"2026-12-18T06:50:25.145Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:25.149376400Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":211,"ok":true,"t":"2026-12-18T06:50:25.149Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:25.151690199Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":214,"ok":true,"t":"2026-12-18T06:50:25.151Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:25.155899005Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":215,"ok":true,"t":"2026-12-18T06:50:25.155Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:25.165243696Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":225,"ok":true,"t":"2026-12-18T06:50:25.165Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:25.166816311Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":227,"ok":true,"t":"2026-12-18T06:50:25.165Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:25.168983924Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":228,"ok":true,"t":"2026-12-18T06:50:25.168Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:25.193851517Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":252,"ok":true,"t":"2026-12-18T06:50:25.191Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:26.180517076Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1239,"ok":true,"t":"2026-12-18T06:50:26.180Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:26.186496618Z [KAIJU-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1243,"ok":true,"t":"2026-12-18T06:50:26.186Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:26.187724695Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1243,"ok":true,"t":"2026-12-18T06:50:26.187Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:26.201505477Z [KAIJU-STEP] {"step":"indexer_page","source":"altHUB","ms":1258,"ok":true,"t":"2026-12-18T06:50:26.201Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:26.515859897Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":1573,"ok":true,"t":"2026-12-18T06:50:26.515Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:27.408308225Z [KAIJU-STEP] {"step":"indexer_page","source":"NZBGeek","ms":2466,"ok":true,"t":"2026-12-18T06:50:27.408Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:27.413310665Z 
+2026-12-18T06:50:27.413364671Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-18T06:50:27.413376051Z   ┌─ TV imdb search S4E29 
+2026-12-18T06:50:27.413382860Z   │ 🔍 TV search for IMDB: tt0198254 S04E29 [timeout=15s]
+2026-12-18T06:50:27.413389557Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-18T06:50:27.413395646Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.413401760Z   │    📦 Found 0 results
+2026-12-18T06:50:27.413408114Z   └─
+2026-12-18T06:50:27.413414021Z   ┌─ TV tvdb search S4E29 
+2026-12-18T06:50:27.413419599Z   │ 🔍 TV search for tvdbid: 77973 S04E29 [timeout=15s]
+2026-12-18T06:50:27.413425016Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-18T06:50:27.413431588Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.413438175Z   │    📦 Found 0 results
+2026-12-18T06:50:27.413444222Z   └─
+2026-12-18T06:50:27.413450270Z   ┌─ TV text search S4E29 
+2026-12-18T06:50:27.413456298Z   │   ┌─ TV text search [NinjaCentral] "Tom and Jerry Kids Show S04E29" 
+2026-12-18T06:50:27.413462745Z   │   │ 🔍 [NinjaCentral] TV text search for: Tom and Jerry Kids Show S04E29
+2026-12-18T06:50:27.413469129Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T06:50:27.413476155Z   │   │    Query: "Tom and Jerry Kids Show S04E29", Category: 5000
+2026-12-18T06:50:27.413481974Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.413488092Z   │   │    📦 Found 0 results
+2026-12-18T06:50:27.413493667Z   │   └─
+2026-12-18T06:50:27.413500007Z   └─
+2026-12-18T06:50:27.413505984Z   ┌─ Pack queries 
+2026-12-18T06:50:27.413511969Z   │   ┌─ Season pack: Tom and Jerry Kids Show S04 
+2026-12-18T06:50:27.413517581Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T06:50:27.413551865Z   │   │    Query: "Tom and Jerry Kids Show S04", Category: 5000
+2026-12-18T06:50:27.413558801Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.413563419Z   │   │    📦 Found 0 results
+2026-12-18T06:50:27.413566952Z   │   └─
+2026-12-18T06:50:27.413571129Z   │   ┌─ Multi-season fanout: Tom and Jerry Kids Show S01 
+2026-12-18T06:50:27.413574914Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-18T06:50:27.413607934Z   │   │    Query: "Tom and Jerry Kids Show S01", Category: 5000
+2026-12-18T06:50:27.413611822Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.413615542Z   │   │    📦 Found 77 results (total: 77)
+2026-12-18T06:50:27.413619709Z   │   │    📦 [NinjaCentral] Multi-season fanout filter: 77 → 0
+2026-12-18T06:50:27.413623594Z   │   └─
+2026-12-18T06:50:27.413627041Z   │   ┌─ Series-pack keyword queries 
+2026-12-18T06:50:27.413632924Z   │   │ 📦 [NinjaCentral] Series-pack: skipped (no keywords selected)
+2026-12-18T06:50:27.413637144Z   │   └─
+2026-12-18T06:50:27.413640923Z   └─
+2026-12-18T06:50:27.413644344Z 
+2026-12-18T06:50:27.413647918Z 
+2026-12-18T06:50:27.413651407Z ═══ altHUB ══════════════════════════════════════════════════════
+2026-12-18T06:50:27.413655893Z   ┌─ TV imdb search S4E29 
+2026-12-18T06:50:27.413659769Z   │ 🔍 TV search for IMDB: tt0198254 S04E29 [timeout=15s]
+2026-12-18T06:50:27.413663744Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-18T06:50:27.413668064Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.413671671Z   │    📦 Found 0 results
+2026-12-18T06:50:27.413675341Z   └─
+2026-12-18T06:50:27.413678803Z   ┌─ TV tvdb search S4E29 
+2026-12-18T06:50:27.413682512Z   │ 🔍 TV search for tvdbid: 77973 S04E29 [timeout=15s]
+2026-12-18T06:50:27.413686437Z   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api
+2026-12-18T06:50:27.413690649Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.413694250Z   │    📦 Found 1 results (total: 1)
+2026-12-18T06:50:27.413697869Z   └─
+2026-12-18T06:50:27.413701668Z   ┌─ TV text search S4E29 
+2026-12-18T06:50:27.413705753Z   │   ┌─ TV text search [altHUB] "Tom and Jerry Kids Show S04E29" 
+2026-12-18T06:50:27.413710159Z   │   │ 🔍 [altHUB] TV text search for: Tom and Jerry Kids Show S04E29
+2026-12-18T06:50:27.413714310Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T06:50:27.413724330Z   │   │    Query: "Tom and Jerry Kids Show S04E29", Category: 5000
+2026-12-18T06:50:27.413729199Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.413732882Z   │   │    📦 Found 0 results
+2026-12-18T06:50:27.413736656Z   │   └─
+2026-12-18T06:50:27.413740553Z   └─
+2026-12-18T06:50:27.413744052Z   ┌─ Pack queries 
+2026-12-18T06:50:27.413747661Z   │   ┌─ Season pack: Tom and Jerry Kids Show S04 
+2026-12-18T06:50:27.413775510Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T06:50:27.413780548Z   │   │    Query: "Tom and Jerry Kids Show S04", Category: 5000
+2026-12-18T06:50:27.413783841Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.413787170Z   │   │    📦 Found 9 results (total: 9)
+2026-12-18T06:50:27.413790780Z   │   │    📦 [altHUB] Season pack filter: 9 → 0 (removed 9 mismatches)
+2026-12-18T06:50:27.413798571Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E34E35E36.Dirty.Droopy..Two.Stepping.Tom..Disc.Temper.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.413803356Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E31E32E33.Droopy.Hockey..Hawkeye.Tom..No.Tom.Like.the.Present.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.413807638Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E28E29E30.Bride.of.McWolfenstein..Hillbilly.Hootenanny..El.Smoocho.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.413811885Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E25E26E27.Mutton.for.Punishment..Cat.Counselor.Cal..Termite.Terminator.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.413816512Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E22E23E24.Fallen.Archers..When.Knights.Were.Cold..The.Mouth.is.Quicker.Than.the.Eye.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.413820857Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E19E20E21.RightBrother.Droopy..Cheap.Skates..Hollywood.Droopy.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.413824934Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E10E11E12.Martian.Mouse..Darkwolf.Strikes.Back..Knockout.Pig.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.413829875Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E04E05E06.Cave.Mouse..McWolfenstein.Returns..Destructive.Construction.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.413834345Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E01E02E03.As.the.Cheese.Turns..McWerewolf.of.London..Grab.That.Bird.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.413839659Z   │   └─
+2026-12-18T06:50:27.414010145Z   │   ┌─ Multi-season fanout: Tom and Jerry Kids Show S01 
+2026-12-18T06:50:27.414021124Z   │   │ 🔍 Searching altHUB: http://host.docker.internal:1340/althub/api [timeout=15s]
+2026-12-18T06:50:27.414035191Z   │   │    Query: "Tom and Jerry Kids Show S01", Category: 5000
+2026-12-18T06:50:27.414040240Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.414044348Z   │   │    📦 Found 12 results (total: 12)
+2026-12-18T06:50:27.414048075Z   │   │    📦 [altHUB] Multi-season fanout filter: 12 → 0
+2026-12-18T06:50:27.414051918Z   │   └─
+2026-12-18T06:50:27.414055575Z   │   ┌─ Series-pack keyword queries 
+2026-12-18T06:50:27.414059228Z   │   │ 📦 [altHUB] Series-pack: skipped (no keywords selected)
+2026-12-18T06:50:27.414061751Z   │   └─
+2026-12-18T06:50:27.414063588Z   └─
+2026-12-18T06:50:27.414065452Z 
+2026-12-18T06:50:27.414067403Z 
+2026-12-18T06:50:27.414069306Z ═══ NZBGeek ═════════════════════════════════════════════════════
+2026-12-18T06:50:27.414071713Z   ┌─ TV tvdb search S4E29 
+2026-12-18T06:50:27.414073829Z   │ 🔍 TV search for tvdbid: 77973 S04E29 [timeout=15s]
+2026-12-18T06:50:27.414075824Z   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api
+2026-12-18T06:50:27.414077840Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.414079805Z   │    📦 Found 0 results
+2026-12-18T06:50:27.414081965Z   └─
+2026-12-18T06:50:27.414084075Z   ┌─ TV text search S4E29 
+2026-12-18T06:50:27.414086136Z   │   ┌─ TV text search [NZBGeek] "Tom and Jerry Kids Show S04E29" 
+2026-12-18T06:50:27.414088423Z   │   │ 🔍 [NZBGeek] TV text search for: Tom and Jerry Kids Show S04E29
+2026-12-18T06:50:27.414090466Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T06:50:27.414092456Z   │   │    Query: "Tom and Jerry Kids Show S04E29", Category: 5000
+2026-12-18T06:50:27.414094494Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.414096426Z   │   │    📦 Found 0 results
+2026-12-18T06:50:27.414098303Z   │   └─
+2026-12-18T06:50:27.414100289Z   └─
+2026-12-18T06:50:27.414102108Z   ┌─ Pack queries 
+2026-12-18T06:50:27.414105470Z   │   ┌─ Season pack: Tom and Jerry Kids Show S04 
+2026-12-18T06:50:27.414109208Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T06:50:27.414113000Z   │   │    Query: "Tom and Jerry Kids Show S04", Category: 5000
+2026-12-18T06:50:27.414829473Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.414857789Z   │   │    📦 Found 9 results (total: 9)
+2026-12-18T06:50:27.414861882Z   │   │    📦 [NZBGeek] Season pack filter: 9 → 0 (removed 9 mismatches)
+2026-12-18T06:50:27.414864311Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E34E35E36.Dirty.Droopy.Two.Stepping.Tom.Disc.Temper.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.414879172Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E31E32E33.Droopy.Hockey.Hawkeye.Tom.No.Tom.Like.the.Present.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.414881897Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E28E29E30.Bride.of.McWolfenstein.Hillbilly.Hootenanny.El.Smoocho.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.414884637Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E25E26E27.Mutton.for.Punishment.Cat.Counselor.Cal.Termite.Terminator.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.414886900Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E22E23E24.Fallen.Archers.When.Knights.Were.Cold.The.Mouth.is.Quicker.Than.the.Eye.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.414889204Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E19E20E21.RightBrother.Droopy.Cheap.Skates.Hollywood.Droopy.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.414891388Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E10E11E12.Martian.Mouse.Darkwolf.Strikes.Back.Knockout.Pig.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.414893646Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E04E05E06.Cave.Mouse.McWolfenstein.Returns.Destructive.Construction.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.414895819Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E01E02E03.As.the.Cheese.Turns.McWerewolf.of.London.Grab.That.Bird.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:27.414898009Z   │   └─
+2026-12-18T06:50:27.414899990Z   │   ┌─ Multi-season fanout: Tom and Jerry Kids Show S01 
+2026-12-18T06:50:27.414902090Z   │   │ 🔍 Searching NZBGeek: http://host.docker.internal:1340/nzbgeek/api [timeout=15s]
+2026-12-18T06:50:27.414904927Z   │   │    Query: "Tom and Jerry Kids Show S01", Category: 5000
+2026-12-18T06:50:27.414908697Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:27.414911972Z   │   │    📦 Found 9 results (total: 9)
+2026-12-18T06:50:27.414916621Z   │   │    📦 [NZBGeek] Multi-season fanout filter: 9 → 0
+2026-12-18T06:50:27.414920331Z   │   └─
+2026-12-18T06:50:27.414924584Z   │   ┌─ Series-pack keyword queries 
+2026-12-18T06:50:27.414927251Z   │   │ 📦 [NZBGeek] Series-pack: skipped (no keywords selected)
+2026-12-18T06:50:27.414929323Z   │   └─
+2026-12-18T06:50:27.414931214Z   └─
+2026-12-18T06:50:27.414933104Z 
+2026-12-18T06:50:27.414934878Z 
+2026-12-18T06:50:27.414936718Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-18T06:50:27.414939081Z 📋 Kaiju Search (Newznab): imdb, tmdb, tvdb, text across 1 indexer(s)
+2026-12-18T06:50:27.414941079Z    DrunkenSlug: imdb, tmdb, tvdb, text
+2026-12-18T06:50:27.810802616Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":395,"ok":true,"t":"2026-12-18T06:50:27.810Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:27.967725708Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":552,"ok":true,"t":"2026-12-18T06:50:27.967Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:28.027845452Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":611,"ok":true,"t":"2026-12-18T06:50:28.027Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:28.075587749Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":657,"ok":true,"t":"2026-12-18T06:50:28.074Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:28.189389985Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":772,"ok":true,"t":"2026-12-18T06:50:28.189Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:28.412864610Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":996,"ok":true,"t":"2026-12-18T06:50:28.412Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:28.843458173Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":416,"ok":true,"t":"2026-12-18T06:50:28.843Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:28.844203206Z 🔄 Newznab alt-title retry: "Tom & Jerry Kids Show"
+2026-12-18T06:50:29.380078635Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":534,"ok":true,"t":"2026-12-18T06:50:29.379Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:29.398971537Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":553,"ok":true,"t":"2026-12-18T06:50:29.398Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:29.438576480Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":594,"ok":true,"t":"2026-12-18T06:50:29.438Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:30.699475276Z [KAIJU-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1259,"ok":true,"t":"2026-12-18T06:50:30.699Z","ref":"tt0198254:4:29","page":1,"dev":true}
+2026-12-18T06:50:30.700778122Z 
+2026-12-18T06:50:30.700794715Z ═══ DrunkenSlug ═════════════════════════════════════════════════
+2026-12-18T06:50:30.700798040Z   ┌─ TV imdb search S4E29 
+2026-12-18T06:50:30.700799937Z   │ 🔍 TV search for IMDB: tt0198254 S04E29 [timeout=15s]
+2026-12-18T06:50:30.700801960Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-18T06:50:30.700803791Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:30.700805526Z   │    📦 Found 0 results
+2026-12-18T06:50:30.700807179Z   └─
+2026-12-18T06:50:30.700808796Z   ┌─ TV tmdb search S4E29 
+2026-12-18T06:50:30.700810558Z   │ 🔍 TV search for tmdbid: 4274 S04E29 [timeout=15s]
+2026-12-18T06:50:30.700812355Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-18T06:50:30.700822822Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:30.700826796Z   │    📦 Found 0 results
+2026-12-18T06:50:30.700829940Z   └─
+2026-12-18T06:50:30.700832917Z   ┌─ TV tvdb search S4E29 
+2026-12-18T06:50:30.700836072Z   │ 🔍 TV search for tvdbid: 77973 S04E29 [timeout=15s]
+2026-12-18T06:50:30.700839313Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-18T06:50:30.700842436Z   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:30.700844245Z   │    📦 Found 0 results
+2026-12-18T06:50:30.700845902Z   └─
+2026-12-18T06:50:30.700847537Z   ┌─ TV text search S4E29 
+2026-12-18T06:50:30.700849178Z   │   ┌─ TV text search [DrunkenSlug] "Tom and Jerry Kids Show S04E29" 
+2026-12-18T06:50:30.700851036Z   │   │ 🔍 [DrunkenSlug] TV text search for: Tom and Jerry Kids Show S04E29
+2026-12-18T06:50:30.700852808Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-18T06:50:30.700854559Z   │   │    Query: "Tom and Jerry Kids Show S04E29", Category: 5000
+2026-12-18T06:50:30.700856427Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:30.700858171Z   │   │    📦 Found 0 results
+2026-12-18T06:50:30.700859823Z   │   └─
+2026-12-18T06:50:30.700861534Z   └─
+2026-12-18T06:50:30.700863105Z   ┌─ Pack queries 
+2026-12-18T06:50:30.700864766Z   │   ┌─ Season pack: Tom and Jerry Kids Show S04 
+2026-12-18T06:50:30.700866450Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-18T06:50:30.700868222Z   │   │    Query: "Tom and Jerry Kids Show S04", Category: 5000
+2026-12-18T06:50:30.700870070Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:30.700872322Z   │   │    📦 Found 31 results (total: 31)
+2026-12-18T06:50:30.700875500Z   │   │    📦 [DrunkenSlug] Season pack filter: 31 → 0 (removed 31 mismatches)
+2026-12-18T06:50:30.700878763Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E39 - Space Chase [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.700882834Z   │   │       ✂️  [1/7] "Tom and Jerry Kids Show (1990) - S04E38 - King Wild Mouse Ã¢ÂÂ 10th Wonder of the World [HDTV-1080p][AAC 1.0][h265]-10th.par2"
+2026-12-18T06:50:30.700886493Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E37 - Order in the Volleyball Court [HDTV-1080p][AAC 2.0][h265]
+2026-12-18T06:50:30.700889977Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E34-E36 - Dirty Droopy and Two Stepping Tom and Disc Temper [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.700893313Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E31-E33 - Droopy Hockey and Hawkeye Tom and No Tom Like the Present [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.700901356Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E28-E30 - Bride of McWolfenstein and Hillbilly Hootenanny and El Smoocho [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.700904984Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E25-E27 - Mutton for Punishment and Cat Counselor Cal and Termite Terminator [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.700908011Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E22-E24 - Fallen Archers and When Knights Were Cold and The Mouth is Quicker Than the Eye [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.700911184Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E19-E21 - Right-Brother Droopy and Cheap Skates and Hollywood Droopy [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.700914146Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E18 - Droopnet [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.700917011Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E17 - Tom Thumped [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.700919798Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E16 - Droopyman Returns [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.700922790Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E15 - Return of the Ants [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.700925922Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E14 - Galaxy Droopy [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.700928961Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E13 - Musketeer Jr [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.700932708Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E10-E12 - Martian Mouse and Darkwolf Strikes Back and Knockout Pig [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.700936392Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E09 - Abusement Park [HDTV-1080p][AAC 2.0][h265]
+2026-12-18T06:50:30.700939419Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E08 - Droopyman [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.700942069Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E07 - Alien Mouse [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.700944945Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E04-E06 - Cave Mouse and McWolfenstein Returns and Destructive Construction [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.700947555Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E01-E03 - As the Cheese Turns and McWerewolf of London and Grab That Bird [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.700950512Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E34E35E36.Dirty.Droopy..Two.Stepping.Tom..Disc.Temper.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.700955286Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E31E32E33.Droopy.Hockey..Hawkeye.Tom..No.Tom.Like.the.Present.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.700958512Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E28E29E30.Bride.of.McWolfenstein..Hillbilly.Hootenanny..El.Smoocho.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.700966171Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E25E26E27.Mutton.for.Punishment..Cat.Counselor.Cal..Termite.Terminator.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.700969128Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E22E23E24.Fallen.Archers..When.Knights.Were.Cold..The.Mouth.is.Quicker.Than.the.Eye.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.700972163Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E19E20E21.RightBrother.Droopy..Cheap.Skates..Hollywood.Droopy.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.700974928Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E10E11E12.Martian.Mouse..Darkwolf.Strikes.Back..Knockout.Pig.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.700978896Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E04E05E06.Cave.Mouse..McWolfenstein.Returns..Destructive.Construction.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.700982273Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E01E02E03.As.the.Cheese.Turns..McWerewolf.of.London..Grab.That.Bird.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.700985036Z   │   │       ✂️  Tom.And.Jerry.Kids.Show.S04E01.GREEK.PDTV-Ft4U
+2026-12-18T06:50:30.700988265Z   │   └─
+2026-12-18T06:50:30.700991452Z   │   ┌─ Multi-season fanout: Tom and Jerry Kids Show S01 
+2026-12-18T06:50:30.700994524Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-18T06:50:30.700997674Z   │   │    Query: "Tom and Jerry Kids Show S01", Category: 5000
+2026-12-18T06:50:30.701000958Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:30.701003976Z   │   │    📦 Found 29 results (total: 29)
+2026-12-18T06:50:30.701007206Z   │   │    📦 [DrunkenSlug] Multi-season fanout filter: 29 → 0
+2026-12-18T06:50:30.701010517Z   │   └─
+2026-12-18T06:50:30.701013586Z   │   ┌─ Series-pack keyword queries 
+2026-12-18T06:50:30.701016756Z   │   │ 📦 [DrunkenSlug] Series-pack: skipped (no keywords selected)
+2026-12-18T06:50:30.701019902Z   │   └─
+2026-12-18T06:50:30.701022923Z   └─
+2026-12-18T06:50:30.701025948Z   ┌─ Absolute fallback: "Tom and Jerry Kids Show E371" 
+2026-12-18T06:50:30.701029222Z   │   ┌─ TV text search [DrunkenSlug] "Tom and Jerry Kids Show E371" 
+2026-12-18T06:50:30.701032771Z   │   │ 🔍 [DrunkenSlug] TV text search for: Tom and Jerry Kids Show E371
+2026-12-18T06:50:30.701036159Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-18T06:50:30.701039612Z   │   │    Query: "Tom and Jerry Kids Show E371", Category: 5000
+2026-12-18T06:50:30.701043003Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:30.701046010Z   │   │    📦 Found 0 results
+2026-12-18T06:50:30.701052582Z   │   └─
+2026-12-18T06:50:30.701055880Z   └─
+2026-12-18T06:50:30.701058961Z   ┌─ Alt-title retry: "Tom & Jerry Kids Show" 
+2026-12-18T06:50:30.701062765Z   │   ┌─ TV text search [DrunkenSlug] "Tom & Jerry Kids Show S04E29" 
+2026-12-18T06:50:30.701066344Z   │   │ 🔍 [DrunkenSlug] TV text search for: Tom & Jerry Kids Show S04E29
+2026-12-18T06:50:30.701069867Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-18T06:50:30.701073311Z   │   │    Query: "Tom & Jerry Kids Show S04E29", Category: 5000
+2026-12-18T06:50:30.701076637Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:30.701079749Z   │   │    📦 Found 0 results
+2026-12-18T06:50:30.701082923Z   │   └─
+2026-12-18T06:50:30.701085971Z   │   ┌─ Season pack [DrunkenSlug]: Tom & Jerry Kids Show S04 
+2026-12-18T06:50:30.701089538Z   │   │ 🔍 [DrunkenSlug] Season pack search for: Tom & Jerry Kids Show S04
+2026-12-18T06:50:30.701093252Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-18T06:50:30.701096730Z   │   │    Query: "Tom & Jerry Kids Show S04", Category: 5000
+2026-12-18T06:50:30.701100212Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:30.701103347Z   │   │    📦 Found 32 results (total: 32)
+2026-12-18T06:50:30.701106405Z   │   │    📦 [DrunkenSlug] Season pack filter: 32 → 0 (removed 32 mismatches)
+2026-12-18T06:50:30.701109007Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E39 - Space Chase [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.701111910Z   │   │       ✂️  [1/7] "Tom and Jerry Kids Show (1990) - S04E38 - King Wild Mouse Ã¢ÂÂ 10th Wonder of the World [HDTV-1080p][AAC 1.0][h265]-10th.par2"
+2026-12-18T06:50:30.701115969Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E37 - Order in the Volleyball Court [HDTV-1080p][AAC 2.0][h265]
+2026-12-18T06:50:30.701119325Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E34-E36 - Dirty Droopy and Two Stepping Tom and Disc Temper [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.701122652Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E31-E33 - Droopy Hockey and Hawkeye Tom and No Tom Like the Present [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.701126425Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E28-E30 - Bride of McWolfenstein and Hillbilly Hootenanny and El Smoocho [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.701130118Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E25-E27 - Mutton for Punishment and Cat Counselor Cal and Termite Terminator [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.701133736Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E22-E24 - Fallen Archers and When Knights Were Cold and The Mouth is Quicker Than the Eye [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.701140918Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E19-E21 - Right-Brother Droopy and Cheap Skates and Hollywood Droopy [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.701144769Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E18 - Droopnet [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.701148321Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E17 - Tom Thumped [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.701152050Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E16 - Droopyman Returns [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.701155490Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E15 - Return of the Ants [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.701159042Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E14 - Galaxy Droopy [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.701162535Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E13 - Musketeer Jr [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.701165918Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E10-E12 - Martian Mouse and Darkwolf Strikes Back and Knockout Pig [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.701169450Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E09 - Abusement Park [HDTV-1080p][AAC 2.0][h265]
+2026-12-18T06:50:30.701172670Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E08 - Droopyman [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.701176282Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E07 - Alien Mouse [HDTV-1080p][AAC 1.0][h265]
+2026-12-18T06:50:30.701179654Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E04-E06 - Cave Mouse and McWolfenstein Returns and Destructive Construction [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.701183205Z   │   │       ✂️  Tom and Jerry Kids Show (1990) - S04E01-E03 - As the Cheese Turns and McWerewolf of London and Grab That Bird [HMAX][WEBDL-1080p][EAC3 2.0][x264]-AndreMor
+2026-12-18T06:50:30.701185988Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E34E35E36.Dirty.Droopy..Two.Stepping.Tom..Disc.Temper.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.701189512Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E31E32E33.Droopy.Hockey..Hawkeye.Tom..No.Tom.Like.the.Present.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.701192939Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E28E29E30.Bride.of.McWolfenstein..Hillbilly.Hootenanny..El.Smoocho.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.701196503Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E25E26E27.Mutton.for.Punishment..Cat.Counselor.Cal..Termite.Terminator.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.701200532Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E22E23E24.Fallen.Archers..When.Knights.Were.Cold..The.Mouth.is.Quicker.Than.the.Eye.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.701204362Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E19E20E21.RightBrother.Droopy..Cheap.Skates..Hollywood.Droopy.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.701207940Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E10E11E12.Martian.Mouse..Darkwolf.Strikes.Back..Knockout.Pig.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.701215628Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E04E05E06.Cave.Mouse..McWolfenstein.Returns..Destructive.Construction.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.701219262Z   │   │       ✂️  Tom.and.Jerry.Kids.Show.S04E01E02E03.As.the.Cheese.Turns..McWerewolf.of.London..Grab.That.Bird.MULTI.1080p.HMAX.WEB-DL.DDP2.0.H.264-AndreMor
+2026-12-18T06:50:30.701222857Z   │   │       ✂️  Tom..Jerry.Kids.Show.1990.S04.1080p.AMZN.UPSCALE.WEB.AAC.2.0.H.265-tokar86a
+2026-12-18T06:50:30.701226330Z   │   │       ✂️  Tom.And.Jerry.Kids.Show.S04E01.GREEK.PDTV-Ft4U
+2026-12-18T06:50:30.701229617Z   │   └─
+2026-12-18T06:50:30.701232595Z   │   ┌─ Multi-season fanout [DrunkenSlug]: Tom & Jerry Kids Show S01 
+2026-12-18T06:50:30.701236101Z   │   │ 🔍 [DrunkenSlug] Multi-season fanout query: Tom & Jerry Kids Show S01
+2026-12-18T06:50:30.701239497Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-18T06:50:30.701242979Z   │   │    Query: "Tom & Jerry Kids Show S01", Category: 5000
+2026-12-18T06:50:30.701246417Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:30.701249130Z   │   │    📦 Found 67 results (total: 67)
+2026-12-18T06:50:30.701252168Z   │   │    📦 [DrunkenSlug] Multi-season fanout filter: 67 → 0
+2026-12-18T06:50:30.701255588Z   │   └─
+2026-12-18T06:50:30.701258616Z   │   ┌─ Series-pack keyword queries [DrunkenSlug] 
+2026-12-18T06:50:30.701261954Z   │   │ 📦 [DrunkenSlug] Series-pack: skipped (no keywords selected)
+2026-12-18T06:50:30.701265286Z   │   └─
+2026-12-18T06:50:30.701268284Z   └─
+2026-12-18T06:50:30.701271455Z   ┌─ Alt-title absolute fallback: "Tom & Jerry Kids Show E371" 
+2026-12-18T06:50:30.701274768Z   │   ┌─ TV text search [DrunkenSlug] "Tom & Jerry Kids Show E371" 
+2026-12-18T06:50:30.701277380Z   │   │ 🔍 [DrunkenSlug] TV text search for: Tom & Jerry Kids Show E371
+2026-12-18T06:50:30.701280192Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-18T06:50:30.701283414Z   │   │    Query: "Tom & Jerry Kids Show E371", Category: 5000
+2026-12-18T06:50:30.701286472Z   │   │ ✅ Response received (200), parsing...
+2026-12-18T06:50:30.701290297Z   │   │    📦 Found 0 results
+2026-12-18T06:50:30.701293511Z   │   └─
+2026-12-18T06:50:30.701296173Z   └─
+2026-12-18T06:50:30.701299085Z 
+2026-12-18T06:50:30.701405904Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-18T06:50:30.701Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","other_names":[{"name":"Tom & Jerry Kids Show","from":"cinemeta","ask":"asked"}],"at_once":false,"dev":true}
+2026-12-18T06:50:30.702767310Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-18T06:50:30.702Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","backup":"asked","backup_why":"no sure Source","backups":["DrunkenSlug"],"dev":true}
+2026-12-18T06:50:30.702864955Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T06:50:30.702Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:30.702882097Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T06:50:30.702Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:30.702903030Z [KAIJU-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-18T06:50:30.702Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:30.702945955Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T06:50:30.702Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:30.702963466Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T06:50:30.702Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"id:tvdb","asked":["tvdb"],"count":1,"kept":1,"flow_sure":0,"flow_maybe":1,"results":[{"release":"The.Tom.and.Jerry.Show.S04E29.Chutes.and.Tatters.1080p.HMAX.WEB-DL.DD2.0.H.264-playWEB","size":524822917,"flow":"maybe","why":"the name \"Tom and Jerry Kids Show\" is not in it; the loose rule does not fit it either"}],"dev":true}
+2026-12-18T06:50:30.703014149Z [KAIJU-STEP] {"step":"search","source":"altHUB","ms":0,"ok":true,"t":"2026-12-18T06:50:30.702Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"name","asked":["name"],"count":2,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[{"release":"The.Tom.and.Jerry.Show.(2014).S01E19.Heres.Lookin.AChoo.Kid.MULTI.1080p.MAX.WEB-DL.DDP2.0.H.264-AndreMor","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"The.Tom.and.Jerry.Show.S01E19.Heres.Looking.AChoo.Kid.1080p.HMAX.WEB-DL.DD2.0.H.264-playWEB","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"}],"dev":true}
+2026-12-18T06:50:30.703088129Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-18T06:50:30.703Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:30.703101622Z [KAIJU-STEP] {"step":"search","source":"NZBGeek","ms":0,"ok":true,"t":"2026-12-18T06:50:30.703Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"name","asked":["name"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:30.703145277Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-18T06:50:30.703Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:30.703184399Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-18T06:50:30.703Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"id:tmdb","asked":["tmdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:30.703194348Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-18T06:50:30.703Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-18T06:50:30.703312694Z [KAIJU-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-18T06:50:30.703Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","way":"name","asked":["name"],"count":16,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[{"release":"[1/7] \"Tom and Jerry Kids Show (1990) - S04E38 - King Wild Mouse Ã¢ÂÂ 10th Wonder of the World [HDTV-1080p][AAC 1.0][h265]-10th.par2\"","flow":"dropped","why":"it is S04E38, not S04E29"},{"release":"Tom..Jerry.Kids.Show.1990.S04.1080p.AMZN.UPSCALE.WEB.AAC.2.0.H.265-tokar86a","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom..Jerry.Kids.Show.1990.S01.1080p.UPSCALE.WEB.DDP.2.0.H.265-tokar86a","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E13","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E11","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E12","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E08","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E10","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E09","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E04","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E07","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E06","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E05","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E03","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E01","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"},{"release":"Tom und Jerry Kids Show S01E02","flow":"dropped","why":"the name \"Tom and Jerry Kids Show\" is not in it"}],"dev":true}
+2026-12-18T06:50:30.704250848Z [KAIJU-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-18T06:50:30.704Z","ref":"tt0198254:4:29","title":"Tom and Jerry Kids Show","strict_alone":"nothing","kept":1,"sure":0,"maybe":1,"dev":true}
+2026-12-18T06:50:30.704408244Z 
+2026-12-18T06:50:30.704415484Z ═══ Results Processing ════════════════════════════════════════
+2026-12-18T06:50:30.704419871Z 📊 Found 1 Release(s) on the indexers
+2026-12-18T06:50:30.707788410Z 🔗 Using cached TVDB token
+2026-12-18T06:50:30.708022360Z 🔗 Using cached TVDB token
+2026-12-18T06:50:30.844123766Z 🔗 Using cached TVDB token
+2026-12-18T06:50:30.926338483Z 🚫 Dropped 1 Source(s) whose name is another title's (0 remaining)
+2026-12-18T06:50:30.926364098Z    ✂️  "The.Tom.and.Jerry.Show.S04E29.Chutes.and.Tatters.1080p.HMAX.WEB-DL.DD2.0.H.264-playWEB" [altHUB]: its name is another title's, "The Tom and Jerry Show" (TMDB and TVDB); by its name alone: the name "Tom and Jerry Kids Show" is not in it; the loose rule does not fit it either
+2026-12-18T06:50:30.926367997Z 📊 Returning 0 streams after filtering
+2026-12-18T06:50:30.926369651Z [KAIJU-STEP] {"step":"list_filter","ms":0,"ok":true,"t":"2026-12-18T06:50:30.926Z","ref":"tt0198254:4:29","results":0,"kept":0,"dev":true}
+2026-12-18T06:50:30.926374395Z [KAIJU-STEP] {"step":"list_sort","ms":0,"ok":true,"t":"2026-12-18T06:50:30.926Z","ref":"tt0198254:4:29","dev":true}
+2026-12-18T06:50:30.926529897Z [KAIJU-STEP] {"step":"list_build","ms":0,"ok":true,"t":"2026-12-18T06:50:30.926Z","ref":"tt0198254:4:29","streams":0,"dev":true}
+2026-12-18T06:50:30.926733993Z [KAIJU-STEP] {"step":"head_start","ms":0,"ok":true,"t":"2026-12-18T06:50:30.926Z","ref":"tt0198254:4:29","dev":true}
+2026-12-18T06:50:30.927633435Z [KAIJU-STEP] {"step":"list","ms":6247,"ok":true,"t":"2026-12-18T06:50:30.927Z","ref":"tt0198254:4:29","cache":"miss","streams":0,"backup":"asked","backup_why":"no sure Source","cpu_ms":365,"gc_ms":4,"gc_n":2,"loop_max_ms":38,"loop_p99_ms":1,"elu":0.04,"heap_mb":184,"dev":true}

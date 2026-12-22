@@ -1,0 +1,8 @@
+Captured for Case log `check-miss-import-wait-ba6c483f` (#287): the Casebook entry [damaged-post-past-check-sample](../../casebook/damaged-post-past-check-sample.md) and the same-name fix in `evidence.failed_sources` (`test_diagnosis.py` SameNameRefusalTest and RECIPE_CAPTURES).
+
+| Folder | Cut from | What happened |
+|---|---|---|
+| `01-pan-s-labyrinth-check` | `2026-12-01T221648Z-after-389-pans-labyrinth`, `evidence/01-pan-s-labyrinth` | NinjaCentral's obfuscated split-7z FraMeSToR post (`cv1w6NmQ1pmlFuw4kieJiVR9Xdjw21Xc.7z.NNN`) passed the Health check (3 of 76583 articles sampled); AltMount's fast-fail check found articles missing in `.7z.070` and `.7z.076` and refused the set; the showing regenerated on playBD, which played. Cause present: yes. |
+| `01-pan-s-labyrinth-drill` | `2026-12-01T214456Z-drill-down`, `evidence/01-pan-s-labyrinth` | The same post refused the same way, after another post of the same release name had been blocked by its check: the evidence folder's `failed_sources` said `check` for the name, so Diagnosis saw no failure until the fix. Its `live.json` is the one asked again on 2026-12-02T00:13:58Z, after the fix found the failure (the first one, of 21:46, asked about the HYBRiD post only). Cause present: yes. |
+
+Both are kept as `evidence.save` wrote them, less `settings.json`, `nzbs/` and `answers/` (the Clues read the steps, both logs and `live.json`); their logs run through `brainreport.scrub_text` (nothing changed). The cause-absent captures are `../2026-11-24-diagnosis/189-twilight-dead-pack` (an unchecked pack) and `../2026-11-24-diagnosis/219-witcher-read-error` (no fast-fail refusal).

@@ -1,0 +1,16 @@
+# A Version is the image its check ran on, published only by the owner against the bar the owner sets for it
+
+A Version is published by a GitHub workflow when the owner tags it: GitHub builds its KaijuFlow image once, the check that Version's bar names runs on that exact image, and publishing releases the same image unchanged, with a Release page carrying plain notes the owner has read, the compose file naming KaijuFlow's and AltMount's images by fingerprint (ADR 0017), and the Installer's line (ADR 0016). The owner sets each Version's bar on its own, in their words on that Version's ticket; no bar, no Version; and only the owner ever publishes. The workflow runs only on the owner's tags, and every outside pull request waits for the owner's approval before its workflows run. Versions are numbered from 0.1.0, the Beta, to 1.0.0 on the day KaijuFlow is handed to someone else. Decided by the owner on 2026-12-03 in the grilling of #492 ("For each version, I decide what the bar is independently of any other version, and I'm the only person who ever publishes."; "A" to a GitHub workflow, to the image checked being the image shipped, and to 0.1.0). Record: `grill-dev-version-492.md` in the notes repo.
+
+## Why
+
+Checks run today on an image built on `brain`, and upstream's `release.sh` builds another on the laptop to publish, so what was checked and what is installed would be two builds of the same code, nearly but not exactly alike; one build, checked and then shipped unchanged, closes that gap and needs no GitHub login on the laptop. A fixed bar for every Version (every one a full check) was the other way considered; the owner chose to weigh each Version on its own, so agents ask for the bar and never assume one. Publishing stays the owner's alone because the Updater puts each Version on the everyday KaijuFlow.
+
+## Consequences
+
+- `release.sh` is deleted; the publishing workflow replaces it, and the check tools learn to run a check on a Version's candidate image instead of a local build.
+- A Version starts as a hidden draft Release, made by the publishing workflow (`.github/workflows/publish-version.yml`) on the owner's tag and replaced when the owner tags the same number again: a number is spent only once it is published. For the Beta its image is built for `linux/amd64` only (#559, spec #554's points a to c).
+- A Test Version (a GitHub pre-release) proves the Installer and the Updater on the blank Ubuntu test machine; the Updater never offers one to an everyday KaijuFlow.
+- For now the everyday KaijuFlow is the owner's real install on `brain`, beside development (owner: "I don't have access to the other laptop right now, So I guess I could install it for real on this laptop"); a check refuses to start while it runs and starts it again afterwards, since both share the Usenet provider's connections and the indexers' allowance, and the development compose file takes another name than `kaijuflow`. The other laptop comes later.
+- In a Version the owner's tuning numbers work only with the dev switch on, and are explained on `DEVELOPING.md`, not in `.env.example`.
+- Making the repo look good for the public (README, guide, the "Why KaijuFlow" comparison) is its own grilling, #1022 (before 2026-12-17: #522), apart from the Road: it does not hold the Beta back and comes after everything else is done.

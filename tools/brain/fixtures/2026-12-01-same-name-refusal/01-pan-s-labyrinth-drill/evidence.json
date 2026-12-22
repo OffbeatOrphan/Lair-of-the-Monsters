@@ -1,0 +1,139 @@
+{
+ "format": 1,
+ "check": "2026-12-01T214456Z-drill-down",
+ "kind": "drill-down",
+ "title": [
+  "movie",
+  "tt0457430",
+  "Pan's Labyrinth",
+  "drill-down",
+  "2006-10-11"
+ ],
+ "label": "Pan's Labyrinth",
+ "id": "tt0457430",
+ "kept_because": "fallback",
+ "outcome": {
+  "label": "Pan's Labyrinth",
+  "id": "tt0457430",
+  "kind": "drill-down",
+  "sources": 142,
+  "release": "Pans.Labyrinth.2006.2160p.UHD.BluRay.Remux.HDR10.HEVC.DTS-HD.MA.5.1-4K4U",
+  "video": true,
+  "checked": [
+   {
+    "release": "Pans.Labyrinth.2006.2160p.UHD.BluRay.Remux.HDR10.HEVC.DTS-HD.MA.5.1-4K4U",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.HYBRiD.REMUX-FraMeSToR",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "Pans Labyrinth 2006 UHD BluRay 2160p DTS-HD MA 7 1 DV HEVC HYBRID REMUX-FraMeSToR",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR",
+    "ok": true,
+    "status": "verified"
+   },
+   {
+    "release": "Pans.Labyrinth.2006.HYBRID.2160p.BluRay.REMUX.DV.HEVC.DTS-HD.MA.7.1-Flights",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "Pans.Labyrinth.2006.HYBRID.2160p.BluRay.REMUX.HEVC.DV.DTS-HD.MA.7.1-Flights",
+    "ok": true,
+    "status": "verified_stored"
+   }
+  ],
+  "fallbacks": 2,
+  "check_misses": [
+   {
+    "release": "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.HYBRiD.REMUX-FraMeSToR",
+    "reason": "Unscramble found a part's first article missing (missing-article): not uploaded"
+   },
+   {
+    "release": "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR",
+    "reason": "AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"fast-fail segment check failed: no regular files were successfully processed (all files failed v"
+   }
+  ],
+  "start_s": 45.02,
+  "title_to_video": 47.18,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "outcome": "played",
+  "why": ""
+ },
+ "t_start": "2026-12-01T21:45:06.389Z",
+ "t_end": "2026-12-01T21:45:58.577Z",
+ "commit": "962b2451b200027c6b42b24c4e5f4eb5e6a39976",
+ "head": "962b2451b200027c6b42b24c4e5f4eb5e6a39976",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 41,
+  "of": 41
+ },
+ "failed_sources": [
+  {
+   "release": "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.HYBRiD.REMUX-FraMeSToR",
+   "failed": "play",
+   "status": null,
+   "nzb": "nzbs/Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.HEVC.HYBRiD.REMUX-FraMeSToR.nzb"
+  },
+  {
+   "release": "Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR.nzb"
+  },
+  {
+   "release": "Pans Labyrinth 2006 UHD BluRay 2160p DTS-HD MA 7 1 DV HEVC HYBRID REMUX-FraMeSToR",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/Pans Labyrinth 2006 UHD BluRay 2160p DTS-HD MA 7 1 DV HEVC HYBRID REMUX-FraMeSToR.nzb"
+  },
+  {
+   "release": "Pans.Labyrinth.2006.HYBRID.2160p.BluRay.REMUX.DV.HEVC.DTS-HD.MA.7.1-Flights",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/Pans.Labyrinth.2006.HYBRID.2160p.BluRay.REMUX.DV.HEVC.DTS-HD.MA.7.1-Flights.nzb"
+  }
+ ],
+ "altmount_nzbs": [
+  {
+   "from": "/config/.nzbs/failed/kaijuflow/Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR.nzb",
+   "nzb": "nzbs/altmount/Pans.Labyrinth.2006.UHD.BluRay.2160p.DTS-HD.MA.7.1.DV.HEVC.HYBRID.REMUX-FraMeSToR.nzb"
+  }
+ ],
+ "answers": {
+  "list": "answers",
+  "kept": 17,
+  "not_stored": []
+ }
+}

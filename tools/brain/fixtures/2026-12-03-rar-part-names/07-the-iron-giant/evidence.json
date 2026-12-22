@@ -1,0 +1,100 @@
+{
+ "format": 1,
+ "check": "2026-12-03T061151Z-full-check",
+ "kind": "full check",
+ "title": [
+  "movie",
+  "tt0129167",
+  "The Iron Giant",
+  "rare-film",
+  "1999-08-06"
+ ],
+ "label": "The Iron Giant",
+ "id": "tt0129167",
+ "kept_because": "regeneration",
+ "outcome": {
+  "label": "The Iron Giant",
+  "id": "tt0129167",
+  "kind": "rare-film",
+  "sources": 115,
+  "release": "The.Iron.Giant.1999.Directors.Cut.2160p.BluRay.AV1.HDR10.DTS-HD.MA.5.1-SALMON",
+  "video": true,
+  "checked": [
+   {
+    "release": "The.Iron.Giant.1999.2160p.BluRay.Upscale.EAC3.5.1.x265-PoF",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "The.Iron.Giant.1999.Directors.Cut.2160p.BluRay.AV1.HDR10.DTS-HD.MA.5.1-SALMON",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "The.Iron.Giant.1999.2160p.BluRay.Upscale.DDP.5.1.8bit.H.265-iVy",
+    "ok": true,
+    "status": "verified"
+   }
+  ],
+  "regenerations": 1,
+  "check_misses": [
+   {
+    "release": "The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF",
+    "reason": "AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"failed to iterate RAR archive \\\"The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF."
+   }
+  ],
+  "start_s": 20.89,
+  "title_to_video": 22.5,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "watch": {
+   "watched_s": 120,
+   "after_skip_s": 30,
+   "freeze": null,
+   "wall_s": 150.0,
+   "planned_s": 150,
+   "stopped_late": false
+  },
+  "outcome": "played",
+  "why": ""
+ },
+ "t_start": "2026-12-03T06:27:00.648Z",
+ "t_end": "2026-12-03T06:29:58.156Z",
+ "commit": "289dbe2060291a630eac73045beb08dd49bde922",
+ "head": "3fa5bcc16b767b78be532fc08136b25c8a3e7f09",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 36,
+  "of": 36
+ },
+ "failed_sources": [
+  {
+   "release": "The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF",
+   "failed": "import",
+   "status": null,
+   "nzb": "nzbs/The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.nzb"
+  }
+ ],
+ "altmount_nzbs": [
+  {
+   "from": "/config/.nzbs/failed/kaijuflow/The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.nzb",
+   "nzb": "nzbs/altmount/The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.nzb"
+  }
+ ],
+ "answers": {
+  "list": "answers",
+  "kept": 9,
+  "not_stored": []
+ }
+}

@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nzb PUBLIC "-//newzBin//DTD NZB 1.1//EN" "http://www.newzbin.com/DTD/nzb/nzb-1.1.dtd">
+<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+<file poster="poster@example.invalid" date="1753642311" subject="[01/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.par2&quot; yEnc  5292  (1/1)">
+ <groups>
+  <group>alt.binaries.encrypted</group>
+ </groups>
+ <segments>
+  <segment bytes="5292" number="1">f1-1@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642318" subject="[03/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.part2.rar&quot; yEnc  104857600  (1/147)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f2-1@fixture</segment>
+  <segment bytes="716800" number="2">f2-2@fixture</segment>
+  <segment bytes="716800" number="74">f2-74@fixture</segment>
+  <segment bytes="716800" number="146">f2-146@fixture</segment>
+  <segment bytes="204800" number="147">f2-147@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642319" subject="[02/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.part1.rar&quot; yEnc  104857600  (1/147)">
+ <groups>
+  <group>alt.binaries.boneless</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f3-1@fixture</segment>
+  <segment bytes="716800" number="2">f3-2@fixture</segment>
+  <segment bytes="716800" number="74">f3-74@fixture</segment>
+  <segment bytes="716800" number="146">f3-146@fixture</segment>
+  <segment bytes="204800" number="147">f3-147@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642320" subject="[04/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.part3.rar&quot; yEnc  104857600  (1/147)">
+ <groups>
+  <group>alt.binaries.astronomy</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f4-1@fixture</segment>
+  <segment bytes="716800" number="2">f4-2@fixture</segment>
+  <segment bytes="716800" number="74">f4-74@fixture</segment>
+  <segment bytes="716800" number="146">f4-146@fixture</segment>
+  <segment bytes="204800" number="147">f4-147@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642323" subject="[06/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.part5.rar&quot; yEnc  104857600  (1/147)">
+ <groups>
+  <group>alt.binaries.encrypted</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f5-1@fixture</segment>
+  <segment bytes="716800" number="2">f5-2@fixture</segment>
+  <segment bytes="716800" number="74">f5-74@fixture</segment>
+  <segment bytes="716800" number="146">f5-146@fixture</segment>
+  <segment bytes="204800" number="147">f5-147@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642324" subject="[05/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.part4.rar&quot; yEnc  104857600  (1/147)">
+ <groups>
+  <group>alt.binaries.boneless</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f6-1@fixture</segment>
+  <segment bytes="716800" number="2">f6-2@fixture</segment>
+  <segment bytes="716800" number="74">f6-74@fixture</segment>
+  <segment bytes="716800" number="146">f6-146@fixture</segment>
+  <segment bytes="204800" number="147">f6-147@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642325" subject="[07/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.part6.rar&quot; yEnc  104857600  (1/147)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f7-1@fixture</segment>
+  <segment bytes="716800" number="2">f7-2@fixture</segment>
+  <segment bytes="716800" number="74">f7-74@fixture</segment>
+  <segment bytes="716800" number="146">f7-146@fixture</segment>
+  <segment bytes="204800" number="147">f7-147@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642330" subject="[08/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.part7.rar&quot; yEnc  104857600  (1/147)">
+ <groups>
+  <group>alt.binaries.boneless</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f8-1@fixture</segment>
+  <segment bytes="716800" number="2">f8-2@fixture</segment>
+  <segment bytes="716800" number="74">f8-74@fixture</segment>
+  <segment bytes="716800" number="146">f8-146@fixture</segment>
+  <segment bytes="204800" number="147">f8-147@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642332" subject="[10/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.vol00+01.par2&quot; yEnc  5248240  (1/8)">
+ <groups>
+  <group>alt.binaries.boneless</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f9-1@fixture</segment>
+  <segment bytes="716800" number="2">f9-2@fixture</segment>
+  <segment bytes="716800" number="5">f9-5@fixture</segment>
+  <segment bytes="716800" number="7">f9-7@fixture</segment>
+  <segment bytes="230640" number="8">f9-8@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642333" subject="[11/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.vol01+02.par2&quot; yEnc  10491188  (1/15)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f10-1@fixture</segment>
+  <segment bytes="716800" number="2">f10-2@fixture</segment>
+  <segment bytes="716800" number="8">f10-8@fixture</segment>
+  <segment bytes="716800" number="14">f10-14@fixture</segment>
+  <segment bytes="455988" number="15">f10-15@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642333" subject="[12/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.vol03+04.par2&quot; yEnc  20982256  (1/30)">
+ <groups>
+  <group>alt.binaries.xylo</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f11-1@fixture</segment>
+  <segment bytes="716800" number="2">f11-2@fixture</segment>
+  <segment bytes="716800" number="16">f11-16@fixture</segment>
+  <segment bytes="716800" number="29">f11-29@fixture</segment>
+  <segment bytes="195056" number="30">f11-30@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642334" subject="[13/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.vol07+06.par2&quot; yEnc  31473324  (1/44)">
+ <groups>
+  <group>alt.binaries.encrypted</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f12-1@fixture</segment>
+  <segment bytes="716800" number="2">f12-2@fixture</segment>
+  <segment bytes="716800" number="23">f12-23@fixture</segment>
+  <segment bytes="716800" number="43">f12-43@fixture</segment>
+  <segment bytes="650924" number="44">f12-44@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1753642337" subject="[09/13] - &quot;X6Je8uRhcmGPatsLEItye7ma.part8.rar&quot; yEnc  70281454  (1/99)">
+ <groups>
+  <group>alt.binaries.xylo</group>
+ </groups>
+ <segments>
+  <segment bytes="716800" number="1">f13-1@fixture</segment>
+  <segment bytes="716800" number="2">f13-2@fixture</segment>
+  <segment bytes="716800" number="50">f13-50@fixture</segment>
+  <segment bytes="716800" number="98">f13-98@fixture</segment>
+  <segment bytes="35054" number="99">f13-99@fixture</segment>
+ </segments>
+</file>
+<!-- newznab 2025-11-08 16:54:13 -->
+</nzb>

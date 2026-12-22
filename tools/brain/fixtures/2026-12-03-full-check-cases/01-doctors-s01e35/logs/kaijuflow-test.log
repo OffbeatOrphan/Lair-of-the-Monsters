@@ -1,0 +1,635 @@
+2026-12-03T18:42:31.912707864Z 
+2026-12-03T18:42:31.912727568Z 
+2026-12-03T18:42:31.912728946Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-03T18:42:31.912730773Z ║  🔍 Searching for series tt0241383 S1E35
+2026-12-03T18:42:31.912731890Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-03T18:42:31.912733341Z 
+2026-12-03T18:42:31.912734354Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-03T18:42:31.918763897Z 🔗 Requesting new TVDB token...
+2026-12-03T18:42:32.065736207Z 🎯 TMDB title resolved: tt0241383 → "Doctors"
+2026-12-03T18:42:32.189652236Z 🔗 TVDB token obtained successfully
+2026-12-03T18:42:32.294930252Z 🔗 TVDB remoteid result: series id=83729 name="Doctors" (2000)
+2026-12-03T18:42:32.295026893Z 🎯 TVDB title resolved: tt0241383 → "Doctors"
+2026-12-03T18:42:32.425304163Z 🔗 TVDB remoteid result: series id=83729 name="Doctors" (2000)
+2026-12-03T18:42:32.425588565Z 🔗 Using cached TVDB token
+2026-12-03T18:42:33.652424838Z 🔗 TVDB episode count: tt0241383 S01 → 41 episodes (30min) [Slim Chance] [aired 2000-05-11]
+2026-12-03T18:42:33.653029166Z 🎯 Resolved tt0241383 → "Doctors" (2000, United Kingdom) [S1: 96 episodes] [Soap, Drama] [30min]
+2026-12-03T18:42:33.653084373Z 📌 TVDB episode count (41) differs from Cinemeta (96) — using TVDB
+2026-12-03T18:42:33.653106325Z 📌 Title: "Doctors" (2000) [United Kingdom] — 41 eps in season
+2026-12-03T18:42:33.653846691Z 🔗 Using cached TVDB token
+2026-12-03T18:42:33.741994889Z 🔄 Remake detected for "Doctors": 2000, 2024
+2026-12-03T18:42:33.744216230Z 
+2026-12-03T18:42:33.744245104Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-03T18:42:33.744248424Z 📋 Kaiju Search (Newznab): imdb, tvdb, tvmaze, text across 1 indexer(s)
+2026-12-03T18:42:33.744253892Z    NinjaCentral: imdb, tvdb, tvmaze, text
+2026-12-03T18:42:33.744525447Z 🔗 ID cache hit: tt0241383 → tvdb = 83729
+2026-12-03T18:42:34.651578067Z 🔗 Resolved tt0241383 → tvmaze = 3399
+2026-12-03T18:42:34.892964986Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":236,"ok":true,"t":"2026-12-03T18:42:34.892Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:34.899516240Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":243,"ok":true,"t":"2026-12-03T18:42:34.899Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:34.913113931Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":256,"ok":true,"t":"2026-12-03T18:42:34.912Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:34.922466991Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":268,"ok":true,"t":"2026-12-03T18:42:34.922Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:35.252291694Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":595,"ok":true,"t":"2026-12-03T18:42:35.252Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:35.778782091Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":498,"ok":true,"t":"2026-12-03T18:42:35.778Z","ref":"tt0241383:1:35","page":2,"dev":true}
+2026-12-03T18:42:35.886325107Z 
+2026-12-03T18:42:35.886347386Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-03T18:42:35.886351541Z   ┌─ TV imdb search S1E35 
+2026-12-03T18:42:35.886354136Z   │ 🔍 TV search for IMDB: tt0241383 S01E35 [timeout=15s]
+2026-12-03T18:42:35.886357527Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-03T18:42:35.886359505Z   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:35.886361458Z   │    📦 Found 0 results
+2026-12-03T18:42:35.886363415Z   └─
+2026-12-03T18:42:35.886365285Z   ┌─ TV tvdb search S1E35 
+2026-12-03T18:42:35.886367182Z   │ 🔍 TV search for tvdbid: 83729 S01E35 [timeout=15s]
+2026-12-03T18:42:35.886369138Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-03T18:42:35.886382197Z   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:35.886385801Z   │    📦 Found 0 results
+2026-12-03T18:42:35.886389103Z   └─
+2026-12-03T18:42:35.886392346Z   ┌─ TV tvmaze search S1E35 
+2026-12-03T18:42:35.886394659Z   │ 🔍 TV search for tvmazeid: 3399 S01E35 [timeout=15s]
+2026-12-03T18:42:35.886396608Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-03T18:42:35.886398555Z   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:35.886400458Z   │    📦 Found 0 results
+2026-12-03T18:42:35.886402263Z   └─
+2026-12-03T18:42:35.886403971Z   ┌─ TV text search S1E35 
+2026-12-03T18:42:35.886405840Z   │   ┌─ TV text search [NinjaCentral] "Doctors S01E35" 
+2026-12-03T18:42:35.886408123Z   │   │ 🔍 [NinjaCentral] TV text search for: Doctors S01E35
+2026-12-03T18:42:35.886414282Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T18:42:35.886416447Z   │   │    Query: "Doctors S01E35", Category: 5000
+2026-12-03T18:42:35.886418530Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:35.886420480Z   │   │    📦 Found 0 results
+2026-12-03T18:42:35.886422470Z   │   └─
+2026-12-03T18:42:35.886424324Z   └─
+2026-12-03T18:42:35.886426084Z   ┌─ Pack queries 
+2026-12-03T18:42:35.886427935Z   │   ┌─ Season pack: Doctors S01 
+2026-12-03T18:42:35.886429856Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T18:42:35.886431898Z   │   │    Query: "Doctors S01", Category: 5000
+2026-12-03T18:42:35.886433827Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:35.886435688Z   │   │    📦 Found 100 results (total: 620)
+2026-12-03T18:42:35.886437527Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-03T18:42:35.886439385Z   │   │    📄 Page 2: +100 (total so far: 200)
+2026-12-03T18:42:35.886441254Z   │   │    📦 [NinjaCentral] Season pack filter: 200 → 3 (removed 197 mismatches)
+2026-12-03T18:42:35.886443320Z   │   │       ✂️  Battle.of.the.Network.Stars.2017.S01E09.Doctors.vs.Famous.TV.Families.WEB.DL.WEB.DL.720p.WEB-DL.AAC.x264
+2026-12-03T18:42:35.886445524Z   │   │       ✂️  2.Stupid.Dogs.S01E25-E26.Cat.and.Love.Doctors.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy
+2026-12-03T18:42:35.886447550Z   │   │       ✂️  Battle.of.the.Network.Stars.2017.S01E09.Doctors.vs.Famous.TV.Families.WEB.DL.720p.WEB-DL.AAC.x264
+2026-12-03T18:42:35.886449633Z   │   │       ✂️  Blippis Job Show - S01E10 - Doctors[WEBDL-1080p.EAC3.x264.playWEB]
+2026-12-03T18:42:35.886451587Z   │   │       ✂️  Little House On The Prairie S01E17 Doctors Lady 1080p BluRay x264-OFT
+2026-12-03T18:42:35.886456380Z   │   │       ✂️  Little House On The Prairie S01E17 Doctors Lady 1080p BluRay x264-OFT
+2026-12-03T18:42:35.886460081Z   │   │       ✂️  My Feet are Killing Me - S01E09 - Doctors Are the Worst Patients - [x264-WEBDL-1080p AAC-2.0]
+2026-12-03T18:42:35.886463546Z   │   │       ✂️  Blippis Job Show - S01E10 - Doctors - [x264-WEBDL-1080p EAC3-5.1]
+2026-12-03T18:42:35.886468586Z   │   │       ✂️  2 Stupid Dogs - S01E26 - Love Doctors - [XviD-SDTV MP3-2.0]
+2026-12-03T18:42:35.886470708Z   │   │       ✂️  Celebrity.Weakest.Link.S01E11.TV.Doctors.1080p.DSNP.WEB-DL.DDP5.1.H.264-iRMAS
+2026-12-03T18:42:35.886472703Z   │   │       ✂️  Celebrity.Weakest.Link.S01E11.TV.Doctors.720p.DSNP.WEB-DL.DDP5.1.H.264-iRMAS
+2026-12-03T18:42:35.886474695Z   │   │       ✂️  Murder for Hire - S01E05 - Doctors Orders - [x264-WEBDL-1080p AAC-2.0]
+2026-12-03T18:42:35.886476765Z   │   │       ✂️  Tip.the.Mouse.S01E12.I.Am.Not.Going.to.the.Doctors!.I.Am.Not.Good.at.This.1080p.NF.WEB-DL.DUAL.DDP5.1.x264-MZABI
+2026-12-03T18:42:35.886478883Z   │   │       ✂️  Tip.the.Mouse.S01E12.I.Am.Not.Going.to.the.Doctors!.I.Am.Not.Good.at.This.1080p.NF.WEB-DL.DUAL.DDP5.1.x264-MZABI
+2026-12-03T18:42:35.886480929Z   │   │       ✂️  2.Stupid.Dogs.S01E25-E26.Cat.&amp;amp;.Love.Doctors.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy
+2026-12-03T18:42:35.886483245Z   │   │       ✂️  2.Stupid.Dogs.S01E25-E26.Cat!.&.Love.Doctors.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy.mkv
+2026-12-03T18:42:35.886485295Z   │   │       ✂️  Matlock.S01E23.The.Doctors.720p.PTV.WEB-DL.AAC.2.0.H.264-PiRaTeS
+2026-12-03T18:42:35.886487244Z   │   │       ✂️  Matlock - S01E23 - The Doctors - [x264-WEBDL-720p AAC-2.0]
+2026-12-03T18:42:35.886489215Z   │   │       ✂️  Randy Cunningham 9th Grade Ninja - S01E09-E10 - The Tale of the Golden Doctors Note and Dawn of the Driscoll - [h264-WEBDL-1080p EAC3-5.1]
+2026-12-03T18:42:35.886492005Z   │   │       ✂️  Randy Cunningham 9th Grade Ninja - S01E09-E10 - The Tale of the Golden Doctors Note and Dawn of the Driscoll - [h264-WEBDL-1080p EAC3-5.1]
+2026-12-03T18:42:35.886494177Z   │   │       ✂️  Doctors.Mine.S01E09.1080p.GAGA.WEB-DL.AAC2.0.H.264
+2026-12-03T18:42:35.886496124Z   │   │       ✂️  Doctors.Mine.S01E08.1080p.GAGA.WEB-DL.AAC2.0.H.264
+2026-12-03T18:42:35.886498540Z   │   │       ✂️  The.Face.Doctors.S01E04.1080p.AMZN.WEB-DL.DDP2.0.H.264-BiOMA.mkv
+2026-12-03T18:42:35.886576045Z   │   │       ✂️  The.Face.Doctors.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-BiOMA.mkv
+2026-12-03T18:42:35.886581654Z   │   │       ✂️  The.Face.Doctors.S01E06.1080p.AMZN.WEB-DL.DDP2.0.H.264-BiOMA.mkv
+2026-12-03T18:42:35.886584778Z   │   │       ✂️  The.Face.Doctors.S01.1080p.AMZN.WEB-DL.DDP2.0.H.264-BiOMA
+2026-12-03T18:42:35.886587954Z   │   │       ✂️  Doctors.Mine.S01E05.1080p.GAGA.WEB-DL.AAC2.0.H.264
+2026-12-03T18:42:35.886591323Z   │   │       ✂️  Doctors.Mine.S01E04.1080p.GAGA.WEB-DL.AAC2.0.H.264
+2026-12-03T18:42:35.886594729Z   │   │       ✂️  Mashas.Spooky.Stories.S01E13.Sinister.Saga.of.a.Sick.Tummy.and.A.Girl.Who.Was.Afraid.Of.Doctors.720p.ITV.WEB-DL.AAC2.0.H.264-HBD
+2026-12-03T18:42:35.886601904Z   │   │       ✂️  Doctors.Mine.S01E03.1080p.GAGA.WEB-DL.AAC2.0.H.264
+2026-12-03T18:42:35.886605280Z   │   │       ✂️  Doctors.Mine.S01E03.1080p.GAGA.WEB-DL.AAC2.0.H.264
+2026-12-03T18:42:35.886608563Z   │   │       ✂️  Code.Black.S01E05.Doctors.With.Borders.720p.WEB-DL.DD5.1.H.264-NTb
+2026-12-03T18:42:35.887972264Z   │   │       ✂️  Doctors.Mine.S01E02.1080p.GAGA.WEB-DL.AAC2.0.H.264
+2026-12-03T18:42:35.887995153Z   │   │       ✂️  Doctors.Mine.S01E01.1080p.GAGA.WEB-DL.AAC2.0.H.264
+2026-12-03T18:42:35.887997444Z   │   │       ✂️  the.veil.s01e04.the.doctors.rerip.dvdrip.xvid-imovane
+2026-12-03T18:42:35.887999343Z   │   │       ✂️  Doctors.Mine.S01E01.1080p.VIU.WEB-DL.AAC2.0.H.264
+2026-12-03T18:42:35.888001432Z   │   │       ✂️  Super.Shiro.S01E26.The.Doctors.Haunted.Mansion.1080p.MAX.WEB-DL.DUAL.DDP2.0.H.264.ESub-ToonsHub
+2026-12-03T18:42:35.888003346Z   │   │       ✂️  The.Face.Doctors.S01E05.XviD-AFG[EZTVx.to].avi-[N-Z-B] [7d1c2abae]
+2026-12-03T18:42:35.888005337Z   │   │       ✂️  The.Face.Doctors.S01E04.XviD-AFG [Zhm7MEiDz3]
+2026-12-03T18:42:35.888006971Z   │   │       ✂️  Abolish.Everything.S01E06.Abolish.Hot.Doctors.1080p.Nbla.WEB-DL.AAC2.0.H.264-GAMMA
+2026-12-03T18:42:35.888008915Z   │   │       ✂️  Abolish.Everything.S01E06.Abolish.Hot.Doctors.1080p.NBLA.WEB-DL.AAC2.0.H.264-GAMMA
+2026-12-03T18:42:35.888010857Z   │   │       ✂️  Code.Black.S01E05.Doctors.with.Borders.WEBRip.1080p.DD5.1.H265-d3g
+2026-12-03T18:42:35.888012704Z   │   │       ✂️  Britains.Best.Junior.Doctors.S01E03.720p.iP.WEB-DL.AAC2.0.H.264-BTW
+2026-12-03T18:42:35.888014587Z   │   │       ✂️  Doctors.S01E10
+2026-12-03T18:42:35.888021904Z   │   │       ✂️  Doctors.S01E09
+2026-12-03T18:42:35.888024937Z   │   │       ✂️  Doctors.S01E06
+2026-12-03T18:42:35.888026734Z   │   │       ✂️  Doctors.S01E05
+2026-12-03T18:42:35.888028517Z   │   │       ✂️  Doctors.S01E04
+2026-12-03T18:42:35.888030324Z   │   │       ✂️  Doctors.S01E02
+2026-12-03T18:42:35.888037927Z   │   │       ✂️  Blippis.Job.Show.S01E10.Doctors.1080p.NF.WEB-DL.DDP5.1.H.264-OzONE
+2026-12-03T18:42:35.888040084Z   │   │       ✂️  Get Organized with The Home Edit S01E01 Reese Witherspoon and a Doctors Dream Closet 1080p NF WEB-DL DDP5 1 H 264-NINJACENTRAL
+2026-12-03T18:42:35.888042141Z   │   │       ✂️  Dizzy.Deliveries.S01E12.The.Doctors.Office.1080p.RTE.WEB-DL.H.264-TLFS
+2026-12-03T18:42:35.888044067Z   │   │       ✂️  brain.doctors.inside.neurosurgery.s01.1080p.web.h264-cbfm
+2026-12-03T18:42:35.888045962Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E04.1080p.WEB.H264-CBFM-FTP
+2026-12-03T18:42:35.888047863Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E04.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888049832Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E04.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888056574Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E04.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888061561Z   │   │       ✂️  brain.doctors.inside.neurosurgery.s01e04.1080p.web.h264-cbfm
+2026-12-03T18:42:35.888063573Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E04.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888065488Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E03.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888067486Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E02.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888069327Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E01.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888071198Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E02.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888073073Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E01.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888074966Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E01.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888076987Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E03.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888078861Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E03.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888080747Z   │   │       ✂️  brain.doctors.inside.neurosurgery.s01e03.1080p.web.h264-cbfm
+2026-12-03T18:42:35.888082614Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E02.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888084552Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E03.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888086444Z   │   │       ✂️  brain.doctors.inside.neurosurgery.s01e02.1080p.web.h264-cbfm
+2026-12-03T18:42:35.888088521Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E03.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888090375Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E02.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888092387Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E02.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888094280Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E01.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888097814Z   │   │       ✂️  Brain.Doctors.Inside.Neurosurgery.S01E01.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888099650Z   │   │       ✂️  Code.Black.S01E05.Doctors.with.Borders.1080p.AMZN.WEB-DL.DD+5.1.x264-ViSUM
+2026-12-03T18:42:35.888101575Z   │   │       ✂️  Code Black S01E05 Doctors with Borders 1080p AMZN WEB-DL DD 5 1 x264-ViSUM
+2026-12-03T18:42:35.888103502Z   │   │       ✂️  Doctors.S01E10.The.final.countdown.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU
+2026-12-03T18:42:35.888105462Z   │   │       ✂️  Doctors.S01E09.The.face.off.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU
+2026-12-03T18:42:35.888107735Z   │   │       ✂️  Doctors.S01E08.Confessions.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU
+2026-12-03T18:42:35.888109612Z   │   │       ✂️  Doctors.S01E07.Goodbyes.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU
+2026-12-03T18:42:35.888113451Z   │   │       ✂️  Doctors.S01E06.Beginnings.and.ends.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU
+2026-12-03T18:42:35.888115385Z   │   │       ✂️  Doctors.S01E05.Life.and.death.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU
+2026-12-03T18:42:35.888117296Z   │   │       ✂️  Doctors.S01E04.True.lies.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU
+2026-12-03T18:42:35.888119173Z   │   │       ✂️  Doctors.S01E03.Choices.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU
+2026-12-03T18:42:35.888121026Z   │   │       ✂️  Doctors.S01E02.The.ultimatum.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU
+2026-12-03T18:42:35.888123015Z   │   │       ✂️  Doctors.S01E01.Meeting.with.the.enemy.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU
+2026-12-03T18:42:35.888124771Z   │   │       ✂️  The.Face.Doctors.S01E04.I.Just.Want.a.New.Nose.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB
+2026-12-03T18:42:35.888126391Z   │   │       ✂️  The.Face.Doctors.S01E02.The.First.Thing.You.Look.At.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB
+2026-12-03T18:42:35.888128309Z   │   │       ✂️  The.Face.Doctors.S01E06.I.Canâ€™t.Smile.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB
+2026-12-03T18:42:35.888130408Z   │   │       ✂️  The.Face.Doctors.S01E07.A.Walking.Miracle.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB
+2026-12-03T18:42:35.888132275Z   │   │       ✂️  The.Face.Doctors.S01E05.Hole.in.the.Face.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB
+2026-12-03T18:42:35.888134294Z   │   │       ✂️  The.Face.Doctors.S01E08.Do.I.Look.Like.Me.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB
+2026-12-03T18:42:35.888136260Z   │   │       ✂️  The.Face.Doctors.S01E03.I.Miss.My.Old.Face.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB
+2026-12-03T18:42:35.888138159Z   │   │       ✂️  The.Face.Doctors.S01E01.The.Elephantâ€™s.Trunk.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB
+2026-12-03T18:42:35.888140264Z   │   │       ✂️  The.Flying.Doctors.S01E01.DVDRip.x264-PFa
+2026-12-03T18:42:35.888142099Z   │   │       ✂️  The.Flying.Doctors.S01E01.Episode.1.576p.AMZN.WEB-DL.DDP2.0.H.265-NINJACENTRAL
+2026-12-03T18:42:35.888143997Z   │   │       ✂️  The.Flying.Doctors.S01E02.Episode.2.576p.AMZN.WEB-DL.DDP2.0.H.265-NINJACENTRAL
+2026-12-03T18:42:35.888145913Z   │   │       ✂️  The.Flying.Doctors.S01E03.Episode.3.576p.AMZN.WEB-DL.DDP2.0.H.265-NINJACENTRAL
+2026-12-03T18:42:35.888148157Z   │   │       ✂️  The.Flying.Doctors.S01E01.Episode.1.480p.AMZN.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888150182Z   │   │       ✂️  The.Flying.Doctors.S01E02.Episode.2.480p.AMZN.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888152121Z   │   │       ✂️  The.Flying.Doctors.S01E03.Episode.3.480p.AMZN.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888154022Z   │   │       ✂️  The.Flying.Doctors.S01E01.Episode.1.480p.AMZN.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888155970Z   │   │       ✂️  The.Flying.Doctors.S01E02.Episode.2.480p.AMZN.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888157739Z   │   │       ✂️  The.Flying.Doctors.S01E03.Episode.3.480p.AMZN.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888161726Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E08.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888163561Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E08.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888165405Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E08.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888167405Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E08.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888170276Z   │   │       ✂️  Code.Black.S01E05.Doctors.with.Borders.1080p.WEBRip.10bit.EAC3.5.1.x265-iVy
+2026-12-03T18:42:35.888172247Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E07.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888174121Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E07.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888175980Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E07.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888177930Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E07.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888179558Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E06.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888181370Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E06.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888183270Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E05.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888185259Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E05.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888186944Z   │   │       ✂️  Doctors.Orders.S01E01.Are.They.That.Dumb.1080p.MAX.WEB-DL.DDP2.0.H.265-NINJACENTRAL
+2026-12-03T18:42:35.888188506Z   │   │       ✂️  Doctors.Orders.S01E02.Cain.and.Abel.1080p.MAX.WEB-DL.DDP2.0.H.265-NINJACENTRAL
+2026-12-03T18:42:35.888190326Z   │   │       ✂️  Doctors.Orders.S01E03.Im.Gonna.Be.Judged.1080p.MAX.WEB-DL.DDP2.0.H.265-NINJACENTRAL
+2026-12-03T18:42:35.888192090Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E05.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888194258Z   │   │       ✂️  Oh.Baby.S01E11.Friends.and.Doctors.WEB-DL.AAC2.0.H.264
+2026-12-03T18:42:35.888196150Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E04.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888197916Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E04.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888199703Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E04.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888201435Z   │   │       ✂️  Junior.Doctors.Down.Under.S01E04.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888203251Z   │   │       ✂️  Doctors.S01E01.Episode.1.540p.NF.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888205082Z   │   │       ✂️  Doctors.S01E02.Episode.2.720p.NF.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888207003Z   │   │       ✂️  Doctors.S01E03.Episode.3.720p.NF.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888208876Z   │   │       ✂️  Doctors.S01E04.Episode.4.720p.NF.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888212387Z   │   │       ✂️  Doctors.S01E05.Episode.5.720p.NF.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888214082Z   │   │       ✂️  Doctors.S01E06.Episode.6.720p.NF.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888215827Z   │   │       ✂️  Doctors.S01E07.Episode.7.720p.NF.WEB-DL.AAC2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888217599Z   │   │       ✂️  Get.Organized.with.The.Home.Edit.S01E01.Reese.Witherspoon.and.a.Doctors.Dream.Closet.540p.NF.WEB-DL.DDP5.1.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888219503Z   │   │       ✂️  Get.Organized.with.The.Home.Edit.S01E01.Reese.Witherspoon.and.a.Doctors.Dream.Closet.540p.NF.WEB-DL.DDP5.1.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888221457Z   │   │       ✂️  Doctors.S01E01.Episode.1.540p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888223361Z   │   │       ✂️  Doctors.S01E02.Episode.2.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888225029Z   │   │       ✂️  Doctors.S01E03.Episode.3.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888226926Z   │   │       ✂️  Doctors.S01E04.Episode.4.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888228859Z   │   │       ✂️  Doctors.S01E05.Episode.5.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888230762Z   │   │       ✂️  Doctors.S01E06.Episode.6.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888232576Z   │   │       ✂️  Doctors.S01E07.Episode.7.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888234500Z   │   │       ✂️  Doctors.S01E08.Episode.8.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888236814Z   │   │       ✂️  Doctors.S01E09.Episode.9.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888238503Z   │   │       ✂️  Doctors.S01E10.Episode.10.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888240356Z   │   │       ✂️  Doctors.S01E11.Episode.11.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888242305Z   │   │       ✂️  Doctors.S01E12.Episode.12.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888244199Z   │   │       ✂️  Doctors.S01E13.Episode.13.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888245939Z   │   │       ✂️  Doctors.S01E14.Episode.14.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888247935Z   │   │       ✂️  Doctors.S01E15.Episode.15.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888249780Z   │   │       ✂️  Doctors.S01E16.Episode.16.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888251667Z   │   │       ✂️  Doctors.S01E17.Episode.17.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888253720Z   │   │       ✂️  Doctors.S01E18.Episode.18.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888255643Z   │   │       ✂️  Doctors.S01E19.Episode.19.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888259394Z   │   │       ✂️  Doctors.S01E20.Episode.20.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888261255Z   │   │       ✂️  Doctors.S01E01.Episode.1.540p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888262786Z   │   │       ✂️  Doctors.S01E02.Episode.2.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888264522Z   │   │       ✂️  Doctors.S01E03.Episode.3.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888266434Z   │   │       ✂️  Doctors.S01E04.Episode.4.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888268138Z   │   │       ✂️  Doctors.S01E05.Episode.5.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888269826Z   │   │       ✂️  Doctors.S01E06.Episode.6.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888271337Z   │   │       ✂️  Doctors.S01E07.Episode.7.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888273096Z   │   │       ✂️  Doctors.S01E08.Episode.8.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888275004Z   │   │       ✂️  Doctors.S01E09.Episode.9.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888276796Z   │   │       ✂️  Doctors.S01E10.Episode.10.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888278849Z   │   │       ✂️  Doctors.S01E11.Episode.11.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888280593Z   │   │       ✂️  Doctors.S01E12.Episode.12.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888282153Z   │   │       ✂️  Doctors.S01E13.Episode.13.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888283803Z   │   │       ✂️  Doctors.S01E14.Episode.14.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888285414Z   │   │       ✂️  Doctors.S01E15.Episode.15.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888287026Z   │   │       ✂️  Doctors.S01E16.Episode.16.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888288578Z   │   │       ✂️  Doctors.S01E17.Episode.17.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888290258Z   │   │       ✂️  Doctors.S01E18.Episode.18.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888291962Z   │   │       ✂️  Doctors.S01E19.Episode.19.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888293525Z   │   │       ✂️  Doctors.S01E20.Episode.20.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL
+2026-12-03T18:42:35.888295059Z   │   │       ✂️  Junior.Doctors.Life.on.the.Wards.S01E01.1080p.WEBRip.x264-CBFM
+2026-12-03T18:42:35.888296807Z   │   │       ✂️  Murder.in.the.Village.Who.Killed.The.Doctors.Wife.S01E02.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888298570Z   │   │       ✂️  Murder.in.the.Village.Who.Killed.The.Doctors.Wife.S01E01.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888300287Z   │   │       ✂️  murder.in.the.village.who.killed.the.doctors.wife.s01.1080p.web.h264-cbfm
+2026-12-03T18:42:35.888301937Z   │   │       ✂️  Murder.In.The.Village.Who.Killed.The.Doctors.Wife.S01E02.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888305590Z   │   │       ✂️  Murder.In.The.Village.Who.Killed.The.Doctors.Wife.S01E01.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888307435Z   │   │       ✂️  Murder.In.The.Village.Who.Killed.The.Doctors.Wife.S01E01.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888309234Z   │   │       ✂️  Murder.In.The.Village.Who.Killed.The.Doctors.Wife.S01E02.1080p.WEB.H264-CBFM
+2026-12-03T18:42:35.888358736Z   │   │       ✂️  murder.in.the.village.who.killed.the.doctors.wife.s01e01.1080p.web.h264-cbfm
+2026-12-03T18:42:35.888361011Z   │   │       ✂️  Killer.Doctors.on.Death.Row.S01E09.1080p.WEB.h264-POPPYCOCK
+2026-12-03T18:42:35.888362816Z   │   │       ✂️  Killer.Doctors.on.Death.Row.S01E07.1080p.WEB.h264-POPPYCOCK
+2026-12-03T18:42:35.888365034Z   │   │       ✂️  Killer.Doctors.on.Death.Row.S01E08.1080p.WEB.h264-POPPYCOCK
+2026-12-03T18:42:35.888366998Z   │   │       ✂️  Killer.Doctors.on.Death.Row.S01E06.1080p.WEB.h264-POPPYCOCK
+2026-12-03T18:42:35.888368833Z   │   │       ✂️  Killer.Doctors.on.Death.Row.S01E04.1080p.WEB.h264-POPPYCOCK
+2026-12-03T18:42:35.888370740Z   │   │       ✂️  Killer.Doctors.on.Death.Row.S01E05.1080p.WEB.h264-POPPYCOCK
+2026-12-03T18:42:35.888372667Z   │   │       ✂️  Killer.Doctors.on.Death.Row.S01E02.1080p.WEB.h264-POPPYCOCK
+2026-12-03T18:42:35.888374535Z   │   │       ✂️  Killer.Doctors.on.Death.Row.S01E03.1080p.WEB.h264-POPPYCOCK
+2026-12-03T18:42:35.888376510Z   │   │       ✂️  Killer.Doctors.on.Death.Row.S01E01.1080p.WEB.h264-POPPYCOCK
+2026-12-03T18:42:35.888378400Z   │   │       ✂️  Killer.Doctors.on.Death.Row.S01E08.1080p.WEB.h264-POPPYCOCK
+2026-12-03T18:42:35.888380354Z   │   │       ✂️  Killer.Doctors.on.Death.Row.S01E09.1080p.WEB.h264-POPPYCOCK
+2026-12-03T18:42:35.888382181Z   │   │    📦 [NinjaCentral] Found 3 season packs
+2026-12-03T18:42:35.888384019Z   │   └─
+2026-12-03T18:42:35.888385849Z   │   ┌─ Series-pack keyword queries 
+2026-12-03T18:42:35.888387745Z   │   │ 📦 [NinjaCentral] Series-pack: skipped (no keywords selected)
+2026-12-03T18:42:35.888389750Z   │   └─
+2026-12-03T18:42:35.888391618Z   └─
+2026-12-03T18:42:35.888393442Z 
+2026-12-03T18:42:35.889661651Z 🎯 Remake filter: deprioritized 3 yearless season pack(s) to end of results
+2026-12-03T18:42:35.889676072Z    ⬇️  "Doctors.S01.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU"
+2026-12-03T18:42:35.889678521Z    ⬇️  "Doctors.S01.1080p.WebRip.EAC3.5.1.x265-Lootera"
+2026-12-03T18:42:35.889680394Z    ⬇️  "Doctors.S01.1080p.JIO.WEB-DL.DDP5.1.H.264-Spidey"
+2026-12-03T18:42:35.896966696Z [KF-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-03T18:42:35.896Z","ref":"tt0241383:1:35","title":"Doctors","other_names":[],"at_once":false,"dev":true}
+2026-12-03T18:42:35.897268561Z [KF-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-03T18:42:35.897Z","ref":"tt0241383:1:35","title":"Doctors","backup":"not needed","backups":["DrunkenSlug"],"dev":true}
+2026-12-03T18:42:35.897628767Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T18:42:35.897Z","ref":"tt0241383:1:35","title":"Doctors","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-03T18:42:35.897634291Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T18:42:35.897Z","ref":"tt0241383:1:35","title":"Doctors","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-03T18:42:35.897636528Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T18:42:35.897Z","ref":"tt0241383:1:35","title":"Doctors","way":"id:tvmaze","asked":["tvmaze"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-03T18:42:35.897755307Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T18:42:35.897Z","ref":"tt0241383:1:35","title":"Doctors","way":"name:main:season","asked":["name"],"count":3,"kept":3,"flow_sure":3,"flow_maybe":0,"results":[{"release":"Doctors.S01.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU","size":33485799400,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"Doctors.S01.1080p.WebRip.EAC3.5.1.x265-Lootera","size":8292478379,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"Doctors.S01.1080p.JIO.WEB-DL.DDP5.1.H.264-Spidey","size":14596443373,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-03T18:42:35.898155693Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T18:42:35.897Z","ref":"tt0241383:1:35","title":"Doctors","way":"name","asked":["name"],"count":95,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[{"release":"Battle.of.the.Network.Stars.2017.S01E09.Doctors.vs.Famous.TV.Families.WEB.DL.WEB.DL.720p.WEB-DL.AAC.x264","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"2.Stupid.Dogs.S01E25-E26.Cat.and.Love.Doctors.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Battle.of.the.Network.Stars.2017.S01E09.Doctors.vs.Famous.TV.Families.WEB.DL.720p.WEB-DL.AAC.x264","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Blippis Job Show - S01E10 - Doctors[WEBDL-1080p.EAC3.x264.playWEB]","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Little House On The Prairie S01E17 Doctors Lady 1080p BluRay x264-OFT","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"My Feet are Killing Me - S01E09 - Doctors Are the Worst Patients - [x264-WEBDL-1080p AAC-2.0]","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Blippis Job Show - S01E10 - Doctors - [x264-WEBDL-1080p EAC3-5.1]","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"2 Stupid Dogs - S01E26 - Love Doctors - [XviD-SDTV MP3-2.0]","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Celebrity.Weakest.Link.S01E11.TV.Doctors.1080p.DSNP.WEB-DL.DDP5.1.H.264-iRMAS","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Celebrity.Weakest.Link.S01E11.TV.Doctors.720p.DSNP.WEB-DL.DDP5.1.H.264-iRMAS","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Murder for Hire - S01E05 - Doctors Orders - [x264-WEBDL-1080p AAC-2.0]","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Tip.the.Mouse.S01E12.I.Am.Not.Going.to.the.Doctors!.I.Am.Not.Good.at.This.1080p.NF.WEB-DL.DUAL.DDP5.1.x264-MZABI","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"2.Stupid.Dogs.S01E25-E26.Cat.&amp;amp;.Love.Doctors.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"2.Stupid.Dogs.S01E25-E26.Cat!.&.Love.Doctors.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy.mkv","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Matlock.S01E23.The.Doctors.720p.PTV.WEB-DL.AAC.2.0.H.264-PiRaTeS","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Matlock - S01E23 - The Doctors - [x264-WEBDL-720p AAC-2.0]","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Randy Cunningham 9th Grade Ninja - S01E09-E10 - The Tale of the Golden Doctors Note and Dawn of the Driscoll - [h264-WEBDL-1080p EAC3-5.1]","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Doctors.Mine.S01E09.1080p.GAGA.WEB-DL.AAC2.0.H.264","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Doctors.Mine.S01E08.1080p.GAGA.WEB-DL.AAC2.0.H.264","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"The.Face.Doctors.S01E04.1080p.AMZN.WEB-DL.DDP2.0.H.264-BiOMA.mkv","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E01.1080p.AMZN.WEB-DL.DDP2.0.H.264-BiOMA.mkv","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E06.1080p.AMZN.WEB-DL.DDP2.0.H.264-BiOMA.mkv","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01.1080p.AMZN.WEB-DL.DDP2.0.H.264-BiOMA","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Doctors.Mine.S01E05.1080p.GAGA.WEB-DL.AAC2.0.H.264","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Doctors.Mine.S01E04.1080p.GAGA.WEB-DL.AAC2.0.H.264","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Mashas.Spooky.Stories.S01E13.Sinister.Saga.of.a.Sick.Tummy.and.A.Girl.Who.Was.Afraid.Of.Doctors.720p.ITV.WEB-DL.AAC2.0.H.264-HBD","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Doctors.Mine.S01E03.1080p.GAGA.WEB-DL.AAC2.0.H.264","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Code.Black.S01E05.Doctors.With.Borders.720p.WEB-DL.DD5.1.H.264-NTb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Doctors.Mine.S01E02.1080p.GAGA.WEB-DL.AAC2.0.H.264","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Doctors.Mine.S01E01.1080p.GAGA.WEB-DL.AAC2.0.H.264","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"the.veil.s01e04.the.doctors.rerip.dvdrip.xvid-imovane","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Doctors.Mine.S01E01.1080p.VIU.WEB-DL.AAC2.0.H.264","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Super.Shiro.S01E26.The.Doctors.Haunted.Mansion.1080p.MAX.WEB-DL.DUAL.DDP2.0.H.264.ESub-ToonsHub","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E05.XviD-AFG[EZTVx.to].avi-[N-Z-B] [7d1c2abae]","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E04.XviD-AFG [Zhm7MEiDz3]","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Abolish.Everything.S01E06.Abolish.Hot.Doctors.1080p.Nbla.WEB-DL.AAC2.0.H.264-GAMMA","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Abolish.Everything.S01E06.Abolish.Hot.Doctors.1080p.NBLA.WEB-DL.AAC2.0.H.264-GAMMA","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Code.Black.S01E05.Doctors.with.Borders.WEBRip.1080p.DD5.1.H265-d3g","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Britains.Best.Junior.Doctors.S01E03.720p.iP.WEB-DL.AAC2.0.H.264-BTW","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Blippis.Job.Show.S01E10.Doctors.1080p.NF.WEB-DL.DDP5.1.H.264-OzONE","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Get Organized with The Home Edit S01E01 Reese Witherspoon and a Doctors Dream Closet 1080p NF WEB-DL DDP5 1 H 264-NINJACENTRAL","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Dizzy.Deliveries.S01E12.The.Doctors.Office.1080p.RTE.WEB-DL.H.264-TLFS","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"brain.doctors.inside.neurosurgery.s01.1080p.web.h264-cbfm","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Brain.Doctors.Inside.Neurosurgery.S01E04.1080p.WEB.H264-CBFM-FTP","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Brain.Doctors.Inside.Neurosurgery.S01E04.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"brain.doctors.inside.neurosurgery.s01e04.1080p.web.h264-cbfm","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Brain.Doctors.Inside.Neurosurgery.S01E03.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Brain.Doctors.Inside.Neurosurgery.S01E02.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Brain.Doctors.Inside.Neurosurgery.S01E01.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"brain.doctors.inside.neurosurgery.s01e03.1080p.web.h264-cbfm","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"brain.doctors.inside.neurosurgery.s01e02.1080p.web.h264-cbfm","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Code.Black.S01E05.Doctors.with.Borders.1080p.AMZN.WEB-DL.DD+5.1.x264-ViSUM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Code Black S01E05 Doctors with Borders 1080p AMZN WEB-DL DD 5 1 x264-ViSUM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E04.I.Just.Want.a.New.Nose.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E02.The.First.Thing.You.Look.At.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E06.I.Canâ€™t.Smile.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E07.A.Walking.Miracle.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E05.Hole.in.the.Face.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E08.Do.I.Look.Like.Me.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E03.I.Miss.My.Old.Face.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01E01.The.Elephantâ€™s.Trunk.1080p.MAX.WEB-DL.DD+2.0.H.264-playWEB","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Flying.Doctors.S01E01.DVDRip.x264-PFa","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Flying.Doctors.S01E01.Episode.1.576p.AMZN.WEB-DL.DDP2.0.H.265-NINJACENTRAL","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Flying.Doctors.S01E02.Episode.2.576p.AMZN.WEB-DL.DDP2.0.H.265-NINJACENTRAL","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Flying.Doctors.S01E03.Episode.3.576p.AMZN.WEB-DL.DDP2.0.H.265-NINJACENTRAL","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Flying.Doctors.S01E01.Episode.1.480p.AMZN.WEB-DL.DDP2.0.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Flying.Doctors.S01E02.Episode.2.480p.AMZN.WEB-DL.DDP2.0.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Flying.Doctors.S01E03.Episode.3.480p.AMZN.WEB-DL.DDP2.0.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Junior.Doctors.Down.Under.S01E08.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Code.Black.S01E05.Doctors.with.Borders.1080p.WEBRip.10bit.EAC3.5.1.x265-iVy","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Junior.Doctors.Down.Under.S01E07.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Junior.Doctors.Down.Under.S01E06.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Junior.Doctors.Down.Under.S01E05.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Doctors.Orders.S01E01.Are.They.That.Dumb.1080p.MAX.WEB-DL.DDP2.0.H.265-NINJACENTRAL","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Doctors.Orders.S01E02.Cain.and.Abel.1080p.MAX.WEB-DL.DDP2.0.H.265-NINJACENTRAL","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Doctors.Orders.S01E03.Im.Gonna.Be.Judged.1080p.MAX.WEB-DL.DDP2.0.H.265-NINJACENTRAL","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Oh.Baby.S01E11.Friends.and.Doctors.WEB-DL.AAC2.0.H.264","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Junior.Doctors.Down.Under.S01E04.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Get.Organized.with.The.Home.Edit.S01E01.Reese.Witherspoon.and.a.Doctors.Dream.Closet.540p.NF.WEB-DL.DDP5.1.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Junior.Doctors.Life.on.the.Wards.S01E01.1080p.WEBRip.x264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Murder.in.the.Village.Who.Killed.The.Doctors.Wife.S01E02.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Murder.in.the.Village.Who.Killed.The.Doctors.Wife.S01E01.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"murder.in.the.village.who.killed.the.doctors.wife.s01.1080p.web.h264-cbfm","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Murder.In.The.Village.Who.Killed.The.Doctors.Wife.S01E02.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Murder.In.The.Village.Who.Killed.The.Doctors.Wife.S01E01.1080p.WEB.H264-CBFM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"murder.in.the.village.who.killed.the.doctors.wife.s01e01.1080p.web.h264-cbfm","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Killer.Doctors.on.Death.Row.S01E09.1080p.WEB.h264-POPPYCOCK","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Killer.Doctors.on.Death.Row.S01E07.1080p.WEB.h264-POPPYCOCK","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Killer.Doctors.on.Death.Row.S01E08.1080p.WEB.h264-POPPYCOCK","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Killer.Doctors.on.Death.Row.S01E06.1080p.WEB.h264-POPPYCOCK","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Killer.Doctors.on.Death.Row.S01E04.1080p.WEB.h264-POPPYCOCK","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Killer.Doctors.on.Death.Row.S01E05.1080p.WEB.h264-POPPYCOCK","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Killer.Doctors.on.Death.Row.S01E02.1080p.WEB.h264-POPPYCOCK","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Killer.Doctors.on.Death.Row.S01E03.1080p.WEB.h264-POPPYCOCK","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Killer.Doctors.on.Death.Row.S01E01.1080p.WEB.h264-POPPYCOCK","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"}],"dev":true}
+2026-12-03T18:42:35.898397389Z 
+2026-12-03T18:42:35.898402807Z ═══ Results Processing ════════════════════════════════════════
+2026-12-03T18:42:35.898404630Z 📊 Found 3 Release(s) on the indexers
+2026-12-03T18:42:35.898819203Z 🎯 Remake filter: deprioritized 3 yearless season pack(s) to end of results
+2026-12-03T18:42:35.898821151Z    ⬇️  "Doctors.S01.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU"
+2026-12-03T18:42:35.898822436Z    ⬇️  "Doctors.S01.1080p.WebRip.EAC3.5.1.x265-Lootera"
+2026-12-03T18:42:35.898823563Z    ⬇️  "Doctors.S01.1080p.JIO.WEB-DL.DDP5.1.H.264-Spidey"
+2026-12-03T18:42:35.900781609Z 📊 Returning 3 streams after filtering
+2026-12-03T18:42:35.900791356Z 
+2026-12-03T18:42:35.900792682Z ═══ Final Results ═════════════════════════════════════════════
+2026-12-03T18:42:35.900798809Z 📊 Final results (after filtering + sorting):
+2026-12-03T18:42:35.900844537Z      1. 📦 Doctors.S01.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU [NinjaCentral]
+2026-12-03T18:42:35.900851207Z      2. 📦 Doctors.S01.1080p.JIO.WEB-DL.DDP5.1.H.264-Spidey [NinjaCentral]
+2026-12-03T18:42:35.900862786Z      3. 📦 Doctors.S01.1080p.WebRip.EAC3.5.1.x265-Lootera [NinjaCentral]
+2026-12-03T18:42:35.900899411Z [KF-STEP] {"step":"list_filter","ms":1,"ok":true,"t":"2026-12-03T18:42:35.900Z","ref":"tt0241383:1:35","results":3,"kept":3,"dev":true}
+2026-12-03T18:42:35.900922077Z [KF-STEP] {"step":"list_sort","ms":1,"ok":true,"t":"2026-12-03T18:42:35.900Z","ref":"tt0241383:1:35","dev":true}
+2026-12-03T18:42:35.902147671Z [KF-STEP] {"step":"regeneration_group","ms":0,"ok":true,"t":"2026-12-03T18:42:35.901Z","ref":"tt0241383:1:35","candidates":3,"groups":1,"dev":true}
+2026-12-03T18:42:35.902153386Z 🔄 Created Regeneration group de3586d6-f86 with 3 candidates
+2026-12-03T18:42:35.907435979Z [KF-STEP] {"step":"list_build","ms":6,"ok":true,"t":"2026-12-03T18:42:35.907Z","ref":"tt0241383:1:35","streams":4,"dev":true}
+2026-12-03T18:42:35.907960275Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] Head start: checking its Sources before a press
+2026-12-03T18:42:35.909679262Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] Starting — 3 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-03T18:42:35.909930610Z [KF-STEP] {"step":"head_start","ms":2,"ok":true,"t":"2026-12-03T18:42:35.909Z","ref":"tt0241383:1:35","dev":true}
+2026-12-03T18:42:35.912914849Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-03T18:42:35.913151515Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] [grab #2]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-03T18:42:35.913162843Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] [grab #3]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-03T18:42:35.920525368Z [KF-STEP] {"step":"list","ms":3999,"ok":true,"t":"2026-12-03T18:42:35.920Z","ref":"tt0241383:1:35","cache":"miss","streams":4,"backup":"not needed","cpu_ms":773,"gc_ms":19,"gc_n":3,"loop_max_ms":30,"loop_p99_ms":1,"elu":0.09,"heap_mb":179,"dev":true}
+2026-12-03T18:42:36.755073089Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] [grab #2]   ✅ NZB downloaded (1848860 bytes)
+2026-12-03T18:42:36.871815706Z   [Doctors.S01E01.Meeting.wi] 18 files (10 video, 0 archive) [MKV]
+2026-12-03T18:42:36.872782221Z   [Doctors.S01E01.Meeting.wi] → Blocked: No file of the pack is S01E35: its files name S01E01 to S01E10
+2026-12-03T18:42:36.872956163Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":116,"ok":false,"t":"2026-12-03T18:42:36.872Z","ref":"tt0241383:1:35","title":"Doctors.S01.1080p.JIO.WEB-DL.DDP5.1.H.264-Spidey","status":"blocked","conns":0,"conns_cap":12,"dev":true}
+2026-12-03T18:42:36.873083268Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] ❌ #2 not healthy (No file of the pack is S01E35: its files name S01E01 to S01E10) — Doctors.S01.1080p.JIO.WEB-DL.DDP5.1.H.264-Spidey
+2026-12-03T18:42:36.877573453Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] [grab #3]   ✅ NZB downloaded (1048017 bytes)
+2026-12-03T18:42:36.953616090Z   [cNJS7w6PRHPaiaZ6vLFoUCyqf] 18 files (10 video, 0 archive) [MKV]
+2026-12-03T18:42:36.953736262Z   [cNJS7w6PRHPaiaZ6vLFoUCyqf] → Blocked: No file of the pack is S01E35: its files name S01E01 to S01E10
+2026-12-03T18:42:36.953838641Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":76,"ok":false,"t":"2026-12-03T18:42:36.953Z","ref":"tt0241383:1:35","title":"Doctors.S01.1080p.WebRip.EAC3.5.1.x265-Lootera","status":"blocked","conns":0,"conns_cap":12,"dev":true}
+2026-12-03T18:42:36.953856816Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] ❌ #3 not healthy (No file of the pack is S01E35: its files name S01E01 to S01E10) — Doctors.S01.1080p.WebRip.EAC3.5.1.x265-Lootera
+2026-12-03T18:42:37.045550765Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] [grab #1]   ✅ NZB downloaded (4247992 bytes)
+2026-12-03T18:42:37.300247049Z   [Doctors.S01E01.Meeting.wi] 18 files (10 video, 0 archive) [MKV]
+2026-12-03T18:42:37.300267916Z   [Doctors.S01E01.Meeting.wi] → Blocked: No file of the pack is S01E35: its files name S01E01 to S01E10
+2026-12-03T18:42:37.300396434Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":253,"ok":false,"t":"2026-12-03T18:42:37.300Z","ref":"tt0241383:1:35","title":"Doctors.S01.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU","status":"blocked","conns":0,"conns_cap":12,"dev":true}
+2026-12-03T18:42:37.300420187Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] ❌ #1 not healthy (No file of the pack is S01E35: its files name S01E01 to S01E10) — Doctors.S01.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU
+2026-12-03T18:42:37.300993679Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] 🛟 No sure Source left: asking the backup indexers, the maybes held meanwhile
+2026-12-03T18:42:37.301209697Z 
+2026-12-03T18:42:37.301217611Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-03T18:42:37.301220139Z 📋 Kaiju Search (Newznab): imdb, tmdb, tvdb, tvmaze, text across 1 indexer(s)
+2026-12-03T18:42:37.301225910Z    DrunkenSlug: imdb, tmdb, tvdb, tvmaze, text
+2026-12-03T18:42:37.301271524Z 🔗 ID cache hit: tt0241383 → tmdb = 5080
+2026-12-03T18:42:37.301277879Z 🔗 ID cache hit: tt0241383 → tvdb = 83729
+2026-12-03T18:42:37.301292785Z 🔗 ID cache hit: tt0241383 → tvmaze = 3399
+2026-12-03T18:42:37.685651523Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":381,"ok":true,"t":"2026-12-03T18:42:37.684Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:37.773272354Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":470,"ok":true,"t":"2026-12-03T18:42:37.772Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:37.977356762Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":674,"ok":true,"t":"2026-12-03T18:42:37.977Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:38.501411195Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1196,"ok":true,"t":"2026-12-03T18:42:38.501Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:38.707949135Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1404,"ok":true,"t":"2026-12-03T18:42:38.707Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:38.814050107Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":1512,"ok":true,"t":"2026-12-03T18:42:38.813Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:39.512144195Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":991,"ok":true,"t":"2026-12-03T18:42:39.511Z","ref":"tt0241383:1:35","page":2,"dev":true}
+2026-12-03T18:42:40.183676357Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":612,"ok":true,"t":"2026-12-03T18:42:40.183Z","ref":"tt0241383:1:35","page":1,"dev":true}
+2026-12-03T18:42:40.186527651Z 
+2026-12-03T18:42:40.186552905Z ═══ DrunkenSlug ═════════════════════════════════════════════════
+2026-12-03T18:42:40.186664302Z   ┌─ TV imdb search S1E35 
+2026-12-03T18:42:40.186694647Z   │ 🔍 TV search for IMDB: tt0241383 S01E35 [timeout=15s]
+2026-12-03T18:42:40.186703514Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-03T18:42:40.186711561Z   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:40.186718772Z   │    📦 Found 0 results
+2026-12-03T18:42:40.186787905Z   └─
+2026-12-03T18:42:40.186816817Z   ┌─ TV tmdb search S1E35 
+2026-12-03T18:42:40.186824773Z   │ 🔍 TV search for tmdbid: 5080 S01E35 [timeout=15s]
+2026-12-03T18:42:40.186832328Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-03T18:42:40.186839926Z   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:40.186847406Z   │    📦 Found 0 results
+2026-12-03T18:42:40.186860572Z   └─
+2026-12-03T18:42:40.186867601Z   ┌─ TV tvdb search S1E35 
+2026-12-03T18:42:40.186874686Z   │ 🔍 TV search for tvdbid: 83729 S01E35 [timeout=15s]
+2026-12-03T18:42:40.186881907Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-03T18:42:40.186891866Z   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:40.186899468Z   │    📦 Found 0 results
+2026-12-03T18:42:40.186993443Z   └─
+2026-12-03T18:42:40.187360252Z   ┌─ TV tvmaze search S1E35 
+2026-12-03T18:42:40.187387990Z   │ 🔍 TV search for tvmazeid: 3399 S01E35 [timeout=15s]
+2026-12-03T18:42:40.187397086Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-03T18:42:40.187404910Z   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:40.187411796Z   │    📦 Found 0 results
+2026-12-03T18:42:40.187435467Z   └─
+2026-12-03T18:42:40.187443312Z   ┌─ TV text search S1E35 
+2026-12-03T18:42:40.187450997Z   │   ┌─ TV text search [DrunkenSlug] "Doctors S01E35" 
+2026-12-03T18:42:40.187459170Z   │   │ 🔍 [DrunkenSlug] TV text search for: Doctors S01E35
+2026-12-03T18:42:40.187468406Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-03T18:42:40.187477739Z   │   │    Query: "Doctors S01E35", Category: 5000
+2026-12-03T18:42:40.187486136Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:40.187493864Z   │   │    📦 Found 0 results
+2026-12-03T18:42:40.187501872Z   │   └─
+2026-12-03T18:42:40.187509271Z   └─
+2026-12-03T18:42:40.187516992Z   ┌─ Pack queries 
+2026-12-03T18:42:40.187524439Z   │   ┌─ Season pack: Doctors S01 
+2026-12-03T18:42:40.187532630Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-03T18:42:40.187541311Z   │   │    Query: "Doctors S01", Category: 5000
+2026-12-03T18:42:40.187549516Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:40.187557311Z   │   │    📦 Found 100 results (total: 657)
+2026-12-03T18:42:40.187565353Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-03T18:42:40.187573088Z   │   │    📄 Page 2: +100 (total so far: 200)
+2026-12-03T18:42:40.187581144Z   │   │    📦 [DrunkenSlug] Season pack filter: 200 → 0 (removed 200 mismatches)
+2026-12-03T18:42:40.187589620Z   │   │       ✂️  Doctors.Diary.Manner.sind.die.beste.Medizin.S01E01.German.1080p.RTLP.WEB-DL.AAC2.0.H.264-GLOTZE
+2026-12-03T18:42:40.187597957Z   │   │       ✂️  The.Three.Stooges.Comedy.Gold.Standard.S01E21.Dizzy.Doctors.720p.TUBI.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-03T18:42:40.187606691Z   │   │       ✂️  Miracles.of.the.ER.S01E04.A.Doctors.Choice.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-TOSSATO
+2026-12-03T18:42:40.187620356Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E16.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187628920Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E16.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187637335Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E15.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187645632Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E15.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187670549Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E14.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187678964Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E14.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187687450Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E13.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187695765Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E13.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187712894Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E12.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187721105Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E12.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187729909Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E11.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187738393Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E11.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187746723Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E09.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187758143Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E08.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187767128Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E10.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187783167Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E10.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187791599Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E09.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187814392Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E08.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187839641Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E07.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187858782Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E06.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187864235Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E07.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187876898Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E06.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187925048Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E05.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187931991Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E05.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187944714Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E03.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.187957094Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E04.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188001264Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E03.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188046167Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E04.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188068847Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E02.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188073855Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E02.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188085340Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E01.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188120238Z   │   │       ✂️  Obstetrics.and.Gynecology.Doctors.S01E01.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188130101Z   │   │       ✂️  Gaza.Doctors.Under.Attack.S01E01.1080p.ALL4.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188157934Z   │   │       ✂️  Gaza.Doctors.Under.Attack.S01E01.720p.ALL4.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188163448Z   │   │       ✂️  LSD.Love.Scandal._.Doctors.2021.S01.1080p.WEB-DL.H.264.DDP.5.1-DUS
+2026-12-03T18:42:40.188205267Z   │   │       ✂️  The.Face.Doctors.2024.S01E08.Do.I.Look.Like.Me.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188215553Z   │   │       ✂️  The.Face.Doctors.2024.S01E07.A.Walking.Miracle.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188231289Z   │   │       ✂️  The.Face.Doctors.2024.S01E06.I.Cant.Smile.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188243342Z   │   │       ✂️  The.Face.Doctors.2024.S01E05.Hole.in.the.Face.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188283528Z   │   │       ✂️  The.Face.Doctors.2024.S01E08.Do.I.Look.Like.Me.1080p.DSCP.WEB-DL.DDP2.0.H.265-FUZEER
+2026-12-03T18:42:40.188293252Z   │   │       ✂️  The.Face.Doctors.2024.S01E07.A.Walking.Miracle.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188311078Z   │   │       ✂️  The.Face.Doctors.2024.S01E06.I.Cant.Smile.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188323113Z   │   │       ✂️  The.Face.Doctors.2024.S01E05.Hole.in.the.Face.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188360401Z   │   │       ✂️  The.Face.Doctors.2024.S01E02.The.First.Thing.You.Look.At.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188370062Z   │   │       ✂️  The.Face.Doctors.2024.S01E04.I.Just.Want.a.New.Nose.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188466861Z   │   │       ✂️  The.Face.Doctors.2024.S01E03.I.Miss.My.Old.Face.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188472845Z   │   │       ✂️  The.Face.Doctors.2024.S01E01.The.Elephants.Trunk.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188477690Z   │   │       ✂️  The.Face.Doctors.2024.S01E04.I.Just.Want.a.New.Nose.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188482590Z   │   │       ✂️  The.Face.Doctors.2024.S01E02.The.First.Thing.You.Look.At.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188487498Z   │   │       ✂️  The.Face.Doctors.2024.S01E03.I.Miss.My.Old.Face.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER
+2026-12-03T18:42:40.188508806Z   │   │       ✂️  The.Face.Doctors.2024.S01E01.The.Elephants.Trunk.1080p.DSCP.WEB-DL.DDP2.0.H.265-FUZEER
+2026-12-03T18:42:40.188521273Z   │   │       ✂️  Doctors.2000.S01E20.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188528135Z   │   │       ✂️  Doctors.2000.S01E20.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188588937Z   │   │       ✂️  Doctors.2000.S01E19.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188595226Z   │   │       ✂️  Doctors.2000.S01E19.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188607339Z   │   │       ✂️  Doctors.2000.S01E18.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188615314Z   │   │       ✂️  Doctors.2000.S01E18.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188637538Z   │   │       ✂️  Doctors.2000.S01E17.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188683385Z   │   │       ✂️  Doctors.2000.S01E17.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188688999Z   │   │       ✂️  Doctors.2000.S01E16.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188707221Z   │   │       ✂️  Doctors.2000.S01E16.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188762064Z   │   │       ✂️  Doctors.2000.S01E15.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188774764Z   │   │       ✂️  Doctors.2000.S01E15.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188781371Z   │   │       ✂️  Doctors.2000.S01E13.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188876214Z   │   │       ✂️  Doctors.2000.S01E14.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188897116Z   │   │       ✂️  Doctors.2000.S01E14.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188905655Z   │   │       ✂️  Doctors.2000.S01E13.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188914025Z   │   │       ✂️  Doctors.2000.S01E11.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188922261Z   │   │       ✂️  Doctors.2000.S01E12.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188937428Z   │   │       ✂️  Doctors.2000.S01E12.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188946469Z   │   │       ✂️  Doctors.2000.S01E11.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188954424Z   │   │       ✂️  Doctors.2000.S01E10.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188965288Z   │   │       ✂️  Doctors.2000.S01E10.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.188973190Z   │   │       ✂️  Doctors.2000.S01E09.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189029707Z   │   │       ✂️  Doctors.2000.S01E09.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189054088Z   │   │       ✂️  Doctors.2000.S01E08.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189071301Z   │   │       ✂️  Doctors.2000.S01E08.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189093540Z   │   │       ✂️  Doctors.2000.S01E07.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189106160Z   │   │       ✂️  Doctors.2000.S01E07.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189141019Z   │   │       ✂️  Doctors.2000.S01E06.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189151736Z   │   │       ✂️  Doctors.2000.S01E05.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189313957Z   │   │       ✂️  Doctors.2000.S01E06.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189341039Z   │   │       ✂️  Doctors.2000.S01E05.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189349622Z   │   │       ✂️  Doctors.2000.S01E04.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189357401Z   │   │       ✂️  Doctors.2000.S01E04.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189365336Z   │   │       ✂️  Doctors.2000.S01E03.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189384095Z   │   │       ✂️  Doctors.2000.S01E03.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189391355Z   │   │       ✂️  Doctors.2000.S01E02.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189398403Z   │   │       ✂️  Doctors.2000.S01E02.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189405626Z   │   │       ✂️  Doctors.2000.S01E01.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189420819Z   │   │       ✂️  Doctors.2000.S01E01.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER
+2026-12-03T18:42:40.189428281Z   │   │       ✂️  Fantastic.Doctors.S01.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190632555Z   │   │       ✂️  Fantastic.Doctors.S01E11.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190639424Z   │   │       ✂️  Fantastic.Doctors.S01E14.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190641567Z   │   │       ✂️  Fantastic.Doctors.S01E01.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190644025Z   │   │       ✂️  Fantastic.Doctors.S01E13.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190645899Z   │   │       ✂️  Fantastic.Doctors.S01E09.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190647625Z   │   │       ✂️  Fantastic.Doctors.S01E15.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190649279Z   │   │       ✂️  Fantastic.Doctors.S01E10.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190651112Z   │   │       ✂️  Fantastic.Doctors.S01E06.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190652943Z   │   │       ✂️  Fantastic.Doctors.S01E16.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190654747Z   │   │       ✂️  Fantastic.Doctors.S01E12.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190656539Z   │   │       ✂️  Fantastic.Doctors.S01E04.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190674348Z   │   │       ✂️  Fantastic.Doctors.S01E08.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190676497Z   │   │       ✂️  Fantastic.Doctors.S01E05.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190678407Z   │   │       ✂️  Fantastic.Doctors.S01E03.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190680224Z   │   │       ✂️  Fantastic.Doctors.S01E07.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190681904Z   │   │       ✂️  Fantastic.Doctors.S01E02.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb
+2026-12-03T18:42:40.190683678Z   │   │       ✂️  Doctors.S01E04.True.lies.2160p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190685594Z   │   │       ✂️  Doctors.S01E10.The.final.countdown.2160p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190687577Z   │   │       ✂️  Doctors.S01E04.True.lies.2160p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190689954Z   │   │       ✂️  Doctors.S01E10.The.final.countdown.2160p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190691650Z   │   │       ✂️  Doctors.S01E03.Choices.2160p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190693466Z   │   │       ✂️  Doctors.S01E03.Choices.2160p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190695742Z   │   │       ✂️  Doctors.S01E09.The.face.off.2160p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190697726Z   │   │       ✂️  Doctors.S01E09.The.face.off.2160p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190699518Z   │   │       ✂️  Doctors.S01E07.Goodbyes.2160p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190701182Z   │   │       ✂️  Doctors.S01E07.Goodbyes.2160p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190702906Z   │   │       ✂️  Doctors.S01E01.Meeting.with.the.enemy.2160p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190704829Z   │   │       ✂️  Doctors.S01E01.Meeting.with.the.enemy.2160p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190706683Z   │   │       ✂️  Doctors.S01E02.The.ultimatum.2160p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190708713Z   │   │       ✂️  Doctors.S01E02.The.ultimatum.2160p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190710472Z   │   │       ✂️  Doctors.S01E05.Life.and.death.2160p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190712279Z   │   │       ✂️  Doctors.S01E05.Life.and.death.2160p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190714107Z   │   │       ✂️  Doctors.S01E08.Confessions.2160p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190715970Z   │   │       ✂️  Doctors.S01E08.Confessions.2160p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190717760Z   │   │       ✂️  Doctors.S01E06.Beginnings.and.ends.2160p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190719521Z   │   │       ✂️  Doctors.S01E06.Beginnings.and.ends.2160p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190723589Z   │   │       ✂️  Doctors.S01E10.The.final.countdown.2160p.JC.WEB-DL.Hindi.DDP5.1.H.265-Archie
+2026-12-03T18:42:40.190725607Z   │   │       ✂️  Doctors.S01E10.The.final.countdown.2160p.Jc.WEB-DL.DDP5.1.H.265-ViSTA
+2026-12-03T18:42:40.190727386Z   │   │       ✂️  Doctors.S01E04.True.lies.2160p.Jc.WEB-DL.DDP5.1.H.265-ViSTA
+2026-12-03T18:42:40.190729184Z   │   │       ✂️  Doctors.S01E04.True.lies.2160p.JC.WEB-DL.Hindi.DDP5.1.H.265-Archie
+2026-12-03T18:42:40.190731148Z   │   │       ✂️  Harry.Wild.S01E02.Samurai.Plague.Doctors.Kill.for.Kicks.1080p.AMZN.WEB-DL.DDP2.0.H.264-WILLOW
+2026-12-03T18:42:40.190733559Z   │   │       ✂️  Doctors.S01E03.Choices.2160p.Jc.WEB-DL.DDP5.1.H.265-ViSTA
+2026-12-03T18:42:40.190735225Z   │   │       ✂️  Doctors.S01E03.Choices.2160p.JC.WEB-DL.Hindi.DDP5.1.H.265-Archie
+2026-12-03T18:42:40.190736995Z   │   │       ✂️  Doctors.S01E01.Meeting.with.the.enemy.2160p.JC.WEB-DL.Hindi.DDP5.1.H.265-Archie
+2026-12-03T18:42:40.190739158Z   │   │       ✂️  Doctors.S01E01.Meeting.with.the.enemy.2160p.Jc.WEB-DL.DDP5.1.H.265-ViSTA
+2026-12-03T18:42:40.190740761Z   │   │       ✂️  Doctors.S01E09.The.face.off.2160p.Jc.WEB-DL.DDP5.1.H.265-ViSTA
+2026-12-03T18:42:40.190741836Z   │   │       ✂️  Doctors.S01E09.The.face.off.2160p.JC.WEB-DL.Hindi.DDP5.1.H.265-Archie
+2026-12-03T18:42:40.190742909Z   │   │       ✂️  Doctors.S01E05.Life.and.death.2160p.JC.WEB-DL.Hindi.DDP5.1.H.265-Archie
+2026-12-03T18:42:40.190743959Z   │   │       ✂️  Doctors.S01E02.The.ultimatum.2160p.JC.WEB-DL.Hindi.DDP5.1.H.265-Archie
+2026-12-03T18:42:40.190745050Z   │   │       ✂️  Doctors.S01E02.The.ultimatum.2160p.Jc.WEB-DL.DDP5.1.H.265-ViSTA
+2026-12-03T18:42:40.190746147Z   │   │       ✂️  Doctors.S01E05.Life.and.death.2160p.Jc.WEB-DL.DDP5.1.H.265-ViSTA
+2026-12-03T18:42:40.190747203Z   │   │       ✂️  Doctors.S01E07.Goodbyes.2160p.JC.WEB-DL.Hindi.DDP5.1.H.265-Archie
+2026-12-03T18:42:40.190748245Z   │   │       ✂️  Doctors.S01E07.Goodbyes.2160p.Jc.WEB-DL.DDP5.1.H.265-ViSTA
+2026-12-03T18:42:40.190749269Z   │   │       ✂️  Doctors.S01E10.The.final.countdown.1080p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190750306Z   │   │       ✂️  Doctors.S01E08.Confessions.2160p.Jc.WEB-DL.DDP5.1.H.265-ViSTA
+2026-12-03T18:42:40.190751331Z   │   │       ✂️  Doctors.S01E08.Confessions.2160p.JC.WEB-DL.Hindi.DDP5.1.H.265-Archie
+2026-12-03T18:42:40.190752360Z   │   │       ✂️  Doctors.S01E04.True.lies.1080p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190753407Z   │   │       ✂️  Doctors.S01E06.Beginnings.and.ends.2160p.JC.WEB-DL.Hindi.DDP5.1.H.265-Archie
+2026-12-03T18:42:40.190754469Z   │   │       ✂️  Doctors.S01E06.Beginnings.and.ends.2160p.Jc.WEB-DL.DDP5.1.H.265-ViSTA
+2026-12-03T18:42:40.190755497Z   │   │       ✂️  Doctors.S01E03.Choices.1080p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190756521Z   │   │       ✂️  Doctors.S01E03.Choices.1080p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190758984Z   │   │       ✂️  Doctors.S01E01.Meeting.with.the.enemy.1080p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190760113Z   │   │       ✂️  Doctors.S01E02.The.ultimatum.1080p.JC.WEB-DL.Hindi.DDP5.1.H.264-Archie
+2026-12-03T18:42:40.190761175Z   │   │       ✂️  Doctors.S01E02.The.ultimatum.1080p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190762285Z   │   │       ✂️  Black Jack (1993) - S01E04 - Clinical Chart 4 Anorexia The Two Dark Doctors [Bluray-1080p][Opus 2.0][AV1]-BlackRabbit
+2026-12-03T18:42:40.190763740Z   │   │       ✂️  Doctors.S01E05.Life.and.death.1080p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190764839Z   │   │       ✂️  Doctors.S01E09.The.face.off.1080p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190765907Z   │   │       ✂️  Doctors.S01E07.Goodbyes.1080p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190767869Z   │   │       ✂️  Doctors.S01E08.Confessions.1080p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190769566Z   │   │       ✂️  Doctors.S01E06.Beginnings.and.ends.1080p.Jc.WEB-DL.DDP5.1.H.264-ViSTA
+2026-12-03T18:42:40.190771400Z   │   │       ✂️  Black Jack (1993) - S01E04 - Clinical Chart 4 Anorexia The Two Dark Doctors [Bluray-1080p][Opus 2.0][AV1]-BlackRabbit
+2026-12-03T18:42:40.190773532Z   │   │       ✂️  Black Jack (1993) - S01E04 - Clinical Chart 4 Anorexia The Two Dark Doctors [Bluray-1080p][Opus 2.0][AV1]-BlackRabbit
+2026-12-03T18:42:40.190775558Z   │   │       ✂️  Black Jack (1993) - S01E04 - Clinical Chart 4 Anorexia The Two Dark Doctors [Bluray-1080p][Opus 2.0][AV1]-BlackRabbit
+2026-12-03T18:42:40.190777573Z   │   │       ✂️  Blippis.Job.Show.S01E10.Doctors.HEBREW.1080p.NF.WEB-DL.DDP5.1.H.264-ILSTREAM
+2026-12-03T18:42:40.190779348Z   │   │       ✂️  Fun.with.Claude.S01E47.Doctors.480p.PLAY.WEB-DL.AAC2.0.x264-AndreMor
+2026-12-03T18:42:40.190781113Z   │   │       ✂️  2.Stupid.Dogs.S01E25-E26.Cat!.&.Love.Doctors.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy.mkv
+2026-12-03T18:42:40.190783389Z   │   │       ✂️  The.Face.Doctors.S01.1080p.AMZN.WEB-DL.DDP2.0.H.264-BiOMA
+2026-12-03T18:42:40.190785170Z   │   │       ✂️  Brain.Doctors.S01E02.720p.HDTV.x264-BARGE
+2026-12-03T18:42:40.190786942Z   │   │       ✂️  the.veil.s01e04.the.doctors.rerip.dvdrip.xvid-imovane
+2026-12-03T18:42:40.190788772Z   │   │       ✂️  Reef.Doctors.S01E02.PDTV.x264-BWB
+2026-12-03T18:42:40.190790577Z   │   │       ✂️  Doctors.Diary.S01E01.Maenner.sind.Schweine.German.720p.BluRay.x264-DELiCiOUS
+2026-12-03T18:42:40.190792386Z   │   │       ✂️  Nowhere.to.Hide.S01E01.Three.Doctors.One.Wife.720p.HDTV.x264-TERRA
+2026-12-03T18:42:40.190794184Z   │   │       ✂️  Brain.Doctors.S01E03.720p.HDTV.x264-BARGE
+2026-12-03T18:42:40.190795992Z   │   │       ✂️  Brain.Doctors.S01E02.HDTV.x264-BARGE
+2026-12-03T18:42:40.190797797Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [095/101] - "aaf-the.flying.doctors.s01e26.into.the.future.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190802261Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [088/101] - "aaf-the.flying.doctors.s01e25.to.the.rescue.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190804336Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [081/101] - "aaf-the.flying.doctors.s01e24.the.show.must.go.on.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190806394Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [074/101] - "aaf-the.flying.doctors.s01e23.acceptance.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190808497Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [067/101] - "aaf-the.flying.doctors.s01e22.forgiveness.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190810308Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [060/101] - "aaf-the.flying.doctors.s01e21.fearless.frank.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190812372Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [053/101] - "aaf-the.flying.doctors.s01e20.like.a.death.in.the.family.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190814292Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [046/101] - "aaf-the.flying.doctors.s01e19.million.acre.prison.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190816285Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [039/101] - "aaf-the.flying.doctors.s01e18.eye.of.the.beholder.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190818389Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [032/101] - "aaf-the.flying.doctors.s01e17.return.of.the.hero.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190820787Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [025/101] - "aaf-the.flying.doctors.s01e16.someone.special.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190822617Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [019/101] - "aaf-the.flying.doctors.s01e15.a.lost.generation.dvdrip.xvid_x264.part2.rar"
+2026-12-03T18:42:40.190824536Z   │   │       ✂️  Flying.Doctors.S01 Afl 14 - 26 finale (1968) [011/101] - "aaf-the.flying.doctors.s01e14.departures.dvdrip.xvid_x264.part1.rar"
+2026-12-03T18:42:40.190826555Z   │   │       ✂️  aaf-the.flying.doctors.s01e14.departures.dvdrip.xvid_x264
+2026-12-03T18:42:40.190830772Z   │   │       ✂️  Super.Shiro.S01E26.The.Doctors.Haunted.Mansion.1080p.MAX.WEB-DL.DUAL.DDP2.0.H.264.ESub-ToonsHub
+2026-12-03T18:42:40.190832406Z   │   │       ✂️  Flying.Doctors.S01 Afl 1 -13 (1968) [192/205] - "aaf-the.flying.doctors.s01e13.a.choice.of.enemies.dvdrip.xvid_x264.part02.rar"
+2026-12-03T18:42:40.190834430Z   │   │       ✂️  Flying.Doctors.S01 Afl 1 -13 (1968) [176/205] - "aaf-the.flying.doctors.s01e12.e.t.new.girl.in.town.dvdrip.xvid_x264.part01.rar"
+2026-12-03T18:42:40.190836391Z   │   │       ✂️  Flying.Doctors.S01 Afl 1 -13 (1968) [161/205] - "aaf-the.flying.doctors.s01e11.do.you.read.me.dvdrip.xvid_x264.part01.rar"
+2026-12-03T18:42:40.190838354Z   │   │       ✂️  Flying.Doctors.S01 Afl 1 -13 (1968) [146/205] - "aaf-the.flying.doctors.s01e10.talk.of.the.town.dvdrip.xvid_x264.part01.rar"
+2026-12-03T18:42:40.190840411Z   │   │       ✂️  Flying.Doctors.S01 Afl 1 -13 (1968) [131/205] - "aaf-the.flying.doctors.s01e09.rally.to.the.cause.dvdrip.xvid_x264.part01.rar"
+2026-12-03T18:42:40.190843448Z   │   │       ✂️  Flying.Doctors.S01 Afl 1 -13 (1968) [116/205] - "aaf-the.flying.doctors.s01e08.sins.of.the.fathers.dvdrip.xvid_x264.part01.rar"
+2026-12-03T18:42:40.190844666Z   │   └─
+2026-12-03T18:42:40.190845697Z   │   ┌─ Series-pack keyword queries 
+2026-12-03T18:42:40.190846704Z   │   │ 📦 [DrunkenSlug] Series-pack: skipped (no keywords selected)
+2026-12-03T18:42:40.190847767Z   │   └─
+2026-12-03T18:42:40.190848718Z   └─
+2026-12-03T18:42:40.190849828Z   ┌─ Absolute fallback: "Doctors E35" 
+2026-12-03T18:42:40.190851071Z   │   ┌─ TV text search [DrunkenSlug] "Doctors E35" 
+2026-12-03T18:42:40.190852191Z   │   │ 🔍 [DrunkenSlug] TV text search for: Doctors E35
+2026-12-03T18:42:40.190853222Z   │   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-03T18:42:40.190854299Z   │   │    Query: "Doctors E35", Category: 5000
+2026-12-03T18:42:40.190855404Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T18:42:40.190856438Z   │   │    📦 Found 0 results
+2026-12-03T18:42:40.190857468Z   │   └─
+2026-12-03T18:42:40.190858460Z   └─
+2026-12-03T18:42:40.190859880Z 
+2026-12-03T18:42:40.191385976Z [KF-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-03T18:42:40.191Z","ref":"tt0241383:1:35","title":"Doctors","backup":"asked","backup_why":"every sure Source failed","backups":["DrunkenSlug"],"dev":true}
+2026-12-03T18:42:40.191454983Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T18:42:40.191Z","ref":"tt0241383:1:35","title":"Doctors","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-03T18:42:40.191483131Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T18:42:40.191Z","ref":"tt0241383:1:35","title":"Doctors","way":"id:tmdb","asked":["tmdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-03T18:42:40.191495308Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T18:42:40.191Z","ref":"tt0241383:1:35","title":"Doctors","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-03T18:42:40.191506525Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T18:42:40.191Z","ref":"tt0241383:1:35","title":"Doctors","way":"id:tvmaze","asked":["tvmaze"],"count":0,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[],"dev":true}
+2026-12-03T18:42:40.191902904Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-03T18:42:40.191Z","ref":"tt0241383:1:35","title":"Doctors","way":"name","asked":["name"],"count":105,"kept":0,"flow_sure":0,"flow_maybe":0,"results":[{"release":"Doctors.Diary.Manner.sind.die.beste.Medizin.S01E01.German.1080p.RTLP.WEB-DL.AAC2.0.H.264-GLOTZE","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"The.Three.Stooges.Comedy.Gold.Standard.S01E21.Dizzy.Doctors.720p.TUBI.WEB-DL.AAC2.0.x264-AndreMor","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Miracles.of.the.ER.S01E04.A.Doctors.Choice.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-TOSSATO","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E16.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E16.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E15.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E15.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E14.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E14.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E13.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E13.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E12.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E12.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E11.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E11.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E09.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E08.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E10.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E10.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E09.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E08.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E07.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E06.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E07.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E06.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E05.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E05.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E03.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E04.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E03.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E04.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E02.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E02.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E01.1080p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Obstetrics.and.Gynecology.Doctors.S01E01.720p.VIKI.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Gaza.Doctors.Under.Attack.S01E01.1080p.ALL4.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Gaza.Doctors.Under.Attack.S01E01.720p.ALL4.WEB-DL.AAC2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"LSD.Love.Scandal._.Doctors.2021.S01.1080p.WEB-DL.H.264.DDP.5.1-DUS","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E08.Do.I.Look.Like.Me.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E07.A.Walking.Miracle.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E06.I.Cant.Smile.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E05.Hole.in.the.Face.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E08.Do.I.Look.Like.Me.1080p.DSCP.WEB-DL.DDP2.0.H.265-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E07.A.Walking.Miracle.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E06.I.Cant.Smile.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E05.Hole.in.the.Face.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E02.The.First.Thing.You.Look.At.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E04.I.Just.Want.a.New.Nose.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E03.I.Miss.My.Old.Face.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E01.The.Elephants.Trunk.720p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E04.I.Just.Want.a.New.Nose.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E02.The.First.Thing.You.Look.At.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E03.I.Miss.My.Old.Face.1080p.DSCP.WEB-DL.DDP2.0.H.264-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.2024.S01E01.The.Elephants.Trunk.1080p.DSCP.WEB-DL.DDP2.0.H.265-FUZEER","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E11.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E14.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E01.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E13.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E09.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E15.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E10.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E06.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E16.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E12.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E04.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E08.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E05.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E03.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E07.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fantastic.Doctors.S01E02.1080p.LINETV.WEB-DL.AAC2.0.H.264-MWeb","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Harry.Wild.S01E02.Samurai.Plague.Doctors.Kill.for.Kicks.1080p.AMZN.WEB-DL.DDP2.0.H.264-WILLOW","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Black Jack (1993) - S01E04 - Clinical Chart 4 Anorexia The Two Dark Doctors [Bluray-1080p][Opus 2.0][AV1]-BlackRabbit","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Blippis.Job.Show.S01E10.Doctors.HEBREW.1080p.NF.WEB-DL.DDP5.1.H.264-ILSTREAM","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Fun.with.Claude.S01E47.Doctors.480p.PLAY.WEB-DL.AAC2.0.x264-AndreMor","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"2.Stupid.Dogs.S01E25-E26.Cat!.&.Love.Doctors.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy.mkv","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"The.Face.Doctors.S01.1080p.AMZN.WEB-DL.DDP2.0.H.264-BiOMA","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Brain.Doctors.S01E02.720p.HDTV.x264-BARGE","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"the.veil.s01e04.the.doctors.rerip.dvdrip.xvid-imovane","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Reef.Doctors.S01E02.PDTV.x264-BWB","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Doctors.Diary.S01E01.Maenner.sind.Schweine.German.720p.BluRay.x264-DELiCiOUS","flow":"dropped","why":"the name \"Doctors\" is not followed by a season or episode"},{"release":"Nowhere.to.Hide.S01E01.Three.Doctors.One.Wife.720p.HDTV.x264-TERRA","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Brain.Doctors.S01E03.720p.HDTV.x264-BARGE","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Brain.Doctors.S01E02.HDTV.x264-BARGE","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [095/101] - \"aaf-the.flying.doctors.s01e26.into.the.future.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [088/101] - \"aaf-the.flying.doctors.s01e25.to.the.rescue.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [081/101] - \"aaf-the.flying.doctors.s01e24.the.show.must.go.on.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [074/101] - \"aaf-the.flying.doctors.s01e23.acceptance.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [067/101] - \"aaf-the.flying.doctors.s01e22.forgiveness.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [060/101] - \"aaf-the.flying.doctors.s01e21.fearless.frank.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [053/101] - \"aaf-the.flying.doctors.s01e20.like.a.death.in.the.family.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [046/101] - \"aaf-the.flying.doctors.s01e19.million.acre.prison.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [039/101] - \"aaf-the.flying.doctors.s01e18.eye.of.the.beholder.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [032/101] - \"aaf-the.flying.doctors.s01e17.return.of.the.hero.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [025/101] - \"aaf-the.flying.doctors.s01e16.someone.special.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 finale (1968) [019/101] - \"aaf-the.flying.doctors.s01e15.a.lost.generation.dvdrip.xvid_x264.part2.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 14 - 26 2026-12-03T18:42:40.191902904Z finale (1968) [011/101] - \"aaf-the.flying.doctors.s01e14.departures.dvdrip.xvid_x264.part1.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"aaf-the.flying.doctors.s01e14.departures.dvdrip.xvid_x264","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Super.Shiro.S01E26.The.Doctors.Haunted.Mansion.1080p.MAX.WEB-DL.DUAL.DDP2.0.H.264.ESub-ToonsHub","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 1 -13 (1968) [192/205] - \"aaf-the.flying.doctors.s01e13.a.choice.of.enemies.dvdrip.xvid_x264.part02.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 1 -13 (1968) [176/205] - \"aaf-the.flying.doctors.s01e12.e.t.new.girl.in.town.dvdrip.xvid_x264.part01.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 1 -13 (1968) [161/205] - \"aaf-the.flying.doctors.s01e11.do.you.read.me.dvdrip.xvid_x264.part01.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 1 -13 (1968) [146/205] - \"aaf-the.flying.doctors.s01e10.talk.of.the.town.dvdrip.xvid_x264.part01.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 1 -13 (1968) [131/205] - \"aaf-the.flying.doctors.s01e09.rally.to.the.cause.dvdrip.xvid_x264.part01.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"},{"release":"Flying.Doctors.S01 Afl 1 -13 (1968) [116/205] - \"aaf-the.flying.doctors.s01e08.sins.of.the.fathers.dvdrip.xvid_x264.part01.rar\"","flow":"dropped","why":"the name \"Doctors\" is part of a longer name"}],"dev":true}
+2026-12-03T18:42:40.192221349Z 🛟 Backup indexers' answer for series tt0241383: 3 indexer Release(s), the list had 3
+2026-12-03T18:42:40.192831804Z 🎯 Remake filter: deprioritized 3 yearless season pack(s) to end of results
+2026-12-03T18:42:40.192838164Z    ⬇️  "Doctors.S01.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU"
+2026-12-03T18:42:40.192840221Z    ⬇️  "Doctors.S01.1080p.WebRip.EAC3.5.1.x265-Lootera"
+2026-12-03T18:42:40.192842029Z    ⬇️  "Doctors.S01.1080p.JIO.WEB-DL.DDP5.1.H.264-Spidey"
+2026-12-03T18:42:40.193855684Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] ❌ Exhausted all 3 candidates
+2026-12-03T18:42:40.193880789Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] Pipeline ended without resolution (4.3s)
+2026-12-03T18:42:40.194118750Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-03T18:42:40.194148322Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35]   3 checked · 0 healthy · 3 dead · 0 skipped · 3 grabbed · 4.3s
+2026-12-03T18:42:40.194152021Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-03T18:42:40.194160056Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-03T18:42:40.194163562Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35]   #1 [MKV] Doctors.S01.2160p.JIO.WEB-DL.DDP5.1.H.264-WADU [NinjaCentral] → dead
+2026-12-03T18:42:40.194166856Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35]   #2 [MKV] Doctors.S01.1080p.JIO.WEB-DL.DDP5.1.H.264-Spidey [NinjaCentral] → dead
+2026-12-03T18:42:40.194171402Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35]   #3 [MKV] Doctors.S01.1080p.WebRip.EAC3.5.1.x265-Lootera [NinjaCentral] → dead
+2026-12-03T18:42:40.921182767Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-03T18:42:40.924825168Z 🔄 Regeneration group loaded: 3 candidates
+2026-12-03T18:42:40.925464449Z ▶️ Play entry walk began on the press [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35]
+2026-12-03T18:42:40.925772624Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] Starting — 3 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-03T18:42:40.926010644Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] pressed: a play now, no newer list request stops it
+2026-12-03T18:42:40.927091292Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] 🛟 No sure Source left: asking the backup indexers, the maybes held meanwhile
+2026-12-03T18:42:40.927223350Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] ❌ Exhausted all 3 candidates
+2026-12-03T18:42:40.927239093Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] Pipeline ended without resolution (0.0s)
+2026-12-03T18:42:40.927332161Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-03T18:42:40.927341938Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35]   0 checked · 0 healthy · 0 dead · 0 skipped · 0 grabbed · 0.0s
+2026-12-03T18:42:40.929199924Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-03T18:42:40.929219666Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-03T18:42:40.929225178Z ▶️ Lobby: session ended without resolution — falling through to single attempt
+2026-12-03T18:42:40.929228547Z ▶️ Play entry: its Walk found no Source to play (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0241383:1:35) — serving failure video

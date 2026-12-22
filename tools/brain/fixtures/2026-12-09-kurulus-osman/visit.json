@@ -1,0 +1,110 @@
+{
+ "title": [
+  "series",
+  "tt11093718:6:30",
+  "Kuruluş Osman S06E30",
+  "popular-episode",
+  "2025-06-04"
+ ],
+ "label": "Kuruluş Osman S06E30",
+ "id": "tt11093718:6:30",
+ "list_status": 200,
+ "list_s": 5.25,
+ "note": null,
+ "sources": 1,
+ "best": true,
+ "play": {
+  "plays": true,
+  "status": 206,
+  "ready_s": 1.0,
+  "first_byte_s": 1.0,
+  "total_s": 1.0,
+  "size": 6681308783,
+  "ctype": "video/x-matroska",
+  "note": null,
+  "sha": "d6019be762294f90",
+  "length_s": 8742.8,
+  "title": "Pulse Hunt Codename Kaiju plays the first Source with a pulse",
+  "listed_size": null,
+  "watch": {
+   "watched_s": 120,
+   "after_skip_s": 30,
+   "freeze": null,
+   "wall_s": 150.0,
+   "planned_s": 150,
+   "stopped_late": false
+  }
+ },
+ "found": {
+  "NinjaCentral": [
+   [
+    "KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ",
+    7478829442
+   ]
+  ],
+  "DrunkenSlug": []
+ },
+ "ways": {
+  "id:tvdb": [
+   [
+    "KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ",
+    7478829442,
+    "NinjaCentral"
+   ]
+  ]
+ },
+ "asked_names": [
+  "Establishment: Osman"
+ ],
+ "runtime_min": 144,
+ "steps": [
+  {
+   "step": "search",
+   "ms": 0,
+   "ok": true,
+   "t": "2026-12-09T07:30:37.901Z",
+   "ref": "tt11093718:6:30",
+   "title": "Founder: Osman",
+   "backup": "asked",
+   "backup_why": "no sure Source",
+   "backups": [
+    "DrunkenSlug"
+   ],
+   "dev": true
+  },
+  {
+   "step": "list_filter",
+   "ms": 2,
+   "ok": true,
+   "t": "2026-12-09T07:30:37.909Z",
+   "ref": "tt11093718:6:30",
+   "results": 1,
+   "kept": 1,
+   "dev": true
+  },
+  {
+   "step": "play_check",
+   "source": "NinjaCentral",
+   "ms": 2862,
+   "ok": true,
+   "t": "2026-12-09T07:30:41.674Z",
+   "ref": "tt11093718:6:30",
+   "title": "KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ",
+   "status": "verified_stored",
+   "conns": 1,
+   "conns_cap": 12,
+   "dev": true
+  },
+  {
+   "step": "played",
+   "source": "NinjaCentral",
+   "ms": 0,
+   "ok": true,
+   "t": "2026-12-09T07:30:43.915Z",
+   "title": "KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ",
+   "flow": "maybe",
+   "video": "KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ.mkv",
+   "dev": true
+  }
+ ]
+}

@@ -1,0 +1,2221 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nzb PUBLIC "-//newzBin//DTD NZB 1.1//EN" "http://www.newzbin.com/DTD/nzb/nzb-1.1.dtd">
+<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+<file poster="poster@example.invalid" date="1584725290" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part072.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792538" number="1">f1-1@fixture</segment>
+  <segment bytes="792676" number="2">f1-2@fixture</segment>
+  <segment bytes="792675" number="131">f1-131@fixture</segment>
+  <segment bytes="792700" number="260">f1-260@fixture</segment>
+  <segment bytes="330579" number="261">f1-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725296" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part070.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792969" number="1">f2-1@fixture</segment>
+  <segment bytes="792710" number="2">f2-2@fixture</segment>
+  <segment bytes="792745" number="131">f2-131@fixture</segment>
+  <segment bytes="792818" number="260">f2-260@fixture</segment>
+  <segment bytes="330435" number="261">f2-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725293" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part071.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792797" number="1">f3-1@fixture</segment>
+  <segment bytes="792804" number="2">f3-2@fixture</segment>
+  <segment bytes="792476" number="131">f3-131@fixture</segment>
+  <segment bytes="792817" number="260">f3-260@fixture</segment>
+  <segment bytes="330382" number="261">f3-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725538" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part001.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="789860" number="1">f4-1@fixture</segment>
+  <segment bytes="792688" number="2">f4-2@fixture</segment>
+  <segment bytes="792470" number="131">f4-131@fixture</segment>
+  <segment bytes="792514" number="260">f4-260@fixture</segment>
+  <segment bytes="330566" number="261">f4-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724944" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.vol007-015.par2&quot; yEnc (1/81)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792689" number="1">f5-1@fixture</segment>
+  <segment bytes="792927" number="2">f5-2@fixture</segment>
+  <segment bytes="792645" number="41">f5-41@fixture</segment>
+  <segment bytes="792902" number="80">f5-80@fixture</segment>
+  <segment bytes="457631" number="81">f5-81@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725307" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part067.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792528" number="1">f6-1@fixture</segment>
+  <segment bytes="792346" number="2">f6-2@fixture</segment>
+  <segment bytes="792711" number="131">f6-131@fixture</segment>
+  <segment bytes="792741" number="260">f6-260@fixture</segment>
+  <segment bytes="330643" number="261">f6-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725129" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part120.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792707" number="1">f7-1@fixture</segment>
+  <segment bytes="792920" number="2">f7-2@fixture</segment>
+  <segment bytes="793048" number="131">f7-131@fixture</segment>
+  <segment bytes="792789" number="260">f7-260@fixture</segment>
+  <segment bytes="330540" number="261">f7-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725497" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part013.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792751" number="1">f8-1@fixture</segment>
+  <segment bytes="792776" number="2">f8-2@fixture</segment>
+  <segment bytes="792676" number="131">f8-131@fixture</segment>
+  <segment bytes="792638" number="260">f8-260@fixture</segment>
+  <segment bytes="330521" number="261">f8-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725463" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part023.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792891" number="1">f9-1@fixture</segment>
+  <segment bytes="792356" number="2">f9-2@fixture</segment>
+  <segment bytes="792470" number="131">f9-131@fixture</segment>
+  <segment bytes="792665" number="260">f9-260@fixture</segment>
+  <segment bytes="330516" number="261">f9-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725483" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part017.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792644" number="1">f10-1@fixture</segment>
+  <segment bytes="792728" number="2">f10-2@fixture</segment>
+  <segment bytes="792504" number="131">f10-131@fixture</segment>
+  <segment bytes="792630" number="260">f10-260@fixture</segment>
+  <segment bytes="330577" number="261">f10-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725531" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part003.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792528" number="1">f11-1@fixture</segment>
+  <segment bytes="792698" number="2">f11-2@fixture</segment>
+  <segment bytes="792636" number="131">f11-131@fixture</segment>
+  <segment bytes="792759" number="260">f11-260@fixture</segment>
+  <segment bytes="330578" number="261">f11-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725318" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part064.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792422" number="1">f12-1@fixture</segment>
+  <segment bytes="792618" number="2">f12-2@fixture</segment>
+  <segment bytes="792698" number="131">f12-131@fixture</segment>
+  <segment bytes="792848" number="260">f12-260@fixture</segment>
+  <segment bytes="330291" number="261">f12-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725236" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part088.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792784" number="1">f13-1@fixture</segment>
+  <segment bytes="792762" number="2">f13-2@fixture</segment>
+  <segment bytes="792819" number="131">f13-131@fixture</segment>
+  <segment bytes="792639" number="260">f13-260@fixture</segment>
+  <segment bytes="330607" number="261">f13-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725391" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part043.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792601" number="1">f14-1@fixture</segment>
+  <segment bytes="792632" number="2">f14-2@fixture</segment>
+  <segment bytes="792588" number="131">f14-131@fixture</segment>
+  <segment bytes="793053" number="260">f14-260@fixture</segment>
+  <segment bytes="330689" number="261">f14-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725004" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part158.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792662" number="1">f15-1@fixture</segment>
+  <segment bytes="792484" number="2">f15-2@fixture</segment>
+  <segment bytes="792868" number="131">f15-131@fixture</segment>
+  <segment bytes="792596" number="260">f15-260@fixture</segment>
+  <segment bytes="330644" number="261">f15-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725381" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part046.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792730" number="1">f16-1@fixture</segment>
+  <segment bytes="792755" number="2">f16-2@fixture</segment>
+  <segment bytes="792481" number="131">f16-131@fixture</segment>
+  <segment bytes="792727" number="260">f16-260@fixture</segment>
+  <segment bytes="330644" number="261">f16-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725384" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part045.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792557" number="1">f17-1@fixture</segment>
+  <segment bytes="792831" number="2">f17-2@fixture</segment>
+  <segment bytes="792660" number="131">f17-131@fixture</segment>
+  <segment bytes="792700" number="260">f17-260@fixture</segment>
+  <segment bytes="330552" number="261">f17-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725098" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part129.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792690" number="1">f18-1@fixture</segment>
+  <segment bytes="792739" number="2">f18-2@fixture</segment>
+  <segment bytes="792839" number="131">f18-131@fixture</segment>
+  <segment bytes="792763" number="260">f18-260@fixture</segment>
+  <segment bytes="330563" number="261">f18-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724957" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part172.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792452" number="1">f19-1@fixture</segment>
+  <segment bytes="792724" number="2">f19-2@fixture</segment>
+  <segment bytes="792746" number="131">f19-131@fixture</segment>
+  <segment bytes="792605" number="260">f19-260@fixture</segment>
+  <segment bytes="330501" number="261">f19-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725328" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part061.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792732" number="1">f20-1@fixture</segment>
+  <segment bytes="792522" number="2">f20-2@fixture</segment>
+  <segment bytes="792868" number="131">f20-131@fixture</segment>
+  <segment bytes="792798" number="260">f20-260@fixture</segment>
+  <segment bytes="330596" number="261">f20-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725227" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part091.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792851" number="1">f21-1@fixture</segment>
+  <segment bytes="792879" number="2">f21-2@fixture</segment>
+  <segment bytes="792440" number="131">f21-131@fixture</segment>
+  <segment bytes="792687" number="260">f21-260@fixture</segment>
+  <segment bytes="330520" number="261">f21-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725321" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part063.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792782" number="1">f22-1@fixture</segment>
+  <segment bytes="792624" number="2">f22-2@fixture</segment>
+  <segment bytes="792733" number="131">f22-131@fixture</segment>
+  <segment bytes="792675" number="260">f22-260@fixture</segment>
+  <segment bytes="330554" number="261">f22-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725325" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part062.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792753" number="1">f23-1@fixture</segment>
+  <segment bytes="792561" number="2">f23-2@fixture</segment>
+  <segment bytes="792582" number="131">f23-131@fixture</segment>
+  <segment bytes="792687" number="260">f23-260@fixture</segment>
+  <segment bytes="330635" number="261">f23-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725283" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part074.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792622" number="1">f24-1@fixture</segment>
+  <segment bytes="792655" number="2">f24-2@fixture</segment>
+  <segment bytes="792807" number="131">f24-131@fixture</segment>
+  <segment bytes="792287" number="260">f24-260@fixture</segment>
+  <segment bytes="330584" number="261">f24-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725095" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part130.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792754" number="1">f25-1@fixture</segment>
+  <segment bytes="792734" number="2">f25-2@fixture</segment>
+  <segment bytes="792752" number="131">f25-131@fixture</segment>
+  <segment bytes="792782" number="260">f25-260@fixture</segment>
+  <segment bytes="330479" number="261">f25-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725346" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part056.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792486" number="1">f26-1@fixture</segment>
+  <segment bytes="792776" number="2">f26-2@fixture</segment>
+  <segment bytes="792588" number="131">f26-131@fixture</segment>
+  <segment bytes="792689" number="260">f26-260@fixture</segment>
+  <segment bytes="330572" number="261">f26-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725220" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part093.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792634" number="1">f27-1@fixture</segment>
+  <segment bytes="792626" number="2">f27-2@fixture</segment>
+  <segment bytes="792642" number="131">f27-131@fixture</segment>
+  <segment bytes="792587" number="260">f27-260@fixture</segment>
+  <segment bytes="330687" number="261">f27-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725349" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part055.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792450" number="1">f28-1@fixture</segment>
+  <segment bytes="792329" number="2">f28-2@fixture</segment>
+  <segment bytes="792688" number="131">f28-131@fixture</segment>
+  <segment bytes="792585" number="260">f28-260@fixture</segment>
+  <segment bytes="330532" number="261">f28-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725416" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part036.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792837" number="1">f29-1@fixture</segment>
+  <segment bytes="792845" number="2">f29-2@fixture</segment>
+  <segment bytes="792693" number="131">f29-131@fixture</segment>
+  <segment bytes="792740" number="260">f29-260@fixture</segment>
+  <segment bytes="330591" number="261">f29-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725431" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part032.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792764" number="1">f30-1@fixture</segment>
+  <segment bytes="792658" number="2">f30-2@fixture</segment>
+  <segment bytes="792965" number="131">f30-131@fixture</segment>
+  <segment bytes="792868" number="260">f30-260@fixture</segment>
+  <segment bytes="330468" number="261">f30-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725449" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part027.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792721" number="1">f31-1@fixture</segment>
+  <segment bytes="792749" number="2">f31-2@fixture</segment>
+  <segment bytes="792449" number="131">f31-131@fixture</segment>
+  <segment bytes="792696" number="260">f31-260@fixture</segment>
+  <segment bytes="330565" number="261">f31-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725487" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part016.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792688" number="1">f32-1@fixture</segment>
+  <segment bytes="792685" number="2">f32-2@fixture</segment>
+  <segment bytes="792590" number="131">f32-131@fixture</segment>
+  <segment bytes="792707" number="260">f32-260@fixture</segment>
+  <segment bytes="330528" number="261">f32-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725105" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part127.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792630" number="1">f33-1@fixture</segment>
+  <segment bytes="792994" number="2">f33-2@fixture</segment>
+  <segment bytes="792704" number="131">f33-131@fixture</segment>
+  <segment bytes="792475" number="260">f33-260@fixture</segment>
+  <segment bytes="330661" number="261">f33-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725276" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part076.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792961" number="1">f34-1@fixture</segment>
+  <segment bytes="792881" number="2">f34-2@fixture</segment>
+  <segment bytes="792680" number="131">f34-131@fixture</segment>
+  <segment bytes="792732" number="260">f34-260@fixture</segment>
+  <segment bytes="330617" number="261">f34-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725017" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part154.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792763" number="1">f35-1@fixture</segment>
+  <segment bytes="792600" number="2">f35-2@fixture</segment>
+  <segment bytes="792600" number="131">f35-131@fixture</segment>
+  <segment bytes="792764" number="260">f35-260@fixture</segment>
+  <segment bytes="330606" number="261">f35-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724954" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part173.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792743" number="1">f36-1@fixture</segment>
+  <segment bytes="792680" number="2">f36-2@fixture</segment>
+  <segment bytes="792712" number="131">f36-131@fixture</segment>
+  <segment bytes="792621" number="260">f36-260@fixture</segment>
+  <segment bytes="330632" number="261">f36-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725126" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part121.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792759" number="1">f37-1@fixture</segment>
+  <segment bytes="792769" number="2">f37-2@fixture</segment>
+  <segment bytes="792667" number="131">f37-131@fixture</segment>
+  <segment bytes="792720" number="260">f37-260@fixture</segment>
+  <segment bytes="330487" number="261">f37-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725377" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part047.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792720" number="1">f38-1@fixture</segment>
+  <segment bytes="792743" number="2">f38-2@fixture</segment>
+  <segment bytes="792519" number="131">f38-131@fixture</segment>
+  <segment bytes="792751" number="260">f38-260@fixture</segment>
+  <segment bytes="330547" number="261">f38-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724947" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part175.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792701" number="1">f39-1@fixture</segment>
+  <segment bytes="792547" number="2">f39-2@fixture</segment>
+  <segment bytes="792558" number="131">f39-131@fixture</segment>
+  <segment bytes="792912" number="260">f39-260@fixture</segment>
+  <segment bytes="330446" number="261">f39-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725388" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part044.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792721" number="1">f40-1@fixture</segment>
+  <segment bytes="792668" number="2">f40-2@fixture</segment>
+  <segment bytes="792563" number="131">f40-131@fixture</segment>
+  <segment bytes="792935" number="260">f40-260@fixture</segment>
+  <segment bytes="330591" number="261">f40-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725075" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part136.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792466" number="1">f41-1@fixture</segment>
+  <segment bytes="792559" number="2">f41-2@fixture</segment>
+  <segment bytes="792781" number="131">f41-131@fixture</segment>
+  <segment bytes="792683" number="260">f41-260@fixture</segment>
+  <segment bytes="330519" number="261">f41-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725270" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part078.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792523" number="1">f42-1@fixture</segment>
+  <segment bytes="792864" number="2">f42-2@fixture</segment>
+  <segment bytes="792757" number="131">f42-131@fixture</segment>
+  <segment bytes="792765" number="260">f42-260@fixture</segment>
+  <segment bytes="330597" number="261">f42-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725026" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part151.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792734" number="1">f43-1@fixture</segment>
+  <segment bytes="792698" number="2">f43-2@fixture</segment>
+  <segment bytes="792897" number="131">f43-131@fixture</segment>
+  <segment bytes="792720" number="260">f43-260@fixture</segment>
+  <segment bytes="330620" number="261">f43-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725020" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part153.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792629" number="1">f44-1@fixture</segment>
+  <segment bytes="792482" number="2">f44-2@fixture</segment>
+  <segment bytes="792746" number="131">f44-131@fixture</segment>
+  <segment bytes="792845" number="260">f44-260@fixture</segment>
+  <segment bytes="330520" number="261">f44-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725023" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part152.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792486" number="1">f45-1@fixture</segment>
+  <segment bytes="792656" number="2">f45-2@fixture</segment>
+  <segment bytes="792548" number="131">f45-131@fixture</segment>
+  <segment bytes="792338" number="260">f45-260@fixture</segment>
+  <segment bytes="330565" number="261">f45-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724930" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.vol063-127.par2&quot; yEnc (1/642)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792808" number="1">f46-1@fixture</segment>
+  <segment bytes="792654" number="2">f46-2@fixture</segment>
+  <segment bytes="792826" number="322">f46-322@fixture</segment>
+  <segment bytes="792731" number="641">f46-641@fixture</segment>
+  <segment bytes="126195" number="642">f46-642@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725046" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part145.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792536" number="1">f47-1@fixture</segment>
+  <segment bytes="792417" number="2">f47-2@fixture</segment>
+  <segment bytes="792491" number="131">f47-131@fixture</segment>
+  <segment bytes="792732" number="260">f47-260@fixture</segment>
+  <segment bytes="330649" number="261">f47-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724977" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part166.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792627" number="1">f48-1@fixture</segment>
+  <segment bytes="792555" number="2">f48-2@fixture</segment>
+  <segment bytes="792587" number="131">f48-131@fixture</segment>
+  <segment bytes="792764" number="260">f48-260@fixture</segment>
+  <segment bytes="330522" number="261">f48-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725230" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part090.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792734" number="1">f49-1@fixture</segment>
+  <segment bytes="792872" number="2">f49-2@fixture</segment>
+  <segment bytes="792796" number="131">f49-131@fixture</segment>
+  <segment bytes="792753" number="260">f49-260@fixture</segment>
+  <segment bytes="330560" number="261">f49-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725223" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part092.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792848" number="1">f50-1@fixture</segment>
+  <segment bytes="792705" number="2">f50-2@fixture</segment>
+  <segment bytes="792864" number="131">f50-131@fixture</segment>
+  <segment bytes="792485" number="260">f50-260@fixture</segment>
+  <segment bytes="330484" number="261">f50-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725374" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part048.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792480" number="1">f51-1@fixture</segment>
+  <segment bytes="792627" number="2">f51-2@fixture</segment>
+  <segment bytes="792654" number="131">f51-131@fixture</segment>
+  <segment bytes="792638" number="260">f51-260@fixture</segment>
+  <segment bytes="330484" number="261">f51-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725207" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part097.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792658" number="1">f52-1@fixture</segment>
+  <segment bytes="792866" number="2">f52-2@fixture</segment>
+  <segment bytes="792457" number="131">f52-131@fixture</segment>
+  <segment bytes="792779" number="260">f52-260@fixture</segment>
+  <segment bytes="330683" number="261">f52-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725176" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part106.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792888" number="1">f53-1@fixture</segment>
+  <segment bytes="792746" number="2">f53-2@fixture</segment>
+  <segment bytes="792562" number="131">f53-131@fixture</segment>
+  <segment bytes="792822" number="260">f53-260@fixture</segment>
+  <segment bytes="330255" number="261">f53-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725420" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part035.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792793" number="1">f54-1@fixture</segment>
+  <segment bytes="792800" number="2">f54-2@fixture</segment>
+  <segment bytes="792636" number="131">f54-131@fixture</segment>
+  <segment bytes="792782" number="260">f54-260@fixture</segment>
+  <segment bytes="330551" number="261">f54-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725469" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part021.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792763" number="1">f55-1@fixture</segment>
+  <segment bytes="792723" number="2">f55-2@fixture</segment>
+  <segment bytes="792739" number="131">f55-131@fixture</segment>
+  <segment bytes="792698" number="260">f55-260@fixture</segment>
+  <segment bytes="330747" number="261">f55-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725473" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part020.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792651" number="1">f56-1@fixture</segment>
+  <segment bytes="792603" number="2">f56-2@fixture</segment>
+  <segment bytes="792674" number="131">f56-131@fixture</segment>
+  <segment bytes="792692" number="260">f56-260@fixture</segment>
+  <segment bytes="330608" number="261">f56-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725109" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part126.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792812" number="1">f57-1@fixture</segment>
+  <segment bytes="792706" number="2">f57-2@fixture</segment>
+  <segment bytes="792743" number="131">f57-131@fixture</segment>
+  <segment bytes="792927" number="260">f57-260@fixture</segment>
+  <segment bytes="330624" number="261">f57-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725069" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part138.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792661" number="1">f58-1@fixture</segment>
+  <segment bytes="792639" number="2">f58-2@fixture</segment>
+  <segment bytes="792536" number="131">f58-131@fixture</segment>
+  <segment bytes="792624" number="260">f58-260@fixture</segment>
+  <segment bytes="330533" number="261">f58-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724946" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.vol000-001.par2&quot; yEnc (1/11)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792960" number="1">f59-1@fixture</segment>
+  <segment bytes="792814" number="2">f59-2@fixture</segment>
+  <segment bytes="792637" number="6">f59-6@fixture</segment>
+  <segment bytes="792895" number="10">f59-10@fixture</segment>
+  <segment bytes="152417" number="11">f59-11@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725043" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part146.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792845" number="1">f60-1@fixture</segment>
+  <segment bytes="792537" number="2">f60-2@fixture</segment>
+  <segment bytes="792969" number="131">f60-131@fixture</segment>
+  <segment bytes="792679" number="260">f60-260@fixture</segment>
+  <segment bytes="330567" number="261">f60-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725534" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part002.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792645" number="1">f61-1@fixture</segment>
+  <segment bytes="792566" number="2">f61-2@fixture</segment>
+  <segment bytes="792473" number="131">f61-131@fixture</segment>
+  <segment bytes="792620" number="260">f61-260@fixture</segment>
+  <segment bytes="330587" number="261">f61-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725413" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part037.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792716" number="1">f62-1@fixture</segment>
+  <segment bytes="792580" number="2">f62-2@fixture</segment>
+  <segment bytes="792768" number="131">f62-131@fixture</segment>
+  <segment bytes="792553" number="260">f62-260@fixture</segment>
+  <segment bytes="330545" number="261">f62-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725342" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part057.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792599" number="1">f63-1@fixture</segment>
+  <segment bytes="792728" number="2">f63-2@fixture</segment>
+  <segment bytes="792523" number="131">f63-131@fixture</segment>
+  <segment bytes="792669" number="260">f63-260@fixture</segment>
+  <segment bytes="330505" number="261">f63-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725332" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part060.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792880" number="1">f64-1@fixture</segment>
+  <segment bytes="792803" number="2">f64-2@fixture</segment>
+  <segment bytes="792825" number="131">f64-131@fixture</segment>
+  <segment bytes="792494" number="260">f64-260@fixture</segment>
+  <segment bytes="330537" number="261">f64-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725541" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.par2&quot; yEnc (1/1)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="152345" number="1">f65-1@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725240" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part087.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792681" number="1">f66-1@fixture</segment>
+  <segment bytes="792631" number="2">f66-2@fixture</segment>
+  <segment bytes="792829" number="131">f66-131@fixture</segment>
+  <segment bytes="792749" number="260">f66-260@fixture</segment>
+  <segment bytes="330550" number="261">f66-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725200" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part099.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792794" number="1">f67-1@fixture</segment>
+  <segment bytes="792532" number="2">f67-2@fixture</segment>
+  <segment bytes="792727" number="131">f67-131@fixture</segment>
+  <segment bytes="792825" number="260">f67-260@fixture</segment>
+  <segment bytes="330682" number="261">f67-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725036" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part148.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792710" number="1">f68-1@fixture</segment>
+  <segment bytes="792541" number="2">f68-2@fixture</segment>
+  <segment bytes="792598" number="131">f68-131@fixture</segment>
+  <segment bytes="792693" number="260">f68-260@fixture</segment>
+  <segment bytes="330662" number="261">f68-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725518" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part007.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792549" number="1">f69-1@fixture</segment>
+  <segment bytes="792690" number="2">f69-2@fixture</segment>
+  <segment bytes="792784" number="131">f69-131@fixture</segment>
+  <segment bytes="792701" number="260">f69-260@fixture</segment>
+  <segment bytes="330535" number="261">f69-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725524" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part005.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792803" number="1">f70-1@fixture</segment>
+  <segment bytes="792732" number="2">f70-2@fixture</segment>
+  <segment bytes="792692" number="131">f70-131@fixture</segment>
+  <segment bytes="792685" number="260">f70-260@fixture</segment>
+  <segment bytes="330636" number="261">f70-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725528" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part004.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792493" number="1">f71-1@fixture</segment>
+  <segment bytes="792407" number="2">f71-2@fixture</segment>
+  <segment bytes="792755" number="131">f71-131@fixture</segment>
+  <segment bytes="792760" number="260">f71-260@fixture</segment>
+  <segment bytes="330573" number="261">f71-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725007" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part157.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792622" number="1">f72-1@fixture</segment>
+  <segment bytes="792530" number="2">f72-2@fixture</segment>
+  <segment bytes="792595" number="131">f72-131@fixture</segment>
+  <segment bytes="792619" number="260">f72-260@fixture</segment>
+  <segment bytes="330524" number="261">f72-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724961" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part171.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792573" number="1">f73-1@fixture</segment>
+  <segment bytes="792650" number="2">f73-2@fixture</segment>
+  <segment bytes="792765" number="131">f73-131@fixture</segment>
+  <segment bytes="792870" number="260">f73-260@fixture</segment>
+  <segment bytes="330572" number="261">f73-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725049" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part144.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792598" number="1">f74-1@fixture</segment>
+  <segment bytes="792800" number="2">f74-2@fixture</segment>
+  <segment bytes="792681" number="131">f74-131@fixture</segment>
+  <segment bytes="792531" number="260">f74-260@fixture</segment>
+  <segment bytes="330505" number="261">f74-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725210" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part096.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792747" number="1">f75-1@fixture</segment>
+  <segment bytes="792906" number="2">f75-2@fixture</segment>
+  <segment bytes="792731" number="131">f75-131@fixture</segment>
+  <segment bytes="792659" number="260">f75-260@fixture</segment>
+  <segment bytes="330493" number="261">f75-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725146" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part115.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792790" number="1">f76-1@fixture</segment>
+  <segment bytes="792738" number="2">f76-2@fixture</segment>
+  <segment bytes="792693" number="131">f76-131@fixture</segment>
+  <segment bytes="792541" number="260">f76-260@fixture</segment>
+  <segment bytes="330593" number="261">f76-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725033" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part149.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792742" number="1">f77-1@fixture</segment>
+  <segment bytes="792637" number="2">f77-2@fixture</segment>
+  <segment bytes="792724" number="131">f77-131@fixture</segment>
+  <segment bytes="792805" number="260">f77-260@fixture</segment>
+  <segment bytes="330588" number="261">f77-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725159" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part111.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792647" number="1">f78-1@fixture</segment>
+  <segment bytes="792710" number="2">f78-2@fixture</segment>
+  <segment bytes="792656" number="131">f78-131@fixture</segment>
+  <segment bytes="792590" number="260">f78-260@fixture</segment>
+  <segment bytes="330562" number="261">f78-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725490" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part015.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792754" number="1">f79-1@fixture</segment>
+  <segment bytes="792758" number="2">f79-2@fixture</segment>
+  <segment bytes="792680" number="131">f79-131@fixture</segment>
+  <segment bytes="792688" number="260">f79-260@fixture</segment>
+  <segment bytes="330473" number="261">f79-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725065" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part139.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792571" number="1">f80-1@fixture</segment>
+  <segment bytes="792807" number="2">f80-2@fixture</segment>
+  <segment bytes="792716" number="131">f80-131@fixture</segment>
+  <segment bytes="792759" number="260">f80-260@fixture</segment>
+  <segment bytes="330526" number="261">f80-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725193" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part101.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792748" number="1">f81-1@fixture</segment>
+  <segment bytes="792422" number="2">f81-2@fixture</segment>
+  <segment bytes="792857" number="131">f81-131@fixture</segment>
+  <segment bytes="792661" number="260">f81-260@fixture</segment>
+  <segment bytes="330576" number="261">f81-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725438" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part030.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792794" number="1">f82-1@fixture</segment>
+  <segment bytes="792749" number="2">f82-2@fixture</segment>
+  <segment bytes="792683" number="131">f82-131@fixture</segment>
+  <segment bytes="792627" number="260">f82-260@fixture</segment>
+  <segment bytes="330613" number="261">f82-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725014" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part155.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792478" number="1">f83-1@fixture</segment>
+  <segment bytes="792596" number="2">f83-2@fixture</segment>
+  <segment bytes="792555" number="131">f83-131@fixture</segment>
+  <segment bytes="792901" number="260">f83-260@fixture</segment>
+  <segment bytes="330519" number="261">f83-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725088" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part132.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792649" number="1">f84-1@fixture</segment>
+  <segment bytes="792571" number="2">f84-2@fixture</segment>
+  <segment bytes="792649" number="131">f84-131@fixture</segment>
+  <segment bytes="792903" number="260">f84-260@fixture</segment>
+  <segment bytes="330497" number="261">f84-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725203" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part098.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792474" number="1">f85-1@fixture</segment>
+  <segment bytes="792756" number="2">f85-2@fixture</segment>
+  <segment bytes="792730" number="131">f85-131@fixture</segment>
+  <segment bytes="792730" number="260">f85-260@fixture</segment>
+  <segment bytes="330572" number="261">f85-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725173" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part107.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792867" number="1">f86-1@fixture</segment>
+  <segment bytes="792744" number="2">f86-2@fixture</segment>
+  <segment bytes="792714" number="131">f86-131@fixture</segment>
+  <segment bytes="792817" number="260">f86-260@fixture</segment>
+  <segment bytes="330405" number="261">f86-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725402" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part040.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792564" number="1">f87-1@fixture</segment>
+  <segment bytes="792769" number="2">f87-2@fixture</segment>
+  <segment bytes="792637" number="131">f87-131@fixture</segment>
+  <segment bytes="792772" number="260">f87-260@fixture</segment>
+  <segment bytes="330668" number="261">f87-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725363" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part051.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792884" number="1">f88-1@fixture</segment>
+  <segment bytes="792515" number="2">f88-2@fixture</segment>
+  <segment bytes="792676" number="131">f88-131@fixture</segment>
+  <segment bytes="792284" number="260">f88-260@fixture</segment>
+  <segment bytes="330756" number="261">f88-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725217" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part094.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792493" number="1">f89-1@fixture</segment>
+  <segment bytes="792674" number="2">f89-2@fixture</segment>
+  <segment bytes="792635" number="131">f89-131@fixture</segment>
+  <segment bytes="792913" number="260">f89-260@fixture</segment>
+  <segment bytes="330512" number="261">f89-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725335" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part059.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792942" number="1">f90-1@fixture</segment>
+  <segment bytes="792809" number="2">f90-2@fixture</segment>
+  <segment bytes="792551" number="131">f90-131@fixture</segment>
+  <segment bytes="792534" number="260">f90-260@fixture</segment>
+  <segment bytes="330606" number="261">f90-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725504" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part011.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792567" number="1">f91-1@fixture</segment>
+  <segment bytes="792504" number="2">f91-2@fixture</segment>
+  <segment bytes="792739" number="131">f91-131@fixture</segment>
+  <segment bytes="792569" number="260">f91-260@fixture</segment>
+  <segment bytes="330585" number="261">f91-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724946" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.vol001-003.par2&quot; yEnc (1/21)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792987" number="1">f92-1@fixture</segment>
+  <segment bytes="792656" number="2">f92-2@fixture</segment>
+  <segment bytes="792723" number="11">f92-11@fixture</segment>
+  <segment bytes="792607" number="20">f92-20@fixture</segment>
+  <segment bytes="152693" number="21">f92-21@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725395" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part042.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792654" number="1">f93-1@fixture</segment>
+  <segment bytes="792582" number="2">f93-2@fixture</segment>
+  <segment bytes="792739" number="131">f93-131@fixture</segment>
+  <segment bytes="792948" number="260">f93-260@fixture</segment>
+  <segment bytes="330538" number="261">f93-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725500" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part012.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792738" number="1">f94-1@fixture</segment>
+  <segment bytes="792573" number="2">f94-2@fixture</segment>
+  <segment bytes="792667" number="131">f94-131@fixture</segment>
+  <segment bytes="792713" number="260">f94-260@fixture</segment>
+  <segment bytes="330534" number="261">f94-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725250" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part084.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792652" number="1">f95-1@fixture</segment>
+  <segment bytes="792556" number="2">f95-2@fixture</segment>
+  <segment bytes="792717" number="131">f95-131@fixture</segment>
+  <segment bytes="792728" number="260">f95-260@fixture</segment>
+  <segment bytes="330489" number="261">f95-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725263" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part080.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792571" number="1">f96-1@fixture</segment>
+  <segment bytes="792429" number="2">f96-2@fixture</segment>
+  <segment bytes="792939" number="131">f96-131@fixture</segment>
+  <segment bytes="792720" number="260">f96-260@fixture</segment>
+  <segment bytes="330509" number="261">f96-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725072" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part137.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792700" number="1">f97-1@fixture</segment>
+  <segment bytes="792680" number="2">f97-2@fixture</segment>
+  <segment bytes="792733" number="131">f97-131@fixture</segment>
+  <segment bytes="792710" number="260">f97-260@fixture</segment>
+  <segment bytes="330565" number="261">f97-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725480" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part018.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792665" number="1">f98-1@fixture</segment>
+  <segment bytes="792745" number="2">f98-2@fixture</segment>
+  <segment bytes="792713" number="131">f98-131@fixture</segment>
+  <segment bytes="792703" number="260">f98-260@fixture</segment>
+  <segment bytes="330572" number="261">f98-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725078" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part135.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792652" number="1">f99-1@fixture</segment>
+  <segment bytes="792592" number="2">f99-2@fixture</segment>
+  <segment bytes="792716" number="131">f99-131@fixture</segment>
+  <segment bytes="792672" number="260">f99-260@fixture</segment>
+  <segment bytes="330609" number="261">f99-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725081" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part134.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792851" number="1">f100-1@fixture</segment>
+  <segment bytes="792641" number="2">f100-2@fixture</segment>
+  <segment bytes="792731" number="131">f100-131@fixture</segment>
+  <segment bytes="792679" number="260">f100-260@fixture</segment>
+  <segment bytes="330522" number="261">f100-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725507" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part010.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792773" number="1">f101-1@fixture</segment>
+  <segment bytes="792649" number="2">f101-2@fixture</segment>
+  <segment bytes="792694" number="131">f101-131@fixture</segment>
+  <segment bytes="792754" number="260">f101-260@fixture</segment>
+  <segment bytes="330517" number="261">f101-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725143" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part116.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792553" number="1">f102-1@fixture</segment>
+  <segment bytes="792657" number="2">f102-2@fixture</segment>
+  <segment bytes="792594" number="131">f102-131@fixture</segment>
+  <segment bytes="792553" number="260">f102-260@fixture</segment>
+  <segment bytes="330527" number="261">f102-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725116" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part124.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792551" number="1">f103-1@fixture</segment>
+  <segment bytes="792508" number="2">f103-2@fixture</segment>
+  <segment bytes="792754" number="131">f103-131@fixture</segment>
+  <segment bytes="792653" number="260">f103-260@fixture</segment>
+  <segment bytes="330626" number="261">f103-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725112" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part125.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792527" number="1">f104-1@fixture</segment>
+  <segment bytes="792744" number="2">f104-2@fixture</segment>
+  <segment bytes="792821" number="131">f104-131@fixture</segment>
+  <segment bytes="792811" number="260">f104-260@fixture</segment>
+  <segment bytes="330711" number="261">f104-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725197" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part100.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792614" number="1">f105-1@fixture</segment>
+  <segment bytes="792693" number="2">f105-2@fixture</segment>
+  <segment bytes="792787" number="131">f105-131@fixture</segment>
+  <segment bytes="792802" number="260">f105-260@fixture</segment>
+  <segment bytes="330537" number="261">f105-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725156" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part112.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792580" number="1">f106-1@fixture</segment>
+  <segment bytes="792787" number="2">f106-2@fixture</segment>
+  <segment bytes="792752" number="131">f106-131@fixture</segment>
+  <segment bytes="792741" number="260">f106-260@fixture</segment>
+  <segment bytes="330466" number="261">f106-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725452" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part026.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792685" number="1">f107-1@fixture</segment>
+  <segment bytes="792583" number="2">f107-2@fixture</segment>
+  <segment bytes="792655" number="131">f107-131@fixture</segment>
+  <segment bytes="792662" number="260">f107-260@fixture</segment>
+  <segment bytes="330629" number="261">f107-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725039" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part147.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792718" number="1">f108-1@fixture</segment>
+  <segment bytes="792720" number="2">f108-2@fixture</segment>
+  <segment bytes="792671" number="131">f108-131@fixture</segment>
+  <segment bytes="792524" number="260">f108-260@fixture</segment>
+  <segment bytes="329929" number="261">f108-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724984" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part164.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792714" number="1">f109-1@fixture</segment>
+  <segment bytes="792595" number="2">f109-2@fixture</segment>
+  <segment bytes="792725" number="131">f109-131@fixture</segment>
+  <segment bytes="792624" number="260">f109-260@fixture</segment>
+  <segment bytes="330504" number="261">f109-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725150" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part114.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792630" number="1">f110-1@fixture</segment>
+  <segment bytes="792597" number="2">f110-2@fixture</segment>
+  <segment bytes="792745" number="131">f110-131@fixture</segment>
+  <segment bytes="792735" number="260">f110-260@fixture</segment>
+  <segment bytes="330511" number="261">f110-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724964" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part170.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792607" number="1">f111-1@fixture</segment>
+  <segment bytes="792838" number="2">f111-2@fixture</segment>
+  <segment bytes="792744" number="131">f111-131@fixture</segment>
+  <segment bytes="792565" number="260">f111-260@fixture</segment>
+  <segment bytes="330626" number="261">f111-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725367" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part050.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792702" number="1">f112-1@fixture</segment>
+  <segment bytes="792795" number="2">f112-2@fixture</segment>
+  <segment bytes="792591" number="131">f112-131@fixture</segment>
+  <segment bytes="792653" number="260">f112-260@fixture</segment>
+  <segment bytes="330509" number="261">f112-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724994" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part161.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792707" number="1">f113-1@fixture</segment>
+  <segment bytes="792649" number="2">f113-2@fixture</segment>
+  <segment bytes="792435" number="131">f113-131@fixture</segment>
+  <segment bytes="792630" number="260">f113-260@fixture</segment>
+  <segment bytes="330553" number="261">f113-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724991" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part162.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792705" number="1">f114-1@fixture</segment>
+  <segment bytes="792836" number="2">f114-2@fixture</segment>
+  <segment bytes="792679" number="131">f114-131@fixture</segment>
+  <segment bytes="792846" number="260">f114-260@fixture</segment>
+  <segment bytes="330528" number="261">f114-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725356" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part053.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792458" number="1">f115-1@fixture</segment>
+  <segment bytes="792686" number="2">f115-2@fixture</segment>
+  <segment bytes="792682" number="131">f115-131@fixture</segment>
+  <segment bytes="792796" number="260">f115-260@fixture</segment>
+  <segment bytes="330272" number="261">f115-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724946" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.vol003-007.par2&quot; yEnc (1/41)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792799" number="1">f116-1@fixture</segment>
+  <segment bytes="792882" number="2">f116-2@fixture</segment>
+  <segment bytes="792664" number="21">f116-21@fixture</segment>
+  <segment bytes="792837" number="40">f116-40@fixture</segment>
+  <segment bytes="305064" number="41">f116-41@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725521" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part006.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792376" number="1">f117-1@fixture</segment>
+  <segment bytes="792567" number="2">f117-2@fixture</segment>
+  <segment bytes="792844" number="131">f117-131@fixture</segment>
+  <segment bytes="792760" number="260">f117-260@fixture</segment>
+  <segment bytes="330587" number="261">f117-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724971" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part168.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792717" number="1">f118-1@fixture</segment>
+  <segment bytes="792658" number="2">f118-2@fixture</segment>
+  <segment bytes="792957" number="131">f118-131@fixture</segment>
+  <segment bytes="792636" number="260">f118-260@fixture</segment>
+  <segment bytes="330616" number="261">f118-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724968" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part169.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792793" number="1">f119-1@fixture</segment>
+  <segment bytes="792700" number="2">f119-2@fixture</segment>
+  <segment bytes="792768" number="131">f119-131@fixture</segment>
+  <segment bytes="792779" number="260">f119-260@fixture</segment>
+  <segment bytes="330509" number="261">f119-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725122" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part122.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792702" number="1">f120-1@fixture</segment>
+  <segment bytes="792671" number="2">f120-2@fixture</segment>
+  <segment bytes="792788" number="131">f120-131@fixture</segment>
+  <segment bytes="792744" number="260">f120-260@fixture</segment>
+  <segment bytes="330532" number="261">f120-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725257" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part082.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792763" number="1">f121-1@fixture</segment>
+  <segment bytes="792766" number="2">f121-2@fixture</segment>
+  <segment bytes="792777" number="131">f121-131@fixture</segment>
+  <segment bytes="792819" number="260">f121-260@fixture</segment>
+  <segment bytes="330316" number="261">f121-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725056" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part142.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792701" number="1">f122-1@fixture</segment>
+  <segment bytes="792700" number="2">f122-2@fixture</segment>
+  <segment bytes="792734" number="131">f122-131@fixture</segment>
+  <segment bytes="792807" number="260">f122-260@fixture</segment>
+  <segment bytes="330587" number="261">f122-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725062" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part140.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792788" number="1">f123-1@fixture</segment>
+  <segment bytes="792814" number="2">f123-2@fixture</segment>
+  <segment bytes="792756" number="131">f123-131@fixture</segment>
+  <segment bytes="792623" number="260">f123-260@fixture</segment>
+  <segment bytes="330553" number="261">f123-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725059" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part141.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792445" number="1">f124-1@fixture</segment>
+  <segment bytes="792613" number="2">f124-2@fixture</segment>
+  <segment bytes="792562" number="131">f124-131@fixture</segment>
+  <segment bytes="792946" number="260">f124-260@fixture</segment>
+  <segment bytes="330572" number="261">f124-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725092" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part131.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792768" number="1">f125-1@fixture</segment>
+  <segment bytes="792685" number="2">f125-2@fixture</segment>
+  <segment bytes="792941" number="131">f125-131@fixture</segment>
+  <segment bytes="792637" number="260">f125-260@fixture</segment>
+  <segment bytes="330611" number="261">f125-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725279" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part075.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792615" number="1">f126-1@fixture</segment>
+  <segment bytes="792754" number="2">f126-2@fixture</segment>
+  <segment bytes="792753" number="131">f126-131@fixture</segment>
+  <segment bytes="792857" number="260">f126-260@fixture</segment>
+  <segment bytes="330755" number="261">f126-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724946" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part176.rar&quot; yEnc (1/91)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792596" number="1">f127-1@fixture</segment>
+  <segment bytes="792703" number="2">f127-2@fixture</segment>
+  <segment bytes="792502" number="46">f127-46@fixture</segment>
+  <segment bytes="792353" number="90">f127-90@fixture</segment>
+  <segment bytes="736611" number="91">f127-91@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725247" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part085.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792906" number="1">f128-1@fixture</segment>
+  <segment bytes="792663" number="2">f128-2@fixture</segment>
+  <segment bytes="792593" number="131">f128-131@fixture</segment>
+  <segment bytes="792758" number="260">f128-260@fixture</segment>
+  <segment bytes="330445" number="261">f128-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725119" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part123.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792752" number="1">f129-1@fixture</segment>
+  <segment bytes="792526" number="2">f129-2@fixture</segment>
+  <segment bytes="792646" number="131">f129-131@fixture</segment>
+  <segment bytes="792630" number="260">f129-260@fixture</segment>
+  <segment bytes="330512" number="261">f129-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725427" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part033.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792857" number="1">f130-1@fixture</segment>
+  <segment bytes="792639" number="2">f130-2@fixture</segment>
+  <segment bytes="792620" number="131">f130-131@fixture</segment>
+  <segment bytes="792721" number="260">f130-260@fixture</segment>
+  <segment bytes="330625" number="261">f130-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725153" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part113.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792603" number="1">f131-1@fixture</segment>
+  <segment bytes="792776" number="2">f131-2@fixture</segment>
+  <segment bytes="792600" number="131">f131-131@fixture</segment>
+  <segment bytes="792537" number="260">f131-260@fixture</segment>
+  <segment bytes="330540" number="261">f131-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725514" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part008.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792526" number="1">f132-1@fixture</segment>
+  <segment bytes="792602" number="2">f132-2@fixture</segment>
+  <segment bytes="792839" number="131">f132-131@fixture</segment>
+  <segment bytes="792576" number="260">f132-260@fixture</segment>
+  <segment bytes="330674" number="261">f132-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725085" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part133.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792718" number="1">f133-1@fixture</segment>
+  <segment bytes="792606" number="2">f133-2@fixture</segment>
+  <segment bytes="792585" number="131">f133-131@fixture</segment>
+  <segment bytes="792322" number="260">f133-260@fixture</segment>
+  <segment bytes="330574" number="261">f133-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725136" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part118.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792522" number="1">f134-1@fixture</segment>
+  <segment bytes="792604" number="2">f134-2@fixture</segment>
+  <segment bytes="792776" number="131">f134-131@fixture</segment>
+  <segment bytes="792496" number="260">f134-260@fixture</segment>
+  <segment bytes="330594" number="261">f134-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724997" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part160.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792885" number="1">f135-1@fixture</segment>
+  <segment bytes="792895" number="2">f135-2@fixture</segment>
+  <segment bytes="792825" number="131">f135-131@fixture</segment>
+  <segment bytes="792522" number="260">f135-260@fixture</segment>
+  <segment bytes="330541" number="261">f135-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724987" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part163.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792378" number="1">f136-1@fixture</segment>
+  <segment bytes="792707" number="2">f136-2@fixture</segment>
+  <segment bytes="792838" number="131">f136-131@fixture</segment>
+  <segment bytes="792756" number="260">f136-260@fixture</segment>
+  <segment bytes="330553" number="261">f136-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725286" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part073.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792633" number="1">f137-1@fixture</segment>
+  <segment bytes="792857" number="2">f137-2@fixture</segment>
+  <segment bytes="792879" number="131">f137-131@fixture</segment>
+  <segment bytes="792616" number="260">f137-260@fixture</segment>
+  <segment bytes="330504" number="261">f137-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725303" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part068.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792398" number="1">f138-1@fixture</segment>
+  <segment bytes="792775" number="2">f138-2@fixture</segment>
+  <segment bytes="792879" number="131">f138-131@fixture</segment>
+  <segment bytes="792691" number="260">f138-260@fixture</segment>
+  <segment bytes="330559" number="261">f138-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725424" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part034.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792641" number="1">f139-1@fixture</segment>
+  <segment bytes="792507" number="2">f139-2@fixture</segment>
+  <segment bytes="792849" number="131">f139-131@fixture</segment>
+  <segment bytes="792650" number="260">f139-260@fixture</segment>
+  <segment bytes="330535" number="261">f139-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725169" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part108.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792724" number="1">f140-1@fixture</segment>
+  <segment bytes="792762" number="2">f140-2@fixture</segment>
+  <segment bytes="792785" number="131">f140-131@fixture</segment>
+  <segment bytes="792709" number="260">f140-260@fixture</segment>
+  <segment bytes="330548" number="261">f140-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725166" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part109.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792909" number="1">f141-1@fixture</segment>
+  <segment bytes="792691" number="2">f141-2@fixture</segment>
+  <segment bytes="792608" number="131">f141-131@fixture</segment>
+  <segment bytes="792643" number="260">f141-260@fixture</segment>
+  <segment bytes="330501" number="261">f141-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725243" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part086.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792484" number="1">f142-1@fixture</segment>
+  <segment bytes="792876" number="2">f142-2@fixture</segment>
+  <segment bytes="792708" number="131">f142-131@fixture</segment>
+  <segment bytes="792776" number="260">f142-260@fixture</segment>
+  <segment bytes="330462" number="261">f142-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725398" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part041.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792795" number="1">f143-1@fixture</segment>
+  <segment bytes="792758" number="2">f143-2@fixture</segment>
+  <segment bytes="792756" number="131">f143-131@fixture</segment>
+  <segment bytes="792696" number="260">f143-260@fixture</segment>
+  <segment bytes="330625" number="261">f143-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725300" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part069.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792903" number="1">f144-1@fixture</segment>
+  <segment bytes="792859" number="2">f144-2@fixture</segment>
+  <segment bytes="792638" number="131">f144-131@fixture</segment>
+  <segment bytes="792680" number="260">f144-260@fixture</segment>
+  <segment bytes="330497" number="261">f144-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724939" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.vol031-063.par2&quot; yEnc (1/321)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792618" number="1">f145-1@fixture</segment>
+  <segment bytes="792859" number="2">f145-2@fixture</segment>
+  <segment bytes="792735" number="161">f145-161@fixture</segment>
+  <segment bytes="792518" number="320">f145-320@fixture</segment>
+  <segment bytes="764066" number="321">f145-321@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724942" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.vol015-031.par2&quot; yEnc (1/161)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792639" number="1">f146-1@fixture</segment>
+  <segment bytes="792652" number="2">f146-2@fixture</segment>
+  <segment bytes="792579" number="81">f146-81@fixture</segment>
+  <segment bytes="792725" number="160">f146-160@fixture</segment>
+  <segment bytes="610695" number="161">f146-161@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725456" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part025.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792620" number="1">f147-1@fixture</segment>
+  <segment bytes="792952" number="2">f147-2@fixture</segment>
+  <segment bytes="792680" number="131">f147-131@fixture</segment>
+  <segment bytes="792634" number="260">f147-260@fixture</segment>
+  <segment bytes="330527" number="261">f147-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725266" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part079.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792711" number="1">f148-1@fixture</segment>
+  <segment bytes="792756" number="2">f148-2@fixture</segment>
+  <segment bytes="792903" number="131">f148-131@fixture</segment>
+  <segment bytes="792448" number="260">f148-260@fixture</segment>
+  <segment bytes="330497" number="261">f148-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725190" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part102.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792367" number="1">f149-1@fixture</segment>
+  <segment bytes="792766" number="2">f149-2@fixture</segment>
+  <segment bytes="792805" number="131">f149-131@fixture</segment>
+  <segment bytes="792822" number="260">f149-260@fixture</segment>
+  <segment bytes="330459" number="261">f149-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725186" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part103.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792697" number="1">f150-1@fixture</segment>
+  <segment bytes="792844" number="2">f150-2@fixture</segment>
+  <segment bytes="792708" number="131">f150-131@fixture</segment>
+  <segment bytes="792679" number="260">f150-260@fixture</segment>
+  <segment bytes="330566" number="261">f150-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725511" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part009.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792602" number="1">f151-1@fixture</segment>
+  <segment bytes="792641" number="2">f151-2@fixture</segment>
+  <segment bytes="792840" number="131">f151-131@fixture</segment>
+  <segment bytes="792653" number="260">f151-260@fixture</segment>
+  <segment bytes="330571" number="261">f151-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725314" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part065.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792564" number="1">f152-1@fixture</segment>
+  <segment bytes="792860" number="2">f152-2@fixture</segment>
+  <segment bytes="792806" number="131">f152-131@fixture</segment>
+  <segment bytes="792546" number="260">f152-260@fixture</segment>
+  <segment bytes="330540" number="261">f152-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725409" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part038.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792802" number="1">f153-1@fixture</segment>
+  <segment bytes="792779" number="2">f153-2@fixture</segment>
+  <segment bytes="792614" number="131">f153-131@fixture</segment>
+  <segment bytes="792756" number="260">f153-260@fixture</segment>
+  <segment bytes="330533" number="261">f153-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725233" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part089.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792728" number="1">f154-1@fixture</segment>
+  <segment bytes="792667" number="2">f154-2@fixture</segment>
+  <segment bytes="792751" number="131">f154-131@fixture</segment>
+  <segment bytes="792698" number="260">f154-260@fixture</segment>
+  <segment bytes="330625" number="261">f154-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725476" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part019.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792478" number="1">f155-1@fixture</segment>
+  <segment bytes="792250" number="2">f155-2@fixture</segment>
+  <segment bytes="792741" number="131">f155-131@fixture</segment>
+  <segment bytes="792554" number="260">f155-260@fixture</segment>
+  <segment bytes="330600" number="261">f155-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725406" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part039.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792699" number="1">f156-1@fixture</segment>
+  <segment bytes="792612" number="2">f156-2@fixture</segment>
+  <segment bytes="792674" number="131">f156-131@fixture</segment>
+  <segment bytes="792733" number="260">f156-260@fixture</segment>
+  <segment bytes="330563" number="261">f156-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724951" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part174.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792581" number="1">f157-1@fixture</segment>
+  <segment bytes="792722" number="2">f157-2@fixture</segment>
+  <segment bytes="792308" number="131">f157-131@fixture</segment>
+  <segment bytes="792735" number="260">f157-260@fixture</segment>
+  <segment bytes="330585" number="261">f157-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725053" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part143.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792794" number="1">f158-1@fixture</segment>
+  <segment bytes="792808" number="2">f158-2@fixture</segment>
+  <segment bytes="792785" number="131">f158-131@fixture</segment>
+  <segment bytes="792806" number="260">f158-260@fixture</segment>
+  <segment bytes="330636" number="261">f158-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725310" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part066.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792852" number="1">f159-1@fixture</segment>
+  <segment bytes="792588" number="2">f159-2@fixture</segment>
+  <segment bytes="792436" number="131">f159-131@fixture</segment>
+  <segment bytes="792675" number="260">f159-260@fixture</segment>
+  <segment bytes="330558" number="261">f159-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724918" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.vol127-229.par2&quot; yEnc (1/1022)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792877" number="1">f160-1@fixture</segment>
+  <segment bytes="792798" number="2">f160-2@fixture</segment>
+  <segment bytes="792905" number="512">f160-512@fixture</segment>
+  <segment bytes="792831" number="1021">f160-1021@fixture</segment>
+  <segment bytes="128969" number="1022">f160-1022@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725183" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part104.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792677" number="1">f161-1@fixture</segment>
+  <segment bytes="792745" number="2">f161-2@fixture</segment>
+  <segment bytes="792853" number="131">f161-131@fixture</segment>
+  <segment bytes="792760" number="260">f161-260@fixture</segment>
+  <segment bytes="330490" number="261">f161-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725434" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part031.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792835" number="1">f162-1@fixture</segment>
+  <segment bytes="792765" number="2">f162-2@fixture</segment>
+  <segment bytes="792634" number="131">f162-131@fixture</segment>
+  <segment bytes="792711" number="260">f162-260@fixture</segment>
+  <segment bytes="330407" number="261">f162-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725253" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part083.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792635" number="1">f163-1@fixture</segment>
+  <segment bytes="792601" number="2">f163-2@fixture</segment>
+  <segment bytes="792693" number="131">f163-131@fixture</segment>
+  <segment bytes="792930" number="260">f163-260@fixture</segment>
+  <segment bytes="330536" number="261">f163-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725260" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part081.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792623" number="1">f164-1@fixture</segment>
+  <segment bytes="792655" number="2">f164-2@fixture</segment>
+  <segment bytes="792756" number="131">f164-131@fixture</segment>
+  <segment bytes="792570" number="260">f164-260@fixture</segment>
+  <segment bytes="330389" number="261">f164-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725102" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part128.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792627" number="1">f165-1@fixture</segment>
+  <segment bytes="792720" number="2">f165-2@fixture</segment>
+  <segment bytes="792648" number="131">f165-131@fixture</segment>
+  <segment bytes="792892" number="260">f165-260@fixture</segment>
+  <segment bytes="330582" number="261">f165-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725010" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part156.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792906" number="1">f166-1@fixture</segment>
+  <segment bytes="792818" number="2">f166-2@fixture</segment>
+  <segment bytes="792490" number="131">f166-131@fixture</segment>
+  <segment bytes="792800" number="260">f166-260@fixture</segment>
+  <segment bytes="330492" number="261">f166-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725370" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part049.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792791" number="1">f167-1@fixture</segment>
+  <segment bytes="792664" number="2">f167-2@fixture</segment>
+  <segment bytes="792389" number="131">f167-131@fixture</segment>
+  <segment bytes="792793" number="260">f167-260@fixture</segment>
+  <segment bytes="330628" number="261">f167-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725000" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part159.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792696" number="1">f168-1@fixture</segment>
+  <segment bytes="792662" number="2">f168-2@fixture</segment>
+  <segment bytes="792692" number="131">f168-131@fixture</segment>
+  <segment bytes="792675" number="260">f168-260@fixture</segment>
+  <segment bytes="330602" number="261">f168-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725442" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part029.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792467" number="1">f169-1@fixture</segment>
+  <segment bytes="793012" number="2">f169-2@fixture</segment>
+  <segment bytes="792932" number="131">f169-131@fixture</segment>
+  <segment bytes="792782" number="260">f169-260@fixture</segment>
+  <segment bytes="330469" number="261">f169-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725180" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part105.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792585" number="1">f170-1@fixture</segment>
+  <segment bytes="792868" number="2">f170-2@fixture</segment>
+  <segment bytes="792674" number="131">f170-131@fixture</segment>
+  <segment bytes="792640" number="260">f170-260@fixture</segment>
+  <segment bytes="330524" number="261">f170-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725493" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part014.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792958" number="1">f171-1@fixture</segment>
+  <segment bytes="792856" number="2">f171-2@fixture</segment>
+  <segment bytes="792692" number="131">f171-131@fixture</segment>
+  <segment bytes="792579" number="260">f171-260@fixture</segment>
+  <segment bytes="330520" number="261">f171-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725163" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part110.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792709" number="1">f172-1@fixture</segment>
+  <segment bytes="792518" number="2">f172-2@fixture</segment>
+  <segment bytes="792792" number="131">f172-131@fixture</segment>
+  <segment bytes="792495" number="260">f172-260@fixture</segment>
+  <segment bytes="330627" number="261">f172-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725446" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part028.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792902" number="1">f173-1@fixture</segment>
+  <segment bytes="792681" number="2">f173-2@fixture</segment>
+  <segment bytes="792693" number="131">f173-131@fixture</segment>
+  <segment bytes="792686" number="260">f173-260@fixture</segment>
+  <segment bytes="330700" number="261">f173-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725466" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part022.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.misc</group>
+ </groups>
+ <segments>
+  <segment bytes="792603" number="1">f174-1@fixture</segment>
+  <segment bytes="792615" number="2">f174-2@fixture</segment>
+  <segment bytes="792820" number="131">f174-131@fixture</segment>
+  <segment bytes="792515" number="260">f174-260@fixture</segment>
+  <segment bytes="330601" number="261">f174-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725133" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part119.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792750" number="1">f175-1@fixture</segment>
+  <segment bytes="792521" number="2">f175-2@fixture</segment>
+  <segment bytes="792626" number="131">f175-131@fixture</segment>
+  <segment bytes="792718" number="260">f175-260@fixture</segment>
+  <segment bytes="330594" number="261">f175-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725273" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part077.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792620" number="1">f176-1@fixture</segment>
+  <segment bytes="792826" number="2">f176-2@fixture</segment>
+  <segment bytes="792782" number="131">f176-131@fixture</segment>
+  <segment bytes="792678" number="260">f176-260@fixture</segment>
+  <segment bytes="330772" number="261">f176-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725353" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part054.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.comp</group>
+ </groups>
+ <segments>
+  <segment bytes="792678" number="1">f177-1@fixture</segment>
+  <segment bytes="792667" number="2">f177-2@fixture</segment>
+  <segment bytes="792701" number="131">f177-131@fixture</segment>
+  <segment bytes="792703" number="260">f177-260@fixture</segment>
+  <segment bytes="330574" number="261">f177-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725459" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part024.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.etc</group>
+ </groups>
+ <segments>
+  <segment bytes="792681" number="1">f178-1@fixture</segment>
+  <segment bytes="792757" number="2">f178-2@fixture</segment>
+  <segment bytes="792725" number="131">f178-131@fixture</segment>
+  <segment bytes="792821" number="260">f178-260@fixture</segment>
+  <segment bytes="330480" number="261">f178-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724974" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part167.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792567" number="1">f179-1@fixture</segment>
+  <segment bytes="792807" number="2">f179-2@fixture</segment>
+  <segment bytes="792659" number="131">f179-131@fixture</segment>
+  <segment bytes="792823" number="260">f179-260@fixture</segment>
+  <segment bytes="330627" number="261">f179-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725360" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part052.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.u-4all</group>
+ </groups>
+ <segments>
+  <segment bytes="792662" number="1">f180-1@fixture</segment>
+  <segment bytes="792854" number="2">f180-2@fixture</segment>
+  <segment bytes="792638" number="131">f180-131@fixture</segment>
+  <segment bytes="792857" number="260">f180-260@fixture</segment>
+  <segment bytes="330408" number="261">f180-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725030" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part150.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792700" number="1">f181-1@fixture</segment>
+  <segment bytes="792683" number="2">f181-2@fixture</segment>
+  <segment bytes="792881" number="131">f181-131@fixture</segment>
+  <segment bytes="792578" number="260">f181-260@fixture</segment>
+  <segment bytes="330548" number="261">f181-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725339" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part058.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.multimedia</group>
+ </groups>
+ <segments>
+  <segment bytes="792699" number="1">f182-1@fixture</segment>
+  <segment bytes="792625" number="2">f182-2@fixture</segment>
+  <segment bytes="792675" number="131">f182-131@fixture</segment>
+  <segment bytes="792725" number="260">f182-260@fixture</segment>
+  <segment bytes="330726" number="261">f182-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725213" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part095.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.storage</group>
+ </groups>
+ <segments>
+  <segment bytes="792746" number="1">f183-1@fixture</segment>
+  <segment bytes="792665" number="2">f183-2@fixture</segment>
+  <segment bytes="792663" number="131">f183-131@fixture</segment>
+  <segment bytes="792735" number="260">f183-260@fixture</segment>
+  <segment bytes="330687" number="261">f183-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584724981" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part165.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.ftn</group>
+ </groups>
+ <segments>
+  <segment bytes="792757" number="1">f184-1@fixture</segment>
+  <segment bytes="792690" number="2">f184-2@fixture</segment>
+  <segment bytes="792677" number="131">f184-131@fixture</segment>
+  <segment bytes="792753" number="260">f184-260@fixture</segment>
+  <segment bytes="330621" number="261">f184-261@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1584725140" subject="&lt; An.Officer.And.A.Spy.AKA.Jaccuse.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM &gt; - &quot;An.Officer.and.a.Spy.2019.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BLURANiUM.part117.rar&quot; yEnc (1/261)">
+ <groups>
+  <group>alt.binaries.flowed</group>
+ </groups>
+ <segments>
+  <segment bytes="792826" number="1">f185-1@fixture</segment>
+  <segment bytes="792892" number="2">f185-2@fixture</segment>
+  <segment bytes="792873" number="131">f185-131@fixture</segment>
+  <segment bytes="792792" number="260">f185-260@fixture</segment>
+  <segment bytes="330591" number="261">f185-261@fixture</segment>
+ </segments>
+</file>
+<!-- newznab 2022-06-19 21:04:26 -->
+</nzb>

@@ -1,0 +1,7 @@
+Captured for the Clue `empty-name-kept-bare-episode` (#287, Case log `fail-import-wait-e5a40e99`; `test_diagnosis.py` CLUE_CAPTURES).
+
+| Folder | Cut from | What happened |
+|---|---|---|
+| `04-weekly-idol-s01e118` | `2026-12-01T150139Z-quick-check`, `evidence/04-weekly-idol-s01e118` (a quick check's own evidence folder, #280) | Weekly Idol S01E118 (tt3141676). No search by ID or by the name Weekly Idol kept anything, so KaijuFlow retried with TVDB's native name, 주간 아이돌, numbered absolutely (`주간 아이돌 E118`). DrunkenSlug matched on E118 alone and gave 351 results of many shows; the absolute filter strips the first `E\d{1,3}` from each name before the exact-name rule, and the Hangul name and a result named only `E118` both normalize to an empty string, so the rule held on "" === "" and kept that one result. It was an AnimeTosho post of Bleach (2004) season 6, file `E118.mkv`, filed under the bare title `E118`. AltMount refused it (its single-file name, the NZB's name, has no extension), and the failure video played. Cause present: yes. Kept as `evidence.save` wrote it, less `settings.json`, `nzbs/` and `answers/` (the Clue reads the step lines and KaijuFlow's log only); its logs run through `brainreport.scrub_text` (nothing changed). |
+
+The cause-absent capture is `../2026-12-01-episode-match/05-soul-mate-s01e71`: its failed Source, BLOOM's Soul Mate season pack, was kept by the plain name search (way `name`), not an absolute-numbering one.

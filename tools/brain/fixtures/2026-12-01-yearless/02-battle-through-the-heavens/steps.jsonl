@@ -1,0 +1,15 @@
+{"step": "indexer_page", "source": "NinjaCentral", "ms": 254, "ok": true, "t": "2026-12-01T00:41:06.387Z", "ref": "tt51165610", "page": 1, "dev": true}
+{"step": "indexer_page", "source": "NinjaCentral", "ms": 267, "ok": true, "t": "2026-12-01T00:41:06.398Z", "ref": "tt51165610", "page": 1, "dev": true}
+{"step": "indexer_page", "source": "DrunkenSlug", "ms": 477, "ok": true, "t": "2026-12-01T00:41:06.613Z", "ref": "tt51165610", "page": 1, "dev": true}
+{"step": "indexer_page", "source": "DrunkenSlug", "ms": 1034, "ok": true, "t": "2026-12-01T00:41:07.171Z", "ref": "tt51165610", "page": 1, "dev": true}
+{"step": "indexer_page", "source": "NinjaCentral", "ms": 236, "ok": true, "t": "2026-12-01T00:41:07.410Z", "ref": "tt51165610", "page": 1, "dev": true}
+{"step": "indexer_page", "source": "DrunkenSlug", "ms": 403, "ok": true, "t": "2026-12-01T00:41:07.579Z", "ref": "tt51165610", "page": 1, "dev": true}
+{"step": "search", "source": "NinjaCentral", "ms": 0, "ok": true, "t": "2026-12-01T00:41:07.584Z", "ref": "tt51165610", "title": "Battle Through the Heavens: The Battle of Two Emperors", "way": "id", "asked": ["imdb"], "count": 0, "kept": 0, "sure": 0, "maybe": 0, "results": [], "dev": true}
+{"step": "search", "source": "NinjaCentral", "ms": 0, "ok": true, "t": "2026-12-01T00:41:07.584Z", "ref": "tt51165610", "title": "Battle Through the Heavens: The Battle of Two Emperors", "way": "name", "asked": ["name"], "count": 0, "kept": 0, "sure": 0, "maybe": 0, "results": [], "dev": true}
+{"step": "search", "source": "DrunkenSlug", "ms": 0, "ok": true, "t": "2026-12-01T00:41:07.584Z", "ref": "tt51165610", "title": "Battle Through the Heavens: The Battle of Two Emperors", "way": "id", "asked": ["imdb"], "count": 0, "kept": 0, "sure": 0, "maybe": 0, "results": [], "dev": true}
+{"step": "search", "source": "DrunkenSlug", "ms": 0, "ok": true, "t": "2026-12-01T00:41:07.584Z", "ref": "tt51165610", "title": "Battle Through the Heavens: The Battle of Two Emperors", "way": "name", "asked": ["name"], "count": 0, "kept": 0, "sure": 0, "maybe": 0, "results": [], "dev": true}
+{"step": "list_filter", "ms": 1, "ok": true, "t": "2026-12-01T00:41:07.585Z", "ref": "tt51165610", "results": 0, "kept": 0, "dev": true}
+{"step": "list_sort", "ms": 0, "ok": true, "t": "2026-12-01T00:41:07.586Z", "ref": "tt51165610", "dev": true}
+{"step": "list_build", "ms": 0, "ok": true, "t": "2026-12-01T00:41:07.586Z", "ref": "tt51165610", "streams": 0, "dev": true}
+{"step": "head_start", "ms": 0, "ok": true, "t": "2026-12-01T00:41:07.587Z", "ref": "tt51165610", "dev": true}
+{"step": "list", "ms": 1850, "ok": true, "t": "2026-12-01T00:41:07.589Z", "ref": "tt51165610", "cache": "miss", "streams": 0, "cpu_ms": 141, "gc_ms": 2, "gc_n": 1, "loop_max_ms": 9, "loop_p99_ms": 1, "elu": 0.1, "heap_mb": 145, "dev": true}

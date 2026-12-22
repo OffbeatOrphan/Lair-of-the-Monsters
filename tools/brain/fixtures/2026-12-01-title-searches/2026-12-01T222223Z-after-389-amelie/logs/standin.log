@@ -1,0 +1,15 @@
+stand-in record list=check on 0.0.0.0:1340
+RECORD ninjacentral api cat=2000&extended=1&q=Amelie from Montmartre 2001&t=search -> 200 1018 bytes from=172.18.0.3 t=1796163750783
+RECORD ninjacentral api cat=2000&extended=1&q=Le Fabuleux Destin dAmelie Poulain 2001&t=search -> 200 13113 bytes from=172.18.0.3 t=1796163750785
+RECORD ninjacentral api cat=2000&extended=1&q=Ameri 2001&t=search -> 200 990 bytes from=172.18.0.3 t=1796163750792
+RECORD drunkenslug api extended=1&imdbid=0211915&t=movie -> 200 110459 bytes from=172.18.0.3 t=1796163750967
+RECORD ninjacentral api extended=1&imdbid=0211915&t=movie -> 200 178591 bytes from=172.18.0.3 t=1796163751054
+RECORD ninjacentral api cat=2000&extended=1&q=Amelie 2001&t=search -> 200 113099 bytes from=172.18.0.3 t=1796163751054
+RECORD drunkenslug api cat=2000&extended=1&q=Amelie 2001&t=search -> 200 137932 bytes from=172.18.0.3 t=1796163751264
+RECORD ninjacentral api cat=2000&extended=1&offset=67&q=Amelie 2001&t=search -> 200 9728 bytes from=172.18.0.3 t=1796163751343
+RECORD drunkenslug api cat=2000&extended=1&q=Le Fabuleux Destin dAmelie Poulain 2001&t=search -> 200 12944 bytes from=172.18.0.3 t=1796163752061
+RECORD drunkenslug api cat=2000&extended=1&q=Amelie from Montmartre 2001&t=search -> 200 2638 bytes from=172.18.0.3 t=1796163752135
+RECORD drunkenslug api cat=2000&extended=1&q=Ameri 2001&t=search -> 200 1002 bytes from=172.18.0.3 t=1796163752237
+RECORD ninjacentral nzb 290295bc0a2e -> 200 5007867 bytes from=172.18.0.3 t=1796163752753
+RECORD ninjacentral nzb f11702358c1c -> 200 5188996 bytes from=172.18.0.3 t=1796163752808
+RECORD ninjacentral nzb 138b0305577b -> 200 5083125 bytes from=172.18.0.3 t=1796163752810

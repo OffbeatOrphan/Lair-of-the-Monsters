@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+<channel>
+<atom:link href="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvYXBpP2V4dGVuZGVkPTEmbGltaXQ9MTAwJnE9QmF0dGxlJTIwVGhyb3VnaCUyMHRoZSUyMEhlYXZlbnMmdD1zZWFyY2gmYXBpa2V5PXtLRVl9" rel="self" type="application/rss+xml" />
+<title>NinjaCentral</title>
+<description>NinjaCentral Feed</description>
+<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEv</link>
+<language>en-gb</language>
+<webMaster>admin@ninjacentral.co.za (NinjaCentral)</webMaster>
+<category></category>
+<image>
+	<url>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvdGVtcGxhdGVzL25pbmphL2ltYWdlcy9uaW5qYS1ib3JkZXJlZC5wbmc</url>
+	<title>NinjaCentral</title>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEv</link>
+	<description>Visit NinjaCentral - Home of the NZB Harvester</description>
+</image>
+
+<newznab:response offset="0" total="977" />
+<item>
+	<title>FSP-Battle Through The Heavens NF-187-4K-317A9E11</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9mMDQwMWM0NTcxMzZkMDIwMTgyZGRhYTczOWIxNDBiMA</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2YwNDAxYzQ1NzEzNmQwMjAxODJkZGFhNzM5YjE0MGIwLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9mMDQwMWM0NTcxMzZkMDIwMTgyZGRhYTczOWIxNDBiMCNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 22 Feb 2026 09:09:24 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>FSP-Battle Through The Heavens NF-187-4K-317A9E11</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2YwNDAxYzQ1NzEzNmQwMjAxODJkZGFhNzM5YjE0MGIwLm56YiZpPTk0MDkyJnI9e0tFWX0" length="791493791" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="791493791" />
+	<newznab:attr name="guid" value="f0401c457136d020182ddaa739b140b0" />
+	<newznab:attr name="sha1" value="f8bda451124428532dd2f6b83fc096929cde9035" />
+	<newznab:attr name="files" value="8" />
+	<newznab:attr name="poster" value="FRIENDS &lt;friends@group.local&gt;" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 22 Feb 2026 09:00:32 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>FSP-Battle Through The Heavens NF-186-4K-BBB49359</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy81MWY5NDU4YjAxYzhhODg2MzczZmNhN2E1ODNkOTc5Mw</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzUxZjk0NThiMDFjOGE4ODYzNzNmY2E3YTU4M2Q5NzkzLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy81MWY5NDU4YjAxYzhhODg2MzczZmNhN2E1ODNkOTc5MyNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 15 Feb 2026 07:27:23 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>FSP-Battle Through The Heavens NF-186-4K-BBB49359</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzUxZjk0NThiMDFjOGE4ODYzNzNmY2E3YTU4M2Q5NzkzLm56YiZpPTk0MDkyJnI9e0tFWX0" length="1083286192" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="1083286192" />
+	<newznab:attr name="guid" value="51f9458b01c8a886373fca7a583d9793" />
+	<newznab:attr name="sha1" value="15106420842bfabbd4f99069408a9ec397686174" />
+	<newznab:attr name="files" value="9" />
+	<newznab:attr name="poster" value="FRIENDS &lt;friends@group.local&gt;" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 15 Feb 2026 07:21:14 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>FSP-Battle Through The Heavens NF-183 V2-4K-58446104</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9iYTQzNzFiMTdkNzZhOGFiNTU1ZjYzMzE5ZDZkZDFlNg</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2JhNDM3MWIxN2Q3NmE4YWI1NTVmNjMzMTlkNmRkMWU2Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9iYTQzNzFiMTdkNzZhOGFiNTU1ZjYzMzE5ZDZkZDFlNiNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 08 Feb 2026 17:58:23 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>FSP-Battle Through The Heavens NF-183 V2-4K-58446104</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2JhNDM3MWIxN2Q3NmE4YWI1NTVmNjMzMTlkNmRkMWU2Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="975726921" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="975726921" />
+	<newznab:attr name="guid" value="ba4371b17d76a8ab555f63319d6dd1e6" />
+	<newznab:attr name="sha1" value="a6821ec40ab09d31ded0490e567eade67355a2f8" />
+	<newznab:attr name="files" value="8" />
+	<newznab:attr name="poster" value="FRIENDS &lt;friends@group.local&gt;" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 08 Feb 2026 17:36:56 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>FSP-Battle Through The Heavens NF-185-4K-AFCBD288</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9iMGQ0NmYzNTA5MzM0YmNiY2ZlOGQ2N2UxZTJhMWFlNw</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2IwZDQ2ZjM1MDkzMzRiY2JjZmU4ZDY3ZTFlMmExYWU3Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9iMGQ0NmYzNTA5MzM0YmNiY2ZlOGQ2N2UxZTJhMWFlNyNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 08 Feb 2026 16:31:23 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>FSP-Battle Through The Heavens NF-185-4K-AFCBD288</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2IwZDQ2ZjM1MDkzMzRiY2JjZmU4ZDY3ZTFlMmExYWU3Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="742114936" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="742114936" />
+	<newznab:attr name="guid" value="b0d46f3509334bcbcfe8d67e1e2a1ae7" />
+	<newznab:attr name="sha1" value="c6d2317d6b70ce7f12acf683bf003dd9f2313d97" />
+	<newznab:attr name="files" value="8" />
+	<newznab:attr name="poster" value="FRIENDS &lt;friends@group.local&gt;" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 08 Feb 2026 16:17:21 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>FSP-Battle Through The Heavens NF-184-4K-704F3ADE</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9lNTAxMzMzNjNmODBlZmUyM2RkMGUyMjkzMmE1ZTdiOQ</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2U1MDEzMzM2M2Y4MGVmZTIzZGQwZTIyOTMyYTVlN2I5Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9lNTAxMzMzNjNmODBlZmUyM2RkMGUyMjkzMmE1ZTdiOSNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 01 Feb 2026 12:56:25 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>FSP-Battle Through The Heavens NF-184-4K-704F3ADE</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2U1MDEzMzM2M2Y4MGVmZTIzZGQwZTIyOTMyYTVlN2I5Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="989807087" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="989807087" />
+	<newznab:attr name="guid" value="e50133363f80efe23dd0e22932a5e7b9" />
+	<newznab:attr name="sha1" value="a2508b9869e9d52bdff955c1663362933a4fe1ca" />
+	<newznab:attr name="files" value="9" />
+	<newznab:attr name="poster" value="FRIENDS &lt;friends@group.local&gt;" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 01 Feb 2026 12:43:27 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>FSP-Battle Through The Heavens NF-183-4K-4372EACC</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9mZTk4ZWQ5ZjA1MTQ1ZDVjMDVlNGI5M2Q0MjJmY2RmMA</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2ZlOThlZDlmMDUxNDVkNWMwNWU0YjkzZDQyMmZjZGYwLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9mZTk4ZWQ5ZjA1MTQ1ZDVjMDVlNGI5M2Q0MjJmY2RmMCNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 25 Jan 2026 21:00:20 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>FSP-Battle Through The Heavens NF-183-4K-4372EACC</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2ZlOThlZDlmMDUxNDVkNWMwNWU0YjkzZDQyMmZjZGYwLm56YiZpPTk0MDkyJnI9e0tFWX0" length="920622277" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="920622277" />
+	<newznab:attr name="guid" value="fe98ed9f05145d5c05e4b93d422fcdf0" />
+	<newznab:attr name="sha1" value="9433e803bfea91f8132fdc5d73654b28ea8754d4" />
+	<newznab:attr name="files" value="8" />
+	<newznab:attr name="poster" value="FRIENDS &lt;friends@group.local&gt;" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 25 Jan 2026 20:43:21 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>Battle.Through.the.Heavens.NF.182.[4K].[EC2367C8]</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9jOTk2ODM5OTFkMGMzZGEyYzkzNzJlOGRhZjIzZDc5OQ</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2M5OTY4Mzk5MWQwYzNkYTJjOTM3MmU4ZGFmMjNkNzk5Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9jOTk2ODM5OTFkMGMzZGEyYzkzNzJlOGRhZjIzZDc5OSNjb21tZW50cw</comments> 	
+	<pubDate>Sat, 24 Jan 2026 19:00:08 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>Battle.Through.the.Heavens.NF.182.[4K].[EC2367C8]</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2M5OTY4Mzk5MWQwYzNkYTJjOTM3MmU4ZGFmMjNkNzk5Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="737380841" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="737380841" />
+	<newznab:attr name="guid" value="c99683991d0c3da2c9372e8daf23d799" />
+	<newznab:attr name="sha1" value="a36b4b6dd45de0bf0f97102cf2b8b79863907db4" />
+	<newznab:attr name="files" value="69" />
+	<newznab:attr name="poster" value="0f8463f66ba7ce86704e22b7f892bac5 &lt;6m74AP651@MHTWqhVV3SJ8.ws&gt;" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sat, 24 Jan 2026 18:11:46 +0100" />
+	<newznab:attr name="group" value="alt.binaries.tv" />
+
+</item>
+<item>
+	<title>FSP-Battle Through The Heavens NF-182-4K-EC2367C8</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9lOWI0N2JlNWZmMjdkMzViYzFiMTZlNzliNjk2Y2FlZA</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2U5YjQ3YmU1ZmYyN2QzNWJjMWIxNmU3OWI2OTZjYWVkLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy9lOWI0N2JlNWZmMjdkMzViYzFiMTZlNzliNjk2Y2FlZCNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 18 Jan 2026 16:49:17 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>FSP-Battle Through The Heavens NF-182-4K-EC2367C8</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiL2U5YjQ3YmU1ZmYyN2QzNWJjMWIxNmU3OWI2OTZjYWVkLm56YiZpPTk0MDkyJnI9e0tFWX0" length="703013338" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="703013338" />
+	<newznab:attr name="guid" value="e9b47be5ff27d35bc1b16e79b696caed" />
+	<newznab:attr name="sha1" value="80828e3c6fadccd14c82251b2dcae95c70ae453c" />
+	<newznab:attr name="files" value="8" />
+	<newznab:attr name="poster" value="FRIENDS &lt;friends@group.local&gt;" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 18 Jan 2026 16:38:00 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+<item>
+	<title>[FSP].Battle.Through.The.Heavens.NF.-.181.[4K].[D173EBEC].mkv-[N-Z-B]</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy82YzA3ZmU5MjVmMTZiZGFlZTUyMTU2NmIzNWU0NzY4OA</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzZjMDdmZTkyNWYxNmJkYWVlNTIxNTY2YjM1ZTQ3Njg4Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy82YzA3ZmU5MjVmMTZiZGFlZTUyMTU2NmIzNWU0NzY4OCNjb21tZW50cw</comments> 	
+	<pubDate>Thu, 15 Jan 2026 04:47:56 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>[FSP].Battle.Through.The.Heavens.NF.-.181.[4K].[D173EBEC].mkv-[N-Z-B]</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzZjMDdmZTkyNWYxNmJkYWVlNTIxNTY2YjM1ZTQ3Njg4Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="821438173" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="821438173" />
+	<newznab:attr name="guid" value="6c07fe925f16bdaee521566b35e47688" />
+	<newznab:attr name="sha1" value="4d7fcdbb6508d190550e80c46f541d10b5e5f89f" />
+	<newznab:attr name="files" value="11" />
+	<newznab:attr name="poster" value="eNcRyPt[NZB] &lt;freestuff@for.all&gt;" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="1" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Thu, 15 Jan 2026 04:25:37 +0100" />
+	<newznab:attr name="group" value="alt.binaries.encryptnzb.lima" />
+
+</item>
+<item>
+	<title>FSP-Battle Through The Heavens NF-181-4K-D173EBEC</title>
+	<guid isPermaLink="true">http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy8xMWJhZDhkZmRmYWZlNDEyNzFiMTFiMmVjMjRiOGE3Ng</guid>
+	<link>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzExYmFkOGRmZGZhZmU0MTI3MWIxMWIyZWMyNGI4YTc2Lm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy8xMWJhZDhkZmRmYWZlNDEyNzFiMTFiMmVjMjRiOGE3NiNjb21tZW50cw</comments> 	
+	<pubDate>Sun, 11 Jan 2026 02:45:18 +0100</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>FSP-Battle Through The Heavens NF-181-4K-D173EBEC</description>
+	<enclosure url="http://127.0.0.1:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzExYmFkOGRmZGZhZmU0MTI3MWIxMWIyZWMyNGI4YTc2Lm56YiZpPTk0MDkyJnI9e0tFWX0" length="861176985" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="861176985" />
+	<newznab:attr name="guid" value="11bad8dfdfafe41271b11b2ec24b8a76" />
+	<newznab:attr name="sha1" value="93c0e5d769cf0dcca8134cab56faa3afb2fce38f" />
+	<newznab:attr name="files" value="8" />
+	<newznab:attr name="poster" value="FRIENDS &lt;friends@group.local&gt;" />
+	<newznab:attr name="imdb" value="0000000" />
+	<newznab:attr name="grabs" value="0" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Sun, 11 Jan 2026 02:26:26 +0100" />
+	<newznab:attr name="group" value="alt.binaries.friends" />
+
+</item>
+
+
+</channel>
+</rss>

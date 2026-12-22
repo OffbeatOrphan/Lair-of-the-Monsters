@@ -1,0 +1,78 @@
+{
+ "format": 1,
+ "check": "2026-12-03T061151Z-full-check",
+ "kind": "full check",
+ "title": [
+  "series",
+  "tt0872301:1:18",
+  "Ah! My Goddess S01E18",
+  "anime",
+  "2005-05-12"
+ ],
+ "label": "Ah! My Goddess S01E18",
+ "id": "tt0872301:1:18",
+ "kept_because": "nothing to play",
+ "outcome": {
+  "label": "Ah! My Goddess S01E18",
+  "id": "tt0872301:1:18",
+  "kind": "anime",
+  "sources": 2,
+  "release": null,
+  "video": false,
+  "checked": [
+   {
+    "release": "Ah! My Goddess (2005) S01 Specials [1080p x265 HEVC 10bit BluRay Dual Audio AAC] [Prof]",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX",
+    "ok": false,
+    "status": "blocked"
+   }
+  ],
+  "regenerations": 0,
+  "check_misses": [],
+  "start_s": null,
+  "title_to_video": null,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "outcome": "nothing to play",
+  "why": "every Source KaijuFlow looked at failed its check (2 of 2)"
+ },
+ "t_start": "2026-12-03T06:46:56.704Z",
+ "t_end": "2026-12-03T06:47:04.320Z",
+ "commit": "289dbe2060291a630eac73045beb08dd49bde922",
+ "head": "3fa5bcc16b767b78be532fc08136b25c8a3e7f09",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 27,
+  "of": 27
+ },
+ "failed_sources": [
+  {
+   "release": "Ah! My Goddess (2005) S01 Specials [1080p x265 HEVC 10bit BluRay Dual Audio AAC] [Prof]",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/Ah! My Goddess (2005) S01 Specials [1080p x265 HEVC 10bit BluRay Dual Audio AAC] [Prof].nzb"
+  },
+  {
+   "release": "Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX.nzb"
+  }
+ ],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 15,
+  "not_stored": []
+ }
+}

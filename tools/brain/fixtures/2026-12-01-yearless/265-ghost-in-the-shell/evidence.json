@@ -1,0 +1,52 @@
+{
+ "format": 1,
+ "check": "2026-11-24T052656Z-kf-265-record-record",
+ "kind": "run",
+ "title": [
+  "movie",
+  "tt0113568",
+  "Ghost in the Shell",
+  "hard",
+  null
+ ],
+ "label": "Ghost in the Shell",
+ "id": "tt0113568",
+ "kept_because": "nothing to play",
+ "outcome": {
+  "label": "Ghost in the Shell",
+  "id": "tt0113568",
+  "kind": "hard",
+  "sources": 0,
+  "release": null,
+  "video": false,
+  "checked": [],
+  "fallbacks": 0,
+  "check_misses": [],
+  "start_s": null,
+  "title_to_video": null,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "outcome": "nothing to play",
+  "why": "the list held no Source: KaijuFlow's search kept 0 Sources and its filters kept none"
+ },
+ "t_start": "2026-11-24T05:29:46.000Z",
+ "t_end": "2026-11-24T05:29:50.500Z",
+ "commit": "fd19e62c5a1a0de5b9758db9d8584518c321d995",
+ "head": "fd19e62c5a1a0de5b9758db9d8584518c321d995",
+ "dirty": false,
+ "dev_switch": {
+  "setting": false,
+  "step_lines": 0,
+  "of": 0
+ },
+ "failed_sources": [],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 0,
+  "not_stored": [
+   "RECORD ninjacentral api cat=2000&extended=1&q=Ghost in the Shell 1996&t=search -> 200 1016 bytes from=172.18.0.3 t=1795498190081"
+  ]
+ }
+}

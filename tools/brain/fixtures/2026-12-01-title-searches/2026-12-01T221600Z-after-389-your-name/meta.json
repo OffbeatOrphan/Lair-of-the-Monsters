@@ -1,0 +1,43 @@
+{
+ "altmount": {
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3",
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0"
+ },
+ "browse_pause_s": 5,
+ "commit": "0a89b8babc60afe2aecede6b936036c65b4a09cd",
+ "dirty": false,
+ "error": null,
+ "finished": "2026-12-01T22:16:23.809Z",
+ "head": "0a89b8babc60afe2aecede6b936036c65b4a09cd",
+ "headline": "Pass: 0 fails in 1 title.",
+ "indexers": [
+  "drunkenslug",
+  "ninjacentral"
+ ],
+ "kind": "drill-down",
+ "machine": {
+  "cpu_probe_ms": 1044,
+  "energy_preference": "balance_performance",
+  "governor": "powersave",
+  "power": "ac"
+ },
+ "name": "after-389-your-name",
+ "named_by": null,
+ "null": null,
+ "seconds": 23.288,
+ "start_load": 1.12,
+ "started": "2026-12-01T22:16:00.521Z",
+ "status": "ok",
+ "stopped": null,
+ "titles": [
+  [
+   "movie",
+   "tt5311514",
+   "Your Name.",
+   "drill-down",
+   "2016-07-01"
+  ]
+ ],
+ "tvdb": "on",
+ "verdict": "pass"
+}

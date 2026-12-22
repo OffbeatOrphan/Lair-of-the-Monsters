@@ -1,0 +1,18 @@
+{
+ "play": {
+  "t": "2026-12-02T14:53:10.320Z",
+  "clues": {
+   "search-missed-yearless-release": {
+    "answer": "no",
+    "facts": [
+     "searched ninjacentral, drunkenslug: t=search&q=I Play Rocky (no year, no category, up to 100 hits)",
+     "a hit counts when its name, after any [group] tag, begins with I Play Rocky, adds only words of the title's names (or movie, film) before its tags, and holds no episode or season marker and no year but 2026",
+     "ninjacentral: 0 hits, 0 of them a release of the film",
+     "drunkenslug: 8 hits, 1 of them a release of the film",
+     "not counted: 3 with a name not beginning with I Play Rocky, 2 with another year, 2 with an episode or season marker",
+     "no hit is a release of the film the play's answers did not hold"
+    ]
+   }
+  }
+ }
+}

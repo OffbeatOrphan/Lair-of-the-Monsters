@@ -1,0 +1,459 @@
+2026-12-02T14:09:04.735649927Z 
+2026-12-02T14:09:04.735673137Z 
+2026-12-02T14:09:04.735675705Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-02T14:09:04.735688171Z ║  🔍 Searching for series tt0458253 S4E4
+2026-12-02T14:09:04.735689893Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-02T14:09:04.735691795Z 
+2026-12-02T14:09:04.735693117Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-02T14:09:04.737536070Z 🎯 TMDB title cache hit: tt0458253 → "The Closer"
+2026-12-02T14:09:04.737631488Z 🎯 TVDB title cache hit: tt0458253 → "The Closer"
+2026-12-02T14:09:04.737666694Z 🔗 Using cached TVDB token
+2026-12-02T14:09:04.893508548Z 🔗 TVDB remoteid result: series id=74875 name="The Closer" (2005)
+2026-12-02T14:09:04.893953690Z 🔗 TVDB episode count: tt0458253 S04 → 15 episodes (45min) [Live Wire] [abs E47] [aired 2008-08-04]
+2026-12-02T14:09:04.894167326Z 🎯 Resolved tt0458253 → "The Closer" (2005, United States) [S4: 15 episodes] [Crime, Drama, Mystery] [42min]
+2026-12-02T14:09:04.894193904Z 📌 Title: "The Closer" (2005) [United States] — 15 eps in season
+2026-12-02T14:09:04.894269028Z 🔄 Remake detected for "The Closer": 1998, 2005, 2016 (cached)
+2026-12-02T14:09:04.894574080Z 
+2026-12-02T14:09:04.894575694Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-02T14:09:04.894585235Z 📋 Kaiju Search (Newznab): imdb, tvdb, tvmaze, text across 1 indexer(s)
+2026-12-02T14:09:04.894591849Z    NinjaCentral: imdb, tvdb, tvmaze, text
+2026-12-02T14:09:04.894616155Z 🔗 ID cache hit: tt0458253 → tvdb = 74875
+2026-12-02T14:09:04.894621923Z 🔗 ID cache hit: tt0458253 → tvmaze = 775
+2026-12-02T14:09:04.902783233Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":5,"ok":true,"t":"2026-12-02T14:09:04.902Z","ref":"tt0458253:4:4","page":1,"dev":true}
+2026-12-02T14:09:04.956593063Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":59,"ok":true,"t":"2026-12-02T14:09:04.956Z","ref":"tt0458253:4:4","page":1,"dev":true}
+2026-12-02T14:09:05.012530473Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":59,"ok":true,"t":"2026-12-02T14:09:05.012Z","ref":"tt0458253:4:4","page":2,"dev":true}
+2026-12-02T14:09:05.062670015Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":53,"ok":true,"t":"2026-12-02T14:09:05.062Z","ref":"tt0458253:4:4","page":2,"dev":true}
+2026-12-02T14:09:05.115615585Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":221,"ok":true,"t":"2026-12-02T14:09:05.115Z","ref":"tt0458253:4:4","page":1,"dev":true}
+2026-12-02T14:09:05.164271355Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":268,"ok":true,"t":"2026-12-02T14:09:05.164Z","ref":"tt0458253:4:4","page":1,"dev":true}
+2026-12-02T14:09:05.166751112Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":270,"ok":true,"t":"2026-12-02T14:09:05.166Z","ref":"tt0458253:4:4","page":1,"dev":true}
+2026-12-02T14:09:05.174898876Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":278,"ok":true,"t":"2026-12-02T14:09:05.174Z","ref":"tt0458253:4:4","page":1,"dev":true}
+2026-12-02T14:09:05.178116137Z 
+2026-12-02T14:09:05.178143572Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-02T14:09:05.178148421Z   ┌─ TV imdb search S4E4 
+2026-12-02T14:09:05.178149777Z   │ 🔍 TV search for IMDB: tt0458253 S04E04 [timeout=15s]
+2026-12-02T14:09:05.178161567Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-02T14:09:05.178165173Z   │ ✅ Response received (200), parsing...
+2026-12-02T14:09:05.178166993Z   │    📦 Found 0 results
+2026-12-02T14:09:05.178186435Z   └─
+2026-12-02T14:09:05.178188690Z   ┌─ TV tvdb search S4E4 
+2026-12-02T14:09:05.178189819Z   │ 🔍 TV search for tvdbid: 74875 S04E04 [timeout=15s]
+2026-12-02T14:09:05.178190919Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-02T14:09:05.178201279Z   │ ✅ Response received (200), parsing...
+2026-12-02T14:09:05.178202651Z   │    📦 Found 15 results (total: 15)
+2026-12-02T14:09:05.178203696Z   └─
+2026-12-02T14:09:05.178204720Z   ┌─ TV tvmaze search S4E4 
+2026-12-02T14:09:05.178266808Z   │ 🔍 TV search for tvmazeid: 775 S04E04 [timeout=15s]
+2026-12-02T14:09:05.178268430Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-02T14:09:05.178269651Z   │ ✅ Response received (200), parsing...
+2026-12-02T14:09:05.178272743Z   │    📦 Found 15 results (total: 15)
+2026-12-02T14:09:05.178273923Z   └─
+2026-12-02T14:09:05.178290131Z   ┌─ TV text search S4E4 
+2026-12-02T14:09:05.178291524Z   │   ┌─ TV text search [NinjaCentral] "The Closer S04E04" 
+2026-12-02T14:09:05.178293412Z   │   │ 🔍 [NinjaCentral] TV text search for: The Closer S04E04
+2026-12-02T14:09:05.178298243Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:09:05.178300222Z   │   │    Query: "The Closer S04E04", Category: 5000
+2026-12-02T14:09:05.178304477Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:09:05.178314048Z   │   │    📦 Found 17 results (total: 17)
+2026-12-02T14:09:05.178316104Z   │   │    🎯 [NinjaCentral] Title filter: 17 → 16 (removed 1 mismatches)
+2026-12-02T14:09:05.178345433Z   │   │       ✂️  ohd-the.closer.720p.s04e04
+2026-12-02T14:09:05.178352910Z   │   └─
+2026-12-02T14:09:05.178363660Z   └─
+2026-12-02T14:09:05.178365854Z   ┌─ Pack queries 
+2026-12-02T14:09:05.178367771Z   │   ┌─ Season pack: The Closer S04 
+2026-12-02T14:09:05.178369652Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:09:05.178371634Z   │   │    Query: "The Closer S04", Category: 5000
+2026-12-02T14:09:05.178387387Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:09:05.178389755Z   │   │    📦 Found 100 results (total: 236)
+2026-12-02T14:09:05.178391629Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-02T14:09:05.178393383Z   │   │    📄 Page 2: +100 (total so far: 200)
+2026-12-02T14:09:05.178395022Z   │   │    📦 [NinjaCentral] Season pack filter: 200 → 4 (removed 196 mismatches)
+2026-12-02T14:09:05.178396925Z   │   │       ✂️  The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb
+2026-12-02T14:09:05.178398642Z   │   │       ✂️  The.Closer.S04E06.Problem.Child.1080p.WEBRip.10Bit.DDP2.0.HEVC-d3g
+2026-12-02T14:09:05.178400422Z   │   │       ✂️  The.Closer.S04E12.Junk.in.the.Trunk.1080p.WEBRip.10Bit.DDP2.0.HEVC-d3g
+2026-12-02T14:09:05.178402266Z   │   │       ✂️  The.Closer.S04E05.Dial.M.for.Provenza.1080p.WEBRip.10Bit.DDP2.0.HEVC-d3g
+2026-12-02T14:09:05.178404095Z   │   │       ✂️  The.Closer.S04E08.Split.Ends.1080p.WEBRip.10Bit.DDP2.0.HEVC-d3g
+2026-12-02T14:09:05.178406038Z   │   │       ✂️  The.Closer.S04E07.FRENCH.DVDRiP.XviD-JMT
+2026-12-02T14:09:05.178410267Z   │   │       ✂️  The.Closer.S04E04.FRENCH.DVDRiP.XviD-JMT
+2026-12-02T14:09:05.178412179Z   │   │       ✂️  The.Closer.S04E02.Speed.Bump.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178416476Z   │   │       ✂️  The.Closer.S04E03.Cherry.Bomb.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178418401Z   │   │       ✂️  The.Closer.S04E09.Tijuana.Brass.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178420352Z   │   │       ✂️  The.Closer.S04E08.Split.Ends.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178422247Z   │   │       ✂️  The.Closer.S04E10.Time.Bomb.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178424072Z   │   │       ✂️  The.Closer.S04E07.Sudden.Death.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178426561Z   │   │       ✂️  The.Closer.S04E15.Double.Blind.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178428493Z   │   │       ✂️  The.Closer.S04E05.Dial.M.for.Provenza.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178430411Z   │   │       ✂️  The.Closer.S04E11.Good.Faith.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178432264Z   │   │       ✂️  The.Closer.S04E14.Fate.Line.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178434826Z   │   │       ✂️  The.Closer.S04E04.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb
+2026-12-02T14:09:05.178439406Z   │   │       ✂️  The.Closer.S04E12.Junk.in.the.Trunk.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178442156Z   │   │       ✂️  Cupcake.Wars.S04E03.The.Closer.100th.Episode.1080p.HULU.WEB-DL.AAC2.0.H.264-BLOOM
+2026-12-02T14:09:05.178444097Z   │   │       ✂️  The.Closer.2005.S04E14.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178446558Z   │   │       ✂️  The.Closer.2005.S04E02.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178448578Z   │   │       ✂️  The.Closer.2005.S04E15.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178451009Z   │   │       ✂️  The.Closer.2005.S04E01.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178453555Z   │   │       ✂️  The.Closer.2005.S04E13.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178459570Z   │   │       ✂️  The.Closer.2005.S04E10.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178461804Z   │   │       ✂️  The.Closer.2005.S04E11.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178464349Z   │   │       ✂️  The.Closer.2005.S04E12.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178469403Z   │   │       ✂️  The.Closer.2005.S04E09.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178472142Z   │   │       ✂️  The.Closer.2005.S04E08.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178476647Z   │   │       ✂️  The.Closer.2005.S04E06.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178478825Z   │   │       ✂️  The.Closer.2005.S04E07.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178482324Z   │   │       ✂️  The.Closer.2005.S04E05.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178484448Z   │   │       ✂️  The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178495163Z   │   │       ✂️  The.Closer.2005.S04E03.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:05.178497376Z   │   │       ✂️  The.Closer.S04E11.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178500542Z   │   │       ✂️  The.Closer.S04E10.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178502606Z   │   │       ✂️  The.Closer.S04E09.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178505909Z   │   │       ✂️  The.Closer.S04E08.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178508034Z   │   │       ✂️  The.Closer.S04E06.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178545170Z   │   │       ✂️  The.Closer.S04E05.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178548398Z   │   │       ✂️  The.Closer.S04E04.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178550342Z   │   │       ✂️  The.Closer.S04E03.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178552217Z   │   │       ✂️  The.Closer.S04E02.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178554153Z   │   │       ✂️  The.Closer.S04E13.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178556008Z   │   │       ✂️  The.Closer.S04E12.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178560786Z   │   │       ✂️  The.Closer.S04E01.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178562741Z   │   │       ✂️  The.Closer.S04E15.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178564615Z   │   │       ✂️  The.Closer.S04E09.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178566473Z   │   │       ✂️  The.Closer.S04E15.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178568289Z   │   │       ✂️  The.Closer.S04E11.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178570123Z   │   │       ✂️  The.Closer.S04E13.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178573321Z   │   │       ✂️  The.Closer.S04E14.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178575121Z   │   │       ✂️  The.Closer.S04E12.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178577097Z   │   │       ✂️  The.Closer.S04E11.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178578982Z   │   │       ✂️  The.Closer.S04E02.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178580843Z   │   │       ✂️  The.Closer.S04E03.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178582713Z   │   │       ✂️  The.Closer.S04E09.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178584569Z   │   │       ✂️  The.Closer.S04E04.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178586461Z   │   │       ✂️  The.Closer.S04E01.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178588238Z   │   │       ✂️  The.Closer.S04E08.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178590775Z   │   │       ✂️  The.Closer.S04E07.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178592649Z   │   │       ✂️  The.Closer.S04E06.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178594506Z   │   │       ✂️  The.Closer.S04E05.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178596809Z   │   │       ✂️  The.Closer.S04E14.720p.WEB.H264-SKYFiRE
+2026-12-02T14:09:05.178598700Z   │   │       ✂️  The Closer S04E12 1080p AMZN WEB-DL DD5 1 x264-NTb
+2026-12-02T14:09:05.178601046Z   │   │       ✂️  The Closer S04E15 1080p AMZN WEB-DL DD5 1 x264-NTb
+2026-12-02T14:09:05.178603002Z   │   │       ✂️  The Closer S04E11 1080p AMZN WEB-DL DD5 1 x264-NTb
+2026-12-02T14:09:05.178606935Z   │   │       ✂️  The Closer S04E13 1080p AMZN WEB-DL DD5 1 x264-NTb
+2026-12-02T14:09:05.178609089Z   │   │       ✂️  The Closer S04E14 1080p AMZN WEB-DL DD5 1 x264-NTb
+2026-12-02T14:09:05.178640042Z   │   │       ✂️  The.Closer.S04E12.1080p.AMZN.WEB-DL.DD5.1.x264
+2026-12-02T14:09:05.178642859Z   │   │       ✂️  The.Closer.S04E15.1080p.AMZN.WEB-DL.DD5.1.x264
+2026-12-02T14:09:05.178643989Z   │   │       ✂️  The.Closer.S04E13.1080p.AMZN.WEB-DL.DD5.1.x264
+2026-12-02T14:09:05.178645071Z   │   │       ✂️  The.Closer.S04E11.1080p.AMZN.WEB-DL.DD5.1.x264
+2026-12-02T14:09:05.178646125Z   │   │       ✂️  The.Closer.S04E14.1080p.AMZN.WEB-DL.DD5.1.x264
+2026-12-02T14:09:05.178649488Z   │   │       ✂️  The.Closer.S04E05.1080p.AMZN.WEB-DL.DD5.1.x264-NTb
+2026-12-02T14:09:05.178650584Z   │   │       ✂️  The.Closer.S04E02.1080p.AMZN.WEB-DL.DD5.1.x264-NTb
+2026-12-02T14:09:05.178651675Z   │   │       ✂️  The.Closer.S04E08.1080p.AMZN.WEB-DL.DD5.1.x264-NTb
+2026-12-02T14:09:05.178653193Z   │   │       ✂️  The.Closer.S04E03.1080p.AMZN.WEB-DL.DD5.1.x264-NTb
+2026-12-02T14:09:05.178654389Z   │   │       ✂️  The.Closer.S04E07.1080p.AMZN.WEB-DL.DD5.1.x264-NTb
+2026-12-02T14:09:05.178655458Z   │   │       ✂️  The.Closer.S04E06.1080p.AMZN.WEB-DL.DD5.1.x264-NTb
+2026-12-02T14:09:05.178656514Z   │   │       ✂️  The.Closer.S04E04.1080p.AMZN.WEB-DL.DD2.0.x264-NTb
+2026-12-02T14:09:05.178657993Z   │   │       ✂️  The.Closer.S04E10.1080p.AMZN.WEB-DL.DD5.1.x264-NTb
+2026-12-02T14:09:05.178665211Z   │   │       ✂️  The.Closer.S04E01.1080p.AMZN.WEB-DL.DD5.1.x264-NTb
+2026-12-02T14:09:05.178667031Z   │   │       ✂️  The.Closer.S04E09.1080p.AMZN.WEB-DL.DD5.1.x264-NTb
+2026-12-02T14:09:05.178670351Z   │   │       ✂️  Survivor.S04E09.Look.Closer.The.First.24.Days.AMZN.WEB-DL.AAC2.0.H.264-AJP69
+2026-12-02T14:09:05.178671620Z   │   │       ✂️  The.Closer.S04E02.WEBRip.1080p.DD2.0.H265-D3G
+2026-12-02T14:09:05.178693863Z   │   │       ✂️  The.Closer.S04E15.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178695684Z   │   │       ✂️  The.Closer.S04E11.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178696773Z   │   │       ✂️  The.Closer.S04E09.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178697852Z   │   │       ✂️  The.Closer.S04E07.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178698873Z   │   │       ✂️  The.Closer.S04E02.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178699927Z   │   │       ✂️  The.Closer.S04E14.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178700998Z   │   │       ✂️  The.Closer.S04E13.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178702514Z   │   │       ✂️  The.Closer.S04E05.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178703599Z   │   │       ✂️  The.Closer.S04E08.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178711022Z   │   │       ✂️  The.Closer.S04E10.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178712801Z   │   │       ✂️  The.Closer.S04E01.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178713964Z   │   │       ✂️  The.Closer.S04E03.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178716915Z   │   │       ✂️  The.Closer.S04E06.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178718114Z   │   │       ✂️  The.Closer.S04E04.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178721014Z   │   │       ✂️  The.Closer.S04E12.1080p.WEBRip.x265-RARBG
+2026-12-02T14:09:05.178722226Z   │   │       ✂️  The.Closer.S04E10.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178727030Z   │   │       ✂️  The.Closer.S04E15.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178730041Z   │   │       ✂️  The.Closer.S04E11.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178731473Z   │   │       ✂️  The.Closer.S04E14.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178742887Z   │   │       ✂️  The.Closer.S04E03.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178745284Z   │   │       ✂️  The.Closer.S04E08.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178748460Z   │   │       ✂️  The.Closer.S04E07.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178749663Z   │   │       ✂️  The.Closer.S04E12.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178752901Z   │   │       ✂️  The.Closer.S04E09.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178754111Z   │   │       ✂️  The.Closer.S04E06.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178773983Z   │   │       ✂️  The.Closer.S04E13.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178775678Z   │   │       ✂️  The.Closer.S04E04.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178776756Z   │   │       ✂️  The.Closer.S04E02.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178777803Z   │   │       ✂️  The.Closer.S04E05.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178778855Z   │   │       ✂️  The.Closer.S04E11.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178779901Z   │   │       ✂️  The.Closer.S04E15.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178780936Z   │   │       ✂️  The.Closer.S04E10.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178782274Z   │   │       ✂️  The.Closer.S04E14.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178783355Z   │   │       ✂️  The.Closer.S04E03.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178784698Z   │   │       ✂️  The.Closer.S04E13.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178785763Z   │   │       ✂️  The.Closer.S04E12.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178793600Z   │   │       ✂️  The.Closer.S04E09.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178795509Z   │   │       ✂️  The.Closer.S04E05.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178798391Z   │   │       ✂️  The.Closer.S04E02.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178799618Z   │   │       ✂️  The.Closer.S04E06.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178803637Z   │   │       ✂️  The.Closer.S04E07.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178805406Z   │   │       ✂️  The.Closer.S04E04.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178813113Z   │   │       ✂️  The.Closer.S04E08.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178814847Z   │   │       ✂️  The.Closer.S04E01.German.DL.1080p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178822827Z   │   │       ✂️  The.Closer.S04E01.German.DL.720p.WebHD.h264-FKKTV
+2026-12-02T14:09:05.178829532Z   │   │       ✂️  The.Closer.S04E01.1080p.HEVC.x265-MeGusta
+2026-12-02T14:09:05.178832666Z   │   │       ✂️  The.Closer.S04E01.1080p.HEVC.x265
+2026-12-02T14:09:05.178833880Z   │   │       ✂️  The.Closer.S04E15.XviD-AFG
+2026-12-02T14:09:05.178835012Z   │   │       ✂️  The.Closer.S04E01.AAC.MP4-Mobile
+2026-12-02T14:09:05.178838573Z   │   │       ✂️  The.Closer.S04E07.XviD-AFG
+2026-12-02T14:09:05.178840461Z   │   │       ✂️  The.Closer.S04E06.XviD-AFG
+2026-12-02T14:09:05.178846305Z   │   │       ✂️  The.Closer.S04E09.XviD-AFG
+2026-12-02T14:09:05.178847828Z   │   │       ✂️  The.Closer.S04E08.XviD-AFG
+2026-12-02T14:09:05.178848971Z   │   │       ✂️  The.Closer.S04E07.XviD-AFG
+2026-12-02T14:09:05.178860533Z   │   │       ✂️  The.Closer.S04E05.XviD-AFG
+2026-12-02T14:09:05.178862374Z   │   │       ✂️  The.Closer.S04E03.AAC.MP4-Mobile
+2026-12-02T14:09:05.178863558Z   │   │       ✂️  The.Closer.S04E02.XviD-AFG
+2026-12-02T14:09:05.178864598Z   │   │       ✂️  The.Closer.S04E04.AAC.MP4-Mobile
+2026-12-02T14:09:05.178867430Z   │   │       ✂️  The.Closer.S04E04.XviD-AFG
+2026-12-02T14:09:05.178868629Z   │   │       ✂️  The.Closer.S04E01.XviD-AFG
+2026-12-02T14:09:05.178869667Z   │   │       ✂️  The.Closer.S04E15.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178872866Z   │   │       ✂️  The.Closer.S04E12.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178873976Z   │   │       ✂️  The.Closer.S04E14.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178876641Z   │   │       ✂️  The.Closer.S04E06.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178879460Z   │   │       ✂️  The.Closer.S04E11.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178882069Z   │   │       ✂️  The.Closer.S04E09.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178885251Z   │   │       ✂️  The.Closer.S04E10.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178886358Z   │   │       ✂️  The.Closer.S04E07.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178895495Z   │   │       ✂️  The.Closer.S04E13.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178896739Z   │   │       ✂️  The.Closer.S04E13.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178899396Z   │   │       ✂️  The.Closer.S04E10.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178903152Z   │   │       ✂️  The.Closer.S04E12.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178904258Z   │   │       ✂️  The.Closer.S04E08.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178928456Z   │   │       ✂️  The.Closer.S04E11.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178929868Z   │   │       ✂️  The.Closer.S04E03.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178930977Z   │   │       ✂️  The.Closer.S04E08.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178933650Z   │   │       ✂️  The.Closer.S04E11.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178934750Z   │   │       ✂️  The.Closer.S04E14.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178935820Z   │   │       ✂️  The.Closer.S04E12.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178936851Z   │   │       ✂️  The.Closer.S04E07.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178939868Z   │   │       ✂️  The.Closer.S04E10.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178941000Z   │   │       ✂️  The.Closer.S04E09.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178942062Z   │   │       ✂️  The.Closer.S04E07.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178943122Z   │   │       ✂️  The.Closer.S04E04.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178946484Z   │   │       ✂️  The.Closer.S04E05.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178947615Z   │   │       ✂️  The.Closer.S04E04.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178948655Z   │   │       ✂️  The.Closer.S04E02.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178951145Z   │   │       ✂️  The.Closer.S04E06.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178953704Z   │   │       ✂️  The.Closer.S04E02.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178956359Z   │   │       ✂️  The.Closer.S04E01.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178958967Z   │   │       ✂️  The.Closer.S04E01.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178961579Z   │   │       ✂️  The.Closer.S04E03.1080p.WEB.h264-NOMA
+2026-12-02T14:09:05.178983240Z   │   │       ✂️  The Closer 2005 Staffel 4
+2026-12-02T14:09:05.178984522Z   │   │       ✂️  The.Closer.S04E08.Split.Ends.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178985653Z   │   │       ✂️  The.Closer.S04E06.Problem.Child.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178986740Z   │   │       ✂️  The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb
+2026-12-02T14:09:05.178987821Z   │   │       ✂️  The.Closer.S04E15.Double.Blind.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178990787Z   │   │       ✂️  The.Closer.S04E14.Fate.Line.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178991923Z   │   │       ✂️  The.Closer.S04E11.Good.Faith.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178993002Z   │   │       ✂️  The.Closer.S04E14.Fate.Line.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb
+2026-12-02T14:09:05.178995748Z   │   │       ✂️  The.Closer.S04E10.MULTi.1080p.HDTV.H264-AMB3R
+2026-12-02T14:09:05.178996850Z   │   │       ✂️  The.Closer.S04E13.MULTi.1080p.HDTV.H264-AMB3R
+2026-12-02T14:09:05.179012820Z   │   │       ✂️  The.Closer.S04E14.MULTi.1080p.HDTV.H264-AMB3R
+2026-12-02T14:09:05.179014160Z   │   │       ✂️  The.Closer.S04E11.MULTi.1080p.HDTV.H264-AMB3R
+2026-12-02T14:09:05.179015261Z   │   │       ✂️  The.Closer.S04E15.FiNAL.MULTi.1080p.HDTV.H264-AMB3R
+2026-12-02T14:09:05.179024706Z   │   │       ✂️  The.Closer.S04E02.MULTi.1080p.HDTV.H264-AMB3R
+2026-12-02T14:09:05.179030423Z   │   │       ✂️  The.Closer.S04E08.MULTi.1080p.HDTV.H264-AMB3R
+2026-12-02T14:09:05.179033011Z   │   │       ✂️  The.Closer.S04E05.MULTi.1080p.HDTV.H264-AMB3R
+2026-12-02T14:09:05.179034840Z   │   │       ✂️  The.Closer.S04E06.MULTi.1080p.HDTV.H264-AMB3R
+2026-12-02T14:09:05.179036815Z   │   │    📦 [NinjaCentral] Found 4 season packs
+2026-12-02T14:09:05.179038802Z   │   └─
+2026-12-02T14:09:05.179046091Z   │   ┌─ Multi-season fanout: The Closer S01 
+2026-12-02T14:09:05.179048025Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:09:05.179053948Z   │   │    Query: "The Closer S01", Category: 5000
+2026-12-02T14:09:05.179056884Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:09:05.179059211Z   │   │    📦 Found 100 results (total: 309)
+2026-12-02T14:09:05.179063569Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-02T14:09:05.179065602Z   │   │    📄 Page 2: +100 (total so far: 200)
+2026-12-02T14:09:05.179071719Z   │   │    📦 [NinjaCentral] Multi-season fanout filter: 200 → 0
+2026-12-02T14:09:05.179073466Z   │   └─
+2026-12-02T14:09:05.179074490Z   │   ┌─ Series-pack keyword queries 
+2026-12-02T14:09:05.179077235Z   │   │ 📦 [NinjaCentral] Series-pack: skipped (no keywords selected)
+2026-12-02T14:09:05.179078402Z   │   └─
+2026-12-02T14:09:05.179080936Z   └─
+2026-12-02T14:09:05.179089025Z 
+2026-12-02T14:09:05.181194949Z 🎯 Remake filter: removed 13 result(s) from wrong version (3 remaining)
+2026-12-02T14:09:05.181205650Z    ✂️  "The.Closer.S04E04.FRENCH.DVDRiP.XviD-JMT"
+2026-12-02T14:09:05.181207770Z    ✂️  "The.Closer.S04E04.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb"
+2026-12-02T14:09:05.181209644Z    ✂️  "The.Closer.S04E04.720p.WEB.H264-SKYFiRE"
+2026-12-02T14:09:05.181211820Z    ✂️  "The.Closer.S04E04.720p.WEB.H264-SKYFiRE"
+2026-12-02T14:09:05.181213554Z    ✂️  "The.Closer.S04E04.1080p.AMZN.WEB-DL.DD2.0.x264-NTb"
+2026-12-02T14:09:05.181214999Z    ✂️  "The.Closer.S04E04.1080p.WEBRip.x265-RARBG"
+2026-12-02T14:09:05.181216800Z    ✂️  "The.Closer.S04E04.German.DL.720p.WebHD.h264-FKKTV"
+2026-12-02T14:09:05.181218568Z    ✂️  "The.Closer.S04E04.German.DL.1080p.WebHD.h264-FKKTV"
+2026-12-02T14:09:05.181220341Z    ✂️  "The.Closer.S04E04.AAC.MP4-Mobile"
+2026-12-02T14:09:05.181221994Z    ✂️  "The.Closer.S04E04.XviD-AFG"
+2026-12-02T14:09:05.181223683Z    ✂️  "The.Closer.S04E04.1080p.WEB.h264-NOMA"
+2026-12-02T14:09:05.181225356Z    ✂️  "The.Closer.S04E04.1080p.WEB.h264-NOMA"
+2026-12-02T14:09:05.181228292Z    ✂️  "The.Closer.S04E04.720p.HDTV.x264-CTU - REPOST"
+2026-12-02T14:09:05.181238565Z 🎯 Remake filter: deprioritized 4 yearless season pack(s) to end of results
+2026-12-02T14:09:05.181240608Z    ⬇️  "The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb"
+2026-12-02T14:09:05.181242483Z    ⬇️  "The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb"
+2026-12-02T14:09:05.181244380Z    ⬇️  "The.Closer.S04.1080p.AMZN.WEB-DL.x264"
+2026-12-02T14:09:05.181246204Z    ⬇️  "The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb"
+2026-12-02T14:09:05.186189128Z [KF-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-02T14:09:05.186Z","ref":"tt0458253:4:4","title":"The Closer","backup":"not needed","backups":["DrunkenSlug"],"dev":true}
+2026-12-02T14:09:05.187085422Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:09:05.186Z","ref":"tt0458253:4:4","title":"The Closer","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"sure":0,"maybe":0,"results":[],"dev":true}
+2026-12-02T14:09:05.187150129Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:09:05.187Z","ref":"tt0458253:4:4","title":"The Closer","way":"id:tvdb","asked":["tvdb"],"count":15,"kept":15,"sure":15,"maybe":0,"results":[{"release":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","size":872484954,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.FRENCH.DVDRiP.XviD-JMT","size":268701139,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","size":4961802826,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.720p.WEB.H264-SKYFiRE","size":1810175427,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.720p.WEB.H264-SKYFiRE","size":1851871499,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.AMZN.WEB-DL.DD2.0.x264-NTb","size":5844822006,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.WEBRip.x265-RARBG","size":816699724,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.German.DL.720p.WebHD.h264-FKKTV","size":2019330625,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.German.DL.1080p.WebHD.h264-FKKTV","size":5827664302,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.AAC.MP4-Mobile","size":234008571,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.XviD-AFG","size":513337281,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.WEB.h264-NOMA","size":5347543313,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.WEB.h264-NOMA","size":5430546846,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","size":5308259714,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.720p.HDTV.x264-CTU - REPOST","size":1373160459,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-02T14:09:05.187180170Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:09:05.187Z","ref":"tt0458253:4:4","title":"The Closer","way":"id:tvmaze","asked":["tvmaze"],"count":15,"kept":15,"sure":15,"maybe":0,"results":[{"release":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","size":872484954,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.FRENCH.DVDRiP.XviD-JMT","size":268701139,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","size":4961802826,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.720p.WEB.H264-SKYFiRE","size":1810175427,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.720p.WEB.H264-SKYFiRE","size":1851871499,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.AMZN.WEB-DL.DD2.0.x264-NTb","size":5844822006,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.WEBRip.x265-RARBG","size":816699724,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.German.DL.720p.WebHD.h264-FKKTV","size":2019330625,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.German.DL.1080p.WebHD.h264-FKKTV","size":5827664302,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.AAC.MP4-Mobile","size":234008571,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.XviD-AFG","size":513337281,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.WEB.h264-NOMA","size":5347543313,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.WEB.h264-NOMA","size":5430546846,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","size":5308259714,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.720p.HDTV.x264-CTU - REPOST","size":1373160459,"flow":"sure","why":"the name and episode fit"}],"dev":true}
+2026-12-02T14:09:05.187266795Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:09:05.187Z","ref":"tt0458253:4:4","title":"The Closer","way":"name:main:season","asked":["name"],"count":20,"kept":20,"sure":20,"maybe":0,"results":[{"release":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","size":872484954,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.FRENCH.DVDRiP.XviD-JMT","size":268701139,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","size":4961802826,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.720p.WEB.H264-SKYFiRE","size":1810175427,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.720p.WEB.H264-SKYFiRE","size":1851871499,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.AMZN.WEB-DL.DD2.0.x264-NTb","size":5844822006,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.WEBRip.x265-RARBG","size":816699724,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.German.DL.720p.WebHD.h264-FKKTV","size":2019330625,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.German.DL.1080p.WebHD.h264-FKKTV","size":5827664302,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.AAC.MP4-Mobile","size":234008571,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.XviD-AFG","size":513337281,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.WEB.h264-NOMA","size":5347543313,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.1080p.WEB.h264-NOMA","size":5430546846,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","size":5308259714,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04E04.720p.HDTV.x264-CTU - REPOST","size":1373160459,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","size":1741386681,"flow":"sure","why":"the name and episode fit"},{"release":"The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb","size":75086238988,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb","size":78854904880,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"The.Closer.S04.1080p.AMZN.WEB-DL.x264","size":90830975758,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb","size":75086237711,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-02T14:09:05.187463832Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:09:05.187Z","ref":"tt0458253:4:4","title":"The Closer","way":"name","asked":["name"],"count":74,"kept":0,"sure":0,"maybe":0,"results":[{"release":"Cupcake.Wars.S04E03.The.Closer.100th.Episode.1080p.HULU.WEB-DL.AAC2.0.H.264-BLOOM","flow":"dropped","why":"the name \"The Closer\" is part of a longer name"},{"release":"Survivor.S04E09.Look.Closer.The.First.24.Days.AMZN.WEB-DL.AAC2.0.H.264-AJP69","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The Diplomat US S01E07 Keep Your Enemies Closer REPACK 2160p NF WEB-DL DDP5 1 Atmos DV HDR H 265-FLUX","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Tyler Perrys Ruthless S01E10 The Closer 1080p AMZN WEB-DL DDP2 0 H 264-NTb","flow":"dropped","why":"the name \"The Closer\" is part of a longer name"},{"release":"CSI NY S01E22 The Closer 1080p AMZN WEB-DL DDP5 1 H 264-playWEB","flow":"dropped","why":"the name \"The Closer\" is part of a longer name"},{"release":"CSI NY S01E22 The Closer 1080p Web-DL x264-OFT","flow":"dropped","why":"the name \"The Closer\" is part of a longer name"},{"release":"Ruri Rocks - S01E06 - A Closer Look Into the Blue - [h264-WEBDL-1080p EAC3-2.0]","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Ruri.Rocks.S01E06.A.Closer.Look.into.the.Blue.1080p.CR.WEB-DL.DDP2.0.H.264-KITSUNE","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Demon King from Today! - S01E10 - The Hand of Evil Looms Closer! - [x264-SDTV AAC-2.0]","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The Newsreader - S01E04 - A Step Closer to the Madness - [x264-WEBDL-1080p AAC-2.0]","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The First Frost - S01E05 - Get Closer - [x264-WEBDL-1080p AAC-2.0]","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Ruri.Rocks.S01E06.A.Closer.Look.into.the.Blue.1080p.CR.WEB-DL.JPN.AAC2.0.H.264.MSubs-ToonsHub","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Ruri Rocks S01E06 A Closer Look into the Blue 1080p CR WEB-DL AAC2.0 H 264-VARYG (Ruri no Houseki, Multi-Subs)","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Ruri.Rocks.S01E06.A.Closer.Look.into.the.Blue.1080p.CR.WEB-DL.AAC2.0.H.264-VARYG","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Originals.S01E20.A.Closer.Walk.With.Thee.1080p.AMZN.WEB-DL.DD+5.1.H.264-playWEB","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Killer.Closer.S01E03.Motel.Murder.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Killer.Closer.S01E04.Deadly.Reunion.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Killer.Closer.S01E01.Roadside.Homicide.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Killer.Closer.S01E05.The.Last.Straw.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Killer.Closer.S01E02.Deadly.Dessert.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"CSI - NY - S01E22 - The Closer - WEBDL-720p","flow":"dropped","why":"the name \"The Closer\" is not followed by a season or episode"},{"release":"CSI.NY.S01E22.The.Closer.1080p.WEBRip.10bit.EAC3.2.0.x265-iVy","flow":"dropped","why":"the name \"The Closer\" is part of a longer name"},{"release":"The.Diplomat.S01E07.Keep.Your.Enemies.Closer.1080p.WEBRip.10bit.EAC3.5.1.x265-iVy","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Originals.S01E20.A.Closer.Walk.with.Thee.EAC3.5.1.1080p.WEBRip.x265-iVy","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The Boyfriend S01E04 One Step Closer 1080p NF WEB-DL DDP5 1 H 264-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Squid.Game.The.Challenge.S01E08.One.Step.Closer.1080p.NF.WEB-DL.DDP5.1.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.S01E07.Keep.Your.Enemies.Closer.1080p.NF.WEB-DL.DDP5.1.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Love After World Domination S01E11 Whats the Point of Getting Closer 1080p CR WEB-DL DUAL DDP2 0 H 264-Kitsune","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Love.After.World.Domination.S01E11.Whats.the.Point.of.Getting.Closer.1080p.CR.WEB-DL.DUAL.DDP2.0.H.264-Kitsune","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Tyler.Perrys.Ruthless.S01E10.The.Closer.1080p.WEBRip.10Bit.DDP2.0.HEVC-d3g","flow":"dropped","why":"the name \"The Closer\" is part of a longer name"},{"release":"Ayla.and.The.Mirrors.S01E24.One.Step.Closer.2160p.DSNP.WEB-DL.DDP5.1.DV.HDR.H.265-LAZY","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Future.Card.BuddyFight.-.100.Hundred.S01E08.The.Demon.Swordsman.Draws.Closer.Tenbu.Abducted.1080p.AMZN.WEB-DL.DDP2.0.H.265-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Future.Card.BuddyFight.-.100.Hundred.S01E08.The.Demon.Swordsman.Draws.Closer.Tenbu.Abducted.720p.AMZN.WEB-DL.DDP2.0.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Future.Card.BuddyFight.-.100.Hundred.S01E08.The.Demon.Swordsman.Draws.Closer.Tenbu.Abducted.1080p.AMZN.WEB-DL.DDP2.0.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.S01E07.Keep.Your.Enemies.Closer.2160p.NF.WEB-DL.DDP5.1.Atmos.DV.HDR.H.265-FLUX","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.S01E07.Keep.Your.Enemies.Closer.2160p.NF.WEB-DL.DDP5.1.Atmos.H.265-FLUX","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Squid.Game.The.Challenge.S01E08.One.Step.Closer.1080p.NF.WEB-DL.AAC5.1.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.S01E07.Keep.Your.Enemies.Closer.1080p.NF.WEB-DL.AAC5.1.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The Diplomat S01E07 Keep Your Enemies Closer 2160p NF WEB-DL DDP5 1 Atmos DV HDR H 265-FLUX","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Romance.in.the.House.S01E06.I.Want.to.Get.Closer.to.You.480p.NF.WEB-DL.DDP2.0.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Boyfriend.S01E04.One.Step.Closer.480p.NF.WEB-DL.DDP5.1.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Squid.Game.The.Challenge.S01E08.One.Step.Closer.480p.NF.WEB-DL.DDP5.1.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.S01E07.Keep.Your.Enemies.Closer.480p.NF.WEB-DL.DDP5.1.H.264-NINJACENTRAL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"A.Closer.Look.2020.S01E03.A.Closer.Look.at.The.Northern.Rhone.1080p.SOMM.WEB-DL.AAC2.0.x264-cptinsano","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"A.Closer.Look.2020.S01E03.A.Closer.Look.at.The.Northern.Rhone.720p.SOMM.WEB-DL.AAC2.0.x264-cptinsano","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"A.Closer.Look.2020.S01E03.A.Closer.Look.at.the.Northern.Rhone.720p.Somm.WEB-DL.AAC2.0.x264-CPTINSANO","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Romance.in.the.House.S01E06.I.Want.to.Get.Closer.to.You.1080p.NF.WEB-DL.DDP2.0.H.264-POWER","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.On1y.One.S01E02.Closer.-.It s.Only.4.Lips.Touching.Together.1080p.NF.WEB-DL.DDP5.1.x264-HBO","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"[02 17] - 'The.Originals.S01E20.A.Closer.Walk.with.Thee.EAC3.5.1.1080p.WEBRip.x265-iVy.part1.rar'","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Sailor Moon - S01E28 - The Painting of Love Usagi and Mamoru Get Closer - [x264-Bluray-720p AC3-2.0]","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Originals.S01e20.A.Closer.Walk.With.Thee.iNTERNAL.1080p.BluRay.10Bit.DDP5.1.H265-xsHQ","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The Originals (2013) (266883) - S01E20 - A Closer Walk with Thee - [Bluray-1080p Remux1-EPSiLON] [AAC] - [EPSiLON]","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Squid.Game.the.Challenge.S01E08.One.Step.Closer.1080p.NF.WEB-DL.DDP5.1.DV.HEVC-KHN","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Squid.Game.the.Challenge.S01E08.One.Step.Closer.1080p.NF.WEB-DL.DDP5.1.HDR.DV.HEVC-KHN","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Squid.Game.The.Challenge.S01E08.One.Step.Closer.1080p.NF.WEB-DL.DDP5.1.x264-KHN","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Squid.Game.the.Challenge.S01E08.One.Step.Closer.1080p.NF.WEB-DL.DDP5.1.x264-KHN","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Squid.Game.The.Challenge.S01E08.One.Step.Closer.720p.NF.WEB-DL.DDP5.1.x264-KHN","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Squid.Game.the.Challenge.S01E08.One.Step.Closer.720p.NF.WEB-DL.DDP5.1.x264-KHN","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Newsreader.S01E04.A.Step.Closer.to.the.Madness.1080p.VIAP.WEB-DL.DD5.1.H.264-NTb","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"Tyler.Perrys.Ruthless.S01E10.The.Closer.720p.AMZN.WEB-DL.DDP2.0.H.264-TEPES","flow":"dropped","why":"the name \"The Closer\" is part of a longer name"},{"release":"CSI.NY.S01E22.The.Closer.1080p.Web.HEVC.x265-JBee","flow":"dropped","why":"the name \"The Closer\" is part of a longer name"},{"release":"The.Originals.S01E20.A.Closer.Walk.with.Thee.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-EPSiLON","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.S01E07.Keep.Your.Enemies.Closer.2160p.NF.WEB-DL.DDP5.1.Atmos.DV.HDR.HEVC-XEBEC","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.S01E07.Keep.Your.Enemies.Closer.2160p.NF.WEB-DL.DDP5.1.Atmos.DV.HEVC-XEBEC","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.2023.S01E07.Keep.Your.Enemies.Closer.1080p.NF.WEB-DL","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.US.S01E07.Keep.Your.Enemies.Closer.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-WDYM","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat. 2023 .-.S01E07.-.Keep.Your.Enemies.Closer. 1080p.NF.WEB-DL.x265.Silence .mkv","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.S01E07.Keep.Your.Enemies.Closer.1080p.NF.WEB-DL.DDP5.1.Atmos.DV.HDR10.H.265-WDYM","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.2023.S01E07.Keep.Your.Enemies.Closer.1080p.NF.WEB-DL.DDP5.1.Atmos.DV.HEVC-CMRG","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The Diplomat S01E07 Keep Your Enemies Closer","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.S01E07.Keep.Your.Enemies.Closer.1080p.NF.WEB-DL.DDP5.1.Atmos.DV.HDR10.H.265-WDYM[eztv.re].mkv","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Diplomat.2023.S01E07.Keep.Your.Enemies.Closer.1080p.NF.WEB-DL.DDP5.1.Atmos.HDR.DV.HEVC-CMRG","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"The.Originals.S01E20.A.Closer.Walk.with.Thee.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-NOGRP","flow":"dropped","why":"the name \"The Closer\" is not in it"},{"release":"ohd-the.closer.720p.s04e04","flow":"dropped","why":"the name \"The Closer\" is not followed by a season or episode"}],"dev":true}
+2026-12-02T14:09:05.188497246Z 
+2026-12-02T14:09:05.188510295Z ═══ Results Processing ════════════════════════════════════════
+2026-12-02T14:09:05.188512985Z 📊 Found 20 total results (indexer: 20)
+2026-12-02T14:09:05.191818462Z 🎯 Remake filter: removed 13 result(s) from wrong version (3 remaining)
+2026-12-02T14:09:05.191839897Z    ✂️  "The.Closer.S04E04.FRENCH.DVDRiP.XviD-JMT"
+2026-12-02T14:09:05.191841438Z    ✂️  "The.Closer.S04E04.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb"
+2026-12-02T14:09:05.191842596Z    ✂️  "The.Closer.S04E04.720p.WEB.H264-SKYFiRE"
+2026-12-02T14:09:05.191843678Z    ✂️  "The.Closer.S04E04.720p.WEB.H264-SKYFiRE"
+2026-12-02T14:09:05.191964954Z    ✂️  "The.Closer.S04E04.1080p.AMZN.WEB-DL.DD2.0.x264-NTb"
+2026-12-02T14:09:05.191967536Z    ✂️  "The.Closer.S04E04.1080p.WEBRip.x265-RARBG"
+2026-12-02T14:09:05.191968655Z    ✂️  "The.Closer.S04E04.German.DL.720p.WebHD.h264-FKKTV"
+2026-12-02T14:09:05.191986196Z    ✂️  "The.Closer.S04E04.German.DL.1080p.WebHD.h264-FKKTV"
+2026-12-02T14:09:05.191987476Z    ✂️  "The.Closer.S04E04.AAC.MP4-Mobile"
+2026-12-02T14:09:05.191989180Z    ✂️  "The.Closer.S04E04.XviD-AFG"
+2026-12-02T14:09:05.191990339Z    ✂️  "The.Closer.S04E04.1080p.WEB.h264-NOMA"
+2026-12-02T14:09:05.191991424Z    ✂️  "The.Closer.S04E04.1080p.WEB.h264-NOMA"
+2026-12-02T14:09:05.191992500Z    ✂️  "The.Closer.S04E04.720p.HDTV.x264-CTU - REPOST"
+2026-12-02T14:09:05.192027679Z 🎯 Remake filter: deprioritized 4 yearless season pack(s) to end of results
+2026-12-02T14:09:05.192039903Z    ⬇️  "The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb"
+2026-12-02T14:09:05.192042614Z    ⬇️  "The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb"
+2026-12-02T14:09:05.192044472Z    ⬇️  "The.Closer.S04.1080p.AMZN.WEB-DL.x264"
+2026-12-02T14:09:05.192045986Z    ⬇️  "The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb"
+2026-12-02T14:09:05.197397710Z 📊 Returning 7 streams after filtering
+2026-12-02T14:09:05.197422561Z 
+2026-12-02T14:09:05.197424709Z ═══ Final Results ═════════════════════════════════════════════
+2026-12-02T14:09:05.197426935Z 📊 Final results (after filtering + sorting):
+2026-12-02T14:09:05.197428584Z      1. 🎬 The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb [NinjaCentral]
+2026-12-02T14:09:05.197430202Z      2. 🎬 The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb [NinjaCentral]
+2026-12-02T14:09:05.197432277Z      3. 🎬 The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle [NinjaCentral]
+2026-12-02T14:09:05.197433814Z      4. 📦 The.Closer.S04.1080p.AMZN.WEB-DL.x264 [NinjaCentral]
+2026-12-02T14:09:05.197435362Z      5. 📦 The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb [NinjaCentral]
+2026-12-02T14:09:05.197436998Z      6. 📦 The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb [NinjaCentral]
+2026-12-02T14:09:05.197438571Z      7. 📦 The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb [NinjaCentral]
+2026-12-02T14:09:05.197441721Z [KF-STEP] {"step":"list_filter","ms":2,"ok":true,"t":"2026-12-02T14:09:05.197Z","ref":"tt0458253:4:4","results":7,"kept":7,"dev":true}
+2026-12-02T14:09:05.197470688Z [KF-STEP] {"step":"list_sort","ms":3,"ok":true,"t":"2026-12-02T14:09:05.197Z","ref":"tt0458253:4:4","dev":true}
+2026-12-02T14:09:05.201794428Z [KF-STEP] {"step":"regeneration_group","ms":4,"ok":true,"t":"2026-12-02T14:09:05.201Z","ref":"tt0458253:4:4","candidates":7,"groups":8,"dev":true}
+2026-12-02T14:09:05.201807612Z 🔄 Created Regeneration group f06479e6-61c with 7 candidates
+2026-12-02T14:09:05.209625692Z [KF-STEP] {"step":"list_build","ms":12,"ok":true,"t":"2026-12-02T14:09:05.209Z","ref":"tt0458253:4:4","streams":8,"dev":true}
+2026-12-02T14:09:05.209832976Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] Head start: checking its Sources before a press
+2026-12-02T14:09:05.209886723Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] Starting — 7 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-02T14:09:05.210037127Z [KF-STEP] {"step":"head_start","ms":0,"ok":true,"t":"2026-12-02T14:09:05.209Z","ref":"tt0458253:4:4","dev":true}
+2026-12-02T14:09:05.210608215Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-02T14:09:05.210704907Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [grab #2]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-02T14:09:05.210729389Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [grab #3]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-02T14:09:05.212145562Z [KF-STEP] {"step":"list","ms":475,"ok":true,"t":"2026-12-02T14:09:05.212Z","ref":"tt0458253:4:4","cache":"miss","streams":8,"backup":"not needed","cpu_ms":492,"gc_ms":33,"gc_n":25,"loop_max_ms":53,"loop_p99_ms":52,"elu":0.6,"heap_mb":270,"dev":true}
+2026-12-02T14:09:05.786971611Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [grab #3]   ✅ NZB downloaded (217466 bytes)
+2026-12-02T14:09:05.821368060Z   [2a4588e44647766995ef3d03e] 7 files (1 video, 0 archive) [MKV]
+2026-12-02T14:09:05.821647135Z   [2a4588e44647766995ef3d03e] Checking video: The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle.mkv
+2026-12-02T14:09:05.821674179Z   [2a4588e44647766995ef3d03e] Checking 3 segments across 1 provider(s)
+2026-12-02T14:09:05.825476014Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [grab #2]   ✅ NZB downloaded (116473 bytes)
+2026-12-02T14:09:05.863156795Z   [health-check] NZB contains password metadata
+2026-12-02T14:09:05.864213752Z   [X6Je8uRhcmGPatsLEItye7ma] 13 files (0 video, 8 archive)
+2026-12-02T14:09:05.864270979Z   [X6Je8uRhcmGPatsLEItye7ma] Checking archive: X6Je8uRhcmGPatsLEItye7ma.part1.rar
+2026-12-02T14:09:05.864278498Z   [X6Je8uRhcmGPatsLEItye7ma] 🔍 Inspecting archive header...
+2026-12-02T14:09:05.966462910Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [grab #1]   ✅ NZB downloaded (665157 bytes)
+2026-12-02T14:09:06.020743414Z   [7f1833fb4616e9f767272896e] 55 files (0 video, 45 archive)
+2026-12-02T14:09:06.020766137Z   [7f1833fb4616e9f767272896e] Checking archive: 7f1833fb4616e9f767272896e71b4277.part01.rar
+2026-12-02T14:09:06.020767730Z   [7f1833fb4616e9f767272896e] 🔍 Inspecting archive header...
+2026-12-02T14:09:06.225036244Z   [2a4588e44647766995ef3d03e] Result: 3/3 found (Newshosting (3/3))
+2026-12-02T14:09:06.225057288Z   [2a4588e44647766995ef3d03e] → Verified
+2026-12-02T14:09:06.225150908Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":438,"ok":true,"t":"2026-12-02T14:09:06.225Z","ref":"tt0458253:4:4","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","status":"verified","video":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle.mkv","conns":3,"conns_cap":12,"dev":true}
+2026-12-02T14:09:06.497314197Z   [X6Je8uRhcmGPatsLEItye7ma] Archive: rar5, encrypted=true, compression=compressed, 0 files
+2026-12-02T14:09:06.497341150Z   [X6Je8uRhcmGPatsLEItye7ma] → Blocked: Encrypted archive (password in NZB)
+2026-12-02T14:09:06.497393298Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":672,"ok":false,"t":"2026-12-02T14:09:06.497Z","ref":"tt0458253:4:4","title":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","status":"blocked","conns":3,"conns_cap":12,"dev":true}
+2026-12-02T14:09:06.497430929Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] ❌ #2 not healthy (Encrypted archive (password in NZB)) — The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb
+2026-12-02T14:09:07.240634167Z   [The.Closer.S04.1080p.AMZN] 83 files (0 video, 73 archive)
+2026-12-02T14:09:07.240657829Z   [The.Closer.S04.1080p.AMZN] Checking archive: The.Closer.S04.1080p.AMZN.WEB-DL.x264-NTb.part01.rar
+2026-12-02T14:09:07.240659429Z   [The.Closer.S04.1080p.AMZN] 🔍 Inspecting archive header...
+2026-12-02T14:09:07.405264594Z   [7f1833fb4616e9f767272896e] Archive: rar5, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-02T14:09:07.405328048Z   [7f1833fb4616e9f767272896e]   files: 7f1833fb4616e9f767272896e71b4277.mkv
+2026-12-02T14:09:07.405596503Z   [7f1833fb4616e9f767272896e] Multi-part: sampling across 3 parts
+2026-12-02T14:09:07.405603880Z   [7f1833fb4616e9f767272896e] Checking 3 segments across 1 provider(s)
+2026-12-02T14:09:07.453099680Z   [7f1833fb4616e9f767272896e] Result: 3/3 found (Newshosting (3/3))
+2026-12-02T14:09:07.453121851Z   [7f1833fb4616e9f767272896e] → Verified: stored archive
+2026-12-02T14:09:07.453137414Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":1487,"ok":true,"t":"2026-12-02T14:09:07.453Z","ref":"tt0458253:4:4","title":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-02T14:09:07.453178839Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] 🚀 Submitting #1 The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb [NinjaCentral] to the Backend
+2026-12-02T14:09:07.453193416Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [prepare #1] 🆕 Starting new stream preparation: The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb
+2026-12-02T14:09:07.453317084Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [prepare #1]   💾 Using cached NZB from health check (665157 bytes)
+2026-12-02T14:09:07.454439779Z [KF-STEP] {"step":"nzb_fetch","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:09:07.454Z","ref":"tt0458253:4:4","title":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","dev":true}
+2026-12-02T14:09:07.458261090Z [KF-STEP] {"step":"unscramble","source":"NinjaCentral","ms":4,"ok":true,"t":"2026-12-02T14:09:07.458Z","ref":"tt0458253:4:4","title":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-02T14:09:07.459261781Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [prepare #1]   📤 Sending Source to AltMount (waits up to 15s)
+2026-12-02T14:09:07.567313172Z   [The.Closer.S04.1080p.AMZN] Archive: rar5, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-02T14:09:07.567344244Z   [The.Closer.S04.1080p.AMZN]   files: The.Closer.S04.1080p.AMZN.WEB-DL.x264-NTb/The.Closer.S04E01.1080p.AMZN.WEB-DL.DD5.1.x264-NTb.mkv
+2026-12-02T14:09:07.567506699Z   [The.Closer.S04.1080p.AMZN] Multi-part: sampling across 3 parts
+2026-12-02T14:09:07.567516512Z   [The.Closer.S04.1080p.AMZN] Checking 3 segments across 1 provider(s)
+2026-12-02T14:09:07.641679942Z   [The.Closer.S04.1080p.AMZN] Result: 3/3 found (Newshosting (3/3))
+2026-12-02T14:09:07.641712527Z   [The.Closer.S04.1080p.AMZN] → Verified: stored archive
+2026-12-02T14:09:07.641716118Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":1143,"ok":true,"t":"2026-12-02T14:09:07.641Z","ref":"tt0458253:4:4","title":"The.Closer.S04.1080p.AMZN.WEB-DL.x264","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-02T14:09:10.212420159Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:09:10.212442706Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-02T14:09:10.212481830Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] pressed: a play now, no newer list request stops it
+2026-12-02T14:09:22.487099758Z [KF-STEP] {"step":"import_wait","source":"NinjaCentral","ms":15027,"ok":false,"t":"2026-12-02T14:09:22.486Z","ref":"tt0458253:4:4","title":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","includes_upload":true,"dev":true}
+2026-12-02T14:09:22.487143860Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [prepare #1] ❌ Failed: AltMount did not finish preparing within 15s
+2026-12-02T14:09:22.487146827Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] ❌ Prepare failed for #1 The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb
+2026-12-02T14:09:22.487471153Z [KF-STEP] {"step":"play_failed","source":"NinjaCentral","ms":0,"ok":false,"t":"2026-12-02T14:09:22.487Z","ref":"tt0458253:4:4","title":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb","reason":"AltMount did not finish preparing within 15s","dev":true}
+2026-12-02T14:09:22.488687018Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] 🚀 Submitting #3 The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle [NinjaCentral] to the Backend
+2026-12-02T14:09:22.488698482Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [prepare #3] 🆕 Starting new stream preparation: The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:22.488701666Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [prepare #3]   💾 Using cached NZB from health check (217466 bytes)
+2026-12-02T14:09:22.488743311Z [KF-STEP] {"step":"nzb_fetch","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:09:22.488Z","ref":"tt0458253:4:4","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","dev":true}
+2026-12-02T14:09:23.162288063Z [KF-STEP] {"step":"unscramble","source":"NinjaCentral","ms":1,"ok":true,"t":"2026-12-02T14:09:23.162Z","ref":"tt0458253:4:4","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-02T14:09:23.162624245Z   [The.Closer.S04E01.Control] 26 files (15 video, 0 archive) [MKV]
+2026-12-02T14:09:23.163354758Z   [The.Closer.S04E01.Control] Checking video: The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb.mkv
+2026-12-02T14:09:23.163407221Z   [The.Closer.S04E01.Control] Checking 3 segments across 1 provider(s)
+2026-12-02T14:09:23.164240918Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [prepare #3]   📤 Sending Source to AltMount (waits up to 15s)
+2026-12-02T14:09:23.207537937Z   [The.Closer.S04E01.Control] Result: 3/3 found (Newshosting (3/3))
+2026-12-02T14:09:23.207559983Z   [The.Closer.S04E01.Control] → Verified
+2026-12-02T14:09:23.207561786Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":719,"ok":true,"t":"2026-12-02T14:09:23.207Z","ref":"tt0458253:4:4","title":"The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb","status":"verified","video":"The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb.mkv","conns":3,"conns_cap":12,"dev":true}
+2026-12-02T14:09:23.734831029Z [KF-STEP] {"step":"import_wait","source":"NinjaCentral","ms":570,"ok":true,"t":"2026-12-02T14:09:23.734Z","ref":"tt0458253:4:4","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","includes_upload":true,"job":"7","dev":true}
+2026-12-02T14:09:23.734853825Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [prepare #3]   ✅ AltMount prepared the Source (streamable)
+2026-12-02T14:09:23.736103025Z [KF-STEP] {"step":"first_byte","source":"NinjaCentral","ms":1,"ok":true,"t":"2026-12-02T14:09:23.736Z","ref":"tt0458253:4:4","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","job":"7","dev":true}
+2026-12-02T14:09:23.736627750Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] [prepare #3] ✅ Stream ready: The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle
+2026-12-02T14:09:23.736658552Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] ✅ Resolved in 18.5s — The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle [NinjaCentral]
+2026-12-02T14:09:23.736827580Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-02T14:09:23.736834437Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4]   5 checked · 4 healthy · 2 dead · 0 skipped · 5 grabbed · 18.5s
+2026-12-02T14:09:23.736842730Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-02T14:09:23.736844255Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-02T14:09:23.736848953Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4]   #1 [MKV] The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NT [NinjaCentral] → prepare-failed
+2026-12-02T14:09:23.736850271Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4]   #2 The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NT [NinjaCentral] → dead
+2026-12-02T14:09:23.736851445Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4]   #3 [MKV · 1.43 GB] The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle [NinjaCentral] → primary
+2026-12-02T14:09:23.736852663Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4]   #4 [MKV] The.Closer.S04.1080p.AMZN.WEB-DL.x264 [NinjaCentral] → standby
+2026-12-02T14:09:23.736853810Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4]   #5 [MKV] The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb [NinjaCentral] → standby
+2026-12-02T14:09:23.738468470Z ▶️ Lobby: serving the Play entry's result for c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4
+2026-12-02T14:09:23.738900907Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:09:23.738Z","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","flow":"sure","video":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle.mkv","dev":true}
+2026-12-02T14:09:23.738904891Z   📡 Dual-Stage Proxy 302 streaming: /complete/kaijuflow/The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle/The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle.mkv (1.43 GB)
+2026-12-02T14:09:28.742907036Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:09:38.745488565Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4)
+2026-12-02T14:09:38.745580137Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:09:38.745Z","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","flow":"sure","video":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle.mkv","dev":true}
+2026-12-02T14:09:43.743478121Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:09:43.743523344Z   📊 Streaming : 5 requests, 0 disconnects in last 30s
+2026-12-02T14:09:58.744292111Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:09:58.746651439Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4)
+2026-12-02T14:09:58.746816139Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:09:58.746Z","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","flow":"sure","video":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle.mkv","dev":true}
+2026-12-02T14:10:18.743147009Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:10:18.743208915Z   📊 Streaming : 7 requests, 0 disconnects in last 30s
+2026-12-02T14:10:18.745008771Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4)
+2026-12-02T14:10:18.746232887Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:10:18.746Z","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","flow":"sure","video":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle.mkv","dev":true}
+2026-12-02T14:10:33.746100775Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:10:33.746126572Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4)
+2026-12-02T14:10:38.745254507Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:10:38.745Z","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","flow":"sure","video":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle.mkv","dev":true}
+2026-12-02T14:10:48.743256829Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-02T14:10:48.745393150Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4)
+2026-12-02T14:10:53.743399265Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:10:58.746006675Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:10:58.745Z","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","flow":"sure","video":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle.mkv","dev":true}
+2026-12-02T14:11:03.745125045Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4)
+2026-12-02T14:11:08.743458741Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:11:13.746846544Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:11:13.746Z","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","flow":"sure","video":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle.mkv","dev":true}
+2026-12-02T14:11:18.743604362Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-02T14:11:18.745607499Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4)
+2026-12-02T14:11:28.743510170Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:11:33.746224685Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0458253:4:4)
+2026-12-02T14:11:33.746340643Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:11:33.746Z","title":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle","flow":"sure","video":"The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle.mkv","dev":true}
+2026-12-02T14:11:48.743234107Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:11:48.743265506Z   📊 Streaming : 6 requests, 0 disconnects in last 30s

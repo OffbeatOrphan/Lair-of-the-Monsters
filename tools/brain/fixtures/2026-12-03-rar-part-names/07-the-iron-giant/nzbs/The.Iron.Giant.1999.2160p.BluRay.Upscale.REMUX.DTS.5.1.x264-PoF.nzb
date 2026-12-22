@@ -1,0 +1,1776 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nzb PUBLIC "-//newzBin//DTD NZB 1.1//EN" "http://www.newzbin.com/DTD/nzb/nzb-1.1.dtd">
+<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+<file poster="poster@example.invalid" date="1705001602" subject="[001/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-01.par2&quot; yEnc  153224 (1/1)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="157929" number="1">f1-1@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[002/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part01.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="735721" number="1">f2-1@fixture</segment>
+  <segment bytes="739604" number="2">f2-2@fixture</segment>
+  <segment bytes="739565" number="73">f2-73@fixture</segment>
+  <segment bytes="739657" number="143">f2-143@fixture</segment>
+  <segment bytes="266446" number="144">f2-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[003/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part02.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739745" number="1">f3-1@fixture</segment>
+  <segment bytes="739456" number="2">f3-2@fixture</segment>
+  <segment bytes="739485" number="73">f3-73@fixture</segment>
+  <segment bytes="739856" number="143">f3-143@fixture</segment>
+  <segment bytes="266395" number="144">f3-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[004/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part03.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739665" number="1">f4-1@fixture</segment>
+  <segment bytes="739460" number="2">f4-2@fixture</segment>
+  <segment bytes="739689" number="73">f4-73@fixture</segment>
+  <segment bytes="739833" number="143">f4-143@fixture</segment>
+  <segment bytes="266479" number="144">f4-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[005/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part04.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739644" number="1">f5-1@fixture</segment>
+  <segment bytes="739676" number="2">f5-2@fixture</segment>
+  <segment bytes="739385" number="73">f5-73@fixture</segment>
+  <segment bytes="739620" number="143">f5-143@fixture</segment>
+  <segment bytes="266455" number="144">f5-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[006/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part05.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739449" number="1">f6-1@fixture</segment>
+  <segment bytes="739673" number="2">f6-2@fixture</segment>
+  <segment bytes="739597" number="73">f6-73@fixture</segment>
+  <segment bytes="739660" number="143">f6-143@fixture</segment>
+  <segment bytes="266442" number="144">f6-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[007/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part06.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739756" number="1">f7-1@fixture</segment>
+  <segment bytes="739682" number="2">f7-2@fixture</segment>
+  <segment bytes="739698" number="73">f7-73@fixture</segment>
+  <segment bytes="739625" number="143">f7-143@fixture</segment>
+  <segment bytes="266478" number="144">f7-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[008/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part07.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739769" number="1">f8-1@fixture</segment>
+  <segment bytes="739542" number="2">f8-2@fixture</segment>
+  <segment bytes="739377" number="73">f8-73@fixture</segment>
+  <segment bytes="739649" number="143">f8-143@fixture</segment>
+  <segment bytes="266380" number="144">f8-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[009/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part08.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739577" number="1">f9-1@fixture</segment>
+  <segment bytes="739580" number="2">f9-2@fixture</segment>
+  <segment bytes="739523" number="73">f9-73@fixture</segment>
+  <segment bytes="739835" number="143">f9-143@fixture</segment>
+  <segment bytes="266393" number="144">f9-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[010/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part09.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739533" number="1">f10-1@fixture</segment>
+  <segment bytes="739561" number="2">f10-2@fixture</segment>
+  <segment bytes="739604" number="73">f10-73@fixture</segment>
+  <segment bytes="739521" number="143">f10-143@fixture</segment>
+  <segment bytes="266365" number="144">f10-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[011/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part010.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739410" number="1">f11-1@fixture</segment>
+  <segment bytes="739610" number="2">f11-2@fixture</segment>
+  <segment bytes="739679" number="73">f11-73@fixture</segment>
+  <segment bytes="739727" number="143">f11-143@fixture</segment>
+  <segment bytes="266470" number="144">f11-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[012/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part011.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739721" number="1">f12-1@fixture</segment>
+  <segment bytes="739806" number="2">f12-2@fixture</segment>
+  <segment bytes="739598" number="73">f12-73@fixture</segment>
+  <segment bytes="739508" number="143">f12-143@fixture</segment>
+  <segment bytes="266415" number="144">f12-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[013/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part012.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739668" number="1">f13-1@fixture</segment>
+  <segment bytes="739706" number="2">f13-2@fixture</segment>
+  <segment bytes="739632" number="73">f13-73@fixture</segment>
+  <segment bytes="739700" number="143">f13-143@fixture</segment>
+  <segment bytes="266326" number="144">f13-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[014/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part013.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739435" number="1">f14-1@fixture</segment>
+  <segment bytes="739537" number="2">f14-2@fixture</segment>
+  <segment bytes="739415" number="73">f14-73@fixture</segment>
+  <segment bytes="739487" number="143">f14-143@fixture</segment>
+  <segment bytes="266304" number="144">f14-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[015/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part014.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739369" number="1">f15-1@fixture</segment>
+  <segment bytes="739366" number="2">f15-2@fixture</segment>
+  <segment bytes="739766" number="73">f15-73@fixture</segment>
+  <segment bytes="739476" number="143">f15-143@fixture</segment>
+  <segment bytes="266383" number="144">f15-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[016/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part015.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739498" number="1">f16-1@fixture</segment>
+  <segment bytes="739639" number="2">f16-2@fixture</segment>
+  <segment bytes="739479" number="73">f16-73@fixture</segment>
+  <segment bytes="739702" number="143">f16-143@fixture</segment>
+  <segment bytes="266407" number="144">f16-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[017/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part016.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739632" number="1">f17-1@fixture</segment>
+  <segment bytes="739539" number="2">f17-2@fixture</segment>
+  <segment bytes="739457" number="73">f17-73@fixture</segment>
+  <segment bytes="739729" number="143">f17-143@fixture</segment>
+  <segment bytes="266445" number="144">f17-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[018/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part017.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739449" number="1">f18-1@fixture</segment>
+  <segment bytes="739727" number="2">f18-2@fixture</segment>
+  <segment bytes="739764" number="73">f18-73@fixture</segment>
+  <segment bytes="739656" number="143">f18-143@fixture</segment>
+  <segment bytes="266458" number="144">f18-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[019/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part018.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739600" number="1">f19-1@fixture</segment>
+  <segment bytes="739845" number="2">f19-2@fixture</segment>
+  <segment bytes="739638" number="73">f19-73@fixture</segment>
+  <segment bytes="739516" number="143">f19-143@fixture</segment>
+  <segment bytes="266416" number="144">f19-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[020/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part019.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739529" number="1">f20-1@fixture</segment>
+  <segment bytes="739256" number="2">f20-2@fixture</segment>
+  <segment bytes="739655" number="73">f20-73@fixture</segment>
+  <segment bytes="739672" number="143">f20-143@fixture</segment>
+  <segment bytes="266335" number="144">f20-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[021/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part020.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739368" number="1">f21-1@fixture</segment>
+  <segment bytes="739609" number="2">f21-2@fixture</segment>
+  <segment bytes="739529" number="73">f21-73@fixture</segment>
+  <segment bytes="739564" number="143">f21-143@fixture</segment>
+  <segment bytes="266387" number="144">f21-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[022/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part021.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739468" number="1">f22-1@fixture</segment>
+  <segment bytes="739605" number="2">f22-2@fixture</segment>
+  <segment bytes="739683" number="73">f22-73@fixture</segment>
+  <segment bytes="739661" number="143">f22-143@fixture</segment>
+  <segment bytes="266420" number="144">f22-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[023/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part022.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739530" number="1">f23-1@fixture</segment>
+  <segment bytes="739475" number="2">f23-2@fixture</segment>
+  <segment bytes="739711" number="73">f23-73@fixture</segment>
+  <segment bytes="739497" number="143">f23-143@fixture</segment>
+  <segment bytes="266341" number="144">f23-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[024/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part023.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739645" number="1">f24-1@fixture</segment>
+  <segment bytes="739368" number="2">f24-2@fixture</segment>
+  <segment bytes="739526" number="73">f24-73@fixture</segment>
+  <segment bytes="739798" number="143">f24-143@fixture</segment>
+  <segment bytes="266370" number="144">f24-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[025/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part024.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739468" number="1">f25-1@fixture</segment>
+  <segment bytes="739630" number="2">f25-2@fixture</segment>
+  <segment bytes="739525" number="73">f25-73@fixture</segment>
+  <segment bytes="739863" number="143">f25-143@fixture</segment>
+  <segment bytes="266589" number="144">f25-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[026/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part025.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739782" number="1">f26-1@fixture</segment>
+  <segment bytes="739764" number="2">f26-2@fixture</segment>
+  <segment bytes="739621" number="73">f26-73@fixture</segment>
+  <segment bytes="739591" number="143">f26-143@fixture</segment>
+  <segment bytes="266430" number="144">f26-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[027/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part026.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739538" number="1">f27-1@fixture</segment>
+  <segment bytes="739791" number="2">f27-2@fixture</segment>
+  <segment bytes="739723" number="73">f27-73@fixture</segment>
+  <segment bytes="739371" number="143">f27-143@fixture</segment>
+  <segment bytes="266508" number="144">f27-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[028/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part027.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739446" number="1">f28-1@fixture</segment>
+  <segment bytes="739614" number="2">f28-2@fixture</segment>
+  <segment bytes="739619" number="73">f28-73@fixture</segment>
+  <segment bytes="739669" number="143">f28-143@fixture</segment>
+  <segment bytes="266304" number="144">f28-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[029/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part028.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739556" number="1">f29-1@fixture</segment>
+  <segment bytes="739648" number="2">f29-2@fixture</segment>
+  <segment bytes="739526" number="73">f29-73@fixture</segment>
+  <segment bytes="739705" number="143">f29-143@fixture</segment>
+  <segment bytes="266339" number="144">f29-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[030/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part029.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739695" number="1">f30-1@fixture</segment>
+  <segment bytes="739667" number="2">f30-2@fixture</segment>
+  <segment bytes="739733" number="73">f30-73@fixture</segment>
+  <segment bytes="739543" number="143">f30-143@fixture</segment>
+  <segment bytes="266372" number="144">f30-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[031/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part030.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739493" number="1">f31-1@fixture</segment>
+  <segment bytes="739716" number="2">f31-2@fixture</segment>
+  <segment bytes="739482" number="73">f31-73@fixture</segment>
+  <segment bytes="739528" number="143">f31-143@fixture</segment>
+  <segment bytes="266514" number="144">f31-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[032/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part031.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739732" number="1">f32-1@fixture</segment>
+  <segment bytes="739519" number="2">f32-2@fixture</segment>
+  <segment bytes="739456" number="73">f32-73@fixture</segment>
+  <segment bytes="739520" number="143">f32-143@fixture</segment>
+  <segment bytes="266365" number="144">f32-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[033/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part032.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739447" number="1">f33-1@fixture</segment>
+  <segment bytes="739637" number="2">f33-2@fixture</segment>
+  <segment bytes="739730" number="73">f33-73@fixture</segment>
+  <segment bytes="739487" number="143">f33-143@fixture</segment>
+  <segment bytes="266338" number="144">f33-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[034/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part033.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739458" number="1">f34-1@fixture</segment>
+  <segment bytes="739570" number="2">f34-2@fixture</segment>
+  <segment bytes="739742" number="73">f34-73@fixture</segment>
+  <segment bytes="739403" number="143">f34-143@fixture</segment>
+  <segment bytes="266490" number="144">f34-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[035/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part034.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739644" number="1">f35-1@fixture</segment>
+  <segment bytes="739625" number="2">f35-2@fixture</segment>
+  <segment bytes="739528" number="73">f35-73@fixture</segment>
+  <segment bytes="739613" number="143">f35-143@fixture</segment>
+  <segment bytes="266471" number="144">f35-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[036/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part035.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739658" number="1">f36-1@fixture</segment>
+  <segment bytes="739619" number="2">f36-2@fixture</segment>
+  <segment bytes="739611" number="73">f36-73@fixture</segment>
+  <segment bytes="739680" number="143">f36-143@fixture</segment>
+  <segment bytes="266490" number="144">f36-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[037/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part036.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739526" number="1">f37-1@fixture</segment>
+  <segment bytes="739727" number="2">f37-2@fixture</segment>
+  <segment bytes="739711" number="73">f37-73@fixture</segment>
+  <segment bytes="739578" number="143">f37-143@fixture</segment>
+  <segment bytes="266317" number="144">f37-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[038/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part037.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739373" number="1">f38-1@fixture</segment>
+  <segment bytes="739509" number="2">f38-2@fixture</segment>
+  <segment bytes="739610" number="73">f38-73@fixture</segment>
+  <segment bytes="739577" number="143">f38-143@fixture</segment>
+  <segment bytes="266423" number="144">f38-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[039/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part038.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739432" number="1">f39-1@fixture</segment>
+  <segment bytes="739436" number="2">f39-2@fixture</segment>
+  <segment bytes="739505" number="73">f39-73@fixture</segment>
+  <segment bytes="739510" number="143">f39-143@fixture</segment>
+  <segment bytes="266417" number="144">f39-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[040/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part039.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739657" number="1">f40-1@fixture</segment>
+  <segment bytes="739587" number="2">f40-2@fixture</segment>
+  <segment bytes="739638" number="73">f40-73@fixture</segment>
+  <segment bytes="739531" number="143">f40-143@fixture</segment>
+  <segment bytes="266380" number="144">f40-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[041/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part040.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739408" number="1">f41-1@fixture</segment>
+  <segment bytes="739647" number="2">f41-2@fixture</segment>
+  <segment bytes="739674" number="73">f41-73@fixture</segment>
+  <segment bytes="739698" number="143">f41-143@fixture</segment>
+  <segment bytes="266328" number="144">f41-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[042/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part041.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739608" number="1">f42-1@fixture</segment>
+  <segment bytes="739453" number="2">f42-2@fixture</segment>
+  <segment bytes="739634" number="73">f42-73@fixture</segment>
+  <segment bytes="739627" number="143">f42-143@fixture</segment>
+  <segment bytes="266321" number="144">f42-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[043/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part042.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739491" number="1">f43-1@fixture</segment>
+  <segment bytes="739656" number="2">f43-2@fixture</segment>
+  <segment bytes="739310" number="73">f43-73@fixture</segment>
+  <segment bytes="739393" number="143">f43-143@fixture</segment>
+  <segment bytes="266363" number="144">f43-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[044/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part043.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739445" number="1">f44-1@fixture</segment>
+  <segment bytes="739540" number="2">f44-2@fixture</segment>
+  <segment bytes="739467" number="73">f44-73@fixture</segment>
+  <segment bytes="739526" number="143">f44-143@fixture</segment>
+  <segment bytes="266406" number="144">f44-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[045/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part044.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739520" number="1">f45-1@fixture</segment>
+  <segment bytes="739385" number="2">f45-2@fixture</segment>
+  <segment bytes="739680" number="73">f45-73@fixture</segment>
+  <segment bytes="739511" number="143">f45-143@fixture</segment>
+  <segment bytes="266387" number="144">f45-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[046/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part045.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739741" number="1">f46-1@fixture</segment>
+  <segment bytes="739665" number="2">f46-2@fixture</segment>
+  <segment bytes="739788" number="73">f46-73@fixture</segment>
+  <segment bytes="739574" number="143">f46-143@fixture</segment>
+  <segment bytes="266495" number="144">f46-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[047/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part046.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739590" number="1">f47-1@fixture</segment>
+  <segment bytes="739656" number="2">f47-2@fixture</segment>
+  <segment bytes="739596" number="73">f47-73@fixture</segment>
+  <segment bytes="739414" number="143">f47-143@fixture</segment>
+  <segment bytes="266360" number="144">f47-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[048/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part047.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739710" number="1">f48-1@fixture</segment>
+  <segment bytes="739547" number="2">f48-2@fixture</segment>
+  <segment bytes="739438" number="73">f48-73@fixture</segment>
+  <segment bytes="739668" number="143">f48-143@fixture</segment>
+  <segment bytes="266554" number="144">f48-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[049/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part048.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739503" number="1">f49-1@fixture</segment>
+  <segment bytes="739690" number="2">f49-2@fixture</segment>
+  <segment bytes="739464" number="73">f49-73@fixture</segment>
+  <segment bytes="739463" number="143">f49-143@fixture</segment>
+  <segment bytes="266320" number="144">f49-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[050/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part049.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739499" number="1">f50-1@fixture</segment>
+  <segment bytes="739503" number="2">f50-2@fixture</segment>
+  <segment bytes="739567" number="73">f50-73@fixture</segment>
+  <segment bytes="739540" number="143">f50-143@fixture</segment>
+  <segment bytes="266557" number="144">f50-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[051/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part050.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739618" number="1">f51-1@fixture</segment>
+  <segment bytes="739508" number="2">f51-2@fixture</segment>
+  <segment bytes="739464" number="73">f51-73@fixture</segment>
+  <segment bytes="739879" number="143">f51-143@fixture</segment>
+  <segment bytes="266362" number="144">f51-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[053/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part051.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739564" number="1">f52-1@fixture</segment>
+  <segment bytes="739706" number="2">f52-2@fixture</segment>
+  <segment bytes="739601" number="73">f52-73@fixture</segment>
+  <segment bytes="739766" number="143">f52-143@fixture</segment>
+  <segment bytes="266530" number="144">f52-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[054/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part052.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739642" number="1">f53-1@fixture</segment>
+  <segment bytes="739464" number="2">f53-2@fixture</segment>
+  <segment bytes="739490" number="73">f53-73@fixture</segment>
+  <segment bytes="739821" number="143">f53-143@fixture</segment>
+  <segment bytes="266433" number="144">f53-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[055/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part053.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739647" number="1">f54-1@fixture</segment>
+  <segment bytes="739539" number="2">f54-2@fixture</segment>
+  <segment bytes="739560" number="73">f54-73@fixture</segment>
+  <segment bytes="739479" number="143">f54-143@fixture</segment>
+  <segment bytes="266364" number="144">f54-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[052/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part054.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739475" number="1">f55-1@fixture</segment>
+  <segment bytes="739591" number="2">f55-2@fixture</segment>
+  <segment bytes="739772" number="73">f55-73@fixture</segment>
+  <segment bytes="739585" number="143">f55-143@fixture</segment>
+  <segment bytes="266446" number="144">f55-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[056/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part055.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739438" number="1">f56-1@fixture</segment>
+  <segment bytes="739428" number="2">f56-2@fixture</segment>
+  <segment bytes="739547" number="73">f56-73@fixture</segment>
+  <segment bytes="739444" number="143">f56-143@fixture</segment>
+  <segment bytes="266375" number="144">f56-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[057/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part056.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739492" number="1">f57-1@fixture</segment>
+  <segment bytes="739533" number="2">f57-2@fixture</segment>
+  <segment bytes="739636" number="73">f57-73@fixture</segment>
+  <segment bytes="739432" number="143">f57-143@fixture</segment>
+  <segment bytes="266370" number="144">f57-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[058/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part057.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739544" number="1">f58-1@fixture</segment>
+  <segment bytes="739447" number="2">f58-2@fixture</segment>
+  <segment bytes="739574" number="73">f58-73@fixture</segment>
+  <segment bytes="739339" number="143">f58-143@fixture</segment>
+  <segment bytes="266223" number="144">f58-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[059/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part058.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739736" number="1">f59-1@fixture</segment>
+  <segment bytes="739419" number="2">f59-2@fixture</segment>
+  <segment bytes="739724" number="73">f59-73@fixture</segment>
+  <segment bytes="739339" number="143">f59-143@fixture</segment>
+  <segment bytes="266550" number="144">f59-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[060/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part059.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739523" number="1">f60-1@fixture</segment>
+  <segment bytes="739588" number="2">f60-2@fixture</segment>
+  <segment bytes="739547" number="73">f60-73@fixture</segment>
+  <segment bytes="739449" number="143">f60-143@fixture</segment>
+  <segment bytes="266370" number="144">f60-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[061/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part060.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739525" number="1">f61-1@fixture</segment>
+  <segment bytes="739516" number="2">f61-2@fixture</segment>
+  <segment bytes="739553" number="73">f61-73@fixture</segment>
+  <segment bytes="739559" number="143">f61-143@fixture</segment>
+  <segment bytes="266387" number="144">f61-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[062/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part061.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739454" number="1">f62-1@fixture</segment>
+  <segment bytes="739613" number="2">f62-2@fixture</segment>
+  <segment bytes="739656" number="73">f62-73@fixture</segment>
+  <segment bytes="739676" number="143">f62-143@fixture</segment>
+  <segment bytes="266483" number="144">f62-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[063/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part062.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739504" number="1">f63-1@fixture</segment>
+  <segment bytes="739638" number="2">f63-2@fixture</segment>
+  <segment bytes="739719" number="73">f63-73@fixture</segment>
+  <segment bytes="739607" number="143">f63-143@fixture</segment>
+  <segment bytes="266358" number="144">f63-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[064/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part063.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739678" number="1">f64-1@fixture</segment>
+  <segment bytes="739739" number="2">f64-2@fixture</segment>
+  <segment bytes="739622" number="73">f64-73@fixture</segment>
+  <segment bytes="739644" number="143">f64-143@fixture</segment>
+  <segment bytes="266382" number="144">f64-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[065/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part064.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739573" number="1">f65-1@fixture</segment>
+  <segment bytes="739483" number="2">f65-2@fixture</segment>
+  <segment bytes="739606" number="73">f65-73@fixture</segment>
+  <segment bytes="739561" number="143">f65-143@fixture</segment>
+  <segment bytes="266470" number="144">f65-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[066/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part065.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739577" number="1">f66-1@fixture</segment>
+  <segment bytes="739607" number="2">f66-2@fixture</segment>
+  <segment bytes="739547" number="73">f66-73@fixture</segment>
+  <segment bytes="739521" number="143">f66-143@fixture</segment>
+  <segment bytes="266399" number="144">f66-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[067/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part066.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739535" number="1">f67-1@fixture</segment>
+  <segment bytes="739605" number="2">f67-2@fixture</segment>
+  <segment bytes="739612" number="73">f67-73@fixture</segment>
+  <segment bytes="739651" number="143">f67-143@fixture</segment>
+  <segment bytes="266415" number="144">f67-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[068/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part067.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739494" number="1">f68-1@fixture</segment>
+  <segment bytes="739607" number="2">f68-2@fixture</segment>
+  <segment bytes="739579" number="73">f68-73@fixture</segment>
+  <segment bytes="739436" number="143">f68-143@fixture</segment>
+  <segment bytes="266438" number="144">f68-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[069/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part068.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739520" number="1">f69-1@fixture</segment>
+  <segment bytes="739633" number="2">f69-2@fixture</segment>
+  <segment bytes="739628" number="73">f69-73@fixture</segment>
+  <segment bytes="739422" number="143">f69-143@fixture</segment>
+  <segment bytes="266466" number="144">f69-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[070/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part069.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739631" number="1">f70-1@fixture</segment>
+  <segment bytes="739618" number="2">f70-2@fixture</segment>
+  <segment bytes="739521" number="73">f70-73@fixture</segment>
+  <segment bytes="739537" number="143">f70-143@fixture</segment>
+  <segment bytes="266259" number="144">f70-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[071/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part070.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739513" number="1">f71-1@fixture</segment>
+  <segment bytes="739572" number="2">f71-2@fixture</segment>
+  <segment bytes="739580" number="73">f71-73@fixture</segment>
+  <segment bytes="739609" number="143">f71-143@fixture</segment>
+  <segment bytes="266406" number="144">f71-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[072/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part071.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739619" number="1">f72-1@fixture</segment>
+  <segment bytes="739469" number="2">f72-2@fixture</segment>
+  <segment bytes="739645" number="73">f72-73@fixture</segment>
+  <segment bytes="739601" number="143">f72-143@fixture</segment>
+  <segment bytes="266500" number="144">f72-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[073/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part072.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739443" number="1">f73-1@fixture</segment>
+  <segment bytes="739624" number="2">f73-2@fixture</segment>
+  <segment bytes="739558" number="73">f73-73@fixture</segment>
+  <segment bytes="739393" number="143">f73-143@fixture</segment>
+  <segment bytes="266469" number="144">f73-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[074/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part073.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739515" number="1">f74-1@fixture</segment>
+  <segment bytes="739635" number="2">f74-2@fixture</segment>
+  <segment bytes="739688" number="73">f74-73@fixture</segment>
+  <segment bytes="739584" number="143">f74-143@fixture</segment>
+  <segment bytes="266404" number="144">f74-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[075/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part074.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739495" number="1">f75-1@fixture</segment>
+  <segment bytes="739935" number="2">f75-2@fixture</segment>
+  <segment bytes="739448" number="73">f75-73@fixture</segment>
+  <segment bytes="739626" number="143">f75-143@fixture</segment>
+  <segment bytes="266409" number="144">f75-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[076/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part075.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739702" number="1">f76-1@fixture</segment>
+  <segment bytes="739748" number="2">f76-2@fixture</segment>
+  <segment bytes="739679" number="73">f76-73@fixture</segment>
+  <segment bytes="739518" number="143">f76-143@fixture</segment>
+  <segment bytes="266452" number="144">f76-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[077/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part076.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739534" number="1">f77-1@fixture</segment>
+  <segment bytes="739615" number="2">f77-2@fixture</segment>
+  <segment bytes="739612" number="73">f77-73@fixture</segment>
+  <segment bytes="739562" number="143">f77-143@fixture</segment>
+  <segment bytes="266464" number="144">f77-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[078/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part077.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739677" number="1">f78-1@fixture</segment>
+  <segment bytes="739644" number="2">f78-2@fixture</segment>
+  <segment bytes="739584" number="73">f78-73@fixture</segment>
+  <segment bytes="739442" number="143">f78-143@fixture</segment>
+  <segment bytes="266353" number="144">f78-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[079/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part078.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739609" number="1">f79-1@fixture</segment>
+  <segment bytes="739654" number="2">f79-2@fixture</segment>
+  <segment bytes="739410" number="73">f79-73@fixture</segment>
+  <segment bytes="739414" number="143">f79-143@fixture</segment>
+  <segment bytes="266395" number="144">f79-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[080/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part079.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739529" number="1">f80-1@fixture</segment>
+  <segment bytes="739345" number="2">f80-2@fixture</segment>
+  <segment bytes="739724" number="73">f80-73@fixture</segment>
+  <segment bytes="739628" number="143">f80-143@fixture</segment>
+  <segment bytes="266697" number="144">f80-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[081/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part080.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739707" number="1">f81-1@fixture</segment>
+  <segment bytes="739936" number="2">f81-2@fixture</segment>
+  <segment bytes="739806" number="73">f81-73@fixture</segment>
+  <segment bytes="739925" number="143">f81-143@fixture</segment>
+  <segment bytes="266460" number="144">f81-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[082/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part081.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739724" number="1">f82-1@fixture</segment>
+  <segment bytes="739854" number="2">f82-2@fixture</segment>
+  <segment bytes="739816" number="73">f82-73@fixture</segment>
+  <segment bytes="739359" number="143">f82-143@fixture</segment>
+  <segment bytes="266379" number="144">f82-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[083/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part082.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739342" number="1">f83-1@fixture</segment>
+  <segment bytes="739398" number="2">f83-2@fixture</segment>
+  <segment bytes="739454" number="73">f83-73@fixture</segment>
+  <segment bytes="739193" number="143">f83-143@fixture</segment>
+  <segment bytes="266429" number="144">f83-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[084/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part083.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739414" number="1">f84-1@fixture</segment>
+  <segment bytes="739438" number="2">f84-2@fixture</segment>
+  <segment bytes="739795" number="73">f84-73@fixture</segment>
+  <segment bytes="739556" number="143">f84-143@fixture</segment>
+  <segment bytes="266408" number="144">f84-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[085/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part084.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739564" number="1">f85-1@fixture</segment>
+  <segment bytes="739635" number="2">f85-2@fixture</segment>
+  <segment bytes="739431" number="73">f85-73@fixture</segment>
+  <segment bytes="739468" number="143">f85-143@fixture</segment>
+  <segment bytes="266271" number="144">f85-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[086/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part085.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739352" number="1">f86-1@fixture</segment>
+  <segment bytes="739800" number="2">f86-2@fixture</segment>
+  <segment bytes="739626" number="73">f86-73@fixture</segment>
+  <segment bytes="739610" number="143">f86-143@fixture</segment>
+  <segment bytes="266419" number="144">f86-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[087/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part086.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739524" number="1">f87-1@fixture</segment>
+  <segment bytes="739540" number="2">f87-2@fixture</segment>
+  <segment bytes="739583" number="73">f87-73@fixture</segment>
+  <segment bytes="739425" number="143">f87-143@fixture</segment>
+  <segment bytes="266374" number="144">f87-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[088/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part087.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739424" number="1">f88-1@fixture</segment>
+  <segment bytes="739570" number="2">f88-2@fixture</segment>
+  <segment bytes="739703" number="73">f88-73@fixture</segment>
+  <segment bytes="739625" number="143">f88-143@fixture</segment>
+  <segment bytes="266505" number="144">f88-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[089/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part088.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739613" number="1">f89-1@fixture</segment>
+  <segment bytes="739613" number="2">f89-2@fixture</segment>
+  <segment bytes="739355" number="73">f89-73@fixture</segment>
+  <segment bytes="739383" number="143">f89-143@fixture</segment>
+  <segment bytes="266466" number="144">f89-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[090/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part089.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739624" number="1">f90-1@fixture</segment>
+  <segment bytes="739467" number="2">f90-2@fixture</segment>
+  <segment bytes="739438" number="73">f90-73@fixture</segment>
+  <segment bytes="739674" number="143">f90-143@fixture</segment>
+  <segment bytes="266344" number="144">f90-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[091/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part090.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739336" number="1">f91-1@fixture</segment>
+  <segment bytes="739473" number="2">f91-2@fixture</segment>
+  <segment bytes="739620" number="73">f91-73@fixture</segment>
+  <segment bytes="739580" number="143">f91-143@fixture</segment>
+  <segment bytes="266445" number="144">f91-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[092/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part091.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739484" number="1">f92-1@fixture</segment>
+  <segment bytes="739512" number="2">f92-2@fixture</segment>
+  <segment bytes="739547" number="73">f92-73@fixture</segment>
+  <segment bytes="739757" number="143">f92-143@fixture</segment>
+  <segment bytes="266374" number="144">f92-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[093/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part092.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739652" number="1">f93-1@fixture</segment>
+  <segment bytes="739849" number="2">f93-2@fixture</segment>
+  <segment bytes="739668" number="73">f93-73@fixture</segment>
+  <segment bytes="739648" number="143">f93-143@fixture</segment>
+  <segment bytes="266293" number="144">f93-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[094/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part093.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739624" number="1">f94-1@fixture</segment>
+  <segment bytes="739339" number="2">f94-2@fixture</segment>
+  <segment bytes="739592" number="73">f94-73@fixture</segment>
+  <segment bytes="739583" number="143">f94-143@fixture</segment>
+  <segment bytes="266361" number="144">f94-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[095/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part094.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739464" number="1">f95-1@fixture</segment>
+  <segment bytes="739478" number="2">f95-2@fixture</segment>
+  <segment bytes="739746" number="73">f95-73@fixture</segment>
+  <segment bytes="739626" number="143">f95-143@fixture</segment>
+  <segment bytes="266424" number="144">f95-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[096/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part095.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739725" number="1">f96-1@fixture</segment>
+  <segment bytes="739561" number="2">f96-2@fixture</segment>
+  <segment bytes="739695" number="73">f96-73@fixture</segment>
+  <segment bytes="739552" number="143">f96-143@fixture</segment>
+  <segment bytes="266354" number="144">f96-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[097/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part096.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739605" number="1">f97-1@fixture</segment>
+  <segment bytes="739541" number="2">f97-2@fixture</segment>
+  <segment bytes="739475" number="73">f97-73@fixture</segment>
+  <segment bytes="739714" number="143">f97-143@fixture</segment>
+  <segment bytes="266378" number="144">f97-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[098/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part097.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739535" number="1">f98-1@fixture</segment>
+  <segment bytes="739593" number="2">f98-2@fixture</segment>
+  <segment bytes="739609" number="73">f98-73@fixture</segment>
+  <segment bytes="739613" number="143">f98-143@fixture</segment>
+  <segment bytes="266521" number="144">f98-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[099/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part098.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739552" number="1">f99-1@fixture</segment>
+  <segment bytes="739682" number="2">f99-2@fixture</segment>
+  <segment bytes="739425" number="73">f99-73@fixture</segment>
+  <segment bytes="739494" number="143">f99-143@fixture</segment>
+  <segment bytes="266336" number="144">f99-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[100/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part099.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739496" number="1">f100-1@fixture</segment>
+  <segment bytes="739709" number="2">f100-2@fixture</segment>
+  <segment bytes="739630" number="73">f100-73@fixture</segment>
+  <segment bytes="739806" number="143">f100-143@fixture</segment>
+  <segment bytes="266438" number="144">f100-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[101/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0100.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739616" number="1">f101-1@fixture</segment>
+  <segment bytes="739504" number="2">f101-2@fixture</segment>
+  <segment bytes="739436" number="73">f101-73@fixture</segment>
+  <segment bytes="739581" number="143">f101-143@fixture</segment>
+  <segment bytes="266472" number="144">f101-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[102/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0101.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739393" number="1">f102-1@fixture</segment>
+  <segment bytes="739426" number="2">f102-2@fixture</segment>
+  <segment bytes="739673" number="73">f102-73@fixture</segment>
+  <segment bytes="739621" number="143">f102-143@fixture</segment>
+  <segment bytes="266438" number="144">f102-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[103/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0102.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739742" number="1">f103-1@fixture</segment>
+  <segment bytes="739655" number="2">f103-2@fixture</segment>
+  <segment bytes="739564" number="73">f103-73@fixture</segment>
+  <segment bytes="739548" number="143">f103-143@fixture</segment>
+  <segment bytes="266470" number="144">f103-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[104/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0103.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739804" number="1">f104-1@fixture</segment>
+  <segment bytes="739656" number="2">f104-2@fixture</segment>
+  <segment bytes="739533" number="73">f104-73@fixture</segment>
+  <segment bytes="739748" number="143">f104-143@fixture</segment>
+  <segment bytes="266445" number="144">f104-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[105/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0104.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739785" number="1">f105-1@fixture</segment>
+  <segment bytes="739614" number="2">f105-2@fixture</segment>
+  <segment bytes="739562" number="73">f105-73@fixture</segment>
+  <segment bytes="739474" number="143">f105-143@fixture</segment>
+  <segment bytes="266434" number="144">f105-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[106/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0105.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739280" number="1">f106-1@fixture</segment>
+  <segment bytes="739535" number="2">f106-2@fixture</segment>
+  <segment bytes="739486" number="73">f106-73@fixture</segment>
+  <segment bytes="739673" number="143">f106-143@fixture</segment>
+  <segment bytes="266420" number="144">f106-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[107/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0106.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739567" number="1">f107-1@fixture</segment>
+  <segment bytes="739834" number="2">f107-2@fixture</segment>
+  <segment bytes="739322" number="73">f107-73@fixture</segment>
+  <segment bytes="739463" number="143">f107-143@fixture</segment>
+  <segment bytes="266434" number="144">f107-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[108/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0107.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739674" number="1">f108-1@fixture</segment>
+  <segment bytes="739573" number="2">f108-2@fixture</segment>
+  <segment bytes="739492" number="73">f108-73@fixture</segment>
+  <segment bytes="739699" number="143">f108-143@fixture</segment>
+  <segment bytes="266470" number="144">f108-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[109/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0108.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739606" number="1">f109-1@fixture</segment>
+  <segment bytes="739559" number="2">f109-2@fixture</segment>
+  <segment bytes="739527" number="73">f109-73@fixture</segment>
+  <segment bytes="739769" number="143">f109-143@fixture</segment>
+  <segment bytes="266441" number="144">f109-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[110/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0109.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739581" number="1">f110-1@fixture</segment>
+  <segment bytes="739646" number="2">f110-2@fixture</segment>
+  <segment bytes="739664" number="73">f110-73@fixture</segment>
+  <segment bytes="739679" number="143">f110-143@fixture</segment>
+  <segment bytes="266408" number="144">f110-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[111/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0110.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739587" number="1">f111-1@fixture</segment>
+  <segment bytes="739482" number="2">f111-2@fixture</segment>
+  <segment bytes="739407" number="73">f111-73@fixture</segment>
+  <segment bytes="739575" number="143">f111-143@fixture</segment>
+  <segment bytes="266440" number="144">f111-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[112/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0111.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739434" number="1">f112-1@fixture</segment>
+  <segment bytes="739705" number="2">f112-2@fixture</segment>
+  <segment bytes="739440" number="73">f112-73@fixture</segment>
+  <segment bytes="739452" number="143">f112-143@fixture</segment>
+  <segment bytes="266358" number="144">f112-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[113/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0112.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739637" number="1">f113-1@fixture</segment>
+  <segment bytes="739538" number="2">f113-2@fixture</segment>
+  <segment bytes="739841" number="73">f113-73@fixture</segment>
+  <segment bytes="739284" number="143">f113-143@fixture</segment>
+  <segment bytes="266388" number="144">f113-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[114/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0113.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739616" number="1">f114-1@fixture</segment>
+  <segment bytes="739733" number="2">f114-2@fixture</segment>
+  <segment bytes="739746" number="73">f114-73@fixture</segment>
+  <segment bytes="739734" number="143">f114-143@fixture</segment>
+  <segment bytes="266453" number="144">f114-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[115/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0114.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739581" number="1">f115-1@fixture</segment>
+  <segment bytes="739496" number="2">f115-2@fixture</segment>
+  <segment bytes="739763" number="73">f115-73@fixture</segment>
+  <segment bytes="739691" number="143">f115-143@fixture</segment>
+  <segment bytes="266438" number="144">f115-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[116/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0115.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739535" number="1">f116-1@fixture</segment>
+  <segment bytes="739562" number="2">f116-2@fixture</segment>
+  <segment bytes="739679" number="73">f116-73@fixture</segment>
+  <segment bytes="739460" number="143">f116-143@fixture</segment>
+  <segment bytes="266334" number="144">f116-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[117/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0116.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739696" number="1">f117-1@fixture</segment>
+  <segment bytes="739370" number="2">f117-2@fixture</segment>
+  <segment bytes="739520" number="73">f117-73@fixture</segment>
+  <segment bytes="739346" number="143">f117-143@fixture</segment>
+  <segment bytes="266377" number="144">f117-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[118/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0117.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739668" number="1">f118-1@fixture</segment>
+  <segment bytes="739740" number="2">f118-2@fixture</segment>
+  <segment bytes="739497" number="73">f118-73@fixture</segment>
+  <segment bytes="739688" number="143">f118-143@fixture</segment>
+  <segment bytes="266418" number="144">f118-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[119/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0118.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739705" number="1">f119-1@fixture</segment>
+  <segment bytes="739812" number="2">f119-2@fixture</segment>
+  <segment bytes="739558" number="73">f119-73@fixture</segment>
+  <segment bytes="739724" number="143">f119-143@fixture</segment>
+  <segment bytes="266468" number="144">f119-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[120/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0119.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739612" number="1">f120-1@fixture</segment>
+  <segment bytes="739430" number="2">f120-2@fixture</segment>
+  <segment bytes="739504" number="73">f120-73@fixture</segment>
+  <segment bytes="739873" number="143">f120-143@fixture</segment>
+  <segment bytes="266328" number="144">f120-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[121/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0120.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739436" number="1">f121-1@fixture</segment>
+  <segment bytes="739694" number="2">f121-2@fixture</segment>
+  <segment bytes="739650" number="73">f121-73@fixture</segment>
+  <segment bytes="739401" number="143">f121-143@fixture</segment>
+  <segment bytes="266307" number="144">f121-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[122/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0121.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739598" number="1">f122-1@fixture</segment>
+  <segment bytes="739562" number="2">f122-2@fixture</segment>
+  <segment bytes="739376" number="73">f122-73@fixture</segment>
+  <segment bytes="739503" number="143">f122-143@fixture</segment>
+  <segment bytes="266346" number="144">f122-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[123/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0122.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739460" number="1">f123-1@fixture</segment>
+  <segment bytes="739696" number="2">f123-2@fixture</segment>
+  <segment bytes="739124" number="73">f123-73@fixture</segment>
+  <segment bytes="739572" number="143">f123-143@fixture</segment>
+  <segment bytes="266329" number="144">f123-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[124/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0123.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739372" number="1">f124-1@fixture</segment>
+  <segment bytes="739575" number="2">f124-2@fixture</segment>
+  <segment bytes="739662" number="73">f124-73@fixture</segment>
+  <segment bytes="739556" number="143">f124-143@fixture</segment>
+  <segment bytes="266396" number="144">f124-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[125/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0124.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739724" number="1">f125-1@fixture</segment>
+  <segment bytes="739498" number="2">f125-2@fixture</segment>
+  <segment bytes="739620" number="73">f125-73@fixture</segment>
+  <segment bytes="739710" number="143">f125-143@fixture</segment>
+  <segment bytes="266287" number="144">f125-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[126/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0125.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739561" number="1">f126-1@fixture</segment>
+  <segment bytes="739308" number="2">f126-2@fixture</segment>
+  <segment bytes="739526" number="73">f126-73@fixture</segment>
+  <segment bytes="739502" number="143">f126-143@fixture</segment>
+  <segment bytes="266506" number="144">f126-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[127/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0126.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739376" number="1">f127-1@fixture</segment>
+  <segment bytes="739686" number="2">f127-2@fixture</segment>
+  <segment bytes="739466" number="73">f127-73@fixture</segment>
+  <segment bytes="739579" number="143">f127-143@fixture</segment>
+  <segment bytes="266405" number="144">f127-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[128/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0127.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739504" number="1">f128-1@fixture</segment>
+  <segment bytes="739541" number="2">f128-2@fixture</segment>
+  <segment bytes="739480" number="73">f128-73@fixture</segment>
+  <segment bytes="739495" number="143">f128-143@fixture</segment>
+  <segment bytes="266295" number="144">f128-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[129/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0128.rar&quot; yEnc  102760448 (1/144)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739397" number="1">f129-1@fixture</segment>
+  <segment bytes="739050" number="2">f129-2@fixture</segment>
+  <segment bytes="739383" number="73">f129-73@fixture</segment>
+  <segment bytes="739506" number="143">f129-143@fixture</segment>
+  <segment bytes="266398" number="144">f129-144@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[130/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.part0129.rar&quot; yEnc  17917872 (1/25)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739594" number="1">f130-1@fixture</segment>
+  <segment bytes="739179" number="2">f130-2@fixture</segment>
+  <segment bytes="739547" number="13">f130-13@fixture</segment>
+  <segment bytes="736732" number="24">f130-24@fixture</segment>
+  <segment bytes="730481" number="25">f130-25@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[131/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-02.par2&quot; yEnc  2448616 (1/4)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739676" number="1">f131-1@fixture</segment>
+  <segment bytes="739694" number="2">f131-2@fixture</segment>
+  <segment bytes="739552" number="3">f131-3@fixture</segment>
+  <segment bytes="307554" number="4">f131-4@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[132/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-03.par2&quot; yEnc  4744008 (1/7)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739548" number="1">f132-1@fixture</segment>
+  <segment bytes="739652" number="2">f132-2@fixture</segment>
+  <segment bytes="739552" number="4">f132-4@fixture</segment>
+  <segment bytes="739828" number="6">f132-6@fixture</segment>
+  <segment bytes="457361" number="7">f132-7@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[133/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-04.par2&quot; yEnc  9487896 (1/14)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="740000" number="1">f133-1@fixture</segment>
+  <segment bytes="739792" number="2">f133-2@fixture</segment>
+  <segment bytes="739720" number="8">f133-8@fixture</segment>
+  <segment bytes="739716" number="13">f133-13@fixture</segment>
+  <segment bytes="174942" number="14">f133-14@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[134/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-05.par2&quot; yEnc  18822568 (1/27)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739737" number="1">f134-1@fixture</segment>
+  <segment bytes="739689" number="2">f134-2@fixture</segment>
+  <segment bytes="739380" number="14">f134-14@fixture</segment>
+  <segment bytes="739786" number="26">f134-26@fixture</segment>
+  <segment bytes="191766" number="27">f134-27@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[135/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-06.par2&quot; yEnc  37338808 (1/53)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739735" number="1">f135-1@fixture</segment>
+  <segment bytes="739588" number="2">f135-2@fixture</segment>
+  <segment bytes="739362" number="27">f135-27@fixture</segment>
+  <segment bytes="739774" number="52">f135-52@fixture</segment>
+  <segment bytes="67382" number="53">f135-53@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[136/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-07.par2&quot; yEnc  74218184 (1/104)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739793" number="1">f136-1@fixture</segment>
+  <segment bytes="739945" number="2">f136-2@fixture</segment>
+  <segment bytes="739809" number="53">f136-53@fixture</segment>
+  <segment bytes="739718" number="103">f136-103@fixture</segment>
+  <segment bytes="400208" number="104">f136-104@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[137/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-08.par2&quot; yEnc  104058280 (1/146)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739701" number="1">f137-1@fixture</segment>
+  <segment bytes="739745" number="2">f137-2@fixture</segment>
+  <segment bytes="739547" number="74">f137-74@fixture</segment>
+  <segment bytes="739596" number="145">f137-145@fixture</segment>
+  <segment bytes="126361" number="146">f137-146@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[138/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-09.par2&quot; yEnc  104058280 (1/146)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739481" number="1">f138-1@fixture</segment>
+  <segment bytes="739628" number="2">f138-2@fixture</segment>
+  <segment bytes="739735" number="74">f138-74@fixture</segment>
+  <segment bytes="739601" number="145">f138-145@fixture</segment>
+  <segment bytes="126386" number="146">f138-146@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[139/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-010.par2&quot; yEnc  104058280 (1/146)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739740" number="1">f139-1@fixture</segment>
+  <segment bytes="739682" number="2">f139-2@fixture</segment>
+  <segment bytes="739736" number="74">f139-74@fixture</segment>
+  <segment bytes="739553" number="145">f139-145@fixture</segment>
+  <segment bytes="126319" number="146">f139-146@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[140/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-011.par2&quot; yEnc  104058280 (1/146)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739466" number="1">f140-1@fixture</segment>
+  <segment bytes="739597" number="2">f140-2@fixture</segment>
+  <segment bytes="739793" number="74">f140-74@fixture</segment>
+  <segment bytes="739708" number="145">f140-145@fixture</segment>
+  <segment bytes="126363" number="146">f140-146@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[141/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-012.par2&quot; yEnc  104058280 (1/146)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739561" number="1">f141-1@fixture</segment>
+  <segment bytes="739517" number="2">f141-2@fixture</segment>
+  <segment bytes="739716" number="74">f141-74@fixture</segment>
+  <segment bytes="739673" number="145">f141-145@fixture</segment>
+  <segment bytes="126308" number="146">f141-146@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[142/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-013.par2&quot; yEnc  104058280 (1/146)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739737" number="1">f142-1@fixture</segment>
+  <segment bytes="739848" number="2">f142-2@fixture</segment>
+  <segment bytes="739746" number="74">f142-74@fixture</segment>
+  <segment bytes="739514" number="145">f142-145@fixture</segment>
+  <segment bytes="126312" number="146">f142-146@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[143/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-014.par2&quot; yEnc  104058280 (1/146)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739801" number="1">f143-1@fixture</segment>
+  <segment bytes="739595" number="2">f143-2@fixture</segment>
+  <segment bytes="739709" number="74">f143-74@fixture</segment>
+  <segment bytes="739657" number="145">f143-145@fixture</segment>
+  <segment bytes="126318" number="146">f143-146@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[144/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-015.par2&quot; yEnc  104058280 (1/146)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739569" number="1">f144-1@fixture</segment>
+  <segment bytes="739646" number="2">f144-2@fixture</segment>
+  <segment bytes="739860" number="74">f144-74@fixture</segment>
+  <segment bytes="739708" number="145">f144-145@fixture</segment>
+  <segment bytes="126387" number="146">f144-146@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[145/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-016.par2&quot; yEnc  104058280 (1/146)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739564" number="1">f145-1@fixture</segment>
+  <segment bytes="739797" number="2">f145-2@fixture</segment>
+  <segment bytes="739814" number="74">f145-74@fixture</segment>
+  <segment bytes="739682" number="145">f145-145@fixture</segment>
+  <segment bytes="126274" number="146">f145-146@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[146/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-017.par2&quot; yEnc  104058280 (1/146)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739742" number="1">f146-1@fixture</segment>
+  <segment bytes="739568" number="2">f146-2@fixture</segment>
+  <segment bytes="739723" number="74">f146-74@fixture</segment>
+  <segment bytes="739459" number="145">f146-145@fixture</segment>
+  <segment bytes="126381" number="146">f146-146@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[147/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-018.par2&quot; yEnc  104058280 (1/146)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739559" number="1">f147-1@fixture</segment>
+  <segment bytes="739704" number="2">f147-2@fixture</segment>
+  <segment bytes="739646" number="74">f147-74@fixture</segment>
+  <segment bytes="739641" number="145">f147-145@fixture</segment>
+  <segment bytes="126334" number="146">f147-146@fixture</segment>
+ </segments>
+</file>
+<file poster="poster@example.invalid" date="1705001602" subject="[148/148] - &quot;The.Iron.Giant.1999.2160p.BluRay.Upscale.REMUX.DTS.5.1.x264-PoF.vol-019.par2&quot; yEnc  44224984 (1/62)">
+ <groups>
+  <group>alt.binaries.tv</group>
+ </groups>
+ <segments>
+  <segment bytes="739853" number="1">f148-1@fixture</segment>
+  <segment bytes="739760" number="2">f148-2@fixture</segment>
+  <segment bytes="739830" number="32">f148-32@fixture</segment>
+  <segment bytes="739604" number="61">f148-61@fixture</segment>
+  <segment bytes="516122" number="62">f148-62@fixture</segment>
+ </segments>
+</file>
+<!-- newznab 2024-01-11 19:53:08 -->
+</nzb>

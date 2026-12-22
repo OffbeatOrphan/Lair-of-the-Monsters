@@ -1,0 +1,17 @@
+{"step": "indexer_page", "source": "NinjaCentral", "ms": 268, "ok": true, "t": "2026-12-02T14:03:33.864Z", "ref": "tt11995650", "page": 1, "dev": true}
+{"step": "indexer_page", "source": "NinjaCentral", "ms": 273, "ok": true, "t": "2026-12-02T14:03:33.867Z", "ref": "tt11995650", "page": 1, "dev": true}
+{"step": "indexer_page", "source": "NinjaCentral", "ms": 323, "ok": true, "t": "2026-12-02T14:03:34.193Z", "ref": "tt11995650", "page": 1, "dev": true}
+{"step": "indexer_page", "source": "DrunkenSlug", "ms": 487, "ok": true, "t": "2026-12-02T14:03:34.685Z", "ref": "tt11995650", "page": 1, "dev": true}
+{"step": "indexer_page", "source": "DrunkenSlug", "ms": 572, "ok": true, "t": "2026-12-02T14:03:34.774Z", "ref": "tt11995650", "page": 1, "dev": true}
+{"step": "search", "ms": 0, "ok": true, "t": "2026-12-02T14:03:34.777Z", "ref": "tt11995650", "title": "I Play Rocky", "backup": "asked", "backup_why": "nothing found", "backups": ["DrunkenSlug"], "dev": true}
+{"step": "search", "source": "NinjaCentral", "ms": 0, "ok": true, "t": "2026-12-02T14:03:34.778Z", "ref": "tt11995650", "title": "I Play Rocky", "way": "id:imdb", "asked": ["imdb"], "count": 0, "kept": 0, "sure": 0, "maybe": 0, "results": [], "dev": true}
+{"step": "search", "source": "NinjaCentral", "ms": 0, "ok": true, "t": "2026-12-02T14:03:34.778Z", "ref": "tt11995650", "title": "I Play Rocky", "way": "name", "asked": ["name"], "count": 0, "kept": 0, "sure": 0, "maybe": 0, "results": [], "dev": true}
+{"step": "search", "source": "DrunkenSlug", "ms": 0, "ok": true, "t": "2026-12-02T14:03:34.778Z", "ref": "tt11995650", "title": "I Play Rocky", "way": "id:imdb", "asked": ["imdb"], "count": 1, "kept": 1, "sure": 1, "maybe": 0, "results": [{"release": "I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY", "size": 2899188295, "flow": "sure", "why": "the name and year fit"}], "dev": true}
+{"step": "search", "source": "DrunkenSlug", "ms": 0, "ok": true, "t": "2026-12-02T14:03:34.778Z", "ref": "tt11995650", "title": "I Play Rocky", "way": "name:main", "asked": ["name"], "count": 1, "kept": 1, "sure": 1, "maybe": 0, "results": [{"release": "I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY", "size": 2899188295, "flow": "sure", "why": "the name and year fit"}], "dev": true}
+{"step": "list_filter", "ms": 1, "ok": true, "t": "2026-12-02T14:03:34.781Z", "ref": "tt11995650", "results": 1, "kept": 1, "dev": true}
+{"step": "list_sort", "ms": 1, "ok": true, "t": "2026-12-02T14:03:34.781Z", "ref": "tt11995650", "dev": true}
+{"step": "regeneration_group", "ms": 7, "ok": true, "t": "2026-12-02T14:03:34.788Z", "ref": "tt11995650", "candidates": 1, "groups": 5, "dev": true}
+{"step": "list_build", "ms": 9, "ok": true, "t": "2026-12-02T14:03:34.790Z", "ref": "tt11995650", "streams": 2, "dev": true}
+{"step": "head_start", "ms": 0, "ok": true, "t": "2026-12-02T14:03:34.791Z", "ref": "tt11995650", "dev": true}
+{"step": "list", "ms": 1775, "ok": true, "t": "2026-12-02T14:03:34.793Z", "ref": "tt11995650", "cache": "miss", "streams": 2, "backup": "asked", "backup_why": "nothing found", "cpu_ms": 134, "gc_ms": 6, "gc_n": 5, "loop_max_ms": 12, "loop_p99_ms": 1, "elu": 0.06, "heap_mb": 239, "dev": true}
+{"step": "play_check", "source": "DrunkenSlug", "ms": 644, "ok": false, "t": "2026-12-02T14:03:36.100Z", "ref": "tt11995650", "title": "I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY", "status": "blocked", "conns": 1, "conns_cap": 12, "dev": true}

@@ -1,0 +1,243 @@
+2026-12-03T06:46:56.706798102Z 
+2026-12-03T06:46:56.706817702Z 
+2026-12-03T06:46:56.706819246Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-03T06:46:56.706831478Z ║  🔍 Searching for series tt0872301 S1E18
+2026-12-03T06:46:56.706832826Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-03T06:46:56.706834238Z 
+2026-12-03T06:46:56.706835308Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-03T06:46:56.709605220Z 🔗 Using cached TVDB token
+2026-12-03T06:46:56.709619028Z 🔗 Using cached TVDB token
+2026-12-03T06:46:56.803426561Z 🎯 TMDB title resolved: tt0872301 → "Ah! My Goddess"
+2026-12-03T06:46:56.922812479Z 🌐 TVDB translation: series id=78920 "ああっ女神さまっ" [jpn] → "Ah! My Goddess" [eng]
+2026-12-03T06:46:56.922834397Z 🔗 TVDB remoteid result: series id=78920 name="Ah! My Goddess" (2005) aliases=5
+2026-12-03T06:46:56.922835906Z 🎯 TVDB title resolved: tt0872301 → "Ah! My Goddess"
+2026-12-03T06:46:56.928709843Z 🌐 TVDB translation: series id=78920 "ああっ女神さまっ" [jpn] → "Ah! My Goddess" [eng]
+2026-12-03T06:46:56.928742477Z 🔗 TVDB remoteid result: series id=78920 name="Ah! My Goddess" (2005) aliases=5
+2026-12-03T06:46:56.928767346Z 🔗 Using cached TVDB token
+2026-12-03T06:46:57.024129058Z 🎌 AniList: no match for "ああっ女神さまっ" (TV, 2005); left out
+2026-12-03T06:46:57.028925416Z 🔗 Using cached TVDB token
+2026-12-03T06:46:57.111897006Z 🔗 TVDB episode count: tt0872301 S01 → 26 episodes (25min) [Ah! The Fated Confession Is Under the Moon?] [abs E18] [aired 2005-05-12]
+2026-12-03T06:46:57.229323716Z 🎯 Resolved tt0872301 → "Ah! My Goddess" (2005, Japan) [S1: 26 episodes] [Animation, Comedy, Drama] [25min]
+2026-12-03T06:46:57.229345887Z 📌 Title: "Ah! My Goddess" (2005) [Japan] — 26 eps in season
+2026-12-03T06:46:57.229362375Z 🎌 Anime detected — using Kitsu title "Ah! My Goddess" (Cinemeta: "Ah! My Goddess")
+2026-12-03T06:46:57.229447166Z 🔗 Using cached TVDB token
+2026-12-03T06:46:57.336230112Z 🎌 Anime other names: "Aa! Megami-sama!" (manami), "Oh My Goddess!" (tvdb), "Aa! Megami-sama! Sorezore no Tsubasa" (tvdb); 16 more for Search Flow's proof
+2026-12-03T06:46:57.336450986Z 
+2026-12-03T06:46:57.336459143Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-03T06:46:57.336461056Z 📋 Kaiju Search (Newznab): imdb, tvdb, tvmaze, text across 1 indexer(s)
+2026-12-03T06:46:57.336462320Z    NinjaCentral: imdb, tvdb, tvmaze, text
+2026-12-03T06:46:57.336463607Z 🎌 Other-names search: "Ah! My Goddess" + "Aa! Megami-sama!", "Oh My Goddess!", "Aa! Megami-sama! Sorezore no Tsubasa"
+2026-12-03T06:46:57.336466157Z 🔗 ID cache hit: tt0872301 → tvdb = 78920
+2026-12-03T06:46:58.163807872Z 🔗 Resolved tt0872301 → tvmaze = 26089
+2026-12-03T06:46:58.163841954Z 🎌 Newznab other names: the main name and 3 other name(s) asked at once
+2026-12-03T06:46:58.373197173Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":206,"ok":true,"t":"2026-12-03T06:46:58.372Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:58.373779676Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":208,"ok":true,"t":"2026-12-03T06:46:58.373Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:58.375332873Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":208,"ok":true,"t":"2026-12-03T06:46:58.375Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:58.376120539Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":210,"ok":true,"t":"2026-12-03T06:46:58.376Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:58.380136423Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":216,"ok":true,"t":"2026-12-03T06:46:58.380Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:58.383413226Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":216,"ok":true,"t":"2026-12-03T06:46:58.383Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:58.386228623Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":219,"ok":true,"t":"2026-12-03T06:46:58.386Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:58.414102897Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":247,"ok":true,"t":"2026-12-03T06:46:58.413Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:58.592256681Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":424,"ok":true,"t":"2026-12-03T06:46:58.592Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:58.593259782Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":429,"ok":true,"t":"2026-12-03T06:46:58.593Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:58.641326094Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":471,"ok":true,"t":"2026-12-03T06:46:58.640Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:59.259363172Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1091,"ok":true,"t":"2026-12-03T06:46:59.259Z","ref":"tt0872301:1:18","page":1,"dev":true}
+2026-12-03T06:46:59.259960962Z 
+2026-12-03T06:46:59.259966774Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-03T06:46:59.259969760Z   ┌─ TV imdb search S1E18 
+2026-12-03T06:46:59.259971796Z   │ 🔍 TV search for IMDB: tt0872301 S01E18 [timeout=15s]
+2026-12-03T06:46:59.260011698Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-03T06:46:59.260015386Z   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260020676Z   │    📦 Found 0 results
+2026-12-03T06:46:59.260052034Z   └─
+2026-12-03T06:46:59.260069881Z   ┌─ TV tvdb search S1E18 
+2026-12-03T06:46:59.260071481Z   │ 🔍 TV search for tvdbid: 78920 S01E18 [timeout=15s]
+2026-12-03T06:46:59.260072727Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-03T06:46:59.260073916Z   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260076020Z   │    📦 Found 1 results (total: 1)
+2026-12-03T06:46:59.260077251Z   └─
+2026-12-03T06:46:59.260078281Z   ┌─ TV tvmaze search S1E18 
+2026-12-03T06:46:59.260079749Z   │ 🔍 TV search for tvmazeid: 26089 S01E18 [timeout=15s]
+2026-12-03T06:46:59.260080899Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-03T06:46:59.260089679Z   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260097249Z   │    📦 Found 1 results (total: 1)
+2026-12-03T06:46:59.260099150Z   └─
+2026-12-03T06:46:59.260115648Z   ┌─ TV text search S1E18 
+2026-12-03T06:46:59.260119416Z   │   ┌─ TV text search [NinjaCentral] "Ah My Goddess S01E18" 
+2026-12-03T06:46:59.260131775Z   │   │ 🔍 [NinjaCentral] TV text search for: Ah My Goddess S01E18
+2026-12-03T06:46:59.260138373Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T06:46:59.260142321Z   │   │    Query: "Ah My Goddess S01E18", Category: 5000
+2026-12-03T06:46:59.260143988Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260150508Z   │   │    📦 Found 1 results (total: 1)
+2026-12-03T06:46:59.260153776Z   │   └─
+2026-12-03T06:46:59.260211702Z   └─
+2026-12-03T06:46:59.260214865Z   ┌─ TV text search [alt: "Aa! Megami-sama!"] 
+2026-12-03T06:46:59.260216655Z   │   ┌─ TV text search [NinjaCentral] "Aa Megami-sama S01E18" 
+2026-12-03T06:46:59.260218425Z   │   │ 🔍 [NinjaCentral] TV text search for: Aa Megami-sama S01E18
+2026-12-03T06:46:59.260220313Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T06:46:59.260222126Z   │   │    Query: "Aa Megami-sama S01E18", Category: 5000
+2026-12-03T06:46:59.260224078Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260225781Z   │   │    📦 Found 0 results
+2026-12-03T06:46:59.260227511Z   │   └─
+2026-12-03T06:46:59.260229253Z   └─
+2026-12-03T06:46:59.260231773Z   ┌─ TV text search [alt: "Oh My Goddess!"] 
+2026-12-03T06:46:59.260233835Z   │   ┌─ TV text search [NinjaCentral] "Oh My Goddess S01E18" 
+2026-12-03T06:46:59.260236366Z   │   │ 🔍 [NinjaCentral] TV text search for: Oh My Goddess S01E18
+2026-12-03T06:46:59.260247078Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T06:46:59.260249240Z   │   │    Query: "Oh My Goddess S01E18", Category: 5000
+2026-12-03T06:46:59.260301161Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260305191Z   │   │    📦 Found 0 results
+2026-12-03T06:46:59.260307254Z   │   └─
+2026-12-03T06:46:59.260308974Z   └─
+2026-12-03T06:46:59.260313752Z   ┌─ TV text search [alt: "Aa! Megami-sama! Sorezore no Tsubasa"] 
+2026-12-03T06:46:59.260315803Z   │   ┌─ TV text search [NinjaCentral] "Aa Megami-sama Sorezore no Tsubasa S01E18" 
+2026-12-03T06:46:59.260320801Z   │   │ 🔍 [NinjaCentral] TV text search for: Aa Megami-sama Sorezore no Tsubasa S01E18
+2026-12-03T06:46:59.260341568Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T06:46:59.260344292Z   │   │    Query: "Aa Megami-sama Sorezore no Tsubasa S01E18", Category: 5000
+2026-12-03T06:46:59.260346409Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260348323Z   │   │    📦 Found 0 results
+2026-12-03T06:46:59.260389917Z   │   └─
+2026-12-03T06:46:59.260393376Z   └─
+2026-12-03T06:46:59.260395053Z   ┌─ TV text search [absolute: "Ah! My Goddess 18"] 
+2026-12-03T06:46:59.260396987Z   │   ┌─ TV text search [NinjaCentral] "Ah My Goddess 18" 
+2026-12-03T06:46:59.260398898Z   │   │ 🔍 [NinjaCentral] TV text search for: Ah My Goddess 18
+2026-12-03T06:46:59.260400706Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T06:46:59.260402395Z   │   │    Query: "Ah My Goddess 18", Category: 5000
+2026-12-03T06:46:59.260404133Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260409481Z   │   │    📦 Found 0 results
+2026-12-03T06:46:59.260411242Z   │   └─
+2026-12-03T06:46:59.260412934Z   └─
+2026-12-03T06:46:59.260414699Z   ┌─ TV text search [absolute: "Aa! Megami-sama! 18"] 
+2026-12-03T06:46:59.260419340Z   │   ┌─ TV text search [NinjaCentral] "Aa Megami-sama 18" 
+2026-12-03T06:46:59.260423920Z   │   │ 🔍 [NinjaCentral] TV text search for: Aa Megami-sama 18
+2026-12-03T06:46:59.260434458Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T06:46:59.260436821Z   │   │    Query: "Aa Megami-sama 18", Category: 5000
+2026-12-03T06:46:59.260446037Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260448147Z   │   │    📦 Found 0 results
+2026-12-03T06:46:59.260453221Z   │   └─
+2026-12-03T06:46:59.260461850Z   └─
+2026-12-03T06:46:59.260473247Z   ┌─ TV text search [absolute: "Oh My Goddess! 18"] 
+2026-12-03T06:46:59.260475504Z   │   ┌─ TV text search [NinjaCentral] "Oh My Goddess 18" 
+2026-12-03T06:46:59.260480202Z   │   │ 🔍 [NinjaCentral] TV text search for: Oh My Goddess 18
+2026-12-03T06:46:59.260489563Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T06:46:59.260494374Z   │   │    Query: "Oh My Goddess 18", Category: 5000
+2026-12-03T06:46:59.260503544Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260505356Z   │   │    📦 Found 0 results
+2026-12-03T06:46:59.260513861Z   │   └─
+2026-12-03T06:46:59.260515969Z   └─
+2026-12-03T06:46:59.260530728Z   ┌─ TV text search [absolute: "Aa! Megami-sama! Sorezore no Tsubasa 18"] 
+2026-12-03T06:46:59.260533253Z   │   ┌─ TV text search [NinjaCentral] "Aa Megami-sama Sorezore no Tsubasa 18" 
+2026-12-03T06:46:59.260540501Z   │   │ 🔍 [NinjaCentral] TV text search for: Aa Megami-sama Sorezore no Tsubasa 18
+2026-12-03T06:46:59.260552234Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T06:46:59.260555601Z   │   │    Query: "Aa Megami-sama Sorezore no Tsubasa 18", Category: 5000
+2026-12-03T06:46:59.260559600Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260560788Z   │   │    📦 Found 0 results
+2026-12-03T06:46:59.260568968Z   │   └─
+2026-12-03T06:46:59.260574161Z   └─
+2026-12-03T06:46:59.260578666Z   ┌─ Pack queries 
+2026-12-03T06:46:59.260587672Z   │   ┌─ Season pack: Ah My Goddess S01 
+2026-12-03T06:46:59.260592725Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-03T06:46:59.260597610Z   │   │    Query: "Ah My Goddess S01", Category: 5000
+2026-12-03T06:46:59.260606805Z   │   │ ✅ Response received (200), parsing...
+2026-12-03T06:46:59.260611419Z   │   │    📦 Found 33 results (total: 33)
+2026-12-03T06:46:59.260621023Z   │   │    📦 [NinjaCentral] Season pack filter: 33 → 1 (removed 32 mismatches)
+2026-12-03T06:46:59.260623252Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E16.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260628172Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E20.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260637835Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E19.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260640247Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E01.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260644935Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E03.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260649867Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E21.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260658749Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E10.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260664227Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E15.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260673664Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E02.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260675855Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E12.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260685769Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E11.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260687878Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E14.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260697048Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260699226Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E22.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260710481Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E07.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260712812Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E08.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260717746Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E05.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260722306Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E17.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260730733Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E13.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260735529Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E09.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260744715Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E04.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260746935Z   │   │       ✂️  Ah.My.Goddess.Flights.Of.Fancy.E06.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:46:59.260752422Z   │   │       ✂️  Ah! My Goddess - Season 1 - Vol. 1 - Always & Forever - Episode 01
+2026-12-03T06:46:59.260762245Z   │   │       ✂️  [Exiled-Destiny] Ah! My Goddess TV Ep24 (61E80C06)
+2026-12-03T06:46:59.260767221Z   │   │       ✂️  [Exiled-Destiny] Ah! My Goddess TV Ep20 (8D3328A3)
+2026-12-03T06:46:59.260775775Z   │   │       ✂️  [Exiled-Destiny] Ah! My Goddess TV Ep12v2 (072EBBAC)
+2026-12-03T06:46:59.260777769Z   │   │       ✂️  [Exiled-Destiny] Ah! My Goddess TV Ep12v2 (072EBBAC)
+2026-12-03T06:46:59.260782810Z   │   │       ✂️  [Exiled-Destiny] Ah! My Goddess TV Ep09v2 (365EF34A)
+2026-12-03T06:46:59.260792627Z   │   │       ✂️  [Exiled-Destiny] Ah! My Goddess OVA Ep01v2 (A58FEA6F)
+2026-12-03T06:46:59.260797528Z   │   │       ✂️  [Exiled-Destiny] Ah! My Goddess OVA Ep01v2 (A58FEA6F)
+2026-12-03T06:46:59.260802940Z   │   │       ✂️  [Exiled-Destiny] Ah! My Goddess TV Ep05v2 (43683BCE)
+2026-12-03T06:46:59.260807939Z   │   │       ✂️  Waku Ah My Goddess 2013 - OAD E1753876
+2026-12-03T06:46:59.260820722Z   │   │    📦 [NinjaCentral] Found 1 season packs
+2026-12-03T06:46:59.260829219Z   │   └─
+2026-12-03T06:46:59.260831238Z   │   ┌─ Series-pack keyword queries 
+2026-12-03T06:46:59.260844945Z   │   │ 📦 [NinjaCentral] Series-pack: skipped (no keywords selected)
+2026-12-03T06:46:59.260847156Z   │   └─
+2026-12-03T06:46:59.260856363Z   └─
+2026-12-03T06:46:59.260865183Z 
+2026-12-03T06:46:59.265207697Z [KF-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-03T06:46:59.265Z","ref":"tt0872301:1:18","title":"Ah! My Goddess","other_names":[{"name":"Aa! Megami-sama!","from":"manami","ask":"asked"},{"name":"Oh My Goddess!","from":"tvdb","ask":"asked"},{"name":"Aa! Megami-sama! Sorezore no Tsubasa","from":"tvdb","ask":"asked"},{"name":"Aa! Megami-sama! Tatakau Tsubasa","from":"tvdb","ask":"proof"},{"name":"Ah! My Goddess: Flights of Fancy","from":"tvdb","ask":"proof"},{"name":"Ah! My Goddess: Fighting Wings","from":"tmdb","ask":"proof"},{"name":"Ach! Ma bohyne","from":"manami","ask":"proof"},{"name":"Ah! Megami-sama","from":"manami","ask":"proof"},{"name":"Ah! Minha Deusa","from":"manami","ask":"proof"},{"name":"Ah! My Goddess (OAV)","from":"manami","ask":"proof"},{"name":"Ah! My Goddess (OVA)","from":"manami","ask":"proof"},{"name":"Ah, Mi Diosa!","from":"manami","ask":"proof"},{"name":"Mi Diosa","from":"manami","ask":"proof"},{"name":"Oh! My Goddess (OVA)","from":"manami","ask":"proof"},{"name":"Oh, Mia Dea!","from":"manami","ask":"proof"},{"name":"aams","from":"manami","ask":"proof"},{"name":"ams ova","from":"manami","ask":"proof"},{"name":"omg ova","from":"manami","ask":"proof"},{"name":"A! Megami-sama!","from":"manami","ask":"proof"}],"at_once":true,"dev":true}
+2026-12-03T06:46:59.267057285Z [KF-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-03T06:46:59.265Z","ref":"tt0872301:1:18","title":"Ah! My Goddess","backup":"not needed","backups":["DrunkenSlug"],"dev":true}
+2026-12-03T06:46:59.267065904Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T06:46:59.266Z","ref":"tt0872301:1:18","title":"Ah! My Goddess","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"sure":0,"maybe":0,"results":[],"dev":true}
+2026-12-03T06:46:59.267069832Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T06:46:59.266Z","ref":"tt0872301:1:18","title":"Ah! My Goddess","way":"id:tvdb","asked":["tvdb"],"count":1,"kept":1,"sure":1,"maybe":0,"results":[{"release":"Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX","size":203427316,"flow":"sure","proof":"episode number","why":"its number fits, \"Ah! My Goddess: Flights of Fancy\" episode 18; by its name alone: the name \"Ah! My Goddess\" is not followed by a season or episode; the loose rule does not fit it either"}],"dev":true}
+2026-12-03T06:46:59.267075970Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T06:46:59.266Z","ref":"tt0872301:1:18","title":"Ah! My Goddess","way":"id:tvmaze","asked":["tvmaze"],"count":1,"kept":1,"sure":1,"maybe":0,"results":[{"release":"Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX","size":203427316,"flow":"sure","proof":"episode number","why":"its number fits, \"Ah! My Goddess: Flights of Fancy\" episode 18; by its name alone: the name \"Ah! My Goddess\" is not followed by a season or episode; the loose rule does not fit it either"}],"dev":true}
+2026-12-03T06:46:59.267098791Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T06:46:59.266Z","ref":"tt0872301:1:18","title":"Ah! My Goddess","way":"name:main:season","asked":["name"],"count":2,"kept":2,"sure":2,"maybe":0,"results":[{"release":"Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX","size":203427316,"flow":"sure","proof":"episode number","why":"its number fits, \"Ah! My Goddess: Flights of Fancy\" episode 18; by its name alone: the name \"Ah! My Goddess\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"Ah! My Goddess (2005) S01 Specials [1080p x265 HEVC 10bit BluRay Dual Audio AAC] [Prof]","size":494085146,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-03T06:46:59.267104826Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-03T06:46:59.267Z","ref":"tt0872301:1:18","title":"Ah! My Goddess","way":"name","asked":["name"],"count":28,"kept":0,"sure":0,"maybe":0,"results":[{"release":"Ah.My.Goddess.Flights.Of.Fancy.E16.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E20.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E19.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E01.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E03.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E21.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E10.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E15.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E02.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E12.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E11.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E14.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E22.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E07.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E08.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E05.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E17.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E13.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E09.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E04.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Ah.My.Goddess.Flights.Of.Fancy.E06.iNTERNAL.DVDRip.x264-DARKFLiX","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"[Exiled-Destiny] Ah! My Goddess TV Ep24 (61E80C06)","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"[Exiled-Destiny] Ah! My Goddess TV Ep20 (8D3328A3)","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"[Exiled-Destiny] Ah! My Goddess TV Ep12v2 (072EBBAC)","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"[Exiled-Destiny] Ah! My Goddess TV Ep09v2 (365EF34A)","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"[Exiled-Destiny] Ah! My Goddess OVA Ep01v2 (A58FEA6F)","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"[Exiled-Destiny] Ah! My Goddess TV Ep05v2 (43683BCE)","flow":"dropped","why":"the name \"Ah! My Goddess\" is not followed by a season or episode"},{"release":"Waku Ah My Goddess 2013 - OAD E1753876","flow":"dropped","why":"the name \"Ah! My Goddess\" is part of a longer name"}],"dev":true}
+2026-12-03T06:46:59.268443104Z 
+2026-12-03T06:46:59.268460607Z ═══ Results Processing ════════════════════════════════════════
+2026-12-03T06:46:59.268462512Z 📊 Found 2 total results (indexer: 2)
+2026-12-03T06:46:59.270548315Z 📊 Returning 2 streams after filtering
+2026-12-03T06:46:59.270551731Z 
+2026-12-03T06:46:59.270552842Z ═══ Final Results ═════════════════════════════════════════════
+2026-12-03T06:46:59.270554198Z 📊 Final results (after filtering + sorting):
+2026-12-03T06:46:59.270555257Z      1. 📦 Ah! My Goddess (2005) S01 Specials [1080p x265 HEVC 10bit BluRay Dual Audio AAC] [Prof] [NinjaCentral]
+2026-12-03T06:46:59.270556396Z      2. 🎬 Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX [NinjaCentral]
+2026-12-03T06:46:59.270568598Z [KF-STEP] {"step":"list_filter","ms":1,"ok":true,"t":"2026-12-03T06:46:59.270Z","ref":"tt0872301:1:18","results":2,"kept":2,"dev":true}
+2026-12-03T06:46:59.270580530Z [KF-STEP] {"step":"list_sort","ms":1,"ok":true,"t":"2026-12-03T06:46:59.270Z","ref":"tt0872301:1:18","dev":true}
+2026-12-03T06:46:59.279899895Z [KF-STEP] {"step":"regeneration_group","ms":9,"ok":true,"t":"2026-12-03T06:46:59.279Z","ref":"tt0872301:1:18","candidates":2,"groups":16,"dev":true}
+2026-12-03T06:46:59.279920579Z 🔄 Created Regeneration group 1159840e-4cd with 2 candidates
+2026-12-03T06:46:59.284257578Z [KF-STEP] {"step":"list_build","ms":14,"ok":true,"t":"2026-12-03T06:46:59.284Z","ref":"tt0872301:1:18","streams":3,"dev":true}
+2026-12-03T06:46:59.284407935Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] Head start: checking its Sources before a press
+2026-12-03T06:46:59.284525537Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] Starting — 2 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-03T06:46:59.284622596Z [KF-STEP] {"step":"head_start","ms":0,"ok":true,"t":"2026-12-03T06:46:59.284Z","ref":"tt0872301:1:18","dev":true}
+2026-12-03T06:46:59.285195271Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-03T06:46:59.285253510Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] [grab #2]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-03T06:46:59.286431320Z [KF-STEP] {"step":"list","ms":2578,"ok":true,"t":"2026-12-03T06:46:59.286Z","ref":"tt0872301:1:18","cache":"miss","streams":3,"backup":"not needed","cpu_ms":316,"gc_ms":11,"gc_n":13,"loop_max_ms":35,"loop_p99_ms":1,"elu":0.05,"heap_mb":332,"dev":true}
+2026-12-03T06:46:59.607181600Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] [grab #2]   ✅ NZB downloaded (30839 bytes)
+2026-12-03T06:46:59.618579181Z   [ah.my.goddess.flights.of.] 17 files (0 video, 10 archive)
+2026-12-03T06:46:59.618599434Z   [ah.my.goddess.flights.of.] Checking archive: ah.my.goddess.flights.of.fancy.e18.internal.dvdrip.x264-darkflix.rar
+2026-12-03T06:46:59.618601185Z   [ah.my.goddess.flights.of.] 🔍 Inspecting archive header...
+2026-12-03T06:46:59.861568497Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] [grab #1]   ✅ NZB downloaded (67918 bytes)
+2026-12-03T06:46:59.870217913Z   [[Prof] S01E25 - Ah! Urd's] 12 files (2 video, 0 archive) [MKV]
+2026-12-03T06:46:59.871001246Z   [[Prof] S01E25 - Ah! Urd's] → Blocked: No file of the pack is S01E18: its files name S01E25 to S01E26
+2026-12-03T06:46:59.871109393Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":10,"ok":false,"t":"2026-12-03T06:46:59.871Z","ref":"tt0872301:1:18","title":"Ah! My Goddess (2005) S01 Specials [1080p x265 HEVC 10bit BluRay Dual Audio AAC] [Prof]","status":"blocked","conns":1,"conns_cap":12,"dev":true}
+2026-12-03T06:46:59.871197674Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] ❌ #1 not healthy (No file of the pack is S01E18: its files name S01E25 to S01E26) — Ah! My Goddess (2005) S01 Specials [1080p x265 HEVC 10bit BluRay Dual Audio AAC] [Prof]
+2026-12-03T06:47:00.282796893Z   [ah.my.goddess.flights.of.] Archive: rar4, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-03T06:47:00.282813236Z   [ah.my.goddess.flights.of.]   files: Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX.mkv
+2026-12-03T06:47:00.282814587Z   [ah.my.goddess.flights.of.] → Blocked: RAR4 archive
+2026-12-03T06:47:00.282816256Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":675,"ok":false,"t":"2026-12-03T06:47:00.282Z","ref":"tt0872301:1:18","title":"Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX","status":"blocked","conns":1,"conns_cap":12,"dev":true}
+2026-12-03T06:47:00.282818378Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] ❌ #2 not healthy (RAR4 archive) — Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARKFLiX
+2026-12-03T06:47:00.283407785Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] ❌ Exhausted all 2 candidates
+2026-12-03T06:47:00.283433430Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] Pipeline ended without resolution (1.0s)
+2026-12-03T06:47:00.283542532Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-03T06:47:00.283561286Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18]   2 checked · 0 healthy · 2 dead · 0 skipped · 2 grabbed · 1.0s
+2026-12-03T06:47:00.283566436Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-03T06:47:00.283575255Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-03T06:47:00.283586754Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18]   #1 [MKV] Ah! My Goddess (2005) S01 Specials [1080p x265 HEVC 10bit Bl [NinjaCentral] → dead
+2026-12-03T06:47:00.283590509Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18]   #2 [MKV] Ah.My.Goddess.Flights.Of.Fancy.E18.iNTERNAL.DVDRip.x264-DARK [NinjaCentral] → dead
+2026-12-03T06:47:04.287112800Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-03T06:47:04.287210409Z ▶️ Play entry walk began on the press [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18]
+2026-12-03T06:47:04.287267593Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] Starting — 2 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-03T06:47:04.287499671Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] pressed: a play now, no newer list request stops it
+2026-12-03T06:47:04.287697963Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] ❌ Exhausted all 2 candidates
+2026-12-03T06:47:04.287710391Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] Pipeline ended without resolution (0.0s)
+2026-12-03T06:47:04.288634581Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-03T06:47:04.288654086Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18]   0 checked · 0 healthy · 0 dead · 0 skipped · 0 grabbed · 0.0s
+2026-12-03T06:47:04.288658834Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-03T06:47:04.288663040Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-03T06:47:04.312755017Z ▶️ Lobby: session ended without resolution — falling through to single attempt
+2026-12-03T06:47:04.312830937Z ▶️ Play entry: its Walk found no Source to play (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt0872301:1:18) — serving failure video

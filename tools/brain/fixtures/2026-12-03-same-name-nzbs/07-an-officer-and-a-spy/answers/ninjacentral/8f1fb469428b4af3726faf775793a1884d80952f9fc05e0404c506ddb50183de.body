@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8" ?> 
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+<channel>
+<atom:link href="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvYXBpP2V4dGVuZGVkPTEmaW1kYmlkPTIzOTgxNDkmdD1tb3ZpZSZhcGlrZXk9e0tFWX0" rel="self" type="application/rss+xml" />
+<title>NinjaCentral</title>
+<description>NinjaCentral Feed</description>
+<link>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEv</link>
+<language>en-gb</language>
+<webMaster>admin@ninjacentral.co.za (NinjaCentral)</webMaster>
+<category></category>
+<image>
+	<url>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvdGVtcGxhdGVzL25pbmphL2ltYWdlcy9uaW5qYS1ib3JkZXJlZC5wbmc</url>
+	<title>NinjaCentral</title>
+	<link>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEv</link>
+	<description>Visit NinjaCentral - Home of the NZB Harvester</description>
+</image>
+
+<newznab:response offset="0" total="18" />
+<item>
+	<title>An.Officer.and.a.Spy.2019.2160p.WEB-DL.x265-ROCCaT</title>
+	<guid isPermaLink="true">@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy84NGQ2YWVkNGYwODg4ZWQxZGIzYTYxYzA2Nzg1NGY2ZQ</guid>
+	<link>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzg0ZDZhZWQ0ZjA4ODhlZDFkYjNhNjFjMDY3ODU0ZjZlLm56YiZpPTk0MDkyJnI9e0tFWX0</link>
+	<comments>@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZGV0YWlscy84NGQ2YWVkNGYwODg4ZWQxZGIzYTYxYzA2Nzg1NGY2ZSNjb21tZW50cw</comments> 	
+	<pubDate>Thu, 29 Sep 2022 00:47:31 +0200</pubDate> 
+	<category>Movies &gt; UHD</category> 	
+	<description>An.Officer.and.a.Spy.2019.2160p.WEB-DL.x265-ROCCaT</description>
+	<enclosure url="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvZ2V0bnpiLzg0ZDZhZWQ0ZjA4ODhlZDFkYjNhNjFjMDY3ODU0ZjZlLm56YiZpPTk0MDkyJnI9e0tFWX0" length="17291124951" type="application/x-nzb" />
+	<newznab:attr name="category" value="2000" />
+	<newznab:attr name="category" value="2045" />
+		<newznab:attr name="size" value="17291124951" />
+	<newznab:attr name="guid" value="84d6aed4f0888ed1db3a61c067854f6e" />
+	<newznab:attr name="sha1" value="b2c0c3e5ce049d1d1f6830f67d24082e19c62c9a" />
+	<newznab:attr name="files" value="40" />
+	<newznab:attr name="poster" value="poster@example.invalid" />
+	<newznab:attr name="imdb" value="2398149" />
+	<newznab:attr name="imdbtitle" value="An Officer and a Spy" />
+	<newznab:attr name="imdbtagline" value="Vive la France ! Vive l’armée !" />
+	<newznab:attr name="imdbplot" value="In 1894, French Captain Alfred Dreyfus is wrongfully convicted of treason and sentenced to life imprisonment at the Devil’s Island penal colony." />
+	<newznab:attr name="imdbscore" value="7.1" />
+	<newznab:attr name="genre" value="History, Drama, Thriller" />
+	<newznab:attr name="imdbyear" value="2019" />
+	<newznab:attr name="coverurl" value="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvY292ZXJzL21vdmllcy8yMzk4MTQ5LWNvdmVyLmpwZw" />
+	<newznab:attr name="backdropurl" value="@@STANDIN@@/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY28uemEvY292ZXJzL21vdmllcy8yMzk4MTQ5LWJhY2tkcm9wLmpwZw" />
+	<newznab:attr name="grabs" value="14" />
+	<newznab:attr name="comments" value="0" />
+	<newznab:attr name="password" value="0" />
+	<newznab:attr name="nfo" value="0" />
+	<newznab:attr name="usenetdate" value="Wed, 16 Sep 2020 01:50:19 +0200" />
+	<newznab:attr name="group" value="alt.binaries.goonies" />
+
+</item>
+</channel>
+</rss>

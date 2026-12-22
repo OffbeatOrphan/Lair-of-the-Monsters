@@ -1,0 +1,2624 @@
+{
+ "status": "ok",
+ "visits": [
+  {
+   "title": [
+    "movie",
+    "tt0211915",
+    "Am\u00e9lie",
+    "drill-down",
+    "2001-04-25"
+   ],
+   "label": "Am\u00e9lie",
+   "id": "tt0211915",
+   "t_start": "2026-12-01T22:22:30.251Z",
+   "t_end": "2026-12-01T22:22:39.429Z",
+   "list_status": 200,
+   "list_s": 1.42,
+   "note": null,
+   "sources": 93,
+   "play": {
+    "plays": true,
+    "status": 206,
+    "ready_s": 2.76,
+    "first_byte_s": 2.76,
+    "total_s": 2.76,
+    "size": 36078692555,
+    "ctype": "video/x-matroska",
+    "note": null,
+    "sha": "56847683cf8fdac6",
+    "title": "KaijuFlow \u25b6\ufe0e Play Plays the first release that is checked and ready",
+    "listed_size": null
+   },
+   "browse_pause_s": 5,
+   "best": true,
+   "altmount_pool": {
+    "peak": 13,
+    "max": 25,
+    "reads": 11,
+    "unread": 0
+   },
+   "steps": [
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 234,
+     "ok": true,
+     "t": "2026-12-01T22:22:30.785Z",
+     "ref": "tt0211915",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 241,
+     "ok": true,
+     "t": "2026-12-01T22:22:30.791Z",
+     "ref": "tt0211915",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 300,
+     "ok": true,
+     "t": "2026-12-01T22:22:30.851Z",
+     "ref": "tt0211915",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 419,
+     "ok": true,
+     "t": "2026-12-01T22:22:30.971Z",
+     "ref": "tt0211915",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 510,
+     "ok": true,
+     "t": "2026-12-01T22:22:31.059Z",
+     "ref": "tt0211915",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 535,
+     "ok": true,
+     "t": "2026-12-01T22:22:31.083Z",
+     "ref": "tt0211915",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 714,
+     "ok": true,
+     "t": "2026-12-01T22:22:31.267Z",
+     "ref": "tt0211915",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "NinjaCentral",
+     "ms": 301,
+     "ok": true,
+     "t": "2026-12-01T22:22:31.381Z",
+     "ref": "tt0211915",
+     "page": 2,
+     "dev": true
+    },
+    {
+     "step": "list_filter",
+     "ms": 17,
+     "ok": true,
+     "t": "2026-12-01T22:22:31.569Z",
+     "ref": "tt0211915",
+     "results": 93,
+     "kept": 93,
+     "dev": true
+    },
+    {
+     "step": "list",
+     "ms": 1406,
+     "ok": true,
+     "t": "2026-12-01T22:22:31.682Z",
+     "ref": "tt0211915",
+     "cache": "miss",
+     "streams": 94,
+     "not_waited_for": [
+      "DrunkenSlug"
+     ],
+     "cpu_ms": 994,
+     "gc_ms": 14,
+     "gc_n": 17,
+     "loop_max_ms": 115,
+     "loop_p99_ms": 23,
+     "elu": 0.48,
+     "heap_mb": 152,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 1510,
+     "ok": true,
+     "t": "2026-12-01T22:22:32.063Z",
+     "ref": "tt0211915",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 1581,
+     "ok": true,
+     "t": "2026-12-01T22:22:32.135Z",
+     "ref": "tt0211915",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "indexer_page",
+     "source": "DrunkenSlug",
+     "ms": 1684,
+     "ok": true,
+     "t": "2026-12-01T22:22:32.238Z",
+     "ref": "tt0211915",
+     "page": 1,
+     "dev": true
+    },
+    {
+     "step": "play_check",
+     "source": "NinjaCentral",
+     "ms": 1151,
+     "ok": true,
+     "t": "2026-12-01T22:22:33.935Z",
+     "ref": "tt0211915",
+     "title": "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+     "status": "verified",
+     "video": "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA.mkv",
+     "conns": 3,
+     "conns_cap": 12,
+     "dev": true
+    },
+    {
+     "step": "play_check",
+     "source": "NinjaCentral",
+     "ms": 830,
+     "ok": true,
+     "t": "2026-12-01T22:22:34.253Z",
+     "ref": "tt0211915",
+     "title": "Amelie.2001.REPACK.1080p.BluRay.Remux.AVC.DTS-HD.MA.5.1-BULMA",
+     "status": "verified_stored",
+     "conns": 3,
+     "conns_cap": 12,
+     "dev": true
+    },
+    {
+     "step": "play_check",
+     "source": "NinjaCentral",
+     "ms": 4477,
+     "ok": true,
+     "t": "2026-12-01T22:22:37.571Z",
+     "ref": "tt0211915",
+     "title": "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+     "status": "verified_stored",
+     "conns": 12,
+     "conns_cap": 12,
+     "dev": true
+    },
+    {
+     "step": "played",
+     "source": "NinjaCentral",
+     "ms": 0,
+     "ok": true,
+     "t": "2026-12-01T22:22:39.416Z",
+     "title": "Amelie.2001.REPACK.1080p.BluRay.Remux.AVC.DTS-HD.MA.5.1-BULMA",
+     "flow": "sure",
+     "video": "Amelie.2001.REPACK.1080p.BluRay.Remux.AVC.DTS-HD.MA.5.1-BULMA.mkv",
+     "dev": true
+    }
+   ],
+   "found": {
+    "NinjaCentral": [
+     [
+      "Amelie 2001 NORDiC 1080p WEB-DL DDP5 1 H 264-ADDICTION",
+      4011806058
+     ],
+     [
+      "Amelie 2001 NORDiC 1080p WEB-DL DDP5 1 H 264-ADDICTION",
+      4011808787
+     ],
+     [
+      "Den fabelagtige Amelie fra Montmartre 2001 NORDiC 1080p WEB-DL DDP5 1 H 264-ADDICTION",
+      4012001963
+     ],
+     [
+      "Amelie 2001 1080p BluRay REMUX MULTi-Ben The-Men",
+      34049460228
+     ],
+     [
+      "Amelie 2001 1080p BluRay REMUX MULTi-Ben The Men",
+      34049085885
+     ],
+     [
+      "Amelie 2001 1080p BluRay REMUX MULTi-Ben The Men",
+      34049475239
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.BluRay.1080p.AVC.DTSMA.DL.Remux-pmHD",
+      35919759555
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.DL.1080p.BDRip.AV1-WOTT",
+      8533564698
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      6111786123
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737.mkv-WtF",
+      5527678930
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      30257949940
+     ],
+     [
+      "Le Fabuleux Destin DAmelie Poulain 2001 1080p BluRay DTS X264-CtrlHD",
+      13532700701
+     ],
+     [
+      "Le.Fabuleux.Destin.Damelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      13427749538
+     ],
+     [
+      "Le Fabuleux Destin DAmelie Poulain 2001 1080p BluRay DTS X264-CtrlHD",
+      13532692055
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      6111793506
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.NLsubbed.BluRay.1080p.DTS.x264.dxva.part001.rar MKV file NL subbed",
+      8727326091
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.German.BluRay.1080p.AC3D.x264",
+      10400809677
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      37783128321
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      40863285891
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x264-OFT",
+      6350166113
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x264-OFT",
+      6651266159
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.Remux.AVC.DTS-HD.MA.5.1-BULMA",
+      40962708815
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA.mkv",
+      37226906096
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      39093103720
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      6111791788
+     ],
+     [
+      "Amelie 2001 REPACK 1080p BluRay DDP 5 1 x265-SM737",
+      6085670589
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      5810750957
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32371980891
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32366548951
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32363188538
+     ],
+     [
+      "Le.Fabuleux.Destin.Dam\u00e9lie.Poulain.2001.1080p.BluRay.DD+5.1.x264-playHD",
+      19386685636
+     ],
+     [
+      "Le.Fabuleux.Destin.Dam\u00e9lie.Poulain.2001.720p.BluRay.DD+5.1.x264-playHD",
+      9811112248
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      12752259783
+     ],
+     [
+      "Amelie (2001) [x264-Bluray-1080p DTS-5.1]",
+      11972836196
+     ],
+     [
+      "Amelie.(2001).[1080p.REMUX].[AVC.DTS-HD.MA.5.1.24-bit.Audio.French].[Data.Lass]",
+      43984487941
+     ],
+     [
+      "Am\u00e9lie.2001.Remux-1080p",
+      39022432409
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRID.REMUX-FraMeSToR",
+      30819850687
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRID.REMUX-FraMeSToR",
+      30819868698
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.H264.AC3.DD5.1.Will1869",
+      4534360057
+     ],
+     [
+      "Amelie 2001 Bluray-1080p",
+      11292170492
+     ],
+     [
+      "Le.Fabuleux.Destin.D'Amelie.Poulain.2001.720p.BRRip.X264-x0r",
+      2588171393
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x265.10bit.Tigole",
+      6855387907
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      12748431155
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.1080p.BluRay.x264-Japhson",
+      9400828528
+     ],
+     [
+      "AbbyWinters - Amalie Solo XviD",
+      394666594
+     ],
+     [
+      "Am&233;lie.2001.x264.AC3-Japhson",
+      3900637455
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.DD5.1.x264-CtrlHD",
+      7939240252
+     ],
+     [
+      "Amelie.2001.DVDRip.DivX.HEBSUB.wnet.co.il.PSTR",
+      874313603
+     ],
+     [
+      "Title=-------: Am?lie.2001.DVDRiP.XviD-Xsp",
+      796069343
+     ],
+     [
+      "Title=-------: Am?lie.2001.DVDRiP.XviD-vKL",
+      837047588
+     ],
+     [
+      "Lie.Poulain.2000.BRRip.720p.x264-AAC",
+      1759214744
+     ],
+     [
+      "Amlie.2001.PROPER.DVDRip.XviD-udf",
+      817164218
+     ],
+     [
+      "Amlie.2001.AC3.BDRiP.XviD-Gwy",
+      905026257
+     ],
+     [
+      "Amlie.2001.PROPER.DVDRip.XviD-nTo",
+      948968129
+     ],
+     [
+      "Amlie.2001.DVDRiP.XviD-fRA",
+      918281369
+     ],
+     [
+      "Amlie.2001.DVDRiP.XviD-etf",
+      817833883
+     ],
+     [
+      "Amlie.2001.PROPER.BDRip.x264-alZ",
+      4478290802
+     ],
+     [
+      "Amlie.2001.iNTERNAL.DVDRip.XviD-mWD",
+      881719016
+     ],
+     [
+      "Amlie.2001.BDRip.XviD-LmX",
+      767413212
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS-MA.x264-EXTREME",
+      22571471922
+     ],
+     [
+      "Amelie 2001 720p BRRip AC3 x264",
+      3911620976
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      838592656
+     ],
+     [
+      "Amelia.2002.720p.BluRay.x264-LCHD",
+      2528873093
+     ],
+     [
+      "www.realmom.info - d-amelie-1080p",
+      7488503187
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5518044066
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u0083\u00c2lie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      12603718720
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u0083\u00c2lie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      7266466655
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5102469019
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.AC3.DL.1080p.BluRay.x265-FuN",
+      2606917843
+     ],
+     [
+      "il.favoloso.mondo.di.amelie.2001.bdrip.1080p.x264.dts.ita.ac3.fre.subs.lele753",
+      9257504846
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.AC3.1080p.BluRay.x265-GTF",
+      2374518869
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.AC3.1080p.BluRay.x265-GTF",
+      2374521231
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.EAC3.DL.1080p.BluRay.x265-VECTOR",
+      7706111290
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32860570614
+     ],
+     [
+      "Amelie.2001.1080p.REMUX.AVC.DTS-HD.MA.5.1.24-bit.Audio.French.DataLass",
+      10604319882
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5295872486
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x264",
+      13039212691
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.AC3.1080p.BluRay.x265-GTF",
+      2286729251
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.AC3.1080p.BluRay.x265-GTF",
+      2286729230
+     ],
+     [
+      "Le.Fabuleux.Destin.d Amelie.Poulain.2001.720p.BluRay.DD5.1.x264-CtrlHD",
+      7365098310
+     ],
+     [
+      "Le.Fabuleux.Destin.d Amelie.Poulain.2001.1080p.BluRay.DD5.1.x264-CtrlHD",
+      15663080514
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRID.REMUX-FraMeSToR",
+      33906023237
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x265.10bit.Tigole",
+      6853376141
+     ],
+     [
+      "Amelie.2001.iNTERNAL.BDRip.x264-MANiC",
+      1312512169
+     ],
+     [
+      "Amelie.2001.INTERNAL.720p.BluRay.x264-USURY",
+      6592614382
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS.x264-CyTSuNee",
+      11891145754
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      1696335425
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChi",
+      1702623771
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5166531449
+     ],
+     [
+      "Le Fabuleux Destin dAmelie Poulain 2001 1080p AVC TrueHD 5.1 Movie Only",
+      1776254612
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      13557388914
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-C",
+      12612263461
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.720p.BluRay.DTS.x264-ES",
+      7578981267
+     ],
+     [
+      "Amelie.Amlie Poulain.2001.BRRip.x264.AAC5.1-VLiS",
+      null
+     ]
+    ],
+    "DrunkenSlug": [
+     [
+      "Amelie.2001.1080i.BRA.Blu-ray.AVC.DTS-HD.MA.5.1-BiOMA",
+      25246468945
+     ],
+     [
+      "Amelie.2001.FRENCH.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-FGT.Dual-Resu",
+      41025833414
+     ],
+     [
+      "Amelie.2001.NORDiC.1080p.WEB-DL.DDP5.1.H.264-ADDICTION",
+      3829697953
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.REMUX.MULTi-Ben.The-Men",
+      32613442638
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.REMUX.MULTi-Ben.The-Men",
+      32613440729
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.REMUX.MULTi-Ben.The",
+      37280803159
+     ],
+     [
+      "Amelie 2001 720p BRRip AC3 x264",
+      3879499117
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      9411593197
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      26851634434
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      5875555090
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      8077288275
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      5870710363
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      39097807220
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x264-OFT",
+      6651266159
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      39097800667
+     ],
+     [
+      "Amelie 2001 REPACK 1080p BluRay DDP 5 1 x265-SM737",
+      6085670589
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32363188538
+     ],
+     [
+      "Amelie.2001.1080p.REMUX.AVC.DTS-HD.MA.5.1.24-bit.Audio.French.DataLass.mkv",
+      10604319882
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      13769344577
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.H264.AC3.DD5.1.Will1869",
+      4534360057
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      13039210601
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      4426948641
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Amlie.Poulain.2001.1080p.BRA.Bluray.AVC.DTS-HD.MA.5.1-Mpira",
+      26851203248
+     ],
+     [
+      "Le.Fabuleux.Destin.D'Amelie.Poulain.2001.720p.BRRip.X264-x0r",
+      2588171393
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x265.10bit.Tigole",
+      6855387907
+     ],
+     [
+      "Le.fabuleux.destin.dAm\u00e9lie.Poulain.2001.1080p.Blu-ray.Remux.AVC.TrueHD.5.1.KRaLiMaRKo",
+      28261111411
+     ],
+     [
+      "Le.fabuleux.destin.dAm\u00e9lie.Poulain.2001.1080p.Blu-ray.Remux.AVC.TrueHD.5.1.KRaLiMaRKo",
+      28261110247
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Amlie.Poulain.2001.1080p.BluRay.DD5.1.x264-CtrlHD",
+      15641407403
+     ],
+     [
+      "Amelie.2001.DVDRip.DivX.HEBSUB.wnet.co.il.PSTR",
+      874313603
+     ],
+     [
+      "Amelie.2001.DVDRip.DivX.HEBSUB.wnet.co.il.PSTR",
+      758483238
+     ],
+     [
+      "Le.Fabuleux.Destin.D.Amelie.Poulain.2001.FRENCH.1080p.BluRay.x264.DTS-MUxHD",
+      10811597235
+     ],
+     [
+      "Le.Fabuleux.Destin.D.Amelie.Poulain.2001.FRENCH.1080p.BluRay.x264.DTS-MUxHD",
+      10811596727
+     ],
+     [
+      "-\"Le fabuleux destin d'Amelie Poulain.2000.BRrip.x264-AAC.1G45.nfo\"",
+      1747357964
+     ],
+     [
+      "Amlie.2001.PROPER.DVDRip.XviD-udf",
+      817164218
+     ],
+     [
+      "Amlie.2001.AC3.BDRiP.XviD-Gwy",
+      905026257
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS.x264-CyTSuNee",
+      11889211653
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS.x264-CyTSuNee",
+      11891145754
+     ],
+     [
+      "Amlie.2001.DVDRiP.XviD-fRA",
+      918281369
+     ],
+     [
+      "[01/80] - \"Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB.par2\" - 6,92 GB",
+      7716289742
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7478995251
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.x264-DETAiLS ",
+      7482312815
+     ],
+     [
+      "Amelie.From.Montmartre.2001.FRENCH.DVDRiP.DiVX.LEECH.ONLY-iMDB ",
+      836729611
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS-MA.x264-EXTREME",
+      22571471922
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.DTS.x264-OYHD",
+      226704038
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.DTS.x264-OYHD",
+      15107073121
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.DTS.x264-OYHD",
+      1359631906
+     ],
+     [
+      "Amelie 2001 720p BRRip AC3 x264",
+      3911620976
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      13646774547
+     ],
+     [
+      "Die.Fabelhafte.Welt.der.Amelie.2001.German.AC3.5.1.HD2DVDRip.XviD-Ms89",
+      1901930277
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.720p.BluRay.x264-DETAiLS",
+      6345784637
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7488503187
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7719325039
+     ],
+     [
+      "www.realmom.info - d-amelie-1080p",
+      7488503187
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.720p.BluRay.x264-DETAiLS",
+      379251899
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).720p.Blu-Ray .DTS-NoGroup",
+      6455546025
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).720p.Blu-Ray .DTS-NoGroup",
+      6455546025
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5518044066
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.NLsubbed.BluRay.1080p.DTS.x264.dxva.par2 MKV file NL subbed",
+      13126013993
+     ],
+     [
+      "Amelie.From.Montmartre.iNTERNAL.DVDRip.XviD.AC3-FHoOBD",
+      1652309255
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD.sample",
+      102202673
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      12603718720
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      7266466655
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.720p.BluRay.DTS.x264-ESiR Sample",
+      86505294
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      225679027
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5102469019
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      30256763072
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      830976846
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      1293417696
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.NLsubbed.BluRay.1080p.DTS.x264.dxva.part001.rar MKV file NL subbed",
+      8727326091
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.German.BluRay.1080p.AC3D.x264",
+      10400809677
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      12748431155
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.1080p.BluRay.x264-Japhson",
+      9400828528
+     ],
+     [
+      "[MacGuffin R.I.P] Amelie 2001 720p BRRip AC3 x264 MacGuffin - (02/84) - \"macguffin-amelie720p.par2\" - 3.51 GB",
+      3900637455
+     ],
+     [
+      "Le.Fabuleux.Destin.D.Amelie.Poulain.2001.FRENCH.720p.BluRay.x264.DTS-MUxHD",
+      6733385089
+     ],
+     [
+      "[Art-of-Usenet] Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB [136/136] - \"dfwda-rb.vol348+24.par2\"",
+      14654263064
+     ],
+     [
+      "[Art-of-Usenet] Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB [086/136] - \"dfwda-rb.r84\"",
+      14654263064
+     ],
+     [
+      "[Art-of-Usenet] Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB [001/136] - \"dfwda-rb.par2\"",
+      14653438726
+     ],
+     [
+      "Le Fabuleux Destin d.Am..lie Poulain - Amelie (2001) 720p x264 - Moviemeter Top 250 - NL sub",
+      7938076627
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.German.2001.DVDRiP.XviD-HVC",
+      1599213860
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.German.2001.AC3.DVDRiP.XViD.iNTERNAL-CiA",
+      1651301878
+     ],
+     [
+      "presents Die.fabelhafte.Welt.der.Amelie.German.2001.AC3.DVDRiP.XViD.iNTERNAL-CiA",
+      1552511860
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.German.2001.AC3.DVDRiP.XViD.iNTERNAL-CiA",
+      1552824346
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      7716289742
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7482312815
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7257238696
+     ],
+     [
+      "<>usenet-piraten.info<>www.newsconnection.eu<> - [01/23] - \"Die fabelhafte Welt der Amelie (2001) German DVDRip XVID.par2\"",
+      800860907
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.DTS.x264-OYHD",
+      13520737177
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DL.DTS.BluRay.1080p-eDi",
+      14764088566
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DL.DTS.BluRay.1080p-eDi ",
+      14764088566
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      838592656
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      837430792
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS-HD.1080p.BluRay.REMUX-maxHD [ZED for usenet-4all.info]-[zed8697]-[powered by Dreamload.com]-(120/158) \"zed8697.part119.rar\"",
+      33458400233
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS-HD.1080p.BluRay.REMUX-maxHD [ZED for usenet-4all.info]-[zed8697]-[powered by Dreamload.com]-(001/158) \"zed8697.par2\"",
+      33458400233
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB",
+      13636760841
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB",
+      13231042058
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB",
+      13636760841
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      7401490506
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      7632295869
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      7632295869
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS-HD.1080p.BluRay.AVC.Remux-RB",
+      36694066578
+     ],
+     [
+      "[045.Die.Fabelhafte.Welt.Der.Amelie.2001.German.AC3.HDRiP.XViD-FUETTEL]-[Happy Birthday]-[5 years]-",
+      1732677021
+     ],
+     [
+      "Die.Fabelhafte.Welt.Der.Amelie.2001.German.AC3.HDRiP.XViD-FUETTEL",
+      1790921666
+     ],
+     [
+      "Die.Fabelhafte.Welt.Der.Amelie.2001.German.AC3.HDRiP.XViD-FUETTEL",
+      1799807755
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.720p.BluRay.x264-DETAiLS",
+      6146736190
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.German.BluRay.1080p.AC3D.x264",
+      1551708484
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.German.BluRay.1080p.AC3D.x264",
+      13224156723
+     ],
+     [
+      "Le.Fabuleux.Destin.DAmelie.Poulain.2001.1080p.BluRay.DTS.X264-CtrlHD",
+      109990393
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      13425283951
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD.sample",
+      216477530
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      193704960
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.720p.BluRay.DTS.x264-ESiR.vol02+04",
+      193698648
+     ],
+     [
+      "Den.fabelagtige.Amelie.fra.Montmartre.2001.NORDiC.1080p.WEB-DL.DDP5.1.H.264-ADDICTION",
+      null
+     ],
+     [
+      "Amelie.[Am\u00c3\u00a9lie Poulain].2001.BRRip.x264.AAC[5.1]-VLiS - [01/42] - \"Amelie.[Am\u00c3\u00a9lie Poulain].2001.BRRip.x264.AAC[5.1]-VLiS.mkv.001\"",
+      null
+     ],
+     [
+      "NZB KERST SPECIAL Le Fabuleux Destin D Amelie Poulain IMDB Nr 43 - [117/180] - \"Le Fabuleux Destin D'Am\u00c3\u00a9lie Poulain (2001) PAL NL DVD5.part116.rar\"",
+      null
+     ]
+    ]
+   },
+   "ways": {
+    "id:imdb": [
+     [
+      "Amelie 2001 NORDiC 1080p WEB-DL DDP5 1 H 264-ADDICTION",
+      4011806058,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 NORDiC 1080p WEB-DL DDP5 1 H 264-ADDICTION",
+      4011808787,
+      "NinjaCentral"
+     ],
+     [
+      "Den fabelagtige Amelie fra Montmartre 2001 NORDiC 1080p WEB-DL DDP5 1 H 264-ADDICTION",
+      4012001963,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 1080p BluRay REMUX MULTi-Ben The-Men",
+      34049460228,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 1080p BluRay REMUX MULTi-Ben The Men",
+      34049085885,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 1080p BluRay REMUX MULTi-Ben The Men",
+      34049475239,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.BluRay.1080p.AVC.DTSMA.DL.Remux-pmHD",
+      35919759555,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.DL.1080p.BDRip.AV1-WOTT",
+      8533564698,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      6111786123,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737.mkv-WtF",
+      5527678930,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      30257949940,
+      "NinjaCentral"
+     ],
+     [
+      "Le Fabuleux Destin DAmelie Poulain 2001 1080p BluRay DTS X264-CtrlHD",
+      13532700701,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.Damelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      13427749538,
+      "NinjaCentral"
+     ],
+     [
+      "Le Fabuleux Destin DAmelie Poulain 2001 1080p BluRay DTS X264-CtrlHD",
+      13532692055,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      6111793506,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.NLsubbed.BluRay.1080p.DTS.x264.dxva.part001.rar MKV file NL subbed",
+      8727326091,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.German.BluRay.1080p.AC3D.x264",
+      10400809677,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      37783128321,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      40863285891,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x264-OFT",
+      6350166113,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x264-OFT",
+      6651266159,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.Remux.AVC.DTS-HD.MA.5.1-BULMA",
+      40962708815,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA.mkv",
+      37226906096,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      39093103720,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      6111791788,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 REPACK 1080p BluRay DDP 5 1 x265-SM737",
+      6085670589,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      5810750957,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32371980891,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32366548951,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32363188538,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.Dam\u00e9lie.Poulain.2001.1080p.BluRay.DD+5.1.x264-playHD",
+      19386685636,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.Dam\u00e9lie.Poulain.2001.720p.BluRay.DD+5.1.x264-playHD",
+      9811112248,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      12752259783,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie (2001) [x264-Bluray-1080p DTS-5.1]",
+      11972836196,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.(2001).[1080p.REMUX].[AVC.DTS-HD.MA.5.1.24-bit.Audio.French].[Data.Lass]",
+      43984487941,
+      "NinjaCentral"
+     ],
+     [
+      "Am\u00e9lie.2001.Remux-1080p",
+      39022432409,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRID.REMUX-FraMeSToR",
+      30819850687,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRID.REMUX-FraMeSToR",
+      30819868698,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.H264.AC3.DD5.1.Will1869",
+      4534360057,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 Bluray-1080p",
+      11292170492,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.D'Amelie.Poulain.2001.720p.BRRip.X264-x0r",
+      2588171393,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x265.10bit.Tigole",
+      6855387907,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      12748431155,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.1080p.BluRay.x264-Japhson",
+      9400828528,
+      "NinjaCentral"
+     ],
+     [
+      "AbbyWinters - Amalie Solo XviD",
+      394666594,
+      "NinjaCentral"
+     ],
+     [
+      "Am&233;lie.2001.x264.AC3-Japhson",
+      3900637455,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.DD5.1.x264-CtrlHD",
+      7939240252,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.DVDRip.DivX.HEBSUB.wnet.co.il.PSTR",
+      874313603,
+      "NinjaCentral"
+     ],
+     [
+      "Title=-------: Am?lie.2001.DVDRiP.XviD-Xsp",
+      796069343,
+      "NinjaCentral"
+     ],
+     [
+      "Title=-------: Am?lie.2001.DVDRiP.XviD-vKL",
+      837047588,
+      "NinjaCentral"
+     ],
+     [
+      "Lie.Poulain.2000.BRRip.720p.x264-AAC",
+      1759214744,
+      "NinjaCentral"
+     ],
+     [
+      "Amlie.2001.PROPER.DVDRip.XviD-udf",
+      817164218,
+      "NinjaCentral"
+     ],
+     [
+      "Amlie.2001.AC3.BDRiP.XviD-Gwy",
+      905026257,
+      "NinjaCentral"
+     ],
+     [
+      "Amlie.2001.PROPER.DVDRip.XviD-nTo",
+      948968129,
+      "NinjaCentral"
+     ],
+     [
+      "Amlie.2001.DVDRiP.XviD-fRA",
+      918281369,
+      "NinjaCentral"
+     ],
+     [
+      "Amlie.2001.DVDRiP.XviD-etf",
+      817833883,
+      "NinjaCentral"
+     ],
+     [
+      "Amlie.2001.PROPER.BDRip.x264-alZ",
+      4478290802,
+      "NinjaCentral"
+     ],
+     [
+      "Amlie.2001.iNTERNAL.DVDRip.XviD-mWD",
+      881719016,
+      "NinjaCentral"
+     ],
+     [
+      "Amlie.2001.BDRip.XviD-LmX",
+      767413212,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS-MA.x264-EXTREME",
+      22571471922,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 720p BRRip AC3 x264",
+      3911620976,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      838592656,
+      "NinjaCentral"
+     ],
+     [
+      "Amelia.2002.720p.BluRay.x264-LCHD",
+      2528873093,
+      "NinjaCentral"
+     ],
+     [
+      "www.realmom.info - d-amelie-1080p",
+      7488503187,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5518044066,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u0083\u00c2lie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      12603718720,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u0083\u00c2lie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      7266466655,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5102469019,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080i.BRA.Blu-ray.AVC.DTS-HD.MA.5.1-BiOMA",
+      25246468945,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.FRENCH.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-FGT.Dual-Resu",
+      41025833414,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.NORDiC.1080p.WEB-DL.DDP5.1.H.264-ADDICTION",
+      3829697953,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.REMUX.MULTi-Ben.The-Men",
+      32613442638,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.REMUX.MULTi-Ben.The-Men",
+      32613440729,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.REMUX.MULTi-Ben.The",
+      37280803159,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie 2001 720p BRRip AC3 x264",
+      3879499117,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      9411593197,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      26851634434,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      5875555090,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      8077288275,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      5870710363,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      39097807220,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x264-OFT",
+      6651266159,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      39097800667,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie 2001 REPACK 1080p BluRay DDP 5 1 x265-SM737",
+      6085670589,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32363188538,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.REMUX.AVC.DTS-HD.MA.5.1.24-bit.Audio.French.DataLass.mkv",
+      10604319882,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      13769344577,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.H264.AC3.DD5.1.Will1869",
+      4534360057,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      13039210601,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      4426948641,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Amlie.Poulain.2001.1080p.BRA.Bluray.AVC.DTS-HD.MA.5.1-Mpira",
+      26851203248,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.D'Amelie.Poulain.2001.720p.BRRip.X264-x0r",
+      2588171393,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x265.10bit.Tigole",
+      6855387907,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.fabuleux.destin.dAm\u00e9lie.Poulain.2001.1080p.Blu-ray.Remux.AVC.TrueHD.5.1.KRaLiMaRKo",
+      28261111411,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.fabuleux.destin.dAm\u00e9lie.Poulain.2001.1080p.Blu-ray.Remux.AVC.TrueHD.5.1.KRaLiMaRKo",
+      28261110247,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Amlie.Poulain.2001.1080p.BluRay.DD5.1.x264-CtrlHD",
+      15641407403,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.DVDRip.DivX.HEBSUB.wnet.co.il.PSTR",
+      874313603,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.DVDRip.DivX.HEBSUB.wnet.co.il.PSTR",
+      758483238,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.D.Amelie.Poulain.2001.FRENCH.1080p.BluRay.x264.DTS-MUxHD",
+      10811597235,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.D.Amelie.Poulain.2001.FRENCH.1080p.BluRay.x264.DTS-MUxHD",
+      10811596727,
+      "DrunkenSlug"
+     ],
+     [
+      "-\"Le fabuleux destin d'Amelie Poulain.2000.BRrip.x264-AAC.1G45.nfo\"",
+      1747357964,
+      "DrunkenSlug"
+     ],
+     [
+      "Amlie.2001.PROPER.DVDRip.XviD-udf",
+      817164218,
+      "DrunkenSlug"
+     ],
+     [
+      "Amlie.2001.AC3.BDRiP.XviD-Gwy",
+      905026257,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS.x264-CyTSuNee",
+      11889211653,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS.x264-CyTSuNee",
+      11891145754,
+      "DrunkenSlug"
+     ],
+     [
+      "Amlie.2001.DVDRiP.XviD-fRA",
+      918281369,
+      "DrunkenSlug"
+     ],
+     [
+      "[01/80] - \"Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB.par2\" - 6,92 GB",
+      7716289742,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7478995251,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.x264-DETAiLS ",
+      7482312815,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.From.Montmartre.2001.FRENCH.DVDRiP.DiVX.LEECH.ONLY-iMDB ",
+      836729611,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS-MA.x264-EXTREME",
+      22571471922,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.DTS.x264-OYHD",
+      226704038,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.DTS.x264-OYHD",
+      15107073121,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.DTS.x264-OYHD",
+      1359631906,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie 2001 720p BRRip AC3 x264",
+      3911620976,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      13646774547,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.Fabelhafte.Welt.der.Amelie.2001.German.AC3.5.1.HD2DVDRip.XviD-Ms89",
+      1901930277,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.720p.BluRay.x264-DETAiLS",
+      6345784637,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7488503187,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7719325039,
+      "DrunkenSlug"
+     ],
+     [
+      "www.realmom.info - d-amelie-1080p",
+      7488503187,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.720p.BluRay.x264-DETAiLS",
+      379251899,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).720p.Blu-Ray .DTS-NoGroup",
+      6455546025,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).720p.Blu-Ray .DTS-NoGroup",
+      6455546025,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5518044066,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.NLsubbed.BluRay.1080p.DTS.x264.dxva.par2 MKV file NL subbed",
+      13126013993,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.From.Montmartre.iNTERNAL.DVDRip.XviD.AC3-FHoOBD",
+      1652309255,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD.sample",
+      102202673,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      12603718720,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      7266466655,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d'Am\u00c3\u00a9lie.Poulain.2001.720p.BluRay.DTS.x264-ESiR Sample",
+      86505294,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      225679027,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5102469019,
+      "DrunkenSlug"
+     ]
+    ],
+    "name:main": [
+     [
+      "Amelie 2001 NORDiC 1080p WEB-DL DDP5 1 H 264-ADDICTION",
+      4011806058,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 NORDiC 1080p WEB-DL DDP5 1 H 264-ADDICTION",
+      4011808787,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 1080p BluRay REMUX MULTi-Ben The-Men",
+      34049460228,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 1080p BluRay REMUX MULTi-Ben The Men",
+      34049085885,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 1080p BluRay REMUX MULTi-Ben The Men",
+      34049475239,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.BluRay.1080p.AVC.DTSMA.DL.Remux-pmHD",
+      35919759555,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.DL.1080p.BDRip.AV1-WOTT",
+      8533564698,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      6111786123,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737.mkv-WtF",
+      5527678930,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      30257949940,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      6111793506,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.NLsubbed.BluRay.1080p.DTS.x264.dxva.part001.rar MKV file NL subbed",
+      8727326091,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.German.BluRay.1080p.AC3D.x264",
+      10400809677,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      37783128321,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      40863285891,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x264-OFT",
+      6350166113,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x264-OFT",
+      6651266159,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.Remux.AVC.DTS-HD.MA.5.1-BULMA",
+      40962708815,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA.mkv",
+      37226906096,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      39093103720,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      6111791788,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 REPACK 1080p BluRay DDP 5 1 x265-SM737",
+      6085670589,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.DDP.5.1.x265-SM737",
+      5810750957,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32371980891,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32366548951,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32363188538,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      12752259783,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie (2001) [x264-Bluray-1080p DTS-5.1]",
+      11972836196,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.(2001).[1080p.REMUX].[AVC.DTS-HD.MA.5.1.24-bit.Audio.French].[Data.Lass]",
+      43984487941,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRID.REMUX-FraMeSToR",
+      30819850687,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRID.REMUX-FraMeSToR",
+      30819868698,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.H264.AC3.DD5.1.Will1869",
+      4534360057,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 Bluray-1080p",
+      11292170492,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x265.10bit.Tigole",
+      6855387907,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      12748431155,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.1080p.BluRay.x264-Japhson",
+      9400828528,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.DD5.1.x264-CtrlHD",
+      7939240252,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.DVDRip.DivX.HEBSUB.wnet.co.il.PSTR",
+      874313603,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS-MA.x264-EXTREME",
+      22571471922,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie 2001 720p BRRip AC3 x264",
+      3911620976,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      838592656,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5518044066,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5102469019,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.AC3.DL.1080p.BluRay.x265-FuN",
+      2606917843,
+      "NinjaCentral"
+     ],
+     [
+      "il.favoloso.mondo.di.amelie.2001.bdrip.1080p.x264.dts.ita.ac3.fre.subs.lele753",
+      9257504846,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.AC3.1080p.BluRay.x265-GTF",
+      2374518869,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.AC3.1080p.BluRay.x265-GTF",
+      2374521231,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.EAC3.DL.1080p.BluRay.x265-VECTOR",
+      7706111290,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32860570614,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.REMUX.AVC.DTS-HD.MA.5.1.24-bit.Audio.French.DataLass",
+      10604319882,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5295872486,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x264",
+      13039212691,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.AC3.1080p.BluRay.x265-GTF",
+      2286729251,
+      "NinjaCentral"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.AC3.1080p.BluRay.x265-GTF",
+      2286729230,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d Amelie.Poulain.2001.720p.BluRay.DD5.1.x264-CtrlHD",
+      7365098310,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d Amelie.Poulain.2001.1080p.BluRay.DD5.1.x264-CtrlHD",
+      15663080514,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRID.REMUX-FraMeSToR",
+      33906023237,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x265.10bit.Tigole",
+      6853376141,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.iNTERNAL.BDRip.x264-MANiC",
+      1312512169,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.INTERNAL.720p.BluRay.x264-USURY",
+      6592614382,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS.x264-CyTSuNee",
+      11891145754,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      1696335425,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChi",
+      1702623771,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5166531449,
+      "NinjaCentral"
+     ],
+     [
+      "Amelie.2001.1080i.BRA.Blu-ray.AVC.DTS-HD.MA.5.1-BiOMA",
+      25246468945,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.FRENCH.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-FGT.Dual-Resu",
+      41025833414,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.NORDiC.1080p.WEB-DL.DDP5.1.H.264-ADDICTION",
+      3829697953,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.REMUX.MULTi-Ben.The-Men",
+      32613442638,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.REMUX.MULTi-Ben.The-Men",
+      32613440729,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.REMUX.MULTi-Ben.The",
+      37280803159,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie 2001 720p BRRip AC3 x264",
+      3879499117,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      39097807220,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x264-OFT",
+      6651266159,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+      39097800667,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie 2001 REPACK 1080p BluRay DDP 5 1 x265-SM737",
+      6085670589,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.BluRay.1080p.DTS-HD.MA.5.1.AVC.HYBRiD.REMUX-FraMeSToR",
+      32363188538,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.REMUX.AVC.DTS-HD.MA.5.1.24-bit.Audio.French.DataLass.mkv",
+      10604319882,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      13769344577,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.H264.AC3.DD5.1.Will1869",
+      4534360057,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      13039210601,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      4426948641,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.D'Amelie.Poulain.2001.720p.BRRip.X264-x0r",
+      2588171393,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.x265.10bit.Tigole",
+      6855387907,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.DVDRip.DivX.HEBSUB.wnet.co.il.PSTR",
+      874313603,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.DVDRip.DivX.HEBSUB.wnet.co.il.PSTR",
+      758483238,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.D.Amelie.Poulain.2001.FRENCH.1080p.BluRay.x264.DTS-MUxHD",
+      10811597235,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.D.Amelie.Poulain.2001.FRENCH.1080p.BluRay.x264.DTS-MUxHD",
+      10811596727,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS.x264-CyTSuNee",
+      11889211653,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS.x264-CyTSuNee",
+      11891145754,
+      "DrunkenSlug"
+     ],
+     [
+      "[01/80] - \"Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB.par2\" - 6,92 GB",
+      7716289742,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7478995251,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.x264-DETAiLS ",
+      7482312815,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.From.Montmartre.2001.FRENCH.DVDRiP.DiVX.LEECH.ONLY-iMDB ",
+      836729611,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.1080p.BluRay.DTS-MA.x264-EXTREME",
+      22571471922,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.DTS.x264-OYHD",
+      226704038,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.DTS.x264-OYHD",
+      15107073121,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.DTS.x264-OYHD",
+      1359631906,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie 2001 720p BRRip AC3 x264",
+      3911620976,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.Fabelhafte.Welt.der.Amelie.2001.German.AC3.5.1.HD2DVDRip.XviD-Ms89",
+      1901930277,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.720p.BluRay.x264-DETAiLS",
+      6345784637,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7488503187,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7719325039,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.720p.BluRay.x264-DETAiLS",
+      379251899,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).720p.Blu-Ray .DTS-NoGroup",
+      6455546025,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).720p.Blu-Ray .DTS-NoGroup",
+      6455546025,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5518044066,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.NLsubbed.BluRay.1080p.DTS.x264.dxva.par2 MKV file NL subbed",
+      13126013993,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.720p.BluRay.x264-SiNNERS",
+      5102469019,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      30256763072,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      830976846,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      1293417696,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.NLsubbed.BluRay.1080p.DTS.x264.dxva.part001.rar MKV file NL subbed",
+      8727326091,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.German.BluRay.1080p.AC3D.x264",
+      10400809677,
+      "DrunkenSlug"
+     ],
+     [
+      "Amelie.2001.INTERNAL.1080p.BluRay.x264-USURY",
+      12748431155,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.1080p.BluRay.x264-Japhson",
+      9400828528,
+      "DrunkenSlug"
+     ],
+     [
+      "[MacGuffin R.I.P] Amelie 2001 720p BRRip AC3 x264 MacGuffin - (02/84) - \"macguffin-amelie720p.par2\" - 3.51 GB",
+      3900637455,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.D.Amelie.Poulain.2001.FRENCH.720p.BluRay.x264.DTS-MUxHD",
+      6733385089,
+      "DrunkenSlug"
+     ],
+     [
+      "[Art-of-Usenet] Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB [136/136] - \"dfwda-rb.vol348+24.par2\"",
+      14654263064,
+      "DrunkenSlug"
+     ],
+     [
+      "[Art-of-Usenet] Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB [086/136] - \"dfwda-rb.r84\"",
+      14654263064,
+      "DrunkenSlug"
+     ],
+     [
+      "[Art-of-Usenet] Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB [001/136] - \"dfwda-rb.par2\"",
+      14653438726,
+      "DrunkenSlug"
+     ],
+     [
+      "Le Fabuleux Destin d.Am..lie Poulain - Amelie (2001) 720p x264 - Moviemeter Top 250 - NL sub",
+      7938076627,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.German.2001.DVDRiP.XviD-HVC",
+      1599213860,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.German.2001.AC3.DVDRiP.XViD.iNTERNAL-CiA",
+      1651301878,
+      "DrunkenSlug"
+     ],
+     [
+      "presents Die.fabelhafte.Welt.der.Amelie.German.2001.AC3.DVDRiP.XViD.iNTERNAL-CiA",
+      1552511860,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.German.2001.AC3.DVDRiP.XViD.iNTERNAL-CiA",
+      1552824346,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      7716289742,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7482312815,
+      "DrunkenSlug"
+     ],
+     [
+      "Die fabelhafte Welt der Amelie (2001).1080p.Blu-Ray .DTS-NoGroup",
+      7257238696,
+      "DrunkenSlug"
+     ],
+     [
+      "<>usenet-piraten.info<>www.newsconnection.eu<> - [01/23] - \"Die fabelhafte Welt der Amelie (2001) German DVDRip XVID.par2\"",
+      800860907,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.1080p.BluRay.DTS.x264-OYHD",
+      13520737177,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DL.DTS.BluRay.1080p-eDi",
+      14764088566,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DL.DTS.BluRay.1080p-eDi ",
+      14764088566,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      838592656,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.INTERNAL.DVDRip.XviD-SChiZO",
+      837430792,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS-HD.1080p.BluRay.REMUX-maxHD [ZED for usenet-4all.info]-[zed8697]-[powered by Dreamload.com]-(120/158) \"zed8697.part119.rar\"",
+      33458400233,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS-HD.1080p.BluRay.REMUX-maxHD [ZED for usenet-4all.info]-[zed8697]-[powered by Dreamload.com]-(001/158) \"zed8697.par2\"",
+      33458400233,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB",
+      13636760841,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB",
+      13231042058,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.1080p.BluRay.x264-RB",
+      13636760841,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      7401490506,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      7632295869,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS.720p.BluRay.x264-RB",
+      7632295869,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.DTS-HD.1080p.BluRay.AVC.Remux-RB",
+      36694066578,
+      "DrunkenSlug"
+     ],
+     [
+      "[045.Die.Fabelhafte.Welt.Der.Amelie.2001.German.AC3.HDRiP.XViD-FUETTEL]-[Happy Birthday]-[5 years]-",
+      1732677021,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.Fabelhafte.Welt.Der.Amelie.2001.German.AC3.HDRiP.XViD-FUETTEL",
+      1790921666,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.Fabelhafte.Welt.Der.Amelie.2001.German.AC3.HDRiP.XViD-FUETTEL",
+      1799807755,
+      "DrunkenSlug"
+     ],
+     [
+      "Die.fabelhafte.Welt.der.Amelie.2001.German.720p.BluRay.x264-DETAiLS",
+      6146736190,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.German.BluRay.1080p.AC3D.x264",
+      1551708484,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.d.Amelie.Poulain.2001.German.BluRay.1080p.AC3D.x264",
+      13224156723,
+      "DrunkenSlug"
+     ]
+    ],
+    "name:tmdb-original \"Le Fabuleux Destin d'Amelie Poulain\"": [
+     [
+      "Le Fabuleux Destin DAmelie Poulain 2001 1080p BluRay DTS X264-CtrlHD",
+      13532700701,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.Damelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      13427749538,
+      "NinjaCentral"
+     ],
+     [
+      "Le Fabuleux Destin DAmelie Poulain 2001 1080p BluRay DTS X264-CtrlHD",
+      13532692055,
+      "NinjaCentral"
+     ],
+     [
+      "Le Fabuleux Destin dAmelie Poulain 2001 1080p AVC TrueHD 5.1 Movie Only",
+      1776254612,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      13557388914,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-C",
+      12612263461,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.720p.BluRay.DTS.x264-ES",
+      7578981267,
+      "NinjaCentral"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      26851634434,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      13646774547,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      225679027,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.DAmelie.Poulain.2001.1080p.BluRay.DTS.X264-CtrlHD",
+      109990393,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD",
+      13425283951,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.1080p.BluRay.DTS.x264-CtrlHD.sample",
+      216477530,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.720p.BluRay.DTS.x264-ESiR",
+      193704960,
+      "DrunkenSlug"
+     ],
+     [
+      "Le.Fabuleux.Destin.dAmelie.Poulain.2001.720p.BluRay.DTS.x264-ESiR.vol02+04",
+      193698648,
+      "DrunkenSlug"
+     ]
+    ],
+    "name:tmdb-alternative \"Amelie from Montmartre\"": [
+     [
+      "Amelie.From.Montmartre.2001.FRENCH.DVDRiP.DiVX.LEECH.ONLY-iMDB ",
+      836729611,
+      "DrunkenSlug"
+     ]
+    ]
+   },
+   "imports": [
+    {
+     "name": "Amelie.2001.REPACK.1080p.BluRay.Remux.AVC.DTS-HD.MA.5.1-BULMA",
+     "queue_id": "1",
+     "start": "2026-12-01T22:22:37.273Z",
+     "end": "2026-12-01T22:22:39.387Z",
+     "seconds": 2.113,
+     "ok": true
+    }
+   ],
+   "limit": null
+  }
+ ],
+ "outcomes": [
+  {
+   "label": "Am\u00e9lie",
+   "id": "tt0211915",
+   "kind": "drill-down",
+   "sources": 93,
+   "release": "Amelie.2001.REPACK.1080p.BluRay.Remux.AVC.DTS-HD.MA.5.1-BULMA",
+   "video": true,
+   "checked": [
+    {
+     "release": "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+     "ok": true,
+     "status": "verified"
+    },
+    {
+     "release": "Amelie.2001.REPACK.1080p.BluRay.Remux.AVC.DTS-HD.MA.5.1-BULMA",
+     "ok": true,
+     "status": "verified_stored"
+    },
+    {
+     "release": "Amelie.2001.REPACK.1080p.BluRay.REMUX.AVC.DTS-HD.MA.5.1-BULMA",
+     "ok": true,
+     "status": "verified_stored"
+    }
+   ],
+   "fallbacks": 0,
+   "check_misses": [],
+   "start_s": 2.76,
+   "title_to_video": 4.18,
+   "slow": false,
+   "allowed_word": null,
+   "role": null,
+   "outcome": "played",
+   "why": "",
+   "evidence": "evidence/01-am-lie"
+  }
+ ],
+ "viewer": [],
+ "replaced": []
+}

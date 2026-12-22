@@ -1,0 +1,47 @@
+{
+ "meta": {
+  "id": "tt0388629",
+  "imdb_id": "tt0388629",
+  "type": "series",
+  "name": "One Piece",
+  "releaseInfo": "1999–",
+  "videos": [
+   {
+    "id": "tt0388629:1:1",
+    "season": 1,
+    "episode": 1,
+    "number": 1,
+    "name": "I'm Luffy! The Man Who's Gonna Be King of the Pirates!",
+    "released": "1999-10-20T14:15:00.000Z",
+    "firstAired": "1999-10-20T14:15:00.000Z"
+   },
+   {
+    "id": "tt0388629:23:23",
+    "season": 23,
+    "episode": 23,
+    "number": 23,
+    "name": "Protect History and the Future - Robin and Gaban Go on the Attack",
+    "released": "2026-09-13T14:15:00.000Z",
+    "firstAired": "2026-09-13T14:15:00.000Z"
+   },
+   {
+    "id": "tt0388629:23:24",
+    "season": 23,
+    "episode": 24,
+    "number": 24,
+    "name": "One Do-or-Die Second - Gaban vs. the Knights of God",
+    "released": "2026-09-20T14:15:00.000Z",
+    "firstAired": "2026-09-20T14:15:00.000Z"
+   },
+   {
+    "id": "tt0388629:23:25",
+    "season": 23,
+    "episode": 25,
+    "number": 25,
+    "name": "Elbaph in Despair - Diabolical Covenant, Domi Reversi",
+    "released": "2026-09-27T14:15:00.000Z",
+    "firstAired": "2026-09-27T14:15:00.000Z"
+   }
+  ]
+ }
+}

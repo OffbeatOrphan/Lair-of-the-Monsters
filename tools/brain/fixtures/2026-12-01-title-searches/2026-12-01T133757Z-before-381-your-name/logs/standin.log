@@ -1,0 +1,9 @@
+stand-in record list=check on 0.0.0.0:1340
+RECORD drunkenslug api extended=1&imdbid=5311514&t=movie -> 200 93514 bytes from=172.18.0.3 t=1796132285642
+RECORD drunkenslug api cat=2000&extended=1&q=Your Name. 2017&t=search -> 200 113443 bytes from=172.18.0.3 t=1796132285746
+RECORD ninjacentral api extended=1&imdbid=5311514&t=movie -> 200 186392 bytes from=172.18.0.3 t=1796132285809
+RECORD ninjacentral api cat=2000&extended=1&q=Your Name. 2017&t=search -> 200 162672 bytes from=172.18.0.3 t=1796132285910
+RECORD ninjacentral api cat=2000&extended=1&offset=97&q=Your Name. 2017&t=search -> 200 52612 bytes from=172.18.0.3 t=1796132286502
+RECORD drunkenslug nzb d60ec8211ab9 -> 200 10605108 bytes from=172.18.0.3 t=1796132287437
+RECORD drunkenslug nzb d6b6a22e4378 -> 200 10257346 bytes from=172.18.0.3 t=1796132287838
+RECORD drunkenslug nzb 64798e47c839 -> 200 10353690 bytes from=172.18.0.3 t=1796132287940

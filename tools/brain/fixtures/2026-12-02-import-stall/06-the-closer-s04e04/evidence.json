@@ -1,0 +1,100 @@
+{
+ "format": 1,
+ "check": "2026-12-02T135955Z-full-check",
+ "kind": "full check",
+ "title": [
+  "series",
+  "tt0458253:4:4",
+  "The Closer S04E04",
+  "popular-episode",
+  "2008-08-04"
+ ],
+ "label": "The Closer S04E04",
+ "id": "tt0458253:4:4",
+ "kept_because": "regeneration",
+ "outcome": {
+  "label": "The Closer S04E04",
+  "id": "tt0458253:4:4",
+  "kind": "popular-episode",
+  "sources": 7,
+  "release": "The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle",
+  "video": true,
+  "checked": [
+   {
+    "release": "The.Closer.2005.S04E04.1080p.AMZN.Webrip.DDP5.1.x265.Vialle",
+    "ok": true,
+    "status": "verified"
+   },
+   {
+    "release": "The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb",
+    "ok": false,
+    "status": "blocked"
+   },
+   {
+    "release": "The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "The.Closer.S04.1080p.AMZN.WEB-DL.x264",
+    "ok": true,
+    "status": "verified_stored"
+   },
+   {
+    "release": "The.Closer.S04.1080p.AMZN.WEB-DL.DDP5.1.x264-NTb",
+    "ok": true,
+    "status": "verified"
+   }
+  ],
+  "regenerations": 1,
+  "check_misses": [
+   {
+    "release": "The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb",
+    "reason": "AltMount did not finish preparing within 15s"
+   }
+  ],
+  "start_s": 13.53,
+  "title_to_video": 14.01,
+  "slow": false,
+  "allowed_word": null,
+  "role": "next episode",
+  "watch": {
+   "watched_s": 120,
+   "after_skip_s": 30,
+   "freeze": null,
+   "wall_s": 150.0,
+   "planned_s": 150,
+   "stopped_late": false
+  },
+  "outcome": "played",
+  "why": ""
+ },
+ "t_start": "2026-12-02T14:09:04.733Z",
+ "t_end": "2026-12-02T14:11:53.743Z",
+ "commit": "0f077166ad559951a6e351086b0b4d6882e524a6",
+ "head": "0f077166ad559951a6e351086b0b4d6882e524a6",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 41,
+  "of": 41
+ },
+ "failed_sources": [
+  {
+   "release": "The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb",
+   "failed": "check",
+   "status": "blocked",
+   "nzb": "nzbs/The.Closer.S04E04.Live.Wire.1080p.AMZN.WEB-DL.DDP2.0.x264-NTb.nzb"
+  }
+ ],
+ "altmount_nzbs": [],
+ "answers": {
+  "list": "answers",
+  "kept": 11,
+  "not_stored": []
+ }
+}

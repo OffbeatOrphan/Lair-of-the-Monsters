@@ -1,0 +1,465 @@
+2026-12-02T14:14:32.839102281Z 
+2026-12-02T14:14:32.839126695Z 
+2026-12-02T14:14:32.839129400Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-02T14:14:32.839132987Z ║  🔍 Searching for series tt11448214 S1E41
+2026-12-02T14:14:32.839135123Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-02T14:14:32.839137977Z 
+2026-12-02T14:14:32.839140153Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-02T14:14:32.842711414Z 🔗 Using cached TVDB token
+2026-12-02T14:14:32.842726320Z 🔗 Using cached TVDB token
+2026-12-02T14:14:33.141845704Z 🌐 TVDB translation: series id=380654 "彼女、お借りします" [jpn] → "Rent-a-Girlfriend" [eng]
+2026-12-02T14:14:33.141863342Z 🔗 TVDB remoteid result: series id=380654 name="Rent-a-Girlfriend" (2020) aliases=1
+2026-12-02T14:14:33.141865342Z 🎯 TVDB title resolved: tt11448214 → "Rent-a-Girlfriend"
+2026-12-02T14:14:33.200876169Z 🎯 TMDB title resolved: tt11448214 → "Rent-a-Girlfriend"
+2026-12-02T14:14:33.232210704Z 🌐 TVDB translation: series id=380654 "彼女、お借りします" [jpn] → "Rent-a-Girlfriend" [eng]
+2026-12-02T14:14:33.232246319Z 🔗 TVDB remoteid result: series id=380654 name="Rent-a-Girlfriend" (2020) aliases=1
+2026-12-02T14:14:33.232505939Z 🔗 Using cached TVDB token
+2026-12-02T14:14:33.379501814Z 🔗 TVDB episode count: tt11448214 S01 → 12 episodes (24min)
+2026-12-02T14:14:33.474155380Z 🎌 AniList: tt11448214 season entry 113813 "Kanojo, Okarishimasu"
+2026-12-02T14:14:33.474268729Z 🎯 Resolved tt11448214 → "Rent-a-Girlfriend" (2020, Japan) [S1: 12 episodes] [Animation, Comedy, Romance] [24min]
+2026-12-02T14:14:33.474326499Z 📌 Title: "Rent-a-Girlfriend" (2020) [Japan] — 12 eps in season
+2026-12-02T14:14:33.474354973Z 🎌 Anime detected — using Kitsu title "Rent-A-Girlfriend" (Cinemeta: "Rent-a-Girlfriend")
+2026-12-02T14:14:33.474459934Z 🎯 Anime search titles: "Rent-A-Girlfriend" + "Rent-a-Girlfriend"
+2026-12-02T14:14:33.474513198Z 🔗 Using cached TVDB token
+2026-12-02T14:14:33.608068208Z 🎌 Anime other names: "Kanojo, Okarishimasu" (anilist), "Rental Girlfriend" (tvdb), "Kano Kari" (tmdb); 13 more for Search Flow's proof
+2026-12-02T14:14:33.609216686Z 
+2026-12-02T14:14:33.609230194Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-02T14:14:33.609232970Z 📋 Kaiju Search (Newznab): imdb, tvdb, tvmaze, text across 1 indexer(s)
+2026-12-02T14:14:33.609234928Z    NinjaCentral: imdb, tvdb, tvmaze, text
+2026-12-02T14:14:33.609237001Z 🎌 Other-names search: "Rent-A-Girlfriend" + "Kanojo, Okarishimasu", "Rental Girlfriend", "Kano Kari"
+2026-12-02T14:14:33.609251851Z 🔗 ID cache hit: tt11448214 → tvdb = 380654
+2026-12-02T14:14:34.498959873Z 🔗 Resolved tt11448214 → tvmaze = 47470
+2026-12-02T14:14:34.498983474Z 🎌 Newznab other names: the main name and 3 other name(s) asked at once
+2026-12-02T14:14:34.718998206Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":219,"ok":true,"t":"2026-12-02T14:14:34.718Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:34.720558960Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":220,"ok":true,"t":"2026-12-02T14:14:34.720Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:34.721262802Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":218,"ok":true,"t":"2026-12-02T14:14:34.721Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:34.744835625Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":242,"ok":true,"t":"2026-12-02T14:14:34.744Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:34.745898014Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":242,"ok":true,"t":"2026-12-02T14:14:34.745Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:34.939133291Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":436,"ok":true,"t":"2026-12-02T14:14:34.938Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:35.730072342Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1226,"ok":true,"t":"2026-12-02T14:14:35.729Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:35.753172478Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1249,"ok":true,"t":"2026-12-02T14:14:35.753Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:35.792700608Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1289,"ok":true,"t":"2026-12-02T14:14:35.792Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:35.793544833Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1291,"ok":true,"t":"2026-12-02T14:14:35.793Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:35.795581601Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":1294,"ok":true,"t":"2026-12-02T14:14:35.795Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:37.016252093Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":2512,"ok":true,"t":"2026-12-02T14:14:37.016Z","ref":"tt11448214:1:41","page":1,"dev":true}
+2026-12-02T14:14:37.344023028Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":303,"ok":true,"t":"2026-12-02T14:14:37.343Z","ref":"tt11448214:1:41","page":2,"dev":true}
+2026-12-02T14:14:37.426804363Z 
+2026-12-02T14:14:37.426824577Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-02T14:14:37.426828084Z   ┌─ TV imdb search S1E41 
+2026-12-02T14:14:37.426830192Z   │ 🔍 TV search for IMDB: tt11448214 S01E41 [timeout=15s]
+2026-12-02T14:14:37.426832254Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-02T14:14:37.426834405Z   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.426836367Z   │    📦 Found 0 results
+2026-12-02T14:14:37.426838302Z   └─
+2026-12-02T14:14:37.426840136Z   ┌─ TV tvdb search S1E41 
+2026-12-02T14:14:37.426842089Z   │ 🔍 TV search for tvdbid: 380654 S01E41 [timeout=15s]
+2026-12-02T14:14:37.426844466Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-02T14:14:37.426846377Z   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.426848331Z   │    📦 Found 0 results
+2026-12-02T14:14:37.426850180Z   └─
+2026-12-02T14:14:37.426852127Z   ┌─ TV tvmaze search S1E41 
+2026-12-02T14:14:37.426854042Z   │ 🔍 TV search for tvmazeid: 47470 S01E41 [timeout=15s]
+2026-12-02T14:14:37.426855990Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-02T14:14:37.426858030Z   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.426859939Z   │    📦 Found 0 results
+2026-12-02T14:14:37.426861863Z   └─
+2026-12-02T14:14:37.426863617Z   ┌─ TV text search S1E41 
+2026-12-02T14:14:37.426873956Z   │   ┌─ TV text search [NinjaCentral] "Rent-A-Girlfriend S01E41" 
+2026-12-02T14:14:37.426876350Z   │   │ 🔍 [NinjaCentral] TV text search for: Rent-A-Girlfriend S01E41
+2026-12-02T14:14:37.426878345Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:14:37.426882481Z   │   │    Query: "Rent-A-Girlfriend S01E41", Category: 5000
+2026-12-02T14:14:37.426884597Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.426886368Z   │   │    📦 Found 0 results
+2026-12-02T14:14:37.426888170Z   │   └─
+2026-12-02T14:14:37.426890140Z   └─
+2026-12-02T14:14:37.426891904Z   ┌─ TV text search [alt: "Kanojo, Okarishimasu"] 
+2026-12-02T14:14:37.426893959Z   │   ┌─ TV text search [NinjaCentral] "Kanojo, Okarishimasu S01E41" 
+2026-12-02T14:14:37.426895979Z   │   │ 🔍 [NinjaCentral] TV text search for: Kanojo, Okarishimasu S01E41
+2026-12-02T14:14:37.426898045Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:14:37.426900119Z   │   │    Query: "Kanojo, Okarishimasu S01E41", Category: 5000
+2026-12-02T14:14:37.426901996Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.426903859Z   │   │    📦 Found 0 results
+2026-12-02T14:14:37.426905681Z   │   └─
+2026-12-02T14:14:37.426907515Z   └─
+2026-12-02T14:14:37.426909369Z   ┌─ TV text search [alt: "Rental Girlfriend"] 
+2026-12-02T14:14:37.426911460Z   │   ┌─ TV text search [NinjaCentral] "Rental Girlfriend S01E41" 
+2026-12-02T14:14:37.426914438Z   │   │ 🔍 [NinjaCentral] TV text search for: Rental Girlfriend S01E41
+2026-12-02T14:14:37.426916429Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:14:37.426918401Z   │   │    Query: "Rental Girlfriend S01E41", Category: 5000
+2026-12-02T14:14:37.426920189Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.426921980Z   │   │    📦 Found 0 results
+2026-12-02T14:14:37.426923742Z   │   └─
+2026-12-02T14:14:37.426925660Z   └─
+2026-12-02T14:14:37.426927507Z   ┌─ TV text search [alt: "Kano Kari"] 
+2026-12-02T14:14:37.426929480Z   │   ┌─ TV text search [NinjaCentral] "Kano Kari S01E41" 
+2026-12-02T14:14:37.426931430Z   │   │ 🔍 [NinjaCentral] TV text search for: Kano Kari S01E41
+2026-12-02T14:14:37.426933370Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:14:37.426935352Z   │   │    Query: "Kano Kari S01E41", Category: 5000
+2026-12-02T14:14:37.426937336Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.426941334Z   │   │    📦 Found 0 results
+2026-12-02T14:14:37.426943181Z   │   └─
+2026-12-02T14:14:37.426945042Z   └─
+2026-12-02T14:14:37.426946819Z   ┌─ TV text search [absolute: "Rent-A-Girlfriend 41"] 
+2026-12-02T14:14:37.426948807Z   │   ┌─ TV text search [NinjaCentral] "Rent-A-Girlfriend 41" 
+2026-12-02T14:14:37.426950722Z   │   │ 🔍 [NinjaCentral] TV text search for: Rent-A-Girlfriend 41
+2026-12-02T14:14:37.426952592Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:14:37.426954649Z   │   │    Query: "Rent-A-Girlfriend 41", Category: 5000
+2026-12-02T14:14:37.426956693Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.426958490Z   │   │    📦 Found 0 results
+2026-12-02T14:14:37.426960360Z   │   └─
+2026-12-02T14:14:37.426962068Z   └─
+2026-12-02T14:14:37.426963594Z   ┌─ TV text search [absolute: "Kanojo, Okarishimasu 41"] 
+2026-12-02T14:14:37.426965638Z   │   ┌─ TV text search [NinjaCentral] "Kanojo, Okarishimasu 41" 
+2026-12-02T14:14:37.426967595Z   │   │ 🔍 [NinjaCentral] TV text search for: Kanojo, Okarishimasu 41
+2026-12-02T14:14:37.426969405Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:14:37.426973560Z   │   │    Query: "Kanojo, Okarishimasu 41", Category: 5000
+2026-12-02T14:14:37.426975294Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.426976971Z   │   │    📦 Found 11 results (total: 11)
+2026-12-02T14:14:37.426978814Z   │   └─
+2026-12-02T14:14:37.426980586Z   └─
+2026-12-02T14:14:37.426982295Z   ┌─ TV text search [absolute: "Rental Girlfriend 41"] 
+2026-12-02T14:14:37.426984321Z   │   ┌─ TV text search [NinjaCentral] "Rental Girlfriend 41" 
+2026-12-02T14:14:37.426986384Z   │   │ 🔍 [NinjaCentral] TV text search for: Rental Girlfriend 41
+2026-12-02T14:14:37.426988321Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:14:37.426990179Z   │   │    Query: "Rental Girlfriend 41", Category: 5000
+2026-12-02T14:14:37.426992067Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.426994198Z   │   │    📦 Found 0 results
+2026-12-02T14:14:37.426996574Z   │   └─
+2026-12-02T14:14:37.426998416Z   └─
+2026-12-02T14:14:37.427000207Z   ┌─ TV text search [absolute: "Kano Kari 41"] 
+2026-12-02T14:14:37.427002151Z   │   ┌─ TV text search [NinjaCentral] "Kano Kari 41" 
+2026-12-02T14:14:37.427004763Z   │   │ 🔍 [NinjaCentral] TV text search for: Kano Kari 41
+2026-12-02T14:14:37.427006652Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:14:37.427012213Z   │   │    Query: "Kano Kari 41", Category: 5000
+2026-12-02T14:14:37.427014162Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.427021791Z   │   │    📦 Found 0 results
+2026-12-02T14:14:37.427025142Z   │   └─
+2026-12-02T14:14:37.427038953Z   └─
+2026-12-02T14:14:37.427047765Z   ┌─ Pack queries 
+2026-12-02T14:14:37.427049782Z   │   ┌─ Season pack: Rent-A-Girlfriend S01 
+2026-12-02T14:14:37.427051344Z   │   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:14:37.427055134Z   │   │    Query: "Rent-A-Girlfriend S01", Category: 5000
+2026-12-02T14:14:37.427057119Z   │   │ ✅ Response received (200), parsing...
+2026-12-02T14:14:37.427058844Z   │   │    📦 Found 100 results (total: 150)
+2026-12-02T14:14:37.427067762Z   │   │    📄 Fetching page 2 (offset 100)...
+2026-12-02T14:14:37.427070858Z   │   │    📄 Page 2: +50 (total so far: 150)
+2026-12-02T14:14:37.427078647Z   │   │    📦 [NinjaCentral] Season pack filter: 150 → 2 (removed 148 mismatches)
+2026-12-02T14:14:37.427080928Z   │   │       ✂️  Rent-a-girlfriend.S01E12.1080p.BluRay.HYBRiD-remux.AVC.DTS-HD.MA.2.0.DUAL.Audio-zr-
+2026-12-02T14:14:37.427093495Z   │   │       ✂️  Rent-a-girlfriend.S01E10.1080p.BluRay.HYBRiD-remux.AVC.DTS-HD.MA.2.0.DUAL.Audio-zr-
+2026-12-02T14:14:37.427098266Z   │   │       ✂️  Rent-a-girlfriend.S01E05.1080p.BluRay.HYBRiD-remux.AVC.DTS-HD.MA.2.0.DUAL.Audio-zr-
+2026-12-02T14:14:37.427100458Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E11 (BD Remux 1080p FLAC) [Dual-Audio] [D8DFF60F]
+2026-12-02T14:14:37.427114048Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E10 (BD Remux 1080p FLAC) [Dual-Audio] [C4E24CFC]
+2026-12-02T14:14:37.427118508Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E09 (BD Remux 1080p FLAC) [Dual-Audio] [0B95893C]
+2026-12-02T14:14:37.427120632Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E08 (BD Remux 1080p FLAC) [Dual-Audio] [39B6711A]
+2026-12-02T14:14:37.427966165Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E07 (BD Remux 1080p FLAC) [Dual-Audio] [0D84EF02]
+2026-12-02T14:14:37.427969147Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E06 (BD Remux 1080p FLAC) [Dual-Audio] [5AE5F73B]
+2026-12-02T14:14:37.427970331Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E05 (BD Remux 1080p FLAC) [Dual-Audio] [48C7C19A]
+2026-12-02T14:14:37.427971519Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E04 (BD Remux 1080p FLAC) [Dual-Audio] [92378563]
+2026-12-02T14:14:37.427972655Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E03 (BD Remux 1080p FLAC) [Dual-Audio] [7773B8F9]
+2026-12-02T14:14:37.427973755Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E02 (BD Remux 1080p FLAC) [Dual-Audio] [0421FA33]
+2026-12-02T14:14:37.427983539Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E01 (BD Remux 1080p FLAC) [Dual-Audio] [C8254F76]
+2026-12-02T14:14:37.427985407Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E12 (BD 1080p HEVC Opus) [Dual-Audio] [40769D93]
+2026-12-02T14:14:37.427987312Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E11 (BD 1080p HEVC Opus) [Dual-Audio] [CE64D88D]
+2026-12-02T14:14:37.427989192Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E10 (BD 1080p HEVC Opus) [Dual-Audio] [2530DA3E]
+2026-12-02T14:14:37.427990320Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E09 (BD 1080p HEVC Opus) [Dual-Audio] [6888527F]
+2026-12-02T14:14:37.427991538Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E08 (BD 1080p HEVC Opus) [Dual-Audio] [690986B5]
+2026-12-02T14:14:37.427992664Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E07 (BD 1080p HEVC Opus) [Dual-Audio] [7350F81C]
+2026-12-02T14:14:37.427993975Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E06 (BD 1080p HEVC Opus) [Dual-Audio] [F66366BA]
+2026-12-02T14:14:37.427995097Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E05 (BD 1080p HEVC Opus) [Dual-Audio] [8C6593A9]
+2026-12-02T14:14:37.427996195Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E04 (BD 1080p HEVC Opus) [Dual-Audio] [83722E00]
+2026-12-02T14:14:37.427997277Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E03 (BD 1080p HEVC Opus) [Dual-Audio] [9CA3F594]
+2026-12-02T14:14:37.427998819Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E02 (BD 1080p HEVC Opus) [Dual-Audio] [1CFEA3F2]
+2026-12-02T14:14:37.427999933Z   │   │       ✂️  [TrashEnthusiast] Rent-a-Girlfriend - S01E01 (BD 1080p HEVC Opus) [Dual-Audio] [DE036A7F]
+2026-12-02T14:14:37.428001051Z   │   │       ✂️  Rent-a-Girlfriend.S01E15.1080p.WEB.H264-SENPAI
+2026-12-02T14:14:37.428002076Z   │   │       ✂️  Rent-a-Girlfriend.S01E14.1080p.WEB.H264-SENPAI
+2026-12-02T14:14:37.428003135Z   │   │       ✂️  Rent-A-Girlfriend.S01E06.Girlfriend.and.Girlfriend.EAC3.2.0.1080p.Bluray.x265-iVy
+2026-12-02T14:14:37.428004214Z   │   │       ✂️  Rent-A-Girlfriend.S01E02.Ex-Girlfriend.and.Girlfriend.EAC3.2.0.1080p.Bluray.x265-iVy
+2026-12-02T14:14:37.428005281Z   │   │       ✂️  Rent-A-Girlfriend.S01E12.Confession.and.Girlfriend.EAC3.2.0.1080p.Bluray.x265-iVy
+2026-12-02T14:14:37.428006338Z   │   │       ✂️  Rent-A-Girlfriend.S01E04.Friend.and.Girlfriend.EAC3.2.0.1080p.Bluray.x265-iVy
+2026-12-02T14:14:37.428007386Z   │   │       ✂️  Rent-A-Girlfriend.S01E03.Beach.and.Girlfriend.EAC3.2.0.1080p.Bluray.x265-iVy
+2026-12-02T14:14:37.428008442Z   │   │       ✂️  Rent-A-Girlfriend.S01E09.Lies.and.Girlfriend.EAC3.2.0.1080p.Bluray.x265-iVy
+2026-12-02T14:14:37.428009495Z   │   │       ✂️  Rent-A-Girlfriend.S01E07.Provisional.Girlfriend.and.Girlfriend.EAC3.2.0.1080p.Bluray.x265-iVy
+2026-12-02T14:14:37.428010600Z   │   │       ✂️  Rent-A-Girlfriend.S01E08.Christmas.and.Girlfriend.EAC3.2.0.1080p.Bluray.x265-iVy
+2026-12-02T14:14:37.428027274Z   │   │       ✂️  Rent-A-Girlfriend.S01E05.Hot.Springs.and.Girlfriend.EAC3.2.0.1080p.Bluray.x265-iVy
+2026-12-02T14:14:37.428032546Z   │   │       ✂️  Rent-A-Girlfriend.S01E10.Friends.Girlfriend.EAC3.2.0.1080p.Bluray.x265-iVy
+2026-12-02T14:14:37.428034421Z   │   │       ✂️  Rent-A-Girlfriend.S01E11.Truth.and.Girlfriend.EAC3.2.0.1080p.Bluray.x265-iVy
+2026-12-02T14:14:37.428036302Z   │   │       ✂️  Rent-a-Girlfriend.S01E01.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428038352Z   │   │       ✂️  Rent-a-Girlfriend.S01E02.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428040309Z   │   │       ✂️  Rent-a-Girlfriend.S01E03.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428042471Z   │   │       ✂️  Rent-a-Girlfriend.S01E04.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428044167Z   │   │       ✂️  Rent-a-Girlfriend.S01E05.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428045988Z   │   │       ✂️  Rent-a-Girlfriend.S01E06.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428048273Z   │   │       ✂️  Rent-a-Girlfriend.S01E07.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428050068Z   │   │       ✂️  Rent-a-Girlfriend.S01E08.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428051159Z   │   │       ✂️  Rent-a-Girlfriend.S01E09.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428052226Z   │   │       ✂️  Rent-a-Girlfriend.S01E10.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428053299Z   │   │       ✂️  Rent-a-Girlfriend.S01E11.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428055319Z   │   │       ✂️  Rent-a-Girlfriend.S01E12.German.ML.ANiME.720p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428056970Z   │   │       ✂️  Rent-a-Girlfriend.S01E01.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428058873Z   │   │       ✂️  Rent-a-Girlfriend.S01E02.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428060798Z   │   │       ✂️  Rent-a-Girlfriend.S01E03.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428062679Z   │   │       ✂️  Rent-a-Girlfriend.S01E04.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428064400Z   │   │       ✂️  Rent-a-Girlfriend.S01E05.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428066287Z   │   │       ✂️  Rent-a-Girlfriend.S01E06.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428070209Z   │   │       ✂️  Rent-a-Girlfriend.S01E07.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428072045Z   │   │       ✂️  Rent-a-Girlfriend.S01E08.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428073792Z   │   │       ✂️  Rent-a-Girlfriend.S01E09.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428077878Z   │   │       ✂️  Rent-a-Girlfriend.S01E10.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428080074Z   │   │       ✂️  Rent-a-Girlfriend.S01E11.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428081737Z   │   │       ✂️  Rent-a-Girlfriend.S01E12.German.ML.ANiME.1080p.CR.WEB.H264-ZeroTwo
+2026-12-02T14:14:37.428083616Z   │   │       ✂️  Rent.A.Girlfriend.E14.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428085576Z   │   │       ✂️  Rent.A.Girlfriend.E24.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428087040Z   │   │       ✂️  Rent.A.Girlfriend.E23.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428088136Z   │   │       ✂️  Rent.A.Girlfriend.E21.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428089169Z   │   │       ✂️  Rent.A.Girlfriend.E17.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428090433Z   │   │       ✂️  Rent.A.Girlfriend.E20.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428092356Z   │   │       ✂️  Rent.A.Girlfriend.E19.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428093903Z   │   │       ✂️  Rent.A.Girlfriend.E18.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428095578Z   │   │       ✂️  Rent.A.Girlfriend.E16.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428097571Z   │   │       ✂️  Rent.A.Girlfriend.E24.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428099941Z   │   │       ✂️  Rent.A.Girlfriend.E23.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428101821Z   │   │       ✂️  Rent.A.Girlfriend.E22.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428103622Z   │   │       ✂️  Rent.A.Girlfriend.E23.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428105420Z   │   │       ✂️  Rent.A.Girlfriend.E24.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428107090Z   │   │       ✂️  Rent.A.Girlfriend.E21.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428108933Z   │   │       ✂️  Rent.A.Girlfriend.E22.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428110843Z   │   │       ✂️  Rent.A.Girlfriend.E21.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428112713Z   │   │       ✂️  Rent.A.Girlfriend.E17.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428114360Z   │   │       ✂️  Rent.A.Girlfriend.E19.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428116192Z   │   │       ✂️  Rent.A.Girlfriend.E19.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428118032Z   │   │       ✂️  Rent.A.Girlfriend.E20.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428120141Z   │   │       ✂️  Rent.A.Girlfriend.E20.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428121739Z   │   │       ✂️  Rent.A.Girlfriend.E16.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428123433Z   │   │       ✂️  Rent.A.Girlfriend.E16.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428125336Z   │   │       ✂️  Rent.A.Girlfriend.E18.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428127220Z   │   │       ✂️  Rent.A.Girlfriend.E18.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428130650Z   │   │       ✂️  Rent.A.Girlfriend.E15.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428132408Z   │   │       ✂️  Rent.A.Girlfriend.E15.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428134285Z   │   │       ✂️  Rent.A.Girlfriend.E13.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428136172Z   │   │       ✂️  Rent.A.Girlfriend.E13.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428137710Z   │   │       ✂️  Rent.A.Girlfriend.E14.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428139442Z   │   │       ✂️  Rent.A.Girlfriend.E14.1080p.BluRay.x264-PARiAH
+2026-12-02T14:14:37.428141177Z   │   │       ✂️  Rent.a.Girlfriend.S01E11.CUSTOM.MULTi.1080p.BluRay.x264-SHiNiGAMi
+2026-12-02T14:14:37.428143362Z   │   │       ✂️  Rent.a.Girlfriend.S01E10.CUSTOM.MULTi.1080p.BluRay.x264-SHiNiGAMi
+2026-12-02T14:14:37.428145348Z   │   │       ✂️  Rent.a.Girlfriend.S01E08.CUSTOM.MULTi.1080p.BluRay.x264-SHiNiGAMi
+2026-12-02T14:14:37.428146798Z   │   │       ✂️  Rent.a.Girlfriend.S01E07.CUSTOM.MULTi.1080p.BluRay.x264-SHiNiGAMi
+2026-12-02T14:14:37.428148746Z   │   │       ✂️  Rent-a-Girlfriend S1E17-DUBBED [English (United States)] (CR 1920x1080 H.264 AAC)-ZAITO
+2026-12-02T14:14:37.428150449Z   │   │       ✂️  Rent-a-Girlfriend Season 1 Episode 13
+2026-12-02T14:14:37.428152304Z   │   │       ✂️  Rent-a-Girlfriend.S01E15.XviD-AFG
+2026-12-02T14:14:37.428154153Z   │   │       ✂️  Rent-a-Girlfriend.S01E15.1080p.WEB.H264-SENPAI
+2026-12-02T14:14:37.428155716Z   │   │       ✂️  Rent-a-Girlfriend.S01E12.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428157635Z   │   │       ✂️  Rent-a-Girlfriend.S01E11.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428159494Z   │   │       ✂️  Rent-a-Girlfriend.S01E10.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428161527Z   │   │       ✂️  Rent-a-Girlfriend.S01E09.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428163086Z   │   │       ✂️  Rent-a-Girlfriend.S01E08.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428165022Z   │   │       ✂️  Rent-a-Girlfriend.S01E07.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428166630Z   │   │       ✂️  Rent-a-Girlfriend.S01E06.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428168422Z   │   │       ✂️  Rent-a-Girlfriend.S01E05.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428170261Z   │   │       ✂️  Rent-a-Girlfriend.S01E04.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428172095Z   │   │       ✂️  Rent-a-Girlfriend.S01E03.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428173949Z   │   │       ✂️  Rent-a-Girlfriend.S01E02.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428177587Z   │   │       ✂️  Rent-a-Girlfriend.S01E01.1080p.BluRay.10-Bit.Dual-Audio.FLAC2.0.x265-YURASUKA
+2026-12-02T14:14:37.428179415Z   │   │       ✂️  Rent-a-Girlfriend.S01E14.XviD-AFG
+2026-12-02T14:14:37.428181229Z   │   │       ✂️  Rent-a-Girlfriend.S01E14.1080p.WEB.H264-SENPAI
+2026-12-02T14:14:37.428183188Z   │   │       ✂️  Rent-a-Girlfriend.S01E14.1080p.WEB.H264-SENPAI
+2026-12-02T14:14:37.428185342Z   │   │       ✂️  Rent-a-Girlfriend.S01E13.XviD-AFG
+2026-12-02T14:14:37.428187129Z   │   │       ✂️  Rent-a-Girlfriend.S01E13.1080p.WEB.H264-SENPAI
+2026-12-02T14:14:37.428188214Z   │   │       ✂️  Rent-a-Girlfriend.S01E13.1080p.WEB.H264-SENPAI
+2026-12-02T14:14:37.428190010Z   │   │       ✂️  Rent a Girlfriend - S01E12 [BD 1920x1080 x264 FLAC] [Dual-Audio]
+2026-12-02T14:14:37.428191701Z   │   │       ✂️  Rent a Girlfriend - S01E08 [BD 1920x1080 x264 FLAC] [Dual-Audio]
+2026-12-02T14:14:37.428193470Z   │   │       ✂️  Rent a Girlfriend - S01E01 [BD 1920x1080 x264 FLAC] [Dual-Audio]
+2026-12-02T14:14:37.428195404Z   │   │       ✂️  Rent.a.Girlfriend.S01.E12.2020.1080p.BDrip.HEVC.AAC-DE
+2026-12-02T14:14:37.428197215Z   │   │       ✂️  Rent.a.Girlfriend.S01.E10.2020.1080p.BDrip.HEVC.AAC-DE
+2026-12-02T14:14:37.428198994Z   │   │       ✂️  Rent.a.Girlfriend.S01.E06.2020.1080p.BDrip.HEVC.AAC-DE
+2026-12-02T14:14:37.428200914Z   │   │       ✂️  Rent a Girlfriend - S01E05
+2026-12-02T14:14:37.428202703Z   │   │       ✂️  [ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E12 [1080p HEVC]
+2026-12-02T14:14:37.428204383Z   │   │       ✂️  [ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E11 [1080p HEVC]
+2026-12-02T14:14:37.428206131Z   │   │       ✂️  [ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E10 [1080p HEVC]
+2026-12-02T14:14:37.428208036Z   │   │       ✂️  [ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E09 [1080p HEVC]
+2026-12-02T14:14:37.428209931Z   │   │       ✂️  [ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E08 [1080p HEVC]
+2026-12-02T14:14:37.428211693Z   │   │       ✂️  [ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E07 [1080p HEVC]
+2026-12-02T14:14:37.428213440Z   │   │       ✂️  [ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E05 [1080p HEVC]
+2026-12-02T14:14:37.428215323Z   │   │       ✂️  [ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E04 [1080p HEVC]
+2026-12-02T14:14:37.428217209Z   │   │       ✂️  [ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E03 [1080p HEVC]
+2026-12-02T14:14:37.428219022Z   │   │       ✂️  [ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E02 [1080p HEVC]
+2026-12-02T14:14:37.428220829Z   │   │       ✂️  [ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E01 [1080p HEVC]
+2026-12-02T14:14:37.428222779Z   │   │       ✂️  Rent-a-Girlfriend - S01E04 - Friend and Girlfriend (1080p CR WEB-DL -KS-)
+2026-12-02T14:14:37.428224634Z   │   │       ✂️  Rent-a-Girlfriend - S01E04 - Friend and Girlfriend (720p CR WEB-DL -KS-)
+2026-12-02T14:14:37.428228039Z   │   │       ✂️  Rent.A.Girlfriend.E07.1080p.WEB.H264-URANiME
+2026-12-02T14:14:37.428229791Z   │   │       ✂️  Rent.A.Girlfriend.E06.WEB.H264-URANiME
+2026-12-02T14:14:37.428231735Z   │   │       ✂️  Rent.A.Girlfriend.E05.720p.WEB.H264-URANiME
+2026-12-02T14:14:37.428233613Z   │   │       ✂️  Rent.A.Girlfriend.E04.WEB.H264-URANiME
+2026-12-02T14:14:37.428235214Z   │   │       ✂️  Rent.A.Girlfriend.E03.1080p.WEB.H264-URANiME
+2026-12-02T14:14:37.428236789Z   │   │       ✂️  Rent.A.Girlfriend.E02.720p.WEB.H264-URANiME
+2026-12-02T14:14:37.428238217Z   │   │       ✂️  Rent.A.Girlfriend.E01.WEB.H264-URANiME
+2026-12-02T14:14:37.428239768Z   │   │    📦 [NinjaCentral] Found 2 season packs
+2026-12-02T14:14:37.428241224Z   │   └─
+2026-12-02T14:14:37.428242664Z   │   ┌─ Series-pack keyword queries 
+2026-12-02T14:14:37.428244168Z   │   │ 📦 [NinjaCentral] Series-pack: skipped (no keywords selected)
+2026-12-02T14:14:37.428245659Z   │   └─
+2026-12-02T14:14:37.428247057Z   └─
+2026-12-02T14:14:37.428248735Z 
+2026-12-02T14:14:37.446254994Z [KF-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-02T14:14:37.446Z","ref":"tt11448214:1:41","title":"Rent-A-Girlfriend","backup":"not needed","backups":["DrunkenSlug"],"dev":true}
+2026-12-02T14:14:37.451960279Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:14:37.451Z","ref":"tt11448214:1:41","title":"Rent-A-Girlfriend","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"sure":0,"maybe":0,"results":[],"dev":true}
+2026-12-02T14:14:37.451979793Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:14:37.451Z","ref":"tt11448214:1:41","title":"Rent-A-Girlfriend","way":"id:tvdb","asked":["tvdb"],"count":0,"kept":0,"sure":0,"maybe":0,"results":[],"dev":true}
+2026-12-02T14:14:37.451982366Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:14:37.451Z","ref":"tt11448214:1:41","title":"Rent-A-Girlfriend","way":"id:tvmaze","asked":["tvmaze"],"count":0,"kept":0,"sure":0,"maybe":0,"results":[],"dev":true}
+2026-12-02T14:14:37.451986967Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:14:37.451Z","ref":"tt11448214:1:41","title":"Rent-A-Girlfriend","way":"name:anilist:absolute \"Kanojo, Okarishimasu\"","asked":["name"],"count":11,"kept":11,"sure":0,"maybe":11,"results":[{"release":"ASW  Kanojo  Okarishimasu - 41  1080p HEVC  8A2AE2D5","size":429875370,"flow":"maybe","why":"the name \"Rent-A-Girlfriend\" is part of a longer name; the loose rule does not fit it either"},{"release":"SubsPlease  Kanojo  Okarishimasu - 41  1080p   123BED64","size":1686006310,"flow":"maybe","why":"the name \"Rent-A-Girlfriend\" is part of a longer name; the loose rule does not fit it either"},{"release":"SubsPlease  Kanojo  Okarishimasu - 41  720p   26A0B0C4","size":861567109,"flow":"maybe","why":"the name \"Rent-A-Girlfriend\" is part of a longer name; the loose rule does not fit it either"},{"release":"SubsPlease  Kanojo  Okarishimasu - 41  480p   B99B5F06","size":447860652,"flow":"maybe","why":"the name \"Rent-A-Girlfriend\" is part of a longer name; the loose rule does not fit it either"},{"release":"[ASW] Kanojo, Okarishimasu - 41 [1080p HEVC x265 10Bit][AAC]","size":432692524,"flow":"maybe","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","size":1697033054,"flow":"maybe","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"[SubsPlease] Kanojo, Okarishimasu - 41 (720p) [26A0B0C4]","size":867195069,"flow":"maybe","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"[SubsPlease] Kanojo, Okarishimasu - 41 (480p) [B99B5F06]","size":450795287,"flow":"maybe","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"SubsPlease-Kanojo, Okarishimasu-41-1080p-123BED64-","size":1671004106,"flow":"maybe","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"SubsPlease-Kanojo, Okarishimasu-41-480p-B99B5F06-","size":474205595,"flow":"maybe","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode; the loose rule does not fit it either"},{"release":"SubsPlease-Kanojo, Okarishimasu-41-720p-26A0B0C4-","size":916933832,"flow":"maybe","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode; the loose rule does not fit it either"}],"dev":true}
+2026-12-02T14:14:37.452010415Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:14:37.451Z","ref":"tt11448214:1:41","title":"Rent-A-Girlfriend","way":"name:main:season","asked":["name"],"count":2,"kept":2,"sure":2,"maybe":0,"results":[{"release":"Rent.a.Girlfriend.S01.German.AC3.ML.1080p.Web.x265-FuN","size":5476897287,"flow":"sure","why":"the name and season fit (a season pack)"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio]","size":506453652,"flow":"sure","why":"the name and season fit (a season pack)"}],"dev":true}
+2026-12-02T14:14:37.452025783Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:14:37.451Z","ref":"tt11448214:1:41","title":"Rent-A-Girlfriend","way":"name","asked":["name"],"count":53,"kept":0,"sure":0,"maybe":0,"results":[{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E11 (BD Remux 1080p FLAC) [Dual-Audio] [D8DFF60F]","flow":"dropped","why":"it is S01E11, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E10 (BD Remux 1080p FLAC) [Dual-Audio] [C4E24CFC]","flow":"dropped","why":"it is S01E10, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E09 (BD Remux 1080p FLAC) [Dual-Audio] [0B95893C]","flow":"dropped","why":"it is S01E09, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E08 (BD Remux 1080p FLAC) [Dual-Audio] [39B6711A]","flow":"dropped","why":"it is S01E08, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E07 (BD Remux 1080p FLAC) [Dual-Audio] [0D84EF02]","flow":"dropped","why":"it is S01E07, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E06 (BD Remux 1080p FLAC) [Dual-Audio] [5AE5F73B]","flow":"dropped","why":"it is S01E06, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E05 (BD Remux 1080p FLAC) [Dual-Audio] [48C7C19A]","flow":"dropped","why":"it is S01E05, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E04 (BD Remux 1080p FLAC) [Dual-Audio] [92378563]","flow":"dropped","why":"it is S01E04, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E03 (BD Remux 1080p FLAC) [Dual-Audio] [7773B8F9]","flow":"dropped","why":"it is S01E03, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E02 (BD Remux 1080p FLAC) [Dual-Audio] [0421FA33]","flow":"dropped","why":"it is S01E02, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E01 (BD Remux 1080p FLAC) [Dual-Audio] [C8254F76]","flow":"dropped","why":"it is S01E01, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E12 (BD 1080p HEVC Opus) [Dual-Audio] [40769D93]","flow":"dropped","why":"it is S01E12, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E11 (BD 1080p HEVC Opus) [Dual-Audio] [CE64D88D]","flow":"dropped","why":"it is S01E11, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E10 (BD 1080p HEVC Opus) [Dual-Audio] [2530DA3E]","flow":"dropped","why":"it is S01E10, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E09 (BD 1080p HEVC Opus) [Dual-Audio] [6888527F]","flow":"dropped","why":"it is S01E09, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E08 (BD 1080p HEVC Opus) [Dual-Audio] [690986B5]","flow":"dropped","why":"it is S01E08, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E07 (BD 1080p HEVC Opus) [Dual-Audio] [7350F81C]","flow":"dropped","why":"it is S01E07, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E06 (BD 1080p HEVC Opus) [Dual-Audio] [F66366BA]","flow":"dropped","why":"it is S01E06, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E05 (BD 1080p HEVC Opus) [Dual-Audio] [8C6593A9]","flow":"dropped","why":"it is S01E05, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E04 (BD 1080p HEVC Opus) [Dual-Audio] [83722E00]","flow":"dropped","why":"it is S01E04, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E03 (BD 1080p HEVC Opus) [Dual-Audio] [9CA3F594]","flow":"dropped","why":"it is S01E03, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E02 (BD 1080p HEVC Opus) [Dual-Audio] [1CFEA3F2]","flow":"dropped","why":"it is S01E02, not S01E41"},{"release":"[TrashEnthusiast] Rent-a-Girlfriend - S01E01 (BD 1080p HEVC Opus) [Dual-Audio] [DE036A7F]","flow":"dropped","why":"it is S01E01, not S01E41"},{"release":"Rent.A.Girlfriend.E14.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E24.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E23.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E21.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E17.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E20.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E19.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E18.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E16.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E22.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E15.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E13.1080p.BluRay.x264-PARiAH","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"[ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E12 [1080p HEVC]","flow":"dropped","why":"it is S01E12, not S01E41"},{"release":"[ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E11 [1080p HEVC]","flow":"dropped","why":"it is S01E11, not S01E41"},{"release":"[ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E10 [1080p HEVC]","flow":"dropped","why":"it is S01E10, not S01E41"},{"release":"[ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E09 [1080p HEVC]","flow":"dropped","why":"it is S01E09, not S01E41"},{"release":"[ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E08 [1080p HEVC]","flow":"dropped","why":"it is S01E08, not S01E41"},{"release":"[ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E07 [1080p HEVC]","flow":"dropped","why":"it is S01E07, not S01E41"},{"release":"[ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E05 [1080p HEVC]","flow":"dropped","why":"it is S01E05, not S01E41"},{"release":"[ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E04 [1080p HEVC]","flow":"dropped","why":"it is S01E04, not S01E41"},{"release":"[ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E03 [1080p HEVC]","flow":"dropped","why":"it is S01E03, not S01E41"},{"release":"[ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E02 [1080p HEVC]","flow":"dropped","why":"it is S01E02, not S01E41"},{"release":"[ASW] Kanojo, Okarishimasu (Rent-A-Girlfriend) - S01E01 [1080p HEVC]","flow":"dropped","why":"it is S01E01, not S01E41"},{"release":"Rent.A.Girlfriend.E07.1080p.WEB.H264-URANiME","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E06.WEB.H264-URANiME","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E05.720p.WEB.H264-URANiME","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E04.WEB.H264-URANiME","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E03.1080p.WEB.H264-URANiME","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E02.720p.WEB.H264-URANiME","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"},{"release":"Rent.A.Girlfriend.E01.WEB.H264-URANiME","flow":"dropped","why":"the name \"Rent-A-Girlfriend\" is not followed by a season or episode"}],"dev":true}
+2026-12-02T14:14:37.458059156Z 
+2026-12-02T14:14:37.458080199Z ═══ Results Processing ════════════════════════════════════════
+2026-12-02T14:14:37.458082222Z 📊 Found 13 total results (indexer: 13)
+2026-12-02T14:14:37.470788420Z 📊 Returning 13 streams after filtering
+2026-12-02T14:14:37.470810316Z 
+2026-12-02T14:14:37.470827877Z ═══ Final Results ═════════════════════════════════════════════
+2026-12-02T14:14:37.470829390Z 📊 Final results (after filtering + sorting):
+2026-12-02T14:14:37.470830479Z      1. 📦 Rent.a.Girlfriend.S01.German.AC3.ML.1080p.Web.x265-FuN [NinjaCentral]
+2026-12-02T14:14:37.470831635Z      2. 📦 [TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio] [NinjaCentral]
+2026-12-02T14:14:37.470832714Z      3. 🎬 [SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64] [NinjaCentral]
+2026-12-02T14:14:37.470833766Z      4. 🎬 SubsPlease  Kanojo  Okarishimasu - 41  1080p   123BED64 [NinjaCentral]
+2026-12-02T14:14:37.470834838Z      5. 🎬 SubsPlease-Kanojo, Okarishimasu-41-1080p-123BED64- [NinjaCentral]
+2026-12-02T14:14:37.470835886Z      6. 🎬 [ASW] Kanojo, Okarishimasu - 41 [1080p HEVC x265 10Bit][AAC] [NinjaCentral]
+2026-12-02T14:14:37.470836909Z      7. 🎬 ASW  Kanojo  Okarishimasu - 41  1080p HEVC  8A2AE2D5 [NinjaCentral]
+2026-12-02T14:14:37.470837941Z      8. 🎬 SubsPlease-Kanojo, Okarishimasu-41-720p-26A0B0C4- [NinjaCentral]
+2026-12-02T14:14:37.470838967Z      9. 🎬 [SubsPlease] Kanojo, Okarishimasu - 41 (720p) [26A0B0C4] [NinjaCentral]
+2026-12-02T14:14:37.470840006Z     10. 🎬 SubsPlease  Kanojo  Okarishimasu - 41  720p   26A0B0C4 [NinjaCentral]
+2026-12-02T14:14:37.470841035Z     11. 🎬 SubsPlease-Kanojo, Okarishimasu-41-480p-B99B5F06- [NinjaCentral]
+2026-12-02T14:14:37.470842069Z     12. 🎬 [SubsPlease] Kanojo, Okarishimasu - 41 (480p) [B99B5F06] [NinjaCentral]
+2026-12-02T14:14:37.470843391Z     13. 🎬 SubsPlease  Kanojo  Okarishimasu - 41  480p   B99B5F06 [NinjaCentral]
+2026-12-02T14:14:37.470845985Z [KF-STEP] {"step":"list_filter","ms":3,"ok":true,"t":"2026-12-02T14:14:37.470Z","ref":"tt11448214:1:41","results":13,"kept":13,"dev":true}
+2026-12-02T14:14:37.470847856Z [KF-STEP] {"step":"list_sort","ms":4,"ok":true,"t":"2026-12-02T14:14:37.470Z","ref":"tt11448214:1:41","dev":true}
+2026-12-02T14:14:37.475006792Z [KF-STEP] {"step":"regeneration_group","ms":4,"ok":true,"t":"2026-12-02T14:14:37.474Z","ref":"tt11448214:1:41","candidates":13,"groups":10,"dev":true}
+2026-12-02T14:14:37.475031420Z 🔄 Created Regeneration group adced61e-b8e with 13 candidates
+2026-12-02T14:14:37.488869295Z [KF-STEP] {"step":"list_build","ms":18,"ok":true,"t":"2026-12-02T14:14:37.488Z","ref":"tt11448214:1:41","streams":14,"dev":true}
+2026-12-02T14:14:37.489374915Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] Head start: checking its Sources before a press
+2026-12-02T14:14:37.489453520Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] Starting — 13 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-02T14:14:37.489606210Z [KF-STEP] {"step":"head_start","ms":0,"ok":true,"t":"2026-12-02T14:14:37.489Z","ref":"tt11448214:1:41","dev":true}
+2026-12-02T14:14:37.490373845Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-02T14:14:37.490417383Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [grab #2]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-02T14:14:37.491069072Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [grab #3]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-02T14:14:37.492467832Z [KF-STEP] {"step":"list","ms":4651,"ok":true,"t":"2026-12-02T14:14:37.492Z","ref":"tt11448214:1:41","cache":"miss","streams":14,"backup":"not needed","cpu_ms":482,"gc_ms":22,"gc_n":26,"loop_max_ms":23,"loop_p99_ms":1,"elu":0.07,"heap_mb":286,"dev":true}
+2026-12-02T14:14:37.937059168Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [grab #2]   ✅ NZB downloaded (68316 bytes)
+2026-12-02T14:14:37.956953506Z   [[TrashEnthusiast] Rent-a-] 8 files (0 video, 1 archive)
+2026-12-02T14:14:37.956980038Z   [[TrashEnthusiast] Rent-a-] Checking archive: [TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio].7z
+2026-12-02T14:14:37.956982394Z   [[TrashEnthusiast] Rent-a-] 🔍 Inspecting archive header...
+2026-12-02T14:14:38.126205933Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [grab #3]   ✅ NZB downloaded (218640 bytes)
+2026-12-02T14:14:38.168043136Z   [[SubsPlease] Kanojo, Okar] 9 files (1 video, 0 archive) [MKV]
+2026-12-02T14:14:38.168346873Z   [[SubsPlease] Kanojo, Okar] Checking video: [SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv
+2026-12-02T14:14:38.168355692Z   [[SubsPlease] Kanojo, Okar] Checking 3 segments across 1 provider(s)
+2026-12-02T14:14:38.252361782Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [grab #1]   ✅ NZB downloaded (693571 bytes)
+2026-12-02T14:14:38.302531619Z   [health-check] NZB contains password metadata
+2026-12-02T14:14:38.303969808Z   [951hjpRm3fUJOjXXyQnyZzrhJ] 21 files (0 video, 11 archive)
+2026-12-02T14:14:38.303973894Z   [951hjpRm3fUJOjXXyQnyZzrhJ] Checking archive: 951hjpRm3fUJOjXXyQnyZzrhJI7ZItb3.7z.001
+2026-12-02T14:14:38.303976348Z   [951hjpRm3fUJOjXXyQnyZzrhJ] 🔍 Inspecting archive header...
+2026-12-02T14:14:38.505080071Z   [[SubsPlease] Kanojo, Okar] Result: 3/3 found (Newshosting (3/3))
+2026-12-02T14:14:38.505103829Z   [[SubsPlease] Kanojo, Okar] → Verified
+2026-12-02T14:14:38.505134066Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":379,"ok":true,"t":"2026-12-02T14:14:38.505Z","ref":"tt11448214:1:41","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","status":"verified","video":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv","conns":3,"conns_cap":12,"dev":true}
+2026-12-02T14:14:38.656238434Z   [[TrashEnthusiast] Rent-a-] [7z] Fetching end metadata (626 segments across all parts)...
+2026-12-02T14:14:38.882253169Z   [951hjpRm3fUJOjXXyQnyZzrhJ] [7z] Fetching end metadata (7051 segments across all parts)...
+2026-12-02T14:14:41.369763200Z   [7z] Tail fetched: 25/7051 segs, 17738330B decoded. nextHeaderOffset=5049879040, nextHeaderSize=58. endData first16=1706f1d007ff2c0109823000070b0100
+2026-12-02T14:14:41.370087777Z   [7z] Decoding lzma1 metadata (560 packed → 3870 unpacked, from tail buffer)...
+2026-12-02T14:14:41.584297802Z   [951hjpRm3fUJOjXXyQnyZzrhJ] [7z] End metadata: 0 files, encrypted=true
+2026-12-02T14:14:41.584306780Z   [951hjpRm3fUJOjXXyQnyZzrhJ] Archive: 7z, encrypted=true, compression=compressed, 0 files
+2026-12-02T14:14:41.584309237Z   [951hjpRm3fUJOjXXyQnyZzrhJ] → Blocked: Encrypted archive (password in NZB)
+2026-12-02T14:14:41.584367478Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":3332,"ok":false,"t":"2026-12-02T14:14:41.584Z","ref":"tt11448214:1:41","title":"Rent.a.Girlfriend.S01.German.AC3.ML.1080p.Web.x265-FuN","status":"blocked","conns":3,"conns_cap":12,"dev":true}
+2026-12-02T14:14:41.584432603Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] ❌ #1 not healthy (Encrypted archive (password in NZB)) — Rent.a.Girlfriend.S01.German.AC3.ML.1080p.Web.x265-FuN
+2026-12-02T14:14:41.585225236Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [grab #4]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-02T14:14:42.127297301Z   [7z] Tail fetched: 25/626 segs, 17271041B decoded. nextHeaderOffset=448067771, nextHeaderSize=38. endData first16=1706f0dcf7b41a010980df00070b0100
+2026-12-02T14:14:42.127332395Z   [7z] Decoding lzma1 metadata (223 packed → 474 unpacked, from tail buffer)...
+2026-12-02T14:14:42.128896313Z   [[TrashEnthusiast] Rent-a-] [7z] End metadata: 3 files, encrypted=false
+2026-12-02T14:14:42.128911514Z   [[TrashEnthusiast] Rent-a-] Archive: 7z, encrypted=false, compression=stored, 3 files [MKV]
+2026-12-02T14:14:42.128913218Z   [[TrashEnthusiast] Rent-a-]   files: Extras, Extras/[TrashEnthusiast] Rent-a-Girlfriend - NCED (BD Remux 1080p FLAC) [7FAEAD98].mkv, Extras/[TrashEnthusiast] Rent-a-Girlfriend - NCOP (BD Remux 1080p FLAC) [1BD7D6C4].mkv
+2026-12-02T14:14:42.129433593Z   [[TrashEnthusiast] Rent-a-] Checking 3 segments across 1 provider(s)
+2026-12-02T14:14:42.163155579Z   [[TrashEnthusiast] Rent-a-] Result: 3/3 found (Newshosting (3/3))
+2026-12-02T14:14:42.163200801Z   [[TrashEnthusiast] Rent-a-] → Verified: stored archive
+2026-12-02T14:14:42.163218262Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":4226,"ok":true,"t":"2026-12-02T14:14:42.163Z","ref":"tt11448214:1:41","title":"[TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio]","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-02T14:14:42.163372289Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] 🚀 Submitting #2 [TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio] [NinjaCentral] to the Backend
+2026-12-02T14:14:42.163380648Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [prepare #2] 🆕 Starting new stream preparation: [TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio]
+2026-12-02T14:14:42.163521371Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [prepare #2]   💾 Using cached NZB from health check (68316 bytes)
+2026-12-02T14:14:42.163588272Z [KF-STEP] {"step":"nzb_fetch","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:14:42.163Z","ref":"tt11448214:1:41","title":"[TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio]","dev":true}
+2026-12-02T14:14:42.164207938Z [KF-STEP] {"step":"unscramble","source":"NinjaCentral","ms":1,"ok":true,"t":"2026-12-02T14:14:42.164Z","ref":"tt11448214:1:41","title":"[TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio]","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-02T14:14:42.164814371Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [prepare #2]   📤 Sending Source to AltMount (waits up to 30s)
+2026-12-02T14:14:42.227035510Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [grab #4]   ✅ NZB downloaded (218657 bytes)
+2026-12-02T14:14:42.249111629Z   [[SubsPlease] Kanojo, Okar] 9 files (1 video, 0 archive) [MKV]
+2026-12-02T14:14:42.249134701Z   [[SubsPlease] Kanojo, Okar] Checking video: [SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv
+2026-12-02T14:14:42.249137159Z   [[SubsPlease] Kanojo, Okar] Checking 3 segments across 1 provider(s)
+2026-12-02T14:14:42.285724809Z   [[SubsPlease] Kanojo, Okar] Result: 3/3 found (Newshosting (3/3))
+2026-12-02T14:14:42.285751210Z   [[SubsPlease] Kanojo, Okar] → Verified
+2026-12-02T14:14:42.285847710Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":57,"ok":true,"t":"2026-12-02T14:14:42.285Z","ref":"tt11448214:1:41","title":"SubsPlease  Kanojo  Okarishimasu - 41  1080p   123BED64","status":"verified","video":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv","conns":3,"conns_cap":12,"dev":true}
+2026-12-02T14:14:42.492055101Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:14:42.492078673Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] pressed: a play now, no newer list request stops it
+2026-12-02T14:14:42.644234586Z [KF-STEP] {"step":"import_wait","source":"NinjaCentral","ms":480,"ok":false,"t":"2026-12-02T14:14:42.644Z","ref":"tt11448214:1:41","title":"[TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio]","includes_upload":true,"dev":true}
+2026-12-02T14:14:42.644256165Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [prepare #2] ❌ Failed: AltMount returned no ready file for this Source
+2026-12-02T14:14:42.644259418Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] ❌ Prepare failed for #2 [TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio]
+2026-12-02T14:14:42.644510465Z [KF-STEP] {"step":"play_failed","source":"NinjaCentral","ms":0,"ok":false,"t":"2026-12-02T14:14:42.644Z","ref":"tt11448214:1:41","title":"[TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [Dual-Audio]","reason":"AltMount returned no ready file for this Source","dev":true}
+2026-12-02T14:14:42.645139493Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [grab #5]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/ninjacentral/nzb/aHR0cHM6Ly9uaW5qYWNlbnRyYWwuY2...
+2026-12-02T14:14:42.645181962Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] 🚀 Submitting #3 [SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64] [NinjaCentral] to the Backend
+2026-12-02T14:14:42.645186672Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [prepare #3] 🆕 Starting new stream preparation: [SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]
+2026-12-02T14:14:42.645258769Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [prepare #3]   💾 Using cached NZB from health check (218640 bytes)
+2026-12-02T14:14:42.645980434Z [KF-STEP] {"step":"nzb_fetch","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:14:42.645Z","ref":"tt11448214:1:41","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","dev":true}
+2026-12-02T14:14:42.647272508Z [KF-STEP] {"step":"unscramble","source":"NinjaCentral","ms":2,"ok":true,"t":"2026-12-02T14:14:42.647Z","ref":"tt11448214:1:41","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","wait_ms":0,"result":"not-scrambled","parts":0,"dev":true}
+2026-12-02T14:14:42.647738296Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [prepare #3]   📤 Sending Source to AltMount (waits up to 15s)
+2026-12-02T14:14:43.200001470Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [grab #5]   ✅ NZB downloaded (212397 bytes)
+2026-12-02T14:14:43.216070740Z   [health-check] NZB contains password metadata
+2026-12-02T14:14:43.217776324Z   [82hyPmkBwbpJoLW3XzEKIBjfL] 4 files (0 video, 1 archive)
+2026-12-02T14:14:43.217833033Z   [82hyPmkBwbpJoLW3XzEKIBjfL] Checking archive: 82hyPmkBwbpJoLW3XzEKIBjfLP8XwkrP.7z.001
+2026-12-02T14:14:43.217840070Z   [82hyPmkBwbpJoLW3XzEKIBjfL] 🔍 Inspecting archive header...
+2026-12-02T14:14:43.242778945Z [KF-STEP] {"step":"import_wait","source":"NinjaCentral","ms":595,"ok":true,"t":"2026-12-02T14:14:43.242Z","ref":"tt11448214:1:41","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","includes_upload":true,"job":"10","dev":true}
+2026-12-02T14:14:43.242793979Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [prepare #3]   ✅ AltMount prepared the Source (streamable)
+2026-12-02T14:14:43.244318257Z [KF-STEP] {"step":"first_byte","source":"NinjaCentral","ms":2,"ok":true,"t":"2026-12-02T14:14:43.244Z","ref":"tt11448214:1:41","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","job":"10","dev":true}
+2026-12-02T14:14:43.244735108Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] [prepare #3] ✅ Stream ready: [SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]
+2026-12-02T14:14:43.244894617Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] ✅ Resolved in 5.8s — [SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64] [NinjaCentral]
+2026-12-02T14:14:43.249262084Z ▶️ Lobby: serving the Play entry's result for c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41
+2026-12-02T14:14:43.249997750Z 🧠 Search memory: tt11448214's next episode asks by "Kanojo, Okarishimasu" (anilist, absolute)
+2026-12-02T14:14:43.250089028Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:14:43.250Z","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","flow":"maybe","video":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv","numbers":[{"names":["Rent-A-Girlfriend","Kanojo, Okarishimasu","Rental Girlfriend","Kano Kari","I'd Like to Borrow a Girlfriend","Kanojo, Okarishimasu 2","KanoKari 2","Rental Girlfriend The Animation","Una novia de alquiler","Rental Girlfriend 2","Dich Vu Thue Ban Gai","Ban gai, toi thue co","Dziewczyna do wynajecia","Kanojo","Novia De Alquiler","Okarishimasu","Pacar Sewaan","I'd like to Borrow a Girlfriend","Kanokari"],"episode":41,"numbering":"absolute","counted":true}],"dev":true}
+2026-12-02T14:14:43.250107537Z   📡 Dual-Stage Proxy 302 streaming: /complete/kaijuflow/[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]/[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv (1.39 GB)
+2026-12-02T14:14:43.438976356Z   [82hyPmkBwbpJoLW3XzEKIBjfL] [7z] Fetching end metadata (2084 segments across all parts)...
+2026-12-02T14:14:45.797181234Z   [7z] Tail fetched: 25/2084 segs, 17688962B decoded. nextHeaderOffset=1493580092, nextHeaderSize=38. endData first16=1706f099380659010980a300070b0100
+2026-12-02T14:14:45.797222426Z   [7z] Decoding lzma1 metadata (163 packed → 398 unpacked, from tail buffer)...
+2026-12-02T14:14:45.797487818Z   [82hyPmkBwbpJoLW3XzEKIBjfL] [7z] End metadata: 2 files, encrypted=false
+2026-12-02T14:14:45.797498718Z   [82hyPmkBwbpJoLW3XzEKIBjfL] Archive: 7z, encrypted=false, compression=stored, 2 files [MKV]
+2026-12-02T14:14:45.797504142Z   [82hyPmkBwbpJoLW3XzEKIBjfL]   files: SubsPlease-Kanojo,_Okarishimasu-41-1080p-123BED64-, SubsPlease-Kanojo,_Okarishimasu-41-1080p-123BED64-/SubsPlease-Kanojo,_Okarishimasu-41-1080p-123BED64-.mkv
+2026-12-02T14:14:45.797555082Z   [82hyPmkBwbpJoLW3XzEKIBjfL] Checking 3 segments across 1 provider(s)
+2026-12-02T14:14:45.828069513Z   [82hyPmkBwbpJoLW3XzEKIBjfL] Result: 3/3 found (Newshosting (3/3))
+2026-12-02T14:14:45.828095522Z   [82hyPmkBwbpJoLW3XzEKIBjfL] → Verified: stored archive
+2026-12-02T14:14:45.828151252Z [KF-STEP] {"step":"play_check","source":"NinjaCentral","ms":2628,"ok":true,"t":"2026-12-02T14:14:45.828Z","ref":"tt11448214:1:41","title":"SubsPlease-Kanojo, Okarishimasu-41-1080p-123BED64-","status":"verified_stored","conns":3,"conns_cap":12,"dev":true}
+2026-12-02T14:14:45.828276302Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-02T14:14:45.828279903Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41]   5 checked · 4 healthy · 2 dead · 0 skipped · 5 grabbed · 8.3s
+2026-12-02T14:14:45.828324316Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-02T14:14:45.828326016Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-02T14:14:45.828369618Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41]   #1 Rent.a.Girlfriend.S01.German.AC3.ML.1080p.Web.x265-FuN [NinjaCentral] → dead
+2026-12-02T14:14:45.828372191Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41]   #2 [MKV] [TrashEnthusiast] Rent-a-Girlfriend S01 (BD 1080p HEVC Opus) [NinjaCentral] → prepare-failed
+2026-12-02T14:14:45.828374100Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41]   #3 [MKV · 1.39 GB] [SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64] [NinjaCentral] → primary
+2026-12-02T14:14:45.828375401Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41]   #4 [MKV] SubsPlease  Kanojo  Okarishimasu - 41  1080p   123BED64 [NinjaCentral] → standby
+2026-12-02T14:14:45.828376603Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41]   #5 [MKV] SubsPlease-Kanojo, Okarishimasu-41-1080p-123BED64- [NinjaCentral] → standby
+2026-12-02T14:14:58.254804844Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:14:58.254829127Z   📊 Streaming : 5 requests, 0 disconnects in last 30s
+2026-12-02T14:14:58.257211556Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41)
+2026-12-02T14:14:58.257318850Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:14:58.257Z","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","flow":"maybe","video":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv","numbers":[{"names":["Rent-A-Girlfriend","Kanojo, Okarishimasu","Rental Girlfriend","Kano Kari","I'd Like to Borrow a Girlfriend","Kanojo, Okarishimasu 2","KanoKari 2","Rental Girlfriend The Animation","Una novia de alquiler","Rental Girlfriend 2","Dich Vu Thue Ban Gai","Ban gai, toi thue co","Dziewczyna do wynajecia","Kanojo","Novia De Alquiler","Okarishimasu","Pacar Sewaan","I'd like to Borrow a Girlfriend","Kanokari"],"episode":41,"numbering":"absolute","counted":true}],"dev":true}
+2026-12-02T14:15:13.254711416Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:15:18.256297412Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41)
+2026-12-02T14:15:18.256365286Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:15:18.256Z","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","flow":"maybe","video":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv","numbers":[{"names":["Rent-A-Girlfriend","Kanojo, Okarishimasu","Rental Girlfriend","Kano Kari","I'd Like to Borrow a Girlfriend","Kanojo, Okarishimasu 2","KanoKari 2","Rental Girlfriend The Animation","Una novia de alquiler","Rental Girlfriend 2","Dich Vu Thue Ban Gai","Ban gai, toi thue co","Dziewczyna do wynajecia","Kanojo","Novia De Alquiler","Okarishimasu","Pacar Sewaan","I'd like to Borrow a Girlfriend","Kanokari"],"episode":41,"numbering":"absolute","counted":true}],"dev":true}
+2026-12-02T14:15:28.254474381Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:15:28.254501464Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-02T14:15:33.258070452Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41)
+2026-12-02T14:15:33.258116316Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:15:33.258Z","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","flow":"maybe","video":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv","numbers":[{"names":["Rent-A-Girlfriend","Kanojo, Okarishimasu","Rental Girlfriend","Kano Kari","I'd Like to Borrow a Girlfriend","Kanojo, Okarishimasu 2","KanoKari 2","Rental Girlfriend The Animation","Una novia de alquiler","Rental Girlfriend 2","Dich Vu Thue Ban Gai","Ban gai, toi thue co","Dziewczyna do wynajecia","Kanojo","Novia De Alquiler","Okarishimasu","Pacar Sewaan","I'd like to Borrow a Girlfriend","Kanokari"],"episode":41,"numbering":"absolute","counted":true}],"dev":true}
+2026-12-02T14:15:43.254401666Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:15:53.260507122Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41)
+2026-12-02T14:15:53.260652253Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:15:53.260Z","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","flow":"maybe","video":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv","numbers":[{"names":["Rent-A-Girlfriend","Kanojo, Okarishimasu","Rental Girlfriend","Kano Kari","I'd Like to Borrow a Girlfriend","Kanojo, Okarishimasu 2","KanoKari 2","Rental Girlfriend The Animation","Una novia de alquiler","Rental Girlfriend 2","Dich Vu Thue Ban Gai","Ban gai, toi thue co","Dziewczyna do wynajecia","Kanojo","Novia De Alquiler","Okarishimasu","Pacar Sewaan","I'd like to Borrow a Girlfriend","Kanokari"],"episode":41,"numbering":"absolute","counted":true}],"dev":true}
+2026-12-02T14:15:58.255884836Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:15:58.255984503Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-02T14:16:13.256129912Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:16:13.261160982Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41)
+2026-12-02T14:16:13.261385196Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:16:13.261Z","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","flow":"maybe","video":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv","numbers":[{"names":["Rent-A-Girlfriend","Kanojo, Okarishimasu","Rental Girlfriend","Kano Kari","I'd Like to Borrow a Girlfriend","Kanojo, Okarishimasu 2","KanoKari 2","Rental Girlfriend The Animation","Una novia de alquiler","Rental Girlfriend 2","Dich Vu Thue Ban Gai","Ban gai, toi thue co","Dziewczyna do wynajecia","Kanojo","Novia De Alquiler","Okarishimasu","Pacar Sewaan","I'd like to Borrow a Girlfriend","Kanokari"],"episode":41,"numbering":"absolute","counted":true}],"dev":true}
+2026-12-02T14:16:28.256177088Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-02T14:16:28.261027804Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41)
+2026-12-02T14:16:33.256205366Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:16:33.262098076Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:16:33.261Z","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","flow":"maybe","video":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv","numbers":[{"names":["Rent-A-Girlfriend","Kanojo, Okarishimasu","Rental Girlfriend","Kano Kari","I'd Like to Borrow a Girlfriend","Kanojo, Okarishimasu 2","KanoKari 2","Rental Girlfriend The Animation","Una novia de alquiler","Rental Girlfriend 2","Dich Vu Thue Ban Gai","Ban gai, toi thue co","Dziewczyna do wynajecia","Kanojo","Novia De Alquiler","Okarishimasu","Pacar Sewaan","I'd like to Borrow a Girlfriend","Kanokari"],"episode":41,"numbering":"absolute","counted":true}],"dev":true}
+2026-12-02T14:16:43.261814529Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41)
+2026-12-02T14:16:48.256260254Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:16:48.262906570Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:16:48.262Z","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","flow":"maybe","video":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv","numbers":[{"names":["Rent-A-Girlfriend","Kanojo, Okarishimasu","Rental Girlfriend","Kano Kari","I'd Like to Borrow a Girlfriend","Kanojo, Okarishimasu 2","KanoKari 2","Rental Girlfriend The Animation","Una novia de alquiler","Rental Girlfriend 2","Dich Vu Thue Ban Gai","Ban gai, toi thue co","Dziewczyna do wynajecia","Kanojo","Novia De Alquiler","Okarishimasu","Pacar Sewaan","I'd like to Borrow a Girlfriend","Kanokari"],"episode":41,"numbering":"absolute","counted":true}],"dev":true}
+2026-12-02T14:16:58.255662327Z   📊 Streaming : 6 requests, 0 disconnects in last 30s
+2026-12-02T14:17:03.255978287Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:17:03.260552472Z ▶️ Lobby: cached resolve served (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:series:tt11448214:1:41)
+2026-12-02T14:17:08.256943534Z [KF-STEP] {"step":"played","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:17:08.256Z","title":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64]","flow":"maybe","video":"[SubsPlease] Kanojo, Okarishimasu - 41 (1080p) [123BED64].mkv","numbers":[{"names":["Rent-A-Girlfriend","Kanojo, Okarishimasu","Rental Girlfriend","Kano Kari","I'd Like to Borrow a Girlfriend","Kanojo, Okarishimasu 2","KanoKari 2","Rental Girlfriend The Animation","Una novia de alquiler","Rental Girlfriend 2","Dich Vu Thue Ban Gai","Ban gai, toi thue co","Dziewczyna do wynajecia","Kanojo","Novia De Alquiler","Okarishimasu","Pacar Sewaan","I'd like to Borrow a Girlfriend","Kanokari"],"episode":41,"numbering":"absolute","counted":true}],"dev":true}
+2026-12-02T14:14:41.584269536Z   [7z] AES decrypt produced first-byte 0x00, expected 0x01 — likely wrong password

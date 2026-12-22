@@ -1,0 +1,115 @@
+2026-12-02T14:03:33.017058949Z 
+2026-12-02T14:03:33.017081680Z 
+2026-12-02T14:03:33.017083900Z ╔══════════════════════════════════════════════════════════════════════
+2026-12-02T14:03:33.017088088Z ║  🔍 Searching for movie tt11995650
+2026-12-02T14:03:33.017090189Z ╚══════════════════════════════════════════════════════════════════════
+2026-12-02T14:03:33.017092327Z 
+2026-12-02T14:03:33.017094057Z ═══ Title Resolution ══════════════════════════════════════════
+2026-12-02T14:03:33.274329512Z 🎯 TMDB title resolved: tt11995650 → "I Play Rocky"
+2026-12-02T14:03:33.588176479Z 🎯 TMDB runtime: tt11995650 → 128min
+2026-12-02T14:03:33.589341205Z 🎯 Resolved tt11995650 → "I Play Rocky" (2026, United States) [Biography, Drama] [128min]
+2026-12-02T14:03:33.589462152Z 📌 Title: "I Play Rocky" (2026) [United States]
+2026-12-02T14:03:33.592739781Z 
+2026-12-02T14:03:33.592771832Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-02T14:03:33.592778154Z 📋 Kaiju Search (Newznab): imdb, text across 1 indexer(s)
+2026-12-02T14:03:33.592783620Z    NinjaCentral: imdb, text
+2026-12-02T14:03:33.865096671Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":268,"ok":true,"t":"2026-12-02T14:03:33.864Z","ref":"tt11995650","page":1,"dev":true}
+2026-12-02T14:03:33.868082343Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":273,"ok":true,"t":"2026-12-02T14:03:33.867Z","ref":"tt11995650","page":1,"dev":true}
+2026-12-02T14:03:33.870032278Z 🔄 Newznab yearless film search (the movie search found nothing): "I Play Rocky"
+2026-12-02T14:03:34.195906846Z [KF-STEP] {"step":"indexer_page","source":"NinjaCentral","ms":323,"ok":true,"t":"2026-12-02T14:03:34.193Z","ref":"tt11995650","page":1,"dev":true}
+2026-12-02T14:03:34.195944944Z 
+2026-12-02T14:03:34.195950972Z ═══ NinjaCentral ════════════════════════════════════════════════
+2026-12-02T14:03:34.195957230Z   ┌─ movie imdb search 
+2026-12-02T14:03:34.195961879Z   │ 🔍 Movie search for IMDB: tt11995650 [timeout=15s]
+2026-12-02T14:03:34.195966259Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api
+2026-12-02T14:03:34.195970477Z   │ ✅ Response received (200), parsing...
+2026-12-02T14:03:34.195974678Z   │    📦 Found 0 results
+2026-12-02T14:03:34.195978940Z   └─
+2026-12-02T14:03:34.195982909Z   ┌─ movie text search 
+2026-12-02T14:03:34.195986851Z   │ 🔍 Movie text search for: I Play Rocky 2026
+2026-12-02T14:03:34.195990982Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:03:34.195995218Z   │    Query: "I Play Rocky 2026", Category: 2000
+2026-12-02T14:03:34.195999613Z   │ ✅ Response received (200), parsing...
+2026-12-02T14:03:34.196003569Z   │    📦 Found 0 results
+2026-12-02T14:03:34.196007646Z   └─
+2026-12-02T14:03:34.196011348Z   ┌─ Yearless film search 
+2026-12-02T14:03:34.196015172Z   │ 🔍 Yearless film search for: I Play Rocky
+2026-12-02T14:03:34.196037368Z   │ 🔍 Searching NinjaCentral: http://host.docker.internal:1340/ninjacentral/api [timeout=15s]
+2026-12-02T14:03:34.196044526Z   │    Query: "I Play Rocky", Category: 2000,5070
+2026-12-02T14:03:34.196051762Z   │ ✅ Response received (200), parsing...
+2026-12-02T14:03:34.196059338Z   │    📦 Found 0 results
+2026-12-02T14:03:34.196063455Z   └─
+2026-12-02T14:03:34.196067228Z 
+2026-12-02T14:03:34.198285072Z 
+2026-12-02T14:03:34.198318733Z ═══ Search Setup ══════════════════════════════════════════════
+2026-12-02T14:03:34.198329268Z 📋 Kaiju Search (Newznab): imdb, text across 1 indexer(s)
+2026-12-02T14:03:34.198339806Z    DrunkenSlug: imdb, text
+2026-12-02T14:03:34.686141493Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":487,"ok":true,"t":"2026-12-02T14:03:34.685Z","ref":"tt11995650","page":1,"dev":true}
+2026-12-02T14:03:34.775194991Z [KF-STEP] {"step":"indexer_page","source":"DrunkenSlug","ms":572,"ok":true,"t":"2026-12-02T14:03:34.774Z","ref":"tt11995650","page":1,"dev":true}
+2026-12-02T14:03:34.777389582Z 
+2026-12-02T14:03:34.777411691Z ═══ DrunkenSlug ═════════════════════════════════════════════════
+2026-12-02T14:03:34.777417954Z   ┌─ movie imdb search 
+2026-12-02T14:03:34.777421848Z   │ 🔍 Movie search for IMDB: tt11995650 [timeout=15s]
+2026-12-02T14:03:34.777426319Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api
+2026-12-02T14:03:34.777430829Z   │ ✅ Response received (200), parsing...
+2026-12-02T14:03:34.777434842Z   │    📦 Found 1 results (total: 1)
+2026-12-02T14:03:34.777438949Z   └─
+2026-12-02T14:03:34.777442978Z   ┌─ movie text search 
+2026-12-02T14:03:34.777447260Z   │ 🔍 Movie text search for: I Play Rocky 2026
+2026-12-02T14:03:34.777456106Z   │ 🔍 Searching DrunkenSlug: http://host.docker.internal:1340/drunkenslug/api [timeout=15s]
+2026-12-02T14:03:34.777460725Z   │    Query: "I Play Rocky 2026", Category: 2000
+2026-12-02T14:03:34.777464815Z   │ ✅ Response received (200), parsing...
+2026-12-02T14:03:34.777468969Z   │    📦 Found 1 results (total: 1)
+2026-12-02T14:03:34.777473109Z   └─
+2026-12-02T14:03:34.777477078Z 
+2026-12-02T14:03:34.777802956Z [KF-STEP] {"step":"search","ms":0,"ok":true,"t":"2026-12-02T14:03:34.777Z","ref":"tt11995650","title":"I Play Rocky","backup":"asked","backup_why":"nothing found","backups":["DrunkenSlug"],"dev":true}
+2026-12-02T14:03:34.778424291Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:03:34.778Z","ref":"tt11995650","title":"I Play Rocky","way":"id:imdb","asked":["imdb"],"count":0,"kept":0,"sure":0,"maybe":0,"results":[],"dev":true}
+2026-12-02T14:03:34.778558649Z [KF-STEP] {"step":"search","source":"NinjaCentral","ms":0,"ok":true,"t":"2026-12-02T14:03:34.778Z","ref":"tt11995650","title":"I Play Rocky","way":"name","asked":["name"],"count":0,"kept":0,"sure":0,"maybe":0,"results":[],"dev":true}
+2026-12-02T14:03:34.778576937Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-02T14:03:34.778Z","ref":"tt11995650","title":"I Play Rocky","way":"id:imdb","asked":["imdb"],"count":1,"kept":1,"sure":1,"maybe":0,"results":[{"release":"I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY","size":2899188295,"flow":"sure","why":"the name and year fit"}],"dev":true}
+2026-12-02T14:03:34.778585809Z [KF-STEP] {"step":"search","source":"DrunkenSlug","ms":0,"ok":true,"t":"2026-12-02T14:03:34.778Z","ref":"tt11995650","title":"I Play Rocky","way":"name:main","asked":["name"],"count":1,"kept":1,"sure":1,"maybe":0,"results":[{"release":"I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY","size":2899188295,"flow":"sure","why":"the name and year fit"}],"dev":true}
+2026-12-02T14:03:34.778907501Z 
+2026-12-02T14:03:34.778916316Z ═══ Results Processing ════════════════════════════════════════
+2026-12-02T14:03:34.778934738Z 📊 Found 1 total results (indexer: 1)
+2026-12-02T14:03:34.780999727Z 📊 Returning 1 streams after filtering
+2026-12-02T14:03:34.781025844Z 
+2026-12-02T14:03:34.781031981Z ═══ Final Results ═════════════════════════════════════════════
+2026-12-02T14:03:34.781036756Z 📊 Final results (after filtering + sorting):
+2026-12-02T14:03:34.781040361Z      1. 🎬 I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY [DrunkenSlug]
+2026-12-02T14:03:34.781095428Z [KF-STEP] {"step":"list_filter","ms":1,"ok":true,"t":"2026-12-02T14:03:34.781Z","ref":"tt11995650","results":1,"kept":1,"dev":true}
+2026-12-02T14:03:34.781131398Z [KF-STEP] {"step":"list_sort","ms":1,"ok":true,"t":"2026-12-02T14:03:34.781Z","ref":"tt11995650","dev":true}
+2026-12-02T14:03:34.789141141Z [KF-STEP] {"step":"regeneration_group","ms":7,"ok":true,"t":"2026-12-02T14:03:34.788Z","ref":"tt11995650","candidates":1,"groups":5,"dev":true}
+2026-12-02T14:03:34.789160803Z 🔄 Created Regeneration group 4ca2bbce-357 with 1 candidates
+2026-12-02T14:03:34.790927483Z [KF-STEP] {"step":"list_build","ms":9,"ok":true,"t":"2026-12-02T14:03:34.790Z","ref":"tt11995650","streams":2,"dev":true}
+2026-12-02T14:03:34.791153809Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] Head start: checking its Sources before a press
+2026-12-02T14:03:34.791273460Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] Starting — 1 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-02T14:03:34.791345043Z [KF-STEP] {"step":"head_start","ms":0,"ok":true,"t":"2026-12-02T14:03:34.791Z","ref":"tt11995650","dev":true}
+2026-12-02T14:03:34.791917450Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] [grab #1]   📥 Downloading NZB from indexer: http://host.docker.internal:1340/drunkenslug/nzb/aHR0cHM6Ly9kcnVua2Vuc2x1Zy5jb20...
+2026-12-02T14:03:34.793137418Z [KF-STEP] {"step":"list","ms":1775,"ok":true,"t":"2026-12-02T14:03:34.793Z","ref":"tt11995650","cache":"miss","streams":2,"backup":"asked","backup_why":"nothing found","cpu_ms":134,"gc_ms":6,"gc_n":5,"loop_max_ms":12,"loop_p99_ms":1,"elu":0.06,"heap_mb":239,"dev":true}
+2026-12-02T14:03:35.454068770Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] [grab #1]   ✅ NZB downloaded (386575 bytes)
+2026-12-02T14:03:35.498509087Z   [I.Play.Rocky.2026.1080p.C] 34 files (0 video, 25 archive)
+2026-12-02T14:03:35.498539585Z   [I.Play.Rocky.2026.1080p.C] Checking archive: I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY.part01.rar
+2026-12-02T14:03:35.498541850Z   [I.Play.Rocky.2026.1080p.C] 🔍 Inspecting archive header...
+2026-12-02T14:03:36.100780140Z   [I.Play.Rocky.2026.1080p.C] Archive: rar4, encrypted=false, compression=stored, 1 files [MKV]
+2026-12-02T14:03:36.100801568Z   [I.Play.Rocky.2026.1080p.C]   files: I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY.mkv
+2026-12-02T14:03:36.100818669Z   [I.Play.Rocky.2026.1080p.C] → Blocked: RAR4 archive
+2026-12-02T14:03:36.100820796Z [KF-STEP] {"step":"play_check","source":"DrunkenSlug","ms":644,"ok":false,"t":"2026-12-02T14:03:36.100Z","ref":"tt11995650","title":"I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY","status":"blocked","conns":1,"conns_cap":12,"dev":true}
+2026-12-02T14:03:36.100824770Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] ❌ #1 not healthy (RAR4 archive) — I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY
+2026-12-02T14:03:36.101301656Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] ❌ Exhausted all 1 candidates
+2026-12-02T14:03:36.101309906Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] Pipeline ended without resolution (1.3s)
+2026-12-02T14:03:36.101408011Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-02T14:03:36.101416317Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::]   1 checked · 0 healthy · 1 dead · 0 skipped · 1 grabbed · 1.3s
+2026-12-02T14:03:36.101418114Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-02T14:03:36.101419677Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-02T14:03:36.101421524Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::]   #1 [MKV] I.Play.Rocky.2026.1080p.CAM.HEVC.10bit.AAC-LuCY [DrunkenSlug] → dead
+2026-12-02T14:03:39.795736179Z 🎟️ /stream hit: kind=play_entry filename=play-entry q=[t] ua=Python-urllib/3.14
+2026-12-02T14:03:39.797299171Z ▶️ Play entry walk began on the press [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::]
+2026-12-02T14:03:39.797453351Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] Starting — 1 candidate(s), pool size 3, sure first then list order, wait times: (movies=30s, tv=15s, pack=30s)
+2026-12-02T14:03:39.797822266Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] pressed: a play now, no newer list request stops it
+2026-12-02T14:03:39.798209778Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] ❌ Exhausted all 1 candidates
+2026-12-02T14:03:39.798253974Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] Pipeline ended without resolution (0.0s)
+2026-12-02T14:03:39.798983322Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-02T14:03:39.799060867Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::]   0 checked · 0 healthy · 0 dead · 0 skipped · 0 grabbed · 0.0s
+2026-12-02T14:03:39.799079252Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::]   ⚙️  pool: 3 · list order · only the Source played is prepared · at most 30 grabs
+2026-12-02T14:03:39.799090739Z ▶️ Play entry [c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::] ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+2026-12-02T14:03:39.818392404Z ▶️ Lobby: session ended without resolution — falling through to single attempt
+2026-12-02T14:03:39.818423409Z ▶️ Play entry: its Walk found no Source to play (sk=c309076c-9dcd-4ba3-bd6d-cae75b6148bc:movie:tt11995650::) — serving failure video

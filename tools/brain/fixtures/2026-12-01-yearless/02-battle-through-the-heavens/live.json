@@ -1,0 +1,26 @@
+{
+ "play": {
+  "t": "2026-12-01T01:31:39.080Z",
+  "clues": {
+   "search-missed-yearless-release": {
+    "answer": "yes",
+    "facts": [
+     "searched ninjacentral, drunkenslug: t=search&q=Battle Through the Heavens (no year, no category, up to 100 hits)",
+     "a hit counts when its name, after any [group] tag, begins with Battle Through the Heavens, adds only words of the title's names (or movie, film) before its tags, and holds no episode or season marker and no year but 2026",
+     "ninjacentral: 100 hits of 977, 0 of them a release of the film",
+     "drunkenslug: 100 hits of 742, 15 of them a release of the film",
+     "not counted: 143 with an episode or season marker, 28 with a name not beginning with Battle Through the Heavens, 14 with a word not in the title's names",
+     "5 release names of the film that the play's answers did not hold",
+     "drunkenslug: [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [1080p HEVC + DDP2.0, AAC2.0] (category TV > Anime, 5070; 3.0 GB; no year in its name)",
+     "drunkenslug: [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [1080p HEVC HBR + DDP2.0, AAC2.0] (category TV > Anime, 5070; 14.6 GB; no year in its name)",
+     "drunkenslug: [Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [2160p HEVC + DDP2.0, AAC2.0, AAC2.0 HiFi] (category TV > Anime, 5070; 43.9 GB; no year in its name)",
+     "drunkenslug: \"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [1080p HEVC HBR + DDP2.0, AAC2.0].mkv\" (category TV > Anime, 5070; 27.0 GB; no year in its name)",
+     "drunkenslug: \"[Shridhuu] Battle Through the Heavens Movie - Battle of the Two Emperors [1080p HEVC + DDP2.0, AAC2.0].mkv\" (category TV > Anime, 5070; 2.7 GB; no year in its name)",
+     "the play's search of drunkenslug imdbid=51165610&t=movie missed these 5: no IMDb id on the hit",
+     "the play's search of drunkenslug cat=2000&q=Battle Through the Heavens The Battle of Two Emperors 2026&t=search missed these 5: the year 2026, not in the name; category 2000, not 5070",
+     "the play's search of drunkenslug cat=2000&q=Battle Through the Heavens Movie Duel of the Two Dou Emperors 2026&t=search missed these 5: the year 2026, not in the name; the words duel, dou, not in the name; category 2000, not 5070"
+    ]
+   }
+  }
+ }
+}

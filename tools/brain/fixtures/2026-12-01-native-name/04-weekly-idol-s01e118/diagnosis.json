@@ -1,0 +1,28 @@
+{
+ "folder": "04-weekly-idol-s01e118",
+ "check": "2026-12-01T150139Z-quick-check",
+ "title": [
+  "series",
+  "tt3141676:1:118",
+  "Weekly Idol S01E118",
+  "popular-episode",
+  "2013-10-23"
+ ],
+ "label": "Weekly Idol S01E118",
+ "rules": 2,
+ "failures": [
+  {
+   "release": "E118",
+   "kind": "fail",
+   "where": "import_wait not ok",
+   "reason": "AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"file '[ENTE] Bleach (2004) S06 [AV1] [OPUS] [DVD] [576p]' does not match allowed extensions (all",
+   "fingerprint": "fail | import_wait not ok | AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"file '[ENTE] Bleach (<n>) S0<n> [AV1] [OPUS] [DVD] [<n>6p]' does not match allowed extensions (all",
+   "leads": [],
+   "verdict": "new",
+   "cause": null,
+   "proved_by": [],
+   "says": "new: no Casebook entry matches"
+  }
+ ],
+ "earlier": []
+}

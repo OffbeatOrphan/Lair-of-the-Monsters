@@ -1,0 +1,77 @@
+{
+ "format": 1,
+ "check": "2026-12-01T150139Z-quick-check",
+ "kind": "quick check",
+ "title": [
+  "series",
+  "tt3141676:1:118",
+  "Weekly Idol S01E118",
+  "popular-episode",
+  "2013-10-23"
+ ],
+ "label": "Weekly Idol S01E118",
+ "id": "tt3141676:1:118",
+ "kept_because": "fail",
+ "outcome": {
+  "label": "Weekly Idol S01E118",
+  "id": "tt3141676:1:118",
+  "kind": "popular-episode",
+  "sources": 1,
+  "release": null,
+  "video": false,
+  "checked": [
+   {
+    "release": "E118",
+    "ok": true,
+    "status": "verified"
+   }
+  ],
+  "fallbacks": 1,
+  "check_misses": [
+   {
+    "release": "E118",
+    "reason": "AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"file '[ENTE] Bleach (2004) S06 [AV1] [OPUS] [DVD] [576p]' does not match allowed extensions (all"
+   }
+  ],
+  "start_s": null,
+  "title_to_video": null,
+  "slow": false,
+  "allowed_word": null,
+  "role": null,
+  "outcome": "fail",
+  "why": "no video (failure video); AltMount refused E118: AltMount could not process the Source: {\"error\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"details\":\"\",\"message\":\"file '[ENTE] Bleach (2004) S06 [AV1] [OPUS] [DVD] [576p]' does not match allowed extensions (all"
+ },
+ "t_start": "2026-12-01T15:02:51.842Z",
+ "t_end": "2026-12-01T15:03:10.277Z",
+ "commit": "bc5ea82786c80cc4f5db476a8c4667fe5db048f5",
+ "head": "bc5ea82786c80cc4f5db476a8c4667fe5db048f5",
+ "dirty": false,
+ "altmount": {
+  "image": "ghcr.io/kipsilabs/altmount:v0.4.0",
+  "id": "sha256:2cf1660dcd19a453608a5111edb9dcbe3f7071c4f2d8b018bc3c685f9e89bcf3"
+ },
+ "dev_switch": {
+  "setting": true,
+  "step_lines": 47,
+  "of": 47
+ },
+ "failed_sources": [
+  {
+   "release": "E118",
+   "failed": "import",
+   "status": null,
+   "nzb": "nzbs/E118.nzb"
+  }
+ ],
+ "altmount_nzbs": [
+  {
+   "from": "/config/.nzbs/failed/kaijuflow/[ENTE] Bleach (2004) S06 [AV1] [OPUS] [DVD] [576p] [1_6] - &quot;E118.mkv&quot; yEnc.nzb",
+   "nzb": "nzbs/altmount/[ENTE] Bleach (2004) S06 [AV1] [OPUS] [DVD] [576p] [1_6] - &quot;E118.mkv&quot; yEnc.nzb"
+  }
+ ],
+ "answers": {
+  "list": "answers",
+  "kept": 28,
+  "not_stored": []
+ }
+}

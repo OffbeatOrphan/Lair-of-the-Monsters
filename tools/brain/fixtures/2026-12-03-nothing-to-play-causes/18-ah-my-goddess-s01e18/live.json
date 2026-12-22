@@ -1,0 +1,19 @@
+{
+ "play": {
+  "t": "2026-12-03T07:04:47.939Z",
+  "clues": {
+   "posted-under-native-name": {
+    "answer": "no",
+    "facts": [
+     "the title lookup knew no native-script name for it, so it cannot be posted under one"
+    ]
+   },
+   "search-missed-yearless-release": {
+    "answer": "can't tell",
+    "facts": [
+     "Ah! My Goddess S01E18 is not a film: only a film is asked about"
+    ]
+   }
+  }
+ }
+}
