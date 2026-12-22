@@ -13,13 +13,13 @@ export interface StremioMetaDeps {
 }
 
 /** Format the Stremio manifest display name for a Biome, falling back cleanly when unnamed. */
-export function formatManifestName(baseName: string, profileName?: string): string {
+function formatManifestName(baseName: string, profileName?: string): string {
   const trimmed = profileName?.trim();
   return trimmed ? `${baseName} · ${trimmed}` : baseName;
 }
 
 /** Build a Biome-specific manifest response object without mutating the base manifest. */
-export function buildProfileManifest<T extends { name: string }>(
+function buildProfileManifest<T extends { name: string }>(
   baseManifest: T,
   baseUrl: string,
   profileName?: string,
@@ -32,7 +32,7 @@ export function buildProfileManifest<T extends { name: string }>(
 }
 
 /** Redirect Stremio's Configure button cleanly to the settings UI without leaking the install key. */
-export function handleConfigure(_req: express.Request, res: express.Response): void {
+function handleConfigure(_req: express.Request, res: express.Response): void {
   res.removeHeader('Access-Control-Allow-Origin');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

@@ -408,7 +408,7 @@ No Version is published before its Kaiju Version Helper passed on the blank test
 Only the owner puts anything into the app's public repo (pushes of branches and tags, and the pull requests that push them): agents build and check the clean copy in the Lair and hand the owner the command, which the owner types with `! ck-owner` in the session (first `! ck-owner git -C ~/code/Codename-Kaiju push origin main:version-X.Y.Z`; every line in order: DEVELOPING.md, "The way in").
 
 - **Why:** the owner alone decides and does what goes public; agents get it ready but never send it, even with the owner's yes (owner, 2026-12-09, after the app's first push, #718).
-- **Enforced by:** `appguard.py` refuses an agent's push to the app's repo even when it passes every other check, and a `gh pr create` that would push there (`test_appguard.py`, `owner_only`); the GitHub key lock when the agents' key is kept scoped without write access to `OffbeatOrphan/Codename-Kaiju` (verify the token's scope rather than assuming it), while the owner uses their passphrase-locked release key through `ck-owner`, which `appguard.py` refuses to agents (`test_appguard.py`, `OwnersKeyTest`); the guard's known limits, by hand.
+- **Enforced by:** `appguard.py` refuses an agent's push to the app's repo even when it passes every other check, and a `gh pr create` that would push there (`test_appguard.py`, `owner_only`); the GitHub key lock: the agents' key is scoped to the Lair and cannot write to `OffbeatOrphan/Codename-Kaiju`, while the owner uses their passphrase-locked release key through `ck-owner`, which `appguard.py` refuses to agents (`test_appguard.py`, `OwnersKeyTest`); the guard's known limits, by hand.
 
 ### Every Version gets a security check first
 

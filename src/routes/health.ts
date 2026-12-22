@@ -17,7 +17,7 @@ export function createHealthHandler(deps: HealthRouteDeps): express.RequestHandl
     res.json({
       status: deps.unreadableStatus() ?? 'ok',
       indexers: deps.indexerCount(),
-      animeDbLoaded: animeDb.loaded && animeDb.totalMappings > 0,
+      animeDbLoaded: animeDb.loaded,
       animeDbLastRefresh: animeDb.lastRefresh,
       animeDbMappings: animeDb.totalMappings,
       version: deps.version,

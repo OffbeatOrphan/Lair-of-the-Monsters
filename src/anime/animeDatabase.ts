@@ -470,12 +470,12 @@ export function isAnimeByImdbId(imdbId: string): boolean {
 }
 
 export function isDatabaseLoaded(): boolean {
-  return loaded && totalMappings > 0;
+  return loaded;
 }
 
 export function getDatabaseStatus(): AnimeDatabaseStatus {
   return {
-    loaded: loaded && totalMappings > 0,
+    loaded,
     lastRefresh: lastRefresh?.toISOString(),
     totalMappings,
     sources: { ...currentSourceStatus },

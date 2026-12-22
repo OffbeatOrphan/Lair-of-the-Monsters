@@ -42,13 +42,10 @@ One setting, `devDiagnostics` in `config/config.json`, turns on what only develo
 - the extra log lines and fields: with it on, every step line ends with `dev: true`, so a log made without it is never read as complete;
 - the tuning numbers below.
 
-It is off by default, so it is off in a Version. It is on in the test copies: [tools/brain/expected-settings.json](tools/brain/expected-settings.json) holds it, and a check's preflight stops when a copy does not have it. It has no switch in the settings app; add `"devDiagnostics": true` as a top-level field inside your existing `config/config.json` object (do not replace the whole file, or Codename: Kaiju will start with empty settings):
+It is off by default, so it is off in a Version. It is on in the test copies: [tools/brain/expected-settings.json](tools/brain/expected-settings.json) holds it, and a check's preflight stops when a copy does not have it. It has no switch in the settings app; add `"devDiagnostics": true` as a top-level key inside the existing JSON object in `config/config.json` without replacing the other keys:
 
 ```json
-{
-  "...": "keep your existing settings",
-  "devDiagnostics": true
-}
+"devDiagnostics": true
 ```
 
 ## The log
@@ -113,7 +110,7 @@ Not proved yet (2026-12-12): GitHub's documentation says a commit whose required
 - **"Resource not accessible" (line 2):** the key may not open pull requests. The owner opens it in the browser, logged in, with the same title: `https://github.com/OffbeatOrphan/Codename-Kaiju/compare/main...version-0.1.0`.
 - **"protected branch" (line 3):** the lead checks that the pull request's newest commit is the copy's, and that all six passed on it. If so, GitHub does not take the commit this way, and the owner decides. The way that keeps the same commit: the owner switches off "Do not allow bypassing the above settings" for `main` in the repo's settings, types line 3 again, and switches it on at once; the lead reads the setting back. Still never the merge button.
 
-**Whose key.** GitHub shows a draft Release only to a key that can write to its repo. Release pushes, tags and draft Release operations use the owner's passphrase-locked release key through `ck-owner` (the agents' key is meant to stay scoped without write access to `OffbeatOrphan/Codename-Kaiju`, so for a properly scoped agents' key a draft is "release not found"). Every step below that reads or changes a draft is the owner's, with `ck-owner` before the command:
+**Whose key.** GitHub shows a draft Release only to a key that can write to its repo. The agents' GitHub key is scoped to the Lair and has no write access to `OffbeatOrphan/Codename-Kaiju`, so for it a draft is "release not found". Release pushes, tags and draft Release operations use the owner's passphrase-locked release key through `ck-owner`. Every step below that reads or changes a draft is the owner's, with `ck-owner` before the command:
 
 | Step | What it does with the draft | Who types it, and where |
 | --- | --- | --- |
@@ -125,7 +122,7 @@ Not proved yet (2026-12-12): GitHub's documentation says a commit whose required
 | 5, `ck-owner gh release edit` | Changes its notes | The owner, in the session with `!` before it |
 | 5, "Publish release" | Publishes it | The owner, in the browser |
 
-The lead needs no key to read what is public: the tests, `main`, a published Release, and `python3 -I tools/brain/lookout.py`, which never logs in. Never rely on the ambient `gh` login lacking write access to the public app repo without verifying its token scope; always run draft and release steps through `ck-owner`.
+The lead needs no key to read what is public: the tests, `main`, a published Release, and `python3 -I tools/brain/lookout.py`, which never logs in.
 
 **The five steps:**
 
@@ -135,7 +132,7 @@ The lead needs no key to read what is public: the tests, `main`, a published Rel
    git fetch origin && s=$(gh release view v0.1.0 --json isDraft --jq .isDraft 2>&1); case "$s" in true|*"release not found"*) git tag -f v0.1.0 origin/main && ck-owner git push -f origin refs/tags/v0.1.0 ;; *) echo "Not tagged: v0.1.0 is published, or GitHub could not say ($s)" ;; esac
    ```
 
-   It tags `main`'s tip, but only when GitHub has no Release of the number or only its draft (a scoped agents' key sees no draft and gets "release not found", so both answers tag): a published Version's tag is never moved (its Release's source archives would change). A Version is tagged `vX.Y.Z`, a Test Version `vX.Y.Z-test.N` (`v0.1.0-test.1`, `v0.1.0-test.2`, …). `X.Y.Z` must be Codename: Kaiju's own number, in `package.json`.
+   It tags `main`'s tip, but only when GitHub has no Release of the number or only its draft (which the question, asked with the agents' key, cannot see: both answers tag): a published Version's tag is never moved (its Release's source archives would change). A Version is tagged `vX.Y.Z`, a Test Version `vX.Y.Z-test.N` (`v0.1.0-test.1`, `v0.1.0-test.2`, …). `X.Y.Z` must be Codename: Kaiju's own number, in `package.json`.
 2. **GitHub builds a draft.** The tag starts the publishing workflow, "Publish a Version" ([.github/workflows/publish-version.yml](.github/workflows/publish-version.yml)), which runs only for the repo's owner and only in the app's public repo: its file is in this repo too, where it refuses every tag and Release before it builds or tags anything. It refuses a tag of another form or number, a number already published, a commit without the Version's written notes, and one whose `installer/rescue.py` lacks the owner's two public keys ("The owner's signature", below). It builds the image once from the tagged commit, for `linux/amd64` only (the Beta's), with the tag's number in it, pushes it to `ghcr.io/offbeatorphan/codename-kaiju` as `<number>-candidate`, and makes a hidden draft Release, marked as a pre-release for a Test Version, holding:
    - `codename-kaiju-version.json`, the Version file: the number, the commit and the fingerprints of Codename: Kaiju's and AltMount's images and of the three files below, and the address of the Releases list, where installed copies look for Versions from then on;
    - `docker-compose.yml`, the Version's compose file: this repo's development one made project `codename-kaiju` (the everyday Codename: Kaiju), with both images by fingerprint and no build line;
