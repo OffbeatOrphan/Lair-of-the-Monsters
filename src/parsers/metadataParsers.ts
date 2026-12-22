@@ -5,8 +5,10 @@
  * and custom fallbacks where the library has gaps.
  */
 
-import { parseTorrentTitle } from '@viren070/parse-torrent-title';
+import { Parser, type ParsedResult } from '@aiostreams/release-parser';
 import { keptByName } from '../utils/keptByName.js';
+
+const releaseParser = new Parser().addDefaultHandlers();
 
 // ISO 639-1 code → display name mapping for language detection
 const LANG_CODE_TO_DISPLAY: Record<string, string> = {
@@ -68,7 +70,7 @@ function readMetadata(title: string): ParsedMetadata {
   // end-of-title with nothing after; trailing dashes/spaces are always
   // indexer-side formatting artifacts.
   const cleanedTitle = title.replace(/[\s\-]+$/, '');
-  const parsed = parseTorrentTitle(cleanedTitle);
+  const parsed = releaseParser.parse(cleanedTitle);
 
   return {
     resolution: parseResolution(parsed, title),
@@ -99,7 +101,7 @@ const BARE_RESOLUTION_MAP: Record<string, string> = {
   '720':  '720p',
 };
 
-function parseResolution(parsed: any, title: string): string {
+function parseResolution(parsed: ParsedResult, title: string): string {
   if (!parsed.resolution) {
     if (/\bUHD\b|UHDRip/i.test(title)) return '4k';
     const bareMatch = title.match(BARE_RESOLUTION_PATTERN);
@@ -153,7 +155,7 @@ export function parseCodec(title: string): string {
 // raw projection files dumped from theaters. Detect before library parse.
 const DCP_PATTERN = /(?:^|[^a-z0-9])DCP(?:[^a-z0-9]|$)/i;
 
-function parseSourceFromLib(parsed: any, title?: string): string {
+function parseSourceFromLib(parsed: ParsedResult, title?: string): string {
   if (title && DCP_PATTERN.test(title)) return 'DCP';
   return parsed.quality ?? 'Unknown';
 }
@@ -169,7 +171,7 @@ export function parseSource(title: string): string {
 // promote to an HDR10+ tag so downstream SEL rules pick them up.
 const HDR10_PLUS_ALIAS_PATTERN = /(?:^|[^a-z0-9])(?:HDR10[P]|HDR10plus)\b/i;
 
-function parseVisualFromLib(parsed: any, title: string): string {
+function parseVisualFromLib(parsed: ParsedResult, title: string): string {
   if (parsed.threeD) return '3D';
   // Custom fallback for 3D tag in title when library misses it
   if (/S\d{1,2}(?:E\d{1,2})+[._\s-].*\b(?:BD)?3D\b/i.test(title)) return '3D';
@@ -250,7 +252,7 @@ function detectAudioTokens(title: string): string[] {
   return [...found];
 }
 
-function parseAudioFromLib(parsed: any, title?: string): string {
+function parseAudioFromLib(parsed: ParsedResult, title?: string): string {
   // Prefer title-driven detection since the library flattens DTS variants.
   const titleTokens = title ? detectAudioTokens(title) : [];
   const libAudio = (parsed.audio as string[] | undefined) ?? [];
@@ -305,7 +307,7 @@ export function parseAudioTag(title: string): string {
 
 // ── Language — already using library ─────────────────────────────────
 
-function parseLanguageFromLib(parsed: any): string {
+function parseLanguageFromLib(parsed: ParsedResult): string {
   try {
     const langs = parsed.languages as string[] | undefined;
 
@@ -331,9 +333,9 @@ export function parseLanguage(title: string): string {
 
 // ── Edition — normalized to current canonical format ─────────────────
 
-function parseEditionFromLib(parsed: any, title: string): string {
-  // Library detects most editions directly
-  if (parsed.edition) return parsed.edition;
+function parseEditionFromLib(parsed: ParsedResult, title: string): string {
+  // Library detects most editions directly (returned as an array in @aiostreams/release-parser)
+  if (parsed.editions && parsed.editions.length > 0) return parsed.editions[0];
 
   // Library boolean flags
   if (parsed.unrated) return 'Unrated';
@@ -360,11 +362,11 @@ export function parseReleaseGroup(title: string): string {
 
 // ── Clean Title ──────────────────────────────────────────────────────
 
-function buildCleanTitle(parsed: any): string {
+function buildCleanTitle(parsed: ParsedResult): string {
   let title = parsed.title ?? 'Unknown';
-  if (parsed.seasons?.length > 0) {
+  if (parsed.seasons && parsed.seasons.length > 0) {
     const s = String(parsed.seasons[0]).padStart(2, '0');
-    if (parsed.episodes?.length > 0) {
+    if (parsed.episodes && parsed.episodes.length > 0) {
       const eps = parsed.episodes.map((e: number) => 'E' + String(e).padStart(2, '0')).join('');
       title += ` S${s}${eps}`;
     } else {
@@ -379,7 +381,7 @@ export function parseCleanTitle(title: string): string {
 }
 
 export function parseYear(title: string): string | undefined {
-  return parseTorrentTitle(capReleaseName(title)).year;
+  return releaseParser.parse(capReleaseName(title)).year;
 }
 
 /**
@@ -389,7 +391,7 @@ export function parseYear(title: string): string | undefined {
  * the full search pipeline that normally tags pack results upstream.
  */
 export function parseSeasonPack(title: string): boolean {
-  const parsed = parseTorrentTitle(capReleaseName(title));
+  const parsed = releaseParser.parse(capReleaseName(title));
   return (parsed.seasons?.length ?? 0) > 0 && (parsed.episodes?.length ?? 0) === 0;
 }
 

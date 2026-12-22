@@ -181,7 +181,12 @@ test('custom metadata detections (VVC/H.266, VC-1, DCP, bare resolution, HDR10+,
   assert.equal(parseAudioTag('Film.2024.1080p.BluRay.DTS-ES.6.1-GRP'), 'DTS-ES');
   assert.equal(parseAudioTag('Film.2024.2160p.WEB-DL.DDP5.1.Atmos-GRP'), 'Atmos (DD+)');
   assert.equal(parseAudioTag('Film.2024.2160p.BluRay.REMUX.TrueHD.7.1.Atmos-GRP'), 'Atmos (TrueHD)');
-  // Editions
+  // Editions (library `editions[]` array + boolean flags + custom fallbacks)
+  assert.equal(parseEdition('Film.2024.1080p.Extended.BluRay-GRP'), 'Extended Edition');
+  assert.equal(parseEdition('Film.2024.1080p.Remastered.BluRay-GRP'), 'Remastered');
+  assert.equal(parseEdition('Film.2024.1080p.IMAX.BluRay-GRP'), 'IMAX');
+  assert.equal(parseEdition('Film.2024.1080p.Unrated.BluRay-GRP'), 'Unrated');
+  assert.equal(parseEdition('Film.2024.1080p.Uncensored.BluRay-GRP'), 'Uncensored');
   assert.equal(parseEdition('Film.2024.1080p.Superfan.WEB-DL-GRP'), 'Superfan');
   assert.equal(parseEdition('Film.2024.1080p.DC.BluRay-GRP'), "Director's Cut");
   assert.equal(parseEdition('Film.2024.1080p.Special.Edition.BluRay-GRP'), 'Special Edition');
