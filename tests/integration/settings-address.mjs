@@ -149,7 +149,14 @@ try {
     }
     const file = (/src="(\/assets\/[^"]+\.js)"/.exec(pages[0].text) ?? [])[1];
     assert.ok(file, 'the page names its script');
-    assert.equal((await ask(file)).headers['x-content-type-options'], 'nosniff', 'the app\'s own files');
+    const asset = await ask(file);
+    assert.equal(asset.headers['x-content-type-options'], 'nosniff', 'the app\'s own files');
+    assert.notEqual(asset.headers['cache-control'], 'no-cache, no-store, must-revalidate', 'hashed assets stay cacheable');
+    assert.equal(pages[2].headers['cache-control'], 'no-cache, no-store, must-revalidate', '/index.html is never cached');
+    const sw = await ask('/sw.js');
+    assert.equal(sw.status, 200);
+    assert.equal(sw.headers['cache-control'], 'no-cache, no-store, must-revalidate', '/sw.js is never cached');
+    assert.equal(sw.headers['x-content-type-options'], 'nosniff');
     for (const link of [`/stremio/${user.manifestKey}`, `/${user.manifestKey}`]) {
       const manifest = await ask(link + '/manifest.json');
       const list = await ask(link + '/stream/movie/tt0000001.json');

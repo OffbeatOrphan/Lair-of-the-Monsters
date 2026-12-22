@@ -68,31 +68,6 @@ export const DEFAULT_INDEXER_TIMEOUT_SECONDS = 15;
 /** The AltMount category new imports go under when none is set: the one home of the default. */
 export const DEFAULT_ALTMOUNT_CATEGORY = 'codename-kaiju';
 
-// Raw result origin discriminator.
-export type ResultOrigin = 'indexer';
-
-// Shape used by dedup, sort, score, and stream-builder. The indexer searchers
-// return loosely-typed objects today; this interface documents the contract.
-export interface RawResult {
-  origin: ResultOrigin;
-  title: string;
-  link: string;          // dedup key — see src/addon/dedup.ts
-  nzbUrl: string;        // same as link
-  size: number;
-  indexerName: string;
-  pubDate?: string;
-  quality?: string;
-  codec?: string;
-  source?: string;
-  audioTag?: string;
-  visualTag?: string;
-  edition?: string;
-  releaseGroup?: string;
-  language?: string;
-  isSeasonPack?: boolean;
-  duration?: string;
-}
-
 // The title lookups' keys. The search switches that sat beside them are fixed (config/searchSwitches.ts).
 export interface SearchConfig {
   tmdbApiKey?: string;

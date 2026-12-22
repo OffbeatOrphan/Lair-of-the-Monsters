@@ -171,11 +171,6 @@ export function getSessionHunt(sessionKey: string): HuntOutcome | undefined {
   return sessionPromises.get(sessionKey)?.hunt;
 }
 
-/** Check if any Play entry sessions are active. */
-export function hasAnySessions(): boolean {
-  return activeSessions.size > 0;
-}
-
 /** Drop all resolved (non-in-flight) sessions. Wired into clearSearchCache so
  *  "start fresh" honors user intent — cached resolutions disappear with the
  *  underlying searches. In-flight sessions are skipped so someone currently

@@ -10,14 +10,13 @@ import { isSourceFailure } from '../backends/types.js';
 import { isBadGrab } from '../backends/nzbGrab.js';
 import type { WalkLimits } from './walk.js';
 import { config as globalConfig } from '../config/index.js';
-import { clearRegenerationGroups } from './regeneration.js';
-import { clearDeliveryLog, isPlayEntryActive } from './utils.js';
-import { remember, recall, keyOf, isRemembered, expireRemembered, forgetEntry, memoryStats, type RememberedSource } from './sourceMemory.js';
+import { isPlayEntryActive } from './utils.js';
+import { remember, recall, keyOf, isRemembered, expireRemembered, memoryStats, type RememberedSource } from './sourceMemory.js';
 import { named } from '../utils/appLog.js';
 
 export {
   saveCacheToDisk, evictReadyByVideoPath, recalculateTTLExpirations, clearTimeoutEntries, clearReadyCache, forgetDeadSources,
-  clearMultiEpisodeDeadEntries, getCacheEntries,
+  getCacheEntries,
 } from './sourceMemory.js';
 
 /** A Source as a play prepares it. */
@@ -149,18 +148,6 @@ export async function getOrCreateStream(
   });
 
   return promise;
-}
-
-/** Clear Regeneration state and delivery log */
-export function clearStreamCache(): void {
-  clearRegenerationGroups();
-  clearDeliveryLog();
-  console.log('\u{1F9F9} Pending entries + Regeneration groups cleared');
-}
-
-/** Delete a single entry by key: a remembered one (ready or dead) or a prepare under way. */
-export function deleteCacheEntry(cacheKey: string): boolean {
-  return forgetEntry(cacheKey) || pendingCache.delete(cacheKey);
 }
 
 /**

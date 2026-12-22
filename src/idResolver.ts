@@ -440,9 +440,8 @@ async function findOnTvdb(
           // search refreshes the token via the existing retry path.
           const preferEnglish = SEARCH_SWITCHES.tvdbPreferEnglishTitle;
           // When force-English replaces the canonical title, retain the original
-          // (native-language) form so callers can search both translations in
-          // parallel via parallelAlternateTitleSearch. Only set when an actual
-          // substitution occurred and the two strings differ.
+          // (native-language) form so other-names search can use both forms.
+          // Only set when an actual substitution occurred and the two strings differ.
           let nativeTitle: string | undefined;
           if (preferEnglish && title && originalLang && originalLang !== 'eng' && nameTranslations.includes('eng')) {
             const englishTitle = await fetchTvdbTranslation(record.id, tvdbType, 'eng', token);
@@ -778,17 +777,6 @@ export async function resolveTitleFromTvdb(
     console.warn(`⚠️  Failed to resolve TVDB title for ${imdbId}:`, (error as Error).message);
     return null;
   }
-}
-
-/**
- * Synchronous title lookup from the in-process cache. Returns the cached
- * TVDB title for the given IMDB ID, or the TMDB-cached fallback. Returns
- * undefined on cache miss; never makes API calls. Intended for runtime
- * recovery paths that need a title quickly without blocking on network.
- */
-export function getCachedTitleByImdb(imdbId: string): string | undefined {
-  return idCache.get<string>(`title:${imdbId}`)
-    ?? idCache.get<string>(`title:tmdb:${imdbId}`);
 }
 
 /** How long after a TVDB login its token is renewed, and after a failed one the login is tried again: fixed values, no

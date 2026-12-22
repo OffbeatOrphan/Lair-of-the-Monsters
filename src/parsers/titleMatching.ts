@@ -8,7 +8,6 @@
 import { parseYear } from './metadataParsers.js';
 import type { NZBSearchResult } from '../types.js';
 import type { SearchSwitches } from '../config/searchSwitches.js';
-import { slog } from './searchLogger.js';
 import { named } from '../utils/appLog.js';
 
 // --- Title normalization ---
@@ -424,61 +423,4 @@ export function buildSeasonPackPaginationMaxPages(cfg: SearchSwitches): { enable
   const enabled = cfg.seasonPackPagination;
   const pages = cfg.seasonPackAdditionalPages;
   return enabled && pages ? { enabled: true, maxPages: pages } : undefined;
-}
-
-/**
- * Run series-pack keyword queries (e.g. '<Title> Complete'). Each query is run
- * via the caller-supplied searchFn so each indexer client can bind its own
- * pagination/category options. Results are title-matched and tagged via
- * tagSeasonPack so the same filter the per-season pack search uses applies here.
- *
- * Returns an empty array when the Series Packs master toggle is off OR no
- * keywords are selected, so callers can append-and-forget. Note: this function
- * gates only the keyword half of Series Packs; the multi-season fanout has its
- * own gate inside each searcher.
- */
-export async function runSeriesPackQueries<T extends NZBSearchResult>(opts: {
-  searchFn: (query: string) => Promise<T[]>,
-  title: string,
-  season: number,
-  episodesInSeason: number | undefined,
-  isTitleMatch: (resultTitle: string) => boolean,
-  searchConfig: SearchSwitches,
-  logPrefix?: string,  // e.g. indexer name; tags log lines for parallel-search disambiguation
-}): Promise<T[]> {
-  const cfg = opts.searchConfig;
-  // Gated on the Series Packs master toggle (includeMultiSeasonPacks). When the
-  // user disables Series Packs, all card features (fanout + keyword queries) go silent.
-  const seriesPacksEnabled = cfg.includeMultiSeasonPacks ?? true;
-  if (!seriesPacksEnabled) return [];
-  const keywords = cfg.seriesPackKeywords ?? [];
-  if (keywords.length === 0) {
-    const tag = opts.logPrefix ? `[${opts.logPrefix}] ` : '';
-    slog(`📦 ${tag}Series-pack: skipped (no keywords selected)`);
-    return [];
-  }
-
-  const baseTitle = stripDiacritics(opts.title);
-  const tag = opts.logPrefix ? `[${opts.logPrefix}] ` : '';
-
-  const runQuery = async (q: string, label: string): Promise<T[]> => {
-    slog(`🔍 ${tag}Series-pack search for: ${named(q)}`);
-    const results = await opts.searchFn(q);
-    const before = results.length;
-    const matched = results.filter(r => opts.isTitleMatch(r.title));
-    const tagged = tagSeasonPack(matched, opts.season, opts.episodesInSeason);
-    if (before !== tagged.length) {
-      const keptLinks = new Set(tagged.map(p => p.link));
-      const removed = results.filter(r => !keptLinks.has(r.link));
-      slog(`   📦 ${tag}Series-pack filter [${named(label)}]: ${before} → ${tagged.length} (removed ${removed.length} mismatches)`);
-      removed.forEach(r => slog(`      ✂️  ${named(r.title)}`));
-    }
-    if (tagged.length > 0) {
-      slog(`   📦 ${tag}Found ${tagged.length} series-pack candidate(s) for "${named(label)}"`);
-    }
-    return tagged;
-  };
-
-  const arrays = await Promise.all(keywords.map(kw => runQuery(`${baseTitle} ${kw}`, kw)));
-  return arrays.flat();
 }
