@@ -1,5 +1,0 @@
-Captured for a Case log of the full check `2026-12-09T073005Z-full-check` (#287). The folder is the check's own evidence folder (`evidence.save`, #280), kept as written less `settings.json`, `diagnosis.json`, `pool.jsonl` and `logs/standin.log`. Of `answers/`, one answer is kept, NinjaCentral's to the play's TVDB ID search, cut to the played release's item, without its links, guid, sha1 and poster (an indexer's links carry the account). Every file was run through `brainreport.scrub_text`, and nothing changed.
-
-| Folder | Cut from | What happened |
-|---|---|---|
-| `01-kurulu-osman-s06e30` | `2026-12-09T073005Z-full-check`, `evidence/01-kurulu-osman-s06e30` | A false wrong title. Kuruluş Osman S06E30 was drawn and `KuruluAY.Osman.S06E30.1080p.ATR.WEB-DL.AAC2.0.H.264-AJ` played: the right episode, which NinjaCentral gave for the show's own TVDB id (386436) only. Its poster wrote the native name Kuruluş in UTF-8 that was read as Windows-1252 (`KuruluÅŸ`, plain `KuruluAY`), so neither the check's title rule nor Search Flow's strict rule reads it (kept as maybe). Case log `wrong-title-stream-end-914d833e`. Cause present: `played-name-mis-encoded`. |
