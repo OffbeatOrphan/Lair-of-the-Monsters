@@ -7,7 +7,7 @@ Every builder of a Codename: Kaiju ticket, and every repair agent, starts here. 
 ## Look up when you need it
 
 - **A rule**, by its name: `sed -n "/^### <name>/,/^##/p" tools/brain/docs/rules.md`.
-  - Every change: [A test reaches the caller](../../tools/brain/docs/rules.md#a-test-reaches-the-caller), [Words and ADRs](../../tools/brain/docs/rules.md#words-and-adrs), [One home per rule](../../tools/brain/docs/rules.md#one-home-per-rule), [Secrets stay out of both repos](../../tools/brain/docs/rules.md#secrets-stay-out-of-both-repos).
+  - Every change: [A test reaches the caller](../../tools/brain/docs/rules.md#a-test-reaches-the-caller), [Words and ADRs](../../tools/brain/docs/rules.md#words-and-adrs), [One home per rule](../../tools/brain/docs/rules.md#one-home-per-rule), [Secrets stay out of both repos](../../tools/brain/docs/rules.md#secrets-stay-out-of-both-repos), [One ticket per job, and no open security flaw in public](../../tools/brain/docs/rules.md#one-ticket-per-job-and-no-open-security-flaw-in-public) (any unfixed security gap or scope limitation outside the ticket goes only in the private report under `~/kaijuflow-notes/`, never in commits, ADRs, or public PR text).
   - Lead model choice: [Who writes the code](../../tools/brain/docs/rules.md#who-writes-the-code).
   - Startup or background work: [KaijuFlow is tested in a check's order](../../tools/brain/docs/rules.md#kaijuflow-is-tested-in-a-checks-order).
   - Byte comparisons: [Bytes are compared with assertBytes](../../tools/brain/docs/rules.md#bytes-are-compared-with-assertbytes). Flaky test: [A flaky test's fix goes to main at once](../../tools/brain/docs/rules.md#a-flaky-tests-fix-goes-to-main-at-once) (tell the lead).
@@ -15,7 +15,7 @@ Every builder of a Codename: Kaiju ticket, and every repair agent, starts here. 
   - Refused command: [After the guard refuses](../../tools/brain/docs/rules.md#after-the-guard-refuses). Downloads: [Downloads are untrusted](../../tools/brain/docs/rules.md#downloads-are-untrusted).
 - **Deleting** a route, config key, migration or UI search item: [Parked Pre-1.0 seams stay intact](../../tools/brain/docs/rules.md#parked-pre-10-seams-stay-intact) first; before pushing, `grep -rn '<name>' tests/integration/ tests/a4/` for every removed name, and find its live callers with `git grep -n '<name>' origin/main`, never from older audit notes.
 - **A word:** `grep -A2 -i '^\*\*<word>' GLOSSARY.md`. **A decision:** file names in `docs/adr/`.
-- **Test fakes / errors:** `grep -i '<word>' docs/agents/testing.md`. **Code map:** `grep -i '<word>' docs/kaijuflow/A3_STATIC_ARCHITECTURE.md | cut -c1-300` (read the Backend slot row before touching stream preparation).
+- **Test fakes / errors:** `grep -i '<word>' docs/agents/testing.md`; read "A stand-in copies what the real command does" in `docs/agents/testing.md` when writing a fake CLI. **Code map:** `grep -i '<word>' docs/kaijuflow/A3_STATIC_ARCHITECTURE.md | cut -c1-300` (read the Backend slot row before touching stream preparation).
 - **Any page the owner sees:** `docs/agents/ui-design-check.md`, whole. **Tracker / `gh`:** `docs/agents/issue-tracker.md`.
 
 ## Steps
@@ -24,7 +24,7 @@ Every builder of a Codename: Kaiju ticket, and every repair agent, starts here. 
 1. `git fetch origin`. Merge the base into your branch when its tip is not in HEAD. If `node_modules` or `ui/node_modules` is missing, run `npm ci && npm --prefix ui ci`.
 2. If your brief names a wip branch, carry on from it (`git log` and `git diff` first).
 3. Build red-green one slice at a time using `/home/brain/.agents/skills/tdd/SKILL.md`. Every review repair starts with a test that fails on current code. A finding that turns out wrong is stated in the report, not "fixed".
-4. Commit and push after each green slice. Keep commits linear: never squash, never `git reset --soft` onto a moving ref, never force-push. Run mutation checks on a detached commit (`git switch --detach`), never on your branch. Open a draft PR to `main` at first push ("Part of #<n>"), leaving it draft until built and reviewed. Pull before pushing (the watcher may have updated the branch).
+4. Commit and push after each green slice. Keep commits linear: never squash, never `git reset --soft` onto a moving ref, never force-push. Run mutation checks on a detached commit (`git switch --detach`), never on your branch. Before committing or opening a draft PR, check [One ticket per job, and no open security flaw in public](../../tools/brain/docs/rules.md#one-ticket-per-job-and-no-open-security-flaw-in-public): any unfixed security gap or scope limitation outside the ticket goes only in your private report (`~/kaijuflow-notes/`), never in commits, ADRs, or public PR text. Open a draft PR to `main` at first push ("Part of #<n>"), leaving it draft until built and reviewed. Pull before pushing (the watcher may have updated the branch).
 5. Before pushing and reporting: merge base's tip once, run `npm run check:fast` plus the single test files you touched on that commit, verify `git diff origin/<base>...HEAD --stat` holds only your ticket's files, and push. Sync your notes files with `python3 -I tools/brain/notes_push.py "<msg>" <paths...>`.
 6. **Report immediately. Never wait for GitHub CI:** the lead watches every PR and sends you back if it goes red.
 

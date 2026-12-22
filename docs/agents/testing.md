@@ -33,6 +33,7 @@ Commands are the `package.json` scripts. The things they don't tell you:
 - **Order events by count, not by clock:** two events can fall in the same millisecond, so a test that says "this came after that" compares a counter the fake raises per event (`seq` in `fake-nntp.mjs`), never `Date.now()`. Three flaky tests came from the clock, two of them in one file a day apart (#585).
 - **Never use a fixed sleep to make two things overlap:** wait for the event itself, with a time limit that fails the test. On a loaded runner a thread can start later than any sleep. `until_read` in `tools/brain/test_peaks.py` holds a fake play's connections until each poller has read them; a 0.1 s sleep there failed on GitHub (#1091).
 - **A stand-in copies what the real command does:** before faking an outside command (docker, gh, herdr, systemctl), read its `--help`, run a form that only reads or its `--dry-run`, and note in the fake what was seen and when. A fake docker that simply copied the image hid that the real command wraps it in a new fingerprint, so publishing would not have published the checked image (ADR 0018; the Beta retro, #595).
+- **Parallel subprocess fakes:** parallel subprocess fakes use per-key files (`appendFileSync`), never read-modify-write on one shared JSON file.
 - **Fake Backends:** their replies must keep the real Backend's layout. `tests/unit/fake-backend-shape.test.ts` compares them with replies captured on Brain (`tests/fixtures/backends/`); when a real Backend changes, capture a new reply there.
 
 ## Environment, brain tools & guards
