@@ -376,10 +376,14 @@ export async function initAnimeDatabase(): Promise<void> {
   totalMappings = mappings;
   currentSourceStatus = sourceStatus;
   currentFailures = failures;
-  loaded = true;
-  lastRefresh = new Date();
+  loaded = mappings > 0 && Object.values(sourceStatus).some(Boolean);
+  lastRefresh = loaded ? new Date() : undefined;
 
-  console.log(`🎌 Anime databases loaded: ${totalMappings.toLocaleString()} total entries`);
+  if (loaded) {
+    console.log(`🎌 Anime databases loaded: ${totalMappings.toLocaleString()} total entries`);
+  } else {
+    console.warn('⚠️  Anime databases did not load: 0 entries available');
+  }
   if (failures.length > 0) {
     console.warn(`⚠️  ${failures.length} source(s) failed: ${failures.join(', ')}`);
   }
@@ -466,12 +470,12 @@ export function isAnimeByImdbId(imdbId: string): boolean {
 }
 
 export function isDatabaseLoaded(): boolean {
-  return loaded;
+  return loaded && totalMappings > 0;
 }
 
 export function getDatabaseStatus(): AnimeDatabaseStatus {
   return {
-    loaded,
+    loaded: loaded && totalMappings > 0,
     lastRefresh: lastRefresh?.toISOString(),
     totalMappings,
     sources: { ...currentSourceStatus },
