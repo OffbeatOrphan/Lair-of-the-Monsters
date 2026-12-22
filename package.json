@@ -16,6 +16,7 @@
     "check:fast": "python3 -I tools/brain/fast_guard.py",
     "check:release": "bash release/check.sh",
     "check:rules": "python3 -I tools/brain/rules_only.py test",
+    "check:staleness": "node scripts/package-staleness.mjs",
     "check:upstream": "node scripts/upstream-guard.mjs && node scripts/upstream-guard.mjs --built",
     "check": "node scripts/deps-guard.mjs . ui && npm run build && npm run build:ui && npm run check:upstream && npm run test:unit && npm run typecheck:tests && npm run check:release && npm run check:brain",
     "test:integration": "node scripts/deps-guard.mjs . ui && npm run build && npm run build:ui && bash tests/integration/run-ci.sh",
@@ -43,10 +44,10 @@
     "@types/bcryptjs": "^2.4.6",
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^20.11.5",
+    "@types/node": "^24.19.5",
     "@types/xml2js": "^0.4.14",
-    "playwright": "1.65.1",
-    "tsx": "^4.7.0",
+    "playwright": "1.66.1",
+    "tsx": "^4.23.16",
     "typescript": "^5.3.3"
   }
 }
