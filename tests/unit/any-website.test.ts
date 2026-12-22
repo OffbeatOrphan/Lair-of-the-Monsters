@@ -1,4 +1,4 @@
-// The add-on's routes answer every website (server.ts's `anyWebsite`), with the very headers the `cors` package's
+// The add-on's routes answer every website (`anyWebsite`, src/anyWebsite.ts), with the very headers the `cors` package's
 // defaults gave them: a Player's page can be anywhere. What the running server answers is asked in
 // tests/integration/settings-address.mjs; the logo's header is setStaticHeaders' (static-cache-headers.test.ts).
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/any-website.test.ts

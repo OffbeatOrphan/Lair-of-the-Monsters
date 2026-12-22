@@ -187,7 +187,7 @@ async function resolveTitleAndBuildSearchCtx(args: {
 type ListLine = { cache?: 'hit' | 'miss'; streams?: number; not_waited_for?: string[] } & Partial<BackupFields>;
 
 /** A title's stream list, as a Player asks for it (`type` movie or series, `id` decoded: `tt1:1:2`). */
-export const streamsFor = (type: string, id: string): Promise<{ streams: any[] }> => withStepRef(id, async () => {
+export const streamsFor = (type: string, id: string): Promise<{ streams: unknown[] }> => withStepRef(id, async () => {
   // The list's own step line: the whole request with a trace of the process meanwhile, written after the
   // answer is handed back (one turn later, so the trace counts the list's last collection and never delays the
   // answer). `cache` says whether the search was cached.
