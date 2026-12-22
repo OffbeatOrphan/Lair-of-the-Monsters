@@ -96,6 +96,14 @@ test('no NzbDAV name in src/ outside the dead marks\' old flag name', () => {
 test('the play routes are mounted under /play, and neither /api/play nor the old paths are', () => {
   const server = fs.readFileSync(path.join(SRC, 'server.ts'), 'utf8');
   const mounts = [...server.matchAll(/app\.use\('([^']+)'/g)].map(m => m[1]);
+  // The install links' routes are mounted by mountPlayerLinks (addon/stremioRoutes.ts), which server.ts hands the play
+  // routes: its mounts are written there once per link prefix.
+  assert.match(server, /^mountPlayerLinks\(app, \{[\s\S]*?\n {2}playRoutes: createPlayStreamRoutes\(/m, 'server.ts hands the play routes to mountPlayerLinks');
+  const links = fs.readFileSync(path.join(SRC, 'addon', 'stremioRoutes.ts'), 'utf8');
+  const prefixes = [...(/for \(const prefix of \[([^\]]*)\]\)/.exec(links)?.[1] ?? '').matchAll(/'([^']*)'/g)].map(m => m[1]);
+  const link = /const link = `\$\{prefix\}([^`]+)`/.exec(links)?.[1];
+  assert.deepEqual([prefixes, link], [['/stremio', ''], '/:manifestKey'], 'the two install links');
+  for (const m of links.matchAll(/app\.use\(`\$\{link\}([^`]*)`/g)) mounts.push(...prefixes.map(p => `${p}${link}${m[1]}`));
   for (const p of ['/stremio/:manifestKey/play', '/:manifestKey/play']) assert.ok(mounts.includes(p), `${p} is mounted`);
   assert.ok(!mounts.includes('/api/play'), '/api/play is gone');
   assert.deepEqual(mounts.filter(p => /nzbdav/i.test(p)), []);
