@@ -1,7 +1,7 @@
 /**
  * Metadata parsing utilities for release titles.
  *
- * Uses @viren070/parse-torrent-title as the primary parser, with normalization
+ * Uses @aiostreams/release-parser as the primary parser, with normalization
  * and custom fallbacks where the library has gaps.
  */
 
@@ -124,11 +124,11 @@ export function resolutionToDisplay(resolution: string): string {
 
 // ── Codec ────────────────────────────────────────────────────────────
 
-// VVC / h.266 — parse-torrent-title doesn't recognize these, so detect
+// VVC / h.266 — the release parser doesn't recognize these, so detect
 // from the raw title before falling back to the library's codec field.
 const VVC_PATTERN = /(?:^|[^a-z0-9])(h\.?266|x266|vvc|vvenc)(?:[^a-z0-9]|$)/i;
 
-// VC-1: parse-torrent-title doesn't recognize this Microsoft codec, so detect
+// VC-1: the release parser doesn't recognize this Microsoft codec, so detect
 // from the raw title before falling back to the library's codec field.
 const VC1_PATTERN = /(?:^|[^a-z0-9])(vc-?1)(?:[^a-z0-9]|$)/i;
 
@@ -151,7 +151,7 @@ export function parseCodec(title: string): string {
 
 // ── Source ────────────────────────────────────────────────────────────
 
-// parse-torrent-title doesn't recognize Digital Cinema Package (DCP) leaks —
+// The release parser doesn't recognize Digital Cinema Package (DCP) leaks —
 // raw projection files dumped from theaters. Detect before library parse.
 const DCP_PATTERN = /(?:^|[^a-z0-9])DCP(?:[^a-z0-9]|$)/i;
 
@@ -167,7 +167,7 @@ export function parseSource(title: string): string {
 // ── Visual/HDR — normalized to current canonical format ──────────────
 
 // HDR10P / HDR10plus are common sanitized filename spellings that the
-// parse-torrent-title library misses. Detect them in the raw title and
+// release parser misses. Detect them in the raw title and
 // promote to an HDR10+ tag so downstream SEL rules pick them up.
 const HDR10_PLUS_ALIAS_PATTERN = /(?:^|[^a-z0-9])(?:HDR10[P]|HDR10plus)\b/i;
 
@@ -217,7 +217,7 @@ export function visualTagFilterKey(parsed: string): string {
 
 // ── Audio ────────────────────────────────────────────────────────────
 //
-// parse-torrent-title collapses DTS variants ("DTS-HD MA" → "DTS Lossy" /
+// The release parser collapses DTS variants ("DTS-HD MA" → "DTS Lossy" /
 // "DTS Lossless" depending on context) and uses "DDP" for E-AC3. Community
 // ranked-rules templates filter on specific tokens: "DTS-HD MA", "DTS:X",
 // "DD+", etc. Emit canonical names that match those tokens, pre-detecting

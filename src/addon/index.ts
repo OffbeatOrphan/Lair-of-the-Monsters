@@ -5,16 +5,12 @@
  *
  * What this does:
  *      manifest - Tells Stremio our addon capabilities
- *      defineStreamHandler - Called when user clicks "Watch"
- *      Parses IMDB ID and season/episode from request
- *      Searches all indexers in parallel with Promise.all()
- *      Sorts results by quality (best first)
- *      Returns NZB links as externalUrl (user's download client handles them)
- *      Caches results to avoid hitting API rate limits
- *
- * Key concept:
- *      externalUrl - means "open this URL externally" - user's NZB client will catch it
- *      notWebReady: true - tells Stremio it can't play in the web player
+ *      defineStreamHandler - Called when a player asks for streams
+ *      Parses title ID and season/episode from the request
+ *      Runs Kaiju Search across enabled Usenet indexers
+ *      Filters and sorts results by quality and configured preferences
+ *      Returns direct play URLs served through Codename: Kaiju and its Backend
+ *      Caches search results to avoid hitting indexer API rate limits
  */
 
 import { addonBuilder } from 'stremio-addon-sdk';
