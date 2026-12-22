@@ -201,4 +201,8 @@ test('custom metadata detections (VVC/H.266, VC-1, DCP, bare resolution, HDR10+,
   // Language & release group
   assert.equal(parseLanguage('Film.2024.German.1080p.BluRay-GRP'), 'German');
   assert.equal(parseReleaseGroup('Film.2024.1080p.BluRay.x264-SCENEGRP   --'), 'SCENEGRP');
+  // Quality token `REMUX` is recognized as source, not misread as a release group; real group after REMUX still parses.
+  assert.equal(parseSource('Kelp.Town.S01E01.1080p.BluRay.REMUX.H264-RMXGRP'), 'BluRay REMUX');
+  assert.equal(parseReleaseGroup('Kelp.Town.S01E01.1080p.BluRay.REMUX.H264-RMXGRP'), 'RMXGRP');
+  assert.equal(parseReleaseGroup('Film.2024.1080p.BluRay.x264-REMUX'), 'Unknown');
 });
