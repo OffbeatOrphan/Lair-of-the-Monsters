@@ -22,7 +22,10 @@ wildcard or `$'...'` that spells it, through a wrapper, `eval`, a shell's `-c` t
 this laptop can make it (`x=$(which ck-owner); exec $x`), a shell fed from stdin, a here-string or `xargs` on a line that names it,
 a program's code that runs a program and names it, `git rebase -x`, `submodule foreach` and an alias made for it; and gpg on its
 locked key (`~/.config/ck-owner/`), and a copy or link of the script (`ln`, `cp`, `install`, `rsync`, `hash -p`). Reading it,
-naming it (a grep, a message, a comment) and a command that starts with a `$( )` that cannot be it pass.
+naming it (a grep, a message, a comment) and a command that starts with a `$( )` that cannot be it pass. A standalone Lair
+`gh issue` or `gh pr` (`create`, `edit`, `comment`) command with a closed single-quoted heredoc body (`--body-file - <<'EOF'`
+or `--body "$(cat <<'EOF'\n...\nEOF\n)"`, with no other commands, pipes, backticks, file redirects, wrappers or `$( )`, and
+targeting another repo than the app's) passes without its heredoc body being scanned for `ck-owner` or the app's address (#1263).
 
 Everything else passes unseen, and reads always do. GitHub is never asked. When this part itself fails, only a push or a write that
 could be the app's is refused.
@@ -157,6 +160,10 @@ RUNS = {r'credential(?:\..+)?\.helper': r'|!(?:/usr/bin|/usr/local/bin|/bin|/sna
         r'core\.fsmonitor': r'(?i)false|no|off|0|', r'protocol\.ext\.allow': r'never'}
 
 THEIRS, OTHER, UNSEEN = 'the app', 'another repo', 'not seen'
+LAIR_GH_HEREDOC_ACTIONS = {('issue', 'create'), ('issue', 'edit'), ('issue', 'comment'),
+                           ('pr', 'create'), ('pr', 'edit'), ('pr', 'comment')}
+SINGLE_QUOTED_HEREDOC = re.compile(r"<<-?\s*'[^'\s]+'")
+PLAIN_CAT_HEREDOC = re.compile(r"^cat\s+<<-?\s*'[^'\s]+'$")
 
 
 def is_app(address):
@@ -347,10 +354,89 @@ class App:
         self.lost = self.made = self.sent = False  # in a folder not known; a clone or remote made on this line; the app's repo written to
         self.main = mainguard.Main()  # the main guard reads each git and gh call as this reads it: variables, wrappers and aliases (#718's review)
 
+    def is_standalone_lair_gh_heredoc(self, command, cwd):
+        """Whether this Bash call is strictly a standalone Lair `gh issue` / `gh pr` (`create`, `edit`, `comment`)
+        whose body comes from a closed single-quoted heredoc (`--body-file - <<'EOF'` or `--body "$(cat <<'EOF'...)"`),
+        with no other commands, pipes, backticks, file redirects, wrappers, env assignments, or extra `$( )` (#1263)."""
+        if self.before or self.sent or self.lost or self.made:
+            return False
+        reader = command.reader
+        cmds = reader.commands
+        if not cmds or any(c.reader is not reader for c in cmds):
+            return False
+        if len(cmds) == 1:
+            gh_cmd = cmds[0]
+            if gh_cmd is not command or len(gh_cmd.heredocs) != 1:
+                return False
+            h = gh_cmd.heredocs[0]
+            if h.bare or not h.ended or h.carried or not SINGLE_QUOTED_HEREDOC.search(gh_cmd.text):
+                return False
+            raw_head = reader.text[gh_cmd.start:gh_cmd.end]
+            if reader.text[:gh_cmd.start].strip() or re.search(r'\$\(|`|<[(]|>[(]|[;|&]', raw_head):
+                return False
+            gh_call = _Call(gh_cmd.text, raw_head, self.folder(cwd))
+            if gh_call.blind or gh_call.writes or gh_call.env or gh_call.words[:1] != ['gh']:
+                return False
+            words = gh_call.words[1:]
+            has_body_stdin = (any(a in ('--body-file', '-F') and b == '-' for a, b in zip(words, words[1:]))
+                              or any(w in ('--body-file=-', '-F-') for w in words))
+            if not has_body_stdin:
+                return False
+        elif len(cmds) == 2:
+            cat_cmd, gh_cmd = cmds
+            if command not in (cat_cmd, gh_cmd):
+                return False
+            if not (gh_cmd.start <= cat_cmd.start and cat_cmd.end <= gh_cmd.end):
+                return False
+            if reader.text[:gh_cmd.start].strip() or reader.text[gh_cmd.end:].strip():
+                return False
+            if reader.text[cat_cmd.start - 2:cat_cmd.start] != '$(' or len(gh_cmd.heredocs) != 0:
+                return False
+            if len(cat_cmd.heredocs) != 1 or not PLAIN_CAT_HEREDOC.fullmatch(cat_cmd.text):
+                return False
+            h = cat_cmd.heredocs[0]
+            if h.bare or not h.ended or h.carried:
+                return False
+            if re.search(r'\$\(|`|<[(]|>[(]', gh_cmd.text):
+                return False
+            gh_call = _Call(gh_cmd.text, gh_cmd.text, self.folder(cwd))
+            if gh_call.blind or gh_call.writes or gh_call.env or gh_call.words[:1] != ['gh']:
+                return False
+            words = gh_call.words[1:]
+            has_body_flag = any(w in ('--body', '-b') or w.startswith(('--body=', '-b=')) for w in words)
+            if not has_body_flag:
+                return False
+        else:
+            return False
+        return self._is_lair_gh_issue_or_pr(gh_call)
+
+    def _is_lair_gh_issue_or_pr(self, call):
+        """Whether `call` (already verified plain `gh` with no env/writes/blindness) is an `issue`/`pr` `create|edit|comment`
+        strictly targeting a repo other than the app's public repo (never THEIRS, never UNSEEN)."""
+        words, repos, places, command, before = call.words[1:], [], [], [], ''
+        for i, word in enumerate(words):
+            named = re.fullmatch(r'-[a-zA-Z]*R=?(.*)|--repo(?:=(.*))?', word, re.S)
+            if named:
+                repos.append(named[1] or named[2] or (words[i + 1] if i + 1 < len(words) else ''))
+            elif not word.startswith('-') and not re.fullmatch(r'-[a-zA-Z]*R|--repo', before):
+                command.append(word)
+                if not GH_TEXTS.fullmatch(before):
+                    places.append(word)
+            before = word
+        if tuple((command + ['', ''])[:2]) not in LAIR_GH_HEREDOC_ACTIONS:
+            return False
+        if any(map(is_app, places + repos)):
+            return False
+        if repos:
+            return not any(not r or BLIND.search(r) for r in repos)
+        return self.base(call) is OTHER
+
     def refusal(self, command, cwd):
         """The sentence that refuses `command` (a shellread.Command) run from `cwd`, or None."""
         raw = command.reader.text[command.start:command.end]
         try:
+            if self.is_standalone_lair_gh_heredoc(command, cwd):
+                return None
             call = _Call(command.text, raw, cwd)
             call.stdin = '\n'.join(heredoc.body for heredoc in command.heredocs)
             return self.judge(call, command.reader.text)

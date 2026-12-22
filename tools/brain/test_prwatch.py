@@ -552,5 +552,169 @@ class RequiredChecksTest(unittest.TestCase):
         self.assertEqual((code, got), (0, [(230, 0, False), (231, 0, False)]), out)
 
 
+class FailLogGh(FakeGh):
+    """Stand-in `gh` for `--fail-log` tests. Mirrors `gh 2.106.0` (observed 2026-12-22 on `gh api .../actions/jobs/<id>/logs`):
+    when a job log contains terminal escape sequences, `gh api` exits 1 unless `--allow-escape-sequences` is passed."""
+
+    def __init__(self, answer, logs=None, who='Owner', fork=False, **more):
+        super().__init__(answer, **more)
+        self.logs = dict(logs or {})
+        self.who, self.fork = who, fork
+        self.log_calls = []
+
+    def __call__(self, args):
+        if args == ['repo', 'view', '--json', 'owner']:
+            return json.dumps({'owner': {'id': 'U_1', 'login': 'Owner'}})
+        if args[-1] == 'author,isCrossRepository':
+            return json.dumps({'author': self.who and {'is_bot': False, 'login': self.who}, 'isCrossRepository': self.fork})
+        if args[:1] == ['api'] and any('/actions/jobs/' in a and a.endswith('/logs') for a in args):
+            self.log_calls.append(list(args))
+            endpoint = next(a for a in args if '/actions/jobs/' in a)
+            jid = re.search(r'/actions/jobs/(\d+)/logs$', endpoint)[1]
+            got = self.logs.get(jid)
+            if isinstance(got, Exception):
+                raise got
+            if got is None:
+                raise prwatch.GhError('gh: Not Found (HTTP 404)')
+            if '\x1b' in got and '--allow-escape-sequences' not in args:
+                raise prwatch.GhError('the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway')
+            return got
+        return super().__call__(args)
+
+
+class FailLogTest(unittest.TestCase):
+    JOB_DISCOVERY = '137905557840'  # discovery-stream's job id in fixtures/2026-11-23-prwatch/pr-230-green.json
+    JOB_A4 = '137905557969'  # a4-isolated's job id in the same fixture
+
+    def test_fail_log_strips_ansi_and_tails_failed_jobs_while_siblings_still_run(self):
+        failed_early = with_checks(RED, **{'a4-isolated': {'status': 'IN_PROGRESS', 'conclusion': ''}})
+        raw = '\ufeff' + '\r\n'.join(
+            f'2026-12-22T06:26:{i:02d}Z \x1b[31;1mline {i}\x1b[0m \x1b]8;;https://example.com\x07link\x1b]8;;\x07'
+            for i in range(1, 121)
+        ) + '\r\n'
+        fake = FailLogGh(failed_early, logs={self.JOB_DISCOVERY: raw})
+        slept = []
+        code, lines = run(['230', '--fail-log'], fake, slept=slept, land=never)
+        self.assertEqual((code, slept), (0, []), lines)
+        self.assertEqual(lines[0], 'PR #230 at b025f27: 1 failed check(s) (1 still running)')
+        self.assertIn('discovery-stream', lines[1])
+        self.assertIn(self.JOB_DISCOVERY, lines[1])
+        body = lines[2:]
+        self.assertEqual(len(body), 80)
+        self.assertTrue(body[0].endswith('line 41 link'), body[0])
+        self.assertTrue(body[-1].endswith('line 120 link'), body[-1])
+        self.assertFalse(any('\x1b' in ln or '\ufeff' in ln or '\r' in ln for ln in lines))
+        self.assertEqual(fake.log_calls, [['api', f'repos/{{owner}}/{{repo}}/actions/jobs/{self.JOB_DISCOVERY}/logs', '--allow-escape-sequences']])
+
+        code5, lines5 = run(['--fail-log', '230', '--lines', '5'], FailLogGh(failed_early, logs={self.JOB_DISCOVERY: raw}), land=never)
+        self.assertEqual(code5, 0)
+        self.assertEqual(len(lines5[2:]), 5)
+        self.assertTrue(lines5[2].endswith('line 116 link'), lines5[2])
+        self.assertTrue(lines5[-1].endswith('line 120 link'), lines5[-1])
+
+    def test_fail_log_handles_multiple_failed_jobs_non_actions_and_unavailable_logs(self):
+        mixed = with_checks(RED, **{'a4-isolated': {'conclusion': 'FAILURE'}})
+        mixed['statusCheckRollup'].append({
+            '__typename': 'CheckRun',
+            'name': 'external-lint',
+            'status': 'COMPLETED',
+            'conclusion': 'FAILURE',
+            'detailsUrl': 'https://ci.example.com/builds/999',
+        })
+        mixed['statusCheckRollup'].append({
+            '__typename': 'StatusContext',
+            'context': 'legacy-status',
+            'state': 'ERROR',
+            'targetUrl': 'https://status.example.com/1',
+        })
+        fake = FailLogGh(mixed, logs={
+            self.JOB_A4: prwatch.GhError('gh: Gone (HTTP 410)'),
+            self.JOB_DISCOVERY: '\x1b[31mAssertionError: boom\x1b[0m\n',
+        })
+        code, lines = run(['230', '--fail-log'], fake, land=never)
+        joined = '\n'.join(lines)
+        self.assertEqual(code, 0, joined)
+        self.assertIn('PR #230 at b025f27: 4 failed check(s)', lines[0])
+        self.assertIn('a4-isolated', joined)
+        self.assertIn('logs unavailable: gh: Gone (HTTP 410)', joined)
+        self.assertIn('discovery-stream', joined)
+        self.assertIn('AssertionError: boom', joined)
+        self.assertIn('external-lint', joined)
+        self.assertIn('no GitHub Actions job ID', joined)
+        self.assertIn('https://ci.example.com/builds/999', joined)
+        self.assertIn('legacy-status', joined)
+        self.assertIn('https://status.example.com/1', joined)
+
+    def test_fail_log_with_no_failed_jobs_exits_0_cleanly(self):
+        for answer, expected in (
+            (GREEN, 'PR #230 at b025f27: no failed checks'),
+            (RUNNING, 'PR #230 at b025f27: no failed checks (1 still running)'),
+        ):
+            fake = FailLogGh(answer)
+            code, lines = run(['230', '--fail-log'], fake, land=never)
+            self.assertEqual((code, lines, fake.log_calls), (0, [expected], []))
+
+    def test_fail_log_respects_sha_and_error_cases(self):
+        fake = FailLogGh(RED, logs={self.JOB_DISCOVERY: 'boom\n'})
+        code, lines = run(['230', '--fail-log', '--sha', 'c0ffee1'], fake, land=never)
+        self.assertEqual((code, fake.log_calls), (0, []))
+        self.assertTrue(lines[0].startswith('PR #230 NOT JUDGED: GitHub has b025f27, not c0ffee1'), lines)
+
+        code_ok, lines_ok = run(['230', '--fail-log', '--sha', 'b025f27'], fake, land=never)
+        self.assertEqual(code_ok, 0)
+        self.assertIn('boom', '\n'.join(lines_ok))
+
+        code_unr, lines_unr = run(['230', '--fail-log'], FailLogGh(RED, refused=True), land=never)
+        self.assertEqual(code_unr, 6)
+        self.assertIn('CANNOT TELL', lines_unr[0])
+
+        code_err, lines_err = run(['230', '--fail-log'], FailLogGh(prwatch.GhError('HTTP 502')), land=never)
+        self.assertEqual(code_err, 2)
+        self.assertIn('HTTP 502', lines_err[0])
+
+        for bad in (['230', '--fail-log', '--lines', '0'], ['230', '--fail-log', '--lines', '-3'],
+                    ['230', '--fail-log', '--lines', 'abc'], ['230', '--fail-log', '--lines'],
+                    ['--fail-log']):
+            self.assertEqual(run(bad, FailLogGh(RED))[0], 2, bad)
+
+    def test_fail_log_refuses_untrusted_pr_without_fetching_logs(self):
+        for more in (dict(who='stranger'), dict(who=None), dict(fork=True)):
+            with self.subTest(**more):
+                fake = FailLogGh(RED, logs={self.JOB_DISCOVERY: 'secret-or-prompt-injection\n'}, **more)
+                code, lines = run(['230', '--fail-log'], fake, land=never)
+                self.assertEqual((code, fake.log_calls), (7, []), lines)
+                self.assertTrue(lines[0].startswith('PR #230 HELD at b025f27:'), lines)
+
+    def test_gh_replaces_invalid_utf8_bytes_instead_of_crashing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, 'gh'), 'w') as f:
+                f.write(f'#!{sys.executable}\nimport sys\nsys.stdout.buffer.write(b"ok \\xff\\xfe end\\n")\n')
+            os.chmod(f.name, 0o755)
+            with mock.patch.dict(os.environ, {'PATH': folder + os.pathsep + os.environ['PATH']}):
+                got = prwatch.gh(['api', 'repos/o/r/actions/jobs/1/logs'])
+        self.assertEqual(got, 'ok \ufffd\ufffd end\n')
+
+    def test_fail_log_cli_subprocess_reaches_caller(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, 'gh'), 'w') as f:
+                f.write(
+                    f'#!{sys.executable}\nimport os, sys\nsys.path.insert(0, {here!r})\nimport test_prwatch\n'
+                    "fake = test_prwatch.FailLogGh(test_prwatch.RED, logs={test_prwatch.FailLogTest.JOB_DISCOVERY: "
+                    "'line 1\\n\\x1b[31mline 2\\x1b[0m\\nline 3\\n'})\n"
+                    "print(fake(sys.argv[1:]), end='')\n"
+                )
+            os.chmod(f.name, 0o755)
+            env = {**os.environ, 'PATH': folder + os.pathsep + os.environ['PATH']}
+            r = subprocess.run([sys.executable, '-I', os.path.join(here, 'prwatch.py'), '230', '--fail-log', '--lines', '2'],
+                               capture_output=True, text=True, timeout=60, cwd=folder, env=env)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn('discovery-stream', r.stdout)
+            self.assertNotIn('line 1', r.stdout)
+            self.assertIn('line 2', r.stdout)
+            self.assertIn('line 3', r.stdout)
+            self.assertNotIn('\x1b', r.stdout)
+
+
 if __name__ == '__main__':
     unittest.main()

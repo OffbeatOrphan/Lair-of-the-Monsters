@@ -6,7 +6,7 @@ Catches mechanical mistakes before they waste a 10-minute GitHub CI run:
   3. Byte-compare guard (`tests/unit/byte-compare-guard.test.ts`) and fixed-sleep guard (`tests/unit/test-sleep-guard.test.ts`)
      when any test file changed.
   4. TypeScript test typecheck (`npm run typecheck:tests`) when any .ts file changed.
-  5. Python compile check (`py_compile`) on changed tools/brain/*.py files.
+  5. Python compile & lint check (`py_compile`, plus `ruff check` when `ruff` is on PATH) on changed .py files.
   6. UI build (`npm --prefix ui run build`: colour check, UI TypeScript, Vite build) when any ui/ file changed or was
      deleted and ui/node_modules exists, so a UI build break such as TS6133 fails here and not on GitHub; without
      ui/node_modules it says that it skipped the build.
@@ -19,6 +19,7 @@ Exit 0 when all fast checks pass, 1 with plain-English failure lines otherwise.
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -106,7 +107,7 @@ def _run(argv, cwd):
     r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=180)
     if r.returncode == 0:
         return None
-    out = (r.stderr or r.stdout or f'exit {r.returncode}').strip()
+    out = '\n'.join(part.strip() for part in (r.stdout, r.stderr) if part and part.strip()) or f'exit {r.returncode}'
     return f"{' '.join(argv)} failed:\n{out}"
 
 
@@ -123,12 +124,16 @@ def run_checks(repo, files, deleted=()):
             if err:
                 failures.append(err)
 
-    # 2. Python syntax check on changed brain/release/installer Python files
+    # 2. Python syntax & lint check on changed brain/release/installer Python files
     py_files = [rel for rel in files if rel.endswith('.py')]
     if py_files:
         err = _run([sys.executable, '-m', 'py_compile', *py_files], repo)
         if err:
             failures.append(err)
+        elif shutil.which('ruff'):
+            err = _run(['ruff', 'check', *py_files], repo)
+            if err:
+                failures.append(err)
         if any(rel.startswith('tools/brain/test_') for rel in py_files) and os.path.isfile(os.path.join(repo, 'tools/brain/test_small_test.py')):
             err = _run([sys.executable, '-I', '-m', 'unittest', 'discover', '-s', 'tools/brain', '-p', 'test_small_test.py'], repo)
             if err:

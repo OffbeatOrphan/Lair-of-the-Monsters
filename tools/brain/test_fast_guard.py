@@ -51,6 +51,43 @@ class FastGuardTest(unittest.TestCase):
         self.assertEqual(len(failures), 1)
         self.assertIn('py_compile', failures[0])
 
+    def test_catches_python_lint_error_when_ruff_is_available_and_passes_once_clean(self):
+        lint_py = self.write('tools/brain/lint_check.py', 'import os\nx = 1\n')
+        if shutil.which('ruff'):
+            failures = fast_guard.run_checks(self.repo, [lint_py])
+            self.assertEqual(len(failures), 1, failures)
+            self.assertIn('ruff', failures[0])
+            self.assertIn('F401', failures[0])
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(fast_guard.main(['--repo', self.repo, '--files', lint_py]), 1)
+            self.write('tools/brain/lint_check.py', 'x = 1\n')
+            self.assertEqual(fast_guard.run_checks(self.repo, [lint_py]), [])
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(fast_guard.main(['--repo', self.repo, '--files', lint_py]), 0)
+        else:
+            calls = []
+
+            def fake_run(argv, cwd):
+                calls.append(list(argv))
+                return 'ruff check failed:\nF401 unused import' if argv[:2] == ['ruff', 'check'] else None
+            with mock.patch.object(shutil, 'which', return_value='/usr/bin/ruff'), \
+                    mock.patch.object(fast_guard, '_run', side_effect=fake_run):
+                failures = fast_guard.run_checks(self.repo, [lint_py])
+            self.assertEqual(len(failures), 1)
+            self.assertIn(['ruff', 'check', lint_py], calls)
+
+    def test_skips_ruff_when_not_on_path(self):
+        lint_py = self.write('tools/brain/lint_skip.py', 'import os\nx = 1\n')
+        with mock.patch.object(fast_guard.shutil, 'which', return_value=None):
+            self.assertEqual(fast_guard.run_checks(self.repo, [lint_py]), [])
+
+    def test_run_combines_stdout_and_stderr_on_failure(self):
+        done = subprocess.CompletedProcess(['ruff', 'check', 'x.py'], 1, stdout='x.py:1:8: F401 unused import', stderr='warning: deprecation')
+        with mock.patch.object(subprocess, 'run', return_value=done):
+            err = fast_guard._run(['ruff', 'check', 'x.py'], self.repo)
+        self.assertIn('F401 unused import', err)
+        self.assertIn('warning: deprecation', err)
+
     def ui_build_calls(self, files, failing=None):
         """Run run_checks with _run stubbed; returns (failures, argv lists that ran the UI build)."""
         calls = []
