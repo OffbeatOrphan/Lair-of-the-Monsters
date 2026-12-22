@@ -176,7 +176,7 @@ function parseVisualFromLib(parsed: ParsedResult, title: string): string {
   // Custom fallback for 3D tag in title when library misses it
   if (/S\d{1,2}(?:E\d{1,2})+[._\s-].*\b(?:BD)?3D\b/i.test(title)) return '3D';
 
-  const libHdr = (parsed.hdr as string[] | undefined) ?? [];
+  const libHdr = parsed.hdr ?? [];
   // Augment the library's HDR list with aliases it doesn't recognise.
   const hdrSet = new Set(libHdr);
   if (HDR10_PLUS_ALIAS_PATTERN.test(title)) hdrSet.add('HDR10+');
@@ -255,7 +255,7 @@ function detectAudioTokens(title: string): string[] {
 function parseAudioFromLib(parsed: ParsedResult, title?: string): string {
   // Prefer title-driven detection since the library flattens DTS variants.
   const titleTokens = title ? detectAudioTokens(title) : [];
-  const libAudio = (parsed.audio as string[] | undefined) ?? [];
+  const libAudio = parsed.audio ?? [];
   // Merge library detections into the token set (library may catch nuances
   // the title-regex misses).
   const tokens = new Set(titleTokens);
@@ -309,7 +309,7 @@ export function parseAudioTag(title: string): string {
 
 function parseLanguageFromLib(parsed: ParsedResult): string {
   try {
-    const langs = parsed.languages as string[] | undefined;
+    const langs = parsed.languages;
 
     if (!langs || langs.length === 0) {
       return parsed.dubbed ? 'Dubbed' : 'English';

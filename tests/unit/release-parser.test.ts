@@ -18,8 +18,9 @@ import {
   parseReleaseGroup,
 } from '../../src/parsers/metadataParsers.ts';
 import { sortResults } from '../../src/addon/sort.ts';
-import { applyQualityFilters } from '../../src/addon/filters.ts';
+import { applyQualityFilters, applyRemakeFilter } from '../../src/addon/filters.ts';
 import { isGemini } from '../../src/play/gemini.ts';
+import { captureLogs } from './capture-logs.ts';
 
 /** Build a release name of exact character length ending with `suffix`. */
 function releaseOfLength(totalLength: number, suffix: string): string {
@@ -114,7 +115,8 @@ const MAX_CPU_MS = 250;
 const HOSTILE_RELEASE_NAMES: [what: string, title: string][] = [
   ['repeated digits and dots', '1.'.repeat(HOSTILE_LENGTH / 2)],
   ['repeated letters and dashes', 'a-'.repeat(HOSTILE_LENGTH / 2)],
-  ['repeated brackets', '[a]'.repeat(Math.ceil(HOSTILE_LENGTH / 3)).slice(0, HOSTILE_LENGTH)],
+  // Whole brackets (`'[a]'.repeat(16667)`, ending on `]`): stalls ~3s uncapped in @aiostreams/release-parser.
+  ['repeated brackets', '[a]'.repeat(Math.ceil(HOSTILE_LENGTH / 3))],
   ['repeated season markers', 'S01E01.'.repeat(Math.ceil(HOSTILE_LENGTH / 7)).slice(0, HOSTILE_LENGTH)],
   ['trailing spaces and dashes', 'Movie.2024.1080p.BluRay.x264-GRP' + ' -'.repeat(HOSTILE_LENGTH / 2)],
 ];
@@ -137,21 +139,27 @@ for (const [what, hostile] of HOSTILE_RELEASE_NAMES) {
   });
 }
 
-test('callers (sortResults, applyQualityFilters, isGemini) handle hostile 50,000-char titles in milliseconds', () => {
-  const hostileA = '1.'.repeat(HOSTILE_LENGTH / 2);
-  const hostileB = 'a-'.repeat(HOSTILE_LENGTH / 2);
+test('callers (applyQualityFilters, sortResults, isGemini, applyRemakeFilter) handle fresh hostile 50,000-char titles in milliseconds', async () => {
+  // Fresh, previously unseen whole-bracket strings so every caller parses cold (no keptByName hits)
+  // and would stall ~3s each if the cap were removed from parseMetadata, parseSeasonPack, or parseYear.
+  const hostileA = '[b]'.repeat(Math.ceil(HOSTILE_LENGTH / 3));
+  const hostileB = '[c]'.repeat(Math.ceil(HOSTILE_LENGTH / 3));
+  const hostileForYear = '[d]'.repeat(Math.ceil(HOSTILE_LENGTH / 3));
   const items = [
     { title: hostileA, size: 1_000_000_000 },
     { title: hostileB, size: 2_000_000_000 },
   ];
-  assertQuickly('sortResults + applyQualityFilters + isGemini', () => {
-    const filtered = applyQualityFilters(items);
-    const sorted = sortResults(filtered);
-    assert.equal(sorted.length, 2);
-    isGemini(
-      { title: hostileA, size: 1_000_000_000 } as any,
-      { title: hostileB, size: 1_000_000_000 } as any,
-    );
+  await captureLogs(() => {
+    assertQuickly('applyQualityFilters + sortResults + isGemini + applyRemakeFilter', () => {
+      const filtered = applyQualityFilters(items);
+      const sorted = sortResults(filtered);
+      assert.equal(sorted.length, 2);
+      isGemini(
+        { title: hostileA, size: 1_000_000_000 } as any,
+        { title: hostileB, size: 1_000_000_000 } as any,
+      );
+      applyRemakeFilter([{ title: hostileForYear, isSeasonPack: true }], true, 'Pilot', '2024');
+    });
   });
 });
 
