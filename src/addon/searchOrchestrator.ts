@@ -473,7 +473,7 @@ async function askIndexers(ctx: SearchContext, idOf: IdOf, enabledIndexers: Usen
             const includeMultiSeasonPacks = SEARCH_SWITCHES.includeMultiSeasonPacks;
             const includeSeasonPacks = SEARCH_SWITCHES.includeSeasonPacks;
             const anyPackFeatureEnabled =
-              (includeMultiSeasonPacks && (season > 1 || !!episodesInSeason))
+              (includeMultiSeasonPacks && season > 1)
               || (includeSeasonPacks && !!episodesInSeason);
             if (anyPackFeatureEnabled) {
               tasks.push(withSubBuffer('Pack queries', () => searcher.searchTVShowPacks(title, season, episode, episodesInSeason, year, country, additionalTitles, titleYear)).then(r => foundByName(r, title, 'season')));

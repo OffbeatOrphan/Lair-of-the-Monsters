@@ -15,11 +15,8 @@ export { linkRefsOf } from './streamLinks.js';
 // Source memory (ready and dead Sources)
 export { remember, recall } from './sourceMemory.js';
 
-// Stream cache
-export { getOrCreateStream, isStreamCached, evictReadyByVideoPath, clearTimeoutEntries } from './streamCache.js';
-
-// Cache utilities
-export { getCacheStats, clearReadyCache, forgetDeadSources, getCacheEntries, saveCacheToDisk } from './cacheUtils.js';
+// Stream cache & cache utilities
+export { getOrCreateStream, isStreamCached, evictReadyByVideoPath, clearTimeoutEntries, getCacheStats, clearReadyCache, forgetDeadSources, getCacheEntries, saveCacheToDisk } from './streamCache.js';
 
 // The Play entry: its sessions and the adapter that runs its Walk
 export { headStart, listAsked, playEntryFromCandidates, cancelAllPlayEntryWalks, getSessionPromise, clearResolvedSessions } from './playEntry.js';
