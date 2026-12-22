@@ -7,6 +7,9 @@ Catches mechanical mistakes before they waste a 10-minute GitHub CI run:
      when any test file changed.
   4. TypeScript test typecheck (`npm run typecheck:tests`) when any .ts file changed.
   5. Python compile check (`py_compile`) on changed tools/brain/*.py files.
+  6. UI build (`npm --prefix ui run build`: colour check, UI TypeScript, Vite build) when any ui/ file changed or was
+     deleted and ui/node_modules exists, so a UI build break such as TS6133 fails here and not on GitHub; without
+     ui/node_modules it says that it skipped the build.
 
     python3 -I tools/brain/fast_guard.py [--base origin/main] [--files path1 path2 ...]
     npm run check:fast
@@ -25,23 +28,37 @@ import cleancopy  # noqa: E402
 import cleansearch  # noqa: E402
 import plainwords  # noqa: E402
 
+UI_BUILD = ['npm', '--prefix', 'ui', 'run', 'build']
 
-def changed_files(repo, base='origin/main'):
-    """Sorted list of existing repo-relative paths changed vs `base` (committed, staged, or unstaged)."""
+
+def _git_paths(repo, base, diff_filter, untracked):
     paths = set()
     for args in (
-        ['diff', '--name-only', '--diff-filter=ACMR', f'{base}...HEAD'],
-        ['diff', '--name-only', '--diff-filter=ACMR', '--cached'],
-        ['diff', '--name-only', '--diff-filter=ACMR'],
-        ['ls-files', '--others', '--exclude-standard'],
+        ['diff', '--name-only', f'--diff-filter={diff_filter}', f'{base}...HEAD'],
+        ['diff', '--name-only', f'--diff-filter={diff_filter}', '--cached'],
+        ['diff', '--name-only', f'--diff-filter={diff_filter}'],
+        *([['ls-files', '--others', '--exclude-standard']] if untracked else []),
     ):
         r = subprocess.run(['git', '-C', repo, *args], capture_output=True, text=True, timeout=30)
         if r.returncode == 0:
-            for line in r.stdout.splitlines():
-                p = line.strip()
-                if p and os.path.isfile(os.path.join(repo, p)):
-                    paths.add(p)
-    return sorted(paths)
+            paths.update(p.strip() for p in r.stdout.splitlines() if p.strip())
+    return paths
+
+
+def changed_files(repo, base='origin/main'):
+    """Sorted list of existing repo-relative paths changed vs `base` (committed, staged, or unstaged)."""
+    return sorted(p for p in _git_paths(repo, base, 'ACMR', True) if os.path.isfile(os.path.join(repo, p)))
+
+
+def deleted_files(repo, base='origin/main'):
+    """Sorted list of repo-relative paths deleted vs `base` (committed, staged, or unstaged) that are gone from disk: they
+    have nothing to read, but a deleted ui/ file can still break the UI build."""
+    return sorted(p for p in _git_paths(repo, base, 'D', False) if not os.path.exists(os.path.join(repo, p)))
+
+
+def ui_changed(files, deleted=()):
+    """Whether any changed or deleted file is under ui/ (step 6)."""
+    return any(rel.startswith('ui/') for rel in (*files, *deleted))
 
 
 def check_clean_app_files(repo, files):
@@ -93,10 +110,10 @@ def _run(argv, cwd):
     return f"{' '.join(argv)} failed:\n{out}"
 
 
-def run_checks(repo, files):
-    """Returns list of failure messages (empty list = all fast checks passed)."""
+def run_checks(repo, files, deleted=()):
+    """Returns list of failure messages (empty list = all fast checks passed). `deleted`: paths gone from disk, for step 6 only."""
     failures = []
-    if not files:
+    if not files and not deleted:
         return failures
 
     # 1. JS / MJS syntax check (catches duplicate lines / merge-conflict syntax errors in integration tests in 20 ms)
@@ -143,6 +160,12 @@ def run_checks(repo, files):
         if err:
             failures.append(err)
 
+    # 6. UI build (colour check + UI TypeScript + Vite build) when any ui/ file changed
+    if os.path.isdir(os.path.join(repo, 'ui', 'node_modules')) and ui_changed(files, deleted):
+        err = _run(UI_BUILD, repo)
+        if err:
+            failures.append(err)
+
     return failures
 
 
@@ -153,17 +176,20 @@ def main(argv=None):
     ap.add_argument('--files', nargs='*', help='Explicit repo-relative files to check instead of git diff')
     a = ap.parse_args(argv)
     files = list(a.files) if a.files is not None else changed_files(a.repo, a.base)
-    if not files:
+    deleted = [] if a.files is not None else deleted_files(a.repo, a.base)
+    if not files and not deleted:
         print('fast_guard: no changed files to check.')
         return 0
-    failures = run_checks(a.repo, files)
+    if ui_changed(files, deleted) and not os.path.isdir(os.path.join(a.repo, 'ui', 'node_modules')):
+        print('fast_guard: UI build skipped: no ui/node_modules (run npm --prefix ui ci).')
+    failures = run_checks(a.repo, files, deleted)
     if failures:
         print(f'fast_guard FAILED ({len(failures)} check(s) on {len(files)} file(s)):', file=sys.stderr)
         for msg in failures:
             print('---', file=sys.stderr)
             print(msg, file=sys.stderr)
         return 1
-    print(f'fast_guard OK ({len(files)} changed file(s) checked).')
+    print(f"fast_guard OK ({len(files)} changed file(s) checked{f', {len(deleted)} deleted' if deleted else ''}).")
     return 0
 
 

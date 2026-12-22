@@ -10,6 +10,10 @@ the owner's click merges is brought up to date and checked too, and then left to
 3. GREEN under the gate: one more look at the pull request, and it is merged, with `--match-head-commit` on the commit judged.
    Refused since something moved: round again.
 
+With `--no-quick-check` (`quick_check` False, #1246: only when the owner waived the quick check) step 2 never comes: the verdicts never ask
+for a quick check, and nothing is played on the ThinkPad. Steps 1 and 3, HELD, LOCK and `--match-head-commit` stay as they are; the
+last line of a merge, and the reason of a HELD that a live check would have cleared, say that the quick check was skipped.
+
 Two locks, never held together by one who waits: LOCK (this machine's watchers) is held from a fresh verdict to the merge, the
 tests of an updated branch included, and is let go before a live check is asked for. The live check's own lock (turns.LIVE, on the
 ThinkPad) is taken there by batchrun.py, which never asks for LOCK. Both end with the process that holds them.
@@ -49,9 +53,11 @@ class Stop(Exception):
     """The end: (exit code, why it was not merged or '', what is next or '', the facts this comes from: None to ask GitHub for them)."""
 
 
-def land(pr, seen, again, run_gh, sleep, clock, repo, runs_root=needscheck.RUNS, batches=batchgo.BATCHES, pad=thinkpad.ThinkPad, freshen=thinkpad.freshen):
-    """`seen`: prwatch.watch's verdict; `again()` takes a fresh one of the newest commit. Prints the last line; the exit code."""
-    landing = Landing(pr, again, run_gh, sleep, clock, repo, runs_root, batches, pad, freshen)
+def land(pr, seen, again, run_gh, sleep, clock, repo, runs_root=needscheck.RUNS, batches=batchgo.BATCHES, pad=thinkpad.ThinkPad, freshen=thinkpad.freshen,
+         quick_check=True):
+    """`seen`: prwatch.watch's verdict; `again()` takes a fresh one of the newest commit, judged with the same `quick_check`. Prints the
+    last line; the exit code."""
+    landing = Landing(pr, again, run_gh, sleep, clock, repo, runs_root, batches, pad, freshen, quick_check)
     try:
         landing.run(seen)
     except Stop as e:
@@ -73,9 +79,9 @@ def over(record):
 
 
 class Landing:
-    def __init__(self, pr, again, run_gh, sleep, clock, repo, runs_root, batches, pad, freshen):
+    def __init__(self, pr, again, run_gh, sleep, clock, repo, runs_root, batches, pad, freshen, quick_check=True):
         self.runs_root, self.pr, self.again, self.run_gh, self.sleep, self.clock, self.repo = runs_root, pr, again, run_gh, sleep, clock, repo
-        self.batches, self.pad, self.freshen = batches, pad, freshen
+        self.batches, self.pad, self.freshen, self.quick_check = batches, pad, freshen, quick_check
         self.rounds, self.checked = 0, {}  # {commit: how its check ended}
         self.folder = None  # the newest live check's, for the last line
         self.ready = None  # the newest commit whose tests passed
@@ -94,7 +100,8 @@ class Landing:
         base, head, state = got.get('baseRefName'), (got.get('headRefOid') or '').lower(), got.get('state')
         if state == 'MERGED':
             right = base == 'main' and head == self.ready
-            line = (f'PR #{self.pr} is merged into main, at {head[:7]}, the commit whose tests passed.' if right
+            line = (f"PR #{self.pr} is merged into main, at {head[:7]}, the commit whose tests passed."
+                    f"{'' if self.quick_check else f' Its quick check was skipped ({prwatch.NO_QUICK}).'}" if right
                     else f'PR #{self.pr} was merged into main at {head[:7]}, a commit this watcher did not find ready.' if base == 'main'
                     else f'PR #{self.pr} was merged into {base}, not main, at {head[:7]}.')
             return 0 if right and not why else code, line + (f' Before that: {why}.' if why else '') + (f' Next: {then}.' if then and not right else '')
@@ -212,6 +219,8 @@ class Landing:
         files, whole = needscheck.changed_files(self.pr, sha, self.run_gh)
         if whole and not any(map(needscheck.counts, files)):
             return 'it needed no live check'
+        if not self.quick_check:
+            return f'its quick check was skipped ({prwatch.NO_QUICK})'
         folder, why = needscheck.standing(sha, self.runs_root, self.repo)
         return f'its live check passed ({folder})' if folder else f'a live check is still owed ({why})'
 

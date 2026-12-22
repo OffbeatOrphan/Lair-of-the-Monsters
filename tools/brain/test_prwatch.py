@@ -416,6 +416,34 @@ class GateTest(unittest.TestCase):
                 self.assertEqual(run(['230', '--watch'], GateGh('src/a.ts', 'CLAUDE.md', **more), land=never)[0], 5)
         self.assert_says(0, 'GREEN', GateGh('CLAUDE.md', who='someone', behind=1, state='MERGED'))  # nothing left to merge
 
+    def test_no_quick_check_skips_only_the_quick_check_gate(self):
+        """`--no-quick-check`, for a run the owner waived the quick check of: a PR that changes playing is GREEN with no quick check, and
+        says so; RED, CONFLICT, BEHIND and HELD stand as before. Without the flag the quick check is still asked for."""
+        with mock.patch.object(needscheck, 'covered', return_value=None):  # no check folder is read
+            self.assertEqual(run(['230', '--watch'], GateGh('src/a.ts'), land=never)[0], 5)
+        with mock.patch.object(needscheck, 'needs', side_effect=AssertionError('the quick check gate was asked')):
+            for argv in (['230', '--watch', '--no-quick-check'], ['230', '--no-quick-check', '--now']):
+                with self.subTest(argv):
+                    code, lines = run(argv, GateGh('src/a.ts'), land=never)
+                    self.assertEqual((code, len(lines)), (0, 1), lines)
+                    self.assertEqual(lines[0], 'PR #230 GREEN at b025f27 (quick check skipped: --no-quick-check)')
+            for fake, code, word in ((GateGh('src/a.ts', statusCheckRollup=RED['statusCheckRollup']), 1, 'RED'),
+                                     (GateGh('src/a.ts', mergeable='CONFLICTING'), 4, 'CONFLICT'),
+                                     (GateGh('src/a.ts', behind=1), 8, 'BEHIND'),
+                                     (GateGh('src/a.ts', 'CLAUDE.md'), 7, 'HELD'),
+                                     (GateGh('src/a.ts', who='someone'), 7, 'HELD')):
+                with self.subTest(word, files=fake.files):
+                    got, lines = run(['230', '--watch', '--no-quick-check'], fake, land=never)
+                    self.assertEqual(got, code, lines)
+                    self.assertTrue(lines[0].startswith(f'PR #230 {word} at b025f27'), lines)
+            code, lines = run(['230', '--now', '--no-quick-check'], GateGh('src/a.ts', statusCheckRollup=RUNNING['statusCheckRollup']), land=never)
+            self.assertTrue(lines[0].startswith('PR #230 STILL RUNNING'), lines)
+        self.assertEqual(run(['--no-quick-check'], GateGh())[0], 2)
+        with mock.patch.object(needscheck, 'needs', side_effect=AssertionError('the quick check gate was asked')):
+            code, lines = run(['230', '--now', '--no-quick-check'], FakeGh(GREEN, private=True))
+        self.assertEqual((code, lines), (0, ['PR #230 READY at b025f27: the repo is private, so GitHub runs no tests on its pull requests '
+                                             '(quick check skipped: --no-quick-check)']))
+
     def test_what_cannot_be_read_is_never_green(self):
         for asked in ('owner', 'author,isCrossRepository', f"repos/{{owner}}/{{repo}}/compare/main...{GREEN['headRefOid']}"):
             fake = GateGh()
@@ -495,9 +523,11 @@ class RequiredChecksTest(unittest.TestCase):
     def test_queue_lands_prs_strictly_in_order_and_stops_on_failure(self):
         landed = []
 
-        def fake_land(pr, seen, again, run_gh, sleep, clock, repo, runs_root):
+        def fake_land(pr, seen, again, run_gh, sleep, clock, repo, runs_root, quick_check=True):
             landed.append(pr)
+            checks.append(quick_check)
             return 0 if pr != 231 else 1
+        checks = []
 
         code, out = run(['--queue', '230', '231', '232'], GateGh(), land=fake_land)
         self.assertEqual(code, 1)
@@ -509,6 +539,17 @@ class RequiredChecksTest(unittest.TestCase):
         self.assertEqual(code2, 0)
         self.assertEqual(landed, [230, 232])
         self.assertIn('Queue finished: all 2 PR(s) landed (#230, #232).', out2)
+        self.assertEqual(checks, [True] * 4)
+
+    def test_queue_passes_no_quick_check_to_every_pr(self):
+        got = []
+
+        def fake_land(pr, seen, again, run_gh, sleep, clock, repo, runs_root, quick_check=True):
+            got.append((pr, seen[0], quick_check))
+            return 0
+        with mock.patch.object(needscheck, 'needs', side_effect=AssertionError('the quick check gate was asked')):
+            code, out = run(['--queue', '230', '--no-quick-check', '231'], GateGh('src/a.ts'), land=fake_land)
+        self.assertEqual((code, got), (0, [(230, 0, False), (231, 0, False)]), out)
 
 
 if __name__ == '__main__':
