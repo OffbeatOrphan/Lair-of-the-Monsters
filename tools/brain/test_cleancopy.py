@@ -85,7 +85,7 @@ class LairCase(CopyCase):
 class FolderTest(LairCase):
     """Copies made from a small stand-in repo, with the lists and edits of its own."""
 
-    def copy(self, version, **files):
+    def copy(self, version, allow_new=(), **files):
         self.in_lair('rm', '-rq', '--ignore-unmatch', '.')
         os.makedirs(os.path.join(self.lair, 'src'), exist_ok=True)
         for name, text in {'a': 'a', **files}.items():
@@ -93,7 +93,7 @@ class FolderTest(LairCase):
                 f.write(text)
         self.in_lair('add', '-A')
         self.in_lair('commit', '-q', '--allow-empty', '-m', 'private words')
-        return cleancopy.make(version, folder=self.app, repo=self.lair)
+        return cleancopy.make(version, folder=self.app, repo=self.lair, allow_new=allow_new)
 
     def push(self):
         """As the folder is after a push, with no push."""
@@ -104,11 +104,48 @@ class FolderTest(LairCase):
         first = self.copy('0.2.0', b='b')
         self.assertEqual(self.git('rev-list', 'main'), first)  # not pushed yet: the copy before it is gone from the history
         self.push()
-        self.copy('0.2.1', c='old')
-        self.copy('0.2.1', c='c')
+        self.copy('0.2.1', allow_new=['src/c'], c='old')
+        self.copy('0.2.1', allow_new=['src/c'], c='c')
         self.assertEqual(self.git('log', '--format=%s').splitlines(), ['Codename: Kaiju 0.2.1', 'Codename: Kaiju 0.2.0'])
         self.assertEqual(self.git('rev-parse', 'main^'), first)
         self.assertEqual((sorted(os.listdir(os.path.join(self.app, 'src'))), self.git('status', '--porcelain')), (['a', 'c'], ''))
+
+    def test_a_file_the_public_repo_never_had_stops_the_copy_until_it_is_allowed_by_name(self):
+        """#1254: once a copy was pushed, a file that would reach the public repo for the first time is named and nothing is
+        made, until the line names it with --allow-new; a file already there, changed or not, needs nothing."""
+        self.copy('0.2.0', b='b')
+        self.push()
+        pushed = self.git('rev-parse', 'main')
+        self.copy('0.2.1', b='changed')  # already public
+        self.git('reset', '-q', '--hard', pushed)
+        for allowed, unnamed in (((), 'src/c, src/d'), (('src/c',), 'src/d'), (('src/d', 'src/e'), 'src/c')):
+            with self.subTest(allowed=allowed), self.assertRaises(cleancopy.Stop) as stop:
+                self.copy('0.2.1', allow_new=allowed, b='b', c='c', d='d')
+            self.assertIn(f'for the first time: {unnamed}', str(stop.exception))
+            self.assertIn('--allow-new', str(stop.exception))
+            self.assertEqual((self.git('rev-parse', 'main'), self.git('status', '--porcelain')), (pushed, ''))  # nothing made
+        self.copy('0.2.1', allow_new=('src/c', 'src/d'), b='b', c='c', d='d')
+        self.assertEqual(sorted(os.listdir(os.path.join(self.app, 'src'))), ['a', 'b', 'c', 'd'])
+
+    def test_the_command_names_new_files_and_takes_them_with_allow_new(self):
+        self.copy('0.2.0')
+        self.push()
+        with open(os.path.join(self.lair, 'src', 'new'), 'w') as f:
+            f.write('new')
+        self.in_lair('add', '-A')
+        self.in_lair('commit', '-q', '-m', 'new')
+        with mock.patch.object(cleancopy, 'REPO', self.lair), mock.patch.object(cleancopy.plainwords, 'finds', lambda *a: []), \
+                mock.patch.object(cleancopy, 'not_ready', lambda *a: []):
+            for argv, code in ((['0.2.1', '--folder', self.app], 2), (['0.2.1', '--folder', self.app, '--allow-new', 'src/new'], None)):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                    got = cleancopy.main(argv)
+                if code is not None:
+                    self.assertEqual(got, code, out.getvalue())
+                    self.assertIn('for the first time: src/new', out.getvalue())
+                else:
+                    self.assertIn('Made', out.getvalue())
+                    self.assertIn('src/new', self.git('ls-files').splitlines())
 
     def test_each_copy_puts_the_check_before_a_push_in_place(self):
         """Door 1 (#753): a hook that was changed is made new."""

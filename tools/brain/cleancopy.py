@@ -6,6 +6,7 @@ pushes and asks GitHub nothing.
                                                                               ~/code/Codename-Kaiju unless F names another
     python3 -I tools/brain/cleancopy.py VERSION --test                        then the copy's tests, when nothing was found
                                                                               (#824; in the background: up to half an hour)
+    python3 -I tools/brain/cleancopy.py VERSION --allow-new PATH...           takes these files the public repo never had
 
 Exit 0: made, nothing old or private, no broken link and no word of our own where users read (plainwords.py) is in it, and it has the Version's number and its written notes
 (release/notes/<X.Y.Z>.md), and with --test its tests passed. 1: made, with finds, or a test did not pass. 2: not made.
@@ -17,6 +18,10 @@ running, and says so; any other runs: npm ci, then npm run <test>. check always 
 One commit per Version, by the public stand-in author, with the Version's name as its text and the time in UTC. It goes on top of
 what was pushed (origin/main as the folder last saw it); a copy not pushed yet is replaced, so a copy with finds never stays in the
 history. Before the first push each copy is a first commit.
+
+A file that would reach the public repo for the first time (not in what was pushed) stops it, with nothing made, and is named:
+it is taken only when the line names it with --allow-new, so nothing goes public unseen (#1254). Before the first push there is
+nothing to hold the copy against.
 
 What goes in is in the lists below. A tracked file in neither list stops it, and so does an EDIT that no longer fits.
 """
@@ -239,8 +244,17 @@ def base_of(folder):
     return pushed
 
 
-def make(version, commit='HEAD', folder=FOLDER, repo=None):
-    """The app at `commit` as one commit in `folder`, a Git repo made here when it is not there. Returns that commit."""
+def new_files(folder, base, files):
+    """The paths of `files` that are not in the pushed commit `base`: they would reach the public repo for the first time."""
+    if base is None:
+        return []
+    there = set(git(folder, 'ls-tree', '-r', '-z', '--name-only', base).decode().split('\0')[:-1])
+    return sorted(set(files) - there)
+
+
+def make(version, commit='HEAD', folder=FOLDER, repo=None, allow_new=()):
+    """The app at `commit` as one commit in `folder`, a Git repo made here when it is not there. Returns that commit. A file the
+    pushed copy does not have stops it unless `allow_new` names it."""
     repo = repo or REPO
     if not re.fullmatch(r'\d+\.\d+\.\d+(-test\.\d+)?', version):
         raise Stop(f'{version} is no Version: 0.2.0 or 0.2.0-test.1')
@@ -248,6 +262,10 @@ def make(version, commit='HEAD', folder=FOLDER, repo=None):
     files = app_files(commit, repo)
     if os.path.lexists(folder):
         base = base_of(folder)
+        unseen = [p for p in new_files(folder, base, files) if p not in set(allow_new)]
+        if unseen:
+            raise Stop(f"{len(unseen)} file(s) would go to the app's public repo for the first time: {', '.join(unseen)}. Nothing was made. "
+                       'Look at each: once it belongs there, make the copy again with --allow-new and every path it names')
     else:
         if subprocess.run(['git', '-C', os.path.dirname(folder), 'rev-parse'], capture_output=True).returncode == 0:
             raise Stop(f'{folder} is inside a Git repo: the copy goes outside every repo')
@@ -385,10 +403,11 @@ def main(argv=None):
     ap.add_argument('--commit', default='HEAD')
     ap.add_argument('--folder', default=FOLDER)
     ap.add_argument('--test', action='store_true', help="then the copy's tests, when nothing was found")
+    ap.add_argument('--allow-new', nargs='+', default=[], metavar='PATH', help='files the public repo never had, taken by name')
     a = ap.parse_args(argv)
     folder = os.path.abspath(os.path.expanduser(a.folder))
     try:
-        made = make(a.version, a.commit, folder, REPO)
+        made = make(a.version, a.commit, folder, REPO, a.allow_new)
         more = broken_links(folder) + not_ready(folder, a.version) + plainwords.finds(folder, a.version)
     except (Stop, OSError) as e:
         print(f'cleancopy: {e}', file=sys.stderr)
