@@ -3,6 +3,7 @@
 //   served runtime assets.
 // - Production backend and UI builds emit no .js.map source maps.
 // - Dockerfile Stage 4 strips unused package-manager tools from the running container while keeping node and wget.
+// - Every base image is named by its tag and its fingerprint, and no npm install runs a package's own scripts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -125,4 +126,22 @@ test('Dockerfile Stage 4 runtime trims npm, corepack, and yarn while keeping nod
   assert.doesNotMatch(installLayer, /\/usr\/local\/bin\/node\b|\/usr\/bin\/wget\b|\bwget\b/, 'runtime trim must keep node and wget');
   assert.match(runtimeStage, /^HEALTHCHECK[\s\S]*\bwget\b.*\/health/m, 'HEALTHCHECK must keep using wget');
   assert.match(runtimeStage, /^CMD\s+\["node",\s*"dist\/server\.js"\]$/m, 'runtime CMD must keep running node dist/server.js');
+});
+
+test('Dockerfile names every base image by its tag and its fingerprint', () => {
+  // A tag can be moved to another image; the fingerprint (the multi-platform index's sha256) cannot.
+  const froms = readFileSync(join(REPO, 'Dockerfile'), 'utf8').match(/^FROM .*$/gm) ?? [];
+  assert.equal(froms.length, 4, `Dockerfile must have its four stages: ${froms.join(' | ')}`);
+  for (const from of froms) {
+    assert.match(from, /^FROM (?:--platform=\S+ )?[a-z0-9./-]+:[\w.-]+@sha256:[0-9a-f]{64} AS [\w-]+$/, from);
+  }
+});
+
+test('Dockerfile runs no package\'s own install scripts', () => {
+  // Commands only: comment lines dropped, backslash-continued lines joined
+  const dockerfile = readFileSync(join(REPO, 'Dockerfile'), 'utf8').replace(/^\s*#.*$/gm, '').replace(/\\\r?\n\s*/g, ' ');
+  // npm ci, npm install and npm i, also after --prefix <dir> or --prefix=<dir>
+  const installs = dockerfile.match(/\bnpm (?:--prefix[= ]\S+ )?(?:ci|install|i)\b[^\n&;|]*/g) ?? [];
+  assert.equal(installs.length, 3, `Dockerfile must install packages in three stages: ${installs.join(' | ')}`);
+  for (const install of installs) assert.ok(install.split(/\s+/).includes('--ignore-scripts'), install);
 });
