@@ -220,7 +220,7 @@ if (active.length > 0) {
 
 // Timeout summary — logs the effective per-searcher defaults so operators can trace any later timeout event back to a known baseline.
 {
-  console.log(`⏱️  Search timeouts — Newznab: per-indexer, default ${DEFAULT_INDEXER_TIMEOUT_SECONDS}s, max 45s`);
+  console.log(`⏱️  Search timeouts — Newznab: default ${DEFAULT_INDEXER_TIMEOUT_SECONDS}s (override with SEARCH_TIMEOUT, 1-45s)`);
   const searchTimeoutRaw = process.env.SEARCH_TIMEOUT;
   if (searchTimeoutRaw && Number.isFinite(parseInt(searchTimeoutRaw, 10))) {
     const clamped = Math.max(1, Math.min(45, parseInt(searchTimeoutRaw, 10)));

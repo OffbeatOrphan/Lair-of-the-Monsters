@@ -29,11 +29,11 @@ try {
   const dead = 'http://127.0.0.1:1';
 
   const provider = { id: 'p1', name: 'News', host: 'news.example', port: 563, useTLS: true, username: 'u', password: 'p', enabled: true, type: 'pool' };
-  // An old config: the Play entry on a press, an indexer opted out of the walk, a health-check connection cap, and the
-  // legacy text-search switch.
+  // An old config: the Play entry on a press, an indexer opted out of the walk, per-indexer timeout fields, a
+  // health-check connection cap, and the legacy text-search switch.
   const old = { altmountUrl: fake, altmountApiKey: GOOD, healthChecks: { providers: [provider], maxTotalConnections: 9, verifyTlsCertificates: false },
     play: { whenToResolve: 'on-tile-selection', healthCheckIndexers: { Direct: false } },
-    indexers: [{ name: 'Direct', url: 'http://direct.example/api', apiKey: 'k', enabled: true }],
+    indexers: [{ name: 'Direct', url: 'http://direct.example/api', apiKey: 'k', enabled: true, pagination: true, maxPages: 3, timeoutEnabled: false, timeout: 45 }],
     searchConfig: { tmdbApiKey: 'synthetic-tmdb' }, useTextSearch: true };
   fs.mkdirSync(root + '/config', { recursive: true });
   fs.writeFileSync(configFile, JSON.stringify(old));
@@ -80,11 +80,14 @@ try {
     assert.equal(d.entryStyle, 'compact', 'the page\'s own setting is saved');
   });
 
-  await check('an old config loses the legacy text-search switch and the connection cap; the rest is kept', async () => {
+  await check('an old config loses the legacy text-search switch, the connection cap and per-indexer timeout; pagination and the rest stay', async () => {
     const d = diskConfig();
     assert.equal('useTextSearch' in d, false);
     assert.equal('maxTotalConnections' in d.healthChecks, false);
-    assert.equal(d.indexers[0].name, 'Direct'); assert.equal(d.searchConfig.tmdbApiKey, 'synthetic-tmdb');
+    assert.equal('timeoutEnabled' in d.indexers[0], false);
+    assert.equal('timeout' in d.indexers[0], false);
+    assert.equal(d.indexers[0].name, 'Direct'); assert.equal(d.indexers[0].pagination, true); assert.equal(d.indexers[0].maxPages, 3);
+    assert.equal(d.searchConfig.tmdbApiKey, 'synthetic-tmdb');
     assert.deepEqual(d.healthChecks.providers, [provider]); assert.equal(d.healthChecks.verifyTlsCertificates, false);
   });
 

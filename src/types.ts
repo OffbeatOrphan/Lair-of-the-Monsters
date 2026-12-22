@@ -46,8 +46,6 @@ export interface UsenetIndexer {
   caps?: IndexerCaps;  // Discovered capabilities from ?t=caps: the IDs Kaiju Search asks it by
   pagination?: boolean; // Enable paginated search (default false)
   maxPages?: number;    // Max extra pages to fetch when pagination enabled (1-10, default 3)
-  timeoutEnabled?: boolean; // Enable request timeout (default true)
-  timeout?: number;         // Request timeout in seconds, 0.5s steps (1-120, default 8)
   /** A backup indexer: Kaiju Search asks it for a title only when the others found no sure Source the
    *  list keeps. Off when absent. */
   backup?: boolean;
@@ -62,7 +60,7 @@ export interface IndexerCaps {
 
 // Default timeout for indexer search requests (seconds). 15s balances
 // responsiveness on fast networks with headroom for slower indexers;
-// users can raise the per-indexer value (max 45s).
+// SEARCH_TIMEOUT overrides every indexer (1-45s).
 export const DEFAULT_INDEXER_TIMEOUT_SECONDS = 15;
 
 /** The AltMount category new imports go under when none is set: the one home of the default. */

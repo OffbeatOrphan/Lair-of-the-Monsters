@@ -33,6 +33,20 @@ test('the health checks\' connection cap is dropped; the providers and the TLS c
   assert.deepEqual(c, { healthChecks: { providers: [provider], verifyTlsCertificates: false } });
 });
 
+test('per-indexer timeout fields are dropped; pagination, maxPages and backup stay', () => {
+  const c: Record<string, unknown> = {
+    indexers: [
+      { name: 'Ninja', url: 'https://ninja.example/api', apiKey: 'k', enabled: true, pagination: true, maxPages: 3, backup: true, timeoutEnabled: false, timeout: 45 },
+    ],
+  };
+  assert.equal(dropDeletedSettings(c), true);
+  assert.deepEqual(c, {
+    indexers: [
+      { name: 'Ninja', url: 'https://ninja.example/api', apiKey: 'k', enabled: true, pagination: true, maxPages: 3, backup: true },
+    ],
+  });
+});
+
 // Each of these was deleted before 0.2.0, whose startup already dropped it: no list here names it again.
 test('settings deleted before 0.2.0 are no longer this list\'s', () => {
   const before = {

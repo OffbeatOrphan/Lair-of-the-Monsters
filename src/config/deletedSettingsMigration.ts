@@ -13,7 +13,10 @@ const DELETED: Record<string, string[]> = {
 };
 
 /** Settings deleted from every indexer entry, and why. */
-const DELETED_PER_INDEXER: Record<'indexers', string[]> = { indexers: [] };
+const DELETED_PER_INDEXER: Record<'indexers', string[]> = {
+  // Per-indexer search timeouts: fixed at DEFAULT_INDEXER_TIMEOUT_SECONDS (15s), or SEARCH_TIMEOUT; no page set them (0.7.0).
+  indexers: ['timeoutEnabled', 'timeout'],
+};
 
 /**
  * The indexer proxy's settings, removed with it: every request to an indexer goes straight to it (src/indexerFetch.ts).

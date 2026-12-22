@@ -22,16 +22,8 @@ import { absoluteOf, type AnimeNumbers } from '../anime/animeNumbering.js';
 import { forgetSearchWay } from '../play/searchMemory.js';
 import { named } from '../utils/appLog.js';
 
-// When SEARCH_TIMEOUT env is set, force it onto every Newznab indexer for this search cycle.
-// Returns the original reference when no override is active — no allocation cost in the common path.
-function applySearchTimeoutOverride(indexer: UsenetIndexer): UsenetIndexer {
-  return config.searchTimeoutOverride !== undefined
-    ? { ...indexer, timeoutEnabled: true, timeout: config.searchTimeoutOverride }
-    : indexer;
-}
-
 /** A Newznab indexer's searcher for one pass of a title's search, its answers counted for Search memory (`asking`). */
-const searcherOf = (indexer: UsenetIndexer): UsenetSearcher => asking(new UsenetSearcher(applySearchTimeoutOverride(indexer)));
+const searcherOf = (indexer: UsenetIndexer): UsenetSearcher => asking(new UsenetSearcher(indexer));
 
 /** One Newznab indexer's pass, kept as its last search (statsTracker), which Status and the Indexers page read: failed,
  *  with the reason, when none of its requests was answered and one got an error (`UsenetSearcher.failure`), such as a

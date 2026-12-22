@@ -12,7 +12,7 @@
 import type { Config, SearchConfig, HealthCheckConfig, PlayConfig, FilterConfig } from '../types.js';
 import { defaultResultsSettings } from './resultsSettings.js';
 import { DEFAULT_ENTRY_STYLE, type EntryStyle } from './entryStyle.js';
-import { DEFAULT_INDEXER_TIMEOUT_SECONDS, DEFAULT_ALTMOUNT_CATEGORY } from '../types.js';
+import { DEFAULT_ALTMOUNT_CATEGORY } from '../types.js';
 import { configData } from './schema.js';
 import { PLAY_WAIT_DEFAULTS } from '../play/timeoutDefaults.js';
 import { tuningEnv, tuningInt, type TuningNumber } from './tuning.js';
