@@ -19,10 +19,10 @@ export { remember, recall } from './sourceMemory.js';
 export { getOrCreateStream, isStreamCached, evictReadyByVideoPath, clearTimeoutEntries } from './streamCache.js';
 
 // Cache utilities
-export { getCacheStats, clearStreamCache, clearReadyCache, forgetDeadSources, deleteCacheEntry, getCacheEntries, saveCacheToDisk } from './cacheUtils.js';
+export { getCacheStats, clearReadyCache, forgetDeadSources, getCacheEntries, saveCacheToDisk } from './cacheUtils.js';
 
 // The Play entry: its sessions and the adapter that runs its Walk
-export { headStart, listAsked, playEntryFromCandidates, cancelAllPlayEntryWalks, getSessionPromise, hasAnySessions, clearResolvedSessions } from './playEntry.js';
+export { headStart, listAsked, playEntryFromCandidates, cancelAllPlayEntryWalks, getSessionPromise, clearResolvedSessions } from './playEntry.js';
 
 // The backups asked when every sure Source fails
 export { offerBackups, backupsOf, clearBackupAsks } from './backupAsk.js';
