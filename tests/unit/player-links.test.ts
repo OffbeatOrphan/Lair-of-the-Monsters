@@ -19,7 +19,7 @@ const WRONG = '00000000-0000-4000-8000-000000000000';
 const AUTH = { Authorization: 'Bearer synthetic-login' };
 const NO_CACHE = 'no-cache, no-store, must-revalidate';
 
-interface Answer { status: number; headers: http.IncomingHttpHeaders; body: string }
+interface Answer { status: number; headers: http.IncomingHttpHeaders; text: string }
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-player-links-'));
 fs.writeFileSync(path.join(dir, 'icon-512.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
@@ -72,9 +72,9 @@ after(async () => {
 function ask(method: string, url: string, headers: Record<string, string> = {}): Promise<Answer> {
   return new Promise((resolve, reject) => {
     http.request({ host: '127.0.0.1', port, path: url, method, agent: false, headers: { Origin: 'https://web.example', ...headers } }, (res) => {
-      let body = '';
-      res.on('data', (d) => { body += d; });
-      res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body }));
+      let text = '';
+      res.on('data', (d) => { text += d; });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, text }));
     }).on('error', reject).end();
   });
 }
@@ -120,7 +120,7 @@ test('Configure answers no website: a valid key is sent to the settings, a wrong
   }
   for (const url of [`/${WRONG}/configure`, `/stremio/${WRONG}/configure`]) {
     const r = await ask('GET', url);
-    assert.deepEqual([r.status, JSON.parse(r.body)], [404, { error: 'Not found' }], url);
+    assert.deepEqual([r.status, JSON.parse(r.text)], [404, { error: 'Not found' }], url);
     assert.equal(r.headers['access-control-allow-origin'], undefined, url);
     assert.equal(r.headers.location, undefined, url);
   }
@@ -129,19 +129,19 @@ test('Configure answers no website: a valid key is sent to the settings, a wrong
 test('a path no route answers under a valid key is not found, never the settings app, and answers no website', async () => {
   for (const url of [`/${KEY}/unknown-subpath`, `/stremio/${KEY}/unknown-subpath`, `/${KEY}`, `/${KEY}/stream/movie`]) {
     const r = await ask('GET', url);
-    assert.deepEqual([r.status, r.body], [404, JSON.stringify({ error: 'Not found' })], url);
+    assert.deepEqual([r.status, r.text], [404, JSON.stringify({ error: 'Not found' })], url);
     assert.equal(r.headers['access-control-allow-origin'], undefined, url);
   }
   const page = await ask('GET', '/');
   assert.deepEqual([page.status, page.headers['access-control-allow-origin']], [200, undefined]);
-  assert.match(page.body, /<title>settings<\/title>/);
+  assert.match(page.text, /<title>settings<\/title>/);
 });
 
 test('an /api address no route answers is not found, is never read as an install key, and answers no website', async () => {
   keysAsked.length = 0;
   for (const [method, url] of [['GET', '/api/nonexistent'], ['POST', '/api/settings'], ['POST', '/api/play/test'], ['GET', '/api']]) {
     const r = await ask(method, url, AUTH);
-    assert.deepEqual([r.status, r.body], [404, JSON.stringify({ error: 'Not found' })], `${method} ${url}`);
+    assert.deepEqual([r.status, r.text], [404, JSON.stringify({ error: 'Not found' })], `${method} ${url}`);
     assert.equal(r.headers['access-control-allow-origin'], undefined, `${method} ${url}`);
     const out = await ask(method, url);
     assert.deepEqual([out.status, out.headers['access-control-allow-origin']], [401, undefined], `${method} ${url} without a login`);
