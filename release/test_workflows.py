@@ -24,7 +24,8 @@ def jobs(text):
 
 def npm_installs(text):
     """Every npm install command in a workflow (`npm ci`, `npm install`, `npm i`, also after `--prefix <dir>` or
-    `--prefix=<dir>`), up to the end of its line or the next command."""
+    `--prefix=<dir>`), up to the end of its line or the next command; comment lines are no commands."""
+    text = re.sub(r'(?m)^\s*#.*$', '', text)
     return [m.strip() for m in re.findall(r'\bnpm (?:--prefix[= ]\S+ )?(?:ci|install|i)\b[^\n&;|]*', text)]
 
 
@@ -92,7 +93,7 @@ class WorkflowTest(unittest.TestCase):
     def test_the_npm_install_reader_sees_each_form(self):
         text = ('run: npm ci --no-audit\n  run: |\n    npm --prefix ui ci --x && npm run build\n    npm ci --prefix ui; ls\n'
                 '    npm install left-pad\n    npm i --save-dev x | tee\n    npm --prefix=ui install\n    npm --prefix=ui i\n'
-                '    npm init -y && npm run install-all && npm info x\n')
+                '    npm init -y && npm run install-all && npm info x\n    # npm install runs nothing here\n')
         self.assertEqual(npm_installs(text), ['npm ci --no-audit', 'npm --prefix ui ci --x', 'npm ci --prefix ui',
                                               'npm install left-pad', 'npm i --save-dev x', 'npm --prefix=ui install',
                                               'npm --prefix=ui i'])
