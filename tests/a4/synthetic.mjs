@@ -16,7 +16,6 @@ assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 assert.match(ROOT, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 const require = createRequire(path.join(ROOT, 'package.json'));
 const express = require('express');
-const cors = require('cors');
 const src = name => import(pathToFileURL(path.join(ROOT, 'dist', name)).href);
 const report = { schema_version: 1, gate: 'A4-ISO-000 PASS', environment: 'disposable netns/no non-loopback interface/no credentials', cases: [] };
 let failures = 0;
@@ -43,6 +42,7 @@ const jsonReq = (method, value, token) => ({
 });
 const auth = await src('auth/auth.js');
 const authMw = await src('auth/authMiddleware.js');
+const { anyWebsite } = await src('anyWebsite.js');
 const { createAuthRoutes } = await src('routes/auth.js');
 const { config, updateSettings } = await src('config/index.js');
 const { configData, CONFIG_FILE } = await src('config/schema.js');
@@ -50,7 +50,7 @@ let jwt, manifestKey;
 
 try {
   const app = express();
-  app.use(express.json({ limit:'5mb' }), cors());
+  app.use(express.json({ limit:'5mb' }), anyWebsite);
   app.use('/api', createAuthRoutes({
     hasAnyUsers: auth.hasAnyUsers, createUser:auth.createUser,
     authenticateUser:auth.authenticateUser, generateToken:auth.generateToken,
@@ -90,9 +90,8 @@ try {
     streams: async () => ({ streams:[] }),
   });
   const app=express();
-  app.use(cors());
-  app.use('/stremio/:manifestKey',authMw.validateManifestKey,router);
-  app.use('/:manifestKey',authMw.validateManifestKey,router);
+  app.use('/stremio/:manifestKey',anyWebsite,authMw.validateManifestKey,router);
+  app.use('/:manifestKey',anyWebsite,authMw.validateManifestKey,router);
   const s=await serve(app);
   try {
     const values={};

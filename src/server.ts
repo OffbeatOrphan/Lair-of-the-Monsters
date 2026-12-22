@@ -10,9 +10,9 @@ import 'dotenv/config';
 import './utils/appLogFirst.js';
 import './utils/noEnvProxy.js';
 import express from 'express';
-import cors from 'cors';
 import { clearSearchCache, addonManifest, streamsFor } from './addon/index.js';
 import { addonRouter } from './addon/addonRouter.js';
+import { anyWebsite } from './anyWebsite.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
 import { handleStream } from './play/index.js';
@@ -105,7 +105,6 @@ app.use('/api', settingsOnly(addresses));
 const isSettingsPage = (reqPath: string) => /^\/(?:stremio\/?)?(?:index\.html)?$/.test(reqPath) || UI_PAGE_PATH.test(reqPath) || OLD_UI_PATH.test(reqPath);
 app.use((req, res, next) => { if (isSettingsPage(req.path)) pageHeaders(res); next(); });
 app.use(settingsPageOnly(addresses, path.join(__dirname, '..', 'ui', 'dist', 'index.html')));
-const anyWebsite = cors();
 // A save from an old settings page can still carry its regex and SEL rules (deleted: dropped on save), which can
 // exceed Express's default 100 KB. 5 MB is headroom while still a hard cap against pathological payloads.
 app.use(express.json({ limit: '5mb' }));
