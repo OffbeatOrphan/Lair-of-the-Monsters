@@ -108,9 +108,6 @@ export interface Config {
   /** Field Notes: titles, release names and usernames are written to the log too (src/utils/appLog.ts). */
   detailedLog: boolean;
   indexers: UsenetIndexer[];
-  proxyMode?: 'disabled' | 'http';  // Proxy mode for indexer requests
-  proxyUrl?: string;           // HTTP proxy URL (e.g. http://localhost:8888)
-  proxyIndexers?: Record<string, boolean>;  // Per-indexer proxy toggle
   searchConfig?: SearchConfig; // The title lookups' keys
   filters?: FilterConfig;       // Sorting and filtering options (default/fallback)
   healthChecks?: HealthCheckConfig; // Health check settings for NZB verification
@@ -226,5 +223,4 @@ export interface NZBSearchResult {
     files?: string;     // Number of files
   };
   duration?: number;                   // Duration in seconds, when a searcher gives one (none does today)
-  searchExitIp?: string;               // Proxy exit IP at search time. Used by verifyProxyCircuit to detect search/grab IP mismatch. In-memory only, never persisted.
 }

@@ -42,7 +42,6 @@ function savedSecrets(): string[] {
     ...(configData.healthChecks?.providers ?? []).map((p) => p.password),
     config.altmountApiKey, configData.altmountApiKey, ...secretsIn(config.altmountUrl), configData.altmountBuiltIn?.password,
     configData.distributor?.altmountLogin?.password,
-    ...secretsIn(config.proxyUrl), ...secretsIn(configData.proxyUrl),
     tmdbApiKey, tvdbApiKey, tvdbPin,
   ];
   return [...new Set(all.filter((s): s is string => typeof s === 'string' && s.length >= 3))];

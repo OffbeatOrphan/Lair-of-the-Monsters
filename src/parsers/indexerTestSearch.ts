@@ -8,7 +8,7 @@
 
 import { BodyTooLargeError, limits } from '../limits.js';
 
-export type FetchLike = (url: string, options?: { headers?: Record<string, string>; signal?: AbortSignal; maxBytes?: number }, indexerName?: string)
+export type FetchLike = (url: string, options?: { headers?: Record<string, string>; signal?: AbortSignal; maxBytes?: number })
   => Promise<{ ok: boolean; status: number; statusText: string; text: () => Promise<string> }>;
 
 export interface TestSearch { ok: boolean; message: string; results?: number }
@@ -23,7 +23,7 @@ export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: str
   const searchUrl = `${url}?t=search&apikey=${encodeURIComponent(apiKey)}&q=test&limit=10`;
   let status: number, statusText: string, body: string;
   try {
-    const r = await fetchFn(searchUrl, { headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(15_000), maxBytes: limits.indexerAnswerBytes }, name);
+    const r = await fetchFn(searchUrl, { headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(15_000), maxBytes: limits.indexerAnswerBytes });
     ({ status, statusText } = r);
     body = await r.text();
   } catch (e) {

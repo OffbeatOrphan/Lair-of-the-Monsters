@@ -479,7 +479,7 @@ try {
 
 try {
   // Original indexer router (POST and GET; the rest was removed) with in-memory dependencies.
-  // No proxyFetch or caps call is allowed to reach an external host.
+  // No indexer fetch or caps call is allowed to reach an external host.
   const { createIndexerRoutes } = await src('routes/indexers.js');
   let indexers=[];
   const calls={add:0,network:0};
@@ -487,7 +487,7 @@ try {
     getIndexers:()=>indexers,
     addIndexer:i=>{calls.add++;if(indexers.some(x=>x.name===i.name))throw Error('duplicate');const v={...i,enabled:true};indexers.push(v);return v;},
     fetchIndexerCaps:async()=>{calls.network++;throw Error('network fixture forbidden');},
-    proxyFetch:async()=>{calls.network++;throw Error('network fixture forbidden');}
+    fetchFromIndexer:async()=>{calls.network++;throw Error('network fixture forbidden');}
   };
   const app=express();app.use(express.json({limit:'2mb'}));
   app.use('/api/indexers',authMw.requireAuth,createIndexerRoutes(deps));

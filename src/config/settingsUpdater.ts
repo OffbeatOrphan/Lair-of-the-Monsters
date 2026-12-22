@@ -17,9 +17,6 @@ function applySettings(settings: {
   altmountUrl?: string;
   altmountApiKey?: string;
   altmountCategory?: string;
-  proxyMode?: 'disabled' | 'http';
-  proxyUrl?: string;
-  proxyIndexers?: Record<string, boolean>;
   searchConfig?: SearchConfig;
   useTextSearch?: boolean;
   filters?: any;
@@ -50,7 +47,7 @@ function applySettings(settings: {
   foldEntryStyle(display);
   if (display.entryStyle !== undefined) validateEntryStyle(display.entryStyle);
   // An address the app is told to fetch is a web address, refused in words before anything changes.
-  for (const address of [settings.altmountUrl, settings.proxyUrl]) if (address) requireWebAddress(address);
+  if (settings.altmountUrl) requireWebAddress(settings.altmountUrl);
   if (settings.detailedLog !== undefined) configData.detailedLog = settings.detailedLog;
   if (settings.altmountUrl !== undefined) {
     configData.altmountUrl = settings.altmountUrl;
@@ -60,34 +57,6 @@ function applySettings(settings: {
   }
   if (settings.altmountCategory !== undefined) {
     configData.altmountCategory = settings.altmountCategory.trim() || DEFAULT_ALTMOUNT_CATEGORY;
-  }
-  // Proxy mode / URL changes invalidate the searchExitIp baseline (each
-  // proxy configuration has its own exit IP). Cached search results carry
-  // stamps under the old config; on grab they'd fail-closed with
-  // "VPN IP changed." In-flight Play entry sessions need to be cancelled so they
-  // stop walking their backup chain against the dead proxy. Detect any of
-  // these settings changing and reset everything downstream together.
-  const proxyConfigChanged =
-    (settings.proxyMode !== undefined && settings.proxyMode !== configData.proxyMode) ||
-    (settings.proxyUrl !== undefined && settings.proxyUrl !== configData.proxyUrl) ||
-    (settings.proxyIndexers !== undefined && JSON.stringify(settings.proxyIndexers) !== JSON.stringify(configData.proxyIndexers));
-
-  if (settings.proxyMode !== undefined) {
-    configData.proxyMode = settings.proxyMode;
-  }
-  if (settings.proxyUrl !== undefined) {
-    configData.proxyUrl = settings.proxyUrl;
-  }
-  if (settings.proxyIndexers !== undefined) {
-    configData.proxyIndexers = settings.proxyIndexers;
-  }
-
-  if (proxyConfigChanged) {
-    console.log(`🔒 proxy configuration changed; clearing proxy cache, search cache, Regeneration groups, and in-flight Play entry sessions`);
-    import('../proxy.js').then(m => m.clearProxyCache()).catch(() => {});
-    import('../addon/index.js').then(m => m.clearSearchCache?.()).catch(() => {});
-    import('../play/regeneration.js').then(m => m.clearRegenerationGroups?.()).catch(() => {});
-    import('../play/playEntry.js').then(m => m.cancelAllPlayEntryWalks?.()).catch(() => {});
   }
   if (settings.searchConfig !== undefined) {
     // A changed TVDB key or PIN: the kept token belongs to the old one, so it is dropped and a new one fetched at once

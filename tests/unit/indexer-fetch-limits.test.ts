@@ -141,9 +141,9 @@ for (const sending of SENDINGS) {
 }
 
 test(`a health check's NZB is held to the same limit: exactly at it is read, one over is a Source failure`, async () => {
-  await captureLogs(() => downloadAndParseNzb(`${base}/nzb/${CAP}/gzip?n=${++n}`, 'ua', 'FakeIndexer'));
+  await captureLogs(() => downloadAndParseNzb(`${base}/nzb/${CAP}/gzip?n=${++n}`, 'ua'));
   await assert.rejects(
-    () => captureLogs(() => downloadAndParseNzb(`${base}/nzb/${CAP + 1}/gzip?n=${++n}`, 'ua', 'FakeIndexer')),
+    () => captureLogs(() => downloadAndParseNzb(`${base}/nzb/${CAP + 1}/gzip?n=${++n}`, 'ua')),
     (e: Error) => isSourceFailure(e) && /larger than the limit/.test(e.message),
   );
 });

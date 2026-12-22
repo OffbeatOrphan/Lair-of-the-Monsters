@@ -4,8 +4,6 @@
  * Runs all one-time data migrations on startup:
  *  - .env indexer migration
  *  - Legacy single-provider health check → providers array
- *  - Legacy Tor → disabled
- *  - Legacy gluetunUrl/proxyMode:'gluetun' → proxyUrl/proxyMode:'http'
  *  - One-time filter/sort reset (v1.3.0)
  *  - An old stream display layout → its nearest entry style
  *  - The removed search services' settings dropped, not saved
@@ -66,29 +64,6 @@ if (configData.healthChecks?.usenetHost && !configData.healthChecks.providers?.l
   };
   saveConfigFile(configData);
   console.log('✅ Migrated health check config to multi-provider format');
-}
-
-// Migrate legacy useTor / proxyMode='tor' to disabled (Tor support removed)
-if ((configData as any).useTor !== undefined || configData.proxyMode === 'tor' as any) {
-  delete (configData as any).useTor;
-  if (configData.proxyMode === 'tor' as any) {
-    configData.proxyMode = 'disabled';
-  }
-  saveConfigFile(configData);
-  console.log(`✅ Migrated legacy Tor config to disabled (Tor support removed)`);
-}
-
-// Migrate legacy gluetun proxy config to generic proxy naming
-if ((configData as any).gluetunUrl !== undefined || configData.proxyMode === 'gluetun' as any) {
-  if ((configData as any).gluetunUrl && !configData.proxyUrl) {
-    configData.proxyUrl = (configData as any).gluetunUrl;
-  }
-  delete (configData as any).gluetunUrl;
-  if (configData.proxyMode === 'gluetun' as any) {
-    configData.proxyMode = 'http';
-  }
-  saveConfigFile(configData);
-  console.log(`✅ Migrated legacy Gluetun proxy config to generic proxy naming`);
 }
 
 // The drag-to-build stream display is gone: an old custom layout becomes the nearest ready-made entry style.

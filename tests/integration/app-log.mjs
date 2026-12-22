@@ -168,7 +168,6 @@ try {
   const refusals = async () => ({
     indexer: await post('/api/indexers/add', { name: 'Refused indexer', url: refused, apiKey: SECRETS['the indexer key'] }),
     altmount: await post('/api/play/test', { altmountUrl: refused, altmountApiKey: SECRETS['the AltMount key'] }),
-    proxy: await post('/api/indexers/proxy', { address: refused }),
     path: await asked(`${base}/stremio/${installKey}/play/v?path=${encodeURIComponent('../../marked-path-word/film.mkv')}`),
   });
   const said = () => world.log().slice(from);
@@ -194,9 +193,9 @@ try {
 
   await check('an NZB and an indexer answer past the largest size, an address that is no web address and a path that climbs out: skipped or refused, and none repeats a title, key, login or path', async () => {
     const start = world.log().length, mine = () => world.log().slice(start);
-    const { indexer, altmount, proxy, path } = await refusals();
-    for (const r of [indexer, altmount, proxy]) { const said = JSON.parse(r.text); assert.match(said.error ?? said.message, /web address/i, r.text); }
-    for (const r of [indexer, proxy]) assert.equal(r.status, 400, r.text);
+    const { indexer, altmount, path } = await refusals();
+    for (const r of [indexer, altmount]) { const said = JSON.parse(r.text); assert.match(said.error ?? said.message, /web address/i, r.text); }
+    assert.equal(indexer.status, 400, indexer.text);
     assert.equal(path.status, 400);
     assert.equal(path.text, 'Bad path parameter');
     noSecret(mine());

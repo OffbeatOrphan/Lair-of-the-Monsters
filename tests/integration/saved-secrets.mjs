@@ -104,7 +104,6 @@ try {
     'POST /api/indexers/:name/backup': [[200, { on: true }, at('Added') + '/backup']],
     'POST /api/indexers/:name/remove': [[200, {}, at('Login in its address') + '/remove', (j) => { undo = j.undo; }]],
     'POST /api/indexers/restore': [[200, () => ({ undo })], [410, { undo: 'nothing' }]],
-    'POST /api/indexers/proxy': [[200, { address: 'http://10.0.0.2:8888', through: ['Answering'] }], [400, { address: 'not an address' }]],
     'PUT /api/settings': [[200, { play: { whenToResolve: 'on-tile-selection' } }], [400, { play: { whenToResolve: 'never' } }]],
     'POST /api/settings': [[200, { play: { whenToResolve: 'on-results' } }]],
     'PUT /api/distributor-settings': [[200, {}]],
@@ -183,7 +182,7 @@ try {
     const { json: table } = await ask('GET', '/api/indexers/table');
     assert.equal(table.indexers.find((i) => i.name === 'Login in its address').url, refusing.url, 'the address without its login');
     assert.equal(table.indexers.find((i) => i.name === 'Key in its address').url, good.url, 'the address without its key');
-    assert.deepEqual([table.proxy.address, table.proxy.hasLogin], ['http://10.0.0.2:8888', true]);
+    assert.equal(table.proxy, undefined, 'the indexer proxy is gone');
     assert.equal((await ask('GET', '/api/usenet/provider')).json.provider.hasPassword, true);
     assert.deepEqual((await ask('GET', '/api/lookups')).json, { tmdb: { saved: true }, tvdb: { saved: true, hasPin: true } });
   });
@@ -220,19 +219,6 @@ try {
     }
     assert.equal(elsewhere.asked.filter((k) => k !== SECRET.answering).length, 0);
     for (const altmountUrl of [saved, saved + '/', undefined]) assert.equal((await post(path, { altmountUrl })).status, 200, 'the saved address keeps its key');
-  });
-
-  await check('a proxy\'s new address asks for its login again; a save of the shown address keeps it', async () => {
-    const path = '/api/indexers/proxy';
-    await refused(path, { address: 'http://10.0.0.3:8888' }, /username and password/);
-    await refused(path, { address: 'http://10.0.0.2:8889' }, /username and password/);
-    assert.equal((await post(path, { address: 'http://10.0.0.2:8888/', through: ['Refusing'] })).status, 200);
-    assert.deepEqual([onDisk().proxyUrl, onDisk().proxyIndexers.Refusing, onDisk().proxyIndexers.Answering], [PROXY, true, false]);
-    assert.equal((await post(path, { address: `http://other:${SECRET.proxy}@10.0.0.3:8888` })).status, 200, 'a new login is saved');
-    assert.equal((await post(path, { address: '' })).status, 200);
-    assert.equal((await post(path, { address: 'http://10.0.0.3:8888' })).status, 200, 'turned off first, one with no login is saved');
-    assert.equal(onDisk().proxyUrl, 'http://10.0.0.3:8888');
-    assert.equal((await post(path, { address: PROXY })).status, 200);
   });
 
   await check('the provider\'s new server or port asks for its password again: without it nothing is sent there', async () => {

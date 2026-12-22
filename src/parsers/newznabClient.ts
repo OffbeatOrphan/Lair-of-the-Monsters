@@ -10,7 +10,7 @@ import { parseStringPromise } from 'xml2js';
 import { NZBSearchResult, IndexerCaps } from '../types.js';
 import { config } from '../config/index.js';
 import { userAgent } from '../userAgent.js';
-import { getAxiosProxyConfig } from '../proxy.js';
+import { indexerAxiosOptions } from '../indexerFetch.js';
 import { CAPS_VERSION } from '../config/capsMigration.js';
 
 // Parsed response with pagination metadata
@@ -153,7 +153,7 @@ export async function fetchIndexerCaps(
     params: { t: 'caps', apikey: apiKey },
     timeout: 10000,
     headers: { 'User-Agent': ua },
-    ...getAxiosProxyConfig(url, indexerName),
+    ...indexerAxiosOptions(url),
   });
 
   const parsed = await parseStringPromise(response.data);
