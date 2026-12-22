@@ -2,7 +2,7 @@
 // caller goes through getActiveBackend() (src/backends/), and the NzbDAV
 // client code (job API, WebDAV client, library search, history and delete)
 // is gone and must not come back. Its name is gone too: the play code
-// lives in src/play/ and the routes under /play and /api/play.
+// lives in src/play/ and the stream routes under /play.
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -97,9 +97,10 @@ test('no NzbDAV name in src/ outside the readers of old saved data', () => {
   assert.deepEqual(violations, []);
 });
 
-test('the play routes are mounted under /play and /api/play, and the old paths are not', () => {
+test('the play routes are mounted under /play, and neither /api/play nor the old paths are', () => {
   const server = fs.readFileSync(path.join(SRC, 'server.ts'), 'utf8');
   const mounts = [...server.matchAll(/app\.use\('([^']+)'/g)].map(m => m[1]);
-  for (const p of ['/api/play', '/stremio/:manifestKey/play', '/:manifestKey/play']) assert.ok(mounts.includes(p), `${p} is mounted`);
+  for (const p of ['/stremio/:manifestKey/play', '/:manifestKey/play']) assert.ok(mounts.includes(p), `${p} is mounted`);
+  assert.ok(!mounts.includes('/api/play'), '/api/play is gone');
   assert.deepEqual(mounts.filter(p => /nzbdav/i.test(p)), []);
 });
