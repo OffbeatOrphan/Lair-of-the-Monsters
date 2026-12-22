@@ -30,7 +30,7 @@
   "author": "Codename: Kaiju Contributors",
   "license": "MIT",
   "dependencies": {
-    "@viren070/parse-torrent-title": "^0.6.7",
+    "@aiostreams/release-parser": "^1.0.1",
     "axios": "^1.6.5",
     "bcryptjs": "^3.0.3",
     "express": "^4.18.2",

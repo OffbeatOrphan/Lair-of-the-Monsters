@@ -355,7 +355,7 @@ export function titleContainsSeasonPack(title: string, season: number): { matche
  *
  * Used as a fallthrough only after direct/range checks fail, so a single-
  * episode release like 'Show.Saga.S01E01.1080p' won't keyword-match before
- * the upstream parser excludes it via parseTorrentTitle's episode detection.
+ * the upstream release parser excludes it via its episode detection.
  */
 const SERIES_PACK_KEYWORD_RE = /\b(complete|all\s*seasons|full\s*series|the\s*complete|anthology|box[\s.-]?set|collection|saga)\b/i;
 export function hasSeriesPackKeyword(text: string): boolean {

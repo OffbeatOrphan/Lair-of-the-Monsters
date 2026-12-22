@@ -26,9 +26,8 @@ import type { EntryStyle } from './config/entryStyle.js';
 export interface Stream {
   name?: string;           // Addon name shown in stream list
   title?: string;          // Stream description (quality, size, etc)
-  url?: string;            // Direct video URL (we won't use this)
-  externalUrl?: string;    // NZB download link (what we'll use!)
-  infoHash?: string;       // For torrents (not needed for us)
+  url?: string;            // Play URL served by Codename: Kaiju
+  externalUrl?: string;    // Optional external URL per Stremio Stream spec
   behaviorHints?: {
     notWebReady?: boolean; // True = can't play in browser
     bingeGroup?: string;   // Groups streams for Stremio auto-play/binge watching
