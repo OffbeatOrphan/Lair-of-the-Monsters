@@ -46,15 +46,19 @@ with open(os.path.join(REPO, 'installer', 'rescue.py'), 'rb') as _f:
     RESCUE = _f.read()
 
 
-def release_files(tag, compose, signature=None):
-    """{address: bytes} of a Version's files on its Release, the Version file naming each by fingerprint."""
+def release_files(tag, compose, signature=None, rescue=None, key=None):
+    """{address: bytes} of a Version's files on its Release, the Version file naming each by fingerprint: `rescue`, the
+    rescue program's text when not the real one; `key`, a throwaway key that signs it when no `signature` is given."""
+    rescue = RESCUE if rescue is None else rescue
     def fingerprint(data):
         return 'sha256:' + hashlib.sha256(data).hexdigest()
     version = {'version': tag[1:], 'commit': 'c' * 40, 'codename_kaiju': APP_IMAGE, 'altmount': 'altmount@sha256:' + 'e' * 64,
-               'compose': fingerprint(compose.encode()), 'helper': fingerprint(PROGRAM), 'rescue': fingerprint(RESCUE),
+               'compose': fingerprint(compose.encode()), 'helper': fingerprint(PROGRAM), 'rescue': fingerprint(rescue),
                'place': 'https://api.github.com/repos/OffbeatOrphan/Codename-Kaiju/releases'}
     files = {'codename-kaiju-version.json': json.dumps(version).encode(), 'docker-compose.yml': compose.encode(),
-             'codename_kaiju.py': PROGRAM, 'rescue.py': RESCUE}
+             'codename_kaiju.py': PROGRAM, 'rescue.py': rescue}
+    if signature is None and key is not None:
+        signature = key.sign(files['codename-kaiju-version.json'])
     if signature is not None:
         files['codename-kaiju-version.json.sig'] = signature
     return {RELEASE.replace(TAG, tag) + name: data for name, data in files.items()}
@@ -217,6 +221,10 @@ class FakeLaptop(codename_kaiju.Laptop):
 
     def run(self, argv, cwd=None):
         self.ran.append(list(argv))
+        helpers = os.path.join(self.root, 'usr/local/lib/codename-kaiju')
+        if argv[:2] == ['/usr/bin/python3', '-I'] and argv[2:3] and argv[2].startswith(helpers + '/') and \
+                argv[2].endswith('/rescue.py') and argv[3:4] == ['check']:
+            return codename_kaiju.Laptop.run(self, argv, cwd)  # the rescue program on the computer really checks
         if argv[:3] == ['docker', 'compose', 'version']:
             return (0, 'Docker Compose version v2.40.0', '') if self.compose else (
                 1, '', "docker: unknown command: docker compose\n")

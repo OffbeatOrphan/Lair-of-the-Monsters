@@ -346,8 +346,10 @@ def no_other_copy(laptop):
 # --- 2. The Version's files, from the Version's own Release (the tag is in the line): the Version file, and the compose
 # file, the rescue program and this program itself held against it, before anything changes. The first install
 # trusts GitHub, so the signature is kept for the Updater when the Release has one, and not asked for.
-def download_version(laptop, tag, own=True):
-    """{name: bytes} of the Version's files. Its program is this one, or with own=False downloaded too."""
+def download_version(laptop, tag, own=True, signed=False):
+    """{name: bytes} of the Version's files. Its program is this one, or with own=False downloaded too. `signed`: the
+    Version file and its signature come first, and nothing else is downloaded unless the rescue program on the computer
+    finds the owner's signature right (the repair line)."""
     print(f'Downloading Codename: Kaiju {tag}')
     files = {VERSION_FILE: download_file(laptop, tag, VERSION_FILE, 'Version file')}
     try:
@@ -357,6 +359,12 @@ def download_version(laptop, tag, own=True):
     if not isinstance(version, dict) or version.get('version') != tag[1:]:
         raise Stop(f"Codename: Kaiju {tag}'s Version file cannot be used: it does not name Version {tag[1:]}. Nothing was changed.\n"
                    'Copy the line again from the Release page.')
+    signature = download_file(laptop, tag, SIGNATURE_FILE, 'signature')
+    if signed and not (signature is not None and owner_signed(laptop, {VERSION_FILE: files[VERSION_FILE], SIGNATURE_FILE: signature},
+                                                              (RESCUE_FILE, f'{NOW}/{RESCUE_FILE}'))):
+        raise Stop(f"Codename: Kaiju {tag} was not found to be signed by the owner, by the keys on this computer. Nothing was changed.\n"
+                   "If the helper still needs repairing, copy the removal line and then the install line on Codename: Kaiju's\n"
+                   f'Release page, which keep your settings:\n  {PAGES}')
     if own:
         with open(os.path.abspath(__file__), 'rb') as f:
             files[PROGRAM_FILE] = f.read()
@@ -368,8 +376,19 @@ def download_version(laptop, tag, own=True):
         if not is_named(version, files, name):
             raise Stop(f"Codename: Kaiju {tag}'s {what} is not the one its Version file names. Nothing was changed.\n"
                        'Copy the line again; if it says the same, do not install this Version.')
-    signature = download_file(laptop, tag, SIGNATURE_FILE, 'signature')
     return files if signature is None else {**files, SIGNATURE_FILE: signature}
+
+
+def owner_signed(laptop, files, rescues=(RESCUE_FILE,)):
+    """Whether a rescue program on the computer (`rescues`, in the helper's own folder, root's alone) finds the signature
+    right for the Version file, both given as bytes by name. Its keys are the computer's, never a download's."""
+    with tempfile.TemporaryDirectory(prefix='codename-kaiju-') as place:  # root's alone
+        paths = [os.path.join(place, name) for name in (VERSION_FILE, SIGNATURE_FILE)]
+        for path, name in zip(paths, (VERSION_FILE, SIGNATURE_FILE)):
+            with open(path, 'wb') as f:
+                f.write(files[name])
+        return any(laptop.run([PYTHON, '-I', os.path.join(laptop.system_path(HELPER_PLACE), rescue), 'check', *paths])[0] == 0
+                   for rescue in rescues)
 
 
 def download_file(laptop, tag, name, what):
@@ -809,7 +828,9 @@ def update_rescue(laptop, folder, program, version_file, signature):
 
 # repair: the line Codename: Kaiju's pages show when the helper cannot be repaired by itself. It is the newest Version's
 # program, so now/, the files of the Version that runs, stays as it is; one that cannot be read is filled again with that
-# Version's files, as without it no Version is found and no helper handed over to. Like the install it trusts GitHub.
+# Version's files, as without it no Version is found and no helper handed over to. It runs as root on a computer that
+# has the owner's keys already, in the rescue program: a Version they did not sign is refused before anything but its
+# Version file and signature is downloaded, and before any helper is put in or started.
 def repair(laptop, tag):
     owner = owner_behind_sudo(laptop, 'repairs its helper')
     if not all(os.path.isfile(os.path.join(owner.folder, f)) for f in (COMPOSE_FILE, '.env')) or \
@@ -823,7 +844,7 @@ def repair(laptop, tag):
     if runs and number(tag[1:]) < number(runs):
         raise Stop(f'Codename: Kaiju {tag[1:]} is older than Codename: Kaiju {runs}, which runs. Nothing was changed.\n'
                    "Copy the line again from Codename: Kaiju's page.")
-    files = download_version(laptop, tag)
+    files = download_version(laptop, tag, signed=True)
     lost = now is None and not os.path.lexists(os.path.join(laptop.system_path(HELPER_PLACE), BEGUN))
     old = files if runs == tag[1:] else lost and runs and files_of(laptop, runs)
     try:
@@ -846,7 +867,7 @@ def repair(laptop, tag):
 def files_of(laptop, version):
     """The files of a Version that is not this program's, or None: the helper is repaired without them too."""
     try:
-        return download_version(laptop, f'v{version}', own=False)
+        return download_version(laptop, f'v{version}', own=False, signed=True)
     except Stop as e:
         print(f"Codename: Kaiju {version}'s files are not all there: {str(e).splitlines()[0]}")
         return None
@@ -1535,13 +1556,7 @@ class Looking:
 
     def owner_signed(self, files):
         """Whether the rescue program finds the signature right for the Version file, both given as bytes by name."""
-        with tempfile.TemporaryDirectory(prefix='codename-kaiju-') as place:  # root's alone
-            paths = [os.path.join(place, name) for name in (VERSION_FILE, SIGNATURE_FILE)]
-            for path, name in zip(paths, (VERSION_FILE, SIGNATURE_FILE)):
-                with open(path, 'wb') as f:
-                    f.write(files[name])
-            rescue = os.path.join(self.laptop.system_path(HELPER_PLACE), RESCUE_FILE)
-            return self.laptop.run([PYTHON, '-I', rescue, 'check', *paths])[0] == 0
+        return owner_signed(self.laptop, files)
 
     def hear_installed(self, installed):
         """The Version that runs says where to look too: it may have come from a new place by hand, or have been put in
