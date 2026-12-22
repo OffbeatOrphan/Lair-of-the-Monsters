@@ -166,7 +166,7 @@ test('with HTTP_PROXY and HTTPS_PROXY set, a search, the capabilities, the test 
   await captureLogs(async () => {
     found = await new UsenetSearcher({ name: 'Mine', url: `${base}/api`, apiKey: 'k' } as any).search('anything');
     await fetchIndexerCaps(`${base}/caps`, 'k');
-    assert.equal((await runTestSearch(fetchFromIndexer, `${base}/api`, 'k', 'Mine', 'ua')).ok, true);
+    assert.equal((await runTestSearch(fetchFromIndexer, `${base}/api`, 'k', 'ua')).ok, true);
     await grabNzb(`${base}/nzb/grab`, 'Synthetic', undefined, '', 'Mine');
     await downloadAndParseNzb(`${base}/nzb/health`, 'ua');
   });

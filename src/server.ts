@@ -64,7 +64,7 @@ import { getSetupState, markSetupStarted, markSetupFinished, settingsEmptied } f
 import { tryIt } from './setup/tryIt.js';
 import { readHelperFile } from './setup/helperFile.js';
 import { playerAddressOf } from './setup/installAddress.js';
-import { pageHeaders } from './securityHeaders.js';
+import { pageHeaders, setStaticHeaders } from './securityHeaders.js';
 import { settingsOnly, settingsPageOnly } from './setup/settingsAddress.js';
 import { createAddressRoutes } from './routes/addresses.js';
 import { createInstallRoutes } from './routes/install.js';
@@ -111,16 +111,7 @@ const anyWebsite = cors();
 // exceed Express's default 100 KB. 5 MB is headroom while still a hard cap against pathological payloads.
 app.use(express.json({ limit: '5mb' }));
 // Serve static files — hashed assets get long cache, non-hashed files (sw.js, index.html) get no-cache
-const staticMiddleware = express.static('ui/dist', {
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('icon-512.png')) res.setHeader('Access-Control-Allow-Origin', '*'); // the add-on's logo: a Player's page shows it
-    else res.setHeader('X-Content-Type-Options', 'nosniff'); // the app's own files are never read as another kind
-    if (filePath.endsWith('.html')) pageHeaders(res);
-    if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('registerSW.js') || filePath.endsWith('manifest.webmanifest')) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    }
-  }
-});
+const staticMiddleware = express.static('ui/dist', { setHeaders: setStaticHeaders });
 app.use(staticMiddleware);
 app.use('/stremio', staticMiddleware);
 

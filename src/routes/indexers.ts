@@ -60,7 +60,7 @@ const view = (i: UsenetIndexer) => ({
 interface IndexerDeps {
   getIndexers: () => UsenetIndexer[];
   addIndexer: (indexer: Omit<UsenetIndexer, 'enabled'>) => UsenetIndexer;
-  fetchIndexerCaps: (url: string, apiKey: string, indexerName?: string) => Promise<any>;
+  fetchIndexerCaps: (url: string, apiKey: string) => Promise<any>;
   fetchFromIndexer: FetchLike;
 }
 
@@ -117,11 +117,11 @@ export function createIndexerRoutes(deps: IndexerDeps): Router {
     }
 
     const started = Date.now();
-    const tested = await runTestSearch(fetchFromIndexer, url, apiKey, name, userAgent());
+    const tested = await runTestSearch(fetchFromIndexer, url, apiKey, userAgent());
     if (!tested.ok) return res.status(422).json({ ok: false, message: tested.message });
 
     // What the indexer can search by; when its caps don't answer now, the search fetches them later.
-    const caps = await fetchIndexerCaps(url, apiKey, name).catch(() => undefined);
+    const caps = await fetchIndexerCaps(url, apiKey).catch(() => undefined);
     try {
       const added = addIndexer({ name, url, apiKey, website, ...(caps ? { caps } : {}) });
       // Its passing test search is its last search: a removed indexer of the same name may have left failed ones.

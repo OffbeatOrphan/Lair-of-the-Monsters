@@ -76,9 +76,9 @@ export function createIndexerTableRoutes(deps: { fetchFromIndexer: FetchLike }):
       return res.status(400).json({ ok: false, message: url === ix.url ? 'Paste the new API key from the indexer.' : 'Paste the API key too: a new address needs its key again.' });
     }
     const started = Date.now();
-    const tested = await runTestSearch(deps.fetchFromIndexer, url, apiKey, ix.name, userAgent());
+    const tested = await runTestSearch(deps.fetchFromIndexer, url, apiKey, userAgent());
     if (!tested.ok) return res.status(422).json({ ok: false, message: tested.message });
-    const caps = url !== ix.url || !ix.caps ? await fetchIndexerCaps(url, apiKey, ix.name).catch(() => undefined) : undefined;
+    const caps = url !== ix.url || !ix.caps ? await fetchIndexerCaps(url, apiKey).catch(() => undefined) : undefined;
     const saved = saveTestedIndexer(ix.name, { url, apiKey, caps });
     if (!saved.ok) return send(res, saved);
     // The passing test search is the indexer's last search, so the row and Status answer now, not after the next search.

@@ -12,10 +12,6 @@ export function getIndexers(): UsenetIndexer[] {
   return [...configData.indexers];
 }
 
-export function getIndexer(name: string): UsenetIndexer | undefined {
-  return configData.indexers.find(i => i.name === name);
-}
-
 export function addIndexer(indexer: Omit<UsenetIndexer, 'enabled'>): UsenetIndexer {
   return changeConfig(() => {
     const newIndexer: UsenetIndexer = {

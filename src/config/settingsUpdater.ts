@@ -5,28 +5,19 @@
  * from the UI settings panel.
  */
 
-import { DEFAULT_ALTMOUNT_CATEGORY, type UsenetProvider, type SearchConfig } from '../types.js';
+import type { SearchConfig } from '../types.js';
 import { changeConfig, configData, saveConfigFile } from './schema.js';
 import { dropDeletedSettings } from './deletedSettingsMigration.js';
 import { foldResultsSettings, validateResultsSettings } from './resultsSettings.js';
-import { requireWebAddress } from '../webAddress.js';
 import { foldEntryStyle, validateEntryStyle, type EntryStyle } from './entryStyle.js';
 
 function applySettings(settings: {
   detailedLog?: boolean;
-  altmountUrl?: string;
-  altmountApiKey?: string;
-  altmountCategory?: string;
   searchConfig?: SearchConfig;
-  useTextSearch?: boolean;
   filters?: any;
   entryStyle?: unknown;
   /** An old page's drag-to-build layout: saved as its nearest entry style. */
   streamDisplayConfig?: unknown;
-  healthChecks?: {
-    providers?: UsenetProvider[];
-    verifyTlsCertificates?: boolean;
-  };
   play?: {
     whenToResolve?: 'on-results' | 'on-tile-selection';
     oddNamesLookedUp?: 'before-list' | 'at-play';
@@ -44,18 +35,7 @@ function applySettings(settings: {
   if (settings.streamDisplayConfig === undefined) delete display.streamDisplayConfig;
   foldEntryStyle(display);
   if (display.entryStyle !== undefined) validateEntryStyle(display.entryStyle);
-  // An address the app is told to fetch is a web address, refused in words before anything changes.
-  if (settings.altmountUrl) requireWebAddress(settings.altmountUrl);
   if (settings.detailedLog !== undefined) configData.detailedLog = settings.detailedLog;
-  if (settings.altmountUrl !== undefined) {
-    configData.altmountUrl = settings.altmountUrl;
-  }
-  if (settings.altmountApiKey !== undefined) {
-    configData.altmountApiKey = settings.altmountApiKey;
-  }
-  if (settings.altmountCategory !== undefined) {
-    configData.altmountCategory = settings.altmountCategory.trim() || DEFAULT_ALTMOUNT_CATEGORY;
-  }
   if (settings.searchConfig !== undefined) {
     // A changed TVDB key or PIN: the kept token belongs to the old one, so it is dropped and a new one fetched at once
     // (after this save, by the new settings). Cached series episode data is keyed by tvdbId and stays: the same series
@@ -69,14 +49,6 @@ function applySettings(settings: {
     configData.searchConfig = settings.searchConfig;
   }
   if (results) configData.filters = results.filters;
-  if (settings.healthChecks !== undefined) {
-    // Preserve providers if not included (providers are managed via CRUD endpoints)
-    const existingProviders = configData.healthChecks?.providers || [];
-    configData.healthChecks = {
-      ...settings.healthChecks,
-      providers: settings.healthChecks.providers ?? existingProviders,
-    };
-  }
   if (display.entryStyle !== undefined) {
     configData.entryStyle = display.entryStyle as EntryStyle;
   }

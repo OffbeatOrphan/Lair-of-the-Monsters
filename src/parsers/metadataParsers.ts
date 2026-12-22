@@ -412,26 +412,12 @@ export function formatAge(pubDate: string, now: number): string {
   return `${(days / 365).toFixed(1)}y`;
 }
 
-export function getAgeHours(pubDate: string, now: number): number {
-  if (!pubDate) return Infinity;
-  const date = new Date(pubDate);
-  if (isNaN(date.getTime())) return Infinity;
-  const diffMs = now - date.getTime();
-  if (diffMs < 0) return Infinity;
-  return diffMs / (1000 * 60 * 60);
-}
-
 export function formatBitrate(sizeBytes: number, durationSeconds: number): string {
   if (!sizeBytes || !durationSeconds || durationSeconds < 1) return '';
   const bps = (sizeBytes * 8) / durationSeconds;
   if (bps >= 1_000_000) return `${(bps / 1_000_000).toFixed(1)} Mbps`;
   if (bps >= 1_000) return `${Math.round(bps / 1_000)} Kbps`;
   return `${Math.round(bps)} bps`;
-}
-
-export function getBitrateValue(sizeBytes: number, durationSeconds: number | undefined): number {
-  if (!sizeBytes || !durationSeconds || durationSeconds < 1) return 0;
-  return (sizeBytes * 8) / durationSeconds;
 }
 
 export function parseDurationAttr(value: string | undefined): number | undefined {

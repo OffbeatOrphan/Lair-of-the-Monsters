@@ -19,7 +19,7 @@ const host = (url: string) => {
 
 const unescapeXml = (s: string) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
-export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: string, name: string, userAgent: string): Promise<TestSearch> {
+export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: string, userAgent: string): Promise<TestSearch> {
   const searchUrl = `${url}?t=search&apikey=${encodeURIComponent(apiKey)}&q=test&limit=10`;
   let status: number, statusText: string, body: string;
   try {

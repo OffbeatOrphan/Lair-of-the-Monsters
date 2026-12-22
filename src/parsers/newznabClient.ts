@@ -111,13 +111,6 @@ export async function parseNewznabXmlWithMeta(xmlData: string): Promise<NewznabP
   return { results, total, offset, apiLimits };
 }
 
-// Backward-compatible wrapper — extracts NZBSearchResult[] only
-// For consumers that don't need pagination
-export async function parseNewznabXml(xmlData: string): Promise<NZBSearchResult[]> {
-  const { results } = await parseNewznabXmlWithMeta(xmlData);
-  return results;
-}
-
 /** One kind of search on a caps reply's <searching> line: its params; [] when it says available="no"; undefined when
  *  it cannot be read (no such line, or no supportedParams): unknown, so Kaiju Search asks by IMDb (idWaysOf). */
 function searchParams(line: any): string[] | undefined {
@@ -145,7 +138,6 @@ export function capsOfReply(parsed: any): IndexerCaps | undefined {
 export async function fetchIndexerCaps(
   url: string,
   apiKey: string,
-  indexerName?: string,
 ): Promise<IndexerCaps> {
   const ua = userAgent();
 

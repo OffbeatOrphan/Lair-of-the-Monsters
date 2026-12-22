@@ -24,7 +24,6 @@ import { withStepRef, logStep, timeStepSync, logTitleLookup } from '../utils/ste
 import { startProcessTrace } from '../utils/processTrace.js';
 import { config } from '../config/index.js';
 import { SEARCH_CACHE_TTL_SECONDS } from '../config/fixedValues.js';
-import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { setRelist } from '../play/streamHandler.js';
 import { clearRegenerationGroups, addToRegenerationGroup, clearTimeoutEntries, headStart, listAsked, isPlayEntryActive, clearResolvedSessions, offerBackups, clearBackupAsks, type RegenerationCandidate } from '../play/index.js';
 import { sessionKeyOf, type PlayContext } from '../play/playContext.js';
@@ -430,11 +429,11 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     // Save what Kaiju Search found with the title's facts (a hit runs the list's whole order again).
     const cacheList = (found: Releases, allAnswered: boolean) => {
       if (lateFactsIn) return;
-      const skipEmptyCache = found.length === 0 && (!SEARCH_SWITCHES.cacheEmptyResults || !allAnswered);
+      const skipEmptyCache = found.length === 0 && !allAnswered;
       if (!skipEmptyCache) {
         cache.set<SavedSearch>(cacheKey, { found, facts }, SEARCH_CACHE_TTL_SECONDS);
       } else {
-        console.log(`⏭️  Skipping cache write — 0 results for ${type} ${imdbId}${!allAnswered ? ' (an indexer did not answer)' : ''}`);
+        console.log(`⏭️  Skipping cache write — 0 results for ${type} ${imdbId} (an indexer did not answer)`);
       }
     };
 
