@@ -1,6 +1,7 @@
 // The addon carries Codename: Kaiju's names. Through the real server over HTTP (ui-world/world.mjs):
 //  - the addon manifest is Codename: Kaiju's: its name, id and icon;
-//  - the stream list's Play entry and the entries of a series share the binge group `codename-kaiju`.
+//  - the stream list's Play entry and the entries of a series share the binge group `codename-kaiju`;
+//  - an episode id sent URL-encoded, as a Player sends it (`tt9000002%3A1%3A3`), is decoded exactly once.
 // Upstream's old names in a config or env are no longer read; the upstream guard refuses upstream's names in
 // every file the manifest and the stream list are built from (`npm run check:upstream`, the built output too).
 import assert from 'node:assert/strict';
@@ -26,10 +27,13 @@ const step = async (id, fn) => { await fn(); report.results.push({ id, status: '
 
 const MOVIE = 'Neon.Horizon.2025.1080p.WEB-DL.x264-GALAXY';
 const EPISODE = 'Night.Harbour.S01E02.1080p.WEB-DL.x264-GALAXY';
+/** Each TV search the indexer was asked, as `imdbid season ep`. */
+const tvAsks = [];
 
 try {
   const indexer = await listen((req, res) => {
-    const t = new URL(req.url, 'http://127.0.0.1').searchParams.get('t');
+    const q = new URL(req.url, 'http://127.0.0.1').searchParams, t = q.get('t');
+    if (t === 'tvsearch') tvAsks.push(`${q.get('imdbid')} ${q.get('season')} ${q.get('ep')}`);
     const items = t === 'movie' ? [MOVIE] : t === 'tvsearch' ? [EPISODE] : [];
     res.writeHead(200, { 'Content-Type': 'application/xml' });
     res.end('<rss xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel>'
@@ -101,6 +105,17 @@ try {
       assert.equal(streams[0].name, 'Pulse Hunt');
       assert.equal(streams[0].title, 'Codename: Kaiju plays the first Source with a pulse');
       for (const s of streams) assert.equal(s.behaviorHints?.bingeGroup, 'codename-kaiju', `${s.name}: ${JSON.stringify(s.behaviorHints)}`);
+    });
+
+    await step('an episode id sent URL-encoded is decoded exactly once', async () => {
+      tvAsks.length = 0;
+      const once = await fetch(`${world.base}/${user.manifestKey}/stream/series/tt9000002%3A1%3A3.json`, { signal: AbortSignal.timeout(60_000) });
+      assert.equal(once.status, 200);
+      assert.ok(tvAsks.includes('9000002 1 3'), 'the indexer was asked for S01E03: ' + JSON.stringify(tvAsks));
+      tvAsks.length = 0;
+      const twice = await fetch(`${world.base}/stremio/${user.manifestKey}/stream/series/tt9000002%253A1%253A4.json`, { signal: AbortSignal.timeout(60_000) });
+      assert.equal(twice.status, 200);
+      assert.ok(!tvAsks.some((a) => / 1 4$/.test(a)), '%253A is %3A after one decode, never an episode: ' + JSON.stringify(tvAsks));
     });
 
     await step('a film\'s Play entry has the binge group and its entries none', async () => {

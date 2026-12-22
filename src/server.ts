@@ -6,14 +6,14 @@
  */
 
 
-import 'dotenv/config';
+import './utils/envFile.js';
 import './utils/appLogFirst.js';
 import './utils/noEnvProxy.js';
 import express from 'express';
-import cors from 'cors';
-import addonSDK from 'stremio-addon-sdk';
-import addon, { clearSearchCache, addonManifest } from './addon/index.js';
+import { clearSearchCache, addonManifest, streamsFor } from './addon/index.js';
+import { addonRouter } from './addon/addonRouter.js';
 import { createStremioMetaRoutes } from './addon/stremioRoutes.js';
+import { anyWebsite } from './anyWebsite.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
 import { handleStream } from './play/index.js';
@@ -81,7 +81,6 @@ import { videoPlaying } from './play/playingFile.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const { getRouter } = addonSDK;
 const PORT = process.env.PORT || 1337;
 
 // Titles, release names and usernames are in the log only with Field Notes on.
@@ -108,7 +107,6 @@ app.use('/api', settingsOnly(addresses));
 const isSettingsPage = (reqPath: string) => /^\/(?:stremio\/?)?(?:index\.html)?$/.test(reqPath) || UI_PAGE_PATH.test(reqPath) || OLD_UI_PATH.test(reqPath);
 app.use((req, res, next) => { if (isSettingsPage(req.path)) pageHeaders(res); next(); });
 app.use(settingsPageOnly(addresses, path.join(__dirname, '..', 'ui', 'dist', 'index.html')));
-const anyWebsite = cors();
 // A save from an old settings page can still carry its regex and SEL rules (deleted: dropped on save), which can
 // exceed Express's default 100 KB. 5 MB is headroom while still a hard cap against pathological payloads.
 app.use(express.json({ limit: '5mb' }));
@@ -299,7 +297,11 @@ stremioRouter.use(createStremioMetaRoutes({
   getContext: () => requestContext.getStore(),
   profileNameOf,
 }));
-stremioRouter.use(getRouter(addon));
+stremioRouter.use(addonRouter({
+  // The manifest with an absolute logo URL (Stremio doesn't resolve relative paths correctly)
+  manifest: (req) => ({ ...addonManifest, logo: `${requestContext.getStore()?.baseUrl || resolveBaseUrl(req)}/icon-512.png` }),
+  streams: streamsFor,
+}));
 
 const contextMiddleware = (pathPrefix: string) => (req: express.Request, _res: express.Response, next: express.NextFunction) => {
   requestContext.run({ manifestKey: req.params.manifestKey, baseUrl: resolveBaseUrl(req), pathPrefix }, () => next());
