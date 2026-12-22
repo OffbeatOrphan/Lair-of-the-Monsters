@@ -30,7 +30,6 @@ function applySettings(settings: {
   };
   play?: {
     whenToResolve?: 'on-results' | 'on-tile-selection';
-    healthCheckIndexers?: Record<string, boolean>;
     oddNamesLookedUp?: 'before-list' | 'at-play';
   };
 }): void {
@@ -82,13 +81,8 @@ function applySettings(settings: {
   if (display.entryStyle !== undefined) {
     configData.entryStyle = display.entryStyle as EntryStyle;
   }
-  // Cache-clear narrowly, so unrelated tweaks don't purge useful search caches.
-  let playIndexersChanged = false;
   if (settings.play !== undefined) {
-    const prevHcIndexersJson = JSON.stringify(configData.play?.healthCheckIndexers ?? {});
     configData.play = { ...configData.play, ...settings.play };
-    playIndexersChanged =
-      JSON.stringify(configData.play?.healthCheckIndexers ?? {}) !== prevHcIndexersJson;
   }
 
   // A page loaded before a setting was deleted may still send it (the list-time checks, Auto-queue, backups, the search
@@ -98,11 +92,6 @@ function applySettings(settings: {
     indexers: configData.indexers,
   });
 
-
-  // Search cache only needs clearing when the set of vetting indexers changes.
-  if (playIndexersChanged) {
-    import('../addon/index.js').then(m => m.clearSearchCache()).catch(() => {});
-  }
 
   saveConfigFile(configData);
 }

@@ -29,9 +29,9 @@ try {
   const dead = 'http://127.0.0.1:1';
 
   const provider = { id: 'p1', name: 'News', host: 'news.example', port: 563, useTLS: true, username: 'u', password: 'p', enabled: true, type: 'pool' };
-  // An old config: the Play entry on a press, and the legacy text-search switch.
+  // An old config: the Play entry on a press, an indexer opted out of the walk, and the legacy text-search switch.
   const old = { altmountUrl: fake, altmountApiKey: GOOD, healthChecks: { providers: [provider], verifyTlsCertificates: false },
-    play: { whenToResolve: 'on-tile-selection' },
+    play: { whenToResolve: 'on-tile-selection', healthCheckIndexers: { Direct: false } },
     indexers: [{ name: 'Direct', url: 'http://direct.example/api', apiKey: 'k', enabled: true }],
     searchConfig: { tmdbApiKey: 'synthetic-tmdb' }, useTextSearch: true };
   fs.mkdirSync(root + '/config', { recursive: true });
@@ -86,8 +86,8 @@ try {
     assert.deepEqual(d.healthChecks.providers, [provider]); assert.equal(d.healthChecks.verifyTlsCertificates, false);
   });
 
-  await check('an old config on the Play entry on a press gets the Ambush', async () => {
-    assert.equal(diskConfig().play.whenToResolve, 'on-results', 'on disk');
+  await check('an old config on the Play entry on a press gets the Ambush, and loses the opt-out of the walk', async () => {
+    assert.deepEqual(diskConfig().play, { whenToResolve: 'on-results' }, 'on disk');
     const { json } = await call('GET', '/api/config');
     assert.equal(json.play.whenToResolve, 'on-results', 'in the config the UI reads');
   });

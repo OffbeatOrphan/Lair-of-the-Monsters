@@ -5,7 +5,10 @@
 // Settings deleted before 0.2.0, the first release, are not listed: 0.2.0 dropped them already, and nothing reads them.
 
 /** Settings deleted from each section, and why. */
-const DELETED: Record<string, string[]> = {};
+const DELETED: Record<string, string[]> = {
+  // The per-indexer opt-out of the Play entry's walk: no page set it since the old settings app (0.7.0).
+  play: ['healthCheckIndexers'],
+};
 
 /** Settings deleted from every indexer entry, and why. */
 const DELETED_PER_INDEXER: Record<'indexers', string[]> = { indexers: [] };

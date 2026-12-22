@@ -19,6 +19,13 @@ test('a config without deleted settings is left as it is', () => {
   assert.equal(dropDeletedSettings({}), false);
 });
 
+// No page has set these since the old settings app; 0.7.0 deleted them.
+test('the per-indexer opt-out of the walk is dropped; the Ambush choice stays', () => {
+  const c: Record<string, unknown> = { play: { whenToResolve: 'on-tile-selection', healthCheckIndexers: { Ninja: false } } };
+  assert.equal(dropDeletedSettings(c), true);
+  assert.deepEqual(c, { play: { whenToResolve: 'on-tile-selection' } });
+});
+
 // Each of these was deleted before 0.2.0, whose startup already dropped it: no list here names it again.
 test('settings deleted before 0.2.0 are no longer this list\'s', () => {
   const before = {
