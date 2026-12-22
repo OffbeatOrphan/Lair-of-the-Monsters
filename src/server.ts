@@ -15,7 +15,7 @@ import addonSDK from 'stremio-addon-sdk';
 import addon, { clearSearchCache, addonManifest } from './addon/index.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
-import { handleStream, isStreamCached } from './play/index.js';
+import { handleStream } from './play/index.js';
 import { fetchFromIndexer } from './indexerFetch.js';
 import { fetchIndexerCaps } from './parsers/newznabClient.js';
 import { prefetchIndexerCaps } from './addon/searchOrchestrator.js';
@@ -164,13 +164,6 @@ app.use('/api', createAccountRoutes({ ...login, guesses }));
 
 // --- Protected API routes ---
 
-// Shared stream deps (used by both API routes and key-protected stream proxy)
-const playDeps = {
-  config,
-  handleStream,
-  isStreamCached,
-};
-
 // The Indexers page's calls first: their paths are not indexer names.
 app.use('/api/indexers', createIndexerTableRoutes({ fetchFromIndexer }));
 app.use('/api/indexers', createIndexerRoutes({
@@ -301,7 +294,7 @@ app.get(OLD_UI_PATH, sendUiPage('index.html'));
 // --- Key-protected proxy routes (no JWT auth, validated by manifest key) ---
 // Mounted at both /:manifestKey/ (legacy) and /stremio/:manifestKey/ (recommended for reverse proxy setups)
 
-const playRoutes = createPlayStreamRoutes(playDeps);
+const playRoutes = createPlayStreamRoutes({ config, handleStream });
 const stremioRouter = express.Router({ mergeParams: false });
 // Serve manifest with absolute logo URL (Stremio doesn't resolve relative paths correctly)
 stremioRouter.get('/manifest.json', (req, res) => {

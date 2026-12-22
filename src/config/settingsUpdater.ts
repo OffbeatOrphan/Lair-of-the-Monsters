@@ -45,7 +45,6 @@ function applySettings(settings: {
       console.log('🔗 TVDB key or PIN changed, dropping the old token');
       import('../idResolver.js').then(m => m.clearTvdbToken()).catch(() => {});
     }
-    // The search switches an old page still sends are dropped below (dropDeletedSettings).
     configData.searchConfig = settings.searchConfig;
   }
   if (results) configData.filters = results.filters;
@@ -56,11 +55,10 @@ function applySettings(settings: {
     configData.play = { ...configData.play, ...settings.play };
   }
 
-  // A page loaded before a setting was deleted may still send it (the list-time checks, Auto-queue, backups, the search
-  // methods; the search switches and Zyclops, deleted; the old Regeneration settings): it is not saved.
+  // A page loaded before a setting was deleted may still send it (play.healthCheckIndexers,
+  // healthChecks.maxTotalConnections, per-indexer timeouts): it is not saved.
   dropDeletedSettings({
-    healthChecks: configData.healthChecks, play: configData.play, searchConfig: configData.searchConfig,
-    indexers: configData.indexers,
+    healthChecks: configData.healthChecks, play: configData.play, indexers: configData.indexers,
   });
 
 

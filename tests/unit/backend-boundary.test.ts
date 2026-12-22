@@ -79,14 +79,10 @@ test('only the shared step calls grabNzb', () => {
   assert.deepEqual(violations, [], 'get the NZB from grabSourceNzb (src/backends/sourceNzb.ts) instead');
 });
 
-// The code does not say NzbDAV. Only the code that reads what older versions
-// saved may name it: the config migrations and the dead marks' old flag name.
-const OLD_NAME_READERS = ['config/migrations.ts', 'config/deletedSettingsMigration.ts'];
-
-test('no NzbDAV name in src/ outside the readers of old saved data', () => {
+// The code does not say NzbDAV, except for the dead marks' old flag name read on load.
+test('no NzbDAV name in src/ outside the dead marks\' old flag name', () => {
   const violations: string[] = [];
   for (const file of sourceFiles(SRC)) {
-    if (OLD_NAME_READERS.includes(rel(file))) continue;
     const lines = fs.readFileSync(file, 'utf8').split('\n');
     lines.forEach((line, i) => {
       if (!/nzbdav/i.test(line)) return;

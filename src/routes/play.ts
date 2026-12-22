@@ -27,7 +27,6 @@ import { cleanFilePath } from '../utils/cleanFilePath.js';
 interface PlayDeps {
   config: Config;
   handleStream: (req: any, res: any) => Promise<void>;
-  isStreamCached: (nzbUrl: string, title: string) => boolean;
   /** The video proxy's sizes and times, for tests only: a test plays a long film in seconds with them scaled down. */
   videoProxy?: { upstreamQuietMs?: number; bufferBytes?: number };
 }

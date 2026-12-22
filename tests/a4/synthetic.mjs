@@ -341,7 +341,7 @@ try {
   configData.altmountUrl='http://127.0.0.1:'+fake.port;
   configData.altmountApiKey='synthetic-key';
   const deps={
-    config,handleStream:async(_req,res)=>res.end(),isStreamCached:()=>false,
+    config,handleStream:async(_req,res)=>res.end(),
     getLatestVersions:()=>({chrome:'synthetic'})
   };
   const app=express();
@@ -500,8 +500,11 @@ try {
     const a=await req('POST','/',{name:'A4-A',url:'http://127.0.0.1:9998',apiKey:'synthetic-a'});
     assert.equal(a.status,201);assert.equal(a.json.url,'http://127.0.0.1:9998/api');
     assert.equal((await req('POST','/',{name:'A4-A',url:'http://127.0.0.1:9998/api',apiKey:'synthetic-a'})).status,400);
-    assert.equal((await req('POST','/',{name:'BadTimeout',url:'http://127.0.0.1:9997',apiKey:'test',timeout:46})).status,400);
-    assert.deepEqual((await req('GET','/')).json.map(x=>x.name),['A4-A']);
+    const b=await req('POST','/',{name:'LegacyTimeout',url:'http://127.0.0.1:9997',apiKey:'test',timeoutEnabled:false,timeout:46});
+    assert.equal(b.status,201);assert.equal('timeout' in b.json,false);assert.equal('timeoutEnabled' in b.json,false);
+    const list=(await req('GET','/')).json;
+    assert.deepEqual(list.map(x=>x.name),['A4-A','LegacyTimeout']);
+    assert.equal('timeout' in list[1],false);assert.equal('timeoutEnabled' in list[1],false);
     assert.equal(calls.network,0);
     record('A4-INDEXER-CRUD-006','pass',{...calls,remaining:indexers.length,normalizedURL:a.json.url,authWithoutJWT:401},
       'Original compiled indexer router; all injected storage synthetic and no search/network calls');
