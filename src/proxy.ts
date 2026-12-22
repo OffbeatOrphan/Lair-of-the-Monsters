@@ -693,7 +693,7 @@ export async function verifyProxyCircuit(targetUrl: string, label: string, index
  * Omits proxy agents when the proxy is disabled, opted out for this indexer,
  * or the target URL is a direct loopback address.
  */
-export function getAxiosProxyConfig(targetUrl: string, indexerName?: string) {
+export function getAxiosProxyConfig(targetUrl: string, indexerName?: string): ReturnType<typeof indexerAxiosOptions> & { httpAgent?: HttpsProxyAgent<string>; httpsAgent?: HttpsProxyAgent<string> } {
   // Every indexer answer read through here stops being read at the limit, after at most MAX_REDIRECTS redirects.
   const direct = indexerAxiosOptions(targetUrl);
   if (!isProxyApplicable(indexerName) || isDirectUrl(targetUrl)) return direct;
