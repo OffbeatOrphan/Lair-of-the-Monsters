@@ -12,6 +12,7 @@ import './utils/noEnvProxy.js';
 import express from 'express';
 import { clearSearchCache, addonManifest, streamsFor } from './addon/index.js';
 import { addonRouter } from './addon/addonRouter.js';
+import { createStremioMetaRoutes } from './addon/stremioRoutes.js';
 import { anyWebsite } from './anyWebsite.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
@@ -54,6 +55,7 @@ import { noSavedSecretsInWords } from './config/savedSecrets.js';
 import { configData, configUnreadable, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, NEWEST_VERSION_FILE, appProvider } from './config/index.js';
 import { bindVerifyTlsCertificates } from './health/nntpConnection.js';
 import { createStatusRoutes } from './routes/status.js';
+import { createHealthHandler } from './routes/health.js';
 import { clearReadyCache, forgetDeadSources } from './play/index.js';
 import { createSetupRoutes } from './routes/setup.js';
 import { createUsenetProviderRoutes } from './routes/usenetProvider.js';
@@ -115,17 +117,12 @@ app.use('/stremio', staticMiddleware);
 
 // Health check (public — used by Docker HEALTHCHECK). With a login or settings file that can't be read it still answers 200, so the
 // Updater can tell which Version runs (one going back is tried until it answers), but never says "ok".
-app.get('/health', (req, res) => {
-  const animeDb = getDatabaseStatus();
-  res.json({
-    status: unreadableFile()?.status ?? 'ok',
-    indexers: config.indexers.length,
-    animeDbLoaded: animeDb.loaded,
-    animeDbLastRefresh: animeDb.lastRefresh,
-    animeDbMappings: animeDb.totalMappings,
-    version: CODENAME_KAIJU_VERSION,
-  });
-});
+app.get('/health', createHealthHandler({
+  unreadableStatus: () => unreadableFile()?.status,
+  indexerCount: () => config.indexers.length,
+  getDatabaseStatus,
+  version: CODENAME_KAIJU_VERSION,
+}));
 
 // No /api answer holds a saved key or password, a failure's words neither.
 app.use('/api', noSavedSecretsInWords);
@@ -293,11 +290,18 @@ app.get(OLD_UI_PATH, sendUiPage('index.html'));
 // Mounted at both /:manifestKey/ (legacy) and /stremio/:manifestKey/ (recommended for reverse proxy setups)
 
 const playRoutes = createPlayStreamRoutes({ config, handleStream });
-const stremioRouter = addonRouter({
+const stremioRouter = express.Router({ mergeParams: false });
+stremioRouter.use(createStremioMetaRoutes({
+  manifest: addonManifest,
+  resolveBaseUrl,
+  getContext: () => requestContext.getStore(),
+  profileNameOf,
+}));
+stremioRouter.use(addonRouter({
   // The manifest with an absolute logo URL (Stremio doesn't resolve relative paths correctly)
   manifest: (req) => ({ ...addonManifest, logo: `${requestContext.getStore()?.baseUrl || resolveBaseUrl(req)}/icon-512.png` }),
   streams: streamsFor,
-});
+}));
 
 const contextMiddleware = (pathPrefix: string) => (req: express.Request, _res: express.Response, next: express.NextFunction) => {
   requestContext.run({ manifestKey: req.params.manifestKey, baseUrl: resolveBaseUrl(req), pathPrefix }, () => next());
