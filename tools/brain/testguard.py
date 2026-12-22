@@ -35,9 +35,9 @@ import mainguard
 
 REMEMBERED = '~/.local/share/kf-run/repo-private.json'
 REFUSE = ('Builders test on GitHub, not on the Dell, while the repo is public (#878, #1019; tools/brain/docs/rules.md, "The test '
-          'commands"). On the Dell, run only single test files while building (`python3 -I -m unittest discover -s tools/brain -p '
+          'commands"). On the Dell, run only single test files and `npm run check:fast` while building (`python3 -I -m unittest discover -s tools/brain -p '
           "'test_<name>.py'`, `node --import tsx --test tests/unit/<name>.test.ts`). Every suite run is your draft pull request's on "
-          'GitHub (`gh pr create --draft --base main`). Live tests (checks, Drill-downs) still run on the Dell.')
+          'GitHub (`gh pr create --draft --base main`). Live tests (checks, Drill-downs) run on the ThinkPad.')
 AGE = ('GitHub said {} that the repo is public; it is asked again after {} minutes. If it has just gone private, delete {} and '
        'run it again.')  # after REFUSE, with the answer's age (#943)
 FULL = {'check', 'check:brain'}  # npm scripts that are a full run whatever follows them

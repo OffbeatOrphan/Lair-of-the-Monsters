@@ -543,7 +543,7 @@ A word of the search recipes, which were not built; defined in ADR 0012, "The re
 
 ## Parked Pre-1.0 Seams (Do Not Delete)
 
-Code that looks unused today, or used by one thing only, but is kept on purpose for work planned before 1.0 (another Backend, more than one Usenet provider; no ticket yet). A dead-code cleanup leaves these alone: deleting or narrowing one is the owner's decision, in its own ticket.
+Code that looks unused today, or used by one thing only, but is kept on purpose for work planned before 1.0 (another Backend, more than one Usenet provider; no ticket yet). A dead-code cleanup leaves these alone ([Parked Pre-1.0 seams stay intact](tools/brain/docs/rules.md#parked-pre-10-seams-stay-intact)).
 
 **Backend slot**:
 The `Backend` interface (`src/backends/types.ts`) that every caller (stream handling, the Play entry, the status) goes through, with AltMount (`src/backends/altmount.ts`) its only Backend, and the **Parity** scenarios (`tests/integration/parity/`) that any Backend must pass. Kept so another Backend can be put behind it and judged by Parity. Keep the interface's shape and the scenarios, though one Backend uses them.

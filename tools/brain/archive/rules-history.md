@@ -12,7 +12,7 @@ Before: a diagnosing agent had finished all it could and stood waiting, with fou
 
 ### The test commands
 
-Before: decided by the owner on 2026-12-13 (#1019): builders test on GitHub — only single test files on the Dell while building, and every suite run is the draft pull request's. Earlier: decided by the owner on 2026-12-11 (#878) to block local full runs (`npm run check`, `check:brain`, whole `test:integration`); the one full run on GitHub is the owner's decision of 2026-12-06 (#514), and the checks kept in a list in the repo that of 2026-12-13 (#933, #939), main without a lock on GitHub until 2026-12-20; a change once broke two A4 cases that only its pull request's tests caught (#343).
+Before: builders ran single test files on the ThinkPad and never on the Dell, in their own worktree of the ThinkPad's clone, since the ThinkPad has the app's current version, Ethernet, more memory and is always on its charger (owner, 2026-12-18, after the Device profiles build #1054). Before: decided by the owner on 2026-12-13 (#1019): builders test on GitHub — only single test files on the Dell while building, and every suite run is the draft pull request's. Earlier: decided by the owner on 2026-12-11 (#878) to block local full runs (`npm run check`, `check:brain`, whole `test:integration`); the one full run on GitHub is the owner's decision of 2026-12-06 (#514), and the checks kept in a list in the repo that of 2026-12-13 (#933, #939), main without a lock on GitHub until 2026-12-20; a change once broke two A4 cases that only its pull request's tests caught (#343).
 
 ### Tuning settings live in the app
 

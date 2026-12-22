@@ -22,6 +22,11 @@ A lead re-sends all it has read at every step, so a helper does the reading (the
 - **Past 60k tokens** the hook `tools/brain/ctx_nudge.py` tells you once, mid-turn: stop reading files, logs and long tickets, and send a read-only helper.
 - **Before a grilling**, one helper gathers the facts on one page: `docs/agents/facts-brief.md`.
 
+## Notes and cleanup tickets
+
+- **Lair-Notes holds about 40,000 files:** edit files by path in `~/kaijuflow-notes` and sync them with `python3 -I tools/brain/notes_push.py "<msg>" <paths...>`. An agent that needs a copy of its own gets a sparse one: `git worktree add --no-checkout <dir>`, then `git -C <dir> sparse-checkout set <folder>` and `git -C <dir> checkout`.
+- **A cleanup ticket keeps one axis** (dead code, or names, or config), so its review has one question to answer ([One ticket per job, and no open security flaw in public](../../tools/brain/docs/rules.md#one-ticket-per-job-and-no-open-security-flaw-in-public)).
+
 ## When the Milestone is switched
 
 The owner said yes to a plan in `/milestone`, and its session told you, with your word from that plan. **First, whatever your word is, get what you and your agents have now onto GitHub** ("Save half-done work", below): the new Milestone's first piece starts only after that. Then:
