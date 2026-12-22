@@ -43,8 +43,24 @@ export interface ParsedMetadata {
 
 // ── Core parser — calls library once, normalizes all fields ──────────
 
+/**
+ * Maximum release-name length passed into the release parser (characters).
+ * The longest real release name in `tests/fixtures/release-names/table.tsv` is 156 characters;
+ * 512 leaves more than 3× headroom while preventing quadratic/cubic regex backtracking on
+ * hostile or malformed indexer titles.
+ */
+export const MAX_RELEASE_NAME_LENGTH = 512;
+
+function capReleaseName(title: string): string {
+  return title.length > MAX_RELEASE_NAME_LENGTH ? title.slice(0, MAX_RELEASE_NAME_LENGTH) : title;
+}
+
+const readMetadataCached = keptByName(readMetadata);
+
 /** A release name's metadata, kept by the name: read only, as every caller gets the same object. */
-export const parseMetadata: (title: string) => Readonly<ParsedMetadata> = keptByName(readMetadata);
+export function parseMetadata(title: string): Readonly<ParsedMetadata> {
+  return readMetadataCached(capReleaseName(title));
+}
 
 function readMetadata(title: string): ParsedMetadata {
   // Strip trailing whitespace + dashes so indexer-mangled titles get their
@@ -363,7 +379,7 @@ export function parseCleanTitle(title: string): string {
 }
 
 export function parseYear(title: string): string | undefined {
-  return parseTorrentTitle(title).year;
+  return parseTorrentTitle(capReleaseName(title)).year;
 }
 
 /**
@@ -373,7 +389,7 @@ export function parseYear(title: string): string | undefined {
  * the full search pipeline that normally tags pack results upstream.
  */
 export function parseSeasonPack(title: string): boolean {
-  const parsed = parseTorrentTitle(title);
+  const parsed = parseTorrentTitle(capReleaseName(title));
   return (parsed.seasons?.length ?? 0) > 0 && (parsed.episodes?.length ?? 0) === 0;
 }
 
