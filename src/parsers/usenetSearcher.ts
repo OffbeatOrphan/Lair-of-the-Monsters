@@ -14,7 +14,7 @@ import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { userAgent } from '../userAgent.js';
 import { indexerAxiosOptions, indexerLimitWords } from '../indexerFetch.js';
 import { parseNewznabXmlWithMeta, NewznabErrorReply } from './newznabClient.js';
-import { stripDiacritics, tagSeasonPack, normalizeTitle, extractTitleFromRelease, runSeriesPackQueries, buildSeriesPackPaginationMaxPages, buildSeasonPackPaginationMaxPages, extractSeasonTokens } from './titleMatching.js';
+import { stripDiacritics, tagSeasonPack, normalizeTitle, extractTitleFromRelease, buildSeriesPackPaginationMaxPages, buildSeasonPackPaginationMaxPages, extractSeasonTokens } from './titleMatching.js';
 import { slog, withSubBuffer } from './searchLogger.js';
 import { timeIndexerPage, logStep } from '../utils/stepTiming.js';
 import { inLatinLetters } from '../anime/otherNames.js';
@@ -507,17 +507,6 @@ export class UsenetSearcher {
           }));
         }
 
-        if (includeMultiSeasonPacks) {
-          const seriesPagination = buildSeriesPackPaginationMaxPages(SEARCH_SWITCHES);
-          tasks.push(withSubBuffer(`Series-pack keyword queries [${this.indexer.name}]`, () => runSeriesPackQueries({
-            searchFn: (q) => this.search(q, '5000', seriesPagination),
-            title, season, episodesInSeason,
-            isTitleMatch: (rt) => nameKeeps(title, rt, year, country, additionalTitles, titleYear),
-            searchConfig: SEARCH_SWITCHES,
-            logPrefix: this.indexer.name,
-          })));
-        }
-
         const allArrays = await Promise.all(tasks);
         return allArrays.flat();
       }
@@ -655,16 +644,6 @@ export class UsenetSearcher {
         })());
       }
 
-      if (wantPacks && title && episodesInSeason) {
-        packTasks.push(runSeriesPackQueries({
-          searchFn: (q) => this.search(q, '5000', buildSeriesPackPaginationMaxPages(SEARCH_SWITCHES)),
-          title, season, episodesInSeason,
-          isTitleMatch: (rt) => nameKeeps(title, rt, year, country, additionalTitles, titleYear),
-          searchConfig: SEARCH_SWITCHES,
-          logPrefix: this.indexer.name,
-        }));
-      }
-
       const packResultsArrays = await Promise.all(packTasks);
       for (const arr of packResultsArrays) results.push(...arr);
 
@@ -686,10 +665,10 @@ export class UsenetSearcher {
   }
 
   /**
-   * Standalone pack-query runner (season pack + multi-season fanout +
-   * series-pack keyword queries). Used by callers that want pack queries to
-   * fire concurrently with episode-method searches rather than inline. Returns
-   * the union of all matching packs across the three pack-query types.
+   * Standalone pack-query runner (season pack + multi-season fanout).
+   * Used by callers that want pack queries to fire concurrently with
+   * episode-method searches rather than inline. Returns the union of
+   * all matching packs across the pack-query types.
    */
   async searchTVShowPacks(...args: Parameters<UsenetSearcher['askTVShowPacks']>): Promise<NZBSearchResult[]> {
     return withSearchIndexer(this.indexer.name, () => this.askTVShowPacks(...args));
@@ -747,16 +726,6 @@ export class UsenetSearcher {
         if (fanoutPacks.length > 0) slog(`   📦 [${this.indexer.name}] Found ${fanoutPacks.length} multi-season pack(s) covering S${season}`);
         return fanoutPacks;
       }));
-    }
-
-    if (episodesInSeason && includeMultiSeasonPacks) {
-      packTasks.push(withSubBuffer(`Series-pack keyword queries`, () => runSeriesPackQueries({
-        searchFn: (q) => this.search(q, '5000', buildSeriesPackPaginationMaxPages(SEARCH_SWITCHES)),
-        title, season, episodesInSeason,
-        isTitleMatch: (rt) => nameKeeps(title, rt, year, country, additionalTitles, titleYear),
-        searchConfig: SEARCH_SWITCHES,
-        logPrefix: this.indexer.name,
-      })));
     }
 
     const arrays = await Promise.all(packTasks);

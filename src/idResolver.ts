@@ -440,9 +440,8 @@ async function findOnTvdb(
           // search refreshes the token via the existing retry path.
           const preferEnglish = SEARCH_SWITCHES.tvdbPreferEnglishTitle;
           // When force-English replaces the canonical title, retain the original
-          // (native-language) form so callers can search both translations in
-          // parallel via parallelAlternateTitleSearch. Only set when an actual
-          // substitution occurred and the two strings differ.
+          // (native-language) form so other-names search can use both forms.
+          // Only set when an actual substitution occurred and the two strings differ.
           let nativeTitle: string | undefined;
           if (preferEnglish && title && originalLang && originalLang !== 'eng' && nameTranslations.includes('eng')) {
             const englishTitle = await fetchTvdbTranslation(record.id, tvdbType, 'eng', token);
