@@ -3,6 +3,8 @@
     python3 -I tools/brain/prwatch.py <pr> [--sha COMMIT] [--interval S] [--timeout S]
     python3 -I tools/brain/prwatch.py <pr> --watch [the same]       waits for the verdict and never acts
     python3 -I tools/brain/prwatch.py <pr> --now [--sha COMMIT]     one look, one line, no waiting
+    python3 -I tools/brain/prwatch.py <pr> --fail-log [--sha COMMIT] [--lines N]
+                                                                    ANSI-stripped tail (default 80 lines) of every failed Actions job
     python3 -I tools/brain/prwatch.py --waiting                     every open PR of the owner's own that needs a quick check first (#666)
     python3 -I tools/brain/prwatch.py <pr> --no-quick-check         (or `--queue ... --no-quick-check`) only when the owner waived the quick check
 
@@ -67,6 +69,7 @@ again without them), `gh repo view --json isPrivate`, `gh api .../contents/.gith
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -85,6 +88,9 @@ APPROVED = ()  # accounts besides the repo owner's whose PRs agents act on, such
 NO_QUICK = '--no-quick-check'  # the owner waived the quick check: only its gate is skipped (#1246)
 SKIPPED = f'(quick check skipped: {NO_QUICK})'  # at the end of a GREEN or READY it gave
 OWNERS_CLICK = ('.github/workflows/', '.claude/', '.agents/', '.githooks/', 'CLAUDE.md')  # a PR that changes one of these, in any folder, waits for the owner
+FAIL_LOG_LINES = 80
+ANSI = re.compile(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])')
+JOB_ID = re.compile(r'/actions/runs/\d+/jobs?/(\d+)(?=[/?#]|$)')
 
 
 class GhError(Exception):
@@ -149,6 +155,73 @@ def outcome(check):
 
 def name(check):
     return check.get('name') or check.get('context') or '?'
+
+
+def job_id(check):
+    """GitHub Actions job ID from a CheckRun's `detailsUrl`, or None for non-Actions checks."""
+    found = JOB_ID.search(check.get('detailsUrl') or '')
+    return found[1] if found else None
+
+
+def strip_ansi(text):
+    """Strip ANSI escape sequences, leading UTF-8 BOM, and CR line endings from Actions logs."""
+    return ANSI.sub('', text.lstrip('\ufeff')).replace('\r\n', '\n').replace('\r', '\n')
+
+
+def fail_log(pr, want, lines_limit, run_gh):
+    """Print the ANSI-stripped tail (last `lines_limit` lines) of every failed GitHub Actions job on PR `pr`'s head,
+    even while sibling checks are still running. Exit 0 on normal inspection (including zero failed checks), 2 on gh/JSON
+    errors, 6 when check runs cannot be read by this key."""
+    try:
+        answer = read_pr(pr, run_gh)
+    except (GhError, json.JSONDecodeError) as e:
+        print(f'PR #{pr}: cannot read its checks: {e}', flush=True)
+        return 2
+    full = (answer.get('headRefOid') or '').lower()
+    sha = full[:7]
+    draft = ' (draft)' if answer.get('isDraft') else ''
+    if want and not full.startswith(want):
+        print(f'PR #{pr} NOT JUDGED: GitHub has {sha}, not {want[:7]} (not pushed, just pushed, or this checkout is behind)', flush=True)
+        return 0
+    if answer.get(UNREADABLE):
+        print(f'PR #{pr} CANNOT TELL at {sha}{draft}: {UNREAD}', flush=True)
+        return 6
+    checks = answer.get('statusCheckRollup') or []
+    failed = [c for c in checks if outcome(c) == 'failed']
+    running = sum(1 for c in checks if outcome(c) == 'running')
+    still = f' ({running} still running)' if running else ''
+    if not failed:
+        print(f'PR #{pr} at {sha}{draft}: no failed checks{still}', flush=True)
+        return 0
+    print(f'PR #{pr} at {sha}{draft}: {len(failed)} failed check(s){still}', flush=True)
+    for check in failed:
+        check_name = name(check)
+        jid = job_id(check)
+        if jid is None:
+            print(f'=== {check_name} (no GitHub Actions job ID) ===', flush=True)
+            url = check.get('detailsUrl') or check.get('targetUrl')
+            if url:
+                print(f'  details: {url}', flush=True)
+            continue
+        try:
+            # gh 2.106.0 refuses to print responses with terminal escape sequences unless --allow-escape-sequences is set.
+            raw = run_gh(['api', f'repos/{{owner}}/{{repo}}/actions/jobs/{jid}/logs', '--allow-escape-sequences'])
+        except GhError as e:
+            print(f'=== {check_name} (job {jid}) ===', flush=True)
+            print(f'  (logs unavailable: {e})', flush=True)
+            continue
+        log_lines = strip_ansi(raw).split('\n')
+        if log_lines and log_lines[-1] == '':
+            log_lines.pop()
+        if not log_lines:
+            print(f'=== {check_name} (job {jid}) ===', flush=True)
+            print('  (log is empty)', flush=True)
+            continue
+        tail = log_lines[-lines_limit:]
+        print(f'=== {check_name} (job {jid}, last {len(tail)} of {len(log_lines)} lines) ===', flush=True)
+        for line in tail:
+            print(line, flush=True)
+    return 0
 
 
 def required(text):
@@ -365,24 +438,31 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
                 return code
         print(f"Queue finished: all {len(prs)} PR(s) landed ({', '.join(f'#{n}' for n in prs)}).", flush=True)
         return 0
-    args, now = [a for a in argv if a not in ('--now', '--watch')], '--now' in argv
-    acts = bool(land) and len(args) == len(argv)
-    opts = {'--interval': 5.0, '--timeout': 1800.0, '--sha': None}
+    fail_log_mode = '--fail-log' in argv
+    args, now = [a for a in argv if a not in ('--now', '--watch', '--fail-log')], '--now' in argv
+    acts = bool(land) and not fail_log_mode and len(args) == len(argv)
+    opts = {'--interval': 5.0, '--timeout': 1800.0, '--sha': None, '--lines': FAIL_LOG_LINES}
     try:
         for flag in opts:
             if flag in args:
                 i = args.index(flag)
-                opts[flag] = args[i + 1] if flag == '--sha' else float(args[i + 1])
+                opts[flag] = args[i + 1] if flag == '--sha' else int(args[i + 1]) if flag == '--lines' else float(args[i + 1])
                 del args[i:i + 2]
         pr = int(args[0]) if len(args) == 1 else None
         want = opts['--sha']
         if want is not None and not (len(want) >= 7 and all(ch in '0123456789abcdef' for ch in want.lower())):
             pr = None
+        if opts['--lines'] <= 0 or (fail_log_mode and (now or '--watch' in argv)) or ('--lines' in argv and not fail_log_mode):
+            pr = None
     except (ValueError, IndexError):
         pr = None
     if pr is None:
-        print(f'Usage: prwatch.py <pr number> [--watch | --now] [--sha COMMIT] [--interval S] [--timeout S] [{NO_QUICK}]\n       prwatch.py --waiting', file=sys.stderr)
+        print(f'Usage: prwatch.py <pr number> [--watch | --now] [--sha COMMIT] [--interval S] [--timeout S] [{NO_QUICK}]\n'
+              '       prwatch.py <pr number> --fail-log [--sha COMMIT] [--lines N]\n'
+              '       prwatch.py --waiting', file=sys.stderr)
         return 2
+    if fail_log_mode:
+        return fail_log(pr, want.lower() if want else None, opts['--lines'], run_gh)
 
     def look(want, find_local):
         return watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, bool(land), acts, quick_check)
