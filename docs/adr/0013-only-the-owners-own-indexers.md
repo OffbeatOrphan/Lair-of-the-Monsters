@@ -10,6 +10,6 @@ Keeping them hidden but present was the other choice, and was turned down: hidde
 
 ## Consequences
 
-- A config that still names an index manager, a synced indexer list or EasyNews settings loads without them: KaijuFlow drops those fields and searches its own indexers.
+- A config that still names an index manager, a synced indexer list or EasyNews settings searches only its own indexers: nothing reads those fields. Up to 0.6.0 startup dropped them; 0.7.0 (#1239) stopped, since 0.2.0, the first release, had dropped them already.
 - Don't restore any of the three, or add another index manager or a search service, without a new decision by the owner. Upstream's README and git history show them; that is history, not a gap.
 - Captured logs under `tools/brain/fixtures/` that mention EasyNews stay as they were recorded; KaijuFlow's own log lines no longer name it.

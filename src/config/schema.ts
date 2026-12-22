@@ -96,12 +96,6 @@ export interface ConfigData {
   // maxConnections, healthCheckIndexers) were deleted; an old config loses them at startup.
   healthChecks?: {
     providers: UsenetProvider[];
-    // Legacy single-provider fields (auto-migrated to providers array)
-    usenetHost?: string;
-    usenetPort?: number;
-    useTLS?: boolean;
-    usenetUsername?: string;
-    usenetPassword?: string;
     maxTotalConnections?: number;
     verifyTlsCertificates?: boolean;
   };
