@@ -403,7 +403,7 @@ def main(argv=None):
     ap.add_argument('--commit', default='HEAD')
     ap.add_argument('--folder', default=FOLDER)
     ap.add_argument('--test', action='store_true', help="then the copy's tests, when nothing was found")
-    ap.add_argument('--allow-new', nargs='+', default=[], metavar='PATH', help='files the public repo never had, taken by name')
+    ap.add_argument('--allow-new', action='extend', nargs='+', default=[], metavar='PATH', help='files the public repo never had, taken by name')
     a = ap.parse_args(argv)
     folder = os.path.abspath(os.path.expanduser(a.folder))
     try:

@@ -444,13 +444,9 @@ class ComputerChecks(Install):
         self.laptop.systemd = False
         self.stops('systemd')
 
-    def test_an_amd64_computer_goes_on(self):
-        for cpu in ('x86_64', 'amd64'):
-            with self.subTest(cpu):
-                self.setUp()
-                self.laptop.cpu = cpu
-                code, out = self.install()
-                self.assertEqual(code, 0, out)
+    def test_an_x86_64_computer_goes_on(self):
+        code, out = self.install()
+        self.assertEqual((code, self.laptop.machine()), (0, 'x86_64'), out)
 
 
 class ProgramsOutput(unittest.TestCase):
@@ -1009,6 +1005,19 @@ class Remove(DockerWorld):
         self.assertEqual(code, 0, out)
         self.assertFalse(os.path.lexists(link))
         self.assertIn(['systemctl', 'daemon-reload'], self.laptop.ran)
+
+    def test_the_helpers_sign_of_life_in_run_goes_though_everything_else_was_gone(self):
+        self.installed()
+        for unit in ('codename-kaiju-helper.service', 'codename-kaiju-rescue.timer', 'codename-kaiju-rescue.service'):
+            os.remove(os.path.join(self.laptop.root, 'etc/systemd/system', unit))
+        shutil.rmtree(os.path.join(self.laptop.root, 'usr/local/lib/codename-kaiju'))
+        run = os.path.join(self.laptop.root, 'run/codename-kaiju')
+        os.makedirs(run, exist_ok=True)
+        with open(os.path.join(run, 'alive'), 'w') as f:
+            f.write('')
+        code, out = self.remove()
+        self.assertEqual(code, 0, out)
+        self.assertFalse(os.path.lexists(run))
 
     def test_a_settings_folder_that_is_a_link_is_not_followed(self):
         self.installed()

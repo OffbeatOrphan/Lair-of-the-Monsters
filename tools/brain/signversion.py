@@ -37,10 +37,12 @@ import warnings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, *(os.path.normpath(os.path.join(HERE, '..', '..', d)) for d in ('release', 'installer'))]  # python3 -I leaves them off
 import cleansearch  # noqa: E402  the clean test
+import publishversion  # noqa: E402  the publishing workflow's own making of a Version's compose file
 import rescue  # noqa: E402  the laptop's own check, with the keys it accepts
 import versionfile  # noqa: E402
 
 REPO = versionfile.REPO
+PLACE = f'https://api.github.com/repos/{REPO}/releases'  # the `place` the publishing workflow writes for a draft in REPO
 APP_FOLDER = os.path.expanduser('~/code/' + REPO.partition('/')[2])  # the app's clone, where the owner tags a Version
 KEY_FOLDER = os.path.expanduser('~/kaijuflow-test/signing-keys')  # rules.md, "Secrets stay out of both repos"
 SIGNED_FOLDER = os.path.expanduser('~/.local/share/kaijuflow-signed')
@@ -253,7 +255,15 @@ def refuse_finds(number, data, says, image=True, source=False):
 def refuse_unlike_source(number, says, files):
     """Stop unless the draft of Version `number`, its files in the folder `files` and its Version file saying `says`, is what
     the commit the owner tagged v<number> in the app's clone makes: that commit named, its installer/ programs byte for byte,
-    and its development compose file made into the Version's as the publishing workflow makes it, AltMount's pin with it."""
+    and its development compose file made into the Version's as the publishing workflow makes it, AltMount's pin with it;
+    Codename: Kaiju's image in its own repository, and the place the workflow writes, where computers look from then on."""
+    image = versionfile.FINGERPRINT.match(says['codename_kaiju']).group(1)  # its form was checked (versionfile.fault)
+    if image != versionfile.IMAGE:
+        raise Stop(f"The draft of Codename: Kaiju {number} names the image {says['codename_kaiju']}, which is not Codename: Kaiju's image\n"
+                   f'in {versionfile.IMAGE}. Tell the session: nothing is signed.')
+    if says.get('place') != PLACE:
+        raise Stop(f"The draft of Codename: Kaiju {number} tells computers to look for Versions at {says.get('place')!r}, not at\n"
+                   f'{PLACE}. Tell the session: nothing is signed.')
     tag = versionfile.tag(number)
     commit = app_git('rev-parse', '--verify', '--quiet', f'refs/tags/{tag}^{{commit}}')
     if commit is None:
@@ -263,14 +273,15 @@ def refuse_unlike_source(number, says, files):
     if says['commit'] != commit:
         raise Stop(f"The draft of Codename: Kaiju {number} was built from commit {says['commit'][:7]}, but {tag} in {APP_FOLDER} is\n"
                    f'commit {commit[:7]}. Tell the session: nothing is signed until the two are the same.')
-    import publishversion  # the publishing workflow's own making of the compose file (release/, beside versionfile)
     right = {name: app_git('show', f'{commit}:installer/{name}') for name in (publishversion.PROGRAM_FILE, publishversion.RESCUE_FILE)}
     dev, altmount = app_git('show', f'{commit}:{publishversion.COMPOSE_FILE}'), None
-    try:
-        compose, altmount = publishversion.version_compose(dev.decode('utf-8'), number, says['codename_kaiju'])
-        right[publishversion.COMPOSE_FILE] = compose.encode()
-    except (AttributeError, UnicodeDecodeError, publishversion.Failed, publishversion.Refused):  # none there, or not of that form
-        right[publishversion.COMPOSE_FILE] = None
+    right[publishversion.COMPOSE_FILE] = None  # when the commit has none, or one the workflow could not make a Version's from
+    if dev is not None:
+        try:
+            compose, altmount = publishversion.version_compose(dev.decode('utf-8'), number, says['codename_kaiju'])
+            right[publishversion.COMPOSE_FILE] = compose.encode()
+        except (UnicodeDecodeError, publishversion.Failed, publishversion.Refused):
+            pass
     for name, data in right.items():
         with open(os.path.join(files, name), 'rb') as f:
             if data is None or f.read() != data:

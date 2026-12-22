@@ -147,6 +147,21 @@ class FolderTest(LairCase):
                     self.assertIn('Made', out.getvalue())
                     self.assertIn('src/new', self.git('ls-files').splitlines())
 
+    def test_allow_new_given_twice_keeps_both_paths(self):
+        self.copy('0.2.0')
+        self.push()
+        for name in ('new', 'other'):
+            with open(os.path.join(self.lair, 'src', name), 'w') as f:
+                f.write(name)
+        self.in_lair('add', '-A')
+        self.in_lair('commit', '-q', '-m', 'two new')
+        out = io.StringIO()
+        with mock.patch.object(cleancopy, 'REPO', self.lair), mock.patch.object(cleancopy.plainwords, 'finds', lambda *a: []), \
+                mock.patch.object(cleancopy, 'not_ready', lambda *a: []), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            cleancopy.main(['0.2.1', '--folder', self.app, '--allow-new', 'src/new', '--allow-new', 'src/other'])
+        self.assertIn('Made', out.getvalue())
+        self.assertLessEqual({'src/new', 'src/other'}, set(self.git('ls-files').splitlines()))
+
     def test_each_copy_puts_the_check_before_a_push_in_place(self):
         """Door 1 (#753): a hook that was changed is made new."""
         hook = os.path.join(self.app, '.git', 'hooks', 'pre-push')

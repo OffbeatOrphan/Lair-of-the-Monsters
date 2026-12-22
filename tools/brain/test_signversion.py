@@ -78,6 +78,7 @@ else:
 '''
 BUILT = sorted([versionfile.FILE, *versionfile.PARTS.values()])  # a draft's files before its signature
 ALTMOUNT = 'ghcr.io/kipsilabs/altmount@sha256:' + 'b' * 64
+PLACE = f'https://api.github.com/repos/{versionfile.REPO}/releases'  # the `place` the publishing workflow writes
 # The development compose file at the tagged commit, in the form publishversion.version_compose reads
 DEV_COMPOSE = ('name: codename-kaiju-dev\nservices:\n  codename-kaiju:\n    build: .\n    image: codename-kaiju:dev\n'
                '  altmount:\n    image: ghcr.io/kipsilabs/altmount:v1@' + ALTMOUNT.split('@')[1] + '\n')
@@ -263,10 +264,12 @@ class VersionTest(SignCase):
         super().setUp()
         self.put_keys_in(self.locked_key('main', MAIN), self.locked_key('spare', SPARE))
 
-    def release(self, number, draft=True, names=None, files=(), image=(), label='', source=(), commit=None, altmount=ALTMOUNT, **about):
+    def release(self, number, draft=True, names=None, files=(), image=(), label='', source=(), commit=None, altmount=ALTMOUNT,
+                app_repo=versionfile.IMAGE, place=PLACE, **about):
         """A Release of `number` as the publishing workflow leaves it, built from the commit the owner tagged in the app's
         clone, but for what `files` (the Release's), `image` and `label` (the image's), `about` (its title and notes), and
-        `source` (the tagged commit's files), `commit` and `altmount` (the Version file's) change: its folder."""
+        `source` (the tagged commit's files), `commit`, `altmount`, `app_repo` (the repository of its image) and `place`
+        (the Version file's) change: its folder."""
         folder = os.path.join(self.releases, 'v' + number)
         os.makedirs(folder)
         if draft:
@@ -275,13 +278,13 @@ class VersionTest(SignCase):
         os.makedirs(os.path.join(self.releases, 'images'), exist_ok=True)
         with open(os.path.join(self.releases, 'images', digest), 'wb') as f:
             f.write(saved)
-        app = versionfile.IMAGE + '@sha256:' + digest
+        app = app_repo + '@sha256:' + digest
         programs = {name: dict(files).get(name, b'# clean\n') for name in ('codename_kaiju.py', 'rescue.py')}
         self.commit = self.tag(number, {**{f'installer/{n}': data for n, data in programs.items()},
                                         'docker-compose.yml': DEV_COMPOSE.encode(), **dict(source)})
         files = {**programs, 'docker-compose.yml': publishversion.version_compose(DEV_COMPOSE, number, app)[0].encode(), **dict(files)}
         version = {'version': names or number, 'commit': commit or self.commit, 'codename_kaiju': app,
-                   'altmount': altmount, 'later': 'é',
+                   'altmount': altmount, 'place': place, 'later': 'é',
                    **{part: versionfile.fingerprint(files[name]) for part, name in versionfile.PARTS.items()}}
         files[versionfile.FILE] = json.dumps(version, ensure_ascii=False).encode() + b'\r\n'  # signed byte for byte, whatever it holds
         for name, data in {**files, '.about': json.dumps({'name': f'App {number}', 'body': 'What changed', **about}).encode()}.items():
@@ -289,14 +292,16 @@ class VersionTest(SignCase):
                 f.write(data)
         return folder
 
-    def tag(self, number, files):
-        """Commits `files` ({path: bytes}) in the app's clone, as the owner's tag line finds it, and tags it v<number>; its id."""
+    def app_git(self, *args):
+        """git in the app's clone, with an environment of its own: no GIT_* of the caller's reaches another repo."""
         app = os.path.join(self.home, 'code', 'Codename-Kaiju')
         env = {'HOME': self.home, 'PATH': '/usr/bin:/bin', 'GIT_CONFIG_NOSYSTEM': '1'}
+        return subprocess.run(['git', '-C', app, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args], env=env,
+                              check=True, capture_output=True, text=True).stdout.strip()
 
-        def git(*args):
-            return subprocess.run(['git', '-C', app, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', *args], env=env,
-                                  check=True, capture_output=True, text=True).stdout.strip()
+    def tag(self, number, files):
+        """Commits `files` ({path: bytes}) in the app's clone, as the owner's tag line finds it, and tags it v<number>; its id."""
+        app, git = os.path.join(self.home, 'code', 'Codename-Kaiju'), self.app_git
         os.makedirs(app, exist_ok=True)
         git('init', '-q')
         for path, data in files.items():
@@ -454,7 +459,14 @@ class VersionTest(SignCase):
                  'docker-compose.yml is not the one'),
                 ({'source': {'docker-compose.yml': b'no compose file'}}, 'docker-compose.yml is not the one'),
                 ({'commit': 'd' * 40}, 'built from commit ddddddd'),
-                ({'altmount': 'ghcr.io/kipsilabs/altmount@sha256:' + 'f' * 64}, 'AltMount')), 1):
+                ({'altmount': 'ghcr.io/kipsilabs/altmount@sha256:' + 'f' * 64}, 'AltMount'),
+                # the image of another repository, its compose file made from the tagged commit with it: only its name differs
+                ({'app_repo': 'ghcr.io/someone/codename-kaiju'}, 'is not Codename: Kaiju\'s image'),
+                ({'app_repo': versionfile.IMAGE + '-x'}, 'is not Codename: Kaiju\'s image'),
+                # where installed computers look for Versions from then on
+                ({'place': 'https://api.github.com/repos/someone/else/releases'}, 'tells computers to look for Versions'),
+                ({'place': PLACE.replace('https', 'http')}, 'tells computers to look for Versions'),
+                ({'place': None}, 'tells computers to look for Versions')), 1):
             with self.subTest(words, number=number):
                 version = f'0.3.{number}'
                 folder = self.release(version, **draft)
@@ -469,8 +481,7 @@ class VersionTest(SignCase):
 
     def test_without_the_tag_in_the_apps_clone_nothing_is_signed(self):
         self.release('0.3.0')
-        subprocess.run(['git', '-C', os.path.join(self.home, 'code', 'Codename-Kaiju'), 'tag', '-d', 'v0.3.0'], check=True,
-                       capture_output=True)
+        self.app_git('tag', '-d', 'v0.3.0')
         code, said = self.sign('0.3.0')
         self.assertEqual(code, 1, said)
         self.assertIn('no tag v0.3.0', said)

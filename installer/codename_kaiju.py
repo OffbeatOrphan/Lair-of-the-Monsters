@@ -318,7 +318,7 @@ def owner_behind_sudo(laptop, does):
 
 # --- 0. The computer: one the Version's image runs on (it is built for linux/amd64 only), and one systemd runs, as
 # the helper and the rescue program are its services. Asked before Docker, so nothing is downloaded or made.
-CPUS = ('x86_64', 'amd64')
+CPUS = ('x86_64',)  # as Linux's uname -m names 64-bit Intel and AMD processors
 
 
 def check_computer(laptop):
@@ -1276,6 +1276,7 @@ def remove_helper(laptop):
                             *(os.path.join(units_place, wants, u) for u, wants in WANTS.items())) if os.path.lexists(p)]
     place = laptop.system_path(HELPER_PLACE)
     if not units and not leftovers() and not os.path.lexists(place):
+        shutil.rmtree(laptop.system_path(RUN_PLACE), ignore_errors=True)  # its sign of life, which a restart would empty too
         print("Codename: Kaiju's helper was already gone")
         return
     for unit in units:
