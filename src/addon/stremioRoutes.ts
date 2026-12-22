@@ -72,15 +72,25 @@ export interface PlayerLinkDeps {
   contextMiddleware: (pathPrefix: string) => express.RequestHandler;
 }
 
+/** The answer to a path no route answered. */
+const notFound: express.RequestHandler = (_req, res) => { res.status(404).json({ error: 'Not found' }); };
+
 /** The routes a Player reaches through an install link, at `/stremio/:manifestKey` (mounted first, so its prefix is
- *  never read as a key) and `/:manifestKey` (the older link). */
+ *  never read as a key) and `/:manifestKey` (the older link). Mounted after the last `/api` route: an `/api` address
+ *  no route answered ends here as not found, never read as an install key. Only a Player's own answers (the manifest,
+ *  a stream list and a play) are for any website (`anyWebsite`); Configure, a wrong key and a path no route answers
+ *  are for none, and such a path is not found, never the settings app. */
 export function mountPlayerLinks(app: express.Express, deps: PlayerLinkDeps): void {
+  app.use('/api', notFound);
   const stremioRouter = express.Router({ mergeParams: false });
   stremioRouter.use(createStremioMetaRoutes(deps.meta));
   stremioRouter.use(addonRouter(deps.addon));
   const { validateManifestKey, rememberPlayerAddressOf, playRoutes } = deps;
   for (const prefix of ['/stremio', '']) {
-    app.use(`${prefix}/:manifestKey/play`, anyWebsite, validateManifestKey, rememberPlayerAddressOf, playRoutes);
-    app.use(`${prefix}/:manifestKey`, anyWebsite, validateManifestKey, rememberPlayerAddressOf, deps.contextMiddleware(prefix), stremioRouter);
+    const link = `${prefix}/:manifestKey`;
+    app.use(`${link}/play`, anyWebsite, validateManifestKey, rememberPlayerAddressOf, playRoutes, notFound);
+    // The very paths addonRouter answers, matched the same way (Express routes ignore case and a trailing slash).
+    app.all([`${link}/manifest.json`, `${link}/stream/:type/:id/:extra?.json`], anyWebsite);
+    app.use(link, validateManifestKey, rememberPlayerAddressOf, deps.contextMiddleware(prefix), stremioRouter, notFound);
   }
 }
