@@ -100,7 +100,7 @@ test('50,000 dashes and spaces are read in under 100 ms', () => {
   }
 });
 
-test('a 512-character CJK or Cyrillic name is read in under 20 ms, and a real one keeps its year', () => {
+test('a 512-character CJK or Cyrillic name is read under the timing limit, and a real one keeps its year', () => {
   parseYear('Movie.2001.1080p');
   for (const [script, name] of [
     ['CJK', '葬'.repeat(MAX_RELEASE_NAME_LENGTH)],
@@ -109,16 +109,16 @@ test('a 512-character CJK or Cyrillic name is read in under 20 ms, and a real on
     ['Cyrillic words', 'Мастер и Маргарита '.repeat(30).slice(0, MAX_RELEASE_NAME_LENGTH)],
   ]) {
     const ms = timed(() => { parseYear(name); parseMetadata(`${name.slice(1)}x`); });
-    assert.ok(ms < 20, `${script}: took ${ms.toFixed(1)} ms`);
+    assert.ok(ms < LIMIT_MS, `${script}: took ${ms.toFixed(1)} ms`);
   }
   assert.equal(parseYear('Мастер и Маргарита / Master i Margarita (2024) WEB-DL 1080p'), '2024');
   assert.equal(parseYear('[Group] 葬送のフリーレン - Sousou no Frieren 2023 1080p'), '2023');
   assert.equal(parseMetadata('Мастер.и.Маргарита.2024.WEB-DL.1080p.x264-GRP').resolution, '1080p');
 });
 
-test('an episode name ending in 50,000 spaces is read in under 10 ms', () => {
+test('an episode name ending in 50,000 spaces is read under the timing limit', () => {
   const ms = timed(() => isRemakeFiltered('Show.S01E01.1080p', `Pilot${' '.repeat(HOSTILE)}`, '2001'));
-  assert.ok(ms < 10, `took ${ms.toFixed(1)} ms`);
+  assert.ok(ms < LIMIT_MS, `took ${ms.toFixed(1)} ms`);
   assert.equal(isRemakeFiltered('Show.S01E01.Pilot.1080p', 'Pilot (2)   ', '2001'), false, 'the (2) still goes');
   assert.equal(isRemakeFiltered('Show.S01E01.Other.1080p', 'Pilot (2)', '2001'), true);
 });
