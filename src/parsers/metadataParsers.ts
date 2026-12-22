@@ -53,7 +53,8 @@ export interface ParsedMetadata {
  */
 export const MAX_RELEASE_NAME_LENGTH = 512;
 
-function capReleaseName(title: string): string {
+/** A release name cut to MAX_RELEASE_NAME_LENGTH: no real name is longer, and every reader of names takes it first. */
+export function capReleaseName(title: string): string {
   return title.length > MAX_RELEASE_NAME_LENGTH ? title.slice(0, MAX_RELEASE_NAME_LENGTH) : title;
 }
 
