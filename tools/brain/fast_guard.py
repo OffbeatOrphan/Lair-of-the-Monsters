@@ -7,6 +7,8 @@ Catches mechanical mistakes before they waste a 10-minute GitHub CI run:
      when any test file changed.
   4. TypeScript test typecheck (`npm run typecheck:tests`) when any .ts file changed.
   5. Python compile check (`py_compile`) on changed tools/brain/*.py files.
+  6. UI build (`npm --prefix ui run build`: colour check, UI TypeScript, Vite build) when any ui/ file changed
+     and ui/node_modules exists, so a UI build break such as TS6133 fails here and not on GitHub.
 
     python3 -I tools/brain/fast_guard.py [--base origin/main] [--files path1 path2 ...]
     npm run check:fast
@@ -24,6 +26,8 @@ sys.path.insert(0, os.path.join(REPO, 'tools', 'brain'))  # python3 -I leaves it
 import cleancopy  # noqa: E402
 import cleansearch  # noqa: E402
 import plainwords  # noqa: E402
+
+UI_BUILD = ['npm', '--prefix', 'ui', 'run', 'build']
 
 
 def changed_files(repo, base='origin/main'):
@@ -140,6 +144,12 @@ def run_checks(repo, files):
     # 5. TypeScript test typecheck when any .ts file changed
     if has_node_modules and any(rel.endswith(('.ts', '.tsx')) for rel in files):
         err = _run(['npm', 'run', 'typecheck:tests'], repo)
+        if err:
+            failures.append(err)
+
+    # 6. UI build (colour check + UI TypeScript + Vite build) when any ui/ file changed
+    if os.path.isdir(os.path.join(repo, 'ui', 'node_modules')) and any(rel.startswith('ui/') for rel in files):
+        err = _run(UI_BUILD, repo)
         if err:
             failures.append(err)
 

@@ -48,6 +48,37 @@ class FastGuardTest(unittest.TestCase):
         self.assertEqual(len(failures), 1)
         self.assertIn('py_compile', failures[0])
 
+    def ui_build_calls(self, files, failing=None):
+        """Run run_checks with _run stubbed; returns (failures, argv lists that ran the UI build)."""
+        calls = []
+
+        def fake_run(argv, cwd):
+            calls.append(list(argv))
+            return failing if argv == fast_guard.UI_BUILD else None
+        with mock.patch.object(fast_guard, '_run', side_effect=fake_run):
+            failures = fast_guard.run_checks(self.repo, files)
+        return failures, [c for c in calls if c == fast_guard.UI_BUILD]
+
+    def test_a_changed_ui_file_runs_the_ui_build_and_its_failure_fails_the_guard(self):
+        os.makedirs(os.path.join(self.repo, 'ui', 'node_modules'))
+        ui = self.write('ui/src/App.tsx', 'export const x = 1;\n')
+        self.assertEqual(fast_guard.UI_BUILD, ['npm', '--prefix', 'ui', 'run', 'build'])
+        failures, builds = self.ui_build_calls([ui], failing='npm --prefix ui run build failed:\nerror TS6133')
+        self.assertEqual(len(builds), 1)
+        self.assertIn('TS6133', '\n'.join(failures))
+        failures, builds = self.ui_build_calls([ui])
+        self.assertEqual(len(builds), 1)
+        self.assertNotIn('ui run build', '\n'.join(failures))
+
+    def test_the_ui_build_is_skipped_without_ui_node_modules_or_a_changed_ui_file(self):
+        ui = self.write('ui/src/App.tsx', 'export const x = 1;\n')
+        other = self.write('tools/brain/ok.py', 'x = 1\n')
+        self.assertEqual(self.ui_build_calls([ui])[1], [], 'ran with no ui/node_modules')
+        os.makedirs(os.path.join(self.repo, 'ui', 'node_modules'))
+        self.assertEqual(self.ui_build_calls([other])[1], [], 'ran with no ui/ file changed')
+        not_ui = self.write('tests/unit/ui-thing.mjs', 'const x = 1;\n')
+        self.assertEqual(self.ui_build_calls([not_ui])[1], [], 'ran for a file outside ui/')
+
 
 if __name__ == '__main__':
     unittest.main()
