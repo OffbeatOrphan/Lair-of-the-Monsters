@@ -149,7 +149,7 @@ test('callers (applyQualityFilters, sortResults, isGemini, applyRemakeFilter) ha
     { title: hostileA, size: 1_000_000_000 },
     { title: hostileB, size: 2_000_000_000 },
   ];
-  await captureLogs(() => {
+  await captureLogs(async () => {
     assertQuickly('applyQualityFilters + sortResults + isGemini + applyRemakeFilter', () => {
       const filtered = applyQualityFilters(items);
       const sorted = sortResults(filtered);
