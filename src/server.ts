@@ -6,7 +6,7 @@
  */
 
 
-import 'dotenv/config';
+import './utils/envFile.js';
 import './utils/appLogFirst.js';
 import './utils/noEnvProxy.js';
 import express from 'express';
