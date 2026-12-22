@@ -24,7 +24,7 @@ jobs:
     env:
       NODE_ENV: test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -34,7 +34,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = pull_request ]; then only="$(python3 -I tools/brain/rules_only.py HEAD^1 HEAD)"; else only=no; fi
           echo "rules_only=$only" | tee -a "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: steps.scope.outputs.rules_only != 'yes'
         with:
           node-version: '24'
@@ -51,7 +51,7 @@ jobs:
         if: steps.scope.outputs.rules_only != 'yes'
         continue-on-error: true
         run: bash tests/a4/run-ci.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always() && steps.scope.outputs.rules_only != 'yes'
         with:
           name: a4-disposable-synthetic-report
