@@ -6,7 +6,7 @@
 // is told from where schema.ts lies), so the real startup writes the real file and the repo's config/ is never touched.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/indexer-proxy-removed.test.ts
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -14,7 +14,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import axios from 'axios';
 import { dropIndexerProxy } from '../../src/config/deletedSettingsMigration.ts';
 import { fetchFromIndexer } from '../../src/indexerFetch.ts';
 import { grabNzb } from '../../src/backends/nzbGrab.ts';
@@ -37,7 +36,9 @@ beforeEach(() => fs.rmSync(FOLDER, { recursive: true, force: true }));
 const PASSWORD = 'synthetic-proxy-password', USER = 'synthetic-proxy-user', PROXY_HOST = '10.11.12.13:8888';
 const PROXY_URL = `http://${USER}:${PASSWORD}@${PROXY_HOST}`;
 const INDEXER = { name: 'Mine', url: 'http://127.0.0.1:9/api', apiKey: 'synthetic-indexer-key', enabled: true };
-const REMOVED = /indexer proxy was removed/i;
+const REMOVED = /indexer proxy was removed: searches and NZB downloads now go straight to each indexer/i;
+/** Seeded so no later migration saves config.json on this start: the scrub's own save is the one tested. */
+const MIGRATED = { headStartMigrated: true };
 
 /** Starts with this config.json, as the server loads its settings; the log, and the file as it is after. */
 function start(config: Record<string, unknown> | null, env: Record<string, string> = {}): { log: string; saved: string } {
@@ -60,7 +61,7 @@ function noProxyAddress(text: string): void {
 // --- The saved settings, scrubbed on load ---
 
 test('a config saved with the proxy on loses every proxy setting, its login with it, and the start says so once', () => {
-  const first = start({ indexers: [INDEXER], proxyMode: 'http', proxyUrl: PROXY_URL, proxyIndexers: { Mine: true }, altmountCategory: 'mine' });
+  const first = start({ ...MIGRATED, indexers: [INDEXER], proxyMode: 'http', proxyUrl: PROXY_URL, proxyIndexers: { Mine: true }, altmountCategory: 'mine' });
   const saved = JSON.parse(first.saved);
   for (const k of ['proxyMode', 'proxyUrl', 'proxyIndexers']) assert.equal(k in saved, false, `${k} is still saved`);
   assert.deepEqual([saved.indexers, saved.altmountCategory], [[INDEXER], 'mine'], 'the other settings are kept');
@@ -81,7 +82,7 @@ for (const [why, proxy] of [
   ['an old Gluetun address', { gluetunUrl: PROXY_URL, proxyMode: 'gluetun' }],
 ] as const) {
   test(`${why}: dropped, and the start says the proxy was removed`, () => {
-    const { log, saved } = start({ indexers: [INDEXER], ...proxy });
+    const { log, saved } = start({ ...MIGRATED, indexers: [INDEXER], ...proxy });
     for (const k of Object.keys(proxy)) assert.equal(k in JSON.parse(saved), false, `${k} is still saved`);
     noProxyAddress(saved);
     assert.match(log, REMOVED);
@@ -90,13 +91,14 @@ for (const [why, proxy] of [
 }
 
 test('a proxy that was off, with no address: its settings go without the notice', () => {
-  const { log, saved } = start({ indexers: [INDEXER], proxyMode: 'disabled', proxyUrl: '', proxyIndexers: { Mine: false }, useTor: false });
+  const { log, saved } = start({ ...MIGRATED, indexers: [INDEXER], proxyMode: 'disabled', proxyUrl: '', proxyIndexers: { Mine: false }, useTor: false });
   for (const k of ['proxyMode', 'proxyUrl', 'proxyIndexers', 'useTor']) assert.equal(k in JSON.parse(saved), false, `${k} is still saved`);
   assert.doesNotMatch(log, REMOVED);
+  assert.match(log, /its saved settings \(it was off\) were deleted/);
 });
 
 test('a config that never had the proxy is left as it was', () => {
-  const config = { indexers: [INDEXER], altmountCategory: 'mine' };
+  const config = { ...MIGRATED, indexers: [INDEXER], altmountCategory: 'mine' };
   const before = start(config).saved;
   const { log, saved } = start(null);
   assert.doesNotMatch(log, /proxy/i);
@@ -104,7 +106,7 @@ test('a config that never had the proxy is left as it was', () => {
 });
 
 test('PROXY_MODE and PROXY_URL set on the machine are ignored, and the start says so without their values', () => {
-  const { log, saved } = start({ indexers: [INDEXER] }, { PROXY_MODE: 'http', PROXY_URL: PROXY_URL });
+  const { log, saved } = start({ ...MIGRATED, indexers: [INDEXER] }, { PROXY_MODE: 'http', PROXY_URL: PROXY_URL });
   assert.match(log, /PROXY_MODE, PROXY_URL/);
   assert.match(log, /ignored/i);
   noProxyAddress(log);
@@ -173,10 +175,32 @@ test('with HTTP_PROXY and HTTPS_PROXY set, a search, the capabilities, the test 
   assert.deepEqual(asked, ['/api', '/caps', '/api', '/nzb/grab', '/nzb/health']);
 });
 
-test('every other axios request of the app goes straight too (the title lookups): axios never reads HTTP_PROXY', async () => {
-  assert.equal(axios.defaults.proxy, false);
+/** The modules server.ts imports, in order. */
+const serverImports = (): string[] =>
+  [...fs.readFileSync(path.join(repo, 'src', 'server.ts'), 'utf8').matchAll(/^import\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"];?$/gm)].map(m => m[1]);
+
+test('the server starts by setting no axios request to read HTTP_PROXY, before any module that asks anything', async () => {
+  const imports = serverImports();
+  const at = imports.indexOf('./utils/noEnvProxy.js');
+  assert.ok(at >= 0, 'server.ts imports src/utils/noEnvProxy.ts');
+  assert.deepEqual(imports.slice(0, at), ['dotenv/config', './utils/appLogFirst.js'], 'only the env file and the log come before it');
+  // The server's own first imports, in a process of their own with HTTP_PROXY set: a later axios request (a title
+  // lookup's, here to a loopback stand-in) goes straight to where it was sent.
+  const firsts = imports.slice(0, at + 1).map(m => (m.startsWith('.') ? `./src/${m.slice(2).replace(/\.js$/, '.ts')}` : m));
+  const code = `${firsts.map(m => `await import(${JSON.stringify(m)});`).join(' ')}
+    const axios = (await import('axios')).default;
+    const r = await axios.get(${JSON.stringify(`${base}/lookup`)});
+    console.log('RESULT proxy=' + String(axios.defaults.proxy) + ' status=' + r.status);`;
   asked.length = 0; viaProxy.length = 0;
-  await axios.get(`${base}/api`);
-  assert.deepEqual(viaProxy, []);
-  assert.deepEqual(asked, ['/api']);
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(NODE_TEST_CONTEXT|NODE_OPTIONS)$/.test(k)));
+  const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', code], { cwd: app, env: clean });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  const status = await new Promise<number | null>((r) => child.on('close', r));
+  const line = out.split('\n').find(l => l.startsWith('RESULT '));
+  assert.ok(status === 0 && line, `the start crashed (${status}):\n${out}`);
+  assert.equal(line.trim(), 'RESULT proxy=false status=200');
+  assert.deepEqual(viaProxy, [], 'nothing went through the proxy');
+  assert.deepEqual(asked, ['/lookup']);
 });

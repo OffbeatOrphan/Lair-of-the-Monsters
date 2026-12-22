@@ -1,18 +1,13 @@
 /**
- * Every request to an indexer: straight to it (never through a proxy, even one named in HTTP_PROXY), to a web address
+ * Every request to an indexer: straight to it (never through a proxy, even one named in HTTP_PROXY; see
+ * src/utils/noEnvProxy.ts for the one case Node's fetch reads it), to a web address
  * only (http or https, the first address and every redirect), following at most MAX_REDIRECTS redirects, and reading
  * at most a set size (src/limits.ts). An NZB grab, a health check's NZB and the settings' test search use
  * fetchFromIndexer; the searches and the capabilities use axios with indexerAxiosOptions.
  */
 
-import axios from 'axios';
 import { BodyTooLargeError, limits } from './limits.js';
 import { requireWebAddress } from './webAddress.js';
-
-// No axios request of the app reads HTTP_PROXY / HTTPS_PROXY: a proxy set on the machine would send the searches one
-// way and the NZB grabs (fetch, which never reads them) another. Set as the server starts, since it loads this module
-// before it answers anything; each indexer request says so again (indexerAxiosOptions).
-axios.defaults.proxy = false;
 
 /** Redirects followed; the next one is not. */
 export const MAX_REDIRECTS = 5;

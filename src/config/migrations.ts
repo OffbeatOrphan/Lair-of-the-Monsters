@@ -76,7 +76,7 @@ if (configData.healthChecks?.usenetHost && !configData.healthChecks.providers?.l
     saveConfigFile(configData);
     console.log(wasOn
       ? '🔓 The indexer proxy was removed: searches and NZB downloads now go straight to each indexer. Its saved address and login were deleted.'
-      : '🧹 Removed the settings of the indexer proxy, which was off: it was removed');
+      : '🧹 The indexer proxy was removed; its saved settings (it was off) were deleted');
   }
   const ignored = INDEXER_PROXY_ENV.filter(name => process.env[name] !== undefined && process.env[name] !== '');
   if (ignored.length > 0) {

@@ -115,17 +115,17 @@ try {
     await page.keyboard.type('index');
     await results(page).waitFor();
     // The Indexers page has entries of its own; their detail ("Indexers, Title lookups") counts as words.
-    assert.deepEqual(await groups(page), [['Pages', ['Indexers']], ['Settings', ['Indexer proxy', 'TMDB key', 'TVDB key and PIN']], ['Actions', ['Add indexer']]]);
+    assert.deepEqual(await groups(page), [['Pages', ['Indexers']], ['Settings', ['TMDB key', 'TVDB key and PIN']], ['Actions', ['Add indexer']]]);
     const selected = () => results(page).locator('[role=option][aria-selected=true] [data-label]').textContent();
     assert.equal(await selected(), 'Indexers', 'the first result is chosen');
     await page.keyboard.press('ArrowDown');
-    assert.equal(await selected(), 'Indexer proxy');
+    assert.equal(await selected(), 'TMDB key');
     assert.equal(await box(page).getAttribute('aria-activedescendant'),
       await results(page).locator('[role=option][aria-selected=true]').getAttribute('id'), 'the box names the chosen result');
     await page.keyboard.press('ArrowUp');
     assert.equal(await selected(), 'Indexers');
     await box(page).fill('zzzz nothing');
-    await page.getByRole('status').filter({ hasText: 'Nothing matches “zzzz nothing”. Try a page or a setting’s name, such as Indexers or proxy.' }).waitFor();
+    await page.getByRole('status').filter({ hasText: 'Nothing matches “zzzz nothing”. Try a page or a setting’s name, such as Indexers or TMDB.' }).waitFor();
     assert.equal(await results(page).count(), 0, 'no empty list');
     await page.keyboard.press('Enter');
     assert.equal(new URL(page.url()).pathname, '/status', 'Enter with nothing found stays put');

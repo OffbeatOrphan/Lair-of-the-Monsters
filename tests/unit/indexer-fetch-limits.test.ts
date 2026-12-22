@@ -18,9 +18,10 @@ import { captureLogs } from './capture-logs.ts';
 
 const CAP = 64 * 1024;
 const SIZES = [0, CAP - 1, CAP, CAP + 1] as const;
-/** How an answer is sent: with its length up front, in pieces without one, or gzip-compressed (the cap counts the
- *  bytes after unpacking, so a small compressed answer that unpacks past the cap is still stopped). */
-const SENDINGS = ['with-length', 'in-pieces', 'gzip'] as const;
+/** How an answer is sent: with its length up front, in pieces without one, or gzip-compressed, in pieces or with its
+ *  small packed length up front (the cap counts the bytes after unpacking, so a small compressed answer that unpacks past
+ *  the cap is still stopped, whatever length it declares). */
+const SENDINGS = ['with-length', 'in-pieces', 'gzip', 'gzip-with-length'] as const;
 
 const NZB_HEAD = '<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><!--';
 const NZB_TAIL = '--></nzb>';
@@ -58,6 +59,11 @@ const indexer = http.createServer((req, res) => {
     const packed = zlib.gzipSync(body);
     res.writeHead(200, { 'Content-Type': 'application/xml', 'Content-Encoding': 'gzip' });
     res.write(packed.subarray(0, 10)); res.end(packed.subarray(10)); return;
+  }
+  if (sending === 'gzip-with-length') {
+    const packed = zlib.gzipSync(body);
+    res.writeHead(200, { 'Content-Type': 'application/xml', 'Content-Encoding': 'gzip', 'Content-Length': String(packed.length) });
+    res.end(packed); return;
   }
   if (sending === 'in-pieces') {
     res.writeHead(200, { 'Content-Type': 'application/xml' });
@@ -186,6 +192,86 @@ for (const hops of [0, 4, 5, 6]) {
   test(`the capabilities behind ${hops} redirects ${followed ? 'are read' : 'are not'}`, async () => {
     const ask = () => captureLogs(() => fetchIndexerCaps(hopsTo(hops, 'caps/1000/with-length'), 'k', 'FakeIndexer'));
     if (followed) await ask(); else await assert.rejects(ask, /redirect/i);
+  });
+}
+
+// --- The film and show searches, their first page and their later pages, are held to the same limits ---
+
+/** A page of a film or show search: one release of `total`, padded to past the cap when `big`. */
+function pageOf(offset: number, big: boolean): string {
+  const head = `<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><title>x</title>`
+    + `<newznab:response offset="${offset}" total="2"/><item><title>Synthetic.Release.${offset}.2026.1080p.WEB-DL-GRP</title>`
+    + `<link>http://127.0.0.1/${offset}.nzb</link><pubDate>Sat, 07 Nov 2026 00:00:00 GMT</pubDate><description>`;
+  const tail = '</description><newznab:attr name="size" value="5000000000"/></item></channel></rss>';
+  return head + (big ? 'x'.repeat(CAP + 1 - head.length - tail.length) : '') + tail;
+}
+const pagesAsked: string[] = [];
+// /<first>/<later>/api: how the first page and the later ones answer: `ok`, `big` (past the cap) or `hops<n>` (behind n
+// redirects); a redirect keeps the query. /r<n>/<rest>: n more redirects, then /<rest>.
+const pages = http.createServer((req, res) => {
+  const url = new URL(req.url ?? '/', 'http://x');
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (/^r\d+$/.test(parts[0])) {
+    const left = Number(parts[0].slice(1)), rest = '/' + parts.slice(1).join('/');
+    res.writeHead(302, { Location: (left > 1 ? `/r${left - 1}${rest}` : rest) + url.search }); res.end(); return;
+  }
+  const [first, later] = parts;
+  const offset = Number(url.searchParams.get('offset') ?? 0);
+  const mode = offset ? later : first;
+  if (mode.startsWith('hops')) {
+    const n = Number(mode.slice(4)), target = offset ? `/${first}/ok/api` : `/ok/${later}/api`;
+    res.writeHead(302, { Location: (n > 1 ? `/r${n - 1}${target}` : target) + url.search }); res.end(); return;
+  }
+  pagesAsked.push(`${url.searchParams.get('t')}@${offset}`);
+  res.writeHead(200, { 'Content-Type': 'application/xml' });
+  res.end(pageOf(offset, mode === 'big'));
+});
+let pagesBase = '';
+before(async () => {
+  await new Promise<void>(r => pages.listen(0, '127.0.0.1', () => r()));
+  pagesBase = `http://127.0.0.1:${(pages.address() as { port: number }).port}`;
+});
+after(() => { pages.close(); pages.closeAllConnections?.(); });
+
+const WAYS = {
+  'film search': (s: UsenetSearcher) => s.searchMovie('tt0000001', 'Synthetic Film'),
+  'show search': (s: UsenetSearcher) => s.searchTVShow('tt0000001', 'Synthetic Show', 1, 1, undefined, undefined, undefined, undefined, undefined, undefined, undefined, { includePacks: false }),
+};
+async function byWay(way: keyof typeof WAYS, first: string, later: string): Promise<{ found: number; failure?: string; asked: string[] }> {
+  pagesAsked.length = 0;
+  const searcher = new UsenetSearcher({ name: 'FakeIndexer', url: `${pagesBase}/${first}/${later}/api`, apiKey: 'k', pagination: true, maxPages: 1 } as any);
+  let found: unknown[] = [];
+  await captureLogs(async () => { found = await WAYS[way](searcher); });
+  return { found: found.length, failure: searcher.failure(), asked: [...pagesAsked] };
+}
+
+for (const way of Object.keys(WAYS) as (keyof typeof WAYS)[]) {
+  test(`a ${way}: both pages are read when each is within the limits`, async () => {
+    const r = await byWay(way, 'ok', 'ok');
+    assert.equal(r.found, 2, r.failure);
+    const r5 = await byWay(way, 'hops5', 'hops5');
+    assert.equal(r5.found, 2, `behind 5 redirects each: ${r5.failure}`);
+  });
+  test(`a ${way}: a first page past the size limit is not read, and the page says why`, async () => {
+    const r = await byWay(way, 'big', 'ok');
+    assert.equal(r.found, 0);
+    assert.match(r.failure ?? '', /larger than/);
+  });
+  test(`a ${way}: a first page behind 6 redirects is not read, and the page says why`, async () => {
+    const r = await byWay(way, 'hops6', 'ok');
+    assert.equal(r.found, 0);
+    assert.deepEqual(r.asked, [], 'the 6th redirect was not followed');
+    assert.match(r.failure ?? '', /redirect/i);
+  });
+  test(`a ${way}: a later page past the size limit adds nothing`, async () => {
+    const r = await byWay(way, 'ok', 'big');
+    assert.equal(r.found, 1, 'only the first page');
+    assert.equal(r.asked.length, 2, 'the later page was asked');
+  });
+  test(`a ${way}: a later page behind 6 redirects adds nothing`, async () => {
+    const r = await byWay(way, 'ok', 'hops6');
+    assert.equal(r.found, 1, 'only the first page');
+    assert.equal(r.asked.length, 1, 'the 6th redirect was not followed');
   });
 }
 

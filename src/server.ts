@@ -8,6 +8,7 @@
 
 import 'dotenv/config';
 import './utils/appLogFirst.js';
+import './utils/noEnvProxy.js';
 import express from 'express';
 import cors from 'cors';
 import addonSDK from 'stremio-addon-sdk';

@@ -76,9 +76,7 @@ const DELETED_TOP = ['useTextSearch', 'indexerPriority', 'includeSeasonPacks', '
   // false would empty every list for good. The addon is always on. Its card order went with the same Dashboard.
   'addonEnabled', 'cardOrder',
   // Auto-play: always on, a series' entries with the same binge tag.
-  'autoPlay',
-  // The indexer proxy, removed: a page loaded before still sends them.
-  ...INDEXER_PROXY];
+  'autoPlay'];
 
 /**
  * Top-level settings of the search services Codename: Kaiju no longer has (it searches only the user's own
