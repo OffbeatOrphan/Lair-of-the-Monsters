@@ -105,11 +105,8 @@ try {
     'POST /api/indexers/:name/remove': [[200, {}, at('Login in its address') + '/remove', (j) => { undo = j.undo; }]],
     'POST /api/indexers/restore': [[200, () => ({ undo })], [410, { undo: 'nothing' }]],
     'PUT /api/settings': [[200, { play: { whenToResolve: 'on-tile-selection' } }], [400, { play: { whenToResolve: 'never' } }]],
-    'POST /api/settings': [[200, { play: { whenToResolve: 'on-results' } }]],
     'PUT /api/distributor-settings': [[200, {}]],
     'DELETE /api/distributor-settings': [[200]],
-    'POST /api/distributor-settings/reset': [[200, {}]],
-    'POST /api/play/test': [[200, {}], [500, { altmountUrl: 'http://127.0.0.1:9', altmountApiKey: 'typed-now' }]],
     'POST /api/usenet/provider': [[200, provider], [422, { ...provider, password: 'typed-now' }], [400, {}]],
     'POST /api/setup/try': [[200, {}]],
     'POST /api/setup/finish': [[200, {}]],
@@ -153,6 +150,10 @@ try {
       assert.ok(routes.some((r) => nameOf(r) === known), `${known} is in the server's list: ${routes.map(nameOf).join(', ')}`);
     }
     assert.deepEqual(routes.filter((r) => r.method !== 'GET' && !CHANGES[nameOf(r)]).map(nameOf), [], 'a new route: say in CHANGES what it is asked');
+    // No page called these: the old POST save (a page saves with PUT), the Distributor reset's alias (DELETE) and the AltMount test.
+    for (const gone of ['POST /api/settings', 'POST /api/distributor-settings/reset', 'POST /api/play/test']) {
+      assert.ok(!routes.some((r) => nameOf(r) === gone), `${gone} is gone`);
+    }
   });
 
   await check('no route that reads answers with a saved key or password', readAll);
@@ -210,15 +211,6 @@ try {
     const path = at('Key in its address') + '/update';
     for (const url of [good.url, good.url + '/', undefined]) assert.equal((await post(path, { url, apiKey: SECRET.answering })).status, 200);
     assert.equal(onDisk().indexers.find((i) => i.name === 'Key in its address').url, `${good.url}?key=${SECRET.inQuery}`);
-  });
-
-  await check('testing AltMount at another address needs its key: without it nothing is sent there', async () => {
-    const path = '/api/play/test', saved = onDisk().altmountUrl;
-    for (const altmountUrl of [elsewhere.url, [elsewhere.url], saved.replace('127.0.0.1', 'localhost')]) {
-      for (const altmountApiKey of [undefined, null]) await refused(path, { altmountUrl, altmountApiKey }, /Enter its API key too/);
-    }
-    assert.equal(elsewhere.asked.filter((k) => k !== SECRET.answering).length, 0);
-    for (const altmountUrl of [saved, saved + '/', undefined]) assert.equal((await post(path, { altmountUrl })).status, 200, 'the saved address keeps its key');
   });
 
   await check('the provider\'s new server or port asks for its password again: without it nothing is sent there', async () => {

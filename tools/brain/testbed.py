@@ -813,7 +813,7 @@ def set_head_start(test_dir, enabled):
 
 KEY_FILE = "indexers.json"  # the stand-in's key file in the test folder: real addresses, keys and each indexer's limits
 STANDIN_API_KEY = "stand-in"  # what KaijuFlow sends the stand-in, which drops it and sends the real key (indexer_standin.py)
-KF_COPIED = ("pagination", "maxPages", "timeoutEnabled", "timeout")  # a new KaijuFlow entry takes these from the first one
+KF_COPIED = ("pagination", "maxPages")  # a new KaijuFlow entry takes these from the first one
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]*$")
 ALLOWANCE_RESET = "rolling-24h"
 INDEXER_USAGE = ("Usage: testbed.py indexer add <slug> --stash <entry> --searches <n a day> --downloads <n a day> "

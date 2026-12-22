@@ -104,22 +104,19 @@ export class UsenetSearcher {
     return parsed;
   }
 
-  // Resolved timeout in ms, or undefined when timeouts are disabled.
-  private getTimeoutMs(): number | undefined {
-    if (this.indexer.timeoutEnabled === false) return undefined;
-    return (this.indexer.timeout ?? DEFAULT_INDEXER_TIMEOUT_SECONDS) * 1000;
+  // Resolved timeout in ms: SEARCH_TIMEOUT override, else the fixed default (15s).
+  private getTimeoutMs(): number {
+    return this.getTimeoutSeconds() * 1000;
   }
 
-  // Effective timeout in seconds (for log lines); undefined when disabled.
-  private getTimeoutSeconds(): number | undefined {
-    if (this.indexer.timeoutEnabled === false) return undefined;
-    return this.indexer.timeout ?? DEFAULT_INDEXER_TIMEOUT_SECONDS;
+  // Effective timeout in seconds (for log lines).
+  private getTimeoutSeconds(): number {
+    return config.searchTimeoutOverride ?? DEFAULT_INDEXER_TIMEOUT_SECONDS;
   }
 
-  // Formatted `[timeout=Ns]` or `[timeout=disabled]` label for inline log lines.
+  // Formatted `[timeout=Ns]` label for inline log lines.
   private timeoutLabel(): string {
-    const s = this.getTimeoutSeconds();
-    return `[timeout=${s === undefined ? 'disabled' : `${s}s`}]`;
+    return `[timeout=${this.getTimeoutSeconds()}s]`;
   }
 
   async search(query: string, category?: string, paginationOverride?: { enabled: boolean; maxPages: number }): Promise<NZBSearchResult[]> {

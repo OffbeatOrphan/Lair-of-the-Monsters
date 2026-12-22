@@ -20,7 +20,6 @@ function applySettings(settings: {
   streamDisplayConfig?: unknown;
   play?: {
     whenToResolve?: 'on-results' | 'on-tile-selection';
-    healthCheckIndexers?: Record<string, boolean>;
     oddNamesLookedUp?: 'before-list' | 'at-play';
   };
 }): void {
@@ -46,34 +45,22 @@ function applySettings(settings: {
       console.log('🔗 TVDB key or PIN changed, dropping the old token');
       import('../idResolver.js').then(m => m.clearTvdbToken()).catch(() => {});
     }
-    // The search switches an old page still sends are dropped below (dropDeletedSettings).
     configData.searchConfig = settings.searchConfig;
   }
   if (results) configData.filters = results.filters;
   if (display.entryStyle !== undefined) {
     configData.entryStyle = display.entryStyle as EntryStyle;
   }
-  // Cache-clear narrowly, so unrelated tweaks don't purge useful search caches.
-  let playIndexersChanged = false;
   if (settings.play !== undefined) {
-    const prevHcIndexersJson = JSON.stringify(configData.play?.healthCheckIndexers ?? {});
     configData.play = { ...configData.play, ...settings.play };
-    playIndexersChanged =
-      JSON.stringify(configData.play?.healthCheckIndexers ?? {}) !== prevHcIndexersJson;
   }
 
-  // A page loaded before a setting was deleted may still send it (the list-time checks, Auto-queue, backups, the search
-  // methods; the search switches and Zyclops, deleted; the old Regeneration settings): it is not saved.
+  // A page loaded before a setting was deleted may still send it (play.healthCheckIndexers,
+  // healthChecks.maxTotalConnections, per-indexer timeouts): it is not saved.
   dropDeletedSettings({
-    healthChecks: configData.healthChecks, play: configData.play, searchConfig: configData.searchConfig,
-    indexers: configData.indexers,
+    healthChecks: configData.healthChecks, play: configData.play, indexers: configData.indexers,
   });
 
-
-  // Search cache only needs clearing when the set of vetting indexers changes.
-  if (playIndexersChanged) {
-    import('../addon/index.js').then(m => m.clearSearchCache()).catch(() => {});
-  }
 
   saveConfigFile(configData);
 }

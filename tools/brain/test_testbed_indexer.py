@@ -95,7 +95,7 @@ class IndexerCommandTest(unittest.TestCase):
 
         kf, kf_old = self.kf(), {i['name']: i for i in json.loads(before[self.kf_path])['indexers']}
         self.assertEqual(kf['NewOne'], {'name': 'NewOne', 'url': 'http://host.docker.internal:1340/newone/api',
-                                        'apiKey': testbed.STANDIN_API_KEY, 'enabled': True, 'maxPages': 3, 'timeout': 15})
+                                        'apiKey': testbed.STANDIN_API_KEY, 'enabled': True, 'maxPages': 3})
         self.assertEqual({k: v for k, v in kf.items() if k != 'NewOne'}, kf_old)
         kf_rest = {k: v for k, v in json.loads(read(self.kf_path)).items() if k != 'indexers'}
         self.assertEqual(kf_rest, {k: v for k, v in json.loads(before[self.kf_path]).items() if k != 'indexers'})

@@ -188,8 +188,6 @@ async function makeFakeIndexer(name: string) {
         url: `${baseUrl}/api`,
         apiKey: `key-${name.toLowerCase()}`,
         enabled: true,
-        timeoutEnabled: true,
-        timeout: 1,
         ...(backup ? { backup: true } : {}),
         caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q', 'imdbid', 'season', 'ep'] },
       };
@@ -305,12 +303,15 @@ const saved = {
   devDiagnostics: configData.devDiagnostics,
   play: configData.play,
 };
+const savedSearchTimeout = process.env.SEARCH_TIMEOUT;
 
 const alpha = await makeFakeIndexer('Alpha');
 const beta = await makeFakeIndexer('Beta');
 const gamma = await makeFakeIndexer('Gamma');
 
 after(() => {
+  if (savedSearchTimeout === undefined) delete process.env.SEARCH_TIMEOUT;
+  else process.env.SEARCH_TIMEOUT = savedSearchTimeout;
   console.log = origConsoleLog;
   console.error = origConsoleError;
   console.warn = origConsoleWarn;
@@ -327,6 +328,7 @@ after(() => {
 });
 
 beforeEach(() => {
+  process.env.SEARCH_TIMEOUT = '1';
   lateDone.clear();
   clearSearchCache();
   configData.searchConfig = {};

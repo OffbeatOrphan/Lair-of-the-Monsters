@@ -112,7 +112,7 @@ try {
     assert.deepEqual(d.filters, MAIN, 'on disk: the main three only');
     assert.equal('movieFilters' in d, false);
     assert.equal('tvFilters' in d, false);
-    assert.deepEqual(d.searchConfig, { tvdbApiKey: TVDB_KEY }, 'the old remake and multi-episode switches are gone');
+    assert.equal(d.searchConfig.tvdbApiKey, TVDB_KEY, 'the TVDB key stays');
   });
 
   const world = await createUiWorld({ root, config: OLD });

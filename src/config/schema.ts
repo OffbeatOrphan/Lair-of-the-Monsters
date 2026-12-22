@@ -92,24 +92,13 @@ export interface ConfigData {
   searchConfig?: SearchConfig;
   entryStyle?: EntryStyle;
   filters?: FilterConfig;
-  // The list-time check settings (enabled, mode, sample count, Smart/Fixed, hideBlocked,
-  // maxConnections, healthCheckIndexers) were deleted; an old config loses them at startup.
   healthChecks?: {
     providers: UsenetProvider[];
-    // Legacy single-provider fields (auto-migrated to providers array)
-    usenetHost?: string;
-    usenetPort?: number;
-    useTLS?: boolean;
-    usenetUsername?: string;
-    usenetPassword?: string;
-    maxTotalConnections?: number;
     verifyTlsCertificates?: boolean;
   };
-  // The old group's other settings (main switch, presets, preference mode, wait times, Sources checked at once,
-  // articles to sample, archive switch) were deleted; an old config loses them at startup.
+  // The per-indexer opt-out of the Play entry's walk was deleted; an old config loses it at startup.
   play?: {
     whenToResolve?: 'on-results' | 'on-tile-selection';
-    healthCheckIndexers?: Record<string, boolean>;
     /** When odd names are looked up: before the list goes out (the default) or when a Source is about to play. */
     oddNamesLookedUp?: 'before-list' | 'at-play';
   };
@@ -231,7 +220,7 @@ if (active.length > 0) {
 
 // Timeout summary — logs the effective per-searcher defaults so operators can trace any later timeout event back to a known baseline.
 {
-  console.log(`⏱️  Search timeouts — Newznab: per-indexer, default ${DEFAULT_INDEXER_TIMEOUT_SECONDS}s, max 45s`);
+  console.log(`⏱️  Search timeouts — Newznab: default ${DEFAULT_INDEXER_TIMEOUT_SECONDS}s (override with SEARCH_TIMEOUT, 1-45s)`);
   const searchTimeoutRaw = process.env.SEARCH_TIMEOUT;
   if (searchTimeoutRaw && Number.isFinite(parseInt(searchTimeoutRaw, 10))) {
     const clamped = Math.max(1, Math.min(45, parseInt(searchTimeoutRaw, 10)));

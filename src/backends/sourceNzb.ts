@@ -7,10 +7,9 @@
  * after the grab, so the NZB cache shared with health checks keeps the original. Every Backend gets the same NZB.
  */
 
-import { config } from '../config/index.js';
 import { grabNzb } from './nzbGrab.js';
 import { unscrambleNzb, UNSCRAMBLE_TIME_LIMIT_MS, type UnscrambleResult } from '../archive/unscramble.js';
-import { DEFAULT_HEALTH_CHECK_CONNECTION_CAP } from '../health/nntpConnection.js';
+import { healthCheckConnectionCap } from '../health/nntpConnection.js';
 import { devSwitchOn, logStep, timeStep } from '../utils/stepTiming.js';
 import { sourceFailure, GoesLastError, type BackendSource } from './types.js';
 import { isWantedVideo } from '../health/fileClassifier.js';
@@ -97,8 +96,7 @@ async function unscramble(nzb: string, budgetMs: number, logPrefix: string, sour
   const t0 = Date.now();
   const step = { step: 'unscramble', source: source.indexerName, title: source.title, ...(retry ? { retry: true } : {}) } as const;
   try {
-    const hc = config.healthChecks;
-    const connections = hc?.maxTotalConnections ?? DEFAULT_HEALTH_CHECK_CONNECTION_CAP;
+    const connections = healthCheckConnectionCap();
     const providers = enabledHealthCheckProviders();
     const r = await unscrambleNzb(nzb, providers, UNSCRAMBLE_TIME_LIMIT_MS, { connections, budgetMs: budgetMs > 0 ? budgetMs : undefined, stop });
     // With the dev switch on, the line names the read that failed: the part, the provider and its answer.

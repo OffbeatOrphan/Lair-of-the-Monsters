@@ -388,10 +388,8 @@ export async function playEntryFromCandidates(
   const gates = new AbortController();
 
   try {
-    // Opted-out indexers are not walked. Search Flow: the sure Sources are tried first, then the maybe ones.
-    const indexerMap = settings.healthCheckIndexers;
-    const eligible = (cs: RegenerationCandidate[]) => (indexerMap ? cs.filter(c => indexerMap[c.indexerName] !== false) : cs);
-    const list = sureFirst(eligible(candidates));
+    // Search Flow: the sure Sources are tried first, then the maybe ones.
+    const list = sureFirst(candidates);
     // The backups the list's search did not need: asked once no sure Source is left, by whichever hunt of the
     // showing gets there first.
     const backups = backupsOf(sessionKey);
@@ -717,7 +715,7 @@ export async function playEntryFromCandidates(
     };
     const takeLate = (whole: RegenerationCandidate[], from = 'a slower indexer') => {
       if (walk.done) return;
-      const ordered = sureFirst(eligible(whole));
+      const ordered = sureFirst(whole);
       const place = placesOf(ordered);
       const fresh = mergeLate(list, ordered);
       for (const c of fresh) lookUpIn(c); // their odd names' lookups start as they join
