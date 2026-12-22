@@ -11,9 +11,7 @@ import './utils/appLogFirst.js';
 import './utils/noEnvProxy.js';
 import express from 'express';
 import { clearSearchCache, addonManifest, streamsFor } from './addon/index.js';
-import { addonRouter } from './addon/addonRouter.js';
-import { createStremioMetaRoutes } from './addon/stremioRoutes.js';
-import { anyWebsite } from './anyWebsite.js';
+import { mountPlayerLinks } from './addon/stremioRoutes.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
 import { handleStream } from './play/index.js';
@@ -289,20 +287,6 @@ app.get(OLD_UI_PATH, sendUiPage('index.html'));
 // --- Key-protected proxy routes (no JWT auth, validated by manifest key) ---
 // Mounted at both /:manifestKey/ (legacy) and /stremio/:manifestKey/ (recommended for reverse proxy setups)
 
-const playRoutes = createPlayStreamRoutes({ config, handleStream });
-const stremioRouter = express.Router({ mergeParams: false });
-stremioRouter.use(createStremioMetaRoutes({
-  manifest: addonManifest,
-  resolveBaseUrl,
-  getContext: () => requestContext.getStore(),
-  profileNameOf,
-}));
-stremioRouter.use(addonRouter({
-  // The manifest with an absolute logo URL (Stremio doesn't resolve relative paths correctly)
-  manifest: (req) => ({ ...addonManifest, logo: `${requestContext.getStore()?.baseUrl || resolveBaseUrl(req)}/icon-512.png` }),
-  streams: streamsFor,
-}));
-
 const contextMiddleware = (pathPrefix: string) => (req: express.Request, _res: express.Response, next: express.NextFunction) => {
   requestContext.run({ manifestKey: req.params.manifestKey, baseUrl: resolveBaseUrl(req), pathPrefix }, () => next());
 };
@@ -320,14 +304,18 @@ const rememberPlayerAddressOf = (req: express.Request, _res: express.Response, n
   next();
 };
 
-// /stremio/ prefixed routes (recommended for new installations and reverse proxy setups)
-// Must be mounted BEFORE root-level routes so /stremio/:manifestKey matches before /:manifestKey captures "stremio"
-app.use('/stremio/:manifestKey/play', anyWebsite, validateManifestKey, rememberPlayerAddressOf, playRoutes);
-app.use('/stremio/:manifestKey', anyWebsite, validateManifestKey, rememberPlayerAddressOf, contextMiddleware('/stremio'), stremioRouter);
-
-// Root-level routes (legacy, still works for existing installations)
-app.use('/:manifestKey/play', anyWebsite, validateManifestKey, rememberPlayerAddressOf, playRoutes);
-app.use('/:manifestKey', anyWebsite, validateManifestKey, rememberPlayerAddressOf, contextMiddleware(''), stremioRouter);
+mountPlayerLinks(app, {
+  meta: { manifest: addonManifest, resolveBaseUrl, getContext: () => requestContext.getStore(), profileNameOf },
+  addon: {
+    // The manifest with an absolute logo URL (Stremio doesn't resolve relative paths correctly)
+    manifest: (req) => ({ ...addonManifest, logo: `${requestContext.getStore()?.baseUrl || resolveBaseUrl(req)}/icon-512.png` }),
+    streams: streamsFor,
+  },
+  playRoutes: createPlayStreamRoutes({ config, handleStream }),
+  validateManifestKey,
+  rememberPlayerAddressOf,
+  contextMiddleware,
+});
 
 // SPA fallback — serve index.html for all non-API, non-asset routes
 app.get('*', (req, res) => {

@@ -2,8 +2,11 @@
  * Stremio add-on HTTP endpoints independent of the stream router:
  *   - GET /manifest.json — add-on manifest with absolute logo URL
  *   - GET /configure     — Stremio's "Configure" button target
+ * and `mountPlayerLinks`, which mounts them, the stream list and the play routes under both install links.
  */
 import express from 'express';
+import { addonRouter, type AddonAnswers } from './addonRouter.js';
+import { anyWebsite } from '../anyWebsite.js';
 
 export interface StremioMetaDeps {
   manifest: { name: string; [key: string]: unknown };
@@ -56,4 +59,28 @@ export function createStremioMetaRoutes(deps: StremioMetaDeps): express.Router {
   router.get('/configure', handleConfigure);
 
   return router;
+}
+
+export interface PlayerLinkDeps {
+  meta: StremioMetaDeps;
+  addon: AddonAnswers;
+  /** The play routes (`/play/stream`, `/play/v`). */
+  playRoutes: express.Router;
+  validateManifestKey: express.RequestHandler;
+  rememberPlayerAddressOf: express.RequestHandler;
+  /** The request's context (its install key, base address and link prefix) for the routes under a link. */
+  contextMiddleware: (pathPrefix: string) => express.RequestHandler;
+}
+
+/** The routes a Player reaches through an install link, at `/stremio/:manifestKey` (mounted first, so its prefix is
+ *  never read as a key) and `/:manifestKey` (the older link). */
+export function mountPlayerLinks(app: express.Express, deps: PlayerLinkDeps): void {
+  const stremioRouter = express.Router({ mergeParams: false });
+  stremioRouter.use(createStremioMetaRoutes(deps.meta));
+  stremioRouter.use(addonRouter(deps.addon));
+  const { validateManifestKey, rememberPlayerAddressOf, playRoutes } = deps;
+  for (const prefix of ['/stremio', '']) {
+    app.use(`${prefix}/:manifestKey/play`, anyWebsite, validateManifestKey, rememberPlayerAddressOf, playRoutes);
+    app.use(`${prefix}/:manifestKey`, anyWebsite, validateManifestKey, rememberPlayerAddressOf, deps.contextMiddleware(prefix), stremioRouter);
+  }
 }
