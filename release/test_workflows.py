@@ -23,8 +23,29 @@ def jobs(text):
 
 
 def npm_installs(text):
-    """Every `npm ci` command in a workflow, up to the end of its line or the next command."""
-    return [m.strip() for m in re.findall(r'\bnpm (?:--prefix \S+ )?ci\b[^\n&;|]*', text)]
+    """Every npm install command in a workflow (`npm ci`, `npm install`, `npm i`, also after `--prefix <dir>` or
+    `--prefix=<dir>`), up to the end of its line or the next command."""
+    return [m.strip() for m in re.findall(r'\bnpm (?:--prefix[= ]\S+ )?(?:ci|install|i)\b[^\n&;|]*', text)]
+
+
+def permissions(text):
+    """What a workflow grants: {'': the top-level grant, job id: the job's own}, each {scope: access}, or the bare value of
+    an inline form (`{}`, `read-all`, `write-all`) as {'*': value}. A job that sets none is left out."""
+    def grant(inline, block):
+        if inline.strip():
+            value = re.sub(r'\s+#.*', '', inline).strip()
+            return {} if value == '{}' else {'*': value}
+        pairs = (re.sub(r'\s+#.*', '', line).strip().split(':', 1) for line in block.splitlines() if line.strip())
+        return {k.strip(): v.strip() for k, v in pairs}
+    out = {}
+    top = re.search(r'(?m)^permissions:(.*)\n((?:  .*\n)*)', text)
+    if top:
+        out[''] = grant(top[1], top[2])
+    for job in jobs(text):
+        own = re.search(r'(?m)^    permissions:(.*)\n((?:      .*\n)*)', job)
+        if own:
+            out[re.match(r'  ([\w-]+):', job)[1]] = grant(own[1], own[2])
+    return out
 
 
 class WorkflowTest(unittest.TestCase):
@@ -69,8 +90,35 @@ class WorkflowTest(unittest.TestCase):
         self.assertGreater(seen, 5)
 
     def test_the_npm_install_reader_sees_each_form(self):
-        text = 'run: npm ci --no-audit\n  run: |\n    npm --prefix ui ci --x && npm run build\n    npm ci --prefix ui; ls\n'
-        self.assertEqual(npm_installs(text), ['npm ci --no-audit', 'npm --prefix ui ci --x', 'npm ci --prefix ui'])
+        text = ('run: npm ci --no-audit\n  run: |\n    npm --prefix ui ci --x && npm run build\n    npm ci --prefix ui; ls\n'
+                '    npm install left-pad\n    npm i --save-dev x | tee\n    npm --prefix=ui install\n    npm --prefix=ui i\n'
+                '    npm init -y && npm run install-all && npm info x\n')
+        self.assertEqual(npm_installs(text), ['npm ci --no-audit', 'npm --prefix ui ci --x', 'npm ci --prefix ui',
+                                              'npm install left-pad', 'npm i --save-dev x', 'npm --prefix=ui install',
+                                              'npm --prefix=ui i'])
+
+    def test_each_workflow_grants_only_what_it_needs(self):
+        """The whole map: a new workflow, or a write access anywhere, is a change to this list. Only the chore issue,
+        the draft Release and the image write anything."""
+        read_only = {'': {'contents': 'read'}}
+        self.assertEqual({name: permissions(read(name)) for name in sorted(os.listdir(WORKFLOWS))}, {
+            'a4-isolated.yml': read_only,
+            'altmount-watch.yml': {'': {'contents': 'read', 'issues': 'write'}},
+            'ci.yml': read_only,
+            'distributor.yml': read_only,
+            'integration-isolated.yml': read_only,
+            'measure-brain-reads.yml': read_only,
+            'package-flaws.yml': read_only,
+            'package-staleness.yml': read_only,
+            'publish-version.yml': {'': {}, 'draft': {'contents': 'write', 'packages': 'write'},
+                                    'publish': {'contents': 'read', 'packages': 'write'}},
+        })
+
+    def test_the_permissions_reader_sees_each_form(self):
+        text = ('permissions:\n  contents: read  # why\n  issues: write\n\njobs:\n  a:\n    permissions: {}\n'
+                '  b:\n    permissions: write-all\n  c:\n    permissions:\n      packages: write\n    steps: []\n  d:\n    x: y\n')
+        self.assertEqual(permissions(text), {'': {'contents': 'read', 'issues': 'write'}, 'a': {}, 'b': {'*': 'write-all'},
+                                             'c': {'packages': 'write'}})
 
     def test_package_flaws_scans_the_published_image_once_a_day_and_never_on_a_pull_request(self):
         """The image people install, named by the newest published Release's Version file, is scanned with Grype: red on
@@ -82,7 +130,10 @@ class WorkflowTest(unittest.TestCase):
         step = steps[0]
         self.assertRegex(step, r"(?m)^        if: always\(\) && github\.event_name != 'pull_request'$")
         self.assertIn('gh release download --repo OffbeatOrphan/Codename-Kaiju --pattern codename-kaiju-version.json', step)
-        self.assertIn(r'^ghcr\.io/offbeatorphan/codename-kaiju@sha256:[0-9a-f]{64}$', step)  # only Codename: Kaiju's, by fingerprint
+        self.assertIn('\n          set -euo pipefail\n', step)
+        # only Codename: Kaiju's, by fingerprint, matched on the whole value (grep would pass one good line of several)
+        self.assertIn('\n          [[ "$image" =~ ^ghcr\\.io/offbeatorphan/codename-kaiju@sha256:[0-9a-f]{64}$ ]]\n', step)
+        self.assertNotIn('grep', step)
         self.assertRegex(step, r'go run github\.com/anchore/grype/cmd/grype@v\d+\.\d+\.\d+ "registry:\$image" --fail-on high --only-fixed')
         self.assertIn('GH_TOKEN: ${{ github.token }}', step)
         self.assertEqual(re.findall(r'(?m)^    name: (.+)$', text), ['Package flaws'])  # .github/required-checks.txt names it
@@ -93,6 +144,7 @@ class WorkflowTest(unittest.TestCase):
                          "  schedule:\n    - cron: '0 9 1 * *'\n  workflow_dispatch:\n")
         self.assertRegex(text, r'(?m)^permissions:\n  contents: read\n')
         self.assertIn('run: node scripts/package-staleness.mjs\n', text)
+        self.assertTrue(os.path.isfile(os.path.join(WORKFLOWS, '..', '..', 'scripts', 'package-staleness.mjs')))
         self.assertRegex(jobs(text)[0], r"(?m)^    if: github\.repository_owner == 'OffbeatOrphan'$")
 
     def test_the_job_reader_sees_each_job(self):

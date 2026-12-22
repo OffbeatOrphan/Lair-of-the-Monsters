@@ -50,7 +50,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           image="$(gh release download --repo OffbeatOrphan/Codename-Kaiju --pattern codename-kaiju-version.json --output - | jq -r .codename_kaiju)"
           echo "$image"
-          grep -Eq '^ghcr\.io/offbeatorphan/codename-kaiju@sha256:[0-9a-f]{64}$' <<<"$image"
+          # the whole value, not a line of it: only Codename: Kaiju's image, by its fingerprint
+          [[ "$image" =~ ^ghcr\.io/offbeatorphan/codename-kaiju@sha256:[0-9a-f]{64}$ ]]
           go run github.com/anchore/grype/cmd/grype@v0.124.0 "registry:$image" --fail-on high --only-fixed

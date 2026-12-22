@@ -139,7 +139,8 @@ test('Dockerfile names every base image by its tag and its fingerprint', () => {
 
 test('Dockerfile runs no package\'s own install scripts', () => {
   const dockerfile = readFileSync(join(REPO, 'Dockerfile'), 'utf8').replace(/\\\r?\n\s*/g, ' ');
-  const installs = dockerfile.match(/\bnpm (?:--prefix \S+ )?ci\b[^\n&;|]*/g) ?? [];
+  // npm ci, npm install and npm i, also after --prefix <dir> or --prefix=<dir>
+  const installs = dockerfile.match(/\bnpm (?:--prefix[= ]\S+ )?(?:ci|install|i)\b[^\n&;|]*/g) ?? [];
   assert.equal(installs.length, 3, `Dockerfile must install packages in three stages: ${installs.join(' | ')}`);
   for (const install of installs) assert.ok(install.split(/\s+/).includes('--ignore-scripts'), install);
 });
