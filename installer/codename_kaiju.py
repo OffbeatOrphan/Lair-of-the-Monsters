@@ -316,7 +316,7 @@ def owner_behind_sudo(laptop, does):
     return Owner(name, *found)
 
 
-# --- 0. The computer: one the Version's image runs on (it is built for linux/amd64 only, ADR 0018), and one systemd runs, as
+# --- 0. The computer: one the Version's image runs on (it is built for linux/amd64 only), and one systemd runs, as
 # the helper and the rescue program are its services. Asked before Docker, so nothing is downloaded or made.
 CPUS = ('x86_64', 'amd64')
 
