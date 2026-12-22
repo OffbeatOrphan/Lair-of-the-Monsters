@@ -13,6 +13,7 @@ import express from 'express';
 import cors from 'cors';
 import addonSDK from 'stremio-addon-sdk';
 import addon, { clearSearchCache, addonManifest } from './addon/index.js';
+import { createStremioMetaRoutes } from './addon/stremioRoutes.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
 import { handleStream } from './play/index.js';
@@ -296,12 +297,12 @@ app.get(OLD_UI_PATH, sendUiPage('index.html'));
 
 const playRoutes = createPlayStreamRoutes({ config, handleStream });
 const stremioRouter = express.Router({ mergeParams: false });
-// Serve manifest with absolute logo URL (Stremio doesn't resolve relative paths correctly)
-stremioRouter.get('/manifest.json', (req, res) => {
-  const baseUrl = requestContext.getStore()?.baseUrl || resolveBaseUrl(req);
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.end(JSON.stringify({ ...addonManifest, logo: `${baseUrl}/icon-512.png` }));
-});
+stremioRouter.use(createStremioMetaRoutes({
+  manifest: addonManifest,
+  resolveBaseUrl,
+  getContext: () => requestContext.getStore(),
+  profileNameOf,
+}));
 stremioRouter.use(getRouter(addon));
 
 const contextMiddleware = (pathPrefix: string) => (req: express.Request, _res: express.Response, next: express.NextFunction) => {
