@@ -1160,7 +1160,7 @@ def remove(laptop):
                     'Docker and copy the removal line again:\n  sudo systemctl start docker')
     else:
         left += remove_containers(laptop)
-        left += remove_images(laptop, folder)
+        left += remove_images(laptop, owner)
     remove_icon(owner)
     remove_helper(laptop)
     remove_helper_marks(owner)
@@ -1204,19 +1204,37 @@ def docker_remove(laptop, rm, names, what, was):
     return []
 
 
-def remove_images(laptop, folder):
+COMPOSE_LIMIT = 1 << 20  # bytes of a compose file read for its images; the published one is a few hundred
+
+
+def remove_images(laptop, owner):
     """Removes the images named by fingerprint in the folder's compose file and in those the helper keeps: the Version
     before's, and those of an update that was under way."""
     kept = [f'{dot}{name}{end}' for name in (NOW, BEFORE) for dot, end in (('', ''), ('.', '.new'), ('.', '.old'))]
     refs, found = {}, False
-    for place in (folder, *(os.path.join(laptop.system_path(HELPER_PLACE), name) for name in kept)):
-        with contextlib.suppress(OSError), open(os.path.join(place, COMPOSE_FILE), errors='replace') as f:
-            for ref in image_refs(f.read()):
+    for top, names in ((owner.home, (FOLDER,)), *((laptop.system_path(HELPER_PLACE), (name,)) for name in kept)):
+        text = compose_text(top, names)
+        if text is not None:
+            for ref in image_refs(text):
                 refs.setdefault(ref.split('@')[1], ref)
             found = True
     if not found:
-        print(f'There is no compose file in {folder} naming Codename: Kaiju\'s images, so no image was removed')
+        print(f'There is no compose file in {owner.folder} naming Codename: Kaiju\'s images, so no image was removed')
     return remove_these_images(laptop, refs.values())
+
+
+def compose_text(top, names):
+    """The compose file in <top>/<names...> as text, or None: none there, or a link, a folder or a pipe in its place (a
+    link is never followed, the folders' names neither), or one past COMPOSE_LIMIT."""
+    try:
+        with folder_fd(top, names) as folder, open_entry(folder, COMPOSE_FILE) as fd:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return None
+            with open(fd, 'rb', closefd=False) as f:
+                data = f.read(COMPOSE_LIMIT + 1)
+    except OSError:
+        return None
+    return None if len(data) > COMPOSE_LIMIT else data.decode(errors='replace')
 
 
 def image_refs(compose_text):

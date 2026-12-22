@@ -1031,6 +1031,26 @@ class Remove(DockerWorld):
         self.assertEqual(code, 0, out)
         self.assertEqual(os.listdir(elsewhere), ['helper-alive'])
 
+    def test_a_compose_file_that_is_a_link_is_not_followed(self):
+        """The settings folder is the user's: its compose file, as a link, is not read, so an image only the file it points
+        at names is never asked about; the helper's own copies still name both images, and they go."""
+        self.installed()
+        elsewhere = tempfile.mkdtemp(prefix='ck-elsewhere-')
+        self.addCleanup(shutil.rmtree, elsewhere)
+        other = 'ghcr.io/example/someone-elses@sha256:' + 'c' * 64
+        with open(os.path.join(elsewhere, 'docker-compose.yml'), 'w') as f:
+            f.write(f'services:\n  other:\n    image: {other}\n')
+        compose = os.path.join(self.folder, 'docker-compose.yml')
+        os.remove(compose)
+        os.symlink(os.path.join(elsewhere, 'docker-compose.yml'), compose)
+        self.laptop.ran.clear()
+        code, out = self.remove()
+        self.assertEqual(code, 0, out)
+        self.assertEqual([argv for argv in self.laptop.ran if other in argv], [])
+        for ref in (APP_IMAGE, ALTMOUNT_IMAGE):
+            self.assertIn(['docker', 'image', 'rm', ref], self.laptop.ran)
+        self.assertTrue(os.path.islink(compose))
+
     def test_a_second_remove_goes_through_and_says_each_piece_was_already_gone(self):
         kept = self.installed()
         kept.pop('config/helper-alive')  # the helper's sign of life, not a setting
