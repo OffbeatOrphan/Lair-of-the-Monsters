@@ -18,21 +18,21 @@ _Avoid_: upstream's name (when you mean Codename: Kaiju), original
 
 ### The app's names
 
-Since 0.5.0 the settings app, the release notes and the status board call some features by names of their own: the feature names on `tools/brain/plain-words.txt`, the only words of this page that what users read may use (`tools/brain/plainwords.py`). The code's names, the docs and the checks keep this page's word, which has the full entry; the app's name has a short one pointing at it.
+Since 0.5.0 the settings app, the release notes and the live check page (`tools/brain/livepage/page.html`) call some features by names of their own, listed with the other feature names in `tools/brain/plain-words.txt`. The code's names, the docs and the checks keep this page's word, which has the full entry; the app's name has a short one pointing at it. The table names every feature on that list whose name differs from this page's word, and where users meet it (the settings app is `ui/src/`).
 
-| In the app | This page's word | In the code |
-|---|---|---|
-| Biome | Device profile | `deviceProfiles`, `src/config/deviceProfiles.ts` |
-| Ambush | Head start | `play.whenToResolve`, `headStart` |
-| Unravel | Unscramble | `src/archive/unscramble.ts` |
-| Taste Test | Health check | `src/play/playTimeCheck.ts` |
-| Dredge | Kaiju Search | `src/addon/kaijuSearch.ts` |
-| Poke the Beast | Try it | `by: "try-it"`, `/setup/try`, `ui/src/app/setup/TryIt.tsx` |
-| Field Notes | Detailed log | `detailedLog` |
-| Yamata Reactor | Distributor | `distributor/`, `src/distributor/` |
-| Egress | Gate | `src/play/gate.ts` |
+| App name | This page's word | Where users meet it | In the code |
+|---|---|---|---|
+| Biome | Device profile | settings app, release notes | `deviceProfiles`, `src/config/deviceProfiles.ts` |
+| Ambush | Head start | settings app, release notes, live check page | `play.whenToResolve`, `headStart` |
+| Unravel | Unscramble | release notes only | `src/archive/unscramble.ts` |
+| Taste Test | Health check | release notes, live check page | `src/play/playTimeCheck.ts` |
+| Dredge | Kaiju Search | release notes only | `src/addon/kaijuSearch.ts` |
+| Poke the Beast | Try it | settings app, release notes | `by: "try-it"`, `/setup/try`, `ui/src/app/setup/TryIt.tsx` |
+| Field Notes | Detailed log | settings app, release notes | `detailedLog` |
+| Yamata Reactor | Distributor | settings app, release notes, live check page | `distributor/`, `src/distributor/` |
+| Egress | Gate | settings app, release notes | `src/play/gate.ts` |
 
-Pulse Hunt, Regeneration, Source and the Installer have one name everywhere.
+Pulse Hunt, Regeneration, Source and the Installer have one name everywhere. **Stalk** is on the list too, for the Hunt, but nothing users read uses it yet.
 
 **Biome**:
 The app's name for a **Device profile**: the Results page's list of Biomes, the Install page's install links ("One for each Biome") and the Biome named beside each of the Status page's Recent plays.
@@ -44,7 +44,10 @@ The app's name for the **Head start**: the Playback page's switch.
 The release notes' name for **Unscramble**.
 
 **Taste Test**:
-The release notes' and the status board's name for the **Health check**.
+The release notes' and the live check page's name for the **Health check**.
+
+**Stalk**:
+On `tools/brain/plain-words.txt` as a name for the **Hunt**, but neither the settings app nor the release notes use it yet.
 
 **Dredge**:
 The release notes' name for **Kaiju Search**.
@@ -251,7 +254,7 @@ The Health check of Pulse Hunt's Sources and the prepare of the first Healthy on
 _Avoid_: prefetch, pre-warm, auto-queue
 
 **Health check**:
-The check of a Source picked to be tried (by the Head start, a press of Pulse Hunt, or a click on an entry) after the list has already gone out; a Source is played only if it passes. The list goes out at once, unchecked. Before it asks Usenet anything it looks for a hole in the NZB: an article number missing between 1 and the highest one listed, in a file the video needs (its RAR or 7z volumes, or the plain video file), or whole volumes missing from its RAR set, below the highest one listed. A Source with a hole is dead, on that indexer only (ADR 0004); the totals in the subjects are never counted, and what cannot be judged passes. Codename: Kaiju's only health check: the list is never checked before it is shown, and no setting turns it off; what it passes is ADR 0009's. In the code: the Play-time check (`playTimeCheck.ts`); in the release notes and on the status board: Taste Test.
+The check of a Source picked to be tried (by the Head start, a press of Pulse Hunt, or a click on an entry) after the list has already gone out; a Source is played only if it passes. The list goes out at once, unchecked. Before it asks Usenet anything it looks for a hole in the NZB: an article number missing between 1 and the highest one listed, in a file the video needs (its RAR or 7z volumes, or the plain video file), or whole volumes missing from its RAR set, below the highest one listed. A Source with a hole is dead, on that indexer only (ADR 0004); the totals in the subjects are never counted, and what cannot be judged passes. Codename: Kaiju's only health check: the list is never checked before it is shown, and no setting turns it off; what it passes is ADR 0009's. In the code: the Play-time check (`playTimeCheck.ts`); in the release notes and on the live check page: Taste Test.
 _Avoid_: Play-time check, lazy check, on-demand check, deferred check, list-time check (deleted)
 
 **Pulse Hunt**:
@@ -464,7 +467,7 @@ _Avoid_: name rule, name fold, normalised name
 
 ### Retired and dropped words
 
-Words for what was deleted, retired or never built: each points at where its full definition and history are kept. Use them only for the past.
+Words for what was deleted, retired or never built: each points at where its full definition and history are kept. Use them only for the past. The old names of today's words, and what deleted features did, are in `docs/kaijuflow/word-history.md`.
 
 **Auto-queue** (deleted, #226):
 Deleted in #226 with its setting; the Head start replaced it. History: `docs/kaijuflow/word-history.md`.
@@ -542,7 +545,14 @@ A word of the search recipes, which were not built; defined in ADR 0012, "The re
 
 Code that looks unused today, or used by one thing only, but is kept on purpose for work planned before 1.0 (another Backend, more than one Usenet provider; no ticket yet). A dead-code cleanup leaves these alone: deleting or narrowing one is the owner's decision, in its own ticket.
 
-- **The Backend slot**, `src/backends/types.ts`: the `Backend` interface that every caller (stream handling, the Play entry, the status) goes through, with AltMount (`src/backends/altmount.ts`) its only Backend, and the **Parity** scenarios (`tests/integration/parity/`) that any Backend must pass. Kept so another Backend can be put behind it and judged by Parity. Keep the interface's shape and the scenarios, though one Backend uses them.
-- **The library hit**, `src/play/walk.ts` (a Source the Backend already holds, which plays without a grab: the Hunt's `library` marks and its `via: 'library'`) and the Backend's `findPrepared` (`src/backends/types.ts`, called from `src/play/playEntry.ts` and `src/play/streamHandler.ts`). AltMount's `findPrepared` always answers none, so no Hunt meets a library hit today; kept for a Backend that keeps what it prepared.
-- **More than one Usenet provider**: the `UsenetProvider[]` list and its `type: 'pool' | 'backup'` (`src/types.ts`), and `appProvider` in `src/config/providerCrud.ts`, the first switched-on provider that is not a backup and has an address. The pages hold one provider today, but the list and its pool and backup kinds stay, read by the Health check's article checks (`src/health/articleChecker.ts`, `src/health/healthCheckPipeline.ts`), for a backup provider.
-- **`POST /api/indexers`**, `src/routes/indexers.ts`: saves an indexer as given, without the test search that `POST /api/indexers/add` needs, behind the sign-in like every `/api` route. No page calls it; the browser suites, the integration suites and `npm run ui:shots` seed an indexer with it. A deliberate test seam: keep it.
+**Backend slot**:
+The `Backend` interface (`src/backends/types.ts`) that every caller (stream handling, the Play entry, the status) goes through, with AltMount (`src/backends/altmount.ts`) its only Backend, and the **Parity** scenarios (`tests/integration/parity/`) that any Backend must pass. Kept so another Backend can be put behind it and judged by Parity. Keep the interface's shape and the scenarios, though one Backend uses them.
+
+**Library hit**:
+A Source the Backend already holds, which plays without a grab: the Hunt's `library` marks and its `via: 'library'` (`src/play/walk.ts`), found by the Backend's `findPrepared` (`src/backends/types.ts`, called from `src/play/playEntry.ts` and `src/play/streamHandler.ts`). AltMount's `findPrepared` always answers none, so no Hunt meets a library hit today; kept for a Backend that keeps what it prepared.
+
+**Pool and backup providers**:
+The `UsenetProvider[]` list and its `type: 'pool' | 'backup'` (`src/types.ts`), and `appProvider` in `src/config/providerCrud.ts`, the first switched-on provider that is not a backup and has an address. The pages hold one provider today, but the list and its pool and backup kinds stay, read by the Health check's article checks (`src/health/articleChecker.ts`, `src/health/healthCheckPipeline.ts`), for a backup provider.
+
+**POST /api/indexers**:
+The route (`src/routes/indexers.ts`) that saves an indexer as given, without the test search that `POST /api/indexers/add` needs, behind the sign-in like every `/api` route. No page calls it; the browser suites, the integration suites and `npm run ui:shots` seed an indexer with it. A deliberate test seam: keep it.

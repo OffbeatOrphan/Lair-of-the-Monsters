@@ -20,10 +20,9 @@ Most of the playing and search words were renamed on 2026-12-02, in the owner's 
 | Ingredient | a Way | "way" stays plain English, and the code's word. |
 | Player | Platter | Briefly its name on 2026-12-02. |
 | Regeneration | the fallback, after upstream's name for it | Renamed 2026-12-01: a rename only. |
-| Gemini | | The owner's name for it, 2026-12-06 (#658). |
 | Codename: Kaiju | KaijuFlow | Renamed in the split into two repos (#718). |
 
-In 0.5.0 the app and its release notes took names of their own for nine features (Biome, Ambush, Unravel, Taste Test, Dredge, Poke the Beast, Field Notes, Yamata Reactor, Egress); GLOSSARY.md's "The app's names" maps each to its word. The release notes of 0.4.0 called the Yamata Reactor the Distributor.
+In 0.5.0 the app and its release notes took names of their own for nine features (Biome, Ambush, Unravel, Taste Test, Dredge, Poke the Beast, Field Notes, Yamata Reactor, Egress); GLOSSARY.md's "The app's names" maps each to its word. Stalk, for the Hunt, went on `tools/brain/plain-words.txt` at the same time, but nothing users read uses it yet. The release notes of 0.4.0 called the Yamata Reactor the Distributor.
 
 ## Deleted features and settings
 
@@ -35,4 +34,5 @@ In 0.5.0 the app and its release notes took names of their own for nine features
 ## What changed in a word's meaning
 
 - **Parity** began as "plays like NzbDAV", when NzbDAV was the reference Backend.
+- **Gemini** is the owner's name for it, given on 2026-12-06 (#658).
 - **Try it** searched The Matrix (1999) and checked only the top Source until #391.
