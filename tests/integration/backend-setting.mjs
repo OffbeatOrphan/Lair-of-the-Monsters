@@ -1,8 +1,8 @@
 // An old config loads: the legacy text-search switch is dropped, an old config on the Play entry on a press gets the
-// Ambush once, AltMount "test connection"; the config the UI reads and a page's save hold only the Results settings and
+// Ambush once, AltMount is reached with the saved settings; the config the UI reads and a page's save hold only the Results settings and
 // the Ambush (the reduced shape: AltMount's settings are Codename: Kaiju's own). Settings deleted before 0.2.0, the first
 // release, are not dropped any more (0.2.0 did that, and nothing reads them).
-// Real config/settings/test routes over HTTP; the Backend is a fake AltMount on loopback.
+// Real config and settings routes over HTTP; the Backend is a fake AltMount on loopback.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -40,12 +40,11 @@ try {
   const { config } = await import(root + '/dist/config/index.js');
   const { updateSettings } = await import(root + '/dist/config/index.js');
   const { createSettingsRoutes } = await import(root + '/dist/routes/settings.js');
-  const { createPlayApiRoutes } = await import(root + '/dist/routes/play.js');
+  const { getActiveBackend } = await import(root + '/dist/backends/index.js');
   const { default: express } = await import(root + '/node_modules/express/index.js');
   const app = express();
   app.use(express.json());
   app.use('/api', createSettingsRoutes({ config, updateSettings }));
-  app.use('/api/play', createPlayApiRoutes({ config }));
   const kaiju = await listen(app);
   const call = async (method, path, body) => {
     const r = await fetch(kaiju + path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -55,9 +54,9 @@ try {
   const checks = [];
   const check = async (name, fn) => { try { await fn(); checks.push({ name, status: 'pass' }); } catch (e) { checks.push({ name, status: 'fail', error: String(e?.message || e) }); } };
 
-  await check('test connection reaches the saved AltMount', async () => {
-    const r = await call('POST', '/api/play/test', {});
-    assert.equal(r.status, 200); assert.match(r.json.message, /successful/i);
+  await check('the saved AltMount is reached', async () => {
+    const s = await getActiveBackend().status();
+    assert.equal(s.ok, true, s.message); assert.match(s.message, /successful/i);
   });
 
   // The settings API holds the reduced settings shape: it never sends the browser hidden
@@ -104,33 +103,12 @@ try {
     await call('PUT', '/api/settings', { backend: 'nzbdav', nzbdavUrl: dead });
     const d = diskConfig();
     assert.equal(d.backend, undefined); assert.equal(d.nzbdavUrl, undefined);
-    const r = await call('POST', '/api/play/test', {});
-    assert.equal(r.status, 200); assert.match(r.json.message, /successful/i);
+    const s = await getActiveBackend().status();
+    assert.equal(s.ok, true, s.message); assert.match(s.message, /successful/i);
   });
 
-  await check('test connection: wrong key is a clear error', async () => {
-    const r = await call('POST', '/api/play/test', { altmountUrl: fake, altmountApiKey: 'bad' });
-    assert.equal(r.status, 502); assert.match(r.json.message, /API key/);
-    assert.ok(!r.json.message.includes('bad-secret'));
-  });
-  await check('test connection: AltMount down is a clear error', async () => {
-    const r = await call('POST', '/api/play/test', { altmountUrl: dead, altmountApiKey: GOOD });
-    assert.equal(r.status, 500); assert.match(r.json.message, /not reachable/);
-  });
-  await check('test connection: Stremio integration off is a clear error', async () => {
-    mode = 'integration-off';
-    const r = await call('POST', '/api/play/test', { altmountUrl: fake, altmountApiKey: GOOD });
-    mode = 'ok';
-    assert.equal(r.status, 502); assert.match(r.json.message, /Stremio integration is turned off/);
-  });
-  await check('test connection: missing URL or key is a clear error', async () => {
-    const a = await call('POST', '/api/play/test', { altmountUrl: '', altmountApiKey: GOOD });
-    assert.equal(a.status, 400); assert.match(a.json.message, /URL is required/);
-    const b = await call('POST', '/api/play/test', { altmountUrl: fake, altmountApiKey: '' });
-    assert.equal(b.status, 400); assert.match(b.json.message, /API key is required/);
-  });
-  await check('the NZB database card is gone, and so are its cache routes', async () => {
-    for (const [method, path] of [['GET', '/api/play/cache'], ['DELETE', '/api/play/cache'], ['GET', '/api/play/cache/entries'],
+  await check('the NZB database card is gone, and so are its cache routes; the AltMount test and the old POST save are gone too', async () => {
+    for (const [method, path] of [['POST', '/api/play/test'], ['POST', '/api/settings'], ['GET', '/api/play/cache'], ['DELETE', '/api/play/cache'], ['GET', '/api/play/cache/entries'],
       ['DELETE', '/api/play/cache/ready'], ['DELETE', '/api/play/cache/failed'], ['DELETE', '/api/play/cache/entry?key=x']]) {
       const r = await fetch(kaiju + path, { method });
       await r.arrayBuffer();

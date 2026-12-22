@@ -117,9 +117,9 @@ try {
     assert.equal(saved().altmountBuiltIn.password, user.password, 'Codename: Kaiju keeps the password it made');
     assert.deepEqual(fake.state.providers, [], 'no provider yet: Codename: Kaiju has none');
     token = (await call('POST', '/api/auth/setup', { username: 'synthetic', password: 'synthetic-login' })).json.token;
-    const test = await call('POST', '/api/play/test', {});
+    const test = await call('GET', '/api/usenet/altmount');
     assert.equal(test.status, 200, JSON.stringify(test.json));
-    assert.match(test.json.message, /successful/i);
+    assert.deepEqual([test.json.ok, test.json.state], [true, 'Connected, built in'], JSON.stringify(test.json));
   });
 
   await step('adding the provider in Codename: Kaiju writes it to AltMount', async () => {

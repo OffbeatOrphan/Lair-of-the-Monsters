@@ -45,7 +45,7 @@ import { createIndexerRoutes } from './routes/indexers.js';
 import { createIndexerTableRoutes } from './routes/indexerTable.js';
 import { createSettingsRoutes } from './routes/settings.js';
 import { createDistributorSettingsRoutes } from './routes/distributorSettings.js';
-import { createPlayApiRoutes, createPlayStreamRoutes } from './routes/play.js';
+import { createPlayStreamRoutes } from './routes/play.js';
 import { builtInAltmountError, ensureBuiltInAltmount, startBuiltInAltmountSetup } from './backends/altmountSetup.js';
 import { isAltmountBuiltIn } from './backends/altmountBuiltIn.js';
 import { distributor } from './distributor/index.js';
@@ -204,8 +204,6 @@ app.use('/api/distributor-settings', createDistributorSettingsRoutes({
   configure: async () => (distributor.inUse() ? syncProvider() : ''),
   inUse: () => distributor.inUse(),
 }));
-
-app.use('/api/play', createPlayApiRoutes(playDeps));
 
 /** After a provider save: the Distributor gets it, then the built-in AltMount what is its own. */
 const syncProvider = async (): Promise<string> => {
