@@ -148,7 +148,6 @@ export interface UsenetProvider {
 // Source is played (Play-time check); the list-time Smart and Fixed settings were deleted.
 export interface HealthCheckConfig {
   providers: UsenetProvider[];   // Usenet providers for article checking
-  maxTotalConnections: number;   // Total Usenet connections health checks may hold at once, all checks and providers combined
   verifyTlsCertificates: boolean; // Reject NNTP servers with invalid TLS certificates (default on)
 }
 

@@ -15,7 +15,6 @@ import { DEFAULT_ENTRY_STYLE, type EntryStyle } from './entryStyle.js';
 import { DEFAULT_INDEXER_TIMEOUT_SECONDS, DEFAULT_ALTMOUNT_CATEGORY } from '../types.js';
 import { configData } from './schema.js';
 import { PLAY_WAIT_DEFAULTS } from '../play/timeoutDefaults.js';
-import { DEFAULT_HEALTH_CHECK_CONNECTION_CAP } from '../health/nntpConnection.js';
 import { tuningEnv, tuningInt, type TuningNumber } from './tuning.js';
 
 /** Return env var value if set (non-empty), otherwise undefined. */
@@ -83,14 +82,12 @@ export const config: Config = {
     if (!hc) {
       return {
         providers: [],
-        maxTotalConnections: DEFAULT_HEALTH_CHECK_CONNECTION_CAP,
         verifyTlsCertificates: true,
       };
     }
 
     return {
       ...hc,
-      maxTotalConnections: hc.maxTotalConnections ?? DEFAULT_HEALTH_CHECK_CONNECTION_CAP,
       verifyTlsCertificates: hc.verifyTlsCertificates !== false,
     };
   },

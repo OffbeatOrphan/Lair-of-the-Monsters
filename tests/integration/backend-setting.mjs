@@ -29,8 +29,9 @@ try {
   const dead = 'http://127.0.0.1:1';
 
   const provider = { id: 'p1', name: 'News', host: 'news.example', port: 563, useTLS: true, username: 'u', password: 'p', enabled: true, type: 'pool' };
-  // An old config: the Play entry on a press, an indexer opted out of the walk, and the legacy text-search switch.
-  const old = { altmountUrl: fake, altmountApiKey: GOOD, healthChecks: { providers: [provider], verifyTlsCertificates: false },
+  // An old config: the Play entry on a press, an indexer opted out of the walk, a health-check connection cap, and the
+  // legacy text-search switch.
+  const old = { altmountUrl: fake, altmountApiKey: GOOD, healthChecks: { providers: [provider], maxTotalConnections: 9, verifyTlsCertificates: false },
     play: { whenToResolve: 'on-tile-selection', healthCheckIndexers: { Direct: false } },
     indexers: [{ name: 'Direct', url: 'http://direct.example/api', apiKey: 'k', enabled: true }],
     searchConfig: { tmdbApiKey: 'synthetic-tmdb' }, useTextSearch: true };
@@ -79,9 +80,10 @@ try {
     assert.equal(d.entryStyle, 'compact', 'the page\'s own setting is saved');
   });
 
-  await check('an old config loses the legacy text-search switch; the rest is kept', async () => {
+  await check('an old config loses the legacy text-search switch and the connection cap; the rest is kept', async () => {
     const d = diskConfig();
     assert.equal('useTextSearch' in d, false);
+    assert.equal('maxTotalConnections' in d.healthChecks, false);
     assert.equal(d.indexers[0].name, 'Direct'); assert.equal(d.searchConfig.tmdbApiKey, 'synthetic-tmdb');
     assert.deepEqual(d.healthChecks.providers, [provider]); assert.equal(d.healthChecks.verifyTlsCertificates, false);
   });

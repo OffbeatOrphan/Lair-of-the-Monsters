@@ -25,7 +25,6 @@ function applySettings(settings: {
   streamDisplayConfig?: unknown;
   healthChecks?: {
     providers?: UsenetProvider[];
-    maxTotalConnections?: number;
     verifyTlsCertificates?: boolean;
   };
   play?: {

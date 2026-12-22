@@ -26,6 +26,13 @@ test('the per-indexer opt-out of the walk is dropped; the Ambush choice stays', 
   assert.deepEqual(c, { play: { whenToResolve: 'on-tile-selection' } });
 });
 
+test('the health checks\' connection cap is dropped; the providers and the TLS choice stay', () => {
+  const provider = { id: 'p1', name: 'News', host: 'news.example', port: 563, useTLS: true, username: 'u', password: 'p', enabled: true, type: 'pool' };
+  const c: Record<string, unknown> = { healthChecks: { providers: [provider], maxTotalConnections: 12, verifyTlsCertificates: false } };
+  assert.equal(dropDeletedSettings(c), true);
+  assert.deepEqual(c, { healthChecks: { providers: [provider], verifyTlsCertificates: false } });
+});
+
 // Each of these was deleted before 0.2.0, whose startup already dropped it: no list here names it again.
 test('settings deleted before 0.2.0 are no longer this list\'s', () => {
   const before = {

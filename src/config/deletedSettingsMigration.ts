@@ -8,6 +8,8 @@
 const DELETED: Record<string, string[]> = {
   // The per-indexer opt-out of the Play entry's walk: no page set it since the old settings app (0.7.0).
   play: ['healthCheckIndexers'],
+  // The cap on the health checks' Usenet connections: fixed (DEFAULT_HEALTH_CHECK_CONNECTION_CAP), no page set it (0.7.0).
+  healthChecks: ['maxTotalConnections'],
 };
 
 /** Settings deleted from every indexer entry, and why. */

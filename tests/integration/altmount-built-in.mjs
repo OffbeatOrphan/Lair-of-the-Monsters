@@ -196,12 +196,13 @@ try {
     assert.match(status.detail, /^news3\.synthetic\.invalid: /, 'Status checks the same provider');
   });
 
-  await step('with Codename: Kaiju\'s own check cap set, AltMount gets the plan less that cap, and at least one', async () => {
+  // Codename: Kaiju's own check cap is fixed at 8: an old config's cap of 5 is not it.
+  await step('AltMount gets the plan less Codename: Kaiju\'s own check cap, an old config\'s cap aside, and at least one', async () => {
     await restartWith((cfg) => {
       cfg.healthChecks.maxTotalConnections = 5;
       cfg.healthChecks.providers.find((p) => p.host === 'news3.synthetic.invalid').connections = 40;
     });
-    await until('AltMount to hold 35', () => fake.state.providers[0]?.max_connections === 35, 15_000);
+    await until('AltMount to hold 32', () => fake.state.providers[0]?.max_connections === 32, 15_000);
     await restartWith((cfg) => { cfg.healthChecks.providers.find((p) => p.host === 'news3.synthetic.invalid').connections = 5; });
     await until('AltMount to hold 1', () => fake.state.providers[0]?.max_connections === 1, 15_000);
   });

@@ -94,7 +94,6 @@ export interface ConfigData {
   filters?: FilterConfig;
   healthChecks?: {
     providers: UsenetProvider[];
-    maxTotalConnections?: number;
     verifyTlsCertificates?: boolean;
   };
   // The per-indexer opt-out of the Play entry's walk was deleted; an old config loses it at startup.
