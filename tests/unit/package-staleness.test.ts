@@ -113,19 +113,20 @@ function runCheck(app: FolderFixture, ui: FolderFixture, extraArgs: string[] = [
     assert.equal(existsSync(join(uiDir, 'node_modules')), false);
 
     const respPath = join(dir, 'responses.json');
-    const countsPath = join(dir, 'counts.json');
+    const countsDir = join(dir, 'counts');
+    mkdirSync(countsDir, { recursive: true });
     writeFileSync(respPath, JSON.stringify({
       app: { meta: normalizeMeta(app), deprecated: normalizeDeprecated(app) },
       ui: { meta: normalizeMeta(ui), deprecated: normalizeDeprecated(ui) },
     }));
-    writeFileSync(countsPath, JSON.stringify({}));
 
     // Stand-in npm supporting `npm view <pkg> versions dist-tags --json` and `npm view <pkg>@<ver> deprecated --json`.
     const fakeNpm = join(binDir, 'npm');
     writeFileSync(fakeNpm, `#!${process.execPath}
+const crypto = require('node:crypto');
 const fs = require('node:fs');
+const path = require('node:path');
 const data = JSON.parse(fs.readFileSync(${JSON.stringify(respPath)}, 'utf8'));
-const counts = JSON.parse(fs.readFileSync(${JSON.stringify(countsPath)}, 'utf8'));
 const sideName = process.cwd().endsWith('/ui') ? 'ui' : 'app';
 const side = data[sideName];
 const [cmd, spec, field] = process.argv.slice(2);
@@ -134,9 +135,9 @@ if (cmd !== 'view') {
   process.exit(2);
 }
 const key = sideName + ':' + field + ':' + spec;
-const idx = counts[key] || 0;
-counts[key] = idx + 1;
-fs.writeFileSync(${JSON.stringify(countsPath)}, JSON.stringify(counts));
+const keyFile = path.join(${JSON.stringify(countsDir)}, crypto.createHash('sha256').update(key).digest('hex') + '.cnt');
+fs.appendFileSync(keyFile, '1\\n');
+const idx = fs.readFileSync(keyFile, 'utf8').split('\\n').filter(Boolean).length - 1;
 
 const table = field === 'deprecated' ? side.deprecated : side.meta;
 const seq = table[spec];
