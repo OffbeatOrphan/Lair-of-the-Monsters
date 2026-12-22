@@ -4,7 +4,7 @@
 // key but one, as an indexer does after its key was reset. Headless Chromium, signed in, finds the failing indexer
 // first with its reason and fixes its key; switches an indexer off (Saved); makes one a backup, which survives a
 // restart; removes one and undoes it; adds one from
-// the rail's preset list as setup does; reads the title lookups; and finds no indexer proxy (removed, #1237).
+// the rail's preset list as setup does; reads the title lookups; and finds no indexer proxy (it was removed).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
