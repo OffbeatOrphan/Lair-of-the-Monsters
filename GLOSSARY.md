@@ -216,7 +216,7 @@ The saved plays behind Recent plays and Today. The Status page's button for it (
 _Avoid_: wipe, reset
 
 **Reading limit**:
-The most Codename: Kaiju reads of one NZB (256 MB) or one indexer answer (16 MB); reading stops there, with a proxy or without, and a **Source** past it fails like any other bad one (security work, part T4). Set far above anything measured in real use, and fixed in the program (`src/limits.ts`), not a setting. A web address the settings make the app fetch must start with http or https.
+The most Codename: Kaiju reads of one NZB (256 MB) or one indexer answer (16 MB); reading stops there, and a **Source** past it fails like any other bad one (security work, part T4); a request to an indexer follows at most 5 redirects. Set far above anything measured in real use, and fixed in the program (`src/limits.ts`), not a setting. A web address the settings make the app fetch must start with http or https.
 _Avoid_: size cap, quota
 
 **Showing**:

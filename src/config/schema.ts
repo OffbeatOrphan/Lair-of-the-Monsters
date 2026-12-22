@@ -89,9 +89,6 @@ export interface ConfigData {
   playerAddress?: string;
   /** The highest Version the user said Not now to, or that was gone back from: the line on every page comes back only for a higher one. */
   notNowVersion?: string;
-  proxyMode?: 'disabled' | 'http';
-  proxyUrl?: string;
-  proxyIndexers?: Record<string, boolean>;
   searchConfig?: SearchConfig;
   entryStyle?: EntryStyle;
   filters?: FilterConfig;
@@ -226,7 +223,6 @@ if (!unreadable && !fs.existsSync(CONFIG_FILE)) {
 const ENV_OVERRIDES: readonly string[] = [
   'CODENAME_KAIJU_USER_AGENT',
   'SEARCH_TIMEOUT',
-  'PROXY_MODE', 'PROXY_URL',
 ] as const;
 const active = ENV_OVERRIDES.filter(name => process.env[name] !== undefined && process.env[name] !== '');
 if (active.length > 0) {

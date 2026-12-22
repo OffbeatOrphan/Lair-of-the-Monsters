@@ -2,7 +2,7 @@
  * Shared grab-then-hand-to-Backend step.
  *
  * Every Backend's prepare gets the chosen Source's NZB here, never by calling
- * grabNzb itself. The step grabs (cache, proxy exit-IP check, validation,
+ * grabNzb itself. The step grabs (cache, validation,
  * grab tracking), then Unscrambles a Scrambled RAR set. Unscramble runs
  * after the grab, so the NZB cache shared with health checks keeps the original. Every Backend gets the same NZB.
  */
@@ -47,7 +47,7 @@ export async function grabSourceNzb(
   // its time doesn't come out of the Backend's wait.
   const nzb = await timeStep(
     { step: 'nzb_fetch', source: source.indexerName, title: source.title },
-    () => grabNzb(source.nzbUrl, source.title, undefined, logPrefix, source.indexerName, source.searchExitIp, stop),
+    () => grabNzb(source.nzbUrl, source.title, undefined, logPrefix, source.indexerName, stop),
   );
   // Work after the grab (Unscramble) comes out of the budget.
   const afterGrab = Date.now();

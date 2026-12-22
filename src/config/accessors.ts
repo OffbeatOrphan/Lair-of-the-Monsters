@@ -70,15 +70,6 @@ export const config: Config = {
     // A tuning number: env only, with the dev switch on.
     return Math.max(1, tuningInt('ALTMOUNT_PREPARE_TIMEOUT', 300));
   },
-  get proxyMode() {
-    return envEnum('PROXY_MODE', ['disabled', 'http']) || configData.proxyMode || 'disabled';
-  },
-  get proxyUrl() {
-    return envStr('PROXY_URL') || configData.proxyUrl;
-  },
-  get proxyIndexers() {
-    return configData.proxyIndexers;
-  },
   /** The TMDB and TVDB keys. The search switches are fixed (searchSwitches.ts). */
   get searchConfig(): SearchConfig {
     return configData.searchConfig || {};

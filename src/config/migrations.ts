@@ -4,8 +4,7 @@
  * Runs all one-time data migrations on startup:
  *  - .env indexer migration
  *  - Legacy single-provider health check → providers array
- *  - Legacy Tor → disabled
- *  - Legacy gluetunUrl/proxyMode:'gluetun' → proxyUrl/proxyMode:'http'
+ *  - The indexer proxy's settings dropped, its address and login with them; told once when it was on
  *  - One-time filter/sort reset (v1.3.0)
  *  - An old stream display layout → its nearest entry style
  *  - The removed search services' settings dropped, not saved
@@ -17,7 +16,7 @@ import 'dotenv/config';
 import crypto from 'crypto';
 import { configData, configUnreadable, saveConfigFile } from './schema.js';
 import { migrateLegacyCaps } from './capsMigration.js';
-import { dropDeletedSettings, dropRemovedServices, DELETED_ENV, FIXED_ENV } from './deletedSettingsMigration.js';
+import { dropDeletedSettings, dropIndexerProxy, dropRemovedServices, DELETED_ENV, FIXED_ENV, INDEXER_PROXY_ENV } from './deletedSettingsMigration.js';
 import { foldResultsSettings } from './resultsSettings.js';
 import { foldEntryStyle, ENTRY_STYLE_NAMES } from './entryStyle.js';
 import { migrateToHeadStart } from './headStartMigration.js';
@@ -68,27 +67,21 @@ if (configData.healthChecks?.usenetHost && !configData.healthChecks.providers?.l
   console.log('✅ Migrated health check config to multi-provider format');
 }
 
-// Migrate legacy useTor / proxyMode='tor' to disabled (Tor support removed)
-if ((configData as any).useTor !== undefined || configData.proxyMode === 'tor' as any) {
-  delete (configData as any).useTor;
-  if (configData.proxyMode === 'tor' as any) {
-    configData.proxyMode = 'disabled';
+// The indexer proxy was removed: its settings go from an old config, its address and login with them, saved at once.
+// When it was on, the user is told once (the save drops what told it) that indexer connections now go direct. Neither
+// line names the address.
+{
+  const { dropped, wasOn } = dropIndexerProxy(configData as unknown as Record<string, unknown>);
+  if (dropped) {
+    saveConfigFile(configData);
+    console.log(wasOn
+      ? '🔓 The indexer proxy was removed: searches and NZB downloads now go straight to each indexer. Its saved address and login were deleted.'
+      : '🧹 The indexer proxy was removed; its saved settings (it was off) were deleted');
   }
-  saveConfigFile(configData);
-  console.log(`✅ Migrated legacy Tor config to disabled (Tor support removed)`);
-}
-
-// Migrate legacy gluetun proxy config to generic proxy naming
-if ((configData as any).gluetunUrl !== undefined || configData.proxyMode === 'gluetun' as any) {
-  if ((configData as any).gluetunUrl && !configData.proxyUrl) {
-    configData.proxyUrl = (configData as any).gluetunUrl;
+  const ignored = INDEXER_PROXY_ENV.filter(name => process.env[name] !== undefined && process.env[name] !== '');
+  if (ignored.length > 0) {
+    console.warn(`⚠️  Deprecated env vars set but ignored: ${ignored.join(', ')}. The indexer proxy was removed: searches and NZB downloads go straight to each indexer. Remove these from your environment.`);
   }
-  delete (configData as any).gluetunUrl;
-  if (configData.proxyMode === 'gluetun' as any) {
-    configData.proxyMode = 'http';
-  }
-  saveConfigFile(configData);
-  console.log(`✅ Migrated legacy Gluetun proxy config to generic proxy naming`);
 }
 
 // The drag-to-build stream display is gone: an old custom layout becomes the nearest ready-made entry style.

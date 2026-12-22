@@ -12,7 +12,7 @@ import { UsenetIndexer, NZBSearchResult, DEFAULT_INDEXER_TIMEOUT_SECONDS } from 
 import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { userAgent } from '../userAgent.js';
-import { getAxiosProxyConfig, probeSearchExitIp } from '../proxy.js';
+import { indexerAxiosOptions, indexerLimitWords } from '../indexerFetch.js';
 import { parseNewznabXmlWithMeta, NewznabErrorReply } from './newznabClient.js';
 import { stripDiacritics, tagSeasonPack, normalizeTitle, extractTitleFromRelease, runSeriesPackQueries, buildSeriesPackPaginationMaxPages, buildSeasonPackPaginationMaxPages, extractSeasonTokens } from './titleMatching.js';
 import { slog, withSubBuffer } from './searchLogger.js';
@@ -21,25 +21,14 @@ import { inLatinLetters } from '../anime/otherNames.js';
 import { noteApiLimits } from '../indexers/usage.js';
 import { named } from '../utils/appLog.js';
 
-// Return the proxy exit IP only when pre- and post-request probes agree.
-// A disagreement means the VPN rotated while the axios call was in flight;
-// the request may have exited on either IP, so stamping either one risks a
-// search/grab mismatch the verifier cannot detect. Returning undefined makes
-// the grab fail closed with "baseline unavailable" instead.
-function consensusSearchIp(preIp: string | undefined, postIp: string | undefined, indexerName: string, opLabel: string): string | undefined {
-  if (preIp && postIp && preIp === postIp) return preIp;
-  if (preIp && postIp && preIp !== postIp) {
-    console.warn(`🔒 ⚠️ [${indexerName}] proxy IP changed mid-${opLabel} (${preIp} → ${postIp}), skipping IP stamp`);
-  }
-  return undefined;
-}
-
 /** The categories of a film's last search: Movies, and TV > Anime, where anime groups post films too. */
 export const YEARLESS_FILM_CATEGORIES = '2000,5070';
 
 /** A failed request in words: the indexer's error reply, its HTTP answer, or why it couldn't be reached. */
 function failureWords(error: any): string {
   if (error instanceof NewznabErrorReply) return error.message;
+  const limit = indexerLimitWords(error);
+  if (limit) return limit;
   const r = error?.response;
   if (r?.status) return `the indexer answered ${r.status}${r.statusText ? ` ${r.statusText}` : ''}`;
   return error?.code ? `couldn't reach the indexer (${error.code})` : error?.message || 'the request failed';
@@ -159,28 +148,17 @@ export class UsenetSearcher {
 
       const ua = userAgent();
 
-      // Double-probe (pre/post) and stamp only on agreement; if the VPN
-      // rotated during the axios call, neither IP is trustworthy and we
-      // leave searchExitIp undefined so the grab fails closed instead of
-      // racing the verifier into a false match. See consensusSearchIp.
-      const preIp = await probeSearchExitIp(this.indexer.url, 'search', this.indexer.name, true);
       const response = await timeIndexerPage(this.indexer.name, 1, () => axios.get(effectiveUrl, {
         params,
         timeout: this.getTimeoutMs(),
         headers: { 'User-Agent': ua },
-        ...getAxiosProxyConfig(this.indexer.url, this.indexer.name),
+        ...indexerAxiosOptions(this.indexer.url),
       }));
-      const postIp = await probeSearchExitIp(this.indexer.url, 'search', this.indexer.name);
-      const searchExitIp = consensusSearchIp(preIp, postIp, this.indexer.name, 'search');
 
       slog(`✅ Response received (${response.status}), parsing...`);
 
       const { results, total } = await this.parseReply(response.data);
       slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
-
-      if (searchExitIp) {
-        for (const result of results) result.searchExitIp = searchExitIp;
-      }
 
       // Pagination: fetch additional pages if enabled and more results available
       const paginationEnabled = paginationOverride?.enabled ?? (this.indexer.pagination === true);
@@ -191,24 +169,15 @@ export class UsenetSearcher {
         for (let page = 2; page <= maxExtraPages + 1 && currentOffset < total; page++) {
           slog(`   📄 Fetching page ${page} (offset ${currentOffset})...`);
           try {
-            // Double-probe per page so a rotation during this page's axios
-            // call can't stamp the wrong IP. See consensusSearchIp.
-            const pagePreIp = await probeSearchExitIp(this.indexer.url, 'search', this.indexer.name, true);
             const pageResponse = await timeIndexerPage(this.indexer.name, page, () => axios.get(effectiveUrl, {
               params: { ...params, offset: currentOffset },
               timeout: this.getTimeoutMs(),
               headers: { 'User-Agent': ua },
-              ...getAxiosProxyConfig(this.indexer.url, this.indexer.name),
+              ...indexerAxiosOptions(this.indexer.url),
             }));
-            const pagePostIp = await probeSearchExitIp(this.indexer.url, 'search', this.indexer.name);
-            const pageExitIp = consensusSearchIp(pagePreIp, pagePostIp, this.indexer.name, 'search');
 
             const pageData = await this.parseReply(pageResponse.data);
             if (pageData.results.length === 0) break;
-
-            if (pageExitIp) {
-              for (const result of pageData.results) result.searchExitIp = pageExitIp;
-            }
 
             results.push(...pageData.results);
             currentOffset += pageData.results.length;
@@ -292,25 +261,17 @@ export class UsenetSearcher {
 
       const ua = userAgent();
 
-      // Double-probe (pre/post) and stamp only on agreement. See consensusSearchIp.
-      const preIp = await probeSearchExitIp(this.indexer.url, 'movie-search', this.indexer.name, true);
       const response = await timeIndexerPage(this.indexer.name, 1, () => axios.get(effectiveUrl, {
         params,
         timeout: this.getTimeoutMs(),
         headers: { 'User-Agent': ua },
-        ...getAxiosProxyConfig(this.indexer.url, this.indexer.name),
+        ...indexerAxiosOptions(this.indexer.url),
       }));
-      const postIp = await probeSearchExitIp(this.indexer.url, 'movie-search', this.indexer.name);
-      const searchExitIp = consensusSearchIp(preIp, postIp, this.indexer.name, 'movie-search');
 
       slog(`✅ Response received (${response.status}), parsing...`);
 
       const { results, total } = await this.parseReply(response.data);
       slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
-
-      if (searchExitIp) {
-        for (const result of results) result.searchExitIp = searchExitIp;
-      }
 
       // Pagination: fetch additional pages if enabled and more results available
       const paginationEnabled = this.indexer.pagination === true;
@@ -321,24 +282,15 @@ export class UsenetSearcher {
         for (let page = 2; page <= maxExtraPages + 1 && currentOffset < total; page++) {
           slog(`   📄 Fetching page ${page} (offset ${currentOffset})...`);
           try {
-            // Double-probe per page so a rotation during this page's axios
-            // call can't stamp the wrong IP. See consensusSearchIp.
-            const pagePreIp = await probeSearchExitIp(this.indexer.url, 'movie-search', this.indexer.name, true);
             const pageResponse = await timeIndexerPage(this.indexer.name, page, () => axios.get(effectiveUrl, {
               params: { ...params, offset: currentOffset },
               timeout: this.getTimeoutMs(),
               headers: { 'User-Agent': ua },
-              ...getAxiosProxyConfig(this.indexer.url, this.indexer.name),
+              ...indexerAxiosOptions(this.indexer.url),
             }));
-            const pagePostIp = await probeSearchExitIp(this.indexer.url, 'movie-search', this.indexer.name);
-            const pageExitIp = consensusSearchIp(pagePreIp, pagePostIp, this.indexer.name, 'movie-search');
 
             const pageData = await this.parseReply(pageResponse.data);
             if (pageData.results.length === 0) break;
-
-            if (pageExitIp) {
-              for (const result of pageData.results) result.searchExitIp = pageExitIp;
-            }
 
             results.push(...pageData.results);
             currentOffset += pageData.results.length;
@@ -604,21 +556,16 @@ export class UsenetSearcher {
       // season-pack block below. A season-pack query is semantically a different
       // search (`S01` vs `S01E01`), not a retry, it deserves its own attempt
       // even when the episode search timed out. Pack queries below recurse
-      // through `this.search()`, which performs its own stamping for those calls.
+      // through `this.search()`.
       let results: NZBSearchResult[] = [];
       let total: number | undefined;
-      let searchExitIp: string | undefined;
       try {
-        // Double-probe (pre/post) and stamp only on agreement. See consensusSearchIp.
-        const preIp = await probeSearchExitIp(this.indexer.url, 'tv-search', this.indexer.name, true);
         const response = await timeIndexerPage(this.indexer.name, 1, () => axios.get(effectiveUrl, {
           params,
           timeout: this.getTimeoutMs(),
           headers: { 'User-Agent': ua },
-          ...getAxiosProxyConfig(this.indexer.url, this.indexer.name),
+          ...indexerAxiosOptions(this.indexer.url),
         }));
-        const postIp = await probeSearchExitIp(this.indexer.url, 'tv-search', this.indexer.name);
-        searchExitIp = consensusSearchIp(preIp, postIp, this.indexer.name, 'tv-search');
 
         slog(`✅ Response received (${response.status}), parsing...`);
 
@@ -626,10 +573,6 @@ export class UsenetSearcher {
         results = parsed.results;
         total = parsed.total;
         slog(`   📦 Found ${results.length} results${total ? ` (total: ${total})` : ''}`);
-
-        if (searchExitIp) {
-          for (const result of results) result.searchExitIp = searchExitIp;
-        }
       } catch (error: any) {
         if (this.missedAnswer(error)) {
           slog(`⏱️  ${this.indexer.name} timed out after ${this.getTimeoutSeconds()}s`);
@@ -648,24 +591,15 @@ export class UsenetSearcher {
         for (let page = 2; page <= maxExtraPages + 1 && currentOffset < total; page++) {
           slog(`   📄 Fetching page ${page} (offset ${currentOffset})...`);
           try {
-            // Double-probe per page so a rotation during this page's axios
-            // call can't stamp the wrong IP. See consensusSearchIp.
-            const pagePreIp = await probeSearchExitIp(this.indexer.url, 'tv-search', this.indexer.name, true);
             const pageResponse = await timeIndexerPage(this.indexer.name, page, () => axios.get(effectiveUrl, {
               params: { ...params, offset: currentOffset },
               timeout: this.getTimeoutMs(),
               headers: { 'User-Agent': ua },
-              ...getAxiosProxyConfig(this.indexer.url, this.indexer.name),
+              ...indexerAxiosOptions(this.indexer.url),
             }));
-            const pagePostIp = await probeSearchExitIp(this.indexer.url, 'tv-search', this.indexer.name);
-            const pageExitIp = consensusSearchIp(pagePreIp, pagePostIp, this.indexer.name, 'tv-search');
 
             const pageData = await this.parseReply(pageResponse.data);
             if (pageData.results.length === 0) break;
-
-            if (pageExitIp) {
-              for (const result of pageData.results) result.searchExitIp = pageExitIp;
-            }
 
             results.push(...pageData.results);
             currentOffset += pageData.results.length;

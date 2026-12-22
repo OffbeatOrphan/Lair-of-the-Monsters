@@ -69,9 +69,6 @@ export function deleteIndexer(name: string): void {
 
     configData.indexers.splice(index, 1);
 
-    // Clean up the orphaned proxy entry for the deleted indexer
-    if (configData.proxyIndexers) delete configData.proxyIndexers[name];
-
     saveConfigFile(configData);
   });
 }

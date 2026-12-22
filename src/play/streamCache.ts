@@ -21,10 +21,7 @@ export {
 } from './sourceMemory.js';
 
 /** A Source as a play prepares it. */
-export interface PlaySource extends RememberedSource {
-  /** Proxy exit IP captured at search time, checked again when the NZB is grabbed. */
-  searchExitIp?: string;
-}
+export type PlaySource = RememberedSource;
 
 /** Prepares under way: in-flight promises that end in the Source memory, ready or dead. */
 interface Pending { promise: Promise<StreamData>; expiresAt: number; source: string }

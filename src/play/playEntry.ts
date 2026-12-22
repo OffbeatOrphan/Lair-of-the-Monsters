@@ -440,7 +440,7 @@ export async function playEntryFromCandidates(
     const played = (index: number): RegenerationCandidate => {
       const c = list[index];
       const s = runs.get(index)?.source;
-      return s ? { ...c, nzbUrl: s.nzbUrl, indexerName: s.indexerName, searchExitIp: s.searchExitIp ?? c.searchExitIp } : c;
+      return s ? { ...c, nzbUrl: s.nzbUrl, indexerName: s.indexerName } : c;
     };
 
     let finish!: () => void;
@@ -517,7 +517,7 @@ export async function playEntryFromCandidates(
       const c = played(index);
       const r = runOf(index);
       const logPrefix = `${tag} [prepare #${index + 1}] `;
-      const source = { nzbUrl: c.nzbUrl, title: c.title, contentType, episodePattern: filePattern, episodesInSeason, isSeasonPack: c.isSeasonPack, indexerName: c.indexerName, searchExitIp: c.searchExitIp };
+      const source = { nzbUrl: c.nzbUrl, title: c.title, contentType, episodePattern: filePattern, episodesInSeason, isSeasonPack: c.isSeasonPack, indexerName: c.indexerName };
       const options = {
         logPrefix,
         timeoutMs: selectTimeoutMs(activeSet, contentType, c.isSeasonPack === true),

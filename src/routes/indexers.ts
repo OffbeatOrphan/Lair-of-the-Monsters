@@ -4,13 +4,13 @@
  *   GET  /api/indexers     — the indexers as saved, with `hasKey` for the key
  *   POST /api/indexers     — save one as given, untested (the browser suites and ui:shots seed a failing one this way)
  *   POST /api/indexers/add — add one after a passing test search
- * The Indexers page's own calls (table, switch, remove, update, proxy) are routes/indexerTable.ts.
+ * The Indexers page's own calls (table, switch, remove, update) are routes/indexerTable.ts.
  */
 
 import { Router } from 'express';
 import type { UsenetIndexer } from '../types.js';
 import { userAgent } from '../userAgent.js';
-import { runTestSearch } from '../parsers/indexerTestSearch.js';
+import { runTestSearch, type FetchLike } from '../parsers/indexerTestSearch.js';
 import { trackQuery } from '../statsTracker.js';
 import { shownAddress } from '../config/savedSecrets.js';
 import { requireWebAddress, webAddressOf } from '../webAddress.js';
@@ -61,12 +61,12 @@ interface IndexerDeps {
   getIndexers: () => UsenetIndexer[];
   addIndexer: (indexer: Omit<UsenetIndexer, 'enabled'>) => UsenetIndexer;
   fetchIndexerCaps: (url: string, apiKey: string, indexerName?: string) => Promise<any>;
-  proxyFetch: (url: string, options?: { headers?: Record<string, string>; method?: string; signal?: AbortSignal; body?: any }, indexerName?: string) => Promise<{ ok: boolean; status: number; statusText: string; text: () => Promise<string>; json: () => Promise<any>; headers: Map<string, string> }>;
+  fetchFromIndexer: FetchLike;
 }
 
 export function createIndexerRoutes(deps: IndexerDeps): Router {
   const router = Router();
-  const { getIndexers, addIndexer, fetchIndexerCaps, proxyFetch } = deps;
+  const { getIndexers, addIndexer, fetchIndexerCaps, fetchFromIndexer } = deps;
 
   router.get('/', (req, res) => {
     res.json(getIndexers().map(view));
@@ -117,7 +117,7 @@ export function createIndexerRoutes(deps: IndexerDeps): Router {
     }
 
     const started = Date.now();
-    const tested = await runTestSearch(proxyFetch, url, apiKey, name, userAgent());
+    const tested = await runTestSearch(fetchFromIndexer, url, apiKey, name, userAgent());
     if (!tested.ok) return res.status(422).json({ ok: false, message: tested.message });
 
     // What the indexer can search by; when its caps don't answer now, the search fetches them later.

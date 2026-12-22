@@ -8,6 +8,7 @@
 
 import 'dotenv/config';
 import './utils/appLogFirst.js';
+import './utils/noEnvProxy.js';
 import express from 'express';
 import cors from 'cors';
 import addonSDK from 'stremio-addon-sdk';
@@ -15,7 +16,7 @@ import addon, { clearSearchCache, addonManifest } from './addon/index.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
 import { handleStream, isStreamCached } from './play/index.js';
-import { proxyFetch } from './proxy.js';
+import { fetchFromIndexer } from './indexerFetch.js';
 import { fetchIndexerCaps } from './parsers/newznabClient.js';
 import { prefetchIndexerCaps } from './addon/searchOrchestrator.js';
 import { hasAnyUsers, createUser, authenticateUser, generateToken, verifyToken, getUserById } from './auth/auth.js';
@@ -180,12 +181,12 @@ const playDeps = {
 };
 
 // The Indexers page's calls first: their paths are not indexer names.
-app.use('/api/indexers', createIndexerTableRoutes({ proxyFetch }));
+app.use('/api/indexers', createIndexerTableRoutes({ fetchFromIndexer }));
 app.use('/api/indexers', createIndexerRoutes({
   getIndexers,
   addIndexer,
   fetchIndexerCaps,
-  proxyFetch,
+  fetchFromIndexer,
 }));
 
 app.use('/api', createSettingsRoutes({
