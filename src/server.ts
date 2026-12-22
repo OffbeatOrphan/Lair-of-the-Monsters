@@ -11,8 +11,8 @@ import './utils/appLogFirst.js';
 import './utils/noEnvProxy.js';
 import express from 'express';
 import cors from 'cors';
-import addonSDK from 'stremio-addon-sdk';
-import addon, { clearSearchCache, addonManifest } from './addon/index.js';
+import { clearSearchCache, addonManifest, streamsFor } from './addon/index.js';
+import { addonRouter } from './addon/addonRouter.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
 import { runStaleIndexerStatsCleanup } from './statsTracker.js';
 import { handleStream } from './play/index.js';
@@ -79,7 +79,6 @@ import { videoPlaying } from './play/playingFile.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const { getRouter } = addonSDK;
 const PORT = process.env.PORT || 1337;
 
 // Titles, release names and usernames are in the log only with Field Notes on.
@@ -295,14 +294,11 @@ app.get(OLD_UI_PATH, sendUiPage('index.html'));
 // Mounted at both /:manifestKey/ (legacy) and /stremio/:manifestKey/ (recommended for reverse proxy setups)
 
 const playRoutes = createPlayStreamRoutes({ config, handleStream });
-const stremioRouter = express.Router({ mergeParams: false });
-// Serve manifest with absolute logo URL (Stremio doesn't resolve relative paths correctly)
-stremioRouter.get('/manifest.json', (req, res) => {
-  const baseUrl = requestContext.getStore()?.baseUrl || resolveBaseUrl(req);
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.end(JSON.stringify({ ...addonManifest, logo: `${baseUrl}/icon-512.png` }));
+const stremioRouter = addonRouter({
+  // The manifest with an absolute logo URL (Stremio doesn't resolve relative paths correctly)
+  manifest: (req) => ({ ...addonManifest, logo: `${requestContext.getStore()?.baseUrl || resolveBaseUrl(req)}/icon-512.png` }),
+  streams: streamsFor,
 });
-stremioRouter.use(getRouter(addon));
 
 const contextMiddleware = (pathPrefix: string) => (req: express.Request, _res: express.Response, next: express.NextFunction) => {
   requestContext.run({ manifestKey: req.params.manifestKey, baseUrl: resolveBaseUrl(req), pathPrefix }, () => next());

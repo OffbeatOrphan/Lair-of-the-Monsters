@@ -5,7 +5,7 @@
  *
  * What this does:
  *      manifest - Tells Stremio our addon capabilities
- *      defineStreamHandler - Called when user clicks "Watch"
+ *      streamsFor - Called when user clicks "Watch" (served by ./addonRouter.ts)
  *      Parses IMDB ID and season/episode from request
  *      Searches all indexers in parallel with Promise.all()
  *      Sorts results by quality (best first)
@@ -17,7 +17,6 @@
  *      notWebReady: true - tells Stremio it can't play in the web player
  */
 
-import { addonBuilder } from 'stremio-addon-sdk';
 import { CODENAME_KAIJU_VERSION } from '../version.js';
 import NodeCache from 'node-cache';
 import { withStepRef, logStep, timeStepSync, logTitleLookup } from '../utils/stepTiming.js';
@@ -98,8 +97,6 @@ const manifest = {
     configurationRequired: false,  // But it's optional
   },
 };
-
-const builder = addonBuilder(manifest);
 
 /**
  * Build the search cache key, scoped by user (`searchScopeOf`): every Device profile of one user shares a title's search,
@@ -189,8 +186,8 @@ async function resolveTitleAndBuildSearchCtx(args: {
  *  indexers it went out without, and whether Kaiju Search asked the backup indexers and why. */
 type ListLine = { cache?: 'hit' | 'miss'; streams?: number; not_waited_for?: string[] } & Partial<BackupFields>;
 
-// Stream handler - called when user wants to watch something
-builder.defineStreamHandler(({ type, id }) => withStepRef(id, async () => {
+/** A title's stream list, as a Player asks for it (`type` movie or series, `id` decoded: `tt1:1:2`). */
+export const streamsFor = (type: string, id: string): Promise<{ streams: any[] }> => withStepRef(id, async () => {
   // The list's own step line: the whole request with a trace of the process meanwhile, written after the
   // answer is handed back (one turn later, so the trace counts the list's last collection and never delays the
   // answer). `cache` says whether the search was cached.
@@ -201,7 +198,7 @@ builder.defineStreamHandler(({ type, id }) => withStepRef(id, async () => {
   const ms = performance.now() - t0;
   setImmediate(() => logStep({ step: 'list', ms, ...listLine, ...endTrace() }));
   return { streams };
-}));
+});
 
 // A Play entry pressed after its list's Regeneration group expired: the list of its title is searched again, as a
 // player's list request (its Ambush begins the Walk the press waits on), in the press's own manifest key.
@@ -531,4 +528,3 @@ export async function findSources(type: 'movie' | 'series', imdbId: string, mani
 }
 
 export { manifest as addonManifest };
-export default builder.getInterface();

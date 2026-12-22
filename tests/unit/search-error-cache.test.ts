@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { configData } from '../../src/config/index.ts';
-import addon, { clearSearchCache } from '../../src/addon/index.ts';
+import { clearSearchCache, streamsFor } from '../../src/addon/index.ts';
 import { kaijuSearch, type SearchContext } from '../../src/addon/searchOrchestrator.ts';
 import { requestContext } from '../../src/requestContext.ts';
 import { listRuleOf } from './list-rule-of.ts';
@@ -363,7 +363,7 @@ async function askStreams(type: 'movie' | 'series', id: string) {
   const logs = await captureLogs(async () => {
     out = await requestContext.run(
       { baseUrl: 'http://127.0.0.1:7000', pathPrefix: '', manifestKey: 'unit-test-manifest' },
-      () => addon.get('stream', type, id),
+      () => streamsFor(type, id),
     );
   });
   for (const line of logs.split('\n')) observeLateLine(line);

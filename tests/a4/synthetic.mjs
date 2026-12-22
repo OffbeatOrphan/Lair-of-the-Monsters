@@ -17,7 +17,6 @@ assert.match(ROOT, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 const require = createRequire(path.join(ROOT, 'package.json'));
 const express = require('express');
 const cors = require('cors');
-const sdk = require('stremio-addon-sdk');
 const src = name => import(pathToFileURL(path.join(ROOT, 'dist', name)).href);
 const report = { schema_version: 1, gate: 'A4-ISO-000 PASS', environment: 'disposable netns/no non-loopback interface/no credentials', cases: [] };
 let failures = 0;
@@ -85,17 +84,11 @@ try {
 
 try {
   assert.ok(manifestKey,'auth fixture required');
-  const { addonBuilder, getRouter } = sdk;
-  const builder=new addonBuilder({
-    id:'org.codenamekaiju.a4.fixture', version:'0.0.1', name:'A4 Synthetic',
-    description:'Disposable Stremio fixture', resources:['stream'], types:['movie'],
-    catalogs:[], idPrefixes:['tt']
+  const { addonRouter } = await src('addon/addonRouter.js');
+  const router=addonRouter({
+    manifest: () => ({ id:'org.codenamekaiju.a4.fixture', name:'A4 Synthetic', a4CustomManifest:true }),
+    streams: async () => ({ streams:[] }),
   });
-  builder.defineStreamHandler(async () => ({ streams:[] }));
-  const addon=builder.getInterface();
-  const router=express.Router({mergeParams:false});
-  router.get('/manifest.json',(_req,res)=>res.json({...addon.manifest, a4CustomManifest:true}));
-  router.use(getRouter(addon));
   const app=express();
   app.use(cors());
   app.use('/stremio/:manifestKey',authMw.validateManifestKey,router);
@@ -117,9 +110,9 @@ try {
     }
     const bad=await request(s.port,'/stremio/invalid-manifest-key/manifest.json');
     assert.equal(bad.status,404);
-    record('A4-SDK-002','pass',{...values,invalidKey:404},'Actual pinned SDK getRouter under app-equivalent custom-manifest/mount ordering; synthetic stream handler (not real addon)');
+    record('A4-SDK-002','pass',{...values,invalidKey:404},'Actual add-on router (addonRouter) under app-equivalent mount ordering; synthetic stream list (not real addon)');
   } finally { await s.close(); }
-} catch(e) { record('A4-SDK-002','fail',{error:String(e)},'SDK routing fixture failed, or manifest key setup unavailable'); }
+} catch(e) { record('A4-SDK-002','fail',{error:String(e)},'Add-on routing fixture failed, or manifest key setup unavailable'); }
 
 try {
   const { createSettingsRoutes } = await src('routes/settings.js');
