@@ -81,6 +81,13 @@ class FastGuardTest(unittest.TestCase):
         with mock.patch.object(fast_guard.shutil, 'which', return_value=None):
             self.assertEqual(fast_guard.run_checks(self.repo, [lint_py]), [])
 
+    def test_run_combines_stdout_and_stderr_on_failure(self):
+        done = subprocess.CompletedProcess(['ruff', 'check', 'x.py'], 1, stdout='x.py:1:8: F401 unused import', stderr='warning: deprecation')
+        with mock.patch.object(subprocess, 'run', return_value=done):
+            err = fast_guard._run(['ruff', 'check', 'x.py'], self.repo)
+        self.assertIn('F401 unused import', err)
+        self.assertIn('warning: deprecation', err)
+
     def ui_build_calls(self, files, failing=None):
         """Run run_checks with _run stubbed; returns (failures, argv lists that ran the UI build)."""
         calls = []

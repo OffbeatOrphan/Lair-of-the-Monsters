@@ -32,7 +32,6 @@ class Heredoc:
     def __init__(self, marker, bare, tabs, closer, lines):
         self.marker, self.bare, self.tabs, self.closer, self.lines = marker, bare, tabs, closer, lines
         self.body, self.ended = '', False
-        self.body_start = self.body_end = None  # char span of `body` in its reader's text
         self.carried = False  # its substitution closed before its text came: `$(cat <<EOF)`
 
     def neighbours(self):
@@ -265,7 +264,6 @@ class _Reader:
             if reader is self:
                 heredoc.lines[-1] = (self, start, line_end)
             lines = []
-            body_start = body_end = i
             while i < len(text) and not heredoc.ended:
                 start, end = i, self.comment_end(i)
                 line = text[start:end]
@@ -277,19 +275,15 @@ class _Reader:
                     line = line.lstrip('\t')
                 if line == heredoc.marker:
                     heredoc.ended = True
-                    body_end = start
                 elif heredoc.closer and line.startswith(heredoc.marker) and heredoc.closer in line[len(heredoc.marker):]:
                     heredoc.ended = True
-                    body_end = start
                     if heredoc.carried:
                         lines.append(line[len(heredoc.marker):])
                     else:
                         i = end - len(line) + len(heredoc.marker)  # read on from after the marker
                 else:
                     lines.append(line)
-                    body_end = end
             heredoc.body = '\n'.join(lines)
-            heredoc.body_start, heredoc.body_end = body_start, body_end
         pending.clear()
         return min(i, len(text))
 

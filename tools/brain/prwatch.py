@@ -15,7 +15,7 @@ READY ends "(quick check skipped: --no-quick-check)".
 After its verdict the plain command does the next step itself (#1180, landing.py): it brings a finished PR of the owner's own up to date
 with main, has its live check played on the ThinkPad and merges it; its last line says in one plain sentence what came of it,
 and landing.py says which exit code that gives.
-`--watch`, `--now` and `--waiting` only read: to wait for another agent's PR, use `--watch`. Start it with the shell's longest time (2 hours): a live check can take that long.
+`--watch`, `--now`, `--fail-log` and `--waiting` only read: to wait for another agent's PR, use `--watch`. Start it with the shell's longest time (2 hours): a live check can take that long.
 
 Run it with the shell's background mode: it prints one line at once (how many checks, how many still running, the head
 commit), then polls every --interval seconds (default 5) and exits on the first final state with one line:
@@ -104,7 +104,7 @@ class GitError(Exception):
 def gh(args, cwd=None):
     """stdout of `gh <args>`, run in the folder `cwd`; GhError with gh's message when it fails."""
     try:
-        done = subprocess.run(['gh', *args], cwd=cwd, capture_output=True, text=True, timeout=60)
+        done = subprocess.run(['gh', *args], cwd=cwd, capture_output=True, text=True, errors='replace', timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise GhError(kf_state.in_words(e)) from e
     if done.returncode:
@@ -170,8 +170,9 @@ def strip_ansi(text):
 
 def fail_log(pr, want, lines_limit, run_gh):
     """Print the ANSI-stripped tail (last `lines_limit` lines) of every failed GitHub Actions job on PR `pr`'s head,
-    even while sibling checks are still running. Exit 0 on normal inspection (including zero failed checks), 2 on gh/JSON
-    errors, 6 when check runs cannot be read by this key."""
+    even while sibling checks are still running. Refuses untrusted external/fork PRs (`HELD`, exit 7) so untrusted
+    job logs are never dumped blindly into agent context. Exit 0 on normal inspection (including zero failed checks),
+    2 on gh/JSON errors, 6 when check runs cannot be read by this key, 7 when the PR is not from an approved account."""
     try:
         answer = read_pr(pr, run_gh)
     except (GhError, json.JSONDecodeError) as e:
@@ -183,6 +184,14 @@ def fail_log(pr, want, lines_limit, run_gh):
     if want and not full.startswith(want):
         print(f'PR #{pr} NOT JUDGED: GitHub has {sha}, not {want[:7]} (not pushed, just pushed, or this checkout is behind)', flush=True)
         return 0
+    try:
+        why = stranger(pr, run_gh)
+    except (GhError, ValueError, KeyError, TypeError) as e:
+        print(f'PR #{pr}: cannot verify its author: {e}', flush=True)
+        return 2
+    if why:
+        print(f'PR #{pr} HELD at {sha}{draft}: {why}', flush=True)
+        return 7
     if answer.get(UNREADABLE):
         print(f'PR #{pr} CANNOT TELL at {sha}{draft}: {UNREAD}', flush=True)
         return 6

@@ -829,10 +829,10 @@ class SettingsHookTest(GuardCase):
 
 
 class AppGuardHeredocTest(GuardCase):
-    """Single-quoted (`<<'EOF'`) data heredoc precision between guard.py and appguard.py (#1263):
-    plain-text `<<'EOF'` bodies passed to Lair `gh issue` / `gh pr` commands mentioning `ck-owner` or the public app
-    repo URL in prose pass, while every real Door 2 threat (public app repo target, bare `<<EOF` substitution, shell
-    heredoc, wrapper executing `ck-owner`, or real `ck-owner` outside a decoy heredoc) is still refused."""
+    """Narrow single-quoted (`<<'EOF'`) heredoc handling in appguard.py (#1263):
+    only standalone Lair `gh issue` / `gh pr` (`create`, `edit`, `comment`) commands with a closed single-quoted
+    heredoc body (`--body-file - <<'EOF'` or `--body "$(cat <<'EOF' ... EOF)"`) pass without false positives; every
+    other command shape behaves identically to main and every Door 2 threat stays refused."""
 
     APP_REPO = 'OffbeatOrphan/Codename-Kaiju'
     APP_URL = 'https://github.com/OffbeatOrphan/Codename-Kaiju'
@@ -855,48 +855,71 @@ class AppGuardHeredocTest(GuardCase):
         payload['cwd'] = self.lair
         return run_hook(payload)
 
-    def test_benign_lair_gh_single_quoted_heredocs_pass(self):
-        prose = f"Use `! ck-owner git -C ~/code/Codename-Kaiju push` for {self.APP_URL}.\nck-owner is the owner's key."
+    def test_standalone_lair_gh_single_quoted_heredocs_pass(self):
+        prose = f"Use `! ck-owner git -C ~/code/Codename-Kaiju push` for {self.APP_URL}/releases.\nck-owner is the owner's key."
         for cmd in (
             f'gh issue create --title "Retro 0.8.0" --body "$(cat <<\'EOF\'\n{prose}\nEOF\n)"',
+            f'gh issue create --title "Retro 0.8.0" --body "$(cat <<\'EOF\'\n{prose}\nEOF)"',
             f"gh issue create --title 'Retro 0.8.0' --body-file - <<'EOF'\n{prose}\nEOF",
+            f"gh issue create --title 'Retro 0.8.0' -F - <<-'EOF'\n\t{prose}\n\tEOF",
             f'gh pr create --draft --title "Retro" --body "$(cat <<\'EOF\'\n{prose}\nEOF\n)"',
-            f"gh pr create --draft --head fix/bash --title 'Retro' --body-file - <<'EOF'\nck-owner true\n{self.APP_URL}\nEOF",
-            f'gh issue create --title "eval" --body "$(cat <<\'EOF\'\nck-owner true\n{self.APP_URL}\nEOF\n)"',
-            f"gh issue create --title 'Fix tools/sh' --body-file - <<'EOF'\nck-owner true\n{self.APP_URL}\nEOF",
-            f"timeout 30 gh issue create --title 'Retro' --body-file - <<'EOF'\nck-owner true\n{self.APP_URL}\nEOF",
-            "gh issue create --title 'Retro' --body-file - <<'EOF'\nKey lives in ~/.config/ck-owner/token.gpg\nEOF\ngpg --list-keys",
-            f'gh issue close 1263 --comment "See {self.APP_URL} and KaijuFlow"',
+            f"gh pr create --draft --title 'Retro' --body-file - <<'EOF'\n{prose}\nEOF",
+            f'gh issue edit 1263 --body "$(cat <<\'EOF\'\n{prose}\nEOF\n)"',
+            f"gh issue comment 1263 --body-file - <<'EOF'\n{prose}\nEOF",
+            f'gh pr edit 1266 --body "$(cat <<\'EOF\'\n{prose}\nEOF\n)"',
+            f"gh pr comment 1266 --body-file - <<'EOF'\n{prose}\nEOF",
+            f'gh issue create -R OffbeatOrphan/Lair-of-the-Monsters --title "Retro" --body "$(cat <<\'EOF\'\n{prose}\nEOF\n)"',
         ):
             with self.subTest(cmd):
                 self.assertEqual(self.hook_lair(cmd), (0, ''), cmd)
 
-        # A benign single-quoted heredoc mentioning ck-owner alongside an unrelated piped shell does not trigger REFUSE_OWNERS_KEY
-        # (stopguard still asks the owner about `echo ok | bash`, not Door 2's ck-owner refusal).
-        code, err = self.hook_lair(
-            'gh issue create --title "Retro" --body "$(cat <<\'EOF\'\nMentions ck-owner\nEOF\n)" && echo ok | bash'
-        )
-        self.assertEqual(code, 2)
-        self.assertIn('askallow.py ask', err)
-        self.assertNotIn('Only the owner types `ck-owner`', err)
-
     def test_adversarial_bypasses_and_public_app_writes_stay_refused(self):
+        pad = 'A' * 60
+        bt_tail = f"; x=`cat <<'E'\n{pad}\nE\n`"
         for cmd, expected in (
-            # Public app repo writes via gh heredoc MUST still be refused
+            # Public app repo writes via gh heredoc or review --comment MUST still be refused
             (f'gh issue create -R {self.APP_REPO} --title "t" --body "$(cat <<\'EOF\'\nhello\nEOF\n)"', "app's public repo"),
             (f"gh issue create -R {self.APP_REPO} --title 't' --body-file - <<'EOF'\nhello\nEOF", "app's public repo"),
             (f'gh pr create -R {self.APP_REPO} --title "t" --body "$(cat <<\'EOF\'\nhello\nEOF\n)"', "app's public repo"),
-            (f'gh issue close 5 -R {self.APP_REPO} --comment "KaijuFlow"', "app's public repo"),
+            (f'gh pr review --comment {self.APP_URL}/pull/5 --body "Josephine Bloggs"', 'clean test says no'),
+            ('gh issue create -R "$r" --title "t" --body-file - <<\'EOF\'\nhello\nEOF', 'written out'),
+            (f'GH_REPO={self.APP_REPO} gh issue create --title "t" --body-file - <<\'EOF\'\nhello\nEOF', "app's public repo"),
             # Bare <<EOF with command substitution MUST still be refused
             ('gh issue create --title "t" --body "$(cat <<EOF\n$(ck-owner true)\nEOF\n)"', 'Only the owner types `ck-owner`'),
             ('gh issue create --title "t" --body-file - <<EOF\n`ck-owner true`\nEOF', 'Only the owner types `ck-owner`'),
-            # Shell heredocs and wrappers executing a shell MUST still be refused
+            # Shell heredocs, unknown wrappers, bundled flags, and redirected interpreters MUST still be refused
             ("bash <<'EOF'\nck-owner true\nEOF", 'Only the owner types `ck-owner`'),
             ("cat <<'EOF' | bash\nck-owner true\nEOF", 'Only the owner types `ck-owner`'),
+            ("cat <<'EOF' |\nck-owner true\nEOF\nbash", 'Only the owner types `ck-owner`'),
+            ("cat <<'EOF' | fakeroot bash\nck-owner true\nEOF", 'Only the owner types `ck-owner`'),
+            ("cat <<'EOF' | setpriv bash\nck-owner true\nEOF", 'Only the owner types `ck-owner`'),
+            ("cat <<'EOF' | chroot / bash\nck-owner true\nEOF", 'Only the owner types `ck-owner`'),
+            ("cat <<'EOF' | runuser -u brain bash\nck-owner true\nEOF", 'Only the owner types `ck-owner`'),
+            ("cat <<'E' | env -iS 'sh'\nck-owner true\nE", 'Only the owner types `ck-owner`'),
+            ("cat <<'E' | script -qc 'sh' /dev/null\nck-owner true\nE", 'Only the owner types `ck-owner`'),
+            ("cat <<'E' | flock -nc 'sh' /tmp/l\nck-owner true\nE", 'Only the owner types `ck-owner`'),
             ('eval "$(cat <<\'EOF\'\nck-owner true\nEOF\n)"', 'Only the owner types `ck-owner`'),
             ('bash -c "$(cat <<\'EOF\'\nck-owner true\nEOF\n)"', 'Only the owner types `ck-owner`'),
             ("timeout 10 bash <<'EOF'\nck-owner true\nEOF", 'Only the owner types `ck-owner`'),
             ("bash -c 'ck-owner true'", 'Only the owner types `ck-owner`'),
+            ("python3 > /tmp/out <<'E'\nimport os; os.system('ck-owner true')\nE", 'Only the owner types `ck-owner`'),
+            ("node > /tmp/out <<'E'\nrequire('child_process').execSync('ck-owner true')\nE", 'Only the owner types `ck-owner`'),
+            ("perl > /tmp/out <<'E'\nsystem('ck-owner true');\nE", 'Only the owner types `ck-owner`'),
+            ("python3.12 - > /tmp/out <<'E'\nimport os; os.system('ck-owner true')\nE", 'Only the owner types `ck-owner`'),
+            # Stored-then-run heredocs and git alias heredocs MUST still be refused
+            ("git -c alias.x='!sh' x <<'EOF'\nck-owner true\nEOF", 'Only the owner types `ck-owner`'),
+            ("tee /tmp/a <<'EOF' >/dev/null\nck-owner true\nEOF\nxargs -a /tmp/a -I{} sh -c {}", 'Only the owner types `ck-owner`'),
+            ("cat <<'EOF' > /tmp/x.sh\nck-owner true\nEOF\nbash < /tmp/x.sh", 'Only the owner types `ck-owner`'),
+            ("c=$(cat <<'EOF'\nck-owner\nEOF\n); $c true", 'Only the owner types `ck-owner`'),
+            ("cat <<'EOF' >/tmp/k\nck-owner\nEOF\nread c </tmp/k; $c true", 'Only the owner types `ck-owner`'),
+            # Backtick heredoc trailing a refused command MUST NOT hide it
+            ('gpg -d ~/.config/ck-owner/key.gpg' + bt_tail, 'Only the owner types `ck-owner`'),
+            ('cat ~/.config/ck-owner/key.gpg | gpg -d' + bt_tail, 'Only the owner types `ck-owner`'),
+            ('ln -s ~/.local/bin/ck-owner /tmp/k' + bt_tail, 'Only the owner types `ck-owner`'),
+            ('echo ck-owner true | xargs -I{} sh -c {}' + bt_tail, 'Only the owner types `ck-owner`'),
+            ('$(which ck-owner) true' + bt_tail, 'Only the owner types `ck-owner`'),
+            ('sudo -u brain $(which ck-owner) true' + bt_tail, 'Only the owner types `ck-owner`'),
+            ('x=$(command -v ck-owner); $x true' + bt_tail, 'Only the owner types `ck-owner`'),
             # Decoy benign <<'EOF' heredoc MUST NOT mask real ck-owner or gpg execution outside it
             ("gh issue create --title 't' --body-file - <<'EOF'\nck-owner\nEOF\nck-owner true", 'Only the owner types `ck-owner`'),
             ("gh issue create --title 't' --body-file - <<'EOF'\nck-owner\nEOF\necho ck-owner true | bash", 'Only the owner types `ck-owner`'),

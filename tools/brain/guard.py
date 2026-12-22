@@ -451,14 +451,25 @@ def _pushes_kaijuflow_image(words):
     return False
 
 
-SHELLS = appguard.HEREDOC_SHELLS  # a heredoc they read runs
-DATA = appguard.DATA_HEREDOC_COMMANDS  # a heredoc they read is stored, printed or sent as text (a commit message, a PR body)
-SCRIPTS = appguard.SCRIPT_HEREDOC_COMMANDS  # with `-`, a heredoc they read is a script
+SHELLS = {*appguard.SHELLS, 'ssh', 'eval', 'xargs', 'source', 'exec'}  # a heredoc they read runs
+DATA = {'cat', 'tee', 'git', 'gh'}  # a heredoc they read is stored, printed or sent as text (a commit message, a PR body)
+SCRIPTS = {'python', 'python3', 'node'}  # with `-`, a heredoc they read is a script
 
 
 def _heredoc_kind(command, heredoc):
-    """How the text of a `heredoc` of `command` is judged (shared with appguard.py): 'judge', 'data' or 'script'."""
-    return appguard.heredoc_kind(command, heredoc)
+    """How the text of a `heredoc` of `command` is judged: 'judge' (it goes to a shell, or to a command not known to only
+    store or print it: a command line of its own), 'data' (stored or printed: skipped) or 'script' (a program on stdin: not
+    judged as commands, but a test-folder path it names is refused, as with `python3 -c`)."""
+    if any(os.path.basename(w) in SHELLS for c in heredoc.neighbours() for w in _words(c.text)):
+        return 'judge'
+    all_words = _words(command.text)
+    words = _command(all_words)
+    name = os.path.basename(words[0]) if words else ''
+    if name in SCRIPTS and '-' in words:
+        return 'script'
+    if name in DATA or any(re.match(r'1?>>?(?!&)', w) for w in all_words):
+        return 'data'
+    return 'judge'
 
 
 class _Judge:

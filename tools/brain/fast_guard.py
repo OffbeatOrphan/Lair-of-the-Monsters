@@ -107,7 +107,7 @@ def _run(argv, cwd):
     r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=180)
     if r.returncode == 0:
         return None
-    out = (r.stderr or r.stdout or f'exit {r.returncode}').strip()
+    out = '\n'.join(part.strip() for part in (r.stdout, r.stderr) if part and part.strip()) or f'exit {r.returncode}'
     return f"{' '.join(argv)} failed:\n{out}"
 
 

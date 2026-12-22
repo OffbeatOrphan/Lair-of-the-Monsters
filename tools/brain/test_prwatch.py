@@ -556,12 +556,17 @@ class FailLogGh(FakeGh):
     """Stand-in `gh` for `--fail-log` tests. Mirrors `gh 2.106.0` (observed 2026-12-22 on `gh api .../actions/jobs/<id>/logs`):
     when a job log contains terminal escape sequences, `gh api` exits 1 unless `--allow-escape-sequences` is passed."""
 
-    def __init__(self, answer, logs=None, **more):
+    def __init__(self, answer, logs=None, who='Owner', fork=False, **more):
         super().__init__(answer, **more)
         self.logs = dict(logs or {})
+        self.who, self.fork = who, fork
         self.log_calls = []
 
     def __call__(self, args):
+        if args == ['repo', 'view', '--json', 'owner']:
+            return json.dumps({'owner': {'id': 'U_1', 'login': 'Owner'}})
+        if args[-1] == 'author,isCrossRepository':
+            return json.dumps({'author': self.who and {'is_bot': False, 'login': self.who}, 'isCrossRepository': self.fork})
         if args[:1] == ['api'] and any('/actions/jobs/' in a and a.endswith('/logs') for a in args):
             self.log_calls.append(list(args))
             endpoint = next(a for a in args if '/actions/jobs/' in a)
@@ -671,6 +676,23 @@ class FailLogTest(unittest.TestCase):
                     ['230', '--fail-log', '--lines', 'abc'], ['230', '--fail-log', '--lines'],
                     ['--fail-log']):
             self.assertEqual(run(bad, FailLogGh(RED))[0], 2, bad)
+
+    def test_fail_log_refuses_untrusted_pr_without_fetching_logs(self):
+        for more in (dict(who='stranger'), dict(who=None), dict(fork=True)):
+            with self.subTest(**more):
+                fake = FailLogGh(RED, logs={self.JOB_DISCOVERY: 'secret-or-prompt-injection\n'}, **more)
+                code, lines = run(['230', '--fail-log'], fake, land=never)
+                self.assertEqual((code, fake.log_calls), (7, []), lines)
+                self.assertTrue(lines[0].startswith('PR #230 HELD at b025f27:'), lines)
+
+    def test_gh_replaces_invalid_utf8_bytes_instead_of_crashing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, 'gh'), 'w') as f:
+                f.write(f'#!{sys.executable}\nimport sys\nsys.stdout.buffer.write(b"ok \\xff\\xfe end\\n")\n')
+            os.chmod(f.name, 0o755)
+            with mock.patch.dict(os.environ, {'PATH': folder + os.pathsep + os.environ['PATH']}):
+                got = prwatch.gh(['api', 'repos/o/r/actions/jobs/1/logs'])
+        self.assertEqual(got, 'ok \ufffd\ufffd end\n')
 
     def test_fail_log_cli_subprocess_reaches_caller(self):
         here = os.path.dirname(os.path.abspath(__file__))
