@@ -10,7 +10,7 @@ on:
   release:
     types: [published]
 
-# Nothing for the workflow as a whole: each job gets only what its own steps use (#1255)
+# Nothing for the workflow as a whole: each job gets only what its own steps use
 permissions: {}
 
 concurrency:

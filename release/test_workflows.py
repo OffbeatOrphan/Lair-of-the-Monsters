@@ -1,6 +1,6 @@
 """Tests that hold the workflows to their safety rules: every job a pull request starts runs only in the owner's repo,
 never in a fork's; every action from elsewhere runs by a full commit, every Go tool by an exact version, and no npm
-install runs a package's own scripts (#1255). Package flaws also scans the published image once a day, and Package
+install runs a package's own scripts. Package flaws also scans the published image once a day, and Package
 staleness runs once a month. The publishing workflow's own: test_publishversion.py.
 
     python3 -I -m unittest discover -s release -p 'test_workflows.py'

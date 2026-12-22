@@ -725,7 +725,7 @@ class WorkflowFileTest(unittest.TestCase):
         return [re.sub(r'\s+#.*', '', line).strip() for line in m.group(1).splitlines() if line.strip()]
 
     def test_it_grants_nothing_but_what_each_job_needs(self):
-        """No job gets more than its own steps use (#1255): the draft writes the Release and pushes the image; the publish
+        """No job gets more than its own steps use: the draft writes the Release and pushes the image; the publish
         reads the Release and tags the image."""
         self.assertIn('\npermissions: {}\n', self.text)
         self.assertEqual(self.job_permissions('draft'), ['contents: write', 'packages: write'])

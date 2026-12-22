@@ -3,7 +3,7 @@
 //   served runtime assets.
 // - Production backend and UI builds emit no .js.map source maps.
 // - Dockerfile Stage 4 strips unused package-manager tools from the running container while keeping node and wget.
-// - Every base image is named by its tag and its fingerprint, and no npm install runs a package's own scripts (#1255).
+// - Every base image is named by its tag and its fingerprint, and no npm install runs a package's own scripts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

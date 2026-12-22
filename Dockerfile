@@ -7,7 +7,7 @@
 ARG VERSION=
 
 # Every base image is named by its tag and its fingerprint (the multi-platform index's sha256), so a moved tag changes
-# nothing here; a newer base comes only with a new fingerprint (#1255). No npm install runs a package's own scripts.
+# nothing here; a newer base comes only with a new fingerprint. No npm install runs a package's own scripts.
 
 # Stage 1: Build the settings app (React 19, Vite 8, Tailwind 4). Every stage is on Node 24 LTS, as CI's check
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS ui-builder
