@@ -134,7 +134,7 @@ class ThinkPadCase(on_the_dell.VersionTestCase):
     def tool(self, *args):
         """`versiontest.py <args>` under way, its words to be read line by line."""
         p = subprocess.Popen([sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), *args], env={**self.env, 'GH_TOKEN': 'the owners'},
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL)
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL, process_group=0)
         self.addCleanup(p.stdout.close)
         self.addCleanup(p.wait)
         self.addCleanup(lambda: p.poll() is None and p.kill())
@@ -338,7 +338,10 @@ class NotPassedTest(ThinkPadCase):
             with self.subTest(how):
                 p = self.tool('0.1.2')
                 self.until(p, 'paused-here')
-                p.send_signal(how)
+                if how == signal.SIGINT:
+                    os.killpg(p.pid, how)  # as a terminal gives Ctrl+C: to all that was started from it
+                else:
+                    p.send_signal(how)
                 code, said = self.rest(p)
                 self.assertNotEqual(code, 0)
                 if how != signal.SIGKILL:

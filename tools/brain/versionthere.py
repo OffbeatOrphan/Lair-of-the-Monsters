@@ -301,7 +301,6 @@ def outer(job, words):
         os.waitpid(pid, 0)
         off = turn_off() if os.read(ours, 1) else True
         lock.close()
-        shutil.rmtree(HERE, ignore_errors=True)
         os.set_blocking(1, False)  # a dead line takes nothing more
         words.send('off', off)
 

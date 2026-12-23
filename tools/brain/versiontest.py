@@ -8,14 +8,17 @@ when that passed does the owner's `finish` (release.py) put the signature on the
 
 A session runs it (#1287). It takes no key of the owner's, drops one it is given, and never puts a signature on: it reads what `sign`
 saved here (`signversion.saved`), which must fit the signed Version file, and the older Version, which is public. Each step starts on
-a blank machine (~/kf-test-machine), with those exact files and the signature given to it as a published Release (versiontest_inside.py):
+a blank machine (~/kf-test-machine, on the ThinkPad), with those exact files and the signature given to it as a published Release (versiontest_inside.py):
 - the update from the newest published Version that has the Updater. With none, as for 0.1.1, from the newest Test Version
   before it; a Test Version is tried from that one too;
 - a forced failure, from that same Version: it must go back by itself with the settings kept.
 A passed step is kept with the signature, for that exact Version file, so a run that was stopped goes on where it was. After a
 step that did not pass the machine is off with its disk kept, and the step's log says what happened. The machine does not start while a
 live check plays. The first and the last line stop in an old or changed folder (freshfolder.py).
-In three parts, for #1301: the plan (`make_plan`), the steps on the machine (`run_steps`), the record (`Keeper`).
+The plan (`make_plan`) and the record (`Keeper`) are made here, on the Dell; the steps run on the ThinkPad (#1301; versionthere.py), which has
+the memory, and never beside a live check there. It says so in its first line. Where the ThinkPad cannot start them (off, out of reach, its
+machine not whole), it says why and runs them here. A lost connection, a run that is stopped or an answer it cannot read is no pass, and
+the machine there turns itself off within 3 minutes; the same line again goes on where it was.
 
 `stand-in` gives the machine a Release's files: `unsigned` leaves the signature out, `changed` changes one letter of the Version file
 after it was signed. A draft's needs the owner's key, so only the owner types that.
