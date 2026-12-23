@@ -149,6 +149,8 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
   /** Slim :1337 doorway for the Yamata Reactor (mountPlayerLinks checked the Biome): playingFile keep-awake, GET/HEAD + Range/_norange=1 over control.sock,
    *  and the per-file request tracker for each GET. */
   async function proxyReactorStream(req: any, res: any, videoPath: string, media: MediaRequest): Promise<void> {
+    // The player left before its request got here: there is nobody to send to, and no `close` will come any more.
+    if (res.destroyed || req.socket.destroyed) return;
     const biome = typeof req.params?.manifestKey === 'string' && req.params.manifestKey ? req.params.manifestKey : undefined;
     const method = req.method === 'HEAD' ? 'HEAD' : 'GET';
     const target = new URL(media.url.href);

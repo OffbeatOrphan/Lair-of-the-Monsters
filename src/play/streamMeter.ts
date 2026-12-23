@@ -69,6 +69,8 @@ export class StreamMeter {
   private seen: { since: number; now?: ReactorNow } | undefined;
   /** Every byte asked for was handed on: nothing is waited for any more. */
   private allIn = false;
+  /** The Reactor has not answered yet: it is asked one thing at a time. */
+  private asking = false;
   private over = false;
 
   constructor(private readonly facts: StreamFacts) {
@@ -148,7 +150,9 @@ export class StreamMeter {
     }
     const seen: { since: number; now?: ReactorNow } = { since };
     this.seen = seen;
-    void this.facts.reactorNow?.().then((now) => { if (now) seen.now = now; }, () => {});
+    if (this.asking || !this.facts.reactorNow) return;
+    this.asking = true;
+    void this.facts.reactorNow().then((now) => { if (now) seen.now = now; }, () => {}).finally(() => { this.asking = false; });
   }
 
   private endWait(now: number, came: boolean): void {

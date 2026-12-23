@@ -147,6 +147,7 @@ const PIECE = Buffer.alloc(64 * 1024, 7);
 type Send = (req: http.IncomingMessage, res: http.ServerResponse) => void;
 let send: Send;
 let askedLive: () => void = () => {};
+let leftCame: () => void = () => {};
 let reactor: http.Server, app: http.Server, baseUrl = '', dir = '';
 
 before(async () => {
@@ -168,6 +169,8 @@ before(async () => {
   process.env.BACKEND_ID = 'kaiju';
   setKaijuBackendForTests(createKaijuBackend({ socketPath }));
   const web = express();
+  // A player that is gone before its request reaches the video's route.
+  web.use((req, res, next) => { if (!req.headers['x-left']) { next(); return; } res.once('close', () => { next(); leftCame(); }); req.socket.destroy(); });
   web.use('/:manifestKey/play', createPlayStreamRoutes({ config: configData as any, handleStream: async () => {} }));
   // A small buffer: every piece fills the connection, and more goes on only when it has drained.
   app = http.createServer({ highWaterMark: 1 }, web);
@@ -273,6 +276,36 @@ test('a part asked for counts its playing time by the whole video, and the wait 
   const end = lines.at(-1)!;
   assert.equal(end.sent_sec, 2000, 'half of 4000 s');
   assert.ok(end.first_byte_ms >= 45, `${end.first_byte_ms} ms`);
+});
+
+test('a player gone before its request is reached is sent nothing and leaves nothing open', async () => {
+  const { videoBeingSent } = await import('../../src/play/playingFile.ts');
+  let asked = 0;
+  send = (_req, res) => { asked++; head(res, 1); res.end('x'); };
+  const reached = new Promise<void>(r => { leftCame = r; });
+  const logs = await captureLogs(async () => {
+    http.get(baseUrl, { agent: false, headers: { 'x-left': '1' } }).on('error', () => {});
+    await reached;
+    await (await fetch(baseUrl)).arrayBuffer(); // one that stayed: whatever the first began has begun by now
+    while (videoBeingSent() && asked < 2) await new Promise(r => setImmediate(r));
+  });
+  assert.equal(asked, 1);
+  assert.equal(videoBeingSent(), false);
+  assert.equal(linesOf(logs).filter(l => l.step === 'stream_end').length, 1);
+});
+
+test('a Reactor that does not answer is not asked again meanwhile', async () => {
+  let asks = 0, first!: () => void, second!: () => void;
+  const once = new Promise<void>(r => { first = r; }), late = new Promise<void>(r => { second = r; });
+  const m = new StreamMeter({ stream: 1, video: 'v', firstByteMs: 0, reactorNow: () => { asks++; first(); return new Promise(() => {}); } });
+  await captureLogs(async () => {
+    await once;
+    m.sent(1, false);
+    setTimeout(second, 250);
+    await late;
+    m.end('done');
+  });
+  assert.equal(asks, 1);
 });
 
 test('each way a stream ends has its own word', async () => {
