@@ -54,14 +54,13 @@ test('server.ts says what each failed login means, and tries again only one that
     const s = await startReactorServer(t.signal, { ok: false, ...answer });
     try {
       await s.says(/is running!/);
-      const tries = () => s.asked('/v1/login-test').length;
       const done = /Start-up check: Yamata Reactor reached, the Usenet provider failed/;
       if (again === 'no') await s.says(done);
-      while (tries() < (again === 'soon' ? 2 : 1)) await new Promise(r => setTimeout(r, 50));
       // A second try comes 1 s after the first.
+      await s.askedTimes('/v1/login-test', again === 'soon' ? 2 : 1);
       if (again !== 'soon') {
-        await new Promise(r => setTimeout(r, 1500));
-        assert.equal(tries(), 1, `${name}: not tried again`);
+        await new Promise(r => setTimeout(r, 1500)); // sleep-ok: shows that no second try comes
+        assert.equal(s.asked('/v1/login-test').length, 1, `${name}: not tried again`);
       }
       assert.equal(done.test(s.log()), again === 'no', `${name}: the check is over`);
       assert.deepEqual([s.startupCheck().provider, s.startupCheck().providerDetail], ['failed', words], name);

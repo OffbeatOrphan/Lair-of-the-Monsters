@@ -45,6 +45,7 @@ export async function startReactorServer(signal: AbortSignal, login: Record<stri
   fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), at('node_modules'));
   fs.writeFileSync(at('reactor.cjs'), PROGRAM, { mode: 0o755 });
   fs.writeFileSync(at('offline.mjs'), OFFLINE);
+  fs.writeFileSync(at('notes'), '');
   fs.mkdirSync(at('config'));
   fs.writeFileSync(at('config/config.json'), JSON.stringify({ indexers: [], healthChecks: { providers: [{ id: 'p', name: 'P', enabled: true, type: 'pool', ...provider }] } }));
 
@@ -62,7 +63,8 @@ export async function startReactorServer(signal: AbortSignal, login: Record<stri
   server.on('error', () => {}); // the test's time was up
   let log = '';
   for (const out of [server.stdout, server.stderr]) out.on('data', d => { log += d; });
-  const notes = () => (fs.existsSync(at('notes')) ? fs.readFileSync(at('notes'), 'utf8').trim().split('\n').map(l => JSON.parse(l) as { what: string; body?: any }) : []);
+  /** Each whole line: the last one can still be on its way. */
+  const notes = () => fs.readFileSync(at('notes'), 'utf8').split('\n').slice(0, -1).map(l => JSON.parse(l) as { what: string; body?: any });
   let token = '';
   /** A call of the settings app's, signed in after `signUp`: its status and its answer. */
   const call = async (method: string, url: string, body?: unknown) => {
@@ -79,6 +81,16 @@ export async function startReactorServer(signal: AbortSignal, login: Record<stri
     api,
     notes,
     asked: (what: string) => notes().filter(n => n.what === what).map(n => n.body),
+    /** Waits until the Reactor was asked `what` `times` times. */
+    askedTimes: (what: string, times: number) => new Promise<void>(resolve => {
+      const look = () => {
+        if (notes().filter(n => n.what === what).length < times) return;
+        watcher.close();
+        resolve();
+      };
+      const watcher = fs.watch(at('notes'), look);
+      look();
+    }),
     log: () => log,
     startupCheck: () => JSON.parse(fs.readFileSync(at('config/startup-check.json'), 'utf8')),
     signUp: async () => { token = (await api('POST', '/api/auth/setup', { username: 'viewer', password: 'synthetic-password' })).token; },

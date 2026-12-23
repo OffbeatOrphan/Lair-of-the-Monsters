@@ -454,11 +454,11 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
   function handleNotice(n: DistributorNotice): void {
     if (n.type === 'big_hole' && holed.has(n.copy)) return;
     logHole(n);
+    // A small hole changes no showing, and makes none: one made here would never end.
+    if (n.type !== 'big_hole') return;
     const showing = showingOf(n.copy);
-    if (n.type === 'big_hole') {
-      showing.bigHole ??= n;
-      if (showing.open === 0 && !showing.over) endLater(n.copy, showing);
-    }
+    showing.bigHole ??= n;
+    if (showing.open === 0 && !showing.over) endLater(n.copy, showing);
   }
 
   function keepSecret(...values: (string | undefined)[]): void {
