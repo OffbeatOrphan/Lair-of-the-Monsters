@@ -5,7 +5,7 @@
  * caller (stream handling, the Play entry, dashboard status)
  * talks to the Backend through this interface and never calls a Backend's own
  * code directly. The Yamata Reactor (`kaiju`) is its only Backend. The slot stays, so that
- * another Backend can be put behind it and judged by Parity (GLOSSARY.md, "Backend slot").
+ * another Backend can be put behind it and judged by Parity.
  */
 
 import type { StreamData } from '../play/types.js';
