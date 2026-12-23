@@ -12,6 +12,7 @@ import path from 'node:path';
 import { PLAYING_FILE } from '../config/index.js';
 import { replaceFile } from '../utils/replaceFile.js';
 import { getActiveBackend, type Backend } from '../backends/index.js';
+import type { ReactorNow } from './streamMeter.js';
 
 const RENEW_MS = 30_000;
 /** How old the file may be, and how far dated ahead of the clock, to count: as the helper reads it (installer/codename_kaiju.py). */
@@ -22,6 +23,8 @@ interface HoleTrackingBackend extends Backend {
   streamOpened?(videoPath: string): () => void;
   hasBigHole?(videoPath: string): boolean;
   preparedAgain?(videoPath: string): void;
+  lengthOf?(videoPath: string): number | undefined;
+  live?(): Promise<{ open: number; busy: number; copies?: { id: string; missing?: number }[] } | null>;
 }
 
 const holeBackend = (): HoleTrackingBackend => getActiveBackend();
@@ -34,6 +37,19 @@ export function hasBigHole(videoPath: string): boolean {
 /** A video was prepared again and its first byte served: an earlier showing's big hole holds it back no more. */
 export function preparedAgain(videoPath: string): void {
   holeBackend().preparedAgain?.(videoPath);
+}
+
+/** A video's length in seconds, when the Backend read it. */
+export function videoLength(videoPath: string): number | undefined {
+  return holeBackend().lengthOf?.(videoPath);
+}
+
+/** What the Backend is doing now: its connections open and busy, and the pieces found missing of this video. */
+export async function reactorNow(videoPath: string): Promise<ReactorNow | null> {
+  const live = await holeBackend().live?.();
+  if (!live) return null;
+  const missing = live.copies?.find(c => c.id === videoPath)?.missing;
+  return { open: live.open, busy: live.busy, ...(missing === undefined ? {} : { missing }) };
 }
 
 let sending = 0;
