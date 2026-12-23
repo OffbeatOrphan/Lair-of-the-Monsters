@@ -109,7 +109,8 @@ class SignCase(unittest.TestCase):
             os.makedirs(folder)
         for name in ('versionfile.py', 'publishversion.py'):
             shutil.copy(os.path.join(REPO, 'release', name), self.path('repo/release'))
-        shutil.copy(os.path.join(HERE, 'signversion.py'), self.path('repo/tools/brain'))
+        for name in ('signversion.py', 'lastsearch.py'):
+            shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
         stand_in_search(self.path('repo'))
         stand_in_home(self.home)
         self.put_keys_in()
@@ -722,6 +723,135 @@ class ImageOnceTest(VersionCase):
         self.assertRegex(text, r'^\{"image": "sha256:[0-9a-f]{64}", "search": "[0-9a-f]{64}"\}\n$')
         for word in (KEY, 'josephine', 'bloggs', 'post.example', 'mothra'):
             self.assertNotIn(word.lower(), (text + self.receipt()).lower())
+
+
+class LastSearchTest(VersionCase):
+    """#1283: the last search, on what is or will be published with its signature on it, leaves a receipt."""
+
+    def setUp(self):
+        super().setUp()
+        self.draft = self.release('0.9.0')
+        self.path_of_receipt = os.path.join(self.home, '.local', 'share', 'kaijuflow-searched', 'last-v0.9.0.json')
+
+    def put_signature_on(self, wrong=False):
+        """As `attach` does, once the blank machine's test passed."""
+        if not os.path.exists(self.kept('0.9.0')):
+            self.assertEqual(self.sign('0.9.0', typed=[MAIN])[0], 0)
+        name = versionfile.FILE + '.sig'
+        shutil.copy(os.path.join(self.kept('0.9.0'), name), self.draft)
+        if wrong:
+            self.put(os.path.join(self.draft, name), b'x' * 64)
+
+    def about(self, **about):
+        self.put(os.path.join(self.draft, '.about'), json.dumps({'name': 'App 0.9.0', 'body': 'What changed', **about}).encode())
+
+    def search(self, code=0):
+        got, said = self.sign('search', '0.9.0')
+        self.assertEqual(got, code, said)
+        return said
+
+    def receipt(self):
+        """What the receipt says, or None."""
+        if not os.path.exists(self.path_of_receipt):
+            return None
+        with open(self.path_of_receipt) as f:
+            return json.load(f)
+
+    def last_search(self):
+        """What `signversion.last_search('0.9.0')`, the one way in for another tool, says when it stops: '' when it did not."""
+        code = ('import sys; sys.path.insert(0, sys.argv[1]); import signversion\n'
+                'try: signversion.last_search("0.9.0")\nexcept signversion.Stop as e: print("STOP", e)')
+        said = subprocess.run([sys.executable, '-I', '-c', code, self.path('repo/tools/brain')], env=self.env, check=True, capture_output=True, text=True).stdout
+        return said.partition('STOP ')[2]
+
+    def test_a_clean_last_search_writes_what_it_searched(self):
+        self.put_signature_on()
+        self.assertIn('This was the last search', self.search())
+        got = self.receipt()
+        self.assertEqual(sorted(got), ['files', 'image', 'notes', 'title', 'version'])
+        self.assertEqual((got['version'], got['title'], got['notes']),
+                         ('0.9.0', *('sha256:' + hashlib.sha256(t).hexdigest() for t in (b'App 0.9.0', b'What changed'))))
+        self.assertEqual(sorted(got['files']), sorted([*BUILT, versionfile.FILE + '.sig']))
+        for name, (label, fingerprint) in got['files'].items():
+            with open(os.path.join(self.draft, name), 'rb') as f:
+                self.assertEqual((label, fingerprint), ('', 'sha256:' + hashlib.sha256(f.read()).hexdigest()))
+        image, = os.listdir(os.path.join(self.releases, 'images'))
+        self.assertEqual(got['image'], 'sha256:' + image)
+        self.assertEqual(stat.S_IMODE(os.stat(self.path_of_receipt).st_mode), 0o600)
+
+    def test_a_search_before_the_signature_went_on_is_not_the_last(self):
+        self.assertIn('This was not the last search', self.search())
+        self.assertIsNone(self.receipt())
+        self.assertIn('signature is not on', self.last_search())
+        self.assertIsNone(self.receipt())
+        self.put_signature_on()
+        self.assertEqual(self.last_search(), '')
+        self.assertIsNotNone(self.receipt())
+        os.remove(os.path.join(self.draft, versionfile.FILE + '.sig'))  # a draft built again has none, and is another one
+        self.search()
+        self.assertIsNone(self.receipt())
+
+    def test_a_signature_that_is_not_right_for_it_is_refused(self):
+        self.put_signature_on(wrong=True)
+        self.assertIn('is not right', self.search(code=1))
+        self.assertIn('is not right', self.last_search())
+        self.assertIsNone(self.receipt())
+
+    def test_a_find_or_a_search_that_stopped_voids_an_older_receipt(self):
+        self.put_signature_on()
+        more = os.path.join(self.draft, 'more.txt')
+        private = os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:])
+        for what, change, back in (
+                ('the notes', lambda: self.about(body='mothrawing'), self.about),
+                ('a file', lambda: self.put(more, b'mothrawing'), lambda: os.remove(more)),
+                ('a file changed', lambda: self.put(os.path.join(self.draft, 'rescue.py'), b'# other\n'),
+                 lambda: self.put(os.path.join(self.draft, 'rescue.py'), b'# clean\n')),
+                ('files that changed meanwhile', lambda: self.about(assets=[{'name': n, 'label': ''} for n in ('other', versionfile.FILE + '.sig')]), self.about),
+                ('the tagged commit', lambda: self.app_git('tag', '-d', 'v0.9.0'), lambda: self.app_git('tag', 'v0.9.0')),
+                ('no list of private words', lambda: os.rename(private, private + '-'), lambda: os.rename(private + '-', private))):
+            with self.subTest(what):
+                self.search()
+                self.assertIsNotNone(self.receipt())
+                change()
+                self.search(code=1)
+                self.assertIsNone(self.receipt())
+                back()
+        self.search()
+        self.about(body='mothrawing')
+        self.assertEqual(self.sign('0.9.0')[0], 1)  # a find of the search that comes before signing, too
+        self.assertIsNone(self.receipt())
+
+    def test_no_answer_from_github_leaves_the_receipt(self):
+        self.put_signature_on()
+        self.search()
+        before = self.receipt()
+        os.rename(self.draft, self.draft + '-away')
+        self.search(code=1)
+        self.assertEqual(self.receipt(), before)
+
+    def test_a_published_version_is_searched_again_after_a_wanted_edit(self):
+        self.put_signature_on()
+        self.search()
+        before = self.receipt()
+        os.remove(os.path.join(self.draft, '.draft'))
+        self.about(body='What changed, in better words')
+        self.assertIn('This was the last search', self.search())
+        after = self.receipt()
+        self.assertNotEqual(after.pop('notes'), before.pop('notes'))
+        self.assertEqual(after, before)
+        self.about(body='mothrawing')
+        said = self.search(code=1)
+        self.assertIn('is published', said)
+        self.assertNotIn('must not be published', said)
+
+    def test_a_receipt_that_cannot_be_written_is_no_last_search(self):
+        self.put_signature_on()
+        self.search()
+        os.remove(self.path_of_receipt)
+        os.mkdir(self.path_of_receipt)
+        said = self.search(code=1)
+        self.assertNotIn('This was the last search', said)
+        self.assertIn('receipt', said)
 
 
 if __name__ == '__main__':
