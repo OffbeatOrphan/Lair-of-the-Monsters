@@ -744,7 +744,7 @@ class ContainerResourcesPeaksReportTest(unittest.TestCase):
         folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
         meta = json.loads(read(os.path.join(folder, 'meta.json')))
         raw = json.loads(read(os.path.join(folder, 'raw.json')))
-        check = {**meta, **raw}
+        check = {**meta, **raw, 'folder': os.path.basename(folder)}
         check['visits'][0]['container_resources'] = {
             'containers': {'kaiju': {'peak_rss_mb': 142.5, 'cpu_s': 4.25}},
             'total_peak_rss_mb': 142.5,
