@@ -459,7 +459,7 @@ class RealIO:
             raise RuntimeError('a test Backend is not empty after reset: ' + '; '.join(problems[:3]))
         if 'kaijuflow' in sides:
             self.testbed.wait_distributor(self.cfg['test_dir'], lambda: self.logs(KF_CONTAINER, since))
-            log('the Distributor is in use: AltMount reaches Usenet through it alone')
+            log('the Yamata Reactor is in use: it alone reaches Usenet')
 
     def _compose(self, verb, *services):
         return self.testbed._run(self.testbed.compose_cmd(self.cfg['test_dir'], verb, *services))

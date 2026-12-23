@@ -196,11 +196,11 @@ Live Clues read Usenet over one read-only connection (STAT, BODY checked in memo
 - **Why:** "yes to all 3" (owner, 2026-11-30), to extending this rule to the indexer searches of the Clue `search-missed-yearless-release` (#320, Case log `nothing-to-play-indexer-page-1ee0d82c`); #279's standing go covers "any live read-only Clues" (#284).
 - **Enforced by:** `nntp.Usenet`, `clues.py`; the searches by `diagnosis.live_searches` and `brainrun.StandinSearch` (#320).
 
-### What AltMount streams changes only on evidence
+### What the Yamata Reactor streams changes only on evidence
 
-The health check's pass list changes only when a check, a Drill-down or a probe on the AltMount test copy shows AltMount streaming or refusing a kind, a change made on a probe is then proved by a Drill-down and taken back if that fails, and a kind not yet shown either way is probed on the AltMount test copy only when titles fail for lack of a playable Source.
+The archive and video kinds the Yamata Reactor's Prepare accepts or blocks change only when a check, a Drill-down or a live probe on the Yamata Reactor's test copy shows it streaming a kind from its first byte and seeking cleanly, or failing to, a change made on a probe is then proved by a live Drill-down and taken back if that fails, and a kind not yet shown either way is probed or added only when real titles fail for lack of a playable Source, never on speculation.
 
-- **Why:** "Number 1, yes." and "4 yes." (owner, 2026-12-03, grilling of spec #530, round 1: Q1 asked whether the probe counts as evidence, the change made on it, a Drill-down proving it and the change taken back if it fails; Q4 asked for ADR 0009's amendment and this rule's wording; #536, after the probe of stored RAR4 sets on the test copy); "proven only" (owner, 2026-11-20, ADR 0009). The list of unproven kinds that stood here was taken out on 2026-12-09 (#744), the owner's pick: it went stale each time a kind was proven, as the stored 7z with a locked header was.
+- **Why:** a Source that passes and then does not play costs a showing, and support for kinds nobody meets is weight for nothing, so only what is proven passes (owner, 2026-11-20, ADR 0009); a probe counts as evidence, but a Drill-down has the last word (owner, 2026-12-03, #536). The rule was about AltMount until 0.9.0, when the Yamata Reactor's own Prepare took over what passes (#1314). It lists no unproven kinds: such a list went stale each time one was proven (#744).
 - **Enforced by:** no tool; by hand.
 
 ### Retired commands stay retired
