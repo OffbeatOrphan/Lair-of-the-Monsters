@@ -10,10 +10,32 @@
 import type { StreamData } from '../play/types.js';
 import type { BackendCapabilities } from './capabilities.js';
 
-export type BackendId = 'altmount';
+export type BackendId = 'altmount' | 'kaiju';
 
-/** The id of the one Backend; ready entries are tagged with it. */
+/** The id of the default Backend; ready entries are tagged with it. */
 export const BACKEND_ID: BackendId = 'altmount';
+
+/** The active Backend id: honors BACKEND_ID env var when set to a known id, else defaults to BACKEND_ID. */
+export function activeBackendId(): BackendId {
+  const raw = process.env.BACKEND_ID?.trim();
+  return raw === 'kaiju' || raw === 'altmount' ? raw : BACKEND_ID;
+}
+
+/** An article (or, without `article`, a whole volume) left out of an NZB. */
+export interface NzbHole {
+  file: string;
+  article?: number;
+}
+
+/** Priority lane for Yamata Reactor NNTP calls. */
+export type ReactorLane = 'blocking' | 'readAhead' | 'background';
+
+export type CacheClearScope = 'cache' | 'all';
+
+export interface CacheClearResult {
+  scope: CacheClearScope;
+  freedBytes: number;
+}
 
 /** A prepared video: the Backend's media reference, its size and job id. */
 export type PreparedVideo = StreamData;
@@ -28,6 +50,10 @@ export interface BackendSource {
   episodesInSeason?: number;
   isSeasonPack?: boolean;
   indexerName?: string;
+  guid?: string;
+  sizeBytes?: number;
+  password?: string;
+  nzbHoles?: NzbHole[];
 }
 
 /** Under the Distributor's gate: returns the cleaned NZB and upload name tag for a grabbed NZB. */
@@ -56,6 +82,14 @@ export interface PrepareOptions {
   stop?: AbortSignal;
   /** Under the Distributor's gate: provides the cleaned NZB and upload tag right before upload. */
   gateUpload?: GateUpload;
+  /** Optional archive password hint passed to the Backend. */
+  password?: string;
+  /** Known NZB holes forwarded to the Yamata Reactor on prepare. */
+  nzbHoles?: NzbHole[];
+  /** Priority lane for Yamata Reactor NNTP calls (default 'blocking'). */
+  lane?: ReactorLane;
+  /** Biome identifier (manifestKey) for per-Biome limits. */
+  biome?: string;
 }
 
 /** Options for probe. `title` and `source` only label the first-byte step line. */
@@ -69,6 +103,8 @@ export interface ProbeOptions {
 export interface MediaRequest {
   url: URL;
   headers: Record<string, string>;
+  /** When set, media is served over this Unix domain socket at `url.pathname + url.search`. */
+  socketPath?: string;
 }
 
 /** Result of a reachability/config check, for the dashboard and "test connection". */
@@ -110,6 +146,31 @@ export interface Backend {
 
   /** Reachability/config check. `settings` are unsaved values from the UI form; defaults to the saved ones. */
   status(settings?: Record<string, unknown>): Promise<BackendStatus>;
+
+  /** Start a managed local Backend process (Yamata Reactor). Optional. */
+  start?(): void;
+
+  /** Stop a managed local Backend process (Yamata Reactor). Optional. */
+  stop?(): Promise<void>;
+
+  /** Push current provider & tuning configuration to the Backend. Resolves to '' on success or an error message. */
+  configure?(): Promise<string>;
+
+  /** Wipe cached video bytes (`cache`) or both cache and prepared catalog (`all`). Optional. */
+  clearCache?(scope: CacheClearScope): Promise<CacheClearResult>;
+
+  /** Test a Usenet provider login through the Backend's shared pool. Optional. */
+  loginTest?(provider: {
+    host: string;
+    port: number;
+    useTLS: boolean;
+    username: string;
+    password: string;
+    verifyTlsCertificates?: boolean;
+  }): Promise<{ ok: boolean; message: string; code?: number }>;
+
+  /** Provider pool health snapshot for Status connections. Optional. */
+  reactorHealth?(): Promise<{ configured: boolean; open: number; loginError: string } | null>;
 }
 
 /** A Scrambled RAR set whose length, read after Unscramble, is clearly too short: nothing was uploaded, and the
@@ -129,15 +190,49 @@ export class PrepareCancelledError extends Error {
   }
 }
 
+/** The Backend reached a concurrency limit (503 busy): retryable, never a bad Source. */
+export class ReactorBusyError extends Error {
+  readonly isBadSource = false;
+  readonly status = 503;
+  readonly reason = 'busy';
+  constructor(message = 'Yamata Reactor is busy') {
+    super(message);
+    this.name = 'ReactorBusyError';
+  }
+}
+
+export interface SourceFailureExtra {
+  sourceOnly?: boolean;
+  reason?: string;
+  hole?: NzbHole;
+}
+
+export type SourceFailureError = Error & {
+  isBadSource: boolean;
+  isTimeout: boolean;
+  isEpisodeSpecific: boolean;
+  sourceOnly?: boolean;
+  reason?: string;
+  hole?: NzbHole;
+};
+
 /**
  * Build the error a Backend throws when the Source itself is bad (isSourceFailure
  * is true for it). Its flag is `isBadSource`; sourceMemory.ts also reads the flag's older name in saved dead marks.
  */
-export function sourceFailure(message: string, isTimeout = false, isEpisodeSpecific = false): Error & { isBadSource: boolean; isTimeout: boolean; isEpisodeSpecific: boolean } {
-  const err = new Error(message) as Error & { isBadSource: boolean; isTimeout: boolean; isEpisodeSpecific: boolean };
+export function sourceFailure(
+  message: string,
+  isTimeout = false,
+  isEpisodeSpecific = false,
+  extra?: SourceFailureExtra,
+): SourceFailureError {
+  const err = new Error(message) as SourceFailureError;
   err.isBadSource = true;
   err.isTimeout = isTimeout;
   err.isEpisodeSpecific = isEpisodeSpecific;
+  if (extra?.sourceOnly) err.sourceOnly = true;
+  if (extra?.reason) err.reason = extra.reason;
+  if (extra?.hole) err.hole = extra.hole;
   return err;
 }
 
@@ -147,6 +242,11 @@ export function sourceFailure(message: string, isTimeout = false, isEpisodeSpeci
  */
 export function isSourceFailure(err: unknown): boolean {
   return (err as { isBadSource?: boolean } | null)?.isBadSource === true;
+}
+
+/** True when a bad-Source error applies only to this indexer's copy (e.g. an NZB hole). */
+export function isSourceOnlyFailure(err: unknown): boolean {
+  return (err as { sourceOnly?: boolean } | null)?.sourceOnly === true;
 }
 
 /**

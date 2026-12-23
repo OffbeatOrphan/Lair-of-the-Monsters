@@ -8,6 +8,7 @@
 
 import * as net from 'net';
 import * as tls from 'tls';
+import { getActiveBackend } from '../backends/index.js';
 import { distributor } from '../distributor/index.js';
 import { NO_LOGIN_READ, noLoginAnswer, tlsConnectOptions } from './nntpConnection.js';
 
@@ -55,8 +56,8 @@ function describe(err: NodeJS.ErrnoException, s: UsenetLogin): string {
 
 const NEEDS_A_LOGIN = 'This server needs a login: enter the username and password from your provider\'s welcome email.';
 
-async function testThroughDistributor(s: UsenetLogin): Promise<LoginResult> {
-  const { ok, code, message } = await distributor.loginTest({ id: '', name: s.host, enabled: true, type: 'pool', ...s });
+async function mapPoolLoginResult(run: () => Promise<{ ok: boolean; code?: number; message: string }>): Promise<LoginResult> {
+  const { ok, code, message } = await run();
   if (ok) return { ok, message: 'Connected' };
   if (code === undefined) return { ok, message: `Codename: Kaiju couldn't test the login: ${message.replace(/\bDistributor\b/g, 'Yamata Reactor')}.` };
   if (code === 0) return { ok, message: `Couldn't log in to the server (${message}). Check the server address, port and TLS.` };
@@ -68,7 +69,13 @@ async function testThroughDistributor(s: UsenetLogin): Promise<LoginResult> {
 }
 
 export function testUsenetLogin(s: UsenetLogin): Promise<LoginResult> {
-  if (distributor.inUse()) return testThroughDistributor(s);
+  const backend = getActiveBackend();
+  if (backend.capabilities.socketStream && backend.loginTest) {
+    return mapPoolLoginResult(() => backend.loginTest!(s));
+  }
+  if (distributor.inUse()) {
+    return mapPoolLoginResult(() => distributor.loginTest({ id: '', name: s.host, enabled: true, type: 'pool', ...s }));
+  }
   return new Promise(resolve => {
     let done = false;
     let stage: 'greeting' | 'read' | 'user' | 'pass' = 'greeting';

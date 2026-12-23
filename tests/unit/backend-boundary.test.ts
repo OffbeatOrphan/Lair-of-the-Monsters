@@ -20,9 +20,9 @@ function sourceFiles(dir: string): string[] {
 
 const rel = (file: string) => path.relative(SRC, file).split(path.sep).join('/');
 
-test('the Backend slot holds one Backend, AltMount', () => {
+test('the Backend slot holds AltMount and Kaiju, with AltMount as default', () => {
   const backends = fs.readdirSync(path.join(SRC, 'backends')).filter(f => f.endsWith('.ts')).sort();
-  assert.deepEqual(backends, ['altmount.ts', 'altmountBuiltIn.ts', 'altmountSetup.ts', 'capabilities.ts', 'firstByte.ts', 'index.ts', 'nzbCleanup.ts', 'nzbGrab.ts', 'sourceNzb.ts', 'types.ts']);
+  assert.deepEqual(backends, ['altmount.ts', 'altmountBuiltIn.ts', 'altmountSetup.ts', 'capabilities.ts', 'firstByte.ts', 'index.ts', 'kaiju.ts', 'nzbCleanup.ts', 'nzbGrab.ts', 'sourceNzb.ts', 'types.ts']);
   const index = fs.readFileSync(path.join(SRC, 'backends/index.ts'), 'utf8');
   assert.match(index, /return createAltmountBackend\(buildAltmountSettings\(\)\);/);
   assert.doesNotMatch(index, /nzbdav/i, 'getActiveBackend has no NzbDAV branch');
@@ -50,7 +50,7 @@ test('no NzbDAV client code is left', () => {
 const ID_COMPARE_OWNERS = ['backends/', 'config/'];
 
 test('only the Backend slot and config compare Backend ids', () => {
-  const idCompareRe = /(?:[\w.]*backend[\w.]*|\.id)\s*[!=]==?\s*['"](?:nzbdav|altmount)['"]|['"](?:nzbdav|altmount)['"]\s*[!=]==?\s*[\w.]*backend/gi;
+  const idCompareRe = /(?:[\w.]*backend[\w.]*|\.id)\s*[!=]==?\s*['"](?:nzbdav|altmount|kaiju)['"]|['"](?:nzbdav|altmount|kaiju)['"]\s*[!=]==?\s*[\w.]*backend/gi;
   const violations: string[] = [];
   for (const file of sourceFiles(SRC)) {
     if (ID_COMPARE_OWNERS.some(o => rel(file).startsWith(o))) continue;
