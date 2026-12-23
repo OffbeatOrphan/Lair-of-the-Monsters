@@ -424,6 +424,305 @@ class PlayCheckWiringTest(unittest.TestCase):
                 self.assertIn('still running after disconnect', f.read())
 
 
+def _proc_stat(pid, comm, utime, stime, cutime=0, cstime=0):
+    """Minimal Linux /proc/<pid>/stat line with exact field positions (14=utime, 15=stime, 16=cutime, 17=cstime)."""
+    # Fields 3..13 before utime (11 fields): state ppid pgrp session tty tpgid flags minflt cminflt majflt cmajflt
+    prefix = 'S 1 1 1 0 -1 0 0 0 0 0'
+    # Fields 18..24 after cstime: priority nice threads itrealvalue starttime vsize rss
+    suffix = '20 0 1 0 100 0 0'
+    return f'{pid} ({comm}) {prefix} {utime} {stime} {cutime} {cstime} {suffix}\n'
+
+
+class ContainerResourcesTest(unittest.TestCase):
+    def test_reads_container_ram_and_cpu_across_all_cgroup_v2_processes(self):
+        files = {
+            '/proc/11/status': 'Name:\tnode\nVmRSS:\t  102400 kB\n',
+            '/proc/11/cgroup': '0::/system.slice/docker-kaiju.scope\n',
+            '/sys/fs/cgroup/system.slice/docker-kaiju.scope/cgroup.procs': '11\n12\n',
+            '/proc/12/status': 'Name:\tkaiju-dist\nVmRSS:\t   51200 kB\n',
+            '/sys/fs/cgroup/system.slice/docker-kaiju.scope/cpu.stat': 'usage_usec 2500000\nuser_usec 2000000\nsystem_usec 500000\n',
+            '/proc/22/status': 'Name:\taltmount\nVmRSS:\t   25600 kB\n',
+            '/proc/22/cgroup': '0::/system.slice/docker-altmount.scope\n',
+            '/sys/fs/cgroup/system.slice/docker-altmount.scope/cgroup.procs': '22\n',
+            '/sys/fs/cgroup/system.slice/docker-altmount.scope/cpu.stat': 'usage_usec 1250000\n',
+        }
+        reader = livefeed.ContainerResources(
+            {'kaiju': 'kaijuflow-test', 'altmount': 'altmount-test'},
+            inspect_pid={'kaijuflow-test': 11, 'altmount-test': 22}.get,
+            read_file=files.__getitem__,
+            exec_read=lambda c: None,
+        )
+        got = reader.read()
+        self.assertEqual(got, {
+            'kaiju': {'rss_mb': 150.0, 'cpu_s': 2.5},
+            'altmount': {'rss_mb': 25.0, 'cpu_s': 1.25},
+        })
+        # Also callable like ContainerConnections
+        self.assertEqual(reader(), got)
+
+    def test_reads_proc_stat_and_status_when_cgroup_is_absent_and_comm_has_spaces_and_parens(self):
+        files = {
+            '/proc/11/status': 'Name:\tnode\nVmRSS:\t   65536 kB\n',
+            '/proc/11/stat': _proc_stat(11, 'node (main) worker', utime=250, stime=75, cutime=25, cstime=50),
+        }
+        reader = livefeed.ContainerResources(
+            {'kaiju': 'kaijuflow-test'},
+            inspect_pid={'kaijuflow-test': 11}.get,
+            read_file=files.__getitem__,
+            exec_read=lambda c: None,
+            clk_tck=100,
+        )
+        self.assertEqual(reader.read(), {'kaiju': {'rss_mb': 64.0, 'cpu_s': 4.0}})
+
+    def test_reads_cgroup_v1_memory_procs_and_cpuacct_usage(self):
+        files = {
+            '/proc/33/status': 'Name:\tnode\nVmRSS:\t   30720 kB\n',
+            '/proc/33/cgroup': '8:memory:/docker/abc\n4:cpu,cpuacct:/docker/abc\n',
+            '/sys/fs/cgroup/memory/docker/abc/cgroup.procs': '33\n34\n',
+            '/proc/34/status': 'Name:\tdist\nVmRSS:\t   10240 kB\n',
+            '/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpuacct.usage': '3500000000\n',
+        }
+        reader = livefeed.ContainerResources(
+            {'kaiju': 'kaijuflow-test'},
+            inspect_pid={'kaijuflow-test': 33}.get,
+            read_file=files.__getitem__,
+            exec_read=lambda c: None,
+        )
+        self.assertEqual(reader.read(), {'kaiju': {'rss_mb': 40.0, 'cpu_s': 3.5}})
+
+    def test_omits_stopped_or_missing_containers_and_refreshes_restarted_pid(self):
+        pids = {'kaijuflow-test': 11, 'altmount-test': None}
+        files = {
+            '/proc/11/status': 'VmRSS:\t  20480 kB\n',
+            '/proc/11/stat': _proc_stat(11, 'node', utime=100, stime=50),
+        }
+        reader = livefeed.ContainerResources(
+            {'kaiju': 'kaijuflow-test', 'altmount': 'altmount-test'},
+            inspect_pid=pids.get,
+            read_file=files.__getitem__,
+            exec_read=lambda c: None,
+            clk_tck=100,
+        )
+        self.assertEqual(reader.read(), {'kaiju': {'rss_mb': 20.0, 'cpu_s': 1.5}})
+
+        # Container restarts with a new PID; old PID disappears
+        del files['/proc/11/status']
+        del files['/proc/11/stat']
+        pids['kaijuflow-test'] = 99
+        files['/proc/99/status'] = 'VmRSS:\t  30720 kB\n'
+        files['/proc/99/stat'] = _proc_stat(99, 'node', utime=40, stime=10)
+        self.assertEqual(reader.read(), {'kaiju': {'rss_mb': 30.0, 'cpu_s': 0.5}})
+
+        # Container stops completely -> returns empty dict without raising
+        del files['/proc/99/status']
+        del files['/proc/99/stat']
+        pids['kaijuflow-test'] = None
+        self.assertEqual(reader.read(), {})
+
+    def test_falls_back_to_docker_exec_on_permission_error(self):
+        exec_calls = []
+
+        def deny(path):
+            raise PermissionError(path)
+
+        def exec_read(container):
+            exec_calls.append(container)
+            if container == 'kaijuflow-test':
+                return 'VmRSS:\t  40960 kB\nVmRSS:\t  10240 kB\nCGV2 usage_usec 7250000\n'
+            if container == 'altmount-test':
+                return f'VmRSS:\t  15360 kB\nSTAT {_proc_stat(1, "altmount", utime=150, stime=50)}'
+            return None
+
+        reader = livefeed.ContainerResources(
+            {'kaiju': 'kaijuflow-test', 'altmount': 'altmount-test'},
+            inspect_pid={'kaijuflow-test': 11, 'altmount-test': 22}.get,
+            read_file=deny,
+            exec_read=exec_read,
+            clk_tck=100,
+        )
+        self.assertEqual(reader.read(), {
+            'kaiju': {'rss_mb': 50.0, 'cpu_s': 7.25},
+            'altmount': {'rss_mb': 15.0, 'cpu_s': 2.0},
+        })
+        self.assertEqual(exec_calls, ['kaijuflow-test', 'altmount-test'])
+
+        # Stopped container on exec path returns None -> omitted cleanly
+        stopped = livefeed.ContainerResources(
+            {'kaiju': 'kaijuflow-test', 'altmount': 'stopped-box'},
+            inspect_pid={'kaijuflow-test': 11, 'stopped-box': 22}.get,
+            read_file=deny,
+            exec_read=exec_read,
+            clk_tck=100,
+        )
+        self.assertEqual(stopped.read(), {'kaiju': {'rss_mb': 50.0, 'cpu_s': 7.25}})
+
+    def test_reads_hybrid_cgroup_v1_v2_falls_back_to_memory_procs_for_child_pids(self):
+        # Hybrid cgroup v1+v2 host: /proc/<pid>/cgroup has both 0:: (v2 path absent under /sys/fs/cgroup)
+        # and v1 memory/cpuacct hierarchies listing both node (33) and child kaiju-distributor (34).
+        files = {
+            '/proc/33/status': 'Name:\tnode\nVmRSS:\t   30720 kB\n',
+            '/proc/33/cgroup': '0::/system.slice/docker.service\n8:memory:/docker/abc\n4:cpu,cpuacct:/docker/abc\n',
+            '/sys/fs/cgroup/memory/docker/abc/cgroup.procs': '33\n34\n',
+            '/proc/34/status': 'Name:\tkaiju-distributor\nVmRSS:\t   20480 kB\n',
+            '/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpuacct.usage': '4500000000\n',
+        }
+        reader = livefeed.ContainerResources(
+            {'kaiju': 'kaijuflow-test'},
+            inspect_pid={'kaijuflow-test': 33}.get,
+            read_file=files.__getitem__,
+            exec_read=lambda c: None,
+        )
+        self.assertEqual(reader.read(), {'kaiju': {'rss_mb': 50.0, 'cpu_s': 4.5}})
+
+        # When cgroup CPU is also unavailable on hybrid host, /proc/<pid>/stat sums ticks across both PIDs.
+        del files['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpuacct.usage']
+        files['/proc/33/stat'] = _proc_stat(33, 'node', utime=100, stime=50)
+        files['/proc/34/stat'] = _proc_stat(34, 'kaiju-distributor', utime=200, stime=50)
+        reader_stat = livefeed.ContainerResources(
+            {'kaiju': 'kaijuflow-test'},
+            inspect_pid={'kaijuflow-test': 33}.get,
+            read_file=files.__getitem__,
+            exec_read=lambda c: None,
+            clk_tck=100,
+        )
+        self.assertEqual(reader_stat.read(), {'kaiju': {'rss_mb': 50.0, 'cpu_s': 4.0}})
+
+    def test_exec_resources_shell_exits_zero_on_cgroup_v2_and_default_exec_resources_works(self):
+        import subprocess
+        from unittest import mock
+
+        # Running _EXEC_RESOURCES_SH directly under sh must exit 0 even when cgroup v1 cpuacct.usage is absent
+        # (standard cgroup v2 Linux hosts like Ubuntu 24.04).
+        real_run = subprocess.run
+        res = real_run(['sh', '-c', livefeed._EXEC_RESOURCES_SH], capture_output=True, text=True, timeout=5)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        parsed = livefeed.parse_exec_resources(res.stdout)
+        self.assertIsNotNone(parsed)
+        self.assertGreaterEqual(parsed['rss_mb'], 0.0)
+        self.assertGreaterEqual(parsed['cpu_s'], 0.0)
+
+        # Exercising _default_exec_resources through ContainerResources.read() when /proc raises PermissionError:
+        # mock docker exec to run the exact shell snippet locally via sh -c.
+        def fake_docker_exec(cmd, **kw):
+            self.assertEqual(cmd[:4], ['docker', 'exec', 'kaijuflow-test', 'sh'])
+            return real_run(['sh', '-c', cmd[5]], **kw)
+
+        def deny(path):
+            raise PermissionError(path)
+
+        with mock.patch.object(livefeed.subprocess, 'run', side_effect=fake_docker_exec):
+            reader = livefeed.ContainerResources(
+                {'kaiju': 'kaijuflow-test'},
+                inspect_pid={'kaijuflow-test': 11}.get,
+                read_file=deny,
+            )
+            got = reader.read()
+        self.assertIn('kaiju', got)
+        self.assertGreaterEqual(got['kaiju']['rss_mb'], 0.0)
+        self.assertGreaterEqual(got['kaiju']['cpu_s'], 0.0)
+
+    def test_rss_kb_to_mb_four_point_boundaries(self):
+        # 4-point numeric boundary around 1 MiB = 1024 kB: 0, limit-1 (1023), limit (1024), limit+1 (1025)
+        self.assertEqual(livefeed.kb_to_mb(0), 0.0)
+        self.assertLess(livefeed.kb_to_mb(1023), 1.0)
+        self.assertEqual(livefeed.kb_to_mb(1024), 1.0)
+        self.assertGreater(livefeed.kb_to_mb(1025), 1.0)
+
+        def read_kb(kb):
+            files = {
+                '/proc/11/status': f'VmRSS:\t{kb} kB\n',
+                '/proc/11/stat': _proc_stat(11, 'node', utime=0, stime=0),
+            }
+            return livefeed.ContainerResources(
+                {'kaiju': 'kf'}, inspect_pid={'kf': 11}.get, read_file=files.__getitem__, clk_tck=100,
+            ).read()['kaiju']['rss_mb']
+
+        self.assertEqual(read_kb(0), 0.0)
+        self.assertLess(read_kb(1023), 1.0)
+        self.assertEqual(read_kb(1024), 1.0)
+        self.assertGreater(read_kb(1025), 1.0)
+
+    def test_rss_bytes_to_mb_four_point_boundaries(self):
+        # 4-point numeric boundary around 1 MiB = 1048576 bytes: 0, limit-1, limit, limit+1
+        mib = 1024 * 1024
+        self.assertEqual(livefeed.bytes_to_mb(0), 0.0)
+        self.assertLess(livefeed.bytes_to_mb(mib - 1), 1.0)
+        self.assertEqual(livefeed.bytes_to_mb(mib), 1.0)
+        self.assertGreater(livefeed.bytes_to_mb(mib + 1), 1.0)
+
+        # Exercised through ContainerResources.read() via cgroup memory.current - inactive_file fallback
+        def read_bytes(active_bytes):
+            inactive = 4096
+            files = {
+                '/proc/11/status': 'Name:\tnode\n',  # no VmRSS line -> falls back to cgroup memory
+                '/proc/11/cgroup': '0::/docker-kf\n',
+                '/sys/fs/cgroup/docker-kf/memory.current': f'{active_bytes + inactive}\n',
+                '/sys/fs/cgroup/docker-kf/memory.stat': f'inactive_file {inactive}\n',
+                '/sys/fs/cgroup/docker-kf/cpu.stat': 'usage_usec 0\n',
+            }
+            return livefeed.ContainerResources(
+                {'kaiju': 'kf'}, inspect_pid={'kf': 11}.get, read_file=files.__getitem__,
+            ).read()['kaiju']['rss_mb']
+
+        self.assertEqual(read_bytes(0), 0.0)
+        self.assertLess(read_bytes(mib - 1), 1.0)
+        self.assertEqual(read_bytes(mib), 1.0)
+        self.assertGreater(read_bytes(mib + 1), 1.0)
+
+    def test_cpu_ticks_to_seconds_four_point_boundaries(self):
+        # 4-point numeric boundary around 1.0 s at 100 Hz: 0, limit-1 (99), limit (100), limit+1 (101)
+        self.assertEqual(livefeed.ticks_to_seconds(0, 100), 0.0)
+        self.assertLess(livefeed.ticks_to_seconds(99, 100), 1.0)
+        self.assertEqual(livefeed.ticks_to_seconds(100, 100), 1.0)
+        self.assertGreater(livefeed.ticks_to_seconds(101, 100), 1.0)
+
+        def read_ticks(ticks):
+            files = {
+                '/proc/11/status': 'VmRSS:\t1024 kB\n',
+                '/proc/11/stat': _proc_stat(11, 'node', utime=ticks, stime=0),
+            }
+            return livefeed.ContainerResources(
+                {'kaiju': 'kf'}, inspect_pid={'kf': 11}.get, read_file=files.__getitem__, clk_tck=100,
+            ).read()['kaiju']['cpu_s']
+
+        self.assertEqual(read_ticks(0), 0.0)
+        self.assertLess(read_ticks(99), 1.0)
+        self.assertEqual(read_ticks(100), 1.0)
+        self.assertGreater(read_ticks(101), 1.0)
+
+    def test_cpu_usec_to_seconds_four_point_boundaries(self):
+        # 4-point numeric boundary around 1.0 s = 1_000_000 usec: 0, limit-1, limit, limit+1
+        one_s = 1_000_000
+        self.assertEqual(livefeed.usec_to_seconds(0), 0.0)
+        self.assertLess(livefeed.usec_to_seconds(one_s - 1), 1.0)
+        self.assertEqual(livefeed.usec_to_seconds(one_s), 1.0)
+        self.assertGreater(livefeed.usec_to_seconds(one_s + 1), 1.0)
+
+        def read_usec(usec):
+            files = {
+                '/proc/11/status': 'VmRSS:\t1024 kB\n',
+                '/proc/11/cgroup': '0::/docker-kf\n',
+                '/sys/fs/cgroup/docker-kf/cgroup.procs': '11\n',
+                '/sys/fs/cgroup/docker-kf/cpu.stat': f'usage_usec {usec}\n',
+            }
+            return livefeed.ContainerResources(
+                {'kaiju': 'kf'}, inspect_pid={'kf': 11}.get, read_file=files.__getitem__,
+            ).read()['kaiju']['cpu_s']
+
+        self.assertEqual(read_usec(0), 0.0)
+        self.assertLess(read_usec(one_s - 1), 1.0)
+        self.assertEqual(read_usec(one_s), 1.0)
+        self.assertGreater(read_usec(one_s + 1), 1.0)
+
+    def test_cpu_nsec_to_seconds_four_point_boundaries(self):
+        # 4-point numeric boundary around 1.0 s = 1_000_000_000 nsec: 0, limit-1, limit, limit+1
+        one_s = 1_000_000_000
+        self.assertEqual(livefeed.nsec_to_seconds(0), 0.0)
+        self.assertLess(livefeed.nsec_to_seconds(one_s - 1), 1.0)
+        self.assertEqual(livefeed.nsec_to_seconds(one_s), 1.0)
+        self.assertGreater(livefeed.nsec_to_seconds(one_s + 1), 1.0)
+
+
 def open_read(path):
     with open(path, encoding='utf-8') as f:
         return f.read()
