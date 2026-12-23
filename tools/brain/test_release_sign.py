@@ -136,6 +136,10 @@ class SignTest(WordCase):
         self.about(draft, body='mothrawing')
         self.assertNotIn('password:', self.refuses('its notes:1: the old name', 'sign', '0.9.0'))
 
+    def test_before_the_draft_is_built_it_says_so(self):
+        for word in ('sign', 'finish'):
+            self.refuses('GitHub has no draft of 0.9.0', word, '0.9.0')
+
     def test_a_published_version_is_not_signed(self):
         self.release('0.9.0', draft=False)
         self.refuses('already published', 'sign', '0.9.0')
