@@ -9,7 +9,7 @@ pushes and asks GitHub nothing.
     python3 -I tools/brain/cleancopy.py VERSION --dry-run                     says what is new, ready and fits; changes nothing
 
 Exit 0: made, nothing old or private, no broken link and no word of our own where users read (plainwords.py) is in it, and it has the Version's number and its written notes
-(release/notes/<X.Y.Z>.md). 1: made, with finds. 2: not made.
+(release/notes/<X.Y.Z>.md). 1: made, with finds. 2: not made, also from an old or changed folder (freshfolder.py), --dry-run too.
 
 Its tests run on GitHub, in the Lair, before it goes out: copyproof.py says whether this very copy passed them (#1282).
 
@@ -37,6 +37,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(REPO, 'tools', 'brain'))  # python3 -I leaves it off
 import apppush  # noqa: E402
 import cleansearch  # noqa: E402
+import freshfolder  # noqa: E402
 import plainwords  # noqa: E402
 
 FOLDER = '~/code/' + apppush.APP.partition('/')[2]  # the app's clone, by its repo's name
@@ -350,6 +351,9 @@ def main(argv=None):
     ap.add_argument('--allow-new-file', action='append', default=[], metavar='FILE', help='file listing allowed new paths, one per line')
     ap.add_argument('--dry-run', action='store_true', help='report new files, readiness and edits without changing anything')
     a = ap.parse_args(argv)
+    if why := freshfolder.refusal(REPO):
+        print(f'cleancopy: {why}\nNothing was made.', file=sys.stderr)
+        return 2
     folder = os.path.abspath(os.path.expanduser(a.folder))
     try:
         allow_new = list(a.allow_new)

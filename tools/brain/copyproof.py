@@ -9,7 +9,8 @@ pull request, before anything of it goes there (rules.md, "A copy is proven in t
 
 ask: exit 0 yes, 1 no, 3 still running, 2 cannot tell (GitHub does not answer, or answers what does not hold together), which is
 never yes. Another tool calls `ask(tree)`, which gives (YES, NO, RUNNING or CANNOT_TELL, why), and goes on with YES only.
-make: exit 0 made, 2 not made.
+make: exit 0 made, 2 not made. It does not ask freshfolder.py, as cleancopy.py's own command does: a Version's branch always differs
+from main by its notes, and this copy is only tested, never sent. Nor does ask, which only reads.
 
 .github/workflows/clean-copy-proof.yml makes the proof: on a push to a Version's branch (`release-0.9.0`), or by hand
 (`gh workflow run clean-copy-proof.yml --ref <branch>`). It names the copy's Git tree in the names of its jobs, in the last one

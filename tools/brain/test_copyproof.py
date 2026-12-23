@@ -11,6 +11,7 @@ import cleancopy
 import copyproof
 import prwatch
 from test_cleancopy import CopyCase, LairCase
+from test_freshfolder import clone_of_this_repo, git
 from test_prwatch import workflow_checks
 
 TREE, OTHER = 'a' * 40, 'b' * 40
@@ -40,6 +41,27 @@ class MakeTest(CopyCase):
         os.makedirs(os.path.join(self.app, 'mine'))
         r = self.command()
         self.assertEqual((r.returncode, os.listdir(self.app)), (2, ['mine']), r.stderr)
+
+
+class VersionsBranchTest(CopyCase):
+    def test_the_proof_is_made_on_a_versions_branch_where_the_copy_to_send_is_refused(self):
+        """A Version's branch differs from GitHub's main by its notes in release/ (#1275): the workflow makes the copy there all the
+        same, and answers can be asked for there; the command that makes the copy to send still refuses that folder."""
+        lair = os.path.join(self.top, 'lair')
+        clone_of_this_repo(lair)
+        with open(os.path.join(lair, 'release', 'notes', '9.9.9.md'), 'w') as f:
+            f.write('New.\n')
+        git(lair, 'add', '-A')
+        git(lair, 'commit', '-q', '-m', 'notes')
+
+        def command(tool, *args):
+            return subprocess.run([sys.executable, '-I', os.path.join(lair, 'tools', 'brain', tool), *args], capture_output=True, text=True)
+        r = command('cleancopy.py', '9.9.9', '--folder', self.app)
+        self.assertEqual((r.returncode, os.path.exists(self.app)), (2, False), r.stderr)
+        self.assertIn("not the ones on GitHub's main: release/notes/9.9.9.md", r.stderr)
+        r = command('copyproof.py', 'make', self.app)
+        self.assertEqual((r.returncode, r.stdout), (0, self.git('rev-parse', 'HEAD^{tree}') + '\n'), r.stderr)
+        self.assertIn('release/notes/9.9.9.md', self.git('ls-files').splitlines())
 
 
 class TreeTest(LairCase):
