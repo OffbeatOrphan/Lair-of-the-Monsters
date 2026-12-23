@@ -1,15 +1,15 @@
 """signversion.py: the owner's two keys, and the owner's signature on a Version (#703, spec #574, ADR 0017).
 
-    python3 -I tools/brain/signversion.py make main              make the main key (once)
-    python3 -I tools/brain/signversion.py make spare             make the spare key (once)
-    ck-owner python3 -I tools/brain/signversion.py 0.1.1         sign Version 0.1.1, after GitHub built its draft and before it is published
-    ck-owner python3 -I tools/brain/signversion.py 0.1.1 spare   the same, with the spare key
-    ck-owner python3 -I tools/brain/signversion.py search 0.1.1  only look for anything old or private in it, as each signing does first;
-                                                                 with the signature on it, this is the last search before the publish
-    python3 -I tools/brain/signversion.py public                 show the keys' public lines, for KEYS in installer/rescue.py (not secret; a session runs it)
+    python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make main              make the main key (once)
+    python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make spare             make the spare key (once)
+    ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py 0.1.1         sign Version 0.1.1, after GitHub built its draft and before it is published
+    ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py 0.1.1 spare   the same, with the spare key
+    ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py search 0.1.1  only look for anything old or private in it, as each signing does first;
+                         with the signature on it, this is the last search before the publish
+    python3 -I tools/brain/signversion.py public   show the keys' public lines, for KEYS in installer/rescue.py (not secret; a session runs it)
 
-The owner types the first four, in a terminal window of their own: each asks for a password, and refuses inside Claude
-Code or without a terminal. The search asks for none, so the owner can type it in the session, with `!` before it. `ck-owner`
+The owner types the first five, in a terminal window of their own and in any folder. All but the search ask for a password, and
+refuse inside Claude Code or without a terminal. `ck-owner`
 gives the owner's passphrase-locked release key for the public app repo: a draft shows only to a key that can write there, which the agents' Lair-scoped key cannot. A signing key is a file in ~/kaijuflow-test/signing-keys, locked with its own password by openssl
 (scrypt, AES-256), so a copy of it can be in the owner's own cloud; unlocked it is only ever in memory. Never on GitHub.
 
@@ -76,8 +76,8 @@ OTHERS = (*(f'{top}/*' for top in ('bin', 'etc', 'home', 'lib', 'opt', 'root', '
 SHOWN = 20  # finds
 with open(os.path.abspath(__file__), 'rb') as _f:
     SOURCE = _f.read()  # now, as it was loaded: the file can change while a search runs
-TOOL = 'python3 -I tools/brain/signversion.py'
-SIGN = 'ck-owner python3 -I tools/brain/release.py sign'
+TOOL = freshfolder.owners_line('signversion.py')  # as the owner types it
+SIGN = f"ck-owner {freshfolder.owners_line('release.py')} sign"
 FINISH = SIGN.removesuffix('sign') + 'finish'
 USAGE = __doc__.split('\n\n')[1]
 

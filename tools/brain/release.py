@@ -1,15 +1,16 @@
 """The owner's commands (#1285, spec #1273): each word is one step of a Version on its way to the app's public repo. Only the owner
-types them (rules.md, "Only the owner pushes to the app's public repo"):
+types them (rules.md, "Only the owner pushes to the app's public repo"), in a terminal window of their own and in any folder, as
+`ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py <word> <number>` (Job.line). In short:
 
-    ck-owner python3 -I tools/brain/release.py open 0.9.0       the proven copy goes to a branch, with its pull request. Again on the same
-                                                          copy: the failed tests start again. On a new one: it takes the old one's place
-    ck-owner python3 -I tools/brain/release.py ship 0.9.0       the copy that passed GitHub's tests goes to main, its branch goes, and
-                                                          it gets the tag v0.9.0, from which GitHub builds the draft
-    ck-owner python3 -I tools/brain/release.py sign 0.9.0       in the owner's own terminal: searches the draft, asks the signing password,
-                                                          signs, and saves the draft here for the blank machine's test
-    ck-owner python3 -I tools/brain/release.py finish 0.9.0     once that test passed: puts the signature on the draft and searches it a last
-                                                          time. Again after any change of the draft
-    ck-owner python3 -I tools/brain/release.py withdraw 0.9.0   takes the branch and the pull request away, before the copy is in main
+    release.py open 0.9.0       the proven copy goes to a branch, with its pull request. Again on the same
+                              copy: the failed tests start again. On a new one: it takes the old one's place
+    release.py ship 0.9.0       the copy that passed GitHub's tests goes to main, its branch goes, and
+                              it gets the tag v0.9.0, from which GitHub builds the draft
+    release.py sign 0.9.0       searches the draft, asks the signing password,
+                              signs, and saves the draft here for the blank machine's test
+    release.py finish 0.9.0     once that test passed: puts the signature on the draft and searches it a last
+                              time. Again after any change of the draft
+    release.py withdraw 0.9.0   takes the branch and the pull request away, before the copy is in main
     python3 -I tools/brain/release.py open 0.9.0 --practice     needs no key and changes nothing: the checks and the plan. Agents may run it
 
 Exit 0: all of it is done (in practice: could be). 1: stopped, and it says what was and was not done. 2: the line is wrong.
@@ -47,7 +48,7 @@ import versionfile  # noqa: E402
 
 REPO = versionfile.REPO
 PAGE = f'https://github.com/{REPO}'
-TOOL = 'python3 -I tools/brain/release.py'
+TOOL = freshfolder.owners_line('release.py')
 NUMBER = re.compile(r'[0-9]+\.[0-9]+\.[0-9]+(-test\.[0-9]+)?')
 KEYS = ('GH_TOKEN', 'GITHUB_TOKEN')
 PAUSE = 5  # seconds between the plan and the first step, to stop it
@@ -77,7 +78,6 @@ class Word:
     plan: Callable  # (job) -> its Steps, once every check said yes
     then: Callable  # (job) -> the lines after the last step
     unseen: str  # what practice cannot check
-    where: str = ''  # where the owner types it, when not in the session
 
 
 @dataclasses.dataclass
@@ -434,7 +434,7 @@ def ship_plan(job):
 
 def ship_then(job):
     return [f'GitHub builds the draft of {job.number} now, about a minute and a half.',
-            f'Next: the AI waits for it, then gives you this line, for a terminal window of your own: {job.line("sign")}']
+            f'Next: the AI waits for it, then gives you this line: {job.line("sign")}']
 
 
 # --------------------------------------------------------------------------- withdraw
@@ -587,7 +587,7 @@ WORDS = {'open': Word('the proven copy goes to a branch of the public repo', ope
          'ship': Word('the tested copy goes to the public main and gets its tag', ship_plan, ship_then,
                       'whether your key may change main, take the branch away and set the tag, and whether GitHub\'s lock on main lets it'),
          'sign': Word('the draft is searched and you sign it', sign_plan, sign_then,
-                      'whether the draft is clean and what the tagged commit makes, and your signing password', where=' in a terminal window of your own'),
+                      'whether the draft is clean and what the tagged commit makes, and your signing password'),
          'finish': Word('the signature goes on the draft, and it is searched a last time', finish_plan, finish_then,
                         'whether the draft is still the one you signed, whether it is clean, and whether your key may put the signature on'),
          'withdraw': Word('the copy is taken back from the public repo', withdraw_plan, withdraw_then,
@@ -653,7 +653,7 @@ def go(job):
     print('The plan:' if any(left) else 'All of it is done already:', *(f"  {i}. {'' if todo else '(done already) '}{step.what}" for i, (step, todo) in enumerate(zip(steps, left), 1)),
           sep='\n', flush=True)
     if job.practice:
-        print('Practice: nothing was sent and nothing was changed.', f'Practice could not check: {word.unseen}.', f'Next: for real, you type{word.where}: {job.line()}', sep='\n')
+        print('Practice: nothing was sent and nothing was changed.', f'Practice could not check: {word.unseen}.', f'Next: for real, you type in a terminal window of your own: {job.line()}', sep='\n')
         return
     if any(left):
         try:

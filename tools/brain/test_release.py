@@ -20,10 +20,11 @@ import freshfolder
 import lookout
 import release
 from test_apppush import OLD, TOOL, PushCase
-from test_freshfolder import up_to_date
+from test_freshfolder import NOT_WHOLE, up_to_date
 from test_lookout import GitHub
 
 REPO, BRANCH = release.REPO, 'version-0.9.0'
+OWNERS = 'ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py'
 LAIR_RUNS = f'repos/{copyproof.LAIR}/actions'
 
 # As gh does: GitHub's JSON, or its error and exit 1. `state.json` is GitHub; the branches are asked of the bare repo
@@ -181,6 +182,7 @@ class ReleaseCase(PushCase):
         if code != 2:
             self.assertTrue(said.splitlines()[-1].startswith('Next: '), said)
         self.assertNotIn('Traceback', said)
+        self.assertNotRegex(said, NOT_WHOLE)
         return code, said
 
     def does(self, *line):
@@ -209,7 +211,13 @@ class OpenTest(ReleaseCase):
         self.assertEqual(self.changes(), [['pr', 'create', '-R', REPO, '--base', 'main', '--head', BRANCH, '--title', 'Codename: Kaiju 0.9.0', '--body', 'Codename: Kaiju 0.9.0']])
         order = [said.index(w) for w in ('The plan:', '  1. The copy goes to', '  2. Its pull request', '1. Done:', '2. Done:', 'Next: GitHub tests it')]
         self.assertEqual(order, sorted(order), said)
-        self.assertIn('ck-owner python3 -I tools/brain/release.py withdraw 0.9.0', said)
+        self.assertIn(f'{OWNERS} withdraw 0.9.0', said)
+
+    def test_it_works_from_any_folder(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir('/')
+        self.assertIn(f'{OWNERS} ship 0.9.0', self.does('open', '0.9.0'))
+        self.assertEqual(self.branches()[BRANCH], self.copy)
 
     def test_the_lair_is_asked_without_the_owners_key_and_the_app_with_it(self):
         self.does('open', '0.9.0')
@@ -259,7 +267,7 @@ class OpenTest(ReleaseCase):
 
     def test_without_the_key_or_a_real_number_it_stops(self):
         os.environ['GH_TOKEN'] = ''
-        self.assertIn('ck-owner python3 -I tools/brain/release.py open 0.9.0', self.stops('needs your key', 'open', '0.9.0'))
+        self.assertIn(f'{OWNERS} open 0.9.0', self.stops('needs your key', 'open', '0.9.0'))
         for number in ('main', '0.9', '0.9.0:main', '../main'):
             self.assertEqual(self.type('open', number)[0], 2)
 
@@ -504,7 +512,7 @@ class ShipTest(ShipCase):
         self.assertFalse([w for w in pushes[0] if 'force' in w or w.startswith(('-f', '+'))])
         self.assertEqual(self.changes()[self.told:], [])  # never GitHub's merge button
         self.assertIn('about a minute and a half', said)
-        self.assertRegex(said.splitlines()[-1], r'^Next: the AI waits for it.*for a terminal window of your own: .*release\.py sign 0\.9\.0$')
+        self.assertRegex(said.splitlines()[-1], rf'^Next: the AI waits for it, then gives you this line: {re.escape(OWNERS)} sign 0\.9\.0$')
 
     def test_a_required_check_that_did_not_pass_on_this_very_commit_stops(self):
         self.looked()
@@ -741,7 +749,7 @@ class PracticeTest(ReleaseCase):
                     self.assertEqual((self.there(), self.changes(), self.state()), (before, told, state))
                     self.assertIn('The plan:', said)
                     self.assertIn('Practice could not check: whether your key may', said)
-                    self.assertEqual(said.splitlines()[-1], f'Next: for real, you type: ck-owner python3 -I tools/brain/release.py {word} 0.9.0')
+                    self.assertEqual(said.splitlines()[-1], f'Next: for real, you type in a terminal window of your own: {OWNERS} {word} 0.9.0')
             os.environ['GH_TOKEN'] = 'the owners'
             if word == 'open':
                 self.does('open', '0.9.0')

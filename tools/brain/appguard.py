@@ -66,19 +66,20 @@ CLONE = '~/code/Codename-Kaiju'  # cleancopy.FOLDER, written out: a guard that c
 SECONDS = 5
 
 ONE_WAY = ("The app's public repo only gets clean copies, through the check before the push. The one way: `tools/brain/cleancopy.py` makes the copy, "
-           "and the owner brings it in with their own key: first to a branch, typing `! ck-owner git -C ~/code/Codename-Kaiju push origin main:version-X.Y.Z` "
-           "in the session, then a pull request, and once its six tests passed the same commit to main (DEVELOPING.md, \"The way in\").")
+           "and the owner brings it in with their own key: first to a branch with its pull request, typing "
+           "`ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py open X.Y.Z` in a terminal window of their own, and once GitHub's tests passed the same commit to main, with `ship` "
+           "in place of `open` (DEVELOPING.md, \"How a Version is made\").")
 # Only the owner puts anything into the app's public repo (rules.md, "Only the owner pushes to the app's public repo"): a push that
-# passes every other check is still not an agent's, so it is handed to the owner, whose `!` line runs without the guard.
+# passes every other check is still not an agent's, so it is handed to the owner, whose own terminal has no guard. The Lair's folder is freshfolder.FOLDER, written out as CLONE is.
 REFUSE_OWNER = ("Only the owner pushes to the app's public repo, never an agent, even with their yes. This push passes the other checks: "
-                "hand the owner the push you meant, with `! ck-owner` before it. Main takes only a commit whose six tests passed, so a new copy goes to a "
-                "branch first: `! ck-owner git -C ~/code/Codename-Kaiju push origin main:version-X.Y.Z` (DEVELOPING.md, \"The way in\").")
+                "hand the owner their own command, which makes the push: `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py open X.Y.Z` in a terminal window of their own for a new copy, which goes "
+                "to a branch first, and `ship` in place of `open` once its tests passed (DEVELOPING.md, \"How a Version is made\").")
 # `ck-owner` unlocks the owner's own key for the app's public repo with their passphrase, for one command; the agents' key cannot write there.
-REFUSE_OWNERS_KEY = ("Only the owner types `ck-owner`, with `!` before it, in the session: it unlocks their own key for the app's public repo with their "
-                     "passphrase, so no agent runs it, even with their yes. Hand them the command instead, as `! ck-owner <the command>`.")
+REFUSE_OWNERS_KEY = ("Only the owner types `ck-owner`: it unlocks their own key for the app's public repo with their "
+                     "passphrase, so no agent runs it, even with their yes. Hand them the command instead, as `ck-owner <the command>`, for a terminal window of their own.")
 # The owner's commands (release.py): each puts something into the app's public repo, or takes it away.
-REFUSE_RELEASE = ("Only the owner types the commands of `tools/brain/release.py`: they change the app's public repo. Hand them the line, as "
-                  '`! ck-owner python3 -I tools/brain/release.py <word> <number>`. An agent may only practise, which changes nothing, with exactly '
+REFUSE_RELEASE = ("Only the owner types the commands of `tools/brain/release.py`: they change the app's public repo. Hand them the line, for a terminal window of their own, as "
+                  '`ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py <word> <number>`. An agent may only practise, which changes nothing, with exactly '
                   'this line in a call of its own: `python3 -I tools/brain/release.py <word> <number> --practice`.')
 REFUSE_PUSH = 'This push to the app\'s public repo is refused: {}. ' + ONE_WAY
 REFUSE_CODE = 'This would change code or move things in the app\'s public repo without the check before a push. ' + ONE_WAY

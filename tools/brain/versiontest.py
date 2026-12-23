@@ -424,7 +424,7 @@ def test_version(number):
     keeper = Keeper(plan, folder, signversion.tested(number, data))
     run(plan, keeper, folder)
     keeper.done()
-    print(f'\nCodename: Kaiju {number} passed on the blank machine.\nNext: the owner types, in the session: ! {signversion.FINISH} {number}')
+    print(f'\nCodename: Kaiju {number} passed on the blank machine.\nNext: the owner types, in a terminal window of their own: {signversion.FINISH} {number}')
 
 
 def rehearse_version(number):

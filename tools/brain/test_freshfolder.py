@@ -5,6 +5,7 @@ that knows no Release writes down that it was asked. The lookout, which only war
 """
 import concurrent.futures
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,10 @@ TOOLS = (('cleancopy.py x', 'x is no Version'),
 
 def git(folder, *args):
     return subprocess.run(['git', '-C', folder, *WHO, *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+# An owner's line of our own that is not the whole one, which works from any folder (#1288): for the tests of what prints one
+NOT_WHOLE = re.compile(r'ck-owner python3 -I (?!~/code/Lair-of-the-Monsters/tools/brain/\w+\.py )|! ck-owner')
 
 
 def up_to_date(folder):

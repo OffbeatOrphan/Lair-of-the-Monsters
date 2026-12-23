@@ -443,7 +443,7 @@ class VersionTest(VersionCase):
         shutil.rmtree(self.kept('0.1.1'))
         code, said = self.sign('0.1.1', typed=['wrong', '', SPARE])
         self.assertEqual(code, 1, said)
-        self.assertIn('signversion.py 0.1.1 spare', said)
+        self.assertIn('ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py 0.1.1 spare', said)
         self.assertFalse(os.path.exists(self.kept('0.1.1')))
         self.assertEqual(self.on(draft), BUILT)
 
