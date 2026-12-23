@@ -13,9 +13,12 @@ Started from an old or changed folder (freshfolder.py) it says so and looks all 
 
 It looks at every branch, tag and pull request with all their commits and files; the texts and comments of the repo, its pull
 requests, tickets, commits and Releases; its labels and milestones; the Releases' files; and the account's own page and gists with
-their files. Another public repo of the account is a find: it cannot read them all, and anything old there leads to the app (#761). Not at the image (searched before a
-Version is published), the logs of GitHub's tests, or a commit no branch holds any more. A wiki, discussions, projects or a website
-it cannot read: that one is on is a find.
+their files. Another public repo of the account is a find: it cannot read them all, and anything old there leads to the app (#761).
+It does not look at the image (searched before a Version is published), the logs of GitHub's tests, or a commit no branch holds any
+more. A wiki, discussions, projects or a website it cannot read: that one is on is a find.
+
+Known, told as such, and no find (#1279): the Lair, by its full name, and the committer's address of GitHub's own test merge of a
+pull request, by its exact form (`test_merges`). Here alone, never at door 1 or in the clean copy's search.
 """
 import fcntl
 import hashlib
@@ -37,6 +40,7 @@ import freshfolder  # noqa: E402
 import versionfile  # noqa: E402
 
 REPO = versionfile.REPO
+LAIR = 'OffbeatOrphan/Lair-of-the-Monsters'  # public on purpose (#1279); by its full name, and no other repo
 API = 'https://api.github.com'
 GIT = f'https://github.com/{REPO}.git'
 COMMAND = os.path.abspath(__file__)
@@ -75,6 +79,10 @@ KillMode=process
 
 class CannotTell(Exception):
     """Why, in one sentence."""
+
+
+class Known(str):
+    """Something accepted: told in one line, and no find."""
 
 
 class NoRepo(CannotTell):
@@ -137,10 +145,36 @@ def texts(whose, what, path=''):
         yield from texts(whose, value, path)
 
 
+def test_merges(folder):
+    """{commit: its pull request's number} of GitHub's own test merges (#1279): where GitHub alone writes (refs/pull/<number>/merge),
+    made by the public stand-in, committed by GitHub, with exactly two parents, the first on the public main, the second a pull
+    request's newest commit. Only GitHub's address as their committer is no find: their text and files are searched as any other's."""
+    refs = {name: sha for sha, kind, name in (line.split(' ', 2) for line in cleansearch.git(
+        folder, 'for-each-ref', '--format=%(objectname) %(objecttype) %(refname)').decode('utf-8', 'replace').splitlines()) if kind == 'commit'}
+    heads = {sha for name, sha in refs.items() if re.fullmatch(r'refs/pull/\d+/head', name)}
+    form = re.compile(rb'tree [0-9a-f]+\nparent ([0-9a-f]+)\nparent ([0-9a-f]+)\nauthor %s <%s> \d+ [+-]\d{4}%s\d+ [+-]\d{4}\n'
+                      % (*(re.escape(w.encode()) for w in cleansearch.STAND_IN), re.escape(cleansearch.GITHUB)))
+    out = {}
+    for name, sha in refs.items():
+        pull = re.fullmatch(r'refs/pull/(\d+)/merge', name)
+        made = pull and form.match(cleansearch.git(folder, 'cat-file', 'commit', sha))
+        if not made or 'refs/heads/main' not in refs:
+            continue
+        first, second = (p.decode() for p in made.groups())
+        if second in heads and cleansearch.git(folder, 'rev-list', '--max-count=1', first, '^refs/heads/main', '--') == b'':
+            out[sha] = pull[1]
+    return out
+
+
 def code(tmp):
     folder = os.path.join(tmp, 'code.git')
     git('clone', '-q', '--mirror', GIT, folder)
-    yield cleansearch.Repo(folder)
+    try:
+        merges = test_merges(folder)
+    except cleansearch.CannotRun:
+        merges = {}  # nothing is accepted then, and it is searched all the same
+    yield from (Known(f"GitHub's own test merge of pull request #{pull} ({sha[:10]})") for sha, pull in merges.items())
+    yield cleansearch.Repo(folder, test_merges=tuple(merges))
 
 
 def pages(tmp):
@@ -187,10 +221,12 @@ def releases(tmp):
 
 
 def account(tmp):
-    """The account's other public repos, a find each as it cannot read them, and its gists with their files (#761)."""
+    """The account's other public repos, a find each but the Lair as it cannot read them, and its gists with their files (#761)."""
     owner = REPO.split('/')[0]
     for repo in ask(f'/users/{owner}/repos', list):
-        if repo['full_name'].lower() != REPO.lower():
+        if repo['full_name'] == LAIR:
+            yield Known(f'{LAIR}, public on purpose')
+        elif repo['full_name'].lower() != REPO.lower():
             yield f"{repo['full_name']}: another public repo of the account. The lookout does not read it, and anything old there leads to the app"
     top = os.path.join(tmp, 'gists')
     for gist in ask(f'/users/{owner}/gists', list):
@@ -208,13 +244,14 @@ def account(tmp):
 
 
 def look():
-    """(every find in what is public, why a part of it could not be read). What could be read is searched either way."""
-    things, finds, why = [], [], []
+    """(every find in what is public, what is known and accepted there, why a part of it could not be read). What could be read is
+    searched either way."""
+    things, finds, known, why = [], [], [], []
     with tempfile.TemporaryDirectory(prefix='kf-lookout-') as tmp:
         for part in (code, pages, releases, account):
             try:
                 for thing in part(tmp):
-                    (finds if isinstance(thing, str) else things).append(thing)
+                    (known if isinstance(thing, Known) else finds if isinstance(thing, str) else things).append(thing)
             except NoRepo as e:
                 why = [str(e)]
                 break
@@ -222,7 +259,7 @@ def look():
                 why.append(str(e))
             except (OSError, LookupError, TypeError, AttributeError) as e:  # an answer unlike GitHub's
                 why.append(f"the {part.__name__} could not be read ({type(e).__name__})")
-        return finds + (cleansearch.search(*things) if things else []), why
+        return finds + (cleansearch.search(*things) if things else []), known, why
 
 
 # --------------------------------------------------------------------------- what is known, and telling the owner
@@ -274,6 +311,11 @@ def tell_overdue(state):
         state['overdue_told'] = now
 
 
+def say_known(known):
+    for what in known:
+        print(f'Known: {what}. That is no find.')
+
+
 def refs():
     """What every branch, tag and pull request points at now, as one short text; None when GitHub did not answer."""
     try:
@@ -287,14 +329,16 @@ def look_and_tell(only_due=False):
     state, now_there = load(), refs()  # asked before the look: a push during it is seen by the next one
     if only_due and now_there and state.get('refs') == now_there and time.time() - state.get('looked', 0) < DAY:
         print(f"No push since the last look ({time.strftime('%Y-%m-%d %H:%M', time.localtime(state['looked']))}), which found this:")
+        say_known(state.get('known', []))
         return cleansearch.say(state['finds'])
     state.setdefault('tries', 0)
     if state['tries'] and state['why'] == CUT_OFF:
         tell_overdue(state)
     state.update(tries=state['tries'] + 1, why=CUT_OFF)
     save(state)
-    finds, why = look()
+    finds, known, why = look()
     state['why'] = '; '.join(why)
+    say_known(known)
     if finds or not why:
         cleansearch.say(finds)
     if why:
@@ -306,7 +350,7 @@ def look_and_tell(only_due=False):
         if why:
             tell_overdue(state)
         else:
-            state.update(refs=now_there, looked=time.time(), finds=finds, tries=0)
+            state.update(refs=now_there, looked=time.time(), finds=finds, known=known, tries=0)
     finally:
         save(state)
     return 1 if finds else 2 if why else 0

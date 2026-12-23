@@ -40,6 +40,16 @@ def some(names):
     return ', '.join(names[:3]) + (f' and {len(names) - 3} more' if len(names) > 3 else '')
 
 
+def folder_of(here):
+    """The whole folder that holds `here`, to be named; `here` itself when it is in no Git folder."""
+    at = here = os.path.realpath(here)
+    while not os.path.exists(os.path.join(at, '.git')):
+        if at == os.path.dirname(at):
+            return here
+        at = os.path.dirname(at)
+    return at
+
+
 def look(here):
     unsure = 'It cannot tell whether this folder is up to date: '
     top = git(here, 'rev-parse', '--show-toplevel', no=unsure + 'it is no Git folder').rstrip('\n')
@@ -63,7 +73,7 @@ def refusal(here):
     try:
         look(here)
     except No as e:
-        use, here = os.path.expanduser(FOLDER), os.path.realpath(here)
+        use, here = os.path.expanduser(FOLDER), folder_of(here)
         if (here + os.sep).startswith(os.path.realpath(use) + os.sep):
             return f'{e}.\nThis is the right folder, {use}, but it must be as GitHub\'s main is: git -C {use} pull'
         return f'{e}.\nThis folder: {here}\nUse this one: {use}'

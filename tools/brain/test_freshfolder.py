@@ -125,14 +125,14 @@ class ToolsTest(FolderCase):
         for name in ('tools/brain/lookout.py', 'release/versionfile.py', 'installer/rescue.py'):
             shutil.rmtree(os.path.join(self.top, 'other'), True)
             self.newer_main(name)
-            self.each_stops(name, self.lair, self.USE)
+            self.each_stops(name, f'This folder: {self.lair}\n', self.USE)
             git(self.lair, 'fetch', '-q', 'origin', 'main')
             git(self.lair, 'reset', '-q', '--hard', 'FETCH_HEAD')
 
     def test_a_change_of_its_own_stops(self):
         for name in ('README.md', 'tools/brain/json.py'):  # one file changed, one that is new
             self.write(name, '\n')
-            self.each_stops(name, self.lair, self.USE)
+            self.each_stops(name, f'This folder: {self.lair}\n', self.USE)
             git(self.lair, 'clean', '-q', '-f')
             git(self.lair, 'reset', '-q', '--hard')
 
