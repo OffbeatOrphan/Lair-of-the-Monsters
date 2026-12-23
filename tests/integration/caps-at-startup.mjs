@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
+import { freePorts } from './parity/free-ports.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
@@ -33,20 +34,6 @@ const until = async (what, ok, ms = 60_000) => {
 const configFile = root + '/config/config.json';
 const saved = () => { try { return JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch { return null; } };
 
-// Hold all requested sockets open until every port is assigned so the OS cannot hand out the same port twice.
-const freePorts = async (n = 1) => {
-  const held = [];
-  try {
-    for (let i = 0; i < n; i++) {
-      const s = http.createServer(() => {});
-      await new Promise(r => s.listen(0, '127.0.0.1', r));
-      held.push(s);
-    }
-    return held.map(s => s.address().port);
-  } finally {
-    await Promise.all(held.map(s => new Promise(r => s.close(r))));
-  }
-};
 let app;
 let out = '';
 const startServer = port => {
