@@ -90,6 +90,6 @@ export async function until(done: () => boolean, what: string): Promise<void> {
   const end = Date.now() + 5000;
   while (!done()) {
     if (Date.now() > end) throw new Error(`never happened: ${what}`);
-    await new Promise(r => setTimeout(r, 5));
+    await new Promise(r => setImmediate(r)); // not a timer: a test may hold those
   }
 }

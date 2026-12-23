@@ -14,17 +14,20 @@
  * A copy that is ready stays registered, the last MAX_READY of them, and plays again at once with no new check. One no
  * longer registered plays at once too: the Distributor passes the pieces of no copy straight through. Every hole found
  * while a copy plays is logged; a `big_hole` also marks it dead once its showing is over.
+ *
+ * The Yamata Reactor keeps its gate to itself; only the holes it finds ahead of a video that plays are heard here.
  */
 
 import { configData } from '../config/index.js';
 import { distributor } from '../distributor/index.js';
 import type { CheckVerdict, CopyCheck, CopyToCheck, DistributorNotice } from '../distributor/types.js';
+import { getActiveBackend } from '../backends/index.js';
 import { cleanNzb, type CleanedNzb } from '../backends/nzbCleanup.js';
 import { GoesLastError, isSourceFailure, seasonEpisodeOf, sourceFailure, type Backend, type GateUpload, type PreparedVideo } from '../backends/types.js';
 import { getCachedNzbContent } from '../health/nzbContentCache.js';
 import type { HealthCheckResult } from '../health/types.js';
 import { logStep } from '../utils/stepTiming.js';
-import { evictReadyByVideoPath, remember, type RememberedSource } from './sourceMemory.js';
+import { evictReadyByVideoPath, readySourceOf, remember, type RememberedSource } from './sourceMemory.js';
 import type { PlayContext } from './playContext.js';
 
 /** Default how long a copy AltMount has ready waits for its gate (`gate_wait_sec`): past that it gives way, not dead. */
@@ -470,20 +473,26 @@ function drop(videoPath: string): void {
   void release(ready.registration);
 }
 
+/** The step line of a hole check ahead found, once each: `logged` holds those written. */
+function logHole(logged: Set<string>, n: DistributorNotice, source?: { title?: string; indexerName?: string }): void {
+  const hole = `${n.type}/${n.at}`;
+  if (n.of <= 0 || logged.has(hole)) return;
+  logged.add(hole);
+  logStep({
+    step: 'check_ahead_hole', source: source?.indexerName, title: source?.title, ms: 0, ok: n.type !== 'big_hole',
+    result: n.type, missing: n.missing, at: n.at, of: n.of,
+  });
+}
+
+const bigHoleWords = (n: DistributorNotice): string => `${n.missing} pieces missing, a big hole at ${n.at} of ${n.of}`;
+
 /** Log each hole check ahead finds in the copy, once: the Distributor tells the last big hole again when its notices are
  *  asked for again, and every hole when a showing goes on. Only a big one marks the copy dead. Returns its end. */
 function listenForHoles(r: Registration, source: RememberedSource): () => void {
   const logged = new Set<string>();
   return distributor.onNotice(n => {
     if (n.copy !== r.id) return;
-    const hole = `${n.type}/${n.at}`;
-    if (n.of > 0 && !logged.has(hole)) {
-      logged.add(hole);
-      logStep({
-        step: 'check_ahead_hole', source: source.indexerName, title: source.title, ms: 0, ok: n.type !== 'big_hole',
-        result: n.type, missing: n.missing, at: n.at, of: n.of,
-      });
-    }
+    logHole(logged, n, source);
     if (n.type !== 'big_hole') return;
     r.bigHole = n;
     if (r.open === 0 && !r.showing) markDead(r, n);
@@ -508,7 +517,7 @@ function keepReady(videoPath: string, copy: GateCopy, about: { source: Remembere
 function markDead(r: Registration, hole: DistributorNotice): void {
   for (const [path, ready] of readyVideos) {
     if (ready.registration !== r) continue;
-    const dead = deadError(`${hole.missing} pieces missing, a big hole at ${hole.at} of ${hole.of}`, ready.episodeOnly);
+    const dead = deadError(bigHoleWords(hole), ready.episodeOnly);
     remember({ source: ready.source, play: ready.play, dead, everyEpisode: !ready.episodeOnly });
     evictReadyByVideoPath(path, false);
     holed.add(path);
@@ -527,7 +536,7 @@ function tell(r: Registration, playing: boolean): void {
  */
 export function streamOpened(videoPath: string): () => void {
   const ready = readyVideos.get(videoPath);
-  if (!ready) return () => {};
+  if (!ready) return backendStreamOpened(videoPath);
   readyVideos.delete(videoPath);
   readyVideos.set(videoPath, ready);
   const r = ready.registration;
@@ -543,4 +552,54 @@ export function streamOpened(videoPath: string): () => void {
     }, SHOWING_OVER_MS);
     r.showing.unref();
   };
+}
+
+// ── A video of a Backend with its own gate, as it plays ───────────────
+
+/** A showing of such a video: its open streams, the timer of its end, and what check ahead found. */
+interface Showing { open: number; over?: NodeJS.Timeout; logged: Set<string>; bigHole?: DistributorNotice }
+const showings = new Map<string, Showing>();
+/** The Backends whose notices are heard. */
+const heard = new WeakSet<object>();
+
+/** The showing is over when no stream of it opened for SHOWING_OVER_MS: a big hole marks its Source dead then. */
+function endLater(videoPath: string, showing: Showing): void {
+  clearTimeout(showing.over);
+  showing.over = setTimeout(() => {
+    showings.delete(videoPath);
+    if (!showing.bigHole) return;
+    evictReadyByVideoPath(videoPath, true, `Gate: ${bigHoleWords(showing.bigHole)}`);
+    holed.add(videoPath);
+  }, SHOWING_OVER_MS);
+  showing.over.unref();
+}
+
+function showingOf(videoPath: string): Showing {
+  let showing = showings.get(videoPath);
+  if (!showing) showings.set(videoPath, showing = { open: 0, logged: new Set() });
+  return showing;
+}
+
+function backendStreamOpened(videoPath: string): () => void {
+  const backend = getActiveBackend();
+  if (!backend.onNotice) return () => {};
+  if (!heard.has(backend)) {
+    heard.add(backend);
+    backend.onNotice(n => {
+      const showing = showingOf(n.copy);
+      logHole(showing.logged, n, readySourceOf(n.copy));
+      if (n.type === 'big_hole') showing.bigHole = n;
+      if (showing.open === 0 && !showing.over) endLater(n.copy, showing);
+    });
+  }
+  const showing = showingOf(videoPath);
+  clearTimeout(showing.over);
+  showing.over = undefined;
+  showing.open++;
+  return () => { if (--showing.open === 0) endLater(videoPath, showing); };
+}
+
+/** A video was prepared again and its first byte served: an earlier showing's big hole holds it back no more. */
+export function preparedAgain(videoPath: string): void {
+  holed.delete(videoPath);
 }

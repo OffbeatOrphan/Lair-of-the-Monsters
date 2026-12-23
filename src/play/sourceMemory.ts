@@ -342,12 +342,18 @@ export function isRemembered(nzbUrl: string, title: string): boolean {
   return dead !== undefined && dead.expiresAt > now;
 }
 
+/** The release name and indexer of the ready Source whose video is at `videoPath`. */
+export function readySourceOf(videoPath: string): { title: string; indexerName?: string } | undefined {
+  for (const [key, entry] of readyCache) if (entry.data.videoPath === videoPath) return { title: titleOfKey(key), indexerName: entry.indexerName };
+  return undefined;
+}
+
 /**
  * Forget the ready Source whose video is at `videoPath` (the Backend no longer serves it). With `markDead` (a 404:
  * the video is gone) it is also remembered dead, for its episode only, so the rest of a season pack still plays; a
- * passing error (5xx) only forgets it. Returns the forgotten entry's key, or null.
+ * passing error (5xx) only forgets it. `why`: the mark's words. Returns the forgotten entry's key, or null.
  */
-export function evictReadyByVideoPath(videoPath: string, markDead: boolean = true): string | null {
+export function evictReadyByVideoPath(videoPath: string, markDead: boolean = true, why = 'Video file no longer available (404)'): string | null {
   for (const [key, entry] of readyCache.entries()) {
     if (entry.data.videoPath !== videoPath) continue;
     readyCache.delete(key);
@@ -358,7 +364,7 @@ export function evictReadyByVideoPath(videoPath: string, markDead: boolean = tru
       const episodePattern = epMatch ? epMatch[0].substring(1) : undefined;
       const mark = deadKey(nzbUrl, episodePattern);
       if (!deadMarks.has(mark)) {
-        const error = new Error('Video file no longer available (404)');
+        const error = new Error(why);
         (error as any).isBadSource = true;
         if (episodePattern) (error as any).isEpisodeSpecific = true;
         setDead(mark, { nzbUrl, title: titleOfKey(key), indexerName: entry.indexerName, size: entry.data.videoSize }, error);

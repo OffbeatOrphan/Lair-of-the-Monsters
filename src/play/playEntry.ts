@@ -28,7 +28,7 @@ import type { RegenerationCandidate, ReleaseSource, StreamData } from './types.j
 import type { PlayConfig } from '../types.js';
 import { formatBytes } from '../parsers/metadataParsers.js';
 import { blockedFailure, checkSource, isHealthy, enabledHealthCheckProviders } from './playTimeCheck.js';
-import { checkWithGate, prepareWithGate, type GateCopy } from './gate.js';
+import { checkWithGate, preparedAgain, prepareWithGate, type GateCopy } from './gate.js';
 import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, type WalkDecision, type WalkEvent } from './walk.js';
 import { isGemini } from './gemini.js';
 import { episodeOf, manifestKeyOf, sessionOfProfile, type PlayContext } from './playContext.js';
@@ -536,6 +536,7 @@ export async function playEntryFromCandidates(
           video = await backend.prepare(source, options);
           if (r.cancelled) return;
           await probe(video);
+          preparedAgain(video.videoPath);
         }
         if (r.cancelled) return;
         remember({ source: { ...c, sources: undefined }, play, ready: video });

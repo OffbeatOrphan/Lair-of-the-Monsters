@@ -23,7 +23,7 @@ import { getDeliveryLog, WebDav404Error, isPlayEntryActive } from './utils.js';
 import { episodeOf, episodeForTile, playContextOfTile, type PlayContext } from './playContext.js';
 import { claimSession, getSessionPromise, getSessionBackups, playEntryFromCandidates, walkFoundNothing, type PlayBackupStream } from './playEntry.js';
 import { requireHealthySource, SourceOnlyError } from './playTimeCheck.js';
-import { hasBigHole, prepareWithGate, type GateCopy } from './gate.js';
+import { hasBigHole, preparedAgain, prepareWithGate, type GateCopy } from './gate.js';
 import { WalkLimits, WALK_MAX_GRABS } from './walk.js';
 import { grabRelease, markSourceAlone, refusedBy } from './releaseGrab.js';
 import { linkedSource, linkRefsOf } from './streamLinks.js';
@@ -345,6 +345,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   } else {
     video = await backend.prepare(fetched, { logPrefix });
     await probe(video);
+    preparedAgain(video.videoPath);
   }
 
   const totalElapsed = Math.round((Date.now() - budgetStart) / 1000);

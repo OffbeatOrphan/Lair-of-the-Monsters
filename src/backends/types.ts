@@ -8,6 +8,7 @@
  */
 
 import type { StreamData } from '../play/types.js';
+import type { DistributorNotice } from '../distributor/types.js';
 import type { BackendCapabilities } from './capabilities.js';
 
 export type BackendId = 'altmount' | 'kaiju';
@@ -185,6 +186,9 @@ export interface Backend {
     password: string;
     verifyTlsCertificates?: boolean;
   }): Promise<{ ok: boolean; message: string; code?: number }>;
+
+  /** Hear each hole the Backend finds ahead of a video that plays (`copy` is its mediaPath). Returns the listener's end. Optional. */
+  onNotice?(listener: (n: DistributorNotice) => void): () => void;
 
   /** Provider pool health snapshot for Status connections. Optional. */
   reactorHealth?(): Promise<{ configured: boolean; open: number; loginError: string } | null>;

@@ -45,6 +45,7 @@ async function startStreamSocket() {
   let override: StreamOverride | null = null;
 
   const server = http.createServer((req, res) => {
+    if (req.url === '/v1/notices') { res.writeHead(200).flushHeaders(); return; } // asked for as a video plays
     seen.push({ method: req.method ?? 'GET', url: req.url ?? '/', range: req.headers.range });
     if (override) {
       override(req, res);

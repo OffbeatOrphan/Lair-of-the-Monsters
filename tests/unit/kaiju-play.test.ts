@@ -21,7 +21,10 @@ const { enabledHealthCheckProviders } = await import('../../src/play/playTimeChe
 const { prepareStream } = await import('../../src/play/streamHandler.ts');
 const { getSessionPromise, playEntryFromCandidates } = await import('../../src/play/playEntry.ts');
 const { makePlayContext } = await import('../../src/play/playContext.ts');
-const { recall } = await import('../../src/play/sourceMemory.ts');
+const { recall, forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
+const { getOrCreateStream } = await import('../../src/play/streamCache.ts');
+const { hasBigHole, SHOWING_OVER_MS } = await import('../../src/play/gate.ts');
+const { videoSending } = await import('../../src/play/playingFile.ts');
 const { parseStepLine } = await import('../../src/utils/stepTiming.ts');
 
 configData.healthChecks = { providers: [{ id: 'p', name: 'P', host: '127.0.0.1', port: 9, useTLS: false, username: 'u', password: 'p', enabled: true, type: 'pool', connections: 10 }] } as typeof configData.healthChecks;
@@ -34,7 +37,11 @@ const nzbUrl = (id: string) => `http://127.0.0.1:${(indexer.address() as Address
 
 const answers = new Map<string, PrepareAnswer>();
 const reactor = await standInReactor(asked => answers.get(asked.release.title) ?? {});
-setKaijuBackendForTests(createKaijuBackend({ socketPath: reactor.socketPath, getProviders: () => [] }));
+const backend = createKaijuBackend({ socketPath: reactor.socketPath, getProviders: () => [] });
+setKaijuBackendForTests(backend);
+/** The videos a notice came for, heard as the app hears them. */
+const holesSeen = new Set<string>();
+backend.onNotice(n => { holesSeen.add(n.copy); });
 after(() => { reactor.close(); indexer.close(); });
 
 const film = (title: string, answer: PrepareAnswer = {}) => { answers.set(title, answer); return { nzbUrl: nzbUrl(title), title, indexerName: 'I' }; };
@@ -89,4 +96,62 @@ test('a press of the Play entry plays, and the checks it no longer needs stop in
   assert.equal(steps(logs, 'play_check').some(s => s.title === slow.title), false, 'a check that was stopped answered nothing: no line');
   assert.ok(recall(dead, play).dead);
   assert.equal(recall(slow, play).dead, undefined);
+});
+
+test('a big hole the Reactor finds marks the Source dead once its showing is over; each hole is logged once', async t => {
+  const source = film('Big.Hole.2024');
+  let path = '';
+  const logs = await captureLogs(async () => {
+    path = (await getOrCreateStream(source, undefined, { verbose: false })).videoPath;
+    assert.ok(recall(source).ready);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const end = videoSending(path);
+    await until(reactor.heard, 'the app listens to the Reactor');
+    reactor.notice({ type: 'hole', copy: path, missing: 1, at: 5, of: 100 });
+    reactor.notice({ type: 'hole', copy: path, missing: 1, at: 5, of: 100 });
+    reactor.notice({ type: 'big_hole', copy: path, missing: 5, at: 50, of: 100 });
+    reactor.notice({ type: 'big_hole', copy: path, missing: 5, at: 50, of: 100 });
+    reactor.notice({ type: 'hole', copy: 'last', missing: 1, at: 1, of: 100 });
+    await until(() => holesSeen.has('last'), 'the notices came');
+    end();
+    t.mock.timers.tick(SHOWING_OVER_MS - 1);
+    const seek = videoSending(path);
+    t.mock.timers.tick(SHOWING_OVER_MS);
+    assert.equal(recall(source).dead, undefined, 'it plays');
+    seek();
+    t.mock.timers.tick(SHOWING_OVER_MS - 1);
+    assert.equal(hasBigHole(path), false);
+    t.mock.timers.tick(1);
+  });
+  t.mock.timers.reset();
+  const holes = steps(logs, 'check_ahead_hole').filter(s => s.at !== 1);
+  assert.deepEqual(holes.map(({ result, at, missing, of, ok, title, source: from }) => ({ result, at, missing, of, ok, title, from })), [
+    { result: 'hole', at: 5, missing: 1, of: 100, ok: true, title: source.title, from: 'I' },
+    { result: 'big_hole', at: 50, missing: 5, of: 100, ok: false, title: source.title, from: 'I' },
+  ]);
+  assert.match(recall(source).dead?.message ?? '', /big hole at 50 of 100/);
+  assert.equal(recall(source).ready, undefined);
+  assert.equal(hasBigHole(path), true, 'a session that remembers the video plays it no more');
+
+  // Forgotten by Clear cache and prepared again, it may play: its video has the same id.
+  forgetDeadSources();
+  await backend.clearCache('all');
+  await captureLogs(async () => { await prepareStream(source); });
+  assert.equal(hasBigHole(path), false);
+});
+
+test('a small hole leaves the Source alive after its showing', async t => {
+  const source = film('Small.Hole.2024');
+  await captureLogs(async () => {
+    const path = (await getOrCreateStream(source, undefined, { verbose: false })).videoPath;
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const end = videoSending(path);
+    reactor.notice({ type: 'hole', copy: path, missing: 1, at: 7, of: 100 });
+    await until(() => holesSeen.has(path), 'the notice came');
+    end();
+    t.mock.timers.tick(SHOWING_OVER_MS);
+  });
+  t.mock.timers.reset();
+  assert.ok(recall(source).ready);
+  assert.equal(recall(source).dead, undefined);
 });
