@@ -23,6 +23,7 @@ import io
 import json
 import os
 import re
+import select
 import signal
 import subprocess
 import sys
@@ -99,11 +100,52 @@ def served(number, data, version, signature):
 
 
 # --- The blank machine, by its own commands
+def stream_output(proc, label, on_line=None, started=None):
+    """Stream `proc.stdout` line by line as it comes, printing a heartbeat every 30 s (MINUTE / 2) of silence."""
+    interval = MINUTE / 2
+    started = time.monotonic() if started is None else started
+    last_output = time.monotonic()
+    fd = proc.stdout.fileno()
+    buf = b''
+    lines = []
+
+    def emit(raw_line):
+        nonlocal last_output
+        line = raw_line.decode('utf-8', errors='replace')
+        lines.append(line)
+        last_output = time.monotonic()
+        if on_line is not None:
+            on_line(line)
+        else:
+            print('  ' + line, end='', flush=True)
+
+    while True:
+        wait_for = max(0.0, last_output + interval - time.monotonic())
+        ready, _, _ = select.select([fd], [], [], wait_for)
+        if ready:
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                break
+            buf += chunk
+            while b'\n' in buf:
+                raw_line, buf = buf.split(b'\n', 1)
+                emit(raw_line + b'\n')
+        else:
+            elapsed = int(time.monotonic() - started)
+            print(f'  still running: {label} ({elapsed}s)', flush=True)
+            last_output = time.monotonic()
+    if buf:
+        emit(buf + (b'\n' if not buf.endswith(b'\n') else b''))
+    return ''.join(lines)
+
+
 def machine(*argv):
-    r = subprocess.run([os.path.join(MACHINE, argv[0]), *argv[1:]], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                       stderr=subprocess.STDOUT, text=True)
-    if r.returncode != 0:
-        raise Stop(f"The blank machine's `{argv[0]}` says: {r.stdout.strip()}")
+    with subprocess.Popen([os.path.join(MACHINE, argv[0]), *argv[1:]], stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as p:
+        out = stream_output(p, f"the blank machine's `{argv[0]}`")
+        code = p.wait()
+    if code != 0:
+        raise Stop(f"The blank machine's `{argv[0]}` says: {out.strip()}")
 
 
 def machine_is_on():
@@ -177,22 +219,26 @@ def send(files):
         raise Stop(f'The files could not be put on the blank machine: {r.stderr.decode(errors="replace").strip()}')
 
 
-def inside(words, log):
+def inside(words, log, label='the blank machine test'):
     """Runs the program on the machine as root: its exit code. What it says goes to `log`, and shown up to a "---" line."""
     with open(os.path.join(MACHINE, 'password')) as f:
-        password = f.read().strip() + '\n'  # sudo's, on the machine
-    p = subprocess.Popen([os.path.join(MACHINE, 'ssh'), f'sudo -S /usr/bin/python3 -I {FOLDER}/{INSIDE} {words}'],
-                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
-    with contextlib.suppress(BrokenPipeError):
-        p.stdin.write(password)
-        p.stdin.close()
-    show = True
-    for line in p.stdout:
-        log.write(line)
-        show = show and not line.startswith('---')
-        if show:
-            print('  ' + line, end='', flush=True)
-    return p.wait()
+        password = (f.read().strip() + '\n').encode('utf-8')  # sudo's, on the machine
+    with subprocess.Popen([os.path.join(MACHINE, 'ssh'), f'sudo -S /usr/bin/python3 -I {FOLDER}/{INSIDE} {words}'],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as p:
+        with contextlib.suppress(BrokenPipeError):
+            p.stdin.write(password)
+            p.stdin.close()
+        show = True
+
+        def on_line(line):
+            nonlocal show
+            log.write(line)
+            show = show and not line.startswith('---')
+            if show:
+                print('  ' + line, end='', flush=True)
+
+        stream_output(p, label, on_line=on_line)
+        return p.wait()
 
 
 # --- The two commands
@@ -230,7 +276,7 @@ def test_version(number):
                 machine('start')
                 send(files)
                 with open(log_path, 'w') as log:
-                    code = inside(f'{kind} {FOLDER}/plan.json', log)
+                    code = inside(f'{kind} {FOLDER}/plan.json', log, label=step)
                 if code != 0:
                     raise Stop(f'Codename: Kaiju {number} did not pass: {step}. Do not publish it.\nWhat happened: {log_path}',
                                after="The signature stays here. The machine is off, its disk kept until the next run.")

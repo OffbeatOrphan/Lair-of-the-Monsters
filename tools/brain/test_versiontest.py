@@ -588,5 +588,54 @@ class MemoryWaitTest(VersionTestCase):
         self.assertFalse(os.path.exists(os.path.join(self.kept('0.1.2'), 'tested.json')))
 
 
+class LiveOutputAndHeartbeatTest(VersionTestCase):
+    """Machine script output streams live (and stays in failure messages), and long steps emit a heartbeat every 30s."""
+
+    def test_machine_script_output_shows_live_and_stays_in_failure_message(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.2')
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "booting blank machine"
+while [ ! -e "$T/go" ]; do sleep 0.02; done
+echo "not started: a check is playing"
+exit 1
+''')
+        saw_live = False
+        with subprocess.Popen(
+            [sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), '0.1.2'],
+            env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL,
+        ) as p:
+            lines = []
+            for line in p.stdout:
+                lines.append(line)
+                if 'booting blank machine' in line and not saw_live:
+                    saw_live = True
+                    self.write('go', '')
+            code, said = p.wait(timeout=30), ''.join(lines)
+        self.assertTrue(saw_live, said)
+        self.assertEqual(code, 1, said)
+        self.assertIn("The blank machine's `start` says:", said)
+        tail = said.split("The blank machine's `start` says:", 1)[1]
+        self.assertIn('booting blank machine', tail)
+        self.assertIn('not started: a check is playing', tail)
+
+    def test_long_step_prints_a_line_at_least_every_30_seconds(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.2')
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "start${1:+ $*}" >> $T/calls
+sleep 0.16
+mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
+''')
+        self.write('inside/apt-get', '''#!/bin/sh
+echo "apt-get $*" >> $T/calls
+case "$*" in *install*docker.io*docker-compose-v2*) sleep 0.2; touch $KF_STAND_IN_ROOT/docker-is-in;; esac
+''')
+        code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.1'})
+        self.assertEqual(code, 0, said)
+        heartbeats = [line for line in said.splitlines() if 'still running:' in line]
+        self.assertGreaterEqual(len(heartbeats), 3, said)
+
+
 if __name__ == '__main__':
     unittest.main()
