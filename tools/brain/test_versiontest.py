@@ -25,6 +25,7 @@ sys.path[:0] = [HERE, os.path.join(REPO, 'release'), os.path.join(REPO, 'install
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
 from test_cleansearch import stand_in_home, stand_in_search  # noqa: E402  the clean test, which `attach` asks (#754)
+from test_freshfolder import up_to_date  # noqa: E402
 
 ALTMOUNT = 'ghcr.io/kipsilabs/altmount:v0.4.0@sha256:' + 'b' * 64
 
@@ -254,13 +255,14 @@ class VersionTestCase(unittest.TestCase):
             os.makedirs(self.path(folder))
         for name in ('versionfile.py', 'publishversion.py'):  # signversion.py imports both
             shutil.copy(os.path.join(REPO, 'release', name), self.path('repo/release'))
-        for name in ('signversion.py', 'versiontest.py', 'versiontest_inside.py'):
+        for name in ('signversion.py', 'freshfolder.py', 'versiontest.py', 'versiontest_inside.py'):
             shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
         stand_in_search(self.path('repo'))
         stand_in_home(self.home)
         self.key = test_signature.ThrowawayKey()
         self.rescue = test_signature.rescue_program(self.key.public)
         self.write('repo/installer/rescue.py', self.rescue)
+        up_to_date(self.path('repo'))  # else the test refuses the folder (#1275)
         self.write('bin/gh', GH)
         self.write('bin/systemctl', '#!/bin/sh\n[ "$*" = "--user -q is-active kf-test-machine" ] && [ -e $T/on ]\n')
         for folder, programs in (('home/kf-test-machine', MACHINE), ('inside', INSIDE)):

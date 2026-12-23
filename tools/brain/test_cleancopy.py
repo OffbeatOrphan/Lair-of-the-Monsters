@@ -17,6 +17,7 @@ import cleancopy
 import cleansearch
 import plainwords
 from test_cleansearch import stand_in_home
+from test_freshfolder import clone_of_this_repo, up_to_date
 
 
 class CopyCase(unittest.TestCase):
@@ -193,6 +194,7 @@ class FolderTest(LairCase):
             f.write('new')
         self.in_lair('add', '-A')
         self.in_lair('commit', '-q', '-m', 'new')
+        up_to_date(self.lair)
         with mock.patch.object(cleancopy, 'REPO', self.lair), mock.patch.object(cleancopy.plainwords, 'finds', lambda *a: []), \
                 mock.patch.object(cleancopy, 'not_ready', lambda *a: []):
             for argv, code in ((['0.2.1', '--folder', self.app], 2), (['0.2.1', '--folder', self.app, '--allow-new', 'src/new'], None)):
@@ -214,6 +216,7 @@ class FolderTest(LairCase):
                 f.write(name)
         self.in_lair('add', '-A')
         self.in_lair('commit', '-q', '-m', 'two new')
+        up_to_date(self.lair)
         out = io.StringIO()
         with mock.patch.object(cleancopy, 'REPO', self.lair), mock.patch.object(cleancopy.plainwords, 'finds', lambda *a: []), \
                 mock.patch.object(cleancopy, 'not_ready', lambda *a: []), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
@@ -267,6 +270,7 @@ class DryRunTest(LairCase):
                 f.write(text)
         self.in_lair('add', '-A')
         self.in_lair('commit', '-q', '-m', 'files')
+        up_to_date(self.lair)
 
     def run_main(self, argv):
         out, err = io.StringIO(), io.StringIO()
@@ -313,7 +317,9 @@ class DryRunTest(LairCase):
         self.assertFalse(os.path.exists(self.app))
 
     def test_dry_run_cli_against_this_repo_creates_nothing(self):
-        r = subprocess.run([sys.executable, '-I', cleancopy.__file__, '9.9.9', '--folder', self.app, '--dry-run'],
+        lair = os.path.join(self.top, 'clone')
+        clone_of_this_repo(lair)
+        r = subprocess.run([sys.executable, '-I', os.path.join(lair, 'tools', 'brain', 'cleancopy.py'), '9.9.9', '--folder', self.app, '--dry-run'],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertFalse(os.path.exists(self.app))
@@ -345,6 +351,7 @@ class AllowNewFileTest(LairCase):
                 f.write(text)
         self.in_lair('add', '-A')
         self.in_lair('commit', '-q', '-m', 'files')
+        up_to_date(self.lair)
 
     def run_main(self, argv):
         out, err = io.StringIO(), io.StringIO()
@@ -410,7 +417,9 @@ class CommandTest(CopyCase):
         for when a copy is made, what is not ready is all that is found."""
         home = os.path.join(self.top, 'home')
         stand_in_home(home)
-        run = [sys.executable, '-I', cleancopy.__file__, '9.9.9', '--folder', self.app]
+        lair = os.path.join(self.top, 'lair')
+        clone_of_this_repo(lair)  # as on its own main: the copy is refused from any other folder (#1275)
+        run = [sys.executable, '-I', os.path.join(lair, 'tools', 'brain', 'cleancopy.py'), '9.9.9', '--folder', self.app]
         r = subprocess.run(run, capture_output=True, text=True, env={**os.environ, 'HOME': home})
         self.assertIn(f'Made {self.app} from', r.stdout, r.stderr)
         self.assertEqual(r.returncode, 1)
@@ -460,6 +469,7 @@ class TakenTest(LairCase):
                 f.write(text)
         self.in_lair('add', '-A')
         self.in_lair('commit', '-q', '-m', 'files')
+        up_to_date(self.lair)
         return self.in_lair('rev-parse', 'HEAD').strip()
 
     def copy_tests(self):
