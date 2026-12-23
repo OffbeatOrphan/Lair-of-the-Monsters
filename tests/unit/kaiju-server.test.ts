@@ -51,25 +51,28 @@ fs.writeFileSync(at('config/config.json'), JSON.stringify({ indexers: [], health
 const notes = () => (fs.existsSync(at('notes')) ? fs.readFileSync(at('notes'), 'utf8').trim().split('\n').map(l => JSON.parse(l) as { what: string; body?: any }) : []);
 const asked = (what: string) => notes().filter(n => n.what === what).map(n => n.body);
 
-test('server.ts runs the Yamata Reactor: start, start-up check, saves, both Clear buttons and the stop', { timeout: 90_000 }, async () => {
+test('server.ts runs the Yamata Reactor: start, start-up check, saves, both Clear buttons and the stop', { timeout: 90_000 }, async t => {
   const free = net.createServer().listen(0, '127.0.0.1');
   await new Promise(r => free.once('listening', r));
   const { port } = free.address() as AddressInfo;
   await new Promise(r => free.close(r));
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(INDEXER_|HEALTH_CHECK_|ALTMOUNT|KAIJU_|NODE_TEST_CONTEXT|NODE_OPTIONS|BASE_URL)/.test(k)));
   const server = spawn(process.execPath, ['--import', './offline.mjs', '--import', 'tsx', 'src/server.ts'], {
-    cwd: app, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: app, signal: t.signal, stdio: ['ignore', 'pipe', 'pipe'],
     // The Go Distributor's program is there too, as in the image: running it would leave its own note.
     env: { ...clean, PORT: String(port), BACKEND_ID: 'kaiju', ALTMOUNT_BUILT_IN: 'true', KAIJU_REACTOR_BIN: at('reactor.cjs'), KAIJU_DISTRIBUTOR_BIN: at('reactor.cjs'), STANDIN_NOTES: at('notes') },
   });
   const ended = new Promise<number | null>(r => server.once('exit', r));
+  server.on('error', () => {}); // the test's time was up
   let log = '';
   for (const out of [server.stdout, server.stderr]) out.on('data', d => { log += d; });
-  const until = async (what: string, done: () => boolean) => {
-    for (const end = Date.now() + 30_000; !done(); await new Promise(r => setTimeout(r, 50))) {
-      if (Date.now() > end || server.exitCode !== null) assert.fail(`never happened: ${what}\n${log.slice(-3000)}`);
-    }
-  };
+  /** Waits for a line of the server's log. */
+  const says = (line: RegExp) => new Promise<void>((resolve, reject) => {
+    const look = () => { if (line.test(log)) resolve(); };
+    for (const out of [server.stdout, server.stderr]) out.on('data', look);
+    void ended.then(() => reject(new Error(`it ended before it said ${line}\n${log.slice(-3000)}`)));
+    look();
+  });
   let token = '';
   const api = async (method: string, url: string, body?: unknown) => {
     const r = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -78,15 +81,11 @@ test('server.ts runs the Yamata Reactor: start, start-up check, saves, both Clea
     return said;
   };
   try {
-    await until('the server listens', () => /is running!/.test(log));
-    // Its first try comes before the program is ready; a later one stands.
-    await until('the start-up check reaches both', () => {
-      const file = at('config/startup-check.json');
-      const check = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
-      return check.altmount === 'reached' && check.provider === 'logged in';
-    });
+    await says(/is running!/);
+    await says(/Start-up check: Yamata Reactor reached, the Usenet provider logged in/);
+    const check = JSON.parse(fs.readFileSync(at('config/startup-check.json'), 'utf8'));
+    assert.deepEqual([check.altmount, check.provider], ['reached', 'logged in']);
     assert.equal(asked('/v1/login-test').length, 1, 'the Reactor makes the login');
-    assert.match(log, /Yamata Reactor reached/);
     assert.deepEqual(asked('/v1/config').map(c => c.providers[0].password), ['synthetic-word']);
 
     token = (await api('POST', '/api/auth/setup', { username: 'viewer', password: 'synthetic-password' })).token;
