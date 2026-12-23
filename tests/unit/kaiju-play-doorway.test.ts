@@ -19,6 +19,7 @@ const redirected = redirectConfigDir('ck-kaiju-doorway-');
 const { configData, PLAYING_FILE } = await import('../../src/config/index.ts');
 const { createKaijuBackend, setKaijuBackendForTests } = await import('../../src/backends/index.ts');
 const { createPlayStreamRoutes } = await import('../../src/routes/play.ts');
+const { mountPlayerLinks } = await import('../../src/addon/stremioRoutes.ts');
 const { decodeTileEnvelope, encodeTileEnvelope } = await import('../../src/play/redirectHelpers.ts');
 const { videoBeingSent } = await import('../../src/play/playingFile.ts');
 const { remember, recall, clearReadyCache, forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
@@ -101,11 +102,15 @@ let savedBackendEnv: string | undefined;
 before(async () => {
   savedBackendEnv = process.env.BACKEND_ID;
   const app = express();
-  app.use('/:manifestKey/play', createPlayStreamRoutes({
-    config: configData as any,
-    handleStream: async () => {},
-    checkBiome: key => key === 'biome-alpha',
-  }));
+  // As server.ts mounts it: the install key is checked before any player address is reached.
+  mountPlayerLinks(app, {
+    meta: { manifest: { id: 'a', name: 'A' }, resolveBaseUrl: () => baseUrl, getContext: () => undefined, profileNameOf: () => undefined },
+    addon: { manifest: () => ({ id: 'a' }), streams: async () => ({ streams: [] }) },
+    playRoutes: createPlayStreamRoutes({ config: configData as any, handleStream: async () => {} }),
+    validateManifestKey: (req, res, next) => { if (req.params.manifestKey === 'biome-alpha') next(); else res.status(404).json({ error: 'Not found' }); },
+    rememberPlayerAddressOf: (_req, _res, next) => next(),
+    contextMiddleware: () => (_req, _res, next) => next(),
+  });
   appServer = http.createServer(app);
   await new Promise<void>(r => appServer.listen(0, '127.0.0.1', r));
   baseUrl = `http://127.0.0.1:${(appServer.address() as AddressInfo).port}`;
@@ -202,6 +207,23 @@ test('playingFile.ts keep-awake stays active during GET stream and cleans up on 
   });
   assert.equal(videoBeingSent(), false, 'videoSending cleared after stream finished');
   assert.equal(fs.existsSync(PLAYING_FILE), false, 'playing file removed after stream finished');
+});
+
+test('a player that leaves before the Reactor answered ends the Reactor\'s stream and the keep-awake at once', async () => {
+  let asked!: () => void, left!: () => void;
+  const reached = new Promise<void>(r => { asked = r; });
+  const closed = new Promise<void>(r => { left = r; });
+  sock.setOverride((_req, res) => { res.once('close', left); asked(); }); // never answers: the first piece is still on its way
+  const player = new AbortController();
+  const gone = fetch(`${baseUrl}/biome-alpha/play/v?path=fid-left`, { signal: player.signal }).then(() => assert.fail('it answered'), () => {});
+  await reached;
+  assert.equal(videoBeingSent(), true);
+  player.abort();
+  await gone;
+  await Promise.race([closed, new Promise((_, no) => setTimeout(() => no(new Error('the Reactor still reads for nobody')), 3000).unref())]);
+  while (videoBeingSent()) await new Promise(r => setImmediate(r));
+  assert.equal(fs.existsSync(PLAYING_FILE), false);
+  assert.equal(isVideoPathBroken('fid-left'), false, 'the video is not at fault');
 });
 
 test('startup _fb Regeneration redirects distinguish 404 missing_articles, 404 unknown_file, 503 provider_unavailable, 503 busy, and block open redirects', async () => {

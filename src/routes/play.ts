@@ -31,8 +31,6 @@ interface PlayDeps {
   handleStream: (req: any, res: any) => Promise<void>;
   /** The video proxy's sizes and times, for tests only: a test plays a long film in seconds with them scaled down. */
   videoProxy?: { upstreamQuietMs?: number; bufferBytes?: number };
-  /** Optional Biome validator for direct route tests outside mountPlayerLinks. */
-  checkBiome?: (manifestKey: string | undefined) => boolean;
 }
 
 class ReactorStreamError extends Error {
@@ -642,13 +640,9 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
 
   const SAFE_FWD_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'cache-control', 'content-disposition'] as const;
 
-  /** Slim :1337 doorway for the Yamata Reactor: Biome check, playingFile keep-awake, GET/HEAD + Range/_norange=1 over control.sock. */
+  /** Slim :1337 doorway for the Yamata Reactor (mountPlayerLinks checked the Biome): playingFile keep-awake, GET/HEAD + Range/_norange=1 over control.sock. */
   async function proxyReactorStream(req: any, res: any, videoPath: string, media: MediaRequest): Promise<void> {
     const biome = typeof req.params?.manifestKey === 'string' && req.params.manifestKey ? req.params.manifestKey : undefined;
-    if (deps.checkBiome && !deps.checkBiome(biome)) {
-      res.status(404).json({ error: 'Not found' });
-      return;
-    }
     const method = req.method === 'HEAD' ? 'HEAD' : 'GET';
     const target = new URL(media.url.href);
     if (biome) target.searchParams.set('biome', biome);
@@ -679,13 +673,12 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           res.socket?.setNoDelay(true);
           res.writeHead(status, fwd);
           if (method === 'HEAD') { upstream.resume(); res.end(); resolve(); return; }
-          const abort = () => { upstream.destroy(); resolve(); };
-          req.once('close', abort);
-          res.once('close', abort);
           upstream.on('error', () => { if (!res.writableFinished) res.destroy(); resolve(); });
           upstream.pipe(res);
-          res.once('finish', () => { req.off('close', abort); res.off('close', abort); resolve(); });
+          res.once('finish', resolve);
         });
+        // The player left, before or after the first bytes: the Reactor stops reading for it, and nothing failed.
+        res.once('close', () => { resolve(); upReq.destroy(); });
         upReq.on('error', reject);
         upReq.end();
       });
