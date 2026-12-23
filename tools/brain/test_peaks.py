@@ -742,14 +742,16 @@ class ContainerResourcesPeaksReportTest(unittest.TestCase):
         code, out = run_check(cfg, world)
         self.assertEqual(code, 0, out)
         folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        meta = json.loads(read(os.path.join(folder, 'meta.json')))
         raw = json.loads(read(os.path.join(folder, 'raw.json')))
-        raw['visits'][0]['container_resources'] = {
+        check = {**meta, **raw}
+        check['visits'][0]['container_resources'] = {
             'containers': {'kaiju': {'peak_rss_mb': 142.5, 'cpu_s': 4.25}},
             'total_peak_rss_mb': 142.5,
             'total_cpu_s': 4.25,
             'samples': 5,
         }
-        rendered = qc.render_report(raw, raw['outcomes'])
+        rendered = qc.render_report(check, check['outcomes'])
         self.assertIn('## Connection peaks', rendered)
         self.assertIn('## Container resources', rendered)
         self.assertIn('| First Film | 142.5 MB / 4.25 s | 142.5 MB | 4.25 s |', rendered)
