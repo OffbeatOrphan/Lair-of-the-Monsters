@@ -36,7 +36,7 @@ HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types
 **`POST /v1/prepare`** `{jobId, key, nzb | nzbPath, release: {title, indexer?, guid?, sizeBytes?}, password?, episode?: {season, episode, pattern?}, episodes?, nzbHoles?: [{file, article?}], lane: "blocking" | "readAhead" | "background", biome?}`. `nzb` is base64, gzipped or not. `episodes` (1 or more; left out: 1) is how many a whole season's post holds: the gate checks `gate_threshold` times that, but for a post with a file for each episode, where only the asked one's is checked. Codename: Kaiju writes the `import_wait` step line, from this answer; the program writes `gate_send` and `gate_open`. 200:
 `{fileId, key, name, size, mime, durationSec | null, archiveKind, libraryHit, timings: {parseMs, gateMs, archiveMs, durationMs, totalMs}}`.
 
-`archiveKind` is exactly one of these. It is kept in the catalog, so a library hit and `GET /v1/prepared` say the same word, also after a restart; an entry with any other word is dropped and its Source prepared again. Codename: Kaiju writes it as `archive_kind` in the `play_check` and `import_wait` step lines, which `tools/brain/starts.py` reads.
+`archiveKind` is exactly one of these. It is kept in the catalog, so a library hit and `GET /v1/prepared` say the same word, also after a restart; an entry with any other word is dropped and its Source prepared again. Codename: Kaiju writes it as `archive_kind` in the `play_check` and `import_wait` step lines, which the check tools read.
 
 | `archiveKind` | The video is |
 |---|---|

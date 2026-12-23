@@ -137,7 +137,7 @@ export interface ReactorTimings {
   totalMs: number;
 }
 
-/** What the Reactor found a video in, in its CONTRACT.md's words, which the step lines carry to tools/brain/starts.py. */
+/** What the Reactor found a video in, in its CONTRACT.md's words, which the step lines carry to the check tools. */
 export type ArchiveKind = 'plain' | 'rar4' | 'scrambled-rar4' | 'rar5' | 'scrambled-rar5' | '7z' | '.001' | 'encrypted';
 
 /** The kinds that are archives: `.001` is a video cut into plain pieces. */

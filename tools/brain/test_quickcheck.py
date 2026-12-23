@@ -8,6 +8,7 @@ import datetime
 import io
 import json
 import os
+import re
 import unittest
 
 from unittest import mock
@@ -2085,6 +2086,18 @@ class PrepareAndUnravelTest(unittest.TestCase):
         self.assertIn('| Beta | fail | unknown | - | - | - |', sec)
         # Empty check (no visits, no outcomes) renders None.
         self.assertEqual(self.prepare_section(check_record(), []), 'None.')
+
+    def test_each_kind_the_yamata_reactor_says_is_read_as_it_is_also_on_a_library_hit(self):
+        # The words of distributor/CONTRACT.md's table, as src/backends/kaiju.ts writes them in import_wait.
+        with open(os.path.join(HERE, '..', '..', 'distributor', 'CONTRACT.md'), encoding='utf-8') as f:
+            table = f.read().split('| `archiveKind` | The video is |\n|---|---|\n')[1].split('\n\n')[0]
+        kinds = [kind for row in table.splitlines() for kind in re.findall(r'`([^`]+)`', row.split(' | ')[0])]
+        self.assertEqual(sorted(kinds), sorted(['plain', 'rar4', 'scrambled-rar4', 'rar5', 'scrambled-rar5', '7z', '.001', 'encrypted']))
+        for kind in kinds:
+            for hit in ({}, {'library_hit': True}):
+                step = {'step': 'import_wait', 'ref': 'tt1', 'title': 'Film.2024', 'ms': 3, 'ok': True,
+                        'includes_upload': True, 'archive_kind': kind, **hit}
+                self.assertEqual(starts.archive_kind({'id': 'tt1', 'steps': [step]}), kind, hit)
 
     def test_collect_check_visit_classifies_real_v080_kf_text_archive_lines(self):
         # Real v0.8.0 logs emit archive format and encryption in plain-text kf_text (healthCheckPipeline.ts),

@@ -249,8 +249,8 @@ pub struct Notice {
     pub of: usize,
 }
 
-/// What the video was found in, in the words the check tools read (`tools/brain/starts.py`). There is no default: an
-/// answer or a catalog entry without one of these words is refused, never taken for a loose file.
+/// What the video was found in, in the words the check tools read. There is no default: an answer or a catalog entry
+/// without one of these words is refused, never taken for a loose file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ArchiveKind {
