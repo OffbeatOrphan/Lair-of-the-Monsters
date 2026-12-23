@@ -35,7 +35,7 @@ export interface IndexerState {
 
 export interface Connections {
   checkedAt: string;
-  altmount: { tone: Tone; state: string; detail?: string };
+  altmount: { tone: Tone; state: string; detail?: string; label?: string };
   provider: { tone: Tone; state: string; detail?: string };
   indexers: { tone: Tone; state: string; detail?: string; list: IndexerState[]; off: number };
   lookups: { tone: Tone; state: string; detail?: string; tmdb: Tone; tvdb: Tone };
@@ -52,17 +52,37 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
 const words = (err: unknown) => (err instanceof Error ? err.message : String(err)).split('\n')[0].replace(/^Error:\s*/, '').trim();
 
 async function checkAltmount(): Promise<Connections['altmount']> {
+  const backend = getActiveBackend();
   const builtIn = isAltmountBuiltIn();
-  if (!config.altmountUrl) return { tone: 'off', state: 'Not set up', detail: 'Codename: Kaiju has no AltMount address yet.' };
-  const s = await getActiveBackend().status().catch((err) => ({ ok: false, message: words(err) }));
-  if (s.ok) return { tone: 'ok', state: builtIn ? 'Connected, built in' : 'Connected', detail: shownAddress(config.altmountUrl) };
-  return { tone: 'danger', state: /not reachable/i.test(s.message) ? 'Not answering' : 'Not working', detail: s.message };
+  if (!backend.capabilities.socketStream && !config.altmountUrl) {
+    return { tone: 'off', state: 'Not set up', detail: 'Codename: Kaiju has no AltMount address yet.', label: backend.label };
+  }
+  const s = await backend.status().catch((err) => ({ ok: false, message: words(err) }));
+  if (s.ok) {
+    return {
+      tone: 'ok',
+      state: backend.capabilities.socketStream ? 'Connected' : (builtIn ? 'Connected, built in' : 'Connected'),
+      detail: backend.capabilities.socketStream ? s.message : shownAddress(config.altmountUrl ?? ''),
+      label: backend.label,
+    };
+  }
+  return { tone: 'danger', state: /not reachable|not answering/i.test(s.message) ? 'Not answering' : 'Not working', detail: s.message, label: backend.label };
 }
 
 async function checkProvider(): Promise<Connections['provider']> {
   const p = appProvider(config.healthChecks?.providers ?? []);
   if (!p) return { tone: 'off', state: 'Not set up', detail: 'Codename: Kaiju needs your Usenet provider to read releases.' };
-  if (distributor.inUse()) return checkProviderOfDistributor(p);
+  const backend = getActiveBackend();
+  if (backend.capabilities.socketStream && backend.reactorHealth && backend.loginTest) {
+    return checkProviderViaPool(p, () => backend.reactorHealth!(), prov => backend.loginTest!({
+      host: prov.host,
+      port: prov.port,
+      useTLS: prov.useTLS !== false,
+      username: prov.username ?? '',
+      password: prov.password ?? '',
+    }));
+  }
+  if (distributor.inUse()) return checkProviderViaPool(p, () => distributor.health(), prov => distributor.loginTest(prov));
   try {
     const socket = await connectToUsenet(p, AbortSignal.timeout(PROVIDER_TIMEOUT_MS), { proveRead: true });
     closeGracefully(socket);
@@ -73,11 +93,15 @@ async function checkProvider(): Promise<Connections['provider']> {
   }
 }
 
-/** The provider as the Distributor has it, since nothing else talks to it. Its open connections prove the provider works;
- *  with none (it closes idle ones) it logs in once. */
-async function checkProviderOfDistributor(p: UsenetProvider): Promise<Connections['provider']> {
+/** The provider as the Yamata Reactor / Distributor has it, since nothing else talks to it. Its open connections prove
+ *  the provider works; with none (it closes idle ones) it logs in once. */
+async function checkProviderViaPool(
+  p: UsenetProvider,
+  getHealth: () => Promise<{ configured: boolean; open: number; loginError: string } | null>,
+  testLogin: (prov: UsenetProvider) => Promise<{ ok: boolean; message: string; code?: number }>,
+): Promise<Connections['provider']> {
   const notAnswering = (why: string): Connections['provider'] => ({ tone: 'danger', state: 'Not answering', detail: `${p.host}: ${why}` });
-  const h = await distributor.health();
+  const h = await getHealth();
   if (!h) return notAnswering('Codename: Kaiju\'s Yamata Reactor, which connects to it, is not running');
   if (!h.configured) return notAnswering('Codename: Kaiju\'s Yamata Reactor, which connects to it, does not have its login yet');
   if (h.open > 0) {
@@ -85,7 +109,7 @@ async function checkProviderOfDistributor(p: UsenetProvider): Promise<Connection
       : { tone: 'ok', state: 'Connected', detail: p.host };
   }
   if (h.loginError) return { tone: 'danger', state: 'Login failed', detail: `${p.host}: ${h.loginError}` };
-  const login = await withTimeout(distributor.loginTest(p), PROVIDER_TIMEOUT_MS, p.host).catch(err => ({ ok: false, message: words(err), code: 0 }));
+  const login = await withTimeout(testLogin(p), PROVIDER_TIMEOUT_MS, p.host).catch(err => ({ ok: false, message: words(err), code: 0 }));
   if (login.ok) return { tone: 'ok', state: 'Connected', detail: p.host };
   return login.code ? { tone: 'danger', state: 'Login failed', detail: `${p.host}: ${login.message}` } : notAnswering(login.message);
 }

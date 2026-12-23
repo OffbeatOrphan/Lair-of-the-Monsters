@@ -769,7 +769,10 @@ pub async fn get_stream(
 async fn answer(app: &AppState, file_id: &str, request: &Parts) -> Result<Response, ApiError> {
     let Query(query) = Query::<StreamQuery>::try_from_uri(&request.uri)
         .map_err(|_| ApiError::bad_request("a part of the address cannot be read"))?;
-    let file = app.files.file(file_id).ok_or_else(unknown_file)?;
+    // The catalog may have to read it from the disk.
+    let (files, id) = (Arc::clone(&app.files), file_id.to_owned());
+    let file = tokio::task::spawn_blocking(move || files.file(&id)).await;
+    let file = file.ok().flatten().ok_or_else(unknown_file)?;
     let etag = format!("\"{file_id}\"");
     let whole = query.no_range.as_deref() == Some("1");
     let asked = |size| {
@@ -861,7 +864,18 @@ pub async fn post_clear(State(app): State<AppState>, request: Request) -> Respon
         Err(refusal) => return refusal.into_response(),
     };
     if scope == ClearScope::All {
-        app.files.clear();
+        let files = Arc::clone(&app.files);
+        if tokio::task::spawn_blocking(move || files.clear())
+            .await
+            .is_err()
+        {
+            return ApiError::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "failed",
+                "the prepared files could not be forgotten",
+            )
+            .into_response();
+        }
     }
     let freed_bytes = app.streams.clear().await;
     Json(Cleared { scope, freed_bytes }).into_response()

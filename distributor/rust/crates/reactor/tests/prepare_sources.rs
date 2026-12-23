@@ -1,0 +1,761 @@
+//! `/v1/prepare` on the real program, from the socket to a stand-in provider and the catalog on disk. Each archive is made
+//! here, and what the catalog keeps is put together again from the articles: the same bytes as the video.
+
+use std::collections::{BTreeMap, HashMap};
+use std::fmt::Write as _;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::os::unix::net::UnixStream;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use base64::Engine;
+use cbc::cipher::{BlockModeEncrypt, KeyIvInit, block_padding::NoPadding};
+use infinidysk_archive::crypt::{Cipher, Kdf, Key};
+use infinidysk_core::FileMeta;
+use reactor::catalog::{Catalog, FileLookup};
+use reactor::state::Dirs;
+use serde_json::{Value, json};
+
+const PART: usize = 1000;
+
+/// Posted files: name and bytes.
+type Files = Vec<(String, Vec<u8>)>;
+
+// ---- the provider
+
+#[derive(Clone)]
+struct Article {
+    name: String,
+    offset: usize,
+    size: usize,
+    data: Vec<u8>,
+}
+
+/// What it holds; an article not here is a 430. An id with `slow` comes a second late, one with `fault` is a 500.
+type Held = Arc<Mutex<HashMap<String, Article>>>;
+
+fn provider(held: &Held) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let port = listener.local_addr().expect("a port").port();
+    let held = Arc::clone(held);
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let held = Arc::clone(&held);
+            thread::spawn(move || serve(&stream, &held));
+        }
+    });
+    port
+}
+
+fn serve(mut out: &TcpStream, held: &Held) -> Option<()> {
+    out.write_all(b"200 hello\r\n").ok()?;
+    for line in BufReader::new(out).lines() {
+        let line = line.ok()?;
+        let (verb, id) = line.split_once(' ').unwrap_or((&line, ""));
+        let bare = id.trim_matches(['<', '>']);
+        if bare.contains("slow") {
+            thread::sleep(Duration::from_secs(1));
+        }
+        let article = held.lock().ok()?.get(bare).cloned();
+        let answer = match (verb, article) {
+            ("QUIT", _) => b"205 bye\r\n".to_vec(),
+            ("STAT" | "BODY", _) if bare.contains("fault") => b"500 broken\r\n".to_vec(),
+            ("STAT" | "BODY", None) => b"430 no such article\r\n".to_vec(),
+            ("STAT", Some(_)) => format!("223 0 {id}\r\n").into_bytes(),
+            ("BODY", Some(a)) => yenc(id, &a),
+            _ => b"500 what\r\n".to_vec(),
+        };
+        out.write_all(&answer).ok()?;
+    }
+    None
+}
+
+fn yenc(id: &str, a: &Article) -> Vec<u8> {
+    let (from, to, len) = (a.offset + 1, a.offset + a.data.len(), a.data.len());
+    let part = a.offset / PART + 1;
+    let mut out = format!(
+        "222 0 {id}\r\n=ybegin part={part} line=128 size={} name={}\r\n=ypart begin={from} end={to}\r\n",
+        a.size, a.name
+    )
+    .into_bytes();
+    for line in a.data.chunks(128) {
+        for (i, b) in line.iter().map(|b| b.wrapping_add(42)).enumerate() {
+            match b {
+                0 | b'\n' | b'\r' | b'=' => out.extend([b'=', b.wrapping_add(64)]),
+                b'.' if i == 0 => out.extend(b".."),
+                b => out.push(b),
+            }
+        }
+        out.extend(b"\r\n");
+    }
+    let crc = crc32fast::hash(&a.data);
+    out.extend(format!("=yend size={len} part={part} pcrc32={crc:08x}\r\n.\r\n").bytes());
+    out
+}
+
+/// Posts the files, and gives their NZB. `tag` marks their ids.
+fn post(held: &Held, tag: &str, files: &[(String, Vec<u8>)]) -> String {
+    let mut nzb = "<nzb>".to_owned();
+    for (f, (name, data)) in files.iter().enumerate() {
+        write!(nzb, "<file subject='\"{name}\" yEnc (1/1)'><segments>").expect("a string");
+        for (i, piece) in data.chunks(PART).enumerate() {
+            let id = format!("{tag}-{f}-{i}@x");
+            write!(
+                nzb,
+                "<segment bytes='{}' number='{}'>{id}</segment>",
+                piece.len() + 30,
+                i + 1
+            )
+            .expect("a string");
+            let article = Article {
+                name: name.clone(),
+                offset: i * PART,
+                size: data.len(),
+                data: piece.to_vec(),
+            };
+            held.lock().expect("no panic").insert(id, article);
+        }
+        nzb.push_str("</segments></file>");
+    }
+    nzb + "</nzb>"
+}
+
+// ---- the program
+
+struct Program {
+    child: Child,
+    dir: tempfile::TempDir,
+}
+
+impl Program {
+    fn start(port: u16, limits: &Value) -> Self {
+        Self::on(tempfile::tempdir().expect("a folder"), port, limits)
+    }
+
+    fn on(dir: tempfile::TempDir, port: u16, limits: &Value) -> Self {
+        let at = |name: &str| dir.path().join(name);
+        let log = std::fs::File::create(at("log")).expect("a file");
+        let mut child = Command::new(env!("CARGO_BIN_EXE_kaiju-distributor"))
+            .args([
+                "-socket".into(),
+                at("socket"),
+                "-data".into(),
+                at("data"),
+                "-cache".into(),
+                at("cache"),
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(log)
+            .spawn()
+            .expect("the program");
+        let mut ready = String::new();
+        BufReader::new(child.stdout.as_mut().expect("piped"))
+            .read_line(&mut ready)
+            .expect("a line");
+        assert_eq!(ready, "ready\n");
+        let program = Self { child, dir };
+        let config = json!({
+            "providers": [{"id": "a", "host": "127.0.0.1", "port": port, "tls": false, "connections": 8}],
+            "settings": {"slow_copy_sec": 1.0, "retry_late_sec": 0.2},
+            "limits": limits,
+        });
+        assert_eq!(program.ask("POST", "/v1/config", &config).0, 200);
+        program
+    }
+
+    fn stop(mut self) -> tempfile::TempDir {
+        drop(self.child.stdin.take());
+        self.child.wait().expect("ended");
+        let empty = tempfile::tempdir().expect("a folder");
+        std::mem::replace(&mut self.dir, empty)
+    }
+
+    fn ask(&self, method: &str, path: &str, body: &Value) -> (u16, Value) {
+        ask(&self.dir.path().join("socket"), method, path, body)
+    }
+
+    fn prepare(&self, nzb: &str, more: Value) -> (u16, Value) {
+        self.ask("POST", "/v1/prepare", &request(nzb, more))
+    }
+
+    fn log(&self) -> String {
+        std::fs::read_to_string(self.dir.path().join("log")).expect("the log")
+    }
+
+    fn catalog(&self) -> Catalog {
+        catalog(self.dir.path())
+    }
+}
+
+impl Drop for Program {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn catalog(dir: &Path) -> Catalog {
+    Catalog::new(&Dirs {
+        data: dir.join("data"),
+        cache: dir.join("cache"),
+    })
+}
+
+fn request(nzb: &str, more: Value) -> Value {
+    let mut body = json!({
+        "jobId": "j", "key": "k", "lane": "blocking",
+        "nzb": base64::engine::general_purpose::STANDARD.encode(nzb),
+        "release": {"title": "Film.2024", "indexer": "Indexer"},
+    });
+    if let (Some(body), Value::Object(more)) = (body.as_object_mut(), more) {
+        body.extend(more);
+    }
+    body
+}
+
+fn ask(socket: &Path, method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let mut to = UnixStream::connect(socket).expect("the socket");
+    let body = body.to_string();
+    let head = format!(
+        "{method} {path} HTTP/1.1\r\nhost: x\r\nconnection: close\r\ncontent-length: {}\r\n\r\n",
+        body.len()
+    );
+    to.write_all((head + &body).as_bytes()).expect("sent");
+    let mut said = String::new();
+    to.read_to_string(&mut said).expect("an answer");
+    let (head, body) = said.split_once("\r\n\r\n").expect("a head");
+    let status = head
+        .split(' ')
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .expect("a status");
+    (status, serde_json::from_str(body).unwrap_or_default())
+}
+
+/// The video as a streamer would read it from what the catalog keeps.
+fn put_together(meta: &FileMeta, held: &Held) -> Vec<u8> {
+    let held = held.lock().expect("no panic").clone();
+    let mut out = Vec::new();
+    for run in meta.runs() {
+        let mut posted = Vec::new();
+        for s in &run.segments.items {
+            let data = &held[&s.id].data;
+            assert_eq!(
+                (data.len(), run.segments.sizes_trusted),
+                (s.size as usize, true)
+            );
+            posted.extend(data);
+        }
+        let at = |n: u64| usize::try_from(n - run.offset).expect("small");
+        out.extend(&posted[at(run.data.start)..at(run.data.end)]);
+    }
+    if let FileMeta::Multipart(f) = meta
+        && let Some(crypt) = &f.crypt
+    {
+        Cipher::new(&crypt.key).decrypt(&mut crypt.iv.clone(), &mut out);
+        out.truncate(usize::try_from(crypt.size).expect("small"));
+    }
+    out
+}
+
+// ---- the archives
+
+/// A Matroska head of 90 minutes, then noise.
+fn film(size: usize) -> Vec<u8> {
+    let mut out = vec![0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67, 0xff];
+    out.extend([0x15, 0x49, 0xa9, 0x66, 0x8b, 0x44, 0x89, 0x88]);
+    out.extend(5_400_000_f64.to_be_bytes());
+    let mut n = 7_u32;
+    out.resize_with(size, || {
+        n = n.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        n.to_le_bytes()[2]
+    });
+    out
+}
+
+fn vint(mut n: usize) -> Vec<u8> {
+    let mut out = Vec::new();
+    while n > 127 {
+        out.push(u8::try_from(n & 127).expect("7 bits") | 128);
+        n >>= 7;
+    }
+    out.push(u8::try_from(n).expect("7 bits"));
+    out
+}
+
+fn rar5_block(content: &[u8]) -> Vec<u8> {
+    let sized = [vint(content.len()), content.to_vec()].concat();
+    [crc32fast::hash(&sized).to_le_bytes().to_vec(), sized].concat()
+}
+
+#[derive(Clone, Copy)]
+struct Cut<'a> {
+    name: &'a str,
+    of: usize,
+    /// Each volume's, and how many there are.
+    data: &'a [u8],
+    volume: usize,
+    volumes: usize,
+    method: usize,
+}
+
+fn rar5(c: Cut<'_>, crypt: &[u8]) -> Vec<u8> {
+    let numbered = if c.volume > 0 {
+        3
+    } else {
+        usize::from(c.volumes > 1)
+    };
+    let mut main = [vint(1), vint(0), vint(numbered)].concat();
+    if c.volume > 0 {
+        main.extend(vint(c.volume));
+    }
+    let more = c.volume + 1 < c.volumes;
+    let flags = 2
+        | usize::from(!crypt.is_empty())
+        | (usize::from(c.volume > 0) * 8)
+        | (usize::from(more) * 16);
+    let mut file = [vint(2), vint(flags)].concat();
+    if !crypt.is_empty() {
+        file.extend(vint(crypt.len()));
+    }
+    for n in [c.data.len(), 0, c.of, 0, c.method << 7, 0, c.name.len()] {
+        file.extend(vint(n));
+    }
+    file.extend(c.name.bytes());
+    file.extend(crypt);
+    let end = [vint(5), vint(0), vint(usize::from(more))].concat();
+    [
+        b"Rar!\x1a\x07\x01\x00".to_vec(),
+        rar5_block(&main),
+        rar5_block(&file),
+        c.data.to_vec(),
+        rar5_block(&end),
+    ]
+    .concat()
+}
+
+fn rar4_block(kind: u8, flags: u16, rest: &[u8]) -> Vec<u8> {
+    let size = u16::try_from(7 + rest.len()).expect("small").to_le_bytes();
+    let head = [&[kind][..], &flags.to_le_bytes(), &size, rest].concat();
+    let crc = crc32fast::hash(&head).to_le_bytes();
+    [&crc[..2], &head].concat()
+}
+
+fn rar4(c: Cut<'_>, salt: Option<[u8; 8]>) -> Vec<u8> {
+    let u32le = |n: usize| u32::try_from(n).expect("small").to_le_bytes();
+    let more = c.volume + 1 < c.volumes;
+    let mut flags = 0x8000 | u16::from(c.volume > 0) | (u16::from(more) * 2);
+    let mut file = [u32le(c.data.len()), u32le(c.of)].concat();
+    file.push(3);
+    file.extend([0; 8]);
+    file.extend([29, 0x30]);
+    file.extend(u16::try_from(c.name.len()).expect("small").to_le_bytes());
+    file.extend([0; 4]);
+    file.extend(c.name.bytes());
+    if let Some(salt) = salt {
+        flags |= 0x0404;
+        file.extend(salt);
+    }
+    let main = u16::from(c.volumes > 1) | if c.volume == 0 { 0x100 } else { 0 };
+    let number = u16::try_from(c.volume).expect("small").to_le_bytes();
+    [
+        b"Rar!\x1a\x07\x00".to_vec(),
+        rar4_block(0x73, main, &[0; 6]),
+        rar4_block(0x74, flags, &file),
+        c.data.to_vec(),
+        rar4_block(0x7b, u16::from(more) | 8, &number),
+    ]
+    .concat()
+}
+
+/// A stored 7z of one file.
+fn seven(name: &str, data: &[u8]) -> Vec<u8> {
+    let num = |n: usize| {
+        let b = u32::try_from(n).expect("small").to_le_bytes();
+        [&[0xe0, b[0], b[1], b[2]][..]].concat() // three bytes follow
+    };
+    let utf16: Vec<u8> = name
+        .encode_utf16()
+        .chain([0])
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let mut head = vec![1, 4, 6, 0, 1, 9];
+    head.extend(num(data.len()));
+    head.extend([0, 7, 11, 1, 0, 1, 1, 0, 12]);
+    head.extend(num(data.len()));
+    head.extend([0, 0, 5, 1, 0x11]);
+    head.push(u8::try_from(utf16.len() + 1).expect("a short name"));
+    head.push(0);
+    head.extend(utf16);
+    head.extend([0, 0]);
+    let mut start = (data.len() as u64).to_le_bytes().to_vec();
+    start.extend((head.len() as u64).to_le_bytes());
+    start.extend(crc32fast::hash(&head).to_le_bytes());
+    let crc = crc32fast::hash(&start).to_le_bytes();
+    [
+        b"7z\xbc\xaf\x27\x1c\x00\x04".to_vec(),
+        crc.to_vec(),
+        start,
+        data.to_vec(),
+        head,
+    ]
+    .concat()
+}
+
+/// Cuts `data` in three, each made a volume.
+fn volumes(data: &[u8], of: usize, make: impl Fn(Cut<'_>) -> Vec<u8>) -> Vec<Vec<u8>> {
+    let size = data.len().div_ceil(3);
+    let cuts = data.chunks(size).enumerate();
+    cuts.map(|(volume, data)| {
+        make(Cut {
+            name: "Film.2024.mkv",
+            of,
+            data,
+            volume,
+            volumes: 3,
+            method: 0,
+        })
+    })
+    .collect()
+}
+
+fn encrypted(plain: &[u8], key: &Key, iv: [u8; 16]) -> Vec<u8> {
+    let mut data = plain.to_vec();
+    data.resize(plain.len().next_multiple_of(16), 0);
+    let len = data.len();
+    match key {
+        Key::Aes128(k) => cbc::Encryptor::<aes::Aes128>::new(k.into(), &iv.into())
+            .encrypt_padded::<NoPadding>(&mut data, len)
+            .map(|_| ()),
+        Key::Aes256(k) => cbc::Encryptor::<aes::Aes256>::new(k.into(), &iv.into())
+            .encrypt_padded::<NoPadding>(&mut data, len)
+            .map(|_| ()),
+    }
+    .expect("whole blocks");
+    data
+}
+
+fn named(names: &[&str], data: Vec<Vec<u8>>) -> Files {
+    names.iter().map(|n| (*n).to_owned()).zip(data).collect()
+}
+
+const RAR5: [&str; 3] = ["f.part1.rar", "f.part2.rar", "f.part3.rar"];
+
+fn rar5_set(film: &[u8]) -> Files {
+    named(&RAR5, volumes(film, film.len(), |c| rar5(c, &[])))
+}
+
+/// A set encrypted with "word": RAR5 with AES-256, RAR4 with AES-128.
+fn locked_set(film: &[u8], old: bool) -> Files {
+    if old {
+        let salt = [5; 8];
+        let made = Kdf::Rar4 { salt: Some(salt) }
+            .derive("word")
+            .expect("a key");
+        let data = encrypted(film, &made.key, made.iv.expect("RAR4 makes it"));
+        return named(
+            &["f.rar", "f.r00", "f.r01"],
+            volumes(&data, film.len(), |c| rar4(c, Some(salt))),
+        );
+    }
+    let (salt, iv) = ([3; 16], [9; 16]);
+    let made = Kdf::Rar5 {
+        salt,
+        lg2: 4,
+        check: None,
+    }
+    .derive("word")
+    .expect("a key");
+    let data = encrypted(film, &made.key, iv);
+    let record = [&[1, 0, 0, 4][..], &salt, &iv].concat();
+    let record = [vint(record.len()), record].concat();
+    named(&RAR5, volumes(&data, film.len(), |c| rar5(c, &record)))
+}
+
+// ---- the tests
+
+#[test]
+fn every_kind_of_post_gives_the_videos_own_bytes() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({}));
+    let film = film(20_011);
+    let cut = |size| film.chunks(size).map(<[u8]>::to_vec).collect::<Vec<_>>();
+    let old = volumes(&film, film.len(), |c| rar4(c, None));
+    let mut scrambled = rar5_set(&film);
+    for ((name, _), number) in scrambled.iter_mut().zip([12, 10, 11]) {
+        *name = format!("d41d8cd98f00b204e9800998.{number}");
+    }
+    let whole = seven("Film.2024.mkv", &film);
+    let split = whole.chunks(9_000).map(<[u8]>::to_vec).collect();
+    let mkv = "Film.2024.mkv";
+    let posts: Vec<(&str, Files, &str, &str)> = vec![
+        ("plain", named(&[mkv], vec![film.clone()]), "none", "plain"),
+        (
+            "bare",
+            named(&["d41d8cd98f00b204e9800998ecf8427e"], vec![film.clone()]),
+            "none",
+            "plain",
+        ),
+        (
+            "joined",
+            named(&["f.mkv.001", "f.mkv.002", "f.mkv.003"], cut(7_000)),
+            "none",
+            ".001",
+        ),
+        ("rar5", rar5_set(&film), "rar", "rar5"),
+        ("scrambled", scrambled, "rar", "scrambled-rar5"),
+        (
+            "rar4",
+            named(&["f.rar", "f.r00", "f.r01"], old),
+            "rar",
+            "rar4",
+        ),
+        ("aes256", locked_set(&film, false), "rar", "encrypted"),
+        ("aes128", locked_set(&film, true), "rar", "encrypted"),
+        ("7z", named(&["f.7z"], vec![whole]), "7z", "7z"),
+        (
+            "7z split",
+            named(&["f.7z.001", "f.7z.002", "f.7z.003"], split),
+            "7z",
+            "7z",
+        ),
+    ];
+    for (key, files, kind, label) in posts {
+        let nzb = post(&held, key.replace(' ', "-").as_str(), &files);
+        let (status, said) = p.prepare(&nzb, json!({"key": key, "password": "word"}));
+        assert_eq!(status, 200, "{key}: {said}");
+        assert_eq!(
+            (
+                &said["size"],
+                &said["archiveKind"],
+                &said["durationSec"],
+                &said["libraryHit"],
+                &said["mime"]
+            ),
+            (
+                &film.len().into(),
+                &kind.into(),
+                &5400.0.into(),
+                &false.into(),
+                &"video/x-matroska".into()
+            ),
+            "{key}"
+        );
+        let file = p
+            .catalog()
+            .file(said["fileId"].as_str().expect("an id"))
+            .expect("kept");
+        assert!(
+            put_together(&file.meta, &held) == film,
+            "{key}: other bytes"
+        );
+        let step = p
+            .log()
+            .lines()
+            .rfind(|l| l.contains("import_wait"))
+            .map(str::to_owned)
+            .expect("a step line");
+        let step: Value =
+            serde_json::from_str(step.strip_prefix("[KAIJU-STEP] ").expect("its tag"))
+                .expect("JSON");
+        assert_eq!(
+            (&step["archive_kind"], &step["source"], &step["ok"]),
+            (&label.into(), &"Indexer".into(), &true.into()),
+            "{key}"
+        );
+    }
+    let live = p.ask("GET", "/v1/live", &json!({})).1;
+    assert_eq!(live["copies"], json!([]), "no row stays behind");
+}
+
+#[test]
+fn a_bad_source_is_told_from_a_fault_and_says_how_far_it_reaches() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({}));
+    let film = film(9_000);
+    let refused = |key: &str, nzb: &str, more: Value| {
+        let mut more = more;
+        more["key"] = key.into();
+        let (status, said) = p.prepare(nzb, more);
+        let on = |field: &str| said[field] == true;
+        (
+            status,
+            said["reason"].as_str().unwrap_or("").to_owned(),
+            on("isBadSource"),
+            on("sourceOnly"),
+            on("episodeOnly"),
+        )
+    };
+    let r = |status, reason: &str, bad, source, episode| {
+        (status, reason.to_owned(), bad, source, episode)
+    };
+
+    let nzb = post(&held, "gone", &rar5_set(&film));
+    held.lock().expect("no panic").remove("gone-1-2@x");
+    assert_eq!(
+        refused("gone", &nzb, json!({})),
+        r(422, "missing_articles", true, false, false)
+    );
+    let nzb = post(&held, "fault", &rar5_set(&film));
+    assert_eq!(
+        refused("fault", &nzb, json!({})),
+        r(503, "provider_unavailable", false, false, false)
+    );
+    let packed = volumes(&film, film.len(), |c| rar5(Cut { method: 3, ..c }, &[]));
+    let nzb = post(&held, "packed", &named(&RAR5, packed));
+    assert_eq!(
+        refused("packed", &nzb, json!({})),
+        r(422, "unsupported_archive", true, false, false)
+    );
+    for (key, old) in [("locked5", false), ("locked4", true)] {
+        let nzb = post(&held, key, &locked_set(&film, old));
+        assert_eq!(
+            refused(key, &nzb, json!({})),
+            r(422, "wrong_password", true, false, false)
+        );
+        assert_eq!(
+            refused(key, &nzb, json!({"password": "other"})),
+            r(422, "wrong_password", true, false, false)
+        );
+    }
+    assert_eq!(
+        refused("no", "<nzb/>", json!({})),
+        r(422, "bad_nzb", true, false, false)
+    );
+    let nzb = post(
+        &held,
+        "text",
+        &named(&["a.txt"], vec![b"words".repeat(500)]),
+    );
+    assert_eq!(
+        refused("text", &nzb, json!({})),
+        r(422, "no_video", true, false, false)
+    );
+
+    // A volume its names show, and one only its headers do: the last.
+    let set = rar5_set(&film);
+    let nzb = post(&held, "hole", &[set[0].clone(), set[2].clone()]);
+    assert_eq!(
+        refused("hole", &nzb, json!({})),
+        r(422, "nzb_hole", true, true, false)
+    );
+    let nzb = post(&held, "last", &set[..2]);
+    let (_, said) = p.prepare(&nzb, json!({"key": "last"}));
+    assert_eq!(
+        (&said["reason"], &said["hole"]),
+        (&"nzb_hole".into(), &json!({"file": "f.part3.rar"}))
+    );
+    let nzb = post(&held, "told", &set);
+    let holes = json!({"nzbHoles": [{"file": "f.part2.rar", "article": 2}]});
+    assert_eq!(
+        refused("told", &nzb, holes),
+        r(422, "nzb_hole", true, true, false)
+    );
+
+    let pack = named(&["S.S01E01.mkv", "S.S01E02.mkv"], vec![film.clone(), film]);
+    let nzb = post(&held, "pack", &pack);
+    held.lock().expect("no panic").remove("pack-0-0@x");
+    let of = |episode: u32| json!({"episode": {"season": 1, "episode": episode}, "episodes": 2});
+    assert_eq!(
+        refused("e1", &nzb, of(1)),
+        r(422, "missing_articles", true, false, true)
+    );
+    assert_eq!(
+        refused("e3", &nzb, of(3)),
+        r(422, "no_episode", true, false, true)
+    );
+    assert_eq!(
+        p.prepare(&nzb, {
+            let mut m = of(2);
+            m["key"] = "e2".into();
+            m
+        })
+        .1["name"],
+        "S.S01E02.mkv"
+    );
+}
+
+#[test]
+fn a_prepared_file_is_a_library_hit_and_outlives_the_program() {
+    let held = Held::default();
+    let port = provider(&held);
+    let p = Program::start(port, &json!({}));
+    let film = film(5_000);
+    let nzb = post(&held, "a", &named(&["Film.mkv"], vec![film]));
+    assert_eq!(
+        p.ask("GET", "/v1/prepared?key=k", &json!({})).1["reason"],
+        "not_prepared"
+    );
+    let made = p.prepare(&nzb, json!({})).1;
+    let p = Program::on(p.stop(), port, &json!({}));
+    held.lock().expect("no panic").clear();
+    for said in [
+        p.ask("GET", "/v1/prepared?key=k", &json!({})),
+        p.prepare(&nzb, json!({})),
+    ] {
+        assert_eq!(
+            (said.0, &said.1["fileId"], &said.1["libraryHit"]),
+            (200, &made["fileId"], &true.into())
+        );
+    }
+}
+
+#[test]
+fn a_job_is_cancelled_by_its_id_and_the_limit_refuses_at_once() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({"maxPrepares": 1}));
+    let nzb = post(&held, "slow", &rar5_set(&film(60_000)));
+    let socket = p.dir.path().join("socket");
+    let body = request(&nzb, json!({"lane": "background"}));
+    let job = thread::spawn(move || ask(&socket, "POST", "/v1/prepare", &body));
+    let limit = Instant::now() + Duration::from_secs(10);
+    while p.ask("GET", "/v1/live", &json!({})).1["copies"] == json!([]) {
+        assert!(Instant::now() < limit, "the first job never began");
+    }
+    let (status, said) = p.prepare(&nzb, json!({"jobId": "other", "key": "other"}));
+    assert_eq!(
+        (status, &said["reason"], &said["isBadSource"]),
+        (503, &"busy".into(), &false.into())
+    );
+    let started = Instant::now();
+    assert_eq!(p.ask("DELETE", "/v1/jobs/j", &json!({})).0, 204);
+    let (status, said) = job.join().expect("an answer");
+    assert_eq!(
+        (status, &said["reason"], &said["isBadSource"]),
+        (409, &"cancelled".into(), &false.into())
+    );
+    assert!(
+        started.elapsed() < Duration::from_millis(900),
+        "it did not wait for its articles"
+    );
+    assert_eq!(
+        p.ask("DELETE", "/v1/jobs/j", &json!({})).1["reason"],
+        "unknown_job"
+    );
+    let others: BTreeMap<_, _> = [
+        ("nzb", json!({"nzbPath": "/x"})),
+        ("key", json!({"key": ""})),
+    ]
+    .into();
+    for (what, more) in others {
+        assert_eq!(p.prepare(&nzb, more).0, 400, "{what}");
+    }
+}
+
+#[test]
+fn a_post_whose_pieces_come_late_is_slow_and_not_bad() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({}));
+    let nzb = post(&held, "slow", &rar5_set(&film(60_000)));
+    let (status, said) = p.prepare(&nzb, json!({}));
+    assert_eq!(
+        (status, &said["reason"], &said["isBadSource"]),
+        (504, &"slow".into(), &false.into())
+    );
+    assert!(p.log().contains(r#""step":"gate_send""#), "{}", p.log());
+}

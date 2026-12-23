@@ -177,13 +177,18 @@ app.use('/api/distributor-settings', createDistributorSettingsRoutes({
     configData.distributor = { ...configData.distributor, settings };
     saveConfigFile(configData);
   }),
-  // AltMount is told its share of the connections too.
-  configure: async () => (distributor.inUse() ? syncProvider() : ''),
-  inUse: () => distributor.inUse(),
+  // AltMount is told its share of the connections too; Yamata Reactor receives the whole config directly.
+  configure: async () => (getActiveBackend().capabilities.socketStream || distributor.inUse() ? syncProvider() : ''),
+  inUse: () => Boolean(getActiveBackend().capabilities.socketStream) || distributor.inUse(),
 }));
 
-/** After a provider save: the Distributor gets it, then the built-in AltMount what is its own. */
+/** After a provider save: push to the Yamata Reactor when active, else the Distributor and built-in AltMount. */
 const syncProvider = async (): Promise<string> => {
+  const backend = getActiveBackend();
+  if (backend.capabilities.socketStream && backend.configure) {
+    const failed = await backend.configure();
+    return failed && `the Yamata Reactor didn't take it: ${failed}`;
+  }
   const refused = await distributor.configure();
   // AltMount's set-up needs the Distributor's config: it tries again by itself.
   if (refused) void ensureBuiltInAltmount();
@@ -269,10 +274,25 @@ app.use('/api/lookups', createTitleLookupRoutes({
   testTvdb: testTvdbKey,
 }));
 
-// The Status page: Clear cache forgets saved searches and remembered Sources (ready and dead); settings stay.
+// The Status page: Clear cache forgets saved searches, remembered Sources, and cached video bytes; Clear history
+// also wipes the Yamata Reactor's disk cache and prepared catalog (`scope: 'all'`).
 app.use('/api/status', createStatusRoutes({
   version: CODENAME_KAIJU_VERSION,
-  clearCache: () => ({ searches: clearSearchCache(), sources: clearReadyCache() + forgetDeadSources() }),
+  clearCache: async () => {
+    const searches = clearSearchCache();
+    const sources = clearReadyCache() + forgetDeadSources();
+    const backend = getActiveBackend();
+    if (!backend.clearCache) return { searches, sources };
+    const cleared = await backend.clearCache('cache');
+    return { searches, sources, freedBytes: cleared.freedBytes };
+  },
+  clearHistory: async () => {
+    const backend = getActiveBackend();
+    if (!backend.clearCache) return {};
+    const cleared = await backend.clearCache('all');
+    clearReadyCache();
+    return { freedBytes: cleared.freedBytes };
+  },
   profileNameOf,
 }));
 
@@ -335,13 +355,21 @@ answerRouteErrors(app);
 import fs from 'fs';
 try { fs.unlinkSync(path.join(__dirname, '..', 'config', 'segment-cache.json')); } catch {}
 
-// Graceful shutdown — persist caches and pending user updates, and stop the Distributor
-installShutdownHandlers(() => distributor.stop());
+// Graceful shutdown — persist caches and pending user updates, and stop the active Backend / Distributor
+installShutdownHandlers(async () => {
+  await getActiveBackend().stop?.();
+  await distributor.stop();
+});
 
-// Async startup: start the Distributor, load anime databases, then start listening
+// Async startup: start the active Backend / Distributor, load anime databases, then start listening
 (async () => {
-  // Start the Distributor before anything checks the provider or sets AltMount up.
-  distributor.start();
+  const activeBackend = getActiveBackend();
+  if (activeBackend.capabilities.socketStream) {
+    activeBackend.start?.();
+  } else {
+    // Start the Distributor before anything checks the provider or sets AltMount up.
+    distributor.start();
+  }
 
   // The start-up check file for the helper: an earlier start's is removed before anything else, then
   // AltMount and the provider are checked in the background. It searches no indexer and plays nothing.
@@ -380,7 +408,7 @@ installShutdownHandlers(() => distributor.stop());
     );
 
     // The built-in AltMount: set up through its API, tried again until it answers.
-    startBuiltInAltmountSetup();
+    if (!activeBackend.capabilities.socketStream) startBuiltInAltmountSetup();
   }
 
   // Each enabled Newznab indexer with no caps saved has them fetched now, so the first search need not wait.

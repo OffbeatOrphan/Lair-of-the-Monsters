@@ -1,12 +1,55 @@
-/** The Backend Codename: Kaiju streams through: AltMount, the only one. */
+/** The Backend Codename: Kaiju streams through: AltMount (default) or the Yamata Reactor (`kaiju`). */
 
 import { buildAltmountSettings, createAltmountBackend } from './altmount.js';
-import type { Backend } from './types.js';
+import { createKaijuBackend, type KaijuBackend, type KaijuBackendOptions } from './kaiju.js';
+import { activeBackendId, type Backend, type BackendId } from './types.js';
 
-export type { Backend, BackendId, BackendSource, BackendStatus, MediaRequest, PrepareOptions, PreparedVideo } from './types.js';
-export { PrepareCancelledError, isSourceFailure } from './types.js';
+export type {
+  Backend,
+  BackendId,
+  BackendSource,
+  BackendStatus,
+  CacheClearResult,
+  CacheClearScope,
+  MediaRequest,
+  NzbHole,
+  PrepareOptions,
+  PreparedVideo,
+  ReactorLane,
+  SourceFailureError,
+} from './types.js';
+export {
+  BACKEND_ID,
+  PrepareCancelledError,
+  ReactorBusyError,
+  activeBackendId,
+  isSourceFailure,
+  isSourceOnlyFailure,
+} from './types.js';
+export { createKaijuBackend, preparedKey, resolveReactorBin } from './kaiju.js';
+export type { KaijuBackend, KaijuBackendOptions, ReactorHealth, ReactorLiveNow, ReactorPrepared } from './kaiju.js';
 
-/** The Backend, built from the saved AltMount settings. */
+let kaijuSingleton: KaijuBackend | null = null;
+
+/** Shared Yamata Reactor backend instance (lazily constructed). */
+export function getKaijuBackend(options?: KaijuBackendOptions): KaijuBackend {
+  if (!kaijuSingleton) kaijuSingleton = createKaijuBackend(options);
+  return kaijuSingleton;
+}
+
+/** Replace or clear the shared Yamata Reactor backend instance (for tests). */
+export function setKaijuBackendForTests(instance: KaijuBackend | null): void {
+  kaijuSingleton = instance;
+}
+
+/** Build or retrieve a Backend by id (defaults to `activeBackendId()`). */
+export function createBackend(id: BackendId = activeBackendId()): Backend {
+  if (id === 'kaiju') return getKaijuBackend();
+  return createAltmountBackend(buildAltmountSettings());
+}
+
+/** The active Backend, honoring `BACKEND_ID` (defaults to AltMount). */
 export function getActiveBackend(): Backend {
+  if (activeBackendId() === 'kaiju') return getKaijuBackend();
   return createAltmountBackend(buildAltmountSettings());
 }
