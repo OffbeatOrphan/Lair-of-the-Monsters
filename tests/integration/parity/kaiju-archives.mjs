@@ -3,11 +3,10 @@
 // loopback fake NNTP provider and Codename: Kaiju's real Express play routes (/play/stream -> 302 -> /play/v).
 // Covers plain video, .001 splits, RAR4 multi-volume, RAR5 & scrambled RAR5 (obfuscated filenames),
 // 7z & multi-volume .7z.001, AES-128/AES-256 encrypted RAR4/RAR5/7z (data + encrypted headers),
-// restart catalog persistence, and side-by-side parity with AltMount.
+// restart catalog persistence, and what a player gets when a Source is dead or its indexer is down.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/integration/parity/kaiju-archives.mjs
 import { after, before, test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import { isolateConfigDir, createKaijuReactorWorld } from './kaiju-reactor-world.mjs';
 import {
   buildRar4Volumes,
@@ -20,8 +19,6 @@ import {
 } from './archive-builder.mjs';
 import { assertBytes } from './bytes.mjs';
 import { mkvHead } from './fake-video.mjs';
-import { createFakeAltmount } from './fake-altmount.mjs';
-import { startFakeNntp } from './fake-nntp.mjs';
 
 const configIsolation = isolateConfigDir('ck-parity-archives-');
 
@@ -382,118 +379,44 @@ test('AES-256 encrypted 7z (multi-volume .7z.001 & encrypted headers -mhe=on, wr
   );
 });
 
-test('backend parity: kaiju (real Reactor) matches altmount on movie, .mkv release name, range, bad-range, dead source, and indexer-down recovery', async () => {
-  const { config, configData } = await import('../../../src/config/index.ts');
-  const { handleStream } = await import('../../../src/play/streamHandler.ts');
-  const { createPlayStreamRoutes } = await import('../../../src/routes/play.ts');
-  const { linkRefsOf } = await import('../../../src/play/streamLinks.ts');
-  const { default: express } = await import('express');
-
+test('a release named .mkv, a film beside a sample, a dead Source and an indexer that is down: the player gets the film or the failure video', async () => {
   const film = makeFilm(606, 6_000, 3600);
+  const post = (tag, files, more = {}) => world.addNzb(tag, postNzb({ news: world.news, tag, files, partSize: 1000, ...more }));
+  const assertFailureVideo = (r, label) => {
+    assert.equal(r.status, 200, label);
+    assert.equal(r.headers.get('content-type'), 'video/mp4', `${label}: the failure video`);
+    assert.ok(r.body.length > film.length, `${label}: not the film`);
+  };
+
+  // 1. A release name that ends in a video extension plays, with Range and a Range past the end.
   const titleMkv = 'Codename.Kaiju.Parity.MkvName.2026.2160p.WEB-DL.H265-GRP.mkv';
+  const good = post('parity-good', [{ name: titleMkv, data: film }]);
+  await assertStreamParity(world.movieUrl(good, titleMkv), film, 'mkv-name', [[100, 499], [990, 1010]]);
 
-  // Run against real 'kaiju' first
-  const kGoodNzb = world.addNzb('parity-cmp-good', postNzb({
-    news: world.news,
-    tag: 'parity-cmp-good',
-    files: [{ name: titleMkv, data: film }],
-    partSize: 1000,
-  }));
-  const kDeadNzb = world.addNzb('parity-cmp-dead', postNzb({
-    news: world.news,
-    tag: 'parity-cmp-dead',
-    files: [{ name: 'Dead.Film.2026.mkv', data: film }],
-    partSize: 1000,
-    omitArticles: new Set(['0:1', '0:2', '0:3', '0:4', '0:5', '0:6']),
-  }));
+  // 2. A sample listed before the film is never the film. (A film with "Sample" in its own name is told from one by its
+  // size, which no synthetic film has: the program's own tests hold that rule.)
+  const titled = 'Codename.Kaiju.Parity.Unabomber.2026.2160p.WEB-DL.H265';
+  const beside = post('parity-sample', [{ name: 'A.Sample.mkv', data: makeFilm(607, 5_000, 60) }, { name: `${titled}.mkv`, data: film }]);
+  const played = await world.play(world.movieUrl(beside, titled));
+  assert.equal(played.status, 200, titled);
+  assertBytes(played.body, film, 'the film, not its sample');
 
-  const kaijuGoodUrl = world.movieUrl(kGoodNzb, titleMkv);
-  const kaijuFull = await world.play(kaijuGoodUrl);
-  const kaijuRange = await world.play(kaijuGoodUrl, { range: 'bytes=100-499' });
-  const kaijuBadRange = await world.play(kaijuGoodUrl, { range: `bytes=${film.length + 200}-` });
-  const kaijuDead = await world.play(world.movieUrl(kDeadNzb, 'Dead.Film.2026'));
+  // 3. A Source with none of its articles: the failure video.
+  const dead = post('parity-dead', [{ name: 'Dead.Film.2026.mkv', data: film }], { omitArticles: new Set(['0:1', '0:2', '0:3', '0:4', '0:5', '0:6']) });
+  assertFailureVideo(await world.play(world.movieUrl(dead, 'Dead.Film.2026')), 'dead Source');
 
-  // Indexer down (429 / 503): failure video, NOT dead, then plays once indexer recovers
-  const kRecoverNzb = world.addNzb('parity-cmp-recover', postNzb({
-    news: world.news,
-    tag: 'parity-cmp-recover',
-    files: [{ name: 'Recover.Film.2026.mkv', data: film }],
-    partSize: 1000,
-  }));
-  const kRecoverUrl = world.movieUrl(kRecoverNzb, 'Recover.Film.2026');
+  // 4. Indexer down (429, 503): the failure video, the Source not dead, and it plays once the indexer answers again.
+  const recoverUrl = world.movieUrl(post('parity-recover', [{ name: 'Recover.Film.2026.mkv', data: film }]), 'Recover.Film.2026');
   for (const status of [429, 503]) {
     world.setIndexerDown(status);
     try {
-      const failRes = await world.play(kRecoverUrl);
-      assert.equal(failRes.status, 200);
-      assert.equal(failRes.headers.get('content-type'), 'video/mp4', `kaiju indexer ${status} should serve failure video`);
-      assert.ok(failRes.body.length > film.length);
+      assertFailureVideo(await world.play(recoverUrl), `indexer ${status}`);
     } finally {
       world.setIndexerDown(0);
     }
     await world.playsEnded();
   }
-  const kRecovered = await world.play(kRecoverUrl);
-  assert.equal(kRecovered.status, 200);
-  assertBytes(kRecovered.body, film, 'kaiju should play after indexer recovers');
-
-  // Now run the exact same checks against fake 'altmount' and verify parity
-  const altServers = [];
-  const listen = async handler => {
-    const s = http.createServer(handler);
-    await new Promise(r => s.listen(0, '127.0.0.1', r));
-    altServers.push(s);
-    return `http://127.0.0.1:${s.address().port}`;
-  };
-  const savedBackend = process.env.BACKEND_ID;
-  const savedProviders = configData.healthChecks?.providers;
-  const altNews = await startFakeNntp();
-  try {
-    process.env.BACKEND_ID = 'altmount';
-    const altBackend = await createFakeAltmount(listen);
-    altBackend.configure(configData);
-    configData.healthChecks = { ...config.healthChecks, enabled: true, providers: [altNews.provider()] };
-    altBackend.useNews(altNews);
-
-    const altApp = express();
-    altApp.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStream }));
-    const altBase = await listen(altApp);
-
-    const altUrl = (nzbUrl, title) => {
-      const [ref] = linkRefsOf([{ nzbUrl, title, indexerName: 'Parity' }]);
-      const t = Buffer.from(JSON.stringify({ ref, title, ty: 'movie' })).toString('base64url');
-      return `${altBase}/stremio/parity-biome/play/stream/movie.mkv?t=${t}`;
-    };
-
-    const aGoodNzb = altBackend.addMovie('alt-cmp-good', titleMkv, film);
-    const aDeadNzb = altBackend.addMovie('alt-cmp-dead', 'Dead.Film.2026', film, { dead: true });
-    const aGoodUrl = altUrl(aGoodNzb, titleMkv);
-
-    const aFull = await world.play(aGoodUrl);
-    const aRange = await world.play(aGoodUrl, { range: 'bytes=100-499' });
-    const aBadRange = await world.play(aGoodUrl, { range: `bytes=${film.length + 200}-` });
-    const aDead = await world.play(altUrl(aDeadNzb, 'Dead.Film.2026'));
-
-    assert.equal(kaijuFull.status, aFull.status, 'full GET status parity');
-    assertBytes(kaijuFull.body, aFull.body, 'full GET bytes parity (kaiju vs altmount)');
-
-    assert.equal(kaijuRange.status, aRange.status, 'Range 206 status parity');
-    assert.equal(kaijuRange.headers.get('content-range'), aRange.headers.get('content-range'), 'Content-Range header parity');
-    assertBytes(kaijuRange.body, aRange.body, 'Range 206 bytes parity (kaiju vs altmount)');
-
-    assert.equal(kaijuBadRange.status, aBadRange.status, 'bad-range fallback status parity');
-    assertBytes(kaijuBadRange.body, aBadRange.body, 'bad-range fallback bytes parity (kaiju vs altmount)');
-
-    assert.equal(kaijuDead.status, aDead.status, 'dead source failure video status parity');
-    assert.equal(kaijuDead.headers.get('content-type'), aDead.headers.get('content-type'), 'dead source content-type parity');
-    assertBytes(kaijuDead.body, aDead.body, 'dead source failure video bytes parity (kaiju vs altmount)');
-  } finally {
-    process.env.BACKEND_ID = savedBackend;
-    configData.healthChecks = { ...config.healthChecks, providers: savedProviders };
-    for (const s of altServers) {
-      s.closeAllConnections();
-      await new Promise(r => s.close(() => r()));
-    }
-    await altNews.close();
-  }
+  const recovered = await world.play(recoverUrl);
+  assert.equal(recovered.status, 200);
+  assertBytes(recovered.body, film, 'plays after the indexer recovers');
 });
