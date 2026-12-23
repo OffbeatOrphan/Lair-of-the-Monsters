@@ -214,14 +214,14 @@ test('startup _fb Regeneration redirects distinguish 404 missing_articles, 404 u
     res.writeHead(404, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'first byte missing', isBadSource: true, sourceOnly: false, episodeOnly: false, reason: 'missing_articles' }));
   });
-  let r1!: Response;
+  let resMissing!: Response;
   await captureLogs(async () => {
-    r1 = await fetch(`${baseUrl}/biome-alpha/play/v?path=fid-missing&_fb=${encodeURIComponent(fb)}`, { redirect: 'manual' });
+    resMissing = await fetch(`${baseUrl}/biome-alpha/play/v?path=fid-missing&_fb=${encodeURIComponent(fb)}`, { redirect: 'manual' });
   });
-  assert.equal(r1.status, 302);
-  const loc1 = new URL(r1.headers.get('location')!);
-  assert.equal(loc1.searchParams.get('_norange'), '1');
-  assert.deepEqual(decodeTileEnvelope(loc1.searchParams.get('t')!), { ref: 'ref-1', rc: 2, ci: 2 });
+  assert.equal(resMissing.status, 302);
+  const locMissing = new URL(resMissing.headers.get('location')!);
+  assert.equal(locMissing.searchParams.get('_norange'), '1');
+  assert.deepEqual(decodeTileEnvelope(locMissing.searchParams.get('t')!), { ref: 'ref-1', rc: 2, ci: 2 });
   assert.ok(recall(badSrc).dead, '404 missing_articles marks Source dead');
   assert.equal(isVideoPathBroken('fid-missing'), true);
 
@@ -232,14 +232,14 @@ test('startup _fb Regeneration redirects distinguish 404 missing_articles, 404 u
     res.writeHead(404, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'unknown file', isBadSource: false, sourceOnly: false, episodeOnly: false, reason: 'unknown_file' }));
   });
-  let r2!: Response;
+  let resUnknown!: Response;
   await captureLogs(async () => {
-    r2 = await fetch(`${baseUrl}/biome-alpha/play/v?path=fid-unknown&_fb=${encodeURIComponent(fb)}`, { redirect: 'manual' });
+    resUnknown = await fetch(`${baseUrl}/biome-alpha/play/v?path=fid-unknown&_fb=${encodeURIComponent(fb)}`, { redirect: 'manual' });
   });
-  assert.equal(r2.status, 302);
-  const loc2 = new URL(r2.headers.get('location')!);
-  assert.equal(loc2.searchParams.get('_norange'), '1');
-  assert.deepEqual(decodeTileEnvelope(loc2.searchParams.get('t')!), { ref: 'ref-1', rc: 2, ci: 2 });
+  assert.equal(resUnknown.status, 302);
+  const locUnknown = new URL(resUnknown.headers.get('location')!);
+  assert.equal(locUnknown.searchParams.get('_norange'), '1');
+  assert.deepEqual(decodeTileEnvelope(locUnknown.searchParams.get('t')!), { ref: 'ref-1', rc: 2, ci: 2 });
   assert.equal(recall(goneSrc).dead, undefined, '404 unknown_file never marks Source dead');
   assert.equal(recall(goneSrc).ready, undefined, '404 unknown_file evicts stale ready entry');
 
@@ -250,14 +250,14 @@ test('startup _fb Regeneration redirects distinguish 404 missing_articles, 404 u
     res.writeHead(503, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'provider down', isBadSource: false, sourceOnly: false, episodeOnly: false, reason: 'provider_unavailable' }));
   });
-  let r3!: Response;
+  let resProv!: Response;
   await captureLogs(async () => {
-    r3 = await fetch(`${baseUrl}/biome-alpha/play/v?path=fid-prov&_fb=${encodeURIComponent(fb)}`, { redirect: 'manual' });
+    resProv = await fetch(`${baseUrl}/biome-alpha/play/v?path=fid-prov&_fb=${encodeURIComponent(fb)}`, { redirect: 'manual' });
   });
-  assert.equal(r3.status, 302);
-  const loc3 = new URL(r3.headers.get('location')!);
-  assert.equal(loc3.searchParams.get('_norange'), '1');
-  assert.deepEqual(decodeTileEnvelope(loc3.searchParams.get('t')!), { ref: 'ref-1', rc: 2, ci: 3 });
+  assert.equal(resProv.status, 302);
+  const locProv = new URL(resProv.headers.get('location')!);
+  assert.equal(locProv.searchParams.get('_norange'), '1');
+  assert.deepEqual(decodeTileEnvelope(locProv.searchParams.get('t')!), { ref: 'ref-1', rc: 2, ci: 3 });
   assert.equal(recall(provSrc).dead, undefined);
 
   // 4. 503 busy: returns 503 directly, never marks dead or broken
@@ -268,8 +268,8 @@ test('startup _fb Regeneration redirects distinguish 404 missing_articles, 404 u
     res.writeHead(503, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'stream limit reached', isBadSource: false, sourceOnly: false, episodeOnly: false, reason: 'busy' }));
   });
-  const r4 = await fetch(`${baseUrl}/biome-alpha/play/v?path=fid-busy&_fb=${encodeURIComponent(fb)}`, { redirect: 'manual' });
-  assert.equal(r4.status, 503);
+  const resBusy = await fetch(`${baseUrl}/biome-alpha/play/v?path=fid-busy&_fb=${encodeURIComponent(fb)}`, { redirect: 'manual' });
+  assert.equal(resBusy.status, 503);
   assert.equal(recall(busySrc).dead, undefined);
   assert.equal(isVideoPathBroken('fid-busy'), false);
 
@@ -278,7 +278,7 @@ test('startup _fb Regeneration redirects distinguish 404 missing_articles, 404 u
     res.writeHead(404, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'unknown file', isBadSource: false, sourceOnly: false, episodeOnly: false, reason: 'unknown_file' }));
   });
-  const r5 = await fetch(`${baseUrl}/biome-alpha/play/v?path=fid-evil&_fb=${encodeURIComponent('//evil.example/steal')}`, { redirect: 'manual' });
-  assert.equal(r5.status, 404);
-  assert.equal(r5.headers.get('location'), null);
+  const resEvil = await fetch(`${baseUrl}/biome-alpha/play/v?path=fid-evil&_fb=${encodeURIComponent('//evil.example/steal')}`, { redirect: 'manual' });
+  assert.equal(resEvil.status, 404);
+  assert.equal(resEvil.headers.get('location'), null);
 });
