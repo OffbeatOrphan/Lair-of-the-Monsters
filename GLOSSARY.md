@@ -90,6 +90,18 @@ _Avoid_: auto-installer (upstream's scripts), setup (that is first-time setup in
 What tells the owner a newer Version is out and, when the owner clicks, moves Codename: Kaiju and its AltMount to it, keeping their settings and going back by itself when the new Version fails its check (ADR 0017).
 _Avoid_: upgrade script, auto-update (when it asks first)
 
+**Clean copy**:
+Codename: Kaiju's own files, taken from the Lair at one commit without the Lair's tools, notes and pages, and put as one new commit in the folder that goes to the app's public repo. Each Version is built from one. It is **proven** when exactly these files passed in the Lair every test the public repo runs on a pull request, and nothing of it is public before that.
+_Avoid_: mirror, export, "copy" alone where the settings' copy or a test copy could be meant
+
+**Blank machine**:
+The empty test computer, a virtual one put back to nothing before each step, on which a Version is tried before the owner publishes it: the update from the newest published Version, then a forced failure that must go back by itself with the settings kept (ADR 0017).
+_Avoid_: test copy (that is Codename: Kaiju for the checks), clean machine, VM (in docs)
+
+**Lookout**:
+What looks at everything public in the app's repo and its account as a stranger does, without a login, after each push and once a day, and warns the owner when anything old or private is there, or when a published Version is not what its last search saw. When it cannot look at all of it, it says "cannot tell", never "clean".
+_Avoid_: monitor, scanner, watcher (that one waits for a pull request)
+
 **Kaiju Version Helper**:
 The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change; "the helper" for short. It tells Codename: Kaiju the laptop's address, keeps the laptop awake while a video plays, and looks for a newer Version when it starts and every 6 hours, reading only the few fixed files Codename: Kaiju leaves for it, as data (ADR 0016, ADR 0017). Every Version carries its own, which does the update to that Version, tested on a blank machine before the Version is published.
 _Avoid_: daemon, sidecar (it is not a container), updater (the Updater is the whole feature)

@@ -398,17 +398,24 @@ Only the owner publishes a Version, against the bar the owner alone sets for tha
 
 ### A Version passes on the blank machine first
 
-No Version is published before its Kaiju Version Helper passed on the blank test machine with that draft's exact files: the update from each older Version that has the Updater, and a forced failure that goes back by itself with the settings kept.
+No Version is published before its Kaiju Version Helper passed on the blank test machine with that draft's exact files: the update from the newest published Version that has the Updater (until the owner opens Versions to everyone; a Test Version is tried from the newest Test Version before it), and a forced failure from that same Version that goes back by itself with the settings kept.
 
-- **Why:** no Version goes out to people until its updater has worked on an empty computer (owner, 2026-12-06, #707).
-- **Enforced by:** `signversion.attach` puts the owner's signature on a draft only after `versiontest.py` passed with that exact draft, and installed copies of Codename: Kaiju take no Version without it (`test_signversion.py`); the order before publishing (DEVELOPING.md, "How a Version is made", step 4) by hand.
+- **Why:** no Version goes out to people until its updater has worked on an empty computer (owner, 2026-12-06, #707); while nobody else has older Versions, only the newest published one is tried as a start, and the owner's key is not open during a test that does not need it (owner, 2026-12-22, #1273); the ThinkPad has the memory the machine needs (owner, 2026-12-22, #1301).
+- **Enforced by:** `versiontest.py` drops every key it is given and never puts a signature on (`test_versiontest.py`), sends the ThinkPad only the program and the plan's files, takes the live checks' turn there and counts only what it heard whole (`test_versionthere.py`); `signversion.attach`, which `finish` calls, puts the owner's signature on a draft only with a whole record of that test for exactly the signed Version file, never a rehearsal's (`test_signversion.py`, `test_release_sign.py`), and installed copies of Codename: Kaiju take no Version without it; the order before publishing (DEVELOPING.md, "How a Version is made", steps 6 and 7) by hand.
+
+### A copy is proven in the Lair first
+
+No clean copy goes to the app's public repo before that exact copy, the same Git tree, passed in the Lair every test the public repo runs on a pull request, and "cannot tell" is never a yes.
+
+- **Why:** a failure of ours never shows first in the app's public repo, and a late change cannot slip out untested (owner, 2026-12-22, the grilling of spec #1273).
+- **Enforced by:** `.github/workflows/clean-copy-proof.yml` makes the proof and `copyproof.py ask` reads it (`test_copyproof.py`, which also holds the workflow to the copy's own); the owner's `open` asks before the push and goes on with a yes only (`test_release.py`).
 
 ### Only the owner pushes to the app's public repo
 
-Only the owner puts anything into the app's public repo (pushes of branches and tags, and the pull requests that push them): agents build and check the clean copy in the Lair and hand the owner the command, which the owner types with `! ck-owner` in the session (first `! ck-owner git -C ~/code/Codename-Kaiju push origin main:version-X.Y.Z`; every line in order: DEVELOPING.md, "The way in").
+Only the owner puts anything into the app's public repo (pushes of branches and tags, and the pull requests that push them): agents build and check the clean copy in the Lair and hand the owner the command, which the owner types with `ck-owner` in a terminal window of their own. The commands are the words of `tools/brain/release.py`, each with the Version's number: `open`, `ship`, `sign`, `finish` and `withdraw` (first `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py open X.Y.Z`; every line in order: DEVELOPING.md, "The owner's lines"). An agent may only practise them, with `--practice` at the end and without the key: that sends and changes nothing.
 
 - **Why:** the owner alone decides and does what goes public; agents get it ready but never send it, even with the owner's yes (owner, 2026-12-09, after the app's first push, #718).
-- **Enforced by:** `appguard.py` refuses an agent's push to the app's repo even when it passes every other check, and a `gh pr create` that would push there (`test_appguard.py`, `owner_only`); the agents' account (`offbeatorphan-bot`) and key have write access only to the Lair and its notes repo, not to `OffbeatOrphan/Codename-Kaiju`, while the owner uses their passphrase-locked release key through `ck-owner`, which `appguard.py` refuses to agents (`test_appguard.py`, `OwnersKeyTest`); the guard's known limits, by hand.
+- **Enforced by:** `appguard.py` refuses an agent's push to the app's repo even when it passes every other check, and a `gh pr create` that would push there (`test_appguard.py`, `owner_only`); the agents' account (`offbeatorphan-bot`) and key have write access only to the Lair and its notes repo, not to `OffbeatOrphan/Codename-Kaiju`, while the owner uses their passphrase-locked release key through `ck-owner`, which `appguard.py` refuses to agents (`test_appguard.py`, `OwnersKeyTest`), as it does the five words but in practice mode (`OwnersCommandsTest`); the guard's known limits, by hand.
 
 ### Every Version gets a security check first
 
@@ -431,7 +438,7 @@ The Lair (`OffbeatOrphan/Lair-of-the-Monsters`) is public on purpose until the o
 Nothing shows the test folder's key files or a test copy's config, settings are read with `testbed.py read-settings` (secrets as `***`), AltMount's failed NZBs are the one exception (#280), and the guard is a guardrail, not a sandbox.
 
 - **Why:** the key files hold the indexer keys and the provider login.
-- **Enforced by:** `tools/brain/guard.py`, run by `.agents/hooks.json` (`agy_guard.py`, `test_agy_guard.py`) on Antigravity/Gemini, `.claude/settings.json` on Claude Code on Bash, Read, Grep, Edit, Write, MultiEdit, NotebookEdit and AskUserQuestion (`failed_nzb`; `test_guard.py`), and `.githooks/pre-push` (`fast_guard.py`, `test_fast_guard.py`) on git pushes. The main checkout's copy runs when present (#867; `SettingsHookTest`; when it is not, and the limits: `guard.py`'s docstring); someone working on the guard tests their copy through the test suite, not their own hook.
+- **Enforced by:** `tools/brain/guard.py`, run by `.agents/hooks.json` (`agy_guard.py`, `test_agy_guard.py`) on Antigravity/Gemini, `.claude/settings.json` on Claude Code on Bash, Read, Grep, Edit, Write, MultiEdit, NotebookEdit and AskUserQuestion (`failed_nzb`; `test_guard.py`), and `.githooks/pre-push` (`fast_guard.py`, `test_fast_guard.py`) on git pushes. The Lair's main folder's copy (`~/code/Lair-of-the-Monsters`) runs when present (#867, #1274; `SettingsHookTest`; when it is not, and the limits: `guard.py`'s docstring); someone working on the guard tests their copy through the test suite, not their own hook.
 
 ### After the guard refuses
 

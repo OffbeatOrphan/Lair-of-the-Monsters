@@ -3,6 +3,8 @@
     python3 -I tools/brain/prwatch.py <pr> [--sha COMMIT] [--interval S] [--timeout S]
     python3 -I tools/brain/prwatch.py <pr> --watch [the same]       waits for the verdict and never acts
     python3 -I tools/brain/prwatch.py <pr> --now [--sha COMMIT]     one look, one line, no waiting
+    python3 -I tools/brain/prwatch.py <pr> --repo OWNER/REPO [--watch | --now | --fail-log] [the same]
+                                                                    read-only watch of another repo's PR (#1280); never updates, checks or merges
     python3 -I tools/brain/prwatch.py <pr> --fail-log [--sha COMMIT] [--lines N]
                                                                     ANSI-stripped tail (default 80 lines) of every failed Actions job
     python3 -I tools/brain/prwatch.py --waiting                     every open PR of the owner's or an approved account's own that needs a quick check first (#666)
@@ -91,6 +93,32 @@ OWNERS_CLICK = ('.github/workflows/', '.claude/', '.agents/', '.githooks/', 'CLA
 FAIL_LOG_LINES = 80
 ANSI = re.compile(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])')
 JOB_ID = re.compile(r'/actions/runs/\d+/jobs?/(\d+)(?=[/?#]|$)')
+REPO_SLUG = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
+
+
+def extract_repo(argv):
+    """Pull `--repo OWNER/REPO` or `-R OWNER/REPO` (also `=` form) from anywhere in `argv`: `(target_repo, rest)`.
+    Raises ValueError on a missing, repeated or malformed repo slug."""
+    target, rest, i = None, [], 0
+    while i < len(argv):
+        a = argv[i]
+        val = None
+        if a in ('--repo', '-R'):
+            if i + 1 >= len(argv):
+                raise ValueError(f'{a} needs OWNER/REPO')
+            val, i = argv[i + 1], i + 2
+        elif a.startswith(('--repo=', '-R=')):
+            val, i = a.split('=', 1)[1], i + 1
+        else:
+            rest.append(a)
+            i += 1
+            continue
+        if target is not None:
+            raise ValueError('only one --repo may be named')
+        if not REPO_SLUG.fullmatch(val) or any(part in ('.', '..') for part in val.split('/')):
+            raise ValueError(f'invalid --repo: {val!r}')
+        target = val
+    return target, rest
 
 
 class GhError(Exception):
@@ -131,16 +159,17 @@ def local_head(branch, run_git):
         return None
 
 
-def read_pr(pr, run_gh):
+def read_pr(pr, run_gh, target_repo=None):
     """`gh pr view <pr> --json FIELDS`, parsed. GitHub reads check runs only with `checks=read`, which no fine-grained key can
     have (#810): when it refuses them, the PR is read again without them, and the answer says UNREADABLE in their place."""
+    repo_args = ['--repo', target_repo] if target_repo else []
     try:
-        return json.loads(run_gh(['pr', 'view', str(pr), '--json', FIELDS]))
+        return json.loads(run_gh(['pr', 'view', str(pr), *repo_args, '--json', FIELDS]))
     except GhError as e:
         if REFUSED not in str(e) or 'statusCheckRollup' not in str(e):
             raise
     fields = ','.join(f for f in FIELDS.split(',') if f != 'statusCheckRollup')
-    return dict(json.loads(run_gh(['pr', 'view', str(pr), '--json', fields])), **{UNREADABLE: True})
+    return dict(json.loads(run_gh(['pr', 'view', str(pr), *repo_args, '--json', fields])), **{UNREADABLE: True})
 
 
 def outcome(check):
@@ -168,13 +197,13 @@ def strip_ansi(text):
     return ANSI.sub('', text.lstrip('\ufeff')).replace('\r\n', '\n').replace('\r', '\n')
 
 
-def fail_log(pr, want, lines_limit, run_gh):
+def fail_log(pr, want, lines_limit, run_gh, target_repo=None):
     """Print the ANSI-stripped tail (last `lines_limit` lines) of every failed GitHub Actions job on PR `pr`'s head,
     even while sibling checks are still running. Refuses untrusted external/fork PRs (`HELD`, exit 7) so untrusted
     job logs are never dumped blindly into agent context. Exit 0 on normal inspection (including zero failed checks),
     2 on gh/JSON errors, 6 when check runs cannot be read by this key, 7 when the PR is not from an approved account."""
     try:
-        answer = read_pr(pr, run_gh)
+        answer = read_pr(pr, run_gh, target_repo)
     except (GhError, json.JSONDecodeError) as e:
         print(f'PR #{pr}: cannot read its checks: {e}', flush=True)
         return 2
@@ -185,7 +214,7 @@ def fail_log(pr, want, lines_limit, run_gh):
         print(f'PR #{pr} NOT JUDGED: GitHub has {sha}, not {want[:7]} (not pushed, just pushed, or this checkout is behind)', flush=True)
         return 0
     try:
-        why = stranger(pr, run_gh)
+        why = stranger(pr, run_gh, target_repo)
     except (GhError, ValueError, KeyError, TypeError) as e:
         print(f'PR #{pr}: cannot verify its author: {e}', flush=True)
         return 2
@@ -203,6 +232,7 @@ def fail_log(pr, want, lines_limit, run_gh):
         print(f'PR #{pr} at {sha}{draft}: no failed checks{still}', flush=True)
         return 0
     print(f'PR #{pr} at {sha}{draft}: {len(failed)} failed check(s){still}', flush=True)
+    repo_path = target_repo or '{owner}/{repo}'
     for check in failed:
         check_name = name(check)
         jid = job_id(check)
@@ -214,7 +244,7 @@ def fail_log(pr, want, lines_limit, run_gh):
             continue
         try:
             # gh 2.106.0 refuses to print responses with terminal escape sequences unless --allow-escape-sequences is set.
-            raw = run_gh(['api', f'repos/{{owner}}/{{repo}}/actions/jobs/{jid}/logs', '--allow-escape-sequences'])
+            raw = run_gh(['api', f'repos/{repo_path}/actions/jobs/{jid}/logs', '--allow-escape-sequences'])
         except GhError as e:
             print(f'=== {check_name} (job {jid}) ===', flush=True)
             print(f'  (logs unavailable: {e})', flush=True)
@@ -238,11 +268,35 @@ def required(text):
     return [n for n in (line.strip() for line in text.splitlines()) if n and not n.startswith('#')]
 
 
-def expected_checks(base, run_gh):
-    """The checks a PR to `base` must pass before a merge: for main, those main's copy of REQUIRED names (#939); none for
-    another base, which GitHub does not test. A list that cannot be read, or names nothing, is raised: never GREEN on it."""
+def protection_checks(branch, target_repo):
+    """Required check names from `GET /repos/{owner}/{repo}/branches/main`'s `protection` object (#1280).
+    Readable without admin rights on a public repo. Raises GhError if protection or its checks cannot be read or are empty."""
+    if not isinstance(branch, dict):
+        raise GhError(f'{target_repo} main branch response was not a JSON object')
+    protection = branch.get('protection')
+    if not isinstance(protection, dict) or not protection.get('enabled'):
+        raise GhError(f'{target_repo} main branch has no protection enabled')
+    rsc = protection.get('required_status_checks')
+    if not isinstance(rsc, dict):
+        raise GhError(f'{target_repo} main protection has no required_status_checks')
+    names = [n for n in (rsc.get('contexts') or []) if isinstance(n, str) and n.strip()]
+    if not names:
+        names = [c['context'] for c in (rsc.get('checks') or [])
+                 if isinstance(c, dict) and isinstance(c.get('context'), str) and c['context'].strip()]
+    names = list(dict.fromkeys(names))
+    if not names:
+        raise GhError(f'{target_repo} main protection names no required check')
+    return names
+
+
+def expected_checks(base, run_gh, target_repo=None):
+    """The checks a PR to `base` must pass before a merge: for main, those main's copy of REQUIRED names (#939),
+    or for another repo, those its `main` branch protection requires (#1280); none for another base, which GitHub
+    does not test. A list that cannot be read, or names nothing, is raised: never GREEN on it."""
     if base != 'main':
         return []
+    if target_repo:
+        return protection_checks(json.loads(run_gh(['api', f'repos/{target_repo}/branches/main'])), target_repo)
     names = required(run_gh(['api', f'repos/{{owner}}/{{repo}}/contents/{REQUIRED}?ref=main', '-H', 'Accept: application/vnd.github.raw']))
     if not names:
         raise GhError(f'{REQUIRED} on main names no check')
@@ -272,7 +326,7 @@ def verdict(answer):
 PRIVATE = ' the repo is private'  # in `locks`; no branch has a name with a space
 
 
-def judge(answer, locks, run_gh):
+def judge(answer, locks, run_gh, target_repo=None):
     """(verdict, the checks it judged, the expected ones GitHub left out) of a PR's answer, held to the checks its base asks
     for (`expected_checks`), asked for once and kept in `locks`. A failed check, or no check yet, needs no list. In a private
     repo, asked once too, nothing is asked for, and no check at all is green (`all_passed` says READY). Checks the key may
@@ -281,22 +335,24 @@ def judge(answer, locks, run_gh):
     if v[0] == 'red':
         return v, checks, []
     if PRIVATE not in locks:
-        locks[PRIVATE] = json.loads(run_gh(['repo', 'view', '--json', 'isPrivate']))['isPrivate']
+        view_args = ['repo', 'view', *([target_repo] if target_repo else []), '--json', 'isPrivate']
+        locks[PRIVATE] = json.loads(run_gh(view_args))['isPrivate']
     if locks[PRIVATE] is True:
         return v if checks or v[0] == 'unreadable' else ('green',), checks, []
     if not checks:
         return v, checks, []
     base = answer.get('baseRefName') or 'main'
     if base not in locks:
-        locks[base] = expected_checks(base, run_gh)
+        locks[base] = expected_checks(base, run_gh, target_repo)
     missing = left_out(checks, locks[base])
     checks = checks + [{'name': f'{n} (not listed by GitHub yet)', 'status': 'EXPECTED'} for n in missing]
     return verdict(dict(answer, statusCheckRollup=checks)), checks, missing
 
 
-def repo_owner(run_gh):
+def repo_owner(run_gh, target_repo=None):
     """The login of the repo's owner; GhError when GitHub does not name one."""
-    login = (json.loads(run_gh(['repo', 'view', '--json', 'owner'])).get('owner') or {}).get('login')
+    view_args = ['repo', 'view', *([target_repo] if target_repo else []), '--json', 'owner']
+    login = (json.loads(run_gh(view_args)).get('owner') or {}).get('login')
     if not login:
         raise GhError("GitHub did not name the repo's owner")
     return login
@@ -371,10 +427,11 @@ def owners_click(path):
     return any(f'/{p}' in f'/{path}/' for p in OWNERS_CLICK)  # the last slash: a link named `.claude` counts too
 
 
-def stranger(pr, run_gh):
+def stranger(pr, run_gh, target_repo=None):
     """Why no agent acts on the PR at all, when it is not the owner's or an approved account's own (`is_owners`); else None."""
-    got = json.loads(run_gh(['pr', 'view', str(pr), '--json', 'author,isCrossRepository']))
-    if is_owners(got, repo_owner(run_gh)):
+    repo_args = ['--repo', target_repo] if target_repo else []
+    got = json.loads(run_gh(['pr', 'view', str(pr), *repo_args, '--json', 'author,isCrossRepository']))
+    if is_owners(got, repo_owner(run_gh, target_repo)):
         return None
     who = (got.get('author') or {}).get('login') or 'an unknown account'
     return f'{who} opened it, and only an approved account\'s PR from a branch of this repo is acted on; leave it alone and tell the owner'
@@ -408,20 +465,22 @@ def merge_stop(pr, answer, run_gh, acts):
     return ('HELD', why, 7) if why else None
 
 
-def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate, acts, quick_check=True):
+def all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, private, gate, acts, quick_check=True, target_repo=None):
     """The last line and the exit code for a PR whose every expected check passed and that clashes with nothing. The one
     place that says GREEN, or READY in a private repo: a reason such a PR is not ready yet is said here instead, with its own exit code (#666).
-    `gate`: whether an agent may merge it is asked too (`stranger`, `merge_stop`, which gets `acts`). `quick_check` False: NO_QUICK."""
-    gate = gate and answer.get('state') == 'OPEN'
-    if gate and (why := stranger(pr, run_gh)):
-        return f'PR #{pr} HELD at {sha}{draft}: {why}', 7
-    why = quick_check and needscheck.needs(pr, answer['headRefOid'], run_gh, runs_root, repo)
-    if why:
-        but = why if why.startswith((needscheck.TITLE_FAILED, needscheck.TITLE_UNPLAYED)) else f'{needscheck.UNCHECKED} ({why})'
-        return f"PR #{pr} needs a quick check first at {sha}{draft}: {'' if private else 'its tests passed, but '}{but}", 5
-    if gate and (stop := merge_stop(pr, answer, run_gh, acts)):
-        return f'PR #{pr} {stop[0]} at {sha}{draft}: {stop[1]}', stop[2]
-    skipped = '' if quick_check else f' {SKIPPED}'
+    `gate`: whether an agent may merge it is asked too (`stranger`, `merge_stop`, which gets `acts`). `quick_check` False: NO_QUICK.
+    When `target_repo` is set, nothing is checked, updated or merged (#1280)."""
+    if not target_repo:
+        gate = gate and answer.get('state') == 'OPEN'
+        if gate and (why := stranger(pr, run_gh)):
+            return f'PR #{pr} HELD at {sha}{draft}: {why}', 7
+        why = quick_check and needscheck.needs(pr, answer['headRefOid'], run_gh, runs_root, repo)
+        if why:
+            but = why if why.startswith((needscheck.TITLE_FAILED, needscheck.TITLE_UNPLAYED)) else f'{needscheck.UNCHECKED} ({why})'
+            return f"PR #{pr} needs a quick check first at {sha}{draft}: {'' if private else 'its tests passed, but '}{but}", 5
+        if gate and (stop := merge_stop(pr, answer, run_gh, acts)):
+            return f'PR #{pr} {stop[0]} at {sha}{draft}: {stop[1]}', stop[2]
+    skipped = '' if (quick_check or target_repo) else f' {SKIPPED}'
     if private:
         return f'PR #{pr} READY at {sha}{draft}: the repo is private, so GitHub runs no tests on its pull requests{skipped}', 0
     return f'PR #{pr} GREEN at {sha}{draft}{skipped}', 0
@@ -431,6 +490,14 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
          repo=needscheck.REPO, land=None):
     """`land`: landing.land, as the command passes it (below): HELD and BEHIND are said too, and without `--watch` or `--now` it does
     the next step once the verdict is known. None: only a verdict, for a caller that stands in for GitHub."""
+    try:
+        target_repo, argv = extract_repo(argv)
+    except ValueError as e:
+        print(f'prwatch.py: {e}', file=sys.stderr)
+        return 2
+    if target_repo and ('--queue' in argv or '--waiting' in argv):
+        print('prwatch.py: --repo is read-only; --queue and --waiting are not allowed with --repo', file=sys.stderr)
+        return 2
     if argv == ['--waiting']:
         return print_waiting(run_gh, runs_root, repo)
     quick_check = NO_QUICK not in argv
@@ -463,7 +530,7 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
         return 0
     fail_log_mode = '--fail-log' in argv
     args, now = [a for a in argv if a not in ('--now', '--watch', '--fail-log')], '--now' in argv
-    acts = bool(land) and not fail_log_mode and len(args) == len(argv)
+    acts = bool(land) and not target_repo and not fail_log_mode and len(args) == len(argv)
     opts = {'--interval': 5.0, '--timeout': 1800.0, '--sha': None, '--lines': FAIL_LOG_LINES}
     try:
         for flag in opts:
@@ -480,22 +547,24 @@ def main(argv, run_gh=gh, sleep=time.sleep, clock=time.monotonic, run_git=git, r
     except (ValueError, IndexError):
         pr = None
     if pr is None:
-        print(f'Usage: prwatch.py <pr number> [--watch | --now] [--sha COMMIT] [--interval S] [--timeout S] [{NO_QUICK}]\n'
-              '       prwatch.py <pr number> --fail-log [--sha COMMIT] [--lines N]\n'
+        print(f'Usage: prwatch.py <pr number> [--repo OWNER/REPO] [--watch | --now] [--sha COMMIT] [--interval S] [--timeout S] [{NO_QUICK}]\n'
+              '       prwatch.py <pr number> [--repo OWNER/REPO] --fail-log [--sha COMMIT] [--lines N]\n'
               '       prwatch.py --waiting', file=sys.stderr)
         return 2
     if fail_log_mode:
-        return fail_log(pr, want.lower() if want else None, opts['--lines'], run_gh)
+        return fail_log(pr, want.lower() if want else None, opts['--lines'], run_gh, target_repo=target_repo)
 
     def look(want, find_local):
-        return watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, bool(land), acts, quick_check)
+        return watch(pr, want, find_local and not target_repo, now, opts, run_gh, sleep, clock, run_git, runs_root, repo,
+                     bool(land) and not target_repo, acts, quick_check, target_repo=target_repo)
     seen = look(want.lower() if want else None, True)
     if not acts:
         return seen[0]
     return land(pr, seen, lambda: look(None, False), run_gh, sleep, clock, repo, runs_root, quick_check=quick_check)
 
 
-def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, gate, acts, quick_check=True):
+def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_root, repo, gate, acts, quick_check=True,
+          target_repo=None):
     """Waits for PR `pr`'s verdict and prints it: (exit code, the full commit it judged or None, its last line). `want`: the
     commit to wait for; without it the local checkout's when it is on the branch (`find_local`), else GitHub's newest."""
     def end(line, code):
@@ -505,7 +574,7 @@ def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_r
     locks = {}  # each base branch's expected checks, asked for once
     while True:
         try:
-            answer = read_pr(pr, run_gh)
+            answer = read_pr(pr, run_gh, target_repo)
         except (GhError, json.JSONDecodeError) as e:
             return end(f'PR #{pr}: cannot read its checks: {e}', 2)
         full = (answer.get('headRefOid') or '').lower()
@@ -530,7 +599,7 @@ def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_r
             base = answer.get('baseRefName') or 'its base'
             return end(f'PR #{pr} CONFLICT at {sha}{draft}: it clashes with {base}; stop merging and tell the owner, never guess past it', 4)
         try:
-            v, checks, missing = judge(answer, locks, run_gh)
+            v, checks, missing = judge(answer, locks, run_gh, target_repo)
         except (GhError, ValueError, KeyError, TypeError) as e:
             return end(f"PR #{pr}: cannot read which tests {answer.get('baseRefName') or 'main'} expects: {e}", 2)
         if head is not None and sha != head:
@@ -556,7 +625,8 @@ def watch(pr, want, find_local, now, opts, run_gh, sleep, clock, run_git, runs_r
             continue
         if v[0] == 'green':
             try:
-                line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, locks.get(PRIVATE) is True, gate, acts, quick_check)
+                line, code = all_passed(pr, answer, sha, draft, run_gh, runs_root, repo, locks.get(PRIVATE) is True, gate, acts,
+                                        quick_check, target_repo=target_repo)
             except needscheck.Moved as e:
                 if now:
                     return end(f'PR #{pr} NOT JUDGED: a new push came during this look, GitHub now has {str(e)[:7]}, not {sha}', 0)

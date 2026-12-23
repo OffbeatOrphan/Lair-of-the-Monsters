@@ -18,10 +18,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 READS_FILE = os.path.join(HERE, 'test-reads.json')
 
-# Seconds a slow brain test file takes on GitHub (#937's audit); any other counts as OTHER. Only the balance hangs on these.
+# Seconds a slow brain test file takes; any other counts as OTHER. Only the balance hangs on these. GitHub's log gives no time per
+# file, so these were measured on the Dell on 2026-12-22, five files at a time: how they compare is what counts.
 SECONDS = {
-    'test_versiontest.py': 91,
-    'test_cleancopy.py': 84,
+    'test_versionthere.py': 119,
+    'test_release_sign.py': 109,
+    'test_cleancopy.py': 108,
+    'test_signversion.py': 104,
+    'test_versiontest.py': 100,
+    'test_lookout.py': 70,
+    'test_release.py': 61,
+    'test_copyproof.py': 53,
+    'test_freshfolder.py': 37,
+    'test_appguard.py': 23,
 }
 OTHER = 1
 
