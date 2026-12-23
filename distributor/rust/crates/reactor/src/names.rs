@@ -44,7 +44,7 @@ re!(
     r"[ ._-](?:subs?|vobsubs?|subtitles?|proof|sample)(?:\.(?:7z|zip))?$"
 );
 re!(SAMPLE_WORD, r"(?i)(?:^|[^a-z0-9])sample(?:[^a-z0-9]|$)");
-re!(EPISODE, r"(?i)(?:^|[^a-z0-9])(s\d{1,2}[ ._-]?e\d{1,3})");
+re!(EPISODE, r"(?i)(?:^|[^a-z0-9])(s\d{1,4}[ ._-]?e\d{1,3})");
 re!(
     MORE_EPISODES,
     r"(?i)^(?:\d|[^a-z0-9]*(?:(?:to|and)[^a-z0-9]*)?e\d|[ ._]?-[ ._]?\d{1,3}(?:\D|$))"
@@ -52,6 +52,51 @@ re!(
 re!(
     MARK,
     r"(?i)(?:^|[^a-z0-9])(?:s(\d{1,2})e?(\d{2,3})|(\d{1,2})x(\d{2,3}))(?:\D|$)"
+);
+// The four ways a name gives its episode: `S04E07` (also chained, `S04E06E07`), `4x07`, `S0407` and `Season 4 Episode 7`.
+// Those of `src/health/altmountPassRule.ts`, with a year as the season too (`S2024E04`).
+re!(
+    SEASON_EPISODES,
+    r"(?i)s0*([0-9]{1,4})((?:[ ._-]*e0*[0-9]{1,3})+)"
+);
+re!(ONE_OF_THEM, r"(?i)e0*([0-9]{1,3})");
+re!(
+    BY_X,
+    r"(?i)(?:^|[^0-9])0*([0-9]{1,2})x0*([0-9]{1,3})(?:[^0-9]|$)"
+);
+re!(
+    WITHOUT_E,
+    r"(?i)(?:^|[^a-z0-9])s([0-9]{1,2})([0-9]{2,3})(?:[^0-9]|$)"
+);
+re!(
+    SEASON_WORD,
+    r"(?i)(?-u:\b)(?:season|series|s)[ ._-]*0*([0-9]{1,2})"
+);
+re!(
+    EPISODE_WORD,
+    r"(?i)(?-u:\b)(?:episode|ep|e)[ ._-]*0*([0-9]{1,3})"
+);
+re!(
+    EXTRAS_FOLDER,
+    r"(?i)^(?:extras?|bonus|featurettes?|trailers?|deleted[ ._-]scenes|behind[ ._-]the[ ._-]scenes)$"
+);
+// An opening or ending without its credits.
+re!(
+    EXTRA_MARK,
+    r"(?i)(?:^|[^a-z0-9])(?:nc[ ._-]?(?:op|ed)[0-9]*|creditless)(?:[^a-z]|$)"
+);
+
+re!(ZIP, r"(?i)\.zip(?:\.\d{2,3})?$");
+re!(
+    INNER_ARCHIVE,
+    r"(?i)\.(?:(?:rar|zip|7z|tar)(?:\.\d{2,3})?|r\d{2,3})$"
+);
+re!(DISC_IMAGE, r"(?i)\.(?:iso|img|bin|mdf|nrg)(?:\.\d{2,3})?$");
+re!(DISC_FOLDER, r"(?i)^(?:BDMV|VIDEO_TS)$");
+// What a DVD's and a Blu-ray's folders hold beside their videos.
+re!(
+    DISC_FILE,
+    r"(?i)^(?:(?:video_ts|vts_\d\d_\d)\.(?:vob|ifo|bup)|.+\.(?:bdmv|mpls|clpi))$"
 );
 
 /// The name a subject quotes.
@@ -96,7 +141,107 @@ fn samples_in(name: &str) -> usize {
 }
 
 fn base(path: &str) -> &str {
-    path.rsplit('/').next().unwrap_or(path)
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+fn number(of: &regex::Captures<'_>, group: usize) -> Option<u32> {
+    of.get(group)?.as_str().parse().ok()
+}
+
+/// The season and episode of each match, one's last separator being the next one's first: `1x04-1x05`.
+fn pairs(pattern: &Regex, name: &str) -> Vec<(u32, u32)> {
+    let (mut out, mut from) = (Vec::new(), 0);
+    while let Some(c) = pattern.captures_at(name, from) {
+        from = c.get(2).map_or(name.len(), |episode| episode.end());
+        out.extend(number(&c, 1).zip(number(&c, 2)));
+    }
+    out
+}
+
+/// The episodes a name gives as `S04E07` or `4x07`: these are trusted alone.
+fn marked_episodes(name: &str) -> Vec<(u32, u32)> {
+    let mut out = Vec::new();
+    for c in SEASON_EPISODES.captures_iter(name) {
+        let all = ONE_OF_THEM.captures_iter(&c[2]);
+        out.extend(all.filter_map(|e| Some((number(&c, 1)?, number(&e, 1)?))));
+    }
+    // `DD5.1x264` is a sound and a codec.
+    let by_x = pairs(&BY_X, name).into_iter();
+    out.extend(by_x.filter(|(_, e)| !matches!(e, 264 | 265)));
+    out
+}
+
+/// These, or without one those given as `S0407`.
+fn numbered_episodes(name: &str) -> Vec<(u32, u32)> {
+    let marked = marked_episodes(name);
+    if !marked.is_empty() {
+        return marked;
+    }
+    pairs(&WITHOUT_E, name)
+}
+
+/// Every episode a path gives, by its file's own name when that says one, else with its folders.
+fn episodes_of(path: &str) -> Vec<(u32, u32)> {
+    let mut out = numbered_episodes(base(path));
+    if out.is_empty() {
+        out = numbered_episodes(path);
+    }
+    if out.is_empty() {
+        for s in SEASON_WORD.captures_iter(path) {
+            let all = EPISODE_WORD.captures_iter(path);
+            out.extend(all.filter_map(|e| Some((number(&s, 1)?, number(&e, 1)?))));
+        }
+    }
+    out
+}
+
+/// What can never be streamed, as told before the video is looked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unreadable {
+    Zip,
+    Nested,
+    Disc,
+}
+
+impl Unreadable {
+    pub const fn why(self) -> &'static str {
+        match self {
+            Self::Zip => "it is a ZIP archive, which cannot be streamed",
+            Self::Nested => "its archive holds another archive, which cannot be streamed",
+            Self::Disc => "it is a disc image or a disc's folders, which cannot be streamed",
+        }
+    }
+}
+
+/// A ZIP archive, or a piece of one: `Film.zip`, `Film.zip.001`.
+pub fn is_zip(name: &str) -> bool {
+    ZIP.is_match(name)
+}
+
+/// An archive, or the volume of one, among the files of another.
+pub fn is_inner_archive(path: &str) -> bool {
+    INNER_ARCHIVE.is_match(path)
+}
+
+/// Which of the files, all of one post or archive, are of a disc: an image, or anything in a raw disc's folders. Blu-ray's
+/// videos are told without their folder too, by the files beside them.
+pub fn of_disc(paths: &[&str]) -> Vec<bool> {
+    let blu_ray = paths.iter().any(|p| ends(p, &[".bdmv", ".mpls", ".clpi"]));
+    let is = |path: &&str| {
+        DISC_IMAGE.is_match(path)
+            || DISC_FILE.is_match(base(path))
+            || path.split(['/', '\\']).any(|f| DISC_FOLDER.is_match(f))
+            || (blu_ray && ends(path, &[".m2ts"]))
+    };
+    paths.iter().map(is).collect()
+}
+
+/// Whether a video is an extra and no episode: in a folder of extras, or named as an opening or ending without credits.
+pub fn is_extra(path: &str) -> bool {
+    let mut folders = path.rsplit(['/', '\\']);
+    let name = folders.next().unwrap_or(path);
+    marked_episodes(path).is_empty()
+        && (EXTRA_MARK.is_match(name) || folders.any(|f| EXTRAS_FOLDER.is_match(f)))
 }
 
 /// Whether a file of an archive is a video, and no clip of the release.
@@ -313,8 +458,14 @@ impl Episode {
         }
     }
 
-    pub fn is_in(&self, name: &str) -> bool {
-        self.pattern.is_match(name) || mark(base(name)) == Some(self.numbers)
+    pub fn is_in(&self, path: &str) -> bool {
+        let own = base(path);
+        let says = if numbered_episodes(own).is_empty() {
+            path
+        } else {
+            own
+        };
+        self.pattern.is_match(says) || episodes_of(path).contains(&self.numbers)
     }
 }
 
@@ -335,7 +486,12 @@ impl Named for &NzbFile {
 }
 
 /// Whether a name gives one episode alone: no range (`S05E12-E14`) and no chain (`S05E12E13`).
-pub fn names_one_episode(name: &str) -> bool {
+pub fn names_one_episode(path: &str) -> bool {
+    let own = base(path);
+    let name = if EPISODE.is_match(own) { own } else { path };
+    if !EPISODE.is_match(name) {
+        return episodes_of(path).len() == 1;
+    }
     let mut found = EPISODE
         .captures_iter(name)
         .filter_map(|c| c.get(1))
@@ -343,8 +499,8 @@ pub fn names_one_episode(name: &str) -> bool {
     found.next().is_some() && found.next().is_none()
 }
 
-/// The choices the asked episode can come from: those named for it when each other one is named for one other episode;
-/// else every one.
+/// The choices the asked episode can come from: those named for it when each other one is an extra or named for one other
+/// episode; else every one.
 pub fn choices_for<'a, T: Named>(all: &'a [T], episode: Option<&Episode>) -> Vec<&'a T> {
     let Some(episode) = episode else {
         return all.iter().collect();
@@ -352,7 +508,7 @@ pub fn choices_for<'a, T: Named>(all: &'a [T], episode: Option<&Episode>) -> Vec
     let (wanted, others): (Vec<&T>, Vec<&T>) = all
         .iter()
         .partition(|c| c.names().iter().any(|n| episode.is_in(n)));
-    let another = |c: &&T| c.names().iter().all(|n| names_one_episode(n));
+    let another = |c: &&T| (c.names().iter()).all(|n| names_one_episode(n) || is_extra(n));
     if !wanted.is_empty() && others.iter().all(another) {
         wanted
     } else {
@@ -360,8 +516,9 @@ pub fn choices_for<'a, T: Named>(all: &'a [T], episode: Option<&Episode>) -> Vec
     }
 }
 
-/// The asked episode's one of `(name, size)`: the largest named for it; a video whose name says no other episode when it
-/// is the only such one. None: the episode is not there. Without an episode, the largest.
+/// The asked episode's one of `(name, size)`: the largest named for it; a video that is no extra and whose name says no
+/// other episode when it is the only such one. None: the episode is not there. Without an episode, the largest that is no
+/// extra, else the largest.
 pub fn pick_video(videos: &[(&str, u64)], episode: Option<&Episode>) -> Option<usize> {
     let largest = |of: &dyn Fn(&str) -> bool| {
         let fit = videos.iter().enumerate().filter(|(_, (name, _))| of(name));
@@ -369,10 +526,10 @@ pub fn pick_video(videos: &[(&str, u64)], episode: Option<&Episode>) -> Option<u
             .map(|(i, _)| i)
     };
     let Some(episode) = episode else {
-        return largest(&|_| true);
+        return largest(&|name| !is_extra(name)).or_else(|| largest(&|_| true));
     };
     largest(&|name| episode.is_in(name)).or_else(|| {
-        let unnamed = |name: &str| !names_one_episode(name) && mark(name).is_none();
+        let unnamed = |name: &str| !is_extra(name) && episodes_of(name).is_empty();
         let few = videos.iter().filter(|(name, _)| unnamed(name)).count() == 1;
         few.then(|| largest(&unnamed)).flatten()
     })

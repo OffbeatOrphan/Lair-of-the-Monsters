@@ -13,8 +13,18 @@ What differs from upstream, all of it:
 
 - `crates/nntp/Cargo.toml` and `crates/stream/Cargo.toml`: the `infinidysk-testkit` dev-dependency is gone and `[lib] test = false`
   is added. The crates' own tests need that test crate, which is not vendored; their `tests/` folders are left out with it.
+- `crates/nntp/`: a connection that slept with the machine gets no work. Upstream's clocks stand still while Linux is
+  suspended, so a connection that died meanwhile looked just used, and what was asked of it waited 10 s. Now one without work
+  and unheard for over 70 s by the clock on the wall is closed before any work goes out, on every plan. All of the change:
+  - `src/wall_clock.rs` and `tests/safeguard_4_sleep.rs` are ours. `[lib] test = false` stays: only that test runs.
+  - `src/lib.rs`: `mod wall_clock;`.
+  - `src/connection.rs`: `Link` has a field `heard`, when the connection was last heard from.
+  - `src/pool.rs`: `Pool` and `Slot` have a field `wall`; `Pool::with_wall_clock` gives a test its own clock. `Slot::start`
+    and each reply read in `run_loop` stamp `heard`. `State::drop_slept` stands in for `workers.retain(..)` where work is
+    given out (`wait_fresh_ready`, `worker_with_budget`, `has_fresh_fallback`, `lend_idle`) and is new in `try_early_body`.
+    Such a connection has 0.5 s to answer its QUIT, not 2 s: its place in the plan is held meanwhile.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.
 
-Never edit a `.rs` file here: change it upstream, or wrap it in `crates/reactor/`. Not vendored on purpose: `allocator`, `db`, `vfs`,
+Never edit a `.rs` file here, beyond what is listed above: change it upstream, or wrap it in `crates/reactor/`. Not vendored on purpose: `allocator`, `db`, `vfs`,
 `webdav`, `mount`, `arr`, `queue`, `health` (no database, no FUSE, no glibc calls: the image is Alpine).
