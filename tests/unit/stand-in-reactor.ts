@@ -23,6 +23,7 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
   const cancelled: string[] = [];
   const clears: string[] = [];
   const open = new Set<http.ServerResponse>();
+  const login = { answer: { ok: true } as Record<string, unknown>, asked: [] as Record<string, unknown>[] };
 
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -65,6 +66,10 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
         if (body.scope === 'all') catalog.clear();
         return json(200, { scope: body.scope, freedBytes: 1024 });
       }
+      if (url.pathname === '/v1/login-test') {
+        login.asked.push(body);
+        return json(200, login.answer);
+      }
       if (url.pathname === '/v1/notices') {
         res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
         res.flushHeaders();
@@ -77,7 +82,7 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
   });
   await new Promise<void>(done => server.listen(socketPath, done));
   return {
-    socketPath, prepares, cancelled, clears,
+    socketPath, prepares, cancelled, clears, login,
     /** Whether the app listens for notices now. */
     heard: () => open.size > 0,
     notice: (n: { type: 'hole' | 'big_hole'; copy: string; missing: number; at: number; of: number }) => { for (const res of open) res.write(`${JSON.stringify(n)}\n`); },

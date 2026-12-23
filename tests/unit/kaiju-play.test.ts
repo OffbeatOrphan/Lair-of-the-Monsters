@@ -23,6 +23,7 @@ const { getSessionPromise, playEntryFromCandidates } = await import('../../src/p
 const { makePlayContext } = await import('../../src/play/playContext.ts');
 const { recall, forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
 const { getOrCreateStream } = await import('../../src/play/streamCache.ts');
+const { testUsenetLogin } = await import('../../src/health/usenetLoginTest.ts');
 const { hasBigHole, SHOWING_OVER_MS } = await import('../../src/play/gate.ts');
 const { videoSending } = await import('../../src/play/playingFile.ts');
 const { parseStepLine } = await import('../../src/utils/stepTiming.ts');
@@ -154,4 +155,34 @@ test('a small hole leaves the Source alive after its showing', async t => {
   t.mock.timers.reset();
   assert.ok(recall(source).ready);
   assert.equal(recall(source).dead, undefined);
+});
+
+test('a hole in one indexer\'s NZB marks that Source alone: the Release still plays from another indexer', async () => {
+  const prepared = async (name: string, answer: PrepareAnswer) => {
+    const source = film(name, answer);
+    await assert.rejects(getOrCreateStream(source, undefined, { verbose: false }));
+    await until(() => recall(source).dead !== undefined, 'the mark is kept');
+    return { ...source, sources: [source, { ...source, nzbUrl: nzbUrl(`${name}-elsewhere`), indexerName: 'Other' }] };
+  };
+  const holed = await prepared('One.Hole.2024', badSource('nzb_hole', { sourceOnly: true, hole: { file: 'a.r03' } }));
+  assert.equal(recall(holed).dead, undefined);
+  const gone = await prepared('All.Gone.2024', badSource('missing_articles'));
+  assert.ok(recall(gone).dead, 'missing articles are the Release\'s');
+});
+
+test('Save and test logs in through the Reactor, and says what its answer means', async () => {
+  const form = { host: 'news.example', port: 563, useTLS: true, username: 'someone', password: 'typed-word', verifyTlsCertificates: false };
+  const said = async (answer: Record<string, unknown>) => {
+    reactor.login.answer = { ok: false, ...answer };
+    const { ok, rejected, unclear, message } = await testUsenetLogin(form);
+    return [ok, rejected, unclear, message.replace(/[:(.].*/, '')];
+  };
+  assert.deepEqual(await said({ ok: true }), [true, undefined, undefined, 'Connected']);
+  assert.deepEqual(reactor.login.asked[0], { host: 'news.example', port: 563, tls: true, verifyTls: false, username: 'someone', password: 'typed-word' });
+  assert.deepEqual(await said({ code: 481, message: 'wrong password' }), [false, true, false, 'Login failed']);
+  assert.deepEqual(await said({ code: 482, message: 'no' }), [false, true, true, 'Login failed']);
+  assert.deepEqual(await said({ code: 480, message: 'login first' }), [false, true, undefined, 'This server needs a login']);
+  assert.deepEqual(await said({ code: 481, message: 'too many connections' }), [false, undefined, undefined, 'Login failed']);
+  assert.deepEqual(await said({ code: 0, message: 'no answer' }), [false, undefined, undefined, 'Couldn\'t log in to the server ']);
+  assert.deepEqual(await said({ message: 'busy' }), [false, undefined, undefined, 'Codename']);
 });
