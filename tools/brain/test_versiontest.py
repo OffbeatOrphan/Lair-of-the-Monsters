@@ -413,7 +413,7 @@ class PassTest(VersionTestCase):
         self.signed_draft('0.1.3')
         self.assertEqual(self.run_tool('0.1.3')[0], 0)
         self.release('0.1.2')
-        self.write('fault', 'settings lost')
+        self.write('fault', 'failure not seen')  # the update from 0.1.2 passes, the forced failure does not
         code, said = self.run_tool('0.1.3')
         self.assertEqual(code, 1, said)
         self.assertFalse(self.holds('0.1.3'))

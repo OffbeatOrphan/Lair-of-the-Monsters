@@ -157,6 +157,12 @@ class FinishTest(WordCase):
         self.assertEqual(order, sorted(order), said)
         self.assertRegex(said, r'Next: [^:]*read the notes, then press Publish release')
 
+    def test_a_wrong_signature_on_the_draft_is_replaced(self):
+        self.passed()
+        self.put(os.path.join(self.draft, SIG), b'x' * 64)
+        self.assertIn('1. Done:', self.does('finish', '0.9.0'))
+        self.assertTrue(self.right(self.draft, self.draft))
+
     def test_after_changed_notes_it_works_again_and_the_receipt_fits(self):
         self.passed()
         self.does('finish', '0.9.0')
