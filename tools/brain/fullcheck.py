@@ -24,7 +24,9 @@ import quickcheck  # noqa: E402
 
 WATCH_S = 30  # seconds of video read from the start (rules.md, "How a title is watched")
 SEEK_FRACTIONS = (0.30, 0.65, 0.90)  # three seeks across the file after the initial watch (#1009)
-AFTER_SKIP_S = 10  # seconds read after each seek (30 s start + 3x10 s seeks = 60 s total)
+REWIND_SEEK_FRACTION = 0.30  # backward seek (90% -> 30%) after forward seeks to measure cache hit latency (#1300)
+REWIND_SLOW_S = 2.5  # rewind seeks above this match seek_verdict 'slow'/'lagged' and are flagged in report.md (#1300)
+AFTER_SKIP_S = 10  # seconds read after each seek (30 s start + 3 forward + 1 rewind x 10 s = 70 s total)
 STALL_LIMIT_S = 10  # a read that brings nothing for this long is a freeze (rules.md, "How a title is watched")
 CHUNK_S = 5  # seconds of video one read asks for
 STOP_AFTER_S = 15  # a play the viewer stops early: seconds watched before another title is picked
@@ -75,21 +77,42 @@ def _buf_state(buf_s):
     return 'smooth'
 
 
+def _resolve_rewind(after_skip_s, seeks, rewind_seek):
+    if after_skip_s <= 0 or rewind_seek is False:
+        return None
+    if rewind_seek is not None:
+        return rewind_seek
+    return REWIND_SEEK_FRACTION if seeks is None else None
+
+
+def planned_watch_s(watch_s=WATCH_S, after_skip_s=AFTER_SKIP_S, seeks=None, rewind_seek=None):
+    """Planned watch duration in seconds: initial watch plus forward seeks and optional backward rewind seek (#1300)."""
+    base = max(0, watch_s)
+    if after_skip_s <= 0:
+        return base
+    n_forward = len(SEEK_FRACTIONS) if seeks is None else len(seeks)
+    has_rewind = _resolve_rewind(after_skip_s, seeks, rewind_seek) is not None
+    return base + (n_forward + (1 if has_rewind else 0)) * after_skip_s
+
+
 def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SKIP_S, stall_s=STALL_LIMIT_S,
-          on_skip=None, on_seek=None, on_buffer=None, seeks=None):
+          on_skip=None, on_seek=None, on_buffer=None, seeks=None, rewind_seek=None):
     """A viewer watching a video: `watch_s` seconds from the start, read CHUNK_S seconds at a time at about `rate` bytes
     a second (paced by `sleep`, as a player keeps pace), then seeks to each fraction in `seeks` (default SEEK_FRACTIONS:
-    30%, 65%, 90%) and reads `after_skip_s` seconds at each (none when `after_skip_s == 0`). `read(offset, length,
-    timeout)` -> (ok, why) reads one range, not ok when it brought nothing for `stall_s` seconds (url_reader: the
-    timeout bounds each wait for bytes, not the whole read) or went wrong; `clock()` gives seconds. A read that is not
-    ok is a freeze, and the watch ends there; a steady stream slower than the bitrate is not (the watch only runs late),
-    but a watch is stopped before a read that would start LATE_STOP times its planned time after it began."""
+    30%, 65%, 90%) and reads `after_skip_s` seconds at each (none when `after_skip_s == 0`), followed by one backward
+    rewind seek (default REWIND_SEEK_FRACTION: 90% -> 30%, recording `rewind_seek_s`) when default seeks run or
+    `rewind_seek` is given. `read(offset, length, timeout)` -> (ok, why) reads one range, not ok when it brought nothing
+    for `stall_s` seconds (url_reader: the timeout bounds each wait for bytes, not the whole read) or went wrong;
+    `clock()` gives seconds. A read that is not ok is a freeze, and the watch ends there; a steady stream slower than
+    the bitrate is not (the watch only runs late), but a watch is stopped before a read that would start LATE_STOP times
+    its planned time after it began."""
     chunk = max(1, rate * CHUNK_S)
     seek_points = (SEEK_FRACTIONS if seeks is None else tuple(seeks)) if after_skip_s > 0 else ()
-    planned, began_watch = watch_s + len(seek_points) * after_skip_s, clock()
+    rewind_frac = _resolve_rewind(after_skip_s, seeks, rewind_seek)
+    planned, began_watch = planned_watch_s(watch_s, after_skip_s, seeks=seeks, rewind_seek=rewind_seek), clock()
     late = []
 
-    def phase(name, start, seconds, seek_pct=None):
+    def phase(name, start, seconds, seek_pct=None, seek_label=None):
         began, at, offset, first_s = clock(), 0, start, None
         while at < seconds and offset < size:
             if clock() - began_watch >= LATE_STOP * planned:
@@ -102,10 +125,11 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
             if first_s is None:
                 first_s = round(dt, 3)
                 if seek_pct is not None and on_seek:
+                    extra = {'label': seek_label} if seek_label else {}
                     if ok:
-                        on_seek({'state': 'resumed', 'pct': seek_pct, 'seek_s': first_s, 'verdict': seek_verdict(first_s)})
+                        on_seek({'state': 'resumed', 'pct': seek_pct, 'seek_s': first_s, 'verdict': seek_verdict(first_s), **extra})
                     else:
-                        on_seek({'state': 'froze', 'pct': seek_pct, 'seek_s': first_s, 'why': why})
+                        on_seek({'state': 'froze', 'pct': seek_pct, 'seek_s': first_s, 'why': why, **extra})
             if not ok:
                 return at, {'phase': name, 'at_s': at, 'offset': offset, 'why': why}, first_s
             if on_buffer and dt > 0:
@@ -126,8 +150,8 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
         return dict(out, wall_s=round(clock() - began_watch, 1), planned_s=planned, stopped_late=bool(late))
 
     watched, freeze, _ = phase('watch', 0, watch_s)
-    out = {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze, 'seeks': []}
-    if freeze or late or not seek_points:
+    out = {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze, 'seeks': [], 'rewind_seek_s': None}
+    if freeze or late or (not seek_points and rewind_frac is None):
         return ended(out)
     if on_skip:
         on_skip()
@@ -145,6 +169,19 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
             break
         if late:
             break
+    if not freeze and not late and rewind_frac is not None:
+        pct = int(round(rewind_frac * 100))
+        if on_seek:
+            on_seek({'state': 'started', 'pct': pct, 'label': 'rewind', 'at_s': watched + total_skip})
+        got_s, freeze, first_s = phase('skip', int(size * rewind_frac), after_skip_s, seek_pct=pct, seek_label='rewind')
+        total_skip += got_s
+        if not (late and got_s == 0 and first_s is None):
+            out['seeks'].append({'pct': pct, 'watched_s': got_s, 'seek_s': first_s,
+                                 'verdict': seek_verdict(first_s), 'rewind': True})
+            if got_s > 0:
+                out['rewind_seek_s'] = first_s
+        if freeze:
+            out['freeze'] = freeze
     out['after_skip_s'] = (total_skip or None) if late else total_skip
     return ended(out)
 
@@ -613,6 +650,32 @@ HEAD_TEXT = {HEAD_STOPPED: '; its Head start stopped at the next list',
              HEAD_NOT_BEGUN: '; no Head start began'}
 
 
+def rewind_seek_stats(outcomes):
+    """Aggregate stats over watched outcomes that recorded `rewind_seek_s` (90% -> 30%): count, median/min/max,
+    verdict of the median, and slow/lagged plays (`rewind_seek_s > REWIND_SLOW_S`). None when none recorded."""
+    pairs = [(o.get('label') or '?', float(o['watch']['rewind_seek_s']))
+             for o in outcomes or []
+             if (o.get('watch') or {}).get('rewind_seek_s') is not None]
+    if not pairs:
+        return None
+    times = [s for _, s in pairs]
+    med = round(statistics.median(times), 3)
+    slow = [(label, s, seek_verdict(s)) for label, s in pairs if s > REWIND_SLOW_S]
+    return {'count': len(times), 'median_s': med, 'min_s': round(min(times), 3), 'max_s': round(max(times), 3),
+            'verdict': seek_verdict(med), 'slow': slow}
+
+
+def rewind_seek_line(outcomes):
+    """Plain-English summary of backward rewind seek (90% -> 30%) latencies across watched plays."""
+    stats = rewind_seek_stats(outcomes)
+    if not stats:
+        return 'Rewind seek (90% -> 30%): none recorded.'
+    n = stats['count']
+    plays_word = 'play' if n == 1 else 'plays'
+    return (f"Rewind seek (90% -> 30%): median {stats['median_s']:.2f} s "
+            f"(min {stats['min_s']:.2f} s, max {stats['max_s']:.2f} s, {stats['verdict']}) across {n} {plays_word}.")
+
+
 def report_lines(check, outcomes):
     """The full check's sections of report.md (quickcheck.render_report adds them): the watch and its freezes, the
     next-episode plays on their own line, apart from fresh plays' typical speed, the viewer between plays and the
@@ -621,10 +684,16 @@ def report_lines(check, outcomes):
     frozen = [o for o in watched if o['watch'].get('freeze')]
     stopped = [o for o in watched if o.get('role') == STOPPED_EARLY]
     seeks_str = ', '.join(f'{int(round(f * 100))}%' for f in SEEK_FRACTIONS)
-    lines = [f'## Watching ({WATCH_S} s from the start at about the bitrate, then seeks to {seeks_str} for {AFTER_SKIP_S} s '
-             f'each; a read with nothing for {STALL_LIMIT_S} s is a freeze)', '',
+    rewind_pct = int(round(REWIND_SEEK_FRACTION * 100))
+    lines = [f'## Watching ({WATCH_S} s from the start at about the bitrate, then seeks to {seeks_str} and rewind to '
+             f'{rewind_pct}% for {AFTER_SKIP_S} s each; a read with nothing for {STALL_LIMIT_S} s is a freeze)', '',
              f"{len(watched) - len(stopped)} plays watched; {len(stopped)} stopped early after {STOP_AFTER_S} s, as a viewer "
-             'who picks another title.']
+             'who picks another title.',
+             rewind_seek_line(outcomes)]
+    rewind_stats = rewind_seek_stats(outcomes)
+    if rewind_stats and rewind_stats['slow']:
+        lines += [f"- {label}: rewind seek (90% -> {rewind_pct}%) took {s:.2f} s ({verdict})."
+                  for label, s, verdict in rewind_stats['slow']]
     lines += [f"- {o['label']}: {quickcheck.freeze_text(o['watch']['freeze'])}." for o in frozen] or [
         'None: no video froze or broke on the skip.']
     lines += ['', f'## Slow watching (a watch that took more than {SLOW_WATCH} times its planned time: a viewer would have '

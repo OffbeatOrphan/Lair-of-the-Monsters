@@ -518,7 +518,8 @@ class RealIO:
         step(VISIT_STEPS['press'])
         return fullcheck.watched_press(
             common.play_stream(stream, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), stream, kind, watch,
-            started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None))
+            started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None),
+            on_seek=getattr(step, 'on_seek', None), on_buffer=getattr(step, 'on_buffer', None))
 
     def stop_distributor(self):
         """Scene 2 (#1006): kills ONLY `/app/kaiju-distributor` inside `kaijuflow-test`."""
@@ -2222,7 +2223,7 @@ def play_check(cfg, io, kind, steps):
                         if mode == fullcheck.DIST_STOPPED:
                             return fullcheck.DIST_STOP_BEFORE_S + fullcheck.DIST_STOP_AFTER_S
                         if mode == fullcheck.WATCHED:
-                            return fullcheck.WATCH_S + len(fullcheck.SEEK_FRACTIONS) * fullcheck.AFTER_SKIP_S
+                            return fullcheck.planned_watch_s()
                         return None
 
                     def step(name):  # the visit's steps as they start (#496): its list, the Browse pause, the press, the watch
@@ -2826,9 +2827,10 @@ def watched_line(watched):
     seeks = watched.get('seeks') or []
     skip = (f", {watched['after_skip_s']} s across {len(seeks)} seeks" if watched.get('after_skip_s') and len(seeks) > 1
             else f", {watched['after_skip_s']} s after the skip" if watched.get('after_skip_s') else '')
+    rewind = f" (rewind {watched['rewind_seek_s']:.2f} s)" if watched.get('rewind_seek_s') is not None else ''
     slow = (f" in {watched['wall_s']:g} s, {watched['planned_s']} s planned"
             + (' (stopped late)' if watched.get('stopped_late') else '') if fullcheck.slow_watching(watched) else '')
-    return f"watched {watched['watched_s']} s{skip}{slow}"
+    return f"watched {watched['watched_s']} s{skip}{rewind}{slow}"
 
 
 def write_check_ending(cfg, io, check, started, logbuf, live=None, names_cache=None, secrets=()):
