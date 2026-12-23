@@ -17,6 +17,7 @@ import board_now
 import board_snapshot as bs
 import board_who
 import brain_state as kf_state
+import prwatch
 from board_words import NEXT_SAY, in_words, purpose, section_of
 
 # what the main quest says with no map labelled `milestone:current`, and with one that has no step yet (only the owner sets
@@ -338,13 +339,19 @@ def landed(commit, branch, repo=kf_state.REPO_DIR):
         return False
 
 
+def _trusted_comment(c):
+    """Whether a comment was written by the repo's owner or an approved account (`prwatch.APPROVED`)."""
+    login = (c.get('author') or {}).get('login') or ''
+    return c.get('authorAssociation') == 'OWNER' or login.lower() in {a.lower() for a in prwatch.APPROVED}
+
+
 def in_branch(specs, agents, landed=landed):
     """The specs' tickets whose work is in their integration branch (#656; they stay open on GitHub until the whole spec
     merges): the lead's own comment says so, and the commit of every finished agent on it is in that branch too (a second
     part may be finished and not merged)."""
     out = set()
     for t in (t for tickets in specs.values() for t in tickets):
-        said = [m[1] for c in t['comments']['nodes'] if c['authorAssociation'] == 'OWNER' for m in [MERGED.match(c['body'].strip())] if m]
+        said = [m[1] for c in t['comments']['nodes'] if _trusted_comment(c) for m in [MERGED.match(c['body'].strip())] if m]
         if said and all(landed(a['commit'], said[-1]) for a in agents if a['ticket'] == t['number'] and a['status'] == 'finished' and a.get('commit')):
             out.add(t['number'])
     return out
@@ -615,7 +622,7 @@ def _specs(ctx, maps, extra):
     if kept and kept[0] == (ctx.read_at, wanted):
         return kept[1]
     fields = ' '.join(f'i{n}: {_repository(ctx.repo)}{{issue(number:{n}){{subIssues(first:100){{nodes{{{BLOCKER} stateReason '
-                      f'blockedBy(first:20){{nodes{{{BLOCKER}}}}} comments(last:20){{nodes{{body authorAssociation}}}}}}}}}}}}' for n in wanted)
+                      f'blockedBy(first:20){{nodes{{{BLOCKER}}}}} comments(last:20){{nodes{{body authorAssociation author{{login}}}}}}}}}}}}' for n in wanted)
     try:
         answer = json.loads(ctx.run_gh(['api', 'graphql', '-f', f'query=query{{ {fields} }}']))['data'] or {}
     except Exception:  # whatever went wrong, the Road itself is read: it shows without its specs' paths

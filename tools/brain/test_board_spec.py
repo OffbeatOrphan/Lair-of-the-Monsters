@@ -105,6 +105,13 @@ class Read(Spec):
                                  ('Not yet merged into `wicks-830` at ad91a7e9', 'OWNER', False), ('The second part merged into `wicks-830` at ad91a7e9', 'OWNER', True), ('merged into `wicks-830`', 'OWNER', False)):
             got = self.states(self.board([s.ticket_node(832, 'Cut', comments=[(said, who)])]))
             self.assertEqual(got[832] == bs.DONE, built, said)
+        for comment, built in (((MERGED[0][0], 'COLLABORATOR', 'offbeatorphan-bot'), True),
+                               ((MERGED[0][0], 'COLLABORATOR', 'OffbeatOrphan-Bot'), True),
+                               ((MERGED[0][0], 'COLLABORATOR', 'stranger'), False),
+                               ((MERGED[0][0], 'NONE', 'stranger'), False)):
+            got = self.states(self.board([s.ticket_node(832, 'Cut', comments=[comment])]))
+            self.assertEqual(got[832] == bs.DONE, built, comment)
+        self.assertTrue(any('author{login}' in q for q in self.asked), self.asked)
         self.assertEqual(self.states(self.board([s.ticket_node(832, 'Cut', 'CLOSED', reason='COMPLETED'), self.TICKETS[3]]))[832], bs.DONE)
 
     def test_a_dropped_ticket_is_no_part_of_it(self):
