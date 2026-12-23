@@ -525,7 +525,7 @@ fn every_kind_of_post_gives_the_videos_own_bytes() {
             "7z",
         ),
     ];
-    for (key, files, kind, label) in posts {
+    for (key, files, kind, _) in posts {
         let nzb = post(&held, key.replace(' ', "-").as_str(), &files);
         let (status, said) = p.prepare(&nzb, json!({"key": key, "password": "word"}));
         assert_eq!(status, 200, "{key}: {said}");
@@ -554,20 +554,11 @@ fn every_kind_of_post_gives_the_videos_own_bytes() {
             put_together(&file.meta, &held) == film,
             "{key}: other bytes"
         );
-        let step = p
-            .log()
-            .lines()
-            .rfind(|l| l.contains("import_wait"))
-            .map(str::to_owned)
-            .expect("a step line");
-        let step: Value =
-            serde_json::from_str(step.strip_prefix("[KAIJU-STEP] ").expect("its tag"))
-                .expect("JSON");
-        assert_eq!(
-            (&step["archive_kind"], &step["source"], &step["ok"]),
-            (&label.into(), &"Indexer".into(), &true.into()),
-            "{key}"
+        assert!(
+            !p.log().contains("import_wait"),
+            "{key}: Codename: Kaiju writes that line, with this answer's numbers"
         );
+        assert!(said["timings"]["totalMs"].is_u64(), "{key}");
     }
     let live = p.ask("GET", "/v1/live", &json!({})).1;
     assert_eq!(live["copies"], json!([]), "no row stays behind");
@@ -758,4 +749,30 @@ fn a_post_whose_pieces_come_late_is_slow_and_not_bad() {
         (504, &"slow".into(), &false.into())
     );
     assert!(p.log().contains(r#""step":"gate_send""#), "{}", p.log());
+}
+
+#[test]
+fn an_episodes_own_file_is_not_gated_as_the_whole_season() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({}));
+    let config = json!({
+        "providers": [{"id": "a", "host": "127.0.0.1", "port": provider(&held), "tls": false, "connections": 8}],
+        "settings": {"send_threshold": 100, "gate_threshold": 300},
+    });
+    assert_eq!(p.ask("POST", "/v1/config", &config).0, 200);
+    let film = film(PART * 700);
+    let pack = named(&["S.S01E01.mkv", "S.S01E02.mkv"], vec![film.clone(), film]);
+    let nzb = post(&held, "season", &pack);
+    let more = json!({"episode": {"season": 1, "episode": 1}, "episodes": 2});
+    assert_eq!(p.prepare(&nzb, more).0, 200);
+    let log = p.log();
+    let open = log
+        .lines()
+        .find_map(|l| {
+            l.strip_prefix("[KAIJU-STEP] ")
+                .filter(|l| l.contains("gate_open"))
+        })
+        .expect("a step line");
+    let open: Value = serde_json::from_str(open).expect("JSON");
+    assert_eq!(open["yes"], 300, "the gate of one episode, not of two");
 }

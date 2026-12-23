@@ -66,13 +66,13 @@ export interface StartupCheckDeps {
   /** Codename: Kaiju's settings folder. */
   configDir: string;
   version: string;
-  /** Active streaming engine; defaults to 'altmount'. When 'kaiju', `reactor` is probed and `altmount: 'reached'` is kept for installer compatibility. */
-  backendId?: StartupBackendId;
+  /** The Backend serves video over its own socket (`socketStream`): then `reactor` is probed and `altmount: 'reached'` is kept for installer compatibility. */
+  reactorServes?: boolean;
   /** Why Codename: Kaiju does not have its settings, in words, or null when it has them. */
   settingsLost: () => string | null;
   /** AltMount's reachability check, as the Usenet page's status line asks it. */
   altmount?: () => Promise<StartupBackendCheckResult>;
-  /** Yamata Reactor readiness check used when `backendId` is 'kaiju' (no AltMount container). */
+  /** Yamata Reactor readiness check used when `reactorServes` (no AltMount container). */
   reactor?: () => Promise<StartupBackendCheckResult>;
   /** Codename: Kaiju's provider as a login, or null when none is set up. */
   providerLogin: () => UsenetLogin | null;
@@ -113,7 +113,7 @@ export function startStartupCheck(deps: StartupCheckDeps): Promise<void> {
     console.warn(`⚠️  Start-up check: an earlier start's ${STARTUP_CHECK_FILE_NAME} could not be removed: ${words(err)}`);
   }
   const startedAt = new Date();
-  const isKaiju = deps.backendId === 'kaiju';
+  const isKaiju = deps.reactorServes === true;
 
   const askEngine = (): Promise<StartupBackendCheckResult> => {
     const probe = isKaiju ? (deps.reactor ?? deps.altmount) : deps.altmount;

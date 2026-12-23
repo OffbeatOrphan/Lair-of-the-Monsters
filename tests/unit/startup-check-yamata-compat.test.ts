@@ -58,7 +58,7 @@ test('kaiju mode writes altmount: "reached" when Yamata Reactor is ready without
       startStartupCheck({
         configDir,
         version: '0.9.0',
-        backendId: 'kaiju',
+        reactorServes: true,
         settingsLost: () => null,
         altmount: async () => {
           altmountCalled = true;
@@ -92,7 +92,7 @@ test('kaiju mode retries until Yamata Reactor becomes ready and updates startup-
       void startStartupCheck({
         configDir,
         version: '0.9.0',
-        backendId: 'kaiju',
+        reactorServes: true,
         settingsLost: () => null,
         reactor: () =>
           checkYamataReactorReadiness(async () => {
@@ -141,7 +141,7 @@ test('altmount mode keeps existing AltMount reachability behavior intact', async
       startStartupCheck({
         configDir,
         version: '0.8.0',
-        backendId: 'altmount',
+        reactorServes: false,
         settingsLost: () => null,
         altmount: async () => ({ ok: true, message: 'Connected' }),
         reactor: async () => {

@@ -244,6 +244,11 @@ export function isSourceFailure(err: unknown): boolean {
   return (err as { isBadSource?: boolean } | null)?.isBadSource === true;
 }
 
+/** True when the Backend no longer knows a video it once prepared: nothing is wrong with the Source, prepare it again. */
+export function isForgottenVideo(err: unknown): boolean {
+  return (err as { reason?: string } | null)?.reason === 'unknown_file';
+}
+
 /** True when a bad-Source error applies only to this indexer's copy (e.g. an NZB hole). */
 export function isSourceOnlyFailure(err: unknown): boolean {
   return (err as { sourceOnly?: boolean } | null)?.sourceOnly === true;

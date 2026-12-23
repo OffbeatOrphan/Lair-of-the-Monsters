@@ -19,7 +19,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { StreamData, ReleaseSource } from './types.js';
-import { BACKEND_ID } from '../backends/types.js';
+import { activeBackendId } from '../backends/types.js';
 import { READY_MEMORY_TTL_SECONDS, DEAD_MEMORY_MAX_MB } from '../config/fixedValues.js';
 import { episodeOf, type PlayContext } from './playContext.js';
 import { pruneIndexerUnavailableMarks, MULTI_EPISODE_BLOCKED_ERROR } from './utils.js';
@@ -108,9 +108,9 @@ interface DeadNzbEntry { title: string; indexerName?: string; size?: number; err
 const readyCache = new Map<string, ReadyEntry>();
 const deadMarks = new Map<string, DeadNzbEntry>();
 
-/** Ready entries only count when AltMount made them: saved entries another Backend made, and untagged ones
+/** Ready entries only count when the active Backend made them: saved entries another Backend made, and untagged ones
  *  from before Backends existed, are never served (a stale link). */
-const isActiveBackendEntry = (e: ReadyEntry): boolean => e.backend === BACKEND_ID;
+const isActiveBackendEntry = (e: ReadyEntry): boolean => e.backend === activeBackendId();
 const isTimeoutMark = (e: DeadNzbEntry): boolean => (e.error as { isTimeout?: boolean }).isTimeout === true;
 const isEpisodeMark = (e: DeadNzbEntry): boolean => (e.error as { isEpisodeSpecific?: boolean }).isEpisodeSpecific === true;
 
@@ -276,7 +276,7 @@ export function remember(outcome: Outcome): void {
   if ('ready' in outcome) {
     const createdAt = Date.now();
     readyCache.set(readyKey(source.nzbUrl, source.title, episodePattern),
-      { data: outcome.ready, indexerName: source.indexerName, createdAt, expiresAt: createdAt + getReadyTTLMs(), backend: BACKEND_ID });
+      { data: outcome.ready, indexerName: source.indexerName, createdAt, expiresAt: createdAt + getReadyTTLMs(), backend: activeBackendId() });
     saveCacheToDisk();
     return;
   }

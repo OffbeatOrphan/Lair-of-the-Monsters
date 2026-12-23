@@ -11,7 +11,7 @@ import { pipeline } from 'stream';
 import { promisify } from 'util';
 import fs from 'fs';
 import path from 'path';
-import { getActiveBackend, isSourceFailure, type Backend, type BackendSource } from '../backends/index.js';
+import { getActiveBackend, isForgottenVideo, isSourceFailure, type Backend, type BackendSource } from '../backends/index.js';
 import { getOrCreateStream, isPreparing, evictReadyByVideoPath, setPrepareFn, cleanupExpiredCache, isVideoPathBroken, markVideoPathBroken, clearVideoPathBroken, type PlaySource } from './streamCache.js';
 import { recall, keyOf, sourcesOf } from './sourceMemory.js';
 import { logPlayed, logPlayFailed } from '../utils/stepTiming.js';
@@ -299,7 +299,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
       return ready;
     } catch (err) {
       markVideoPathBroken(ready.videoPath);
-      if (!isSourceFailure(err)) throw err;
+      if (!isSourceFailure(err) && !isForgottenVideo(err)) throw err;
     }
   }
 

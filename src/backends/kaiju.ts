@@ -243,6 +243,18 @@ function parsePrepared(body: string): ReactorPrepared | null {
   return obj as unknown as ReactorPrepared;
 }
 
+/** What the Reactor answered of a prepare, for its one `import_wait` line: the program writes none of its own. */
+function stepNumbers(reply: { status: number; body: string }): Record<string, unknown> {
+  if (reply.status !== 200) return { ok: false };
+  const p = parsePrepared(reply.body);
+  if (!p) return { ok: false };
+  const t = p.timings;
+  return {
+    archive_kind: p.archiveKind, ...(p.libraryHit ? { library_hit: true } : {}),
+    ...(t ? { parse_ms: t.parseMs, gate_ms: t.gateMs, archive_ms: t.archiveMs, duration_ms: t.durationMs } : {}),
+  };
+}
+
 function toPreparedVideo(prepared: ReactorPrepared, jobId: string): PreparedVideo {
   return {
     nzoId: jobId,
@@ -710,7 +722,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
           timeoutMs: grabbed.remainingMs > 0 ? grabbed.remainingMs : DEFAULT_PREPARE_TIMEOUT_MS,
           signal: stop,
         }),
-        () => ({ job: jobId }),
+        r => ({ job: jobId, ...stepNumbers(r) }),
       );
     } catch (err) {
       if (err instanceof PrepareCancelledError || isCancelled()) throw new PrepareCancelledError();

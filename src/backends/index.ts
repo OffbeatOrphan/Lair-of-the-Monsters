@@ -23,6 +23,7 @@ export {
   PrepareCancelledError,
   ReactorBusyError,
   activeBackendId,
+  isForgottenVideo,
   isSourceFailure,
   isSourceOnlyFailure,
 } from './types.js';
