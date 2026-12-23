@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
 import { redirectConfigDir, REPO_ROOT } from './redirect-config.ts';
+import { reactorForUnitTest } from '../integration/parity/reactor-binary.mjs';
 
 redirectConfigDir('ck-s3-tls-decouple-');
 process.env.BACKEND_ID = 'kaiju';
@@ -20,7 +21,7 @@ const { createKaijuBackend, setKaijuBackendForTests } = await import('../../src/
 const { configData } = await import('../../src/config/index.ts');
 const { getConnections } = await import('../../src/status/connections.ts');
 
-const RUST_BIN = path.join(REPO_ROOT, 'distributor/rust/target/debug/kaiju-distributor');
+const RUST = reactorForUnitTest();
 const fixture = (name: string) => fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
 
 test('target kaiju-path files have zero static imports of gate.ts, playTimeCheck.ts, or src/health/*', () => {
@@ -83,7 +84,7 @@ test('status/connections.ts forwards verifyTlsCertificates to backend.loginTest 
   }
 });
 
-test('real Rust kaiju-distributor enforces verifyTls=true vs verifyTls=false on both /v1/login-test and /v1/config', { timeout: 45_000, skip: !fs.existsSync(RUST_BIN) }, async () => {
+test('real Rust kaiju-distributor enforces verifyTls=true vs verifyTls=false on both /v1/login-test and /v1/config', { timeout: 45_000, skip: RUST.skip }, async () => {
   // Real TLS NNTP server using localhost self-signed certificate.
   const tlsServer = tls.createServer(
     { key: fixture('self-signed-key.pem'), cert: fixture('self-signed-cert.pem') },
@@ -116,7 +117,7 @@ test('real Rust kaiju-distributor enforces verifyTls=true vs verifyTls=false on 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-s3-real-tls-'));
   let verifyTls = true;
   const backend = createKaijuBackend({
-    binPath: RUST_BIN,
+    binPath: RUST.bin,
     dataDir: path.join(tmp, 'data'),
     cacheDir: path.join(tmp, 'cache'),
     getVerifyTls: () => verifyTls,

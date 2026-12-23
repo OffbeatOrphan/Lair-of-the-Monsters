@@ -50,17 +50,20 @@ jobs:
         working-directory: .
         run: |
           if [ "${{ github.event_name }}" = pull_request ]; then
-            needed="$(node scripts/small-test.mjs needed rust HEAD^1 HEAD)"
+            rust="$(node scripts/small-test.mjs needed rust HEAD^1 HEAD)"
+            reactor="$(node scripts/small-test.mjs needed reactor HEAD^1 HEAD)"
           else
-            needed=yes
+            rust=yes
+            reactor=yes
           fi
-          echo "rust=$needed" | tee -a "$GITHUB_OUTPUT"
+          echo "rust=$rust" | tee -a "$GITHUB_OUTPUT"
+          echo "reactor=$reactor" | tee -a "$GITHUB_OUTPUT"
       - name: The Rust that distributor/rust/rust-toolchain.toml names
-        if: steps.scope.outputs.rust != 'no'
+        if: steps.scope.outputs.reactor != 'no'
         working-directory: distributor/rust
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: steps.scope.outputs.rust != 'no'
+        if: steps.scope.outputs.reactor != 'no'
         with:
           workspaces: distributor/rust
       - name: Rust, formatted
@@ -71,6 +74,30 @@ jobs:
         if: steps.scope.outputs.rust != 'no'
         working-directory: distributor/rust
         run: cargo test --workspace --locked
+      # The app with the program just built. The app's own unit-test job has no Rust program and skips the last two
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.scope.outputs.reactor != 'no'
+        with:
+          node-version: 24
+          cache: npm
+      - name: The app's packages
+        if: steps.scope.outputs.reactor != 'no'
+        working-directory: .
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build the Yamata Reactor
+        if: steps.scope.outputs.reactor != 'no'
+        working-directory: distributor/rust
+        run: cargo build --locked --bin kaiju-distributor
+      - name: The app's tests with the real Yamata Reactor
+        if: steps.scope.outputs.reactor != 'no'
+        working-directory: .
+        env:
+          # Named here, so that a test that finds no program fails and none is skipped
+          KAIJU_REACTOR_BIN: ${{ github.workspace }}/distributor/rust/target/debug/kaiju-distributor
+        run: >-
+          timeout 300 node --import tsx --test --test-force-exit
+          tests/integration/parity/kaiju-archives.mjs tests/integration/parity/episode-picking.mjs
+          tests/unit/safeguard-3-holes-lifecycle.test.ts tests/unit/safeguard-3-tls-decouple.test.ts
 
   altmount:
     name: Distributor with AltMount

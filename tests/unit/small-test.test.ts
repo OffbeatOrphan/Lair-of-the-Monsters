@@ -32,7 +32,7 @@ function put(dir: string, path: string) {
   writeFileSync(join(dir, path), `${path}\n`);
 }
 
-function neededAfter(part: 'app' | 'release' | 'docker' | 'rust', change: (dir: string) => void, base = 'HEAD^1') {
+function neededAfter(part: 'app' | 'release' | 'docker' | 'rust' | 'reactor', change: (dir: string) => void, base = 'HEAD^1') {
   const dir = mkdtempSync(join(tmpdir(), 'ck-small-test-'));
   try {
     const env = cleanGitEnv();
@@ -137,6 +137,23 @@ for (const path of ['distributor/internal/nntp/conn.go', 'distributor/go.mod', '
   });
 }
 
+for (const path of ['distributor/rust/crates/reactor/src/main.rs', '.github/workflows/distributor.yml', 'scripts/small-test.mjs',
+  'src/backends/kaiju.ts', 'src/play/streamHandler.ts', 'package-lock.json', 'package.json', 'tsconfig.json',
+  'tests/integration/parity/kaiju-archives.mjs', 'tests/integration/parity/archive-builder.mjs',
+  'tests/fixtures/archives/nested.7z', 'tests/unit/safeguard-3-tls-decouple.test.ts', 'tests/unit/stand-in-reactor.ts',
+  'tests/unit/fixtures/self-signed-key.pem', 'somewhere/unplaced.txt']) {
+  test(`the app's tests with the real Yamata Reactor run on ${path}`, () => {
+    assert.equal(neededAfter('reactor', dir => { put(dir, path); put(dir, 'docs/b.md'); }), 'yes');
+  });
+}
+
+for (const path of ['docs/b.md', 'ui/src/App.tsx', 'distributor/internal/nntp/conn.go', 'distributor/rust/CONTRACT.md',
+  'tests/integration/parity-altmount.mjs', 'tests/unit/gate.test.ts', 'release/publishversion.py', '.github/workflows/ci.yml']) {
+  test(`the app's tests with the real Yamata Reactor skip ${path}`, () => {
+    assert.equal(neededAfter('reactor', dir => put(dir, path)), 'no');
+  });
+}
+
 test('docker smoke check runs when base and head are omitted', () => {
   const r = run(REPO, 'needed', 'docker');
   assert.equal(r.status, 0, r.err);
@@ -181,9 +198,9 @@ test('every repo file statically read by release/*.py and installer/*.py starts 
   }
 });
 
-test('in doubt app, release, docker and rust run: no base, unknown base, empty diff', () => {
+test('in doubt app, release, docker, rust and reactor run: no base, unknown base, empty diff', () => {
   const note = (dir: string) => put(dir, 'docs/b.md');
-  for (const part of ['app', 'release', 'docker', 'rust'] as const) {
+  for (const part of ['app', 'release', 'docker', 'rust', 'reactor'] as const) {
     assert.equal(neededAfter(part, note, ''), 'yes', `${part} empty base`);
     assert.equal(neededAfter(part, note, '0'.repeat(40)), 'yes', `${part} bad base`);
     assert.equal(neededAfter(part, () => {}), 'yes', `${part} empty diff`);
@@ -210,9 +227,13 @@ test('the Distributor workflow runs the Go tests always and the Rust checks when
   assert.match(job, /fetch-depth: 2\n/); // HEAD^1 is there to compare with
   assert.match(job, /node scripts\/small-test\.mjs needed rust HEAD\^1 HEAD/);
   const steps = job.split(/^(?=      - )/m).slice(1);
-  const conditional = (s: string) => s.includes("if: steps.scope.outputs.rust != 'no'\n");
-  const go = steps.filter(s => /\bgo (?:vet|test)\b|gofmt/.test(s)), rust = steps.filter(s => /\bcargo \w|rustup|rust-cache@/.test(s));
-  assert.ok(go.length >= 4 && !go.some(conditional), 'every Go step runs on every change');
-  assert.ok(rust.length >= 4 && rust.every(conditional), 'every Rust step waits for the answer');
+  assert.match(job, /node scripts\/small-test\.mjs needed reactor HEAD\^1 HEAD/);
+  const waitsFor = (part: string) => (s: string) => s.includes(`if: steps.scope.outputs.${part} != 'no'\n`);
+  const go = steps.filter(s => /\bgo (?:vet|test)\b|gofmt/.test(s)), rust = steps.filter(s => /\bcargo (?:fmt|test)\b/.test(s));
+  const reactor = steps.filter(s => /rustup|rust-cache@|setup-node@|npm ci|cargo build|--test-force-exit/.test(s));
+  assert.ok(go.length >= 4 && !go.some(s => s.includes('if: ')), 'every Go step runs on every change');
+  assert.ok(rust.length === 2 && rust.every(waitsFor('rust')), 'the Rust tests wait for their answer');
+  // Every change that needs the Rust tests needs these too.
+  assert.ok(reactor.length === 6 && reactor.every(waitsFor('reactor')), 'what the app\'s tests with the real program need waits for theirs');
   for (const command of ['cargo fmt --check', 'cargo test --workspace --locked']) assert.ok(rust.some(s => s.includes(`run: ${command}\n`)), command);
 });
