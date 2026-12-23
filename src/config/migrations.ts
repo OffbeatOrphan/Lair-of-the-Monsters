@@ -6,7 +6,7 @@
  *  - The indexer proxy's settings dropped, its address and login with them; told once when it was on
  *  - An old stream display layout → its nearest entry style
  *  - The old Results settings → today's one set of three
- *  - Deleted settings dropped (deletedSettingsMigration.ts)
+ *  - Deleted settings dropped (deletedSettingsMigration.ts); AltMount's own too, once it is not the Backend
  *  - The Ambush's one-time move
  *
  * Settings deleted before 0.2.0, the first release, are no longer dropped or converted here: 0.2.0 did that already,
@@ -15,7 +15,8 @@
 
 import '../utils/envFile.js';
 import { configData, configUnreadable, saveConfigFile } from './schema.js';
-import { dropDeletedSettings, dropIndexerProxy, INDEXER_PROXY_ENV } from './deletedSettingsMigration.js';
+import { BACKEND_ID } from '../backends/types.js';
+import { dropAltmountSettings, dropDeletedSettings, dropIndexerProxy, INDEXER_PROXY_ENV } from './deletedSettingsMigration.js';
 import { foldResultsSettings } from './resultsSettings.js';
 import { foldEntryStyle, ENTRY_STYLE_NAMES } from './entryStyle.js';
 import { migrateToHeadStart } from './headStartMigration.js';
@@ -76,6 +77,8 @@ if (!configUnreadable() && configData.indexers.length === 0) {
     saveConfigFile(configData);
     console.log('✅ Removed deleted settings');
   }
+  // Said nowhere: without AltMount these change nothing.
+  if (dropAltmountSettings(configData as unknown as Record<string, unknown>, BACKEND_ID)) saveConfigFile(configData);
 }
 
 // The Ambush: a config that saved the old default, the Play entry on a press, gets the new one once.

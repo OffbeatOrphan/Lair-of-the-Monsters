@@ -63,3 +63,24 @@ export function dropDeletedSettings(c: Record<string, unknown>): boolean {
   for (const k of DELETED_TOP) if (k in c) { delete c[k]; changed = true; }
   return changed;
 }
+
+/** The Distributor's numbers that only AltMount's side of it uses: the two connection shares and the quiet zone around its retries. */
+const ALTMOUNT_NUMBERS = ['kaiju_share_pct', 'altmount_share_pct', 'quiet_zone_ms'];
+
+/**
+ * Drop what only AltMount needed from the `distributor` section: its login and the numbers above. While AltMount is the
+ * Backend they are in use (AltMount keeps its own copy of the login), so they stay. True when anything changed.
+ * 090-05: strip unconditionally once AltMount is removed.
+ */
+export function dropAltmountSettings(c: Record<string, unknown>, backend: string): boolean {
+  if (backend !== 'kaiju') return false;
+  const distributor = c.distributor as Record<string, unknown> | null | undefined;
+  if (!distributor || typeof distributor !== 'object') return false;
+  let changed = false;
+  if ('altmountLogin' in distributor) { delete distributor.altmountLogin; changed = true; }
+  const numbers = distributor.settings as Record<string, unknown> | null | undefined;
+  if (numbers && typeof numbers === 'object') {
+    for (const k of ALTMOUNT_NUMBERS) if (k in numbers) { delete numbers[k]; changed = true; }
+  }
+  return changed;
+}
