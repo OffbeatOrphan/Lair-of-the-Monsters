@@ -8,9 +8,9 @@ when that passed does the owner's signature go on the draft. Installed copies ta
 The owner types it, in a terminal window of their own, after signing the draft (`signversion.py`): only their GitHub key (`ck-owner`)
 sees a draft and can put the signature on it. Each step starts on a blank machine (~/kf-test-machine), with the draft's
 exact files and the signature given to it as a published Release (versiontest_inside.py):
-- the update from each older published Version that has the Updater. With none, as for 0.1.1, from the newest Test Version
+- the update from the newest published Version that has the Updater. With none, as for 0.1.1, from the newest Test Version
   before it; a Test Version is tried from that one too;
-- a forced failure, from the newest of them: it must go back by itself with the settings kept.
+- a forced failure, from that same Version: it must go back by itself with the settings kept.
 A passed step is kept with the signature, for that exact Version file, so a run that was stopped goes on where it was. After a
 step that did not pass the machine is off with its disk kept, and the step's log says what happened. Both lines stop in an old or
 changed folder (freshfolder.py).
@@ -53,16 +53,19 @@ def is_test(number):
 
 
 def older_versions(number):
-    """{number: its Version file, read} of the published Versions to update from, oldest first."""
+    """{number: its Version file, read} of the newest published Version to update from."""
     releases = json.loads(gh('release', 'list', '--limit', '1000', '--json', 'tagName,isDraft'))
     numbers = [r['tagName'][1:] for r in releases if not r['isDraft'] and versionfile.number_of_tag(r['tagName'])]
     numbers = sorted((n for n in numbers if order(n) < order(number)), key=order)
 
-    def with_updater(some):
-        read = {n: signversion.version_file(n)[1] for n in some}
-        return {n: v for n, v in read.items() if 'rescue' in v}
-    found = {} if is_test(number) else with_updater(n for n in numbers if not is_test(n))
-    found = found or with_updater([n for n in numbers if is_test(n)][-1:])
+    def newest_with_updater(some):
+        for n in reversed(some):
+            v = signversion.version_file(n)[1]
+            if 'rescue' in v:
+                return {n: v}
+        return {}
+    found = {} if is_test(number) else newest_with_updater([n for n in numbers if not is_test(n)])
+    found = found or newest_with_updater([n for n in numbers if is_test(n)])
     if not found:
         raise Stop(f'There is no published Version or Test Version with the Updater before {number}, so nothing to update from.')
     return found

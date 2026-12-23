@@ -7,9 +7,11 @@ pushes and asks GitHub nothing.
     python3 -I tools/brain/cleancopy.py VERSION --test                        then the copy's tests, when nothing was found
                                                                               (#824; in the background: up to half an hour)
     python3 -I tools/brain/cleancopy.py VERSION --allow-new PATH...           takes these files the public repo never had
+    python3 -I tools/brain/cleancopy.py VERSION --allow-new-file FILE         the same, read one path a line from FILE
+    python3 -I tools/brain/cleancopy.py VERSION --dry-run                     says what is new, ready and fits; changes nothing
 
 Exit 0: made, nothing old or private, no broken link and no word of our own where users read (plainwords.py) is in it, and it has the Version's number and its written notes
-(release/notes/<X.Y.Z>.md), and with --test its tests passed. 1: made, with finds, or a test did not pass. 2: not made, also from an old or changed folder (freshfolder.py).
+(release/notes/<X.Y.Z>.md), and with --test its tests passed. 1: made, with finds, or a test did not pass. 2: not made, also from an old or changed folder (freshfolder.py), --dry-run too.
 
 --test runs the copy's TESTS in its folder, one after another. A test named in READS whose files are all the same as at a commit
 of main where it passed (its first parents, back from the copy's commit) takes that kept pass (kf_results.py) instead of
@@ -253,6 +255,35 @@ def new_files(folder, base, files):
     return sorted(set(files) - there)
 
 
+WILDCARD = re.compile(r'[*?\[]')
+
+
+def read_allow_new_file(path):
+    """Reads one allowed new-file path per line, ignoring blank lines and # comments."""
+    try:
+        with open(os.path.expanduser(path), encoding='utf-8') as f:
+            lines = f.read().splitlines()
+    except OSError as e:
+        raise Stop(f'--allow-new-file {path}: {e.strerror or e}') from e
+    return [line.strip() for line in lines if line.strip() and not line.lstrip().startswith('#')]
+
+
+def check_allow_new(allow_new, added, require_all=True):
+    """Refuses wildcards, paths that are not new, and (when `require_all`) any new file not named."""
+    wild = [p for p in allow_new if WILDCARD.search(p)]
+    if wild:
+        raise Stop(f"wildcards are not allowed in --allow-new / --allow-new-file: {', '.join(wild)}. Name each new file one by one")
+    allowed = set(allow_new)
+    if require_all:
+        unseen = [p for p in added if p not in allowed]
+        if unseen:
+            raise Stop(f"{len(unseen)} file(s) would go to the app's public repo for the first time: {', '.join(unseen)}. Nothing was made. "
+                       'Look at each: once it belongs there, make the copy again with --allow-new (or --allow-new-file) and every path it names')
+    not_new = sorted({p for p in allow_new if p not in set(added)})
+    if not_new:
+        raise Stop(f"path(s) in --allow-new / --allow-new-file are not new: {', '.join(not_new)}. Nothing was made")
+
+
 def make(version, commit='HEAD', folder=FOLDER, repo=None, allow_new=()):
     """The app at `commit` as one commit in `folder`, a Git repo made here when it is not there. Returns that commit. A file the
     pushed copy does not have stops it unless `allow_new` names it."""
@@ -263,13 +294,11 @@ def make(version, commit='HEAD', folder=FOLDER, repo=None, allow_new=()):
     files = app_files(commit, repo)
     if os.path.lexists(folder):
         base = base_of(folder)
-        unseen = [p for p in new_files(folder, base, files) if p not in set(allow_new)]
-        if unseen:
-            raise Stop(f"{len(unseen)} file(s) would go to the app's public repo for the first time: {', '.join(unseen)}. Nothing was made. "
-                       'Look at each: once it belongs there, make the copy again with --allow-new and every path it names')
+        check_allow_new(allow_new, new_files(folder, base, files))
     else:
         if subprocess.run(['git', '-C', os.path.dirname(folder), 'rev-parse'], capture_output=True).returncode == 0:
             raise Stop(f'{folder} is inside a Git repo: the copy goes outside every repo')
+        check_allow_new(allow_new, [])
         os.makedirs(folder)
         git(folder, 'init', '-q', '-b', 'main', '--template=')
         for key, value in zip(('user.name', 'user.email'), cleansearch.STAND_IN):
@@ -304,6 +333,37 @@ def broken_links(folder):
             out += [f'{page}:{n}: a link to {to}, which is not here' for n, line in enumerate(f, 1) for to in LINK.findall(line)
                     if not os.path.exists(os.path.join(folder, os.path.dirname(page), to))]
     return out
+
+
+def not_ready_in_files(files, version):
+    """What the publishing workflow (release/publishversion.py) would refuse this Version for, checked from in-memory files."""
+    number, out = version.split('-')[0], []
+    notes = f'release/notes/{number}.md'
+    written = files[notes][1].decode('utf-8').strip() if notes in files else ''
+    if not written:
+        out.append(f'{notes}: the notes of this Version are not written')
+    if 'package.json' not in files:
+        return out + ['package.json: missing from the copy']
+    own = json.loads(files['package.json'][1].decode('utf-8'))['version']
+    return out + ([f'package.json: the number there is {own}, not {number}'] if own != number else [])
+
+
+def dry_run(version, commit='HEAD', folder=FOLDER, repo=None):
+    """Checks edits, new files and readiness for `version` without creating or changing `folder`."""
+    repo = repo or REPO
+    if not re.fullmatch(r'\d+\.\d+\.\d+(-test\.\d+)?', version):
+        raise Stop(f'{version} is no Version: 0.2.0 or 0.2.0-test.1')
+    folder = os.path.abspath(os.path.expanduser(folder))
+    files = app_files(commit, repo)
+    if os.path.lexists(folder):
+        base = base_of(folder)
+        added = new_files(folder, base, files)
+    else:
+        parent = os.path.dirname(folder)
+        if os.path.isdir(parent) and subprocess.run(['git', '-C', parent, 'rev-parse'], capture_output=True).returncode == 0:
+            raise Stop(f'{folder} is inside a Git repo: the copy goes outside every repo')
+        base, added = None, []
+    return files, base, added, not_ready_in_files(files, version)
 
 
 def not_ready(folder, version):
@@ -405,13 +465,47 @@ def main(argv=None):
     ap.add_argument('--folder', default=FOLDER)
     ap.add_argument('--test', action='store_true', help="then the copy's tests, when nothing was found")
     ap.add_argument('--allow-new', action='extend', nargs='+', default=[], metavar='PATH', help='files the public repo never had, taken by name')
+    ap.add_argument('--allow-new-file', action='append', default=[], metavar='FILE', help='file listing allowed new paths, one per line')
+    ap.add_argument('--dry-run', action='store_true', help='report new files, readiness and edits without changing anything')
     a = ap.parse_args(argv)
     if why := freshfolder.refusal(REPO):
         print(f'cleancopy: {why}\nNothing was made.', file=sys.stderr)
         return 2
     folder = os.path.abspath(os.path.expanduser(a.folder))
     try:
-        made = make(a.version, a.commit, folder, REPO, a.allow_new)
+        allow_new = list(a.allow_new)
+        for path in a.allow_new_file:
+            allow_new.extend(read_allow_new_file(path))
+    except (Stop, OSError) as e:
+        print(f'cleancopy: {e}', file=sys.stderr)
+        return 2
+    if a.dry_run:
+        try:
+            files, base, added, issues = dry_run(a.version, a.commit, folder, REPO)
+            if allow_new:
+                check_allow_new(allow_new, added, require_all=False)
+        except (Stop, OSError) as e:
+            print(f'cleancopy: {e}', file=sys.stderr)
+            return 2
+        print(f"Dry run: {folder} from {git(REPO, 'rev-parse', a.commit).decode()[:10]} ({len(files)} files); nothing changed.")
+        print(f'Edits: all {len(EDITS)} fit.')
+        if added:
+            print(f'New files ({len(added)}):')
+            for path in added:
+                print(f'  {path}')
+        elif base is None:
+            print('New files: none (no pushed commit yet).')
+        else:
+            print('New files: none.')
+        if issues:
+            print('Not ready:')
+            for issue in issues:
+                print(f'  {issue}')
+        else:
+            print(f"Ready: notes and version number ({a.version.split('-')[0]}) are ready.")
+        return 0
+    try:
+        made = make(a.version, a.commit, folder, REPO, allow_new)
         more = broken_links(folder) + not_ready(folder, a.version) + plainwords.finds(folder, a.version)
     except (Stop, OSError) as e:
         print(f'cleancopy: {e}', file=sys.stderr)

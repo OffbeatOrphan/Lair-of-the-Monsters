@@ -731,7 +731,8 @@ class SettingsHookTest(GuardCase):
         super().setUp()
         self.home = os.environ['HOME'] = os.path.join(self.home, 'a home')  # a space: the command quotes its paths
         self.td = os.path.join(self.home, 'kaijuflow-test')
-        self.main = os.path.join(self.home, 'code', 'KaijuFlow')
+        self.main = os.path.join(self.home, 'code', 'Lair-of-the-Monsters')
+        self.old_main = os.path.join(self.home, 'code', 'KaijuFlow')
         self.worktree = os.path.join(self.home, 'code', 'KF wt 1')
         os.makedirs(self.worktree)
         with open(os.path.join(HERE, '..', '..', '.claude', 'settings.json')) as f:
@@ -783,7 +784,13 @@ class SettingsHookTest(GuardCase):
 
     def test_the_main_folders_guard_judges_a_worktree_whose_own_lets_everything_through(self):
         self.real_guard(self.main)
+        self.files(self.old_main, guard='')
         self.files(self.worktree, guard='')
+        self.assert_judged()
+
+    def test_without_a_main_folder_the_old_folder_is_not_used(self):
+        self.files(self.old_main, guard='')
+        self.real_guard(self.worktree)
         self.assert_judged()
 
     def test_nothing_in_the_worktree_stands_in_for_a_part_of_the_main_folders_guard(self):

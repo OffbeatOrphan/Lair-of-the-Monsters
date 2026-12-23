@@ -20,16 +20,23 @@ the draft against the commit the owner tagged in the app's clone (~/code/Codenam
 Version file must name that commit and its AltMount, the two programs must be that commit's installer/ files and the compose
 file the one the publishing workflow makes from that commit's (#1254). One difference, or no such tag there, and nothing is signed.
 
+The image is searched once (#1278). A whole, clean search leaves a receipt for it in ~/.local/share/kaijuflow-searched, which holds for
+that exact image, search, word lists, private words and secrets: with any other, or one that cannot be read, the image is
+searched again. The rest of the draft is searched, and held against the tagged commit, every time.
+
 Signing reads the draft's Version file, signs exactly those bytes and checks the signature as a laptop will. Both files are
 kept in ~/.local/share/kaijuflow-signed/<tag>. A Test Version's signature then goes on its draft at once; a Version's stays
 on this computer until its test on the blank machine passed (#707): `attach` refuses before that, and versiontest.py
 calls it after. It searches the title, notes and files once more, as they can have changed since.
 """
 import base64
+import contextlib
 import getpass
+import hashlib
 import json
 import os
 import signal
+import stat
 import subprocess
 import sys
 import tarfile
@@ -49,6 +56,7 @@ PLACE = f'https://api.github.com/repos/{REPO}/releases'  # the `place` the publi
 APP_FOLDER = os.path.expanduser('~/code/' + REPO.partition('/')[2])  # the app's clone, where the owner tags a Version
 KEY_FOLDER = os.path.expanduser('~/kaijuflow-test/signing-keys')  # rules.md, "Secrets stay out of both repos"
 SIGNED_FOLDER = os.path.expanduser('~/.local/share/kaijuflow-signed')
+SEARCHED_FOLDER = os.path.expanduser('~/.local/share/kaijuflow-searched')  # the receipts of searched images (#1278)
 SIGNATURE_FILE = versionfile.FILE + '.sig'
 TESTED_FILE = 'tested.json'  # beside the signature: what the blank machine's test passed (#707)
 OTHER = {'main': 'spare', 'spare': 'main'}
@@ -56,6 +64,8 @@ SHORTEST = 16  # letters in a password: the locked file will be in a cloud, wher
 # In the image, the folders of Node's and Linux's files and the packages: any other folder is ours
 OTHERS = (*(f'{top}/*' for top in ('bin', 'etc', 'home', 'lib', 'opt', 'root', 'sbin', 'tmp', 'usr', 'var')), 'app/node_modules/*')
 SHOWN = 20  # finds
+with open(os.path.abspath(__file__), 'rb') as _f:
+    SOURCE = _f.read()  # now, as it was loaded: the file can change while a search runs
 TOOL = 'python3 -I tools/brain/signversion.py'
 USAGE = __doc__.split('\n\n')[1]
 
@@ -230,9 +240,55 @@ def save_image(ref, path):
         raise Stop(f'What Docker saved is not the whole image {ref}.') from None
 
 
+def receipt(ref, about):
+    """(its path, its exact bytes) of the receipt for the image `ref` names, searched as `about` says (cleansearch.search); None
+    when that search cannot have one. It shows no word or secret: two fingerprints."""
+    if 'fingerprint' not in about:
+        return None
+    image = versionfile.fingerprint_of(ref)
+    how = hashlib.sha256(about['fingerprint'].encode() + SOURCE).hexdigest()  # with this file: which image it gets, and OTHERS
+    return os.path.join(SEARCHED_FOLDER, image.replace(':', '-') + '.json'), json.dumps({'image': image, 'search': how}).encode() + b'\n'
+
+
+def searched_before(right):
+    """Whether `right`, a receipt(), is on this computer: a file of this account that nobody else can open, byte for byte. In any
+    doubt it is not, and the image is searched again."""
+    if right is None:
+        return False
+    try:
+        with open(os.open(right[0], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as f:
+            about = os.fstat(f.fileno())
+            return stat.S_ISREG(about.st_mode) and about.st_uid == os.geteuid() and not about.st_mode & 0o077 and f.read(len(right[1]) + 1) == right[1]
+    except OSError:
+        return False
+
+
+def keep_receipt(right):
+    """Write the receipt(), whole or not at all. One that cannot be kept only costs the next search its time."""
+    path, data = right
+    try:
+        os.makedirs(SEARCHED_FOLDER, mode=0o700, exist_ok=True)
+        os.chmod(SEARCHED_FOLDER, 0o700)
+        with tempfile.TemporaryDirectory(prefix='.new-', dir=SEARCHED_FOLDER) as folder:
+            write_new(os.path.join(folder, 'receipt'), data)
+            os.replace(os.path.join(folder, 'receipt'), path)
+    except OSError as e:
+        print(f'No receipt could be kept of this search, so the image is searched again next time: {e.strerror}')
+
+
+def search_image(ref, saved):
+    """(the clean test's finds in the image `ref` names, its receipt()), once it is saved in the file `saved`."""
+    with contextlib.suppress(OSError):
+        os.remove(os.path.join(SEARCHED_FOLDER, versionfile.fingerprint_of(ref).replace(':', '-') + '.json'))  # it did not hold
+    save_image(ref, saved)
+    about = {}
+    return cleansearch.search(cleansearch.Files(saved, OTHERS), about=about), receipt(ref, about)
+
+
 def refuse_finds(number, data, says, image=True, source=False):
     """Stop when the clean test finds anything in Version `number`'s draft, or cannot look at all of it: its title, its notes,
-    its files, which must be the ones the Version file (`data`, and what it `says`) names, and with `image` the whole image.
+    its files, which must be the ones the Version file (`data`, and what it `says`) names, and with `image` the whole image, unless
+    a receipt says that this same search found nothing in it before.
     With `source`, then also when the draft is not what the commit the owner tagged makes (refuse_unlike_source)."""
     about = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'name,body,assets'))
     with tempfile.TemporaryDirectory(prefix='kf-sign-') as top:
@@ -249,14 +305,19 @@ def refuse_finds(number, data, says, image=True, source=False):
                 raise Stop(f"Codename: Kaiju {number}'s {name} is not the one its Version file names.")
         things = [cleansearch.Text('its title', about['name']), cleansearch.Text('its notes', about['body']), cleansearch.Files(files),
                   cleansearch.Text("the files' names", '\n'.join(f"{a['name']} {a['label']}" for a in about['assets']))]
-        if image:
-            save_image(says['codename_kaiju'], saved)
-            things.append(cleansearch.Files(saved, OTHERS))
-        finds = cleansearch.search(*things)
+        about, new = {}, None
+        finds = cleansearch.search(*things, about=about)
+        if image and searched_before(receipt(says['codename_kaiju'], about)):
+            print('Its image was searched before and nothing was found. Neither the image nor the search changed since, so it is not searched again.')
+        elif image:
+            more, new = search_image(says['codename_kaiju'], saved)
+            finds = list(dict.fromkeys([*finds, *more]))  # why a search could not run is said once
         if finds:
             more = [f'and {len(finds) - SHOWN} more'] if len(finds) > SHOWN else []
             raise Stop('\n'.join([f'Something old or private is in the draft of Codename: Kaiju {number}, or it could not be searched, so it is',
                                   'not signed and must not be published. Tell the session:', *finds[:SHOWN], *more]))
+        if new:
+            keep_receipt(new)
         if source:
             refuse_unlike_source(number, says, files)
 

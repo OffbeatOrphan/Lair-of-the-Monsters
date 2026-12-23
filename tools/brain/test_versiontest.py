@@ -78,7 +78,7 @@ echo reset >> $T/calls; pkill -9 -f $T/machine/; rm -rf $T/on $T/machine; echo b
     'ssh': '''#!/bin/sh
 [ -e $T/on ] || { echo "Connection refused" >&2; exit 255; }
 cd $T/machine$(getent passwd $(id -un) | cut -d: -f6)
-exec env KF_STAND_IN_ROOT=$T/machine KF_STAND_IN_MINUTE=0.2 PATH=$T/inside:/usr/bin:/bin HOME=$PWD sh -c "$*"
+exec env KF_STAND_IN_ROOT=$T/machine KF_STAND_IN_MINUTE=${KF_STAND_IN_MINUTE:-0.2} PATH=$T/inside:/usr/bin:/bin HOME=$PWD sh -c "$*"
 ''',
     'password': 'the machine\'s password\n',
 }
@@ -118,8 +118,9 @@ elif args[:2] != ['ps', '-a']:
 '''}
 
 # An older Version's program: `install <tag>` sets up a Codename: Kaiju (a login, kept in config/) and starts a helper that looks
-# at the Releases list once, takes a request, and updates to the Version it found, or goes back, after which Codename: Kaiju's one
-# more try comes, as in #579. $T/fault names what it does wrong.
+# at the Releases list once, takes a request, and updates to the Version it found, or goes back. Only after a click it recorded
+# (`update-click.json`, as in src/setup/updating.ts) does Codename: Kaiju try a failed update once more. $T/fault names what it
+# does wrong.
 OLDER = '''
 import contextlib, hashlib, http.server, json, os, pwd, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 ROOT, T = os.environ['KF_STAND_IN_ROOT'], os.environ['T']
@@ -180,7 +181,7 @@ def update(version, helper, rescue, again):
         put(CONFIG + '/update-result.json', {'state': state, 'from': OWN['version'], 'to': version['version'],
                                              'failed': failed, 'again': again, 'at': str(time.time())})
     result('updating')
-    if fault == 'nothing changed' or fault == 'second try' and not again:
+    if fault == 'nothing changed':
         return result('nothing changed', 'the download failed')
     os.remove(ROOT + '/containers/codename_kaiju')
     copy = f"{FOLDER}/copies/2026-12-06-12000{int(again)}-{OWN['version']}"
@@ -219,7 +220,7 @@ def helper_and_app():
             os.remove(request)
             assert asked.strip() == 'update to ' + found[0]['version'], asked
             update(*found, False)
-            if json.load(open(CONFIG + '/update-result.json'))['state'] != 'updated':
+            if json.load(open(CONFIG + '/update-result.json'))['state'] != 'updated' and os.path.exists(CONFIG + '/update-click.json'):
                 time.sleep(0.2)
                 update(*found, True)
 
@@ -318,10 +319,11 @@ class VersionTestCase(unittest.TestCase):
     def has_signature(self, draft):
         return versionfile.FILE + '.sig' in os.listdir(draft)
 
-    def run_tool(self, *args):
+    def run_tool(self, *args, timeout=120, env=None):
         """(exit code, all it said) of `versiontest.py <args>`."""
-        r = subprocess.run([sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), *args], env=self.env,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        r = subprocess.run([sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), *args],
+                           env={**self.env, **(env or {})},
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
         self.assertNotIn('Traceback', r.stdout)
         return r.returncode, r.stdout
 
@@ -334,19 +336,21 @@ class VersionTestCase(unittest.TestCase):
 
 
 class PassTest(VersionTestCase):
-    def test_a_version_that_passes_from_every_older_one_gets_its_signature(self):
-        """0.1.0 has no Updater, so nothing updates from it; Test Versions and a later Version are not older Versions."""
+    def test_only_the_newest_published_version_with_the_updater_is_tried(self):
+        """Of several older published Versions, only the newest with the Updater is tried; Test Versions and later Versions are skipped."""
         self.release('0.1.0', updater=False)
         for number in ('0.1.1-test.2', '0.1.1', '0.1.2', '0.1.10', '0.2.0'):
             self.release(number)
         draft = self.signed_draft('0.1.3')
         code, said = self.run_tool('0.1.3')
         self.assertEqual(code, 0, said)
+        self.assertIn('Codename: Kaiju 0.1.3: the update from 0.1.2\n', said)
         self.assertEqual([line for line in said.splitlines() if line.startswith('Passed')],
-                         ['Passed: the update from 0.1.1', 'Passed: the update from 0.1.2', 'Passed: the forced failure from 0.1.2'])
+                         ['Passed: the update from 0.1.2', 'Passed: the forced failure from 0.1.2'])
+        self.assertNotIn('0.1.1', said)
         self.assertTrue(self.has_signature(draft), said)
         # each on a blank machine, which ends blank and off
-        self.assertEqual(self.calls('start', 'stop', 'reset'), ['reset', 'start --wait'] * 3 + ['reset'])
+        self.assertEqual(self.calls('start', 'stop', 'reset'), ['reset', 'start --wait'] * 2 + ['reset'])
 
     def test_with_no_older_updater_it_is_tried_from_the_newest_test_version(self):
         """0.1.1's own case. A Test Version is tried from the one before it, never from a Version, and holds nothing back."""
@@ -392,6 +396,16 @@ class PassTest(VersionTestCase):
         self.assertEqual(self.run_tool('0.1.2')[0], 0)
         self.assertEqual(self.calls('start'), starts * 2)
 
+    def test_forced_failure_ends_at_the_first_went_back_without_waiting_for_a_second_try(self):
+        """With no recorded click, no second try comes; the forced failure must not wait out the 5-minute window."""
+        self.release('0.1.1')
+        self.signed_draft('0.1.2')
+        # 5 * MINUTE = 30 s with KF_STAND_IN_MINUTE=6; without the dead wait both steps finish in a few seconds.
+        code, said = self.run_tool('0.1.2', timeout=15, env={'KF_STAND_IN_MINUTE': '6'})
+        self.assertEqual(code, 0, said)
+        self.assertIn('Passed: the forced failure from 0.1.1\n', said)
+        self.assertEqual(said.count('went back'), 1, said)
+
 
 class HoldTest(VersionTestCase):
     """What does not pass leaves the draft without its signature."""
@@ -402,7 +416,6 @@ class HoldTest(VersionTestCase):
         for fault, step, words in (
                 ('no install', 'update', 'could not be installed'),
                 ('nothing changed', 'update', 'ended with "nothing changed": the download failed'),
-                ('second try', 'update', 'only at the second try'),
                 ('old helper stays', 'update', "the Kaiju Version Helper is not 0.1.2's"),
                 ('old rescue program stays', 'update', "the rescue program is not 0.1.2's"),
                 ('settings lost', 'update', 'does not take the login'),
