@@ -1,0 +1,880 @@
+/**
+ * Yamata Reactor Backend (`kaiju`): communicates with the Rust Yamata Reactor binary
+ * (`kaiju-distributor`) over a private Unix domain socket (`control.sock`).
+ *
+ * Implements the Backend slot (`src/backends/types.ts`) strictly against
+ * `distributor/rust/CONTRACT.md`.
+ */
+
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { DEFAULT_PLAN_CONNECTIONS } from './altmountBuiltIn.js';
+import { KAIJU_CAPABILITIES } from './capabilities.js';
+import { grabSourceNzb } from './sourceNzb.js';
+import {
+  GoesLastError,
+  PrepareCancelledError,
+  ReactorBusyError,
+  seasonEpisodeOf,
+  sourceFailure,
+  type Backend,
+  type BackendSource,
+  type BackendStatus,
+  type CacheClearResult,
+  type CacheClearScope,
+  type MediaRequest,
+  type NzbHole,
+  type PrepareOptions,
+  type PreparedVideo,
+  type ProbeOptions,
+} from './types.js';
+import { config, configData, CONFIG_FILE } from '../config/index.js';
+import { CALL_TIMEOUT_MS, errorOf, jsonObject, openSocketStream, socketCall, worked, type OpenStream, type SocketReply } from '../distributor/ipc.js';
+import { createProgram, READY_LIMIT_MS } from '../distributor/program.js';
+import type { DistributorNotice, LoginTestResult } from '../distributor/types.js';
+import { requestContext } from '../requestContext.js';
+import type { UsenetProvider } from '../types.js';
+import { cleanFilePath } from '../utils/cleanFilePath.js';
+import { timeStep } from '../utils/stepTiming.js';
+
+export const PRIMARY_REACTOR_BIN = '/app/yamata-reactor/kaiju-distributor';
+export const FALLBACK_REACTOR_BIN = '/app/kaiju-distributor';
+
+const NOT_RUNNING = 'the Yamata Reactor is not running';
+const LOGIN_TEST_TIMEOUT_MS = 20_000;
+const PROBE_TIMEOUT_MS = 10_000;
+const CANCEL_TIMEOUT_MS = 5_000;
+const CLEAR_TIMEOUT_MS = 30_000;
+const DEFAULT_PREPARE_TIMEOUT_MS = 300_000;
+const CONFIG_RETRY_MS = { first: 1_000, most: 30_000 };
+const NOTICES_RETRY_MS = { first: 250, most: 10_000 };
+
+export interface ReactorProviderSpec {
+  id: string;
+  host: string;
+  port: number;
+  tls: boolean;
+  verifyTls: boolean;
+  username: string;
+  password: string;
+  connections: number;
+  priority?: number;
+  backbone?: string;
+  accountType: 'unlimited' | 'block';
+}
+
+export interface ReactorCacheCaps {
+  memoryBytes?: number;
+  diskBytes?: number;
+}
+
+export interface ReactorLimits {
+  maxPrepares?: number | null;
+  maxStreams?: number | null;
+  maxStreamsPerBiome?: number | null;
+}
+
+export interface ReactorPoolHealth {
+  plan: number;
+  open: number;
+  busy: number;
+  login_error?: string;
+}
+
+export interface ReactorProviderHealth {
+  id: string;
+  plan: number;
+  open: number;
+  busy: number;
+  priority: number;
+  login_error: string;
+}
+
+export interface ReactorHealth {
+  configured: boolean;
+  pool: ReactorPoolHealth;
+  providers: ReactorProviderHealth[];
+  playing: boolean;
+  copies: number;
+}
+
+export interface ReactorLiveCopy {
+  id: string;
+  backend: string;
+  playing: boolean;
+  total: number;
+  checked: number;
+  ahead: number;
+  read: number;
+  missing: number;
+  play_bucket: number;
+  ahead_bucket: number;
+  buckets: string;
+}
+
+export interface ReactorLiveNow {
+  plan: number;
+  open: number;
+  busy: number;
+  by_copy: Record<string, number>;
+  other: number;
+  copies: ReactorLiveCopy[];
+}
+
+export interface ReactorTimings {
+  parseMs: number;
+  gateMs: number;
+  archiveMs: number;
+  durationMs: number;
+  totalMs: number;
+}
+
+export interface ReactorPrepared {
+  fileId: string;
+  key: string;
+  name: string;
+  size: number;
+  mime: string;
+  durationSec: number | null;
+  archiveKind: 'none' | 'rar' | '7z';
+  libraryHit: boolean;
+  timings: ReactorTimings;
+}
+
+interface ReactorApiError {
+  error: string;
+  isBadSource: boolean;
+  sourceOnly: boolean;
+  episodeOnly: boolean;
+  reason: string;
+  hole?: NzbHole;
+}
+
+export interface KaijuBackendOptions {
+  /** Override the reactor binary path (tests). */
+  binPath?: string;
+  /** Connect directly to an already-listening control.sock without spawning a child (tests). */
+  socketPath?: string;
+  /** Persistent catalog folder passed via `-data`. */
+  dataDir?: string;
+  /** Persistent disk cache folder passed via `-cache`. */
+  cacheDir?: string;
+  /** Optional provider list reader (defaults to saved config). */
+  getProviders?: () => UsenetProvider[];
+  /** Optional TLS verification toggle reader (defaults to saved config). */
+  getVerifyTls?: () => boolean;
+  /** Optional tuning settings reader (defaults to saved config). */
+  getSettings?: () => Record<string, unknown>;
+  /** Optional cache caps. */
+  cache?: ReactorCacheCaps;
+  /** Optional concurrency limits. */
+  limits?: ReactorLimits;
+}
+
+export interface KaijuBackend extends Backend {
+  readonly id: 'kaiju';
+  start(): void;
+  stop(): Promise<void>;
+  configure(): Promise<string>;
+  health(): Promise<ReactorHealth | null>;
+  reactorHealth(): Promise<{ configured: boolean; open: number; loginError: string } | null>;
+  live(): Promise<ReactorLiveNow | null>;
+  loginTest(p: {
+    host: string;
+    port: number;
+    useTLS: boolean;
+    username: string;
+    password: string;
+    verifyTlsCertificates?: boolean;
+  }): Promise<LoginTestResult>;
+  clearCache(scope: CacheClearScope): Promise<CacheClearResult>;
+  onNotice(listener: (n: DistributorNotice) => void): () => void;
+  /** Current control.sock path when ready, else null. */
+  socketPath(): string | null;
+}
+
+const env = (name: string): string => process.env[name]?.trim() ?? '';
+
+/** Resolve the Yamata Reactor executable: env override, then `/app/yamata-reactor/kaiju-distributor`, then `/app/kaiju-distributor`. */
+export function resolveReactorBin(explicit?: string): string {
+  if (explicit?.trim()) return explicit.trim();
+  const fromEnv = env('KAIJU_REACTOR_BIN') || env('KAIJU_DISTRIBUTOR_BIN');
+  if (fromEnv) return fromEnv;
+  if (fs.statSync(PRIMARY_REACTOR_BIN, { throwIfNoEntry: false })?.isFile()) return PRIMARY_REACTOR_BIN;
+  return FALLBACK_REACTOR_BIN;
+}
+
+/** Deterministic, URL-safe, secret-free catalog key for a Source and optional episode. */
+export function preparedKey(source: Pick<BackendSource, 'nzbUrl' | 'title' | 'episodePattern'>): string {
+  const normalizedUrl = source.nzbUrl.replace(/\.nzb&/, '.nzb?');
+  const se = seasonEpisodeOf(source.episodePattern);
+  const ep = se ? `S${String(se.season).padStart(2, '0')}E${String(se.episode).padStart(2, '0')}` : (source.episodePattern ?? '');
+  return crypto.createHash('sha256').update(`${normalizedUrl}\0${source.title}\0${ep}`).digest('hex');
+}
+
+function isNotice(n: Record<string, unknown> | null): boolean {
+  return !!n && (n.type === 'hole' || n.type === 'big_hole') && typeof n.copy === 'string'
+    && [n.missing, n.at, n.of].every(v => typeof v === 'number');
+}
+
+function parseApiError(reply: SocketReply): ReactorApiError {
+  const obj = jsonObject(reply.body);
+  const rawHole = obj?.hole && typeof obj.hole === 'object' ? obj.hole as Record<string, unknown> : undefined;
+  const hole: NzbHole | undefined = rawHole && typeof rawHole.file === 'string'
+    ? { file: rawHole.file, ...(typeof rawHole.article === 'number' ? { article: rawHole.article } : {}) }
+    : undefined;
+  return {
+    error: errorOf(reply),
+    isBadSource: obj?.isBadSource === true,
+    sourceOnly: obj?.sourceOnly === true,
+    episodeOnly: obj?.episodeOnly === true,
+    reason: typeof obj?.reason === 'string' ? obj.reason : '',
+    ...(hole ? { hole } : {}),
+  };
+}
+
+function parsePrepared(body: string): ReactorPrepared | null {
+  const obj = jsonObject(body);
+  if (!obj || typeof obj.fileId !== 'string' || typeof obj.name !== 'string' || typeof obj.size !== 'number') {
+    return null;
+  }
+  return obj as unknown as ReactorPrepared;
+}
+
+function toPreparedVideo(prepared: ReactorPrepared, jobId: string): PreparedVideo {
+  return {
+    nzoId: jobId,
+    videoPath: prepared.fileId,
+    videoSize: prepared.size,
+    offered: [prepared.name],
+  };
+}
+
+/** Unix-socket request with AbortSignal + optional timeout and response header access. */
+function socketRequest(
+  socketPath: string,
+  method: string,
+  urlPath: string,
+  opts: {
+    body?: unknown;
+    headers?: Record<string, string>;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    discardBody?: boolean;
+  } = {},
+): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: string }> {
+  return new Promise((resolve, reject) => {
+    if (opts.signal?.aborted) {
+      reject(new PrepareCancelledError());
+      return;
+    }
+    const payload = opts.body === undefined ? undefined : JSON.stringify(opts.body);
+    const headers: Record<string, string | number> = {
+      ...(opts.headers ?? {}),
+      ...(payload === undefined ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }),
+    };
+
+    let settled = false;
+    const finish = (fn: () => void): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      opts.signal?.removeEventListener('abort', onAbort);
+      fn();
+    };
+
+    const req = http.request({ socketPath, method, path: urlPath, headers, agent: false }, res => {
+      const status = res.statusCode ?? 0;
+      const resHeaders = res.headers;
+      if (opts.discardBody && status >= 200 && status < 300) {
+        res.resume();
+        res.destroy();
+        finish(() => resolve({ status, headers: resHeaders, body: '' }));
+        return;
+      }
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk));
+      res.on('end', () => finish(() => resolve({ status, headers: resHeaders, body: Buffer.concat(chunks).toString('utf8') })));
+      res.on('error', err => finish(() => reject(err)));
+      res.on('close', () => finish(() => reject(new Error('the Yamata Reactor closed the connection early'))));
+    });
+
+    const onAbort = (): void => {
+      req.destroy();
+      finish(() => reject(new PrepareCancelledError()));
+    };
+    opts.signal?.addEventListener('abort', onAbort, { once: true });
+
+    const timer = opts.timeoutMs && opts.timeoutMs > 0
+      ? setTimeout(() => {
+        req.destroy();
+        finish(() => reject(new Error('the Yamata Reactor did not answer in time')));
+      }, opts.timeoutMs)
+      : undefined;
+    timer?.unref?.();
+
+    req.on('error', err => finish(() => reject(err)));
+    req.end(payload);
+  });
+}
+
+/** A control socket that may not be ready yet, with waiters notified when it is or stops. */
+function awaitedSocket(initial: string | null = null) {
+  let current: string | null = initial;
+  const waiting = new Set<{ resolve: (p: string) => void; reject: (err: Error) => void }>();
+  const release = (settle: (w: { resolve: (p: string) => void; reject: (err: Error) => void }) => void): void => {
+    const all = [...waiting];
+    waiting.clear();
+    all.forEach(settle);
+  };
+  return {
+    get path() { return current; },
+    set(socketPath: string): void {
+      current = socketPath;
+      release(w => w.resolve(socketPath));
+    },
+    clear(why: string): void {
+      current = null;
+      release(w => w.reject(new Error(why)));
+    },
+    wait(ms: number): Promise<string> {
+      if (current) return Promise.resolve(current);
+      return new Promise((resolve, reject) => {
+        const waiter = {
+          resolve: (p: string) => { clearTimeout(timer); resolve(p); },
+          reject: (err: Error) => { clearTimeout(timer); reject(err); },
+        };
+        const timer = setTimeout(() => {
+          waiting.delete(waiter);
+          reject(new Error('the Yamata Reactor did not start in time'));
+        }, ms);
+        timer.unref?.();
+        waiting.add(waiter);
+      });
+    },
+  };
+}
+
+export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBackend {
+  const secrets = new Set<string>();
+  const noticeListeners = new Set<(n: DistributorNotice) => void>();
+  const directSocket = options.socketPath ?? null;
+  const ready = awaitedSocket(directSocket);
+
+  let configChain: Promise<string> = Promise.resolve('');
+  let taken = '';
+  let configRetry: NodeJS.Timeout | undefined;
+  let configWait = CONFIG_RETRY_MS.first;
+  let lastConfigError = '';
+  let notices: OpenStream | undefined;
+  let noticesRetry: NodeJS.Timeout | undefined;
+
+  function keepSecret(...values: (string | undefined)[]): void {
+    for (const v of values) if (v && v.length >= 3) secrets.add(v);
+  }
+
+  function redact(text: string): string {
+    let out = text;
+    for (const secret of [...secrets].sort((a, b) => b.length - a.length)) out = out.replaceAll(secret, '[redacted]');
+    return out;
+  }
+
+  // Exact prefix preserved for container readiness monitoring (`🧭 Distributor: ready`).
+  const log = (message: string): void => console.log(`🧭 Distributor: ${redact(message)}`);
+
+  const dataDir = (): string =>
+    options.dataDir || env('KAIJU_REACTOR_DATA_DIR') || path.join(path.dirname(CONFIG_FILE), 'reactor-catalog');
+  const cacheDir = (): string =>
+    options.cacheDir || env('KAIJU_REACTOR_CACHE_DIR') || path.join(path.dirname(CONFIG_FILE), 'reactor-cache');
+
+  const getProviders = (): UsenetProvider[] => options.getProviders?.() ?? config.healthChecks?.providers ?? [];
+  const getVerifyTls = (): boolean => options.getVerifyTls?.() ?? (config.healthChecks?.verifyTlsCertificates !== false);
+  const getSettings = (): Record<string, unknown> =>
+    options.getSettings?.() ?? ((configData.distributor?.settings ?? {}) as Record<string, unknown>);
+
+  function wireProviders(): ReactorProviderSpec[] {
+    const verifyTls = getVerifyTls();
+    return getProviders()
+      .filter(p => p.enabled !== false && !!p.host)
+      .map((p, idx): ReactorProviderSpec => {
+        keepSecret(p.host, p.username, p.password);
+        const tls = p.useTLS !== false;
+        const extra = p as UsenetProvider & { priority?: number; backbone?: string; accountType?: 'unlimited' | 'block' };
+        const accountType: 'unlimited' | 'block' = extra.accountType === 'block' || p.type === 'backup' ? 'block' : 'unlimited';
+        const backbone = typeof extra.backbone === 'string' && extra.backbone.trim() ? extra.backbone.trim() : undefined;
+        return {
+          id: p.id || `provider-${idx}`,
+          host: p.host,
+          port: p.port || (tls ? 563 : 119),
+          tls,
+          verifyTls,
+          username: p.username ?? '',
+          password: p.password ?? '',
+          connections: p.connections && p.connections > 0 ? p.connections : DEFAULT_PLAN_CONNECTIONS,
+          ...(typeof extra.priority === 'number' ? { priority: extra.priority } : {}),
+          ...(backbone ? { backbone } : {}),
+          accountType,
+        };
+      });
+  }
+
+  function openNotices(socketPath: string, wait = NOTICES_RETRY_MS.first): void {
+    const askedAt = Date.now();
+    notices = openSocketStream(socketPath, 'GET', '/v1/notices', undefined, {
+      onLine(line) {
+        const notice = jsonObject(line);
+        if (!isNotice(notice)) return;
+        for (const listener of [...noticeListeners]) {
+          try {
+            listener(notice as unknown as DistributorNotice);
+          } catch (err) {
+            log(`a notice's listener failed: ${(err as Error).message}`);
+          }
+        }
+      },
+      onEnd(refusal) {
+        if (ready.path !== socketPath) return;
+        if (Date.now() - askedAt > NOTICES_RETRY_MS.most) wait = NOTICES_RETRY_MS.first;
+        if (wait === NOTICES_RETRY_MS.first) log(`the notices ended${refusal ? `: ${errorOf(refusal)}` : ''}, asking for them again`);
+        noticesRetry = setTimeout(() => openNotices(socketPath, Math.min(NOTICES_RETRY_MS.most, wait * 2)), wait).unref();
+      },
+    });
+  }
+
+  function childGone(): void {
+    if (!directSocket) ready.clear('the Yamata Reactor stopped');
+    taken = '';
+    configWait = CONFIG_RETRY_MS.first;
+    clearTimeout(configRetry);
+    clearTimeout(noticesRetry);
+    notices?.close();
+    notices = undefined;
+  }
+
+  const program = createProgram({
+    command: socketPath => {
+      const data = dataDir();
+      const cache = cacheDir();
+      fs.mkdirSync(data, { recursive: true });
+      fs.mkdirSync(cache, { recursive: true });
+      return [resolveReactorBin(options.binPath), ['-socket', socketPath, '-data', data, '-cache', cache]];
+    },
+    log,
+    onReady(socketPath) {
+      ready.set(socketPath);
+      void configure();
+      openNotices(socketPath);
+    },
+    onGone: childGone,
+  });
+
+  const isRunning = (): boolean => directSocket !== null || program.running;
+
+  async function requireSocket(timeoutMs = CALL_TIMEOUT_MS): Promise<string> {
+    if (ready.path) return ready.path;
+    if (!isRunning()) throw new Error(NOT_RUNNING);
+    return ready.wait(timeoutMs);
+  }
+
+  async function sendConfig(): Promise<string> {
+    if (!isRunning()) return NOT_RUNNING;
+    const body: Record<string, unknown> = {
+      providers: wireProviders(),
+      settings: getSettings(),
+      ...(options.cache ? { cache: options.cache } : {}),
+      ...(options.limits ? { limits: options.limits } : {}),
+    };
+    const text = JSON.stringify(body);
+    if (ready.path && taken === text) return '';
+
+    let refused = false;
+    try {
+      const deadline = Date.now() + CALL_TIMEOUT_MS;
+      const sock = await requireSocket(READY_LIMIT_MS);
+      const reply = await socketCall(sock, 'POST', '/v1/config', body, Math.max(1, deadline - Date.now()));
+      refused = reply.status >= 400 && reply.status < 500;
+      if (!worked(reply)) throw new Error(errorOf(reply));
+      const answer = jsonObject(reply.body);
+      if (!answer || typeof answer.providers !== 'number' || typeof answer.connections !== 'number') {
+        throw new Error('the Yamata Reactor returned an invalid config reply');
+      }
+      lastConfigError = '';
+      configWait = CONFIG_RETRY_MS.first;
+      clearTimeout(configRetry);
+      if (ready.path === sock) taken = text;
+      return '';
+    } catch (err) {
+      const message = redact((err as Error).message);
+      if (message !== lastConfigError) log(`config failed: ${message}`);
+      lastConfigError = message;
+      if (!refused && ready.path) {
+        clearTimeout(configRetry);
+        configRetry = setTimeout(() => void configure(), configWait).unref();
+        configWait = Math.min(CONFIG_RETRY_MS.most, configWait * 2);
+      }
+      return message;
+    }
+  }
+
+  function configure(): Promise<string> {
+    const sent = configChain.then(sendConfig);
+    configChain = sent;
+    return sent;
+  }
+
+  async function getJson(urlPath: string, timeoutMs = CALL_TIMEOUT_MS): Promise<Record<string, unknown> | null> {
+    if (!ready.path) return null;
+    const reply = await socketCall(ready.path, 'GET', urlPath, undefined, timeoutMs).catch(() => null);
+    return reply && worked(reply) ? jsonObject(reply.body) : null;
+  }
+
+  async function health(): Promise<ReactorHealth | null> {
+    const raw = await getJson('/v1/health');
+    if (!raw || typeof raw.configured !== 'boolean') return null;
+    const pool = (raw.pool ?? {}) as Record<string, unknown>;
+    const rawProviders = Array.isArray(raw.providers) ? raw.providers : [];
+    return {
+      configured: raw.configured,
+      pool: {
+        plan: typeof pool.plan === 'number' ? pool.plan : 0,
+        open: typeof pool.open === 'number' ? pool.open : 0,
+        busy: typeof pool.busy === 'number' ? pool.busy : 0,
+        ...(typeof pool.login_error === 'string' && pool.login_error ? { login_error: redact(pool.login_error) } : {}),
+      },
+      providers: rawProviders.map(entry => {
+        const p = (entry ?? {}) as Record<string, unknown>;
+        return {
+          id: typeof p.id === 'string' ? p.id : '',
+          plan: typeof p.plan === 'number' ? p.plan : 0,
+          open: typeof p.open === 'number' ? p.open : 0,
+          busy: typeof p.busy === 'number' ? p.busy : 0,
+          priority: typeof p.priority === 'number' ? p.priority : 0,
+          login_error: typeof p.login_error === 'string' ? redact(p.login_error) : '',
+        };
+      }),
+      playing: raw.playing === true,
+      copies: typeof raw.copies === 'number' ? raw.copies : 0,
+    };
+  }
+
+  async function reactorHealth(): Promise<{ configured: boolean; open: number; loginError: string } | null> {
+    const h = await health();
+    if (!h) return null;
+    return {
+      configured: h.configured,
+      open: h.pool.open,
+      loginError: h.pool.login_error ?? '',
+    };
+  }
+
+  async function live(): Promise<ReactorLiveNow | null> {
+    const raw = await getJson('/v1/live');
+    if (!raw || typeof raw.plan !== 'number') return null;
+    return raw as unknown as ReactorLiveNow;
+  }
+
+  async function loginTest(p: {
+    host: string;
+    port: number;
+    useTLS: boolean;
+    username: string;
+    password: string;
+    verifyTlsCertificates?: boolean;
+  }): Promise<LoginTestResult> {
+    keepSecret(p.host, p.username, p.password);
+    const tls = p.useTLS !== false;
+    const body = {
+      host: p.host,
+      port: p.port || (tls ? 563 : 119),
+      tls,
+      verifyTls: p.verifyTlsCertificates ?? getVerifyTls(),
+      username: p.username ?? '',
+      password: p.password ?? '',
+    };
+    try {
+      const sock = await requireSocket(CALL_TIMEOUT_MS);
+      const reply = await socketCall(sock, 'POST', '/v1/login-test', body, LOGIN_TEST_TIMEOUT_MS);
+      const answer = jsonObject(reply.body);
+      if (!worked(reply) || !answer) throw new Error(errorOf(reply));
+      const message = typeof answer.message === 'string' ? redact(answer.message) : '';
+      return {
+        ok: answer.ok === true,
+        message,
+        ...(typeof answer.code === 'number' ? { code: answer.code } : {}),
+      };
+    } catch (err) {
+      return { ok: false, message: redact((err as Error).message) };
+    }
+  }
+
+  async function clearCache(scope: CacheClearScope): Promise<CacheClearResult> {
+    const sock = await requireSocket(CALL_TIMEOUT_MS);
+    const reply = await socketCall(sock, 'POST', '/v1/cache/clear', { scope }, CLEAR_TIMEOUT_MS);
+    if (!worked(reply)) throw new Error(redact(errorOf(reply)));
+    const answer = jsonObject(reply.body);
+    if (!answer || typeof answer.freedBytes !== 'number') {
+      throw new Error('the Yamata Reactor returned an invalid cache clear reply');
+    }
+    return {
+      scope: answer.scope === 'all' ? 'all' : 'cache',
+      freedBytes: answer.freedBytes,
+    };
+  }
+
+  async function cancel(jobId: string): Promise<void> {
+    if (!ready.path || !jobId) return;
+    await socketCall(ready.path, 'DELETE', `/v1/jobs/${encodeURIComponent(jobId)}`, undefined, CANCEL_TIMEOUT_MS).catch(() => {});
+  }
+
+  async function findPrepared(source: BackendSource): Promise<PreparedVideo | null> {
+    if (!ready.path) return null;
+    const key = preparedKey(source);
+    const reply = await socketCall(ready.path, 'GET', `/v1/prepared?key=${encodeURIComponent(key)}`, undefined, CALL_TIMEOUT_MS).catch(() => null);
+    if (!reply || !worked(reply)) return null;
+    const prepared = parsePrepared(reply.body);
+    return prepared ? toPreparedVideo(prepared, prepared.fileId) : null;
+  }
+
+  async function stillPrepared(mediaPath: string): Promise<boolean> {
+    if (!ready.path) return false;
+    const fileId = cleanFilePath(mediaPath);
+    if (!fileId) return false;
+    try {
+      const reply = await socketRequest(ready.path, 'HEAD', `/v1/stream/${encodeURIComponent(fileId)}`, {
+        timeoutMs: PROBE_TIMEOUT_MS,
+        discardBody: true,
+      });
+      return reply.status === 200 || reply.status === 206;
+    } catch {
+      return false;
+    }
+  }
+
+  async function prepare(source: BackendSource, opts: PrepareOptions = {}): Promise<PreparedVideo> {
+    const { logPrefix = '', timeoutMs = 0, onJob, stop, goesLast } = opts;
+    const isCancelled = () => opts.isCancelled?.() === true || stop?.aborted === true;
+    if (isCancelled()) throw new PrepareCancelledError();
+
+    let grabbed: Awaited<ReturnType<typeof grabSourceNzb>>;
+    try {
+      grabbed = await grabSourceNzb(source, { budgetMs: timeoutMs, logPrefix, stop, skipUnscramble: true });
+    } catch (err) {
+      if (isCancelled()) throw new PrepareCancelledError();
+      throw err;
+    }
+    if (isCancelled()) throw new PrepareCancelledError();
+
+    const sock = await requireSocket(READY_LIMIT_MS);
+    if (isCancelled()) throw new PrepareCancelledError();
+
+    const jobId = crypto.randomUUID();
+    onJob?.(jobId);
+
+    const se = seasonEpisodeOf(source.episodePattern);
+    const holes = opts.nzbHoles ?? source.nzbHoles;
+    const password = opts.password ?? source.password;
+    const biome = opts.biome ?? requestContext.getStore()?.manifestKey;
+    const episodes = source.isSeasonPack && source.episodesInSeason && source.episodesInSeason >= 1
+      ? Math.floor(source.episodesInSeason)
+      : undefined;
+
+    const body: Record<string, unknown> = {
+      jobId,
+      key: preparedKey(source),
+      nzb: Buffer.from(grabbed.nzb, 'utf8').toString('base64'),
+      release: {
+        title: source.title,
+        ...(source.indexerName ? { indexer: source.indexerName } : {}),
+        ...(source.guid ? { guid: source.guid } : {}),
+        ...(source.sizeBytes !== undefined ? { sizeBytes: source.sizeBytes } : {}),
+      },
+      ...(password ? { password } : {}),
+      ...(se ? { episode: { season: se.season, episode: se.episode, ...(source.episodePattern ? { pattern: source.episodePattern } : {}) } } : {}),
+      ...(episodes !== undefined ? { episodes } : {}),
+      ...(holes && holes.length > 0 ? { nzbHoles: holes } : {}),
+      lane: opts.lane ?? 'blocking',
+      ...(biome ? { biome } : {}),
+    };
+
+    const onAbort = () => { void cancel(jobId); };
+    stop?.addEventListener('abort', onAbort, { once: true });
+
+    let reply: { status: number; headers: http.IncomingHttpHeaders; body: string };
+    try {
+      reply = await timeStep(
+        { step: 'import_wait', source: source.indexerName, title: source.title, includes_upload: true },
+        () => socketRequest(sock, 'POST', '/v1/prepare', {
+          body,
+          timeoutMs: grabbed.remainingMs > 0 ? grabbed.remainingMs : DEFAULT_PREPARE_TIMEOUT_MS,
+          signal: stop,
+        }),
+        () => ({ job: jobId }),
+      );
+    } catch (err) {
+      if (err instanceof PrepareCancelledError || isCancelled()) throw new PrepareCancelledError();
+      throw new Error(redact((err as Error).message));
+    } finally {
+      stop?.removeEventListener('abort', onAbort);
+    }
+
+    if (isCancelled()) {
+      void cancel(jobId);
+      throw new PrepareCancelledError();
+    }
+
+    if (reply.status >= 200 && reply.status < 300) {
+      const prepared = parsePrepared(reply.body);
+      if (!prepared) throw new Error('the Yamata Reactor returned an invalid prepare reply');
+      if (prepared.durationSec !== null && prepared.durationSec !== undefined && goesLast?.(prepared.durationSec)) {
+        throw new GoesLastError(prepared.durationSec);
+      }
+      return toPreparedVideo(prepared, jobId);
+    }
+
+    const refusal = parseApiError(reply);
+    if (reply.status === 409 && refusal.reason === 'cancelled') {
+      throw new PrepareCancelledError();
+    }
+    if (reply.status === 503 && refusal.reason === 'busy') {
+      throw new ReactorBusyError(redact(refusal.error));
+    }
+    if (refusal.isBadSource) {
+      const holeNote = refusal.hole
+        ? (refusal.hole.article !== undefined
+          ? ` (article ${refusal.hole.article} of ${refusal.hole.file})`
+          : ` (missing volume ${refusal.hole.file})`)
+        : '';
+      throw sourceFailure(
+        redact(`${refusal.error}${holeNote}`),
+        false,
+        refusal.episodeOnly,
+        {
+          sourceOnly: refusal.sourceOnly,
+          reason: refusal.reason || undefined,
+          hole: refusal.hole,
+        },
+      );
+    }
+
+    const err = new Error(redact(refusal.error)) as Error & { reason?: string; status?: number };
+    if (refusal.reason) err.reason = refusal.reason;
+    err.status = reply.status;
+    throw err;
+  }
+
+  async function probe(video: PreparedVideo, opts: ProbeOptions = {}): Promise<void> {
+    await timeStep(
+      { step: 'first_byte', source: opts.source, title: opts.title, job: video.nzoId },
+      async () => {
+        const sock = await requireSocket(CALL_TIMEOUT_MS);
+        const fileId = cleanFilePath(video.videoPath);
+        if (!fileId) throw new Error('Yamata Reactor file id is not valid');
+        const reply = await socketRequest(sock, 'GET', `/v1/stream/${encodeURIComponent(fileId)}`, {
+          headers: { Range: 'bytes=0-0' },
+          timeoutMs: PROBE_TIMEOUT_MS,
+          discardBody: true,
+        });
+        if (reply.status === 200 || reply.status === 206) {
+          if (!video.videoSize) {
+            const cr = typeof reply.headers['content-range'] === 'string' ? reply.headers['content-range'] : '';
+            const total = /^bytes 0-0\/(\d+)$/.exec(cr)?.[1];
+            const cl = typeof reply.headers['content-length'] === 'string' ? reply.headers['content-length'] : '';
+            const parsed = total ? parseInt(total, 10) : reply.status === 200 && cl ? parseInt(cl, 10) : 0;
+            if (Number.isFinite(parsed) && parsed > 0) video.videoSize = parsed;
+          }
+          return;
+        }
+        const refusal = parseApiError(reply);
+        if (refusal.isBadSource || (reply.status === 404 && refusal.reason === 'missing_articles')) {
+          throw sourceFailure(
+            redact(`Video file not servable (${reply.status} ${refusal.reason || 'error'}): ${refusal.error}`),
+            false,
+            refusal.episodeOnly,
+            { sourceOnly: refusal.sourceOnly, reason: refusal.reason || undefined, hole: refusal.hole },
+          );
+        }
+        if (reply.status === 503 && refusal.reason === 'busy') {
+          throw new ReactorBusyError(redact(refusal.error));
+        }
+        const err = new Error(redact(`Video file not servable (${reply.status}): ${refusal.error}`)) as Error & { reason?: string; status?: number };
+        if (refusal.reason) err.reason = refusal.reason;
+        err.status = reply.status;
+        throw err;
+      },
+    );
+  }
+
+  function mediaRequest(rawPath: string): MediaRequest {
+    const fileId = cleanFilePath(rawPath);
+    if (fileId === null) throw new Error('Yamata Reactor file id is not valid');
+    const sock = ready.path;
+    if (!sock) throw new Error(NOT_RUNNING);
+    return {
+      url: new URL(`http://localhost/v1/stream/${encodeURIComponent(fileId)}`),
+      headers: {},
+      socketPath: sock,
+    };
+  }
+
+  async function status(): Promise<BackendStatus> {
+    const h = await health();
+    if (!h) {
+      return { ok: false, httpStatus: 503, message: 'Yamata Reactor is not answering' };
+    }
+    return {
+      ok: true,
+      httpStatus: 200,
+      message: h.configured ? 'Yamata Reactor is ready' : 'Yamata Reactor is running',
+    };
+  }
+
+  function start(): void {
+    if (directSocket) {
+      if (!notices) openNotices(directSocket);
+      return;
+    }
+    program.start();
+  }
+
+  async function stop(): Promise<void> {
+    clearTimeout(configRetry);
+    clearTimeout(noticesRetry);
+    notices?.close();
+    notices = undefined;
+    if (directSocket) return;
+    const stopped = program.stop();
+    childGone();
+    await stopped;
+  }
+
+  function onNotice(listener: (n: DistributorNotice) => void): () => void {
+    noticeListeners.add(listener);
+    if (directSocket && !notices) openNotices(directSocket);
+    return () => { noticeListeners.delete(listener); };
+  }
+
+  return {
+    id: 'kaiju',
+    label: 'Yamata Reactor',
+    capabilities: KAIJU_CAPABILITIES,
+    findPrepared,
+    stillPrepared,
+    prepare,
+    probe,
+    cancel,
+    mediaRequest,
+    status,
+    start,
+    stop,
+    configure,
+    health,
+    reactorHealth,
+    live,
+    loginTest,
+    clearCache,
+    onNotice,
+    socketPath: () => ready.path,
+  };
+}
