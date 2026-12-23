@@ -12,6 +12,7 @@ confirm:
   - clue: altmount-episode-name-unread
     answer: yes
 fix: "workaround: none needed for the viewer, the play falls back to the next Source (a check miss); KaijuFlow could put a season pack whose NZB names its episode SNNEE with no E below the others while the Backend is AltMount v0.4.0, and the matcher can be reported to AltMount (kipsilabs/altmount) on the owner's go"
+superseded: 0.9.0
 seen:
   - check: 2026-12-01T004045Z-quick-check
     title: The Wire S04E07
@@ -65,3 +66,4 @@ AltMount's: a workaround, no ticket. The viewer is not left without video: the W
 
 - 2026-12-01: written up from Case log `check-miss-import-wait-f98e6990` (proved) by the diagnosing agent (#287).
 - 2026-12-01: proved fixed by the Drill-down 2026-12-01T040845Z-drill-down: The Wire S04E07 played with no failure (evidence/01-the-wire-s04e07). (Drill-down, #272)
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in AltMount v0.4.0, which 0.9.0 took out; the Yamata Reactor reads `S0407` and `S01071`. A lead only for plays AltMount made.

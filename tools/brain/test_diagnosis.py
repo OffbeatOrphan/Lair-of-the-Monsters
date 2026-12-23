@@ -198,6 +198,48 @@ class EverySignCanMatchTest(unittest.TestCase):
             'episode-not-on-indexers-namesake-packs', 'only-source-nzb-lacks-volumes'})
 
 
+class SupersededTest(unittest.TestCase):
+    """#1314: from 0.9.0 the Yamata Reactor plays, and an entry whose cause went with AltMount is no lead for its plays.
+    The same capture with AltMount's log as a check of 0.9.0 has it (none, or a copy that ran idle beside the play)."""
+    IDLE = 'time=2026-12-23T10:00:00.000Z level=INFO msg="Starting AltMount server"\n'
+
+    def without_altmount(self, folder, log):
+        copy = os.path.join(tempdir(self), os.path.basename(folder))
+        shutil.copytree(folder, copy)
+        with open(os.path.join(copy, 'logs', 'altmount-kf-test.log'), 'w') as f:
+            f.write(log)
+        return copy
+
+    def superseded(self):
+        return {e['id'] for e in diagnosis.load_index() if e.get('superseded')}
+
+    def test_a_play_altmount_did_not_make_is_never_put_down_to_a_cause_that_went_with_it(self):
+        self.assertIn('altmount-ssee-episode-names', self.superseded())
+        for folder in (WIRE_S0407, READ_ERROR, DEAD_PACK, IRON_GIANT):
+            for log in ('', self.IDLE):
+                with self.subTest(capture=os.path.basename(folder), log=log):
+                    for f in diagnosis.diagnose(self.without_altmount(folder, log))['failures']:
+                        self.assertEqual({t['id'] for t in f['leads']} & self.superseded(), set())
+                        self.assertNotIn(f['cause'], self.superseded())
+
+    def test_a_slow_start_of_the_reactors_is_not_suspected_to_be_altmounts_import(self):
+        def slow_import(steps):
+            for s in steps:
+                if s['step'] == 'import_wait':
+                    s['ms'] = 60000
+        slow = variant(self, edited_copy(self, TWO_REFUSALS, steps=slow_import),
+                       {'outcome': 'played', 'why': '', 'slow': True, 'start_s': 75.0})
+        [with_it] = diagnosis.diagnose(slow)['failures']
+        [without] = diagnosis.diagnose(self.without_altmount(slow, self.IDLE))['failures']
+        self.assertEqual((with_it['reason'], without['reason']), ('most time in import_wait',) * 2)
+        self.assertIn('large-release-slow-import', {t['id'] for t in with_it['leads']})
+        self.assertNotIn('large-release-slow-import', {t['id'] for t in without['leads']})
+        self.assertIn('several-sources-prepared', {t['id'] for t in without['leads']})  # ours: it can still happen
+
+    def test_a_play_altmount_made_is_still_put_down_to_it(self):
+        self.assertIn('altmount-ssee-episode-names', {f['cause'] for f in diagnosis.diagnose(WIRE_S0407)['failures']})
+
+
 class RegenerationTest(unittest.TestCase):
     def test_a_regenerated_play_is_a_regeneration_and_so_is_one_kept_as_a_fallback_before_443(self):
         # #219's Witcher told as a play that regenerated with no Source of its own failing, as a folder holds it now and as
@@ -1451,7 +1493,7 @@ class StoredFailuresTest(unittest.TestCase):
 
 def casebook_copy(case):
     """A copy of the repo's Casebook as the tests were written for: no entry proved fixed or reopened yet (the live
-    Casebook's real proofs, from build-fix-1130 on, would move the scoreboard's counts)."""
+    Casebook's real proofs, from build-fix-1130 on, would move the scoreboard's counts), and none superseded."""
     folder = os.path.join(tempdir(case), 'casebook')
     shutil.copytree(casebook.FOLDER, folder)
     for name in os.listdir(folder):
@@ -1460,6 +1502,7 @@ def casebook_copy(case):
             with open(path) as f:
                 text = f.read()
             new = re.sub(r'(?m)^status: (proved fixed|reopened)$', 'status: fix in progress', text, count=1)
+            new = re.sub(r'(?m)^superseded: .*\n', '', new, count=1)
             if new != text:
                 with open(path, 'w') as f:
                     f.write(new)

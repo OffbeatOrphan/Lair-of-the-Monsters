@@ -392,6 +392,8 @@ interface SourceRun {
   grabbedOf?: number;
   video?: StreamData;
   prepareError?: Error;
+  /** Why the check blocked it: its dead mark's words. */
+  checkError?: ReturnType<typeof sourceFailure>;
   /** The name lookup in the hunt: `lookedUp`, its odd name was looked up before its grab; `namedSure`, the lookup
    *  made it sure; `skipped`, its name is another title's, so it is never grabbed. */
   lookedUp?: boolean;
@@ -510,6 +512,7 @@ export async function playEntryFromCandidates(
       runBackendCheck(backend.check, source, checks.signal)
         .then(result => {
           runOf(index).containerType = result.containerType;
+          if (result.status === 'blocked') runOf(index).checkError = blockedCheckFailure(result);
           // Search Flow's extra proof: a maybe whose NZB's video file fits the title is sure from now on. Its
           // list's Source is marked (a later Walk of the list, the played line), and this Walk hands it over as sure, in
           // its list place.
@@ -711,9 +714,9 @@ export async function playEntryFromCandidates(
           failedFor(play, c); // and a way Search memory holds that found it is forgotten
           // A gone link, or a Source the check blocked, is bad for every episode: the mark is the Source's.
           if (d.cause === 'grab') remember({ source: c, play, dead: runOf(d.index).grabError!, everyEpisode: true });
-          else if (d.cause === 'check') remember({ source: c, play, dead: sourceFailure('Health check: blocked'), everyEpisode: true });
+          else if (d.cause === 'check') remember({ source: c, play, dead: runOf(d.index).checkError!, everyEpisode: true });
           // A pack blocked on its wanted episode is remembered for that episode only, as a prepare failure is.
-          else if (d.cause === 'check-episode') remember({ source: c, play, dead: sourceFailure('Health check: blocked', false, true) });
+          else if (d.cause === 'check-episode') remember({ source: c, play, dead: runOf(d.index).checkError! });
           else {
             const dead = runOf(d.index).prepareError!;
             remember({ source: { ...c, size: runOf(d.index).video?.videoSize || c.size }, play, dead, everyEpisode: isBadGrab(dead) });

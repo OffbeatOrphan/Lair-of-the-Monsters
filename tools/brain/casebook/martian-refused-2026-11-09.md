@@ -10,6 +10,7 @@ match:
     sign: "check miss | import_wait not ok | *all files failed validation*"
 confirm: none (no evidence kept)
 fix: none yet
+superseded: 0.9.0
 seen:
   - check: 2026-11-09 runs (logs lost)
     title: The Martian
@@ -43,3 +44,4 @@ None yet.
 ## History
 
 - 2026-11-24: converted from the casebook sweep (draft D6).
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in AltMount v0.4.0, which 0.9.0 took out. A lead only for plays AltMount made.

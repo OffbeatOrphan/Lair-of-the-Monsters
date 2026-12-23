@@ -106,6 +106,19 @@ class ProvedFixedTest(unittest.TestCase):
         diagnosis.record(self.folder, self.book)  # nothing is written twice
         self.assertEqual(read(self.book, 'unscramble-read-error.md'), before)
 
+    def test_a_play_of_the_reactors_proves_nothing_of_a_cause_that_went_with_altmount(self):  # #1314
+        path = os.path.join(self.book, 'unscramble-read-error.md')
+        text = read(self.book, 'unscramble-read-error.md')
+        with open(path, 'w') as f:
+            f.write(text.replace('\nseen:\n', '\nsuperseded: 0.9.0\nseen:\n', 1))
+        casebook.write_index(self.book)
+        diagnosis.record(self.folder, self.book)
+        fields, sections = entry(self.book, 'unscramble-read-error')
+        self.assertEqual(fields['status'], 'fixed awaiting proof')
+        self.assertIn('did not mark it proved fixed: The Witcher S01E01 played with no failure '
+                      '(evidence/01-the-witcher-s01e01); its cause went with 0.9.0, and AltMount did not make this play',
+                      sections['History'])
+
 
 
 class InABatchTest(unittest.TestCase):

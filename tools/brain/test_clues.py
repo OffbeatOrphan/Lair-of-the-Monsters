@@ -1200,8 +1200,8 @@ class CheckPassedEpisodeNotInPackTest(unittest.TestCase):
             return real(module, function, calls)
         with mock.patch.object(kaijuflow_code, 'call', recorded):
             self.assertEqual(self.ask(SOUL_MATE, BLOOM)['answer'], 'no')
-        self.assertEqual(sorted(set(ran)), [('health/altmountPassRule', 'altMountReadsEpisode'),
-                                            ('health/altmountPassRule', 'whyReleaseLacksEpisode')])
+        self.assertEqual(sorted(set(ran)), [('tools/brain/retired/altmountPassRule', 'altMountReadsEpisode'),
+                                            ('tools/brain/retired/altmountPassRule', 'whyReleaseLacksEpisode')])
         self.assertFalse(hasattr(clues, 'altmount_reads_episode') or hasattr(clues, 'altmount_episodes'))
 
 

@@ -12,6 +12,7 @@ confirm:
   - clue: check-passed-numbered-pack-without-episode
     answer: yes
 fix: "#1030 (fix ticket filed by Diagnosis)"
+superseded: 0.9.0
 seen:
   - check: 2026-12-17T155127Z-quick-check
     title: InuYasha S01E73
@@ -66,3 +67,4 @@ None yet.
 
 - 2026-12-17: written up from Case log `check-miss-import-wait-f98e6990` (proved) by the diagnosing agent (#287).
 - 2026-12-17: fix ticket #1030 filed by Diagnosis, proved in 2026-12-17T155127Z-quick-check, InuYasha S01E73 (evidence/05-inuyasha-s01e73). (Diagnosis, #288)
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in the check made for AltMount and in what AltMount refused; the Yamata Reactor's check is its own prepare. A lead only for plays AltMount made.

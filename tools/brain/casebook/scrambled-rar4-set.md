@@ -10,6 +10,7 @@ match:
     sign: "fail | import_wait not ok | *all files failed validation*"
 confirm: none (no evidence kept)
 fix: "ADR 0009, #184 (PR #197): a Scrambled RAR4 set is blocked by the health check"
+superseded: 0.9.0
 seen:
   - check: Test 2's cancelled record (logs deleted, ADR 0008)
     title: Coherence
@@ -43,3 +44,4 @@ ADR 0009, #184 (PR #197): a Scrambled RAR4 set is blocked by the health check. P
 ## History
 
 - 2026-11-24: converted from the casebook sweep (draft A10). Coherence was on the hard list.
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in Unscramble, which 0.9.0 took out; the Yamata Reactor puts a Scrambled RAR set (RAR4 and RAR5) in order by its volumes' own headers. A lead only for plays AltMount made.

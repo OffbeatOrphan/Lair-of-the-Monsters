@@ -12,6 +12,7 @@ confirm:
   - clue: rar-volume-start-unlisted
     answer: yes
 fix: "#872 (PR #881): the Health check fails a Source whose NZB leaves out an article of a file the video needs, before it asks Usenet anything, and marks that indexer's Source dead"
+superseded: 0.9.0
 seen:
   - check: 2026-12-11T234027Z-drill-down
     title: The Walking Dead S05E13
@@ -64,3 +65,4 @@ Written up from Case log `check-miss-import-wait-d5ef5f96` (the notes repo, `dia
 - 2026-12-11: the Health check learns to see the hole (#872, PR #881), so "Fix" names that in place of a workaround; the entry stays open until a Drill-down proves it.
 - 2026-12-12: `whose` is now KaijuFlow, as the field says who can fix it and the Health check was what passed the cut NZB; who cut it stays unknown ("Cause").
 - 2026-12-12: proved fixed by the Drill-down 2026-12-12T024241Z-drill-down: The Walking Dead S05E13 played with no failure (evidence/01-the-walking-dead-s05e13). (Drill-down, #272)
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in AltMount v0.4.0, which 0.9.0 took out. A lead only for plays AltMount made.

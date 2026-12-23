@@ -148,18 +148,20 @@ class IndexTest(unittest.TestCase):
 BROKEN = {
     'a field left out': (ENTRY.replace('step: unscramble\n', ''),
                          'unscramble-read-error.md: the fields must be id, title, kind, step, whose, status, match, '
-                         'confirm, fix, seen in that order (accepts may follow fix) (missing step)'),
+                         'confirm, fix, seen in that order (accepts, then superseded, may follow fix) (missing step)'),
     'an unknown field': (ENTRY.replace('fix: ', 'ticket: "#245"\nfix: '),
                          'unscramble-read-error.md: the fields must be id, title, kind, step, whose, status, match, '
-                         'confirm, fix, seen in that order (accepts may follow fix) (unknown ticket)'),
+                         'confirm, fix, seen in that order (accepts, then superseded, may follow fix) (unknown ticket)'),
     'fields out of order': (ENTRY.replace('kind: regeneration\nstep: unscramble\n', 'step: unscramble\nkind: regeneration\n'),
                             'unscramble-read-error.md: the fields must be id, title, kind, step, whose, status, match, '
-                            'confirm, fix, seen in that order (accepts may follow fix)'),
+                            'confirm, fix, seen in that order (accepts, then superseded, may follow fix)'),
     'accepts before fix': (ENTRY.replace('fix: ', 'accepts: nothing to play\nfix: '),
                            'unscramble-read-error.md: the fields must be id, title, kind, step, whose, status, match, '
-                           'confirm, fix, seen in that order (accepts may follow fix)'),
+                           'confirm, fix, seen in that order (accepts, then superseded, may follow fix)'),
     'accepts of anything else': (ENTRY.replace('seen:\n', 'accepts: a fail\nseen:\n'),
                                                 "unscramble-read-error.md: accepts 'a fail' is not one of: nothing to play, no Source listed"),
+    'superseded by no Version': (ENTRY.replace('seen:\n', 'superseded: AltMount\nseen:\n'),
+                                 "unscramble-read-error.md: superseded 'AltMount' must be the Version that retired the cause, as 0.9.0"),
     'an id that is not the file name': (ENTRY.replace('id: unscramble-read-error', 'id: read-error'),
                                         'unscramble-read-error.md: id must be the file name without .md, '
                                         'in lower-case words joined by -'),
@@ -233,6 +235,15 @@ class FormatTest(unittest.TestCase):
         self.assertEqual(casebook.problems(folder, clues=set()), [])
         entries, _ = casebook.load(folder)
         self.assertEqual(entries['unscramble-read-error']['accepts'], 'nothing to play')
+
+    def test_an_entry_may_say_which_version_retired_its_cause_and_the_index_says_it_too(self):
+        # #1314: Diagnosis reads it from the index (diagnosis.leads)
+        folder = casebook_with({'unscramble-read-error.md': ENTRY.replace(
+            'seen:\n', 'accepts: nothing to play\nsuperseded: 0.9.0\nseen:\n')})
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.assertEqual(casebook.problems(folder, clues=set()), [])
+        with open(os.path.join(folder, 'index.json')) as f:
+            self.assertEqual(json.load(f)['entries'][0]['superseded'], '0.9.0')
 
     def test_a_sign_may_name_the_video_proxys_step_lines(self):
         # #770's stream_reconnect and stream_end are step lines (formats.md), and a play's last one since #770
@@ -485,6 +496,18 @@ class RepoCasebookTest(unittest.TestCase):
         entries = casebook.load()[0]
         self.assertGreater(sum(judged_by_the_check(m['sign']) for e in entries.values() for m in e['match']), 3)
         self.assertEqual(stale_signs(entries), [], 'the check writes no why these entries\' signs fit')
+
+    def test_every_cause_that_went_with_altmount_is_superseded_by_0_9_0(self):
+        # #1314: a recipe that reads AltMount's log or Unscramble's step can prove nothing of a play the Yamata Reactor
+        # made, so its entry would stand as suspected. The two that stay are our search's, which still runs.
+        gone = re.compile(r'^(altmount-|unscramble|original-uploaded)')
+        entries = casebook.load()[0]
+        reads_it = {i for i, e in entries.items() if e['whose'] == 'AltMount' or (
+            e['confirm'] != casebook.NO_EVIDENCE and any(gone.match(c['clue']) for c in e['confirm']))}
+        self.assertLessEqual({'scrambled-rar4-set', 'altmount-ssee-episode-names', 'compressed-7z-passed'} | reads_it,
+                             {i for i, e in entries.items() if e.get('superseded') == '0.9.0'})
+        for i in ('yearless-pack-of-another-show', 'native-name-keeps-bare-episode', 'only-source-nzb-lacks-volumes'):
+            self.assertNotIn('superseded', entries[i], i)
 
     def test_every_cause_of_the_draft_is_one_entry(self):
         labels = {}
