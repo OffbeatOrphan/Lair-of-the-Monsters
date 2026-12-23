@@ -681,8 +681,6 @@ struct Found {
     /// The archive itself proved the password.
     proved: bool,
     kind: ArchiveKind,
-    /// The kind as the check tools name it.
-    label: &'static str,
 }
 
 impl Found {
@@ -734,7 +732,7 @@ impl Found {
     }
 
     fn meta(&self, volumes: &[Volume<'_>]) -> Option<FileMeta> {
-        if self.label == "plain" {
+        if self.kind == ArchiveKind::Plain {
             let segments = volumes[self.parts.first()?.0]
                 .layout
                 .get()?
@@ -773,15 +771,14 @@ struct Scanned {
     entries: Vec<rar::Entry>,
 }
 
-fn whole(name: &str, size: u64, label: &'static str) -> Found {
+fn whole(name: &str, size: u64, kind: ArchiveKind) -> Found {
     Found {
         name: name.to_owned(),
         size,
         parts: vec![(0, 0..size, false)],
         crypt: None,
         proved: true,
-        kind: ArchiveKind::None,
-        label,
+        kind,
     }
 }
 
@@ -1030,11 +1027,15 @@ impl Search<'_> {
                 .filter_map(|v| v.layout.get())
                 .map(|l| l.size)
                 .sum();
-            let mut found = whole(name.get(..set.len()).unwrap_or(name), all, ".001");
+            let mut found = whole(
+                name.get(..set.len()).unwrap_or(name),
+                all,
+                ArchiveKind::Pieces,
+            );
             found.parts = across(volumes, &(0..all));
             return Ok(found);
         }
-        let mut found = whole(name, size, "plain");
+        let mut found = whole(name, size, ArchiveKind::Plain);
         found.parts[0].0 = first;
         Ok(found)
     }
@@ -1198,14 +1199,15 @@ impl Search<'_> {
             name: name.to_owned(),
             size,
             parts,
+            kind: match (format, scrambled || self.random) {
+                _ if crypt.is_some() => ArchiveKind::Encrypted,
+                (Some(Format::Rar4), true) => ArchiveKind::ScrambledRar4,
+                (Some(Format::Rar4), false) => ArchiveKind::Rar4,
+                (_, true) => ArchiveKind::ScrambledRar5,
+                (_, false) => ArchiveKind::Rar5,
+            },
             crypt,
             proved,
-            kind: ArchiveKind::Rar,
-            label: match format {
-                Some(Format::Rar4) => "rar4",
-                _ if scrambled || self.random => "scrambled-rar5",
-                _ => "rar5",
-            },
         })
     }
 
@@ -1219,7 +1221,7 @@ impl Search<'_> {
         let mut reader = sevenzip::Reader::new();
         let laid = Found {
             parts: across(volumes, &(0..all)),
-            ..whole("", all, "7z")
+            ..whole("", all, ArchiveKind::SevenZip)
         };
         let (mut from, mut bytes) = (0, Vec::new());
         let entries = loop {
@@ -1254,9 +1256,12 @@ impl Search<'_> {
             size: entry.size,
             parts: across(volumes, data),
             proved: crypt.is_none(),
+            kind: if crypt.is_some() {
+                ArchiveKind::Encrypted
+            } else {
+                ArchiveKind::SevenZip
+            },
             crypt,
-            kind: ArchiveKind::SevenZip,
-            label: "7z",
         })
     }
 }
@@ -1449,7 +1454,7 @@ async fn prepare(
         };
         if !names::has_video_extension(&found.name) {
             let head = found.read(&volumes, 0, HEAD).await?;
-            if let Some(what) = no_video_at_all(&head, found.kind != ArchiveKind::None) {
+            if let Some(what) = no_video_at_all(&head, found.kind.is_archive()) {
                 return Err(unreadable(what));
             }
         }
@@ -1473,7 +1478,7 @@ async fn prepare(
         let why = archive_refusal(&ArchiveError::WrongPassword);
         return Err(scoped(why, target.of_pack));
     }
-    let inside = found.kind != ArchiveKind::None;
+    let inside = found.kind.is_archive();
     if let Some(what) = no_video_at_all(&head, inside).filter(|_| known.is_none()) {
         return Err(scoped(unreadable(what), target.of_pack));
     }

@@ -217,7 +217,7 @@ pub fn catalog_file(id: &str, name: &str, meta: FileMeta) -> CatalogFile {
             size: meta.size(),
             mime: "video/x-matroska".to_owned(),
             duration_sec: None,
-            archive_kind: ArchiveKind::None,
+            archive_kind: ArchiveKind::Plain,
             library_hit: false,
             timings: Timings::default(),
         },

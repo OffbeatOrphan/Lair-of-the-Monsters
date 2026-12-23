@@ -326,7 +326,7 @@ test('POST /v1/prepare sends full contract payload (episodes, nzbHoles, episode,
       size: 1_500_000_000,
       mime: 'video/x-matroska',
       durationSec: 2700,
-      archiveKind: 'rar',
+      archiveKind: 'rar5',
       libraryHit: false,
       timings: { parseMs: 4, gateMs: 120, archiveMs: 30, durationMs: 10, totalMs: 164 },
     }));
@@ -513,7 +513,7 @@ test('GET /v1/prepared, HEAD stillPrepared, GET probe, DELETE cancel, health, li
       size: 4_000_000,
       mime: 'video/x-matroska',
       durationSec: 5400,
-      archiveKind: 'none',
+      archiveKind: 'plain',
       libraryHit: true,
       timings: { parseMs: 0, gateMs: 0, archiveMs: 0, durationMs: 0, totalMs: 0 },
     }));

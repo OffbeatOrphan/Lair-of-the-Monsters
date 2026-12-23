@@ -63,17 +63,17 @@ test('a Backend with no check of its own is never handed a Source, clicked or by
 });
 
 test('a clicked Source plays: the Reactor\'s prepare is its check, and the hand-off finds it made', async () => {
-  const source = film('Clicked.Film.2024', { archiveKind: 'rar' });
+  const source = film('Clicked.Film.2024', { archiveKind: 'rar5' });
   let video: Awaited<ReturnType<typeof prepareStream>> | undefined;
   const logs = await captureLogs(async () => { video = await prepareStream(source); });
   assert.match(video!.videoPath, /^f-/);
   assert.deepEqual(preparesOf(source.title).map(p => p.libraryHit), [false, true]);
   const checks = steps(logs, 'play_check');
   assert.equal(checks.length, 1);
-  assert.deepEqual([checks[0].ok, checks[0].status, checks[0].archive_kind, checks[0].gate_ms], [true, 'verified_stored', 'rar', 20], 'the check\'s line has the numbers of the real work');
+  assert.deepEqual([checks[0].ok, checks[0].status, checks[0].archive_kind, checks[0].gate_ms], [true, 'verified_stored', 'rar5', 20], 'the check\'s line has the numbers of the real work');
   const waits = steps(logs, 'import_wait');
   assert.equal(waits.length, 1, 'one import_wait line a play');
-  assert.deepEqual([waits[0].archive_kind, waits[0].library_hit, waits[0].gate_ms], ['rar', true, undefined]);
+  assert.deepEqual([waits[0].archive_kind, waits[0].library_hit, waits[0].gate_ms], ['rar5', true, undefined]);
 });
 
 test('a Source the Reactor calls bad is dead, how far is the Reactor\'s word, and one it could not judge is not', async () => {

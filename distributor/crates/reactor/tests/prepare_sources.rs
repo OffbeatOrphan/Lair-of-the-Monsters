@@ -219,22 +219,35 @@ fn request(nzb: &str, more: Value) -> Value {
 }
 
 fn ask(socket: &Path, method: &str, path: &str, body: &Value) -> (u16, Value) {
+    let (status, _, said) = fetch(socket, method, path, "", &body.to_string());
+    (status, serde_json::from_slice(&said).unwrap_or_default())
+}
+
+/// The status, the head and the bytes of an answer.
+fn fetch(
+    socket: &Path,
+    method: &str,
+    path: &str,
+    headers: &str,
+    body: &str,
+) -> (u16, String, Vec<u8>) {
     let mut to = UnixStream::connect(socket).expect("the socket");
-    let body = body.to_string();
     let head = format!(
-        "{method} {path} HTTP/1.1\r\nhost: x\r\nconnection: close\r\ncontent-length: {}\r\n\r\n",
+        "{method} {path} HTTP/1.1\r\nhost: x\r\nconnection: close\r\n{headers}content-length: {}\r\n\r\n",
         body.len()
     );
-    to.write_all((head + &body).as_bytes()).expect("sent");
-    let mut said = String::new();
-    to.read_to_string(&mut said).expect("an answer");
-    let (head, body) = said.split_once("\r\n\r\n").expect("a head");
+    to.write_all((head + body).as_bytes()).expect("sent");
+    let mut said = Vec::new();
+    to.read_to_end(&mut said).expect("an answer");
+    let ends = said.windows(4).position(|w| w == b"\r\n\r\n");
+    let body = said.split_off(ends.expect("a head") + 4);
+    let head = String::from_utf8(said).expect("text");
     let status = head
         .split(' ')
         .nth(1)
         .and_then(|s| s.parse().ok())
         .expect("a status");
-    (status, serde_json::from_str(body).unwrap_or_default())
+    (status, head, body)
 }
 
 /// The video as a streamer would read it from what the catalog keeps.
@@ -444,10 +457,20 @@ fn named(names: &[&str], data: Vec<Vec<u8>>) -> Files {
     names.iter().map(|n| (*n).to_owned()).zip(data).collect()
 }
 
+/// The size of a joined video's pieces and of a split 7z's volumes, and where a 7z's data starts.
+const JOINED_CUT: usize = 7_000;
+const SEVEN_CUT: usize = 9_000;
+const SEVEN_START: usize = 32;
+
 const RAR5: [&str; 3] = ["f.part1.rar", "f.part2.rar", "f.part3.rar"];
 
 fn rar5_set(film: &[u8]) -> Files {
     named(&RAR5, volumes(film, film.len(), |c| rar5(c, &[])))
+}
+
+fn rar4_set(film: &[u8]) -> Files {
+    let set = volumes(film, film.len(), |c| rar4(c, None));
+    named(&["f.rar", "f.r00", "f.r01"], set)
 }
 
 /// A set encrypted with "word": RAR5 with AES-256, RAR4 with AES-128.
@@ -479,54 +502,58 @@ fn locked_set(film: &[u8], old: bool) -> Files {
 
 // ---- the tests
 
-#[test]
-fn every_kind_of_post_gives_the_videos_own_bytes() {
-    let held = Held::default();
-    let p = Program::start(provider(&held), &json!({}));
-    let film = film(20_011);
+/// A post of each kind an answer names, some in more than one form: its key, its files and the kind.
+fn every_kind(film: &[u8]) -> Vec<(&'static str, Files, &'static str)> {
     let cut = |size| film.chunks(size).map(<[u8]>::to_vec).collect::<Vec<_>>();
-    let old = volumes(&film, film.len(), |c| rar4(c, None));
-    let mut scrambled = rar5_set(&film);
-    for ((name, _), number) in scrambled.iter_mut().zip([12, 10, 11]) {
-        *name = format!("d41d8cd98f00b204e9800998.{number}");
-    }
-    let whole = seven("Film.2024.mkv", &film);
-    let split = whole.chunks(9_000).map(<[u8]>::to_vec).collect();
-    let mkv = "Film.2024.mkv";
-    let posts: Vec<(&str, Files, &str, &str)> = vec![
-        ("plain", named(&[mkv], vec![film.clone()]), "none", "plain"),
+    let scramble = |mut set: Files| {
+        for ((name, _), number) in set.iter_mut().zip([12, 10, 11]) {
+            *name = format!("d41d8cd98f00b204e9800998.{number}");
+        }
+        set
+    };
+    let whole = seven("Film.2024.mkv", film);
+    let split = whole.chunks(SEVEN_CUT).map(<[u8]>::to_vec).collect();
+    vec![
+        (
+            "plain",
+            named(&["Film.2024.mkv"], vec![film.to_vec()]),
+            "plain",
+        ),
         (
             "bare",
-            named(&["d41d8cd98f00b204e9800998ecf8427e"], vec![film.clone()]),
-            "none",
+            named(&["d41d8cd98f00b204e9800998ecf8427e"], vec![film.to_vec()]),
             "plain",
         ),
         (
             "joined",
-            named(&["f.mkv.001", "f.mkv.002", "f.mkv.003"], cut(7_000)),
-            "none",
+            named(&["f.mkv.001", "f.mkv.002", "f.mkv.003"], cut(JOINED_CUT)),
             ".001",
         ),
-        ("rar5", rar5_set(&film), "rar", "rar5"),
-        ("scrambled", scrambled, "rar", "scrambled-rar5"),
+        ("rar5", rar5_set(film), "rar5"),
+        ("scrambled5", scramble(rar5_set(film)), "scrambled-rar5"),
+        ("rar4", rar4_set(film), "rar4"),
+        ("scrambled4", scramble(rar4_set(film)), "scrambled-rar4"),
+        ("aes256", locked_set(film, false), "encrypted"),
+        ("aes128", locked_set(film, true), "encrypted"),
+        ("7z", named(&["f.7z"], vec![whole]), "7z"),
         (
-            "rar4",
-            named(&["f.rar", "f.r00", "f.r01"], old),
-            "rar",
-            "rar4",
-        ),
-        ("aes256", locked_set(&film, false), "rar", "encrypted"),
-        ("aes128", locked_set(&film, true), "rar", "encrypted"),
-        ("7z", named(&["f.7z"], vec![whole]), "7z", "7z"),
-        (
-            "7z split",
+            "7zsplit",
             named(&["f.7z.001", "f.7z.002", "f.7z.003"], split),
             "7z",
-            "7z",
         ),
-    ];
-    for (key, files, kind, _) in posts {
-        let nzb = post(&held, key.replace(' ', "-").as_str(), &files);
+    ]
+}
+
+#[test]
+fn every_kind_of_post_gives_the_videos_own_bytes_and_says_its_kind() {
+    let held = Held::default();
+    let port = provider(&held);
+    let p = Program::start(port, &json!({}));
+    let film = film(20_011);
+    let posts = every_kind(&film);
+    let mut nzbs = Vec::new();
+    for (key, files, kind) in &posts {
+        let nzb = post(&held, key, files);
         let (status, said) = p.prepare(&nzb, json!({"key": key, "password": "word"}));
         assert_eq!(status, 200, "{key}: {said}");
         assert_eq!(
@@ -539,7 +566,7 @@ fn every_kind_of_post_gives_the_videos_own_bytes() {
             ),
             (
                 &film.len().into(),
-                &kind.into(),
+                &(*kind).into(),
                 &5400.0.into(),
                 &false.into(),
                 &"video/x-matroska".into()
@@ -559,9 +586,75 @@ fn every_kind_of_post_gives_the_videos_own_bytes() {
             "{key}: Codename: Kaiju writes that line, with this answer's numbers"
         );
         assert!(said["timings"]["totalMs"].is_u64(), "{key}");
+        nzbs.push(nzb);
     }
     let live = p.ask("GET", "/v1/live", &json!({})).1;
     assert_eq!(live["copies"], json!([]), "no row stays behind");
+
+    // A library hit says the same kind: at once, and from the catalog on disk after a restart.
+    let replayed = |p: &Program, when: &str| {
+        for ((key, _, kind), nzb) in posts.iter().zip(&nzbs) {
+            for (status, said) in [
+                p.ask("GET", &format!("/v1/prepared?key={key}"), &json!({})),
+                p.prepare(nzb, json!({"key": key, "password": "word"})),
+            ] {
+                assert_eq!(
+                    (status, &said["libraryHit"], &said["archiveKind"]),
+                    (200, &true.into(), &(*kind).into()),
+                    "{key}, {when}"
+                );
+            }
+        }
+    };
+    replayed(&p, "at once");
+    replayed(&Program::on(p.stop(), port, &json!({})), "after a restart");
+}
+
+/// Around each edge between two volumes, where the next byte is in another file: a part that starts one byte before it, on
+/// it and one after it, one that ends there, and one byte alone. A mistake of one byte in where a volume's data starts or
+/// ends shows in each.
+#[test]
+fn a_seek_around_each_volumes_edge_gives_the_videos_own_bytes() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({}));
+    let film = film(20_011);
+    let third = film.len().div_ceil(3);
+    // The encrypted bytes are cut in three, so the video's blocks are too.
+    let locked = film.len().next_multiple_of(16).div_ceil(3);
+    let socket = p.dir.path().join("socket");
+    for (key, files, _) in every_kind(&film) {
+        let first_edge = match key {
+            "joined" => JOINED_CUT,
+            "rar5" | "scrambled5" | "rar4" | "scrambled4" => third,
+            "aes256" | "aes128" => locked,
+            "7zsplit" => SEVEN_CUT - SEVEN_START,
+            _ => continue, // one file
+        };
+        let each = if key == "7zsplit" {
+            SEVEN_CUT
+        } else {
+            first_edge
+        };
+        let nzb = post(&held, key, &files);
+        let (status, said) = p.prepare(&nzb, json!({"key": key, "password": "word"}));
+        assert_eq!(status, 200, "{key}: {said}");
+        let path = format!("/v1/stream/{}", said["fileId"].as_str().expect("an id"));
+        for edge in [first_edge, first_edge + each] {
+            for at in [edge - 1, edge, edge + 1] {
+                for (from, to) in [(at, at), (at, at + 40), (at - 40, at)] {
+                    let range = format!("range: bytes={from}-{to}\r\n");
+                    let (status, head, got) = fetch(&socket, "GET", &path, &range, "");
+                    let what = format!("{key}, edge {edge}, {from}-{to}");
+                    assert_eq!(status, 206, "{what}");
+                    let says = format!("content-range: bytes {from}-{to}/{}", film.len());
+                    assert!(head.to_lowercase().contains(&says), "{what}: {head}");
+                    assert!(got == film[from..=to], "{what}: other bytes");
+                }
+            }
+        }
+        let (status, _, got) = fetch(&socket, "GET", &path, "", "");
+        assert!((status, got) == (200, film.clone()), "{key}: the whole");
+    }
 }
 
 #[test]

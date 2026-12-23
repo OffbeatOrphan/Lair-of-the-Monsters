@@ -1,4 +1,4 @@
-// A stand-in Yamata Reactor for unit tests: its control socket (distributor/rust/CONTRACT.md), a catalog that makes a
+// A stand-in Yamata Reactor for unit tests: its control socket (distributor/CONTRACT.md), a catalog that makes a
 // second prepare of one key a library hit, and a note of every call. No Usenet, no program.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -41,7 +41,7 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
         if ('status' in said) return json(said.status, said.body);
         const made = {
           fileId: `f-${body.key.slice(0, 12)}`, key: body.key, name: `${body.release.title}.mkv`, size: 1000, mime: 'video/x-matroska',
-          durationSec: null, archiveKind: 'none', libraryHit: false, timings: { parseMs: 1, gateMs: 20, archiveMs: 30, durationMs: 4, totalMs: 55 }, ...said,
+          durationSec: null, archiveKind: 'plain', libraryHit: false, timings: { parseMs: 1, gateMs: 20, archiveMs: 30, durationMs: 4, totalMs: 55 }, ...said,
         };
         catalog.set(body.key, made);
         return json(200, made);

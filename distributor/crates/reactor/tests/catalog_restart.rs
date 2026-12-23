@@ -34,7 +34,7 @@ fn film(id: &str, key: &str) -> CatalogFile {
             size: 5,
             mime: "video/x-matroska".into(),
             duration_sec: Some(1.5),
-            archive_kind: ArchiveKind::None,
+            archive_kind: ArchiveKind::Plain,
             library_hit: false,
             timings: Timings::default(),
         },
@@ -94,4 +94,52 @@ fn a_broken_file_is_dropped_and_the_others_stay() {
     assert!(again.prepared("good").is_some());
     assert!(again.prepared("tail").is_none() && again.prepared("head").is_none());
     assert_eq!(names(dir.path()), ["good.film"]);
+}
+
+#[test]
+fn an_archives_exact_kind_outlives_a_restart_and_an_older_programs_word_is_prepared_again() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let first = open(dir.path());
+    let kinds = [
+        (ArchiveKind::Plain, "plain"),
+        (ArchiveKind::Rar4, "rar4"),
+        (ArchiveKind::ScrambledRar4, "scrambled-rar4"),
+        (ArchiveKind::Rar5, "rar5"),
+        (ArchiveKind::ScrambledRar5, "scrambled-rar5"),
+        (ArchiveKind::SevenZip, "7z"),
+        (ArchiveKind::Pieces, ".001"),
+        (ArchiveKind::Encrypted, "encrypted"),
+    ];
+    for (i, (kind, _)) in kinds.into_iter().enumerate() {
+        let mut file = film(&format!("id{i}"), &format!("key{i}"));
+        file.prepared.archive_kind = kind;
+        first.keep(file).expect("written");
+    }
+    let again = open(dir.path());
+    for (i, (kind, word)) in kinds.into_iter().enumerate() {
+        let hit = again.prepared(&format!("key{i}")).expect("a library hit");
+        assert_eq!((hit.archive_kind, hit.library_hit), (kind, true), "{word}");
+        let said = serde_json::to_value(&hit).expect("JSON");
+        assert_eq!(said["archiveKind"], word);
+    }
+
+    // `rar` does not say which RAR, nor `none` whether it was cut in pieces: such an entry is no hit.
+    for (i, old) in [(0, "none"), (3, "rar")] {
+        let path = dir.path().join(format!("id{i}.film"));
+        let all = fs::read(&path).expect("the file");
+        let len = u32::from_le_bytes(all[8..12].try_into().expect("four bytes")) as usize;
+        let (head, meta) = all[12..].split_at(len);
+        let mut head: serde_json::Value = serde_json::from_slice(head).expect("JSON");
+        head["archiveKind"] = old.into();
+        let head = head.to_string().into_bytes();
+        let len = u32::try_from(head.len()).expect("small").to_le_bytes();
+        let body = [&len[..], &head, meta].concat();
+        let sum = crc32fast::hash(&body).to_le_bytes();
+        fs::write(&path, [&all[..4], &sum, &body].concat()).expect("written");
+        assert!(
+            open(dir.path()).prepared(&format!("key{i}")).is_none(),
+            "{old}"
+        );
+        assert!(!path.exists(), "{old}: dropped");
+    }
 }

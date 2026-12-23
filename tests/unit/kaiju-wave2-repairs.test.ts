@@ -20,7 +20,7 @@ const indexer = http.createServer((_req, res) => { grabs++; res.end(NZB); });
 await new Promise<void>(done => indexer.listen(0, '127.0.0.1', done));
 const nzbUrl = (id: string) => `http://127.0.0.1:${(indexer.address() as AddressInfo).port}/${id}.nzb`;
 
-const reactor = await standInReactor(() => ({ archiveKind: 'rar' }));
+const reactor = await standInReactor(() => ({ archiveKind: 'rar5' }));
 const backend = createKaijuBackend({ socketPath: reactor.socketPath, getProviders: () => [] });
 setKaijuBackendForTests(backend);
 after(() => { reactor.close(); indexer.close(); });
@@ -32,7 +32,7 @@ test('a prepare writes one import_wait line, with the numbers the Reactor answer
   const steps = lines.filter(l => l.includes('"import_wait"')).map(l => JSON.parse(l.slice(l.indexOf('{'))));
   assert.equal(steps.length, 1);
   const { archive_kind, parse_ms, gate_ms, archive_ms, duration_ms } = steps[0];
-  assert.deepEqual({ archive_kind, parse_ms, gate_ms, archive_ms, duration_ms }, { archive_kind: 'rar', parse_ms: 1, gate_ms: 20, archive_ms: 30, duration_ms: 4 });
+  assert.deepEqual({ archive_kind, parse_ms, gate_ms, archive_ms, duration_ms }, { archive_kind: 'rar5', parse_ms: 1, gate_ms: 20, archive_ms: 30, duration_ms: 4 });
 });
 
 test('a remembered video the Reactor no longer has is asked for again, and not marked dead', async () => {
