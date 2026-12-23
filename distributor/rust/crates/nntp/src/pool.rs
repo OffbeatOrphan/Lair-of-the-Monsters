@@ -19,6 +19,7 @@ use crate::io_runtime::{IoRuntime, ShardContext, ShardLease};
 use crate::sim::Instant;
 use crate::stall::{PROMPT_REPLY, SLOW_STALL, StallAttempt, StallGuard, StallOutcome};
 use crate::stats::{PauseKind, Paused, Stats, Workload, outcome};
+use crate::wall_clock::{SLEPT_QUIT_WAIT, WallClock};
 use crate::{Connection, Endpoint, Error, Progress, RunBudget, Usage};
 
 /// Retries after this request's own read failed at the connection level (stale idle
@@ -118,6 +119,8 @@ pub struct Pool {
     weight_large: bool,
     /// Dedicated single-thread / adaptively core-sharded NNTP I/O runtime when enabled.
     io_runtime: Option<Arc<IoRuntime>>,
+    /// Goes on while the machine sleeps, unlike every other clock here.
+    wall: WallClock,
 }
 
 const fn effective_admission(limit: usize, pipeline_depth: usize) -> (usize, usize) {
@@ -606,6 +609,14 @@ impl State {
     /// Whether `probe` is the connect the current pause waits on.
     fn pause_probe(&self, probe: Option<u64>) -> bool {
         probe.is_some() && self.pause.as_ref().is_some_and(|p| p.probing == probe)
+    }
+
+    /// Lets go of closed connections, and of those without work that slept with the machine: no work may reach one.
+    fn drop_slept(&mut self, wall: &WallClock) {
+        self.workers.retain(|w| {
+            let busy = w.load.load(Ordering::Relaxed) > 0;
+            !w.tx.is_closed() && (busy || !wall.slept(&w.link.heard))
+        });
     }
 
     fn live(&self) -> usize {
@@ -1456,6 +1467,7 @@ impl Pool {
             stream_wait: STREAM_WAIT,
             weight_large: false,
             io_runtime: None,
+            wall: WallClock::default(),
         })
     }
 
@@ -1486,6 +1498,7 @@ impl Pool {
             stream_wait: STREAM_WAIT,
             weight_large: false,
             io_runtime: None,
+            wall: WallClock::default(),
         })
     }
 
@@ -1547,6 +1560,16 @@ impl Pool {
     #[must_use]
     pub const fn with_weight_large(mut self, on: bool) -> Self {
         self.weight_large = on;
+        self
+    }
+
+    /// Takes the time of day from `now`: a test's own clock.
+    #[must_use]
+    pub fn with_wall_clock(
+        mut self,
+        now: impl Fn() -> std::time::SystemTime + Send + Sync + 'static,
+    ) -> Self {
+        self.wall = WallClock(Arc::new(now));
         self
     }
 
@@ -2054,7 +2077,8 @@ impl Pool {
         let probe = tag.probe.as_ref()?;
         let weight = self.weight(Some(probe.size));
         self.sync_admission();
-        let state = self.lock();
+        let mut state = self.lock();
+        state.drop_slept(&self.wall);
         if self.retired.is_cancelled()
             || state.closing
             || state.pause.is_some()
@@ -2631,7 +2655,7 @@ impl Pool {
                 if state.closing || self.retired.is_cancelled() {
                     return Err(Failure::Request(Error::Closed));
                 }
-                state.workers.retain(|w| !w.tx.is_closed());
+                state.drop_slept(&self.wall);
                 let open = state.slots;
                 let limit = self.limit(&state);
                 let held = state.held(open);
@@ -2791,7 +2815,7 @@ impl Pool {
                 if state.closing || self.retired.is_cancelled() {
                     return Err(Failure::Request(Error::Closed));
                 }
-                state.workers.retain(|w| !w.tx.is_closed());
+                state.drop_slept(&self.wall);
                 let open = state.slots;
                 let limit = self.limit(&state);
                 let room = limit.saturating_sub(state.total_occupied());
@@ -3133,7 +3157,7 @@ impl Pool {
     /// non-avoided idle socket, or a healthy busy fallback socket.
     fn has_fresh_fallback(&self, avoid: Option<u32>, stall_age: Duration) -> bool {
         let mut state = self.lock();
-        state.workers.retain(|w| !w.tx.is_closed());
+        state.drop_slept(&self.wall);
         let n = state.workers.len();
         state.workers.iter().any(|w| {
             (w.load.load(Ordering::Relaxed) == 0 && avoid != Some(w.link.id))
@@ -3542,6 +3566,7 @@ impl Pool {
             id: 0,
             report: None,
             farewell: Farewell::default(),
+            wall: self.wall.clone(),
         }
     }
 
@@ -3611,7 +3636,7 @@ impl Pool {
         if ended.is_cancelled() || state.closing {
             return 0;
         }
-        state.workers.retain(|w| !w.tx.is_closed());
+        state.drop_slept(&self.wall);
         let mut moved = 0;
         let mut index = 0;
         while index < state.workers.len() {
@@ -4096,6 +4121,7 @@ struct Slot {
     report: Option<oneshot::Sender<DialFailure>>,
     /// Told how the socket ended.
     farewell: Farewell,
+    wall: WallClock,
 }
 
 impl Slot {
@@ -4133,6 +4159,7 @@ impl Slot {
         let load = Arc::new(AtomicUsize::new(0));
         let acquired = Load::watched(&load, &self.changed);
         let link = Arc::clone(conn.link());
+        self.wall.stamp(&link.heard);
         let id = link.id;
         self.id = id;
         let farewell = Arc::clone(&self.farewell);
@@ -4567,7 +4594,15 @@ async fn run_loop(mut state: WorkerRun) {
                         let Some(request) = received else {
                             state.slot.closing();
                             settle(&mut state.conn, &mut state.owner, &mut state.placed).await;
-                            let quit = state.conn.quit_verified().await;
+                            let slept = state.slot.wall.slept(&state.conn.link().heard);
+                            let quit = state.conn.quit_verified();
+                            let quit = if slept {
+                                tokio::time::timeout(SLEPT_QUIT_WAIT, quit)
+                                    .await
+                                    .unwrap_or(Err(Error::Timeout))
+                            } else {
+                                quit.await
+                            };
                             drop(state.shard);
                             state.slot.goodbye(quit);
                             return;
@@ -4734,6 +4769,8 @@ async fn run_loop(mut state: WorkerRun) {
             }
         };
         let drain_cut = state.conn.served();
+        // Before the answer lets its place go: from then on the connection counts as idle.
+        state.slot.wall.stamp(&link.heard);
         let timing = match request.command {
             Command::Body => state.conn.timing(),
             Command::Stat => Timing::default(),

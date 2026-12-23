@@ -84,3 +84,87 @@ impl Usenet {
         self.client.stat(id, workload, None).await
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/provider/mod.rs"]
+mod provider;
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
+    use std::time::{Duration, UNIX_EPOCH};
+
+    use infinidysk_nntp::{Downloads, Endpoint, Pool, PoolConfig, TlsMode};
+
+    use super::*;
+    use crate::repair_hook::NoopRepair;
+
+    /// The connections open now.
+    fn open(usenet: &Usenet) -> Vec<u32> {
+        let stats = usenet.client().stats();
+        stats
+            .iter()
+            .flat_map(|s| s.connections.iter().map(|c| c.id))
+            .collect()
+    }
+
+    async fn ask(usenet: &Usenet, lane: Lane, body: bool) {
+        let said = if body {
+            usenet.body(lane, "a@x", None).await.map(drop)
+        } else {
+            usenet.stat(lane, "a@x").await
+        };
+        said.expect("the article is there");
+    }
+
+    #[tokio::test]
+    async fn no_lane_gives_work_to_a_connection_that_slept_with_the_machine() {
+        let port = provider::start(provider::Rules::default()).port;
+        for plan in [1, 3, 4, 5] {
+            for lane in [Lane::Blocking, Lane::ReadAhead, Lane::Background] {
+                for (body, secs) in [
+                    (true, 69),
+                    (true, 70),
+                    (true, 71),
+                    (false, 69),
+                    (false, 70),
+                    (false, 71),
+                ] {
+                    let clock = Arc::new(AtomicU64::new(1_800_000_000));
+                    let wall = Arc::clone(&clock);
+                    let timeout = Duration::from_secs(10);
+                    let endpoint = Endpoint::new("127.0.0.1", port, TlsMode::Plain, None, timeout);
+                    let limits = PoolConfig {
+                        max_connections: plan,
+                        pipeline_depth: 4,
+                        idle_timeout: Duration::from_secs(60),
+                        min_connections: 0,
+                    };
+                    let downloads = Downloads::new(plan * 4);
+                    let pool = Pool::new(endpoint.expect("an endpoint"), limits, downloads)
+                        .expect("a pool")
+                        .with_wall_clock(move || {
+                            UNIX_EPOCH + Duration::from_secs(wall.load(SeqCst))
+                        });
+                    let usenet = Usenet::new(Arc::new(NoopRepair));
+                    let one = Provider {
+                        pool,
+                        key: "one".into(),
+                        name: "one".into(),
+                        priority: 0,
+                        backbone: None,
+                    };
+                    usenet.set_providers(vec![one], 1);
+
+                    ask(&usenet, lane, body).await;
+                    let before = open(&usenet);
+                    clock.fetch_add(secs, SeqCst);
+                    ask(&usenet, lane, body).await;
+                    let same = open(&usenet) == before;
+                    assert_eq!(before.len(), 1);
+                    assert_eq!(same, secs <= 70, "plan {plan}, {lane:?}, {secs} s");
+                }
+            }
+        }
+    }
+}
