@@ -28,17 +28,20 @@ re!(
 );
 re!(
     BRACKETED_SNN,
-    r#"(?i)\[([^\[\]]+\.s\d{2})\]\s*-\s*\[\d+/\d+\]\s*-\s*"""#
+    r#"(?i)\[([^\[\]]+\.[s-y]\d{2})\]\s*-\s*\[\d+/\d+\]\s*-\s*"""#
 );
 re!(COUNT_BEFORE, r"^\s*\[\d+/\d+\]\s*-?\s*");
 re!(COUNT_AFTER, r"(?i)(?:\s+yEnc)?\s*\(\d+/\d+\)$");
 re!(PART_RAR, r"(?i)^(.+)\.part(\d+)\.rar$");
 re!(R_NN, r"(?i)^(.+)\.r(\d{2,3})$");
-re!(S_NN, r"(?i)^(.+)\.s(\d{2})$");
+// Past `.r99` an old-style set goes on with `.s00`, and past `.s99` with `.t00`. `.z01` is a ZIP's.
+re!(S_NN, r"(?i)^(.+)\.([s-y])(\d{2})$");
 re!(SEVEN_NNN, r"(?i)^(.+)\.7z\.(\d{3})$");
 re!(ZIP_NNN, r"(?i)^(.+)\.zip\.(\d{3})$");
 re!(NUMBER, r"^(.+)\.(\d{2,3})$");
+re!(RANDOM_NUMBER, r"^([a-z0-9]{16,})\.(\d{1,4})$");
 re!(RANDOM, r"^[a-z0-9]{16,}(?:\.(?:\d+|7z|zip))?$");
+re!(SAYS_NOTHING, r"(?i)^[a-z0-9_+=-]{8,}(?:\.\d+)?$");
 re!(
     SIDE_SET,
     r"[ ._-](?:subs?|vobsubs?|subtitles?|proof|sample)(?:\.(?:7z|zip))?$"
@@ -128,8 +131,14 @@ pub fn is_par2(name: &str) -> bool {
     ends(name, &[".par2"])
 }
 
+/// A volume past `.r99` by its name, though a season's name (`Show.S01`) ends like one.
 pub fn is_snn(name: &str) -> bool {
     S_NN.is_match(name)
+}
+
+/// One word of letters and digits, with no ending that says what it is.
+pub fn says_nothing(name: &str) -> bool {
+    SAYS_NOTHING.is_match(name)
 }
 
 pub fn has_video_extension(name: &str) -> bool {
@@ -329,7 +338,15 @@ pub fn archive_part_of(name: &str) -> Option<Part> {
     };
     read(&PART_RAR, Naming::PartRar, 0)
         .or_else(|| read(&R_NN, Naming::Rar, 1))
-        .or_else(|| read(&S_NN, Naming::Rar, 101))
+        .or_else(|| {
+            let c = S_NN.captures(&name)?;
+            let past = u32::from(c[2].as_bytes()[0] - b's');
+            Some(Part {
+                set: c[1].to_owned(),
+                order: 101 + past * 100 + c[3].parse::<u32>().ok()?,
+                naming: Naming::Rar,
+            })
+        })
         .or_else(|| {
             Some(Part {
                 set: name.strip_suffix(".rar")?.to_owned(),
@@ -340,6 +357,8 @@ pub fn archive_part_of(name: &str) -> Option<Part> {
         .or_else(|| read(&SEVEN_NNN, Naming::SevenZip, 0))
         .or_else(|| read(&ZIP_NNN, Naming::Zip, 0))
         .or_else(|| read(&NUMBER, Naming::Number, 0))
+        // `<hash>.1` to `<hash>.9` belong with `<hash>.10`.
+        .or_else(|| read(&RANDOM_NUMBER, Naming::Number, 0))
 }
 
 /// Read beside each other: `x.part1.rar` beside `x.part1.r00` is the first volume of that old-style set.
@@ -375,6 +394,10 @@ pub fn volume_name_like(name: &str, naming: Naming, order: u32) -> Option<String
     let stem = &name[..name.rfind('.')?];
     Some(match order.checked_sub(1) {
         None => format!("{stem}.rar"),
+        Some(n @ 100..=799) if digits == 2 => {
+            let letter = char::from(b"stuvwxy"[(n / 100 - 1) as usize]);
+            format!("{stem}.{letter}{:02}", n % 100)
+        }
         Some(n) => format!("{stem}.r{n:0digits$}"),
     })
 }
@@ -547,6 +570,9 @@ pub fn sniff(head: &[u8]) -> Option<&'static str> {
     if at(0, &[0x1a, 0x45, 0xdf, 0xa3]) {
         Some("video/x-matroska")
     } else if at(4, b"ftyp") || at(4, b"moov") || at(4, b"mdat") {
+        Some("video/mp4")
+    } else if [b"wide", b"free", b"skip"].iter().any(|a| at(4, *a)) {
+        // An older QuickTime film may begin with room it left free.
         Some("video/mp4")
     } else if at(0, b"RIFF") && at(8, b"AVI ") {
         Some("video/x-msvideo")
