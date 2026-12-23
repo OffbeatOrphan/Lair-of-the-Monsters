@@ -1,31 +1,1277 @@
-//! Turns an NZB into a file that can be streamed. Not built yet.
+//! Turns an NZB into a file that can be streamed: reads the NZB, picks the video, and at once runs the gate and finds where
+//! the video's bytes are, in a loose file, joined parts, a RAR set or a 7z. Nothing is unpacked or written but the catalog.
 
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use axum::Json;
 use axum::extract::{Path, Request, State};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use base64::Engine;
+use bytes::Bytes;
+use futures_util::{StreamExt, TryStreamExt, stream};
+use infinidysk_archive::crypt::{BLOCK, Cipher, Derived, Encryption, Kdf};
+use infinidysk_archive::{Error as ArchiveError, Format, detect, rar, sevenzip};
+use infinidysk_core::crypt::Crypt;
+use infinidysk_core::{
+    ByteRange, FileMeta, FilePart, MultipartFile, NzbFile as WholeFile, Segment, Segments,
+};
+use infinidysk_nntp::Body;
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use tokio::sync::OnceCell;
+use tokio_util::sync::CancellationToken;
 
+use crate::duration::{self, Said};
+use crate::gate::{self, Gate, Reached};
+use crate::names::{self, Episode, Naming};
+use crate::nzb::{self, Nzb, NzbFile};
 use crate::state::{AppState, Dirs};
-use crate::types::{ApiError, Config};
+use crate::types::{
+    ApiError, ArchiveKind, CatalogFile, Config, Lane, MAX_PREPARE_BODY_BYTES, NzbHole,
+    PrepareRequest, Prepared, Timings, read_json,
+};
 
-/// The jobs under way, and what the gate keeps.
-pub struct Prepares;
+/// The longest a prepare may take while someone waits for it, and otherwise.
+const MOST_WAITED: Duration = Duration::from_secs(30);
+const MOST: Duration = Duration::from_secs(120);
+/// The length is worth no longer wait than this.
+const MOST_FOR_LENGTH: Duration = Duration::from_secs(3);
+const MAX_NZB_FILE: u64 = 512 << 20;
+/// Read at once around an archive's header, and of a video to tell what it is.
+const HEADER: u64 = 64 << 10;
+const HEAD: u64 = 256 << 10;
+/// Less than this after a volume's last data holds no video: its end is not fetched.
+const TAIL: u64 = 128 << 10;
+
+/// The jobs under way.
+#[derive(Default)]
+pub struct Prepares {
+    jobs: Mutex<HashMap<String, CancellationToken>>,
+    gates: AtomicUsize,
+}
+
+struct Job<'a> {
+    prepares: &'a Prepares,
+    id: String,
+    cancelled: CancellationToken,
+}
+
+impl Drop for Job<'_> {
+    fn drop(&mut self) {
+        self.prepares.jobs().remove(&self.id);
+    }
+}
 
 impl Prepares {
     #[must_use]
-    pub const fn new(_dirs: &Dirs) -> Self {
-        Self
+    pub fn new(_dirs: &Dirs) -> Self {
+        Self::default()
     }
 
-    /// A new config was taken.
-    #[allow(clippy::unused_async, reason = "not built yet")]
+    /// A new config was taken: the next job reads it from the state.
+    #[allow(clippy::unused_async, reason = "the shared state awaits it")]
     pub async fn configure(&self, _config: &Config) {}
+
+    fn jobs(&self) -> MutexGuard<'_, HashMap<String, CancellationToken>> {
+        self.jobs.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn begin(&self, id: &str, most: Option<usize>) -> Result<Job<'_>, ApiError> {
+        let mut jobs = self.jobs();
+        if jobs.contains_key(id) {
+            return Err(ApiError::bad_request("a job with this jobId is under way"));
+        }
+        if most.is_some_and(|most| jobs.len() >= most) {
+            return Err(ApiError::busy());
+        }
+        let cancelled = CancellationToken::new();
+        jobs.insert(id.to_owned(), cancelled.clone());
+        drop(jobs);
+        Ok(Job {
+            prepares: self,
+            id: id.to_owned(),
+            cancelled,
+        })
+    }
 }
 
-/// `POST /v1/prepare`: read its body with `read_json` and `MAX_PREPARE_BODY_BYTES`.
-pub async fn post_prepare(State(_app): State<AppState>, _request: Request) -> Response {
-    ApiError::not_built().into_response()
+/// `POST /v1/prepare`. The job ends with its request too: nothing of it runs on for a caller that is gone.
+pub async fn post_prepare(
+    State(app): State<AppState>,
+    request: Request,
+) -> Result<Json<Prepared>, ApiError> {
+    let started = Instant::now();
+    let asked: PrepareRequest = read_json(request, MAX_PREPARE_BODY_BYTES).await?;
+    if asked.job_id.is_empty() || asked.key.is_empty() {
+        return Err(ApiError::bad_request("jobId and key are required"));
+    }
+    if asked.nzb.is_some() == asked.nzb_path.is_some() {
+        return Err(ApiError::bad_request("give nzb or nzbPath, one of them"));
+    }
+    let (catalog, key) = (Arc::clone(&app.catalog), asked.key.clone());
+    if let Some(mut known) = blocking(move || catalog.prepared(&key)).await? {
+        known.timings = Timings {
+            total_ms: ms(started),
+            ..Timings::default()
+        };
+        return Ok(Json(known));
+    }
+    let config = app.config();
+    if config.providers.is_empty() {
+        return Err(ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "not_configured",
+            "no provider is set",
+        ));
+    }
+    let job = app
+        .prepares
+        .begin(&asked.job_id, config.limits.max_prepares)?;
+    let most = if asked.lane == Lane::Blocking {
+        MOST_WAITED
+    } else {
+        MOST
+    };
+    let cancelled = || ApiError::new(StatusCode::CONFLICT, "cancelled", "the job was cancelled");
+    tokio::select! {
+        biased;
+        () = job.cancelled.cancelled() => Err(cancelled()),
+        () = app.stop.cancelled() => Err(cancelled()),
+        made = tokio::time::timeout(most, prepare(&app, &config, asked, started)) => made
+            .unwrap_or_else(|_| Err(ApiError::new(
+                StatusCode::GATEWAY_TIMEOUT, "slow", "it could not be prepared in time",
+            )))
+            .map(Json),
+    }
 }
 
 /// `DELETE /v1/jobs/{id}`
-pub async fn delete_job(State(_app): State<AppState>, Path(_id): Path<String>) -> Response {
-    ApiError::not_built().into_response()
+pub async fn delete_job(State(app): State<AppState>, Path(id): Path<String>) -> Response {
+    let job = app.prepares.jobs().get(&id).cloned();
+    job.map_or_else(
+        || ApiError::new(StatusCode::NOT_FOUND, "unknown_job", "no such job").into_response(),
+        |job| {
+            job.cancel();
+            StatusCode::NO_CONTENT.into_response()
+        },
+    )
+}
+
+fn ms(since: Instant) -> u64 {
+    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, ApiError> {
+    tokio::task::spawn_blocking(work).await.map_err(|_| {
+        ApiError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            "a step of it failed",
+        )
+    })
+}
+
+fn bad(reason: &'static str, why: &str) -> ApiError {
+    ApiError::bad_source(StatusCode::UNPROCESSABLE_ENTITY, reason, why)
+}
+
+fn no_episode() -> ApiError {
+    bad("no_episode", "the asked episode is not in it").for_this_episode_only()
+}
+
+fn unsupported(why: &str) -> ApiError {
+    bad("unsupported_archive", why)
+}
+
+fn archive_refusal(error: &ArchiveError) -> ApiError {
+    match error {
+        ArchiveError::WrongPassword | ArchiveError::EncryptedHeader => {
+            bad("wrong_password", "its password is missing or wrong")
+        }
+        _ => unsupported("its archive cannot be read"),
+    }
+}
+
+/// Reads the NZB of the request, whichever way it came.
+fn read_nzb(asked: &mut PrepareRequest) -> Result<Nzb, ApiError> {
+    let raw = if let Some(text) = asked.nzb.take() {
+        base64::engine::general_purpose::STANDARD
+            .decode(text.trim_ascii())
+            .map_err(|_| ApiError::bad_request("nzb is not base64"))?
+    } else {
+        let gone = |_| ApiError::bad_request("nzbPath cannot be read");
+        let path = asked.nzb_path.take().unwrap_or_default();
+        let is = std::fs::metadata(&path).map_err(gone)?;
+        if !is.is_file() || is.len() > MAX_NZB_FILE {
+            return Err(ApiError::bad_request("nzbPath is no NZB"));
+        }
+        std::fs::read(path).map_err(gone)?
+    };
+    nzb::parse(&raw)
+}
+
+/// The files the video is in.
+struct Target<'a> {
+    files: Vec<&'a NzbFile>,
+    /// Their names say nothing of what they are.
+    random: bool,
+    /// The post has a file or a set for each episode: what is wrong with these is this episode's alone.
+    of_pack: bool,
+}
+
+fn choose<'a>(
+    nzb: &'a Nzb,
+    asked: &PrepareRequest,
+    episode: Option<&Episode>,
+) -> Result<Target<'a>, ApiError> {
+    let videos = names::videos_of(&nzb.files, &asked.release.title);
+    let archives: Vec<&NzbFile> = nzb
+        .files
+        .iter()
+        .filter(|f| names::is_archive(&f.name))
+        .collect();
+    let sets = names::archive_sets(&archives);
+    let hole = if videos.is_empty() {
+        nzb::hole_in_archive(&sets, &archives, &nzb.files, episode)
+    } else {
+        nzb::hole_in_video(&videos, &nzb.files, episode)
+    };
+    if let Some((hole, episode_only)) = hole {
+        return Err(scoped(ApiError::nzb_hole(hole), episode_only));
+    }
+    let posted = |files: &[&NzbFile]| files.iter().map(|f| f.posted()).sum::<u64>();
+    let in_sets: u64 = sets.iter().map(|s| posted(&s.files)).sum();
+    let target = if !videos.is_empty() && in_sets <= posted(&videos) * 2 {
+        let sized: Vec<_> = videos
+            .iter()
+            .map(|f| (f.name.as_str(), f.posted()))
+            .collect();
+        let at = names::pick_video(&sized, episode).ok_or_else(no_episode)?;
+        Target {
+            files: vec![videos[at]],
+            random: false,
+            of_pack: episode.is_some() && videos.len() > 1,
+        }
+    } else if !sets.is_empty() {
+        let wanted = names::choices_for(&sets, episode);
+        let of_pack = wanted.len() < sets.len();
+        let elsewhere =
+            |s: &&names::ArchiveSet<'_>| s.files.iter().all(|f| names::names_one_episode(&f.name));
+        if !of_pack && sets.len() > 1 && episode.is_some() && wanted.iter().all(elsewhere) {
+            return Err(no_episode());
+        }
+        let best = wanted.into_iter().max_by_key(|s| posted(&s.files));
+        let set = best.ok_or_else(|| bad("no_video", "it holds no video"))?;
+        Target {
+            files: set.files.clone(),
+            random: set.random,
+            of_pack,
+        }
+    } else {
+        // A name that says nothing: the largest file, when it is most of the post.
+        let files = nzb.files.iter().filter(|f| !names::is_par2(&f.name));
+        let all: u64 = files.clone().map(NzbFile::posted).sum();
+        let largest = files
+            .max_by_key(|f| f.posted())
+            .filter(|f| f.posted() * 2 > all)
+            .ok_or_else(|| bad("no_video", "it holds no video"))?;
+        Target {
+            files: vec![largest],
+            random: true,
+            of_pack: false,
+        }
+    };
+    // What Codename: Kaiju found left out itself, when it is of these files.
+    let set_of = |name: &str| names::archive_part_of(name).map(|p| (p.set, p.naming));
+    let told = asked.nzb_holes.iter().find(|h| {
+        target.files.iter().any(|f| {
+            f.name.eq_ignore_ascii_case(&h.file)
+                || (h.article.is_none()
+                    && set_of(&h.file).is_some()
+                    && set_of(&f.name) == set_of(&h.file))
+        })
+    });
+    if let Some(hole) = told {
+        return Err(scoped(ApiError::nzb_hole(hole.clone()), target.of_pack));
+    }
+    Ok(target)
+}
+
+fn scoped(error: ApiError, episode_only: bool) -> ApiError {
+    if episode_only && error.is_bad_source {
+        error.for_this_episode_only()
+    } else {
+        error
+    }
+}
+
+/// The archive keys of one job. A derivation under way stops with it.
+struct Keys {
+    password: Option<String>,
+    made: tokio::sync::Mutex<HashMap<Kdf, Derived>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Drop for Keys {
+    fn drop(&mut self) {
+        self.stop.store(true, Relaxed);
+    }
+}
+
+impl Keys {
+    async fn derive(&self, kdf: &Kdf) -> Result<Derived, ApiError> {
+        let Some(password) = self.password.clone() else {
+            return Err(archive_refusal(&ArchiveError::WrongPassword));
+        };
+        // Held meanwhile: the volumes of a set mostly share one, so the others find it made.
+        let mut made = self.made.lock().await;
+        if let Some(derived) = made.get(kdf) {
+            return Ok(derived.clone());
+        }
+        let (stop, of) = (Arc::clone(&self.stop), kdf.clone());
+        let derived = blocking(move || of.derive_until(&password, &stop))
+            .await?
+            .map_err(|e| archive_refusal(&e))?;
+        made.insert(kdf.clone(), derived.clone());
+        drop(made);
+        Ok(derived)
+    }
+}
+
+/// Where a posted file's articles lie in it.
+struct Layout {
+    size: u64,
+    starts: Vec<u64>,
+    segments: Segments,
+}
+
+/// The parts are all as long as the first but the last: every poster's do. Checked by the count, else guessed from what
+/// the NZB says each has, and never trusted.
+fn layout(file: &NzbFile, first: &Body) -> Layout {
+    let size = first.file_size;
+    let part = first.data.len() as u64;
+    let shift = u32::from(file.segments.first().is_some_and(|s| s.number == 0));
+    let highest = file.segments.last().map_or(0, |s| s.number + shift);
+    let count = if part == 0 { 0 } else { size.div_ceil(part) };
+    let numbered = file.segments.windows(2).all(|w| w[0].number < w[1].number);
+    let mut items = Vec::new();
+    let trusted = numbered && first.offset == 0 && u64::from(highest) == count;
+    let item = |id: &str, size: u64| Segment {
+        id: id.to_owned(),
+        size: u32::try_from(size).unwrap_or(u32::MAX),
+        fallbacks: Vec::new(),
+    };
+    if trusted {
+        let mut listed = file.segments.iter().peekable();
+        let mut at = 0;
+        for number in 1..=highest {
+            // One not listed keeps its place, without an id.
+            let there = listed.next_if(|s| s.number + shift == number);
+            let len = part.min(size - at);
+            items.push(item(there.map_or("", |s| &s.id), len));
+            at += len;
+        }
+    } else {
+        let posted = file.posted().max(1);
+        let mut left = size;
+        for (i, s) in file.segments.iter().enumerate() {
+            let guess = u128::from(size) * u128::from(s.bytes) / u128::from(posted);
+            let last = i + 1 == file.segments.len();
+            let len = if last {
+                left
+            } else {
+                left.min(u64::try_from(guess).unwrap_or(left))
+            };
+            items.push(item(&s.id, len));
+            left -= len;
+        }
+    }
+    let starts = items
+        .iter()
+        .scan(0, |at, s| {
+            let start = *at;
+            *at += u64::from(s.size);
+            Some(start)
+        })
+        .collect();
+    Layout {
+        size,
+        starts,
+        segments: Segments {
+            items,
+            sizes_trusted: trusted,
+            ..Segments::default()
+        },
+    }
+}
+
+/// One posted file, read by its articles. Those fetched are kept: a header's neighbours are asked for more than once.
+struct Volume<'a> {
+    app: &'a AppState,
+    lane: Lane,
+    file: &'a NzbFile,
+    layout: OnceCell<Layout>,
+    held: Mutex<HashMap<usize, Body>>,
+}
+
+impl<'a> Volume<'a> {
+    fn new(app: &'a AppState, lane: Lane, file: &'a NzbFile) -> Self {
+        Self {
+            app,
+            lane,
+            file,
+            layout: OnceCell::new(),
+            held: Mutex::default(),
+        }
+    }
+
+    async fn open(&self) -> Result<&Layout, ApiError> {
+        self.layout
+            .get_or_try_init(|| async {
+                let first = self.file.segments.first();
+                let id = &first.ok_or_else(|| self.hole(0))?.id;
+                let body = self.fetch(0, id).await?;
+                Ok(layout(self.file, &body))
+            })
+            .await
+    }
+
+    /// Forgets the articles it keeps.
+    fn let_go(&self) {
+        self.held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+    }
+
+    fn hole(&self, at: usize) -> ApiError {
+        ApiError::nzb_hole(NzbHole {
+            file: self.file.name.clone(),
+            article: u32::try_from(at + 1).ok(),
+        })
+    }
+
+    async fn fetch(&self, at: usize, id: &str) -> Result<Body, ApiError> {
+        let held = |v: &Self| {
+            v.held
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(&at)
+                .cloned()
+        };
+        if let Some(body) = held(self) {
+            return Ok(body);
+        }
+        if id.is_empty() {
+            return Err(self.hole(at));
+        }
+        let body = self.app.usenet.body(self.lane, id, None).await;
+        let body = body.map_err(|e| gate::refusal(&e))?;
+        self.held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(at, body.clone());
+        Ok(body)
+    }
+
+    /// The file's bytes from `offset`: `len` of them, or as many as there are before its end.
+    async fn read(&self, offset: u64, len: u64) -> Result<Vec<u8>, ApiError> {
+        let of = self.open().await?;
+        let end = offset.saturating_add(len).min(of.size);
+        let mut out = Vec::new();
+        let mut at = of
+            .starts
+            .partition_point(|s| *s <= offset)
+            .saturating_sub(1);
+        while offset + (out.len() as u64) < end {
+            let want = offset + out.len() as u64;
+            let Some(item) = of.segments.items.get(at) else {
+                break;
+            };
+            let body = self.fetch(at, &item.id).await?;
+            let from = want
+                .checked_sub(body.offset)
+                .and_then(|n| usize::try_from(n).ok())
+                .filter(|n| *n <= body.data.len());
+            let Some(from) = from else {
+                // Posted in parts of unlike size: this one is elsewhere than the count says.
+                return Err(ApiError::new(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "provider_unavailable",
+                    "an article is not where the post puts it",
+                ));
+            };
+            let to = body
+                .data
+                .len()
+                .min(from + usize::try_from(end - want).unwrap_or(usize::MAX));
+            out.extend_from_slice(&body.data[from..to]);
+            at += 1;
+        }
+        Ok(out)
+    }
+
+    /// The part of a stitched file that lies in this one.
+    fn part(&self, data: &Range<u64>, split_after: bool) -> Option<FilePart> {
+        let of = self.layout.get()?;
+        let first = of
+            .starts
+            .partition_point(|s| *s <= data.start)
+            .checked_sub(1)?;
+        let end = of.starts.partition_point(|s| *s < data.end);
+        Some(FilePart {
+            segments: Segments {
+                items: of.segments.items.get(first..end)?.to_vec(),
+                sizes_trusted: of.segments.sizes_trusted,
+                ..Segments::default()
+            },
+            offset: of.starts[first],
+            data: ByteRange {
+                start: data.start,
+                end: data.end,
+            },
+            split_after,
+            proof: None,
+        })
+    }
+}
+
+/// The video, and where its bytes are.
+struct Found {
+    name: String,
+    size: u64,
+    /// Volume, its bytes there, and whether the next volume goes on with it.
+    parts: Vec<(usize, Range<u64>, bool)>,
+    crypt: Option<Crypt>,
+    /// The archive itself proved the password.
+    proved: bool,
+    kind: ArchiveKind,
+    /// The kind as the check tools name it.
+    label: &'static str,
+}
+
+impl Found {
+    fn label(&self) -> &'static str {
+        if self.crypt.is_some() {
+            "encrypted"
+        } else {
+            self.label
+        }
+    }
+
+    async fn read(
+        &self,
+        volumes: &[Volume<'_>],
+        offset: u64,
+        len: u64,
+    ) -> Result<Vec<u8>, ApiError> {
+        let end = offset.saturating_add(len).min(self.size);
+        let Some(crypt) = &self.crypt else {
+            return self.posted(volumes, offset, end).await;
+        };
+        let block = BLOCK as u64;
+        let from = offset / block * block;
+        // A block needs the one before it.
+        let before = from.saturating_sub(block);
+        let mut bytes = self
+            .posted(volumes, before, end.next_multiple_of(block))
+            .await?;
+        let mut iv = crypt.iv;
+        if from > 0 && bytes.len() >= BLOCK {
+            iv.copy_from_slice(&bytes[..BLOCK]);
+            bytes.drain(..BLOCK);
+        }
+        Cipher::new(&crypt.key).decrypt(&mut iv, &mut bytes);
+        let skip = usize::try_from(offset - from).unwrap_or(0).min(bytes.len());
+        bytes.drain(..skip);
+        bytes.truncate(usize::try_from(end - offset).unwrap_or(usize::MAX));
+        Ok(bytes)
+    }
+
+    async fn posted(
+        &self,
+        volumes: &[Volume<'_>],
+        from: u64,
+        to: u64,
+    ) -> Result<Vec<u8>, ApiError> {
+        let (mut out, mut at) = (Vec::new(), 0);
+        for (volume, data, _) in &self.parts {
+            let len = data.end - data.start;
+            let (a, b) = (from.max(at), to.min(at + len));
+            if a < b {
+                out.extend(volumes[*volume].read(data.start + a - at, b - a).await?);
+            }
+            at += len;
+        }
+        Ok(out)
+    }
+
+    fn meta(&self, volumes: &[Volume<'_>]) -> Option<FileMeta> {
+        if self.label == "plain" {
+            let segments = volumes[self.parts.first()?.0]
+                .layout
+                .get()?
+                .segments
+                .clone();
+            return Some(FileMeta::Nzb(WholeFile {
+                segments,
+                proof: None,
+            }));
+        }
+        let part = |(v, data, split): &(usize, Range<u64>, bool)| volumes[*v].part(data, *split);
+        Some(FileMeta::Multipart(MultipartFile {
+            parts: self.parts.iter().map(part).collect::<Option<_>>()?,
+            crypt: self.crypt.clone(),
+        }))
+    }
+}
+
+/// What a job looks for, and with what.
+struct Search<'a> {
+    keys: Keys,
+    release: &'a str,
+    episode: Option<&'a Episode>,
+    at_once: usize,
+    random: bool,
+}
+
+/// What the headers of one RAR volume say.
+struct Scanned {
+    at: usize,
+    number: Option<u32>,
+    format: Option<Format>,
+    entries: Vec<rar::Entry>,
+}
+
+fn whole(name: &str, size: u64, label: &'static str) -> Found {
+    Found {
+        name: name.to_owned(),
+        size,
+        parts: vec![(0, 0..size, false)],
+        crypt: None,
+        proved: true,
+        kind: ArchiveKind::None,
+        label,
+    }
+}
+
+/// `data` of the volumes laid end to end, by volume.
+fn across(volumes: &[Volume<'_>], data: &Range<u64>) -> Vec<(usize, Range<u64>, bool)> {
+    let (mut out, mut at) = (Vec::new(), 0);
+    for (i, volume) in volumes.iter().enumerate() {
+        let size = volume.layout.get().map_or(0, |l| l.size);
+        let (a, b) = (data.start.max(at), data.end.min(at + size));
+        if a < b {
+            out.push((i, a - at..b - at, b < data.end));
+        }
+        at += size;
+    }
+    out
+}
+
+/// The set breaks off at or before the volume `scan`: one the NZB does not list. By name when the names tell.
+fn volume_gone(volumes: &[Volume<'_>], scan: &Scanned, place: usize) -> ApiError {
+    let name = &volumes[scan.at].file.name;
+    let like = names::archive_part_of(name).and_then(|p| {
+        let place = u32::try_from(place).ok()?;
+        let order = if p.naming == Naming::PartRar {
+            place + 1
+        } else {
+            place
+        };
+        matches!(p.naming, Naming::PartRar | Naming::Rar)
+            .then(|| names::volume_name_like(name, p.naming, order))?
+    });
+    ApiError::nzb_hole(NzbHole {
+        file: like.unwrap_or_else(|| name.clone()),
+        article: None,
+    })
+}
+
+impl Search<'_> {
+    async fn open_all(&self, volumes: &[Volume<'_>]) -> Result<(), ApiError> {
+        // A loop, not `map`: a closure's borrow is not general enough for a handler's future.
+        let mut opened = Vec::with_capacity(volumes.len());
+        for (i, volume) in volumes.iter().enumerate() {
+            // The first holds the start, the last a 7z's header; files with random names are looked at next.
+            let keep = self.random || i == 0 || i + 1 == volumes.len();
+            opened.push(async move {
+                volume.open().await?;
+                if !keep {
+                    volume.let_go();
+                }
+                Ok(())
+            });
+        }
+        stream::iter(opened)
+            .buffer_unordered(self.at_once)
+            .try_collect()
+            .await
+    }
+
+    /// Which of an archive's files is the video. One whose name says nothing counts when it is most of the archive; its
+    /// first bytes are looked at later.
+    fn pick(&self, files: &[(&str, u64)]) -> Result<usize, ApiError> {
+        let is_video =
+            |(name, size): &(&str, u64)| names::is_video_in_archive(name, *size, self.release);
+        let places: Vec<usize> = (0..files.len()).filter(|i| is_video(&files[*i])).collect();
+        if places.is_empty() {
+            let all: u64 = files.iter().map(|(_, size)| size).sum();
+            let largest = (0..files.len()).max_by_key(|i| files[*i].1);
+            return largest
+                .filter(|i| files[*i].1 * 2 > all)
+                .ok_or_else(|| bad("no_video", "its archive holds no video"));
+        }
+        let videos: Vec<_> = places.iter().map(|i| files[*i]).collect();
+        names::pick_video(&videos, self.episode)
+            .map(|i| places[i])
+            .ok_or_else(no_episode)
+    }
+
+    async fn crypt(&self, how: &Encryption, size: u64) -> Result<(Crypt, bool), ApiError> {
+        let derived = self.keys.derive(&how.kdf).await?;
+        let crypt = Crypt {
+            iv: how.iv(&derived),
+            key: derived.key,
+            size,
+        };
+        Ok((crypt, matches!(how.kdf, Kdf::Rar5 { check: Some(_), .. })))
+    }
+
+    async fn locate(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
+        let (mut first, mut format) = (0, None);
+        if self.random {
+            // Which of them is what, only their first bytes say.
+            self.open_all(volumes).await?;
+            let mut largest = 0;
+            for (i, v) in volumes.iter().enumerate() {
+                let size = v.open().await?.size;
+                let is = detect(&v.read(0, 8).await?);
+                if format.is_none() && is.is_some() {
+                    (first, format) = (i, is);
+                } else if format.is_none() && size > largest {
+                    (first, largest) = (i, size);
+                }
+            }
+        } else {
+            format = detect(&volumes[0].read(0, 8).await?);
+        }
+        match format {
+            Some(Format::Rar4 | Format::Rar5) => return self.rar(volumes).await,
+            Some(Format::SevenZip) if self.random => {
+                return self.seven(&volumes[first..=first]).await.map(|mut found| {
+                    found.parts.iter_mut().for_each(|p| p.0 += first);
+                    found
+                });
+            }
+            Some(Format::SevenZip) => return self.seven(volumes).await,
+            None => {}
+        }
+        let name = &volumes[first].file.name;
+        let size = volumes[first].open().await?.size;
+        let part = names::archive_part_of(name);
+        if volumes.len() > 1 && !self.random {
+            // `film.mkv.001`: one file cut in pieces.
+            let part = part.filter(|p| p.naming == Naming::Number);
+            let set = part
+                .ok_or_else(|| unsupported("its archive is of a kind that is not read"))?
+                .set;
+            self.open_all(volumes).await?;
+            let all = volumes
+                .iter()
+                .filter_map(|v| v.layout.get())
+                .map(|l| l.size)
+                .sum();
+            let mut found = whole(name.get(..set.len()).unwrap_or(name), all, ".001");
+            found.parts = across(volumes, &(0..all));
+            return Ok(found);
+        }
+        if volumes[first].read(0, 4).await?.starts_with(b"PK\x03\x04") {
+            return Err(unsupported("a zip is not read"));
+        }
+        let mut found = whole(name, size, "plain");
+        found.parts[0].0 = first;
+        Ok(found)
+    }
+
+    /// Walks a volume's headers. A film that is compressed ends the whole search at once.
+    async fn scan(&self, at: usize, volume: &Volume<'_>) -> Result<Option<Scanned>, ApiError> {
+        let size = volume.open().await?.size;
+        let mut scanner = rar::Scanner::new();
+        let (mut from, mut bytes) = (0, volume.read(0, HEADER).await?);
+        if self.random && !matches!(detect(&bytes), Some(Format::Rar4 | Format::Rar5)) {
+            return Ok(None); // a par2 among files with a random name each
+        }
+        let mut entries: Vec<rar::Entry> = Vec::new();
+        // An old RAR says a volume's number at its end only, which no name says of a scrambled set.
+        let unnamed = self.random
+            || names::archive_part_of(&volume.file.name)
+                .is_some_and(|p| p.naming == Naming::Number);
+        loop {
+            match scanner
+                .next(from, &bytes)
+                .map_err(|e| archive_refusal(&e))?
+            {
+                rar::Step::Need { offset, len } => {
+                    let whole = offset == from && bytes.len() as u64 >= size.saturating_sub(offset);
+                    if offset >= size || whole {
+                        break; // no end header: some posters' volumes have none
+                    }
+                    (from, bytes) = (offset, volume.read(offset, len.max(HEADER)).await?);
+                }
+                rar::Step::Key(kdf) => {
+                    let derived = self.keys.derive(&kdf).await?;
+                    scanner.add_key(kdf, derived);
+                }
+                rar::Step::End { .. } => break,
+                rar::Step::Entry(entry) => {
+                    let ours = self.episode.is_none_or(|e| {
+                        e.is_in(&entry.name) || !names::names_one_episode(&entry.name)
+                    });
+                    let long = entry.size.unwrap_or(0);
+                    if !entry.stored
+                        && ours
+                        && names::is_video_in_archive(&entry.name, long, self.release)
+                    {
+                        return Err(unsupported("its archive is compressed"));
+                    }
+                    let last = entry.split_after || size.saturating_sub(entry.data.end) < TAIL;
+                    entries.push(entry);
+                    if last && !(unnamed && scanner.format() == Some(Format::Rar4)) {
+                        break;
+                    }
+                }
+            }
+        }
+        // A volume that only goes on with a file is not read again: in a big set these are hundreds of MB.
+        if entries.iter().all(|e| e.split_before) {
+            volume.let_go();
+        }
+        Ok(Some(Scanned {
+            at,
+            number: scanner.volume().number,
+            format: scanner.format(),
+            entries,
+        }))
+    }
+
+    async fn rar(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
+        let mut scans = Vec::with_capacity(volumes.len());
+        for (i, volume) in volumes.iter().enumerate() {
+            scans.push(self.scan(i, volume));
+        }
+        let scans: Vec<Option<Scanned>> = stream::iter(scans)
+            .buffer_unordered(self.at_once)
+            .try_collect()
+            .await?;
+        let mut scans: Vec<Scanned> = scans.into_iter().flatten().collect();
+        scans.sort_by_key(|s| s.at);
+        // The volumes' own numbers say their order, whatever their names say.
+        let numbers: HashSet<u32> = scans.iter().filter_map(|s| s.number).collect();
+        let mut scrambled = false;
+        if numbers.len() == scans.len() {
+            scrambled = scans.windows(2).any(|w| w[0].number > w[1].number);
+            scans.sort_by_key(|s| s.number);
+        }
+        let mut sizes: Vec<(&str, u64)> = Vec::new();
+        for entry in scans.iter().flat_map(|s| &s.entries) {
+            let here = entry.data.end - entry.data.start;
+            match sizes.iter_mut().find(|(name, _)| *name == entry.name) {
+                Some((_, size)) if entry.size.is_none() => *size += here,
+                Some(_) => {}
+                None => sizes.push((&entry.name, entry.size.unwrap_or(here))),
+            }
+        }
+        let (name, size) = sizes[self.pick(&sizes).map_err(|e| {
+            if sizes.is_empty() {
+                unsupported("its archive lists no file")
+            } else {
+                e
+            }
+        })?];
+        let mut parts: Vec<(usize, Range<u64>, bool)> = Vec::new();
+        let (mut goes_on, mut entry_of) = (false, None);
+        for scan in &scans {
+            let here = scan.entries.iter().find(|e| e.name == name);
+            let Some(entry) =
+                here.filter(|e| e.split_before == goes_on && (goes_on || parts.is_empty()))
+            else {
+                if goes_on || here.is_some() {
+                    return Err(volume_gone(volumes, scan, parts.len()));
+                }
+                continue;
+            };
+            if !entry.stored {
+                return Err(unsupported("its archive is compressed"));
+            }
+            parts.push((scan.at, entry.data.clone(), entry.split_after));
+            goes_on = entry.split_after;
+            entry_of.get_or_insert((entry, scan.format));
+        }
+        let Some((entry, format)) = entry_of else {
+            return Err(unsupported("its archive lists no file"));
+        };
+        if goes_on {
+            let last = scans
+                .last()
+                .ok_or_else(|| unsupported("its archive lists no file"))?;
+            return Err(volume_gone(volumes, last, scans.len()));
+        }
+        let posted: u64 = parts.iter().map(|(_, r, _)| r.end - r.start).sum();
+        let (mut crypt, mut proved) = (None, true);
+        if entry.encrypted {
+            let how = entry.crypt.as_ref();
+            let how =
+                how.ok_or_else(|| unsupported("its archive has a cipher that is not read"))?;
+            let made = self.crypt(how, size).await?;
+            (crypt, proved) = (Some(made.0), made.1);
+        }
+        let needs = if crypt.is_some() {
+            size.next_multiple_of(BLOCK as u64)
+        } else {
+            size
+        };
+        if posted < needs || (crypt.is_none() && posted != size) {
+            return Err(unsupported("its archive's sizes do not add up"));
+        }
+        Ok(Found {
+            name: name.to_owned(),
+            size,
+            parts,
+            crypt,
+            proved,
+            kind: ArchiveKind::Rar,
+            label: match format {
+                Some(Format::Rar4) => "rar4",
+                _ if scrambled || self.random => "scrambled-rar5",
+                _ => "rar5",
+            },
+        })
+    }
+
+    async fn seven(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
+        self.open_all(volumes).await?;
+        let all: u64 = volumes
+            .iter()
+            .filter_map(|v| v.layout.get())
+            .map(|l| l.size)
+            .sum();
+        let mut reader = sevenzip::Reader::new();
+        let laid = Found {
+            parts: across(volumes, &(0..all)),
+            ..whole("", all, "7z")
+        };
+        let (mut from, mut bytes) = (0, Vec::new());
+        let entries = loop {
+            match reader.next(from, &bytes).map_err(|e| archive_refusal(&e))? {
+                sevenzip::Step::Need { offset, len } => {
+                    if offset.checked_add(len).is_none_or(|end| end > all) {
+                        return Err(unsupported("its archive ends too soon"));
+                    }
+                    (from, bytes) = (offset, laid.posted(volumes, offset, offset + len).await?);
+                }
+                sevenzip::Step::Key(kdf) => {
+                    let derived = self.keys.derive(&kdf).await?;
+                    reader.add_key(kdf, derived);
+                }
+                sevenzip::Step::Done(entries) => break entries,
+            }
+        };
+        let sizes: Vec<_> = entries.iter().map(|e| (e.name.as_str(), e.size)).collect();
+        let entry = &entries[self.pick(&sizes)?];
+        let data = entry.data.as_ref().filter(|d| d.end <= all);
+        let data = data.ok_or_else(|| unsupported("its archive is compressed"))?;
+        let crypt = match &entry.crypt {
+            Some(how) => Some(self.crypt(how, entry.size).await?.0),
+            None if entry.encrypted => {
+                return Err(unsupported("its archive has a cipher that is not read"));
+            }
+            None => None,
+        };
+        Ok(Found {
+            name: entry.name.clone(),
+            size: entry.size,
+            parts: across(volumes, data),
+            proved: crypt.is_none(),
+            crypt,
+            kind: ArchiveKind::SevenZip,
+            label: "7z",
+        })
+    }
+}
+
+/// The job's row in `/v1/live`.
+struct Row<'a>(&'a AppState, &'a str);
+
+impl Drop for Row<'_> {
+    fn drop(&mut self) {
+        let mut playing = false;
+        self.0.live.update(self.1, |row| playing = row.playing);
+        if !playing {
+            self.0.live.remove(self.1);
+        }
+    }
+}
+
+/// The time as `Date.toISOString` writes it.
+fn iso(at: SystemTime) -> String {
+    let ms = at
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    let (days, ms) = (ms / 86_400_000, ms % 86_400_000);
+    // Howard Hinnant's civil_from_days: years that begin in March, in eras of 400.
+    let z = days + 719_468;
+    let (era, doe) = (z / 146_097, z % 146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (day, month) = (
+        doy - (153 * mp + 2) / 5 + 1,
+        if mp < 10 { mp + 3 } else { mp - 9 },
+    );
+    let year = yoe + era * 400 + u128::from(month <= 2);
+    let (s, m, h) = (ms / 1000 % 60, ms / 60_000 % 60, ms / 3_600_000);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{h:02}:{m:02}:{s:02}.{:03}Z",
+        ms % 1000
+    )
+}
+
+/// One step line, as `src/utils/stepTiming.ts` writes them, on stderr with the rest of the log.
+fn step(step: &str, asked: &PrepareRequest, ms: u64, ok: bool, more: serde_json::Value) {
+    let mut line = json!({
+        "step": step, "source": asked.release.indexer, "ms": ms, "ok": ok,
+        "t": iso(SystemTime::now()), "title": asked.release.title,
+    });
+    if let (Some(line), serde_json::Value::Object(more)) = (line.as_object_mut(), more) {
+        line.extend(more);
+        line.retain(|_, v| !v.is_null());
+    }
+    eprintln!("[KAIJU-STEP] {line}");
+}
+
+fn password(asked: &PrepareRequest, nzb: &Nzb) -> Option<String> {
+    let title = &asked.release.title;
+    let in_title = title
+        .split_once("{{")
+        .and_then(|(_, rest)| rest.split_once("}}"));
+    [
+        asked.password.clone(),
+        nzb.password.clone(),
+        in_title.map(|(word, _)| word.to_owned()),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|word| !word.is_empty())
+}
+
+async fn prepare(
+    app: &AppState,
+    config: &Config,
+    mut asked: PrepareRequest,
+    started: Instant,
+) -> Result<Prepared, ApiError> {
+    let since = Instant::now();
+    let (asked, nzb) = blocking(move || {
+        let nzb = read_nzb(&mut asked);
+        (asked, nzb)
+    })
+    .await?;
+    let nzb = nzb?;
+    let episode = asked.episode.as_ref().map(Episode::new);
+    let target = choose(&nzb, &asked, episode.as_ref())?;
+    let mut seen = HashSet::new();
+    let pieces: Vec<&str> = target
+        .files
+        .iter()
+        .flat_map(|f| f.segments.iter().map(|s| s.id.as_str()))
+        .filter(|id| seen.insert(*id))
+        .collect();
+    if pieces.is_empty() {
+        return Err(bad("bad_nzb", "the NZB lists no article of the video"));
+    }
+    let hash = Sha256::digest(format!("{}\n{}", asked.key, pieces[0]));
+    let mut file_id = [0; 16];
+    file_id.copy_from_slice(&hash[..16]);
+    let file_id = format!("{:032x}", u128::from_be_bytes(file_id));
+    let mut timings = Timings {
+        parse_ms: ms(since),
+        ..Timings::default()
+    };
+
+    let since = Instant::now();
+    app.live.update(&file_id, |row| row.total = pieces.len());
+    let _row = Row(app, &file_id);
+    let gate = Gate {
+        usenet: &app.usenet,
+        running: &app.prepares.gates,
+        config,
+        lane: asked.lane,
+    };
+    let search = Search {
+        keys: Keys {
+            password: password(&asked, &nzb),
+            made: tokio::sync::Mutex::default(),
+            stop: Arc::default(),
+        },
+        release: &asked.release.title,
+        episode: episode.as_ref(),
+        at_once: gate::at_once(config),
+        random: target.random,
+    };
+    let volumes: Vec<Volume<'_>> = target
+        .files
+        .iter()
+        .map(|f| Volume::new(app, asked.lane, f))
+        .collect();
+    let episodes = asked.episodes.map_or(1, std::num::NonZero::get);
+    let gated = async {
+        let (mut yes, mut sent) = (0, false);
+        let said = gate
+            .check(&pieces, episodes, |reached, count| {
+                yes = count;
+                match reached {
+                    Reached::Piece => app.live.update(&file_id, |row| row.checked = count),
+                    Reached::Send => {
+                        sent = true;
+                        step(
+                            "gate_send",
+                            &asked,
+                            ms(since),
+                            true,
+                            json!({"yes": count, "ended": "send"}),
+                        );
+                    }
+                    Reached::Open => {
+                        step(
+                            "gate_open",
+                            &asked,
+                            ms(since),
+                            true,
+                            json!({"yes": count, "ended": "open"}),
+                        );
+                    }
+                }
+            })
+            .await;
+        if let Err(why) = &said {
+            let name = if sent { "gate_open" } else { "gate_send" };
+            let (ended, reason) = match why.reason {
+                "missing_articles" => ("bad", "missing_430"),
+                "slow" => ("slow", "slow_copy"),
+                _ => ("incomplete", "provider_error"),
+            };
+            step(
+                name,
+                &asked,
+                ms(since),
+                false,
+                json!({"yes": yes, "ended": ended, "reason": reason}),
+            );
+        }
+        said.map(|()| ms(since))
+    };
+    let located = async {
+        search
+            .locate(&volumes)
+            .await
+            .map(|found| (found, ms(since)))
+    };
+    let both = tokio::try_join!(gated, located).map_err(|e| scoped(e, target.of_pack));
+    let (gate_ms, (found, archive_ms)) = both?;
+    (timings.gate_ms, timings.archive_ms) = (gate_ms, archive_ms);
+
+    let since = Instant::now();
+    let head = found
+        .read(&volumes, 0, HEAD)
+        .await
+        .map_err(|e| scoped(e, target.of_pack))?;
+    let head = Bytes::from(head);
+    let known = names::sniff(&head);
+    let ends = |with: &[&str]| with.iter().any(|e| found.name.to_lowercase().ends_with(e));
+    let told = [".mkv", ".webm", ".mp4", ".m4v", ".avi"];
+    if known.is_none() && !found.proved && (ends(&told) || !names::has_video_extension(&found.name))
+    {
+        let why = archive_refusal(&ArchiveError::WrongPassword);
+        return Err(scoped(why, target.of_pack));
+    }
+    if known.is_none() && !names::has_video_extension(&found.name) {
+        return Err(scoped(bad("no_video", "it holds no video"), target.of_pack));
+    }
+    let length = async {
+        match duration::read(&head, 0, found.size) {
+            Said::From(at) => {
+                let more = found.read(&volumes, at, HEAD).await.ok()?;
+                Some(duration::read(&more, at, found.size))
+            }
+            said => Some(said),
+        }
+    };
+    let length = tokio::time::timeout(MOST_FOR_LENGTH, length).await;
+    timings.duration_ms = ms(since);
+
+    let meta = found
+        .meta(&volumes)
+        .ok_or_else(|| unsupported("its archive's sizes do not add up"))?;
+    timings.total_ms = ms(started);
+    let name = found.name.rsplit('/').next().unwrap_or(&found.name);
+    let prepared = Prepared {
+        file_id: file_id.clone(),
+        key: asked.key.clone(),
+        name: name.to_owned(),
+        size: found.size,
+        mime: names::mime(name, &head).to_owned(),
+        duration_sec: match length {
+            Ok(Some(Said::Seconds(s))) => Some(s),
+            _ => None,
+        },
+        archive_kind: found.kind,
+        library_hit: false,
+        timings,
+    };
+    let (catalog, file) = (
+        Arc::clone(&app.catalog),
+        CatalogFile {
+            prepared: prepared.clone(),
+            meta,
+        },
+    );
+    if let Err(why) = blocking(move || catalog.keep(file)).await? {
+        tracing::warn!(
+            "a prepared file is not on disk, a restart forgets it: {}",
+            why.kind()
+        );
+    }
+    step(
+        "import_wait",
+        &asked,
+        timings.total_ms,
+        true,
+        json!({
+            "job": asked.job_id, "archive_kind": found.label(), "parts": found.parts.len(),
+            "parse_ms": timings.parse_ms, "gate_ms": timings.gate_ms,
+            "archive_ms": timings.archive_ms, "duration_ms": timings.duration_ms,
+        }),
+    );
+    Ok(prepared)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_step_lines_time_is_iso() {
+        let at = |s: u64| iso(UNIX_EPOCH + Duration::from_millis(s));
+        assert_eq!(at(0), "1970-01-01T00:00:00.000Z");
+        assert_eq!(at(1_709_210_096_789), "2024-02-29T12:34:56.789Z");
+    }
 }
