@@ -1493,7 +1493,9 @@ def version_problems(number, io, seen=None):
 
 def altmount_version_problem(number, v, io):
     """Why AltMount's test copy is not the AltMount Version `number` names (its Version file `v`), or None (#558, spec
-    #554 point d: a check on a Version covers both images it ships)."""
+    #554 point d: a check on a Version covers every image it ships). A Version from 0.9.0 on is one container and names none."""
+    if 'altmount' not in v:
+        return None
     got = io.altmount_fingerprints()
     if got is None:
         return (f"AltMount's test copy ({ALTMOUNT_CONTAINER}) has no container, so nothing says which AltMount the check would "
@@ -1799,9 +1801,9 @@ def preflight_command(cfg, io):
 
 
 def version_line(v):
-    """The preflight's line naming the Version a check runs on (#558): its number, commit and both fingerprints."""
-    return (f"The test image is Version {v['version']}'s (commit {v['commit'][:7]}): Codename: Kaiju {v['codename_kaiju']}, "
-            f"with AltMount {v['altmount']} in the test copy.")
+    """The preflight's line naming the Version a check runs on (#558): its number, commit and each image's fingerprint."""
+    altmount = f", with AltMount {v['altmount']} in the test copy" if 'altmount' in v else ''
+    return f"The test image is Version {v['version']}'s (commit {v['commit'][:7]}): Codename: Kaiju {v['codename_kaiju']}{altmount}."
 
 
 # --------------------------------------------------------------------------- what every check shares
