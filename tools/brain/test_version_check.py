@@ -2,8 +2,8 @@
 
 Through brainrun's preflight and check commands, with stand-ins for GitHub (`gh release view|download`) and Docker
 (`docker pull|tag|image inspect|inspect`), at the commands RealIO sends: the Version file is read from the number's
-Release, KaijuFlow's image is downloaded by its fingerprint and made the test image, and AltMount's test copy is judged
-by its fingerprint. The sample fingerprints are made up.
+Release, KaijuFlow's image is downloaded by its fingerprint and made the test image, and, for a Version up to 0.8.0, which
+names an AltMount, AltMount's test copy is judged by its fingerprint. The sample fingerprints are made up.
     python3 -I -m unittest discover -s tools/brain -p 'test_version_check.py'
 """
 import contextlib
@@ -135,6 +135,18 @@ class VersionPreflightTest(unittest.TestCase):
         self.assertEqual(code, 0, said)
         self.assertIn(f'The test image is Version {NUMBER}', said)
 
+    def test_a_version_that_is_one_container_asks_for_no_altmount_test_copy(self):
+        """From 0.9.0 on the Version file names no AltMount: whatever runs beside the test image, or nothing, is no reason to refuse."""
+        text = json.dumps({'version': NUMBER, 'commit': VERSION_COMMIT, 'codename_kaiju': KF})
+        for docker in ({'altmount': None}, {'altmount_digests': (OTHER_AM,)}):
+            with self.subTest(docker):
+                world = VersionWorld(self.cfg, github=FakeGitHub({TAG: {'draft': True, 'assets': {'codename-kaiju-version.json': text}}}),
+                                     docker=FakeDocker(registry={KF: [KF]}, **docker))
+                code, said = run_command(self.cfg, world)
+                self.assertEqual(code, 0, said)
+                line, = (x for x in said.splitlines() if x.startswith('The test image is Version'))
+                self.assertEqual(line, f'The test image is Version {NUMBER}\'s (commit ccccccc): Codename: Kaiju {KF}.')
+
     def assert_refused(self, world, *fragments):
         code, text = run_command(self.cfg, world)
         self.assertEqual(code, 1, text)
@@ -170,7 +182,7 @@ class VersionPreflightTest(unittest.TestCase):
                           (version_file(commit='abc'), 'its commit is not a commit id'),
                           (version_file(codename_kaiju='ghcr.io/offbeatorphan/codename-kaiju:0.1.0'),
                            "its codename_kaiju does not name an image by its fingerprint"),
-                          (json.dumps({'version': NUMBER, 'commit': VERSION_COMMIT, 'codename_kaiju': KF}),
+                          (version_file(altmount='ghcr.io/kipsilabs/altmount:v0.4.0'),
                            "its altmount does not name an image by its fingerprint")):
             with self.subTest(why):
                 world = VersionWorld(self.cfg, github=FakeGitHub({TAG: {'assets': {'codename-kaiju-version.json': text}}}))

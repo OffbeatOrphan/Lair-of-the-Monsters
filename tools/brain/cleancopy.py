@@ -49,7 +49,6 @@ APP = ('src/', 'ui/', 'distributor/', 'tests/', 'installer/', 'release/', 'scrip
        '.dockerignore', '.env.example', '.gitignore', 'DEVELOPING.md', 'Dockerfile', 'INSTALLATION.md', 'LICENSE', 'README.md', 'SECURITY.md', 'SETUP.md',
        'docker-compose.yml', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.test.json')
 LAIR = ('tools/', 'docs/', '.claude/', '.agents/', '.githooks/', 'CLAUDE.md', 'GLOSSARY.md',
-        '.github/workflows/altmount-watch.yml',  # it makes tickets, which are the Lair's
         '.github/workflows/clean-copy-proof.yml',  # proves the copy before it goes out (copyproof.py, #1282)
         '.github/workflows/measure-brain-reads.yml',  # measures tools/brain tests, which are the Lair's (#953)
         '.github/required-checks.txt')  # the checks a PR to main must pass; the app has main's lock instead (#939)

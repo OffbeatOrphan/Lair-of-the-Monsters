@@ -18,7 +18,7 @@ Signing and the search stop in an old or changed folder (freshfolder.py); the ot
 Before it asks for the password, signing looks through the whole draft with the clean test (#754): the title, the notes, every
 file and the whole image, which Docker downloads. One find, or a search that could not run, and nothing is signed. Then it holds
 the draft against the commit the owner tagged in the app's clone (~/code/Codename-Kaiju, where the tag line is typed): the
-Version file must name that commit and its AltMount, the two programs must be that commit's installer/ files and the compose
+Version file must name that commit and no second image, the two programs must be that commit's installer/ files and the compose
 file the one the publishing workflow makes from that commit's (#1254). One difference, or no such tag there, and nothing is signed.
 
 The image is searched once (#1278). A whole, clean search leaves a receipt for it in ~/.local/share/kaijuflow-searched, which holds for
@@ -366,8 +366,9 @@ def refuse_finds(number, data, says, image=True, source=False, last=False, so='i
 def refuse_unlike_source(number, says, files):
     """Stop unless the draft of Version `number`, its files in the folder `files` and its Version file saying `says`, is what
     the commit the owner tagged v<number> in the app's clone makes: that commit named, its installer/ programs byte for byte,
-    and its development compose file made into the Version's as the publishing workflow makes it, AltMount's pin with it;
-    Codename: Kaiju's image in its own repository, and the place the workflow writes, where computers look from then on."""
+    and its development compose file made into the Version's as the publishing workflow makes it;
+    Codename: Kaiju's image in its own repository and no AltMount (a Version is one container since 0.9.0), and the place
+    the workflow writes, where computers look from then on."""
     image = versionfile.FINGERPRINT.match(says['codename_kaiju']).group(1)  # its form was checked (versionfile.fault)
     if image != versionfile.IMAGE:
         raise Stop(f"The draft of Codename: Kaiju {number} names the image {says['codename_kaiju']}, which is not Codename: Kaiju's image\n"
@@ -375,6 +376,9 @@ def refuse_unlike_source(number, says, files):
     if says.get('place') != PLACE:
         raise Stop(f"The draft of Codename: Kaiju {number} tells computers to look for Versions at {says.get('place')!r}, not at\n"
                    f'{PLACE}. Tell the AI: it must not be published.')
+    if 'altmount' in says:
+        raise Stop(f"The draft of Codename: Kaiju {number} names an AltMount image, {says['altmount']}, but Codename: Kaiju has run\n"
+                   'without AltMount since 0.9.0. Tell the AI: it must not be published.')
     tag = versionfile.tag(number)
     commit = tagged(number)
     if commit is None:
@@ -384,12 +388,11 @@ def refuse_unlike_source(number, says, files):
         raise Stop(f"The draft of Codename: Kaiju {number} was built from commit {says['commit'][:7]}, but {tag} in {APP_FOLDER} is\n"
                    f'commit {commit[:7]}. Tell the AI: it must not be published until the two are the same.')
     right = {name: app_git('show', f'{commit}:installer/{name}') for name in (publishversion.PROGRAM_FILE, publishversion.RESCUE_FILE)}
-    dev, altmount = app_git('show', f'{commit}:{publishversion.COMPOSE_FILE}'), None
+    dev = app_git('show', f'{commit}:{publishversion.COMPOSE_FILE}')
     right[publishversion.COMPOSE_FILE] = None  # when the commit has none, or one the workflow could not make a Version's from
     if dev is not None:
         try:
-            compose, altmount = publishversion.version_compose(dev.decode('utf-8'), number, says['codename_kaiju'])
-            right[publishversion.COMPOSE_FILE] = compose.encode()
+            right[publishversion.COMPOSE_FILE] = publishversion.version_compose(dev.decode('utf-8'), number, says['codename_kaiju']).encode()
         except (UnicodeDecodeError, publishversion.Failed, publishversion.Refused):
             pass
     for name, data in right.items():
@@ -397,9 +400,6 @@ def refuse_unlike_source(number, says, files):
             if data is None or f.read() != data:
                 raise Stop(f"The draft of Codename: Kaiju {number}'s {name} is not the one commit {commit[:7]} ({tag} in {APP_FOLDER})\n"
                            'makes. Tell the AI: it must not be published until the draft is built again from that commit.')
-    if says['altmount'] != altmount:
-        raise Stop(f"The draft of Codename: Kaiju {number} names AltMount {says['altmount']}, but commit {commit[:7]} pins\n"
-                   f'{altmount}. Tell the AI: it must not be published until the draft is built again from that commit.')
 
 
 def tagged(number):

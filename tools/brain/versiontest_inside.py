@@ -37,7 +37,7 @@ PLACE = ROOT + '/etc/codename-kaiju/place'
 HELPER = ROOT + '/usr/local/lib/codename-kaiju/codename_kaiju.py'
 RESCUE = os.path.join(os.path.dirname(HELPER), 'rescue.py')
 HELPER_UNIT = 'codename-kaiju-helper.service'
-MARK = 'blank-machine-test'  # a file of this test's in both settings folders
+MARK = 'blank-machine-test'  # a file of this test's in each settings folder
 LOGIN = {'username': 'tester', 'password': 'the blank machine test'}  # made up, and gone with the machine's disk
 
 
@@ -173,6 +173,8 @@ class Laptop:
         self.folder = os.path.join(self.home, 'codename-kaiju')
         self.config = os.path.join(self.folder, 'config')
         self.killed = 0
+        # AltMount's folder too when the older Version runs AltMount (up to 0.8.0): it stays through the update, and comes back
+        self.settings = ('config', 'altmount') if self.older.get('altmount') else ('config',)
 
     def install(self):
         number = self.older['version']
@@ -197,13 +199,17 @@ class Laptop:
         except OSError:
             return False
 
-    def marks(self):
-        return [os.path.join(self.folder, part, MARK) for part in ('config', 'altmount')]
+    def marks(self, folder=None):
+        return [os.path.join(folder or self.folder, part, MARK) for part in self.settings]
 
     def mark(self, words):
         for path in self.marks():
             with open(path, 'w') as f:
                 f.write(words)
+
+    def kept(self, folder=None):
+        """Whether each settings folder there, or in the copy `folder`, is as it was before the update."""
+        return all(os.path.exists(p) and read(p) == 'before' for p in self.marks(folder))
 
     def containers(self):
         """{id: the image's fingerprint} of the containers that run."""
@@ -227,15 +233,16 @@ class Laptop:
         runs = set(self.containers().values())
         number = version['version']
         return '; '.join(words for words, right in (
-            (f"{number}'s Codename: Kaiju and AltMount are not what runs",
-             runs == {version[part].rpartition('@')[2] for part in ('codename_kaiju', 'altmount')}),
+            # each image the Version names and no other: AltMount's container is gone after the update from 0.8.0, and back after a failed one
+            (f"{number}'s containers are not what runs",
+             runs == {version[part].rpartition('@')[2] for part in ('codename_kaiju', 'altmount') if version.get(part)}),
             (f"the Kaiju Version Helper is not {number}'s", fingerprint(HELPER) == version['helper']),
             # its KEYS too: an update whose rescue program does not run passes on a laptop, and keeps the old one
             (f"the rescue program is not {number}'s", fingerprint(RESCUE) == version['rescue']),
-            ('a settings folder was not kept', all(os.path.exists(p) and read(p) == 'before' for p in self.marks())),
+            ('a settings folder was not kept', self.kept()),
             ("Codename: Kaiju does not take the login made before the update", self.ask('login')),
-            (f"there is no copy of {self.older['version']}'s settings",
-             glob.glob(os.path.join(glob.escape(self.folder), 'copies', f"*-{self.older['version']}")))) if not right)
+            (f"there is no whole copy of {self.older['version']}'s settings",
+             any(map(self.kept, glob.glob(os.path.join(glob.escape(self.folder), 'copies', f"*-{self.older['version']}")))))) if not right)
 
     def update(self):
         """Asks for the update as Update now does, once the older helper found the new Version: the last result."""

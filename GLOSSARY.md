@@ -564,7 +564,7 @@ The `Backend` interface (`src/backends/types.ts`) that every caller (stream hand
 A Source the Backend already holds, which plays without a grab: the Hunt's `library` marks and its `via: 'library'` (`src/play/walk.ts`), found by the Backend's `findPrepared` (`src/backends/types.ts`, called from `src/play/playEntry.ts` and `src/play/streamHandler.ts`). AltMount's `findPrepared` always answers none, so no Hunt meets a library hit today; kept for a Backend that keeps what it prepared.
 
 **Pool and backup providers**:
-The `UsenetProvider[]` list and its `type: 'pool' | 'backup'` (`src/types.ts`), and `appProvider` in `src/config/providerCrud.ts`, the first switched-on provider that is not a backup and has an address. The pages hold one provider today, but the list and its pool and backup kinds stay, read by the Health check's article checks (`src/health/articleChecker.ts`, `src/health/healthCheckPipeline.ts`), for a backup provider.
+The `UsenetProvider[]` list and its `type: 'pool' | 'backup'` (`src/types.ts`), and `appProvider` in `src/config/providerCrud.ts`, the first switched-on provider that is not a backup and has an address. The pages hold one provider today, but the list and its pool and backup kinds stay, for a backup provider: the Yamata Reactor takes a list of providers (`POST /v1/config`), and `src/backends/kaiju.ts` sends it the one `appProvider` gives.
 
 **POST /api/indexers**:
 The route (`src/routes/indexers.ts`) that saves an indexer as given, without the test search that `POST /api/indexers/add` needs, behind the sign-in like every `/api` route. No page calls it; the browser suites, the integration suites and `npm run ui:shots` seed an indexer with it. A deliberate test seam: keep it.
