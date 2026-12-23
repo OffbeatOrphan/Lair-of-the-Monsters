@@ -663,6 +663,7 @@ class ContainerResources:
         self._clk_tck = _default_clk_tck() if clk_tck is None else clk_tck
         self._pids = {}
         self._use_exec = set()
+        self._lock = threading.Lock()
 
     def _try_read(self, path):
         try:
@@ -737,13 +738,16 @@ class ContainerResources:
         return pid if isinstance(pid, int) and pid > 0 else None
 
     def _read_from_proc(self, key, container):
-        pid = self._pids.get(key)
+        with self._lock:
+            pid = self._pids.get(key)
         if not pid:
             pid = self._inspect_safe(container)
-            if pid:
-                self._pids[key] = pid
+            with self._lock:
+                if pid:
+                    self._pids[key] = pid
+                else:
+                    self._pids.pop(key, None)
         if not pid:
-            self._pids.pop(key, None)
             return None, False
         try:
             main_status = self._read_fn(f'/proc/{pid}/status')
@@ -751,16 +755,20 @@ class ContainerResources:
             return None, True
         except (FileNotFoundError, KeyError):
             pid = self._inspect_safe(container)
+            with self._lock:
+                if pid:
+                    self._pids[key] = pid
+                else:
+                    self._pids.pop(key, None)
             if not pid:
-                self._pids.pop(key, None)
                 return None, False
-            self._pids[key] = pid
             try:
                 main_status = self._read_fn(f'/proc/{pid}/status')
             except PermissionError:
                 return None, True
             except (OSError, KeyError):
-                self._pids.pop(key, None)
+                with self._lock:
+                    self._pids.pop(key, None)
                 return None, False
         except OSError:
             return None, False
@@ -820,11 +828,15 @@ class ContainerResources:
         out = {}
         for key, container in self.containers.items():
             res = None
-            if key not in self._use_exec:
+            with self._lock:
+                use_exec = key in self._use_exec
+            if not use_exec:
                 res, need_exec = self._read_from_proc(key, container)
                 if need_exec:
-                    self._use_exec.add(key)
-            if key in self._use_exec:
+                    with self._lock:
+                        self._use_exec.add(key)
+                    use_exec = True
+            if use_exec:
                 res = self._read_from_exec(container)
             if res is not None:
                 out[key] = res
