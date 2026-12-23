@@ -14,10 +14,11 @@ import { captureLogs } from './capture-logs.ts';
 
 const redirected = redirectConfigDir('ck-status-reactor-');
 
-const { createKaijuBackend, getActiveBackend, setKaijuBackendForTests } = await import('../../src/backends/index.ts');
+const { createKaijuBackend, setKaijuBackendForTests } = await import('../../src/backends/index.ts');
 const { createStatusRoutes } = await import('../../src/routes/status.ts');
+const { clearCacheWith } = await import('../../src/status/clearCache.ts');
 const { remember, recall, clearReadyCache, forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
-const { pressOf, recentPlays } = await import('../../src/status/plays.ts');
+const { pressOf, recentPlays, todayOf } = await import('../../src/status/plays.ts');
 const { verdictOf } = await import('../../src/status/verdict.ts');
 const { configData } = await import('../../src/config/index.ts');
 
@@ -102,22 +103,7 @@ before(async () => {
   const app = express();
   app.use('/api/status', createStatusRoutes({
     version: '0.9.0-test',
-    clearCache: async () => {
-      const searches = searchCount;
-      searchCount = 0;
-      const sources = clearReadyCache() + forgetDeadSources();
-      const backend = getActiveBackend();
-      if (!backend.clearCache) return { searches, sources };
-      const cleared = await backend.clearCache('cache');
-      return { searches, sources, freedBytes: cleared.freedBytes };
-    },
-    clearHistory: async () => {
-      const backend = getActiveBackend();
-      if (!backend.clearCache) return {};
-      const cleared = await backend.clearCache('all');
-      clearReadyCache();
-      return { freedBytes: cleared.freedBytes };
-    },
+    clearCache: clearCacheWith(() => { const n = searchCount; searchCount = 0; return n; }),
     profileNameOf: () => undefined,
   }));
   appServer = http.createServer(app);
@@ -149,69 +135,63 @@ afterEach(async () => {
   delete process.env.BACKEND_ID;
 });
 
-test('POST /api/status/clear-cache calls POST /v1/cache/clear with scope "cache" and reports freed bytes', async () => {
-  const src = { nzbUrl: 'http://indexer.example/item.nzb', title: 'Cached.Film.2026' };
-  await captureLogs(async () => {
-    remember({ source: src, dead: new Error('missing articles'), everyEpisode: true });
-  });
-  searchCount = 2;
-
-  let body!: { searches: number; sources: number; freedBytes: number; message: string };
-  let status = 0;
-  await captureLogs(async () => {
-    const resp = await fetch(`${baseUrl}/api/status/clear-cache`, { method: 'POST' });
-    status = resp.status;
-    body = await resp.json() as typeof body;
-  });
-
-  assert.equal(status, 200);
-  assert.deepEqual(sock.clearCalls, [{ scope: 'cache' }]);
-  assert.equal(body.searches, 2);
-  assert.equal(body.sources, 1);
-  assert.equal(body.freedBytes, 4 * 1024 * 1024);
-  assert.match(body.message, /2 saved searches.*1 Source.*4(\.0)?\s*MB of cached video\. Settings stay\./i);
-  assert.equal(recall(src).dead, undefined);
-
-  // Second call when both memory and disk cache are empty
-  sock.setFreed(0, 0);
-  const emptyResp = await fetch(`${baseUrl}/api/status/clear-cache`, { method: 'POST' });
-  assert.equal(emptyResp.status, 200);
-  const emptyBody = await emptyResp.json() as { freedBytes: number; message: string };
-  assert.equal(emptyBody.freedBytes, 0);
-  assert.equal(emptyBody.message, 'The cache was already empty. Settings stay.');
+const READY = { nzbUrl: 'http://indexer.example/ready.nzb', title: 'Ready.Film.2026' };
+const DEAD = { nzbUrl: 'http://indexer.example/item.nzb', title: 'Cached.Film.2026' };
+const rememberBoth = () => captureLogs(async () => {
+  remember({ source: READY, ready: { nzoId: 'job-1', videoPath: 'fid-1', videoSize: 1024 } });
+  remember({ source: DEAD, dead: new Error('missing articles'), everyEpisode: true });
 });
-
-test('POST /api/status/clear-history calls POST /v1/cache/clear with scope "all", clears plays and ready catalog, and reports errors', async () => {
-  const src = { nzbUrl: 'http://indexer.example/ready.nzb', title: 'Ready.Film.2026' };
+async function clear<T>(what: 'cache' | 'history'): Promise<{ status: number; body: T }> {
+  let said!: { status: number; body: T };
   await captureLogs(async () => {
-    remember({ source: src, ready: { nzoId: 'job-1', videoPath: 'fid-1', videoSize: 1024 } });
-    pressOf({ key: 'play-1', title: 'Ready Film (2026)', releases: ['Ready.Film.2026'], fresh: true }).played('Ready.Film.2026', 'Mock');
+    const resp = await fetch(`${baseUrl}/api/status/clear-${what}`, { method: 'POST' });
+    said = { status: resp.status, body: await resp.json() as T };
   });
-  assert.equal(recentPlays().length, 1);
+  return said;
+}
 
-  let body!: { plays: number; freedBytes: number; message: string };
-  let status = 0;
-  await captureLogs(async () => {
-    const resp = await fetch(`${baseUrl}/api/status/clear-history`, { method: 'POST' });
-    status = resp.status;
-    body = await resp.json() as typeof body;
-  });
-
+test('Clear cache empties the Reactor whole (scope "all") and forgets the searches, the ready Sources and the dead marks', async () => {
+  await rememberBoth();
+  searchCount = 2;
+  const { status, body } = await clear<{ searches: number; sources: number; freedBytes: number; message: string }>('cache');
   assert.equal(status, 200);
   assert.deepEqual(sock.clearCalls, [{ scope: 'all' }]);
-  assert.equal(body.plays, 1);
-  assert.equal(body.freedBytes, 12 * 1024 * 1024);
-  assert.match(body.message, /^History cleared.*12(\.0)?\s*MB of cached video and saved catalog entries\.$/i);
-  assert.equal(recentPlays().length, 0);
-  assert.equal(recall(src).ready, undefined, 'ready catalog entries cleared after scope "all"');
+  assert.deepEqual([body.searches, body.sources, body.freedBytes], [2, 2, 12 * 1024 * 1024]);
+  assert.match(body.message, /2 saved searches.*2 Sources.*12(\.0)?\s*MB of cached video\. Settings stay\./i);
+  assert.equal(recall(READY).ready, undefined);
+  assert.equal(recall(DEAD).dead, undefined);
 
-  // Reactor error during clear-history surfaces as 500 with Yamata Reactor wording
+  sock.setFreed(0, 0);
+  const again = await clear<{ freedBytes: number; message: string }>('cache');
+  assert.deepEqual([again.status, again.body.freedBytes, again.body.message], [200, 0, 'The cache was already empty. Settings stay.']);
+});
+
+test('a Clear cache the Reactor could not do says so, and has forgotten nothing', async () => {
+  await rememberBoth();
   sock.setFailClear(true);
-  const failed = await fetch(`${baseUrl}/api/status/clear-history`, { method: 'POST' });
-  assert.equal(failed.status, 500);
-  const failedBody = await failed.json() as { error: string };
-  assert.match(failedBody.error, /Yamata Reactor/);
-  assert.doesNotMatch(failedBody.error, /Distributor|AltMount|NNTP/);
+  const { status, body } = await clear<{ error: string }>('cache');
+  assert.equal(status, 500);
+  assert.match(body.error, /^the Yamata Reactor could not clear its cache: /);
+  assert.ok(recall(READY).ready);
+  assert.ok(recall(DEAD).dead);
+});
+
+test('Clear history empties Recent plays and Today, and nothing else', async () => {
+  await rememberBoth();
+  await captureLogs(async () => {
+    pressOf({ key: 'play-1', title: 'Ready Film (2026)', releases: [READY.title], fresh: true }).played(READY.title, 'Mock');
+  });
+  assert.equal(recentPlays().length, 1);
+  searchCount = 2;
+  const { status, body } = await clear<{ plays: number; message: string }>('history');
+  assert.equal(status, 200);
+  assert.deepEqual(body, { plays: 1, message: 'History cleared.' });
+  assert.equal(recentPlays().length, 0);
+  assert.equal(todayOf().plays, 0);
+  assert.deepEqual(sock.clearCalls, [], 'the Reactor is not asked');
+  assert.ok(recall(READY).ready);
+  assert.ok(recall(DEAD).dead);
+  assert.equal(searchCount, 2);
 });
 
 test('GET /api/status and verdict use Yamata Reactor label and StatusPage.tsx exposes no banned words', async () => {
@@ -224,7 +204,7 @@ test('GET /api/status and verdict use Yamata Reactor label and StatusPage.tsx ex
   };
   const resp = await fetch(`${baseUrl}/api/status?fresh=1`);
   assert.equal(resp.status, 200);
-  const data = await resp.json() as { connections: { altmount: { tone: string; label?: string }; provider: { tone: string } }; verdict: { text: string; reason?: string } };
+  const data = await resp.json() as { cachesVideo: boolean; connections: { altmount: { tone: string; label?: string }; provider: { tone: string } }; verdict: { text: string; reason?: string } };
   assert.equal(data.connections.altmount.tone, 'ok');
   assert.equal(data.connections.altmount.label, 'Yamata Reactor');
   assert.equal(data.connections.provider.tone, 'ok');
@@ -238,6 +218,17 @@ test('GET /api/status and verdict use Yamata Reactor label and StatusPage.tsx ex
   });
   assert.equal(downVerdict.text, 'Nothing can play: Yamata Reactor is not answering.');
 
-  const statusPage = fs.readFileSync(path.resolve('ui/src/app/pages/status/StatusPage.tsx'), 'utf8');
-  assert.doesNotMatch(statusPage, /\b(AltMount|Distributor|NNTP)\b/);
+  assert.equal(data.cachesVideo, true, 'the page says cached video goes with Clear cache');
+
+  // The page takes the Backend's name from the server, so it names neither itself, whichever runs.
+  const page = (file: string) => fs.readFileSync(path.resolve(`ui/src/app/pages/status/${file}`), 'utf8');
+  assert.doesNotMatch(page('StatusPage.tsx'), /\b(AltMount|Yamata Reactor|Distributor|NNTP)\b/);
+  // The search box finds the check by either name.
+  assert.match(page('status.search.ts'), /words: '[^']*\baltmount\b[^']*\byamata reactor\b/);
+});
+
+test('with AltMount, which keeps no video here, the Status answer says so', async () => {
+  delete process.env.BACKEND_ID;
+  const data = await (await fetch(`${baseUrl}/api/status?fresh=1`)).json() as { cachesVideo: boolean; connections: { altmount: { label?: string } } };
+  assert.deepEqual([data.cachesVideo, data.connections.altmount.label], [false, 'AltMount']);
 });

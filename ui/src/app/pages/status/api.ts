@@ -47,6 +47,8 @@ export interface StatusData {
   plays: PlayRecord[];
   today: { plays: number; failed: number; medianSeconds: number | null };
   version: string;
+  /** Whether the Backend keeps video here, which Clear cache then empties. */
+  cachesVideo?: boolean;
 }
 
 /** Why a call failed, in words; `signedOut` when the server wants a sign-in. */
@@ -66,9 +68,9 @@ async function call<T>(path: string, method = 'GET'): Promise<T> {
 
 export const getStatus = (fresh = false) => call<StatusData>(`/api/status${fresh ? '?fresh=1' : ''}`);
 
-export const clearCache = () => call<{ message: string; freedBytes?: number }>('/api/status/clear-cache', 'POST');
+export const clearCache = () => call<{ message: string }>('/api/status/clear-cache', 'POST');
 
-export const clearHistory = () => call<{ message: string; freedBytes?: number }>('/api/status/clear-history', 'POST');
+export const clearHistory = () => call<{ message: string }>('/api/status/clear-history', 'POST');
 
 type ConfigBody = { detailedLog?: boolean; error?: string; message?: string };
 

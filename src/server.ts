@@ -55,7 +55,7 @@ import { configData, configUnreadable, saveConfigFile, changeConfig, CONFIG_FILE
 import { bindVerifyTlsCertificates } from './health/nntpConnection.js';
 import { createStatusRoutes } from './routes/status.js';
 import { createHealthHandler } from './routes/health.js';
-import { clearReadyCache, forgetDeadSources } from './play/index.js';
+import { clearCacheWith } from './status/clearCache.js';
 import { createSetupRoutes } from './routes/setup.js';
 import { createUsenetProviderRoutes } from './routes/usenetProvider.js';
 import { createTitleLookupRoutes } from './routes/titleLookups.js';
@@ -275,25 +275,10 @@ app.use('/api/lookups', createTitleLookupRoutes({
   testTvdb: testTvdbKey,
 }));
 
-// The Status page: Clear cache forgets saved searches, remembered Sources, and cached video bytes; Clear history
-// also wipes the Yamata Reactor's disk cache and prepared catalog (`scope: 'all'`).
+// The Status page. Its Clear cache forgets saved searches, remembered Sources and the Backend's cached video.
 app.use('/api/status', createStatusRoutes({
   version: CODENAME_KAIJU_VERSION,
-  clearCache: async () => {
-    const searches = clearSearchCache();
-    const sources = clearReadyCache() + forgetDeadSources();
-    const backend = getActiveBackend();
-    if (!backend.clearCache) return { searches, sources };
-    const cleared = await backend.clearCache('cache');
-    return { searches, sources, freedBytes: cleared.freedBytes };
-  },
-  clearHistory: async () => {
-    const backend = getActiveBackend();
-    if (!backend.clearCache) return {};
-    const cleared = await backend.clearCache('all');
-    clearReadyCache();
-    return { freedBytes: cleared.freedBytes };
-  },
+  clearCache: clearCacheWith(clearSearchCache),
   profileNameOf,
 }));
 
