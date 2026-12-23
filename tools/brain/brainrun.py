@@ -2012,6 +2012,7 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
             'altmount_pool': altmount_pool,
             'container_resources': container_resources,
             'steps': quickcheck.visit_steps(steps, vid, since), 'found': quickcheck.found_by_indexer(steps, vid, since),
+            'archive_checks': starts.archive_inspections(kf_text, vid),
             'ways': quickcheck.found_by_way(steps, vid, since), 'unread_steps': unread,
             'waited': waited,
             'asked_names': quickcheck.asked_names(steps, vid, since),  # #611: the title rule tries them

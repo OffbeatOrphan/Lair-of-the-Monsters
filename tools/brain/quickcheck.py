@@ -1322,8 +1322,9 @@ def distributor_tuning_lines(rows):
 
 def render_report(check, outcomes):
     """report.md of a quick check: pass or fail first (and a busy machine), the fails, then slow plays, check misses, Regenerations, nothing to
-    play, the typical title to video, the allowed words offered (#286), and a ticket text for each fail and check miss.
-    Totals only: no title by title, no comparison with an earlier check."""
+    play, the typical title to video, measuring-only per-play tables (Title lookup, Prepare & Unravel, Connection peaks,
+    Container resources), the allowed words offered (#286), and a ticket text for each fail and check miss. No comparison
+    with an earlier check."""
     suffix = ' (no Head start)' if check.get('head_start') is False else ''
     lines = [f"# {check_name(check)}{suffix} {check['started']}", '', headline(check, outcomes), '']
     if busy(check.get('start_load')):  # #612: it stops no check, so whoever reads the times is told

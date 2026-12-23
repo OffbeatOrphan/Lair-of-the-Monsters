@@ -2076,6 +2076,110 @@ class PrepareAndUnravelTest(unittest.TestCase):
         # Empty check (no visits, no outcomes) renders None.
         self.assertEqual(self.prepare_section(check_record(), []), 'None.')
 
+    def test_collect_check_visit_classifies_real_v080_kf_text_archive_lines(self):
+        # Real v0.8.0 logs emit archive format and encryption in plain-text kf_text (healthCheckPipeline.ts),
+        # while [KAIJU-STEP] play_check emits only status="verified_stored" or "blocked".
+        def run_kf_log(tid, label, kf_log, played=True):
+            times = iter([br.parse_ts('2026-12-21T07:20:00.000Z'), br.parse_ts('2026-12-21T07:20:10.000Z')])
+
+            class FakeIO:
+                def now(self):
+                    return next(times)
+
+                def sleep(self, s):
+                    pass
+
+                def logs(self, container, since):
+                    return kf_log if container == brainrun.KF_CONTAINER else ''
+
+                def check_visit(self, kind, vid, pause_s, step=None):
+                    return {'list_status': 200, 'list_s': 1.0, 'note': None, 'sources': 2, 'best': True,
+                            'play': {'plays': played, 'first_byte_s': 1.5 if played else None, 'note': None if played else 'no video'}}
+
+            t = ['movie', tid, label, 'popular-film', '2024-01-01']
+            v = brainrun.collect_check_visit({'browse_pause': 0, 'indexers': ['althub']}, FakeIO(), t, {})
+            return v, qc.judge(v)
+
+        # 1. Parallel health checks: release A is rar5, release B is 7z (played) -> must classify as 7z, not rar5.
+        log_7z = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [hashA001] 5 files (0 video, 1 archive)',
+            '2026-12-21T07:20:01.001Z   [hashA001] Checking archive: hashA001.part01.rar',
+            '2026-12-21T07:20:01.050Z   [hashB002] 9 files (0 video, 1 archive)',
+            '2026-12-21T07:20:01.051Z   [hashB002] Checking archive: hashB002.7z.001',
+            '2026-12-21T07:20:01.200Z   [hashA001] Archive: rar5, encrypted=false, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.201Z   [hashA001]   files: Alpha.Film.2024.1080p.WEB-A.mkv',
+            '2026-12-21T07:20:01.210Z   [hashA001] → Verified: stored archive',
+            '2026-12-21T07:20:01.211Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":210,"ok":true,"t":"2026-12-21T07:20:01.211Z","ref":"tt101","title":"Alpha.Film.2024.1080p.WEB-A","status":"verified_stored"}',
+            '2026-12-21T07:20:01.300Z   [hashB002] Archive: 7z, encrypted=false, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.301Z   [hashB002]   files: Alpha.Film.2024.1080p.WEB-B.mkv',
+            '2026-12-21T07:20:01.310Z   [hashB002] → Verified: stored archive',
+            '2026-12-21T07:20:01.311Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":260,"ok":true,"t":"2026-12-21T07:20:01.311Z","ref":"tt101","title":"Alpha.Film.2024.1080p.WEB-B","status":"verified_stored"}',
+            '2026-12-21T07:20:01.320Z [KAIJU-STEP] {"step":"unscramble","source":"altHUB","ms":3,"ok":true,"t":"2026-12-21T07:20:01.320Z","ref":"tt101","title":"Alpha.Film.2024.1080p.WEB-B","result":"not-scrambled","parts":0}',
+            '2026-12-21T07:20:01.600Z [KAIJU-STEP] {"step":"import_wait","source":"altHUB","ms":280,"ok":true,"t":"2026-12-21T07:20:01.600Z","ref":"tt101","title":"Alpha.Film.2024.1080p.WEB-B","includes_upload":true}',
+            '2026-12-21T07:20:01.610Z [KAIJU-STEP] {"step":"played","source":"altHUB","ms":0,"ok":true,"t":"2026-12-21T07:20:01.610Z","ref":"tt101","title":"Alpha.Film.2024.1080p.WEB-B"}',
+        ])
+        _, o_7z = run_kf_log('tt101', 'Alpha Film', log_7z, played=True)
+        self.assertEqual(o_7z['prepare']['archive_kind'], '7z')
+
+        # 2. Properly-named stored RAR4 played -> rar4, not rar5.
+        log_rar4 = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [betaRar4] Checking archive: Beta.Film.2024.part01.rar',
+            '2026-12-21T07:20:01.100Z   [betaRar4] Archive: rar4, encrypted=false, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.110Z   [betaRar4] → Verified: stored archive',
+            '2026-12-21T07:20:01.111Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":110,"ok":true,"t":"2026-12-21T07:20:01.111Z","ref":"tt102","title":"Beta.Film.2024.1080p.BluRay","status":"verified_stored"}',
+            '2026-12-21T07:20:01.400Z [KAIJU-STEP] {"step":"played","source":"altHUB","ms":0,"ok":true,"t":"2026-12-21T07:20:01.400Z","ref":"tt102","title":"Beta.Film.2024.1080p.BluRay"}',
+        ])
+        _, o_rar4 = run_kf_log('tt102', 'Beta Film', log_rar4, played=True)
+        self.assertEqual(o_rar4['prepare']['archive_kind'], 'rar4')
+
+        # 3. Password-opened encrypted 7z played -> encrypted, not rar5.
+        log_enc = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [gammaEnc] Checking archive: gammaEnc.7z.001',
+            '2026-12-21T07:20:01.100Z   [gammaEnc] Archive: 7z, encrypted=true, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.110Z   [gammaEnc] → Verified: stored archive',
+            '2026-12-21T07:20:01.111Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":110,"ok":true,"t":"2026-12-21T07:20:01.111Z","ref":"tt103","title":"Gamma.Film.2024.1080p","status":"verified_stored"}',
+            '2026-12-21T07:20:01.400Z [KAIJU-STEP] {"step":"played","source":"altHUB","ms":0,"ok":true,"t":"2026-12-21T07:20:01.400Z","ref":"tt103","title":"Gamma.Film.2024.1080p"}',
+        ])
+        _, o_enc = run_kf_log('tt103', 'Gamma Film', log_enc, played=True)
+        self.assertEqual(o_enc['prepare']['archive_kind'], 'encrypted')
+
+        # 4. Blocked .001 plain pieces (no play_failed step) -> .001, not unknown.
+        log_001 = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [delta001] Checking archive: Delta.Film.2024.mkv.001',
+            '2026-12-21T07:20:01.100Z   [delta001] Archive: unknown, encrypted=false, compression=unknown, 0 files',
+            '2026-12-21T07:20:01.110Z   [delta001] → Blocked: Video cut into plain pieces: AltMount refuses them',
+            '2026-12-21T07:20:01.111Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":110,"ok":false,"t":"2026-12-21T07:20:01.111Z","ref":"tt104","title":"Delta.Film.2024.1080p","status":"blocked"}',
+        ])
+        _, o_001 = run_kf_log('tt104', 'Delta Film', log_001, played=False)
+        self.assertEqual(o_001['prepare']['archive_kind'], '.001')
+
+        # 5. Blocked RAR4 archive (no play_failed step) -> rar4, not unknown.
+        log_blk_rar4 = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [epsRar4] Checking archive: epsRar4.part01.rar',
+            '2026-12-21T07:20:01.100Z   [epsRar4] Archive: rar4, encrypted=false, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.110Z   [epsRar4] → Blocked: RAR4 archive',
+            '2026-12-21T07:20:01.111Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":110,"ok":false,"t":"2026-12-21T07:20:01.111Z","ref":"tt105","title":"Epsilon.Film.2024.1080p","status":"blocked"}',
+        ])
+        _, o_blk_rar4 = run_kf_log('tt105', 'Epsilon Film', log_blk_rar4, played=False)
+        self.assertEqual(o_blk_rar4['prepare']['archive_kind'], 'rar4')
+
+        # 6. Scrambled RAR5 with Archive: rar5 + unscramble result=unscrambled -> scrambled-rar5.
+        log_scr = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [zetaScr] Checking archive: 00001.bin',
+            '2026-12-21T07:20:01.100Z   [zetaScr] Archive: rar5, encrypted=false, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.110Z   [zetaScr] → Verified: stored archive',
+            '2026-12-21T07:20:01.111Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":110,"ok":true,"t":"2026-12-21T07:20:01.111Z","ref":"tt106","title":"Zeta.Film.2024.2160p","status":"verified_stored"}',
+            '2026-12-21T07:20:01.200Z [KAIJU-STEP] {"step":"unscramble","source":"altHUB","ms":900,"ok":true,"t":"2026-12-21T07:20:01.200Z","ref":"tt106","title":"Zeta.Film.2024.2160p","result":"unscrambled","parts":40}',
+            '2026-12-21T07:20:01.400Z [KAIJU-STEP] {"step":"played","source":"altHUB","ms":0,"ok":true,"t":"2026-12-21T07:20:01.400Z","ref":"tt106","title":"Zeta.Film.2024.2160p"}',
+        ])
+        _, o_scr = run_kf_log('tt106', 'Zeta Film', log_scr, played=True)
+        self.assertEqual(o_scr['prepare']['archive_kind'], 'scrambled-rar5')
+
+        # 7. PREPARE_STEPS only contains steps retained by quickcheck.KEPT_STEPS (no unreachable nzb_fetch).
+        for step_name in starts.PREPARE_STEPS:
+            self.assertIn(step_name, qc.KEPT_STEPS)
+
+
 
 class HeadlineTest(unittest.TestCase):
     def test_the_first_line_says_how_many_titles_gave_video_and_how_many_had_nothing_to_show(self):
