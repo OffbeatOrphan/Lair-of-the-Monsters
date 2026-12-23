@@ -1428,5 +1428,135 @@ class FullCheckScenesTest(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(conf, name)), f'{name} should NOT be wiped on warm restart')
 
 
+class ResourcePollerWiringTest(unittest.TestCase):
+    """#1300: shared contract wiring for livefeed.ContainerResources, peaks.ResourcePoller, and unconditional waited."""
+
+    def test_real_io_container_resources_returns_reader_when_available_and_none_when_absent(self):
+        real = brainrun.RealIO(dict(test_dir=tempdir(self), user_id='u'))
+        with mock.patch.object(brainrun.livefeed, 'ContainerResources', None, create=True):
+            self.assertIsNone(real.container_resources())
+
+        seen_arg = []
+
+        class FakeContainerResources:
+            def __init__(self, containers):
+                seen_arg.append(dict(containers))
+
+            def read(self):
+                return {'kaiju': {'rss_mb': 128.5, 'cpu_s': 3.2}}
+
+        with mock.patch.object(brainrun.livefeed, 'ContainerResources', FakeContainerResources, create=True):
+            reader_fn = real.container_resources()
+        self.assertTrue(callable(reader_fn))
+        self.assertEqual(seen_arg, [{'kaiju': brainrun.KF_CONTAINER, 'altmount': brainrun.ALTMOUNT_CONTAINER}])
+        self.assertEqual(reader_fn(), {'kaiju': {'rss_mb': 128.5, 'cpu_s': 3.2}})
+
+    def test_collect_check_visit_polls_resources_stops_on_error_and_computes_waited_for_fast_plays(self):
+        summary = {'containers': {'kaiju': {'peak_rss_mb': 210.0, 'cpu_s': 1.5}},
+                   'total_peak_rss_mb': 210.0, 'total_cpu_s': 1.5, 'samples': 2}
+        pollers = []
+
+        class FakeResourcePoller:
+            def __init__(self, reader_fn, now_fn, every=1.0):
+                self.reader_fn, self.now_fn, self.every = reader_fn, now_fn, every
+                self.started = False
+                self.stopped = False
+                self.samples = [{'t': '2026-12-23T00:00:01Z', 'containers': reader_fn()}]
+                pollers.append(self)
+
+            def start(self):
+                self.started = True
+                return self
+
+            def stop(self):
+                self.stopped = True
+                return summary
+
+        t_base = br.parse_ts('2026-12-23T00:00:10.000Z')
+        title = ['movie', 'tt0000001', 'Film 1', 'popular-film', '2020-01-01']
+        log_lines = '\n'.join([
+            '2026-12-23T00:00:11.000Z [KAIJU-STEP] ' + json.dumps({'step': 'import_wait', 'ref': 'tt0000001', 'title': 'Film.1.2020', 'ms': 1500, 't': '2026-12-23T00:00:11.000Z'}),
+            '2026-12-23T00:00:12.000Z [KAIJU-STEP] ' + json.dumps({'step': 'played', 'title': 'Film.1.2020', 't': '2026-12-23T00:00:12.000Z'}),
+        ])
+
+        class MiniIO:
+            def __init__(self, fail=False, first_byte_s=3.0, plays=True):
+                self.fail, self.first_byte_s, self.plays = fail, first_byte_s, plays
+                self.i = 0
+
+            def now(self):
+                self.i += 1
+                return t_base + brainrun.datetime.timedelta(seconds=self.i)
+
+            def sleep(self, s):
+                pass
+
+            def logs(self, container, since):
+                return log_lines if container == brainrun.KF_CONTAINER else ''
+
+            def check_visit(self, kind, vid, pause_s, step=None):
+                if self.fail:
+                    raise RuntimeError('boom')
+                return {'list_status': 200, 'list_s': 1.0, 'note': None, 'sources': 2, 'best': True,
+                        'play': {'plays': self.plays, 'first_byte_s': self.first_byte_s, 'note': None}}
+
+        res_reader = lambda: {'kaiju': {'rss_mb': 210.0, 'cpu_s': 1.5}}
+        plays_buf = []
+        with mock.patch.object(brainrun.peaks, 'ResourcePoller', FakeResourcePoller, create=True):
+            v = brainrun.collect_check_visit({'browse_pause': 0, 'indexers': [], 'resource_poll_s': 0.5},
+                                             MiniIO(first_byte_s=3.0), title, {}, plays=plays_buf, resources=res_reader)
+        self.assertEqual(v['container_resources'], summary)
+        self.assertEqual(len(pollers), 1)
+        self.assertTrue(pollers[0].started and pollers[0].stopped)
+        self.assertEqual(pollers[0].every, 0.5)
+        self.assertEqual(plays_buf[0]['resources'], pollers[0].samples)
+        # waited computed even on fast plays (<= 20 s)
+        self.assertIsNotNone(v['waited'])
+        self.assertTrue(any(what == 'AltMount' for what, _ in v['waited']))
+
+        # No video -> waited stays None; resources=None -> container_resources is None
+        v_no = brainrun.collect_check_visit({'browse_pause': 0, 'indexers': []},
+                                            MiniIO(first_byte_s=None, plays=False), title, {})
+        self.assertIsNone(v_no['waited'])
+        self.assertIsNone(v_no['container_resources'])
+
+        # Poller stops in finally even if check_visit raises
+        with mock.patch.object(brainrun.peaks, 'ResourcePoller', FakeResourcePoller, create=True):
+            with self.assertRaises(RuntimeError):
+                brainrun.collect_check_visit({'browse_pause': 0, 'indexers': []},
+                                             MiniIO(fail=True), title, {}, resources=res_reader)
+        self.assertTrue(pollers[-1].started and pollers[-1].stopped)
+
+    def test_play_check_passes_container_resources_through_every_visit_and_warm_replay(self):
+        summary = {'containers': {'kaiju': {'peak_rss_mb': 150.0, 'cpu_s': 2.0}},
+                   'total_peak_rss_mb': 150.0, 'total_cpu_s': 2.0, 'samples': 1}
+        polled = []
+
+        class FakeResourcePoller:
+            def __init__(self, reader_fn, now_fn, every=1.0):
+                self.samples = [{'t': '2026-12-23T00:00:01Z', 'containers': reader_fn()}]
+
+            def start(self):
+                return self
+
+            def stop(self):
+                polled.append(True)
+                return summary
+
+        class ResourceWorld(FullWorld):
+            def container_resources(self):
+                return lambda: {'kaiju': {'rss_mb': 150.0, 'cpu_s': 2.0}}
+
+        cfg = full_cfg(self)
+        with mock.patch.object(brainrun.peaks, 'ResourcePoller', FakeResourcePoller, create=True):
+            code, out = run_full(cfg, ResourceWorld())
+        self.assertEqual(code, 0, out)
+        raw = json.loads(read(cfg['runs_root'], FOLDER, 'raw.json'))
+        self.assertEqual(len(raw['visits']), 20)
+        self.assertTrue(all(v.get('container_resources') == summary for v in raw['visits']))
+        # 20 regular/scene visits + 1 warm post-restart replay = 21 polled visits
+        self.assertEqual(len(polled), 21)
+
+
 if __name__ == '__main__':
     unittest.main()
