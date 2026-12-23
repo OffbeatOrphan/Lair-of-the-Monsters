@@ -41,12 +41,13 @@ with open(os.path.join(os.environ['GH_RELEASES'], 'calls'), 'a') as f:
     f.write(json.dumps(args) + '\\n')
 assert args[args.index('--repo') + 1] == 'OffbeatOrphan/Codename-Kaiju', args
 folder = os.path.join(os.environ['GH_RELEASES'], args[2])
-if not os.path.isdir(folder):
+unseen = 'NEEDS_KEY' in os.environ and not os.environ.get('GH_TOKEN') and os.path.exists(os.path.join(folder, '.draft'))
+if not os.path.isdir(folder) or unseen:
     sys.exit('release not found')
 if args[:2] == ['release', 'view']:
     draft = os.path.exists(os.path.join(folder, '.draft'))
     with open(os.path.join(folder, '.about')) as f:
-        about = {'isDraft': draft, 'assets': [{'name': n, 'label': ''} for n in os.listdir(folder) if n[0] != '.'], **json.load(f)}
+        about = {'isDraft': draft, 'url': 'https://github.com/x/releases/tag/untagged-1', 'assets': [{'name': n, 'label': ''} for n in os.listdir(folder) if n[0] != '.'], **json.load(f)}
     print(json.dumps({k: about[k] for k in args[args.index('--json') + 1].split(',')}))
 elif args[:2] == ['release', 'download']:
     names = [n for n in os.listdir(folder) if n[0] != '.' and ('--pattern' not in args or n == args[args.index('--pattern') + 1])]
@@ -145,14 +146,14 @@ class SignCase(unittest.TestCase):
                 found[name] = f.read()
         return found
 
-    def sign(self, *args, typed=(), **env):
-        """(exit code, all the terminal showed) of `signversion.py <args>`, with each of `typed` typed at the next question for a
+    def sign(self, *args, typed=(), tool='signversion.py', **env):
+        """(exit code, all the terminal showed) of `<tool> <args>`, with each of `typed` typed at the next question for a
         password; None is Ctrl+C."""
         pid, terminal = pty.fork()
         if pid == 0:
             try:
                 os.chdir('/')
-                os.execve(sys.executable, [sys.executable, '-I', self.path('repo/tools/brain/signversion.py'), *args], {**self.env, **env})
+                os.execve(sys.executable, [sys.executable, '-I', self.path('repo/tools/brain/' + tool), *args], {**self.env, **env})
             finally:
                 os._exit(127)
         shown, answered, typed, until = b'', 0, list(typed), time.monotonic() + 60
@@ -160,7 +161,7 @@ class SignCase(unittest.TestCase):
             while True:
                 if not select.select([terminal], [], [], max(0, until - time.monotonic()))[0]:
                     os.kill(pid, 9)
-                    self.fail(f'signversion.py still waits: {shown.decode()}')
+                    self.fail(f'{tool} still waits: {shown.decode()}')
                 try:
                     more = os.read(terminal, 4096)
                 except OSError:  # Linux: the other end is closed
@@ -364,6 +365,26 @@ class VersionTest(VersionCase):
             self.assertTrue(self.right(self.kept('0.1.1'), self.kept('0.1.1')))
             self.assertEqual(self.on(draft), BUILT)
 
+    def test_the_drafts_exact_files_title_and_notes_are_saved_beside_the_signature(self):
+        """#1287: the blank machine's test reads them, without the owner's key."""
+        for number, more in (('0.1.1', {'more.txt': b'more'}), ('0.1.1', {}), ('0.1.1-test.1', {})):  # signed again: nothing stays of the draft before
+            shutil.rmtree(os.path.join(self.releases, 'v' + number), True)
+            draft = self.release(number, files=more, name='A title', body='Notes\r\n\u00e9')
+            before = {}
+            for name in self.on(draft):
+                with open(os.path.join(draft, name), 'rb') as f:
+                    before[name] = f.read()
+            self.assertEqual(self.sign(number, typed=[MAIN])[0], 0)
+            saved = {}
+            for name in os.listdir(os.path.join(self.kept(number), 'files')):
+                path = os.path.join(self.kept(number), 'files', name)
+                self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
+                with open(path, 'rb') as f:
+                    saved[name] = f.read()
+            self.assertEqual(saved, before)
+            with open(os.path.join(self.kept(number), 'about.json'), encoding='utf-8') as f:
+                self.assertEqual(json.load(f), {'name': 'A title', 'body': 'Notes\r\n\u00e9'})
+
     def attach(self, number):
         """What `signversion.attach(number)`, the only way a kept signature gets on a draft, says: '' when it did it."""
         code = ('import sys; sys.path.insert(0, sys.argv[1]); import signversion\n'
@@ -378,15 +399,19 @@ class VersionTest(VersionCase):
         self.assertEqual(self.sign('0.1.1', typed=[MAIN])[0], 0)
         with open(os.path.join(draft, versionfile.FILE), 'rb') as f:
             right = 'sha256:' + hashlib.sha256(f.read()).hexdigest()
-        for record in (None, 'not json', '[]', json.dumps({'versionFile': 'sha256:' + 'd' * 64, 'done': True}),
-                       json.dumps({'versionFile': right, 'passed': ['the update from 0.1.0'], 'done': False})):
+        steps = ['the update from 0.1.0', 'the forced failure from 0.1.0']
+        whole = {'versionFile': right, 'passed': steps, 'done': True, 'rehearsal': False}
+        for record in (None, 'not json', '[]', *(json.dumps({**whole, **less}) for less in (
+                {'versionFile': 'sha256:' + 'd' * 64}, {'passed': steps[:1], 'done': False}, {'passed': steps[:1]}, {'passed': steps[1:]}, {'passed': []},
+                {'passed': [steps[0], 'the forced failure from 0.0.9']}, {'passed': 'all'}, {'done': 1}, {'done': 'yes'}, {'rehearsal': True}, {'rehearsal': None})),
+                       json.dumps({k: v for k, v in whole.items() if k != 'rehearsal'})):
             if record is not None:
                 with open(os.path.join(self.kept('0.1.1'), 'tested.json'), 'w') as f:
                     f.write(record)
             self.assertIn('blank machine', self.attach('0.1.1'), record)
             self.assertEqual(self.on(draft), BUILT)
         with open(os.path.join(self.kept('0.1.1'), 'tested.json'), 'w') as f:
-            json.dump({'versionFile': right, 'passed': [], 'done': True}, f)
+            json.dump(whole, f)
         self.assertEqual(self.attach('0.1.1'), '')
         self.assertTrue(self.right(draft, draft))
 
@@ -548,7 +573,8 @@ class VersionTest(VersionCase):
         self.assertEqual(self.sign('0.2.0', typed=[MAIN])[0], 0)
         with open(os.path.join(draft, versionfile.FILE), 'rb') as f:
             self.put(os.path.join(self.kept('0.2.0'), 'tested.json'),
-                     json.dumps({'versionFile': versionfile.fingerprint(f.read()), 'passed': [], 'done': True}).encode())
+                     json.dumps({'versionFile': versionfile.fingerprint(f.read()), 'done': True, 'rehearsal': False,
+                                 'passed': ['the update from 0.1.0', 'the forced failure from 0.1.0']}).encode())
         self.put(os.path.join(draft, '.about'), b'{"name": "App", "body": "mothrawing"}')
         self.assertIn('its notes:1: the old name', self.attach('0.2.0'))
         self.assertEqual(self.on(draft), BUILT)

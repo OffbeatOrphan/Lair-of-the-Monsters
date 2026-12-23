@@ -21,7 +21,7 @@ TOOLS = (('cleancopy.py x', 'x is no Version'),
          ('release.py open 0.1.0', 'It needs your key'),
          ('signversion.py search 0.1.0', 'release not found'),
          ('signversion.py 0.1.0', 'only runs in a terminal window of your own'),
-         ('versiontest.py 0.1.0', 'release not found'),
+         ('versiontest.py 0.1.0', 'is not signed yet'),
          ('versiontest.py stand-in 0.1.0', 'release not found'))
 
 

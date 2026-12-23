@@ -5,6 +5,10 @@ types them (rules.md, "Only the owner pushes to the app's public repo"):
                                                           copy: the failed tests start again. On a new one: it takes the old one's place
     ck-owner python3 -I tools/brain/release.py ship 0.9.0       the copy that passed GitHub's tests goes to main, its branch goes, and
                                                           it gets the tag v0.9.0, from which GitHub builds the draft
+    ck-owner python3 -I tools/brain/release.py sign 0.9.0       in the owner's own terminal: searches the draft, asks the signing password,
+                                                          signs, and saves the draft here for the blank machine's test
+    ck-owner python3 -I tools/brain/release.py finish 0.9.0     once that test passed: puts the signature on the draft and searches it a last
+                                                          time. Again after any change of the draft
     ck-owner python3 -I tools/brain/release.py withdraw 0.9.0   takes the branch and the pull request away, before the copy is in main
     python3 -I tools/brain/release.py open 0.9.0 --practice     needs no key and changes nothing: the checks and the plan. Agents may run it
 
@@ -38,6 +42,7 @@ import copyproof  # noqa: E402
 import freshfolder  # noqa: E402
 import lookout  # noqa: E402
 import prwatch  # noqa: E402
+import signversion  # noqa: E402  the signature, the draft as it was signed, and the last search
 import versionfile  # noqa: E402
 
 REPO = versionfile.REPO
@@ -72,6 +77,7 @@ class Word:
     plan: Callable  # (job) -> its Steps, once every check said yes
     then: Callable  # (job) -> the lines after the last step
     unseen: str  # what practice cannot check
+    where: str = ''  # where the owner types it, when not in the session
 
 
 @dataclasses.dataclass
@@ -143,7 +149,7 @@ def change(job, tool, *args, may):
     try:
         tool(*args)
     except Stop as e:
-        if re.search(r'resource not accessible|refusing to allow|permission.*denied|\b403\b|must have admin', str(e), re.I):
+        if re.search(r'resource not accessible|refusing to allow|permission.*denied|(?:HTTP|error:) 403\b|must have admin', str(e), re.I):
             needs = ' and '.join(f'"{name}: read and write"' for name in may)
             raise Stop(f'{e}\nYour key may not do this yet.', f"Next: you give your key {needs} on GitHub's page of your keys. Then you type the same line again.") from None
         raise
@@ -309,9 +315,9 @@ def open_plan(job):
 
 def open_then(job):
     if job.tests == 'passed':
-        return ['GitHub\'s tests all passed on this copy.', f'Next: the AI looks at the public repo, then gives you the line that puts {job.number} in main.']
+        return ['GitHub\'s tests all passed on this copy.', f'Next: the AI looks at the public repo, then gives you this line, which puts {job.number} in main: {job.line("ship")}']
     return [f'Should it be gone again, you type: {job.line("withdraw")}',
-            f'Next: GitHub tests it, about 8 minutes. The AI watches that and looks at the public repo, then gives you the line that puts {job.number} in main.']
+            f'Next: GitHub tests it, about 8 minutes. The AI watches that and looks at the public repo, then gives you this line, which puts {job.number} in main: {job.line("ship")}']
 
 
 # --------------------------------------------------------------------------- ship
@@ -428,7 +434,7 @@ def ship_plan(job):
 
 def ship_then(job):
     return [f'GitHub builds the draft of {job.number} now, about a minute and a half.',
-            'Next: the AI waits for it, then gives you the `sign` line.']
+            f'Next: the AI waits for it, then gives you this line, for a terminal window of your own: {job.line("sign")}']
 
 
 # --------------------------------------------------------------------------- withdraw
@@ -469,10 +475,121 @@ def withdraw_then(job):
             'Next: the AI looks at the public repo. If something private was in the copy, you ask GitHub\'s support to remove those pages; the AI writes the text for you.']
 
 
+# --------------------------------------------------------------------------- sign and finish: signversion.py's own checks and doings
+
+def signing(tool, *args):
+    """What a function of signversion.py gives; its Stop as one of these."""
+    try:
+        return tool(*args)
+    except signversion.Stop as e:
+        raise Stop(str(e)) from None
+    except EOFError:
+        raise KeyboardInterrupt from None
+
+
+def seen(job, look, *args):
+    """What `look` gives of the draft; None when practice cannot see it."""
+    try:
+        return signing(look, job.number, *args)
+    except Stop as e:
+        if not job.practice or 'release not found' not in str(e):
+            raise
+        print('Practice did not see the draft: GitHub shows it only with your key.', flush=True)
+
+
+def check_draft(job):
+    """Whether the draft could be looked at: it is there, not published, and its Version file is this Version's."""
+    try:
+        return seen(job, signversion.draft_version_file) is not None
+    except Stop as e:
+        if 'already published' in str(e):
+            raise Stop(str(e), 'Next: nothing. After a wanted change of a published Version, the AI gives you the line of its new last search.') from None
+        if 'release not found' in str(e):
+            raise Stop(f'GitHub has no draft of {job.number}.', 'Next: the AI looks whether it is still being built, or was not started yet. Then it gives you the line that comes now.') from None
+        raise
+
+
+def sign_plan(job):
+    if not job.practice:
+        try:
+            signing(signversion.own_terminal)
+        except Stop as e:
+            raise Stop(str(e), f'Next: you type the same line in a terminal window of your own: {job.line()}') from None
+    signing(signversion.locked_key)
+    there = check_draft(job)
+
+    def sign():
+        change(job, signing, signversion.sign_version, job.number, may=('Contents',))
+
+    def attach():
+        change(job, signing, signversion.attach, job.number, may=('Contents',))
+
+    return [Step('The whole draft is searched and held against the tagged commit, and with your signing password it is signed and saved here.',
+                 lambda: there and signing(signversion.is_signed, job.number), sign),
+            *([Step('The signature goes on the draft.', lambda: there and signing(signversion.is_attached, job.number), attach)] if signversion.is_test(job.number) else [])]
+
+
+def sign_then(job):
+    return [f'The test on the blank machine needs no key: python3 -I tools/brain/versiontest.py {job.number}',
+            f'Next: the AI runs that test, about 7 minutes, and then gives you this line: {job.line("finish")}']
+
+
+@contextlib.contextmanager
+def not_yet(job):
+    """Whatever stops `finish` also says that the draft must not be published: the signature may be on it already."""
+    try:
+        yield
+    except (Exception, KeyboardInterrupt) as e:  # noqa: BLE001
+        why = 'You stopped it.' if isinstance(e, KeyboardInterrupt) else in_words(e)
+        raise Stop(f'Do not publish {job.name} yet.\n{why}', e.then if isinstance(e, Stop) else AGAIN) from None
+
+
+def check_tested(job, data):
+    try:
+        signing(signversion.refuse_untested, job.number, data)
+    except Stop as e:
+        raise Stop(str(e), f'Next: the AI runs that test, about 7 minutes. Then you type the same line again: {job.line()}') from None
+
+
+def finish_plan(job):
+    there = check_draft(job)
+    with not_yet(job):
+        # In practice the draft may not be seen, so what was saved of it is held against the signature and the record
+        data = signing(signversion.signed_draft, job.number, True)[0] if there else signing(signversion.saved, job.number)[0]
+        check_tested(job, data)
+    print(f'{job.name} is signed, and exactly that passed on the blank machine.', flush=True)
+
+    def attach():
+        with not_yet(job):
+            change(job, signing, signversion.attach, job.number, may=('Contents',))
+
+    def search():
+        with not_yet(job):
+            change(job, signing, signversion.last_search, job.number, may=('Contents',))
+
+    return [Step('The signature goes on the draft, after one more look at its title, notes and files.', lambda: there and signing(signversion.is_attached, job.number), attach),
+            Step('The last search: all of the draft, as it is then. It leaves the receipt that the lookout asks for.', lambda: False, search)]  # each time: the notes may be new
+
+
+def finish_then(job):
+    try:
+        link = json.loads(signing(signversion.gh, 'release', 'view', versionfile.tag(job.number), '--json', 'url'))['url']
+    except (Stop, ValueError, KeyError, TypeError):
+        link = f'{PAGE}/releases'  # it is done; only the link is not known
+    return ['Nothing old or private was found.',
+            f'The draft: {link}',
+            f'If anything on it is changed after this, one letter too, you type this once more before you publish: {job.line()}',
+            'Next: you open the draft, read the notes, then press Publish release. After that the AI looks at the public repo.']
+
+
 WORDS = {'open': Word('the proven copy goes to a branch of the public repo', open_plan, open_then,
                       'whether your key may send the branch, open the pull request and start tests again'),
          'ship': Word('the tested copy goes to the public main and gets its tag', ship_plan, ship_then,
                       'whether your key may change main, take the branch away and set the tag, and whether GitHub\'s lock on main lets it'),
+         'sign': Word('the draft is searched and you sign it', sign_plan, sign_then,
+                      'whether the draft is clean and what the tagged commit makes, and your signing password', where=' in a terminal window of your own'),
+         'finish': Word('the signature goes on the draft, and it is searched a last time', finish_plan, finish_then,
+                        'whether the draft is still the one you signed, whether it is clean, and whether your key may put the signature on'),
          'withdraw': Word('the copy is taken back from the public repo', withdraw_plan, withdraw_then,
                           'whether your key may take the branch away and close the pull request')}
 
@@ -536,7 +653,7 @@ def go(job):
     print('The plan:' if any(left) else 'All of it is done already:', *(f"  {i}. {'' if todo else '(done already) '}{step.what}" for i, (step, todo) in enumerate(zip(steps, left), 1)),
           sep='\n', flush=True)
     if job.practice:
-        print('Practice: nothing was sent and nothing was changed.', f'Practice could not check: {word.unseen}.', f'Next: for real, you type: {job.line()}', sep='\n')
+        print('Practice: nothing was sent and nothing was changed.', f'Practice could not check: {word.unseen}.', f'Next: for real, you type{word.where}: {job.line()}', sep='\n')
         return
     if any(left):
         try:

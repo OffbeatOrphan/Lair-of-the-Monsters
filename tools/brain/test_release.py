@@ -325,7 +325,7 @@ class OpenAgainTest(ReleaseCase):
         self.ran(self.copy, 'success', 'skipped')
         said = self.does('open', '0.9.0')
         self.assertIn('All of it is done already', said)
-        self.assertRegex(said.splitlines()[-1], 'puts 0.9.0 in main')
+        self.assertRegex(said.splitlines()[-1], r'^Next: .*puts 0\.9\.0 in main: .*release\.py ship 0\.9\.0$')
         self.assertEqual(self.more(), [])
 
     def test_a_new_copy_takes_the_old_ones_place_on_the_branch_alone(self):
@@ -504,7 +504,7 @@ class ShipTest(ShipCase):
         self.assertFalse([w for w in pushes[0] if 'force' in w or w.startswith(('-f', '+'))])
         self.assertEqual(self.changes()[self.told:], [])  # never GitHub's merge button
         self.assertIn('about a minute and a half', said)
-        self.assertRegex(said.splitlines()[-1], '^Next: the AI waits for it.*`sign`')
+        self.assertRegex(said.splitlines()[-1], r'^Next: the AI waits for it.*for a terminal window of your own: .*release\.py sign 0\.9\.0$')
 
     def test_a_required_check_that_did_not_pass_on_this_very_commit_stops(self):
         self.looked()
@@ -764,7 +764,8 @@ class PracticeTest(ReleaseCase):
     def test_every_change_goes_through_the_one_way_that_practice_cannot_pass(self):
         with open(release.__file__) as f:
             text = f.read()
-        self.assertEqual(re.findall(r"^.*(?:'push', |'(?:create|close|rerun|update-ref)').*$", text, re.M), re.findall(r"^ +change\(job, g.*$", text, re.M))
+        kinds = r"'push', |'(?:create|close|rerun|update-ref)'|signversion\.(?:sign_version|attach|last_search)\b"
+        self.assertEqual(re.findall(rf"^.*(?:{kinds}).*$", text, re.M), re.findall(r"^ +change\(job, (?:g|signing, ).*$", text, re.M))
         ran = []
         with self.assertRaises(AssertionError):
             release.change(release.Job('open', '0.9.0', True), lambda: ran.append(1), may=())

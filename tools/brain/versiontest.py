@@ -1,25 +1,27 @@
-"""The test before every publish (#707, spec #574, ADR 0017): a Version's draft is tried on the blank test machine, and only
-when that passed does the owner's signature go on the draft. Installed copies take no Version without it.
+"""The test before every publish (#707, spec #574, ADR 0017): a Version that the owner signed is tried on the blank test machine. Only
+when that passed does the owner's `finish` (release.py) put the signature on the draft. Installed copies take no Version without it.
 
-    ck-owner python3 -I tools/brain/versiontest.py 0.1.2                    the whole test, then the signature
+    python3 -I tools/brain/versiontest.py 0.1.2                             the whole test, after the owner's `sign`
     python3 -I tools/brain/versiontest.py rehearse 0.1.2                    rehearse on a published Version (leaves no pass record)
     python3 -I tools/brain/versiontest.py stand-in 0.1.2 [unsigned|changed] only the stand-in for the Releases list, on the
                                                                             machine while it is on (#582)
 
-The owner types it, in a terminal window of their own, after signing the draft (`signversion.py`): only their GitHub key (`ck-owner`)
-sees a draft and can put the signature on it. Each step starts on a blank machine (~/kf-test-machine), with the draft's
-exact files and the signature given to it as a published Release (versiontest_inside.py):
+A session runs it (#1287). It takes no key of the owner's, drops one it is given, and never puts a signature on: it reads what `sign`
+saved here (`signversion.saved`), which must fit the signed Version file, and the older Version, which is public. Each step starts on
+a blank machine (~/kf-test-machine), with those exact files and the signature given to it as a published Release (versiontest_inside.py):
 - the update from the newest published Version that has the Updater. With none, as for 0.1.1, from the newest Test Version
   before it; a Test Version is tried from that one too;
 - a forced failure, from that same Version: it must go back by itself with the settings kept.
 A passed step is kept with the signature, for that exact Version file, so a run that was stopped goes on where it was. After a
-step that did not pass the machine is off with its disk kept, and the step's log says what happened. Both lines stop in an old or
-changed folder (freshfolder.py).
+step that did not pass the machine is off with its disk kept, and the step's log says what happened. The machine does not start while a
+live check plays. The first and the last line stop in an old or changed folder (freshfolder.py).
+In three parts, for #1301: the plan (`make_plan`), the steps on the machine (`run_steps`), the record (`Keeper`).
 
-`stand-in` gives the machine a Release's files, draft or published: `unsigned` leaves the signature out, `changed` changes one
-letter of the Version file after it was signed.
+`stand-in` gives the machine a Release's files: `unsigned` leaves the signature out, `changed` changes one letter of the Version file
+after it was signed. A draft's needs the owner's key, so only the owner types that.
 """
 import contextlib
+import dataclasses
 import datetime
 import fcntl
 import io
@@ -31,14 +33,13 @@ import signal
 import subprocess
 import sys
 import tarfile
-import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python3 -I leaves it off
-import signversion  # noqa: E402  the signature, the record of what passed, and the hold (`attach`)
+import signversion  # noqa: E402  what the owner signed, and the record of what passed
 import versionfile  # noqa: E402
-from signversion import Stop, gh  # noqa: E402
+from signversion import Stop, gh, release_file  # noqa: E402
 
 MACHINE = os.path.expanduser('~/kf-test-machine')
 INSIDE = 'versiontest_inside.py'
@@ -58,10 +59,6 @@ def order(number):
     return [int(p) for p in base.split('.')], int(test.rpartition('.')[2]) if test else float('inf')
 
 
-def is_test(number):
-    return bool(versionfile.NUMBER.match(number).group(2))
-
-
 def older_versions(number):
     """{number: its Version file, read} of the newest published Version to update from."""
     releases = json.loads(gh('release', 'list', '--limit', '1000', '--json', 'tagName,isDraft'))
@@ -74,19 +71,11 @@ def older_versions(number):
             if 'rescue' in v:
                 return {n: v}
         return {}
-    found = {} if is_test(number) else newest_with_updater([n for n in numbers if not is_test(n)])
-    found = found or newest_with_updater([n for n in numbers if is_test(n)])
+    found = {} if signversion.is_test(number) else newest_with_updater([n for n in numbers if not signversion.is_test(n)])
+    found = found or newest_with_updater([n for n in numbers if signversion.is_test(n)])
     if not found:
         raise Stop(f'There is no published Version or Test Version with the Updater before {number}, so nothing to update from.')
     return found
-
-
-def release_file(number, name):
-    """The bytes of a file on Version `number`'s Release."""
-    with tempfile.TemporaryDirectory(prefix='versiontest-') as folder:
-        gh('release', 'download', versionfile.tag(number), '--pattern', name, '--dir', folder)
-        with open(os.path.join(folder, name), 'rb') as f:
-            return f.read()
 
 
 def part(number, version, name):
@@ -97,11 +86,16 @@ def part(number, version, name):
     return data
 
 
-def served(number, data, version, signature):
+def on_github(number, version):
+    """(the title and notes, {name: bytes} of the files its Version file names) of Version `number`'s Release, as `signversion.saved` has them of a signed draft."""
+    about = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'name,body'))
+    return about, {file: part(number, version, name) for name, file in versionfile.PARTS.items()}
+
+
+def served(number, data, signature, about, parts):
     """{path: bytes} for the stand-in: Version `number`'s Release."""
-    about = gh('release', 'view', versionfile.tag(number), '--json', 'name,body').encode()
-    files = {'.about.json': about, versionfile.FILE: data, signversion.SIGNATURE_FILE: signature,
-             **{file: part(number, version, name) for name, file in versionfile.PARTS.items()}}
+    files = {'.about.json': json.dumps(about).encode(), versionfile.FILE: data, signversion.SIGNATURE_FILE: signature,
+             **{file: parts[file] for file in versionfile.PARTS.values()}}
     return {f'releases/{versionfile.tag(number)}/{name}': content for name, content in files.items() if content is not None}
 
 
@@ -263,7 +257,6 @@ def inside(words, log, label='the blank machine test'):
         return p.wait()
 
 
-# --- The two commands
 def now_iso():
     return datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
@@ -294,64 +287,53 @@ def save_last_duration(kind, seconds):
     write_json_atomic(DURATIONS_FILE, durations)
 
 
-def keep_record(number, record):
-    write_json_atomic(signversion.kept(number, signversion.TESTED_FILE), record)
+# --- 1. The plan: all that the steps need, from what was saved and the public older Version
+@dataclasses.dataclass(frozen=True)
+class Step:
+    name: str  # as the record has it
+    kind: str  # 'update' or 'failure', versiontest_inside.py's word
+    files: dict  # {path: bytes}, all that the blank machine gets
 
 
-def run_steps(number, version, release, older, record, log_dir, save_record, rehearsal=False):
-    steps = [('update', n, f'the update from {n}') for n in older]
-    steps.append(('failure', list(older)[-1], f'the forced failure from {list(older)[-1]}'))
-    progress_path = os.path.join(log_dir, PROGRESS_FILE)
-    prev = read_json_dict(progress_path)
-    same_prev = not rehearsal and prev.get('versionFile') == record['versionFile']
-    prev_durations = prev.get('durations', {}) if same_prev else {}
-    progress = {
-        'version': number,
-        'versionFile': record['versionFile'],
-        'rehearsal': rehearsal,
-        'status': 'running',
-        'step': prev.get('step') if same_prev else None,
-        'kind': prev.get('kind') if same_prev else None,
-        'phase': 'starting',
-        'startedAt': now_iso(),
-        'stepStartedAt': prev.get('stepStartedAt') if same_prev else None,
-        'updatedAt': now_iso(),
-        'lastDurationSeconds': None,
-        'passed': list(record['passed']),
-        'durations': dict(prev_durations) if isinstance(prev_durations, dict) else {},
-    }
+@dataclasses.dataclass(frozen=True)
+class Plan:
+    number: str
+    version_file: str  # its fingerprint: what a pass is a pass of
+    rehearsal: bool
+    steps: tuple
 
-    def save_progress(**updates):
-        progress.update(updates, updatedAt=now_iso())
-        write_json_atomic(progress_path, progress)
 
+def make_plan(number, data, version, signature, about, parts, rehearsal=False):
+    """The Plan for the Version whose Version file is `data`, saying `version`."""
+    release, steps = served(number, data, signature, about, parts), []
+    for old, says in older_versions(number).items():
+        files = {**release, 'plan.json': json.dumps({'older': says, 'new': version}).encode(), versionfile.PARTS['helper']: part(old, says, 'helper')}
+        steps += [Step(signversion.UPDATE + old, 'update', files), Step(signversion.FAILURE + old, 'failure', files)]
+    return Plan(number, versionfile.fingerprint(data), rehearsal, tuple(steps))
+
+
+# --- 2. The steps, on the blank machine. This part needs the Plan and the machine, no key and no file of the owner's (#1301)
+def run_steps(plan, passed, log_dir, tell):
+    """Run each step of `plan` that is not in `passed`, on a blank machine of its own; Stop at the first that does not pass. What a
+    step says goes to a file in `log_dir`. How far it is goes to `tell(state, step, seconds=None)`, state 'waiting for memory',
+    'running', 'passed' (which took `seconds`), 'failed' or 'stopped'."""
     with the_machine():
         if machine_is_on():
             raise Stop('The blank machine is on, so someone may be using it. Turn it off first: ~/kf-test-machine/stop')
         blank = False
-        for kind, old, step in steps:
-            if step in record['passed']:
-                print(f'Passed before: {step}', flush=True)
+        for step in plan.steps:
+            if step.name in passed:
+                print(f'Passed before: {step.name}', flush=True)
                 continue
-            print(f'Codename: Kaiju {number}: {step}', flush=True)
-            step_t0 = time.monotonic()
-            deadline = step_t0 + 10 * MINUTE
-            next_say = None
-            save_progress(
-                status='running', step=step, kind=kind, phase='waiting for memory',
-                stepStartedAt=now_iso(), lastDurationSeconds=load_last_durations().get(kind),
-                passed=list(record['passed']),
-            )
-            plan = json.dumps({'older': older[old], 'new': version}).encode()
-            files = {**release, 'plan.json': plan, versionfile.PARTS['helper']: part(old, older[old], 'helper')}
-            os.makedirs(log_dir, exist_ok=True)
-            log_path = os.path.join(log_dir, re.sub(r'[^\w.-]+', '-', step) + '.log')
+            print(f'Codename: Kaiju {plan.number}: {step.name}', flush=True)
+            began = time.monotonic()
             attempted_start = False
             try:
+                deadline, next_say = began + 10 * MINUTE, None
                 while True:
-                    save_progress(phase='waiting for memory')
+                    tell('waiting for memory', step)
                     next_say = wait_for_memory(deadline, next_say)
-                    save_progress(phase='running')
+                    tell('running', step)
                     if not blank:
                         machine('reset')
                         blank = True
@@ -377,64 +359,110 @@ def run_steps(number, version, release, older, record, log_dir, save_record, reh
                         continue
                     blank = False
                     break
-                send(files)
+                send(step.files)
+                os.makedirs(log_dir, exist_ok=True)
+                log_path = os.path.join(log_dir, re.sub(r'[^\w.-]+', '-', step.name) + '.log')
                 with open(log_path, 'w') as log:
-                    code = inside(f'{kind} {FOLDER}/plan.json', log, label=step)
+                    code = inside(f'{step.kind} {FOLDER}/plan.json', log, label=step.name)
                 if code != 0:
-                    raise Stop(f'Codename: Kaiju {number} did not pass: {step}. Do not publish it.\nWhat happened: {log_path}',
-                               after="The signature stays here. The machine is off, its disk kept until the next run.")
+                    raise Stop(f'Codename: Kaiju {plan.number} did not pass: {step.name}. Do not publish it.\nWhat happened: {log_path}',
+                               after='The machine is off, its disk kept until the next run.')
             except BaseException as e:
-                state = 'failed' if isinstance(e, Stop) else 'stopped'
-                save_progress(status=state, phase=state)
+                tell('failed' if isinstance(e, Stop) else 'stopped', step)
                 if attempted_start:
                     try:
                         machine('stop')
                     except Stop as stop_err:
                         print(f'The blank machine may still be on. {stop_err}', file=sys.stderr)
                 raise
-            elapsed = round(time.monotonic() - step_t0, 2)
-            save_last_duration(kind, elapsed)
-            record['passed'].append(step)
-            save_record(record)
-            progress['durations'][step] = elapsed
-            save_progress(passed=list(record['passed']), lastDurationSeconds=elapsed, phase='passed')
-            print(f'Passed: {step}', flush=True)
+            tell('passed', step, round(time.monotonic() - began, 2))
+            print(f'Passed: {step.name}', flush=True)
             machine('reset')
             blank = True
-    save_record({**record, 'done': True})
-    save_progress(status='done', phase='done', passed=list(record['passed']))
+
+
+# --- 3. The record of what passed, and the progress file beside it
+class Keeper:
+    """Writes down what run_steps tells: the progress file in `folder`, and for the real test the record the owner's `finish` asks for."""
+
+    def __init__(self, plan, folder, record=None):
+        self.plan, self.record = plan, record  # None: a rehearsal, which leaves none
+        self.passed = record['passed'] if record else []
+        self.path = os.path.join(folder, PROGRESS_FILE)
+        was = read_json_dict(self.path)
+        if plan.rehearsal or was.get('versionFile') != plan.version_file:
+            was = {}
+        durations = was.get('durations')
+        self.progress = {
+            'version': plan.number, 'versionFile': plan.version_file, 'rehearsal': plan.rehearsal, 'status': 'running',
+            'step': was.get('step'), 'kind': was.get('kind'), 'phase': 'starting', 'startedAt': now_iso(),
+            'stepStartedAt': was.get('stepStartedAt'), 'updatedAt': now_iso(), 'lastDurationSeconds': None,
+            'passed': list(self.passed), 'durations': durations if isinstance(durations, dict) else {}}
+        self.running = None
+
+    def save(self, **updates):
+        self.progress.update(updates, updatedAt=now_iso(), passed=list(self.passed))
+        write_json_atomic(self.path, self.progress)
+
+    def keep_record(self):
+        if self.record is not None:
+            write_json_atomic(signversion.kept(self.plan.number, signversion.TESTED_FILE), self.record)
+
+    def tell(self, state, step, seconds=None):
+        if step is not self.running:
+            self.running = step
+            if self.record and self.record['done']:  # a step more than when it passed, from a newer Version: not whole any more
+                self.record['done'] = False
+                self.keep_record()
+            self.save(step=step.name, kind=step.kind, stepStartedAt=now_iso(), lastDurationSeconds=load_last_durations().get(step.kind))
+        if state == 'passed':
+            save_last_duration(step.kind, seconds)
+            self.passed.append(step.name)
+            self.keep_record()
+            self.progress['durations'][step.name] = seconds
+            self.save(phase=state, lastDurationSeconds=seconds)
+        else:
+            self.save(phase=state, status=state if state in ('failed', 'stopped') else 'running')
+
+    def done(self):
+        """Every step passed: only now is the record whole."""
+        if self.record is not None:
+            self.record['done'] = True
+        self.keep_record()
+        self.save(status='done', phase='done')
+
+
+def without_key():
+    """The owner's key is for the app's repo: nothing here needs it, so no program started from here gets it (#1287)."""
+    for name in ('GH_TOKEN', 'GITHUB_TOKEN'):
+        os.environ.pop(name, None)
 
 
 def test_version(number):
-    data, version = signversion.draft_version_file(number)
-    release = served(number, data, version, signversion.kept_signature(number, data))
-    older = older_versions(number)
-    record = signversion.tested(number, data)
-    log_dir = os.path.dirname(signversion.kept(number, PROGRESS_FILE))
-    run_steps(number, version, release, older, record, log_dir, lambda rec: keep_record(number, rec), rehearsal=False)
-    if is_test(number):
-        print(f'\nCodename: Kaiju {number} passed. A Test Version has its signature already.')
-        return
-    try:
-        signversion.attach(number)
-    except Stop as e:
-        raise Stop(str(e), after='It passed, but the signature is not on the draft. Run the same line again.') from None
-    print(f"\nCodename: Kaiju {number} passed, and the owner's signature is on its draft. The owner can publish it.")
+    without_key()
+    data, version, signature, about, files = signversion.saved(number)
+    plan = make_plan(number, data, version, signature, about, files)
+    folder = os.path.dirname(signversion.kept(number, PROGRESS_FILE))
+    keeper = Keeper(plan, folder, signversion.tested(number, data))
+    run_steps(plan, keeper.passed, folder, keeper.tell)
+    keeper.done()
+    print(f'\nCodename: Kaiju {number} passed on the blank machine.\nNext: the owner types, in the session: ! {signversion.FINISH} {number}')
 
 
 def rehearse_version(number):
+    without_key()
     if json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'isDraft'))['isDraft']:
         raise Stop(f'Codename: Kaiju {number} is still a draft; a rehearsal uses a published Version.')
     data, version = signversion.version_file(number)
     signature = release_file(number, signversion.SIGNATURE_FILE)
     if not signversion.rescue.signed(data, signature):
         raise Stop(f"Codename: Kaiju {number}'s published signature is not valid for its Version file.")
-    release = served(number, data, version, signature)
-    older = older_versions(number)
-    record = {'versionFile': versionfile.fingerprint(data), 'passed': [], 'done': False}
-    log_dir = os.path.join(signversion.SIGNED_FOLDER, 'rehearsal', versionfile.tag(number))
-    run_steps(number, version, release, older, record, log_dir, lambda _rec: None, rehearsal=True)
-    print(f'\nRehearsal of Codename: Kaiju {number} passed (from {list(older)[-1]}). No pass record was written.')
+    plan = make_plan(number, data, version, signature, *on_github(number, version), rehearsal=True)
+    folder = os.path.join(signversion.SIGNED_FOLDER, 'rehearsal', versionfile.tag(number))
+    keeper = Keeper(plan, folder)
+    run_steps(plan, keeper.passed, folder, keeper.tell)
+    keeper.done()
+    print(f'\nRehearsal of Codename: Kaiju {number} passed (from {plan.steps[-1].name.removeprefix(signversion.FAILURE)}). No pass record was written.')
 
 
 def stand_in(number, how):
@@ -443,7 +471,7 @@ def stand_in(number, how):
     if how == 'changed':  # one letter of the commit: still a Version file in the right form
         letter = version['commit'][:1].encode()
         data = data.replace(version['commit'].encode(), (b'b' if letter == b'a' else b'a') + version['commit'][1:].encode())
-    files = served(number, data, version, None if how == 'unsigned' else signature)
+    files = served(number, data, None if how == 'unsigned' else signature, *on_github(number, version))
     with the_machine():
         if not machine_is_on():
             raise Stop('The blank machine is off. Turn it on first: ~/kf-test-machine/start --wait')
