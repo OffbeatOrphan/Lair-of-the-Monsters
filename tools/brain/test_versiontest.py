@@ -334,19 +334,21 @@ class VersionTestCase(unittest.TestCase):
 
 
 class PassTest(VersionTestCase):
-    def test_a_version_that_passes_from_every_older_one_gets_its_signature(self):
-        """0.1.0 has no Updater, so nothing updates from it; Test Versions and a later Version are not older Versions."""
+    def test_only_the_newest_published_version_with_the_updater_is_tried(self):
+        """Of several older published Versions, only the newest with the Updater is tried; Test Versions and later Versions are skipped."""
         self.release('0.1.0', updater=False)
         for number in ('0.1.1-test.2', '0.1.1', '0.1.2', '0.1.10', '0.2.0'):
             self.release(number)
         draft = self.signed_draft('0.1.3')
         code, said = self.run_tool('0.1.3')
         self.assertEqual(code, 0, said)
+        self.assertIn('Codename: Kaiju 0.1.3: the update from 0.1.2\n', said)
         self.assertEqual([line for line in said.splitlines() if line.startswith('Passed')],
-                         ['Passed: the update from 0.1.1', 'Passed: the update from 0.1.2', 'Passed: the forced failure from 0.1.2'])
+                         ['Passed: the update from 0.1.2', 'Passed: the forced failure from 0.1.2'])
+        self.assertNotIn('0.1.1', said)
         self.assertTrue(self.has_signature(draft), said)
         # each on a blank machine, which ends blank and off
-        self.assertEqual(self.calls('start', 'stop', 'reset'), ['reset', 'start --wait'] * 3 + ['reset'])
+        self.assertEqual(self.calls('start', 'stop', 'reset'), ['reset', 'start --wait'] * 2 + ['reset'])
 
     def test_with_no_older_updater_it_is_tried_from_the_newest_test_version(self):
         """0.1.1's own case. A Test Version is tried from the one before it, never from a Version, and holds nothing back."""
