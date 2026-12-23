@@ -16,6 +16,7 @@ import { spawn } from 'node:child_process';
 import { createAltmountSetupFake } from './parity/fake-altmount-setup.mjs';
 import { freePorts } from './parity/free-ports.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
+process.env.BACKEND_ID = 'altmount'; // chosen by hand: the Yamata Reactor is the default
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);

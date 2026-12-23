@@ -19,6 +19,9 @@ import { parseStepLine } from '../../src/utils/stepTiming.ts';
 import { captureLogs } from './capture-logs.ts';
 import { assertBytes } from '../integration/parity/bytes.mjs';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const QUIET_MS = 60;
 const LIMIT = 3;
 const saved = { url: configData.altmountUrl, key: configData.altmountApiKey, dev: configData.devDiagnostics, env: process.env.PLAY_STREAM_MAX_RECONNECTS };

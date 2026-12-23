@@ -1,4 +1,4 @@
-// Backend slot boundary. AltMount is Codename: Kaiju's only Backend: every
+// Backend slot boundary. The Yamata Reactor is Codename: Kaiju's Backend, and AltMount can still be chosen: every
 // caller goes through getActiveBackend() (src/backends/), and the NzbDAV
 // client code (job API, WebDAV client, library search, history and delete)
 // is gone and must not come back. Its name is gone too: the play code
@@ -20,10 +20,11 @@ function sourceFiles(dir: string): string[] {
 
 const rel = (file: string) => path.relative(SRC, file).split(path.sep).join('/');
 
-test('the Backend slot holds AltMount and Kaiju, with AltMount as default', () => {
+test('the Backend slot holds AltMount and Kaiju, with Kaiju as default', () => {
   const backends = fs.readdirSync(path.join(SRC, 'backends')).filter(f => f.endsWith('.ts')).sort();
   assert.deepEqual(backends, ['altmount.ts', 'altmountBuiltIn.ts', 'altmountSetup.ts', 'capabilities.ts', 'firstByte.ts', 'index.ts', 'kaiju.ts', 'nzbCleanup.ts', 'nzbGrab.ts', 'sourceNzb.ts', 'types.ts']);
   const index = fs.readFileSync(path.join(SRC, 'backends/index.ts'), 'utf8');
+  assert.match(fs.readFileSync(path.join(SRC, 'backends/types.ts'), 'utf8'), /^export const BACKEND_ID: BackendId = 'kaiju';$/m);
   assert.match(index, /return createAltmountBackend\(buildAltmountSettings\(\)\);/);
   assert.doesNotMatch(index, /nzbdav/i, 'getActiveBackend has no NzbDAV branch');
 });

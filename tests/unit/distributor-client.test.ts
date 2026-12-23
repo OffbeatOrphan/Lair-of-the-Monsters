@@ -14,6 +14,9 @@ import { createDistributor, type CheckVerdict, type Distributor, type Distributo
 import type { UsenetProvider } from '../../src/types.ts';
 import { FakeDistributor } from '../integration/parity/fake-distributor.mjs';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 /** A test that waits for something that never comes fails, instead of holding the whole run. */
 const test = (name: string, fn: (t: TestContext) => Promise<void>) => nodeTest(name, { timeout: 20_000 }, fn);
 

@@ -8,6 +8,7 @@ import { createFakeAltmount } from './parity/fake-altmount.mjs';
 import { useFakeNews } from './parity/fake-nntp.mjs';
 import {createHash} from 'node:crypto';
 const root=process.env.A4_APP_ROOT, output=process.env.INTEGRATION_RESULTS;
+process.env.BACKEND_ID = 'altmount'; // chosen by hand: the Yamata Reactor is the default
 assert.ok(root && output && fs.existsSync(root+'/../app-import.started'));
 assert.match(root,/codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()),['lo']);

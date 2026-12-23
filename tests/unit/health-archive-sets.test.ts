@@ -12,6 +12,9 @@ import { buildEpisodePattern } from '../../src/play/utils.ts';
 import { archiveFixture, nzbWithNews, upToR97, type F } from './health-nzb.ts';
 import { IVY_PARTS } from '../integration/parity/archive-releases.mjs';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const savedHealthChecks = configData.healthChecks;
 after(() => { configData.healthChecks = savedHealthChecks; });
 

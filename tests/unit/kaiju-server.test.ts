@@ -1,4 +1,4 @@
-// The real server (src/server.ts) with the Yamata Reactor as the Backend: a small program stands in for it
+// The real server (src/server.ts) with no BACKEND_ID, so with the Yamata Reactor, the default Backend: a small program stands in for it
 // (KAIJU_REACTOR_BIN), started and ended by the server as the real one is, and notes each thing it is asked. A copy of
 // src/ gives the server a config folder of its own; it reaches nothing but this computer.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/kaiju-server.test.ts
@@ -56,11 +56,11 @@ test('server.ts runs the Yamata Reactor: start, start-up check, saves, both Clea
   await new Promise(r => free.once('listening', r));
   const { port } = free.address() as AddressInfo;
   await new Promise(r => free.close(r));
-  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(INDEXER_|HEALTH_CHECK_|ALTMOUNT|KAIJU_|NODE_TEST_CONTEXT|NODE_OPTIONS|BASE_URL)/.test(k)));
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(BACKEND_ID|INDEXER_|HEALTH_CHECK_|ALTMOUNT|KAIJU_|NODE_TEST_CONTEXT|NODE_OPTIONS|BASE_URL)/.test(k)));
   const server = spawn(process.execPath, ['--import', './offline.mjs', '--import', 'tsx', 'src/server.ts'], {
     cwd: app, signal: t.signal, stdio: ['ignore', 'pipe', 'pipe'],
     // The Go Distributor's program is there too, as in the image: running it would leave its own note.
-    env: { ...clean, PORT: String(port), BACKEND_ID: 'kaiju', ALTMOUNT_BUILT_IN: 'true', KAIJU_REACTOR_BIN: at('reactor.cjs'), KAIJU_DISTRIBUTOR_BIN: at('reactor.cjs'), STANDIN_NOTES: at('notes') },
+    env: { ...clean, PORT: String(port), ALTMOUNT_BUILT_IN: 'true', KAIJU_REACTOR_BIN: at('reactor.cjs'), KAIJU_DISTRIBUTOR_BIN: at('reactor.cjs'), STANDIN_NOTES: at('notes') },
   });
   const ended = new Promise<number | null>(r => server.once('exit', r));
   server.on('error', () => {}); // the test's time was up

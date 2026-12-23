@@ -1,6 +1,6 @@
 // Real browser test for the Usenet page (and Status backend wording) with the Yamata Reactor active.
-// Starts the real server (src/server.ts) serving the built UI (ui/dist) with BACKEND_ID=kaiju and a controllable
-// stand-in Reactor program (KAIJU_REACTOR_BIN), then drives headless Chromium with Playwright and axe-core.
+// Starts the real server (src/server.ts) serving the built UI (ui/dist) with no BACKEND_ID (the default Backend) and a
+// controllable stand-in Reactor program (KAIJU_REACTOR_BIN), then drives headless Chromium with Playwright and axe-core.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/usenet-yamata-reactor-browser.test.ts
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -119,7 +119,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
   await new Promise(r => probe.close(r));
 
   const cleanEnv = Object.fromEntries(
-    Object.entries(process.env).filter(([k]) => !/^(INDEXER_|HEALTH_CHECK_|ALTMOUNT|KAIJU_|NODE_TEST_CONTEXT|NODE_OPTIONS|BASE_URL)/.test(k)),
+    Object.entries(process.env).filter(([k]) => !/^(BACKEND_ID|INDEXER_|HEALTH_CHECK_|ALTMOUNT|KAIJU_|NODE_TEST_CONTEXT|NODE_OPTIONS|BASE_URL)/.test(k)),
   );
   const server = spawn(process.execPath, ['--import', './offline.mjs', '--import', 'tsx', 'src/server.ts'], {
     cwd: app,
@@ -128,7 +128,6 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     env: {
       ...cleanEnv,
       PORT: String(port),
-      BACKEND_ID: 'kaiju',
       ALTMOUNT_BUILT_IN: 'true',
       KAIJU_REACTOR_BIN: at('reactor.cjs'),
       STANDIN_NOTES: at('notes'),

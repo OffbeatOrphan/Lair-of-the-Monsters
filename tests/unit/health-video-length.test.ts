@@ -12,6 +12,9 @@ import { archiveFixture, nzbWithNews, type F } from './health-nzb.ts';
 import { mkvHead, mp4Head } from '../integration/parity/fake-video.mjs';
 import { captureLogs } from './capture-logs.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const saved = configData.healthChecks;
 after(() => { configData.healthChecks = saved; });
 

@@ -1,4 +1,4 @@
-/** The Backend Codename: Kaiju streams through: AltMount (default) or the Yamata Reactor (`kaiju`). */
+/** The Backend Codename: Kaiju streams through: the Yamata Reactor (`kaiju`, the default) or AltMount. */
 
 import { buildAltmountSettings, createAltmountBackend } from './altmount.js';
 import { createKaijuBackend, type KaijuBackend, type KaijuBackendOptions } from './kaiju.js';
@@ -51,7 +51,7 @@ export function createBackend(id: BackendId = activeBackendId()): Backend {
   return createAltmountBackend(buildAltmountSettings());
 }
 
-/** The active Backend, honoring `BACKEND_ID` (defaults to AltMount). */
+/** The active Backend, honoring `BACKEND_ID` (defaults to the Yamata Reactor). */
 export function getActiveBackend(): Backend {
   if (activeBackendId() === 'kaiju') return getKaijuBackend();
   return createAltmountBackend(buildAltmountSettings());

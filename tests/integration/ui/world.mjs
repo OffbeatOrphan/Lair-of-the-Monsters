@@ -1,6 +1,6 @@
 // The world the settings app's browser tests run in: the real Codename: Kaiju server process
 // (dist/server.js) serving the built UI (ui/dist), on its own config.json, with everything it talks to faked on
-// loopback: AltMount (the Parity fake), the Usenet provider (the fake news server), a Newznab indexer, TMDB and TVDB.
+// loopback: AltMount (the Parity fake, chosen by BACKEND_ID: the Yamata Reactor is the default), the Usenet provider (the fake news server), a Newznab indexer, TMDB and TVDB.
 // TMDB and TVDB live at fixed https addresses, so the server starts with redirect-lookups.mjs, which sends those
 // requests to the fakes. The page suites drive these fakes through the pages; the page addresses and the shell
 // need only the server.
@@ -175,7 +175,7 @@ export async function createUiWorld({ root, config = {}, altmountBuiltIn = false
   const start = async () => {
     app = spawn(process.execPath, ['--import', root + '/ui-world/redirect-lookups.mjs', root + '/dist/server.js'], {
       cwd: root,
-      env: { ...process.env, PORT: String(port), UI_WORLD_TMDB: tmdb.url, UI_WORLD_TVDB: tvdb.url,
+      env: { ...process.env, PORT: String(port), BACKEND_ID: 'altmount', UI_WORLD_TMDB: tmdb.url, UI_WORLD_TVDB: tvdb.url,
         UI_WORLD_REDIRECTS: JSON.stringify({ ...Object.fromEntries(presetHosts.map((h) => [h, keyedIndexer.url])), ...redirects,
           ...Object.fromEntries(selfAliases.map((a) => [a, base])) }),
         ...(altmountBuiltIn ? { ALTMOUNT_BUILT_IN: 'true', ALTMOUNT_URL: altmountUrl } : {}), ...env },
