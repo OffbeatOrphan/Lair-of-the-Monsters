@@ -587,6 +587,48 @@ class MemoryWaitTest(VersionTestCase):
         self.assertFalse(self.has_signature(draft))
         self.assertFalse(os.path.exists(os.path.join(self.kept('0.1.2'), 'tested.json')))
 
+    def test_start_refusing_once_for_memory_waits_and_passes(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "start${1:+ $*}" >> $T/calls
+if [ ! -e "$T/refused-once" ]; then
+  touch "$T/refused-once"
+  echo "not started: under 6 GB of memory available (start --wait waits for it)"
+  exit 1
+fi
+mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
+''')
+        code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.06'})
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.calls('start'), ['start', 'start', 'start'])
+        self.assertTrue(self.has_signature(draft), said)
+
+    def test_start_keeping_memory_refusal_stops_after_ten_minutes(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "start${1:+ $*}" >> $T/calls
+echo "not started: under 6 GB of memory available (start --wait waits for it)"
+exit 1
+''')
+        code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.06'})
+        self.assertEqual(code, 1, said)
+        self.assertIn('10 minutes', said)
+        self.assertGreaterEqual(len(self.calls('start')), 2, said)
+        self.assertFalse(self.has_signature(draft))
+        self.assertFalse(os.path.exists(os.path.join(self.kept('0.1.2'), 'tested.json')))
+
+    def test_start_refusing_for_another_reason_is_not_retried(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('check-plays', '')
+        code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.06'})
+        self.assertEqual(code, 1, said)
+        self.assertIn('a check is playing', said)
+        self.assertEqual(self.calls('start'), ['start'])
+        self.assertFalse(self.has_signature(draft))
+
 
 class LiveOutputAndHeartbeatTest(VersionTestCase):
     """Machine script output streams live (and stays in failure messages), and long steps emit a heartbeat every 30s."""

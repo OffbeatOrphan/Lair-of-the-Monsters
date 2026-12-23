@@ -45,6 +45,7 @@ FOLDER = 'versiontest'  # in the machine's home folder
 MINUTE = float(os.environ.get('KF_STAND_IN_MINUTE', 60))  # seconds
 MEMINFO = os.environ.get('KF_STAND_IN_MEMINFO', '/proc/meminfo')
 MIN_MEMORY_MIB = 6144  # 6 GB, matching ~/kf-test-machine/start
+START_LOW_MEMORY = 'not started: under 6 GB of memory available'  # ~/kf-test-machine/start
 PROGRESS_FILE = 'progress.json'  # beside tested.json: step, start and last duration
 DURATIONS_FILE = os.path.join(signversion.SIGNED_FOLDER, 'versiontest-durations.json')
 USAGE = __doc__.split('\n\n')[1]
@@ -168,24 +169,36 @@ def available_memory_mib():
     raise Stop(f'Could not read available memory from {MEMINFO}.')
 
 
-def wait_for_memory():
-    """Wait up to 10 minutes for 6 GB of available memory, reporting free and missing at once and every 30s."""
+def memory_timeout_error():
+    free = available_memory_mib()
+    if free < MIN_MEMORY_MIB:
+        missing = MIN_MEMORY_MIB - free
+        return Stop(
+            f'Not enough memory after 10 minutes: {free} MiB ({free / 1024:.1f} GB) free, '
+            f'{missing} MiB ({missing / 1024:.1f} GB) missing (needs 6 GB). Close something and run the same line again.')
+    return Stop(
+        'Not enough memory after 10 minutes: the blank machine kept refusing under 6 GB of memory available. '
+        'Close something and run the same line again.')
+
+
+def wait_for_memory(deadline=None, next_say=None):
+    """Wait until `deadline` (default 10 minutes) for 6 GB of available memory, reporting free and missing at once and every 30s."""
     free = available_memory_mib()
     if free >= MIN_MEMORY_MIB:
-        return
-    started = time.monotonic()
-    deadline = started + 10 * MINUTE
-    next_say = started
+        return next_say
+    now = time.monotonic()
+    if deadline is None:
+        deadline = now + 10 * MINUTE
+    if next_say is None:
+        next_say = now
     while True:
         free = available_memory_mib()
         if free >= MIN_MEMORY_MIB:
-            return
+            return next_say
         missing = MIN_MEMORY_MIB - free
         now = time.monotonic()
         if now >= deadline:
-            raise Stop(
-                f'Not enough memory after 10 minutes: {free} MiB ({free / 1024:.1f} GB) free, '
-                f'{missing} MiB ({missing / 1024:.1f} GB) missing (needs 6 GB). Close something and run the same line again.')
+            raise memory_timeout_error()
         if now >= next_say:
             print(
                 f'Waiting for memory: {free} MiB ({free / 1024:.1f} GB) free, '
@@ -321,27 +334,48 @@ def run_steps(number, version, release, older, record, log_dir, save_record, reh
                 continue
             print(f'Codename: Kaiju {number}: {step}', flush=True)
             step_t0 = time.monotonic()
+            deadline = step_t0 + 10 * MINUTE
+            next_say = None
             save_progress(
                 status='running', step=step, kind=kind, phase='waiting for memory',
                 stepStartedAt=now_iso(), lastDurationSeconds=load_last_durations().get(kind),
                 passed=list(record['passed']),
             )
-            try:
-                wait_for_memory()
-            except BaseException as e:
-                state = 'failed' if isinstance(e, Stop) else 'stopped'
-                save_progress(status=state, phase=state)
-                raise
-            save_progress(phase='running')
             plan = json.dumps({'older': older[old], 'new': version}).encode()
             files = {**release, 'plan.json': plan, versionfile.PARTS['helper']: part(old, older[old], 'helper')}
             os.makedirs(log_dir, exist_ok=True)
             log_path = os.path.join(log_dir, re.sub(r'[^\w.-]+', '-', step) + '.log')
+            attempted_start = False
             try:
-                if not blank:
-                    machine('reset')
-                blank = False
-                machine('start')
+                while True:
+                    save_progress(phase='waiting for memory')
+                    next_say = wait_for_memory(deadline, next_say)
+                    save_progress(phase='running')
+                    if not blank:
+                        machine('reset')
+                        blank = True
+                    attempted_start = True
+                    try:
+                        machine('start')
+                    except Stop as start_err:
+                        if START_LOW_MEMORY not in str(start_err):
+                            raise
+                        attempted_start = False
+                        now = time.monotonic()
+                        if now >= deadline:
+                            raise memory_timeout_error() from None
+                        if next_say is None or now >= next_say:
+                            free = available_memory_mib()
+                            missing = max(0, MIN_MEMORY_MIB - free)
+                            print(
+                                f'Waiting for memory: {free} MiB ({free / 1024:.1f} GB) free, '
+                                f'{missing} MiB ({missing / 1024:.1f} GB) missing (needs 6 GB)...',
+                                flush=True)
+                            next_say = now + MINUTE / 2
+                        time.sleep(min(MINUTE / 12, max(0.0, deadline - time.monotonic())))
+                        continue
+                    blank = False
+                    break
                 send(files)
                 with open(log_path, 'w') as log:
                     code = inside(f'{kind} {FOLDER}/plan.json', log, label=step)
@@ -351,10 +385,11 @@ def run_steps(number, version, release, older, record, log_dir, save_record, reh
             except BaseException as e:
                 state = 'failed' if isinstance(e, Stop) else 'stopped'
                 save_progress(status=state, phase=state)
-                try:
-                    machine('stop')
-                except Stop as stop_err:
-                    print(f'The blank machine may still be on. {stop_err}', file=sys.stderr)
+                if attempted_start:
+                    try:
+                        machine('stop')
+                    except Stop as stop_err:
+                        print(f'The blank machine may still be on. {stop_err}', file=sys.stderr)
                 raise
             elapsed = round(time.monotonic() - step_t0, 2)
             save_last_duration(kind, elapsed)
