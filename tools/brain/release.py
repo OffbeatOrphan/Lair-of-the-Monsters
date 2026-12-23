@@ -3,6 +3,8 @@ types them (rules.md, "Only the owner pushes to the app's public repo"):
 
     ck-owner python3 -I tools/brain/release.py open 0.9.0       the proven copy goes to a branch, with its pull request. Again on the same
                                                           copy: the failed tests start again. On a new one: it takes the old one's place
+    ck-owner python3 -I tools/brain/release.py ship 0.9.0       the copy that passed GitHub's tests goes to main, its branch goes, and
+                                                          it gets the tag v0.9.0, from which GitHub builds the draft
     ck-owner python3 -I tools/brain/release.py withdraw 0.9.0   takes the branch and the pull request away, before the copy is in main
     python3 -I tools/brain/release.py open 0.9.0 --practice     needs no key and changes nothing: the checks and the plan. Agents may run it
 
@@ -34,6 +36,7 @@ import cleancopy  # noqa: E402
 import cleansearch  # noqa: E402
 import copyproof  # noqa: E402
 import freshfolder  # noqa: E402
+import lookout  # noqa: E402
 import prwatch  # noqa: E402
 import versionfile  # noqa: E402
 
@@ -43,6 +46,7 @@ TOOL = 'python3 -I tools/brain/release.py'
 NUMBER = re.compile(r'[0-9]+\.[0-9]+\.[0-9]+(-test\.[0-9]+)?')
 KEYS = ('GH_TOKEN', 'GITHUB_TOKEN')
 PAUSE = 5  # seconds between the plan and the first step, to stop it
+LOOK = 15 * 60  # seconds that a kept look of the lookout counts for `ship`: a comment or a text can change without a push
 LONGEST = 600  # seconds for one answer from git: the check before the push reads the whole copy
 AGAIN = 'Next: the AI reads this and puts it right. Then you type the same line again; it goes on where it was.'
 
@@ -94,6 +98,10 @@ class Job:
     @property
     def ref(self):
         return f'refs/heads/{self.branch}'
+
+    @property
+    def tag(self):
+        return f'refs/tags/{versionfile.tag(self.number)}'
 
     @property
     def name(self):
@@ -226,7 +234,14 @@ def check_copy(job):
         raise Stop(f'{job.name} is in the public main already, so there is nothing to open.', 'Next: the AI says which line comes now.')
     if git(job, 'log', '-1', '--format=%P', job.copy).split() != [job.main]:
         raise Stop('The copy does not go on top of what is in the public main now: it has to be made again.')
-    if any(r['tag_name'] == versionfile.tag(job.number) and not r['draft'] for r in ask('releases?per_page=100')):
+    check_not_published(job)
+
+
+def check_not_published(job):
+    releases = ask('releases?per_page=100')
+    if len(releases) >= 100:
+        raise Stop('GitHub did not name all the Releases, so it cannot tell whether this Version is published.')
+    if any(r['tag_name'] == versionfile.tag(job.number) and r['draft'] is not True for r in releases):
         raise Stop(f'{job.name} is published. A published number is never used again.', 'Next: the AI takes the next number and makes a new copy.')
 
 
@@ -247,9 +262,10 @@ def check_clean(job):
         raise Stop('\n  '.join(['The copy is not clean:', *finds[:20], *more]))
 
 
-def door(job):
+def door(job, ref=None):
     """In practice nothing is pushed, so the check before a push is asked by itself."""
-    why = apppush.refusals(job.folder, git(job, 'remote', 'get-url', '--push', 'origin').strip(), [f'{job.ref} {job.copy} {job.ref} {job.there or "0" * 40}'])
+    ref = ref or job.ref
+    why = apppush.refusals(job.folder, git(job, 'remote', 'get-url', '--push', 'origin').strip(), [f'{ref} {job.copy} {ref} {job.there or "0" * 40}'])
     if why:
         raise Stop('\n  '.join(['The check before the push says no:', *why[:20]]))
 
@@ -298,6 +314,123 @@ def open_then(job):
             f'Next: GitHub tests it, about 8 minutes. The AI watches that and looks at the public repo, then gives you the line that puts {job.number} in main.']
 
 
+# --------------------------------------------------------------------------- ship
+
+def check_open(job):
+    """The copy in the folder is this Version, and is what the branch holds; or it is in main already, after a stop half-way."""
+    cleancopy.base_of(job.folder)
+    job.copy = git(job, 'rev-parse', 'refs/heads/main').strip()
+    now = heads(job)
+    job.main, job.there = now['main'], now.get(job.branch, '')
+    said = git(job, 'log', '-1', '--format=%s', job.copy).strip()
+    if said != job.name:
+        raise Stop(f'The copy in {job.folder} is "{said}", not {job.name}.')
+    if job.there and job.there != job.copy:
+        raise Stop(f'The branch {job.branch} holds another copy ({job.there[:10]}) than {job.folder} ({job.copy[:10]}).')
+    if job.copy == job.main:
+        return
+    if not job.there:
+        raise Stop(f'{job.name} is not open: there is no branch {job.branch}.', f'Next: you type this first: {job.line("open")}')
+    if git(job, 'log', '-1', '--format=%P', job.copy).split() != [job.main]:
+        raise Stop('The copy does not go on top of what is in the public main now: it has to be made again.')
+
+
+def check_passed(job):
+    """Every check that the public main requires: its newest run passed, on exactly this commit."""
+    with without_key():  # anyone may read them
+        try:
+            names = prwatch.expected_checks('main', prwatch.gh, REPO)
+        except prwatch.GhError as e:
+            raise Stop(f'It cannot tell which tests the public main requires: {e}') from None
+        answer = ask(f'commits/{job.copy}/check-runs?per_page=100')
+    if answer['total_count'] > len(answer['check_runs']):
+        raise Stop('GitHub did not name all the tests of this copy.')
+    newest = {run['name']: run for run in sorted(answer['check_runs'], key=lambda r: r['id'])
+              if run['head_sha'] == job.copy and run['app']['slug'] == 'github-actions'}
+    missing = [n for n in names if n not in newest]
+    running = [n for n in names if n in newest and newest[n]['status'] != 'completed']
+    failed = [n for n in names if n in newest and newest[n]['status'] == 'completed' and newest[n]['conclusion'] != 'success']
+    why = [f'{said}: {", ".join(which)}.' for said, which in (("GitHub's tests that did not pass on this copy", failed), ('Tests that are still running', running),
+                                                               ('Tests that main requires and that are not there for this copy', missing)) if which]
+    if failed:
+        raise Stop('\n'.join(why), f'Next: the AI looks why. If it was chance, you type this, and the failed tests start again: {job.line("open")}')
+    if why:
+        raise Stop('\n'.join(why), 'Next: the AI looks at them and tells you when they have passed. Then you type the same line again.')
+
+
+def check_looked(job):
+    """A whole look by the lookout, of the public repo as it is now, found nothing. It looks itself when the kept answer is not of now."""
+    unsure = 'The lookout cannot tell whether the public repo is clean'
+    with without_key():  # it looks as a stranger
+        finds = lookout.kept(LOOK)
+        if finds is None:
+            print('The lookout looks at everything public now. This can take some minutes.', flush=True)
+            if job.practice:  # keeps no answer and raises no alert
+                finds, _, why = lookout.look()
+                if why and not finds:
+                    raise Stop(f"{unsure}: {'; '.join(why)}.")
+            else:
+                code = lookout.main([])
+                if code == 1:
+                    raise Stop('The lookout found something in the public repo, named above.')
+                finds = lookout.kept(LOOK) if code == 0 else None
+                if finds is None:
+                    raise Stop(f"{unsure}: {'something was pushed while it looked' if code == 0 else 'the reason is above'}.")
+    if finds:
+        more = [f'... and {len(finds) - 20} more'] if len(finds) > 20 else []
+        raise Stop('\n  '.join(['The lookout found something in the public repo:', *finds[:20], *more]))
+
+
+def tags(job):
+    """The commit that the Version's tag names: (in the owner's clone, on GitHub), '' where there is none."""
+    there = dict(reversed(row.split('\t')) for row in git(job, 'ls-remote', 'origin', job.tag).splitlines())
+    return git(job, 'for-each-ref', '--format=%(objectname)', job.tag).strip(), there.get(job.tag, '')
+
+
+def ship_plan(job):
+    check_clone(job)
+    check_open(job)
+    check_not_published(job)
+    print(f'The copy is {job.name}, commit {job.copy[:10]}.', flush=True)
+    mine, old = tags(job)
+    if job.copy != job.main:
+        check_passed(job)
+        print('Every test that the public main requires passed on it.', flush=True)
+    else:
+        print('It is in main already. Its tests had to pass for that, so they are not asked again: GitHub runs them anew there.', flush=True)
+    if job.copy != job.main or job.there or (mine, old) != (job.copy, job.copy):  # with nothing left to do, no look
+        check_looked(job)
+        print('The lookout found nothing in the public repo.', flush=True)
+        if job.practice:
+            door(job, 'refs/heads/main')
+
+    def move():
+        # Plain: GitHub refuses it when main is not what the copy goes on top of, or its lock says no
+        change(job, git, job, 'push', '--no-follow-tags', '--recurse-submodules=no', 'origin', f'{job.copy}:refs/heads/main', may=('Contents', 'Workflows'))
+
+    def remove():
+        change(job, git, job, 'push', '--no-follow-tags', f'--force-with-lease={job.ref}:{job.copy}', 'origin', f':{job.ref}', may=('Contents',))
+
+    def name():
+        check_not_published(job)  # asked again: minutes may have gone by
+        # The lease: only in the place of the tag it saw there
+        change(job, git, job, 'push', '--no-follow-tags', '--recurse-submodules=no', f'--force-with-lease={job.tag}:{old}', 'origin', f'{job.copy}:{job.tag}',
+               may=('Contents', 'Workflows'))
+        change(job, git, job, 'update-ref', job.tag, job.copy, may=())  # `sign` holds the draft against it
+
+    tag = versionfile.tag(job.number)
+    moves = ('is put on this commit in your folder too' if old == job.copy else
+             f"{f'moves from {old[:10]} to' if old else 'is put on'} this commit, which starts the build of the draft")
+    return [Step('This very commit goes to the public main.', lambda: heads(job)['main'] == job.copy, move),
+            Step(f'The branch {job.branch} is taken away.', lambda: job.branch not in heads(job), remove),
+            Step(f'The tag {tag} {moves}.', lambda: tags(job) == (job.copy, job.copy), name)]
+
+
+def ship_then(job):
+    return [f'GitHub builds the draft of {job.number} now, about a minute and a half.',
+            'Next: the AI waits for it, then gives you the `sign` line.']
+
+
 # --------------------------------------------------------------------------- withdraw
 
 def withdraw_plan(job):
@@ -338,6 +471,8 @@ def withdraw_then(job):
 
 WORDS = {'open': Word('the proven copy goes to a branch of the public repo', open_plan, open_then,
                       'whether your key may send the branch, open the pull request and start tests again'),
+         'ship': Word('the tested copy goes to the public main and gets its tag', ship_plan, ship_then,
+                      'whether your key may change main, take the branch away and set the tag, and whether GitHub\'s lock on main lets it'),
          'withdraw': Word('the copy is taken back from the public repo', withdraw_plan, withdraw_then,
                           'whether your key may take the branch away and close the pull request')}
 
