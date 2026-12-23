@@ -64,7 +64,7 @@ else:
 # The blank machine's own commands. Its disk is $T/machine, and it is on while $T/on is there.
 MACHINE = {
     'start': '''#!/bin/sh
-echo "start $*" >> $T/calls
+echo "start${1:+ $*}" >> $T/calls
 [ ! -e $T/check-plays ] || { echo "not started: a check is playing"; exit 1; }
 mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
 ''',
@@ -266,7 +266,9 @@ class VersionTestCase(unittest.TestCase):
         for folder, programs in (('home/kf-test-machine', MACHINE), ('inside', INSIDE)):
             for name, text in programs.items():
                 self.write(f'{folder}/{name}', text)
-        self.env = {'HOME': self.home, 'PATH': self.path('bin') + ':/usr/bin:/bin', 'T': self.top, 'LANG': 'C.UTF-8'}
+        self.write('meminfo', 'MemTotal:       16777216 kB\nMemAvailable:    8388608 kB\n')
+        self.env = {'HOME': self.home, 'PATH': self.path('bin') + ':/usr/bin:/bin', 'T': self.top, 'LANG': 'C.UTF-8',
+                    'KF_STAND_IN_MEMINFO': self.path('meminfo')}
 
     def end_programs(self):
         """Ends what still runs "in the machine": the older Version's program and the Releases stand-in."""
@@ -348,7 +350,7 @@ class PassTest(VersionTestCase):
         self.assertNotIn('0.1.1', said)
         self.assertTrue(self.has_signature(draft), said)
         # each on a blank machine, which ends blank and off
-        self.assertEqual(self.calls('start', 'stop', 'reset'), ['reset', 'start --wait'] * 2 + ['reset'])
+        self.assertEqual(self.calls('start', 'stop', 'reset'), ['reset', 'start'] * 2 + ['reset'])
 
     def test_with_no_older_updater_it_is_tried_from_the_newest_test_version(self):
         """0.1.1's own case. A Test Version is tried from the one before it, never from a Version, and holds nothing back."""
@@ -540,6 +542,50 @@ class StandInTest(VersionTestCase):
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 2, r)
         self.assertIn('only on the blank test machine', r.stderr)
+
+
+class MemoryWaitTest(VersionTestCase):
+    """Short of memory: says free and missing at once, again every 30s, stops after 10 minutes."""
+
+    def test_short_of_memory_reports_free_and_missing_every_30s_and_proceeds_when_freed(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('meminfo', 'MemTotal:       16777216 kB\nMemAvailable:    4194304 kB\n')
+        with subprocess.Popen(
+            [sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), '0.1.2'],
+            env={**self.env, 'KF_STAND_IN_MINUTE': '0.1'},
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL,
+        ) as p:
+            lines, waiting = [], []
+            for line in p.stdout:
+                lines.append(line)
+                if 'Waiting for memory' in line:
+                    waiting.append(line)
+                    if len(waiting) == 2:
+                        self.write('meminfo', 'MemTotal:       16777216 kB\nMemAvailable:    8388608 kB\n')
+            code, said = p.wait(timeout=30), ''.join(lines)
+        self.assertEqual(code, 0, said)
+        self.assertGreaterEqual(len(waiting), 2, said)
+        self.assertIn('4096 MiB', waiting[0])
+        self.assertIn('2048 MiB', waiting[0])
+        self.assertIn('4.0 GB', waiting[0])
+        self.assertIn('2.0 GB', waiting[0])
+        self.assertTrue(self.has_signature(draft), said)
+
+    def test_short_of_memory_stops_after_ten_minutes_with_nothing_half_done(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('meminfo', 'MemTotal:       16777216 kB\nMemAvailable:    4194304 kB\n')
+        code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.06'})
+        self.assertEqual(code, 1, said)
+        waiting = [line for line in said.splitlines() if 'Waiting for memory' in line]
+        self.assertGreaterEqual(len(waiting), 3, said)
+        self.assertIn('4096 MiB', waiting[0])
+        self.assertIn('2048 MiB', waiting[0])
+        self.assertIn('10 minutes', said)
+        self.assertEqual(self.calls('start', 'stop', 'reset'), [])
+        self.assertFalse(self.has_signature(draft))
+        self.assertFalse(os.path.exists(os.path.join(self.kept('0.1.2'), 'tested.json')))
 
 
 if __name__ == '__main__':

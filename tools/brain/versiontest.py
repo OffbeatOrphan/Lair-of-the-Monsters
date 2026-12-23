@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python3 -I leaves it off
@@ -38,6 +39,9 @@ from signversion import Stop, gh  # noqa: E402
 MACHINE = os.path.expanduser('~/kf-test-machine')
 INSIDE = 'versiontest_inside.py'
 FOLDER = 'versiontest'  # in the machine's home folder
+MINUTE = float(os.environ.get('KF_STAND_IN_MINUTE', 60))  # seconds
+MEMINFO = os.environ.get('KF_STAND_IN_MEMINFO', '/proc/meminfo')
+MIN_MEMORY_MIB = 6144  # 6 GB, matching ~/kf-test-machine/start
 USAGE = __doc__.split('\n\n')[1]
 
 
@@ -104,6 +108,41 @@ def machine(*argv):
 
 def machine_is_on():
     return subprocess.run(['systemctl', '--user', '-q', 'is-active', 'kf-test-machine']).returncode == 0
+
+
+def available_memory_mib():
+    with open(MEMINFO, encoding='utf-8') as f:
+        for line in f:
+            if line.startswith('MemAvailable:'):
+                return int(line.split()[1]) // 1024
+    raise Stop(f'Could not read available memory from {MEMINFO}.')
+
+
+def wait_for_memory():
+    """Wait up to 10 minutes for 6 GB of available memory, reporting free and missing at once and every 30s."""
+    free = available_memory_mib()
+    if free >= MIN_MEMORY_MIB:
+        return
+    started = time.monotonic()
+    deadline = started + 10 * MINUTE
+    next_say = started
+    while True:
+        free = available_memory_mib()
+        if free >= MIN_MEMORY_MIB:
+            return
+        missing = MIN_MEMORY_MIB - free
+        now = time.monotonic()
+        if now >= deadline:
+            raise Stop(
+                f'Not enough memory after 10 minutes: {free} MiB ({free / 1024:.1f} GB) free, '
+                f'{missing} MiB ({missing / 1024:.1f} GB) missing (needs 6 GB). Close something and run the same line again.')
+        if now >= next_say:
+            print(
+                f'Waiting for memory: {free} MiB ({free / 1024:.1f} GB) free, '
+                f'{missing} MiB ({missing / 1024:.1f} GB) missing (needs 6 GB)...',
+                flush=True)
+            next_say = now + MINUTE / 2
+        time.sleep(min(MINUTE / 12, max(0.0, min(next_say, deadline) - time.monotonic())))
 
 
 @contextlib.contextmanager
@@ -174,17 +213,21 @@ def test_version(number):
     with the_machine():
         if machine_is_on():
             raise Stop('The blank machine is on, so someone may be using it. Turn it off first: ~/kf-test-machine/stop')
+        blank = False
         for kind, old, step in steps:
             if step in record['passed']:
                 print(f'Passed before: {step}', flush=True)
                 continue
             print(f'Codename: Kaiju {number}: {step}', flush=True)
+            wait_for_memory()
             plan = json.dumps({'older': older[old], 'new': version}).encode()
             files = {**release, 'plan.json': plan, versionfile.PARTS['helper']: part(old, older[old], 'helper')}
             log_path = signversion.kept(number, re.sub(r'[^\w.-]+', '-', step) + '.log')
             try:
-                machine('reset')
-                machine('start', '--wait')
+                if not blank:
+                    machine('reset')
+                blank = False
+                machine('start')
                 send(files)
                 with open(log_path, 'w') as log:
                     code = inside(f'{kind} {FOLDER}/plan.json', log)
@@ -200,7 +243,8 @@ def test_version(number):
             record['passed'].append(step)
             keep_record(number, record)
             print(f'Passed: {step}', flush=True)
-        machine('reset')
+            machine('reset')
+            blank = True
     keep_record(number, {**record, 'done': True})
     if is_test(number):
         print(f'\nCodename: Kaiju {number} passed. A Test Version has its signature already.')
