@@ -19,6 +19,7 @@ import copyproof
 import freshfolder
 import lookout
 import release
+from test_copyproof import of_main
 from test_apppush import OLD, TOOL, PushCase
 from test_freshfolder import NOT_WHOLE, up_to_date
 from test_lookout import GitHub
@@ -27,7 +28,9 @@ REPO, BRANCH = release.REPO, 'version-0.9.0'
 OWNERS = 'ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py'
 LAIR_RUNS = f'repos/{copyproof.LAIR}/actions'
 
-# As gh does: GitHub's JSON, or its error and exit 1. `state.json` is GitHub; the branches are asked of the bare repo
+# Read on gh 2.106.0 (2026-12-22): `gh api --help`, `gh pr create --help`, `gh pr close --help`, `gh run rerun --help`,
+# and read-only `gh api repos/.../compare/main...HEAD --jq .status` (identical/behind/ahead/diverged) and `branches/main`.
+# Prints GitHub's JSON (or `--jq .status`), or its error on stderr and exits 1. `state.json` is GitHub; branches are asked of the bare repo.
 GH = '''#!{python}
 import json, os, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__))
@@ -69,7 +72,8 @@ if args[0] == 'api':
         held = git('merge-base', '--is-ancestor', sha, 'main').returncode
         if held > 1:
             no('gh: Not Found (HTTP 404)')
-        print('ahead' if held else 'identical' if sha == heads['main'] else 'behind')
+        ahead = git('merge-base', '--is-ancestor', 'main', sha).returncode
+        print('identical' if sha == heads['main'] else 'behind' if held == 0 else 'ahead' if ahead == 0 else 'diverged')
         sys.exit(0)
     else:
         no('gh: Not Found (HTTP 404)')
@@ -78,12 +82,14 @@ elif not os.environ.get('GH_TOKEN'):
     no('GraphQL: Resource not accessible by personal access token')
 elif args[:2] == ['pr', 'create']:
     of = dict(zip(args[2::2], args[3::2]))
+    if of.get('-R') != '{repo}':
+        no('unknown repo')
     if of['--head'] not in heads:
         no('pull request create failed: Head sha can\\'t be blank')
     s['pulls'].append({{'number': 40 + len(s['pulls']), 'state': 'open', 'merged_at': None, 'title': of['--title'], 'head': {{'ref': of['--head'], 'sha': heads[of['--head']]}}}})
-elif args[:2] == ['pr', 'close']:
+elif args[:2] == ['pr', 'close'] and args[3:] == ['-R', '{repo}']:
     next(p for p in s['pulls'] if str(p['number']) == args[2])['state'] = 'closed'
-elif args[:2] == ['run', 'rerun'] and args[3] == '--failed':
+elif args[:2] == ['run', 'rerun'] and args[3:] == ['--failed', '-R', '{repo}']:
     next(r for r in s['runs'] if str(r['id']) == args[2]).update(status='queued', conclusion=None)
 else:
     no('unknown command')
@@ -149,11 +155,11 @@ class ReleaseCase(PushCase):
     def proven(self, commit, conclusion='success', status='completed'):
         tree = self.git('rev-parse', f'{commit}^{{tree}}')
         ended = conclusion if status == 'completed' else None
-        run = {'id': 1, 'event': 'push', 'status': status, 'conclusion': ended, 'run_started_at': '2026-12-22T10:00:00Z', 'html_url': 'https://x/1',
+        run = {'id': 1, 'event': 'push', 'status': status, 'conclusion': ended, 'run_started_at': '2026-12-22T10:00:00Z', 'html_url': 'https://x/1', 'head_sha': 'e' * 40,
                'head_repository': {'full_name': copyproof.LAIR}}
         jobs = [{'name': f'The copy is {tree}', 'conclusion': 'success'}, {'name': f'Proven copy {tree}', 'conclusion': ended}]
         self.github(answers={f'{LAIR_RUNS}/workflows/{copyproof.WORKFLOW}/runs?per_page=100': {'total_count': 1, 'workflow_runs': [run]},
-                             f'{LAIR_RUNS}/runs/1/jobs?per_page=100': {'total_count': 2, 'jobs': jobs}})
+                             f'{LAIR_RUNS}/runs/1/jobs?per_page=100': {'total_count': 2, 'jobs': jobs}, **of_main('e' * 40)})
 
     def ran(self, commit, *conclusions):
         """GitHub's tests on `commit`, one workflow each; None: still running."""
@@ -487,7 +493,7 @@ class ShipCase(ReleaseCase):
         path = os.path.expanduser(lookout.STATE)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w') as f:
-            json.dump({'refs': lookout.refs(), 'looked': time.time() - 60, 'finds': [], 'known': [], 'tries': 0, 'why': '', **how}, f)
+            json.dump({'refs': lookout.refs(), 'looked': time.time() - 60, 'finds': [], 'known': [], 'tries': 0, 'why': '', 'right_folder': True, **how}, f)
 
     def pr_text(self, text):
         self.pages.pages[f'/repos/{REPO}/labels'] = [{'name': text}]
@@ -595,7 +601,7 @@ class ShipLookTest(ShipCase):
         self.assertEqual(self.pages.asked, [])
 
     def test_an_answer_that_is_not_whole_or_not_of_now_is_not_taken_and_it_looks_itself(self):
-        for how in ({'refs': 'of before'}, {'refs': None}, {'looked': time.time() - 25 * 3600}, {'looked': time.time() + 3600}, {'tries': 1},
+        for how in ({'refs': 'of before'}, {'right_folder': False}, {'refs': None}, {'looked': time.time() - 25 * 3600}, {'looked': time.time() + 3600}, {'tries': 1},
                     {'finds': None}, {'looked': None}):
             with self.subTest(how):
                 self.looked(**how)

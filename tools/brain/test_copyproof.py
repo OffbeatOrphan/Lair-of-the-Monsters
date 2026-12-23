@@ -104,14 +104,33 @@ def proof_run(n, tree=TREE, conclusion='success', status='completed', jobs=None,
             'head_repository': {'full_name': copyproof.LAIR}, 'jobs': jobs, **more}
 
 
-class AskCase(CopyCase):
-    """The command, with a stand-in `gh` before the real one. As gh does, it prints GitHub's JSON, or its error and exits 1."""
+BASE = 'c' * 40  # where the run's branch left main
 
-    def ask(self, *runs, args=('--tree', TREE), total=None, broken=None, jobs_answer=True):
+
+def of_main(commit, tools='1' * 40, workflow='2' * 40):
+    """What GitHub's REST API says of the tools and the workflow of a run's commit, and of where its branch left main. Read of the
+    real one on 2026-12-22: `compare/main...<commit>` has `merge_base_commit`; `contents` lists a folder, each entry with its Git
+    `sha`, a folder's too."""
+    lair = f'repos/{copyproof.LAIR}'
+    out = {f'{lair}/compare/main...{commit}?per_page=1': {'status': 'diverged', 'merge_base_commit': {'sha': BASE}}}
+    for at, t, w in ((BASE, '1' * 40, '2' * 40), (commit, tools, workflow)):
+        out[f'{lair}/contents?ref={at}'] = [{'name': 'src', 'sha': at}, *([{'name': 'tools', 'sha': t}] if t else [])]
+        out[f'{lair}/contents/.github/workflows?ref={at}'] = [{'name': 'ci.yml', 'sha': at}, {'name': 'clean-copy-proof.yml', 'sha': w}]
+    return out
+
+
+class AskCase(CopyCase):
+    """The command, with a stand-in `gh` before the real one. Read on gh 2.106.0 (2026-12-22): `gh api --help` and read-only
+    `gh api` calls print GitHub's JSON on stdout, or its error on stderr and exit 1."""
+
+    def ask(self, *runs, args=('--tree', TREE), total=None, broken=None, jobs_answer=True, more=None):
         answers = {f'repos/{copyproof.LAIR}/actions/workflows/clean-copy-proof.yml/runs?per_page=100':
-                   {'total_count': len(runs) if total is None else total, 'workflow_runs': [{k: v for k, v in r.items() if k != 'jobs'} for r in runs]}}
+                   {'total_count': len(runs) if total is None else total, 'workflow_runs': [{k: v for k, v in r.items() if k not in ('jobs', 'own')} for r in runs]}}
         for r in runs if jobs_answer else ():
             answers[f"repos/{copyproof.LAIR}/actions/runs/{r['id']}/jobs?per_page=100"] = {'total_count': r.get('job_count', len(r['jobs'])), 'jobs': r['jobs']}
+        for r in runs:
+            answers.update(of_main(r['head_sha'], **r.get('own', {})))
+        answers.update(more or {})
         folder = os.path.join(self.top, 'bin')
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, 'answers.json'), 'w') as f:
@@ -169,6 +188,29 @@ class AskTest(AskCase):
         self.answers(2, 'Cannot tell', young)
         self.answers(2, 'Cannot tell', young, proof_run(3, conclusion='failure'))
         self.answers(0, 'Yes', young, proof_run(3))
+
+    def test_a_run_whose_workflow_or_tools_were_not_mains_own_does_not_count(self):
+        for own in ({'workflow': '9' * 40}, {'tools': '9' * 40}, {'tools': None}):
+            for more in ({}, {'event': 'workflow_dispatch'}, {'status': 'in_progress'}, {'conclusion': 'failure'}):
+                with self.subTest(own=own, more=more):
+                    self.answers(1, 'No', proof_run(3, own=own, **more))
+                    self.answers(0, 'Yes', proof_run(3, own=own, **more), proof_run(2))
+        self.assertIn("were not main's own", self.ask(proof_run(3, own={'workflow': '9' * 40}))[1])
+
+    def test_whether_they_were_mains_own_must_be_read(self):
+        run = proof_run(3)
+        for path in of_main(run['head_sha']):
+            for answer in ({'message': 'busy'}, [], {'merge_base_commit': None}):
+                with self.subTest(path=path, answer=answer):
+                    self.answers(2, 'Cannot tell', run, more={path: answer})
+
+    def test_a_run_still_waiting_hides_no_proof(self):
+        waiting = proof_run(4, OTHER, status='queued', jobs=[], run_started_at=None, created_at='2026-12-22T04:00:00Z')
+        self.answers(0, 'Yes', waiting, proof_run(3))
+
+    def test_the_last_job_must_name_these_very_files(self):
+        for last in (f'Proven copy {OTHER}', 'Proven copy '):
+            self.answers(2, 'Cannot tell', proof_run(3, jobs=[job(f'The copy is {TREE}'), job('Copy: A4 test'), job(last)]))
 
     def test_cannot_tell_is_never_yes(self):
         self.answers(2, 'Cannot tell', broken='<html>busy</html>')

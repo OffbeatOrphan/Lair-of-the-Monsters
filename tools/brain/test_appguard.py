@@ -539,6 +539,23 @@ class OwnersCommandsTest(AppGuardCase):
         test = 'python3 -I tools/brain/versiontest.py'
         self.allows(f'{test} 0.9.0', f'cd {self.lair} && {test} 0.9.0 2>&1 | tail -40', f'{test} rehearse 0.8.0', 'python3 -I ~/code/Lair-of-the-Monsters/tools/brain/versiontest.py 0.9.0')
 
+    def test_each_word_is_refused_through_another_program_that_starts_it(self):
+        tool = 'python3 -I tools/brain/release.py open 0.9.0'
+        for cmd in ('uv run tools/brain/release.py open 0.9.0', f'uv run {tool}', 'uv run --with x python tools/brain/release.py ship 0.9.0',
+                    'pipx run tools/brain/release.py sign 0.9.0', 'ipython tools/brain/release.py finish 0.9.0', 'coverage run tools/brain/release.py open 0.9.0',
+                    f"tmux new -d '{tool}'", f"tmux send-keys -t 1 '{tool}' Enter", f"ssh localhost '{tool}'", f"screen -dm bash -c '{tool}'", f'screen -dm {tool}',
+                    f"echo '{tool}' | at now", f"printf 'a:\\n\\t{tool}' | make -f -",
+                    "find tools/brain -name 'rel*.py' -exec python3 -I {} open 0.9.0 \\;"):
+            with self.subTest(cmd):
+                self.no(cmd)
+
+    def test_the_same_programs_may_do_the_rest(self):
+        for cmd in ('uv run ruff check tools/brain/release.py', 'uv run pytest', 'coverage run -m unittest test_release', 'coverage report tools/brain/release.py',
+                    "tmux new -d 'python3 -I tools/brain/release.py open 0.9.0 --practice'", "ssh pc 'cat tools/brain/release.py'", 'make -f Makefile release',
+                    "find tools/brain -name '*.py' -exec python3 -m py_compile {} \\;", "find . -name 'rel*.py' -exec wc -l {} +"):
+            with self.subTest(cmd):
+                self.allows(cmd)
+
     def test_practice_passes(self):
         there = f'/usr/bin/python3 -I {HERE}/release.py'
         for word in ('open', 'ship', 'sign', 'finish', 'withdraw'):

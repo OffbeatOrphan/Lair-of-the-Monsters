@@ -42,7 +42,8 @@ Known limits (each one an agent's way around doors 1 and 2 on purpose; door 1, d
 - `ck-owner` run from a file (`python3 x.py`, a script), from a pipe into a shell on a line that does not name it (`cat f | bash`),
   by a name built at run time (`$(printf 'ck-%s' owner)`, `"ck-" + "owner"` in code, `ck-{owner,}`), a copy made by another
   program (`cat > f`, `tee`), and its locked key read by another program than gpg; the owner's passphrase box still asks;
-- `release.py` run in ways like those last ones, or moved first; without the owner's key it stops before it changes anything;
+- `release.py` run in ways like those last ones, moved first, or started by a program this file does not know (another launcher than
+  uv, pipx, coverage and ipython; a scheduler, an editor); without the owner's key it stops before it changes anything;
 - the guard's own files and the main checkout's door 1 (apppush.py, cleansearch.py, its word lists) changed by the Edit or Write
   tool: the guard sees only Bash, Read and Grep, and a guard an agent can edit is no sandbox;
 - sessions started outside this repo, which have no guard.
@@ -127,6 +128,12 @@ WRAPPER_VALUES = {name: set(options.split()) for name, options in {
 TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', *SHELLS}  # a command line as one word
 OWNERS_KEY = re.compile(r'(?<![\w.-])ck-owner(?![\w.-])')
 RELEASE = re.compile(r'(?<![\w.-])release\.py(?![\w.-])')
+RELEASE_WORD = r'(?:open|ship|sign|finish|withdraw)'
+RELEASE_LINE = re.compile(r'(?<![\w.-])release\.py[\'"]?\s+' + RELEASE_WORD + r'\b(?![^;&|\n]*--practice)')
+STARTERS = {'uv', 'pipx', 'coverage'}  # with `run`: a program that starts another, or a Python file
+START_VALUES = {'--with', '--python', '-p', '--directory', '--project', '--group', '--extra', '--env-file', '--spec', '--source', '--rcfile', '--data-file'}
+TYPISTS = {'tmux', 'screen', 'ssh'}  # what they are given as text is typed or run as a line elsewhere
+LATER = {'at', 'batch', 'make', 'gmake'}  # run lines that come to them through a pipe or a heredoc
 # Python's code that takes release.py in as a module, and what in it runs a file
 RELEASE_IN_CODE = re.compile(r'\bimport\s+(?:[\w.]+\s*,\s*)*(?:tools\.brain\.)?release\b(?!\.)|\bfrom\s+(?:tools\.brain\.)?release\s+import\b'
                              r'|\bfrom\s+tools\.brain\s+import\s[^\n;]*\brelease\b|(?:import_module|__import__|run_module)\W+(?:tools\.brain\.)?release\b')
@@ -616,6 +623,18 @@ class App:
         """`release` for one reading of the command: each of its `words` as the command gets it, and as written."""
         first, name, args = words[0][0], os.path.basename(words[0][0]), [w for w, _ in words[1:]]
         named = RELEASE.search(whole)
+        if name in STARTERS and 'run' in args:
+            i = args.index('run') + 1
+            while i < len(args) and args[i].startswith('-'):
+                i += 2 if args[i] in START_VALUES else 1
+            return i < len(args) and self.runs_release(words[i + 1:], call, whole)
+        if re.fullmatch(r'ipython[\d.]*', name) and any(map(self.names_release, args)):
+            return True
+        if name in TYPISTS and RELEASE_LINE.search(' '.join(args)) or name in LATER and RELEASE_LINE.search(whole):
+            return True
+        if '{}' in args[:-1] and re.fullmatch(RELEASE_WORD, args[args.index('{}') + 1]) and '--practice' not in args and \
+                any(map(self.names_release, re.findall(r'[^\s\'"=/]+', whole))):
+            return True  # `find -name 'rel*.py' -exec python3 {} open`
         if self.names_release(first) or first == '{}' and named or name in COPIES and any(map(self.names_release, args)):
             return True
         if BLIND.search(words[0][1]):  # `$PY release.py open`, `$x open`

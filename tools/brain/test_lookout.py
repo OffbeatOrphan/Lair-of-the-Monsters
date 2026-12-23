@@ -18,7 +18,7 @@ import lookout
 import test_signversion
 from test_signversion import test_signature
 from test_cleansearch import SearchCase
-from test_freshfolder import git, up_to_date
+from test_freshfolder import NOT_WHOLE, git, up_to_date
 
 R = f'/repos/{lookout.REPO}'
 OWNER = lookout.REPO.split('/')[0]
@@ -67,6 +67,9 @@ class LookoutCase(SearchCase):
     def setUp(self):
         super().setUp()
         self.new_repo()
+        self.main_folder = os.path.join(self.home, 'code/Lair-of-the-Monsters')
+        os.makedirs(os.path.join(self.main_folder, 'tools/brain'))
+        open(os.path.join(self.main_folder, 'tools/brain/lookout.py'), 'w').close()
         self.public = os.path.join(self.top, 'github.git')
         self.git('init', '-q', '--bare', '-b', 'main', self.public)
         self.push()
@@ -400,6 +403,18 @@ class LastSearchTest(LookoutCase):
         swap(name, b'no json')
         self.differs(f'the file {name}', 'its image')
 
+    def test_a_find_prints_the_owners_whole_line_for_the_last_search(self):
+        self.make('0.9.0')
+        self.publish('0.9.0', name='App 0.9')
+        whole = 'ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py search 0.9.0'
+        said = self.differs('its title', whole)
+        self.assertIsNone(NOT_WHOLE.search(said), said)
+        os.remove(os.path.join(self.receipts, 'last-v0.9.0.json'))
+        code, said = self.run_it()
+        self.assertEqual(code, 1, said)
+        self.assertIn(whole, said)
+        self.assertIsNone(NOT_WHOLE.search(said), said)
+
     def test_without_a_receipt_it_is_a_find(self):
         self.make('0.9.0')
         path = os.path.join(self.receipts, 'last-v0.9.0.json')
@@ -715,11 +730,19 @@ class SwitchTest(LookoutCase):
         self.assertEqual(self.lines('systemctl'), ['--user daemon-reload', '--user enable --now lookout.timer'])
         self.assertTrue(self.timer())
         service = '\n'.join(self.lines('.config/systemd/user/lookout.service'))
-        self.assertIn('lookout.py due', service)
+        self.assertIn(f'{self.main_folder}/tools/brain/lookout.py due', service)  # not the folder it was started from
         self.assertIn('KillMode=process', service)
         self.run_it('off')
         self.assertFalse(self.timer())
         self.assertEqual(self.lines('systemctl')[2:], ['--user disable --now lookout.timer', '--user daemon-reload'])
+
+    def test_a_look_from_a_wrong_folder_is_no_answer_for_ship(self):
+        with mock.patch.object(lookout.freshfolder, 'refusal', return_value='an old folder'):
+            self.assertEqual(self.run_it()[0], 0)
+            self.assertIsNone(lookout.kept(900))
+        with mock.patch.object(lookout.freshfolder, 'refusal', return_value=None):
+            self.assertEqual(self.run_it()[0], 0)
+        self.assertEqual(lookout.kept(900), [])
 
     def test_the_page_on_the_tools_names_the_timer_as_the_code_does(self):
         self.run_it('on')

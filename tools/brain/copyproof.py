@@ -16,6 +16,13 @@ from main by its notes, and this copy is only tested, never sent. Nor does ask, 
 (`gh workflow run clean-copy-proof.yml --ref <branch>`). It names the copy's Git tree in the names of its jobs, in the last one
 only when every part passed. The tree is the files alone: the commit holds the time and the parent too, so it is another each
 time. Of the runs on the same files the newest decides, a stopped one left out. Reading the names takes a key with "Actions: read".
+
+A run counts only when what made and judged it was main's own: on the run's commit the workflow file and the whole folder tools/
+are, by Git's own fingerprint, what they were on the commit of main that the branch was made from (or last took in). So a Version's
+branch still counts after main moved on, whatever changed there; a branch with a change of its own in either does not count until
+that change is in main. An older main's workflow is no weaker for its copy: the copy holds the app's own workflows, and on each
+commit of main the two are held together (test_copyproof.py). A run made before main had the workflow does not count either: merge
+main into the branch and push it.
 """
 import argparse
 import json
@@ -74,17 +81,34 @@ def listed(path, key):
     return answer[key], answer['total_count'] <= len(answer[key])
 
 
-def judge(run, jobs):
+def mains_own(commit):
+    """Whether the workflow and the tools on this commit of the Lair are those of main where the commit's branch left it."""
+    def get(path):
+        return json.loads(prwatch.gh(['api', f'repos/{LAIR}/{path}']))
+
+    def at(sha):
+        found = []
+        for folder, name in (('', 'tools'), ('/.github/workflows', WORKFLOW)):
+            there = {e['name']: e['sha'] for e in get(f'contents{folder}?ref={sha}')}
+            if not there:
+                raise ValueError(f'an empty folder on {sha[:10]}')
+            found.append(there.get(name))
+        return found
+    right = at(get(f'compare/main...{commit}?per_page=1')['merge_base_commit']['sha'])
+    return None not in right and at(commit) == right
+
+
+def judge(run, jobs, tree):
     """The answer of a run that named the copy asked for; None when it was stopped."""
     url = run['html_url']
     if run['status'] != 'completed':
         return RUNNING, url
     if run['conclusion'] == 'cancelled':
         return None
-    bad = [j['name'] for j in jobs if j['conclusion'] != 'success' and not j['name'].startswith('Proven copy ')]
+    bad = [j['name'] for j in jobs if j['conclusion'] != 'success' and j['name'] != f'Proven copy {tree}']
     if run['conclusion'] != 'success':
         return NO, f"not passed: {', '.join(bad) or run['conclusion']} ({url})"
-    if bad or not any(j['name'].startswith('Proven copy ') and j['conclusion'] == 'success' for j in jobs):
+    if bad or not any(j['name'] == f'Proven copy {tree}' and j['conclusion'] == 'success' for j in jobs):
         return CANNOT_TELL, f'GitHub says the run passed, but not that every part of it did ({url})'
     return YES, url
 
@@ -93,8 +117,8 @@ def _ask(tree):
     if not re.fullmatch('[0-9a-f]{40}', tree):
         return CANNOT_TELL, f'{tree!r} is no Git tree'
     runs, all_runs = listed(f'workflows/{WORKFLOW}/runs', 'workflow_runs')
-    young = stopped = None
-    for run in sorted(runs, key=lambda r: r['run_started_at'], reverse=True):
+    young = stopped = other = None
+    for run in sorted(runs, key=lambda r: r['run_started_at'] or r['created_at'], reverse=True):
         if run['event'] not in EVENTS or run['head_repository']['full_name'] != LAIR:
             continue
         jobs, all_jobs = listed(f"runs/{run['id']}/jobs", 'jobs')
@@ -105,7 +129,10 @@ def _ask(tree):
             young = young or run['html_url']
         if tree not in trees:
             continue
-        found = judge(run, jobs)
+        if not mains_own(run['head_sha']):
+            other = other or run['html_url']
+            continue
+        found = judge(run, jobs, tree)
         if found and not (found[0] == NO and young):
             return found
         if found:
@@ -115,7 +142,11 @@ def _ask(tree):
         return CANNOT_TELL, f'a run has only just started and has not said which copy it proves: ask again in a minute ({young})'
     if not all_runs:
         return CANNOT_TELL, f'no run of the newest {len(runs)} is on these files, and older ones were not read'
-    return NO, f'the run on these files was stopped ({stopped})' if stopped else 'no run was on exactly these files'
+    if stopped:
+        return NO, f'the run on these files was stopped ({stopped})'
+    if other:
+        return NO, f"the run on these files does not count: its workflow or its tools were not main's own ({other})"
+    return NO, 'no run was on exactly these files'
 
 
 def ask(tree):

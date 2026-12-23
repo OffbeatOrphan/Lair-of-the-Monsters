@@ -38,6 +38,7 @@ RED = with_checks(GREEN, **{'discovery-stream': {'conclusion': 'FAILURE'}})
 
 class FakeGh:
     """Answers `gh pr view` with the next answer in turn (the last one repeats); an Exception in the list is raised.
+    Read on gh 2.106.0 (2026-12-22): `gh pr view --help`, `gh repo view --help`, `gh api --help`, and captured answers in `fixtures/`.
     `gh api .../contents/.github/required-checks.txt?ref=main` (the checks a PR to main must pass, #939) answers `lock`, one
     name a line: by default PR #230's three checks. The PR changes
     docs only, so it needs no quick check (#666; test_needscheck.py has those that do). `refused`: the agents' key may not
@@ -734,7 +735,8 @@ class FailLogTest(unittest.TestCase):
 
 
 class OtherRepoGh:
-    """Stand-in `gh` for watching a PR of another repo (#1280). Mirrors `gh` with `--repo <owner/repo>`,
+    """Stand-in `gh` for watching a PR of another repo (#1280). Read on gh 2.106.0 (2026-12-22): `gh pr view --help`,
+    `gh repo view --help`, `gh api --help`, and read-only `gh api repos/.../branches/main`. Mirrors `gh` with `--repo <owner/repo>`,
     `gh repo view <owner/repo> --json isPrivate`, and `gh api repos/<owner>/<repo>/branches/main` (readable
     without admin rights). Refuses any call targeting the local repo, `.github/required-checks.txt`, `/files`,
     `/compare/`, or any write command."""

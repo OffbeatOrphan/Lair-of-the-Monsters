@@ -95,7 +95,7 @@ class SignTest(WordCase):
         said = self.does('sign', '0.9.0', typed=[MAIN])
         order = [said.index(w) for w in ('The plan:', 'is searched for anything old or private', "Your main key's password:", '1. Done:', 'Next: the AI runs')]
         self.assertEqual(order, sorted(order), said)
-        self.assertIn('python3 -I tools/brain/versiontest.py 0.9.0', said)
+        self.assertIn('python3 -I ~/code/Lair-of-the-Monsters/tools/brain/versiontest.py 0.9.0', said)
         self.assertIn('about 7 minutes', said)
         self.assertTrue(said.endswith(f'{OWNERS} finish 0.9.0'), said)
         self.assertTrue(self.right(draft, self.kept('0.9.0')))
@@ -122,6 +122,24 @@ class SignTest(WordCase):
         os.remove(no)
         self.assertIn('1. Already so:', self.does('sign', '0.9.0-test.1'))
         self.assertTrue(self.right(draft, draft))
+
+    def test_each_step_of_a_test_versions_line_says_what_that_step_did(self):
+        no = os.path.join(self.releases, 'no-upload')
+        self.release('0.9.0-test.1')
+        self.put(no, b'')
+        said = self.stops('HTTP 502', 'sign', '0.9.0-test.1', typed=[MAIN])
+        self.assertRegex(said, r'1\. Done: .*Stopped: .*HTTP 502.*Not done: .*The signature goes on the draft')
+        os.remove(no)
+        self.release('0.9.0-test.2')
+        self.assertRegex(self.does('sign', '0.9.0-test.2', typed=[MAIN]), r'1\. Done: .*2\. Done: The signature')
+
+    def test_a_draft_that_is_not_what_the_tag_makes_is_not_done_already(self):
+        self.release('0.9.0')
+        self.does('sign', '0.9.0', typed=[MAIN])
+        self.tag('0.9.0', {'installer/rescue.py': b'# better\n'})
+        said = self.refuses('was built from commit', 'sign', '0.9.0')
+        self.assertNotIn('done already', said)
+        self.assertNotIn('password:', said)
 
     def test_inside_a_session_or_without_a_key_it_refuses(self):
         self.release('0.9.0')
@@ -150,6 +168,7 @@ class SignTest(WordCase):
 class FinishTest(WordCase):
     def setUp(self):
         super().setUp()
+        self.release('0.8.0', draft=False)
         self.draft = self.release('0.9.0')
         self.assertEqual(self.sign('0.9.0', typed=[MAIN])[0], 0)
 
@@ -162,6 +181,21 @@ class FinishTest(WordCase):
         order = [said.index(w) for w in ('The plan:', '1. Done:', '2. Done:', 'https://github.com/x/releases/tag/untagged-1', f'{OWNERS} finish 0.9.0', 'Next: ')]
         self.assertEqual(order, sorted(order), said)
         self.assertRegex(said, r'Next: [^:]*read the notes, then press Publish release')
+
+    def test_no_signature_goes_on_a_draft_that_is_not_what_the_tag_makes(self):
+        self.passed()
+        self.tag('0.9.0', {'installer/rescue.py': b'# better\n'})  # a new copy was shipped; its draft is not there yet
+        self.assertIn('Do not publish', self.refuses('was built from commit', 'finish', '0.9.0'))
+        self.assertEqual(self.on(self.draft), BUILT)
+
+    def test_a_pass_from_a_version_that_is_not_the_newest_any_more_does_not_count(self):
+        self.passed()
+        self.release('0.8.1', draft=False)
+        said = self.refuses('0.8.1 is the newest published Version', 'finish', '0.9.0')
+        self.assertIn('Do not publish', said)
+        self.assertIn('versiontest.py 0.9.0', said)
+        self.passed(passed=[f'the {what} from {old}' for old in ('0.8.0', '0.8.1') for what in ('update', 'forced failure')])
+        self.does('finish', '0.9.0')
 
     def test_a_wrong_signature_on_the_draft_is_replaced(self):
         self.passed()
@@ -181,7 +215,10 @@ class FinishTest(WordCase):
     def test_with_a_find_it_says_not_to_publish_and_why(self):
         self.passed()
         self.about(self.draft, body='mothrawing')
-        self.assertIn('its notes:1: the old name', self.refuses('Do not publish Codename: Kaiju 0.9.0', 'finish', '0.9.0'))
+        said = self.refuses('Do not publish Codename: Kaiju 0.9.0', 'finish', '0.9.0')
+        self.assertIn('its notes:1: the old name', said)
+        self.assertNotIn('is not signed', said)
+        self.assertIn('the signature does not go on it', said)
         self.about(self.draft)
         self.does('finish', '0.9.0')
         self.about(self.draft, body='mothrawing')  # now with the signature on it
@@ -217,10 +254,11 @@ class FinishTest(WordCase):
         self.assertEqual(self.on(self.draft), BUILT)
 
     def test_a_test_version_needs_its_record_too(self):
+        self.release('0.8.0-test.1', draft=False)
         self.release('0.9.0-test.1')
         self.does('sign', '0.9.0-test.1', typed=[MAIN])
         self.refuses('has not passed its test on the blank machine', 'finish', '0.9.0-test.1')
-        self.passed('0.9.0-test.1')
+        self.passed('0.9.0-test.1', passed=['the update from 0.8.0-test.1', 'the forced failure from 0.8.0-test.1'])
         self.assertIn('1. Already so:', self.does('finish', '0.9.0-test.1'))
         self.assertIsNotNone(self.receipt('0.9.0-test.1'))
 
@@ -253,6 +291,7 @@ class PracticeTest(WordCase):
             self.assertTrue(said.endswith(f'{OWNERS} {word} 0.9.0'), said)
 
     def test_it_changes_nothing_and_says_what_it_could_not_check(self):
+        self.release('0.8.0', draft=False)
         self.release('0.9.0')
         self.practise('sign')
         self.assertEqual(self.sign('0.9.0', typed=[MAIN])[0], 0)
@@ -261,6 +300,7 @@ class PracticeTest(WordCase):
         self.practise('finish')
 
     def test_what_it_can_see_stops_it_too(self):
+        self.release('0.8.0', draft=False)
         self.release('0.9.0')
         self.refuses('not signed yet', 'finish', '0.9.0', '--practice')
         self.assertEqual(self.sign('0.9.0', typed=[MAIN])[0], 0)

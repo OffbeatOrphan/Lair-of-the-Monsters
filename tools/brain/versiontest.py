@@ -3,10 +3,10 @@ when that passed does the owner's `finish` (release.py) put the signature on the
 
     python3 -I tools/brain/versiontest.py 0.1.2                             the whole test, after the owner's `sign`
     python3 -I tools/brain/versiontest.py rehearse 0.1.2                    rehearse on a published Version (leaves no pass record)
-    python3 -I tools/brain/versiontest.py stand-in 0.1.2 [unsigned|changed] only the stand-in for the Releases list, on the
-                                                                            machine while it is on (#582)
+    python3 -I tools/brain/versiontest.py stand-in 0.1.2 [unsigned|changed] only the stand-in for the Releases list, on this
+                                                                            computer's blank machine while it is on (#582)
 
-A session runs it (#1287). It takes no key of the owner's, drops one it is given, and never puts a signature on: it reads what `sign`
+The AI runs it (#1287). It takes no key of the owner's, drops one it is given, and never puts a signature on: it reads what `sign`
 saved here (`signversion.saved`), which must fit the signed Version file, and the older Version, which is public. Each step starts on
 a blank machine (~/kf-test-machine, on the ThinkPad), with those exact files and the signature given to it as a published Release (versiontest_inside.py):
 - the update from the newest published Version that has the Updater. With none, as for 0.1.1, from the newest Test Version
@@ -20,8 +20,9 @@ the memory, and never beside a live check there. It says so in its first line. W
 machine not whole), it says why and runs them here. A lost connection, a run that is stopped or an answer it cannot read is no pass, and
 the machine there turns itself off within 3 minutes; the same line again goes on where it was.
 
-`stand-in` gives the machine a Release's files: `unsigned` leaves the signature out, `changed` changes one letter of the Version file
-after it was signed. A draft's needs the owner's key, so only the owner types that.
+`stand-in` gives this computer's blank machine (~/kf-test-machine, while it is on) a Release's files: `unsigned` leaves the
+signature out, `changed` changes one letter of the Version file after it was signed. A draft's needs the owner's key, so only the
+owner types that.
 """
 import contextlib
 import datetime
@@ -54,31 +55,6 @@ TURNS_ITSELF_OFF = 'The blank machine there turns itself off within 3 minutes.' 
 PROGRESS_FILE = 'progress.json'  # beside tested.json: step, start and last duration
 DURATIONS_FILE = os.path.join(signversion.SIGNED_FOLDER, 'versiontest-durations.json')
 USAGE = __doc__.split('\n\n')[1]
-
-
-def order(number):
-    """A number to sort by: a Test Version comes before its Version."""
-    base, test = versionfile.NUMBER.match(number).groups()
-    return [int(p) for p in base.split('.')], int(test.rpartition('.')[2]) if test else float('inf')
-
-
-def older_versions(number):
-    """{number: its Version file, read} of the newest published Version to update from."""
-    releases = json.loads(gh('release', 'list', '--limit', '1000', '--json', 'tagName,isDraft'))
-    numbers = [r['tagName'][1:] for r in releases if not r['isDraft'] and versionfile.number_of_tag(r['tagName'])]
-    numbers = sorted((n for n in numbers if order(n) < order(number)), key=order)
-
-    def newest_with_updater(some):
-        for n in reversed(some):
-            v = signversion.version_file(n)[1]
-            if 'rescue' in v:
-                return {n: v}
-        return {}
-    found = {} if signversion.is_test(number) else newest_with_updater([n for n in numbers if not signversion.is_test(n)])
-    found = found or newest_with_updater([n for n in numbers if signversion.is_test(n)])
-    if not found:
-        raise Stop(f'There is no published Version or Test Version with the Updater before {number}, so nothing to update from.')
-    return found
 
 
 def part(number, version, name):
@@ -136,7 +112,7 @@ def save_last_duration(kind, seconds):
 def make_plan(number, data, version, signature, about, parts, rehearsal=False):
     """The Plan for the Version whose Version file is `data`, saying `version`."""
     release, steps = served(number, data, signature, about, parts), []
-    for old, says in older_versions(number).items():
+    for old, says in signversion.older_versions(number).items():
         files = {**release, 'plan.json': json.dumps({'older': says, 'new': version}).encode(), versionfile.PARTS['helper']: part(old, says, 'helper')}
         steps += [Step(signversion.UPDATE + old, 'update', files), Step(signversion.FAILURE + old, 'failure', files)]
     return Plan(number, versionfile.fingerprint(data), rehearsal, tuple(steps))
@@ -337,6 +313,9 @@ def run(plan, keeper, folder):
     if before:
         print(*(f'Passed before: {name}' for name in before), sep='\n', flush=True)
     if len(before) == len(plan.steps):
+        if keeper.record and not keeper.record['done']:
+            print('It was not heard that the blank machine is off: the run that passed the last step was cut off then. On the ThinkPad it turns itself\n'
+                  'off within 3 minutes. To be sure, there: ~/kf-test-machine/stop', flush=True)
         return
     pad = None
     try:
@@ -410,14 +389,14 @@ class Keeper:
         self.save(status='done', phase='done')
 
 
-def without_key():
-    """The owner's key is for the app's repo: nothing here needs it, so no program started from here gets it (#1287)."""
+def drop_key():
+    """The owner's key is for the app's repo: nothing here needs it, so it is dropped for good before any program starts (#1287)."""
     for name in ('GH_TOKEN', 'GITHUB_TOKEN'):
         os.environ.pop(name, None)
 
 
 def test_version(number):
-    without_key()
+    drop_key()
     data, version, signature, about, files = signversion.saved(number)
     plan = make_plan(number, data, version, signature, about, files)
     folder = os.path.dirname(signversion.kept(number, PROGRESS_FILE))
@@ -428,9 +407,14 @@ def test_version(number):
 
 
 def rehearse_version(number):
-    without_key()
-    if json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'isDraft'))['isDraft']:
-        raise Stop(f'Codename: Kaiju {number} is still a draft; a rehearsal uses a published Version.')
+    drop_key()
+    none = f'There is no published Codename: Kaiju {number}, and a rehearsal uses a published Version.'
+    try:
+        draft = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'isDraft'))['isDraft']
+    except Stop as e:
+        raise (Stop(none) if 'release not found' in str(e) else e) from None
+    if draft:
+        raise Stop(none)
     data, version = signversion.version_file(number)
     signature = release_file(number, signversion.SIGNATURE_FILE)
     if not signversion.rescue.signed(data, signature):

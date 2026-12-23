@@ -99,7 +99,8 @@ class OldInstallPiecesTest(unittest.TestCase):
 
 OLD_FOLDER = re.compile(r'code/KaijuFlow\b')
 RELEASE_TOOL = re.compile(
-    r'\b(?:cleancopy|cleansearch|apppush|signversion|versiontest|lookout|publishversion|versionfile)\.py\b'
+    r'\b(?:cleancopy|cleansearch|apppush|signversion|versiontest|lookout|publishversion|versionfile'
+    r'|release|copyproof|versionthere|versionsteps|lastsearch|freshfolder)\.py\b'
     r'|code/KaijuFlow/release/')
 
 
@@ -132,6 +133,8 @@ class GuardFolderDocsTest(unittest.TestCase):
             'python3 -I ~/code/KaijuFlow/tools/brain/signversion.py 0.1.2',
             'python3 -I ~/code/KaijuFlow/tools/brain/lookout.py',
             'python3 -I ~/code/KaijuFlow/tools/brain/cleancopy.py',
+            'ck-owner python3 -I ~/code/KaijuFlow/tools/brain/release.py open 0.9.0',
+            'python3 -I ~/code/KaijuFlow/tools/brain/copyproof.py ask --commit HEAD',
             'cd ~/code/KaijuFlow && python3 -I tools/brain/versiontest.py 0.1.2',
             'python3 -I ~/code/KaijuFlow/release/publishversion.py',
         ):
