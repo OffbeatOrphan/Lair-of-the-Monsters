@@ -16,13 +16,17 @@ import { connectionPeak, type NntpConnectionPool } from '../health/nntpConnectio
 import type { HealthCheckResult } from '../health/types.js';
 import type { UsenetProvider } from '../types.js';
 import { logStep, devSwitchOn } from '../utils/stepTiming.js';
-import { sourceFailure } from '../backends/types.js';
+import { getActiveBackend, type Backend } from '../backends/index.js';
+import { LinkGoneError } from '../backends/nzbGrab.js';
+import { isSourceFailure, isSourceOnlyFailure, sourceFailure } from '../backends/types.js';
 import { distributor } from '../distributor/index.js';
 import { checkWithGate, type GateCopy } from './gate.js';
 
 /** The health-check providers switched on: the only ones a Play-time check asks. While the Distributor is in use, its door
- *  alone: it serves Codename: Kaiju's one provider, so a backup would ask the same place again. */
+ *  alone: it serves Codename: Kaiju's one provider, so a backup would ask the same place again. None when the Backend
+ *  makes the check itself (Backend.check): no connection is opened beside its own. */
 export function enabledHealthCheckProviders(): UsenetProvider[] {
+  if (getActiveBackend().check) return [];
   const providers = globalConfig.healthChecks?.providers ?? [];
   if (!distributor.inUse()) return providers.filter(p => p.enabled);
   const served = appProvider(providers);
@@ -46,6 +50,34 @@ export function isHealthy(result: HealthCheckResult): boolean {
   return result.status === 'verified' || result.status === 'verified_stored' || result.status === 'verified_archive';
 }
 
+/** The Backend's own check as a health check's answer. A stopped one answers nothing: it throws, and writes no line. */
+async function checkByBackend(check: NonNullable<Backend['check']>, source: SourceToCheck, stop?: AbortSignal): Promise<HealthCheckResult> {
+  const t0 = Date.now();
+  let result: HealthCheckResult;
+  let numbers: Record<string, unknown> = {};
+  try {
+    const found = await check({ ...source, title: source.title ?? '' }, { stop });
+    numbers = found.numbers;
+    result = {
+      status: found.inArchive ? 'verified_stored' : 'verified', message: 'the Yamata Reactor has it ready', playable: true, videoName: found.name,
+      ...(found.durationSec !== undefined ? { videoLength: found.durationSec } : {}),
+    };
+  } catch (err) {
+    if (stop?.aborted) throw err;
+    const { message, isEpisodeSpecific } = err as Error & { isEpisodeSpecific?: boolean };
+    result = isSourceFailure(err)
+      ? {
+        status: 'blocked', message, playable: false,
+        ...(isEpisodeSpecific ? { episodeOnly: true } : {}),
+        ...(isSourceOnlyFailure(err) || err instanceof LinkGoneError ? { sourceOnly: true } : {}),
+      }
+      : { status: 'error', message, playable: false };
+  }
+  const video = devSwitchOn() && result.videoName ? { video: result.videoName } : {};
+  logStep({ step: 'play_check', source: source.indexerName, title: source.title, ok: isHealthy(result), status: result.status, ...numbers, ...video, ms: Date.now() - t0 });
+  return result;
+}
+
 /**
  * Check one Source before it is played: the health check with the pass rule
  * (archive inspection always on). No setting turns it off; with no
@@ -53,9 +85,11 @@ export function isHealthy(result: HealthCheckResult): boolean {
  * error and the Source is not played.
  * `pool`: share NNTP connections across the checks of one Play entry press. A check whose pool was stopped (its Walk
  * ended, or its checks were stopped for an Unscramble retry) answered nothing: it writes no
- * play_check line.
+ * play_check line. A Backend that checks for itself does it instead, until `stop`.
  */
-export async function checkSource(source: SourceToCheck, pool?: NntpConnectionPool): Promise<HealthCheckResult> {
+export async function checkSource(source: SourceToCheck, pool?: NntpConnectionPool, stop?: AbortSignal): Promise<HealthCheckResult> {
+  const { check } = getActiveBackend();
+  if (check) return checkByBackend(check, source, stop);
   const t0 = Date.now();
   const peak = connectionPeak();
   const providers = enabledHealthCheckProviders();

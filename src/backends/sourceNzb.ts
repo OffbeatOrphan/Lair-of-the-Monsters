@@ -35,19 +35,18 @@ export interface SourceNzb {
  * from volume 0's first article (for an episode, only when that file is the episode's); when it says so a GoesLastError is
  * thrown and nothing uploaded. `stop` (the Walk's, when it
  * ends) cuts the grab or the Unscramble under way off: their connections close
- * at once and the original NZB comes back unchanged (the caller stops then).
+ * at once and the original NZB comes back unchanged (the caller stops then). `skipUnscramble`: the Backend puts a
+ * Scrambled RAR set in order itself. `untimed`: a Backend's own Play-time check, whose step line covers the grab.
  */
 export async function grabSourceNzb(
   source: BackendSource,
-  opts: { budgetMs?: number; logPrefix?: string; stopChecks?: () => () => void; stop?: AbortSignal; goesLast?: (length: number) => boolean; skipUnscramble?: boolean } = {},
+  opts: { budgetMs?: number; logPrefix?: string; stopChecks?: () => () => void; stop?: AbortSignal; goesLast?: (length: number) => boolean; skipUnscramble?: boolean; untimed?: boolean } = {},
 ): Promise<SourceNzb> {
-  const { budgetMs = 0, logPrefix = '', stopChecks, stop, goesLast, skipUnscramble = false } = opts;
+  const { budgetMs = 0, logPrefix = '', stopChecks, stop, goesLast, skipUnscramble = false, untimed = false } = opts;
   // The grab keeps its own download timeout and, as before this step existed,
   // its time doesn't come out of the Backend's wait.
-  const nzb = await timeStep(
-    { step: 'nzb_fetch', source: source.indexerName, title: source.title },
-    () => grabNzb(source.nzbUrl, source.title, undefined, logPrefix, source.indexerName, stop),
-  );
+  const grab = () => grabNzb(source.nzbUrl, source.title, undefined, logPrefix, source.indexerName, stop);
+  const nzb = untimed ? await grab() : await timeStep({ step: 'nzb_fetch', source: source.indexerName, title: source.title }, grab);
   if (skipUnscramble) return { nzb, remainingMs: budgetMs };
   // Work after the grab (Unscramble) comes out of the budget.
   const afterGrab = Date.now();

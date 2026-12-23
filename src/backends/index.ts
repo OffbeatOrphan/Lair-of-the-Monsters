@@ -11,6 +11,7 @@ export type {
   BackendStatus,
   CacheClearResult,
   CacheClearScope,
+  CheckedSource,
   MediaRequest,
   NzbHole,
   PrepareOptions,

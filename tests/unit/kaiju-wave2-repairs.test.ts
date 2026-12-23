@@ -3,12 +3,10 @@
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/kaiju-wave2-repairs.test.ts
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
 import { redirectConfigDir } from './redirect-config.ts';
+import { standInReactor } from './stand-in-reactor.ts';
 
 redirectConfigDir('ck-kaiju-w2-');
 process.env.BACKEND_ID = 'kaiju';
@@ -22,20 +20,10 @@ const indexer = http.createServer((_req, res) => { grabs++; res.end(NZB); });
 await new Promise<void>(done => indexer.listen(0, '127.0.0.1', done));
 const nzbUrl = (id: string) => `http://127.0.0.1:${(indexer.address() as AddressInfo).port}/${id}.nzb`;
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-w2-sock-'));
-const socketPath = path.join(dir, 'control.sock');
-const timings = { parseMs: 1, gateMs: 20, archiveMs: 30, durationMs: 4, totalMs: 60 };
-const reactor = http.createServer((req, res) => {
-  req.resume();
-  const json = (status: number, body: unknown) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
-  if (req.url === '/v1/prepare') return json(200, { fileId: 'f1', key: 'k', name: 'Film.mkv', size: 9, mime: 'video/x-matroska', durationSec: null, archiveKind: 'rar', libraryHit: false, timings });
-  const reason = req.url?.startsWith('/v1/stream/') ? 'unknown_file' : 'not_prepared';
-  json(404, { error: 'not known here', isBadSource: false, sourceOnly: false, episodeOnly: false, reason });
-});
-await new Promise<void>(done => reactor.listen(socketPath, done));
-const backend = createKaijuBackend({ socketPath, getProviders: () => [] });
+const reactor = await standInReactor(() => ({ archiveKind: 'rar' }));
+const backend = createKaijuBackend({ socketPath: reactor.socketPath, getProviders: () => [] });
 setKaijuBackendForTests(backend);
-after(() => { reactor.close(); indexer.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(() => { reactor.close(); indexer.close(); });
 
 test('a prepare writes one import_wait line, with the numbers the Reactor answered', async t => {
   const lines: string[] = [];
@@ -52,8 +40,8 @@ test('a remembered video the Reactor no longer has is asked for again, and not m
   remember({ source, play: undefined, ready: { nzoId: 'j', videoPath: 'gone', videoSize: 9 } });
   assert.ok(recall(source).ready, 'the Reactor\'s own entry counts as the active Backend\'s');
   const before = grabs;
-  const err = await prepareStream(source).then(() => undefined, (e: Error & { reason?: string }) => e);
-  assert.notEqual(err?.reason, 'unknown_file');
-  assert.equal(grabs, before + 1, 'its NZB is grabbed for a new prepare');
+  const video = await prepareStream(source);
+  assert.match(video.videoPath, /^f-/, 'it plays from a new prepare');
+  assert.equal(grabs, before + 1, 'its NZB is grabbed for it');
   assert.equal(recall(source).dead, undefined);
 });

@@ -24,6 +24,7 @@ import {
   type BackendStatus,
   type CacheClearResult,
   type CacheClearScope,
+  type CheckedSource,
   type MediaRequest,
   type NzbHole,
   type PrepareOptions,
@@ -243,12 +244,11 @@ function parsePrepared(body: string): ReactorPrepared | null {
   return obj as unknown as ReactorPrepared;
 }
 
-/** What the Reactor answered of a prepare, for its one `import_wait` line: the program writes none of its own. */
-function stepNumbers(reply: { status: number; body: string }): Record<string, unknown> {
-  if (reply.status !== 200) return { ok: false };
-  const p = parsePrepared(reply.body);
+/** What the Reactor answered of a prepare, for its step line: the program writes none of its own. A library hit's
+ *  numbers are all 0, so they are left out. */
+function stepNumbers(p: ReactorPrepared | null): Record<string, unknown> {
   if (!p) return { ok: false };
-  const t = p.timings;
+  const t = p.libraryHit ? undefined : p.timings;
   return {
     archive_kind: p.archiveKind, ...(p.libraryHit ? { library_hit: true } : {}),
     ...(t ? { parse_ms: t.parseMs, gate_ms: t.gateMs, archive_ms: t.archiveMs, duration_ms: t.durationMs } : {}),
@@ -664,87 +664,8 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     }
   }
 
-  async function prepare(source: BackendSource, opts: PrepareOptions = {}): Promise<PreparedVideo> {
-    const { logPrefix = '', timeoutMs = 0, onJob, stop, goesLast } = opts;
-    const isCancelled = () => opts.isCancelled?.() === true || stop?.aborted === true;
-    if (isCancelled()) throw new PrepareCancelledError();
-
-    let grabbed: Awaited<ReturnType<typeof grabSourceNzb>>;
-    try {
-      grabbed = await grabSourceNzb(source, { budgetMs: timeoutMs, logPrefix, stop, skipUnscramble: true });
-    } catch (err) {
-      if (isCancelled()) throw new PrepareCancelledError();
-      throw err;
-    }
-    if (isCancelled()) throw new PrepareCancelledError();
-
-    const sock = await requireSocket(READY_LIMIT_MS);
-    if (isCancelled()) throw new PrepareCancelledError();
-
-    const jobId = crypto.randomUUID();
-    onJob?.(jobId);
-
-    const se = seasonEpisodeOf(source.episodePattern);
-    const holes = opts.nzbHoles ?? source.nzbHoles;
-    const password = opts.password ?? source.password;
-    const biome = opts.biome ?? requestContext.getStore()?.manifestKey;
-    const episodes = source.isSeasonPack && source.episodesInSeason && source.episodesInSeason >= 1
-      ? Math.floor(source.episodesInSeason)
-      : undefined;
-
-    const body: Record<string, unknown> = {
-      jobId,
-      key: preparedKey(source),
-      nzb: Buffer.from(grabbed.nzb, 'utf8').toString('base64'),
-      release: {
-        title: source.title,
-        ...(source.indexerName ? { indexer: source.indexerName } : {}),
-        ...(source.guid ? { guid: source.guid } : {}),
-        ...(source.sizeBytes !== undefined ? { sizeBytes: source.sizeBytes } : {}),
-      },
-      ...(password ? { password } : {}),
-      ...(se ? { episode: { season: se.season, episode: se.episode, ...(source.episodePattern ? { pattern: source.episodePattern } : {}) } } : {}),
-      ...(episodes !== undefined ? { episodes } : {}),
-      ...(holes && holes.length > 0 ? { nzbHoles: holes } : {}),
-      lane: opts.lane ?? 'blocking',
-      ...(biome ? { biome } : {}),
-    };
-
-    const onAbort = () => { void cancel(jobId); };
-    stop?.addEventListener('abort', onAbort, { once: true });
-
-    let reply: { status: number; headers: http.IncomingHttpHeaders; body: string };
-    try {
-      reply = await timeStep(
-        { step: 'import_wait', source: source.indexerName, title: source.title, includes_upload: true },
-        () => socketRequest(sock, 'POST', '/v1/prepare', {
-          body,
-          timeoutMs: grabbed.remainingMs > 0 ? grabbed.remainingMs : DEFAULT_PREPARE_TIMEOUT_MS,
-          signal: stop,
-        }),
-        r => ({ job: jobId, ...stepNumbers(r) }),
-      );
-    } catch (err) {
-      if (err instanceof PrepareCancelledError || isCancelled()) throw new PrepareCancelledError();
-      throw new Error(redact((err as Error).message));
-    } finally {
-      stop?.removeEventListener('abort', onAbort);
-    }
-
-    if (isCancelled()) {
-      void cancel(jobId);
-      throw new PrepareCancelledError();
-    }
-
-    if (reply.status >= 200 && reply.status < 300) {
-      const prepared = parsePrepared(reply.body);
-      if (!prepared) throw new Error('the Yamata Reactor returned an invalid prepare reply');
-      if (prepared.durationSec !== null && prepared.durationSec !== undefined && goesLast?.(prepared.durationSec)) {
-        throw new GoesLastError(prepared.durationSec);
-      }
-      return toPreparedVideo(prepared, jobId);
-    }
-
+  /** Throws why a prepare the Reactor refused failed. */
+  function throwRefusal(reply: SocketReply): never {
     const refusal = parseApiError(reply);
     if (reply.status === 409 && refusal.reason === 'cancelled') {
       throw new PrepareCancelledError();
@@ -774,6 +695,119 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     if (refusal.reason) err.reason = refusal.reason;
     err.status = reply.status;
     throw err;
+  }
+
+  /** Asks the Reactor to prepare `nzb` as job `jobId`. `timed` puts the wait on its step line. */
+  async function askPrepare(
+    source: BackendSource,
+    nzb: string,
+    jobId: string,
+    opts: PrepareOptions,
+    timed: (ask: () => Promise<SocketReply>) => Promise<SocketReply> = ask => ask(),
+  ): Promise<ReactorPrepared> {
+    const { stop, timeoutMs = 0 } = opts;
+    const isCancelled = () => opts.isCancelled?.() === true || stop?.aborted === true;
+    const sock = await requireSocket(READY_LIMIT_MS);
+    if (isCancelled()) throw new PrepareCancelledError();
+
+    opts.onJob?.(jobId);
+
+    const se = seasonEpisodeOf(source.episodePattern);
+    const holes = opts.nzbHoles ?? source.nzbHoles;
+    const password = opts.password ?? source.password;
+    const biome = opts.biome ?? requestContext.getStore()?.manifestKey;
+    const episodes = source.isSeasonPack && source.episodesInSeason && source.episodesInSeason >= 1
+      ? Math.floor(source.episodesInSeason)
+      : undefined;
+
+    const body: Record<string, unknown> = {
+      jobId,
+      key: preparedKey(source),
+      nzb: Buffer.from(nzb, 'utf8').toString('base64'),
+      release: {
+        title: source.title,
+        ...(source.indexerName ? { indexer: source.indexerName } : {}),
+        ...(source.guid ? { guid: source.guid } : {}),
+        ...(source.sizeBytes !== undefined ? { sizeBytes: source.sizeBytes } : {}),
+      },
+      ...(password ? { password } : {}),
+      ...(se ? { episode: { season: se.season, episode: se.episode, ...(source.episodePattern ? { pattern: source.episodePattern } : {}) } } : {}),
+      ...(episodes !== undefined ? { episodes } : {}),
+      ...(holes && holes.length > 0 ? { nzbHoles: holes } : {}),
+      lane: opts.lane ?? 'blocking',
+      ...(biome ? { biome } : {}),
+    };
+
+    const onAbort = () => { void cancel(jobId); };
+    stop?.addEventListener('abort', onAbort, { once: true });
+
+    let reply: SocketReply;
+    try {
+      reply = await timed(() => socketRequest(sock, 'POST', '/v1/prepare', {
+        body,
+        timeoutMs: timeoutMs > 0 ? timeoutMs : DEFAULT_PREPARE_TIMEOUT_MS,
+        signal: stop,
+      }));
+    } catch (err) {
+      if (err instanceof PrepareCancelledError || isCancelled()) throw new PrepareCancelledError();
+      throw new Error(redact((err as Error).message));
+    } finally {
+      stop?.removeEventListener('abort', onAbort);
+    }
+
+    if (isCancelled()) {
+      void cancel(jobId);
+      throw new PrepareCancelledError();
+    }
+    if (!worked(reply)) throwRefusal(reply);
+    const prepared = parsePrepared(reply.body);
+    if (!prepared) throw new Error('the Yamata Reactor returned an invalid prepare reply');
+    return prepared;
+  }
+
+  /** The Play-time check: the Reactor's whole prepare, kept in its catalog, so the hand-off after it is a library hit. */
+  async function check(source: BackendSource, opts: { stop?: AbortSignal; logPrefix?: string } = {}): Promise<CheckedSource> {
+    const { stop, logPrefix } = opts;
+    let nzb: string;
+    try {
+      ({ nzb } = await grabSourceNzb(source, { logPrefix, stop, skipUnscramble: true, untimed: true }));
+    } catch (err) {
+      if (stop?.aborted) throw new PrepareCancelledError();
+      throw err;
+    }
+    const prepared = await askPrepare(source, nzb, crypto.randomUUID(), { stop });
+    return {
+      name: prepared.name,
+      ...(typeof prepared.durationSec === 'number' ? { durationSec: prepared.durationSec } : {}),
+      inArchive: prepared.archiveKind !== 'none',
+      numbers: stepNumbers(prepared),
+    };
+  }
+
+  async function prepare(source: BackendSource, opts: PrepareOptions = {}): Promise<PreparedVideo> {
+    const { logPrefix = '', timeoutMs = 0, stop, goesLast } = opts;
+    const isCancelled = () => opts.isCancelled?.() === true || stop?.aborted === true;
+    if (isCancelled()) throw new PrepareCancelledError();
+
+    let grabbed: Awaited<ReturnType<typeof grabSourceNzb>>;
+    try {
+      grabbed = await grabSourceNzb(source, { budgetMs: timeoutMs, logPrefix, stop, skipUnscramble: true });
+    } catch (err) {
+      if (isCancelled()) throw new PrepareCancelledError();
+      throw err;
+    }
+    if (isCancelled()) throw new PrepareCancelledError();
+
+    const jobId = crypto.randomUUID();
+    const prepared = await askPrepare(source, grabbed.nzb, jobId, { ...opts, timeoutMs: grabbed.remainingMs }, ask => timeStep(
+      { step: 'import_wait', source: source.indexerName, title: source.title, includes_upload: true },
+      ask,
+      reply => ({ job: jobId, ...(worked(reply) ? stepNumbers(parsePrepared(reply.body)) : { ok: false }) }),
+    ));
+    if (typeof prepared.durationSec === 'number' && goesLast?.(prepared.durationSec)) {
+      throw new GoesLastError(prepared.durationSec);
+    }
+    return toPreparedVideo(prepared, jobId);
   }
 
   async function probe(video: PreparedVideo, opts: ProbeOptions = {}): Promise<void> {
@@ -873,6 +907,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     capabilities: KAIJU_CAPABILITIES,
     findPrepared,
     stillPrepared,
+    check,
     prepare,
     probe,
     cancel,

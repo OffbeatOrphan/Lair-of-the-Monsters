@@ -459,7 +459,8 @@ export async function playEntryFromCandidates(
       // The check samples the file AltMount is told to play: the episode selector it is sent.
       const used = pool;
       const source = { ...played(index), episodePattern: filePattern, isSeasonPack: list[index].isSeasonPack, episodesInSeason };
-      checkWithGate(source, () => checkSource(source, used), AbortSignal.any([mine.signal, gates.signal]))
+      const stop = AbortSignal.any([mine.signal, gates.signal]);
+      checkWithGate(source, () => checkSource(source, used, stop), stop)
         .then(({ result, gate }) => {
           if (checking.get(index) !== mine) return;
           runOf(index).gate = gate;

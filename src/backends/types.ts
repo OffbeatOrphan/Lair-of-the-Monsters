@@ -92,6 +92,17 @@ export interface PrepareOptions {
   biome?: string;
 }
 
+/** What a Backend's own check read of a Source it found healthy. */
+export interface CheckedSource {
+  /** The video's name and its length in seconds, when they could be read. */
+  name: string;
+  durationSec?: number;
+  /** The video lies in an archive. */
+  inArchive: boolean;
+  /** The check's numbers, for its step line. */
+  numbers: Record<string, unknown>;
+}
+
 /** Options for probe. `title` and `source` only label the first-byte step line. */
 export interface ProbeOptions {
   logPrefix?: string;
@@ -127,6 +138,12 @@ export interface Backend {
 
   /** Cheap check that a remembered prepared video still exists on the Backend. */
   stillPrepared(mediaPath: string): Promise<boolean>;
+
+  /**
+   * The Play-time check, when the Backend makes it itself on its own connections; without it Codename: Kaiju's health
+   * check runs. A healthy Source's prepare then finds the work done. Throws as prepare does; `stop` ends it.
+   */
+  check?(source: BackendSource, opts?: { stop?: AbortSignal; logPrefix?: string }): Promise<CheckedSource>;
 
   /**
    * Prepare: hand the Source to the Backend and wait until its video is found.
