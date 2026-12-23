@@ -18,6 +18,7 @@ step that did not pass the machine is off with its disk kept, and the step's log
 letter of the Version file after it was signed.
 """
 import contextlib
+import datetime
 import fcntl
 import io
 import json
@@ -43,6 +44,8 @@ FOLDER = 'versiontest'  # in the machine's home folder
 MINUTE = float(os.environ.get('KF_STAND_IN_MINUTE', 60))  # seconds
 MEMINFO = os.environ.get('KF_STAND_IN_MEMINFO', '/proc/meminfo')
 MIN_MEMORY_MIB = 6144  # 6 GB, matching ~/kf-test-machine/start
+PROGRESS_FILE = 'progress.json'  # beside tested.json: step, start and last duration
+DURATIONS_FILE = os.path.join(signversion.SIGNED_FOLDER, 'versiontest-durations.json')
 USAGE = __doc__.split('\n\n')[1]
 
 
@@ -119,21 +122,25 @@ def stream_output(proc, label, on_line=None, started=None):
         else:
             print('  ' + line, end='', flush=True)
 
-    while True:
-        wait_for = max(0.0, last_output + interval - time.monotonic())
-        ready, _, _ = select.select([fd], [], [], wait_for)
-        if ready:
-            chunk = os.read(fd, 4096)
-            if not chunk:
-                break
-            buf += chunk
-            while b'\n' in buf:
-                raw_line, buf = buf.split(b'\n', 1)
-                emit(raw_line + b'\n')
-        else:
-            elapsed = int(time.monotonic() - started)
-            print(f'  still running: {label} ({elapsed}s)', flush=True)
-            last_output = time.monotonic()
+    try:
+        while True:
+            wait_for = max(0.0, last_output + interval - time.monotonic())
+            ready, _, _ = select.select([fd], [], [], wait_for)
+            if ready:
+                chunk = os.read(fd, 4096)
+                if not chunk:
+                    break
+                buf += chunk
+                while b'\n' in buf:
+                    raw_line, buf = buf.split(b'\n', 1)
+                    emit(raw_line + b'\n')
+            else:
+                elapsed = int(time.monotonic() - started)
+                print(f'  still running: {label} ({elapsed}s)', flush=True)
+                last_output = time.monotonic()
+    except BaseException:
+        proc.terminate()
+        raise
     if buf:
         emit(buf + (b'\n' if not buf.endswith(b'\n') else b''))
     return ''.join(lines)
@@ -242,11 +249,38 @@ def inside(words, log, label='the blank machine test'):
 
 
 # --- The two commands
-def keep_record(number, record):
-    path = signversion.kept(number, signversion.TESTED_FILE)
-    with open(path + '.new', 'w') as f:
-        json.dump(record, f, indent=2)
+def now_iso():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def read_json_dict(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except (FileNotFoundError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def write_json_atomic(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + '.new', 'w', encoding='utf-8') as f:
+        json.dump(data, f, indent=2)
     os.replace(path + '.new', path)
+
+
+def load_last_durations():
+    return read_json_dict(DURATIONS_FILE)
+
+
+def save_last_duration(kind, seconds):
+    durations = load_last_durations()
+    durations[kind] = round(seconds, 2)
+    write_json_atomic(DURATIONS_FILE, durations)
+
+
+def keep_record(number, record):
+    write_json_atomic(signversion.kept(number, signversion.TESTED_FILE), record)
 
 
 def test_version(number):
@@ -256,6 +290,28 @@ def test_version(number):
     steps = [('update', n, f'the update from {n}') for n in older]
     steps.append(('failure', list(older)[-1], f'the forced failure from {list(older)[-1]}'))
     record = signversion.tested(number, data)
+    progress_path = signversion.kept(number, PROGRESS_FILE)
+    prev = read_json_dict(progress_path)
+    prev_durations = prev.get('durations', {}) if prev.get('versionFile') == record['versionFile'] else {}
+    progress = {
+        'version': number,
+        'versionFile': record['versionFile'],
+        'status': 'running',
+        'step': prev.get('step') if prev.get('versionFile') == record['versionFile'] else None,
+        'kind': prev.get('kind') if prev.get('versionFile') == record['versionFile'] else None,
+        'phase': 'starting',
+        'startedAt': now_iso(),
+        'stepStartedAt': prev.get('stepStartedAt') if prev.get('versionFile') == record['versionFile'] else None,
+        'updatedAt': now_iso(),
+        'lastDurationSeconds': None,
+        'passed': list(record['passed']),
+        'durations': dict(prev_durations) if isinstance(prev_durations, dict) else {},
+    }
+
+    def save_progress(**updates):
+        progress.update(updates, updatedAt=now_iso())
+        write_json_atomic(progress_path, progress)
+
     with the_machine():
         if machine_is_on():
             raise Stop('The blank machine is on, so someone may be using it. Turn it off first: ~/kf-test-machine/stop')
@@ -265,7 +321,19 @@ def test_version(number):
                 print(f'Passed before: {step}', flush=True)
                 continue
             print(f'Codename: Kaiju {number}: {step}', flush=True)
-            wait_for_memory()
+            step_t0 = time.monotonic()
+            save_progress(
+                status='running', step=step, kind=kind, phase='waiting for memory',
+                stepStartedAt=now_iso(), lastDurationSeconds=load_last_durations().get(kind),
+                passed=list(record['passed']),
+            )
+            try:
+                wait_for_memory()
+            except BaseException as e:
+                state = 'failed' if isinstance(e, Stop) else 'stopped'
+                save_progress(status=state, phase=state)
+                raise
+            save_progress(phase='running')
             plan = json.dumps({'older': older[old], 'new': version}).encode()
             files = {**release, 'plan.json': plan, versionfile.PARTS['helper']: part(old, older[old], 'helper')}
             log_path = signversion.kept(number, re.sub(r'[^\w.-]+', '-', step) + '.log')
@@ -280,18 +348,25 @@ def test_version(number):
                 if code != 0:
                     raise Stop(f'Codename: Kaiju {number} did not pass: {step}. Do not publish it.\nWhat happened: {log_path}',
                                after="The signature stays here. The machine is off, its disk kept until the next run.")
-            except BaseException:
+            except BaseException as e:
+                state = 'failed' if isinstance(e, Stop) else 'stopped'
+                save_progress(status=state, phase=state)
                 try:
                     machine('stop')
-                except Stop as e:
-                    print(f'The blank machine may still be on. {e}', file=sys.stderr)
+                except Stop as stop_err:
+                    print(f'The blank machine may still be on. {stop_err}', file=sys.stderr)
                 raise
+            elapsed = round(time.monotonic() - step_t0, 2)
+            save_last_duration(kind, elapsed)
             record['passed'].append(step)
             keep_record(number, record)
+            progress['durations'][step] = elapsed
+            save_progress(passed=list(record['passed']), lastDurationSeconds=elapsed, phase='passed')
             print(f'Passed: {step}', flush=True)
             machine('reset')
             blank = True
     keep_record(number, {**record, 'done': True})
+    save_progress(status='done', phase='done', passed=list(record['passed']))
     if is_test(number):
         print(f'\nCodename: Kaiju {number} passed. A Test Version has its signature already.')
         return

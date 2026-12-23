@@ -637,5 +637,103 @@ case "$*" in *install*docker.io*docker-compose-v2*) sleep 0.2; touch $KF_STAND_I
         self.assertGreaterEqual(len(heartbeats), 3, said)
 
 
+class ProgressFileTest(VersionTestCase):
+    """A progress file beside tested.json holds step, start and last duration; right after stop + rerun; no secret."""
+
+    def read_progress(self, number):
+        path = os.path.join(self.kept(number), 'progress.json')
+        with open(path, encoding='utf-8') as f:
+            raw = f.read()
+        return raw, json.loads(raw)
+
+    def test_progress_file_tracks_step_start_last_duration_and_holds_no_secret(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.2')
+        code, said = self.run_tool('0.1.2')
+        self.assertEqual(code, 0, said)
+        raw, prog = self.read_progress('0.1.2')
+        self.assertEqual(prog['version'], '0.1.2')
+        self.assertEqual(prog['status'], 'done')
+        self.assertEqual(prog['step'], 'the forced failure from 0.1.1')
+        self.assertTrue(prog['stepStartedAt'].endswith('Z'), prog)
+        self.assertEqual(prog['passed'], ['the update from 0.1.1', 'the forced failure from 0.1.1'])
+        self.assertGreater(prog['durations']['the update from 0.1.1'], 0)
+        self.assertGreater(prog['durations']['the forced failure from 0.1.1'], 0)
+        self.assertNotIn("the machine's password", raw)
+
+        # Publish 0.1.2 and test 0.1.3: while step 1 runs, progress.json already shows lastDurationSeconds from 0.1.2.
+        self.write('releases/v0.1.2/.about', json.dumps({
+            'isDraft': False, 'isPrerelease': False, 'name': 'Codename: Kaiju 0.1.2', 'body': 'What 0.1.2 changes'}))
+        self.signed_draft('0.1.3')
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "start${1:+ $*}" >> $T/calls
+echo "paused-for-progress"
+while [ ! -e "$T/go" ]; do sleep 0.02; done
+mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
+''')
+        mid_prog = None
+        with subprocess.Popen(
+            [sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), '0.1.3'],
+            env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL,
+        ) as p:
+            lines = []
+            for line in p.stdout:
+                lines.append(line)
+                if 'paused-for-progress' in line and mid_prog is None:
+                    _, mid_prog = self.read_progress('0.1.3')
+                    self.write('go', '')
+            code, said = p.wait(timeout=30), ''.join(lines)
+        self.assertEqual(code, 0, said)
+        self.assertIsNotNone(mid_prog)
+        self.assertEqual(mid_prog['status'], 'running')
+        self.assertEqual(mid_prog['step'], 'the update from 0.1.2')
+        self.assertTrue(mid_prog['stepStartedAt'].endswith('Z'), mid_prog)
+        self.assertIsInstance(mid_prog['lastDurationSeconds'], (int, float))
+        self.assertGreater(mid_prog['lastDurationSeconds'], 0)
+
+    def test_progress_file_is_right_after_a_stop_and_a_second_run(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.2')
+        # Pause on the second start (forced failure) so we can stop it cleanly with SIGTERM.
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "start${1:+ $*}" >> $T/calls
+if [ -e "$T/pause-next" ]; then
+  echo "ready-to-stop"
+  while [ ! -e "$T/never" ]; do sleep 0.05; done
+fi
+touch "$T/pause-next"
+mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
+''')
+        with subprocess.Popen(
+            [sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), '0.1.2'],
+            env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL,
+        ) as p:
+            lines = []
+            for line in p.stdout:
+                lines.append(line)
+                if 'ready-to-stop' in line:
+                    p.terminate()
+            code, said = p.wait(timeout=30), ''.join(lines)
+        self.assertNotEqual(code, 0, said)
+        _, stopped = self.read_progress('0.1.2')
+        self.assertEqual(stopped['status'], 'stopped')
+        self.assertEqual(stopped['step'], 'the forced failure from 0.1.1')
+        self.assertEqual(stopped['passed'], ['the update from 0.1.1'])
+        self.assertTrue(stopped['stepStartedAt'].endswith('Z'), stopped)
+
+        # Second run resumes from step 2 and finishes cleanly.
+        self.write('home/kf-test-machine/start', MACHINE['start'])
+        code, said = self.run_tool('0.1.2')
+        self.assertEqual(code, 0, said)
+        self.assertIn('Passed before: the update from 0.1.1', said)
+        _, done = self.read_progress('0.1.2')
+        self.assertEqual(done['status'], 'done')
+        self.assertEqual(done['step'], 'the forced failure from 0.1.1')
+        self.assertEqual(done['passed'], ['the update from 0.1.1', 'the forced failure from 0.1.1'])
+        self.assertGreaterEqual(done['stepStartedAt'], stopped['stepStartedAt'])
+        self.assertIn('the update from 0.1.1', done['durations'])
+        self.assertIn('the forced failure from 0.1.1', done['durations'])
+
+
 if __name__ == '__main__':
     unittest.main()
