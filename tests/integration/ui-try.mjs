@@ -198,7 +198,7 @@ try {
     indexer.offer([dead, gone, healthy, second]);
     const marks = root + '/config/dead-nzbs.json';
     const saved = fs.existsSync(marks) ? JSON.parse(fs.readFileSync(marks, 'utf8')) : {};
-    saved[dead.link] = { title: dead.title, indexerName: 'Release indexer', createdAt: Date.now(), expiresAt: 0,
+    saved[dead.link] = { title: dead.title, indexerName: 'Release indexer', createdAt: Date.now(), expiresAt: 0, backend: 'kaiju',
       error: { message: 'Health check: articles missing', isBadSource: true, isTimeout: false, isEpisodeSpecific: false } };
     fs.writeFileSync(marks, JSON.stringify(saved));
     await world.restart();

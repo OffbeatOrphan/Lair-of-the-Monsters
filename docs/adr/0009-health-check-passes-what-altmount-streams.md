@@ -41,7 +41,7 @@ What 0.9.0 starts from, the Yamata Reactor being built on a vendored `infinidysk
 | Stored RAR4, however named | `.partNN.rar`; `.rar` with `.r00` to `.r99`, going on as `.s00`, `.s01` …; named by numbers only (scrambled); named by a hash with no `.rar`. Where the names do not give the order, the volume number in each volume's own header does |
 | Stored RAR5 | one volume, many, or scrambled and hash-named, in the order of their headers |
 | Stored 7z | one file, or cut in volumes (`.7z.001` …), in the order of their numbers: a 7z volume has no number inside it |
-| Stored RAR4, RAR5 or 7z with a password | the file data encrypted (`-p`) or the headers too (`-hp`, `-mhe=on`), when the password opens it. It is taken from the NZB's `<meta type="password">`, from `{{password}}` in the title, or from `?password=` in the NZB's URL, which did not count before |
+| Stored RAR4, RAR5 or 7z with a password | the file data encrypted (`-p`) or the headers too (`-hp`, `-mhe=on`), when the password opens it. It is taken from the NZB's own XML (`<meta type="password">`), else from `{{password}}` in the release's name or in the NZB's URL, else from `?password=` in that URL. One found only in the URL did not count before |
 | One episode of a pack or an archive | found by `S04E07`, `4x07`, `S0407` or `S01071` (no `E`), or a daily show's aired date. Extras are passed over (an `Extras/` folder, `NCOP`, `NCED`, `Creditless`). A pack without the asked episode is blocked for that episode only (`episodeOnly: true`), and its other episodes still play |
 
 **Blocked at once, as a bad Source (`isBadSource: true`, [ADR 0004](0004-dead-means-bad-source.md)):**
