@@ -56,6 +56,15 @@ class ThisRepoTest(CopyCase):
         self.assertIn(f'(https://github.com/{apppush.APP}/security/advisories/new)', page)  # the private form of the app's own repo
         self.assertNotIn('@', page)  # no address, no account name to write to
 
+    def test_the_copy_leaves_out_how_a_version_is_made(self):  # #1288: taken out by its heading
+        cleancopy.make('0.2.0', folder=self.app)
+        with open(os.path.join(cleancopy.REPO, 'DEVELOPING.md'), encoding='utf-8') as f, open(os.path.join(self.app, 'DEVELOPING.md'), encoding='utf-8') as g:
+            lair, app = f.read(), g.read()
+        for heading in ('## How a Version is made', "### The owner's signature"):
+            self.assertIn(f'\n{heading}\n', lair)
+            self.assertNotIn(heading, app)
+        self.assertNotRegex(app, r'ck-owner|signversion|release\.py')
+
     def test_the_copy_names_neither_the_lairs_tools_nor_the_laptop(self):  # #718's review, #759's second look
         cleancopy.make('0.2.0', folder=self.app)
         naming = subprocess.run(['git', '-C', self.app, 'grep', '-n', '-P', r'(?i:brain tools|brainreport|brainread|tools\\?/brain|brain\.local)|\bBrain\b(?! of a Genius)'],

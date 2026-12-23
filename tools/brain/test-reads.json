@@ -3199,7 +3199,7 @@
       "tools/brain/indexers.example.json"
     ],
     "test_tagline.py": [
-      "DEVELOPING.md"
+      "*"
     ],
     "test_testbed.py": [
       "src/health/nntpConnection.ts",

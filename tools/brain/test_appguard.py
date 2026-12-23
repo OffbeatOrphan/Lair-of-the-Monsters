@@ -391,12 +391,12 @@ class OwnersKeyTest(AppGuardCase):
     CK = 'ck-owner git -C ~/code/Codename-Kaiju push origin main'
 
     def test_the_owner_is_handed_the_way_in_through_their_key(self):
-        """Main takes only a commit whose six tests passed, so the first push goes to a branch, never straight to main."""
+        """Main takes only a commit whose tests passed, so the first push goes to a branch, never straight to main: `open`, then `ship`."""
         for said in (appguard.REFUSE_OWNER, appguard.ONE_WAY, self.judge(DO, self.app)):
             with self.subTest(said):
-                self.assertIn(f'`! {self.CK}:version-X.Y.Z`', said)
-                self.assertNotIn(f'{self.CK}`', said)
-                self.assertIn('"The way in"', said)
+                self.assertIn('`! ck-owner python3 -I tools/brain/release.py open X.Y.Z`', said)
+                self.assertNotIn(self.CK, said)
+                self.assertIn('"How a Version is made"', said)
 
     def test_an_agent_never_runs_it_in_any_form(self):
         ck, full = self.CK, os.path.expanduser('~/.local/bin/ck-owner')

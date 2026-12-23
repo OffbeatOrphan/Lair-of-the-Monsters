@@ -640,11 +640,14 @@ class PublishVersionTest(GuardCase):
                              'docker inspect ghcr.io/reyespascal/kaijuflow:0.1.0',
                              'git commit -m "never docker push ghcr.io/reyespascal/kaijuflow:0.1.0"'))
 
-    def test_the_owners_tag_line_in_developing_md_is_refused(self):
-        """The line the owner pastes to tag a Version (DEVELOPING.md, "The owner tags it") is the owner's alone."""
+    def test_the_owners_lines_in_developing_md_are_refused(self):
+        """The lines the owner types to make a Version (DEVELOPING.md, "The owner's lines") are the owner's alone, without the key too."""
         with open(os.path.join(HERE, '..', '..', 'DEVELOPING.md')) as f:
-            line = re.search(r'\*\*The owner tags it\.\*\*.*?```sh\n(.*?)\n\s*```', f.read(), re.S).group(1).strip()
-        self.assert_refused((line,))
+            lines = re.findall(r'`(?:! )?([^`]*ck-owner [^`]*)`', f.read().split("\n### The owner's lines\n")[1].split('\n### ')[0])
+        self.assertEqual([re.search(r'release\.py (\w+)', line)[1] for line in lines], ['open', 'ship', 'sign', 'finish', 'withdraw'])
+        for line in (*lines, *(line.replace('ck-owner ', '') for line in lines)):
+            code, err = self.hook(line)
+            self.assertEqual((code, 'Only the owner types' in err), (2, True), line)
 
     def test_moving_a_version_tag_is_refused(self):
         """A tag moved to the fixed commit is the owner's line (spec #554, point a): an agent's is refused, forced or not."""
