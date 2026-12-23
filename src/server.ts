@@ -52,7 +52,6 @@ import { getActiveBackend } from './backends/index.js';
 import { backendCapabilities } from './backends/capabilities.js';
 import { noSavedSecretsInWords } from './config/savedSecrets.js';
 import { configData, configUnreadable, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, NEWEST_VERSION_FILE, appProvider } from './config/index.js';
-import { bindVerifyTlsCertificates } from './health/nntpConnection.js';
 import { createStatusRoutes } from './routes/status.js';
 import { createHealthHandler } from './routes/health.js';
 import { clearCacheWith } from './status/clearCache.js';
@@ -71,7 +70,6 @@ import { createAddressRoutes } from './routes/addresses.js';
 import { createInstallRoutes } from './routes/install.js';
 import { isNewer, isVersion, readNewestVersion } from './setup/newestVersion.js';
 import { createVersionRoutes } from './routes/version.js';
-import { testUsenetLogin } from './health/usenetLoginTest.js';
 import { checkYamataReactorReadiness, startStartupCheck } from './setup/startupCheck.js';
 import { HelperRepair } from './setup/helperRepair.js';
 import { Updating } from './setup/updating.js';
@@ -84,9 +82,6 @@ const PORT = process.env.PORT || 1337;
 
 // Titles, release names and usernames are in the log only with Field Notes on.
 bindDetailedLog(() => config.detailedLog);
-
-// TLS certificate checks for NNTP follow the current setting.
-bindVerifyTlsCertificates(() => config.healthChecks?.verifyTlsCertificates !== false);
 
 const app = express();
 app.set('trust proxy', 1);
@@ -199,6 +194,38 @@ const syncProvider = async (): Promise<string> => {
 
 // The Usenet page's two checks, which the start-up check runs too.
 const verifyTlsCertificates = () => config.healthChecks?.verifyTlsCertificates !== false;
+const OUT_OF_CONNECTIONS = /\bconnections\b|\bconnection limit\b|\bthreads\b/i;
+const WRONG_LOGIN = /fail|wrong|invalid|incorrect|password|credential/i;
+const NEEDS_A_LOGIN = 'This server needs a login: enter the username and password from your provider\'s welcome email.';
+
+function mapReactorLoginResult(r: { ok: boolean; code?: number; message: string }): {
+  ok: boolean; message: string; rejected?: boolean; unclear?: boolean;
+} {
+  const { ok, code, message } = r;
+  if (ok) return { ok, message: 'Connected' };
+  if (code === undefined) return { ok, message: `Codename: Kaiju couldn't test the login: ${message.replace(/\bDistributor\b/g, 'Yamata Reactor')}.` };
+  if (code === 0) return { ok, message: `Couldn't log in to the server (${message}). Check the server address, port and TLS.` };
+  if (code === 480) return { ok, rejected: true, message: NEEDS_A_LOGIN };
+  if ((code === 481 || code === 482) && !OUT_OF_CONNECTIONS.test(message)) {
+    return { ok, rejected: true, unclear: !WRONG_LOGIN.test(message), message: 'Login failed: the server rejected the username or password. Check both.' };
+  }
+  return { ok, message: `Login failed: the server refused this account (${message}). It may be out of connections or not active.` };
+}
+
+const testProviderLogin = async (s: {
+  host: string; port: number; useTLS: boolean; username: string; password: string; verifyTlsCertificates?: boolean;
+}): Promise<{ ok: boolean; message: string; rejected?: boolean; unclear?: boolean }> => {
+  const backend = getActiveBackend();
+  if (backend.capabilities.socketStream && backend.loginTest) {
+    return mapReactorLoginResult(await backend.loginTest({
+      ...s,
+      verifyTlsCertificates: s.verifyTlsCertificates ?? verifyTlsCertificates(),
+    }));
+  }
+  const { testUsenetLogin } = await import('./health/usenetLoginTest.js');
+  return testUsenetLogin(s);
+};
+
 const altmountState = async () => {
   const backend = getActiveBackend();
   const s = await backend.status();
@@ -210,7 +237,7 @@ app.use('/api/usenet', createUsenetProviderRoutes({
   getProviders,
   addProvider,
   updateProvider,
-  testLogin: testUsenetLogin,
+  testLogin: testProviderLogin,
   onProviderSaved: syncProvider,
   getVerifyTlsCertificates: verifyTlsCertificates,
   setVerifyTlsCertificates: on => {
@@ -355,6 +382,9 @@ installShutdownHandlers(async () => {
   if (activeBackend.capabilities.socketStream) {
     activeBackend.start?.();
   } else {
+    // TLS certificate checks for legacy Node NNTP health checks follow the current setting.
+    const { bindVerifyTlsCertificates } = await import('./health/nntpConnection.js');
+    bindVerifyTlsCertificates(verifyTlsCertificates);
     // Start the Distributor before anything checks the provider or sets AltMount up.
     distributor.start();
   }
@@ -374,7 +404,7 @@ installShutdownHandlers(async () => {
       return p ? { host: p.host, port: p.port, useTLS: p.useTLS !== false, username: p.username ?? '', password: p.password ?? '',
         verifyTlsCertificates: verifyTlsCertificates() } : null;
     },
-    testLogin: testUsenetLogin,
+    testLogin: testProviderLogin,
   });
   helperRepair.start();
   updating.start();

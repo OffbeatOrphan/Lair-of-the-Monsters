@@ -14,21 +14,19 @@ import { replaceFile } from '../utils/replaceFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-import { NntpConnectionPool } from '../health/nntpConnection.js';
 import { logPrepareStart } from './streamCache.js';
 import { remember, recall, sourcesOf } from './sourceMemory.js';
-import { logPlayFailed } from '../utils/stepTiming.js';
+import { devSwitchOn, logPlayFailed, logStep } from '../utils/stepTiming.js';
 import { grabRelease, markSourceAlone, refusedBy, linkGone } from './releaseGrab.js';
 import { mergeLate, placesOf, shiftPlaces } from './lateSources.js';
-import { getActiveBackend, PrepareCancelledError } from '../backends/index.js';
-import { isBadGrab } from '../backends/nzbGrab.js';
-import { sourceFailure, isSourceFailure, GoesLastError } from '../backends/types.js';
+import { getActiveBackend, PrepareCancelledError, type Backend, type BackendSource } from '../backends/index.js';
+import { isBadGrab, LinkGoneError } from '../backends/nzbGrab.js';
+import { sourceFailure, isSourceFailure, isSourceOnlyFailure, GoesLastError } from '../backends/types.js';
 import { selectTimeoutMs, formatTimeoutSeconds, type TimeoutSet } from './timeoutDefaults.js';
 import type { RegenerationCandidate, ReleaseSource, StreamData } from './types.js';
 import type { PlayConfig } from '../types.js';
 import { formatBytes } from '../parsers/metadataParsers.js';
-import { blockedFailure, checkSource, isHealthy, enabledHealthCheckProviders } from './playTimeCheck.js';
-import { checkWithGate, preparedAgain, prepareWithGate, type GateCopy } from './gate.js';
+import { preparedAgain } from './playingFile.js';
 import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, type WalkDecision, type WalkEvent } from './walk.js';
 import { isGemini } from './gemini.js';
 import { episodeOf, manifestKeyOf, sessionOfProfile, type PlayContext } from './playContext.js';
@@ -312,6 +310,73 @@ export function walkFoundNothing(err: unknown): boolean {
 }
 const nothingToPlay = (message: string) => Object.assign(new Error(message), { walkEnded: true });
 
+/** Result of a Play-time check run directly by a Backend that owns its own check (Yamata Reactor). */
+export interface BackendCheckResult {
+  status: string;
+  message: string;
+  playable: boolean;
+  videoName?: string;
+  videoLength?: number;
+  episodeOnly?: boolean;
+  sourceOnly?: boolean;
+  containerType?: string;
+}
+
+/** True for a Play-time check status that may be handed to the Backend. */
+export function isHealthyCheck(result: { status: string }): boolean {
+  return result.status === 'verified' || result.status === 'verified_stored' || result.status === 'verified_archive';
+}
+
+/** The Source failure of a check that blocked: for one episode when the check says so. */
+export function blockedCheckFailure(result: { message: string; episodeOnly?: boolean }): ReturnType<typeof sourceFailure> {
+  return sourceFailure(`Play-time check: ${result.message}`, false, result.episodeOnly === true);
+}
+
+/** A clicked Source's check blocked this indexer's NZB alone: its Release's other Sources may still play. */
+export class SourceOnlyCheckError extends Error {
+  constructor(readonly failure: ReturnType<typeof sourceFailure>) {
+    super(failure.message);
+    this.name = 'SourceOnlyError';
+  }
+}
+
+/** Run the Backend's own Play-time check (`Backend.check`) and emit its `play_check` step line. */
+export async function runBackendCheck(
+  check: NonNullable<Backend['check']>,
+  source: BackendSource,
+  stop?: AbortSignal,
+): Promise<BackendCheckResult> {
+  const t0 = Date.now();
+  let result: BackendCheckResult;
+  let numbers: Record<string, unknown> = {};
+  try {
+    const found = await check(source, { stop });
+    numbers = found.numbers;
+    result = {
+      status: found.inArchive ? 'verified_stored' : 'verified',
+      message: 'the Yamata Reactor has it ready',
+      playable: true,
+      videoName: found.name,
+      ...(found.durationSec !== undefined ? { videoLength: found.durationSec } : {}),
+    };
+  } catch (err) {
+    if (stop?.aborted) throw err;
+    const { message, isEpisodeSpecific } = err as Error & { isEpisodeSpecific?: boolean };
+    result = isSourceFailure(err)
+      ? {
+        status: 'blocked',
+        message,
+        playable: false,
+        ...(isEpisodeSpecific ? { episodeOnly: true } : {}),
+        ...(isSourceOnlyFailure(err) || err instanceof LinkGoneError ? { sourceOnly: true } : {}),
+      }
+      : { status: 'error', message, playable: false };
+  }
+  const video = devSwitchOn() && result.videoName ? { video: result.videoName } : {};
+  logStep({ step: 'play_check', source: source.indexerName, title: source.title, ok: isHealthyCheck(result), status: result.status, ...numbers, ...video, ms: Date.now() - t0 });
+  return result;
+}
+
 // ── The adapter: runs the Play entry's Walk (walk.ts) against the NZB grab, the Play-time check and the Backend ──
 
 /** What the adapter holds for one Source of the Walk: the Backend's job, what the check and the prepare found. */
@@ -325,8 +390,8 @@ interface SourceRun {
   grabbedOf?: number;
   video?: StreamData;
   prepareError?: Error;
-  /** Its copy under the Distributor's gate, once its check was healthy. */
-  gate?: GateCopy;
+  /** Its copy under the Distributor's gate, once its check was healthy (legacy AltMount+Distributor mode only). */
+  gate?: unknown;
   /** The name lookup in the hunt: `lookedUp`, its odd name was looked up before its grab; `namedSure`, the lookup
    *  made it sure; `skipped`, its name is another title's, so it is never grabbed. */
   lookedUp?: boolean;
@@ -379,11 +444,19 @@ export async function playEntryFromCandidates(
   sessionPromises.set(sessionKey, deferred);
 
   const tag = `▶️ Play entry [${sessionKey}]`;
+  // Only legacy Backends without their own `check` load the Node NNTP health check and Distributor gate modules.
+  const legacy = backend.check
+    ? null
+    : await Promise.all([
+      import('../health/nntpConnection.js'),
+      import('./playTimeCheck.js'),
+      import('./gate.js'),
+    ]).then(([nntp, checkMod, gateMod]) => ({ nntp, checkMod, gateMod }));
   // The Play-time check: every Source is checked before the Backend gets it, whatever the
   // health-check switches say. With no enabled provider every
   // check answers an error, so nothing is handed over and the play shows the failure video.
-  const providers = enabledHealthCheckProviders();
-  let pool = providers.length > 0 ? new NntpConnectionPool() : undefined;
+  const providers = legacy ? legacy.checkMod.enabledHealthCheckProviders() : [];
+  let pool = legacy && providers.length > 0 ? new legacy.nntp.NntpConnectionPool() : undefined;
   // Aborted when the hunt ends, played or not: every copy under the Distributor's gate but the one it plays is let go.
   const gates = new AbortController();
 
@@ -460,7 +533,10 @@ export async function playEntryFromCandidates(
       const used = pool;
       const source = { ...played(index), episodePattern: filePattern, isSeasonPack: list[index].isSeasonPack, episodesInSeason };
       const stop = AbortSignal.any([mine.signal, gates.signal]);
-      checkWithGate(source, () => checkSource(source, used, stop), stop)
+      const runCheck: Promise<{ result: BackendCheckResult; gate?: unknown }> = backend.check
+        ? runBackendCheck(backend.check, source, stop).then(result => ({ result }))
+        : legacy!.gateMod.checkWithGate(source, () => legacy!.checkMod.checkSource(source, used, stop), stop);
+      runCheck
         .then(({ result, gate }) => {
           if (checking.get(index) !== mine) return;
           runOf(index).gate = gate;
@@ -475,19 +551,19 @@ export async function playEntryFromCandidates(
             console.log(`${tag} ✔️ #${index + 1} sure by extra proof: ${named(proved.flowWhy)}`);
           }
           // A check whose pool was stopped (its Walk ended) was not answered: no verdict to log.
-          if (!isHealthy(result) && !used?.stopped) console.log(`${tag} ❌ #${index + 1} not healthy (${result.message}) — ${named(list[index].title)}`);
+          if (!isHealthyCheck(result) && !used?.stopped) console.log(`${tag} ❌ #${index + 1} not healthy (${result.message}) — ${named(list[index].title)}`);
           // This indexer's NZB alone is at fault: its Source is marked dead here, and the Walk grabs the Release from
           // another indexer when one is left.
           let alone: { left?: string[] } = {};
           if (result.sourceOnly) {
-            const left = markSourceAlone(list[index], played(index), play, blockedFailure(result));
+            const left = markSourceAlone(list[index], played(index), play, blockedCheckFailure(result));
             if (left.length === 0) failedFor(play, list[index]);
             else console.log(`${tag} ↪️ #${index + 1} ${played(index).indexerName}'s NZB is at fault alone: the Release's other Sources are kept`);
             alone = { left };
           }
           const sure = proved || runOf(index).namedSure;
           const length = result.videoLength !== undefined ? { length: result.videoLength } : {};
-          verdict({ type: 'checked', index, verdict: isHealthy(result) ? 'healthy' : result.status === 'blocked' ? 'blocked' : 'error', episodeOnly: result.episodeOnly === true, ...(sure ? { sure: true } : {}), ...length, ...alone });
+          verdict({ type: 'checked', index, verdict: isHealthyCheck(result) ? 'healthy' : result.status === 'blocked' ? 'blocked' : 'error', episodeOnly: result.episodeOnly === true, ...(sure ? { sure: true } : {}), ...length, ...alone });
         }, () => verdict({ type: 'checked', index, verdict: 'error' }));
     };
     // Stop the Walk's other checks for an Unscramble retry: their connections close at once (a fresh pool for later).
@@ -498,7 +574,7 @@ export async function playEntryFromCandidates(
       checking.clear();
       if (held.length > 0) console.log(`${tag} ⏸️ Checks stopped for an Unscramble retry: ${held.map(i => `#${i + 1}`).join(', ')}`);
       pool?.stop();
-      pool = providers.length > 0 ? new NntpConnectionPool() : undefined;
+      pool = legacy && providers.length > 0 ? new legacy.nntp.NntpConnectionPool() : undefined;
       return () => {
         const again = held ?? [];
         held = null;
@@ -526,9 +602,9 @@ export async function playEntryFromCandidates(
       try {
         logPrepareStart(logPrefix, c.title);
         let video: StreamData;
-        if (r.gate) {
+        if (r.gate && legacy) {
           // Under the Distributor's gate it plays only once AltMount has it ready and the gate opened (gate.ts).
-          video = await prepareWithGate(r.gate, backend, { source: list[index], play }, {
+          video = await legacy.gateMod.prepareWithGate(r.gate as Parameters<typeof legacy.gateMod.prepareWithGate>[0], backend, { source: list[index], play }, {
             prepare: (stop, onJob, gateUpload) => backend.prepare(source, { ...options, stop, onJob, gateUpload }),
             probe,
           });

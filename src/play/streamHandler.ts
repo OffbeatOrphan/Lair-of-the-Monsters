@@ -21,9 +21,8 @@ import { getRegenerationGroup, addToRegenerationGroup } from './regeneration.js'
 import { backupsOf } from './backupAsk.js';
 import { getDeliveryLog, WebDav404Error, isPlayEntryActive } from './utils.js';
 import { episodeOf, episodeForTile, playContextOfTile, type PlayContext } from './playContext.js';
-import { claimSession, getSessionPromise, getSessionBackups, playEntryFromCandidates, walkFoundNothing, type PlayBackupStream } from './playEntry.js';
-import { requireHealthySource, SourceOnlyError } from './playTimeCheck.js';
-import { hasBigHole, preparedAgain, prepareWithGate, type GateCopy } from './gate.js';
+import { blockedCheckFailure, claimSession, getSessionPromise, getSessionBackups, isHealthyCheck, playEntryFromCandidates, runBackendCheck, SourceOnlyCheckError, walkFoundNothing, type PlayBackupStream } from './playEntry.js';
+import { hasBigHole, preparedAgain } from './playingFile.js';
 import { WalkLimits, WALK_MAX_GRABS } from './walk.js';
 import { grabRelease, markSourceAlone, refusedBy } from './releaseGrab.js';
 import { linkedSource, linkRefsOf } from './streamLinks.js';
@@ -307,18 +306,35 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   // (AltMount's prepare timeout is the limit; keep-alive answers the player meanwhile).
   // The grab sorts the indexer's answer as the Play entry's Walk does; the check and the Backend use its NZB.
   // A Release: the Source whose NZB was fetched is the one checked and handed over.
+  const isSourceOnlyErr = (err: unknown): err is Error & { failure: ReturnType<typeof blockedCheckFailure> } =>
+    err instanceof Error && err.name === 'SourceOnlyError' && 'failure' in err;
   let fetched: BackendSource;
-  let gate: GateCopy | undefined;
+  let gate: unknown;
   for (;;) {
     const grabbed = await grabForWalk(playSource, walk, play, logPrefix);
     fetched = { ...source, nzbUrl: grabbed.nzbUrl, indexerName: grabbed.indexerName };
     // Play-time check: a Source is checked before the Backend gets it, never handed over unchecked.
     // It is the only health check, so it runs whatever the Regeneration setting.
     try {
-      gate = await requireHealthySource(fetched, logPrefix);
+      if (backend.check) {
+        const result = await runBackendCheck(backend.check, fetched);
+        if (isHealthyCheck(result)) {
+          console.log(`${logPrefix}✅ Play-time check: healthy (${result.message})`);
+        } else {
+          console.log(`${logPrefix}❌ Play-time check: ${result.status} (${result.message}) — not handed to the Backend`);
+          if (result.status === 'blocked') {
+            const failure = blockedCheckFailure(result);
+            throw result.sourceOnly ? new SourceOnlyCheckError(failure) : failure;
+          }
+          throw new Error(`Play-time check could not check the Source: ${result.message}`);
+        }
+      } else {
+        const { requireHealthySource } = await import('./playTimeCheck.js');
+        gate = await requireHealthySource(fetched, logPrefix);
+      }
       break;
     } catch (err) {
-      if (!(err instanceof SourceOnlyError)) throw err;
+      if (!isSourceOnlyErr(err)) throw err;
       // This indexer's NZB alone is at fault: its Source is dead, and the Release is grabbed from another indexer.
       const left = markSourceAlone(playSource, grabbed, play, err.failure);
       if (left.every(i => walk?.skips(i))) throw err;
@@ -338,7 +354,8 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   let video: StreamData;
   if (gate) {
     // Under the Distributor's gate it plays only once AltMount has it ready and the gate opened (gate.ts).
-    video = await prepareWithGate(gate, backend, { source: playSource, play }, {
+    const { prepareWithGate } = await import('./gate.js');
+    video = await prepareWithGate(gate as Parameters<typeof prepareWithGate>[0], backend, { source: playSource, play }, {
       prepare: (stop, onJob, gateUpload) => backend.prepare(fetched, { logPrefix, stop, onJob, gateUpload }),
       probe,
     });
