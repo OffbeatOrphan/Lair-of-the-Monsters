@@ -189,7 +189,7 @@ def describe(change, say, run_gh, owner):
     titles = []
     for n in sorted({i['number'] for i in pr['closingIssuesReferences']}):
         issue = json.loads(run_gh(['issue', 'view', str(n), '--json', 'title,body,author']))
-        if not prwatch.approved_author((issue.get('author') or {}).get('login'), owner):
+        if not prwatch.approved_author(issue.get('author'), owner):
             continue
         titles += [{'argv': shlex.split(d), 'words': f"{issue['title']} (#{n})"} for d in dict.fromkeys(DRILL.findall(issue['body'] or ''))]
     return dict(change, words=' '.join(words.split()).rstrip('.'), titles=titles)

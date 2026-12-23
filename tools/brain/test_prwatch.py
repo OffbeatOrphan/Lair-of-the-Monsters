@@ -403,6 +403,12 @@ class GateTest(unittest.TestCase):
                 for path in ('.github/workflows/ci.yml', '.claude/settings.json', '.agents/hooks.json', '.githooks/pre-push', 'CLAUDE.md'):
                     self.assert_says(7, 'HELD', GateGh(path, who=login), "only the owner's own click")
         self.assert_says(7, 'HELD', GateGh(who='offbeatorphan-bot2'))
+        self.assert_says(7, 'HELD', GateGh(who='app/offbeatorphan-bot'))
+        self.assertFalse(prwatch.is_owners({'isCrossRepository': False, 'author': {'is_bot': True, 'login': 'offbeatorphan-bot'}}, 'Owner'))
+        self.assertFalse(prwatch.is_owners({'isCrossRepository': False, 'author': {'__typename': 'Bot', 'login': 'offbeatorphan-bot'}}, 'Owner'))
+        self.assertFalse(prwatch.is_owners({'isCrossRepository': False, 'author': {'login': 'offbeatorphan-bot[bot]'}}, 'Owner'))
+        self.assertFalse(prwatch.approved_author(None))
+        self.assertFalse(prwatch.approved_author({}))
 
     def test_the_workflows_and_the_agents_settings_and_instructions_wait_for_the_owners_click(self):
         for path in ('.github/workflows/ci.yml', '.claude/settings.json', '.agents/hooks.json', '.githooks/pre-push', 'CLAUDE.md', 'ui/CLAUDE.md', 'tools/.claude/a.json',

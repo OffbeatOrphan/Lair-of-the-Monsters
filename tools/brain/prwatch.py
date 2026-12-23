@@ -302,15 +302,25 @@ def repo_owner(run_gh):
     return login
 
 
-def approved_author(login, owner):
-    """Whether `login` is the repo's `owner` or an account in APPROVED."""
-    return bool(login) and login.lower() in {a.lower() for a in (owner, *APPROVED)}
+def approved_author(author, owner=None, require_user_type=False):
+    """Whether `author` (GitHub's author dict from `gh --json` or GraphQL) is a real user account matching `owner` or
+    APPROVED: rejects missing authors, bots (`is_bot`, `app/` prefix, `[bot]` suffix), and non-User GraphQL actors."""
+    if not isinstance(author, dict) or author.get('is_bot'):
+        return False
+    typename = author.get('__typename')
+    if require_user_type and typename != 'User' or '__typename' in author and typename != 'User':
+        return False
+    login = author.get('login')
+    if not isinstance(login, str) or not login or '/' in login or login.lower().endswith('[bot]'):
+        return False
+    allowed = {a.lower() for a in (*((owner,) if owner else ()), *APPROVED) if isinstance(a, str) and a}
+    return login.lower() in allowed
 
 
 def is_owners(pr, owner):
     """Whether a PR (its `author` and `isCrossRepository`) is the owner's own, or of an account in APPROVED, from a branch of
     this repo; False when it does not say. The one answer to whose PRs agents act on: `waiting` and `stranger` ask it."""
-    return pr.get('isCrossRepository') is False and approved_author((pr.get('author') or {}).get('login'), owner)
+    return pr.get('isCrossRepository') is False and approved_author(pr.get('author'), owner)
 
 
 def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):

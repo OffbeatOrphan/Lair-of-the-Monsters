@@ -576,6 +576,8 @@ class WaitingTest(Case):
     def test_only_the_owners_own_pull_requests_are_listed(self):
         for n, more in enumerate((dict(author={'login': 'someone'}), dict(isCrossRepository=True), dict(author=None), dict(author={}),
                                   dict(isCrossRepository=None), dict(author={'is_bot': True, 'login': 'app/owner'}),
+                                  dict(author={'is_bot': True, 'login': 'offbeatorphan-bot'}),
+                                  dict(author={'is_bot': False, 'login': 'app/offbeatorphan-bot'}),
                                   dict(author={'login': 'offbeatorphan-bot'}, isCrossRepository=True)), 3):
             self.hub.pr(n, self.branch(f'b{n}', f'src/play/{n}.ts'), f'src/play/{n}.ts', title=f'Words {n}', **more)
         self.assertEqual(self.waiting(), ([], []))
