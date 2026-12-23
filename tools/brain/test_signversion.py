@@ -28,7 +28,7 @@ import publishversion  # noqa: E402  the publishing workflow's own making of a V
 import rescue  # noqa: E402
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
-from test_cleansearch import stand_in_home, stand_in_search, tar  # noqa: E402
+from test_cleansearch import KEY, stand_in_home, stand_in_search, tar  # noqa: E402
 
 MAIN, SPARE = 'correct horse battery staple', 'another four words here'  # throwaway passwords
 QUESTION = re.compile(rb"(?:New|The same|key's) password: ")
@@ -600,6 +600,128 @@ class ImageOnceTest(VersionCase):
         self.assertEqual(code, 0, said)
         self.assertIn('was searched before', said)
         self.not_searched()
+
+    def add(self, path, text):
+        with open(path, 'a') as f:
+            f.write(text)
+
+    def test_a_change_in_the_search_or_in_what_it_looks_for_searches_the_image_again(self):
+        self.searched()
+        keys = os.path.join(self.home, cleansearch.TEST_DIR[2:], cleansearch.KEY_FILE)
+        for what, change in (
+                ('the search', lambda: self.add(self.path('repo/tools/brain/cleansearch.py'), '# changed\n')),
+                ('how the image is got', lambda: self.add(self.path('repo/tools/brain/signversion.py'), '# changed\n')),
+                ('the word list', lambda: self.add(self.path('repo/tools/brain/clean-words.txt'), 'ours | another | zyx+wv\n')),
+                ('where a word counts', lambda: self.put(self.path('repo/tools/brain/clean-words.txt'),
+                                                         b'everywhere | the old name | mothra~wing\neverywhere | another | zyx+wv\n')),
+                ('a private word', lambda: self.add(os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]), 'Wilhelmina Quux\n')),
+                ('who is someone else', lambda: self.add(os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]), 'ok: Wilhelmina Tell\n')),
+                ("Git's settings", lambda: self.add(os.path.join(self.home, '.gitconfig'), '\temail = other@bloggs.example\n')),
+                ('a key', lambda: self.put(keys, json.dumps({'indexers': {'one': {'apikey': KEY[::-1]}}}).encode())),
+                ('another secret', lambda: self.add(os.path.join(self.home, cleansearch.TEST_DIR[2:], '.env'), 'A_PASSWORD=long-enough-to-count\n'))):
+            with self.subTest(what):
+                change()
+                self.searched()
+                self.not_searched()
+
+    def test_another_image_is_searched(self):
+        self.searched()
+        first = self.receipt()
+        self.release('0.2.1', image={'app/dist/b.js': b'// more'})
+        self.searched('0.2.1')
+        second, = set(os.listdir(self.receipts)) - {os.path.basename(first)}
+        with open(first, 'rb') as f:  # one image's receipt in the other's place
+            self.put(os.path.join(self.receipts, second), f.read())
+        self.searched('0.2.1')
+        self.not_searched()
+
+    def test_a_receipt_that_is_missing_damaged_or_unreadable_searches_the_image_again(self):
+        self.searched()
+        path = self.receipt()
+        with open(path, 'rb') as f:
+            whole = f.read()
+
+        def swap(make):
+            os.remove(path)
+            make()
+        for what, damage in (('missing', lambda: os.remove(path)), ('empty', lambda: self.put(path, b'')),
+                             ('cut short', lambda: self.put(path, whole[:-2])), ('longer', lambda: self.put(path, whole + b'x')),
+                             ('no receipt', lambda: self.put(path, b'{}\n')), ('no text', lambda: self.put(path, b'\xff\0')),
+                             ('one letter off', lambda: self.put(path, whole.replace(whole[-4:-3], b'x'))),
+                             ('not to be opened', lambda: os.chmod(path, 0)), ('open to others', lambda: os.chmod(path, 0o644)),
+                             ('a link', lambda: (os.rename(path, self.path('elsewhere')), os.symlink(self.path('elsewhere'), path)))):
+            with self.subTest(what):
+                damage()
+                self.searched()
+                self.not_searched()
+        swap(lambda: os.mkdir(path))  # a folder is not taken away: nothing can be kept there, and that stops nothing
+        for _ in range(2):
+            self.assertIn('No receipt could be kept', self.searched())
+
+    def test_only_a_whole_clean_search_leaves_a_receipt(self):
+        private = os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:])
+        for number, (what, draft, words) in enumerate((
+                ('a word in the image', {'image': {'app/dist/b.js': b'// mw-x'}}, 'a short one'),
+                ('a word in the notes', {'body': 'mothrawing'}, 'the old name'),
+                ('a layer that does not open', {'image': {'app/x.gz': b'\x1f\x8b broken'}}, 'could not be looked into')), 1):
+            with self.subTest(what):
+                self.release(f'0.4.{number}', **draft)
+                self.assertIn(words, self.searched(f'0.4.{number}', 1))
+                self.assertFalse(os.path.exists(self.receipts))
+        with self.subTest('an archive another program opens'):
+            self.release('0.4.8', image={'app/x.7z': b'7z\xbc\xaf\x27\x1c broken'})
+            for _ in range(2):
+                self.searched('0.4.8')
+            self.assertFalse(os.path.exists(self.receipts))
+        with self.subTest('no whole image'):
+            images = os.path.join(self.releases, 'images')
+            for name in os.listdir(images):
+                self.put(os.path.join(images, name), b'')
+            self.assertIn('not the whole image', self.searched(code=1))
+            self.assertFalse(os.path.exists(self.receipts))
+        with self.subTest('no list of private words'):
+            os.remove(private)
+            self.release('0.4.9', image={'app/dist/c.js': b'// c'})
+            self.assertEqual(self.searched('0.4.9', 1).count('The search could not run'), 1)
+            self.assertFalse(os.path.exists(self.receipts))
+
+    def test_a_word_listed_after_a_clean_search_is_found_in_the_image(self):
+        self.release('0.2.2', image={'app/dist/b.js': b'// by Wilhelmina Quux'})
+        self.searched('0.2.2')
+        self.add(os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]), 'Wilhelmina Quux\n')
+        for _ in range(2):
+            self.assertIn('a private name', self.searched('0.2.2', 1))
+        self.assertEqual(os.listdir(self.receipts), [])  # the old receipt is gone too
+
+    def test_all_but_the_image_is_searched_and_compared_every_time(self):
+        self.searched()
+        about = os.path.join(self.draft, '.about')
+        with open(about, 'rb') as f:
+            clean = f.read()
+        more = os.path.join(self.draft, 'more.txt')
+        for what, change, back, words in (
+                ('the title', lambda: self.put(about, b'{"name": "mothrawing", "body": "x"}'), lambda: self.put(about, clean), 'its title:1: the old name'),
+                ('the notes', lambda: self.put(about, b'{"name": "x", "body": "mothrawing"}'), lambda: self.put(about, clean), 'its notes:1: the old name'),
+                ('a file', lambda: self.put(more, b'mothrawing'), lambda: os.remove(more), 'more.txt:1: the old name'),
+                ("a file's name", lambda: self.put(more + '.mothrawing', b'x'), lambda: os.remove(more + '.mothrawing'), "the files' names:"),
+                ('the tagged commit', lambda: self.tag('0.2.0', {'installer/rescue.py': b'# another\n'}), lambda: None, 'was built from commit')):
+            with self.subTest(what):
+                change()
+                said, docker = self.search(code=1)
+                self.assertIn(words, said)
+                self.assertEqual(docker, [], said)
+                back()
+
+    def test_a_receipt_shows_nothing_and_only_the_owners_account_reads_it(self):
+        os.makedirs(self.receipts, mode=0o755)
+        self.searched()
+        self.assertEqual(stat.S_IMODE(os.stat(self.receipts).st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(os.stat(self.receipt()).st_mode), 0o600)
+        with open(self.receipt()) as f:
+            text = f.read()
+        self.assertRegex(text, r'^\{"image": "sha256:[0-9a-f]{64}", "search": "[0-9a-f]{64}"\}\n$')
+        for word in (KEY, 'josephine', 'bloggs', 'post.example', 'mothra'):
+            self.assertNotIn(word.lower(), (text + self.receipt()).lower())
 
 
 if __name__ == '__main__':
