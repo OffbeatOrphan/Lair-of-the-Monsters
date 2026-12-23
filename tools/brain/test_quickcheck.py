@@ -2641,12 +2641,12 @@ class CheckPreflightTest(unittest.TestCase):
                       'and the check may need 180', text)
 
     def test_the_full_checks_preflight_alone_asks_for_the_full_checks_allowance(self):
-        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1126, 100)})  # 45 titles x 25 + 2 = 1127 searches
+        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1151, 100)})  # 46 titles x 25 + 2 = 1152 searches
         full = dict(self.cfg, full_check=True)
         code, text = run_command(full, FakeWorld(full))
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 1126 searches left today, and the check may need 1127', text)
-        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1127, 100)})
+        self.assertIn('drunkenslug has 1151 searches left today, and the check may need 1152', text)
+        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1152, 100)})
         code, text = run_command(full, FakeWorld(full))
         self.assertEqual(code, 0, text)
 
@@ -2661,28 +2661,28 @@ class CheckPreflightTest(unittest.TestCase):
         return run_command(full, FakeWorld(full))
 
     def test_a_backup_indexer_needs_a_fifth_of_the_checks_searches(self):
-        # #448 / #1009: a backup is asked only on a miss, so it is budgeted for a fifth of the check's
-        # titles: 45 x 25 / 5 = 225 searches, + 2 for the preflight's search and the caps fetch
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (226, 100)})
+        # #448 / #1009 / #1300: a backup is asked only on a miss, so it is budgeted for a fifth of the check's
+        # titles: 46 x 25 / 5 = 230 searches, + 2 for the preflight's search and the caps fetch
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (231, 100)})
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 226 searches left today, and the check may need 227 of it as a backup indexer', text)
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (227, 100)})
+        self.assertIn('drunkenslug has 231 searches left today, and the check may need 232 of it as a backup indexer', text)
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (232, 100)})
         self.assertEqual(code, 0, text)
 
     def test_a_backup_indexer_needs_a_fifth_of_the_checks_downloads_and_the_others_hold_them_all(self):
-        # a fifth of 45 titles at 5 = 45 downloads for the backup; the others keep today's budget, all 225 between them
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 44)})
+        # a fifth of 46 titles at 5 = 46 downloads for the backup; the others keep today's budget, all 230 between them
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 45)})
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 44 downloads left today, and the check may need 45 of it as a backup indexer', text)
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 100)}, used=450 - 224)
+        self.assertIn('drunkenslug has 45 downloads left today, and the check may need 46 of it as a backup indexer', text)
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 100)}, used=450 - 229)
         self.assertEqual(code, 1, text)
-        self.assertIn('ninjacentral has 224 downloads left today, and the check may need 225', text)
+        self.assertIn('ninjacentral has 229 downloads left today, and the check may need 230', text)
         self.assertNotIn('between them', text)
 
     def test_every_indexer_a_backup_is_every_indexer_asked_at_once(self):
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1126, 100)}, backups=('ninjacentral', 'drunkenslug'))
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1151, 100)}, backups=('ninjacentral', 'drunkenslug'))
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 1126 searches left today, and the check may need 1127', text)
+        self.assertIn('drunkenslug has 1151 searches left today, and the check may need 1152', text)
         self.assertNotIn('as a backup', text)
 
     def test_a_drill_down_asks_for_one_titles_allowance(self):

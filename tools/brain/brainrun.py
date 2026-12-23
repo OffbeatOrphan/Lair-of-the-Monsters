@@ -3,7 +3,7 @@
     python3 -I tools/brain/brainrun.py check --quick [--name quick-check] [--runs-root DIR] [--ledger FILE] [--key-file PATH]
            [--cases DIR] [--rebuild-image] [--fix]   (the quick check, #270: 5 new titles, live, one cold press of Best each; exit 0 pass, 4 fail)
     python3 -I tools/brain/brainrun.py check --full [--standing-go] [--no-head-start] [same options]   (the full check, #271/#1009:
-           12 new titles, each watched 60 s with three seeks, with a viewer's browsing between plays; the owner's go each time)
+           12 new titles, each watched 70 s with three forward seeks and one rewind seek, with a viewer's browsing between plays; the owner's go each time)
     python3 -I tools/brain/brainrun.py drill --title <imdb id> [--episode S01E02] [--entry ID ...] [--casebook DIR]
            [--cases DIR] [--tickets-dry-run] [--rebuild-image] [--fix] [--full]   (the Drill-down, #272: one failed title again, as a
            quick check plays it, watched as a full check watches with --full; its suspected causes marked proved fixed or
@@ -105,9 +105,9 @@ EXIT_INTERRUPTED = 130  # a check: stopped by Ctrl-C or SIGTERM (130 is the shel
 
 
 class CapReached(Exception):
-    def __init__(self, indexer, time_, where):
+    def __init__(self, indexer, time_, where, cut_visit=True):
         super().__init__(f'{indexer} limit reached at {time_} ({where})')
-        self.indexer, self.time, self.where = indexer, time_, where
+        self.indexer, self.time, self.where, self.cut_visit = indexer, time_, where, cut_visit
 
 
 class Stop(KeyboardInterrupt):
@@ -2038,9 +2038,9 @@ def quick_check_all(cfg, io):
 
 
 def full_check_all(cfg, io):
-    """The full check (#271, #1009): play_check on 12 new titles (fullcheck.FULL_KINDS), each watched 60 s with three
-    seeks, and the extra titles a viewer opens, searches for or stops early (EXTRA_KINDS), all drawn and written to the
-    ledger first, in a viewer's order (fullcheck.viewer_plan)."""
+    """The full check (#271, #1009, #1300): play_check on 12 new titles (fullcheck.FULL_KINDS), each watched 70 s with
+    three forward seeks and one rewind seek, and the extra titles a viewer opens, searches for or stops early
+    (EXTRA_KINDS), all drawn and written to the ledger first, in a viewer's order (fullcheck.viewer_plan)."""
     def steps(check):
         name = f"{FULL_CHECK} {check['folder']}"
         titles = io.draw_titles(name, fullcheck.FULL_KINDS)
@@ -2396,7 +2396,7 @@ def play_check(cfg, io, kind, steps):
                 _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
             except CapReached as e:
                 check['status'], check['null'] = 'null', {'indexer': e.indexer, 'time': e.time, 'where': e.where}
-                if check['visits']:  # the play the limit cut says nothing of KaijuFlow: kept in raw.json, not judged
+                if e.cut_visit and check['visits']:  # the play the limit cut says nothing of KaijuFlow: kept in raw.json, not judged
                     check['visits'][-1]['cut_by_limit'] = True
             except KeyboardInterrupt as e:  # Ctrl-C or SIGTERM: the titles that finished are kept and judged, no verdict
                 restore_signals = check_stopped(io, check, e)
@@ -2791,7 +2791,9 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
     sim_note = ('The test copy was made to forget the list (play-sessions.json and regeneration-groups.json were '
                 'removed while Kaiju was stopped; 2.5 h was not waited).')
 
-    # --- Scene 3b (#1300): Warm post-restart replay of an already-played title (no wipe, no extra TMDB draw) ---
+    # --- Scene 3b (#1300): Warm post-restart replay sensor (measuring only; intentional ADR 0010 exception) ---
+    # Replays one already-played title after restart (no wipe, no extra TMDB draw) to measure library-hit vs cold
+    # re-import. Measuring-only: never fails Scene 3 or expands `What is a fail` in rules.md.
     warm_target = fullcheck.pick_warm_replay_title(check.get('visits') or [])
     if warm_target is None:
         warm_replay = {
@@ -2824,8 +2826,12 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
             wv = collect_check_visit(cfg, io, warm_target, logbuf if logbuf is not None else {}, warm_plays,
                                      secrets, after=warm_after, watch=None, pool=altmount,
                                      log_lock=live_lock, pause_s=0, resources=resources)
-            _check_cap(io, {'limit': wv['limit'], 'side': 'Codename: Kaiju', 'title': warm_target[2], 't_end': wv['t_end']},
-                       since=started)
+            try:
+                _check_cap(io, {'limit': wv['limit'], 'side': 'Codename: Kaiju', 'title': warm_target[2], 't_end': wv['t_end']},
+                           since=started)
+            except CapReached as e:
+                # wv is not appended to check['visits'], so never mark Scene 3a's completed visit cut_by_limit
+                raise CapReached(e.indexer, e.time, e.where, cut_visit=False) from e
             warm_kf_text = warm_plays[0]['kf_text'] if warm_plays else ''
             warm_steps, _ = br.read_step_lines(warm_kf_text)
             wplay = wv.get('play') or {}
@@ -2842,17 +2848,11 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
                 'why': w_why,
             }
 
-    s3_reasons = []
-    if o_why:
-        s3_reasons.append(o_why)
-    if not warm_replay['ok']:
-        s3_reasons.append(f"warm replay: {warm_replay['why']}")
-    s3_why = '; '.join(s3_reasons) if s3_reasons else None
     s3_summary = (f"{to[2]} re-searched its expired list and played the right video; "
                   f"warm replay: {fullcheck.warm_replay_text(warm_replay)}"
-                  if s3_why is None else s3_why)
+                  if o_why is None else o_why)
     s3 = {'id': 'old_list', 'name': 'Old list pressed',
-          'ok': s3_why is None, 'why': s3_why, 'title': to[2] if to else None,
+          'ok': o_why is None, 'why': o_why, 'title': to[2] if to else None,
           'relisted': relisted, 'simulated': sim_note,
           'warm_replay': warm_replay,
           'summary': s3_summary}

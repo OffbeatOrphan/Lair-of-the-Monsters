@@ -367,8 +367,8 @@ class Allowance(AllowanceWorld):
         self.assertEqual((quick['kind'], quick['search'], quick['download'], quick['fits'], quick['why']),
                          ('quick check', 127, 150, True, []))
         self.assertEqual((full['kind'], full['search'], full['download'], full['backup'], full['fits']),
-                         ('full check', 1127, 225, {'search': 227, 'download': 45}, False))
-        self.assertEqual(full['why'], ['drunkenslug has 800 searches left today, and the check may need 1127: wait for its '
+                         ('full check', 1152, 230, {'search': 232, 'download': 46}, False))
+        self.assertEqual(full['why'], ['drunkenslug has 800 searches left today, and the check may need 1152: wait for its '
                                        'reset (brainrun.py usage shows the allowance).'])
         page = sb.page(s.snapshot(taken='2026-12-02T23:50:00Z', allowance=got, check=None))
         words = text_of(section(page, 'checks'))
@@ -377,7 +377,7 @@ class Allowance(AllowanceWorld):
                      f'drunkenslug 800 of 1,000 100 of 100 from {late}, bit by bit (the last 24 hours count)',
                      f'ninjacentral 1,996 of 2,000 449 of 450 from {early}, bit by bit (the last 24 hours count)',
                      'Quick check ✓ Enough usage left Indexer May use Left after',
-                     f'Full check ✕ Not enough usage left Needs 1,127 searches from drunkenslug; 800 left, freeing up from {late}'):
+                     f'Full check ✕ Not enough usage left Needs 1,152 searches from drunkenslug; 800 left, freeing up from {late}'):
             self.assertIn(said, words)
         for gone in ('counts this machine only', 'brainrun.py usage counts it', 'The indexers switched on'):
             self.assertNotIn(gone, words)  # no explanation (owner, grill round 8; #512, item 7)
@@ -392,8 +392,8 @@ class Allowance(AllowanceWorld):
             ('ninjacentral', False, {'use': 127, 'left': 1996, 'after': 1869}, {'use': 150, 'left': 449, 'after': 299}),
             ('drunkenslug', False, {'use': 127, 'left': 800, 'after': 673}, {'use': 100, 'left': 100, 'after': 0})])
         self.assertEqual([(u['name'], u['search'], u['download']) for u in full['use']], [
-            ('ninjacentral', {'use': 1127, 'left': 1996, 'after': 869}, {'use': 225, 'left': 449, 'after': 224}),
-            ('drunkenslug', {'use': 1127, 'left': 800, 'after': -327}, {'use': 100, 'left': 100, 'after': 0})])
+            ('ninjacentral', {'use': 1152, 'left': 1996, 'after': 844}, {'use': 230, 'left': 449, 'after': 219}),
+            ('drunkenslug', {'use': 1152, 'left': 800, 'after': -352}, {'use': 100, 'left': 100, 'after': 0})])
         cards = section(sb.page(s.snapshot(taken='2026-12-02T23:50:00Z', allowance=self.read(), check=None)), 'checks')
         quick_card, full_card = cards.split('data-card="quick check"')[1].split('data-card="full check"')
         self.assertIn('Enough usage left', text_of(quick_card))
@@ -401,7 +401,7 @@ class Allowance(AllowanceWorld):
                      'drunkenslug 127 searches, up to 100 downloads 673 searches, 0 downloads'):
             self.assertIn(said, text_of(quick_card))
         self.assertIn('Not enough usage left', text_of(full_card))
-        self.assertIn('drunkenslug 1,127 searches, up to 100 downloads 327 searches short',
+        self.assertIn('drunkenslug 1,152 searches, up to 100 downloads 352 searches short',
                       text_of(full_card))
         self.assertIn('<span class="nw">1,869 searches,</span> <span class="nw">299 downloads</span>', quick_card)  # a number never wraps from its unit
         for gone in ('of each indexer', 'brainrun.py'):  # review-all-1 fix 4: said once, no note for agents
@@ -430,7 +430,7 @@ class Allowance(AllowanceWorld):
         words = text_of(section(sb.page(s.snapshot(allowance=got)), 'checks'))
         self.assertIn('drunkenslug (backup)', words)
         self.assertIn('ninjacentral 1,997 of 2,000 449 of 450 all of it at 10:00 PM, every day', words)  # its 04:00 UTC reset
-        self.assertIn('drunkenslug (backup) 227 searches, 45 downloads', words)
+        self.assertIn('drunkenslug (backup) 232 searches, 46 downloads', words)
 
     def test_limits_that_cannot_be_read_are_said_in_one_sentence(self):
         os.remove(os.path.join(self.td, 'indexers.json'))
@@ -507,7 +507,7 @@ class EverydayKaijuFlow(AllowanceWorld):
 
     def test_what_the_everyday_one_used_can_leave_too_little(self):
         words = self.page(EverydayDocker(log=OLD + search('2026-12-02T10:00:00', 'DrunkenSlug') * 200))
-        self.assertIn('✕ Not enough usage left Needs 1,127 searches from drunkenslug; 800 left', words.split('Full check')[1])
+        self.assertIn('✕ Not enough usage left Needs 1,152 searches from drunkenslug; 800 left', words.split('Full check')[1])
 
     def test_the_board_itself_reads_it(self):
         docker = EverydayDocker(log=OLD + search('2026-12-02T10:00:00'))

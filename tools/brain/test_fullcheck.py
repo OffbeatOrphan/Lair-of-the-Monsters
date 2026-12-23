@@ -216,15 +216,15 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(fc.planned_watch_s(watch_s=30, after_skip_s=10, seeks=None, rewind_seek=False), 60)
         self.assertEqual(fc.planned_watch_s(watch_s=30, after_skip_s=10), 70)
 
-        # seek_verdict: 0/None, limit-0.01, limit, limit+0.01 around 1.2, 2.5 (REWIND_SLOW_S), 5.0
+        # seek_verdict: 0/None, limit-0.01, limit, limit+0.01 around 1.2, 2.5, 5.0
         self.assertIsNone(fc.seek_verdict(None))
         self.assertEqual(fc.seek_verdict(0.0), 'instant')
         self.assertEqual(fc.seek_verdict(1.19), 'instant')
         self.assertEqual(fc.seek_verdict(1.2), 'instant')
         self.assertEqual(fc.seek_verdict(1.21), 'fast')
-        self.assertEqual(fc.seek_verdict(fc.REWIND_SLOW_S - 0.01), 'fast')
-        self.assertEqual(fc.seek_verdict(fc.REWIND_SLOW_S), 'fast')
-        self.assertEqual(fc.seek_verdict(fc.REWIND_SLOW_S + 0.01), 'slow')
+        self.assertEqual(fc.seek_verdict(2.49), 'fast')
+        self.assertEqual(fc.seek_verdict(2.5), 'fast')
+        self.assertEqual(fc.seek_verdict(2.51), 'slow')
         self.assertEqual(fc.seek_verdict(4.99), 'slow')
         self.assertEqual(fc.seek_verdict(5.0), 'slow')
         self.assertEqual(fc.seek_verdict(5.01), 'lagged')
@@ -237,26 +237,21 @@ class WatchTest(unittest.TestCase):
         self.assertFalse(fc.slow_watching({'wall_s': limit, 'planned_s': planned, 'stopped_late': False}))
         self.assertTrue(fc.slow_watching({'wall_s': limit + 1, 'planned_s': planned, 'stopped_late': False}))
 
-        # rewind_seek_stats & report_lines: 0/empty, limit-0.01, limit, limit+0.01 around REWIND_SLOW_S
+        # rewind_seek_stats & report_lines: reports measured numbers without inventing an un-ratified REWIND_SLOW_S threshold
+        self.assertFalse(hasattr(fc, 'REWIND_SLOW_S'))
         self.assertIsNone(fc.rewind_seek_stats([]))
         self.assertIsNone(fc.rewind_seek_stats([{'label': 'A', 'watch': {'rewind_seek_s': None}}]))
         self.assertEqual(fc.rewind_seek_line([]), 'Rewind seek (90% -> 30%): none recorded.')
         outcomes = [
-            {'label': 'Under', 'watch': {'watched_s': 30, 'after_skip_s': 40, 'rewind_seek_s': fc.REWIND_SLOW_S - 0.01}},
-            {'label': 'Exact', 'watch': {'watched_s': 30, 'after_skip_s': 40, 'rewind_seek_s': fc.REWIND_SLOW_S}},
-            {'label': 'Over', 'watch': {'watched_s': 30, 'after_skip_s': 40, 'rewind_seek_s': fc.REWIND_SLOW_S + 0.01}},
+            {'label': 'Under', 'watch': {'watched_s': 30, 'after_skip_s': 40, 'rewind_seek_s': 2.49}},
+            {'label': 'Exact', 'watch': {'watched_s': 30, 'after_skip_s': 40, 'rewind_seek_s': 2.5}},
+            {'label': 'Over', 'watch': {'watched_s': 30, 'after_skip_s': 40, 'rewind_seek_s': 2.51}},
         ]
         stats = fc.rewind_seek_stats(outcomes)
-        self.assertEqual(stats['count'], 3)
-        self.assertEqual(stats['min_s'], fc.REWIND_SLOW_S - 0.01)
-        self.assertEqual(stats['median_s'], fc.REWIND_SLOW_S)
-        self.assertEqual(stats['max_s'], fc.REWIND_SLOW_S + 0.01)
-        self.assertEqual(stats['verdict'], 'fast')
-        self.assertEqual(stats['slow'], [('Over', fc.REWIND_SLOW_S + 0.01, 'slow')])
+        self.assertEqual(stats, {'count': 3, 'min_s': 2.49, 'median_s': 2.5, 'max_s': 2.51, 'verdict': 'fast'})
         report = '\n'.join(fc.report_lines({'started': '2026-12-23T00:00:00Z', 'viewer': [], 'replaced': [], 'titles': []}, outcomes))
         self.assertIn('Rewind seek (90% -> 30%): median 2.50 s (min 2.49 s, max 2.51 s, fast) across 3 plays.', report)
-        self.assertIn('- Over: rewind seek (90% -> 30%) took 2.51 s (slow).', report)
-        self.assertNotIn('- Exact: rewind seek', report)
+        self.assertNotIn('rewind seek (90% -> 30%) took', report)
 
 
 
@@ -446,12 +441,13 @@ class ViewerPlanTest(unittest.TestCase):
     def plan(self, seed=1):
         return fc.viewer_plan(self.titles, self.extras, random.Random(seed))
 
-    def test_twelve_titles_half_episodes_with_every_hard_kind_and_45_allowance(self):
+    def test_twelve_titles_half_episodes_with_every_hard_kind_and_46_allowance(self):
         self.assertEqual(len(self.titles), 12)
         self.assertEqual(sum(n for k, n in fc.FULL_KINDS.items() if k.startswith('popular')), 4)
         self.assertEqual(sum(1 for t in self.titles if t[0] == 'series'), 6)
         self.assertTrue(set(fc.HARD_KINDS) <= set(fc.FULL_KINDS))
-        self.assertEqual(fc.ALLOWANCE_TITLES, 45)
+        self.assertEqual(fc.SCENE_WARM_REPLAY, 1)
+        self.assertEqual(fc.ALLOWANCE_TITLES, 46)
 
     def test_browse_pause_mix_is_assigned_to_play_next_and_stop_steps(self):
         steps = self.plan(1)
@@ -640,7 +636,8 @@ class FullWorld(CheckWorld):
 
     def __init__(self, plays=None, watches=None, replacements=None, seed=7, left_running=(),
                  dist_recovery_s=4.5, dist_fail=False, old_list_relist=True,
-                 warm_replay_library_hit=False, warm_replay_fail=False, warm_restart_error=None):
+                 warm_replay_library_hit=False, warm_replay_fail=False, warm_restart_error=None,
+                 warm_replay_cap_hit=False):
         self.replacements = {k: [list(t) for t in v] for k, v in (replacements or {}).items()}
         spare = [t for ts in self.replacements.values() for t in ts]
         super().__init__(plays=plays, drawn=TITLES + EXTRAS + spare)
@@ -649,6 +646,7 @@ class FullWorld(CheckWorld):
         self.warm_replay_library_hit = warm_replay_library_hit
         self.warm_replay_fail = warm_replay_fail
         self.warm_restart_error = warm_restart_error
+        self.warm_replay_cap_hit = warm_replay_cap_hit
         self._warm_restarted = False
         self._scene_seq = 900
         self._scene_plays = plays or {}
@@ -693,6 +691,11 @@ class FullWorld(CheckWorld):
         if self._warm_restarted:
             self._warm_restarted = False
             self.list_asked(kind, vid)
+            if self.warm_replay_cap_hit:
+                self.takes(1.0)
+                self.marker_ = {'indexer': 'ninjacentral', 'time': br.iso(self.clock)}
+                return {'list_status': 200, 'list_s': 1.0, 'note': None, 'sources': 0, 'best': False,
+                        'browse_pause_s': pause_s, 'play': None}
             if self.warm_replay_fail:
                 self.takes(1.0)
                 return {'list_status': 200, 'list_s': 1.0, 'note': None, 'sources': 2, 'best': True,
@@ -1240,6 +1243,38 @@ class RealWatchTest(unittest.TestCase):
         seek_starts = [int(watch_reads[before + idx * per_seek].split('-')[0]) for idx in range(4)]
         self.assertEqual(seek_starts, [int(size * f) for f in (*fc.SEEK_FRACTIONS, fc.REWIND_SEEK_FRACTION)])
 
+    def test_real_io_press_stream_forwards_on_seek_and_on_buffer_including_rewind(self):
+        best = {'name': 'KaijuFlow', 'title': 'Best', 'url': 'http://localhost:1338/u/play/stream/play-entry?x=1'}
+        size = 6600 * 1_000_000
+        clk = Clock()
+
+        def get(url, rng=None, timeout=None, limit=None):
+            start, end = (int(x) for x in rng.split('-'))
+            clk.t += 0.2
+            return 206, {'Content-Range': f'bytes {rng}/{size}'}, b'x' * min(end - start + 1, 65536 if limit else end - start + 1), {'ready': 0.1, 'first_byte': 0.2}
+
+        steps, skips, seeks, buffers = [], [], [], []
+
+        def step_cb(name):
+            steps.append(name)
+
+        step_cb.on_skip = lambda: skips.append(True)
+        step_cb.on_seek = seeks.append
+        step_cb.on_buffer = buffers.append
+
+        real = brainrun.RealIO(dict(test_dir=tempdir(self), user_id='u'))
+        with mock.patch.object(common, 'get', side_effect=get), \
+                mock.patch.object(fc.time, 'monotonic', side_effect=clk), \
+                mock.patch.object(fc.time, 'sleep', side_effect=clk.sleep):
+            out = real.press_stream(best, 'movie', watch=fc.WATCHED, step=step_cb)
+        self.assertEqual(steps, ['press of Best', 'watch'])
+        self.assertEqual(skips, [True])
+        self.assertTrue(buffers)
+        resumed = [e for e in seeks if e.get('state') == 'resumed']
+        self.assertEqual([e['pct'] for e in resumed], [30, 65, 90, 30])
+        self.assertEqual(resumed[-1].get('label'), 'rewind')
+        self.assertEqual(out['watch']['rewind_seek_s'], 0.2)
+
 
 class FullCheckScenesTest(unittest.TestCase):
     """#1006/#1009: the 3 scenes after the 12 titles (10-min stress & lag scene, Distributor stopped mid-film, old list)."""
@@ -1386,24 +1421,39 @@ class FullCheckScenesTest(unittest.TestCase):
             self.assertIs(wr['cold_reimport'], not lib_hit)
             self.assertIsNone(wr['why'])
             report = read(folder, 'report.md')
-            self.assertIn(f"  - Warm restart replay: {wr['title']}: {want_mode}, first byte {want_fb:.2f} s (pass)", report)
+            self.assertIn(f"  - Warm restart replay: {wr['title']}: {want_mode}, first byte {want_fb:.2f} s (measuring only)", report)
 
-    def test_scene_3_warm_replay_failure_and_restart_error_fail_scene_3(self):
+    def test_scene_3_warm_replay_failure_and_restart_error_are_measuring_only_and_do_not_fail_scene_3(self):
         for kwargs, want_msg in (({'warm_replay_fail': True}, 'no video'),
                                  ({'warm_restart_error': 'docker down'}, 'warm restart failed: RuntimeError: docker down')):
             cfg = full_cfg(self)
             code, out = run_full(cfg, FullWorld(**kwargs))
-            self.assertEqual(code, brainrun.EXIT_FAILS, out)
+            self.assertEqual(code, 0, out)
             folder = os.path.join(cfg['runs_root'], FOLDER)
             raw = json.loads(read(folder, 'raw.json'))
             s3 = next(s for s in raw['scenes'] if s['id'] == 'old_list')
-            self.assertFalse(s3['ok'])
+            self.assertTrue(s3['ok'])
             self.assertFalse(s3['warm_replay']['ok'])
             self.assertIn(want_msg, s3['warm_replay']['why'])
             self.assertEqual(s3['warm_replay']['mode'], fc.WARM_FAILED)
             report = read(folder, 'report.md')
             self.assertIn('  - Warm restart replay: ', report)
-            self.assertIn('FAIL —', report)
+            self.assertIn('measuring only; not a fail', report)
+            self.assertNotIn('FAIL —', report)
+
+    def test_cap_reached_during_scene_3b_warm_replay_does_not_mark_scene_3a_cut_by_limit(self):
+        cfg = full_cfg(self)
+        code, out = run_full(cfg, FullWorld(warm_replay_cap_hit=True))
+        self.assertEqual(code, brainrun.EXIT_NO_VERDICT, out)
+        folder = os.path.join(cfg['runs_root'], FOLDER)
+        meta = json.loads(read(folder, 'meta.json'))
+        raw = json.loads(read(folder, 'raw.json'))
+        self.assertEqual(meta['status'], 'null')
+        self.assertEqual(meta['null']['indexer'], 'ninjacentral')
+        old_list_visit = raw['visits'][-1]
+        self.assertEqual(old_list_visit.get('role'), fc.OLD_LIST)
+        self.assertFalse(old_list_visit.get('cut_by_limit'))
+        self.assertTrue(any(o.get('role') == fc.OLD_LIST and o.get('outcome') == 'played' for o in raw['outcomes']))
 
     def test_real_io_restart_kaijuflow_restarts_without_wiping_any_files(self):
         import testbed
