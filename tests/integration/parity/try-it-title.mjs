@@ -23,7 +23,7 @@ export function offerMario({ backend, indexer }, specs, { top = 40 } = {}) {
     const title = spec.title ?? `The.Super.Mario.Bros.Movie${spec.maybe ? '-CE' : ''}.2023.2160p.WEB-DL.H265-TRY${n}S${i + 1}`;
     const media = Buffer.from(`Codename: Kaiju Poke the Beast bytes for ${tag}`);
     const link = spec.kind === 'dead' ? backend.addMovie(tag, title, media, { dead: true })
-      : spec.kind === 'rejected' ? backend.addRejected(tag, title)
+      : spec.kind === 'rejected' ? backend.addRefused(tag, title)
       : spec.kind === 'refused' ? indexer.nzbLink(tag)
       : backend.addMovie(tag, title, media);
     return { tag, title, media, link, size: Math.round(top * 0.7 ** i * GB) };
