@@ -12,6 +12,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KAIJU_CAPABILITIES } from './capabilities.js';
+import { passwordOf } from './nzbPassword.js';
 import { grabSourceNzb } from './sourceNzb.js';
 import {
   GoesLastError,
@@ -490,9 +491,11 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     for (const v of values) if (v && v.length >= 3) secrets.add(v);
   }
 
-  function redact(text: string): string {
+  /** `password`: the release's own, taken out of what is said of it alone. Kept for every line, one that is the release's
+   *  name would take that name out of the program's step lines. */
+  function redact(text: string, password = ''): string {
     let out = text;
-    for (const secret of [...secrets].sort((a, b) => b.length - a.length)) out = out.replaceAll(secret, '[redacted]');
+    for (const secret of [...secrets, ...(password.length >= 3 ? [password] : [])].sort((a, b) => b.length - a.length)) out = out.replaceAll(secret, '[redacted]');
     return out;
   }
 
@@ -767,14 +770,14 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     }
   }
 
-  /** Throws why a prepare the Reactor refused failed. */
-  function throwRefusal(reply: SocketReply): never {
+  /** Throws why a prepare the Reactor refused failed, never with the `password` it was sent. */
+  function throwRefusal(reply: SocketReply, password?: string): never {
     const refusal = parseApiError(reply);
     if (reply.status === 409 && refusal.reason === 'cancelled') {
       throw new PrepareCancelledError();
     }
     if (reply.status === 503 && refusal.reason === 'busy') {
-      throw new ReactorBusyError(redact(refusal.error));
+      throw new ReactorBusyError(redact(refusal.error, password));
     }
     if (refusal.isBadSource) {
       const holeNote = refusal.hole
@@ -783,7 +786,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
           : ` (missing volume ${refusal.hole.file})`)
         : '';
       throw sourceFailure(
-        redact(`${refusal.error}${holeNote}`),
+        redact(`${refusal.error}${holeNote}`, password),
         false,
         refusal.episodeOnly,
         {
@@ -794,7 +797,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
       );
     }
 
-    const err = new Error(redact(refusal.error)) as Error & { reason?: string; status?: number };
+    const err = new Error(redact(refusal.error, password)) as Error & { reason?: string; status?: number };
     if (refusal.reason) err.reason = refusal.reason;
     err.status = reply.status;
     throw err;
@@ -817,7 +820,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
 
     const se = seasonEpisodeOf(source.episodePattern);
     const holes = opts.nzbHoles ?? source.nzbHoles;
-    const password = opts.password ?? source.password;
+    const password = opts.password || source.password || passwordOf(source, nzb);
     const biome = opts.biome ?? requestContext.getStore()?.manifestKey;
     const episodes = source.isSeasonPack && source.episodesInSeason && source.episodesInSeason >= 1
       ? Math.floor(source.episodesInSeason)
@@ -853,7 +856,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
       }));
     } catch (err) {
       if (err instanceof PrepareCancelledError || isCancelled()) throw new PrepareCancelledError();
-      throw new Error(redact((err as Error).message));
+      throw new Error(redact((err as Error).message, password));
     } finally {
       stop?.removeEventListener('abort', onAbort);
     }
@@ -862,7 +865,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
       void cancel(jobId);
       throw new PrepareCancelledError();
     }
-    if (!worked(reply)) throwRefusal(reply);
+    if (!worked(reply)) throwRefusal(reply, password);
     const prepared = parsePrepared(reply.body);
     if (!prepared) throw new Error('the Yamata Reactor returned an invalid prepare reply');
     return prepared;
