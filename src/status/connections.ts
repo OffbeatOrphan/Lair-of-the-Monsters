@@ -8,6 +8,7 @@
  * page can be opened again and again without asking anyone; "Check again" asks at once.
  */
 import { config, getIndexers, appProvider } from '../config/index.js';
+import { NEEDS_A_LOGIN } from '../setup/loginResult.js';
 import { getActiveBackend } from '../backends/index.js';
 import { fetchIndexerCaps } from '../parsers/newznabClient.js';
 import { getIndexerStats } from '../statsTracker.js';
@@ -87,7 +88,7 @@ async function checkProviderViaPool(
   if (h.loginError) return { tone: 'danger', state: 'Login failed', detail: `${p.host}: ${h.loginError}` };
   const login = await withTimeout(testLogin(p), PROVIDER_TIMEOUT_MS, p.host).catch(err => ({ ok: false, message: words(err), code: 0 }));
   if (login.ok) return { tone: 'ok', state: 'Connected', detail: p.host };
-  return login.code ? { tone: 'danger', state: 'Login failed', detail: `${p.host}: ${login.message}` } : notAnswering(login.message);
+  return login.code ? { tone: 'danger', state: 'Login failed', detail: `${p.host}: ${login.code === 480 ? NEEDS_A_LOGIN : login.message}` } : notAnswering(login.message);
 }
 
 /** An indexer was changed (a new key, switched, removed) on the Indexers page: the next read of the

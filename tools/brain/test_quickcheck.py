@@ -1859,7 +1859,36 @@ class PrepareAndUnravelTest(unittest.TestCase):
         report = qc.render_report(check_record(visits=[v]), [o])
         self.assertIn('## Starts over 20 s', report)
         self.assertIn('| KaijuFlow PlayTime log-ok | played | plain | 2 ms | 0 ms | 2 ms |', report)
-        self.assertIn('Typical prepare: 2 ms (median of 1 play; Unravel 0 ms, AltMount 2 ms).', report)
+        self.assertIn('Typical prepare: 2 ms (median of 1 play; Unravel 0 ms, Backend 2 ms).', report)
+
+    def test_the_reactors_own_prepare_in_its_play_check_is_counted_once(self):
+        # #1314: from 0.9.0 on the whole prepare happens in play_check, and import_wait after it is a library hit
+        title = ['movie', 'tt9', 'Reactor Film', 'popular-film', '2024-01-01']
+        name = 'Reactor.Film.2024'
+        times = {'parse_ms': 40, 'gate_ms': 2000, 'archive_ms': 900, 'duration_ms': 60}
+        check = {'step': 'play_check', 'ref': 'tt9', 'title': name, 'ok': True, 'status': 'verified_stored', 'archive_kind': 'rar5',
+                 **times, 'ms': 2600, 't': '2026-12-20T10:00:03.000Z'}
+        hit = {'step': 'import_wait', 'ref': 'tt9', 'title': name, 'ms': 6, 'ok': True, 'includes_upload': True, 'library_hit': True,
+               'archive_kind': 'rar5', 't': '2026-12-20T10:00:04.000Z'}
+        first = {'step': 'first_byte', 'ref': 'tt9', 'title': name, 'ms': 30, 'ok': True, 't': '2026-12-20T10:00:05.000Z'}
+        other = {**check, 'title': 'Other.Film.2020', 'gate_ms': 9000}
+        old = {k: v for k, v in check.items() if k not in times}  # 0.8.0's check, which prepared nothing
+
+        def said(*steps):
+            v = {**visit(title=title, steps=list(steps), first_byte=3.5), 'id': 'tt9', 'waited': None}
+            return v, qc.judge(v)
+        for name_, steps, want in (
+                ('prepared in the check', (other, check, hit, first), 2136),  # 40 + the longer of 2000 and 900 + 60, + 6 + 30
+                ('the archive took longer', ({**check, 'archive_ms': 2500}, hit, first), 2636),
+                ('prepared in import_wait', ({**old, 'library_hit': True}, {**hit, **times, 'ms': 2110}, first), 2140),
+                ("0.8.0's check", (old, hit, first), 36)):
+            with self.subTest(name_):
+                v, o = said({'step': 'played', 'title': name, 'ms': 0, 'ok': True, 't': '2026-12-20T10:00:06.000Z'}, *steps)
+                self.assertEqual((o['prepare']['prepare_ms'], o['prepare']['altmount_ms']), (want, want))
+        v, o = said(check, hit, first, {'step': 'played', 'title': name, 'ms': 0, 'ok': True, 't': '2026-12-20T10:00:06.000Z'})
+        sec = self.prepare_section(check_record(visits=[v]), [o])
+        self.assertIn('| Title | Outcome | Archive | Prepare | Unravel | Backend |', sec)
+        self.assertIn('Typical prepare: 2136 ms (median of 1 play; Unravel -, Backend 2136 ms).', sec)
 
     def test_upload_counted_unless_import_wait_includes_upload(self):
         base_title = ['movie', 'tt1', 'Upload Film', 'popular-film', '2024-01-01']
@@ -2265,7 +2294,7 @@ class QuickCheckRunTest(unittest.TestCase):
         code, out = run_check(cfg, world)
         self.assertEqual(code, 0, out)
         self.assertIn('Pass: 0 fails in 5 titles (5 gave the right video, 0 had nothing to show).', out)
-        self.assertEqual(world.calls[:5], [('preflight',), ('draw', 'quick', qc.QUICK_KINDS), ('reset', tuple(brainrun.ALL_TESTBED)),
+        self.assertEqual(world.calls[:5], [('preflight',), ('draw', 'quick', qc.QUICK_KINDS), ('reset', tuple(brainrun.testbed.check_sides())),
                                            ('open-store',), ('standin', 'record')])
         self.assertEqual([c[1] for c in world.calls if c[0] == 'visit'], [t[1] for t in DRAWN])  # each title once
         # the Browse pause only, no pause after a title: the settle is retired (spec #298's review, P6)
@@ -2410,7 +2439,7 @@ class QuickCheckRunTest(unittest.TestCase):
         code, out = run_check(cfg, world)
         self.assertEqual(code, 1, out)
         self.assertIn('No verdict: the check failed: TMDB gave no new rare-film title in 8 pages', out)
-        self.assertNotIn(('reset', tuple(brainrun.ALL_TESTBED)), world.calls)
+        self.assertNotIn(('reset', tuple(brainrun.testbed.check_sides())), world.calls)
         self.assertIn('| quick-check | failed |', read(cfg['runs_root'], 'INDEX.md'))
 
     def test_an_indexer_that_does_not_answer_is_nothing_to_play_not_a_fail(self):

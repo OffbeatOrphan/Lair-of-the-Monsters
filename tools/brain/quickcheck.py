@@ -1213,11 +1213,11 @@ def typical_line(outcomes):
             'the start, the Browse pause left out).')
 
 
-PREPARE_HEADS = ('Title', 'Outcome', 'Archive', 'Prepare', 'Unravel', 'AltMount')
+PREPARE_HEADS = ('Title', 'Outcome', 'Archive', 'Prepare', 'Unravel', 'Backend')
 
 
 def prepare_rows(check, outcomes):
-    """Per-play Prepare / Unravel / AltMount ms and archive kind for every judged play (#1300).
+    """Per-play Prepare / Unravel / Backend ms and archive kind for every judged play (#1300).
 
     Works directly from each visit's kept step lines, imports, and waited breakdown (or the outcome alone when the check
     record carries no visits), even for fast starts (<= 20 s) where `visit['waited']` is None.
@@ -1243,7 +1243,7 @@ def prepare_rows(check, outcomes):
 
 
 def prepare_report_lines(check, outcomes):
-    """The report's table of per-play Prepare / Unravel / AltMount ms and archive kind (#1300)."""
+    """The report's table of per-play Prepare / Unravel / Backend ms and archive kind (#1300)."""
     rows = prepare_rows(check, outcomes)
     if not rows:
         return ['None.']
@@ -1262,7 +1262,7 @@ def prepare_report_lines(check, outcomes):
         unrs = [r['unravel_ms'] for r in rows if r['unravel_ms'] is not None]
         ams = [r['altmount_ms'] for r in rows if r['altmount_ms'] is not None]
         parts = [f"Unravel {starts.ms_text(round(statistics.median(unrs)))}" if unrs else 'Unravel -',
-                 f"AltMount {starts.ms_text(round(statistics.median(ams)))}" if ams else 'AltMount -']
+                 f"Backend {starts.ms_text(round(statistics.median(ams)))}" if ams else 'Backend -']
         out += ['', f"Typical prepare: {starts.ms_text(round(statistics.median(preps)))} (median of {br.plural(len(preps), 'play')}; {', '.join(parts)})."]
     return out
 

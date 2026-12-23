@@ -10,14 +10,15 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import unittest
 from unittest import mock
 
 import brainrun
-from test_preflight import PLENTY, FakeWorld, make_cfg, run_command
+from test_preflight import PLENTY, FakeWorld, make_cfg, rewrite, run_command
 from test_quickcheck import CheckWorld, check_cfg, read, run_check
-from test_settings import make_copies, tempdir
+from test_settings import HOST_IP, SECRET, make_copies, put_altmount_users, tempdir
 
 NUMBER = '0.1.0-test.1'
 TAG = 'v' + NUMBER
@@ -242,6 +243,85 @@ class VersionPreflightTest(unittest.TestCase):
         self.assertEqual((code, world.rebuilt), (0, []), text)
 
 
+class AltMountPreflightTest(unittest.TestCase):
+    """The preflight of a check on a Version that ships AltMount (up to 0.8.0) judges AltMount's test copy too."""
+
+    def setUp(self):
+        self.copies()
+
+    def copies(self, **kw):
+        self.td = make_copies(self, **kw)
+        self.cfg = make_cfg(self.td, version=NUMBER)
+
+    def world(self):
+        return VersionWorld(self.cfg)
+
+    def assert_stops(self, world, *fragments):
+        code, text = run_command(self.cfg, world)
+        self.assertEqual(code, 1, text)
+        for f in fragments:
+            self.assertIn(f, text)
+        self.assertNotIn(SECRET, text)
+        self.assertEqual(len([line for line in text.splitlines() if line.strip()]), 1, text)  # one sentence per failure here
+
+    def test_a_missing_altmount_url_stops_a_check(self):
+        self.copies(altmount_url=None)
+        self.assert_stops(self.world(), 'no altmountUrl')
+
+    def test_a_setup_that_is_right_names_both_addresses(self):
+        code, text = run_command(self.cfg, self.world())
+        self.assertEqual(code, 0, text)
+        self.assertIn('HOST_IP and altmountUrl are its addresses', text)
+
+    def test_a_copy_reaching_altmount_with_an_api_key_records_its_peaks_without_a_warning(self):
+        code, text = run_command(self.cfg, self.world())  # the fixture: altmountApiKey (#405)
+        self.assertEqual(code, 0, text)
+        self.assertNotIn('connection peaks', text)
+
+    def test_an_altmount_that_cannot_be_read_is_a_warning_naming_its_fix(self):
+        for name, spoil, fix in (
+                ('no JWT_SECRET', lambda: rewrite(os.path.join(self.td, '.env'), lambda t: re.sub(r'(?m)^JWT_SECRET=.*\n', '', t)),
+                 "the test folder's .env holds no JWT_SECRET, the secret AltMount's test copy signs its logins with: put AltMount's "
+                 'JWT_SECRET back in .env'),
+                ('no user', lambda: put_altmount_users(self.td, [('someone-else', 'another-key')]),
+                 'templates/altmount/altmount.db, the AltMount database the reset puts back, holds no user with Codename: Kaiju\'s '
+                 "AltMount API key (altmountApiKey): set Codename: Kaiju's altmountApiKey to its user's API key")):
+            with self.subTest(name):
+                self.td = make_copies(self)
+                self.cfg = make_cfg(self.td, version=NUMBER)
+                spoil()
+                code, text = run_command(self.cfg, self.world())
+                self.assertEqual(code, 0, text)  # a warning: the check may go
+                self.assertIn("AltMount's connection peaks will not be recorded: " + fix, text)
+                self.assertIn('Setup is right', text)
+                self.assertNotIn(SECRET, text)
+                seen = {}
+                self.assertEqual(brainrun.preflight(self.cfg, self.world(), seen), [])
+                self.assertIn(fix, seen['altmount_peaks'])
+
+    def test_an_altmount_that_cannot_be_read_stops_a_full_check(self):
+        self.cfg['full_check'] = True
+        put_altmount_users(self.td, [('someone-else', 'another-key')])
+        self.assert_stops(self.world(), "AltMount's connection peaks will not be recorded", "set Codename: Kaiju's altmountApiKey")
+
+    def test_an_altmount_url_on_an_address_the_machine_does_not_have_stops_a_check(self):
+        self.copies(altmount_url='http://192.0.2.99:8087')
+        self.assert_stops(self.world(), 'altmountUrl', '192.0.2.99', 'not an address this machine has', HOST_IP)
+
+    def test_a_login_in_the_altmount_url_is_never_printed(self):
+        self.copies(altmount_url=f'http://kf:{SECRET}@192.0.2.99:8087')
+        self.assert_stops(self.world(), 'altmountUrl', '192.0.2.99')
+
+    def test_an_altmount_url_without_a_scheme_is_named_for_what_it_is(self):
+        self.copies(altmount_url=f'kf:{SECRET}@{HOST_IP}:8087')
+        self.assert_stops(self.world(), 'altmountUrl names no host', 'http://<address>:<port>')
+
+    def test_an_altmount_url_on_a_host_name_is_left_to_docker(self):
+        self.copies(altmount_url='http://altmount-kf-test:8080')
+        code, text = run_command(self.cfg, self.world())
+        self.assertEqual(code, 0, text)
+
+
 class VersionCheckWorld(CheckWorld):
     """CheckWorld (a quick check's world) whose preflight runs the real image step, with GitHub and Docker stood in."""
 
@@ -284,6 +364,15 @@ class VersionCheckTest(unittest.TestCase):
         self.assertEqual(meta['commit'], VERSION_COMMIT)  # the Version's commit, not a label of an image built here
         report = read(os.path.join(self.folder, 'report.md'))
         self.assertIn(f'Version {NUMBER}, commit {VERSION_COMMIT}: Codename: Kaiju {KF}, AltMount {AM}.', report)
+
+    def test_only_a_version_that_names_an_altmount_has_its_test_copy_reset(self):
+        one = json.dumps({'version': NUMBER, 'commit': VERSION_COMMIT, 'codename_kaiju': KF})
+        for text, sides in ((version_file(), ('altmount-kf', 'kaijuflow')), (one, ('kaijuflow',))):
+            cfg = dict(check_cfg(self), version=NUMBER)
+            world = VersionCheckWorld(cfg, github=FakeGitHub({TAG: {'draft': True, 'assets': {'codename-kaiju-version.json': text}}}))
+            code, out = run_check(cfg, world)
+            self.assertEqual(code, 0, out)
+            self.assertEqual([c for c in world.calls if c[0] == 'reset'], [('reset', sides)])
 
     def test_a_check_without_a_version_records_none(self):
         cfg = check_cfg(self)

@@ -22,7 +22,7 @@ const rel = (file: string) => path.relative(SRC, file).split(path.sep).join('/')
 
 test('the Backend slot holds the Yamata Reactor alone', () => {
   const backends = fs.readdirSync(path.join(SRC, 'backends')).filter(f => f.endsWith('.ts')).sort();
-  assert.deepEqual(backends, ['capabilities.ts', 'index.ts', 'kaiju.ts', 'nzbGrab.ts', 'sourceNzb.ts', 'types.ts']);
+  assert.deepEqual(backends, ['capabilities.ts', 'index.ts', 'kaiju.ts', 'nzbGrab.ts', 'nzbPassword.ts', 'sourceNzb.ts', 'types.ts']);
   const index = fs.readFileSync(path.join(SRC, 'backends/index.ts'), 'utf8');
   assert.match(fs.readFileSync(path.join(SRC, 'backends/types.ts'), 'utf8'), /^export const BACKEND_ID: BackendId = 'kaiju';$/m);
   assert.doesNotMatch(index, /nzbdav/i, 'getActiveBackend has no NzbDAV branch');

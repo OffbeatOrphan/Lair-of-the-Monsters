@@ -99,7 +99,7 @@ try {
     assert.equal(r.status, 422, JSON.stringify(r.json));
     assert.equal(r.json.ok, false);
     assert.match(r.json.message, /needs a login.*username and password/);
-    assert.ok(locked.heard.slice(before).some((c) => c.startsWith('STAT')), 'Codename: Kaiju tried a read, not just the greeting');
+    assert.ok(locked.heard.slice(before).some((c) => /^(STAT|BODY) /.test(c)), 'Codename: Kaiju tried a read, not just the greeting');
     const kept = JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).healthChecks.providers;
     assert.deepEqual(kept.map((p) => [p.host, p.port, p.username]), [[locked.host, locked.port, '']], 'nothing new was saved');
   });

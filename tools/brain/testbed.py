@@ -1,7 +1,8 @@
 """Reset and emptiness check for the test copies (spec #58, ticket #60).
 
-    python3 -I tools/brain/testbed.py up|stop|status
+    python3 -I tools/brain/testbed.py up [side ...]|stop|status
     python3 -I tools/brain/testbed.py reset [side ...]    cold reset, then the emptiness check
+        (up, reset and check without a side: Codename: Kaiju alone; name altmount-kf too for a Version up to 0.8.0)
     python3 -I tools/brain/testbed.py check [side ...]    emptiness check only
     python3 -I tools/brain/testbed.py settings [--limit 100]   every test copy's settings and the connection budget, read from its config files
     python3 -I tools/brain/testbed.py apply <copy> [--expected FILE]   back up one copy's config, write the expected settings
@@ -17,9 +18,8 @@
     python3 -I tools/brain/testbed.py tvdb off|on|status   (#399) stop KaijuFlow's test copy, back its config up and move
         its TVDB key (and PIN) aside into the test folder, or put back exactly that; status says which. Prints no key.
 
-Sides: altmount-kf (KaijuFlow's AltMount copy) and kaijuflow (its health/dead caches, and what the Yamata Reactor in it
-prepared and cached): the one setup a run
-plays (#185). The other test copies of the runs before #185 (Upstream, NzbDAV, AltMount direct) stay stopped and
+Sides: kaijuflow (its health/dead caches, and what the Yamata Reactor in it prepared and cached), the one a check runs
+(#185), and altmount-kf (its AltMount copy), which only a check of a Version that ships AltMount starts (check_sides). The other test copies of the runs before #185 (Upstream, NzbDAV, AltMount direct) stay stopped and
 on disk, but nothing here sets them up, resets or reads them any more (#187).
 Config folders (with secrets) live in TEST_DIR (default ~/kaijuflow-test), never in the repo.
 Every Docker command is pinned to compose project `kaijuflow-test` and to the two test services
@@ -52,6 +52,14 @@ SIDES = {
     "altmount-kf": dict(kind="altmount", conf="altmount-kf/config", tpl="altmount", port=8087),
     "kaijuflow": dict(kind="cache", conf="config", tpl="kaijuflow", port=1338),
 }
+
+
+def check_sides(version=None):
+    """The sides a check resets and starts. From 0.9.0 on Codename: Kaiju is one container; only a check of an older Version,
+    whose Version file (`version`) names an AltMount, runs AltMount's test copy too."""
+    return ["altmount-kf", "kaijuflow"] if "altmount" in (version or {}) else ["kaijuflow"]
+
+
 CACHE_FILES = ("healthy-nzbs.json", "dead-nzbs.json")
 # The plays the Play entry remembers (its sessions, kept 2 h across restarts): a cold reset removes
 # them, or a cold round would replay a Source the reset AltMount no longer holds (#190).
@@ -346,8 +354,7 @@ def check_empty(test_dir, sides=None, http=default_http):
 
 STANDIN_PORT = 1340
 PROVIDER_LIMIT = 100  # NewsHosting plan, owner 2026-11-09
-DEFAULT_PLAN = 20  # the plan when the provider names none (DEFAULT_PLAN_CONNECTIONS, src/backends/altmountBuiltIn.ts)
-KF_DEFAULT_CONNECTION_CAP = 8  # KaijuFlow's health-check cap when its config names none (DEFAULT_HEALTH_CHECK_CONNECTION_CAP, src/health/nntpConnection.ts; test_testbed ties the two)
+DEFAULT_PLAN = 20  # the plan when the provider names none (DEFAULT_PLAN_CONNECTIONS, src/backends/kaiju.ts; test_testbed ties the two)
 STANDIN_HOST = "host.docker.internal"
 # One table of the sides in the settings table, in column order: title (column head), short name, and the JSON config
 # (relative to the test folder) of the sides that have one.
@@ -1219,6 +1226,8 @@ def main(argv):
         print(__doc__)
         return 2
     cmd, sides = argv[1], argv[2:]
+    if cmd not in ("stop", "status"):  # those two are for every copy
+        sides = sides or check_sides()
     start = time.time()
     code = 0
     if cmd in ("up", "stop", "status"):
@@ -1227,8 +1236,8 @@ def main(argv):
         code = _run(argv_)
     else:
         if cmd == "reset":
-            reset(test_dir, sides or None, log=print)
-        problems = check_empty(test_dir, sides or None)
+            reset(test_dir, sides, log=print)
+        problems = check_empty(test_dir, sides)
         for p in problems:
             print("NOT EMPTY: " + p)
         if problems:

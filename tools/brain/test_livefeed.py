@@ -352,7 +352,7 @@ class PlayCheckWiringTest(unittest.TestCase):
         # No sleep(5) occurred, and set_head_start(False) ran before reset and restored True after stop_all
         self.assertEqual([c for c in world.calls if c[0] == 'sleep'], [])
         set_off = world.calls.index(('set-head-start', False))
-        reset_i = world.calls.index(('reset', ('altmount-kf', 'kaijuflow')))
+        reset_i = world.calls.index(('reset', ('kaijuflow',)))
         stop_i = world.calls.index(('stop-all',))
         set_on = world.calls.index(('set-head-start', True))
         self.assertLess(set_off, reset_i)
