@@ -29,11 +29,15 @@ export interface LegacyGateHooks {
   preparedAgain(videoPath: string): void;
 }
 
-let legacyGate: LegacyGateHooks | undefined;
+// Hoisted function-scoped slot avoids ESM circular-init TDZ when legacy `gate.ts` registers during startup.
+function legacyGateSlot(): { hooks?: LegacyGateHooks } {
+  const holder = legacyGateSlot as typeof legacyGateSlot & { slot?: { hooks?: LegacyGateHooks } };
+  return (holder.slot ??= {});
+}
 
 /** Register the legacy Distributor gate hooks (AltMount mode only; Yamata Reactor tracks showings on the Backend). */
 export function registerLegacyGate(hooks: LegacyGateHooks): void {
-  legacyGate = hooks;
+  legacyGateSlot().hooks = hooks;
 }
 
 function activeHoleBackend(): HoleTrackingBackend {
@@ -44,7 +48,7 @@ function activeHoleBackend(): HoleTrackingBackend {
 export function hasBigHole(videoPath: string): boolean {
   const backend = activeHoleBackend();
   if (backend.hasBigHole) return backend.hasBigHole(videoPath);
-  return legacyGate?.hasBigHole(videoPath) ?? false;
+  return legacyGateSlot().hooks?.hasBigHole(videoPath) ?? false;
 }
 
 /** A video was prepared again and its first byte served: an earlier showing's big hole holds it back no more. */
@@ -54,7 +58,7 @@ export function preparedAgain(videoPath: string): void {
     backend.preparedAgain(videoPath);
     return;
   }
-  legacyGate?.preparedAgain(videoPath);
+  legacyGateSlot().hooks?.preparedAgain(videoPath);
 }
 
 let sending = 0;
@@ -82,7 +86,7 @@ export function videoSending(videoPath?: string): () => void {
   let endStream: (() => void) | undefined;
   if (videoPath) {
     const backend = activeHoleBackend();
-    endStream = backend.streamOpened ? backend.streamOpened(videoPath) : legacyGate?.streamOpened(videoPath);
+    endStream = backend.streamOpened ? backend.streamOpened(videoPath) : legacyGateSlot().hooks?.streamOpened(videoPath);
   }
   let ended = false;
   return () => {
