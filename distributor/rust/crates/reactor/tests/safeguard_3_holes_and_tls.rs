@@ -3,9 +3,14 @@
 
 mod stream_world;
 
+use std::io::{BufRead, BufReader as StdBufReader, Write};
+use std::net::TcpListener;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+use std::thread;
 use std::time::Duration;
 
-use reactor::types::{ProviderLogin, Settings};
+use reactor::types::{Lane, ProviderLogin, Settings};
 use serde_json::{Value, json};
 use stream_world::{Fault, World, same, video};
 use tokio::io::{AsyncBufReadExt, BufReader, Lines};
@@ -331,4 +336,130 @@ async fn verify_tls_defaults_true_accepts_both_keys_and_tracks_toggles() {
             "must not leak password: {msg}"
         );
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saved_login_test_counts_in_one_connection_plan_and_preserves_refusal_code() {
+    // 1-connection NNTP server with a 200 ms greeting so a concurrent pool STAT deterministically
+    // overlaps an in-flight POST /v1/login-test before any prior connection exists.
+    let listener = TcpListener::bind("127.0.0.1:0").expect("free port");
+    let port = listener.local_addr().expect("addr").port();
+    let open = Arc::new(AtomicUsize::new(0));
+    let peak = Arc::new(AtomicUsize::new(0));
+    let refused = Arc::new(AtomicUsize::new(0));
+    let (open_s, peak_s, refused_s) = (Arc::clone(&open), Arc::clone(&peak), Arc::clone(&refused));
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let (open, peak, refused) = (
+                Arc::clone(&open_s),
+                Arc::clone(&peak_s),
+                Arc::clone(&refused_s),
+            );
+            let now = open.fetch_add(1, SeqCst) + 1;
+            peak.fetch_max(now, SeqCst);
+            thread::spawn(move || {
+                let mut out = &stream;
+                if now > 1 {
+                    refused.fetch_add(1, SeqCst);
+                    let _ = out.write_all(b"502 too many connections\r\n");
+                    open.fetch_sub(1, SeqCst);
+                    return;
+                }
+                thread::sleep(Duration::from_millis(200));
+                if out.write_all(b"200 hello\r\n").is_err() {
+                    open.fetch_sub(1, SeqCst);
+                    return;
+                }
+                for line in StdBufReader::new(&stream).lines().map_while(Result::ok) {
+                    if line.starts_with("AUTHINFO USER ") {
+                        let _ = out.write_all(b"381 pass\r\n");
+                    } else if let Some(pass) = line.strip_prefix("AUTHINFO PASS ") {
+                        if pass == "right-word" {
+                            let _ = out.write_all(b"281 welcome\r\n");
+                        } else {
+                            let _ = out.write_all(format!("481 bad login {pass}\r\n").as_bytes());
+                        }
+                    } else if let Some(id) = line.strip_prefix("STAT ") {
+                        let _ = out.write_all(format!("223 0 {id}\r\n").as_bytes());
+                    } else if line.starts_with("QUIT") {
+                        let _ = out.write_all(b"205 bye\r\n");
+                        break;
+                    } else {
+                        let _ = out.write_all(b"500 what\r\n");
+                    }
+                }
+                open.fetch_sub(1, SeqCst);
+            });
+        }
+    });
+
+    let world = World::new().await;
+    let one = json!({
+        "id": "one",
+        "host": "127.0.0.1",
+        "port": port,
+        "tls": false,
+        "username": "someone",
+        "password": "right-word",
+        "connections": 1
+    });
+    let cfg = world.post("/v1/config", &json!({"providers": [one]})).await;
+    assert_eq!(cfg.status, 200);
+
+    // Run login-test BEFORE any connection is open, then run a pool STAT while login-test is connecting:
+    // the login-test must use the pool's single connection slot so peak stays 1 and nothing is refused.
+    let (login_reply, stat_res) = tokio::join!(world.post("/v1/login-test", &one), async {
+        stream_world::until("login test opened the 1st connection", || {
+            open.load(SeqCst) >= 1
+        })
+        .await;
+        world.app.usenet.stat(Lane::Blocking, "here@x").await
+    });
+    assert_eq!(login_reply.status, 200);
+    assert_eq!(login_reply.json(), json!({"ok": true}));
+    assert!(
+        stat_res.is_ok(),
+        "concurrent pool stat failed: {stat_res:?}"
+    );
+    assert_eq!(
+        peak.load(SeqCst),
+        1,
+        "saved login-test must stay within the 1-connection plan"
+    );
+    assert_eq!(
+        refused.load(SeqCst),
+        0,
+        "provider must not refuse a 2nd connection"
+    );
+
+    // A saved provider with a wrong password still reports provider refusal code 481 without leaking secrets.
+    let bad = json!({
+        "id": "bad",
+        "host": "127.0.0.1",
+        "port": port,
+        "tls": false,
+        "username": "someone",
+        "password": "wrong-secret-word",
+        "connections": 1
+    });
+    assert_eq!(
+        world
+            .post("/v1/config", &json!({"providers": [bad]}))
+            .await
+            .status,
+        200
+    );
+    let bad_reply = world.post("/v1/login-test", &bad).await;
+    assert_eq!(bad_reply.status, 200);
+    let body = bad_reply.json();
+    assert_eq!(body["ok"], false);
+    assert_eq!(
+        body["code"], 481,
+        "saved login-test must preserve provider refusal code: {body}"
+    );
+    let msg = body["message"].as_str().unwrap_or("");
+    assert!(
+        !msg.contains("wrong-secret-word"),
+        "must redact password: {msg}"
+    );
 }
