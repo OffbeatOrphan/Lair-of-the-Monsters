@@ -97,5 +97,23 @@ class OldInstallPiecesTest(unittest.TestCase):
                 self.assertLess(len(text.splitlines()), 40, 'a pointer is a few lines; the full guide is #1022')
 
 
+class GuardFolderDocsTest(unittest.TestCase):
+    def test_guard_text_and_live_pages_name_the_lairs_main_folder(self):
+        with open(os.path.join(REPO, 'tools/brain/guard.py'), encoding='utf-8') as f:
+            guard_head = ''.join(f.readlines()[:25])
+        self.assertIn('~/code/Lair-of-the-Monsters', guard_head)
+        self.assertNotIn('~/code/KaijuFlow', guard_head)
+
+        with open(os.path.join(REPO, 'tools/brain/docs/rules.md'), encoding='utf-8') as f:
+            rules = f.read()
+        guard_rule = rules.split('\n### The guard\n', 1)[1].split('\n### ', 1)[0]
+        self.assertIn('~/code/Lair-of-the-Monsters', guard_rule)
+
+        with open(os.path.join(REPO, 'docs/agents/testing.md'), encoding='utf-8') as f:
+            testing = f.read()
+        guard_line = next(line for line in testing.splitlines() if line.startswith('- **Guard hook:**'))
+        self.assertIn('~/code/Lair-of-the-Monsters', guard_line)
+
+
 if __name__ == '__main__':
     unittest.main()
