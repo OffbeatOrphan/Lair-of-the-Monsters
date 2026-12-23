@@ -39,10 +39,13 @@ import type { DistributorNotice, LoginTestResult } from '../distributor/types.js
 import { requestContext } from '../requestContext.js';
 import type { UsenetProvider } from '../types.js';
 import { cleanFilePath } from '../utils/cleanFilePath.js';
-import { timeStep } from '../utils/stepTiming.js';
+import { logStep, timeStep } from '../utils/stepTiming.js';
+import { evictReadyByVideoPath, readySourceOf } from '../play/sourceMemory.js';
 
 export const PRIMARY_REACTOR_BIN = '/app/yamata-reactor/kaiju-distributor';
 export const FALLBACK_REACTOR_BIN = '/app/kaiju-distributor';
+/** A showing is over when no player asked for its video for this long: a seek or a pause closes the stream too. */
+export const SHOWING_OVER_MS = 10 * 60_000;
 
 const NOT_RUNNING = 'the Yamata Reactor is not running';
 const LOGIN_TEST_TIMEOUT_MS = 20_000;
@@ -193,6 +196,12 @@ export interface KaijuBackend extends Backend {
   }): Promise<LoginTestResult>;
   clearCache(scope: CacheClearScope): Promise<CacheClearResult>;
   onNotice(listener: (n: DistributorNotice) => void): () => void;
+  /** A player's stream of this video opened: keeps its showing alive until all streams close. Returns an idempotent end callback. */
+  streamOpened(videoPath: string): () => void;
+  /** Whether this video was marked dead after its showing ended due to a big hole. */
+  hasBigHole(videoPath: string): boolean;
+  /** Clear a prior big-hole mark once the video is prepared again and its first byte served. */
+  preparedAgain(videoPath: string): void;
   /** Current control.sock path when ready, else null. */
   socketPath(): string | null;
 }
@@ -376,6 +385,18 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
   const directSocket = options.socketPath ?? null;
   const ready = awaitedSocket(directSocket);
 
+  /** Active/recent showings keyed by videoPath (fileId): tracks open streams and any big hole found ahead. */
+  interface Showing {
+    open: number;
+    over?: NodeJS.Timeout;
+    bigHole?: DistributorNotice;
+  }
+  const showings = new Map<string, Showing>();
+  /** Logged check-ahead holes per videoPath (`${type}/${at}`), cleared only on `preparedAgain`. */
+  const loggedHoles = new Map<string, Set<string>>();
+  /** Videos marked dead after their showing ended for a big hole. */
+  const holed = new Set<string>();
+
   let configChain: Promise<string> = Promise.resolve('');
   let taken = '';
   let configRetry: NodeJS.Timeout | undefined;
@@ -383,6 +404,62 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
   let lastConfigError = '';
   let notices: OpenStream | undefined;
   let noticesRetry: NodeJS.Timeout | undefined;
+
+  const bigHoleWords = (n: DistributorNotice): string => `${n.missing} pieces missing, a big hole at ${n.at} of ${n.of}`;
+
+  function showingOf(videoPath: string): Showing {
+    let showing = showings.get(videoPath);
+    if (!showing) {
+      showing = { open: 0 };
+      showings.set(videoPath, showing);
+    }
+    return showing;
+  }
+
+  function logHole(n: DistributorNotice): void {
+    if (n.of <= 0) return;
+    let logged = loggedHoles.get(n.copy);
+    if (!logged) {
+      logged = new Set();
+      loggedHoles.set(n.copy, logged);
+    }
+    const holeKey = `${n.type}/${n.at}`;
+    if (logged.has(holeKey)) return;
+    logged.add(holeKey);
+    const source = readySourceOf(n.copy);
+    logStep({
+      step: 'check_ahead_hole',
+      source: source?.indexerName,
+      title: source?.title,
+      ms: 0,
+      ok: n.type !== 'big_hole',
+      result: n.type,
+      missing: n.missing,
+      at: n.at,
+      of: n.of,
+    });
+  }
+
+  function endLater(videoPath: string, showing: Showing): void {
+    clearTimeout(showing.over);
+    showing.over = setTimeout(() => {
+      showings.delete(videoPath);
+      if (!showing.bigHole || holed.has(videoPath)) return;
+      evictReadyByVideoPath(videoPath, true, `Gate: ${bigHoleWords(showing.bigHole)}`);
+      holed.add(videoPath);
+    }, SHOWING_OVER_MS);
+    showing.over.unref();
+  }
+
+  function handleNotice(n: DistributorNotice): void {
+    if (n.type === 'big_hole' && holed.has(n.copy)) return;
+    logHole(n);
+    const showing = showingOf(n.copy);
+    if (n.type === 'big_hole') {
+      showing.bigHole ??= n;
+      if (showing.open === 0 && !showing.over) endLater(n.copy, showing);
+    }
+  }
 
   function keepSecret(...values: (string | undefined)[]): void {
     for (const v of values) if (v && v.length >= 3) secrets.add(v);
@@ -431,11 +508,13 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     const askedAt = Date.now();
     notices = openSocketStream(socketPath, 'GET', '/v1/notices', undefined, {
       onLine(line) {
-        const notice = jsonObject(line);
-        if (!isNotice(notice)) return;
+        const raw = jsonObject(line);
+        if (!isNotice(raw)) return;
+        const notice = raw as unknown as DistributorNotice;
+        handleNotice(notice);
         for (const listener of [...noticeListeners]) {
           try {
-            listener(notice as unknown as DistributorNotice);
+            listener(notice);
           } catch (err) {
             log(`a notice's listener failed: ${(err as Error).message}`);
           }
@@ -886,6 +965,8 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
   async function stop(): Promise<void> {
     clearTimeout(configRetry);
     clearTimeout(noticesRetry);
+    for (const showing of showings.values()) clearTimeout(showing.over);
+    showings.clear();
     notices?.close();
     notices = undefined;
     if (directSocket) return;
@@ -898,6 +979,29 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     noticeListeners.add(listener);
     if (directSocket && !notices) openNotices(directSocket);
     return () => { noticeListeners.delete(listener); };
+  }
+
+  function streamOpened(videoPath: string): () => void {
+    if (directSocket && !notices) openNotices(directSocket);
+    const showing = showingOf(videoPath);
+    clearTimeout(showing.over);
+    showing.over = undefined;
+    showing.open++;
+    let ended = false;
+    return () => {
+      if (ended) return;
+      ended = true;
+      if (--showing.open === 0) endLater(videoPath, showing);
+    };
+  }
+
+  function hasBigHole(videoPath: string): boolean {
+    return holed.has(videoPath);
+  }
+
+  function preparedAgain(videoPath: string): void {
+    holed.delete(videoPath);
+    loggedHoles.delete(videoPath);
   }
 
   return {
@@ -921,6 +1025,9 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     loginTest,
     clearCache,
     onNotice,
+    streamOpened,
+    hasBigHole,
+    preparedAgain,
     socketPath: () => ready.path,
   };
 }

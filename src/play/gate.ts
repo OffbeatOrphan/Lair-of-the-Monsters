@@ -27,8 +27,9 @@ import { GoesLastError, isSourceFailure, seasonEpisodeOf, sourceFailure, type Ba
 import { getCachedNzbContent } from '../health/nzbContentCache.js';
 import type { HealthCheckResult } from '../health/types.js';
 import { logStep } from '../utils/stepTiming.js';
-import { evictReadyByVideoPath, readySourceOf, remember, type RememberedSource } from './sourceMemory.js';
+import { evictReadyByVideoPath, remember, type RememberedSource } from './sourceMemory.js';
 import type { PlayContext } from './playContext.js';
+import { registerLegacyGate } from './playingFile.js';
 
 /** Default how long a copy AltMount has ready waits for its gate (`gate_wait_sec`): past that it gives way, not dead. */
 export const GATE_WAIT_MS = 2_000;
@@ -463,6 +464,8 @@ const holed = new Set<string>();
 
 /** Whether a video a showing remembers was marked dead after its showing: it is not played again. */
 export function hasBigHole(videoPath: string): boolean {
+  const backend = getActiveBackend() as { hasBigHole?: (p: string) => boolean };
+  if (backend.hasBigHole) return backend.hasBigHole(videoPath);
   return holed.has(videoPath);
 }
 
@@ -536,7 +539,10 @@ function tell(r: Registration, playing: boolean): void {
  */
 export function streamOpened(videoPath: string): () => void {
   const ready = readyVideos.get(videoPath);
-  if (!ready) return backendStreamOpened(videoPath);
+  if (!ready) {
+    const backend = getActiveBackend() as { streamOpened?: (p: string) => () => void };
+    return backend.streamOpened ? backend.streamOpened(videoPath) : () => {};
+  }
   readyVideos.delete(videoPath);
   readyVideos.set(videoPath, ready);
   const r = ready.registration;
@@ -554,52 +560,15 @@ export function streamOpened(videoPath: string): () => void {
   };
 }
 
-// ── A video of a Backend with its own gate, as it plays ───────────────
-
-/** A showing of such a video: its open streams, the timer of its end, and what check ahead found. */
-interface Showing { open: number; over?: NodeJS.Timeout; logged: Set<string>; bigHole?: DistributorNotice }
-const showings = new Map<string, Showing>();
-/** The Backends whose notices are heard. */
-const heard = new WeakSet<object>();
-
-/** The showing is over when no stream of it opened for SHOWING_OVER_MS: a big hole marks its Source dead then. */
-function endLater(videoPath: string, showing: Showing): void {
-  clearTimeout(showing.over);
-  showing.over = setTimeout(() => {
-    showings.delete(videoPath);
-    if (!showing.bigHole) return;
-    evictReadyByVideoPath(videoPath, true, `Gate: ${bigHoleWords(showing.bigHole)}`);
-    holed.add(videoPath);
-  }, SHOWING_OVER_MS);
-  showing.over.unref();
-}
-
-function showingOf(videoPath: string): Showing {
-  let showing = showings.get(videoPath);
-  if (!showing) showings.set(videoPath, showing = { open: 0, logged: new Set() });
-  return showing;
-}
-
-function backendStreamOpened(videoPath: string): () => void {
-  const backend = getActiveBackend();
-  if (!backend.onNotice) return () => {};
-  if (!heard.has(backend)) {
-    heard.add(backend);
-    backend.onNotice(n => {
-      const showing = showingOf(n.copy);
-      logHole(showing.logged, n, readySourceOf(n.copy));
-      if (n.type === 'big_hole') showing.bigHole = n;
-      if (showing.open === 0 && !showing.over) endLater(n.copy, showing);
-    });
-  }
-  const showing = showingOf(videoPath);
-  clearTimeout(showing.over);
-  showing.over = undefined;
-  showing.open++;
-  return () => { if (--showing.open === 0) endLater(videoPath, showing); };
-}
-
 /** A video was prepared again and its first byte served: an earlier showing's big hole holds it back no more. */
 export function preparedAgain(videoPath: string): void {
+  const backend = getActiveBackend() as { preparedAgain?: (p: string) => void };
+  backend.preparedAgain?.(videoPath);
   holed.delete(videoPath);
 }
+
+registerLegacyGate({
+  streamOpened,
+  hasBigHole: videoPath => holed.has(videoPath),
+  preparedAgain: videoPath => { holed.delete(videoPath); },
+});
