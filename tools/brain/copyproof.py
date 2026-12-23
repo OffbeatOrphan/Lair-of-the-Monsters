@@ -81,10 +81,10 @@ def judge(run, jobs):
         return RUNNING, url
     if run['conclusion'] == 'cancelled':
         return None
-    bad = [j['name'] for j in jobs if j['conclusion'] != 'success']
+    bad = [j['name'] for j in jobs if j['conclusion'] != 'success' and not j['name'].startswith('Proven copy ')]
     if run['conclusion'] != 'success':
         return NO, f"not passed: {', '.join(bad) or run['conclusion']} ({url})"
-    if bad or not any(j['name'].startswith('Proven copy ') for j in jobs):
+    if bad or not any(j['name'].startswith('Proven copy ') and j['conclusion'] == 'success' for j in jobs):
         return CANNOT_TELL, f'GitHub says the run passed, but not that every part of it did ({url})'
     return YES, url
 

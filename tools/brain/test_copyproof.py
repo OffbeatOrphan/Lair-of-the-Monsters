@@ -146,7 +146,7 @@ class AskTest(AskCase):
         self.assertIn('/runs/3', self.answers(0, 'Yes', proof_run(4, OTHER, 'failure'), proof_run(3)))
 
     def test_no_when_a_part_did_not_pass_and_it_is_named(self):
-        self.assertIn('Copy: A4 test', self.answers(1, 'No', proof_run(3, conclusion='failure')))
+        self.assertIn('not passed: Copy: A4 test (', self.answers(1, 'No', proof_run(3, conclusion='failure')))
 
     def test_no_when_only_other_files_were_proven_or_none(self):
         self.answers(1, 'No', proof_run(3, OTHER))
@@ -181,7 +181,8 @@ class AskTest(AskCase):
     def test_a_pass_that_does_not_hold_together_is_not_yes(self):
         for jobs in ([job(f'The copy is {TREE}'), job('Copy: A4 test')],  # no last word
                      [job('Copy: A4 test', 'skipped'), job(f'Proven copy {TREE}')],
-                     [job('Copy: A4 test', 'failure'), job(f'Proven copy {TREE}')]):
+                     [job('Copy: A4 test', 'failure'), job(f'Proven copy {TREE}')],
+                     [job('Copy: A4 test'), job(f'Proven copy {TREE}', 'failure')]):
             with self.subTest(jobs):
                 self.answers(2, 'Cannot tell', proof_run(3, jobs=jobs))
 
