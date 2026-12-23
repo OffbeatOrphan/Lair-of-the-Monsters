@@ -393,6 +393,17 @@ class GateTest(unittest.TestCase):
             self.assert_says(7, 'HELD', GateGh(who='an-agent', fork=True))
             self.assert_says(7, 'HELD', GateGh('CLAUDE.md', who='an-agent'))
 
+    def test_agents_account_pr_is_approved_and_still_held_on_fork_or_owners_click(self):
+        self.assertIn('offbeatorphan-bot', prwatch.APPROVED)
+        self.assertEqual(len(prwatch.APPROVED), 1)
+        for login in ('offbeatorphan-bot', 'OffbeatOrphan-Bot'):
+            with self.subTest(login=login):
+                self.assert_says(0, 'GREEN', GateGh(who=login))
+                self.assert_says(7, 'HELD', GateGh(who=login, fork=True))
+                for path in ('.github/workflows/ci.yml', '.claude/settings.json', '.agents/hooks.json', '.githooks/pre-push', 'CLAUDE.md'):
+                    self.assert_says(7, 'HELD', GateGh(path, who=login), "only the owner's own click")
+        self.assert_says(7, 'HELD', GateGh(who='offbeatorphan-bot2'))
+
     def test_the_workflows_and_the_agents_settings_and_instructions_wait_for_the_owners_click(self):
         for path in ('.github/workflows/ci.yml', '.claude/settings.json', '.agents/hooks.json', '.githooks/pre-push', 'CLAUDE.md', 'ui/CLAUDE.md', 'tools/.claude/a.json',
                      'tools/.claude', ('CLAUDE.md', 'docs/old.md')):  # a link named .claude; one moved away

@@ -313,13 +313,24 @@ finally:
         self.assertEqual(line, f'PR #1 is merged into main, at {self.sha[:7]}, the commit whose tests passed. Its quick check was skipped (--no-quick-check).')
 
     def test_it_leaves_a_strangers_and_the_owners_click_alone(self):
-        for more, files in (({'author': {'login': 'someone'}}, ['docs/a.md']), ({}, ['CLAUDE.md'])):
+        for more, files in (({'author': {'login': 'someone'}}, ['docs/a.md']), ({}, ['CLAUDE.md']),
+                            ({'author': {'login': 'offbeatorphan-bot'}, 'isCrossRepository': True}, ['docs/a.md']),
+                            ({'author': {'login': 'offbeatorphan-bot'}}, ['CLAUDE.md'])):
             self.hub.pr(1, self.sha, *files, **more)
             for argv in ([], ['--watch'], ['--now']):
-                with self.subTest(files, argv=argv):
+                with self.subTest(files, more=more, argv=argv):
                     code, line, did = self.typed(*argv)
                     self.assertEqual((code, did), (7, []), line)
                     self.assertIn('was not merged' if not argv else 'HELD', line)
+
+    def test_agents_account_pr_is_updated_checked_and_merged_like_the_owners(self):
+        new = self.branch('p1', 'src/play/1.ts')
+        self.hub.pr(1, self.sha, 'src/play/1.ts', author={'login': 'offbeatorphan-bot'})
+        self.hub.behind[self.sha], self.hub.updated = 2, [new]
+        self.freshen = lambda: self.check(new) and None
+        code, line = self.land()
+        self.assertEqual((code, self.hub.did, self.pad.started), (0, ['update', new], [1]), line)
+        self.assertIn('is merged into main', line)
 
 
 class LeftAloneTest(Case):

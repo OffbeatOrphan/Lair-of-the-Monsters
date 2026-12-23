@@ -1,7 +1,7 @@
 """What prwatch.py does by itself once a pull request's tests are judged (#1180): brings it up to date with main, has its live check
 played on the ThinkPad, and merges it. rules.md: "PRs merge one at a time, and some only by the owner's click".
 
-It acts only on an open pull request to main, not a draft, the owner's own, in this very repo while that is public. One only
+It acts only on an open pull request to main, not a draft, from the owner or an approved account, in this very repo while that is public. One only
 the owner's click merges is brought up to date and checked too, and then left to that click. RED, CONFLICT and any answer it does not know stop it. The order, each round afresh:
 
 1. Behind main: `gh pr update-branch`, then the new commit is watched.

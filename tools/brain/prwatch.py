@@ -5,16 +5,16 @@
     python3 -I tools/brain/prwatch.py <pr> --now [--sha COMMIT]     one look, one line, no waiting
     python3 -I tools/brain/prwatch.py <pr> --fail-log [--sha COMMIT] [--lines N]
                                                                     ANSI-stripped tail (default 80 lines) of every failed Actions job
-    python3 -I tools/brain/prwatch.py --waiting                     every open PR of the owner's own that needs a quick check first (#666)
+    python3 -I tools/brain/prwatch.py --waiting                     every open PR of the owner's or an approved account's own that needs a quick check first (#666)
     python3 -I tools/brain/prwatch.py <pr> --no-quick-check         (or `--queue ... --no-quick-check`) only when the owner waived the quick check
 
 `--no-quick-check` (#1246) skips only the quick check gate (needscheck.py, the ThinkPad): the PR is still brought up to date with main, every
 required check must pass, HELD still waits for the owner's click and merges still go one at a time at the commit judged; its GREEN or
 READY ends "(quick check skipped: --no-quick-check)".
 
-After its verdict the plain command does the next step itself (#1180, landing.py): it brings a finished PR of the owner's own up to date
-with main, has its live check played on the ThinkPad and merges it; its last line says in one plain sentence what came of it,
-and landing.py says which exit code that gives.
+After its verdict the plain command does the next step itself (#1180, landing.py): it brings a finished PR of the owner's or an
+approved account's own up to date with main, has its live check played on the ThinkPad and merges it; its last line says in one
+plain sentence what came of it, and landing.py says which exit code that gives.
 `--watch`, `--now`, `--fail-log` and `--waiting` only read: to wait for another agent's PR, use `--watch`. Start it with the shell's longest time (2 hours): a live check can take that long.
 
 Run it with the shell's background mode: it prints one line at once (how many checks, how many still running, the head
@@ -84,7 +84,7 @@ REFUSED = 'Resource not accessible by personal access token'  # GitHub, to a key
 UNREADABLE = 'checksUnreadable'  # in read_pr's answer, for checks the key may not read (#810)
 UNREAD = 'this key may not read its check results on GitHub'
 REQUIRED = '.github/required-checks.txt'  # the checks a PR to main must pass, as main's lock on GitHub names them (#939)
-APPROVED = ()  # accounts besides the repo owner's whose PRs agents act on, such as one for the agents alone; today they share the owner's
+APPROVED = ('offbeatorphan-bot',)  # accounts besides the repo owner's whose PRs agents act on (#1308)
 NO_QUICK = '--no-quick-check'  # the owner waived the quick check: only its gate is skipped (#1246)
 SKIPPED = f'(quick check skipped: {NO_QUICK})'  # at the end of a GREEN or READY it gave
 OWNERS_CLICK = ('.github/workflows/', '.claude/', '.agents/', '.githooks/', 'CLAUDE.md')  # a PR that changes one of these, in any folder, waits for the owner
@@ -302,15 +302,19 @@ def repo_owner(run_gh):
     return login
 
 
+def approved_author(login, owner):
+    """Whether `login` is the repo's `owner` or an account in APPROVED."""
+    return bool(login) and login.lower() in {a.lower() for a in (owner, *APPROVED)}
+
+
 def is_owners(pr, owner):
     """Whether a PR (its `author` and `isCrossRepository`) is the owner's own, or of an account in APPROVED, from a branch of
     this repo; False when it does not say. The one answer to whose PRs agents act on: `waiting` and `stranger` ask it."""
-    login = (pr.get('author') or {}).get('login') or ''
-    return pr.get('isCrossRepository') is False and login.lower() in [a.lower() for a in (owner, *APPROVED)]
+    return pr.get('isCrossRepository') is False and approved_author((pr.get('author') or {}).get('login'), owner)
 
 
 def waiting(run_gh=gh, runs_root=needscheck.RUNS, repo=needscheck.REPO):
-    """Every open PR of the owner's own that needs a quick check first (needscheck.py), worked out now, oldest first: (those whose tests
+    """Every open PR of the owner's or an approved account's own that needs a quick check first (needscheck.py), worked out now, oldest first: (those whose tests
     passed, those not ready for a check yet). Each is {'pr', 'title', 'sha', 'branch', 'base', 'draft', 'why' (what it
     changes), 'not_yet' (why it is not ready, None in the first list)}. Any failure is raised, so a list is never short."""
     ready, later, locks, owner = [], [], {}, repo_owner(run_gh)
