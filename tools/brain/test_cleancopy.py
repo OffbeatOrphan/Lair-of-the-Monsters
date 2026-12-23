@@ -4,7 +4,6 @@ import io
 import json
 import os
 import pathlib
-import re
 import shutil
 import subprocess
 import sys
@@ -55,11 +54,6 @@ class ThisRepoTest(CopyCase):
             page = f.read()
         self.assertIn(f'(https://github.com/{apppush.APP}/security/advisories/new)', page)  # the private form of the app's own repo
         self.assertNotIn('@', page)  # no address, no account name to write to
-
-    def test_the_copys_tests_named_in_reads_read_the_same_files_as_this_repos(self):  # #824: else none is ever taken
-        cleancopy.make('0.2.0', folder=self.app)
-        lair = subprocess.run(['git', '-C', cleancopy.REPO, 'rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
-        self.assertEqual({test: cleancopy.differs(test, lair, self.app) for test in cleancopy.READS}, dict.fromkeys(cleancopy.READS))
 
     def test_the_copy_names_neither_the_lairs_tools_nor_the_laptop(self):  # #718's review, #759's second look
         cleancopy.make('0.2.0', folder=self.app)
@@ -415,7 +409,7 @@ class CommandTest(CopyCase):
         self.assertIn(f'Made {self.app} from', r.stdout, r.stderr)
         self.assertEqual(r.returncode, 1)
         said = r.stdout.splitlines()
-        finds = said[1 + next(n for n, line in enumerate(said) if line.startswith('  its tests:')):]
+        finds = said[1 + next(n for n, line in enumerate(said) if line.startswith('  is it proven:')):]
         self.assertEqual(len(finds), 3, '\n' + r.stdout)
         for words, find in zip(('release/notes/9.9.9.md: the notes of this Version are not written', 'package.json: the number there is', '2 found'), finds):  # #754
             self.assertTrue(find.startswith(words), '\n' + r.stdout)
@@ -423,6 +417,11 @@ class CommandTest(CopyCase):
         r = subprocess.run(run, capture_output=True, text=True, env={**os.environ, 'HOME': home})
         self.assertEqual((r.returncode, r.stdout.splitlines()[-1]), (1, '3 found'), r.stdout[-300:])
         self.assertIn('The search could not run: the list of private words', r.stdout)
+
+    def test_the_copys_tests_cannot_be_run_here(self):  # #1282: GitHub runs them, in the Lair
+        r = subprocess.run([sys.executable, '-I', cleancopy.__file__, '9.9.9', '--folder', self.app, '--test'], capture_output=True, text=True)
+        self.assertEqual((r.returncode, os.path.exists(self.app)), (2, False))
+        self.assertIn('unrecognized arguments: --test', r.stderr)
 
     def test_a_copy_with_its_notes_and_number_is_ready(self):
         """As the publishing workflow asks for them (#754). A Test Version has its Version's."""
@@ -432,106 +431,6 @@ class CommandTest(CopyCase):
                 f.write(text)
         self.assertEqual(cleancopy.not_ready(self.app, '0.2.0') + cleancopy.not_ready(self.app, '0.2.0-test.1'), [])
         self.assertEqual(len(cleancopy.not_ready(self.app, '0.3.0')), 2)
-
-
-class TakenTest(LairCase):
-    """The copy's tests run directly via npm in the clean copy."""
-
-    PACKAGE = '{"version": "0.2.1", "scripts": {\n"build": "tsc",\n"check": "npm run build && npm run check:brain",\n"check:brain": "x",\n"test:a4": "bash tests/a4/run-ci.sh"}}\n'
-
-    def setUp(self):
-        super().setUp()
-        self.home = os.path.join(self.top, 'home')
-        stand_in_home(self.home)
-        self.enterContext(mock.patch.object(cleancopy, 'REPO', self.lair))
-        self.enterContext(mock.patch.object(cleancopy, 'TESTS', ('test:a4',)))
-        self.enterContext(mock.patch.dict(os.environ, {'HOME': self.home}))
-        self.ran = []
-        self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: self.ran.append(argv) or 0))
-        cleancopy.EDITS = (('package.json', ' && npm run check:brain"', '"'), ('package.json', '"check:brain": "x",\n', ''),
-                           ('README.md', ' Our notes.', ''))
-        self.lair_files({'package.json': self.PACKAGE, 'README.md': 'The app. Our notes.\n', 'src/a': 'a', 'tests/a4/run-ci.sh': 'true\n',
-                         'tools/brain/x.py': 'ours', 'release/notes/0.2.1.md': 'New.\n'})
-
-    def lair_files(self, files):
-        for name, text in files.items():
-            os.makedirs(os.path.dirname(os.path.join(self.lair, name)), exist_ok=True)
-            with open(os.path.join(self.lair, name), 'w') as f:
-                f.write(text)
-        self.in_lair('add', '-A')
-        self.in_lair('commit', '-q', '-m', 'files')
-        return self.in_lair('rev-parse', 'HEAD').strip()
-
-    def copy_tests(self):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            code = cleancopy.main(['0.2.1', '--test', '--folder', self.app])
-        return code, out.getvalue()
-
-    def test_copy_runs_npm_ci_and_tests_directly(self):
-        code, said = self.copy_tests()
-        self.assertEqual(code, 0, said)
-        self.assertEqual(self.ran, [['npm', 'ci'], ['npm', '--prefix', 'ui', 'ci'], ['npm', 'run', 'test:a4']], said)
-
-    def test_with_anything_found_no_test_runs(self):
-        cleancopy.EDITS = cleancopy.EDITS[:3] + (('src/a', 'a', 'by Josephine Bloggs'),)
-        code, said = self.copy_tests()
-        self.assertEqual((code, self.ran), (1, []), said)
-        self.assertIn('Its tests are not run: the copy is made again once nothing is found.', said)
-
-    def test_when_npm_ci_fails_no_test_runs(self):
-        self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: self.ran.append(argv) or (5 if argv[-1] == 'ci' else 0)))
-        code, said = self.copy_tests()
-        self.assertEqual((code, self.ran), (1, [['npm', 'ci']]), said)
-        self.assertIn('npm ci failed (exit 5)', said)
-
-    def test_tests_that_cannot_run_fail_the_copys_tests(self):
-        def cannot(argv, folder):
-            raise FileNotFoundError(2, 'No such file or directory', argv[0])
-        self.enterContext(mock.patch.object(cleancopy, 'run', cannot))
-        code, said = self.copy_tests()
-        self.assertEqual(code, 1, said)
-        self.assertIn("its tests could not run: [Errno 2] No such file or directory: 'npm'", said)
-
-    def test_a_failed_test_fails_the_copys_tests(self):
-        self.enterContext(mock.patch.object(cleancopy, 'run', lambda argv, folder: 3 if 'test:a4' in argv[-1] else 0))
-        code, said = self.copy_tests()
-        self.assertEqual(code, 1)
-        self.assertIn('npm run test:a4 failed (exit 3)', said)
-
-
-class RunTest(CopyCase):
-    def test_run_executes_command_in_folder(self):
-        os.makedirs(self.app)
-        self.assertEqual(cleancopy.run(['sh', '-c', 'true'], self.app), 0)
-
-
-class ReadsTest(unittest.TestCase):
-    """#824: READS names every file of the repo that a test's runner copies into its sandbox, so a copy whose files differ
-    there runs the test. A new line in a runner that copies one more thing fails here until READS names it."""
-
-    BUILT = {'dist': ('src/', 'tsconfig.json'), 'node_modules': ('package-lock.json',), 'ui/dist': ('ui/',)}  # made from these
-
-    def test_every_file_a_runner_copies_is_named_in_reads(self):
-        fixtures = os.listdir(os.path.join(cleancopy.REPO, 'tests', 'fixtures'))
-        for test, folder in (('test:a4', 'tests/a4'), ('test:integration', 'tests/integration')):
-            with self.subTest(test):
-                self.assertIn(test, cleancopy.READS)
-                paths = cleancopy.READS[test].paths
-                text = ''
-                for name in ('run-ci.sh', 'in-namespace.sh'):
-                    with open(os.path.join(cleancopy.REPO, folder, name)) as f:
-                        text += f.read()
-                read = {f'{folder}/run-ci.sh'}
-                for path in re.findall(r'ROOT"?/([\w./*-]+)', text):
-                    if path.endswith('/') or path.endswith('-results.json'):  # a name in a variable (the words below); what it writes
-                        continue
-                    path = path.partition('*')[0]
-                    made = [k for k in self.BUILT if path == k or path.startswith(k + '/')]
-                    read.update(self.BUILT[made[0]] if made else (path,))
-                read.update(f'tests/fixtures/{name}/' for name in fixtures if re.search(rf'(?<![\w/-]){re.escape(name)}(?![\w-])', text))
-                missing = [p for p in sorted(read) if p != 'package.json' and not cleancopy.listed(p, paths) and not cleancopy.listed(p.rstrip('/') + '/', paths)]
-                self.assertEqual(missing, [])
 
 
 class ListsTest(unittest.TestCase):

@@ -4,18 +4,14 @@ pushes and asks GitHub nothing.
 
     python3 -I tools/brain/cleancopy.py VERSION [--commit C] [--folder F]     0.2.0 or 0.2.0-test.1; the folder is
                                                                               ~/code/Codename-Kaiju unless F names another
-    python3 -I tools/brain/cleancopy.py VERSION --test                        then the copy's tests, when nothing was found
-                                                                              (#824; in the background: up to half an hour)
     python3 -I tools/brain/cleancopy.py VERSION --allow-new PATH...           takes these files the public repo never had
     python3 -I tools/brain/cleancopy.py VERSION --allow-new-file FILE         the same, read one path a line from FILE
     python3 -I tools/brain/cleancopy.py VERSION --dry-run                     says what is new, ready and fits; changes nothing
 
 Exit 0: made, nothing old or private, no broken link and no word of our own where users read (plainwords.py) is in it, and it has the Version's number and its written notes
-(release/notes/<X.Y.Z>.md), and with --test its tests passed. 1: made, with finds, or a test did not pass. 2: not made.
+(release/notes/<X.Y.Z>.md). 1: made, with finds. 2: not made.
 
---test runs the copy's TESTS in its folder, one after another. A test named in READS whose files are all the same as at a commit
-of main where it passed (its first parents, back from the copy's commit) takes that kept pass (kf_results.py) instead of
-running, and says so; any other runs: npm ci, then npm run <test>. check always runs: the copy edits files it reads.
+Its tests run on GitHub, in the Lair, before it goes out: copyproof.py says whether this very copy passed them (#1282).
 
 One commit per Version, by the public stand-in author, with the Version's name as its text and the time in UTC. It goes on top of
 what was pushed (origin/main as the folder last saw it); a copy not pushed yet is replaced, so a copy with finds never stays in the
@@ -28,7 +24,6 @@ nothing to hold the copy against.
 What goes in is in the lists below. A tracked file in neither list stops it, and so does an EDIT that no longer fits.
 """
 import argparse
-import collections
 import io
 import json
 import os
@@ -134,42 +129,6 @@ EDITS = (
     ('tests/unit/release-rule.test.ts', "// The Release rule's shared table (tests/fixtures/release-rule/table.tsv): the same table any copy of the rule\n// is tested against, so they cannot drift apart.\n",
      "// The Release rule's table (tests/fixtures/release-rule/table.tsv): the rule is tested against it, so they cannot drift\n// apart.\n"),
 )
-
-
-# The copy's tests (#824), run one after another in its folder: `npm run <test>`, after npm ci.
-TESTS = ('check', 'test:a4', 'test:integration')
-# What a test reads of the copy, where it is known: (its files, a path ending in / a whole folder; package.json's scripts it
-# runs). A test that reads only files the same as at the Lair's commit, and package.json but for its other scripts, takes
-# that commit's kept pass instead of running. A test not named here always runs:
-# check reads the edited files and its script differs, test:integration reads too much to name.
-# What npm ci reads at the root besides package.json: node_modules is made from them.
-NPM_CI = ('package-lock.json', 'npm-shrinkwrap.json', '.npmrc')
-Reads = collections.namedtuple('Reads', 'paths scripts')
-READS = {
-    # run-ci.sh, in-namespace.sh and the scenarios; dist, which build makes from src with tsconfig.json; node_modules, which
-    # npm ci makes from package-lock.json (or npm-shrinkwrap.json, in its place) and .npmrc's settings; ui/public and package.json,
-    # copied into the sandbox; the hashes of src and ui/src. A file that is on neither side compares the same.
-    'test:a4': Reads(('tests/a4/', 'src/', 'ui/src/', 'ui/public/', 'tsconfig.json', *NPM_CI), ('build', 'test:a4')),
-    # run-ci.sh, in-namespace.sh, the suites and their worlds; the fixture folders in-namespace.sh copies (not the others, whose
-    # READMEs the copy edits) and the unit tests' throwaway certificate; tests/a4's isolation probe; dist and node_modules as
-    # above; ui/dist, which build:ui makes from ui/ with its own package files, and .gitignore, which Tailwind reads there. The
-    # suites run as nobody in the sandbox, which cannot read the folder (test_cleancopy.py's ReadsTest holds this list to what
-    # the runners copy).
-    'test:integration': Reads(('tests/integration/', 'tests/a4/', *(f'tests/fixtures/{name}/' for name in
-                                                              ('archives', 'cinemeta', 'nzbs', 'tmdb', 'anilist', 'anime-lists', 'tvdb')),
-                          'tests/unit/fixtures/', 'src/', 'ui/', 'tsconfig.json', *NPM_CI, '.gitignore'),
-                              ('build', 'build:ui', 'test:integration')),
-}
-# The scripts of package.json that npm ci runs by itself: its list in npm's docs (using-npm/scripts.md), and `dependencies`,
-# which runs once node_modules changed.
-INSTALL_SCRIPTS = ('preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare', 'dependencies')
-# How many commits of main, back from the Version's, are looked at for a kept pass of the same files: a merge that changes only
-# what a test does not read (notes, the Lair's tools) runs fewer tests, so main's newest commit often has no pass of its own.
-LOOK_BACK = 200
-# A file in READS that the copy edits where no test looks, compared without those lines: in .gitignore, its comments and the
-# lines on the Lair's tools/, those with a / before their end (`/tools/`, `tools/brain/x`): such a pattern holds only under the
-# folder it names. `tools/` alone is any folder of that name at any depth (in ui/src too, which Tailwind reads), so it is compared.
-UNREAD_LINES = {'.gitignore': lambda line: not line.strip() or line.startswith('#') or re.fullmatch(r'!?(/tools/.*|tools/.+)', line.rstrip())}
 
 
 class Stop(Exception):
@@ -382,88 +341,11 @@ def not_ready(folder, version):
     return out + ([f'package.json: the number there is {own}, not {number}'] if own != number else [])
 
 
-# --------------------------------------------------------------------------- the copy's tests (#824)
-
-def tested_files(repo, commit, paths):
-    """{path: 'mode type blob'} of the files under `paths` at `commit`."""
-    out = {}
-    for entry in git(repo, 'ls-tree', '-r', '-z', '--full-tree', commit).decode().split('\0')[:-1]:
-        meta, path = entry.split('\t', 1)
-        if listed(path, paths):
-            out[path] = meta  # its mode, type and blob: the same blob is the same bytes
-    return out
-
-
-def read_lines(repo, commit, path):
-    """The lines of `path` at `commit` that a test reads: UNREAD_LINES's left out."""
-    return [line for line in git(repo, 'show', f'{commit}:{path}').decode().splitlines() if not UNREAD_LINES[path](line)]
-
-
-def package_as_run(repo, commit, scripts):
-    """package.json at `commit` with only the `scripts` named, the ones npm runs before and after each, and the ones npm ci runs;
-    None when it is not there or not JSON."""
-    scripts = {*INSTALL_SCRIPTS, *(f'{when}{s}' for s in scripts for when in ('', 'pre', 'post'))}
-    try:
-        data = json.loads(git(repo, 'show', f'{commit}:package.json'))
-    except (Stop, ValueError):
-        return None
-    if not isinstance(data, dict) or not isinstance(data.get('scripts', {}), dict):
-        return None
-    return {**data, 'scripts': {k: v for k, v in data.get('scripts', {}).items() if k in scripts}}
-
-
-def differs(test, lair, folder, repo=None):
-    """Why the copy's `npm run <test>` cannot take a pass of the Lair's commit `lair`; None when every file it reads is the same."""
-    repo = repo or REPO
-    if test not in READS:
-        return 'what it reads is not known (READS, tools/brain/cleancopy.py)'
-    reads = READS[test]
-    there, here = tested_files(repo, lair, reads.paths), tested_files(folder, 'HEAD', reads.paths)
-    for path in sorted(there.keys() | here.keys()):
-        if path in UNREAD_LINES and path in there and path in here:
-            if read_lines(repo, lair, path) == read_lines(folder, 'HEAD', path):
-                continue
-        if there.get(path) != here.get(path):
-            return f"{path} is not the same as at the Lair's {lair[:7]}"
-    was = package_as_run(repo, lair, reads.scripts)
-    if was is None or was != package_as_run(folder, 'HEAD', reads.scripts):
-        return f"package.json is not the same as at the Lair's {lair[:7]}, the scripts {test} does not run left out"
-    return None
-
-
-def taken(test, lair, folder, repo=None):
-    """Kept-pass reuse is disabled; every test runs directly in the clean copy."""
-    return None, 'runs directly in clean copy'
-
-
-def run(argv, folder):
-    """One command in the copy's folder, what it prints shown as it comes; its exit code."""
-    return subprocess.run(argv, cwd=folder, stdin=subprocess.DEVNULL, env={**os.environ}).returncode
-
-
-def copy_tests(folder, commit='HEAD', repo=None):
-    """The copy's TESTS: each runs directly in the clean copy. Returns what did not pass."""
-    failed, installed = [], False
-    for test in TESTS:
-        print(f'  npm run {test} runs here', flush=True)
-        if not installed:
-            for argv in (['npm', 'ci'], ['npm', '--prefix', 'ui', 'ci']):
-                code = run(argv, folder)
-                if code:
-                    return failed + [f"{' '.join(argv)} failed (exit {code})"]
-            installed = True
-        code = run(['npm', 'run', test], folder)
-        if code:
-            failed.append(f'npm run {test} failed (exit {code})')
-    return failed
-
-
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='cleancopy.py', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('version')
     ap.add_argument('--commit', default='HEAD')
     ap.add_argument('--folder', default=FOLDER)
-    ap.add_argument('--test', action='store_true', help="then the copy's tests, when nothing was found")
     ap.add_argument('--allow-new', action='extend', nargs='+', default=[], metavar='PATH', help='files the public repo never had, taken by name')
     ap.add_argument('--allow-new-file', action='append', default=[], metavar='FILE', help='file listing allowed new paths, one per line')
     ap.add_argument('--dry-run', action='store_true', help='report new files, readiness and edits without changing anything')
@@ -508,22 +390,8 @@ def main(argv=None):
         print(f'cleancopy: {e}', file=sys.stderr)
         return 2
     print(f"Made {folder} from {git(REPO, 'rev-parse', a.commit).decode()[:10]}: {len(git(folder, 'ls-files').splitlines())} files, commit {made}.")
-    if not a.test:
-        print(f"  its tests: the same line with --test, in the background ({', '.join(TESTS)}; one that reads only files the same as "
-              "at this commit takes a kept pass of it)")
-    code = cleansearch.say(cleansearch.search(cleansearch.Repo(folder)) + more)
-    if not a.test:
-        return code
-    if code:
-        print('Its tests are not run: the copy is made again once nothing is found.')
-        return code
-    print(f'Its tests, in {folder}:', flush=True)
-    try:
-        failed = copy_tests(folder, a.commit, REPO)
-    except (Stop, OSError) as e:
-        failed = [f'its tests could not run: {e}']
-    print(*failed, f'{len(failed)} not passed' if failed else 'Its tests passed.', sep='\n')
-    return 1 if failed else 0
+    print(f'  is it proven: python3 -I tools/brain/copyproof.py ask --folder {folder}')
+    return cleansearch.say(cleansearch.search(cleansearch.Repo(folder)) + more)
 
 
 if __name__ == '__main__':
