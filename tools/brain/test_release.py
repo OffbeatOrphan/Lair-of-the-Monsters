@@ -555,8 +555,8 @@ class ShipTest(ShipCase):
         self.looked()
         kept = lookout.kept
 
-        def moved():
-            answer = kept()
+        def moved(longest):
+            answer = kept(longest)
             self.git('update-ref', 'refs/heads/main', other, cwd=self.public)
             return answer
         self.patch(lookout, 'kept', moved)
@@ -571,6 +571,15 @@ class ShipLookTest(ShipCase):
         self.does('ship', '0.9.0')
         self.assertEqual(self.pages.asked, [])
         self.shipped()
+
+    def test_a_kept_answer_counts_for_15_minutes(self):
+        self.pr_text(OLD)  # written since, without a push
+        self.looked(looked=time.time() - 14 * 60)
+        self.does('ship', '0.9.0', '--practice')
+        self.assertEqual(self.pages.asked, [])
+        self.looked(looked=time.time() - 16 * 60)
+        self.stops('The lookout found', 'ship', '0.9.0')
+        self.assertTrue(self.pages.asked)
 
     def test_a_kept_find_of_now_stops(self):
         self.looked(finds=['a word'])

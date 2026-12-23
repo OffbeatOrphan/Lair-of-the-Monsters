@@ -46,6 +46,7 @@ TOOL = 'python3 -I tools/brain/release.py'
 NUMBER = re.compile(r'[0-9]+\.[0-9]+\.[0-9]+(-test\.[0-9]+)?')
 KEYS = ('GH_TOKEN', 'GITHUB_TOKEN')
 PAUSE = 5  # seconds between the plan and the first step, to stop it
+LOOK = 15 * 60  # seconds that a kept look of the lookout counts for `ship`: a comment or a text can change without a push
 LONGEST = 600  # seconds for one answer from git: the check before the push reads the whole copy
 AGAIN = 'Next: the AI reads this and puts it right. Then you type the same line again; it goes on where it was.'
 
@@ -361,7 +362,7 @@ def check_looked(job):
     """A whole look by the lookout, of the public repo as it is now, found nothing. It looks itself when the kept answer is not of now."""
     unsure = 'The lookout cannot tell whether the public repo is clean'
     with without_key():  # it looks as a stranger
-        finds = lookout.kept()
+        finds = lookout.kept(LOOK)
         if finds is None:
             print('The lookout looks at everything public now. This can take some minutes.', flush=True)
             if job.practice:  # keeps no answer and raises no alert
@@ -372,7 +373,7 @@ def check_looked(job):
                 code = lookout.main([])
                 if code == 1:
                     raise Stop('The lookout found something in the public repo, named above.')
-                finds = lookout.kept() if code == 0 else None
+                finds = lookout.kept(LOOK) if code == 0 else None
                 if finds is None:
                     raise Stop(f"{unsure}: {'something was pushed while it looked' if code == 0 else 'the reason is above'}.")
     if finds:

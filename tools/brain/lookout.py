@@ -353,12 +353,12 @@ def refs():
         return None
 
 
-def kept():
+def kept(longest):
     """The finds of the last look, [] when it was clean; None when that answer does not count: not whole, a later try that broke off,
-    a day old, or something was pushed since. The owner's `ship` (release.py, #1286) goes by it."""
+    older than `longest` seconds, or something was pushed since. The owner's `ship` (release.py, #1286) goes by it."""
     state, now_there = load(), refs()
     looked, finds = state.get('looked'), state.get('finds')
-    of_now = now_there and state.get('refs') == now_there and isinstance(looked, (int, float)) and 0 <= time.time() - looked < DAY
+    of_now = now_there and state.get('refs') == now_there and isinstance(looked, (int, float)) and 0 <= time.time() - looked <= longest
     return finds if of_now and state.get('tries') == 0 and isinstance(finds, list) else None
 
 
