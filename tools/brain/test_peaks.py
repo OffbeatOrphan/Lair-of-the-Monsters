@@ -490,5 +490,273 @@ class FullCheckPeaksTest(Fake):
         self.assertIn('## Connection peaks', read(os.path.join(cfg['runs_root'], FULL_FOLDER, 'report.md')))
 
 
+class ResourcePollerTest(unittest.TestCase):
+    def _poll_sequence(self, readings):
+        """Runs a real ResourcePoller thread over `readings` (counted via Event, never timed) and returns (summary, poller)."""
+        it = iter(readings)
+        done = threading.Event()
+        base = datetime.datetime(2026, 12, 23, 1, 0, 0, tzinfo=datetime.timezone.utc)
+        tick = [0]
+
+        def now():
+            tick[0] += 1
+            return base + datetime.timedelta(seconds=tick[0])
+
+        def reader():
+            try:
+                val = next(it)
+            except StopIteration:
+                done.set()
+                return {}
+            if isinstance(val, Exception):
+                raise val
+            return val
+
+        poller = peaks.ResourcePoller(reader, now, every=0.002).start()
+        self.assertTrue(done.wait(timeout=5), 'poller did not exhaust test readings in time')
+        summary = poller.stop()
+        return summary, poller
+
+    def test_poller_collects_samples_per_container_peaks_and_single_sample_total_peak_rss(self):
+        # Sample 1: kaiju peaks (200 MB) while altmount is 50 MB -> combined 250 MB
+        # Sample 2: altmount peaks (120 MB) while kaiju is 100 MB -> combined 220 MB
+        # Sample 3: kaiju 150 MB, altmount 80 MB -> combined 230 MB
+        readings = [
+            {'kaiju': {'rss_mb': 200.0, 'cpu_s': 10.0}, 'altmount': {'rss_mb': 50.0, 'cpu_s': 5.0}},
+            {'kaiju': {'rss_mb': 100.0, 'cpu_s': 11.5}, 'altmount': {'rss_mb': 120.0, 'cpu_s': 6.0}},
+            {'kaiju': {'rss_mb': 150.0, 'cpu_s': 13.5}, 'altmount': {'rss_mb': 80.0, 'cpu_s': 6.5}},
+        ]
+        summary, poller = self._poll_sequence(readings)
+        self.assertEqual(len(poller.samples), 3)
+        self.assertTrue(all('t' in s and 'containers' in s for s in poller.samples))
+        self.assertEqual(summary, {
+            'containers': {
+                'kaiju': {'peak_rss_mb': 200.0, 'cpu_s': 3.5},
+                'altmount': {'peak_rss_mb': 120.0, 'cpu_s': 1.5},
+            },
+            'total_peak_rss_mb': 250.0,  # peak single-sample sum (200+50), NOT 200+120=320
+            'total_cpu_s': 5.0,
+            'samples': 3,
+        })
+
+    def test_poller_returns_none_when_zero_valid_samples_collected(self):
+        summary, poller = self._poll_sequence([{}, RuntimeError('container starting'), None, {}])
+        self.assertIsNone(summary)
+        self.assertEqual(poller.samples, [])
+
+    def test_poller_clamps_cpu_delta_on_mid_play_container_restart_and_handles_absent_altmount(self):
+        # kaiju restarts between sample 2 (12.5 s) and sample 3 (0.8 s), then runs to 3.0 s -> 2.5 + 0 + 2.2 = 4.7 s
+        readings = [
+            {'kaiju': {'rss_mb': 120.0, 'cpu_s': 10.0}},
+            {'kaiju': {'rss_mb': 140.0, 'cpu_s': 12.5}},
+            {'kaiju': {'rss_mb': 90.0, 'cpu_s': 0.8}},
+            {'kaiju': {'rss_mb': 110.0, 'cpu_s': 3.0}},
+        ]
+        summary, _ = self._poll_sequence(readings)
+        self.assertEqual(summary, {
+            'containers': {'kaiju': {'peak_rss_mb': 140.0, 'cpu_s': 4.7}},
+            'total_peak_rss_mb': 140.0,
+            'total_cpu_s': 4.7,
+            'samples': 4,
+        })
+
+    def test_cpu_delta_clamp_four_point_boundaries(self):
+        # 4-point numeric boundary around wrap threshold prev=10.0: 0/empty, limit-1 (9.0), limit (10.0), limit+1 (11.0)
+        self.assertEqual(peaks.cpu_delta_s(0.0, 0.0), 0.0)
+        self.assertEqual(peaks.cpu_delta_s(10.0, 9.0), 0.0)
+        self.assertEqual(peaks.cpu_delta_s(10.0, 10.0), 0.0)
+        self.assertEqual(peaks.cpu_delta_s(10.0, 11.0), 1.0)
+
+        self.assertEqual(peaks.accumulate_cpu_s([]), 0.0)
+        self.assertEqual(peaks.accumulate_cpu_s([10.0, 9.0]), 0.0)
+        self.assertEqual(peaks.accumulate_cpu_s([10.0, 10.0]), 0.0)
+        self.assertEqual(peaks.accumulate_cpu_s([10.0, 11.0]), 1.0)
+
+        # Reaches real production caller ResourcePoller.stop()
+        s_below, _ = self._poll_sequence([
+            {'kaiju': {'rss_mb': 50.0, 'cpu_s': 10.0}},
+            {'kaiju': {'rss_mb': 50.0, 'cpu_s': 9.0}},
+        ])
+        s_equal, _ = self._poll_sequence([
+            {'kaiju': {'rss_mb': 50.0, 'cpu_s': 10.0}},
+            {'kaiju': {'rss_mb': 50.0, 'cpu_s': 10.0}},
+        ])
+        s_above, _ = self._poll_sequence([
+            {'kaiju': {'rss_mb': 50.0, 'cpu_s': 10.0}},
+            {'kaiju': {'rss_mb': 50.0, 'cpu_s': 11.0}},
+        ])
+        self.assertEqual(s_below['containers']['kaiju']['cpu_s'], 0.0)
+        self.assertEqual(s_equal['containers']['kaiju']['cpu_s'], 0.0)
+        self.assertEqual(s_above['containers']['kaiju']['cpu_s'], 1.0)
+
+    def test_sample_count_and_peak_aggregation_four_point_boundaries(self):
+        # 4-point numeric boundary around minimum delta sample count (limit=2): 0, 1 (limit-1), 2 (limit), 3 (limit+1)
+        s0, _ = self._poll_sequence([])
+        self.assertIsNone(s0)
+
+        s1, _ = self._poll_sequence([
+            {'kaiju': {'rss_mb': 80.0, 'cpu_s': 5.0}},
+        ])
+        self.assertEqual(s1['samples'], 1)
+        self.assertEqual(s1['containers']['kaiju'], {'peak_rss_mb': 80.0, 'cpu_s': 0.0})
+        self.assertEqual(s1['total_peak_rss_mb'], 80.0)
+        self.assertEqual(s1['total_cpu_s'], 0.0)
+
+        s2, _ = self._poll_sequence([
+            {'kaiju': {'rss_mb': 80.0, 'cpu_s': 5.0}},
+            {'kaiju': {'rss_mb': 110.0, 'cpu_s': 6.25}},
+        ])
+        self.assertEqual(s2['samples'], 2)
+        self.assertEqual(s2['containers']['kaiju'], {'peak_rss_mb': 110.0, 'cpu_s': 1.25})
+        self.assertEqual(s2['total_peak_rss_mb'], 110.0)
+        self.assertEqual(s2['total_cpu_s'], 1.25)
+
+        s3, _ = self._poll_sequence([
+            {'kaiju': {'rss_mb': 80.0, 'cpu_s': 5.0}},
+            {'kaiju': {'rss_mb': 110.0, 'cpu_s': 6.25}},
+            {'kaiju': {'rss_mb': 95.0, 'cpu_s': 8.0}},
+        ])
+        self.assertEqual(s3['samples'], 3)
+        self.assertEqual(s3['containers']['kaiju'], {'peak_rss_mb': 110.0, 'cpu_s': 3.0})
+        self.assertEqual(s3['total_peak_rss_mb'], 110.0)
+        self.assertEqual(s3['total_cpu_s'], 3.0)
+
+
+class ContainerResourcesPeaksReportTest(unittest.TestCase):
+    def test_check_peaks_write_and_report_lines_include_per_play_and_overall_container_resources(self):
+        import tempfile
+        import livefeed
+
+        # End-to-end from livefeed.ContainerResources.read -> peaks.ResourcePoller -> check_peaks -> write -> report_lines
+        snapshots = [
+            {
+                '/proc/11/status': 'VmRSS:\t 153600 kB\n',
+                '/proc/11/cgroup': '0::/docker-kf\n',
+                '/sys/fs/cgroup/docker-kf/cgroup.procs': '11\n',
+                '/sys/fs/cgroup/docker-kf/cpu.stat': 'usage_usec 10000000\n',
+                '/proc/22/status': 'VmRSS:\t  51200 kB\n',
+                '/proc/22/cgroup': '0::/docker-am\n',
+                '/sys/fs/cgroup/docker-am/cgroup.procs': '22\n',
+                '/sys/fs/cgroup/docker-am/cpu.stat': 'usage_usec 2000000\n',
+            },
+            {
+                '/proc/11/status': 'VmRSS:\t 204800 kB\n',
+                '/proc/11/cgroup': '0::/docker-kf\n',
+                '/sys/fs/cgroup/docker-kf/cgroup.procs': '11\n',
+                '/sys/fs/cgroup/docker-kf/cpu.stat': 'usage_usec 13500000\n',
+                '/proc/22/status': 'VmRSS:\t  61440 kB\n',
+                '/proc/22/cgroup': '0::/docker-am\n',
+                '/sys/fs/cgroup/docker-am/cgroup.procs': '22\n',
+                '/sys/fs/cgroup/docker-am/cpu.stat': 'usage_usec 3500000\n',
+            },
+        ]
+        idx = [0]
+        done = threading.Event()
+        current = {}
+
+        def read_file(path):
+            return current[path]
+
+        res_reader = livefeed.ContainerResources(
+            {'kaiju': 'kf', 'altmount': 'am'},
+            inspect_pid={'kf': 11, 'am': 22}.get,
+            read_file=read_file,
+        )
+
+        def step_reader():
+            i = idx[0]
+            if i >= len(snapshots):
+                done.set()
+                return {}
+            current.clear()
+            current.update(snapshots[i])
+            idx[0] += 1
+            return res_reader.read()
+
+        now_base = datetime.datetime(2026, 12, 23, 2, 0, 0, tzinfo=datetime.timezone.utc)
+        poller = peaks.ResourcePoller(step_reader, lambda: now_base, every=0.002).start()
+        self.assertTrue(done.wait(timeout=5))
+        play1_res = poller.stop()
+
+        play2_res = {
+            'containers': {'kaiju': {'peak_rss_mb': 180.0, 'cpu_s': 2.0}},
+            'total_peak_rss_mb': 180.0,
+            'total_cpu_s': 2.0,
+            'samples': 4,
+        }
+        check = {
+            'visits': [
+                {'label': 'First Film', 'id': 'tt1', 'steps': [], 'altmount_pool': {'peak': 4, 'max': 20, 'reads': 2, 'unread': 0},
+                 'container_resources': play1_res},
+                {'label': 'Second Film', 'id': 'tt2', 'steps': [], 'altmount_pool': None,
+                 'container_resources': play2_res},
+                {'label': 'Third Film', 'id': 'tt3', 'steps': [], 'altmount_pool': None,
+                 'container_resources': None},
+            ],
+        }
+        data = peaks.check_peaks(check)
+        self.assertEqual(data['plays'][0]['container_resources'], play1_res)
+        self.assertEqual(data['plays'][1]['container_resources'], play2_res)
+        self.assertIsNone(data['plays'][2]['container_resources'])
+        self.assertEqual(data['overall']['container_resources'], {
+            'containers': {
+                'kaiju': {'peak_rss_mb': 200.0, 'cpu_s': 5.5, 'peak_cpu_s': 3.5},
+                'altmount': {'peak_rss_mb': 60.0, 'cpu_s': 1.5, 'peak_cpu_s': 1.5},
+            },
+            'total_peak_rss_mb': 260.0,
+            'total_cpu_s': 7.0,
+            'samples': 6,
+        })
+
+        with tempfile.TemporaryDirectory() as td:
+            peaks.write(td, data)
+            saved = json.loads(read(os.path.join(td, peaks.PEAKS_FILE)))
+            self.assertEqual(saved, data)
+
+        report = '\n'.join(peaks.report_lines(data))
+        self.assertIn('## Connection peaks', report)
+        self.assertIn('## Container resources', report)
+        self.assertIn('| Play | kaiju RAM / CPU | altmount RAM / CPU | Total peak RAM | Total CPU |', report)
+        self.assertIn('| First Film | 200.0 MB / 3.50 s | 60.0 MB / 1.50 s | 260.0 MB | 5.00 s |', report)
+        self.assertIn('| Second Film | 180.0 MB / 2.00 s | not running | 180.0 MB | 2.00 s |', report)
+        self.assertIn('| Third Film | not recorded | not recorded | not recorded | not recorded |', report)
+        self.assertIn('Overall: peak RAM 260.0 MB total (kaiju 200.0 MB, altmount 60.0 MB); '
+                      'total CPU 7.00 s (kaiju 5.50 s, altmount 1.50 s) across 6 samples.', report)
+
+    def test_backwards_compatible_when_container_resources_missing_or_none(self):
+        for visits in (
+            [{'label': 'Old Film', 'id': 'tt1', 'steps': [], 'altmount_pool': None}],
+            [{'label': 'Old Film', 'id': 'tt1', 'steps': [], 'altmount_pool': None, 'container_resources': None}],
+        ):
+            data = peaks.check_peaks({'visits': visits})
+            self.assertEqual(set(data['overall'].keys()), {'kaijuflow', 'altmount', 'overlapped'})
+            self.assertNotIn('container_resources', data['plays'][0])
+            report = '\n'.join(peaks.report_lines(data))
+            self.assertIn('## Connection peaks', report)
+            self.assertNotIn('## Container resources', report)
+
+    def test_quickcheck_render_report_includes_container_resources_section_when_present(self):
+        import quickcheck as qc
+        cfg = check_cfg(self)
+        world = CheckWorld()
+        code, out = run_check(cfg, world)
+        self.assertEqual(code, 0, out)
+        folder = os.path.join(cfg['runs_root'], '2026-11-25T100000Z-quick-check')
+        meta = json.loads(read(os.path.join(folder, 'meta.json')))
+        raw = json.loads(read(os.path.join(folder, 'raw.json')))
+        check = {**meta, **raw, 'folder': os.path.basename(folder)}
+        check['visits'][0]['container_resources'] = {
+            'containers': {'kaiju': {'peak_rss_mb': 142.5, 'cpu_s': 4.25}},
+            'total_peak_rss_mb': 142.5,
+            'total_cpu_s': 4.25,
+            'samples': 5,
+        }
+        rendered = qc.render_report(check, check['outcomes'])
+        self.assertIn('## Connection peaks', rendered)
+        self.assertIn('## Container resources', rendered)
+        self.assertIn('| First Film | 142.5 MB / 4.25 s | 142.5 MB | 4.25 s |', rendered)
+        self.assertIn('Overall: peak RAM 142.5 MB total (kaiju 142.5 MB); total CPU 4.25 s (kaiju 4.25 s) across 5 samples.', rendered)
+
+
 if __name__ == '__main__':
     unittest.main()
