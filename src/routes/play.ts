@@ -157,11 +157,11 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     const headers: Record<string, string> = { ...media.headers };
     if (req.headers.range && req.query._norange !== '1') headers.Range = String(req.headers.range);
 
-    // A HEAD sends no video: it ends no stream and counts as none. An ended stream closes as if its player had left.
     // Why the stream ended: the first cause wins, as each one closes the rest.
     let why: StreamEnd | undefined;
     let meter: StreamMeter | undefined;
     const askedAt = performance.now();
+    // A HEAD sends no video: it ends no stream and counts as none. An ended stream closes as if its player had left.
     const reqId = method === 'HEAD' ? undefined : trackRequest(videoPath, !headers.Range, () => { why ??= 'replaced'; res.destroy(); });
     const sent = method === 'HEAD' ? undefined : videoSending(videoPath);
     try {

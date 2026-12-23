@@ -10,7 +10,7 @@
  * A wait is time the player could take more and nothing was there to send. Time its connection was full is the
  * player's own (`player_full_ms`) and never a wait. What a player does with the video it has cannot be seen from here.
  */
-import { monitorEventLoopDelay } from 'node:perf_hooks';
+import { performance, type EventLoopUtilization } from 'node:perf_hooks';
 import { logStep } from '../utils/stepTiming.js';
 
 /** A wait this long gets a line of its own. Shorter ones are counted in `stream_end`. */
@@ -21,8 +21,6 @@ export const MAX_WAIT_LINES = 50;
 export const LONGEST_KEPT = 20;
 /** A stream that ran this long also gets a line in plain words. */
 const IN_WORDS_FROM_MS = 60_000;
-/** How often the event loop is sampled; its histogram holds this in every sample. */
-const LOOP_SAMPLE_MS = 5;
 
 /** `done`: all that was asked for was sent. `replaced`: the app ended it for the player's newer request. */
 export type StreamEnd = 'done' | 'viewer_left' | 'replaced' | 'reactor_error';
@@ -53,10 +51,11 @@ const tenth = (n: number): number => Math.round(n * 10) / 10;
 export class StreamMeter {
   private readonly clock: () => number;
   private readonly startedAt: number;
-  private readonly loop = monitorEventLoopDelay({ resolution: LOOP_SAMPLE_MS });
   private bytes = 0;
   /** Since when the player waits for the video, or its connection is full. Never both. */
   private waitingSince: number | undefined;
+  /** The app's own work so far, as the wait began. */
+  private workBefore: EventLoopUtilization | undefined;
   private fullSince: number | undefined;
   private waitedMs = 0;
   private playerFullMs = 0;
@@ -74,7 +73,6 @@ export class StreamMeter {
   constructor(private readonly facts: StreamFacts) {
     this.clock = facts.clock ?? (() => performance.now());
     this.startedAt = this.clock();
-    this.loop.enable();
     this.waitFrom(this.startedAt);
   }
 
@@ -111,7 +109,6 @@ export class StreamMeter {
     this.endWait(now, false);
     this.over = true;
     clearTimeout(this.timer);
-    this.loop.disable();
     const ranMs = now - this.startedAt;
     const { stream, video, firstByteMs } = this.facts;
     logStep({
@@ -132,6 +129,7 @@ export class StreamMeter {
   private waitFrom(now: number): void {
     if (this.allIn) return;
     this.waitingSince = now;
+    this.workBefore = performance.eventLoopUtilization();
     // One timer that finds the wait of the moment, not one for each of a video's thousands of pieces.
     this.timer ??= setTimeout(() => this.look(), LINE_FROM_MS).unref();
   }
@@ -167,11 +165,11 @@ export class StreamMeter {
     if (ms < LINE_FROM_MS) return;
     if (inHand !== undefined) this.leastInHand = Math.min(inHand, this.leastInHand ?? inHand);
     if (++this.lines > MAX_WAIT_LINES) return;
-    const loopMs = Math.max(0, Math.round(this.loop.max / 1e6 - LOOP_SAMPLE_MS));
-    this.loop.reset();
+    // Busy for most of the wait: the app held the video up itself, whatever the Reactor had ready.
+    const busyMs = Math.min(ms, performance.eventLoopUtilization(this.workBefore).active);
     logStep({
       step: 'stream_wait', ms, ok: came, stream: this.facts.stream, into_ms: Math.round(since - this.startedAt), bytes: this.bytes,
-      ...(inHand === undefined ? {} : { in_hand_sec: inHand }), app_held_up_ms: loopMs,
+      ...(inHand === undefined ? {} : { in_hand_sec: inHand }), app_busy_ms: Math.round(busyMs),
       ...(this.seen?.since === since ? this.seen.now : {}), video: this.facts.video,
     });
   }

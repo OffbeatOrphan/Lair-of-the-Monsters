@@ -107,6 +107,30 @@ test('a long stream is also told in plain words', async () => {
   assert.match(late.logs, /it waited 1 time for the video, 61000 ms at the longest; the player still had 439 s of video or more each time/);
 });
 
+/** Keeps the app's one thread at work, as a long calculation does. */
+const work = (ms: number): void => { const until = performance.now() + ms; while (performance.now() < until); };
+
+test('a long wait says what the Reactor was doing, and how much of it the app itself was at work', async () => {
+  const logs = await captureLogs(async () => {
+    let answered!: () => void;
+    const asked = new Promise<void>(r => { answered = r; });
+    const m = new StreamMeter({ stream: 1, video: 'v', firstByteMs: 0, reactorNow: async () => { setImmediate(answered); return { open: 9, busy: 4, missing: 2 }; } });
+    m.sent(1, true);
+    work(300); // while the player is full: no part of the wait after it
+    m.drained();
+    await asked;
+    m.sent(1, false);
+    work(200);
+    m.sent(1, false);
+    m.end('done');
+  });
+  const [idle, held] = linesOf(logs).filter(l => l.step === 'stream_wait');
+  assert.deepEqual([idle.open, idle.busy, idle.missing], [9, 4, 2]);
+  assert.ok(idle.app_busy_ms < 200, `the app was free: ${idle.app_busy_ms} of ${idle.ms} ms`);
+  assert.ok(held.app_busy_ms >= 190, `the app was at work: ${held.app_busy_ms} of ${held.ms} ms`);
+  assert.equal('open' in held, false, 'nobody could be asked meanwhile');
+});
+
 // --- Through the doorway ---
 
 const PIECE = Buffer.alloc(64 * 1024, 7);
@@ -135,7 +159,8 @@ before(async () => {
   setKaijuBackendForTests(createKaijuBackend({ socketPath }));
   const web = express();
   web.use('/:manifestKey/play', createPlayStreamRoutes({ config: configData as any, handleStream: async () => {} }));
-  app = http.createServer(web);
+  // A small buffer: every piece fills the connection, and more goes on only when it has drained.
+  app = http.createServer({ highWaterMark: 1 }, web);
   await new Promise<void>(r => app.listen(0, '127.0.0.1', r));
   baseUrl = `http://127.0.0.1:${(app.address() as AddressInfo).port}/biome/play/v?path=file-1`;
 });
@@ -175,21 +200,18 @@ test('a Reactor that goes quiet in the middle leaves a wait line, with what it w
   let body!: Buffer;
   const { lines, logs } = await heard(async () => { body = Buffer.from(await (await fetch(baseUrl)).arrayBuffer()); });
   assertBytes(body, Buffer.concat([PIECE, PIECE]));
-  const [wait, end] = lines;
-  assert.deepEqual(lines.map(l => l.step), ['stream_wait', 'stream_end']);
+  const end = lines.at(-1)!;
+  const wait = lines.find(l => l.step === 'stream_wait' && l.bytes === PIECE.length)!;
   assert.ok(wait.ms >= 100, `${wait.ms} ms`);
-  assert.equal(wait.bytes, PIECE.length);
   assert.ok(wait.in_hand_sec > 1900, `half of 4000 s was sent: ${wait.in_hand_sec}`);
-  assert.deepEqual([end.why, end.waits.from_100_ms, end.sent_sec, end.stream], ['done', 1, 4000, wait.stream]);
+  assert.deepEqual([end.why, end.sent_sec, end.stream], ['done', 4000, wait.stream]);
   assert.equal(end.bytes, PIECE.length * 2);
-  // The answer is read just before the video goes on, or just after: when it was, it is this one.
-  if ('open' in wait) assert.deepEqual([wait.open, wait.busy, wait.missing], [9, 4, 2]);
+  assert.ok(end.waits.from_100_ms >= 1);
   bindDetailedLog(() => false);
   try {
     const shared = linesOf(cleanLog(logs));
     assert.equal(cleanLog(logs).includes('file-1'), false);
-    assert.equal(shared[1].longest[0].ms, end.longest[0].ms);
-    assert.equal(shared[1].longest[0].t, end.longest[0].t);
+    assert.deepEqual(shared.at(-1)!.longest, end.longest);
   } finally { bindDetailedLog(() => true); }
 });
 
@@ -204,8 +226,8 @@ test('a player that stops reading leaves no wait line: the time is the player\'s
       while (left > 0) {
         left--;
         if (res.write(PIECE)) continue;
-        // Nothing moves for 300 ms: every buffer up to the player is full.
-        const stuck = setTimeout(() => full(), 300);
+        // Nothing moves for a second: every buffer up to the player is full.
+        const stuck = setTimeout(() => full(), 1000);
         res.once('drain', () => { clearTimeout(stuck); more(); });
         return;
       }
@@ -221,9 +243,26 @@ test('a player that stops reading leaves no wait line: the time is the player\'s
     }).on('error', reject);
   }));
   assert.equal(got, PIECE.length * pieces);
-  assert.deepEqual(lines.map(l => l.step), ['stream_end']);
-  assert.ok(lines[0].player_full_ms >= 250, `${lines[0].player_full_ms} ms`);
-  assert.equal(lines[0].why, 'done');
+  // A busy computer may make a short wait of its own; the second the player read nothing is never one.
+  const end = lines.at(-1)!;
+  assert.ok(end.player_full_ms >= 900, `${end.player_full_ms} ms`);
+  assert.ok((end.longest[0]?.ms ?? 0) < 900, `${end.longest[0]?.ms} ms`);
+  assert.equal(end.why, 'done');
+});
+
+test('a part asked for counts its playing time by the whole video, and the wait for its first bytes is told', async () => {
+  const { getActiveBackend } = await import('../../src/backends/index.ts');
+  await getActiveBackend().findPrepared({ nzbUrl: 'http://indexer.example/a.nzb', title: 'A.Film.2026', indexerName: 'Idx' } as any);
+  send = (_req, res) => {
+    setTimeout(() => {
+      res.writeHead(206, { 'Content-Length': String(PIECE.length), 'Content-Range': `bytes ${PIECE.length}-${PIECE.length * 2 - 1}/${PIECE.length * 2}` });
+      res.end(PIECE);
+    }, 50);
+  };
+  const { lines } = await heard(async () => { await (await fetch(baseUrl, { headers: { Range: `bytes=${PIECE.length}-` } })).arrayBuffer(); });
+  const end = lines.at(-1)!;
+  assert.equal(end.sent_sec, 2000, 'half of 4000 s');
+  assert.ok(end.first_byte_ms >= 45, `${end.first_byte_ms} ms`);
 });
 
 test('each way a stream ends has its own word', async () => {

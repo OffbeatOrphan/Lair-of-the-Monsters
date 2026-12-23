@@ -1014,7 +1014,7 @@ class StreamLinesTest(unittest.TestCase):
     def test_a_wait_of_the_video_is_never_where_the_play_failed(self):
         [before] = answers(CASUALTY)
         wait = {'step': 'stream_wait', 'ms': 1412, 'ok': False, 't': '2026-12-08T21:13:50.000Z', 'stream': 3,
-                'into_ms': 60412, 'bytes': 90000000, 'in_hand_sec': 0, 'app_held_up_ms': 0, 'open': 9, 'busy': 4}
+                'into_ms': 60412, 'bytes': 90000000, 'in_hand_sec': 0, 'app_busy_ms': 0, 'open': 9, 'busy': 4}
         [f] = answers(streamed(self, CASUALTY, [wait]))
         self.assertEqual((f['where'], f['fingerprint']), (before['where'], before['fingerprint']))
 
