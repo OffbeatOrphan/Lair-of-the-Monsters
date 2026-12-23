@@ -4,7 +4,8 @@
     python3 -I tools/brain/signversion.py make spare             make the spare key (once)
     ck-owner python3 -I tools/brain/signversion.py 0.1.1         sign Version 0.1.1, after GitHub built its draft and before it is published
     ck-owner python3 -I tools/brain/signversion.py 0.1.1 spare   the same, with the spare key
-    ck-owner python3 -I tools/brain/signversion.py search 0.1.1  only look for anything old or private in its draft, as each signing does first
+    ck-owner python3 -I tools/brain/signversion.py search 0.1.1  only look for anything old or private in it, as each signing does first;
+                                                                 with the signature on it, this is the last search before the publish
     python3 -I tools/brain/signversion.py public                 show the keys' public lines, for KEYS in installer/rescue.py (not secret; a session runs it)
 
 The owner types the first four, in a terminal window of their own: each asks for a password, and refuses inside Claude
@@ -24,6 +25,10 @@ The image is searched once (#1278). A whole, clean search leaves a receipt for i
 that exact image, search, word lists, private words and secrets: with any other, or one that cannot be read, the image is
 searched again. The rest of the draft is searched, and held against the tagged commit, every time.
 
+The last search (#1283) is the one made with the signature on the draft. A clean one leaves a receipt of exactly what it read, beside
+those of the images, and the lookout holds the published Version against it (lastsearch.py). A search before the signature went on
+leaves none, and any new search voids the one before. After a wanted edit of a published Version, `search` is typed again.
+
 Signing reads the draft's Version file, signs exactly those bytes and checks the signature as a laptop will. Both files are
 kept in ~/.local/share/kaijuflow-signed/<tag>. A Test Version's signature then goes on its draft at once; a Version's stays
 on this computer until its test on the blank machine passed (#707): `attach` refuses before that, and versiontest.py
@@ -36,7 +41,6 @@ import hashlib
 import json
 import os
 import signal
-import stat
 import subprocess
 import sys
 import tarfile
@@ -47,6 +51,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, *(os.path.normpath(os.path.join(HERE, '..', '..', d)) for d in ('release', 'installer'))]  # python3 -I leaves them off
 import cleansearch  # noqa: E402  the clean test
 import freshfolder  # noqa: E402
+import lastsearch  # noqa: E402  the last search's receipt, and how a receipt is read and written
 import publishversion  # noqa: E402  the publishing workflow's own making of a Version's compose file
 import rescue  # noqa: E402  the laptop's own check, with the keys it accepts
 import versionfile  # noqa: E402
@@ -56,7 +61,7 @@ PLACE = f'https://api.github.com/repos/{REPO}/releases'  # the `place` the publi
 APP_FOLDER = os.path.expanduser('~/code/' + REPO.partition('/')[2])  # the app's clone, where the owner tags a Version
 KEY_FOLDER = os.path.expanduser('~/kaijuflow-test/signing-keys')  # rules.md, "Secrets stay out of both repos"
 SIGNED_FOLDER = os.path.expanduser('~/.local/share/kaijuflow-signed')
-SEARCHED_FOLDER = os.path.expanduser('~/.local/share/kaijuflow-searched')  # the receipts of searched images (#1278)
+SEARCHED_FOLDER = os.path.expanduser(lastsearch.FOLDER)  # the receipts of searched images (#1278), and of the last searches (#1283)
 SIGNATURE_FILE = versionfile.FILE + '.sig'
 TESTED_FILE = 'tested.json'  # beside the signature: what the blank machine's test passed (#707)
 OTHER = {'main': 'spare', 'spare': 'main'}
@@ -253,25 +258,14 @@ def receipt(ref, about):
 def searched_before(right):
     """Whether `right`, a receipt(), is on this computer: a file of this account that nobody else can open, byte for byte. In any
     doubt it is not, and the image is searched again."""
-    if right is None:
-        return False
-    try:
-        with open(os.open(right[0], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as f:
-            about = os.fstat(f.fileno())
-            return stat.S_ISREG(about.st_mode) and about.st_uid == os.geteuid() and not about.st_mode & 0o077 and f.read(len(right[1]) + 1) == right[1]
-    except OSError:
-        return False
+    return right is not None and lastsearch.own_bytes(right[0], len(right[1]) + 1) == right[1]
 
 
 def keep_receipt(right):
     """Write the receipt(), whole or not at all. One that cannot be kept only costs the next search its time."""
     path, data = right
     try:
-        os.makedirs(SEARCHED_FOLDER, mode=0o700, exist_ok=True)
-        os.chmod(SEARCHED_FOLDER, 0o700)
-        with tempfile.TemporaryDirectory(prefix='.new-', dir=SEARCHED_FOLDER) as folder:
-            write_new(os.path.join(folder, 'receipt'), data)
-            os.replace(os.path.join(folder, 'receipt'), path)
+        lastsearch.write_own(path, data)
     except OSError as e:
         print(f'No receipt could be kept of this search, so the image is searched again next time: {e.strerror}')
 
@@ -285,12 +279,18 @@ def search_image(ref, saved):
     return cleansearch.search(cleansearch.Files(saved, OTHERS), about=about), receipt(ref, about)
 
 
-def refuse_finds(number, data, says, image=True, source=False):
-    """Stop when the clean test finds anything in Version `number`'s draft, or cannot look at all of it: its title, its notes,
+def refuse_finds(number, data, says, image=True, source=False, last=False):
+    """Stop when the clean test finds anything in Version `number`'s draft (or, for `last`, on its published Release), or cannot look at all of it: its title, its notes,
     its files, which must be the ones the Version file (`data`, and what it `says`) names, and with `image` the whole image, unless
     a receipt says that this same search found nothing in it before.
-    With `source`, then also when the draft is not what the commit the owner tagged makes (refuse_unlike_source)."""
-    about = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'name,body,assets'))
+    With `source`, then also when the draft is not what the commit the owner tagged makes (refuse_unlike_source).
+    Any search voids the receipt of an earlier last search; with `last` (last_search) a clean one writes a new one, of exactly
+    what it read, and Stop when the owner's signature is not on it or not right."""
+    release = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'isDraft,name,body,assets'))
+    try:
+        lastsearch.void(number)
+    except OSError as e:
+        raise Stop(f'The receipt of an earlier last search could not be removed ({e.strerror}): {e.filename}') from None
     with tempfile.TemporaryDirectory(prefix='kf-sign-') as top:
         files, saved = os.path.join(top, 'files'), os.path.join(top, 'image.tar')
         os.mkdir(files)
@@ -303,8 +303,17 @@ def refuse_finds(number, data, says, image=True, source=False):
                 same = False
             if not same:
                 raise Stop(f"Codename: Kaiju {number}'s {name} is not the one its Version file names.")
-        things = [cleansearch.Text('its title', about['name']), cleansearch.Text('its notes', about['body']), cleansearch.Files(files),
-                  cleansearch.Text("the files' names", '\n'.join(f"{a['name']} {a['label']}" for a in about['assets']))]
+        there = {}
+        for name in os.listdir(files):
+            with open(os.path.join(files, name), 'rb') as f:
+                there[name] = f.read()
+        if last:
+            if SIGNATURE_FILE not in there:
+                raise Stop(f"The owner's signature is not on Codename: Kaiju {number} yet, so this cannot be its last search.")
+            if not rescue.signed(data, there[SIGNATURE_FILE]):
+                raise Stop(f'The signature on Codename: Kaiju {number} is not right for its Version file. Tell the session.')
+        things = [cleansearch.Text('its title', release['name']), cleansearch.Text('its notes', release['body']), cleansearch.Files(files),
+                  cleansearch.Text("the files' names", '\n'.join(f"{a['name']} {a['label']}" for a in release['assets']))]
         about, new = {}, None
         finds = cleansearch.search(*things, about=about)
         if image and searched_before(receipt(says['codename_kaiju'], about)):
@@ -314,12 +323,24 @@ def refuse_finds(number, data, says, image=True, source=False):
             finds = list(dict.fromkeys([*finds, *more]))  # why a search could not run is said once
         if finds:
             more = [f'and {len(finds) - SHOWN} more'] if len(finds) > SHOWN else []
-            raise Stop('\n'.join([f'Something old or private is in the draft of Codename: Kaiju {number}, or it could not be searched, so it is',
-                                  'not signed and must not be published. Tell the session:', *finds[:SHOWN], *more]))
+            said = [f'Something old or private is in the draft of Codename: Kaiju {number}, or it could not be searched, so it is',
+                    'not signed and must not be published. Tell the session:'] if release['isDraft'] else [
+                    f'Something old or private is in Codename: Kaiju {number}, which is published, or it could not be searched.', 'Tell the session at once:']
+            raise Stop('\n'.join([*said, *finds[:SHOWN], *more]))
         if new:
             keep_receipt(new)
         if source:
             refuse_unlike_source(number, says, files)
+        if last:
+            labels = {a['name']: a['label'] for a in release['assets']}
+            if set(labels) != set(there):
+                raise Stop(f'The files of Codename: Kaiju {number} changed while they were searched. Type the same line again.')
+            try:
+                lastsearch.keep(lastsearch.describe(number, release['name'], release['body'], {
+                    name: (labels[name], versionfile.fingerprint(content)) for name, content in there.items()}, versionfile.fingerprint_of(says['codename_kaiju'])))
+            except OSError as e:
+                raise Stop(f'Nothing was found, but the receipt of this search could not be written ({e.strerror}), so it does not count as the\n'
+                           'last one. Tell the session.') from None
 
 
 def refuse_unlike_source(number, says, files):
@@ -371,10 +392,23 @@ def app_git(*args):
     return r.stdout if r.returncode == 0 else None
 
 
-def search_draft(number):
-    refuse_finds(number, *draft_version_file(number), source=True)
-    print(f'Codename: Kaiju {number}: Nothing old or private was found in its draft, its notes or its image, and it is what\n'
+def last_search(number):
+    """The last search of Version `number`, the one way in for another tool (`finish`, #1287); `search` makes the same one: all of it is searched and held against
+    the tagged commit with the owner's signature on it, and the receipt the lookout asks for is written (lastsearch.py). Stop, and
+    no receipt, on a find, on any difference, without the right signature and from an old or changed folder (#1275). A draft, or a
+    published one after a wanted edit."""
+    fresh_folder()
+    refuse_finds(number, *version_file(number), source=True, last=True)
+
+
+def search_version(number):
+    files = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'assets'))['assets']
+    last = SIGNATURE_FILE in [f['name'] for f in files]
+    refuse_finds(number, *version_file(number), source=True, last=last)
+    print(f'Codename: Kaiju {number}: Nothing old or private was found in its title, its notes, its files or its image, and it is what\n'
           f'the commit tagged {versionfile.tag(number)} makes.')
+    print('This was the last search, and its receipt is kept: after any change on the Release, type the same line again.' if last else
+          "This was not the last search: the owner's signature is not on it yet.")
 
 
 def kept(number, name):
@@ -463,7 +497,7 @@ def main(argv):
             public()
         elif len(argv) == 2 and argv[0] == 'search' and versionfile.NUMBER.match(argv[1].removeprefix('v')):
             fresh_folder()
-            search_draft(argv[1].removeprefix('v'))
+            search_version(argv[1].removeprefix('v'))
         elif versionfile.NUMBER.match(number) and (len(argv) == 1 or len(argv) == 2 and argv[1] in OTHER):
             fresh_folder()
             sign_version(number, argv[1] if len(argv) == 2 else 'main')

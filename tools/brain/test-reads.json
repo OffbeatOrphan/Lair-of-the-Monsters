@@ -2307,16 +2307,22 @@
     "test_lookout.py": [
       "LICENSE",
       "README.md",
+      "installer/",
+      "installer/rescue.py",
+      "installer/test_signature.py",
       "release/",
       "release/versionfile.py",
       "src/",
+      "tests/",
       "tests/integration/parity/",
       "tests/integration/parity/steplines.py",
       "tools/brain/README.md",
       "tools/brain/backup.sh",
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json"
+      "tools/brain/expected-settings.json",
+      "tools/brain/lastsearch.py",
+      "tools/brain/signversion.py"
     ],
     "test_mainguard.py": [
       "tools/brain/backup.sh",
@@ -3141,6 +3147,7 @@
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
+      "tools/brain/lastsearch.py",
       "tools/brain/signversion.py"
     ],
     "test_small_test.py": [
@@ -3388,6 +3395,7 @@
       "tools/brain/clean-words.txt",
       "tools/brain/compose.test.yaml",
       "tools/brain/expected-settings.json",
+      "tools/brain/lastsearch.py",
       "tools/brain/signversion.py",
       "tools/brain/versiontest.py",
       "tools/brain/versiontest_inside.py"

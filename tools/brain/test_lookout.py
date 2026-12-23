@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,6 +15,8 @@ from unittest import mock
 
 import cleansearch
 import lookout
+import test_signversion
+from test_signversion import test_signature
 from test_cleansearch import SearchCase
 from test_freshfolder import git, up_to_date
 
@@ -275,6 +278,179 @@ class LookTest(LookoutCase):
             self.run_it()
         self.assertTrue(self.github.asked)
         self.assertEqual(self.github.logins, [])
+
+
+class LastSearchTest(LookoutCase):
+    """#1283: each published Version above 0.8.0 is held against the receipt of its last search. The receipt is written by
+    `signversion.py search` itself, on the draft as GitHub's command shows it, and compared with what the API gives a stranger."""
+
+    def setUp(self):
+        super().setUp()
+        self.maker = test_signversion.VersionCase()
+        self.maker.setUp()
+        self.key = test_signature.ThrowawayKey()
+        self.maker.put_keys_in(self.key.public)
+        self.addCleanup(self.maker.doCleanups)
+        self.receipts = os.path.join(self.home, lookout.lastsearch.FOLDER[2:])
+        self.about = {}
+
+    def make(self, number, signed=True):
+        """A draft of `number`, with the owner's signature on it, searched a last time; then published."""
+        folder = self.maker.release(number)
+        if signed:
+            with open(os.path.join(folder, lookout.versionfile.FILE), 'rb') as f:
+                signature = self.key.sign(f.read())
+            self.maker.put(os.path.join(folder, lookout.versionfile.FILE + '.sig'), signature)
+        self.search(number)
+        os.remove(os.path.join(folder, '.draft'))
+        self.publish(number)
+        return folder
+
+    def search(self, number):
+        r = subprocess.run([sys.executable, '-I', self.maker.path('repo/tools/brain/signversion.py'), 'search', number], env=self.maker.env,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r)
+        shutil.copytree(os.path.join(self.maker.home, lookout.lastsearch.FOLDER[2:]), self.receipts, dirs_exist_ok=True)
+
+    def publish(self, *numbers, **changes):
+        """What GitHub's API answers of the Releases of `numbers` as they are now, but for `changes`."""
+        self.github.pages[f'{R}/releases'] = out = []
+        for number in numbers:
+            folder = os.path.join(self.maker.releases, 'v' + number)
+            with open(os.path.join(folder, '.about')) as f:
+                about = json.load(f)
+            assets = []
+            for name in sorted(n for n in os.listdir(folder) if n[0] != '.'):
+                with open(os.path.join(folder, name), 'rb') as f:
+                    data = f.read()
+                self.github.pages[f'/files/{number}/{name}'] = data
+                assets.append({'name': name, 'label': None, 'size': len(data), 'browser_download_url': f'{self.github.url}/files/{number}/{name}'})
+            out.append({'tag_name': 'v' + number, 'draft': False, **about, 'assets': assets, **changes})
+
+    def differs(self, *parts):
+        """The one find there is names each of `parts`."""
+        code, said = self.run_it()
+        self.assertEqual(code, 1, said)
+        self.assertIn('1 found', said)
+        self.assertIn('is not what was searched last', said)
+        for part in parts:
+            self.assertIn(part, said)
+        return said
+
+    def no_proof(self, number='0.9.0'):
+        code, said = self.run_it()
+        self.assertEqual(code, 1, said)
+        self.assertIn('1 found', said)
+        self.assertIn(f'the Release v{number}: there is no receipt', said)
+
+    def test_what_was_searched_last_is_no_find(self):
+        self.make('0.9.0')
+        self.assertEqual(self.run_it()[0], 0)
+        for title, notes in (('App 0.9.0', 'What changed\r\n'), ('App 0.9.0', 'What changed\n')):
+            self.publish('0.9.0', name=title, body=notes)
+            code, said = self.run_it()
+            self.assertEqual((code, self.alerts), (0, []), said)
+
+    def test_other_line_ends_are_no_difference(self):
+        folder = self.make('0.9.0')
+        with open(os.path.join(folder, '.about'), 'w') as f:
+            json.dump({'name': 'App 0.9.0', 'body': '## New\n\nOne\n  two\n'}, f)
+        self.search('0.9.0')
+        for notes in ('## New\r\n\r\nOne\r\n  two\r\n', '## New\n\nOne\n  two'):
+            self.publish('0.9.0', body=notes)
+            code, said = self.run_it()
+            self.assertEqual(code, 0, said)
+        for notes in ('## New\nOne\n  two\n', '## New\n\nOne\ntwo\n', '## New\n\nOne  two\n', '', None):
+            with self.subTest(notes):
+                self.publish('0.9.0', body=notes)
+                self.differs('its notes')
+
+    def test_any_difference_is_a_find_that_says_what_differs(self):
+        folder = self.make('0.9.0')
+        self.publish('0.9.0', name='App 0.9')
+        said = self.differs('the Release v0.9.0', 'its title')
+        self.assertNotIn('its notes', said)
+        self.assertIn('its title', self.alerts[-1])
+        self.publish('0.9.0')
+        self.github.pages[f'{R}/releases'][0]['assets'][0]['label'] = 'Another name'
+        self.differs("'s label")
+
+        def swap(name, data):
+            with open(os.path.join(folder, name), 'wb') as f:
+                f.write(data)
+            self.publish('0.9.0')
+        swap('more.txt', b'more')
+        self.differs('the file more.txt, which was not there')
+        os.remove(os.path.join(folder, 'more.txt'))
+        with open(os.path.join(folder, 'rescue.py'), 'rb') as f:
+            right = f.read()
+        swap('rescue.py', b'# other\n')
+        self.differs('the file rescue.py')
+        os.remove(os.path.join(folder, 'rescue.py'))
+        self.publish('0.9.0')
+        self.differs('the file rescue.py, which is gone')
+        swap('rescue.py', right)
+        self.assertEqual(self.run_it()[0], 0)
+        name = lookout.versionfile.FILE
+        with open(os.path.join(folder, name), 'rb') as f:
+            version = json.loads(f.read())
+        for image in (version['codename_kaiju'].split(':')[0] + ':' + 'e' * 64, 7):
+            swap(name, json.dumps({**version, 'codename_kaiju': image}).encode())
+            self.differs(f'the file {name}', 'its image')
+        swap(name, b'no json')
+        self.differs(f'the file {name}', 'its image')
+
+    def test_without_a_receipt_it_is_a_find(self):
+        self.make('0.9.0')
+        path = os.path.join(self.receipts, 'last-v0.9.0.json')
+        with open(path) as f:
+            whole = f.read()
+        for what, text in (('empty', ''), ('cut short', whole[:-9]), ('another form', '[]'), ('a part missing', '{"version": "0.9.0"}'),
+                           ("another Version's", whole.replace('"0.9.0"', '"0.9.1"')), ('odd files', whole.replace('"files": {', '"files": 7, "x": {'))):
+            with self.subTest(what):
+                with open(path, 'w') as f:
+                    f.write(text)
+                self.no_proof()
+        with open(path, 'w') as f:
+            f.write(whole)
+        self.assertEqual(self.run_it()[0], 0)
+        os.chmod(path, 0o644)
+        self.no_proof()
+        os.remove(path)
+        self.no_proof()
+
+    def test_a_search_before_the_signature_went_on_is_no_proof(self):
+        self.make('0.9.0', signed=False)
+        self.no_proof()
+
+    def test_a_published_version_searched_again_after_a_wanted_edit_fits(self):
+        folder = self.make('0.9.0')
+        with open(os.path.join(folder, '.about'), 'w') as f:
+            json.dump({'name': 'App 0.9.0', 'body': 'Better words'}, f)
+        self.publish('0.9.0')
+        self.differs('its notes')
+        self.search('0.9.0')
+        code, said = self.run_it()
+        self.assertEqual(code, 0, said)
+
+    def test_0_8_0_and_older_ones_are_left_alone(self):
+        for number in ('0.8.0', '0.6.0', '0.8.0-test.3', '0.7.12'):
+            self.maker.release(number)
+        self.publish('0.8.0', '0.6.0', '0.8.0-test.3', '0.7.12')
+        code, said = self.run_it()
+        self.assertEqual(code, 0, said)
+        for number in ('0.8.1', '0.10.0', '1.0.0', '0.8.1-test.1'):
+            with self.subTest(number):
+                self.maker.release(number)
+                self.publish('0.8.0', number)
+                self.no_proof(number)
+
+    def test_a_file_github_does_not_give_is_cannot_tell(self):
+        self.make('0.9.0')
+        self.github.down['/files/0.9.0/rescue.py'] = 500
+        code, said = self.run_it()
+        self.assertEqual(code, 2, said)
+        self.assertNotIn('searched last', said)
 
 
 GITHUB = ('GitHub', 'noreply@github.com')
