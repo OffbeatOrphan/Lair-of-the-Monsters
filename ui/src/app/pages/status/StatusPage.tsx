@@ -65,7 +65,7 @@ function Strip({ verdict, checking, onCheck }: { verdict: Verdict | 'loading' | 
   if (verdict === 'loading') {
     tone = 'checking';
     text = 'Checking…';
-    reason = 'Asking the Backend, your Usenet provider, each indexer and TMDB.';
+    reason = 'Asking what plays the video, your Usenet provider, each indexer and TMDB.';
   } else if ('error' in verdict) {
     if (verdict.error.message === SETUP_REQUIRED) {
       tone = 'warn';
@@ -118,14 +118,14 @@ function Two({ top, sub, tone }: { top: ReactNode; sub?: ReactNode; tone?: State
   );
 }
 
-/** The rows while their states are awaited: the Backend's own name comes with the answer. */
-const NAMES = ['Backend', 'Usenet provider', 'Indexers', 'Finding titles'];
+/** The rows while their states are awaited: the name of what streams comes with the answer. */
+const NAMES = ['Streaming', 'Usenet provider', 'Indexers', 'Finding titles'];
 
 function Connections({ data, now, checking, onCheck }: { data: StatusData | null; now: number; checking: boolean; onCheck: () => void }) {
   const c = data?.connections;
   const rows: { name: string; tone: StateTone; state: string; detail?: string; to?: { label: string; path: string }; }[] = c
     ? [
-        { name: c.altmount.label ?? 'Backend', ...c.altmount },
+        { name: c.altmount.label ?? 'Streaming', ...c.altmount },
         { name: 'Usenet provider', ...c.provider, to: c.provider.tone === 'ok' ? undefined : { label: c.provider.tone === 'off' ? 'Add provider' : 'Fix provider', path: '/usenet' } },
         { name: 'Indexers', ...c.indexers, to: c.indexers.tone === 'ok' ? undefined : { label: c.indexers.tone === 'off' ? 'Add an indexer' : 'Open indexers', path: '/indexers' } },
         {

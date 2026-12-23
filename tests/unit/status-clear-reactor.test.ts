@@ -141,37 +141,37 @@ const rememberBoth = () => captureLogs(async () => {
   remember({ source: READY, ready: { nzoId: 'job-1', videoPath: 'fid-1', videoSize: 1024 } });
   remember({ source: DEAD, dead: new Error('missing articles'), everyEpisode: true });
 });
-async function clear<T>(what: 'cache' | 'history'): Promise<{ status: number; body: T }> {
-  let said!: { status: number; body: T };
+async function clear<T>(what: 'cache' | 'history'): Promise<{ status: number; said: T }> {
+  let answer!: { status: number; said: T };
   await captureLogs(async () => {
     const resp = await fetch(`${baseUrl}/api/status/clear-${what}`, { method: 'POST' });
-    said = { status: resp.status, body: await resp.json() as T };
+    answer = { status: resp.status, said: await resp.json() as T };
   });
-  return said;
+  return answer;
 }
 
 test('Clear cache empties the Reactor whole (scope "all") and forgets the searches, the ready Sources and the dead marks', async () => {
   await rememberBoth();
   searchCount = 2;
-  const { status, body } = await clear<{ searches: number; sources: number; freedBytes: number; message: string }>('cache');
+  const { status, said } = await clear<{ searches: number; sources: number; freedBytes: number; message: string }>('cache');
   assert.equal(status, 200);
   assert.deepEqual(sock.clearCalls, [{ scope: 'all' }]);
-  assert.deepEqual([body.searches, body.sources, body.freedBytes], [2, 2, 12 * 1024 * 1024]);
-  assert.match(body.message, /2 saved searches.*2 Sources.*12(\.0)?\s*MB of cached video\. Settings stay\./i);
+  assert.deepEqual([said.searches, said.sources, said.freedBytes], [2, 2, 12 * 1024 * 1024]);
+  assert.match(said.message, /2 saved searches.*2 Sources.*12(\.0)?\s*MB of cached video\. Settings stay\./i);
   assert.equal(recall(READY).ready, undefined);
   assert.equal(recall(DEAD).dead, undefined);
 
   sock.setFreed(0, 0);
   const again = await clear<{ freedBytes: number; message: string }>('cache');
-  assert.deepEqual([again.status, again.body.freedBytes, again.body.message], [200, 0, 'The cache was already empty. Settings stay.']);
+  assert.deepEqual([again.status, again.said.freedBytes, again.said.message], [200, 0, 'The cache was already empty. Settings stay.']);
 });
 
 test('a Clear cache the Reactor could not do says so, and has forgotten nothing', async () => {
   await rememberBoth();
   sock.setFailClear(true);
-  const { status, body } = await clear<{ error: string }>('cache');
+  const { status, said } = await clear<{ error: string }>('cache');
   assert.equal(status, 500);
-  assert.match(body.error, /^the Yamata Reactor could not clear its cache: /);
+  assert.match(said.error, /^the Yamata Reactor could not clear its cache: /);
   assert.ok(recall(READY).ready);
   assert.ok(recall(DEAD).dead);
 });
@@ -183,9 +183,9 @@ test('Clear history empties Recent plays and Today, and nothing else', async () 
   });
   assert.equal(recentPlays().length, 1);
   searchCount = 2;
-  const { status, body } = await clear<{ plays: number; message: string }>('history');
+  const { status, said } = await clear<{ plays: number; message: string }>('history');
   assert.equal(status, 200);
-  assert.deepEqual(body, { plays: 1, message: 'History cleared.' });
+  assert.deepEqual(said, { plays: 1, message: 'History cleared.' });
   assert.equal(recentPlays().length, 0);
   assert.equal(todayOf().plays, 0);
   assert.deepEqual(sock.clearCalls, [], 'the Reactor is not asked');
