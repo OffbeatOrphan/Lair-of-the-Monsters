@@ -176,6 +176,34 @@ fn a_lone_video_that_names_no_episode_passes_and_one_that_names_another_does_not
     }
 }
 
+/// A season's one video without a number is what came with it, never the episode the season lacks.
+#[test]
+fn a_video_that_names_no_episode_is_not_the_one_a_pack_lacks() {
+    for unnamed in [
+        "Show.S01.Gag.Reel.mkv",
+        "Show.S01.Recap.mkv",
+        "Show.S01.Trailer.mkv",
+        "Deleted Scenes.mkv",
+        "a8Fk2LqP9zXw3RtY7mNb.mkv",
+    ] {
+        for others in [
+            &["Show.S01E01.mkv", "Show.S01E02.mkv", "Show.S01E03.mkv"][..],
+            &["Show.S01E01.mkv"],
+            &["Show.1x01.mkv"],
+            &["Show.S0101.mkv"],
+            &["Show.S01E01-E03.mkv"],
+            &["Season 1/Episode 5.mkv"],
+            &["Show.S02E09.mkv"],
+        ] {
+            let pack = [others, &[unnamed]].concat();
+            assert_eq!(pick(&pack, 1, 9), None, "{pack:?}");
+            // The asked one is found beside it as before.
+            let with = [&pack[..], &["Show.S01E09.mkv"]].concat();
+            assert_eq!(pick(&with, 1, 9), Some("Show.S01E09.mkv"), "{with:?}");
+        }
+    }
+}
+
 #[test]
 fn a_name_gives_one_episode_or_not() {
     for (name, one) in [

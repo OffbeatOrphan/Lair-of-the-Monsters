@@ -254,6 +254,8 @@ struct Target<'a> {
     named: bool,
     /// The post has a file or a set for each episode: what is wrong with these is this episode's alone.
     of_pack: bool,
+    /// Something beside them names another episode: a video in them whose name says none is not the asked one.
+    beside: bool,
 }
 
 fn posted(files: &[&NzbFile]) -> u64 {
@@ -272,9 +274,10 @@ fn told_by_name(files: &[&NzbFile]) -> Option<Unreadable> {
 }
 
 /// The archive sets the video can be in, the likeliest first: more than one only when their names do not say which holds the
-/// asked episode.
+/// asked episode. `others`: all of the post that names another episode.
 fn choose_set<'a>(
     sets: &[names::ArchiveSet<'a>],
+    others: &[&NzbFile],
     episode: Option<&Episode>,
 ) -> Result<Vec<Target<'a>>, ApiError> {
     let mut sets: Vec<_> = sets.iter().collect();
@@ -282,6 +285,10 @@ fn choose_set<'a>(
     let count = sets.len();
     let names =
         |s: &names::ArchiveSet<'_>, is: &dyn Fn(&str) -> bool| s.files.iter().any(|f| is(&f.name));
+    let beside = |s: &names::ArchiveSet<'_>| {
+        let mine = |other: &NzbFile| s.files.iter().any(|f| std::ptr::eq(*f, other));
+        others.iter().any(|other| !mine(other))
+    };
     let Some(episode) = episode.filter(|_| count > 1) else {
         sets.truncate(1);
         let one = |s: &names::ArchiveSet<'a>| Target {
@@ -289,15 +296,16 @@ fn choose_set<'a>(
             random: s.random,
             named: false,
             of_pack: false,
+            beside: beside(s),
         };
         return Ok(sets.into_iter().map(one).collect());
     };
-    let (named, others): (Vec<_>, Vec<_>) = sets
+    let (named, unnamed): (Vec<_>, Vec<_>) = sets
         .into_iter()
         .partition(|s| names(s, &|n| episode.is_in(n)));
     let most = named.first().map_or(0, |s| posted(&s.files));
     // One larger than those named for it can be the video, and they what is beside it.
-    let others = others
+    let unnamed = unnamed
         .into_iter()
         .filter(|s| posted(&s.files) > most && names(s, &|n| !names::names_one_episode(n)));
     let of_pack = named.len() < count;
@@ -306,9 +314,10 @@ fn choose_set<'a>(
         random: s.random,
         named,
         of_pack: named && of_pack,
+        beside: !named && beside(s),
     };
     let targets: Vec<_> = (named.iter().map(|s| target(s, true)))
-        .chain(others.map(|s| target(s, false)))
+        .chain(unnamed.map(|s| target(s, false)))
         .collect();
     if targets.is_empty() {
         return Err(no_episode());
@@ -344,6 +353,7 @@ fn choose<'a>(
     if videos.is_empty() && in_disc > in_sets && in_disc * 2 >= all {
         return Err(unreadable(Unreadable::Disc));
     }
+    let other = |f: &&&NzbFile| episode.is_some_and(|e| e.is_not_in(&f.name));
     let from_videos = !videos.is_empty() && in_sets <= posted(&videos) * 2;
     let targets = if from_videos {
         let sized: Vec<_> = videos
@@ -351,14 +361,23 @@ fn choose<'a>(
             .map(|f| (f.name.as_str(), f.posted()))
             .collect();
         let at = names::pick_video(&sized, episode).ok_or_else(no_episode)?;
+        let named = episode.is_none_or(|e| e.is_in(&videos[at].name));
+        if !named && archives.iter().any(|f| other(&f)) {
+            return Err(no_episode());
+        }
         vec![Target {
             files: vec![videos[at]],
             random: false,
             named: true,
             of_pack: episode.is_some() && videos.len() > 1,
+            beside: false,
         }]
     } else if !sets.is_empty() {
-        choose_set(&sets, episode)?
+        let others: Vec<&NzbFile> = (videos.iter().chain(&archives))
+            .filter(other)
+            .copied()
+            .collect();
+        choose_set(&sets, &others, episode)?
     } else {
         // A name that says nothing: the largest file, when it is most of the post.
         let largest = others
@@ -370,6 +389,7 @@ fn choose<'a>(
             random: true,
             named: false,
             of_pack: false,
+            beside: false,
         }]
     };
     let first = &targets[0];
@@ -729,6 +749,8 @@ struct Search<'a> {
     episode: Option<&'a Episode>,
     at_once: usize,
     random: bool,
+    /// Set once a video in one of the archives names another episode.
+    other: &'a AtomicBool,
 }
 
 /// What the headers of one RAR volume say.
@@ -806,7 +828,8 @@ impl Search<'_> {
     }
 
     /// Which of the targets holds the asked episode, when their names do not say: each is looked into in turn. Gives its
-    /// volumes, and the video when it was found on the way.
+    /// volumes, and the video when it was found on the way. One whose name says no episode is only taken when no other names
+    /// one.
     async fn settle<'v>(
         &self,
         app: &'v AppState,
@@ -820,31 +843,36 @@ impl Search<'_> {
         if targets.len() == 1 {
             let target = targets.remove(0);
             let volumes = opened(&target);
-            if self.episode.is_none() || !target.random || volumes.len() < 2 {
-                return Ok((target, volumes, None));
-            }
-            // A 7z an episode, each under a random name, looks like one set.
-            let of_it = Self {
-                random: true,
-                ..*self
-            };
-            of_it.open_all(&volumes).await?;
-            for volume in &volumes {
-                if detect(&volume.read(0, 8).await?) == Some(Format::SevenZip) {
-                    targets.push(Target {
-                        files: vec![volume.file],
-                        random: false,
-                        named: false,
-                        of_pack: false,
-                    });
+            if self.episode.is_some() && target.random && volumes.len() > 1 {
+                // A 7z an episode, each under a random name, looks like one set.
+                let of_it = Self {
+                    random: true,
+                    ..*self
+                };
+                of_it.open_all(&volumes).await?;
+                for volume in &volumes {
+                    if detect(&volume.read(0, 8).await?) == Some(Format::SevenZip) {
+                        targets.push(Target {
+                            files: vec![volume.file],
+                            random: false,
+                            named: false,
+                            of_pack: false,
+                            beside: target.beside,
+                        });
+                    }
                 }
             }
             if targets.len() < 2 {
-                return Ok((target, volumes, None));
+                if !target.beside {
+                    return Ok((target, volumes, None));
+                }
+                targets = vec![target];
             }
         }
         let all: u64 = targets.iter().map(|t| posted(&t.files)).sum();
         let mut why: Option<ApiError> = None;
+        // The first found by no name: the asked episode, unless a video in another archive names one.
+        let mut unnamed = None;
         for mut target in targets {
             let volumes = opened(&target);
             let of_it = Self {
@@ -855,7 +883,14 @@ impl Search<'_> {
                 Ok(found) => {
                     // Most of the post is no single episode's.
                     target.of_pack |= posted(&target.files) * 2 <= all;
-                    return Ok((target, volumes, Some(found)));
+                    if target.named || self.episode.is_none_or(|e| e.is_in(&found.name)) {
+                        return Ok((target, volumes, Some(found)));
+                    }
+                    if target.beside {
+                        why = Some(no_episode());
+                    } else if unnamed.is_none() {
+                        unnamed = Some((target, volumes, Some(found)));
+                    }
                 }
                 Err(e) if matches!(e.reason, "no_episode" | "no_video") => {
                     if e.episode_only || why.is_none() {
@@ -867,7 +902,11 @@ impl Search<'_> {
                 Err(e) => return Err(scoped(e, target.of_pack)),
             }
         }
-        Err(why.unwrap_or_else(no_episode))
+        match unnamed {
+            Some(_) if self.other.load(Relaxed) => Err(no_episode()),
+            Some(found) => Ok(found),
+            None => Err(why.unwrap_or_else(no_episode)),
+        }
     }
 
     /// Which of an archive's files is the video. One whose name says nothing counts when it is most of the archive; its
@@ -899,6 +938,11 @@ impl Search<'_> {
                 .ok_or_else(|| bad("no_video", "its archive holds no video"));
         }
         let videos: Vec<_> = places.iter().map(|i| files[*i]).collect();
+        if let Some(e) = self.episode
+            && videos.iter().any(|(name, _)| e.is_not_in(name))
+        {
+            self.other.store(true, Relaxed);
+        }
         names::pick_video(&videos, self.episode)
             .map(|i| places[i])
             .ok_or_else(no_episode)
@@ -1299,6 +1343,7 @@ async fn prepare(
         episode: episode.as_ref(),
         at_once: gate::at_once(config),
         random: false,
+        other: &AtomicBool::new(false),
     };
     let (target, volumes, mut ready) = search.settle(app, asked.lane, targets).await?;
     let settle_ms = ms(since);
