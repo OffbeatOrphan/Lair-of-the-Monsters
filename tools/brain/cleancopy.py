@@ -7,6 +7,7 @@ pushes and asks GitHub nothing.
     python3 -I tools/brain/cleancopy.py VERSION --test                        then the copy's tests, when nothing was found
                                                                               (#824; in the background: up to half an hour)
     python3 -I tools/brain/cleancopy.py VERSION --allow-new PATH...           takes these files the public repo never had
+    python3 -I tools/brain/cleancopy.py VERSION --dry-run                     says what is new, ready and fits; changes nothing
 
 Exit 0: made, nothing old or private, no broken link and no word of our own where users read (plainwords.py) is in it, and it has the Version's number and its written notes
 (release/notes/<X.Y.Z>.md), and with --test its tests passed. 1: made, with finds, or a test did not pass. 2: not made.
@@ -305,6 +306,37 @@ def broken_links(folder):
     return out
 
 
+def not_ready_in_files(files, version):
+    """What the publishing workflow (release/publishversion.py) would refuse this Version for, checked from in-memory files."""
+    number, out = version.split('-')[0], []
+    notes = f'release/notes/{number}.md'
+    written = files[notes][1].decode('utf-8').strip() if notes in files else ''
+    if not written:
+        out.append(f'{notes}: the notes of this Version are not written')
+    if 'package.json' not in files:
+        return out + ['package.json: missing from the copy']
+    own = json.loads(files['package.json'][1].decode('utf-8'))['version']
+    return out + ([f'package.json: the number there is {own}, not {number}'] if own != number else [])
+
+
+def dry_run(version, commit='HEAD', folder=FOLDER, repo=None):
+    """Checks edits, new files and readiness for `version` without creating or changing `folder`."""
+    repo = repo or REPO
+    if not re.fullmatch(r'\d+\.\d+\.\d+(-test\.\d+)?', version):
+        raise Stop(f'{version} is no Version: 0.2.0 or 0.2.0-test.1')
+    folder = os.path.abspath(os.path.expanduser(folder))
+    files = app_files(commit, repo)
+    if os.path.lexists(folder):
+        base = base_of(folder)
+        added = new_files(folder, base, files)
+    else:
+        parent = os.path.dirname(folder)
+        if os.path.isdir(parent) and subprocess.run(['git', '-C', parent, 'rev-parse'], capture_output=True).returncode == 0:
+            raise Stop(f'{folder} is inside a Git repo: the copy goes outside every repo')
+        base, added = None, []
+    return files, base, added, not_ready_in_files(files, version)
+
+
 def not_ready(folder, version):
     """What the publishing workflow (release/publishversion.py) would refuse this Version for: no written notes, another number."""
     number, out = version.split('-')[0], []
@@ -404,8 +436,32 @@ def main(argv=None):
     ap.add_argument('--folder', default=FOLDER)
     ap.add_argument('--test', action='store_true', help="then the copy's tests, when nothing was found")
     ap.add_argument('--allow-new', action='extend', nargs='+', default=[], metavar='PATH', help='files the public repo never had, taken by name')
+    ap.add_argument('--dry-run', action='store_true', help='report new files, readiness and edits without changing anything')
     a = ap.parse_args(argv)
     folder = os.path.abspath(os.path.expanduser(a.folder))
+    if a.dry_run:
+        try:
+            files, base, added, issues = dry_run(a.version, a.commit, folder, REPO)
+        except (Stop, OSError) as e:
+            print(f'cleancopy: {e}', file=sys.stderr)
+            return 2
+        print(f"Dry run: {folder} from {git(REPO, 'rev-parse', a.commit).decode()[:10]} ({len(files)} files); nothing changed.")
+        print(f'Edits: all {len(EDITS)} fit.')
+        if added:
+            print(f'New files ({len(added)}):')
+            for path in added:
+                print(f'  {path}')
+        elif base is None:
+            print('New files: none (no pushed commit yet).')
+        else:
+            print('New files: none.')
+        if issues:
+            print('Not ready:')
+            for issue in issues:
+                print(f'  {issue}')
+        else:
+            print(f"Ready: notes and version number ({a.version.split('-')[0]}) are ready.")
+        return 0
     try:
         made = make(a.version, a.commit, folder, REPO, a.allow_new)
         more = broken_links(folder) + not_ready(folder, a.version) + plainwords.finds(folder, a.version)

@@ -256,6 +256,72 @@ class FolderTest(LairCase):
             self.copy('the old name')
 
 
+class DryRunTest(LairCase):
+    """#1277: --dry-run reports new files, readiness and edits without changing anything, the copy's folder included."""
+
+    def commit_lair(self, files):
+        for name, text in files.items():
+            path = os.path.join(self.lair, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(text)
+        self.in_lair('add', '-A')
+        self.in_lair('commit', '-q', '-m', 'files')
+
+    def run_main(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(cleancopy, 'REPO', self.lair), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cleancopy.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_dry_run_reports_edits_new_files_and_readiness_without_creating_folder(self):
+        cleancopy.EDITS = (('src/a', 'old', 'new'),)
+        self.commit_lair({'src/a': 'old\n', 'package.json': '{"version": "0.2.0"}\n', 'release/notes/0.2.0.md': 'Ready.\n'})
+        code, out, err = self.run_main(['0.2.0', '--folder', self.app, '--dry-run'])
+        self.assertEqual(code, 0, err + out)
+        self.assertFalse(os.path.exists(self.app))
+        self.assertIn('Edits:', out)
+        self.assertIn('fit', out)
+        self.assertIn('New files: none', out)
+        self.assertIn('Ready:', out)
+
+    def test_dry_run_lists_new_files_and_not_ready_without_touching_existing_folder(self):
+        cleancopy.EDITS = (('src/a', 'old', 'new'),)
+        self.commit_lair({'src/a': 'old\n', 'package.json': '{"version": "0.2.0"}\n', 'release/notes/0.2.0.md': 'Ready.\n'})
+        cleancopy.make('0.2.0', folder=self.app, repo=self.lair)
+        self.git('update-ref', 'refs/remotes/origin/main', 'main')
+        pushed = self.git('rev-parse', 'main')
+
+        self.commit_lair({'src/new1': '1\n', 'src/new2': '2\n'})
+        code, out, err = self.run_main(['0.3.0', '--folder', self.app, '--dry-run'])
+        self.assertEqual(code, 0, err + out)
+        self.assertIn('src/new1', out)
+        self.assertIn('src/new2', out)
+        self.assertIn('release/notes/0.3.0.md: the notes of this Version are not written', out)
+        self.assertIn('package.json: the number there is 0.2.0, not 0.3.0', out)
+        self.assertIn('Edits:', out)
+        self.assertEqual(self.git('rev-parse', 'main'), pushed)
+        self.assertEqual(self.git('status', '--porcelain'), '')
+        self.assertFalse(os.path.exists(os.path.join(self.app, 'src', 'new1')))
+
+    def test_dry_run_fails_when_an_edit_no_longer_fits_and_changes_nothing(self):
+        cleancopy.EDITS = (('src/a', 'missing', 'new'),)
+        self.commit_lair({'src/a': 'old\n', 'package.json': '{"version": "0.2.0"}\n', 'release/notes/0.2.0.md': 'Ready.\n'})
+        code, out, err = self.run_main(['0.2.0', '--folder', self.app, '--dry-run'])
+        self.assertEqual(code, 2, out + err)
+        self.assertIn('src/a no longer holds', err)
+        self.assertFalse(os.path.exists(self.app))
+
+    def test_dry_run_cli_against_this_repo_creates_nothing(self):
+        r = subprocess.run([sys.executable, '-I', cleancopy.__file__, '9.9.9', '--folder', self.app, '--dry-run'],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertFalse(os.path.exists(self.app))
+        self.assertIn('Edits:', r.stdout)
+        self.assertIn('release/notes/9.9.9.md: the notes of this Version are not written', r.stdout)
+        self.assertIn('package.json: the number there is', r.stdout)
+
+
 class CommandTest(CopyCase):
     def test_a_copy_is_made_and_the_search_of_it_decides_the_exit(self):
         """No Version 9.9.9 is ready, and a missing source of the search is a find, so never exit 0. The copy of this repo holds
