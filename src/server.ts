@@ -194,8 +194,8 @@ const testProviderLogin = async (s: UsenetLogin): Promise<LoginResult> => {
 
 const reactorState = async () => {
   const backend = getActiveBackend();
-  const [{ ok }, reactor] = await Promise.all([backend.status(), backend.reactorHealth?.() ?? null]);
-  return { backend: backend.id, ok, reactor };
+  const [status, reactor] = await Promise.all([backend.status(), backend.reactorHealth?.() ?? null]);
+  return { ...status, backend: backend.id, reactor };
 };
 
 app.use('/api/usenet', createUsenetProviderRoutes({

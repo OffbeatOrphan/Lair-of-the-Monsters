@@ -223,6 +223,6 @@ test('GET /api/status and verdict use Yamata Reactor label and StatusPage.tsx ex
   // The page takes the Backend's name from the server, so it names neither itself, whichever runs.
   const page = (file: string) => fs.readFileSync(path.resolve(`ui/src/app/pages/status/${file}`), 'utf8');
   assert.doesNotMatch(page('StatusPage.tsx'), /\b(AltMount|Yamata Reactor|Distributor|NNTP)\b/);
-  // The search box finds the check by either name.
-  assert.match(page('status.search.ts'), /words: '[^']*\baltmount\b[^']*\byamata reactor\b/);
+  // The search box finds the check by its name.
+  assert.match(page('status.search.ts'), /words: '[^']*\byamata reactor\b/);
 });

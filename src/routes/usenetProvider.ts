@@ -18,7 +18,7 @@ import { Router } from 'express';
 import type { UsenetProvider } from '../types.js';
 import type { LoginResult, UsenetLogin } from '../setup/loginResult.js';
 import { appProvider } from '../config/providerCrud.js';
-import type { BackendHealth, BackendId } from '../backends/index.js';
+import type { BackendHealth, BackendId, BackendStatus } from '../backends/index.js';
 
 interface UsenetProviderDeps {
   getProviders: () => UsenetProvider[];
@@ -30,8 +30,8 @@ interface UsenetProviderDeps {
   /** "Verify TLS certificates" (one setting for every provider connection). */
   getVerifyTlsCertificates: () => boolean;
   setVerifyTlsCertificates: (on: boolean) => void;
-  /** The Yamata Reactor's state: whether it answers, and its health (null: none came). */
-  altmount: () => Promise<{ backend: BackendId; ok: boolean; reactor?: BackendHealth | null }>;
+  /** The Yamata Reactor's state: its own status (`ok`: it answers), and its health (null: none came). */
+  altmount: () => Promise<Partial<BackendStatus> & { backend: BackendId; ok: boolean; reactor?: BackendHealth | null }>;
 }
 
 /** What the form shows. */
