@@ -27,6 +27,7 @@ use serde::Deserialize;
 use tokio::io::AsyncSeek;
 use tokio::sync::Notify;
 use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
 
 use crate::check_ahead::{self, Known, Pieces};
 use crate::http_range;
@@ -40,6 +41,8 @@ use crate::types::{
 const READ_AHEAD_BYTES: u64 = 64 << 20;
 /// The most every stream together holds that way.
 const READ_AHEAD_TOTAL: usize = 128 << 20;
+/// The most streams players have open of one film. One more ends the oldest.
+const MAX_STREAMS_PER_FILE: usize = 6;
 /// A player closes one answer and asks for the next: its film counts as open this long after the last one.
 const LINGER: Duration = Duration::from_secs(30);
 /// How often the film's row of `/v1/live` is written.
@@ -249,56 +252,120 @@ fn size_of(folder: &FilePath) -> u64 {
         .sum()
 }
 
+/// Every stream that is open, the oldest first.
 #[derive(Default)]
 struct UnderWay {
-    all: usize,
-    by_biome: HashMap<String, usize>,
+    last: u64,
+    streams: Vec<Stream>,
+}
+
+/// What the limits and a film's other streams need to know of one stream.
+struct Stream {
+    number: u64,
+    file_id: String,
+    /// None: the app itself looks at the film, for no player.
+    biome: Option<String>,
+    /// Asked for without a `Range`.
+    whole: bool,
+    open: Arc<Open>,
+}
+
+impl UnderWay {
+    /// The numbers of the streams that end when `new` starts. A player that asks for a part has given up its whole-file
+    /// stream; parts beside each other are normal, up to [`MAX_STREAMS_PER_FILE`].
+    fn ended_by(&self, new: &Stream) -> Vec<u64> {
+        if new.biome.is_none() {
+            return Vec::new();
+        }
+        let (mut ended, mut stay) = (Vec::new(), Vec::new());
+        for old in &self.streams {
+            if old.file_id == new.file_id && old.biome.is_some() {
+                let given_up = old.whole && !new.whole;
+                if given_up { &mut ended } else { &mut stay }.push(old.number);
+            }
+        }
+        let too_many = (stay.len() + 1).saturating_sub(MAX_STREAMS_PER_FILE);
+        ended.extend(stay.drain(..too_many));
+        ended
+    }
 }
 
 /// One stream's place among those the limits allow.
 struct Place {
     under_way: Arc<Mutex<UnderWay>>,
-    biome: Option<String>,
+    number: u64,
 }
 
 impl Place {
-    fn take(
-        under_way: &Arc<Mutex<UnderWay>>,
-        limits: &Limits,
-        biome: Option<String>,
-    ) -> Option<Self> {
+    /// Ends the streams that `new` takes over from. None: the limits have no room for it, and nothing was ended.
+    fn take(under_way: &Arc<Mutex<UnderWay>>, limits: &Limits, mut new: Stream) -> Option<Self> {
         let full = |now: usize, limit: Option<usize>| limit.is_some_and(|limit| now >= limit);
         let mut now = lock(under_way);
-        if full(now.all, limits.max_streams) {
+        let ended = now.ended_by(&new);
+        let stay = || now.streams.iter().filter(|s| !ended.contains(&s.number));
+        let of_biome = || stay().filter(|s| s.biome == new.biome).count();
+        if full(stay().count(), limits.max_streams)
+            || new.biome.is_some() && full(of_biome(), limits.max_streams_per_biome)
+        {
             return None;
         }
-        if let Some(biome) = &biome {
-            let of_biome = now.by_biome.get(biome).copied().unwrap_or(0);
-            if full(of_biome, limits.max_streams_per_biome) {
-                return None;
-            }
-            now.by_biome.insert(biome.clone(), of_biome + 1);
-        }
-        now.all += 1;
+        now.last += 1;
+        let number = now.last;
+        new.number = number;
+        let (ended, stay) = std::mem::take(&mut now.streams)
+            .into_iter()
+            .partition::<Vec<_>, _>(|s| ended.contains(&s.number));
+        now.streams = stay;
+        now.streams.push(new);
         drop(now);
+        for stream in ended {
+            stream.open.end();
+        }
         Some(Self {
             under_way: Arc::clone(under_way),
-            biome,
+            number,
         })
     }
 }
 
 impl Drop for Place {
     fn drop(&mut self) {
-        let mut now = lock(&self.under_way);
-        now.all -= 1;
-        if let Some(biome) = &self.biome
-            && let Some(n) = now.by_biome.get_mut(biome)
-        {
-            *n -= 1;
-            if *n == 0 {
-                now.by_biome.remove(biome);
-            }
+        lock(&self.under_way)
+            .streams
+            .retain(|s| s.number != self.number);
+    }
+}
+
+/// A stream's reader, where another request can take it away: a player that stopped reading never asks for the next
+/// bytes, so its stream would not notice by itself that it was ended.
+struct Open {
+    ended: CancellationToken,
+    /// None while it reads, and once it ended.
+    reader: Mutex<Option<Reader>>,
+}
+
+impl Open {
+    fn new(stop: &CancellationToken) -> Self {
+        Self {
+            ended: stop.child_token(),
+            reader: Mutex::default(),
+        }
+    }
+
+    fn end(&self) {
+        // In this order: a reader put back meanwhile is either taken here or dropped by `put_back`.
+        self.ended.cancel();
+        drop(self.take());
+    }
+
+    fn take(&self) -> Option<Reader> {
+        lock(&self.reader).take()
+    }
+
+    fn put_back(&self, reader: Reader) {
+        let mut place = lock(&self.reader);
+        if !self.ended.is_cancelled() {
+            *place = Some(reader);
         }
     }
 }
@@ -785,7 +852,15 @@ async fn answer(app: &AppState, file_id: &str, request: &Parts) -> Result<Respon
         return Ok(with_headers(&file, &etag, asked(size), size, Body::empty()));
     }
     let biome = query.biome.filter(|biome| !biome.is_empty());
-    let place = Place::take(&app.streams.under_way, &app.config().limits, biome)
+    let open = Arc::new(Open::new(&app.stop));
+    let stream = Stream {
+        number: 0,
+        file_id: file_id.to_owned(),
+        biome,
+        whole: whole || !request.headers.contains_key(header::RANGE),
+        open: Arc::clone(&open),
+    };
+    let place = Place::take(&app.streams.under_way, &app.config().limits, stream)
         .ok_or_else(ApiError::busy)?;
     let viewer = app.streams.film(app, &file).ok_or_else(unknown_file)?;
     let film = Arc::clone(&viewer.0);
@@ -795,8 +870,11 @@ async fn answer(app: &AppState, file_id: &str, request: &Parts) -> Result<Respon
     let from_the_start = reader.left.start == 0;
     // Nothing is said before the first bytes are there: after that it is too late to refuse.
     let first = tokio::select! {
+        biased;
         first = reader.next() => first.map_err(|e| refusal(&e))?,
         () = app.stop.cancelled() => return Err(refusal(&io::ErrorKind::Interrupted.into())),
+        // Not the film's fault: the player asked anew.
+        () = open.ended.cancelled() => return Err(ApiError::busy()),
     };
     if from_the_start && first.is_some() {
         let piece = film.map.spans.first().map(|s| film.map.piece_of(s.laid));
@@ -804,11 +882,17 @@ async fn answer(app: &AppState, file_id: &str, request: &Parts) -> Result<Respon
             return Err(first_piece_missing());
         }
     }
-    let rest = futures_util::stream::unfold(Some((reader, place)), |state| async {
-        let (mut reader, place) = state?;
+    open.put_back(reader);
+    let ended = open.ended.clone();
+    let rest = futures_util::stream::unfold(Some((open, place)), |state| async {
+        let (open, place) = state?;
+        let mut reader = open.take()?;
         match reader.next().await {
             Ok(None) => None,
-            Ok(Some(bytes)) => Some((Ok(bytes), Some((reader, place)))),
+            Ok(Some(bytes)) => {
+                open.put_back(reader);
+                Some((Ok(bytes), Some((open, place))))
+            }
             Err(e) => {
                 tracing::warn!("a stream stopped: {}", refusal(&e).error);
                 Some((Err(e), None))
@@ -817,7 +901,7 @@ async fn answer(app: &AppState, file_id: &str, request: &Parts) -> Result<Respon
     });
     let body = futures_util::stream::iter(first.map(Ok))
         .chain(rest)
-        .take_until(app.stop.clone().cancelled_owned());
+        .take_until(ended.cancelled_owned());
     Ok(with_headers(
         &file,
         &etag,
