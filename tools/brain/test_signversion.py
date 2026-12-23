@@ -40,6 +40,11 @@ args = sys.argv[1:]
 with open(os.path.join(os.environ['GH_RELEASES'], 'calls'), 'a') as f:
     f.write(json.dumps(args) + '\\n')
 assert args[args.index('--repo') + 1] == 'OffbeatOrphan/Codename-Kaiju', args
+if args[:2] == ['release', 'list']:  # newest first; without the key a draft is not among them
+    tops = [os.path.join(os.environ['GH_RELEASES'], n) for n in os.listdir(os.environ['GH_RELEASES']) if n[0] == 'v']
+    all_ = [{'tagName': os.path.basename(t), 'isDraft': os.path.exists(os.path.join(t, '.draft'))} for t in tops]
+    print(json.dumps([r for r in all_ if not r['isDraft'] or 'NEEDS_KEY' not in os.environ or os.environ.get('GH_TOKEN')]))
+    sys.exit(0)
 folder = os.path.join(os.environ['GH_RELEASES'], args[2])
 unseen = 'NEEDS_KEY' in os.environ and not os.environ.get('GH_TOKEN') and os.path.exists(os.path.join(folder, '.draft'))
 if not os.path.isdir(folder) or unseen:
@@ -394,6 +399,7 @@ class VersionTest(VersionCase):
 
     def test_a_versions_signature_is_attached_only_after_the_blank_machines_test_of_that_draft(self):
         """#707: the hold. A pass counts for the Version file it was made with, and no other."""
+        self.release('0.1.0', draft=False)
         draft = self.release('0.1.1')
         self.assertIn('not signed yet', self.attach('0.1.1'))
         self.assertEqual(self.sign('0.1.1', typed=[MAIN])[0], 0)
@@ -569,6 +575,7 @@ class VersionTest(VersionCase):
         self.assertIn('The search could not run', said)
 
     def test_notes_changed_after_the_signing_are_searched_before_the_signature_goes_on(self):
+        self.release('0.1.0', draft=False)
         draft = self.release('0.2.0')
         self.assertEqual(self.sign('0.2.0', typed=[MAIN])[0], 0)
         with open(os.path.join(draft, versionfile.FILE), 'rb') as f:

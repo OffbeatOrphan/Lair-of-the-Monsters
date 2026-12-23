@@ -6,7 +6,7 @@
     ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py 0.1.1 spare   the same, with the spare key
     ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py search 0.1.1  only look for anything old or private in it, as each signing does first;
                          with the signature on it, this is the last search before the publish
-    python3 -I tools/brain/signversion.py public   show the keys' public lines, for KEYS in installer/rescue.py (not secret; a session runs it)
+    python3 -I tools/brain/signversion.py public   show the keys' public lines, for KEYS in installer/rescue.py (not secret; the AI runs it)
 
 The owner types the first five, in a terminal window of their own and in any folder. All but the search ask for a password, and
 refuse inside Claude Code or without a terminal. `ck-owner`
@@ -191,7 +191,7 @@ def make(which):
     write_new(key_path(which, 'public'), line.encode() + b'\n')
     print(f'\nDone. Your {which} key is made, and it works. It is this file:\n\n    {key_path(which)}\n\n'
           'Next: copy that file into your own cloud (not GitHub).\n'
-          f'Then tell the session: "the {which} key is made". Never type the password there.')
+          f'Then tell the AI: "the {which} key is made". Never type the password there.')
 
 
 def public():
@@ -296,10 +296,11 @@ def search_image(ref, saved):
     return cleansearch.search(cleansearch.Files(saved, OTHERS), about=about), receipt(ref, about)
 
 
-def refuse_finds(number, data, says, image=True, source=False, last=False):
+def refuse_finds(number, data, says, image=True, source=False, last=False, so='it is not signed and must not be published'):
     """Stop when the clean test finds anything in Version `number`'s draft (or, for `last`, on its published Release), or cannot look at all of it: its title, its notes,
     its files, which must be the ones the Version file (`data`, and what it `says`) names, and with `image` the whole image, unless
     a receipt says that this same search found nothing in it before.
+    `so` says what a find in a draft stops.
     With `source`, then also when the draft is not what the commit the owner tagged makes (refuse_unlike_source).
     Returns the Release's title and notes, {'name', 'body'}, and {name: bytes} of all its files, exactly as they were searched.
     Any search voids the receipt of an earlier last search; with `last` (last_search) a clean one writes a new one, of exactly
@@ -329,7 +330,7 @@ def refuse_finds(number, data, says, image=True, source=False, last=False):
             if SIGNATURE_FILE not in there:
                 raise Stop(f"The owner's signature is not on Codename: Kaiju {number} yet, so this cannot be its last search.")
             if not rescue.signed(data, there[SIGNATURE_FILE]):
-                raise Stop(f'The signature on Codename: Kaiju {number} is not right for its Version file. Tell the session.')
+                raise Stop(f'The signature on Codename: Kaiju {number} is not right for its Version file. Tell the AI.')
         things = [cleansearch.Text('its title', release['name']), cleansearch.Text('its notes', release['body']), cleansearch.Files(files),
                   cleansearch.Text("the files' names", '\n'.join(f"{a['name']} {a['label']}" for a in release['assets']))]
         about, new = {}, None
@@ -341,9 +342,9 @@ def refuse_finds(number, data, says, image=True, source=False, last=False):
             finds = list(dict.fromkeys([*finds, *more]))  # why a search could not run is said once
         if finds:
             more = [f'and {len(finds) - SHOWN} more'] if len(finds) > SHOWN else []
-            said = [f'Something old or private is in the draft of Codename: Kaiju {number}, or it could not be searched, so it',
-                    'must not be published. Tell the session:' if last else 'is not signed and must not be published. Tell the session:'] if release['isDraft'] else [
-                    f'Something old or private is in Codename: Kaiju {number}, which is published, or it could not be searched.', 'Tell the session at once:']
+            said = [f'Something old or private is in the draft of Codename: Kaiju {number}, or it could not be searched, so',
+                    f"{'it must not be published' if last else so}. Tell the AI:"] if release['isDraft'] else [
+                    f'Something old or private is in Codename: Kaiju {number}, which is published, or it could not be searched.', 'Tell the AI at once:']
             raise Stop('\n'.join([*said, *finds[:SHOWN], *more]))
         if new:
             keep_receipt(new)
@@ -358,7 +359,7 @@ def refuse_finds(number, data, says, image=True, source=False, last=False):
                     name: (labels[name], versionfile.fingerprint(content)) for name, content in there.items()}, versionfile.fingerprint_of(says['codename_kaiju'])))
             except OSError as e:
                 raise Stop(f'Nothing was found, but the receipt of this search could not be written ({e.strerror}), so it does not count as the\n'
-                           'last one. Tell the session.') from None
+                           'last one. Tell the AI.') from None
     return {'name': release['name'], 'body': release['body']}, there
 
 
@@ -370,19 +371,18 @@ def refuse_unlike_source(number, says, files):
     image = versionfile.FINGERPRINT.match(says['codename_kaiju']).group(1)  # its form was checked (versionfile.fault)
     if image != versionfile.IMAGE:
         raise Stop(f"The draft of Codename: Kaiju {number} names the image {says['codename_kaiju']}, which is not Codename: Kaiju's image\n"
-                   f'in {versionfile.IMAGE}. Tell the session: nothing is signed.')
+                   f'in {versionfile.IMAGE}. Tell the AI: it must not be published.')
     if says.get('place') != PLACE:
         raise Stop(f"The draft of Codename: Kaiju {number} tells computers to look for Versions at {says.get('place')!r}, not at\n"
-                   f'{PLACE}. Tell the session: nothing is signed.')
+                   f'{PLACE}. Tell the AI: it must not be published.')
     tag = versionfile.tag(number)
-    commit = app_git('rev-parse', '--verify', '--quiet', f'refs/tags/{tag}^{{commit}}')
+    commit = tagged(number)
     if commit is None:
         raise Stop(f'There is no tag {tag} in {APP_FOLDER}, where you tag a Version, so its draft cannot be held against what\n'
                    f'you tagged. Fetch the tags there first: git -C {APP_FOLDER} fetch origin --tags --force')
-    commit = commit.decode().strip()
     if says['commit'] != commit:
         raise Stop(f"The draft of Codename: Kaiju {number} was built from commit {says['commit'][:7]}, but {tag} in {APP_FOLDER} is\n"
-                   f'commit {commit[:7]}. Tell the session: nothing is signed until the two are the same.')
+                   f'commit {commit[:7]}. Tell the AI: it must not be published until the two are the same.')
     right = {name: app_git('show', f'{commit}:installer/{name}') for name in (publishversion.PROGRAM_FILE, publishversion.RESCUE_FILE)}
     dev, altmount = app_git('show', f'{commit}:{publishversion.COMPOSE_FILE}'), None
     right[publishversion.COMPOSE_FILE] = None  # when the commit has none, or one the workflow could not make a Version's from
@@ -396,10 +396,16 @@ def refuse_unlike_source(number, says, files):
         with open(os.path.join(files, name), 'rb') as f:
             if data is None or f.read() != data:
                 raise Stop(f"The draft of Codename: Kaiju {number}'s {name} is not the one commit {commit[:7]} ({tag} in {APP_FOLDER})\n"
-                           'makes. Tell the session: nothing is signed until the draft is built again from that commit.')
+                           'makes. Tell the AI: it must not be published until the draft is built again from that commit.')
     if says['altmount'] != altmount:
         raise Stop(f"The draft of Codename: Kaiju {number} names AltMount {says['altmount']}, but commit {commit[:7]} pins\n"
-                   f'{altmount}. Tell the session: nothing is signed until the draft is built again from that commit.')
+                   f'{altmount}. Tell the AI: it must not be published until the draft is built again from that commit.')
+
+
+def tagged(number):
+    """The commit the owner tagged v<number> in the app's clone; None when there is none."""
+    commit = app_git('rev-parse', '--verify', '--quiet', f'refs/tags/{versionfile.tag(number)}^{{commit}}')
+    return commit and commit.decode().strip()
 
 
 def app_git(*args):
@@ -506,12 +512,42 @@ def tested(number, data):
     return {**fresh, **record} if ours and isinstance(record.get('passed'), list) else fresh
 
 
+def order(number):
+    """A number to sort by: a Test Version comes before its Version."""
+    base, test = versionfile.NUMBER.match(number).groups()
+    return [int(p) for p in base.split('.')], int(test.rpartition('.')[2]) if test else float('inf')
+
+
+def older_versions(number):
+    """{number: its Version file, read} of the newest published Version to update from."""
+    releases = json.loads(gh('release', 'list', '--limit', '1000', '--json', 'tagName,isDraft'))
+    numbers = [r['tagName'][1:] for r in releases if not r['isDraft'] and versionfile.number_of_tag(r['tagName'])]
+    numbers = sorted((n for n in numbers if order(n) < order(number)), key=order)
+
+    def newest_with_updater(some):
+        for n in reversed(some):
+            v = version_file(n)[1]
+            if 'rescue' in v:
+                return {n: v}
+        return {}
+    found = {} if is_test(number) else newest_with_updater([n for n in numbers if not is_test(n)])
+    found = found or newest_with_updater([n for n in numbers if is_test(n)])
+    if not found:
+        raise Stop(f'There is no published Version or Test Version with the Updater before {number}, so nothing to update from.')
+    return found
+
+
 def refuse_untested(number, data):
-    """Stop unless the blank machine's test passed whole with exactly this Version file: both steps, from the same older Version."""
-    record = tested(number, data)
+    """Stop unless the blank machine's test passed whole with exactly this Version file: both steps, from the Version that is the
+    newest published one to update from now."""
+    record, line = tested(number, data), f'{freshfolder.owners_line("versiontest.py")} {number}'
     if record['done'] is not True or not any(UPDATE + str(step).removeprefix(FAILURE) in record['passed'] for step in record['passed'] if str(step).startswith(FAILURE)):
         raise Stop(f'Codename: Kaiju {number} has not passed its test on the blank machine, so its signature stays here.\n'
-                   f'The session runs it, without your key: python3 -I {HERE}/versiontest.py {number}')
+                   f'The AI runs it, without your key: {line}')
+    for old in older_versions(number):
+        if not {UPDATE + old, FAILURE + old} <= set(record['passed']):
+            raise Stop(f'Codename: Kaiju {number} passed on the blank machine, but {old} is the newest published Version to update from now, and it\n'
+                       f'was not tried from that one. So its signature stays here. The AI runs the test again, without your key: {line}')
 
 
 def signed_draft(number, untested=False):
@@ -526,21 +562,24 @@ def signed_draft(number, untested=False):
 
 def attach(number):
     """Put the kept signature of Version `number` on its draft, if it is right for the Version file there now and, but for
-    a Test Version, the blank machine's test passed with that file: the hold before a publish (#707)."""
+    a Test Version, the blank machine's test passed with that file: the hold before a publish (#707). Before the upload the draft is
+    searched again and held against the tagged commit."""
     data, says = signed_draft(number, untested=is_test(number))
-    refuse_finds(number, data, says, image=False)  # the image is the one searched before it was signed
+    # Without the image: that is the one searched before it was signed. The tag may have moved since, to a copy made later
+    refuse_finds(number, data, says, image=False, source=True, so='the signature does not go on it and it must not be published')
     gh('release', 'upload', versionfile.tag(number), kept(number, SIGNATURE_FILE), '--clobber')
 
 
 def is_signed(number):
-    """Whether what `save` kept is the draft of Version `number` as it is now: its Version file, which names its files, its title and its notes."""
+    """Whether what `save` kept is the draft of Version `number` as it is now: its Version file, which names its files, its title and its notes,
+    built from the commit that is tagged now."""
     about = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'name,body'))
     data = draft_version_file(number)[0]
     try:
-        kept_data, _, _, kept_about, _ = saved(number)
+        kept_data, says, _, kept_about, _ = saved(number)
     except Stop:
         return False
-    return (kept_data, kept_about) == (data, about)
+    return (kept_data, kept_about, says['commit']) == (data, about, tagged(number))
 
 
 def is_attached(number):
@@ -561,9 +600,9 @@ def locked_key(which='main'):
     return path
 
 
-def sign_version(number, which='main'):
+def sign_version(number, which='main', put_on=True):
     """Search the draft of Version `number`, hold it against the tagged commit, ask the owner's password and sign it: kept here with all of
-    the draft (`save`), and on the draft at once for a Test Version. What `sign` of release.py does (#1287)."""
+    the draft (`save`), and on the draft at once for a Test Version, unless not `put_on`: `sign` of release.py (#1287) does that as a step of its own."""
     own_terminal()
     path = locked_key(which)
     data, says = draft_version_file(number)
@@ -580,9 +619,9 @@ def sign_version(number, which='main'):
         raise Stop(f'To use your {OTHER[which]} key instead: ck-owner {TOOL} {number}{" spare" if which == "main" else ""}')
     if not rescue.signed(data, signature):
         raise Stop(f'Codename: Kaiju does not know this key: the public line of your {which} key is not in installer/rescue.py\n'
-                   'here. Tell the session.')
+                   'here. Tell the AI.')
     save(number, data, signature, about, files)
-    if is_test(number):
+    if is_test(number) and put_on:
         try:
             attach(number)
         except Stop as e:
@@ -591,10 +630,10 @@ def sign_version(number, which='main'):
 
 def say_signed(number):
     if is_test(number):
-        print(f'\nDone. Codename: Kaiju {number} is signed, and the signature is on its draft. Tell the session: "signed".')
+        print(f'\nDone. Codename: Kaiju {number} is signed, and the signature is on its draft. Tell the AI: "signed".')
     else:
-        print(f'\nDone. Codename: Kaiju {number} is signed. The signature stays on this computer until the test machine has tried\n'
-              'this Version. Do not publish it yet. Tell the session: "signed".')
+        print(f'\nDone. Codename: Kaiju {number} is signed. The signature stays on this computer until the blank machine has tried\n'
+              'this Version. Do not publish it yet. Tell the AI: "signed".')
 
 
 def main(argv):
@@ -622,7 +661,7 @@ def main(argv):
         print(f'\n{e}\n{e.after}', file=sys.stderr)
         return 1
     except (OSError, getpass.GetPassWarning) as e:
-        print(f'\nIt did not work: {e}\nTell the session what this says.', file=sys.stderr)
+        print(f'\nIt did not work: {e}\nTell the AI what this says.', file=sys.stderr)
         return 1
     return 0
 

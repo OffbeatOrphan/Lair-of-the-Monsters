@@ -328,7 +328,7 @@ class VersionTestCase(unittest.TestCase):
     def holds(self, number):
         """Whether the record says that this Version passed whole. The test never puts the signature on, passed or not."""
         self.assertNotIn(versionfile.FILE + '.sig', os.listdir(self.path(f'releases/v{number}')))
-        with mock.patch.object(signversion, 'SIGNED_FOLDER', os.path.dirname(self.kept(number))):
+        with mock.patch.object(signversion, 'SIGNED_FOLDER', os.path.dirname(self.kept(number))), mock.patch.dict(os.environ, self.env):
             with open(os.path.join(self.kept(number), versionfile.FILE), 'rb') as f:
                 data = f.read()
             try:
@@ -410,6 +410,21 @@ class PassTest(VersionTestCase):
         self.assertFalse(self.holds('0.1.2'))
         self.assertEqual(self.run_tool('0.1.2')[0], 0)
         self.assertEqual(self.calls('start'), starts * 2)
+        self.assertTrue(self.holds('0.1.2'))
+
+    def test_a_record_cut_off_at_its_very_end_says_that_the_machine_was_not_heard_to_be_off(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.2')
+        self.assertEqual(self.run_tool('0.1.2')[0], 0)
+        self.assertNotIn('not heard', self.run_tool('0.1.2')[1])  # whole: nothing to say
+        path = os.path.join(self.kept('0.1.2'), 'tested.json')
+        with open(path) as f:
+            record = json.load(f)
+        with open(path, 'w') as f:
+            json.dump({**record, 'done': False}, f)
+        code, said = self.run_tool('0.1.2')
+        self.assertEqual(code, 0, said)
+        self.assertIn('It was not heard that the blank machine is off', said)
         self.assertTrue(self.holds('0.1.2'))
 
     def test_a_version_published_since_it_passed_is_tried_too_before_it_counts(self):
@@ -870,9 +885,11 @@ class RehearsalTest(VersionTestCase):
         with open(self.path('asked')) as f:
             self.assertNotIn('with the key', f.read())
         # not even put in the record's place
+        self.release('0.1.1-test.1')
         self.signed_draft('0.1.3-test.1')
         with open(os.path.join(self.kept('0.1.3-test.1'), versionfile.FILE), 'rb') as f:
-            fits = {**prog, 'versionFile': versionfile.fingerprint(f.read()), 'done': True}
+            fits = {**prog, 'versionFile': versionfile.fingerprint(f.read()), 'done': True,
+                    'passed': ['the update from 0.1.1-test.1', 'the forced failure from 0.1.1-test.1']}
         for rehearsal, passed in ((True, False), (False, True)):
             with open(os.path.join(self.kept('0.1.3-test.1'), 'tested.json'), 'w') as f:
                 json.dump({**fits, 'rehearsal': rehearsal}, f)
@@ -883,7 +900,8 @@ class RehearsalTest(VersionTestCase):
         self.signed_draft('0.1.3')
         code, said = self.run_tool('rehearse', '0.1.3')
         self.assertEqual(code, 1, said)
-        self.assertIn('draft', said)
+        self.assertIn('There is no published Codename: Kaiju 0.1.3', said)
+        self.assertNotIn('ck-owner', said)
         self.assertEqual(self.calls('start', 'stop', 'reset'), [])
 
         folder = self.release('0.1.2')

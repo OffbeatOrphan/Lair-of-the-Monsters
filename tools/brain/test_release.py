@@ -19,6 +19,7 @@ import copyproof
 import freshfolder
 import lookout
 import release
+from test_copyproof import of_main
 from test_apppush import OLD, TOOL, PushCase
 from test_freshfolder import NOT_WHOLE, up_to_date
 from test_lookout import GitHub
@@ -149,11 +150,11 @@ class ReleaseCase(PushCase):
     def proven(self, commit, conclusion='success', status='completed'):
         tree = self.git('rev-parse', f'{commit}^{{tree}}')
         ended = conclusion if status == 'completed' else None
-        run = {'id': 1, 'event': 'push', 'status': status, 'conclusion': ended, 'run_started_at': '2026-12-22T10:00:00Z', 'html_url': 'https://x/1',
+        run = {'id': 1, 'event': 'push', 'status': status, 'conclusion': ended, 'run_started_at': '2026-12-22T10:00:00Z', 'html_url': 'https://x/1', 'head_sha': 'e' * 40,
                'head_repository': {'full_name': copyproof.LAIR}}
         jobs = [{'name': f'The copy is {tree}', 'conclusion': 'success'}, {'name': f'Proven copy {tree}', 'conclusion': ended}]
         self.github(answers={f'{LAIR_RUNS}/workflows/{copyproof.WORKFLOW}/runs?per_page=100': {'total_count': 1, 'workflow_runs': [run]},
-                             f'{LAIR_RUNS}/runs/1/jobs?per_page=100': {'total_count': 2, 'jobs': jobs}})
+                             f'{LAIR_RUNS}/runs/1/jobs?per_page=100': {'total_count': 2, 'jobs': jobs}, **of_main('e' * 40)})
 
     def ran(self, commit, *conclusions):
         """GitHub's tests on `commit`, one workflow each; None: still running."""
@@ -487,7 +488,7 @@ class ShipCase(ReleaseCase):
         path = os.path.expanduser(lookout.STATE)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w') as f:
-            json.dump({'refs': lookout.refs(), 'looked': time.time() - 60, 'finds': [], 'known': [], 'tries': 0, 'why': '', **how}, f)
+            json.dump({'refs': lookout.refs(), 'looked': time.time() - 60, 'finds': [], 'known': [], 'tries': 0, 'why': '', 'right_folder': True, **how}, f)
 
     def pr_text(self, text):
         self.pages.pages[f'/repos/{REPO}/labels'] = [{'name': text}]
@@ -595,7 +596,7 @@ class ShipLookTest(ShipCase):
         self.assertEqual(self.pages.asked, [])
 
     def test_an_answer_that_is_not_whole_or_not_of_now_is_not_taken_and_it_looks_itself(self):
-        for how in ({'refs': 'of before'}, {'refs': None}, {'looked': time.time() - 25 * 3600}, {'looked': time.time() + 3600}, {'tries': 1},
+        for how in ({'refs': 'of before'}, {'right_folder': False}, {'refs': None}, {'looked': time.time() - 25 * 3600}, {'looked': time.time() + 3600}, {'tries': 1},
                     {'finds': None}, {'looked': None}):
             with self.subTest(how):
                 self.looked(**how)

@@ -46,7 +46,7 @@ REPO = versionfile.REPO
 LAIR = 'OffbeatOrphan/Lair-of-the-Monsters'  # public on purpose (#1279); by its full name, and no other repo
 API = 'https://api.github.com'
 GIT = f'https://github.com/{REPO}.git'
-COMMAND = os.path.abspath(__file__)
+COMMAND = f'{freshfolder.FOLDER}/tools/brain/lookout.py'  # the timer's: the main folder's, wherever `on` was typed
 FOLDER = HERE  # the folder that is held against GitHub's main; tests name a stand-in
 ALERT = 'notify-send'
 STATE = '~/.local/share/kf-run/lookout.json'
@@ -242,7 +242,7 @@ def unlike_searched(release, contents):
         image = None  # no Version file, or none that names an image: that differs from any receipt
     differs = lastsearch.differences(number, lastsearch.describe(number, release.get('name'), release.get('body'), {
         name: (label, versionfile.fingerprint(data)) for name, (label, data) in contents.items()}, image))
-    again = f'If that is as it should be, the last search is made again: signversion.py search {number}'
+    again = f"If that is as it should be, the owner makes the last search again: ck-owner {freshfolder.owners_line('signversion.py')} search {number}"
     if differs is None:
         yield f'the Release {tag}: there is no receipt of its last search on this computer, so nobody knows whether this is what was searched. {again}'
     elif differs:
@@ -328,7 +328,7 @@ def tell_finds(state, finds):
     """Alerts the owner, about the same finds once a day."""
     if finds and is_on() and (state.get('told') != finds or time.time() - state.get('told_at', 0) >= DAY):
         more = f', and {len(finds) - 1} more' if len(finds) > 1 else ''
-        alert(f"The lookout found something in the app's public repo: {finds[0][:200]}{more}. Ask a session to run the public-repo check to see all of it.")
+        alert(f"The lookout found something in the app's public repo: {finds[0][:200]}{more}. Ask the AI to run the public-repo check to see all of it.")
         state.update(told=finds, told_at=time.time())
 
 
@@ -355,14 +355,15 @@ def refs():
 
 def kept(longest):
     """The finds of the last look, [] when it was clean; None when that answer does not count: not whole, a later try that broke off,
-    older than `longest` seconds, or something was pushed since. The owner's `ship` (release.py, #1286) goes by it."""
+    older than `longest` seconds, or something was pushed since, or it was made from an old or
+    changed folder, whose word lists may be old. The owner's `ship` (release.py, #1286) goes by it."""
     state, now_there = load(), refs()
     looked, finds = state.get('looked'), state.get('finds')
     of_now = now_there and state.get('refs') == now_there and isinstance(looked, (int, float)) and 0 <= time.time() - looked <= longest
-    return finds if of_now and state.get('tries') == 0 and isinstance(finds, list) else None
+    return finds if of_now and state.get('right_folder') is True and state.get('tries') == 0 and isinstance(finds, list) else None
 
 
-def look_and_tell(only_due=False):
+def look_and_tell(only_due=False, right_folder=False):
     """The exit code; everything is said on the way."""
     state, now_there = load(), refs()  # asked before the look: a push during it is seen by the next one
     if only_due and now_there and state.get('refs') == now_there and time.time() - state.get('looked', 0) < DAY:
@@ -388,7 +389,7 @@ def look_and_tell(only_due=False):
         if why:
             tell_overdue(state)
         else:
-            state.update(refs=now_there, looked=time.time(), finds=finds, known=known, tries=0)
+            state.update(refs=now_there, looked=time.time(), finds=finds, known=known, tries=0, right_folder=right_folder)
     finally:
         save(state)
     return 1 if finds else 2 if why else 0
@@ -409,12 +410,12 @@ def remove_units():
             os.remove(unit(name))
 
 
-def switch_on():
+def switch_on(right_folder=False):
     cmd = os.path.expanduser(COMMAND)
     if not os.path.exists(cmd):
         raise CannotTell(f'Not switched on: {COMMAND} is not there')
     was_on = is_on()
-    code = look_and_tell()
+    code = look_and_tell(right_folder=right_folder)
     if load()['tries']:
         print('Not switched on: the first look must be a whole one.' if not was_on else 'It was switched on already, and stays so.')
         return 2
@@ -447,7 +448,8 @@ def switch_off():
 
 
 def main(argv):
-    do = {(): look_and_tell, ('due',): lambda: look_and_tell(only_due=True), ('on',): switch_on, ('off',): switch_off}.get(tuple(argv))
+    why = None
+    do = {(): lambda: look_and_tell(right_folder=not why), ('due',): lambda: look_and_tell(only_due=True, right_folder=not why), ('on',): lambda: switch_on(not why), ('off',): switch_off}.get(tuple(argv))
     if not do:
         print(__doc__)
         return 2

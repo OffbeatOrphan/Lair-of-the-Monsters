@@ -519,7 +519,7 @@ def sign_plan(job):
     there = check_draft(job)
 
     def sign():
-        change(job, signing, signversion.sign_version, job.number, may=('Contents',))
+        change(job, signing, signversion.sign_version, job.number, 'main', False, may=('Contents',))
 
     def attach():
         change(job, signing, signversion.attach, job.number, may=('Contents',))
@@ -530,7 +530,7 @@ def sign_plan(job):
 
 
 def sign_then(job):
-    return [f'The test on the blank machine needs no key: python3 -I tools/brain/versiontest.py {job.number}',
+    return [f'The test on the blank machine needs no key: {freshfolder.owners_line("versiontest.py")} {job.number}',
             f'Next: the AI runs that test, about 7 minutes, and then gives you this line: {job.line("finish")}']
 
 
