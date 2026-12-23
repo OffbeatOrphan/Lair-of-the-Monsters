@@ -44,6 +44,7 @@ LAIR = 'OffbeatOrphan/Lair-of-the-Monsters'  # public on purpose (#1279); by its
 API = 'https://api.github.com'
 GIT = f'https://github.com/{REPO}.git'
 COMMAND = os.path.abspath(__file__)
+FOLDER = HERE  # the folder that is held against GitHub's main; tests name a stand-in
 ALERT = 'notify-send'
 STATE = '~/.local/share/kf-run/lookout.json'
 UNITS = '~/.config/systemd/user'
@@ -413,7 +414,7 @@ def main(argv):
     if not do:
         print(__doc__)
         return 2
-    if do is not switch_off and (why := freshfolder.refusal(HERE)):  # only said: an alarm must not go silent
+    if do is not switch_off and (why := freshfolder.refusal(FOLDER)):  # only said: an alarm must not go silent
         print(f'Warning, the look goes on all the same: {why}')
     os.makedirs(os.path.dirname(os.path.expanduser(STATE)), exist_ok=True)
     with open(os.path.expanduser(STATE) + '.lock', 'w') as lock:

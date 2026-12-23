@@ -78,7 +78,7 @@ class LookoutCase(SearchCase):
         self.lair = os.path.join(self.top, 'lair')  # the folder it runs from, with a stand-in for its GitHub
         self.program('lair/tools/brain/lookout.py', 'true')
         up_to_date(self.lair)
-        for patch in (mock.patch.object(lookout, 'HERE', os.path.join(self.lair, 'tools', 'brain')), mock.patch.object(lookout, 'API', self.github.url), mock.patch.object(lookout, 'GIT', self.public),
+        for patch in (mock.patch.object(lookout, 'FOLDER', self.lair), mock.patch.object(lookout, 'API', self.github.url), mock.patch.object(lookout, 'GIT', self.public),
                       mock.patch.object(lookout.time, 'time', lambda: self.now),
                       mock.patch.dict(os.environ, {'PATH': f"{self.top}/bin:{os.environ['PATH']}"})):
             patch.start()
