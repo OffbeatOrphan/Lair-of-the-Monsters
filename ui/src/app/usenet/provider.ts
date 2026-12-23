@@ -54,20 +54,3 @@ export async function saveProvider(input: ProviderInput): Promise<SaveReply> {
     provider: r.body?.provider,
   };
 }
-
-export interface AltmountState {
-  ok: boolean;
-  /** "Connected, built in", "Not answering", "Not ready" or "Not set up". */
-  state: string;
-  detail?: string;
-  /** Codename: Kaiju runs this AltMount. */
-  builtIn?: boolean;
-}
-
-/** AltMount's state in words, for the Usenet page's status line. */
-export async function loadAltmount(): Promise<AltmountState> {
-  const r = await api<Partial<AltmountState> & { message?: string; error?: string }>('/api/usenet/altmount');
-  if (r.status !== 200 || typeof r.body?.state !== 'string')
-    return { ok: false, state: 'Unknown', detail: r.body?.message ?? r.body?.error ?? `Codename: Kaiju answered ${r.status}.` };
-  return { ok: r.body.ok === true, state: r.body.state, detail: r.body.detail, builtIn: r.body.builtIn };
-}

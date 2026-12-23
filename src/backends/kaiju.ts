@@ -20,6 +20,7 @@ import {
   seasonEpisodeOf,
   sourceFailure,
   type Backend,
+  type BackendHealth,
   type BackendSource,
   type BackendStatus,
   type CacheClearResult,
@@ -31,7 +32,7 @@ import {
   type PreparedVideo,
   type ProbeOptions,
 } from './types.js';
-import { config, configData, CONFIG_FILE } from '../config/index.js';
+import { appProvider, config, configData, CONFIG_FILE } from '../config/index.js';
 import { CALL_TIMEOUT_MS, errorOf, jsonObject, openSocketStream, socketCall, worked, type OpenStream, type SocketReply } from '../distributor/ipc.js';
 import { createProgram, READY_LIMIT_MS } from '../distributor/program.js';
 import type { DistributorNotice, LoginTestResult } from '../distributor/types.js';
@@ -180,7 +181,7 @@ export interface KaijuBackend extends Backend {
   stop(): Promise<void>;
   configure(): Promise<string>;
   health(): Promise<ReactorHealth | null>;
-  reactorHealth(): Promise<{ configured: boolean; open: number; loginError: string } | null>;
+  reactorHealth(): Promise<BackendHealth | null>;
   live(): Promise<ReactorLiveNow | null>;
   loginTest(p: {
     host: string;
@@ -406,30 +407,24 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
   const getSettings = (): Record<string, unknown> =>
     options.getSettings?.() ?? ((configData.distributor?.settings ?? {}) as Record<string, unknown>);
 
+  /** The provider the Usenet page shows (appProvider), as the list the wire takes: a backup saved long ago would be used
+   *  unseen, with no way to switch it off. */
   function wireProviders(): ReactorProviderSpec[] {
-    const verifyTls = getVerifyTls();
-    return getProviders()
-      .filter(p => p.enabled !== false && !!p.host)
-      .map((p, idx): ReactorProviderSpec => {
-        keepSecret(p.host, p.username, p.password);
-        const tls = p.useTLS !== false;
-        const extra = p as UsenetProvider & { priority?: number; backbone?: string; accountType?: 'unlimited' | 'block' };
-        const accountType: 'unlimited' | 'block' = extra.accountType === 'block' || p.type === 'backup' ? 'block' : 'unlimited';
-        const backbone = typeof extra.backbone === 'string' && extra.backbone.trim() ? extra.backbone.trim() : undefined;
-        return {
-          id: p.id || `provider-${idx}`,
-          host: p.host,
-          port: p.port || (tls ? 563 : 119),
-          tls,
-          verifyTls,
-          username: p.username ?? '',
-          password: p.password ?? '',
-          connections: p.connections && p.connections > 0 ? p.connections : DEFAULT_PLAN_CONNECTIONS,
-          ...(typeof extra.priority === 'number' ? { priority: extra.priority } : {}),
-          ...(backbone ? { backbone } : {}),
-          accountType,
-        };
-      });
+    const p = appProvider(getProviders());
+    if (!p) return [];
+    keepSecret(p.host, p.username, p.password);
+    const tls = p.useTLS !== false;
+    return [{
+      id: p.id || 'provider-0',
+      host: p.host,
+      port: p.port || (tls ? 563 : 119),
+      tls,
+      verifyTls: getVerifyTls(),
+      username: p.username ?? '',
+      password: p.password ?? '',
+      connections: p.connections && p.connections > 0 ? p.connections : DEFAULT_PLAN_CONNECTIONS,
+      accountType: 'unlimited',
+    }];
   }
 
   function openNotices(socketPath: string, wait = NOTICES_RETRY_MS.first): void {
@@ -571,12 +566,16 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     };
   }
 
-  async function reactorHealth(): Promise<{ configured: boolean; open: number; loginError: string } | null> {
+  async function reactorHealth(): Promise<BackendHealth | null> {
     const h = await health();
     if (!h) return null;
+    const playing = h.playing ? (await live())?.copies?.filter(c => c.playing).length || 1 : 0;
     return {
       configured: h.configured,
       open: h.pool.open,
+      busy: h.pool.busy,
+      plan: h.pool.plan,
+      playing,
       loginError: h.pool.login_error ?? '',
     };
   }

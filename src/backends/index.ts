@@ -6,6 +6,7 @@ import { activeBackendId, type Backend, type BackendId } from './types.js';
 
 export type {
   Backend,
+  BackendHealth,
   BackendId,
   BackendSource,
   BackendStatus,

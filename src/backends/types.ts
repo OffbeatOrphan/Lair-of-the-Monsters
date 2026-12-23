@@ -128,6 +128,16 @@ export interface BackendStatus {
   testPath?: string;
 }
 
+/** How a Backend's own provider connections stand, and how many videos play. */
+export interface BackendHealth {
+  configured: boolean;
+  open: number;
+  busy: number;
+  plan: number;
+  playing: number;
+  loginError: string;
+}
+
 export interface Backend {
   readonly id: BackendId;
   readonly label: string;
@@ -191,7 +201,7 @@ export interface Backend {
   onNotice?(listener: (n: DistributorNotice) => void): () => void;
 
   /** Provider pool health snapshot for Status connections. Optional. */
-  reactorHealth?(): Promise<{ configured: boolean; open: number; loginError: string } | null>;
+  reactorHealth?(): Promise<BackendHealth | null>;
 }
 
 /** A Scrambled RAR set whose length, read after Unscramble, is clearly too short: nothing was uploaded, and the

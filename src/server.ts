@@ -200,8 +200,10 @@ const syncProvider = async (): Promise<string> => {
 // The Usenet page's two checks, which the start-up check runs too.
 const verifyTlsCertificates = () => config.healthChecks?.verifyTlsCertificates !== false;
 const altmountState = async () => {
-  const s = await getActiveBackend().status();
-  return { builtIn: isAltmountBuiltIn(), setupError: builtInAltmountError(), ok: s.ok, httpStatus: s.httpStatus, message: s.message };
+  const backend = getActiveBackend();
+  const s = await backend.status();
+  return { backend: backend.id, builtIn: isAltmountBuiltIn(), setupError: builtInAltmountError(), ok: s.ok, httpStatus: s.httpStatus, message: s.message,
+    ...(backend.capabilities.socketStream ? { reactorServes: true, reactor: await backend.reactorHealth?.() ?? null } : {}) };
 };
 
 app.use('/api/usenet', createUsenetProviderRoutes({

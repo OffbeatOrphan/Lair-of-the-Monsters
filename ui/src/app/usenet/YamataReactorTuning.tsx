@@ -6,13 +6,13 @@ import { Button, FormFooter, StateLine, TextField, Toggle, type SaveResult } fro
 import { resetYamataTuning, saveYamataTuning } from './yamataReactorApi';
 import {
   YAMATA_TUNING_GROUPS,
+  settingsToRestore,
   toYamataTuningDraft,
   validateYamataTuningDraft,
   type YamataNumericFieldSpec,
   type YamataTuningDraft,
   type YamataTuningFieldErrors,
   type YamataTuningNumericKey,
-  type YamataTuningSettings,
   type YamataTuningState,
 } from './yamataReactorModel';
 
@@ -44,7 +44,7 @@ export function YamataReactorTuning({
   const [errors, setErrors] = useState<YamataTuningFieldErrors>({});
   const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
   const [busyText, setBusyText] = useState('Saving…');
-  const [undoSettings, setUndoSettings] = useState<YamataTuningSettings | null>(null);
+  const [undoSettings, setUndoSettings] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
     if (load.phase === 'ready') {
@@ -125,7 +125,7 @@ export function YamataReactorTuning({
     };
 
     const onReset = async () => {
-      const previous = Object.keys(load.state.overrides).length > 0 ? load.state.settings : null;
+      const previous = Object.keys({ ...load.state.overrides, ...load.state.unshown }).length > 0 ? settingsToRestore(load.state) : null;
       setErrors({});
       setBusyText('Resetting…');
       setResult({ phase: 'busy' });

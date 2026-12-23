@@ -97,9 +97,10 @@ function assertInRange(key: keyof EffectiveDistributorSettings, value: number, l
 
 /**
  * Validates incoming Distributor settings against the exact rules in `distributor/internal/settings/settings.go`.
- * Omitted fields keep their defaults; only values that differ from defaults are kept in `overrides`.
+ * Omitted fields keep what is saved (`stored`), else their defaults: a form that shows only some of them never resets
+ * the rest. Only values that differ from defaults are kept in `overrides`.
  */
-export function parseDistributorSettings(input: unknown): {
+export function parseDistributorSettings(input: unknown, stored?: DistributorSettings): {
   effective: EffectiveDistributorSettings;
   overrides: DistributorSettings;
 } {
@@ -114,7 +115,7 @@ export function parseDistributorSettings(input: unknown): {
     }
   }
 
-  const effective: EffectiveDistributorSettings = { ...DISTRIBUTOR_SETTINGS_DEFAULTS };
+  const effective: EffectiveDistributorSettings = effectiveDistributorSettings(stored);
 
   for (const key of DISTRIBUTOR_SETTINGS_KEYS) {
     const value = raw[key];
