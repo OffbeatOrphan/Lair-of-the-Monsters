@@ -78,9 +78,19 @@ test('the playing time in hand says whether a wait can have stopped the player',
   assert.deepEqual([lines[2].least_in_hand_sec, lines[2].sent_sec], [0, 32]);
 });
 
+test('a Reactor that is a little too slow all the time is told, though no wait is long', async () => {
+  // Each piece is 40 ms of video and comes after 80 ms.
+  const slow = await metered({ size: 1000, lengthSec: 40 }, (m, pass) => { for (let i = 0; i < 1000; i++) { pass(80); m.sent(1, false); } m.end('viewer_left'); });
+  assert.deepEqual(slow.lines.map(l => [l.step, l.waits.from_100_ms, l.behind_ms]), [['stream_end', 0, 40_040]]);
+  assert.match(slow.logs, /never waited 100 ms for the video \(longest wait 80 ms\)\. The video came up to 40 s later than it plays/);
+  // A pause with the player full is no delay of the video's.
+  const paused = await metered({ size: 1000, lengthSec: 1000 }, (m, pass) => { m.sent(10, true); pass(1_800_000); m.drained(); pass(5); m.sent(10, false); m.end('viewer_left'); });
+  assert.deepEqual([paused.lines[0].behind_ms, paused.lines[0].waits.from_1_ms], [0, 1]);
+});
+
 test('with no length known nothing is said of playing time', async () => {
   const { lines } = await metered({ size: 1000 }, (m, pass) => { m.sent(300, false); pass(500); m.sent(1, false); m.end('done'); });
-  for (const l of lines) for (const f of ['in_hand_sec', 'least_in_hand_sec', 'sent_sec']) assert.equal(f in l, false, `${l.step} ${f}`);
+  for (const l of lines) for (const f of ['in_hand_sec', 'least_in_hand_sec', 'behind_ms', 'sent_sec']) assert.equal(f in l, false, `${l.step} ${f}`);
 });
 
 test('a bad evening fills neither the log nor the list of longest waits, and every wait is counted', async () => {
@@ -104,7 +114,7 @@ test('a long stream is also told in plain words', async () => {
   const quiet = await metered({}, (m, pass) => { m.sent(1, true); pass(61_000); m.end('viewer_left'); });
   assert.match(quiet.logs, /📼 Video stream 7 ran 61 s \(the player left\): it never waited 100 ms for the video/);
   const late = await metered({ size: 1000, lengthSec: 1000 }, (m, pass) => { m.sent(500, false); pass(61_000); m.sent(1, false); m.end('viewer_left'); });
-  assert.match(late.logs, /it waited 1 time for the video, 61000 ms at the longest; the player still had 439 s of video or more each time/);
+  assert.match(late.logs, /it waited 1 time for the video, 61000 ms at the longest; by estimate the player still had 439 s of video at the least$/m);
 });
 
 /** Keeps the app's one thread at work, as a long calculation does. */

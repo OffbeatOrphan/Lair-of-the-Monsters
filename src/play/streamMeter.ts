@@ -63,6 +63,7 @@ export class StreamMeter {
   private longest: Wait[] = [];
   private lines = 0;
   private leastInHand: number | undefined;
+  private behindMs = 0;
   private timer: NodeJS.Timeout | undefined;
   /** What the Reactor said during the wait that began at `since`. */
   private seen: { since: number; now?: ReactorNow } | undefined;
@@ -116,6 +117,7 @@ export class StreamMeter {
       first_byte_ms: Math.round(firstByteMs), waited_ms: Math.round(this.waitedMs), player_full_ms: Math.round(this.playerFullMs),
       waits: this.counts, longest: this.longest,
       ...(this.leastInHand === undefined ? {} : { least_in_hand_sec: this.leastInHand }),
+      ...(this.sentSec() === undefined ? {} : { behind_ms: Math.round(this.behindMs) }),
       ...this.playingTime(), video,
     });
     if (ranMs >= IN_WORDS_FROM_MS) console.log(this.inWords(why, ranMs));
@@ -138,7 +140,7 @@ export class StreamMeter {
   private look(): void {
     this.timer = undefined;
     const since = this.waitingSince;
-    if (since === undefined || this.seen?.since === since) return;
+    if (since === undefined || this.seen?.since === since || this.lines >= MAX_WAIT_LINES) return;
     const left = LINE_FROM_MS - (this.clock() - since);
     if (left > 0) {
       this.timer = setTimeout(() => this.look(), Math.ceil(left)).unref();
@@ -155,6 +157,7 @@ export class StreamMeter {
     if (since === undefined) return;
     const ms = now - since;
     this.waitedMs += ms;
+    this.behindMs = Math.max(this.behindMs, this.behind(now));
     if (ms < 1) return;
     this.counts.from_1_ms++;
     if (ms >= 10) this.counts.from_10_ms++;
@@ -192,8 +195,15 @@ export class StreamMeter {
     return sec === undefined ? {} : { sent_sec: tenth(sec) };
   }
 
-  /** The least playing time the player still holds at normal speed: what it was sent, less all the time since the stream
-   *  began. A pause leaves it more. 0: it may have run dry. */
+  /** How far the video fell behind a player that plays at normal speed: many short waits do that too, with no long one.
+   *  Time the player was full is left out, as it lacked nothing then. */
+  private behind(now: number): number {
+    const sec = this.sentSec();
+    return sec === undefined ? 0 : now - this.startedAt - this.playerFullMs - sec * 1000;
+  }
+
+  /** About how much playing time the player still holds: what it was sent, less all the time since the stream began. A
+   *  pause leaves it more; a skip within what it holds, or a scene above the video's average, less. 0: it may have run dry. */
   private inHand(now: number): number | undefined {
     const sec = this.sentSec();
     return sec === undefined ? undefined : Math.max(0, tenth(sec - (now - this.startedAt) / 1000));
@@ -203,11 +213,12 @@ export class StreamMeter {
     const ended = { done: 'all of it was sent', viewer_left: 'the player left', replaced: 'the player asked anew', reactor_error: 'the Yamata Reactor broke off' }[why];
     const long = this.counts.from_100_ms;
     const hand = this.leastInHand === undefined ? '' : this.leastInHand > 0
-      ? `; the player still had ${this.leastInHand} s of video or more each time`
+      ? `; by estimate the player still had ${this.leastInHand} s of video at the least`
       : '; the player may have run out of video';
+    const slow = this.behindMs < 1000 ? '' : `. The video came up to ${tenth(this.behindMs / 1000)} s later than it plays`;
     const waits = long === 0
       ? `never waited ${LINE_FROM_MS} ms for the video (longest wait ${this.longest[0]?.ms ?? 0} ms)`
       : `waited ${long} time${long === 1 ? '' : 's'} for the video, ${Math.round(this.longest[0].ms)} ms at the longest${hand}`;
-    return `📼 Video stream ${this.facts.stream} ran ${Math.round(ranMs / 1000)} s (${ended}): it ${waits}`;
+    return `📼 Video stream ${this.facts.stream} ran ${Math.round(ranMs / 1000)} s (${ended}): it ${waits}${slow}`;
   }
 }
