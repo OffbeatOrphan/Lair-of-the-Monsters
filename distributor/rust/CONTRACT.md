@@ -41,6 +41,14 @@ Bad Source: 422 `missing_articles`, `bad_nzb`, `no_video`, `no_episode`, `wrong_
 
 **`GET`, `HEAD /v1/stream/{fileId}?biome=&_norange=1`** 206 with `Content-Range` for a good `Range`; 200 and the whole file without one, for a bad one, and with `_norange=1`; never 416. Headers: `Accept-Ranges: bytes`, `Content-Length`, `Content-Type`, `ETag`. 404 `unknown_file` (not bad: prepare it again), 404 `missing_articles` (bad: the first byte asked for is not there, at the film's start or after a seek into a hole that cannot be filled), 503 `provider_unavailable` or `busy`.
 
+What keeps a TV's player going. Codename: Kaiju's own `/play/v` doorway (`src/routes/play.ts`) does the same for the player's side of each stream, and names the viewer in `biome`:
+
+- **A `Range` ends the whole-file streams.** A player that asks for a part has given up its download of the whole file, so a `GET` with a `Range` ends every open whole-file `GET` of the same file at once, and so frees its place and its reader. Whole-file is no `Range`, or `_norange=1`. A `Range` never ends another `Range`, and a whole-file `GET` ends nothing.
+- **6 streams of one file.** The seventh ends the oldest (`MAX_STREAMS_PER_FILE`). Both rules count one file over all Biomes; other files are left alone. A stream ended before its first byte answers 503 `busy`, never a bad Source; one ended later breaks off.
+- **A stale `Range` starts over.** One that starts at or past the file's end (a player that kept its place in another file) gets 200 from byte 0. The program never answers 416; should the doorway ever get one, it asks once more without `Range`.
+- **200 and 206 are never mixed up.** Without a `Range` it is 200 with no `Content-Range`; with a good one, 206 with it. Some players fail on anything else.
+- **No `biome`: the app's own look at the first byte.** It ends nobody, nobody ends it, and it does not count among the 6. A `HEAD`, and a request refused for a limit, end nobody either.
+
 **`POST /v1/cache/clear`** `{scope: "cache" | "all"}`: 200 `{scope, freedBytes}`. `all` also forgets the prepared files (`state.files.clear()`). 500 `failed` when the disk refused.
 
 ## Who owns which file

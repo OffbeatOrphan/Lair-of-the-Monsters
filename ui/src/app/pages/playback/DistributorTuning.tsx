@@ -1,9 +1,12 @@
-// The Yamata Reactor section on the Playback page (the Distributor in code and GLOSSARY): exposes all 13 Distributor settings,
-// validates against the same ranges as distributor/internal/settings/settings.go, and supports
-// saving, resetting to defaults, and undoing a reset.
+// The Yamata Reactor section on the Playback page. With the Yamata Reactor as the Backend it is the Usenet page's form: only
+// the numbers that do something. With AltMount (BACKEND_ID=altmount) it exposes all 13 Distributor settings, validates
+// against the same ranges as distributor/internal/settings/settings.go, and supports saving, resetting to defaults, and
+// undoing a reset.
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, FormFooter, StateLine, TextField, Toggle, type SaveResult } from '@/components/form';
+import { YamataReactorTuningForm, type YamataTuningLoad } from '@/usenet/YamataReactorTuning';
 import { parseNumbers, type NumericFieldSpec } from '@/usenet/tuningFields';
+import { loadUsenetEngineStatus, loadYamataTuning } from '@/usenet/yamataReactorApi';
 import { ALL_YAMATA_NUMERIC_FIELDS, type YamataTuningNumericKey } from '@/usenet/yamataReactorModel';
 import {
   loadDistributorSettings,
@@ -187,7 +190,39 @@ function SectionGroup({ title, note, children }: { title: string; note?: string;
   );
 }
 
+/** The section, once it is known which Backend runs. */
 export function DistributorTuning() {
+  const [altmount, setAltmount] = useState<boolean | null>(null);
+  const [tuning, setTuning] = useState<YamataTuningLoad>({ phase: 'loading' });
+  useEffect(() => {
+    let live = true;
+    loadUsenetEngineStatus().then(
+      (engine) => live && setAltmount(engine.backend === 'altmount'),
+      () => live && setAltmount(false),
+    );
+    loadYamataTuning().then(
+      (state) => live && setTuning({ phase: 'ready', state }),
+      (e: Error) => live && setTuning({ phase: 'failed', why: e.message }),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (altmount) return <AltmountTuning />;
+  const load: YamataTuningLoad = altmount === null ? { phase: 'loading' } : tuning;
+  return (
+    // The search box lands on the first control in its target, so there is no target before the form is there.
+    <div data-search-target={load.phase === 'ready' ? 'distributor-tuning' : undefined}>
+      <YamataReactorTuningForm
+        load={load}
+        onUpdated={(state) => setTuning({ phase: 'ready', state })}
+        activeYamata
+      />
+    </div>
+  );
+}
+
+function AltmountTuning() {
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
   const [draft, setDraft] = useState<DraftValues | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});

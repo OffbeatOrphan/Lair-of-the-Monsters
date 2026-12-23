@@ -190,6 +190,11 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
       await tuningRegion().getByLabel('Requests per connection').waitFor();
     };
 
+    // The start dropped AltMount's three numbers (deletedSettingsMigration.ts); the rest of the unshown ones are kept.
+    const keptOverrides = Object.entries(HIDDEN_OVERRIDES).filter(([k]) => !['kaiju_share_pct', 'altmount_share_pct', 'quiet_zone_ms'].includes(k));
+    assert.ok(keptOverrides.length > 0 && keptOverrides.length < Object.keys(HIDDEN_OVERRIDES).length);
+    assert.deepEqual(readConfig().distributor?.settings, Object.fromEntries(keptOverrides));
+
     await openUsenet();
 
     // 2. Rail shows active Yamata Reactor metrics and legacy AltMount sidecar rail is absent.
@@ -244,7 +249,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     assert.equal(savedAfterEdit.piece_inflight, 6);
     assert.equal(savedAfterEdit.send_threshold, 250);
     assert.equal(savedAfterEdit.check_ahead, false);
-    for (const [k, v] of Object.entries(HIDDEN_OVERRIDES)) {
+    for (const [k, v] of keptOverrides) {
       assert.equal(savedAfterEdit[k], v, `omitted tuning override ${k} must not be reset on save`);
     }
 
@@ -264,7 +269,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     assert.equal(restoredConfig.piece_inflight, 6);
     assert.equal(restoredConfig.send_threshold, 250);
     assert.equal(restoredConfig.check_ahead, false);
-    for (const [k, v] of Object.entries(HIDDEN_OVERRIDES)) {
+    for (const [k, v] of keptOverrides) {
       assert.equal(restoredConfig[k], v, `Undo must restore hidden override ${k}`);
     }
 
@@ -311,11 +316,37 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     assert.equal(await page.getByRole('region', { name: 'Connections' }).getByText('AltMount').count(), 0);
     await page.getByRole('region', { name: 'Codename: Kaiju' }).getByText(/cached video/).waitFor();
 
+    // The Playback page's Yamata Reactor section shows the same numbers, none of AltMount's, and saves them.
+    const playbackForm = () => page.locator('[data-search-target="distributor-tuning"]');
+    const openPlayback = async () => {
+      await page.goto(`${base}/playback`);
+      await playbackForm().getByLabel('Early check threshold (pieces)').waitFor();
+    };
+    await openPlayback();
+    const playbackText = await page.locator('main').innerText();
+    assert.doesNotMatch(playbackText, /\b(Distributor|AltMount|NNTP)\b|connection share|quiet zone/i);
+    assert.equal(await playbackForm().getByLabel('Requests per connection').inputValue(), '6');
+    await playbackForm().getByLabel('Requests per connection').fill('5');
+    await playbackForm().getByRole('button', { name: 'Save', exact: true }).click();
+    await playbackForm().getByRole('status').getByText('Saved').waitFor();
+    assert.equal(asked('/v1/config').at(-1)?.settings?.piece_inflight, 5);
+    for (const [k, v] of keptOverrides) assert.equal(readConfig().distributor?.settings[k], v, `the Playback page keeps ${k}`);
+
+    // The search box lands on that form's first number.
+    await page.goto(`${base}/status`);
+    await page.locator('main h1').filter({ hasText: 'Status' }).waitFor();
+    await page.keyboard.press('/');
+    await page.keyboard.type('distributor');
+    await page.getByRole('option', { name: /Yamata Reactor/ }).first().click();
+    await page.locator('main h1').filter({ hasText: 'Playback' }).waitFor();
+    await page.waitForFunction(() => (globalThis as any).document.activeElement?.matches('[data-search-target="distributor-tuning"] input'));
+
     // 10. Zero axe violations, zero horizontal overflow, and consistent content x across desktop & mobile, light & dark.
     const a11yProblems: string[] = [];
     const contentXs = new Map<number, Set<number>>();
     for (const [route, ready] of [
       ['/usenet', async () => { await railRegion().getByText('Running, built in').waitFor(); await tuningRegion().getByLabel('Requests per connection').waitFor(); }],
+      ['/playback', async () => { await playbackForm().getByLabel('Early check threshold (pieces)').waitFor(); }],
       ['/status', async () => { await page.getByRole('region', { name: 'Connections' }).getByText('Yamata Reactor', { exact: true }).waitFor(); }],
     ] as const) {
       await page.goto(`${base}${route}`);
