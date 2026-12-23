@@ -16,6 +16,7 @@
  * (`linkOnly`): it marks that Source alone, and the Release is dead by it only once every Source is marked. A bad NZB is the upload's: the Release's mark.
  */
 
+import crypto from 'node:crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -24,6 +25,7 @@ import { activeBackendId, BACKEND_ID } from '../backends/types.js';
 import { READY_MEMORY_TTL_SECONDS, DEAD_MEMORY_MAX_MB } from '../config/fixedValues.js';
 import { episodeOf, type PlayContext } from './playContext.js';
 import { pruneIndexerUnavailableMarks, MULTI_EPISODE_BLOCKED_ERROR } from './utils.js';
+import { withoutBracedPasswords } from '../utils/appLog.js';
 import { replaceFile } from '../utils/replaceFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -72,14 +74,40 @@ export interface Recalled {
 // mark of one episode. The episode pattern is the play's SxxExx (episodeOf), never the file pattern, which for a dated
 // episode also names its aired date (written under one and read under the other, a ready Source was never found).
 
-/** Collapse the `.nzb&` malformation some Newznab indexers emit. */
+const SECRET_QUERY_PARAM = /^(?:password|pass|passwd|pwd|api_?key|download_?key|passkey|rsskey|key|token|auth|secret|pin|r|i|user|username|u|login)$/i;
+const SAFE_ITEM_PARAM = /^(?:t|id|guid|nzbid|n|cat|season|ep)$/i;
+
+/** Collapse `.nzb&` malformation and scrub URL logins, `{{password}}`, and query secrets before persisting cache keys. */
 function normalizeUrl(url: string): string {
-  return url.replace(/\.nzb&/, '.nzb?');
+  const unbraced = withoutBracedPasswords(url.replace(/\.nzb&/, '.nzb?')).split('#')[0];
+  const noLogin = unbraced.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#@]+@/i, '$1');
+  const qIdx = noLogin.search(/[?&]/);
+  if (qIdx < 0) return noLogin;
+  const basePath = noLogin.slice(0, qIdx);
+  const rawPairs = noLogin.slice(qIdx + 1).split('&').filter(Boolean);
+  const kept: string[] = [];
+  for (const pair of rawPairs) {
+    const eq = pair.indexOf('=');
+    const rawKey = eq < 0 ? pair : pair.slice(0, eq);
+    const rawVal = eq < 0 ? '' : pair.slice(eq + 1);
+    let key = rawKey;
+    try { key = decodeURIComponent(rawKey); } catch {}
+    if (SECRET_QUERY_PARAM.test(key)) continue;
+    if (SAFE_ITEM_PARAM.test(key)) {
+      kept.push(eq < 0 ? rawKey : `${rawKey}=${rawVal}`);
+    } else {
+      const digest = crypto.createHash('sha256').update(rawVal).digest('hex').slice(0, 16);
+      kept.push(`${rawKey}=~${digest}`);
+    }
+  }
+  return kept.length > 0 ? `${basePath}?${kept.join('&')}` : basePath;
 }
+
+const cleanTitle = (title: string): string => withoutBracedPasswords(title);
 
 const episodePatternOf = (play: PlayContext | undefined): string | undefined => episodeOf(play).episodePattern;
 const readyKey = (nzbUrl: string, title: string, episodePattern?: string): string =>
-  `${normalizeUrl(nzbUrl)}::${title}` + (episodePattern ? `:${episodePattern}` : '');
+  `${normalizeUrl(nzbUrl)}::${cleanTitle(title)}` + (episodePattern ? `:${episodePattern}` : '');
 const deadKey = (nzbUrl: string, episodePattern?: string): string =>
   episodePattern ? `${normalizeUrl(nzbUrl)}::${episodePattern}` : normalizeUrl(nzbUrl);
 
@@ -181,10 +209,10 @@ function isRetiredBackendMark(entry: SerializedDeadEntry): boolean {
   return entry.backend !== BACKEND_ID && RETIRED_WORDS.test(message) && !BAD_GRAB_WORDS.test(message);
 }
 
-/** A saved key with its URL part normalised as the keys are now. */
+/** A saved key with its URL and title parts normalised as the keys are now. */
 function normalizeSavedKey(key: string): string {
   const sepIdx = key.indexOf('::');
-  return sepIdx === -1 ? normalizeUrl(key) : `${normalizeUrl(key.substring(0, sepIdx))}::${key.substring(sepIdx + 2)}`;
+  return sepIdx === -1 ? normalizeUrl(key) : `${normalizeUrl(key.substring(0, sepIdx))}::${withoutBracedPasswords(key.substring(sepIdx + 2))}`;
 }
 
 function loadFromDisk(): void {
@@ -216,10 +244,10 @@ function loadFromDisk(): void {
       (error as any).isEpisodeSpecific = entry.error.isEpisodeSpecific === true || key.includes('::') || entry.error.message === MULTI_EPISODE_BLOCKED_ERROR;
       if (entry.title) {
         // Key is url or url::episodePattern, the title in the entry.
-        deadMarks.set(normalizeSavedKey(key), { title: entry.title, indexerName: entry.indexerName, size: entry.size, error, ...linkOnly, ...backend, createdAt: entry.createdAt || now, expiresAt });
+        deadMarks.set(normalizeSavedKey(key), { title: cleanTitle(entry.title), indexerName: entry.indexerName, size: entry.size, error, ...linkOnly, ...backend, createdAt: entry.createdAt || now, expiresAt });
       } else {
         // Oldest layout: key is url::title or url::title:episodePattern.
-        const title = titleOfKey(key);
+        const title = cleanTitle(titleOfKey(key));
         const url = key.substring(0, key.indexOf('::'));
         const afterSep = key.substring(key.indexOf('::') + 2);
         const epMatch = afterSep.match(/:S\d+(?:[\[(. _-]|E\d)/);
@@ -285,7 +313,7 @@ function packNeverReady(nzbUrl: string, isSeasonPack?: boolean): boolean {
 
 function setDead(key: string, source: RememberedSource, error: Error, linkOnly = false): void {
   const createdAt = Date.now();
-  deadMarks.set(key, { title: source.title, indexerName: source.indexerName, size: source.size, error, ...(linkOnly ? { linkOnly } : {}), createdAt, expiresAt: createdAt + getDeadTTLMs(), backend: activeBackendId() });
+  deadMarks.set(key, { title: cleanTitle(source.title), indexerName: source.indexerName, size: source.size, error, ...(linkOnly ? { linkOnly } : {}), createdAt, expiresAt: createdAt + getDeadTTLMs(), backend: activeBackendId() });
   limitDead();
   saveCacheToDisk();
 }

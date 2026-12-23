@@ -631,7 +631,16 @@ const sock = flag('-socket');
 const data = flag('-data');
 const cache = flag('-cache');
 if (!sock || !data || !cache) { console.error('missing flags'); process.exit(2); }
-fs.writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify({ args, dataExists: fs.existsSync(data), cacheExists: fs.existsSync(cache) }));
+fs.writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify({
+  args,
+  dataExists: fs.existsSync(data),
+  cacheExists: fs.existsSync(cache),
+  dataMode: fs.statSync(data).mode & 0o777,
+  cacheMode: fs.statSync(cache).mode & 0o777,
+  envKeys: Object.keys(process.env).sort(),
+  tz: process.env.TZ ?? null,
+  rustLog: process.env.RUST_LOG ?? null,
+}));
 const server = http.createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/v1/notices') { res.writeHead(200, { 'Content-Type': 'application/x-ndjson' }); res.flushHeaders(); return; }
   if (req.method === 'POST' && req.url === '/v1/config') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ providers: 1, connections: 20 })); return; }
@@ -645,6 +654,20 @@ process.stdin.resume();
 process.stdin.on('end', () => { server.closeAllConnections(); server.close(() => process.exit(0)); });
 `, { mode: 0o755 });
 
+  const parentSecrets: Record<string, string> = {
+    TMDB_API_KEY: 'parent-tmdb-secret',
+    TVDB_API_KEY: 'parent-tvdb-secret',
+    TVDB_PIN: '9999',
+    JWT_SECRET: 'parent-jwt-secret',
+    INDEXER_API_KEY: 'parent-indexer-secret',
+    CUSTOM_SERVICE_PASSWORD: 'parent-custom-password',
+    CUSTOM_AUTH_TOKEN: 'parent-auth-token',
+    HTTP_PROXY: 'http://proxy-user:proxy-secret@127.0.0.1:8080',
+  };
+  const savedEnv = new Map<string, string | undefined>();
+  for (const k of [...Object.keys(parentSecrets), 'TZ', 'RUST_LOG']) savedEnv.set(k, process.env[k]);
+  Object.assign(process.env, parentSecrets, { TZ: 'UTC', RUST_LOG: 'warn' });
+
   const b = createKaijuBackend({
     binPath: fakeBin,
     dataDir,
@@ -653,22 +676,33 @@ process.stdin.on('end', () => { server.closeAllConnections(); server.close(() =>
   });
 
   try {
-  const logged = await captureLogs(async () => {
-    b.start();
-    assert.equal(await b.configure(), '');
-    const health = await b.health();
-    assert.equal(health?.configured, true);
-    assert.ok(b.socketPath()?.endsWith('control.sock'));
-  });
-  assert.ok(logged.includes('🧭 Distributor: ready'), 'emits exact readiness log line');
+    const logged = await captureLogs(async () => {
+      b.start();
+      assert.equal(await b.configure(), '');
+      const health = await b.health();
+      assert.equal(health?.configured, true);
+      assert.ok(b.socketPath()?.endsWith('control.sock'));
+    });
+    assert.ok(logged.includes('🧭 Distributor: ready'), 'emits exact readiness log line');
 
     const recorded = JSON.parse(fs.readFileSync(argvFile, 'utf8'));
     assert.deepEqual(recorded.args, ['-socket', b.socketPath(), '-data', dataDir, '-cache', cacheDir]);
     assert.equal(recorded.dataExists, true, '-data directory created before launch');
     assert.equal(recorded.cacheExists, true, '-cache directory created before launch');
+    assert.equal(recorded.dataMode, 0o700, '-data directory created with 0700 mode');
+    assert.equal(recorded.cacheMode, 0o700, '-cache directory created with 0700 mode');
+    for (const secretKey of Object.keys(parentSecrets)) {
+      assert.ok(!recorded.envKeys.includes(secretKey), `child env must not inherit ${secretKey}`);
+    }
+    assert.equal(recorded.tz, 'UTC', 'child env preserves TZ');
+    assert.equal(recorded.rustLog, 'warn', 'child env preserves RUST_LOG');
     assert.equal(resolveReactorBin(fakeBin), fakeBin);
   } finally {
     await b.stop();
+    for (const [k, v] of savedEnv) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

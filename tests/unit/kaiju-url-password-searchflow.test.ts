@@ -10,7 +10,7 @@ import { captureLogs } from './capture-logs.ts';
 import { redirectConfigDir } from './redirect-config.ts';
 import { badSource, standInReactor, type PrepareAnswer, type PrepareAsked } from './stand-in-reactor.ts';
 
-redirectConfigDir('ck-url-password-');
+const redirected = redirectConfigDir('ck-url-password-');
 const { createKaijuBackend, setKaijuBackendForTests } = await import('../../src/backends/index.ts');
 const { config } = await import('../../src/config/index.ts');
 const { flowTitleOf, markSources } = await import('../../src/parsers/searchFlow.ts');
@@ -229,4 +229,124 @@ test('a wrong password is the Reactor\'s word: the Source is bad for its own rea
   const title = 'Film.Wrong.2024';
   answers.set(title, badSource('wrong_password'));
   await captureLogs(() => assert.rejects(backend.check!({ nzbUrl: `${site}/w?password=no`, title }), { isBadSource: true, reason: 'wrong_password' } as object));
+});
+
+test('uppercase and mixed-case <HEAD> and <META TYPE="PASSWORD"> tags still extract the NZB\'s own password', async () => {
+  const tail = '/Film{{fallback-pw}}.nzb?password=query-pw';
+  const title = 'Film.Upper.2024{{title-pw}}';
+  assert.equal(
+    (await sent({ head: '<HEAD><meta type="password">upper-head-pw</meta></HEAD>', title, tail })).password,
+    'upper-head-pw',
+  );
+  assert.equal(
+    (await sent({ head: '<Head><META TYPE="PASSWORD">mixed-meta-pw</META></Head >', title, tail })).password,
+    'mixed-meta-pw',
+  );
+});
+
+test('an NZB <head> up to 64 KiB is parsed while an oversized <head> past 64 KiB is skipped without blocking', async () => {
+  const cap = 64 * 1024;
+  const headOfBytes = (totalBytes: number, pw: string) => {
+    const shell = `<head><!--  --><meta type="password">${pw}</meta></head>`;
+    const padLen = totalBytes - Buffer.byteLength(shell, 'utf8');
+    assert.ok(padLen >= 0);
+    const built = `<head><!-- ${'x'.repeat(padLen)} --><meta type="password">${pw}</meta></head>`;
+    assert.equal(Buffer.byteLength(built, 'utf8'), totalBytes);
+    return built;
+  };
+  const title = 'Film.Cap.2024{{fallback-from-title}}';
+
+  assert.equal((await sent({ head: headOfBytes(cap - 1, 'at-65535'), title })).password, 'at-65535', 'cap - 1 parses');
+  assert.equal((await sent({ head: headOfBytes(cap, 'at-65536'), title })).password, 'at-65536', 'cap parses');
+  assert.equal((await sent({ head: headOfBytes(cap + 1, 'at-65537'), title })).password, 'fallback-from-title', 'cap + 1 skips');
+
+  const hugeHead = `<head>${'<meta type="tag">junk</meta>'.repeat(100_000)}<meta type="password">huge-pw</meta></head>`;
+  const t0 = performance.now();
+  const huge = await sent({ head: hugeHead, title });
+  const elapsedMs = performance.now() - t0;
+  assert.equal(huge.password, 'fallback-from-title', 'multi-MiB <head> is skipped');
+  assert.ok(elapsedMs < 1500, `multi-MiB <head> finished quickly (${Math.round(elapsedMs)} ms)`);
+});
+
+test('bracedPasswords is LRU-bounded at 256 entries while literal {{...}} stays redacted even after eviction', async () => {
+  const { hideBracedPasswords } = await import('../../src/backends/nzbPassword.ts');
+  const b64 = (i: number) => Buffer.from(`{{lru-braced-pw-${i}}}`).toString('base64');
+
+  // Fill to 255 (cap - 1), then 256 (cap): entry 1 is still retained.
+  for (let i = 1; i <= 255; i++) {
+    hideBracedPasswords({ nzbUrl: 'http://idx.example/a.nzb', title: `Film.${i}{{lru-braced-pw-${i}}}` });
+  }
+  assert.equal(cleanLog(`token ${b64(1)}`), 'token ***', 'cap - 1 retains oldest');
+
+  hideBracedPasswords({ nzbUrl: 'http://idx.example/a.nzb', title: 'Film.256{{lru-braced-pw-256}}' });
+  assert.equal(cleanLog(`token ${b64(1)}`), 'token ***', 'exact cap (256) retains oldest');
+  assert.equal(cleanLog(`token ${b64(256)}`), 'token ***', 'exact cap (256) retains newest');
+
+  // Touch entry 1 to refresh its LRU position, then insert 257 (cap + 1): entry 2 must be evicted, entry 1 kept!
+  hideBracedPasswords({ nzbUrl: 'http://idx.example/a.nzb', title: 'Film.1{{lru-braced-pw-1}}' });
+  hideBracedPasswords({ nzbUrl: 'http://idx.example/a.nzb', title: 'Film.257{{lru-braced-pw-257}}' });
+  assert.equal(cleanLog(`token ${b64(2)}`), `token ${b64(2)}`, 'cap + 1 evicts least-recently-used entry 2');
+  assert.equal(cleanLog(`token ${b64(1)}`), 'token ***', 'refreshed entry 1 stays');
+  assert.equal(cleanLog(`token ${b64(257)}`), 'token ***', 'newest entry 257 stays');
+
+  // Literal {{...}} is still scrubbed statelessly even after LRU eviction.
+  bindDetailedLog(() => true);
+  assert.equal(cleanLog('playing Film.2{{lru-braced-pw-2}} now'), 'playing Film.2{{***}} now');
+});
+
+test('{{password}} and URL query secrets never leak before grabNzb, on library hits, in multiple braces, or into plays.json / /api/status', async () => {
+  const path = await import('node:path');
+  const express = (await import('express')).default;
+  const { withoutPassword } = await import('../../src/backends/nzbPassword.ts');
+  const { showingPlayed } = await import('../../src/play/streamHandler.ts');
+  const { pressOf, clearPlays } = await import('../../src/status/plays.ts');
+  const { createStatusRoutes } = await import('../../src/routes/status.ts');
+
+  // 1. Multiple {{...}} and ?apikey= / ?password= in withoutPassword
+  const scrubbedUrl = withoutPassword('https://user:url-login-pw@idx.example/Film{{pw-one}}and%7B%7Bpw-two%7D%7D.nzb?apikey=idx-secret-key&password=url-query-pw');
+  assert.doesNotMatch(scrubbedUrl, /url-login-pw|pw-one|pw-two|idx-secret-key|url-query-pw/);
+
+  // 2. Pre-grab & library-hit logs (where grabNzb never runs!) with Field Notes ON
+  bindDetailedLog(() => true);
+  const libTitle = 'Film.LibraryHit.2024{{never-grabbed-pw}}';
+  const libSource = { nzbUrl: `${site}/never-fetched?apikey=lib-api-key&password=lib-url-pw`, title: libTitle, indexerName: 'I' };
+  const libBackend = {
+    ...backend,
+    findPrepared: async () => ({ nzoId: 'lib-1', videoPath: 'fid-lib-1', videoSize: 1024, offered: ['Film.LibraryHit.2024.mkv'] }),
+  };
+  setKaijuBackendForTests(libBackend);
+  clearPlays();
+  try {
+    const logs = await captureLogs(async () => {
+      await prepareStream(libSource);
+      const press = pressOf({ key: 'press-lib-1', title: `Movie {{press-title-pw}}`, releases: [libTitle], fresh: true });
+      showingPlayed({ title: libTitle, indexerName: 'I' }, 'fid-lib-1', press, undefined);
+    });
+    assert.doesNotMatch(logs, /never-grabbed-pw|press-title-pw|lib-api-key|lib-url-pw/, 'raw console output before/without grabNzb hides {{password}}');
+    assert.doesNotMatch(cleanLog(logs), /never-grabbed-pw|press-title-pw|lib-api-key|lib-url-pw/, 'cleanLog hides {{password}}');
+
+    // 3. plays.json on disk and GET /api/status never expose {{password}}
+    const playsDisk = redirected.real.readFileSync(path.join(redirected.tmpDir, 'plays.json'), 'utf8') as string;
+    assert.doesNotMatch(playsDisk, /never-grabbed-pw|press-title-pw/, 'plays.json never persists {{password}}');
+
+    const app = express();
+    app.use('/api/status', createStatusRoutes({
+      version: '0.9.0',
+      clearCache: async () => ({ searches: 0, sources: 0 }),
+      profileNameOf: () => undefined,
+    }));
+    const srv = app.listen(0, '127.0.0.1');
+    await new Promise<void>(r => srv.once('listening', r));
+    try {
+      const res = await fetch(`http://127.0.0.1:${(srv.address() as AddressInfo).port}/api/status`);
+      const bodyText = await res.text();
+      assert.equal(res.status, 200);
+      assert.doesNotMatch(bodyText, /never-grabbed-pw|press-title-pw/, 'GET /api/status never returns {{password}}');
+    } finally {
+      srv.close();
+    }
+  } finally {
+    setKaijuBackendForTests(backend);
+    clearPlays();
+  }
 });

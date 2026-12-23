@@ -28,6 +28,7 @@ const REQUIRED_ASSETS = [
 ];
 
 interface FakeDockerOptions {
+  imageUser?: string;
   inspectFail?: boolean;
   healthBody?: string;
   rootBody?: string;
@@ -78,6 +79,10 @@ case "$cmd" in
     exit 0
     ;;
   inspect)
+    if [[ "$*" == *"{{.Config.User}}"* ]]; then
+      printf '%s\\n' "\${FAKE_IMAGE_USER}"
+      exit 0
+    fi
     if [[ ! -f "${stateDir}/exists" ]]; then
       echo "Error: No such object" >&2
       exit 1
@@ -156,6 +161,7 @@ esac
         ...process.env,
         PATH: `${binDir}:${process.env.PATH ?? ''}`,
         TMPDIR: tmp,
+        FAKE_IMAGE_USER: opts.imageUser ?? 'node',
         FAKE_INSPECT_FAIL: opts.inspectFail ? '1' : '0',
         FAKE_CRASH: opts.containerCrashes ? '1' : '0',
         FAKE_ROOT_FAIL: opts.rootRequestFails ? '1' : '0',
@@ -257,6 +263,16 @@ test('verify-container.sh aborts before boot and removes ephemeral image when st
   assert.notEqual(res.status, 0, 'static inspection failure must fail');
   assert.ok(!res.calls.some(c => c.startsWith('run -d ')), 'must not boot container after static check fails');
   assert.ok(res.calls.some(c => c.startsWith('image rm ')), 'must still clean up ephemeral built image');
+});
+
+test('verify-container.sh rejects an image whose default Config.User is empty or root', () => {
+  for (const imageUser of ['', 'root', '0', '0:0']) {
+    const res = runWithFakeDocker([], { imageUser });
+    assert.notEqual(res.status, 0, `Config.User=${JSON.stringify(imageUser)} must fail`);
+    assert.match(res.err, /non-root USER/);
+    assert.ok(!res.calls.some(c => c.startsWith('run -d ')), 'must not boot root-default image');
+    assert.ok(res.calls.some(c => c.startsWith('image rm ')), 'must clean up ephemeral built image');
+  }
 });
 
 test('verify-container.sh dumps container logs before removing container when startup crashes', () => {

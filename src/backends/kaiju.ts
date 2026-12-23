@@ -35,7 +35,7 @@ import {
 } from './types.js';
 import { appProvider, config, configData, CONFIG_FILE } from '../config/index.js';
 import { CALL_TIMEOUT_MS, errorOf, jsonObject, openSocketStream, socketCall, worked, type OpenStream, type SocketReply } from '../distributor/ipc.js';
-import { createProgram, READY_LIMIT_MS } from '../distributor/program.js';
+import { createProgram, filteredChildEnv, READY_LIMIT_MS } from '../distributor/program.js';
 import type { DistributorNotice, LoginTestResult } from '../distributor/types.js';
 import { requestContext } from '../requestContext.js';
 import type { UsenetProvider } from '../types.js';
@@ -216,8 +216,8 @@ export interface KaijuBackend extends Backend {
 
 const env = (name: string): string => process.env[name]?.trim() ?? '';
 
-/** Where the program can be, best first: the image, then one built in this checkout. `yamata-reactor/` and `rust/` are
- *  its places in a tree or an image that still has the Go program beside it. */
+/** Where the program can be, best first: the image (`/app/kaiju-distributor`), then a build of this checkout
+ *  (`distributor/target/`), keeping earlier `yamata-reactor/` and `distributor/rust/target/` fallback locations. */
 export function reactorBinCandidates(appDir = '/app', repoRoot = REPO_ROOT): string[] {
   const name = 'kaiju-distributor';
   return [
@@ -576,10 +576,11 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     command: socketPath => {
       const data = dataDir();
       const cache = cacheDir();
-      fs.mkdirSync(data, { recursive: true });
-      fs.mkdirSync(cache, { recursive: true });
+      fs.mkdirSync(data, { recursive: true, mode: 0o700 });
+      fs.mkdirSync(cache, { recursive: true, mode: 0o700 });
       return [resolveReactorBin(options.binPath), ['-socket', socketPath, '-data', data, '-cache', cache]];
     },
+    env: () => filteredChildEnv(),
     log,
     onReady(socketPath) {
       ready.set(socketPath);

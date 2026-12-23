@@ -525,9 +525,9 @@ class TheCheck(Update):
     def test_no_provider_set_up_passes(self):
         self.passes((10, {'altmount': 'reached', 'provider': 'not set up'}))
 
-    def test_a_check_that_says_nothing_of_altmount_passes(self):
-        """0.9.0 still says "reached" for 0.8.0's helper; a later Version need not."""
-        self.passes((10, {'provider': 'logged in'}))
+    def test_a_check_that_says_nothing_of_altmount_fails_it(self):
+        """0.9.0 still writes `altmount: "reached"` for the Yamata Reactor; omitting `altmount` must fail closed and roll back."""
+        self.fails("0.1.2 can't stream:", (5, {'provider': 'logged in'}))
 
     def test_what_failed_at_first_can_still_turn_good(self):
         self.passes((5, {'altmount': 'not reached', 'provider': 'failed'}), (90, {'altmount': 'reached', 'provider': 'failed'}), (170, GOOD))

@@ -73,9 +73,10 @@ export function createUsenetProviderRoutes(deps: UsenetProviderDeps): Router {
     if (connections === null) return refuse('Connections is a whole number from 1 to 1000: how many your plan allows.');
 
     const existing = mainProvider();
+    const disablingTlsVerify = deps.getVerifyTlsCertificates() && !verifyTlsCertificates;
     let password = typeof body.password === 'string' ? body.password : '';
-    if (!password && existing && existing.host === host && existing.port === port && (existing.useTLS !== false) === useTLS && existing.username === username) password = existing.password;
-    if (username && !password) return refuse('Enter the password for this account.');
+    if (!password && !disablingTlsVerify && existing && existing.host === host && existing.port === port && (existing.useTLS !== false) === useTLS && existing.username === username) password = existing.password;
+    if ((username || (disablingTlsVerify && existing?.password)) && !password) return refuse('Enter the password for this account.');
 
     const tested = await deps.testLogin({ host, port, useTLS, username, password, verifyTlsCertificates });
     if (!tested.ok) return res.status(422).json({ ok: false, message: tested.message });

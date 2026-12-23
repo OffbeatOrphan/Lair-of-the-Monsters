@@ -271,6 +271,7 @@ class GoingBackThatFails(Failing):
         for words, laptop in (
                 ('Codename: Kaiju 0.1.1 did not start: unhealthy', {'up_fails_for': {'0.1.1': 'unhealthy'}}),
                 ('Codename: Kaiju 0.1.1 did not answer.', {'silent': ('0.1.1',)}),
+                ("Codename: Kaiju 0.1.1 can't stream:", {'a_says': [(5, {'provider': 'logged in'})]}),
                 ('Codename: Kaiju 0.1.1 could not log in to the Usenet provider: 481',
                  {'a_says': [(5, {**GOOD, 'provider': 'failed', 'providerDetail': '481'})]})):
             with self.subTest(words):
@@ -304,6 +305,25 @@ class GoingBackThatFails(Failing):
         self.fails(silent=('0.1.1',))
         self.assertIn('Did not go back to Codename: Kaiju 0.1.1: Codename: Kaiju 0.1.1 did not answer. Codename: Kaiju 0.1.2 works again.',
                       self.log().splitlines()[-1])
+
+    def test_a_hard_link_not_the_users_in_the_copy_stops_putting_settings_back_without_moving_the_copy(self):
+        target = os.path.join(self.laptop.root, 'etc', 'shadow')
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, 'w') as f:
+            f.write('root:secret:\n')
+        os.link(target, os.path.join(self.folder, self.AS_COPY, 'config', 'planted.json'))
+        target_ino = os.stat(target).st_ino
+        other_uid = 0 if os.getuid() != 0 else 1234
+        real_fstat = os.fstat
+
+        def fstat(fd):
+            st = real_fstat(fd)
+            return os.stat_result((*st[:4], other_uid, *st[5:])) if st.st_ino == target_ino else st
+
+        with mock.patch('os.fstat', fstat):
+            self.fails('planted.json is also a file somewhere else on this computer')
+        self.assertNotIn('config/planted.json', self.folder_now())
+        self.assertTrue(os.path.isdir(os.path.join(self.folder, self.AS_COPY)))
 
 
 class LittleRoom(Failing):

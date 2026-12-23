@@ -2551,7 +2551,7 @@ class Update:
         if says.get('config') == 'lost':  # first: nothing else it says counts without them
             return f"Codename: Kaiju {number} does not have its settings: {one_line(says.get('configDetail', ''))}"
         # the name is of 0.8.0, whose helper asks for it: whether what streams was reached, AltMount then, a part of the app since
-        if says.get('altmount', 'reached') != 'reached':
+        if says.get('altmount') != 'reached':
             return f"Codename: Kaiju {number} can't stream: {one_line(says.get('altmountDetail', ''))}"
         if says.get('provider') not in ('logged in', 'not set up'):
             return f"Codename: Kaiju {number} could not log in to the Usenet provider: {one_line(says.get('providerDetail', ''))}"
@@ -2649,7 +2649,11 @@ class Update:
                         copy_entry(self.laptop, self.owner, copy, ready, settings, moved)
                     self.laptop.sync()
                     put_folders(ready, folder)
-            except (OSError, Stop) as e:
+            except Stop:
+                with contextlib.suppress(OSError):
+                    take_away(folder, PUT_BACK)
+                raise
+            except OSError as e:
                 print(f'The copy itself is put back: {e}', file=sys.stderr, flush=True)
                 take_away(folder, PUT_BACK)
                 put_folders(copy, folder)

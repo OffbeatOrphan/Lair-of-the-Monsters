@@ -61,7 +61,7 @@ function hideSaved(text: string, secrets: string[], open: string[]): string {
 
 /** The fields an answer says something in words in. The others are a page's own values: a username that is also a
  *  password must come back as it is, or the next save would save it changed. */
-const WORDS = new Set(['message', 'error', 'detail', 'reason', 'warning', 'why']);
+const WORDS = new Set(['message', 'error', 'detail', 'reason', 'warning', 'why', 'loginError', 'login_error']);
 
 /** In front of every /api route: no message answers with a saved key or password. */
 export const noSavedSecretsInWords: RequestHandler = (_req, res, next) => {
