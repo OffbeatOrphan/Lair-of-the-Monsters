@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+import pathlib
 import re
 import shutil
 import subprocess
@@ -65,6 +66,64 @@ class ThisRepoTest(CopyCase):
         naming = subprocess.run(['git', '-C', self.app, 'grep', '-n', '-P', r'(?i:brain tools|brainreport|brainread|tools\\?/brain|brain\.local)|\bBrain\b(?! of a Genius)'],
                                 capture_output=True, text=True).stdout.splitlines()
         self.assertEqual(naming, [])
+
+
+class QuickCopyChecksTest(unittest.TestCase):
+    """#1277: a fresh clean copy of this repo passes the quick tests that read the files the copy edits."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.top = tempfile.mkdtemp(prefix='kf-cleancopy-quick-')
+        cls.app = os.path.join(cls.top, 'app')
+        cleancopy.make('0.2.0', folder=cls.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.top, True)
+
+    def test_the_copy_passes_the_quick_tests_that_read_its_edited_files(self):
+        tsx = pathlib.Path(cleancopy.REPO, 'node_modules', 'tsx', 'dist', 'loader.mjs')
+        self.assertTrue(tsx.is_file(), f'missing {tsx}; run npm ci')
+        checks = (
+            ('workflows', [sys.executable, '-I', '-m', 'unittest', 'discover', '-s', 'release', '-p', 'test_workflows.py']),
+            ('upstream-guard', ['node', 'scripts/upstream-guard.mjs']),
+            ('edited-script-unit-tests', ['node', '--import', tsx.as_uri(), '--test', '--test-force-exit',
+                                          'tests/unit/small-test.test.ts', 'tests/unit/big-test.test.ts',
+                                          'tests/unit/upstream-guard.test.ts']),
+        )
+        for name, cmd in checks:
+            with self.subTest(name):
+                r = subprocess.run(cmd, cwd=self.app, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_planted_lair_only_workflow_fails_the_copied_workflow_test(self):  # #1272
+        cmd = [sys.executable, '-I', '-m', 'unittest', 'discover', '-s', 'release', '-p', 'test_workflows.py']
+        wf_test = os.path.join(self.app, 'release', 'test_workflows.py')
+        with open(wf_test, encoding='utf-8') as f:
+            original = f.read()
+        try:
+            with self.subTest('omitted_but_expected'):
+                self.assertIn("            'ci.yml': read_only,\n", original)
+                with open(wf_test, 'w', encoding='utf-8') as f:
+                    f.write(original.replace("            'ci.yml': read_only,\n",
+                                             "            'ci.yml': read_only,\n            'planted-lair-only.yml': read_only,\n", 1))
+                r = subprocess.run(cmd, cwd=self.app, capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn('planted-lair-only.yml', r.stdout + r.stderr)
+        finally:
+            with open(wf_test, 'w', encoding='utf-8') as f:
+                f.write(original)
+        planted = os.path.join(self.app, '.github', 'workflows', 'planted-lair-only.yml')
+        try:
+            with self.subTest('unexpected_file_in_copy'):
+                with open(planted, 'w', encoding='utf-8') as f:
+                    f.write("name: Planted\non:\n  workflow_dispatch:\npermissions:\n  contents: read\njobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n")
+                r = subprocess.run(cmd, cwd=self.app, capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn('planted-lair-only.yml', r.stdout + r.stderr)
+        finally:
+            if os.path.exists(planted):
+                os.remove(planted)
 
 
 class LairCase(CopyCase):
@@ -195,6 +254,153 @@ class FolderTest(LairCase):
     def test_what_is_no_version_is_refused(self):
         with self.assertRaisesRegex(cleancopy.Stop, 'is no Version'):
             self.copy('the old name')
+
+
+class DryRunTest(LairCase):
+    """#1277: --dry-run reports new files, readiness and edits without changing anything, the copy's folder included."""
+
+    def commit_lair(self, files):
+        for name, text in files.items():
+            path = os.path.join(self.lair, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(text)
+        self.in_lair('add', '-A')
+        self.in_lair('commit', '-q', '-m', 'files')
+
+    def run_main(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(cleancopy, 'REPO', self.lair), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cleancopy.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_dry_run_reports_edits_new_files_and_readiness_without_creating_folder(self):
+        cleancopy.EDITS = (('src/a', 'old', 'new'),)
+        self.commit_lair({'src/a': 'old\n', 'package.json': '{"version": "0.2.0"}\n', 'release/notes/0.2.0.md': 'Ready.\n'})
+        code, out, err = self.run_main(['0.2.0', '--folder', self.app, '--dry-run'])
+        self.assertEqual(code, 0, err + out)
+        self.assertFalse(os.path.exists(self.app))
+        self.assertIn('Edits:', out)
+        self.assertIn('fit', out)
+        self.assertIn('New files: none', out)
+        self.assertIn('Ready:', out)
+
+    def test_dry_run_lists_new_files_and_not_ready_without_touching_existing_folder(self):
+        cleancopy.EDITS = (('src/a', 'old', 'new'),)
+        self.commit_lair({'src/a': 'old\n', 'package.json': '{"version": "0.2.0"}\n', 'release/notes/0.2.0.md': 'Ready.\n'})
+        cleancopy.make('0.2.0', folder=self.app, repo=self.lair)
+        self.git('update-ref', 'refs/remotes/origin/main', 'main')
+        pushed = self.git('rev-parse', 'main')
+
+        self.commit_lair({'src/new1': '1\n', 'src/new2': '2\n'})
+        code, out, err = self.run_main(['0.3.0', '--folder', self.app, '--dry-run'])
+        self.assertEqual(code, 0, err + out)
+        self.assertIn('src/new1', out)
+        self.assertIn('src/new2', out)
+        self.assertIn('release/notes/0.3.0.md: the notes of this Version are not written', out)
+        self.assertIn('package.json: the number there is 0.2.0, not 0.3.0', out)
+        self.assertIn('Edits:', out)
+        self.assertEqual(self.git('rev-parse', 'main'), pushed)
+        self.assertEqual(self.git('status', '--porcelain'), '')
+        self.assertFalse(os.path.exists(os.path.join(self.app, 'src', 'new1')))
+
+    def test_dry_run_fails_when_an_edit_no_longer_fits_and_changes_nothing(self):
+        cleancopy.EDITS = (('src/a', 'missing', 'new'),)
+        self.commit_lair({'src/a': 'old\n', 'package.json': '{"version": "0.2.0"}\n', 'release/notes/0.2.0.md': 'Ready.\n'})
+        code, out, err = self.run_main(['0.2.0', '--folder', self.app, '--dry-run'])
+        self.assertEqual(code, 2, out + err)
+        self.assertIn('src/a no longer holds', err)
+        self.assertFalse(os.path.exists(self.app))
+
+    def test_dry_run_cli_against_this_repo_creates_nothing(self):
+        r = subprocess.run([sys.executable, '-I', cleancopy.__file__, '9.9.9', '--folder', self.app, '--dry-run'],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertFalse(os.path.exists(self.app))
+        self.assertIn('Edits:', r.stdout)
+        self.assertIn('release/notes/9.9.9.md: the notes of this Version are not written', r.stdout)
+        self.assertIn('package.json: the number there is', r.stdout)
+
+
+class AllowNewFileTest(LairCase):
+    """#1277: --allow-new-file reads one path per line, works beside --allow-new, and refuses wildcards or non-new paths."""
+
+    def setUp(self):
+        super().setUp()
+        self.home = os.path.join(self.top, 'home')
+        stand_in_home(self.home)
+        self.enterContext(mock.patch.dict(os.environ, {'HOME': self.home}))
+        self.commit_lair({'src/a': 'a\n', 'package.json': '{"version": "0.2.0"}\n', 'release/notes/0.2.0.md': 'First.\n'})
+        cleancopy.make('0.2.0', folder=self.app, repo=self.lair)
+        self.git('update-ref', 'refs/remotes/origin/main', 'main')
+        self.pushed = self.git('rev-parse', 'main')
+        self.commit_lair({'src/b': 'b\n', 'src/c': 'c\n', 'src/d': 'd\n',
+                          'package.json': '{"version": "0.2.1"}\n', 'release/notes/0.2.1.md': 'Second.\n'})
+
+    def commit_lair(self, files):
+        for name, text in files.items():
+            path = os.path.join(self.lair, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(text)
+        self.in_lair('add', '-A')
+        self.in_lair('commit', '-q', '-m', 'files')
+
+    def run_main(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(cleancopy, 'REPO', self.lair), mock.patch.object(cleancopy.plainwords, 'finds', lambda *a: []), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cleancopy.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def write_list(self, name, lines):
+        path = os.path.join(self.top, name)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(lines) + '\n')
+        return path
+
+    def test_allow_new_file_reads_one_path_per_line_and_works_beside_allow_new(self):
+        allow_file = self.write_list('allow.txt', ['# reviewed new files', '', 'src/b', '  src/c  ', 'release/notes/0.2.1.md'])
+        code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new-file', allow_file, '--allow-new', 'src/d'])
+        self.assertEqual(code, 0, err + out)
+        self.assertIn('Made', out)
+        self.assertLessEqual({'src/b', 'src/c', 'src/d', 'release/notes/0.2.1.md'}, set(self.git('ls-files').splitlines()))
+
+    def test_wildcard_is_refused_in_allow_new_and_allow_new_file(self):
+        for pattern in ('src/*', 'src/?', 'src/[b-d]'):
+            with self.subTest(flag='--allow-new', pattern=pattern):
+                code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new', pattern])
+                self.assertEqual(code, 2, out + err)
+                self.assertIn('wildcard', err.lower())
+                self.assertEqual(self.git('rev-parse', 'main'), self.pushed)
+            with self.subTest(flag='--allow-new-file', pattern=pattern):
+                allow_file = self.write_list('wild.txt', [pattern])
+                code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new-file', allow_file])
+                self.assertEqual(code, 2, out + err)
+                self.assertIn('wildcard', err.lower())
+                self.assertEqual(self.git('rev-parse', 'main'), self.pushed)
+
+    def test_path_that_is_not_new_is_refused_in_allow_new_and_allow_new_file(self):
+        real_new = ['src/b', 'src/c', 'src/d', 'release/notes/0.2.1.md']
+        for bad in ('src/a', 'src/does-not-exist'):
+            with self.subTest(flag='--allow-new', bad=bad):
+                code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new', *real_new, bad])
+                self.assertEqual(code, 2, out + err)
+                self.assertIn('not new', err.lower())
+                self.assertIn(bad, err)
+                self.assertEqual(self.git('rev-parse', 'main'), self.pushed)
+            with self.subTest(flag='--allow-new-file', bad=bad):
+                allow_file = self.write_list('bad.txt', [*real_new, bad])
+                code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new-file', allow_file])
+                self.assertEqual(code, 2, out + err)
+                self.assertIn('not new', err.lower())
+                self.assertIn(bad, err)
+                self.assertEqual(self.git('rev-parse', 'main'), self.pushed)
+
+    def test_missing_allow_new_file_is_refused(self):
+        code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new-file', os.path.join(self.top, 'missing.txt')])
+        self.assertEqual(code, 2, out + err)
+        self.assertEqual(self.git('rev-parse', 'main'), self.pushed)
 
 
 class CommandTest(CopyCase):
