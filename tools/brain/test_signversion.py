@@ -41,12 +41,13 @@ with open(os.path.join(os.environ['GH_RELEASES'], 'calls'), 'a') as f:
     f.write(json.dumps(args) + '\\n')
 assert args[args.index('--repo') + 1] == 'OffbeatOrphan/Codename-Kaiju', args
 folder = os.path.join(os.environ['GH_RELEASES'], args[2])
-if not os.path.isdir(folder):
+unseen = 'NEEDS_KEY' in os.environ and not os.environ.get('GH_TOKEN') and os.path.exists(os.path.join(folder, '.draft'))
+if not os.path.isdir(folder) or unseen:
     sys.exit('release not found')
 if args[:2] == ['release', 'view']:
     draft = os.path.exists(os.path.join(folder, '.draft'))
     with open(os.path.join(folder, '.about')) as f:
-        about = {'isDraft': draft, 'assets': [{'name': n, 'label': ''} for n in os.listdir(folder) if n[0] != '.'], **json.load(f)}
+        about = {'isDraft': draft, 'url': 'https://github.com/x/releases/tag/untagged-1', 'assets': [{'name': n, 'label': ''} for n in os.listdir(folder) if n[0] != '.'], **json.load(f)}
     print(json.dumps({k: about[k] for k in args[args.index('--json') + 1].split(',')}))
 elif args[:2] == ['release', 'download']:
     names = [n for n in os.listdir(folder) if n[0] != '.' and ('--pattern' not in args or n == args[args.index('--pattern') + 1])]
@@ -145,14 +146,14 @@ class SignCase(unittest.TestCase):
                 found[name] = f.read()
         return found
 
-    def sign(self, *args, typed=(), **env):
-        """(exit code, all the terminal showed) of `signversion.py <args>`, with each of `typed` typed at the next question for a
+    def sign(self, *args, typed=(), tool='signversion.py', **env):
+        """(exit code, all the terminal showed) of `<tool> <args>`, with each of `typed` typed at the next question for a
         password; None is Ctrl+C."""
         pid, terminal = pty.fork()
         if pid == 0:
             try:
                 os.chdir('/')
-                os.execve(sys.executable, [sys.executable, '-I', self.path('repo/tools/brain/signversion.py'), *args], {**self.env, **env})
+                os.execve(sys.executable, [sys.executable, '-I', self.path('repo/tools/brain/' + tool), *args], {**self.env, **env})
             finally:
                 os._exit(127)
         shown, answered, typed, until = b'', 0, list(typed), time.monotonic() + 60
@@ -160,7 +161,7 @@ class SignCase(unittest.TestCase):
             while True:
                 if not select.select([terminal], [], [], max(0, until - time.monotonic()))[0]:
                     os.kill(pid, 9)
-                    self.fail(f'signversion.py still waits: {shown.decode()}')
+                    self.fail(f'{tool} still waits: {shown.decode()}')
                 try:
                     more = os.read(terminal, 4096)
                 except OSError:  # Linux: the other end is closed

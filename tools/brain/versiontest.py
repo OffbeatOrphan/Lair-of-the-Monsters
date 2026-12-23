@@ -33,14 +33,13 @@ import signal
 import subprocess
 import sys
 import tarfile
-import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python3 -I leaves it off
 import signversion  # noqa: E402  what the owner signed, and the record of what passed
 import versionfile  # noqa: E402
-from signversion import Stop, gh  # noqa: E402
+from signversion import Stop, gh, release_file  # noqa: E402
 
 MACHINE = os.path.expanduser('~/kf-test-machine')
 INSIDE = 'versiontest_inside.py'
@@ -77,14 +76,6 @@ def older_versions(number):
     if not found:
         raise Stop(f'There is no published Version or Test Version with the Updater before {number}, so nothing to update from.')
     return found
-
-
-def release_file(number, name):
-    """The bytes of a file on Version `number`'s Release."""
-    with tempfile.TemporaryDirectory(prefix='versiontest-') as folder:
-        gh('release', 'download', versionfile.tag(number), '--pattern', name, '--dir', folder)
-        with open(os.path.join(folder, name), 'rb') as f:
-            return f.read()
 
 
 def part(number, version, name):

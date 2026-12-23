@@ -398,10 +398,10 @@ Only the owner publishes a Version, against the bar the owner alone sets for tha
 
 ### A Version passes on the blank machine first
 
-No Version is published before its Kaiju Version Helper passed on the blank test machine with that draft's exact files: the update from the newest published Version that has the Updater (until the owner opens Versions to everyone; a Test Version is tried from the newest Test Version before it), and a forced failure from that same Version that goes back by itself with the settings kept.
+No Version is published before its Kaiju Version Helper passed on the blank test machine with that draft's exact files: the update from the newest published Version that has the Updater (until the owner opens Versions to everyone; a Test Version is tried from the newest Test Version before it), and a forced failure from that same Version that goes back by itself with the settings kept. An agent may run it, without the owner's key: it reads the files the owner's `sign` saved, and only the owner's `finish` puts the signature on the draft.
 
-- **Why:** no Version goes out to people until its updater has worked on an empty computer (owner, 2026-12-06, #707); while nobody else has older Versions, only the newest published one is tried as a start (owner, 2026-12-22, #1273).
-- **Enforced by:** `signversion.attach` puts the owner's signature on a draft only after `versiontest.py` passed with that exact draft, and installed copies of Codename: Kaiju take no Version without it (`test_signversion.py`); the order before publishing (DEVELOPING.md, "How a Version is made", step 4) by hand.
+- **Why:** no Version goes out to people until its updater has worked on an empty computer (owner, 2026-12-06, #707); while nobody else has older Versions, only the newest published one is tried as a start, and the owner's key is not open during a test that does not need it (owner, 2026-12-22, #1273).
+- **Enforced by:** `versiontest.py` drops every key it is given and never puts a signature on (`test_versiontest.py`); `signversion.attach`, which `finish` calls, puts the owner's signature on a draft only with a whole record of that test for exactly the signed Version file, never a rehearsal's (`test_signversion.py`, `test_release_sign.py`), and installed copies of Codename: Kaiju take no Version without it; the order before publishing (DEVELOPING.md, "How a Version is made", step 4) by hand.
 
 ### A copy is proven in the Lair first
 

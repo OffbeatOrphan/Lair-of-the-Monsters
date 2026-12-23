@@ -475,7 +475,8 @@ class PracticeTest(ReleaseCase):
     def test_every_change_goes_through_the_one_way_that_practice_cannot_pass(self):
         with open(release.__file__) as f:
             text = f.read()
-        self.assertEqual(re.findall(r"^.*(?:'push', |'(?:create|close|rerun)').*$", text, re.M), re.findall(r"^ +change\(job, g.*$", text, re.M))
+        kinds = r"'push', |'(?:create|close|rerun)'|signversion\.(?:sign_version|attach|last_search)\b"
+        self.assertEqual(re.findall(rf"^.*(?:{kinds}).*$", text, re.M), re.findall(r"^ +change\(job, (?:g|signing, ).*$", text, re.M))
         ran = []
         with self.assertRaises(AssertionError):
             release.change(release.Job('open', '0.9.0', True), lambda: ran.append(1), may=())

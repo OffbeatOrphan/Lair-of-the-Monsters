@@ -211,12 +211,17 @@ def gh(*args):
     return r.stdout
 
 
+def release_file(number, name):
+    """The bytes of a file on Version `number`'s Release."""
+    with tempfile.TemporaryDirectory(prefix='kf-sign-') as folder:
+        gh('release', 'download', versionfile.tag(number), '--pattern', name, '--dir', folder)
+        with open(os.path.join(folder, name), 'rb') as f:
+            return f.read()
+
+
 def version_file(number):
     """The exact bytes of the Version file on the Release of Version `number`, draft or published, and what it says."""
-    with tempfile.TemporaryDirectory(prefix='kf-sign-') as folder:
-        gh('release', 'download', versionfile.tag(number), '--pattern', versionfile.FILE, '--dir', folder)
-        with open(os.path.join(folder, versionfile.FILE), 'rb') as f:
-            data = f.read()
+    data = release_file(number, versionfile.FILE)
     return data, read_version_file(number, data)
 
 
@@ -527,17 +532,40 @@ def attach(number):
     gh('release', 'upload', versionfile.tag(number), kept(number, SIGNATURE_FILE), '--clobber')
 
 
+def is_signed(number):
+    """Whether what `save` kept is the draft of Version `number` as it is now: its Version file, which names its files, its title and its notes."""
+    about = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'name,body'))
+    data = draft_version_file(number)[0]
+    try:
+        kept_data, _, _, kept_about, _ = saved(number)
+    except Stop:
+        return False
+    return (kept_data, kept_about) == (data, about)
+
+
+def is_attached(number):
+    """Whether the owner's signature, right for its Version file, is on the draft of Version `number`."""
+    files = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'assets'))['assets']
+    return SIGNATURE_FILE in [f['name'] for f in files] and rescue.signed(draft_version_file(number)[0], release_file(number, SIGNATURE_FILE))
+
+
 def is_test(number):
     return bool(versionfile.NUMBER.match(number).group(2))
+
+
+def locked_key(which='main'):
+    """The path of the owner's locked key file; Stop when it is not here."""
+    path = key_path(which)
+    if not os.path.exists(path):
+        raise Stop(f'Your {which} key is not on this computer. Copy its file from your cloud to this place:\n    {path}')
+    return path
 
 
 def sign_version(number, which='main'):
     """Search the draft of Version `number`, hold it against the tagged commit, ask the owner's password and sign it: kept here with all of
     the draft (`save`), and on the draft at once for a Test Version. What `sign` of release.py does (#1287)."""
     own_terminal()
-    path = key_path(which)
-    if not os.path.exists(path):
-        raise Stop(f'Your {which} key is not on this computer. Copy its file from your cloud to this place:\n    {path}')
+    path = locked_key(which)
     data, says = draft_version_file(number)
     print(f'One or two minutes, please: Codename: Kaiju {number} is searched for anything old or private first.', flush=True)
     about, files = refuse_finds(number, data, says, source=True)

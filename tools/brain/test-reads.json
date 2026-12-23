@@ -2652,6 +2652,9 @@
     "test_release.py": [
       "*"
     ],
+    "test_release_sign.py": [
+      "*"
+    ],
     "test_retired.py": [
       "release/",
       "release/versionfile.py",

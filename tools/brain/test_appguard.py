@@ -523,6 +523,11 @@ class OwnersCommandsTest(AppGuardCase):
                 f"git rebase -x '{self.OPEN}' HEAD~1", f"git submodule foreach '{self.OPEN}'", f'git bisect run {self.OPEN}', f"git config alias.o '!{self.OPEN}'",
                 'cp tools/brain/release.py /tmp/x.py; python3 /tmp/x.py open 0.9.0', 'ln -s "$PWD/tools/brain/release.py" /tmp/x', 'install tools/brain/release.py /tmp/x')
 
+    def test_the_blank_machines_test_is_an_agents_to_start(self):
+        """#1287: it takes no key, so its line says nothing the guard refuses."""
+        test = 'python3 -I tools/brain/versiontest.py'
+        self.allows(f'{test} 0.9.0', f'cd {self.lair} && {test} 0.9.0 2>&1 | tail -40', f'{test} rehearse 0.8.0', 'python3 -I ~/code/Lair-of-the-Monsters/tools/brain/versiontest.py 0.9.0')
+
     def test_practice_passes(self):
         there = f'/usr/bin/python3 -I {HERE}/release.py'
         for word in ('open', 'ship', 'sign', 'finish', 'withdraw'):
