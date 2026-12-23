@@ -18,6 +18,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 WHO = ('-c', 'user.name=x', '-c', 'user.email=x@x.example')
 # A tool's line, and what it says once it is past the check (a copy really made: test_cleancopy.py)
 TOOLS = (('cleancopy.py x', 'x is no Version'),
+         ('release.py open 0.1.0', 'It needs your key'),
          ('signversion.py search 0.1.0', 'release not found'),
          ('signversion.py 0.1.0', 'only runs in a terminal window of your own'),
          ('versiontest.py 0.1.0', 'release not found'),
