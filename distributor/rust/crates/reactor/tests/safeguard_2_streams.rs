@@ -80,6 +80,12 @@ async fn an_ended_stream_gives_everything_back_though_its_player_never_reads() {
     let world = world().await;
     world.configure(json!({"limits": {"maxStreams": 1}})).await;
     let abandoned = Player::asks(&world, "f?biome=a", None).await;
+    // All that is read ahead has come, and the sockets are full: from here on nobody asks this stream for more.
+    stream_world::until("the film is read ahead", || {
+        world.provider.asks("BODY", "f-") == LONG / 100_000
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
     let path = "/v1/stream/f?biome=a";
     let part = world.ask("GET", path, "Range: bytes=0-9\r\n", "").await;
     assert_eq!(part.status, 206, "the only place is free at once");
