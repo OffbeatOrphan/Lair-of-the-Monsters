@@ -553,7 +553,7 @@ struct Found {
     /// The archive itself proved the password.
     proved: bool,
     kind: ArchiveKind,
-    /// The kind as the check tools name it (`tools/brain/starts.py`).
+    /// The kind as the check tools name it.
     label: &'static str,
 }
 
@@ -1045,7 +1045,7 @@ fn iso(at: SystemTime) -> String {
     )
 }
 
-/// One step line of `tools/brain/docs/formats.md`, on stderr with the rest of the log.
+/// One step line, as `src/utils/stepTiming.ts` writes them, on stderr with the rest of the log.
 fn step(step: &str, asked: &PrepareRequest, ms: u64, ok: bool, more: serde_json::Value) {
     let mut line = json!({
         "step": step, "source": asked.release.indexer, "ms": ms, "ok": ok,
