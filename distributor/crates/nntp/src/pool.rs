@@ -1873,9 +1873,15 @@ impl Pool {
         !state.may_dial(Instant::now()) && state.live() == 0
     }
 
-    /// [`Pool::log_in`], then one question: a server may greet without a login, and ask for it (480) only then.
+    /// [`Pool::log_in`], then one question when there is no login: a server may greet without a login, and ask for it (480) only then.
     pub async fn retry(&self) -> Result<(), LoginRefused> {
+        let ids = || -> Vec<u32> { self.lock().workers.iter().map(|w| w.link.id).collect() };
+        let before = ids();
         self.log_in().await?;
+        // A login was the question, and so was what it asked over a connection that has work.
+        if self.endpoint.credentials.is_some() || ids().iter().all(|id| before.contains(id)) {
+            return Ok(());
+        }
         let asked = self.body("login-test@kaiju.invalid");
         match tokio::time::timeout(Duration::from_secs(5), asked).await {
             Ok(Err(why)) if why.reply_code() == Some(480) => Err(LoginRefused {

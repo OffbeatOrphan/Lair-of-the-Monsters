@@ -28,7 +28,7 @@ What differs from upstream, all of it:
   account, or a connection that slept, still passed. All of the change:
   - `src/pool.rs`: `Pool::retry` makes a new connection within the plan; on a full plan it closes one without work first, and
     asks over an open one (`Pool::answers`) only when each has work. It uses `drop_slept` too. After it,
-    it asks for an article that does not exist: a server may ask for a login (480) only then. It fails with a new
+    without a username, it asks for an article that does not exist: a server may ask for a login (480) only then. `Endpoint::credentials` is `pub(crate)` for it. It fails with a new
     `LoginRefused`, which has the number of the provider's answer: `DialFailure` has a field `code`, `State` a `connect_code`.
   - `src/lib.rs`: `Error::reply_code`, and `LoginRefused` is public. `src/client.rs`: the type `Client::retry` returns.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.

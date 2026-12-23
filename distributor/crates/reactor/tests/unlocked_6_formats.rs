@@ -82,7 +82,7 @@ impl Program {
     }
 
     /// Posts the files, and gives what prepare is asked for them.
-    fn request(&self, files: &[(String, Vec<u8>)], more: Value) -> Value {
+    fn request(&self, files: &[(String, Vec<u8>)], more: &Value) -> Value {
         let key = format!("post{}", self.posts.fetch_add(1, SeqCst));
         let mut nzb = "<nzb>".to_owned();
         for (f, (name, bytes)) in files.iter().enumerate() {
@@ -112,7 +112,7 @@ impl Program {
     }
 
     async fn prepare(&self, files: &[(String, Vec<u8>)], more: Value) -> Answer {
-        self.ask("POST", "/v1/prepare", "", &self.request(files, more))
+        self.ask("POST", "/v1/prepare", "", &self.request(files, &more))
             .await
     }
 
@@ -268,7 +268,7 @@ fn rar4(name: &str, each: usize, lock: Lock, method: u8) -> Vec<Vec<u8>> {
             file.extend(u16::try_from(name.len()).expect("small").to_le_bytes());
             file.extend([0; 4]);
             file.extend(name.bytes());
-            let mut flags = 0x8000 | u16::from(i > 0) | more * 2;
+            let mut flags = 0x8000 | u16::from(i > 0) | (more * 2);
             if made.is_some() {
                 flags |= 0x0404;
                 file.extend(SALT4);
@@ -336,7 +336,7 @@ fn rar5(each: usize, lock: Lock, cost: u8) -> Vec<Vec<u8>> {
             };
             let mut file = vec![
                 vint(2),
-                vint(2 | usize::from(made.is_some()) | usize::from(i > 0) * 8 | more * 16),
+                vint(2 | usize::from(made.is_some()) | (usize::from(i > 0) * 8) | (more * 16)),
             ];
             if made.is_some() {
                 file.push(vint(record.len()));
@@ -740,7 +740,7 @@ async fn a_key_under_way_is_given_up_with_its_job() {
     ];
     for (what, files) in costly {
         for by_id in [true, false] {
-            let asked = p.request(&files, word());
+            let asked = p.request(&files, &word());
             let before = p.worked();
             let job = p.open("POST", "/v1/prepare", "", &asked).await;
             let limit = Instant::now() + Duration::from_secs(10);
