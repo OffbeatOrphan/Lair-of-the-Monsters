@@ -1,7 +1,8 @@
 //! Safeguards 1 and 5 by names alone: which video of a season pack is the asked episode, what is an extra, and what can
 //! never be streamed. The names are those of `tests/unit/health-*.test.ts`, the rules 0.8.0 kept.
 
-use reactor::names::{self, Episode};
+use reactor::names::{self, Episode, Naming};
+use reactor::nzb::{NzbFile, NzbSegment};
 use reactor::types::EpisodeHint;
 
 /// The episode as Codename: Kaiju asks for it: `buildEpisodePattern` in `src/play/utils.ts`.
@@ -220,5 +221,81 @@ fn a_name_gives_one_episode_or_not() {
         ("S.DD5.1x264.mkv", false),
     ] {
         assert_eq!(names::names_one_episode(name), one, "{name}");
+    }
+}
+
+#[test]
+fn old_style_rar_extensions_stop_at_y99_before_zip_z00() {
+    for (ext, snn, order) in [
+        ("r99", false, Some(100)),
+        ("s00", true, Some(101)),
+        ("s01", true, Some(102)),
+        ("y98", true, Some(799)),
+        ("y99", true, Some(800)),
+        ("z00", false, None),
+        ("z01", false, None),
+    ] {
+        let name = format!("Film.{ext}");
+        assert_eq!(names::is_snn(&name), snn, "{name}");
+        assert_eq!(
+            names::archive_part_of(&name).map(|p| (p.naming, p.order)),
+            order.map(|o| (Naming::Rar, o)),
+            "{name}"
+        );
+        assert_eq!(names::is_archive(&name), order.is_some(), "{name}");
+    }
+
+    for (order, expected) in [
+        (100, "Film.r99"),
+        (101, "Film.s00"),
+        (102, "Film.s01"),
+        (799, "Film.y98"),
+        (800, "Film.y99"),
+        (801, "Film.r800"),
+    ] {
+        assert_eq!(
+            names::volume_name_like("Film.r00", Naming::Rar, order).as_deref(),
+            Some(expected),
+            "order {order}"
+        );
+    }
+
+    let make = |name: &str| NzbFile {
+        subject: format!("\"{name}\""),
+        name: name.to_owned(),
+        segments: vec![NzbSegment {
+            id: format!("{name}@x"),
+            bytes: 1000,
+            number: 1,
+        }],
+        had_duplicate_numbers: false,
+    };
+    let all = [
+        make("Film.rar"),
+        make("Film.y99"),
+        make("Film.y98"),
+        make("Film.z00"),
+    ];
+    let archives: Vec<_> = all.iter().filter(|f| names::is_archive(&f.name)).collect();
+    let sets = names::archive_sets(&archives);
+    assert_eq!(sets.len(), 1);
+    let ordered: Vec<_> = sets[0].files.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(ordered, ["Film.rar", "Film.y98", "Film.y99"]);
+}
+
+#[test]
+fn says_nothing_requires_at_least_eight_characters() {
+    for (name, nothing) in [
+        ("a1b2c3d", false),
+        ("a1b2c3d4", true),
+        ("a1b2c3d4e", true),
+        ("a1b2_+-", false),
+        ("a1b2_+-=", true),
+        ("a1b2_+-=9", true),
+        ("a1b2c3d.01", false),
+        ("a1b2c3d4.01", true),
+        ("a1b2c3d4e.01", true),
+    ] {
+        assert_eq!(names::says_nothing(name), nothing, "{name}");
     }
 }

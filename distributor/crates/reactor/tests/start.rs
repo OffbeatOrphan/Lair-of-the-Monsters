@@ -108,3 +108,33 @@ fn one_that_fails_once_it_listens_leaves_no_socket() {
     assert!(!child.wait().unwrap().success(), "it could not say ready");
     assert!(!folder.path().join("control.sock").exists());
 }
+
+#[test]
+fn data_and_cache_folders_are_made_and_tightened_to_0700() {
+    let folder = tempfile::tempdir().unwrap();
+    let existing = folder.path().join("data");
+    std::fs::create_dir(&existing).unwrap();
+    std::fs::set_permissions(&existing, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let mut child = command(folder.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut said = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut said)
+        .unwrap();
+    assert_eq!(said, "ready\n");
+
+    for name in ["data", "cache"] {
+        let mode = std::fs::symlink_metadata(folder.path().join(name))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o700, "{name}: {mode:o}");
+    }
+    drop(child.stdin.take());
+    assert!(child.wait().unwrap().success());
+}

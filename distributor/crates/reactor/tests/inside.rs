@@ -466,10 +466,32 @@ async fn a_refusal_says_how_far_it_reaches() {
 #[test]
 fn a_prepare_says_how_many_episodes_the_post_holds() {
     let read = |body: Value| serde_json::from_value::<PrepareRequest>(body);
-    let mut body = json!({"jobId": "j", "key": "k", "nzbPath": "/n"});
+    let mut body = json!({"jobId": "j", "key": "k", "nzb": ""});
     assert_eq!(read(body.clone()).unwrap().episodes, None);
     body["episodes"] = 10.into();
     assert_eq!(read(body.clone()).unwrap().episodes.unwrap().get(), 10);
     body["episodes"] = 0.into();
     assert!(read(body).is_err());
+}
+
+#[tokio::test]
+async fn max_prepares_has_a_safe_default_and_null_turns_it_off() {
+    let inside = Inside::start(Arc::new(NoopRepair));
+    inside.configure(&json!({"providers": []})).await;
+    assert_eq!(inside.app.config().limits.max_prepares, Some(16));
+
+    inside
+        .configure(&json!({"providers": [], "limits": {"maxStreams": 4}}))
+        .await;
+    assert_eq!(inside.app.config().limits.max_prepares, Some(16));
+
+    inside
+        .configure(&json!({"providers": [], "limits": {"maxPrepares": 6}}))
+        .await;
+    assert_eq!(inside.app.config().limits.max_prepares, Some(6));
+
+    inside
+        .configure(&json!({"providers": [], "limits": {"maxPrepares": null}}))
+        .await;
+    assert_eq!(inside.app.config().limits.max_prepares, None);
 }

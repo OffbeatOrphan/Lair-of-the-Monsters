@@ -1,4 +1,4 @@
-//! How long a video is, from its own header (as `src/health/videoLength.ts`). None whenever the bytes do not say: an unknown
+//! How long a video is, from its own header. None whenever the bytes do not say: an unknown
 //! length never counts against a Source, and a short one is no fault either. Codename: Kaiju puts such a Source last by
 //! itself (`GoesLastError`), so this refuses nothing.
 

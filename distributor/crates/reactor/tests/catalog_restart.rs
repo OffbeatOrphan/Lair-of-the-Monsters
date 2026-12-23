@@ -143,3 +143,43 @@ fn an_archives_exact_kind_outlives_a_restart_and_an_older_programs_word_is_prepa
         assert!(!path.exists(), "{old}: dropped");
     }
 }
+
+#[test]
+fn the_catalog_evicts_the_oldest_files_past_its_count_or_byte_cap() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let dirs = Dirs {
+        data: dir.path().to_owned(),
+        cache: dir.path().join("cache"),
+    };
+
+    // 1. Entry-count cap (3) with LRU refresh on `prepared`.
+    let capped = Catalog::with_limits(&dirs, 3, u64::MAX);
+    for (id, key) in [("f1", "k1"), ("f2", "k2"), ("f3", "k3")] {
+        capped.keep(film(id, key)).expect("written");
+    }
+    assert_eq!(names(dir.path()), ["f1.film", "f2.film", "f3.film"]);
+    // Touch k1 so f2 becomes the oldest.
+    assert!(capped.prepared("k1").is_some());
+    capped.keep(film("f4", "k4")).expect("written");
+    assert_eq!(names(dir.path()), ["f1.film", "f3.film", "f4.film"]);
+    assert!(capped.prepared("k2").is_none());
+    assert!(capped.prepared("k1").is_some() && capped.prepared("k4").is_some());
+
+    // 2. Startup trims a folder that already holds more than the cap.
+    let tighter = Catalog::with_limits(&dirs, 2, u64::MAX);
+    assert_eq!(names(dir.path()).len(), 2);
+    assert!(tighter.file("f4").is_some());
+
+    // 3. Byte-size cap evicts oldest files while keeping the newest.
+    let one_bytes = fs::metadata(dir.path().join("f4.film"))
+        .expect("f4 on disk")
+        .len();
+    let by_size = Catalog::with_limits(&dirs, 10, one_bytes * 2 + 8);
+    by_size.clear();
+    for (id, key) in [("s1", "sk1"), ("s2", "sk2"), ("s3", "sk3")] {
+        by_size.keep(film(id, key)).expect("written");
+    }
+    assert_eq!(names(dir.path()), ["s2.film", "s3.film"]);
+    assert!(by_size.prepared("sk1").is_none());
+    assert!(by_size.prepared("sk2").is_some() && by_size.prepared("sk3").is_some());
+}

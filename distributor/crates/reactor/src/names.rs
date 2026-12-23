@@ -1,5 +1,4 @@
-//! Which file of an NZB is the video, and its volumes' order: the rules of `src/health/fileClassifier.ts` and
-//! `src/health/archiveGrouper.ts`.
+//! Which file of an NZB is the video, and its volumes' order.
 
 use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
@@ -56,8 +55,8 @@ re!(
     MARK,
     r"(?i)(?:^|[^a-z0-9])(?:s(\d{1,2})e?(\d{2,3})|(\d{1,2})x(\d{2,3}))(?:\D|$)"
 );
-// The four ways a name gives its episode: `S04E07` (also chained, `S04E06E07`), `4x07`, `S0407` and `Season 4 Episode 7`.
-// Those of `src/health/altmountPassRule.ts`, with a year as the season too (`S2024E04`).
+// The four ways a name gives its episode: `S04E07` (also chained, `S04E06E07`), `4x07`, `S0407` and `Season 4 Episode 7`,
+// with a year as the season too (`S2024E04`).
 re!(
     SEASON_EPISODES,
     r"(?i)s0*([0-9]{1,4})((?:[ ._-]*e0*[0-9]{1,3})+)"
@@ -278,8 +277,7 @@ pub fn videos_of<'a>(files: &'a [NzbFile], release: &str) -> Vec<&'a NzbFile> {
     let archives: u64 = files
         .iter()
         .filter(|f| is_archive(&f.name))
-        .map(NzbFile::posted)
-        .sum();
+        .fold(0_u64, |sum, f| sum.saturating_add(f.posted()));
     let largest = files.iter().map(NzbFile::posted).fold(archives, u64::max);
     videos
         .filter(|f| {
@@ -290,7 +288,7 @@ pub fn videos_of<'a>(files: &'a [NzbFile], release: &str) -> Vec<&'a NzbFile> {
             };
             samples_in(&f.name) == 0
                 || (titled
-                    && f.posted() * 3 >= largest
+                    && u128::from(f.posted()) * 3 >= u128::from(largest)
                     && (!SAMPLE_WORD.is_match(base(&f.name))
                         || f.posted() / 21 * 20 > SAMPLE_BYTES))
         })
@@ -417,11 +415,11 @@ pub fn archive_sets<'a>(archives: &[&'a NzbFile]) -> Vec<ArchiveSet<'a>> {
         let (set, order) = part.map_or_else(|| (file.name.to_lowercase(), 0), |p| (p.set, p.order));
         named.entry(set).or_default().push((order, file));
     }
-    let size = |side: bool| -> u64 {
+    let size = |side: bool| -> u128 {
         named
             .iter()
             .filter(|(name, _)| SIDE_SET.is_match(name) == side)
-            .flat_map(|(_, files)| files.iter().map(|(_, f)| f.posted()))
+            .flat_map(|(_, files)| files.iter().map(|(_, f)| u128::from(f.posted())))
             .sum()
     };
     let drop_side = size(true) * 20 < size(false);

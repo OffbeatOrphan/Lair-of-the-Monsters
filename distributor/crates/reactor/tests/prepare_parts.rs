@@ -118,6 +118,61 @@ fn an_article_or_a_volume_left_out_is_a_hole() {
 }
 
 #[test]
+fn a_segment_number_above_u32_max_does_not_hide_a_hole_as_zero() {
+    let raw = r#"<?xml version="1.0"?><nzb>
+        <file subject="&quot;Film.mkv&quot; yEnc (1/2)"><segments>
+            <segment bytes="700" number="1">one@x</segment>
+            <segment bytes="700" number="5000000000">huge@x</segment>
+        </segments></file></nzb>"#;
+    let parsed = parse(raw.as_bytes()).expect("an NZB");
+    let videos = names::videos_of(&parsed.files, "Film");
+    let hole =
+        hole_in_video(&videos, &parsed.files, None).map(|(h, only)| (h.file, h.article, only));
+    assert_eq!(hole, Some(("Film.mkv".into(), Some(2), false)));
+}
+
+#[test]
+fn overflowing_segment_byte_totals_are_refused_as_bad_nzb() {
+    for raw in [
+        format!(
+            r#"<nzb><file subject='"a.mkv"'><segments>
+                <segment bytes="{max}" number="1">a@x</segment>
+            </segments></file></nzb>"#,
+            max = u64::MAX
+        ),
+        r#"<nzb><file subject='"a.mkv"'><segments>
+            <segment bytes="10000000000000000000" number="1">a@x</segment>
+            <segment bytes="10000000000000000000" number="2">b@x</segment>
+        </segments></file></nzb>"#
+            .to_owned(),
+    ] {
+        let why = parse(raw.as_bytes()).expect_err(&raw);
+        assert_eq!((why.reason, why.is_bad_source), ("bad_nzb", true));
+    }
+}
+
+#[test]
+fn an_unpacked_nzb_over_128_mib_is_refused_before_parsing_all_of_it() {
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    gz.write_all(
+        b"<nzb><file subject='\"a.mkv\"'><segments><segment bytes='10' number='1'>a@x</segment></segments></file><!--",
+    )
+    .expect("header");
+    let block = vec![b' '; 1 << 20];
+    for _ in 0..129 {
+        gz.write_all(&block).expect("chunk");
+    }
+    gz.write_all(b"--></nzb>").expect("footer");
+    let packed = gz.finish().expect("gzip");
+    assert!(packed.len() < 1 << 20, "small compressed payload");
+    let why = parse(&packed).expect_err("over 128 MiB unpacked");
+    assert_eq!(
+        (why.reason, why.is_bad_source, why.error.as_str()),
+        ("bad_nzb", true, "the NZB is too large")
+    );
+}
+
+#[test]
 fn a_packs_hole_is_the_asked_episodes_alone() {
     let pack: &[(&str, &[u32])] = &[("S.S01E01.mkv", &[1, 3]), ("S.S01E02.mkv", &[1, 2])];
     let nzb = nzb(pack);
