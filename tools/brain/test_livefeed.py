@@ -556,6 +556,71 @@ class ContainerResourcesTest(unittest.TestCase):
         )
         self.assertEqual(stopped.read(), {'kaiju': {'rss_mb': 50.0, 'cpu_s': 7.25}})
 
+    def test_reads_hybrid_cgroup_v1_v2_falls_back_to_memory_procs_for_child_pids(self):
+        # Hybrid cgroup v1+v2 host: /proc/<pid>/cgroup has both 0:: (v2 path absent under /sys/fs/cgroup)
+        # and v1 memory/cpuacct hierarchies listing both node (33) and child kaiju-distributor (34).
+        files = {
+            '/proc/33/status': 'Name:\tnode\nVmRSS:\t   30720 kB\n',
+            '/proc/33/cgroup': '0::/system.slice/docker.service\n8:memory:/docker/abc\n4:cpu,cpuacct:/docker/abc\n',
+            '/sys/fs/cgroup/memory/docker/abc/cgroup.procs': '33\n34\n',
+            '/proc/34/status': 'Name:\tkaiju-distributor\nVmRSS:\t   20480 kB\n',
+            '/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpuacct.usage': '4500000000\n',
+        }
+        reader = livefeed.ContainerResources(
+            {'kaiju': 'kaijuflow-test'},
+            inspect_pid={'kaijuflow-test': 33}.get,
+            read_file=files.__getitem__,
+            exec_read=lambda c: None,
+        )
+        self.assertEqual(reader.read(), {'kaiju': {'rss_mb': 50.0, 'cpu_s': 4.5}})
+
+        # When cgroup CPU is also unavailable on hybrid host, /proc/<pid>/stat sums ticks across both PIDs.
+        del files['/sys/fs/cgroup/cpu,cpuacct/docker/abc/cpuacct.usage']
+        files['/proc/33/stat'] = _proc_stat(33, 'node', utime=100, stime=50)
+        files['/proc/34/stat'] = _proc_stat(34, 'kaiju-distributor', utime=200, stime=50)
+        reader_stat = livefeed.ContainerResources(
+            {'kaiju': 'kaijuflow-test'},
+            inspect_pid={'kaijuflow-test': 33}.get,
+            read_file=files.__getitem__,
+            exec_read=lambda c: None,
+            clk_tck=100,
+        )
+        self.assertEqual(reader_stat.read(), {'kaiju': {'rss_mb': 50.0, 'cpu_s': 4.0}})
+
+    def test_exec_resources_shell_exits_zero_on_cgroup_v2_and_default_exec_resources_works(self):
+        import subprocess
+        from unittest import mock
+
+        # Running _EXEC_RESOURCES_SH directly under sh must exit 0 even when cgroup v1 cpuacct.usage is absent
+        # (standard cgroup v2 Linux hosts like Ubuntu 24.04).
+        real_run = subprocess.run
+        res = real_run(['sh', '-c', livefeed._EXEC_RESOURCES_SH], capture_output=True, text=True, timeout=5)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        parsed = livefeed.parse_exec_resources(res.stdout)
+        self.assertIsNotNone(parsed)
+        self.assertGreaterEqual(parsed['rss_mb'], 0.0)
+        self.assertGreaterEqual(parsed['cpu_s'], 0.0)
+
+        # Exercising _default_exec_resources through ContainerResources.read() when /proc raises PermissionError:
+        # mock docker exec to run the exact shell snippet locally via sh -c.
+        def fake_docker_exec(cmd, **kw):
+            self.assertEqual(cmd[:4], ['docker', 'exec', 'kaijuflow-test', 'sh'])
+            return real_run(['sh', '-c', cmd[5]], **kw)
+
+        def deny(path):
+            raise PermissionError(path)
+
+        with mock.patch.object(livefeed.subprocess, 'run', side_effect=fake_docker_exec):
+            reader = livefeed.ContainerResources(
+                {'kaiju': 'kaijuflow-test'},
+                inspect_pid={'kaijuflow-test': 11}.get,
+                read_file=deny,
+            )
+            got = reader.read()
+        self.assertIn('kaiju', got)
+        self.assertGreaterEqual(got['kaiju']['rss_mb'], 0.0)
+        self.assertGreaterEqual(got['kaiju']['cpu_s'], 0.0)
+
     def test_rss_kb_to_mb_four_point_boundaries(self):
         # 4-point numeric boundary around 1 MiB = 1024 kB: 0, limit-1 (1023), limit (1024), limit+1 (1025)
         self.assertEqual(livefeed.kb_to_mb(0), 0.0)

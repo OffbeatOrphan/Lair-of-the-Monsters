@@ -503,7 +503,8 @@ _EXEC_RESOURCES_SH = (
     '[ -r "$p/stat" ] && echo "STAT $(cat "$p/stat")"; '
     'done; '
     '[ -r /sys/fs/cgroup/cpu.stat ] && echo "CGV2 $(grep "^usage_usec " /sys/fs/cgroup/cpu.stat)"; '
-    '[ -r /sys/fs/cgroup/cpuacct/cpuacct.usage ] && echo "CGV1 $(cat /sys/fs/cgroup/cpuacct/cpuacct.usage)"'
+    '[ -r /sys/fs/cgroup/cpuacct/cpuacct.usage ] && echo "CGV1 $(cat /sys/fs/cgroup/cpuacct/cpuacct.usage)"; '
+    'true'
 )
 
 
@@ -679,7 +680,7 @@ class ContainerResources:
         procs_text = None
         if 'v2' in cg_paths:
             procs_text = self._try_read(self._cg_path(cg_paths['v2'], 'cgroup.procs'))
-        elif 'memory' in cg_paths:
+        if procs_text is None and 'memory' in cg_paths:
             ctrls, rel = cg_paths['memory']
             for mount in (ctrls, 'memory'):
                 procs_text = self._try_read(self._cg_path(mount, rel, 'cgroup.procs'))
