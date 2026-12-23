@@ -2,6 +2,7 @@
 when that passed does the owner's signature go on the draft. Installed copies take no Version without it.
 
     ck-owner python3 -I tools/brain/versiontest.py 0.1.2                    the whole test, then the signature
+    python3 -I tools/brain/versiontest.py rehearse 0.1.2                    rehearse on a published Version (leaves no pass record)
     python3 -I tools/brain/versiontest.py stand-in 0.1.2 [unsigned|changed] only the stand-in for the Releases list, on the
                                                                             machine while it is on (#582)
 
@@ -283,25 +284,23 @@ def keep_record(number, record):
     write_json_atomic(signversion.kept(number, signversion.TESTED_FILE), record)
 
 
-def test_version(number):
-    data, version = signversion.draft_version_file(number)
-    release = served(number, data, version, signversion.kept_signature(number, data))
-    older = older_versions(number)
+def run_steps(number, version, release, older, record, log_dir, save_record, rehearsal=False):
     steps = [('update', n, f'the update from {n}') for n in older]
     steps.append(('failure', list(older)[-1], f'the forced failure from {list(older)[-1]}'))
-    record = signversion.tested(number, data)
-    progress_path = signversion.kept(number, PROGRESS_FILE)
+    progress_path = os.path.join(log_dir, PROGRESS_FILE)
     prev = read_json_dict(progress_path)
-    prev_durations = prev.get('durations', {}) if prev.get('versionFile') == record['versionFile'] else {}
+    same_prev = not rehearsal and prev.get('versionFile') == record['versionFile']
+    prev_durations = prev.get('durations', {}) if same_prev else {}
     progress = {
         'version': number,
         'versionFile': record['versionFile'],
+        'rehearsal': rehearsal,
         'status': 'running',
-        'step': prev.get('step') if prev.get('versionFile') == record['versionFile'] else None,
-        'kind': prev.get('kind') if prev.get('versionFile') == record['versionFile'] else None,
+        'step': prev.get('step') if same_prev else None,
+        'kind': prev.get('kind') if same_prev else None,
         'phase': 'starting',
         'startedAt': now_iso(),
-        'stepStartedAt': prev.get('stepStartedAt') if prev.get('versionFile') == record['versionFile'] else None,
+        'stepStartedAt': prev.get('stepStartedAt') if same_prev else None,
         'updatedAt': now_iso(),
         'lastDurationSeconds': None,
         'passed': list(record['passed']),
@@ -336,7 +335,8 @@ def test_version(number):
             save_progress(phase='running')
             plan = json.dumps({'older': older[old], 'new': version}).encode()
             files = {**release, 'plan.json': plan, versionfile.PARTS['helper']: part(old, older[old], 'helper')}
-            log_path = signversion.kept(number, re.sub(r'[^\w.-]+', '-', step) + '.log')
+            os.makedirs(log_dir, exist_ok=True)
+            log_path = os.path.join(log_dir, re.sub(r'[^\w.-]+', '-', step) + '.log')
             try:
                 if not blank:
                     machine('reset')
@@ -359,14 +359,23 @@ def test_version(number):
             elapsed = round(time.monotonic() - step_t0, 2)
             save_last_duration(kind, elapsed)
             record['passed'].append(step)
-            keep_record(number, record)
+            save_record(record)
             progress['durations'][step] = elapsed
             save_progress(passed=list(record['passed']), lastDurationSeconds=elapsed, phase='passed')
             print(f'Passed: {step}', flush=True)
             machine('reset')
             blank = True
-    keep_record(number, {**record, 'done': True})
+    save_record({**record, 'done': True})
     save_progress(status='done', phase='done', passed=list(record['passed']))
+
+
+def test_version(number):
+    data, version = signversion.draft_version_file(number)
+    release = served(number, data, version, signversion.kept_signature(number, data))
+    older = older_versions(number)
+    record = signversion.tested(number, data)
+    log_dir = os.path.dirname(signversion.kept(number, PROGRESS_FILE))
+    run_steps(number, version, release, older, record, log_dir, lambda rec: keep_record(number, rec), rehearsal=False)
     if is_test(number):
         print(f'\nCodename: Kaiju {number} passed. A Test Version has its signature already.')
         return
@@ -375,6 +384,21 @@ def test_version(number):
     except Stop as e:
         raise Stop(str(e), after='It passed, but the signature is not on the draft. Run the same line again.') from None
     print(f"\nCodename: Kaiju {number} passed, and the owner's signature is on its draft. The owner can publish it.")
+
+
+def rehearse_version(number):
+    if json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'isDraft'))['isDraft']:
+        raise Stop(f'Codename: Kaiju {number} is still a draft; a rehearsal uses a published Version.')
+    data, version = signversion.version_file(number)
+    signature = release_file(number, signversion.SIGNATURE_FILE)
+    if not signversion.rescue.signed(data, signature):
+        raise Stop(f"Codename: Kaiju {number}'s published signature is not valid for its Version file.")
+    release = served(number, data, version, signature)
+    older = older_versions(number)
+    record = {'versionFile': versionfile.fingerprint(data), 'passed': [], 'done': False}
+    log_dir = os.path.join(signversion.SIGNED_FOLDER, 'rehearsal', versionfile.tag(number))
+    run_steps(number, version, release, older, record, log_dir, lambda _rec: None, rehearsal=True)
+    print(f'\nRehearsal of Codename: Kaiju {number} passed (from {list(older)[-1]}). No pass record was written.')
 
 
 def stand_in(number, how):
@@ -399,6 +423,8 @@ def main(argv):
     try:
         if len(argv) == 1 and versionfile.NUMBER.match(numbers[0]):
             test_version(numbers[0])
+        elif len(argv) == 2 and argv[0] == 'rehearse' and versionfile.NUMBER.match(numbers[1]):
+            rehearse_version(numbers[1])
         elif len(argv) in (2, 3) and argv[0] == 'stand-in' and versionfile.NUMBER.match(numbers[1]) and \
                 argv[2:] in ([], ['unsigned'], ['changed']):
             stand_in(numbers[1], *(argv[2:] or ['signed']))

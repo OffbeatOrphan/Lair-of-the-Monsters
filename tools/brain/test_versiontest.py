@@ -735,5 +735,56 @@ mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo o
         self.assertIn('the forced failure from 0.1.1', done['durations'])
 
 
+class RehearsalTest(VersionTestCase):
+    """`versiontest.py rehearse <published>`: published files + signature, newest before it, no pass record."""
+
+    def published_signed(self, number):
+        folder = self.release(number, draft=False)
+        with open(os.path.join(folder, versionfile.FILE), 'rb') as f:
+            sig = self.key.sign(f.read())
+        with open(os.path.join(folder, versionfile.FILE + '.sig'), 'wb') as f:
+            f.write(sig)
+        return folder
+
+    def test_rehearsal_uses_published_version_from_newest_before_it_and_leaves_no_pass_record(self):
+        self.release('0.1.0', updater=False)
+        self.release('0.1.1')
+        self.release('0.1.2')
+        self.published_signed('0.1.3')
+        self.release('0.2.0')
+        code, said = self.run_tool('rehearse', '0.1.3')
+        self.assertEqual(code, 0, said)
+        self.assertIn('Passed: the update from 0.1.2\n', said)
+        self.assertIn('Passed: the forced failure from 0.1.2\n', said)
+        self.assertNotIn('0.1.1', said)
+        self.assertNotIn('0.2.0', said)
+        self.assertFalse(os.path.exists(self.kept('0.1.3')), 'rehearsal must not write in kaijuflow-signed/v<number>')
+        prog_path = os.path.join(self.home, '.local', 'share', 'kaijuflow-signed', 'rehearsal', 'v0.1.3', 'progress.json')
+        with open(prog_path, encoding='utf-8') as f:
+            prog = json.load(f)
+        self.assertEqual(prog['status'], 'done')
+        self.assertTrue(prog['rehearsal'])
+
+    def test_rehearsal_refuses_draft_or_unsigned_published_version(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.3')
+        code, said = self.run_tool('rehearse', '0.1.3')
+        self.assertEqual(code, 1, said)
+        self.assertIn('draft', said)
+        self.assertEqual(self.calls('start', 'stop', 'reset'), [])
+
+        folder = self.release('0.1.2')
+        code, said = self.run_tool('rehearse', '0.1.2')
+        self.assertEqual(code, 1, said)
+        self.assertEqual(self.calls('start', 'stop', 'reset'), [])
+
+        with open(os.path.join(folder, versionfile.FILE + '.sig'), 'wb') as f:
+            f.write(b'not a valid signature')
+        code, said = self.run_tool('rehearse', '0.1.2')
+        self.assertEqual(code, 1, said)
+        self.assertIn('signature', said)
+        self.assertEqual(self.calls('start', 'stop', 'reset'), [])
+
+
 if __name__ == '__main__':
     unittest.main()
