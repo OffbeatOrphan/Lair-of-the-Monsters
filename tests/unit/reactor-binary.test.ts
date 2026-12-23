@@ -12,7 +12,7 @@ import { REPO_ROOT } from './redirect-config.ts';
 test('a named program is the only one taken, and a unit test fails when it is missing', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-reactor-binary-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const debug = path.join(root, 'distributor/rust/target/debug/kaiju-distributor');
+  const debug = path.join(root, 'distributor/target/debug/kaiju-distributor');
   const other = path.join(root, 'other');
   const gone = { KAIJU_REACTOR_BIN: path.join(root, 'gone') };
 
@@ -40,10 +40,10 @@ test('GitHub runs every test that needs the program, with the one it built', () 
     'tests/unit/safeguard-3-holes-lifecycle.test.ts', 'tests/unit/safeguard-3-tls-decouple.test.ts',
   ]);
   const workflow = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/distributor.yml'), 'utf8');
-  const job = /^  go:\n[\s\S]*?(?=^  altmount:\n)/m.exec(workflow)?.[0] ?? '';
+  const job = workflow.split(/^(?=  [\w-]+:\n)/m).find(j => j.startsWith('  go:\n')) ?? '';
   const steps = job.split(/^(?=      - )/m);
   const step = steps.find(s => s.includes('--test-force-exit')) ?? '';
-  assert.match(step, /KAIJU_REACTOR_BIN: \$\{\{ github\.workspace \}\}\/distributor\/rust\/target\/debug\/kaiju-distributor\n/);
+  assert.match(step, /KAIJU_REACTOR_BIN: \$\{\{ github\.workspace \}\}\/distributor\/target\/debug\/kaiju-distributor\n/);
   for (const file of files) assert.ok(step.includes(` ${file}`), file);
   assert.ok(steps.indexOf(step) > steps.findIndex(s => /run: cargo build --locked --bin kaiju-distributor\n/.test(s)), 'built first');
 });
