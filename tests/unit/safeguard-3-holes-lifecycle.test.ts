@@ -300,11 +300,14 @@ test('real Rust kaiju-distributor binary + KaijuBackend: 4, 5, 6 consecutive 430
       await realBackend.probe(prepared); // Triggers piece 0 read -> starts Rust check_ahead!
 
       // Wait until Rust check-ahead finishes checking every piece of this copy (`ahead + read + missing === PIECES`).
-      await until(async () => {
+      const deadline = Date.now() + 10_000;
+      for (;;) {
         const live = await realBackend.live();
         const row = live?.copies.find(c => c.id === prepared.videoPath);
-        return !!row && row.missing === gone && row.ahead + row.read + row.missing === PIECES;
-      }, `check-ahead finished for ${gone} missing`);
+        if (row && row.missing === gone && row.ahead + row.read + row.missing === PIECES) break;
+        if (Date.now() > deadline) throw new Error(`check-ahead never finished for ${gone} missing`);
+        await new Promise(r => setImmediate(r));
+      }
       // Wait for expected notice(s) to arrive over the NDJSON socket.
       await until(
         () => realNotices.slice(beforeCount).some(n => n.copy === prepared.videoPath && n.type === (gone >= 5 ? 'big_hole' : 'hole')),
