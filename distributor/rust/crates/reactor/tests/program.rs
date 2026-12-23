@@ -175,9 +175,6 @@ fn a_login_is_tried_for_real() {
 fn what_is_not_built_yet_says_so_and_the_rest_is_json_too() {
     let p = Program::start();
     for (method, path) in [
-        ("POST", "/v1/prepare"),
-        ("GET", "/v1/prepared?key=k"),
-        ("DELETE", "/v1/jobs/j"),
         ("GET", "/v1/stream/f?_norange=1"),
         ("POST", "/v1/cache/clear"),
     ] {
