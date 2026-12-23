@@ -322,6 +322,87 @@ class DryRunTest(LairCase):
         self.assertIn('package.json: the number there is', r.stdout)
 
 
+class AllowNewFileTest(LairCase):
+    """#1277: --allow-new-file reads one path per line, works beside --allow-new, and refuses wildcards or non-new paths."""
+
+    def setUp(self):
+        super().setUp()
+        self.home = os.path.join(self.top, 'home')
+        stand_in_home(self.home)
+        self.enterContext(mock.patch.dict(os.environ, {'HOME': self.home}))
+        self.commit_lair({'src/a': 'a\n', 'package.json': '{"version": "0.2.0"}\n', 'release/notes/0.2.0.md': 'First.\n'})
+        cleancopy.make('0.2.0', folder=self.app, repo=self.lair)
+        self.git('update-ref', 'refs/remotes/origin/main', 'main')
+        self.pushed = self.git('rev-parse', 'main')
+        self.commit_lair({'src/b': 'b\n', 'src/c': 'c\n', 'src/d': 'd\n',
+                          'package.json': '{"version": "0.2.1"}\n', 'release/notes/0.2.1.md': 'Second.\n'})
+
+    def commit_lair(self, files):
+        for name, text in files.items():
+            path = os.path.join(self.lair, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(text)
+        self.in_lair('add', '-A')
+        self.in_lair('commit', '-q', '-m', 'files')
+
+    def run_main(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(cleancopy, 'REPO', self.lair), mock.patch.object(cleancopy.plainwords, 'finds', lambda *a: []), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cleancopy.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def write_list(self, name, lines):
+        path = os.path.join(self.top, name)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(lines) + '\n')
+        return path
+
+    def test_allow_new_file_reads_one_path_per_line_and_works_beside_allow_new(self):
+        allow_file = self.write_list('allow.txt', ['# reviewed new files', '', 'src/b', '  src/c  ', 'release/notes/0.2.1.md'])
+        code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new-file', allow_file, '--allow-new', 'src/d'])
+        self.assertEqual(code, 0, err + out)
+        self.assertIn('Made', out)
+        self.assertLessEqual({'src/b', 'src/c', 'src/d', 'release/notes/0.2.1.md'}, set(self.git('ls-files').splitlines()))
+
+    def test_wildcard_is_refused_in_allow_new_and_allow_new_file(self):
+        for pattern in ('src/*', 'src/?', 'src/[b-d]'):
+            with self.subTest(flag='--allow-new', pattern=pattern):
+                code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new', pattern])
+                self.assertEqual(code, 2, out + err)
+                self.assertIn('wildcard', err.lower())
+                self.assertEqual(self.git('rev-parse', 'main'), self.pushed)
+            with self.subTest(flag='--allow-new-file', pattern=pattern):
+                allow_file = self.write_list('wild.txt', [pattern])
+                code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new-file', allow_file])
+                self.assertEqual(code, 2, out + err)
+                self.assertIn('wildcard', err.lower())
+                self.assertEqual(self.git('rev-parse', 'main'), self.pushed)
+
+    def test_path_that_is_not_new_is_refused_in_allow_new_and_allow_new_file(self):
+        real_new = ['src/b', 'src/c', 'src/d', 'release/notes/0.2.1.md']
+        for bad in ('src/a', 'src/does-not-exist'):
+            with self.subTest(flag='--allow-new', bad=bad):
+                code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new', *real_new, bad])
+                self.assertEqual(code, 2, out + err)
+                self.assertIn('not new', err.lower())
+                self.assertIn(bad, err)
+                self.assertEqual(self.git('rev-parse', 'main'), self.pushed)
+            with self.subTest(flag='--allow-new-file', bad=bad):
+                allow_file = self.write_list('bad.txt', [*real_new, bad])
+                code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new-file', allow_file])
+                self.assertEqual(code, 2, out + err)
+                self.assertIn('not new', err.lower())
+                self.assertIn(bad, err)
+                self.assertEqual(self.git('rev-parse', 'main'), self.pushed)
+
+    def test_missing_allow_new_file_is_refused(self):
+        code, out, err = self.run_main(['0.2.1', '--folder', self.app, '--allow-new-file', os.path.join(self.top, 'missing.txt')])
+        self.assertEqual(code, 2, out + err)
+        self.assertEqual(self.git('rev-parse', 'main'), self.pushed)
+
+
 class CommandTest(CopyCase):
     def test_a_copy_is_made_and_the_search_of_it_decides_the_exit(self):
         """No Version 9.9.9 is ready, and a missing source of the search is a find, so never exit 0. The copy of this repo holds
