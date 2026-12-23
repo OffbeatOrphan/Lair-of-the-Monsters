@@ -19,15 +19,6 @@
       "tools/brain/indexers.example.json",
       "tools/brain/masking-rules.json"
     ],
-    "test_altmountwatch.py": [
-      ".github/workflows/altmount-watch.yml",
-      "docker-compose.yml",
-      "tools/brain/backup.sh",
-      "tools/brain/check.sh",
-      "tools/brain/clean-words.txt",
-      "tools/brain/compose.test.yaml",
-      "tools/brain/expected-settings.json"
-    ],
     "test_appguard.py": [
       "LICENSE",
       "README.md",
@@ -2540,7 +2531,6 @@
       ".github/required-checks.txt",
       ".github/workflows/",
       ".github/workflows/a4-isolated.yml",
-      ".github/workflows/altmount-watch.yml",
       ".github/workflows/ci.yml",
       ".github/workflows/distributor.yml",
       ".github/workflows/integration-isolated.yml",
