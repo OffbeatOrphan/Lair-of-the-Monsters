@@ -136,31 +136,39 @@ impl Pieces {
         }
     }
 
-    /// The first piece of the run that missing piece `i` is in, and the run's length, counted no further than one past
-    /// `big`. Only a piece that is there ends a run, and one not `looked` at yet.
-    fn run_of(&self, i: usize, looked: &[bool], big: usize) -> (usize, usize) {
+    /// The first missing piece of the run containing `i`, plus missing counts on its left and right sides
+    /// (each capped at `big`). Only a piece that is there (`There`/`Read`) or not `looked` at yet ends a run.
+    fn run_sides(&self, i: usize, looked: &[bool], big: usize) -> (usize, usize, usize) {
         let marks = self.marks();
-        let (mut first, mut run) = (i, 1);
+        let (mut first, mut left, mut right) = (i, 0, 0);
         let on = |k: usize| looked[k] && !matches!(marks.known[k], Known::There | Known::Read);
         for k in (0..i).rev().take_while(|&k| on(k)) {
-            if run > big {
+            if left >= big {
                 break;
             }
             if marks.known[k] == Known::Missing {
                 first = k;
-                run += 1;
+                left += 1;
             }
         }
         for k in (i + 1..looked.len()).take_while(|&k| on(k)) {
-            if run > big {
+            if right >= big {
                 break;
             }
             if marks.known[k] == Known::Missing {
-                run += 1;
+                right += 1;
             }
         }
         drop(marks);
-        (first, run)
+        (first, left, right)
+    }
+
+    /// The first piece of the run that missing piece `i` is in, and the run's length, counted no further than one past
+    /// `big`. Only a piece that is there ends a run, and one not `looked` at yet.
+    #[cfg(test)]
+    fn run_of(&self, i: usize, looked: &[bool], big: usize) -> (usize, usize) {
+        let (first, left, right) = self.run_sides(i, looked, big);
+        (first, (left + 1 + right).min(big + 1))
     }
 
     /// Writes what is known into the film's row of `/v1/live`.
@@ -203,6 +211,8 @@ impl Pieces {
 struct Check {
     /// The pieces looked at: answered, or passed over as unsure.
     looked: Vec<bool>,
+    /// Pieces that were already part of/bridging a missing run (`Unsure` or `Missing`) when previously looked at.
+    bridged: Vec<bool>,
     /// The missing ones already in `gone`.
     counted: Vec<bool>,
     gone: usize,
@@ -212,16 +222,31 @@ struct Check {
 impl Check {
     fn look(&mut self, app: &AppState, file_id: &str, pieces: &Pieces, i: usize) {
         self.looked[i] = true;
-        if pieces.known(i) != Known::Missing || std::mem::replace(&mut self.counted[i], true) {
+        let now = pieces.known(i);
+        if now != Known::Missing {
+            if now == Known::Unsure {
+                self.bridged[i] = true;
+            }
+            return;
+        }
+        if std::mem::replace(&mut self.counted[i], true) {
             return;
         }
         self.gone += 1;
-        let (first, run) = pieces.run_of(i, &self.looked, self.big);
-        for (kind, now) in [
+        let was_bridging = std::mem::replace(&mut self.bridged[i], true);
+        let (first, left, right) = pieces.run_sides(i, &self.looked, self.big);
+        let run = left + 1 + right;
+        let prev = if was_bridging {
+            left + right
+        } else {
+            left.max(right)
+        };
+        let crossed_big = prev < self.big && run >= self.big;
+        for (kind, emit) in [
             (NoticeKind::Hole, run == 1),
-            (NoticeKind::BigHole, run == self.big),
+            (NoticeKind::BigHole, crossed_big),
         ] {
-            if now {
+            if emit {
                 app.notices.send(Notice {
                     kind,
                     copy: file_id.to_owned(),
@@ -254,6 +279,7 @@ pub async fn run(
     let nth = |n: usize| (start + n) % count;
     let mut check = Check {
         looked: vec![false; count],
+        bridged: vec![false; count],
         counted: vec![false; count],
         gone: 0,
         big: config.settings.big_hole_pieces,
