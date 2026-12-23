@@ -1011,6 +1011,19 @@ class StreamLinesTest(unittest.TestCase):
         [f] = answers(streamed(self, CASUALTY, STREAM_END_DONE[:1] + [STREAM_RECONNECT, quiet]))
         self.assertEqual(f['where'], 'stream_end not ok')
 
+    def test_a_wait_of_the_video_is_never_where_the_play_failed(self):
+        [before] = answers(CASUALTY)
+        wait = {'step': 'stream_wait', 'ms': 1412, 'ok': False, 't': '2026-12-08T21:13:50.000Z', 'stream': 3,
+                'into_ms': 60412, 'bytes': 90000000, 'in_hand_sec': 0, 'app_busy_ms': 0, 'open': 9, 'busy': 4}
+        [f] = answers(streamed(self, CASUALTY, [wait]))
+        self.assertEqual((f['where'], f['fingerprint']), (before['where'], before['fingerprint']))
+
+    def test_a_stream_the_reactor_broke_off_is_where_the_play_failed(self):
+        broke = {'step': 'stream_end', 'ms': 61000, 'ok': False, 't': '2026-12-08T21:13:51.000Z', 'why': 'reactor_error',
+                 'stream': 3, 'bytes': 90000000}
+        [f] = answers(streamed(self, CASUALTY, [broke]))
+        self.assertEqual(f['where'], 'stream_end not ok')
+
 
 class TitleLookupLinesTest(unittest.TestCase):
     """The title lookup's lines say what a list waited for (#1037): never where a play failed, a failed or late one neither."""

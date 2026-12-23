@@ -34,13 +34,13 @@ RULES = os.path.join(HERE, 'masking-rules.json')
 LIST_OWN = ('list_filter', 'list_sort', 'regeneration_group', 'list_build', 'head_start', 'list')
 EVENTS = ('played', 'play_failed')
 # Kaiju Search's evidence lines (dev switch only, #285), the title lookup's (#1037) and the holes check ahead finds in a
-# copy that plays (051-05): no step, so never where it failed
-EVIDENCE_LINES = ('search', 'title_lookup', 'title_request', 'check_ahead_hole')
+# copy that plays (051-05), and a video's waits for the Yamata Reactor (#1345): no step, so never where it failed
+EVIDENCE_LINES = ('search', 'title_lookup', 'title_request', 'check_ahead_hole', 'stream_wait')
 
 
 def _stream_went_on(s):
-    """A video proxy line (#770) that says the stream went on or ended well: never where a play failed (#778). A
-    `stream_end` that is not ok (`quiet`, `altmount_error`) is the stream failing, so it can be."""
+    """A line of the video's sending (#1345; the video proxy's before 0.9.0, #770) that says the stream went on or ended well: never where a play failed (#778). A
+    `stream_end` that is not ok (`reactor_error`; `quiet`, `altmount_error` before 0.9.0) is the stream failing, so it can be."""
     return s.get('step') == 'stream_reconnect' or (s.get('step') == 'stream_end' and s.get('ok'))
 FAILED_LINE = re.compile(r'❌ (?:Failed: (?P<a>.*)|Stream failed \[\d+/\d+\] .*?: (?P<b>AltMount .*|.*))$')
 NEAR_S = 2  # a KaijuFlow failure line belongs to the failed step it is this near to (builds before play_failed)

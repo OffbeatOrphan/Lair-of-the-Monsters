@@ -29,7 +29,7 @@ ORDER = FIELDS[:FIELDS.index('fix') + 1] + ('accepts', 'superseded') + FIELDS[FI
 SECTIONS = ('What the viewer saw', 'Signs', 'Cause', 'How it was proved', 'Ruled out', 'Fix', 'History')
 KINDS = ('fail', 'regeneration', 'check miss', 'slow play', 'wrong title', 'nothing to play')
 # Where a play went wrong: KaijuFlow's step-line names (tools/brain/docs/formats.md, "Step lines"), `search` (#279)
-# and the list-time check's old `health_batch`; the video proxy's `stream_reconnect` and `stream_end` (#770); the
+# and the list-time check's old `health_batch`; the video's `stream_end` (#1345), with `stream_reconnect` before 0.9.0 (#770); the
 # Distributor's gate lines `gate_send` and `gate_open`.
 STEPS = ('search', 'indexer_page', 'list', 'list_filter', 'list_sort', 'regeneration_group', 'list_build', 'head_start',
          'health_batch', 'play_check', 'gate_send', 'gate_open', 'nzb_fetch', 'unscramble', 'upload', 'import_wait',
