@@ -28,7 +28,7 @@ import publishversion  # noqa: E402  the publishing workflow's own making of a V
 import rescue  # noqa: E402
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
-from test_cleansearch import KEY, stand_in_home, stand_in_search, tar  # noqa: E402
+from test_cleansearch import KEY, MADE_UP_LIST, stand_in_home, stand_in_search, tar  # noqa: E402
 
 MAIN, SPARE = 'correct horse battery staple', 'another four words here'  # throwaway passwords
 QUESTION = re.compile(rb"(?:New|The same|key's) password: ")
@@ -613,7 +613,7 @@ class ImageOnceTest(VersionCase):
                 ('how the image is got', lambda: self.add(self.path('repo/tools/brain/signversion.py'), '# changed\n')),
                 ('the word list', lambda: self.add(self.path('repo/tools/brain/clean-words.txt'), 'ours | another | zyx+wv\n')),
                 ('where a word counts', lambda: self.put(self.path('repo/tools/brain/clean-words.txt'),
-                                                         b'everywhere | the old name | mothra~wing\neverywhere | another | zyx+wv\n')),
+                                                         (MADE_UP_LIST + 'everywhere | another | zyx+wv\n').encode())),
                 ('a private word', lambda: self.add(os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]), 'Wilhelmina Quux\n')),
                 ('who is someone else', lambda: self.add(os.path.join(self.home, cleansearch.PRIVATE_WORDS[2:]), 'ok: Wilhelmina Tell\n')),
                 ("Git's settings", lambda: self.add(os.path.join(self.home, '.gitconfig'), '\temail = other@bloggs.example\n')),
