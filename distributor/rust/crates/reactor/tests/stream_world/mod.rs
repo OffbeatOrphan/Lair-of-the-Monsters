@@ -54,7 +54,8 @@ pub struct Provider {
 }
 
 impl Provider {
-    fn start(self: &Arc<Self>) -> u16 {
+    /// Listens until the test ends, on the port it answers with.
+    pub fn start(self: &Arc<Self>) -> u16 {
         let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
         let port = listener.local_addr().expect("its address").port();
         let shared = Arc::clone(self);
