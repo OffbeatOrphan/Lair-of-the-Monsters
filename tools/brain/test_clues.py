@@ -2148,8 +2148,12 @@ class CouldHoldItTest(unittest.TestCase):
                 self.assertEqual(self.answers(f'KaijuFlow.Ward.{tail}-GRP'), ('yes', "can't tell", "can't tell"))
         self.assertEqual(self.answers('KaijuFlow.Ward.S01E01-10.1080p-GRP', 'KaijuFlow Ward S01E02'), ('yes', "can't tell", "can't tell"))
 
+    def test_an_episode_written_with_no_e_is_the_episode(self):
+        self.assertEqual(self.answers('KaijuFlow.Ward.S0302.1080p'), self.answers('KaijuFlow.Ward.S03E02.1080p'))
+        self.assertEqual(self.answers('KaijuFlow.Ward.S0302.1080p')[2], 'yes')
+
     def test_a_name_that_may_hold_it_cannot_tell(self):
-        for name in ('KaijuFlow.Ward.S0302.1080p', 'KaijuFlow.Ward.302.HDTV', 'KaijuFlow.Ward.S03D01.COMPLETE.BLURAY',
+        for name in ('KaijuFlow.Ward.302.HDTV', 'KaijuFlow.Ward.S03D01.COMPLETE.BLURAY',
                      'KaijuFlow.Ward.S01.05.1080p', 'KaijuFlow.Ward.S01 - 05', 'KaijuFlow.Ward.S0301-S0305',
                      'KaijuFlow.Ward.CA.S01-05', 'KaijuFlow.Ward.IE.S03E02', 'KaijuFlow.Ward.IE.S03', 'KaijuFlow.Ward.GERMAN.S03E02',
                      'KaijuFlow.Ward.AKA.Warda.S03E02', 'KaijuFlow.Ward.AKA.Warda.S03', 'Warda.Nine.AKA.KaijuFlow.Ward.S03',

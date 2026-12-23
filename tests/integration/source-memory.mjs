@@ -34,7 +34,7 @@ fs.writeFileSync(root + '/config/healthy-nzbs.json', JSON.stringify({
   [`${saved.episode.nzbUrl}::${saved.episode.title}:${S01E01}`]: { data: savedVideo('episode'), indexerName: 'Saved', createdAt: Date.now(), expiresAt: hour, backend: 'kaiju' },
 }));
 fs.writeFileSync(root + '/config/dead-nzbs.json', JSON.stringify({
-  [saved.dead.nzbUrl]: { title: saved.dead.title, indexerName: 'Saved', error: { message: 'Health check: blocked', isBadSource: true, isTimeout: false, isEpisodeSpecific: false }, createdAt: Date.now(), expiresAt: hour },
+  [saved.dead.nzbUrl]: { title: saved.dead.title, indexerName: 'Saved', error: { message: 'Health check: blocked', isBadSource: true, isTimeout: false, isEpisodeSpecific: false }, createdAt: Date.now(), expiresAt: hour, backend: 'kaiju' },
   [`${saved.deadEpisode.nzbUrl}::${S01E01}`]: { title: saved.deadEpisode.title, indexerName: 'Saved', error: { message: 'Episode not in the pack', isBadSource: true, isTimeout: false, isEpisodeSpecific: true }, createdAt: Date.now(), expiresAt: hour },
   // expiresAt 0: saved in storage mode (the default), where a mark never expires by time.
   [saved.refused.nzbUrl]: { title: saved.refused.title, indexerName: 'Saved', error: { message: 'Indexer returned error: Request limit reached', isBadSource: true, isTimeout: false, isEpisodeSpecific: false }, createdAt: Date.now(), expiresAt: 0 },

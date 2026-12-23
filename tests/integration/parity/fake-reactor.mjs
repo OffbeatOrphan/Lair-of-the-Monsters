@@ -198,7 +198,7 @@ export async function createFakeReactor(listen) {
     const prepared = {
       fileId: `f-${key.slice(0, 24)}`, key, name: file.name, size: file.media.length, mime: 'video/x-matroska',
       durationSec: lengthIn(news?.articles.get(filesOf(nzb).find(f => f.name === file.name)?.segments[0]?.id)),
-      archiveKind: source.archiveKind ?? 'none', libraryHit: false, timings: { parseMs: 1, gateMs: 20, archiveMs: 0, durationMs: 4, totalMs: 25 },
+      archiveKind: source.archiveKind ?? 'plain', libraryHit: false, timings: { parseMs: 1, gateMs: 20, archiveMs: 0, durationMs: 4, totalMs: 25 },
     };
     catalog.set(key, { prepared, source, file });
     return { status: 200, body: prepared };
@@ -346,7 +346,7 @@ process.on('SIGTERM', () => process.exit(0));
     addScrambled(tag, title, media, set) {
       post(filesOf(set.nzb).flatMap(f => f.segments.map(s => s.id)));
       for (const [id, bytes] of set.articles) news.articles.set(id, bytes);
-      return add(tag, title, [{ media, name: `${title}.mkv` }], { nzb: set.nzb, archiveKind: 'rar' });
+      return add(tag, title, [{ media, name: `${title}.mkv` }], { nzb: set.nzb, archiveKind: 'scrambled-rar5' });
     },
     /** One episode, or a season pack when several: [{ season, episode, media, name? }] (name: the file's, without .mkv).
      *  opts { dead }: an episode's articles are missing; { deadEpisodes: [numbers] }: those of a pack's episodes are. */
@@ -368,7 +368,7 @@ process.on('SIGTERM', () => process.exit(0));
         ids.forEach((id, i) => news.articles.set(id, data.subarray(i * size, (i + 1) * size)));
         return fileXml(posted, ids, `${p + 1}/${parts.length}`, size);
       });
-      return add(tag, title, [{ media, name: `${title}.mkv` }], { nzb: nzbXml(tag, files), noEpisodeFile, archiveKind: /\.7z/.test(parts[0].name) ? '7z' : 'rar' });
+      return add(tag, title, [{ media, name: `${title}.mkv` }], { nzb: nzbXml(tag, files), noEpisodeFile, archiveKind: /\.7z/.test(parts[0].name) ? '7z' : 'rar5' });
     },
     /** A film whose articles are all there and that the Reactor refuses for good, for `reason` (the contract's word).
      *  `said`: its words for it, which can repeat the release's name or the login. */

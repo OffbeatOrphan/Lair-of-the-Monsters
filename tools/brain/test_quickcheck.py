@@ -212,6 +212,20 @@ class RightTitleTest(unittest.TestCase):
                                ('Some.Show.1080p.WEB', False)):
             self.assertEqual(qc.right_title(release, title)[0], right, release)
 
+    def test_an_episode_written_with_no_e(self):
+        """S0407 is S04E07 and S01071 is S01E71, only where no episode is written plainly; the same names as the app's
+        copy is tested on (tests/unit/search-flow.test.ts)."""
+        for release, season, episode, right in (
+                ('The.Wire.S0407.1080p.BluRay.DD5.1.x264-CtrlHD', 4, 7, True), ('The.Wire.S0407.mkv', 4, 7, True),
+                ('the wire s01071 720p', 1, 71, True), ('The.Wire.S0407.mkv', 4, 8, False),
+                ('The.Wire.S01071.mkv', 10, 71, False), ('The.Wire.S04E08.S0407.mkv', 4, 7, False),
+                ('The.Wire.4x08.S0407.mkv', 4, 7, False), ('The.Wire.S2024.1080p.mkv', 20, 24, False),
+                ('The.Wire.S1987.1080p.mkv', 19, 87, False), ('The.Wire.S040712.mkv', 4, 7, False),
+                ('The.Wire.S1080p.mkv', 10, 80, False), ('The.Wire.XS0407.mkv', 4, 7, False),
+                ('The.Wire.S04.1080p-S1234', 4, 7, True)):
+            title = ['series', 'tt1:1:1', f'The Wire S{season:02d}E{episode:02d}', 'popular-episode', '2006-10-22']
+            self.assertEqual(qc.right_title(release, title)[0], right, f'{release} as {title[2]}')
+
     def test_a_daily_show_is_known_by_its_air_date(self):
         """Invented names: no daily show is in the recordings."""
         title = ['series', 'tt3697842:2026:45', 'Late Night Talk S2026E45', 'daily', '2026-11-20']

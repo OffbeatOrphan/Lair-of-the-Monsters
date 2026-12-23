@@ -83,11 +83,11 @@ The Status page's switch that lets Codename: Kaiju's log name titles, releases a
 _Avoid_: verbose, debug log, the Dev switch (that one adds lines for development and has no switch in the app)
 
 **Installer**:
-What puts a Version of Codename: Kaiju, with its AltMount, on a Linux computer from one command copied from the Version's Release page, once, using the Docker already there (ADR 0016).
+What puts a Version of Codename: Kaiju on a Linux computer from one command copied from the Version's Release page, once, using the Docker already there (ADR 0016).
 _Avoid_: auto-installer (upstream's scripts), setup (that is first-time setup inside Codename: Kaiju)
 
 **Updater**:
-What tells the owner a newer Version is out and, when the owner clicks, moves Codename: Kaiju and its AltMount to it, keeping their settings and going back by itself when the new Version fails its check (ADR 0017).
+What tells the owner a newer Version is out and, when the owner clicks, moves Codename: Kaiju to it, keeping its settings and going back by itself when the new Version fails its check (ADR 0017).
 _Avoid_: upgrade script, auto-update (when it asks first)
 
 **Clean copy**:
@@ -196,15 +196,15 @@ What takes one Source, prepares it, and serves its video file to the Player. Sin
 _Avoid_: streamer, engine, provider (providers are Usenet servers)
 
 **Distributor**:
-Codename: Kaiju's own program between AltMount and the Usenet provider. It holds the one set of connections to the provider, shares them between playback, preparing and checks (playback first), and holds the gate (ADR 0019). In the app: the Yamata Reactor.
+The code's name for the Yamata Reactor, Codename: Kaiju's own Rust program and its one **Backend** (`distributor/`). The app starts, stops and steers it. It fetches a film's pieces from the Usenet provider, prepares the film and serves it, holds the one set of connections to the provider, shares them between playback, preparing and checks (playback first), and holds the gate (ADR 0019). Before 0.9.0 it was a Go program between AltMount and the provider. In the app: the Yamata Reactor.
 _Avoid_: proxy, relay, middleman
 
 **Gate**:
-The Distributor's check of one copy, in two steps. At the first (300 pieces found, as set) the copy may be sent to AltMount; at the second (750, for each episode of a whole-season set, and the first piece of every part) it opens and the film may play. In the app: Egress.
+The Distributor's check of one copy inside **Prepare**, in two steps. The first asks for 300 of its pieces, spread evenly, and gives up a copy a viewer waits for that is too slow to answer; the second asks for the rest of 750 (as set; that many for each episode a whole-season set holds), and only then does it open and may the film play. Before 0.9.0 the copy was sent to AltMount at the first step. In the app: Egress.
 _Avoid_: filter, lock, threshold (the number, not the gate)
 
 **Door**:
-One of the Distributor's two ways in, each with its own login: AltMount's, and the one for Codename: Kaiju's own checks.
+One of the two ways into the Distributor before 0.9.0, each with its own login: AltMount's, and the one for Codename: Kaiju's own checks. Since 0.9.0 there are none: the app talks to it over one private socket (`distributor/CONTRACT.md`).
 _Avoid_: port, endpoint, listener
 
 **Player**:
@@ -244,7 +244,7 @@ How Cinema Street gets the video to the Player: through Codename: Kaiju's own bu
 _Avoid_: delivery method, streaming method, streaming mode, proxy (as a choice)
 
 **Parity**:
-The bar a Backend's path through Codename: Kaiju must meet, tested by the shared Parity scenarios against the fake AltMount: a good Source plays, seeking works, and a Source that fails shows the failure video and is not offered again.
+The bar a Backend's path through Codename: Kaiju must meet, tested by the shared Parity scenarios against the fake Yamata Reactor (`tests/integration/parity/fake-reactor.mjs`), and by the archive and episode suites against the real program: a good Source plays, seeking works, and a Source that fails shows the failure video and is not offered again.
 _Avoid_: compatibility, support (unqualified)
 
 ### Preparing a Source
@@ -286,7 +286,7 @@ A ready Source no worse than one above it in the Hunt, which plays at once inste
 _Avoid_: twin, equivalent, comparable release, duplicate (the same upload on two indexers is one Release)
 
 **Try it**:
-Setup's last step before Install: a showing with no Player, as a press of Pulse Hunt would be (#391). Codename: Kaiju searches a well-known film (The Super Mario Bros. Movie, 2023: long lists on every indexer, family-friendly) by itself, as a Player's list would (#449), hunts down that list with Pulse Hunt's own Hunt (a few Sources at a time, sure first, the same 30 grabs and refusing-indexer skip, no resolution band), hands the first healthy Source to AltMount and waits for its video's first bytes, hunting on when AltMount refuses one. It says only what it proved: the video arrived, in how many seconds of its own (press to video, no Player's list counted), from which Source (its place in the list the Player gets, or a backup indexer's) and how many the hunt skipped above it (failed, or passed by for a refusing indexer); it fails only when Pulse Hunt would, with Pulse Hunt's words (the reason a Player's press records), and a hunt that ends in an error is said as an error. Past the Slow showing's 60 s the page says it is still waiting; a video that then arrives passes, named slow. It is seen as any showing: the Status page shows it, Search memory learns from it, its dead and ready marks are kept, and its step lines are a showing's, marked as Try it's (`by: "try-it"`). It is setup's only: nothing in search or showing calls it. In the app: Poke the Beast, setup's step 3 ("Poke the Beast and install").
+Setup's last step before Install: a showing with no Player, as a press of Pulse Hunt would be (#391). Codename: Kaiju searches a well-known film (The Super Mario Bros. Movie, 2023: long lists on every indexer, family-friendly) by itself, as a Player's list would (#449), hunts down that list with Pulse Hunt's own Hunt (a few Sources at a time, sure first, the same 30 grabs and refusing-indexer skip, no resolution band), hands the first healthy Source to the Yamata Reactor and waits for its video's first bytes, hunting on when the Reactor refuses one. It says only what it proved: the video arrived, in how many seconds of its own (press to video, no Player's list counted), from which Source (its place in the list the Player gets, or a backup indexer's) and how many the hunt skipped above it (failed, or passed by for a refusing indexer); it fails only when Pulse Hunt would, with Pulse Hunt's words (the reason a Player's press records), and a hunt that ends in an error is said as an error. Past the Slow showing's 60 s the page says it is still waiting; a video that then arrives passes, named slow. It is seen as any showing: the Status page shows it, Search memory learns from it, its dead and ready marks are kept, and its step lines are a showing's, marked as Try it's (`by: "try-it"`). It is setup's only: nothing in search or showing calls it. In the app: Poke the Beast, setup's step 3 ("Poke the Beast and install").
 _Avoid_: test play, demo, smoke test
 
 **Escape**:
@@ -294,7 +294,7 @@ A showing the viewer leaves before its video arrives: backing out, picking anoth
 _Avoid_: skip (a skip happens inside a showing: a Source that fails its check, an indexer that refuses), cancel, fail
 
 **Regeneration**:
-A showing coming back on another Source after an import failed (the played entry's own, or with Pulse Hunt a checked Source that AltMount refused), instead of ending. A Source skipped because its check failed costs no import, so skipping it is no Regeneration. A showing that regenerated is counted as started, with its extra seconds in its title to video.
+A showing coming back on another Source after its **Prepare** failed (the played entry's own, or with Pulse Hunt a checked Source that the Yamata Reactor then refused), instead of ending. A Source skipped because its check failed was never handed over to play, so skipping it is no Regeneration. A showing that regenerated is counted as started, with its extra seconds in its title to video.
 _Avoid_: fallback, upstream's name for it, UF
 
 **Showing context**:
@@ -320,7 +320,7 @@ A later showing of a Source the Backend already holds, so the video starts from 
 _Avoid_: cached play, repeat play
 
 **Side**:
-One setup that is played in a timed run: Codename: Kaiju with its AltMount, or the same with one page asked of each indexer. Earlier runs also had upstream and AltMount direct as sides.
+One setup that is played in a timed run: Codename: Kaiju, or the same with one page asked of each indexer. Earlier runs also had upstream and AltMount direct as sides.
 _Avoid_: variant, candidate, contestant
 
 **AltMount direct**:
@@ -336,7 +336,7 @@ A short fixed piece of single-thread work (about 1 s on Brain plugged in) that a
 _Avoid_: benchmark (it measures the machine, not Codename: Kaiju)
 
 **Top pick**:
-The first Source in a side's list for a title. Two top picks are the same Source when their sizes match. A round plays the first entry of a side's list: the top pick, or on Codename: Kaiju's list (since #190) Pulse Hunt above it, which plays the first Healthy Source. Video that arrives only after an import failed (the played entry's own, or with Pulse Hunt a checked Source that AltMount refused) is a showing that regenerated (Regeneration).
+The first Source in a side's list for a title. Two top picks are the same Source when their sizes match. A round plays the first entry of a side's list: the top pick, or on Codename: Kaiju's list (since #190) Pulse Hunt above it, which plays the first Healthy Source. Video that arrives only after a **Prepare** failed (the played entry's own, or with Pulse Hunt a checked Source that the Yamata Reactor then refused) is a showing that regenerated (Regeneration).
 _Avoid_: first result, winner
 
 **Fail**:
@@ -434,7 +434,7 @@ The known causes of failed showings, one readable file per cause in a fixed form
 _Avoid_: known-error database, FAQ, list of bugs
 
 **Clue**:
-One small reusable yes/no test that answers a single question from the evidence or from a live read-only look at Usenet or AltMount (are all the articles there? what reason did AltMount give? did Unscramble rename the volumes?). A cause's confirming test is a recipe of Clues; a new Clue is built only for a truly new question, and none is ever deleted.
+One small reusable yes/no test that answers a single question from the evidence or from a live read-only look at Usenet or the Yamata Reactor (are all the articles there? what reason did the Reactor give? which kind of archive was it?). A cause's confirming test is a recipe of Clues; a new Clue is built only for a truly new question, and none is ever deleted.
 _Avoid_: probe, check (a check plays titles), test (unqualified)
 
 **Case log**:
