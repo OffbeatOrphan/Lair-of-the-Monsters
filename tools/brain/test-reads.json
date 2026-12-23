@@ -1412,6 +1412,9 @@
       "tools/brain/",
       "tools/brain/test_common.py"
     ],
+    "test_copyproof.py": [
+      "*"
+    ],
     "test_ctx_nudge.py": [
       ".claude/"
     ],

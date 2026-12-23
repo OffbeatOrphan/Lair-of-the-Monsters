@@ -1,0 +1,361 @@
+name: Clean copy proof
+# Makes the app's clean copy from this commit and runs on it what the app's public repo runs on a pull request, side by side:
+# no copy goes to that repo before this passed on exactly its files (#1282; tools/brain/docs/rules.md, "A copy is proven in the
+# Lair first"). `python3 -I tools/brain/copyproof.py ask` reads the answer from the names of the jobs `named` and `proof`.
+# The jobs between them are those of the copy's own workflows, word for word but for their first steps and their names:
+# tools/brain/test_copyproof.py fails when they differ, and prints what a job must read. Never on a pull request: it is no
+# required check, and none of its names is one's.
+on:
+  push:
+    branches: ['release-[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a Version's branch stops the proof of the commit before
+concurrency:
+  group: clean-copy-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  copy:
+    name: Make the copy
+    if: github.repository_owner == 'OffbeatOrphan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tree: ${{ steps.make.outputs.tree }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The copy, and the Git tree that names its files
+        id: make
+        run: |
+          tree="$(python3 -I tools/brain/copyproof.py make "$RUNNER_TEMP/copy")"
+          echo "tree=$tree" | tee -a "$GITHUB_OUTPUT"
+
+  # Says at once which copy this run proves, so that a proof still running is told from none
+  named:
+    name: The copy is ${{ needs.copy.outputs.tree }}
+    needs: copy
+    if: github.repository_owner == 'OffbeatOrphan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: 'true'
+
+  app:
+    name: 'Copy: Small tests: app'
+    needs: copy
+    if: github.repository_owner == 'OffbeatOrphan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: .lair
+      - name: The clean copy in the checkout's place
+        working-directory: ${{ github.workspace }}
+        env:
+          TREE: ${{ needs.copy.outputs.tree }}
+        run: |
+          mv .lair "$RUNNER_TEMP/lair"
+          python3 -I "$RUNNER_TEMP/lair/tools/brain/copyproof.py" make . --tree "$TREE"
+      - name: Upstream guard on tracked files (always)
+        run: node scripts/upstream-guard.mjs
+      - name: Does this change need the app job?
+        id: scope
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            needed="$(node scripts/small-test.mjs needed app HEAD^1 HEAD)"
+            docker_needed="$(node scripts/small-test.mjs needed docker HEAD^1 HEAD)"
+          else
+            needed=yes
+            docker_needed=yes
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+          echo "docker_needed=$docker_needed" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.scope.outputs.needed != 'no'
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        if: steps.scope.outputs.needed != 'no'
+      - name: Install the settings app's dependencies
+        if: steps.scope.outputs.needed != 'no'
+        run: npm ci --prefix ui --ignore-scripts --no-audit --no-fund
+      - name: Build, upstream guard on built files, unit tests and type-check
+        if: steps.scope.outputs.needed != 'no'
+        run: npm run build && npm run build:ui && node scripts/upstream-guard.mjs --built && npm run test:unit && npm run typecheck:tests
+      - name: Build and smoke-check container image
+        if: steps.scope.outputs.docker_needed == 'yes'
+        run: bash scripts/verify-container.sh
+      - name: Working tree is clean after build and tests
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+
+  release:
+    name: 'Copy: Small tests: release'
+    needs: copy
+    if: github.repository_owner == 'OffbeatOrphan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: .lair
+      - name: The clean copy in the checkout's place
+        working-directory: ${{ github.workspace }}
+        env:
+          TREE: ${{ needs.copy.outputs.tree }}
+        run: |
+          mv .lair "$RUNNER_TEMP/lair"
+          python3 -I "$RUNNER_TEMP/lair/tools/brain/copyproof.py" make . --tree "$TREE"
+      - name: Does this change need the release job?
+        id: scope
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            needed="$(node scripts/small-test.mjs needed release HEAD^1 HEAD)"
+          else
+            needed=yes
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+      - name: Release and Installer checks (check:release)
+        if: steps.scope.outputs.needed != 'no'
+        run: bash release/check.sh
+      - name: Working tree is clean after tests
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+
+  a4-isolated:
+    name: 'Copy: A4 test'
+    needs: copy
+    if: github.repository_owner == 'OffbeatOrphan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: .lair
+      - name: The clean copy in the checkout's place
+        working-directory: ${{ github.workspace }}
+        env:
+          TREE: ${{ needs.copy.outputs.tree }}
+        run: |
+          mv .lair "$RUNNER_TEMP/lair"
+          python3 -I "$RUNNER_TEMP/lair/tools/brain/copyproof.py" make . --tree "$TREE"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+      # Dependency retrieval/build occur BEFORE the sandbox and do not execute application modules.
+      - name: Install locked build dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compile original application without starting it
+        run: npm run build
+      - name: Isolation proof, negative gate injection, and synthetic behavior
+        id: a4
+        continue-on-error: true
+        run: bash tests/a4/run-ci.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: a4-disposable-synthetic-report
+          path: |
+            a4-results.json
+            a4-cache-results.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Preserve gate and assertion failures as CI failures
+        if: steps.a4.outcome != 'success'
+        run: exit 1
+
+  big-app-test:
+    name: 'Copy: Big app test (${{ matrix.lane }} of 4)'
+    needs: copy
+    if: github.repository_owner == 'OffbeatOrphan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [1, 2, 3, 4]
+    env:
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: .lair
+      - name: The clean copy in the checkout's place
+        working-directory: ${{ github.workspace }}
+        env:
+          TREE: ${{ needs.copy.outputs.tree }}
+        run: |
+          mv .lair "$RUNNER_TEMP/lair"
+          python3 -I "$RUNNER_TEMP/lair/tools/brain/copyproof.py" make . --tree "$TREE"
+      # A PR's checkout is its merge with main, so its first parent is main; a push is compared with main before it.
+      - name: Does this change need the Big app test?
+        id: scope
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          needed="$(node scripts/big-test.mjs needed "$BASE" HEAD)"
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.scope.outputs.needed != 'no'
+        with:
+          node-version: '24'
+          cache: npm
+      # Dependency retrieval/build occur BEFORE the sandbox and do not execute application modules.
+      - name: Install locked build dependencies (no lifecycle scripts)
+        if: steps.scope.outputs.needed != 'no'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Compile the application without starting it
+        if: steps.scope.outputs.needed != 'no'
+        run: npm run build
+      # The browser suites (ui-*.mjs) load the built settings app and run Playwright's Chromium.
+      - name: Build the settings app
+        if: steps.scope.outputs.needed != 'no'
+        run: |
+          npm ci --prefix ui --ignore-scripts --no-audit --no-fund
+          npm run build:ui
+      - name: Install Playwright's Chromium and its system libraries
+        if: steps.scope.outputs.needed != 'no'
+        run: npx playwright install --with-deps chromium-headless-shell
+      - name: Run this lane's suites, isolated from the network
+        if: steps.scope.outputs.needed != 'no'
+        run: |
+          suites="$(node scripts/big-test.mjs lane ${{ matrix.lane }} 4)"
+          echo "$suites"
+          bash tests/integration/run-ci.sh $suites
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always() && steps.scope.outputs.needed != 'no'
+        with:
+          name: integration-reports-${{ matrix.lane }}
+          path: integration-results-*.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  go:
+    name: 'Copy: Distributor test'
+    needs: copy
+    if: github.repository_owner == 'OffbeatOrphan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: distributor
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: .lair
+      - name: The clean copy in the checkout's place
+        working-directory: ${{ github.workspace }}
+        env:
+          TREE: ${{ needs.copy.outputs.tree }}
+        run: |
+          mv .lair "$RUNNER_TEMP/lair"
+          python3 -I "$RUNNER_TEMP/lair/tools/brain/copyproof.py" make . --tree "$TREE"
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: distributor/go.mod
+          cache: false
+      - name: Formatted
+        run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+      - run: go vet ./...
+      - run: go vet -tags e2e ./...
+      - name: Tests, three times over, with the race detector
+        run: go test -race -count=3 -timeout 10m ./...
+      - name: Whole-program tests with the race detector
+        run: go test -race -tags e2e -timeout 240s ./...
+
+  altmount:
+    name: 'Copy: Distributor with AltMount'
+    needs: copy
+    if: github.repository_owner == 'OffbeatOrphan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: distributor
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: .lair
+      - name: The clean copy in the checkout's place
+        working-directory: ${{ github.workspace }}
+        env:
+          TREE: ${{ needs.copy.outputs.tree }}
+        run: |
+          mv .lair "$RUNNER_TEMP/lair"
+          python3 -I "$RUNNER_TEMP/lair/tools/brain/copyproof.py" make . --tree "$TREE"
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: distributor/go.mod
+          cache: false
+      - run: go vet -tags exam ./...
+      - name: Exam with real AltMount
+        run: go test -v -tags exam -count=1 -timeout 12m ./exam/...
+
+  flaws:
+    name: 'Copy: Package flaws'
+    needs: copy
+    if: github.repository_owner == 'OffbeatOrphan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20  # the daily image scan builds Grype and loads its list of flaws
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: .lair
+      - name: The clean copy in the checkout's place
+        working-directory: ${{ github.workspace }}
+        env:
+          TREE: ${{ needs.copy.outputs.tree }}
+        run: |
+          mv .lair "$RUNNER_TEMP/lair"
+          python3 -I "$RUNNER_TEMP/lair/tools/brain/copyproof.py" make . --tree "$TREE"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: The app's and the settings app's packages
+        run: node scripts/package-flaws.mjs
+      # The newest Go of go.mod's version, as the image's build takes
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        if: always()
+        with:
+          go-version-file: distributor/go.mod
+          check-latest: true
+          cache: false
+      - name: The Go program
+        if: always()
+        working-directory: distributor
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  proof:
+    name: Proven copy ${{ needs.copy.outputs.tree }}
+    needs: [copy, named, app, release, a4-isolated, big-app-test, go, altmount, flaws]
+    if: always() && github.repository_owner == 'OffbeatOrphan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          test -n "$RESULTS"
+          for result in $RESULTS; do test "$result" = success; done
