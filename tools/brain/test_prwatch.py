@@ -716,5 +716,89 @@ class FailLogTest(unittest.TestCase):
             self.assertNotIn('\x1b', r.stdout)
 
 
+class OtherRepoGh:
+    """Stand-in `gh` for watching a PR of another repo (#1280). Mirrors `gh` with `--repo <owner/repo>`,
+    `gh repo view <owner/repo> --json isPrivate`, and `gh api repos/<owner>/<repo>/branches/main` (readable
+    without admin rights). Refuses any call targeting the local repo, `.github/required-checks.txt`, `/files`,
+    `/compare/`, or any write command."""
+
+    def __init__(self, repo, *answers, contexts=tuple(c['name'] for c in GREEN['statusCheckRollup']),
+                 branch_response=None, private=False, refused=False, logs=None, who='Owner', fork=False):
+        self.repo, self.answers = repo, list(answers)
+        self.contexts, self.branch_response = contexts, branch_response
+        self.private, self.refused = private, refused
+        self.logs, self.who, self.fork = dict(logs or {}), who, fork
+        self.calls, self.branch_calls, self.log_calls = [], [], []
+
+    def __call__(self, args):
+        if args == ['repo', 'view', self.repo, '--json', 'isPrivate']:
+            if isinstance(self.private, Exception):
+                raise self.private
+            return json.dumps({'isPrivate': self.private})
+        if args == ['repo', 'view', self.repo, '--json', 'owner']:
+            return json.dumps({'owner': {'id': 'U_1', 'login': 'Owner'}})
+        if args == ['api', f'repos/{self.repo}/branches/main']:
+            self.branch_calls.append(list(args))
+            if isinstance(self.branch_response, Exception):
+                raise self.branch_response
+            if self.branch_response is not None:
+                return self.branch_response if isinstance(self.branch_response, str) else json.dumps(self.branch_response)
+            return json.dumps({
+                'name': 'main',
+                'protection': {
+                    'enabled': True,
+                    'required_status_checks': {
+                        'enforcement_level': 'everyone',
+                        'contexts': list(self.contexts),
+                        'checks': [{'context': c, 'app_id': 15368} for c in self.contexts],
+                    },
+                },
+            })
+        if args[:1] == ['api'] and any(f'repos/{self.repo}/actions/jobs/' in a and a.endswith('/logs') for a in args):
+            self.log_calls.append(list(args))
+            endpoint = next(a for a in args if '/actions/jobs/' in a)
+            jid = re.search(r'/actions/jobs/(\d+)/logs$', endpoint)[1]
+            got = self.logs.get(jid)
+            if isinstance(got, Exception):
+                raise got
+            if got is None:
+                raise prwatch.GhError('gh: Not Found (HTTP 404)')
+            if '\x1b' in got and '--allow-escape-sequences' not in args:
+                raise prwatch.GhError('the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway')
+            return got
+        if args[:2] == ['pr', 'view'] and '--repo' in args:
+            i = args.index('--repo')
+            assert args[i + 1] == self.repo, args
+            if args[-1] == 'author,isCrossRepository':
+                return json.dumps({'author': self.who and {'is_bot': False, 'login': self.who}, 'isCrossRepository': self.fork})
+            self.calls.append(list(args))
+            if self.refused and 'statusCheckRollup' in args[-1].split(','):
+                raise prwatch.GhError(REFUSED)
+            a = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+            if isinstance(a, Exception):
+                raise a
+            if self.refused and isinstance(a, dict):
+                a = {k: v for k, v in a.items() if k in args[-1].split(',')}
+            return a if isinstance(a, str) else json.dumps(a)
+        raise AssertionError(f'unexpected gh call for {self.repo}: {args!r}')
+
+
+class OtherRepoTest(unittest.TestCase):
+    PUBLIC = 'OffbeatOrphan/Codename-Kaiju'
+
+    def test_watches_and_looks_at_another_repo_read_only_without_landing_or_local_head(self):
+        """With `--repo` / `-R`, plain `<pr>`, `--watch`, and `--now` all read the other repo's PR and branch
+        protection, never call `land`, never consult `needscheck`, and never use the local checkout's git HEAD."""
+        for flag in ('--repo', '-R'):
+            for argv in (['230', flag, self.PUBLIC], ['230', '--watch', flag, self.PUBLIC],
+                         ['230', '--now', flag, self.PUBLIC], [f'{flag}={self.PUBLIC}', '230', '--now']):
+                with self.subTest(argv=argv):
+                    fake = OtherRepoGh(self.PUBLIC, GREEN)
+                    with mock.patch.object(needscheck, 'needs', side_effect=AssertionError('needscheck was called')):
+                        code, lines = run(argv, fake, git=git_on(GREEN['headRefName'], 'c0ffee1' + '0' * 33), land=never)
+                    self.assertEqual((code, lines), (0, ['PR #230 GREEN at b025f27']))
+                    self.assertEqual(fake.branch_calls, [['api', f'repos/{self.PUBLIC}/branches/main']])
+
+
 if __name__ == '__main__':
     unittest.main()
