@@ -410,7 +410,7 @@ class ReactorReset(unittest.TestCase):
         with mock.patch.object(testbed.shutil, "rmtree", side_effect=rmtree):
             self.reset(run)
         self.assertEqual([c[8] for c in runner.calls], ["stop", "run", "up"])
-        self.assertEqual(runner.calls[1][9:], ["--rm", "--no-deps", "--entrypoint", "rm", "kaijuflow", "-rf",
+        self.assertEqual(runner.calls[1][9:], ["--rm", "--no-deps", "--user", "0:0", "--entrypoint", "rm", "kaijuflow", "-rf",
                                                "/app/config/reactor-catalog", "/app/config/reactor-cache"])
         self.assertIn(":/app/config", read(testbed.COMPOSE_FILE))
 

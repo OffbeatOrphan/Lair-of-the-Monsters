@@ -84,8 +84,8 @@ def compose_cmd(test_dir, verb, *services):
     cmd = ["docker", "compose", "-p", PROJECT, "--env-file", os.path.join(test_dir, ".env"), "-f", COMPOSE_FILE, verb]
     if verb == "up":
         cmd.append("-d")
-    if verb == "run":  # only ever to remove files the containers' root user made (_clear_reactor)
-        cmd += ["--rm", "--no-deps", "--entrypoint", "rm"]
+    if verb == "run":  # only ever to remove folders a root container made (_clear_reactor); the image's own user is not root
+        cmd += ["--rm", "--no-deps", "--user", "0:0", "--entrypoint", "rm"]
     return cmd + list(services)
 
 
@@ -123,8 +123,8 @@ def _empty_dir(path):
 
 
 def _clear_reactor(test_dir, runner):
-    """Removes what the Yamata Reactor prepared and cached. The container runs as root, so this user may not be allowed to
-    empty its folders: then a throwaway container of the same service does."""
+    """Removes what the Yamata Reactor prepared and cached. Older images ran as root, so this user may not be allowed to
+    empty the folders they left: then a throwaway container of the same service does, as root."""
     conf = os.path.join(test_dir, SIDES["kaijuflow"]["conf"])
     try:
         for name in REACTOR_DIRS:
