@@ -74,7 +74,7 @@ test('a password comes from the NZB, the release\'s name, or the NZB\'s address'
     ['the address\'s path, encoded', { tail: '/Film%7b%7Bp%C3%A4th%20w%2Brd%7D%7d.nzb' }, 'päth w+rd'],
     ['a file name in the query', { tail: '/get?apikey=k&file=Film%7B%7Bmy+word%7D%7D.nzb' }, 'my word'],
     ['the query', { tail: '/get?apikey=k&password=q%26w%23r+d%2B' }, 'q&w#r d+'],
-    ['a query that begins with &', { tail: '/get.nzb&i=1&password=amp%21' }, 'amp!'],
+    ['a query that begins with &', { tail: '/get.nzb&n=1&password=amp%21' }, 'amp!'],
     ['a query that can\'t be decoded', { tail: '/get?password=100%zz' }, '100%zz'],
     ['an empty one', { tail: '/get?password=' }, undefined],
     ['braces that never close', { tail: '/Film{{word.nzb' }, undefined],
@@ -96,7 +96,7 @@ test('the NZB\'s own password goes first, then the name\'s, the path\'s and the 
 
 test('no line or error has the address\'s password, in any form it is written in', async () => {
   const forms = /s3cret|w0rd/;
-  for (const tail of ['/Film{{s3cret%20w0rd}}.nzb', '/Film%7B%7Bs3cret%20w0rd%7D%7D.nzb', '/get?password=s3cret%20w0rd&i=1', '/get.nzb&password=s3cret+w0rd']) {
+  for (const tail of ['/Film{{s3cret%20w0rd}}.nzb', '/Film%7B%7Bs3cret%20w0rd%7D%7D.nzb', '/get?password=s3cret%20w0rd&n=1', '/get.nzb&password=s3cret+w0rd']) {
     const { password, logs } = await sent({ tail });
     assert.equal(password, 's3cret w0rd');
     assert.match(logs, /Downloading NZB from indexer: http/);

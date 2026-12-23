@@ -672,3 +672,23 @@ process.stdin.on('end', () => { server.closeAllConnections(); server.close(() =>
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('the Reactor\'s connection dropping is a failure in its own words, never a player\'s leaving, and no bad Source', async () => {
+  const b = makeBackend();
+  // What the player's route reads as the player gone (isClientDisconnect, src/play/streamHandler.ts): nobody is answered.
+  const saysReactor = (err: NodeJS.ErrnoException) => {
+    assert.match(err.message, /^the Yamata Reactor/);
+    assert.doesNotMatch(`${err.code ?? ''} ${err.message}`, /ECONNRESET|ECONNABORTED|PREMATURE_CLOSE|aborted/);
+    assert.equal(isSourceFailure(err), false);
+    return true;
+  };
+  const drop: RouteHandler = req => { req.socket.destroy(); };
+  const cutShort: RouteHandler = (req, res) => { res.writeHead(200, { 'Content-Length': '100' }); res.write('{', () => req.socket.destroy()); };
+  standIn.setHandler('GET /v1/stream/fid-drop', drop);
+  await assert.rejects(b.probe({ nzoId: '1', videoPath: 'fid-drop', videoSize: 0 }), saysReactor);
+  const source = { nzbUrl: nzbServer.url('dropped'), title: 'Dropped.2026' };
+  for (const handler of [drop, cutShort]) {
+    standIn.setHandler('POST /v1/prepare', handler);
+    await captureLogs(() => assert.rejects(b.prepare(source), saysReactor));
+  }
+});

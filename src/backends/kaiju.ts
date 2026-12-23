@@ -294,6 +294,11 @@ function toPreparedVideo(prepared: ReactorPrepared, jobId: string): PreparedVide
   };
 }
 
+/** A dropped connection in the Reactor's name: the player's route takes a raw one (ECONNRESET, "aborted") for the player
+ *  leaving, and answers nobody. */
+const connectionFailed = (err: NodeJS.ErrnoException): Error =>
+  new Error(`the Yamata Reactor's connection failed (${err.code === 'ECONNRESET' ? 'it was dropped' : err.code ?? err.message})`, { cause: err });
+
 /** Unix-socket request with AbortSignal + optional timeout and response header access. */
 function socketRequest(
   socketPath: string,
@@ -339,7 +344,7 @@ function socketRequest(
       const chunks: Buffer[] = [];
       res.on('data', (chunk: Buffer) => chunks.push(chunk));
       res.on('end', () => finish(() => resolve({ status, headers: resHeaders, body: Buffer.concat(chunks).toString('utf8') })));
-      res.on('error', err => finish(() => reject(err)));
+      res.on('error', err => finish(() => reject(connectionFailed(err))));
       res.on('close', () => finish(() => reject(new Error('the Yamata Reactor closed the connection early'))));
     });
 
@@ -357,7 +362,7 @@ function socketRequest(
       : undefined;
     timer?.unref?.();
 
-    req.on('error', err => finish(() => reject(err)));
+    req.on('error', err => finish(() => reject(connectionFailed(err))));
     req.end(payload);
   });
 }
