@@ -202,6 +202,8 @@ impl Stage {
 /// Live state of one connection, shared with its pool.
 pub(crate) struct Link {
     pub(crate) id: u32,
+    /// When it was last heard from, by [`WallClock`](crate::wall_clock::WallClock).
+    pub(crate) heard: AtomicU64,
     phase: AtomicU8,
     /// [`now_ns`] stamps: when `phase` began, when the last byte arrived, and when the
     /// connection last resumed after local bandwidth pacing.
@@ -258,6 +260,7 @@ impl Link {
         static NEXT: AtomicU32 = AtomicU32::new(1);
         Self {
             id: NEXT.fetch_add(1, Ordering::Relaxed),
+            heard: AtomicU64::new(0),
             phase: AtomicU8::new(Phase::Idle as u8),
             since: AtomicU64::new(now_ns()),
             last_byte: AtomicU64::new(0),

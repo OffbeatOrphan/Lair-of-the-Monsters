@@ -21,6 +21,7 @@ mod task;
 mod tls;
 mod transport;
 mod usage;
+mod wall_clock;
 
 use std::fmt;
 use std::future::Future;
