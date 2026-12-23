@@ -71,6 +71,7 @@ import { createInstallRoutes } from './routes/install.js';
 import { isNewer, isVersion, readNewestVersion } from './setup/newestVersion.js';
 import { createVersionRoutes } from './routes/version.js';
 import { checkYamataReactorReadiness, startStartupCheck } from './setup/startupCheck.js';
+import { loginResult, type LoginResult, type UsenetLogin } from './setup/loginResult.js';
 import { HelperRepair } from './setup/helperRepair.js';
 import { Updating } from './setup/updating.js';
 import { videoPlaying } from './play/playingFile.js';
@@ -194,30 +195,11 @@ const syncProvider = async (): Promise<string> => {
 
 // The Usenet page's two checks, which the start-up check runs too.
 const verifyTlsCertificates = () => config.healthChecks?.verifyTlsCertificates !== false;
-const OUT_OF_CONNECTIONS = /\bconnections\b|\bconnection limit\b|\bthreads\b/i;
-const WRONG_LOGIN = /fail|wrong|invalid|incorrect|password|credential/i;
-const NEEDS_A_LOGIN = 'This server needs a login: enter the username and password from your provider\'s welcome email.';
 
-function mapReactorLoginResult(r: { ok: boolean; code?: number; message: string }): {
-  ok: boolean; message: string; rejected?: boolean; unclear?: boolean;
-} {
-  const { ok, code, message } = r;
-  if (ok) return { ok, message: 'Connected' };
-  if (code === undefined) return { ok, message: `Codename: Kaiju couldn't test the login: ${message.replace(/\bDistributor\b/g, 'Yamata Reactor')}.` };
-  if (code === 0) return { ok, message: `Couldn't log in to the server (${message}). Check the server address, port and TLS.` };
-  if (code === 480) return { ok, rejected: true, message: NEEDS_A_LOGIN };
-  if ((code === 481 || code === 482) && !OUT_OF_CONNECTIONS.test(message)) {
-    return { ok, rejected: true, unclear: !WRONG_LOGIN.test(message), message: 'Login failed: the server rejected the username or password. Check both.' };
-  }
-  return { ok, message: `Login failed: the server refused this account (${message}). It may be out of connections or not active.` };
-}
-
-const testProviderLogin = async (s: {
-  host: string; port: number; useTLS: boolean; username: string; password: string; verifyTlsCertificates?: boolean;
-}): Promise<{ ok: boolean; message: string; rejected?: boolean; unclear?: boolean }> => {
+const testProviderLogin = async (s: UsenetLogin): Promise<LoginResult> => {
   const backend = getActiveBackend();
   if (backend.capabilities.socketStream && backend.loginTest) {
-    return mapReactorLoginResult(await backend.loginTest({
+    return loginResult(await backend.loginTest({
       ...s,
       verifyTlsCertificates: s.verifyTlsCertificates ?? verifyTlsCertificates(),
     }));

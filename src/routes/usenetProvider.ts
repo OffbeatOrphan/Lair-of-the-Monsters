@@ -16,7 +16,7 @@
 
 import { Router } from 'express';
 import type { UsenetProvider } from '../types.js';
-import type { LoginResult, UsenetLogin } from '../health/usenetLoginTest.js';
+import type { LoginResult, UsenetLogin } from '../setup/loginResult.js';
 import { appProvider } from '../config/providerCrud.js';
 import type { BackendHealth, BackendId } from '../backends/index.js';
 
