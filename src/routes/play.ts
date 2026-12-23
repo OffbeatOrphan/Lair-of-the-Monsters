@@ -13,7 +13,8 @@ import path from 'path';
 import { PassThrough } from 'stream';
 import type { Config } from '../types.js';
 import { encodeWebdavPath, WebDav404Error } from '../play/utils.js';
-import { getActiveBackend } from '../backends/index.js';
+import { getActiveBackend, type MediaRequest } from '../backends/index.js';
+import { jsonObject } from '../distributor/ipc.js';
 import { evictReadyByVideoPath, markVideoPathBroken } from '../play/streamCache.js';
 import { incrementRedirectCounterOnUrl } from '../play/redirectHelpers.js';
 import { resolveBaseUrl } from '../utils/urlHelpers.js';
@@ -30,6 +31,20 @@ interface PlayDeps {
   handleStream: (req: any, res: any) => Promise<void>;
   /** The video proxy's sizes and times, for tests only: a test plays a long film in seconds with them scaled down. */
   videoProxy?: { upstreamQuietMs?: number; bufferBytes?: number };
+  /** Optional Biome validator for direct route tests outside mountPlayerLinks. */
+  checkBiome?: (manifestKey: string | undefined) => boolean;
+}
+
+class ReactorStreamError extends Error {
+  constructor(
+    readonly status: number,
+    readonly reason: string,
+    readonly isBadSource: boolean,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ReactorStreamError';
+  }
 }
 
 /**
@@ -625,6 +640,60 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     }
   }
 
+  const SAFE_FWD_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'cache-control', 'content-disposition'] as const;
+
+  /** Slim :1337 doorway for the Yamata Reactor: Biome check, playingFile keep-awake, GET/HEAD + Range/_norange=1 over control.sock. */
+  async function proxyReactorStream(req: any, res: any, videoPath: string, media: MediaRequest): Promise<void> {
+    const biome = typeof req.params?.manifestKey === 'string' && req.params.manifestKey ? req.params.manifestKey : undefined;
+    if (deps.checkBiome && !deps.checkBiome(biome)) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    const method = req.method === 'HEAD' ? 'HEAD' : 'GET';
+    const target = new URL(media.url.href);
+    if (biome) target.searchParams.set('biome', biome);
+    if (req.query._norange === '1') target.searchParams.set('_norange', '1');
+    const headers: Record<string, string> = { ...media.headers };
+    if (req.headers.range && req.query._norange !== '1') headers.Range = String(req.headers.range);
+
+    const sent = method === 'HEAD' ? undefined : videoSending(videoPath);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const upReq = http.request({ socketPath: media.socketPath, method, path: `${target.pathname}${target.search}`, headers, agent: false }, upstream => {
+          const status = upstream.statusCode ?? 502;
+          if (status !== 200 && status !== 206) {
+            const chunks: Buffer[] = [];
+            upstream.on('data', (c: Buffer) => chunks.push(c));
+            upstream.on('end', () => {
+              const parsed = jsonObject(Buffer.concat(chunks).toString('utf8'));
+              const reason = typeof parsed?.reason === 'string' ? parsed.reason : '';
+              const msg = typeof parsed?.error === 'string' && parsed.error ? parsed.error : `Yamata Reactor returned ${status}`;
+              if (status === 503 && reason === 'busy') { res.status(503).send(msg); resolve(); return; }
+              reject(new ReactorStreamError(status, reason, parsed?.isBadSource === true, msg));
+            });
+            upstream.on('error', reject);
+            return;
+          }
+          const fwd: Record<string, string | string[]> = {};
+          for (const h of SAFE_FWD_HEADERS) { const v = upstream.headers[h]; if (v) fwd[h] = v; }
+          res.socket?.setNoDelay(true);
+          res.writeHead(status, fwd);
+          if (method === 'HEAD') { upstream.resume(); res.end(); resolve(); return; }
+          const abort = () => { upstream.destroy(); resolve(); };
+          req.once('close', abort);
+          res.once('close', abort);
+          upstream.on('error', () => { if (!res.writableFinished) res.destroy(); resolve(); });
+          upstream.pipe(res);
+          res.once('finish', () => { req.off('close', abort); res.off('close', abort); resolve(); });
+        });
+        upReq.on('error', reject);
+        upReq.end();
+      });
+    } finally {
+      sent?.();
+    }
+  }
+
   router.get(PLAY_PATHS.video, async (req, res) => {
     const asked = req.query.path;
     if (!asked || typeof asked !== 'string') {
@@ -646,22 +715,26 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       delete (req.headers as Record<string, unknown>).range;
     }
     try {
-      await proxyVideoStream(req, res, videoPath);
+      const backend = getActiveBackend();
+      if (backend.capabilities.socketStream) {
+        await proxyReactorStream(req, res, videoPath, backend.mediaRequest(videoPath));
+      } else {
+        await proxyVideoStream(req, res, videoPath);
+      }
     } catch (err) {
       if (!res.headersSent) {
         // Evict ready cache so Regeneration advances to the next candidate, and
         // mark the videoPath broken so library/lobby checks skip it on retry
         // (a Backend's file listing can lie after content eviction — the marker
         // bridges that gap with a short TTL; see streamCache.ts).
-        if (err instanceof WebDav404Error) {
-          const evicted = evictReadyByVideoPath(videoPath);
-          if (evicted) console.warn(`🗑️ Evicted stale stream (upstream ${err.statusCode}): ${named(evicted)}`);
-          markVideoPathBroken(videoPath);
-        } else {
-          const evicted = evictReadyByVideoPath(videoPath, false);
-          if (evicted) console.warn(`🗑️ Evicted stream for retry (upstream error): ${named(evicted)}`);
-          markVideoPathBroken(videoPath);
-        }
+        const reactorErr = err instanceof ReactorStreamError ? err : undefined;
+        const markDead = reactorErr
+          ? (reactorErr.isBadSource || (reactorErr.status === 404 && reactorErr.reason === 'missing_articles'))
+          : (err instanceof WebDav404Error);
+        const advanceCi = reactorErr ? reactorErr.status !== 404 : !(err instanceof WebDav404Error);
+        const evicted = evictReadyByVideoPath(videoPath, markDead);
+        if (evicted) console.warn(`🗑️ Evicted stale stream (${markDead ? 'upstream 404' : 'upstream error'}): ${named(evicted)}`);
+        markVideoPathBroken(videoPath);
 
         // Redirect to Regeneration for ANY upstream error when _fb available.
         // _fb contains the relative path — reconstruct as same-origin URL.
@@ -676,14 +749,16 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           // re-resolve to the same broken video via library check. 404
           // doesn't need ci++ because the file is genuinely gone; library
           // check on the next request returns null.
-          incrementRedirectCounterOnUrl(regenerationUrl, !(err instanceof WebDav404Error));
+          incrementRedirectCounterOnUrl(regenerationUrl, advanceCi);
           // Any error here means the candidate file is being abandoned: the
           // next /v hop will serve a different file, so the player's Range
           // is invalid. Signal _norange=1 unconditionally; the next /v drops it.
           regenerationUrl.searchParams.set('_norange', '1');
-          const label = err instanceof WebDav404Error ? `${err.statusCode}` : 'error';
-          console.log(`🔄 Upstream ${label} → Regeneration redirect to /stream`);
+          const label = reactorErr ? `${reactorErr.status} ${reactorErr.reason || 'error'}` : err instanceof WebDav404Error ? `${err.statusCode}` : 'error';
+          console.log(`🔄 Video ${label} → Regeneration redirect to /stream`);
           res.redirect(302, regenerationUrl.href);
+        } else if (reactorErr) {
+          res.status(reactorErr.status === 404 ? 404 : reactorErr.status === 503 ? 503 : 502).send(reactorErr.message);
         } else if (err instanceof WebDav404Error) {
           res.status(404).send('Video file not found');
         } else {
