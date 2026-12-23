@@ -14,6 +14,7 @@ import net from 'node:net';
 import tls from 'node:tls';
 import { spawn } from 'node:child_process';
 import { createAltmountSetupFake } from './parity/fake-altmount-setup.mjs';
+import { freePorts } from './parity/free-ports.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
@@ -52,7 +53,6 @@ const newsServer = async (login, certificate) => {
   servers.push(s);
   return s.address().port;
 };
-const freePort = () => listenOn(() => {}).then(p => { servers.pop().close(); return p; });
 const until = async (what, ok, ms = 60_000) => {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 100))) if (await ok()) return;
   throw new Error(`timed out waiting for ${what}`);
@@ -61,11 +61,11 @@ const configFile = root + '/config/config.json';
 const saved = () => { try { return JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch { return null; } };
 
 let app, out = '', kaiju = '';
-const startServer = async env => {
+const startServer = async (env, port) => {
   out = '';
-  const port = await freePort();
-  kaiju = `http://127.0.0.1:${port}`;
-  app = spawn(process.execPath, [root + '/dist/server.js'], { cwd: root, env: { ...process.env, PORT: String(port), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const listenPort = port ?? (await freePorts(1))[0];
+  kaiju = `http://127.0.0.1:${listenPort}`;
+  app = spawn(process.execPath, [root + '/dist/server.js'], { cwd: root, env: { ...process.env, PORT: String(listenPort), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   app.stdout.on('data', d => { out += d; });
   app.stderr.on('data', d => { out += d; });
   await until('the server to listen', () => /is running/.test(out));
@@ -91,8 +91,6 @@ const CHANGED_LOGIN = { username: 'synthetic-user', password: 'synthetic-pass-2'
 
 try {
   fs.writeFileSync(configFile, JSON.stringify({ cacheEnabled: true, cacheTTL: 9000, indexers: [] }, null, 2));
-  const amPort = await freePort();
-  const AM = `http://127.0.0.1:${amPort}`;
   const fake = createAltmountSetupFake();
 
   await step('without ALTMOUNT_BUILT_IN, Codename: Kaiju never calls AltMount', async () => {
@@ -105,8 +103,11 @@ try {
     await stopServer();
   });
 
+  const [amPort, firstBuiltInPort] = await freePorts(2);
+  const AM = `http://127.0.0.1:${amPort}`;
+
   await step('first start, AltMount up after Codename: Kaiju; one user, its key kept, Stremio on, Codename: Kaiju reports AltMount connected', async () => {
-    await startServer({ ALTMOUNT_BUILT_IN: 'true', ALTMOUNT_URL: AM });
+    await startServer({ ALTMOUNT_BUILT_IN: 'true', ALTMOUNT_URL: AM }, firstBuiltInPort);
     await new Promise(r => setTimeout(r, 1500)); // Codename: Kaiju's first tries meet nothing
     await listenOn(fake.handler, amPort);
     await until('AltMount set up', () => fake.state.stremio.enabled && saved()?.altmountApiKey);
