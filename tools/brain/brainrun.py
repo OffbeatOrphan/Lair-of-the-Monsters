@@ -518,7 +518,8 @@ class RealIO:
         step(VISIT_STEPS['press'])
         return fullcheck.watched_press(
             common.play_stream(stream, timeout=quickcheck.PLAY_TIMEOUT_S, measure=videolength.seconds), stream, kind, watch,
-            started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None))
+            started=lambda: step(VISIT_STEPS['watch']), on_skip=getattr(step, 'on_skip', None),
+            on_seek=getattr(step, 'on_seek', None), on_buffer=getattr(step, 'on_buffer', None))
 
     def stop_distributor(self):
         """Scene 2 (#1006): kills ONLY `/app/kaiju-distributor` inside `kaijuflow-test`."""
@@ -538,6 +539,18 @@ class RealIO:
         self.testbed.forget_lists(self.cfg['test_dir'], log=log)
         self.testbed.wait_distributor(self.cfg['test_dir'], lambda: self.logs(KF_CONTAINER, since))
         log('forget lists: the Distributor is in use again')
+
+    def restart_kaijuflow(self, log=print):
+        """Scene 3 (#1300): restarts kaijuflow without wiping its library/disk cache or session files, then waits
+        for HTTP ready and the Distributor."""
+        since = br.iso(self.now())
+        if self._compose('stop', 'kaijuflow') != 0:
+            raise RuntimeError('docker compose stop kaijuflow failed; warm restart aborted')
+        if self._compose('up', 'kaijuflow') != 0:
+            raise RuntimeError('docker compose up kaijuflow failed during warm restart')
+        self.testbed.wait_ready('kaijuflow')
+        self.testbed.wait_distributor(self.cfg['test_dir'], lambda: self.logs(KF_CONTAINER, since))
+        log('warm restart: kaijuflow is up with library and cache kept')
 
     def browse(self, kind, vid):
         """A title's list asked for and left (a full check's viewer, run_viewer_step): read_list's answer."""
@@ -680,6 +693,13 @@ class RealIO:
         if not hasattr(self, '_conn_reader'):
             self._conn_reader = livefeed.ContainerConnections({'kaiju': KF_CONTAINER, 'altmount': ALTMOUNT_CONTAINER})
         return self._conn_reader()
+
+    def container_resources(self):
+        """1-second container RAM (RSS MB) and CPU seconds reader for both test containers (#1300), or None."""
+        cls = getattr(livefeed, 'ContainerResources', None)
+        if cls is None:
+            return None
+        return cls({'kaiju': KF_CONTAINER, 'altmount': ALTMOUNT_CONTAINER}).read
 
     def distributor_open(self):
         """The Distributor's own open-connection count, or None when not exposed outside the container (#1006)."""
@@ -1931,7 +1951,7 @@ def played_log(io, vid, since, wait):
 
 
 def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=None, watch=None, pool=None, step=no_step,
-                        visit_fn=None, log_lock=None, pause_s=None):
+                        visit_fn=None, log_lock=None, pause_s=None, resources=None):
     """One title of a check: its list, the Browse pause, one press of Best; then KaijuFlow's play step lines for it
     (quickcheck.visit_steps), the Releases each indexer's search found (quickcheck.found_by_indexer) and each way of
     searching found (quickcheck.found_by_way, #380), how many of its step lines could not be read (`unread_steps`, #419:
@@ -1944,12 +1964,16 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
     press that brought video, KaijuFlow's log is read once it holds the press's `played` line (played_log, #295), and
     once it holds the visit's search lines, for a bounded time (#416). A full
     check's play is then watched (`watch`, fullcheck.WATCHED or STOPPED_EARLY: RealIO.check_visit).
-    While it runs, AltMount's pool metrics are read (`pool`, peaks.Poller, every cfg['altmount_poll_s']) and the visit
-    keeps their peak (`altmount_pool`, #379; None with no pool), `plays` each read (`pool`, #468). `step(name)` is told
-    each step of the visit as it starts (#496): `list` and the log wait here, the others by io.check_visit (check_visit_answer, RealIO.check_visit)."""
+    While it runs, AltMount's pool metrics are read (`pool`, peaks.Poller, every cfg['altmount_poll_s']) and container
+    RAM/CPU (`resources`, peaks.ResourcePoller, every cfg['resource_poll_s'], #1300) and the visit keeps their peaks
+    (`altmount_pool`, #379; `container_resources`, #1300; None when absent), `plays` each read (`pool`, #468). `step(name)`
+    is told each step of the visit as it starts (#496): `list` and the log wait here, the others by io.check_visit
+    (check_visit_answer, RealIO.check_visit)."""
     kind, vid, label = title[:3]
     t0 = io.now()
     poller = peaks.Poller(pool, io.now, cfg.get('altmount_poll_s', peaks.POLL_S)).start() if pool else None
+    res_poller = (peaks.ResourcePoller(resources, io.now, cfg.get('resource_poll_s', peaks.POLL_S)).start()
+                  if resources and hasattr(peaks, 'ResourcePoller') else None)
     pause = cfg['browse_pause'] if pause_s is None else pause_s
     try:
         step(VISIT_STEPS['list'])
@@ -1958,7 +1982,10 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
         else:
             http = io.check_visit(kind, vid, pause, *([watch] if watch else []), step=step)
     finally:
-        altmount_pool = poller.stop() if poller else None
+        try:
+            altmount_pool = poller.stop() if poller else None
+        finally:
+            container_resources = res_poller.stop() if res_poller else None
     t1 = io.now()
     lo = t0 - datetime.timedelta(seconds=1)
     if after:
@@ -1971,15 +1998,19 @@ def collect_check_visit(cfg, io, title, logbuf, plays=None, secrets=(), after=No
         for c, text in ((KF_CONTAINER, kf_text), (ALTMOUNT_CONTAINER, be_text)):
             logbuf.setdefault(c, []).append(f'--- {label} {br.iso(t0)}\n{evidence.scrub(text, secrets)}')
         if plays is not None:
-            plays.append({'kf_text': kf_text, 'be_text': be_text, 'pool': poller.samples if poller else []})
+            entry = {'kf_text': kf_text, 'be_text': be_text, 'pool': poller.samples if poller else []}
+            if res_poller is not None:
+                entry['resources'] = res_poller.samples
+            plays.append(entry)
     hi = t1 + datetime.timedelta(seconds=GRACE_S)
     steps, unread = br.read_step_lines(kf_text)
     start_s, waited = http['play'].get('first_byte_s') if (http.get('play') or {}).get('plays') else None, None
-    if (start_s or 0) > quickcheck.SLOW_START_S:  # #612: what a start over 20 s waited on, for the report
+    if start_s is not None:  # #612/#1300: compute waited on every played visit so per-play breakdown always has it
         with contextlib.suppress(KeyError, TypeError, ValueError):  # a line it cannot read never stops the check
             waited = starts.waited(kf_text, steps, title, start_s)
     return {'title': list(title), 'label': label, 'id': vid, 't_start': br.iso(t0), 't_end': br.iso(t1), **http,
             'altmount_pool': altmount_pool,
+            'container_resources': container_resources,
             'steps': quickcheck.visit_steps(steps, vid, since), 'found': quickcheck.found_by_indexer(steps, vid, since),
             'ways': quickcheck.found_by_way(steps, vid, since), 'unread_steps': unread,
             'waited': waited,
@@ -2179,6 +2210,9 @@ def play_check(cfg, io, kind, steps):
                 live.write('distributor', state='running')
                 after_reset = br.iso(io.now())
                 altmount = io.altmount_pool()  # read while each play runs (#379): one login for the check
+                res_factory = getattr(io, 'container_resources', None)
+                res_got = res_factory() if callable(res_factory) else None
+                resources = res_got if callable(res_got) else (res_factory if isinstance(res_got, dict) else None)
                 io.open_check_store(run_dir)
                 handle = io.start_standin(os.path.join(run_dir, 'logs', 'standin.log'), mode='record')
                 if hasattr(io, 'follow_logs'):
@@ -2222,7 +2256,7 @@ def play_check(cfg, io, kind, steps):
                         if mode == fullcheck.DIST_STOPPED:
                             return fullcheck.DIST_STOP_BEFORE_S + fullcheck.DIST_STOP_AFTER_S
                         if mode == fullcheck.WATCHED:
-                            return fullcheck.WATCH_S + len(fullcheck.SEEK_FRACTIONS) * fullcheck.AFTER_SKIP_S
+                            return fullcheck.planned_watch_s()
                         return None
 
                     def step(name):  # the visit's steps as they start (#496): its list, the Browse pause, the press, the watch
@@ -2258,7 +2292,8 @@ def play_check(cfg, io, kind, steps):
                     try:
                         v = collect_check_visit(cfg, io, title, logbuf, play_entry, secrets,
                                                 after=after, watch=watch, pool=altmount, step=step,
-                                                visit_fn=visit_fn, log_lock=live_lock, pause_s=step_pause_s)
+                                                visit_fn=visit_fn, log_lock=live_lock, pause_s=step_pause_s,
+                                                resources=resources)
                     finally:
                         with live_lock:
                             if title[2] in showing:
@@ -2355,7 +2390,8 @@ def play_check(cfg, io, kind, steps):
                                                         + (' and was replaced' if len(check['replaced']) > replaced else ''))
                 if kind == FULL_CHECK:
                     run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names, live_lock,
-                                    conn_counter=conn_counter, plan_conns=plan_conns)
+                                    conn_counter=conn_counter, plan_conns=plan_conns, logbuf=logbuf,
+                                    secrets=secrets, altmount=altmount, resources=resources, started=started)
                 _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
             except CapReached as e:
                 check['status'], check['null'] = 'null', {'indexer': e.indexer, 'time': e.time, 'where': e.where}
@@ -2467,7 +2503,8 @@ def start_everyday_after_check(io, check, say):
 
 
 def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names, live_lock,
-                    conn_counter=None, plan_conns=None):
+                    conn_counter=None, plan_conns=None, logbuf=None, secrets=(), altmount=None,
+                    resources=None, started=None):
     """The 3 scenes after a full check's 12 titles (#1006, #1009):
     1. 10-minute stress & lag scene: baseline + quiet seek (25%), contention with overlapping 4-minute second film (50% seek)
        and 3 rapid browses (+5 s, +20 s, +160 s) + busy seek (60%), 75 s pause, resume + seek (85%).
@@ -2752,10 +2789,72 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
         o_why = f"{to[2]} played without re-searching its expired list"
     sim_note = ('The test copy was made to forget the list (play-sessions.json and regeneration-groups.json were '
                 'removed while Kaiju was stopped; 2.5 h was not waited).')
+
+    # --- Scene 3b (#1300): Warm post-restart replay of an already-played title (no wipe, no extra TMDB draw) ---
+    warm_target = fullcheck.pick_warm_replay_title(check.get('visits') or [])
+    if warm_target is None:
+        warm_replay = {
+            'title': None, 'id': None, 'ok': False, 'plays': False, 'first_byte_s': None,
+            'mode': fullcheck.WARM_SKIPPED, 'library_hit': False, 'cold_reimport': False,
+            'why': 'no earlier played title available to replay',
+        }
+    else:
+        say(f"{STEP}scene: warm restart replay ({warm_target[2]})")
+        restart_err = None
+        hunt.mark_stopping(True, now=io.now)
+        try:
+            if hasattr(io, 'restart_kaijuflow'):
+                io.restart_kaijuflow(say)
+        except Exception as e:  # noqa: BLE001
+            restart_err = br.scrub_text(f'{type(e).__name__}: {e}')
+        finally:
+            hunt.mark_stopping(False, now=io.now)
+        if restart_err is not None:
+            warm_replay = {
+                'title': warm_target[2], 'id': warm_target[1], 'ok': False, 'plays': False,
+                'first_byte_s': None, 'mode': fullcheck.WARM_FAILED,
+                'library_hit': False, 'cold_reimport': False,
+                'why': f'warm restart failed: {restart_err}',
+            }
+        else:
+            live.write('distributor', state='running')
+            warm_after = br.iso(io.now())
+            warm_plays = []
+            wv = collect_check_visit(cfg, io, warm_target, logbuf if logbuf is not None else {}, warm_plays,
+                                     secrets, after=warm_after, watch=None, pool=altmount,
+                                     log_lock=live_lock, pause_s=0, resources=resources)
+            _check_cap(io, {'limit': wv['limit'], 'side': 'Codename: Kaiju', 'title': warm_target[2], 't_end': wv['t_end']},
+                       since=started)
+            warm_kf_text = warm_plays[0]['kf_text'] if warm_plays else ''
+            warm_steps, _ = br.read_step_lines(warm_kf_text)
+            wplay = wv.get('play') or {}
+            wo = quickcheck.judge(wv, names=lambda t=warm_target: cached_names(t), indexers=check['indexers'])
+            w_ok = wo['outcome'] == quickcheck.PLAYED
+            w_mode = fullcheck.warm_replay_mode(warm_kf_text, warm_steps, played=w_ok)
+            w_why = None if w_ok else (wo.get('why') or wplay.get('note') or 'no video')
+            warm_replay = {
+                'title': warm_target[2], 'id': warm_target[1], 'ok': w_ok,
+                'plays': bool(wplay.get('plays')), 'first_byte_s': wplay.get('first_byte_s'),
+                'mode': w_mode,
+                'library_hit': w_mode == fullcheck.WARM_LIBRARY_HIT,
+                'cold_reimport': w_mode == fullcheck.WARM_COLD_REIMPORT,
+                'why': w_why,
+            }
+
+    s3_reasons = []
+    if o_why:
+        s3_reasons.append(o_why)
+    if not warm_replay['ok']:
+        s3_reasons.append(f"warm replay: {warm_replay['why']}")
+    s3_why = '; '.join(s3_reasons) if s3_reasons else None
+    s3_summary = (f"{to[2]} re-searched its expired list and played the right video; "
+                  f"warm replay: {fullcheck.warm_replay_text(warm_replay)}"
+                  if s3_why is None else s3_why)
     s3 = {'id': 'old_list', 'name': 'Old list pressed',
-          'ok': o_why is None, 'why': o_why, 'title': to[2] if to else None,
+          'ok': s3_why is None, 'why': s3_why, 'title': to[2] if to else None,
           'relisted': relisted, 'simulated': sim_note,
-          'summary': (f"{to[2]} re-searched its expired list and played the right video" if o_why is None else o_why)}
+          'warm_replay': warm_replay,
+          'summary': s3_summary}
     check['scenes'].append(s3)
     if not s3['ok']:
         live.write('fail', show=check.get('_show_ids', {}).get(id(vo)), say=f"{s3['name']}: {s3['why']}")
@@ -2826,9 +2925,10 @@ def watched_line(watched):
     seeks = watched.get('seeks') or []
     skip = (f", {watched['after_skip_s']} s across {len(seeks)} seeks" if watched.get('after_skip_s') and len(seeks) > 1
             else f", {watched['after_skip_s']} s after the skip" if watched.get('after_skip_s') else '')
+    rewind = f" (rewind {watched['rewind_seek_s']:.2f} s)" if watched.get('rewind_seek_s') is not None else ''
     slow = (f" in {watched['wall_s']:g} s, {watched['planned_s']} s planned"
             + (' (stopped late)' if watched.get('stopped_late') else '') if fullcheck.slow_watching(watched) else '')
-    return f"watched {watched['watched_s']} s{skip}{slow}"
+    return f"watched {watched['watched_s']} s{skip}{rewind}{slow}"
 
 
 def write_check_ending(cfg, io, check, started, logbuf, live=None, names_cache=None, secrets=()):
