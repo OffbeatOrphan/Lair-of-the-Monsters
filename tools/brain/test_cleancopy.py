@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+import pathlib
 import re
 import shutil
 import subprocess
@@ -65,6 +66,64 @@ class ThisRepoTest(CopyCase):
         naming = subprocess.run(['git', '-C', self.app, 'grep', '-n', '-P', r'(?i:brain tools|brainreport|brainread|tools\\?/brain|brain\.local)|\bBrain\b(?! of a Genius)'],
                                 capture_output=True, text=True).stdout.splitlines()
         self.assertEqual(naming, [])
+
+
+class QuickCopyChecksTest(unittest.TestCase):
+    """#1277: a fresh clean copy of this repo passes the quick tests that read the files the copy edits."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.top = tempfile.mkdtemp(prefix='kf-cleancopy-quick-')
+        cls.app = os.path.join(cls.top, 'app')
+        cleancopy.make('0.2.0', folder=cls.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.top, True)
+
+    def test_the_copy_passes_the_quick_tests_that_read_its_edited_files(self):
+        tsx = pathlib.Path(cleancopy.REPO, 'node_modules', 'tsx', 'dist', 'loader.mjs')
+        self.assertTrue(tsx.is_file(), f'missing {tsx}; run npm ci')
+        checks = (
+            ('workflows', [sys.executable, '-I', '-m', 'unittest', 'discover', '-s', 'release', '-p', 'test_workflows.py']),
+            ('upstream-guard', ['node', 'scripts/upstream-guard.mjs']),
+            ('edited-script-unit-tests', ['node', '--import', tsx.as_uri(), '--test', '--test-force-exit',
+                                          'tests/unit/small-test.test.ts', 'tests/unit/big-test.test.ts',
+                                          'tests/unit/upstream-guard.test.ts']),
+        )
+        for name, cmd in checks:
+            with self.subTest(name):
+                r = subprocess.run(cmd, cwd=self.app, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_planted_lair_only_workflow_fails_the_copied_workflow_test(self):  # #1272
+        cmd = [sys.executable, '-I', '-m', 'unittest', 'discover', '-s', 'release', '-p', 'test_workflows.py']
+        wf_test = os.path.join(self.app, 'release', 'test_workflows.py')
+        with open(wf_test, encoding='utf-8') as f:
+            original = f.read()
+        try:
+            with self.subTest('omitted_but_expected'):
+                self.assertIn("            'ci.yml': read_only,\n", original)
+                with open(wf_test, 'w', encoding='utf-8') as f:
+                    f.write(original.replace("            'ci.yml': read_only,\n",
+                                             "            'ci.yml': read_only,\n            'planted-lair-only.yml': read_only,\n", 1))
+                r = subprocess.run(cmd, cwd=self.app, capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn('planted-lair-only.yml', r.stdout + r.stderr)
+        finally:
+            with open(wf_test, 'w', encoding='utf-8') as f:
+                f.write(original)
+        planted = os.path.join(self.app, '.github', 'workflows', 'planted-lair-only.yml')
+        try:
+            with self.subTest('unexpected_file_in_copy'):
+                with open(planted, 'w', encoding='utf-8') as f:
+                    f.write("name: Planted\non:\n  workflow_dispatch:\npermissions:\n  contents: read\njobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n")
+                r = subprocess.run(cmd, cwd=self.app, capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn('planted-lair-only.yml', r.stdout + r.stderr)
+        finally:
+            if os.path.exists(planted):
+                os.remove(planted)
 
 
 class LairCase(CopyCase):
