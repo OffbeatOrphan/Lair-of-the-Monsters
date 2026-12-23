@@ -1,7 +1,6 @@
 """The steps of the blank machine's test (#707, #1301): what runs beside the blank test machine (~/kf-test-machine), here or on the
-ThinkPad. versiontest.py makes the plan, starts this and keeps the record.
-
-Nothing here needs a key, a file of the owner's or a checkout: versiontest.py sends PROGRAM and the plan's files to the ThinkPad.
+ThinkPad (versionthere.py). versiontest.py makes the plan, starts this and keeps the record. Nothing here needs a key, a file of the
+owner's or another file of this repo but versiontest_inside.py.
 """
 import contextlib
 import dataclasses
@@ -22,6 +21,8 @@ MINUTE = float(os.environ.get('KF_STAND_IN_MINUTE', 60))  # seconds
 MEMINFO = os.environ.get('KF_STAND_IN_MEMINFO', '/proc/meminfo')
 MIN_MEMORY_MIB = 6144  # 6 GB, matching ~/kf-test-machine/start
 START_LOW_MEMORY = 'not started: under 6 GB of memory available'  # ~/kf-test-machine/start
+START_CHECK_PLAYS = 'not started: a check is playing'  # the same
+UNIT = 'kf-test-machine'  # the machine's, in the user's systemd
 
 
 class NotPassed(Exception):
@@ -101,7 +102,7 @@ def machine(*argv):
 
 
 def machine_is_on():
-    return subprocess.run(['systemctl', '--user', '-q', 'is-active', 'kf-test-machine']).returncode == 0
+    return subprocess.run(['systemctl', '--user', '-q', 'is-active', UNIT]).returncode == 0
 
 
 def available_memory_mib():
@@ -206,17 +207,18 @@ def inside(words, log, label='the blank machine test'):
 
 
 # --- The steps
-def run_steps(plan, passed, open_log, tell):
+def run_steps(plan, passed, open_log, tell, give_way=None, ours=lambda: None):
     """Run each step of `plan` that is not in `passed`, on a blank machine of its own; NotPassed at the first that does not pass. What a
     step says goes to `open_log(step)`. How far it is goes to `tell(state, step, seconds=None)`, state 'waiting for memory',
-    'running', 'passed' (which took `seconds`), 'failed' or 'stopped'."""
+    'running', 'passed' (which took `seconds`), 'failed' or 'stopped'. `ours` is called once the machine is this run's. `give_way`, for
+    who keeps the live checks' turn, lets the check go first that waits for it and so keeps the machine from starting."""
     with the_machine():
         if machine_is_on():
             raise NotPassed('The blank machine is on, so someone may be using it. Turn it off first: ~/kf-test-machine/stop')
+        ours()
         blank = False
         for step in plan.steps:
             if step.name in passed:
-                print(f'Passed before: {step.name}', flush=True)
                 continue
             print(f'Codename: Kaiju {plan.number}: {step.name}', flush=True)
             began = time.monotonic()
@@ -234,6 +236,12 @@ def run_steps(plan, passed, open_log, tell):
                     try:
                         machine('start')
                     except NotPassed as start_err:
+                        if give_way and START_CHECK_PLAYS in str(start_err):
+                            attempted_start = False
+                            tell('waiting for a live check', step)
+                            give_way()
+                            deadline, next_say = time.monotonic() + 10 * MINUTE, None
+                            continue
                         if START_LOW_MEMORY not in str(start_err):
                             raise
                         attempted_start = False
