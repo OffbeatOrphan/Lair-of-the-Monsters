@@ -28,7 +28,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::duration::{self, Said};
 use crate::gate::{self, Gate, Reached};
-use crate::names::{self, Episode, Naming};
+use crate::names::{self, Episode, Naming, Unreadable};
 use crate::nzb::{self, Nzb, NzbFile};
 use crate::state::{AppState, Dirs};
 use crate::types::{
@@ -45,8 +45,11 @@ const MAX_NZB_FILE: u64 = 512 << 20;
 /// Read at once around an archive's header, and of a video to tell what it is.
 const HEADER: u64 = 64 << 10;
 const HEAD: u64 = 256 << 10;
-/// Less than this after a volume's last data holds no video: its end is not fetched.
+/// Bytes that are no header are let be when a volume's last file ends less than this before its end.
 const TAIL: u64 = 128 << 10;
+
+/// Where a disc image says that it is one.
+const DISC_MARK: usize = (32 << 10) + 1;
 
 /// The jobs under way.
 #[derive(Default)]
@@ -190,6 +193,31 @@ fn unsupported(why: &str) -> ApiError {
     bad("unsupported_archive", why)
 }
 
+fn unreadable(what: Unreadable) -> ApiError {
+    unsupported(what.why())
+}
+
+/// What a file's first bytes say it is, when that is no video: `inside` an archive or posted as it is.
+fn no_video_at_all(head: &[u8], inside: bool) -> Option<Unreadable> {
+    let zip = [&b"PK\x03\x04"[..], b"PK\x05\x06", b"PK\x07\x08"];
+    if zip.iter().any(|z| head.starts_with(z)) {
+        Some(if inside {
+            Unreadable::Nested
+        } else {
+            Unreadable::Zip
+        })
+    } else if detect(head).is_some() {
+        Some(Unreadable::Nested)
+    } else {
+        // The first volume descriptor of an ISO 9660 or a UDF image.
+        let disc = head.get(DISC_MARK..)?;
+        let is = [&b"CD001"[..], b"BEA01"]
+            .iter()
+            .any(|d| disc.starts_with(d));
+        is.then_some(Unreadable::Disc)
+    }
+}
+
 fn archive_refusal(error: &ArchiveError) -> ApiError {
     match error {
         ArchiveError::WrongPassword | ArchiveError::EncryptedHeader => {
@@ -222,22 +250,132 @@ struct Target<'a> {
     files: Vec<&'a NzbFile>,
     /// Their names say nothing of what they are.
     random: bool,
+    /// Named for the asked episode.
+    named: bool,
     /// The post has a file or a set for each episode: what is wrong with these is this episode's alone.
     of_pack: bool,
 }
 
+fn posted(files: &[&NzbFile]) -> u64 {
+    files.iter().map(|f| f.posted()).sum()
+}
+
+/// What the names of the files, all of them together the video, say can never be streamed.
+fn told_by_name(files: &[&NzbFile]) -> Option<Unreadable> {
+    let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+    if names.iter().any(|n| names::is_zip(n)) {
+        Some(Unreadable::Zip)
+    } else {
+        let disc = !names.is_empty() && names::of_disc(&names).into_iter().all(|is| is);
+        disc.then_some(Unreadable::Disc)
+    }
+}
+
+/// The archive sets the video can be in, the likeliest first: more than one only when their names do not say which holds the
+/// asked episode.
+fn choose_set<'a>(
+    sets: &[names::ArchiveSet<'a>],
+    episode: Option<&Episode>,
+) -> Result<Vec<Target<'a>>, ApiError> {
+    let mut sets: Vec<_> = sets.iter().collect();
+    sets.sort_by_key(|s| std::cmp::Reverse(posted(&s.files)));
+    let count = sets.len();
+    let names =
+        |s: &names::ArchiveSet<'_>, is: &dyn Fn(&str) -> bool| s.files.iter().any(|f| is(&f.name));
+    let Some(episode) = episode.filter(|_| count > 1) else {
+        sets.truncate(1);
+        let one = |s: &names::ArchiveSet<'a>| Target {
+            files: s.files.clone(),
+            random: s.random,
+            named: false,
+            of_pack: false,
+        };
+        return Ok(sets.into_iter().map(one).collect());
+    };
+    let (named, others): (Vec<_>, Vec<_>) = sets
+        .into_iter()
+        .partition(|s| names(s, &|n| episode.is_in(n)));
+    let most = named.first().map_or(0, |s| posted(&s.files));
+    // One larger than those named for it can be the video, and they what is beside it.
+    let others = others
+        .into_iter()
+        .filter(|s| posted(&s.files) > most && names(s, &|n| !names::names_one_episode(n)));
+    let of_pack = named.len() < count;
+    let target = |s: &names::ArchiveSet<'a>, named| Target {
+        files: s.files.clone(),
+        random: s.random,
+        named,
+        of_pack: named && of_pack,
+    };
+    let targets: Vec<_> = (named.iter().map(|s| target(s, true)))
+        .chain(others.map(|s| target(s, false)))
+        .collect();
+    if targets.is_empty() {
+        return Err(no_episode());
+    }
+    Ok(targets)
+}
+
+/// Where the video can be, by the NZB alone: never none, and mostly one.
 fn choose<'a>(
     nzb: &'a Nzb,
     asked: &PrepareRequest,
     episode: Option<&Episode>,
-) -> Result<Target<'a>, ApiError> {
-    let videos = names::videos_of(&nzb.files, &asked.release.title);
+) -> Result<Vec<Target<'a>>, ApiError> {
+    let every: Vec<&str> = nzb.files.iter().map(|f| f.name.as_str()).collect();
+    let disc: Vec<&NzbFile> = (nzb.files.iter().zip(names::of_disc(&every)))
+        .filter_map(|(f, is)| is.then_some(f))
+        .collect();
+    let of_disc = |f: &NzbFile| disc.iter().any(|d| std::ptr::eq(*d, f));
+    let mut videos = names::videos_of(&nzb.files, &asked.release.title);
+    videos.retain(|f| !of_disc(f));
     let archives: Vec<&NzbFile> = nzb
         .files
         .iter()
         .filter(|f| names::is_archive(&f.name))
         .collect();
     let sets = names::archive_sets(&archives);
+    let readable = sets.iter().filter(|s| told_by_name(&s.files).is_none());
+    let in_sets: u64 = readable.map(|s| posted(&s.files)).sum();
+    let others = nzb.files.iter().filter(|f| !names::is_par2(&f.name));
+    let all: u64 = others.clone().map(NzbFile::posted).sum();
+    // Beside a video a disc is an extra; so it is beside a larger archive or a larger file that no name tells.
+    let in_disc = posted(&disc);
+    if videos.is_empty() && in_disc > in_sets && in_disc * 2 >= all {
+        return Err(unreadable(Unreadable::Disc));
+    }
+    let from_videos = !videos.is_empty() && in_sets <= posted(&videos) * 2;
+    let targets = if from_videos {
+        let sized: Vec<_> = videos
+            .iter()
+            .map(|f| (f.name.as_str(), f.posted()))
+            .collect();
+        let at = names::pick_video(&sized, episode).ok_or_else(no_episode)?;
+        vec![Target {
+            files: vec![videos[at]],
+            random: false,
+            named: true,
+            of_pack: episode.is_some() && videos.len() > 1,
+        }]
+    } else if !sets.is_empty() {
+        choose_set(&sets, episode)?
+    } else {
+        // A name that says nothing: the largest file, when it is most of the post.
+        let largest = others
+            .max_by_key(|f| f.posted())
+            .filter(|f| f.posted() * 2 > all)
+            .ok_or_else(|| bad("no_video", "it holds no video"))?;
+        vec![Target {
+            files: vec![largest],
+            random: true,
+            named: false,
+            of_pack: false,
+        }]
+    };
+    let first = &targets[0];
+    if let Some(what) = told_by_name(&first.files) {
+        return Err(scoped(unreadable(what), first.of_pack));
+    }
     let hole = if videos.is_empty() {
         nzb::hole_in_archive(&sets, &archives, &nzb.files, episode)
     } else {
@@ -246,52 +384,10 @@ fn choose<'a>(
     if let Some((hole, episode_only)) = hole {
         return Err(scoped(ApiError::nzb_hole(hole), episode_only));
     }
-    let posted = |files: &[&NzbFile]| files.iter().map(|f| f.posted()).sum::<u64>();
-    let in_sets: u64 = sets.iter().map(|s| posted(&s.files)).sum();
-    let target = if !videos.is_empty() && in_sets <= posted(&videos) * 2 {
-        let sized: Vec<_> = videos
-            .iter()
-            .map(|f| (f.name.as_str(), f.posted()))
-            .collect();
-        let at = names::pick_video(&sized, episode).ok_or_else(no_episode)?;
-        Target {
-            files: vec![videos[at]],
-            random: false,
-            of_pack: episode.is_some() && videos.len() > 1,
-        }
-    } else if !sets.is_empty() {
-        let wanted = names::choices_for(&sets, episode);
-        let of_pack = wanted.len() < sets.len();
-        let elsewhere =
-            |s: &&names::ArchiveSet<'_>| s.files.iter().all(|f| names::names_one_episode(&f.name));
-        if !of_pack && sets.len() > 1 && episode.is_some() && wanted.iter().all(elsewhere) {
-            return Err(no_episode());
-        }
-        let best = wanted.into_iter().max_by_key(|s| posted(&s.files));
-        let set = best.ok_or_else(|| bad("no_video", "it holds no video"))?;
-        Target {
-            files: set.files.clone(),
-            random: set.random,
-            of_pack,
-        }
-    } else {
-        // A name that says nothing: the largest file, when it is most of the post.
-        let files = nzb.files.iter().filter(|f| !names::is_par2(&f.name));
-        let all: u64 = files.clone().map(NzbFile::posted).sum();
-        let largest = files
-            .max_by_key(|f| f.posted())
-            .filter(|f| f.posted() * 2 > all)
-            .ok_or_else(|| bad("no_video", "it holds no video"))?;
-        Target {
-            files: vec![largest],
-            random: true,
-            of_pack: false,
-        }
-    };
     // What Codename: Kaiju found left out itself, when it is of these files.
     let set_of = |name: &str| names::archive_part_of(name).map(|p| (p.set, p.naming));
     let told = asked.nzb_holes.iter().find(|h| {
-        target.files.iter().any(|f| {
+        first.files.iter().any(|f| {
             f.name.eq_ignore_ascii_case(&h.file)
                 || (h.article.is_none()
                     && set_of(&h.file).is_some()
@@ -299,9 +395,9 @@ fn choose<'a>(
         })
     });
     if let Some(hole) = told {
-        return Err(scoped(ApiError::nzb_hole(hole.clone()), target.of_pack));
+        return Err(scoped(ApiError::nzb_hole(hole.clone()), first.of_pack));
     }
-    Ok(target)
+    Ok(targets)
 }
 
 fn scoped(error: ApiError, episode_only: bool) -> ApiError {
@@ -626,8 +722,9 @@ impl Found {
 }
 
 /// What a job looks for, and with what.
+#[derive(Clone, Copy)]
 struct Search<'a> {
-    keys: Keys,
+    keys: &'a Keys,
     release: &'a str,
     episode: Option<&'a Episode>,
     at_once: usize,
@@ -708,14 +805,94 @@ impl Search<'_> {
             .await
     }
 
+    /// Which of the targets holds the asked episode, when their names do not say: each is looked into in turn. Gives its
+    /// volumes, and the video when it was found on the way.
+    async fn settle<'v>(
+        &self,
+        app: &'v AppState,
+        lane: Lane,
+        mut targets: Vec<Target<'v>>,
+    ) -> Result<(Target<'v>, Vec<Volume<'v>>, Option<Found>), ApiError> {
+        let opened = |target: &Target<'v>| -> Vec<Volume<'v>> {
+            let files = target.files.iter();
+            files.map(|f| Volume::new(app, lane, f)).collect()
+        };
+        if targets.len() == 1 {
+            let target = targets.remove(0);
+            let volumes = opened(&target);
+            if self.episode.is_none() || !target.random || volumes.len() < 2 {
+                return Ok((target, volumes, None));
+            }
+            // A 7z an episode, each under a random name, looks like one set.
+            let of_it = Self {
+                random: true,
+                ..*self
+            };
+            of_it.open_all(&volumes).await?;
+            for volume in &volumes {
+                if detect(&volume.read(0, 8).await?) == Some(Format::SevenZip) {
+                    targets.push(Target {
+                        files: vec![volume.file],
+                        random: false,
+                        named: false,
+                        of_pack: false,
+                    });
+                }
+            }
+            if targets.len() < 2 {
+                return Ok((target, volumes, None));
+            }
+        }
+        let all: u64 = targets.iter().map(|t| posted(&t.files)).sum();
+        let mut why: Option<ApiError> = None;
+        for mut target in targets {
+            let volumes = opened(&target);
+            let of_it = Self {
+                random: target.random,
+                ..*self
+            };
+            match of_it.locate(&volumes).await {
+                Ok(found) => {
+                    // Most of the post is no single episode's.
+                    target.of_pack |= posted(&target.files) * 2 <= all;
+                    return Ok((target, volumes, Some(found)));
+                }
+                Err(e) if matches!(e.reason, "no_episode" | "no_video") => {
+                    if e.episode_only || why.is_none() {
+                        why = Some(e);
+                    }
+                }
+                // Not known to hold the episode: what is wrong with it is no reason yet.
+                Err(e) if !target.named && e.is_bad_source => why = why.or(Some(e)),
+                Err(e) => return Err(scoped(e, target.of_pack)),
+            }
+        }
+        Err(why.unwrap_or_else(no_episode))
+    }
+
     /// Which of an archive's files is the video. One whose name says nothing counts when it is most of the archive; its
     /// first bytes are looked at later.
     fn pick(&self, files: &[(&str, u64)]) -> Result<usize, ApiError> {
-        let is_video =
-            |(name, size): &(&str, u64)| names::is_video_in_archive(name, *size, self.release);
-        let places: Vec<usize> = (0..files.len()).filter(|i| is_video(&files[*i])).collect();
+        let paths: Vec<&str> = files.iter().map(|(name, _)| *name).collect();
+        let disc = names::of_disc(&paths);
+        let is_video = |i: &usize| {
+            !disc[*i] && names::is_video_in_archive(files[*i].0, files[*i].1, self.release)
+        };
+        let places: Vec<usize> = (0..files.len()).filter(is_video).collect();
+        let size = |of: &dyn Fn(usize) -> bool| -> u64 {
+            let some = (0..files.len()).filter(|i| of(*i));
+            some.map(|i| files[i].1).sum()
+        };
+        let inner = |i: usize| names::is_inner_archive(files[i].0);
+        // The film is in the inner archive when that holds more than the videos beside it.
+        if size(&inner) > size(&|i| places.contains(&i)) {
+            return Err(unreadable(Unreadable::Nested));
+        }
         if places.is_empty() {
-            let all: u64 = files.iter().map(|(_, size)| size).sum();
+            let all = size(&|_| true);
+            if disc.contains(&true) && size(&|i| disc[i]) * 2 >= all {
+                return Err(unreadable(Unreadable::Disc));
+            }
             let largest = (0..files.len()).max_by_key(|i| files[*i].1);
             return largest
                 .filter(|i| files[*i].1 * 2 > all)
@@ -735,6 +912,19 @@ impl Search<'_> {
             size,
         };
         Ok((crypt, matches!(how.kdf, Kdf::Rar5 { check: Some(_), .. })))
+    }
+
+    /// `pick`, for an archive whose videos are all `packed`: that is wrong for every episode, also for one not in it.
+    fn pick_of(&self, files: &[(&str, u64)], packed: &[bool]) -> Result<usize, ApiError> {
+        let mut videos = (files.iter().zip(packed))
+            .filter(|((name, size), _)| names::is_video_in_archive(name, *size, self.release));
+        self.pick(files).map_err(|e| {
+            if e.reason == "no_episode" && videos.all(|(_, packed)| *packed) {
+                unsupported("its archive is compressed")
+            } else {
+                e
+            }
+        })
     }
 
     async fn locate(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
@@ -769,6 +959,9 @@ impl Search<'_> {
         let name = &volumes[first].file.name;
         let size = volumes[first].open().await?.size;
         let part = names::archive_part_of(name);
+        if let Some(what) = no_video_at_all(&volumes[first].read(0, 8).await?, false) {
+            return Err(unreadable(what));
+        }
         if volumes.len() > 1 && !self.random {
             // `film.mkv.001`: one file cut in pieces.
             let part = part.filter(|p| p.naming == Naming::Number);
@@ -784,9 +977,6 @@ impl Search<'_> {
             let mut found = whole(name.get(..set.len()).unwrap_or(name), all, ".001");
             found.parts = across(volumes, &(0..all));
             return Ok(found);
-        }
-        if volumes[first].read(0, 4).await?.starts_with(b"PK\x03\x04") {
-            return Err(unsupported("a zip is not read"));
         }
         let mut found = whole(name, size, "plain");
         found.parts[0].0 = first;
@@ -807,10 +997,17 @@ impl Search<'_> {
             || names::archive_part_of(&volume.file.name)
                 .is_some_and(|p| p.naming == Naming::Number);
         loop {
-            match scanner
-                .next(from, &bytes)
-                .map_err(|e| archive_refusal(&e))?
-            {
+            let step = match scanner.next(from, &bytes) {
+                Ok(step) => step,
+                // Bytes after the last file that are no header: some posters' volumes end so.
+                Err(ArchiveError::Corrupt { .. } | ArchiveError::HeaderCrc(_))
+                    if (entries.last()).is_some_and(|e| size.saturating_sub(e.data.end) < TAIL) =>
+                {
+                    break;
+                }
+                Err(e) => return Err(archive_refusal(&e)),
+            };
+            match step {
                 rar::Step::Need { offset, len } => {
                     let whole = offset == from && bytes.len() as u64 >= size.saturating_sub(offset);
                     if offset >= size || whole {
@@ -830,11 +1027,13 @@ impl Search<'_> {
                     let long = entry.size.unwrap_or(0);
                     if !entry.stored
                         && ours
+                        && !names::is_extra(&entry.name)
                         && names::is_video_in_archive(&entry.name, long, self.release)
                     {
                         return Err(unsupported("its archive is compressed"));
                     }
-                    let last = entry.split_after || size.saturating_sub(entry.data.end) < TAIL;
+                    // Else the next file can start here, however near the end: the next episode of a pack.
+                    let last = entry.split_after || entry.data.end >= size;
                     entries.push(entry);
                     if last && !(unnamed && scanner.format() == Some(Format::Rar4)) {
                         break;
@@ -881,7 +1080,13 @@ impl Search<'_> {
                 None => sizes.push((&entry.name, entry.size.unwrap_or(here))),
             }
         }
-        let (name, size) = sizes[self.pick(&sizes).map_err(|e| {
+        let packed: Vec<bool> = (sizes.iter())
+            .map(|(name, _)| {
+                let mut of_it = scans.iter().flat_map(|s| &s.entries);
+                of_it.any(|e| e.name == *name && !e.stored)
+            })
+            .collect();
+        let (name, size) = sizes[self.pick_of(&sizes, &packed).map_err(|e| {
             if sizes.is_empty() {
                 unsupported("its archive lists no file")
             } else {
@@ -977,7 +1182,8 @@ impl Search<'_> {
             }
         };
         let sizes: Vec<_> = entries.iter().map(|e| (e.name.as_str(), e.size)).collect();
-        let entry = &entries[self.pick(&sizes)?];
+        let packed: Vec<bool> = entries.iter().map(|e| e.data.is_none()).collect();
+        let entry = &entries[self.pick_of(&sizes, &packed)?];
         let data = entry.data.as_ref().filter(|d| d.end <= all);
         let data = data.ok_or_else(|| unsupported("its archive is compressed"))?;
         let crypt = match &entry.crypt {
@@ -1079,7 +1285,27 @@ async fn prepare(
     .await?;
     let nzb = nzb?;
     let episode = asked.episode.as_ref().map(Episode::new);
-    let target = choose(&nzb, &asked, episode.as_ref())?;
+    let targets = choose(&nzb, &asked, episode.as_ref())?;
+    let parse_ms = ms(since);
+    let since = Instant::now();
+    let keys = Keys {
+        password: password(&asked, &nzb),
+        made: tokio::sync::Mutex::default(),
+        stop: Arc::default(),
+    };
+    let search = Search {
+        keys: &keys,
+        release: &asked.release.title,
+        episode: episode.as_ref(),
+        at_once: gate::at_once(config),
+        random: false,
+    };
+    let (target, volumes, mut ready) = search.settle(app, asked.lane, targets).await?;
+    let settle_ms = ms(since);
+    let search = Search {
+        random: target.random,
+        ..search
+    };
     let mut seen = HashSet::new();
     let pieces: Vec<&str> = target
         .files
@@ -1095,7 +1321,7 @@ async fn prepare(
     file_id.copy_from_slice(&hash[..16]);
     let file_id = format!("{:032x}", u128::from_be_bytes(file_id));
     let mut timings = Timings {
-        parse_ms: ms(since),
+        parse_ms,
         ..Timings::default()
     };
 
@@ -1108,22 +1334,6 @@ async fn prepare(
         config,
         lane: asked.lane,
     };
-    let search = Search {
-        keys: Keys {
-            password: password(&asked, &nzb),
-            made: tokio::sync::Mutex::default(),
-            stop: Arc::default(),
-        },
-        release: &asked.release.title,
-        episode: episode.as_ref(),
-        at_once: gate::at_once(config),
-        random: target.random,
-    };
-    let volumes: Vec<Volume<'_>> = target
-        .files
-        .iter()
-        .map(|f| Volume::new(app, asked.lane, f))
-        .collect();
     // A post with a file for each episode: `target` is the asked one's alone.
     let episodes = match asked.episodes {
         Some(count) if !target.of_pack => count.get(),
@@ -1176,10 +1386,17 @@ async fn prepare(
         said.map(|()| ms(since))
     };
     let located = async {
-        search
-            .locate(&volumes)
-            .await
-            .map(|found| (found, ms(since)))
+        let found = match ready.take() {
+            Some(found) => found,
+            None => search.locate(&volumes).await?,
+        };
+        if !names::has_video_extension(&found.name) {
+            let head = found.read(&volumes, 0, HEAD).await?;
+            if let Some(what) = no_video_at_all(&head, found.kind != ArchiveKind::None) {
+                return Err(unreadable(what));
+            }
+        }
+        Ok((found, settle_ms + ms(since)))
     };
     let both = tokio::try_join!(gated, located).map_err(|e| scoped(e, target.of_pack));
     let (gate_ms, (found, archive_ms)) = both?;
@@ -1198,6 +1415,10 @@ async fn prepare(
     {
         let why = archive_refusal(&ArchiveError::WrongPassword);
         return Err(scoped(why, target.of_pack));
+    }
+    let inside = found.kind != ArchiveKind::None;
+    if let Some(what) = no_video_at_all(&head, inside).filter(|_| known.is_none()) {
+        return Err(scoped(unreadable(what), target.of_pack));
     }
     if known.is_none() && !names::has_video_extension(&found.name) {
         return Err(scoped(bad("no_video", "it holds no video"), target.of_pack));

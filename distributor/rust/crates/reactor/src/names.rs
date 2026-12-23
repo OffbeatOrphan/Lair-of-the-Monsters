@@ -86,6 +86,19 @@ re!(
     r"(?i)(?:^|[^a-z0-9])(?:nc[ ._-]?(?:op|ed)[0-9]*|creditless)(?:[^a-z]|$)"
 );
 
+re!(ZIP, r"(?i)\.zip(?:\.\d{2,3})?$");
+re!(
+    INNER_ARCHIVE,
+    r"(?i)\.(?:(?:rar|zip|7z|tar)(?:\.\d{2,3})?|r\d{2,3})$"
+);
+re!(DISC_IMAGE, r"(?i)\.(?:iso|img|bin|mdf|nrg)(?:\.\d{2,3})?$");
+re!(DISC_FOLDER, r"(?i)^(?:BDMV|VIDEO_TS)$");
+// What a DVD's and a Blu-ray's folders hold beside their videos.
+re!(
+    DISC_FILE,
+    r"(?i)^(?:(?:video_ts|vts_\d\d_\d)\.(?:vob|ifo|bup)|.+\.(?:bdmv|mpls|clpi))$"
+);
+
 /// The name a subject quotes.
 pub fn quoted_name(subject: &str) -> Option<&str> {
     let name = QUOTED.captures(subject)?.get(1)?.as_str();
@@ -180,6 +193,47 @@ fn episodes_of(path: &str) -> Vec<(u32, u32)> {
         }
     }
     out
+}
+
+/// What can never be streamed, as told before the video is looked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unreadable {
+    Zip,
+    Nested,
+    Disc,
+}
+
+impl Unreadable {
+    pub const fn why(self) -> &'static str {
+        match self {
+            Self::Zip => "it is a ZIP archive, which cannot be streamed",
+            Self::Nested => "its archive holds another archive, which cannot be streamed",
+            Self::Disc => "it is a disc image or a disc's folders, which cannot be streamed",
+        }
+    }
+}
+
+/// A ZIP archive, or a piece of one: `Film.zip`, `Film.zip.001`.
+pub fn is_zip(name: &str) -> bool {
+    ZIP.is_match(name)
+}
+
+/// An archive, or the volume of one, among the files of another.
+pub fn is_inner_archive(path: &str) -> bool {
+    INNER_ARCHIVE.is_match(path)
+}
+
+/// Which of the files, all of one post or archive, are of a disc: an image, or anything in a raw disc's folders. Blu-ray's
+/// videos are told without their folder too, by the files beside them.
+pub fn of_disc(paths: &[&str]) -> Vec<bool> {
+    let blu_ray = paths.iter().any(|p| ends(p, &[".bdmv", ".mpls", ".clpi"]));
+    let is = |path: &&str| {
+        DISC_IMAGE.is_match(path)
+            || DISC_FILE.is_match(base(path))
+            || path.split(['/', '\\']).any(|f| DISC_FOLDER.is_match(f))
+            || (blu_ray && ends(path, &[".m2ts"]))
+    };
+    paths.iter().map(is).collect()
 }
 
 /// Whether a video is an extra and no episode: in a folder of extras, or named as an opening or ending without credits.
