@@ -534,6 +534,9 @@ async fn a_lone_unnumbered_video_passes_beside_what_names_no_episode() {
         })
         .collect();
     assert_eq!(p.finds("trusted", &files, Some(4)).await, random);
+    let mut one = named(&["S.S01E03.mkv"], 1000);
+    one.push(files[0].clone());
+    assert_eq!(p.finds("trusted-one", &one, Some(4)).await, random);
 }
 
 /// `tests/unit/health-archive-sets.test.ts`: a season pack of one 7z an episode, each under a random name.
@@ -686,23 +689,27 @@ async fn an_archive_in_an_archive_is_refused() {
             .await;
         assert!(why.contains("another archive"), "{why}");
     }
-    // Beside the video: refused when it holds more than the video does, as a film with a trailer beside it.
-    for (tag, size, plays) in [
-        ("less", 2999, true),
-        ("same", 3000, true),
-        ("more", 3001, false),
-    ] {
-        let inner = film(size);
-        let files = one_rar(
-            "s.rar",
-            &[stored("Film.mkv", &data), stored("in.rar", &inner)],
-        );
-        if plays {
-            assert_eq!(p.finds(tag, &files, None).await, "Film.mkv");
-        } else {
-            p.refuses(tag, &files, None, UNSUPPORTED).await;
+    // Beside the video in it too, however small and wherever it is: a film with its subtitles packed, or a season.
+    for (i, inner) in ["in.rar", "Subs/Film.zip", "Subs.7z.001"]
+        .into_iter()
+        .enumerate()
+    {
+        for size in [0, 1, 2999, 3000, 3001] {
+            let small = film(3001)[..size].to_vec();
+            let inside = [stored("S.S01E04.mkv", &data), stored(inner, &small)];
+            for (kind, episode) in [("film", None), ("asked", Some(4)), ("lacks", Some(5))] {
+                let tag = format!("beside-{i}-{size}-{kind}");
+                let why = p
+                    .refuses(&tag, &one_rar("s.rar", &inside), episode, UNSUPPORTED)
+                    .await;
+                assert!(why.contains("another archive"), "{tag}: {why}");
+            }
         }
     }
+    // Beside the archive, and not in it, another one does no harm.
+    let mut files = one_rar("Film.rar", &[stored("Film.mkv", &data)]);
+    files.extend(one_rar("Film.Subs.rar", &[stored("Film.srt", b"1")]));
+    assert_eq!(p.finds("two-archives", &files, None).await, "Film.mkv");
 }
 
 #[tokio::test(flavor = "multi_thread")]

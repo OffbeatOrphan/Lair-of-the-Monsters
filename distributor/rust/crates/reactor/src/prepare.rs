@@ -245,17 +245,25 @@ fn read_nzb(asked: &mut PrepareRequest) -> Result<Nzb, ApiError> {
     nzb::parse(&raw)
 }
 
+/// What names say of whether the asked episode is in these files.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Told {
+    /// Theirs name it.
+    Named,
+    /// Nothing.
+    Nothing,
+    /// Something beside them names another episode: a video in them whose name says none is not the asked one.
+    Doubted,
+}
+
 /// The files the video is in.
 struct Target<'a> {
     files: Vec<&'a NzbFile>,
     /// Their names say nothing of what they are.
     random: bool,
-    /// Named for the asked episode.
-    named: bool,
+    told: Told,
     /// The post has a file or a set for each episode: what is wrong with these is this episode's alone.
     of_pack: bool,
-    /// Something beside them names another episode: a video in them whose name says none is not the asked one.
-    beside: bool,
 }
 
 fn posted(files: &[&NzbFile]) -> u64 {
@@ -285,18 +293,25 @@ fn choose_set<'a>(
     let count = sets.len();
     let names =
         |s: &names::ArchiveSet<'_>, is: &dyn Fn(&str) -> bool| s.files.iter().any(|f| is(&f.name));
-    let beside = |s: &names::ArchiveSet<'_>| {
+    let unnamed_is = |s: &names::ArchiveSet<'_>| {
         let mine = |other: &NzbFile| s.files.iter().any(|f| std::ptr::eq(*f, other));
-        others.iter().any(|other| !mine(other))
+        if others.iter().any(|other| !mine(other)) {
+            Told::Doubted
+        } else {
+            Told::Nothing
+        }
     };
     let Some(episode) = episode.filter(|_| count > 1) else {
         sets.truncate(1);
         let one = |s: &names::ArchiveSet<'a>| Target {
             files: s.files.clone(),
             random: s.random,
-            named: false,
+            told: if episode.is_some_and(|e| names(s, &|n| e.is_in(n))) {
+                Told::Named
+            } else {
+                unnamed_is(s)
+            },
             of_pack: false,
-            beside: beside(s),
         };
         return Ok(sets.into_iter().map(one).collect());
     };
@@ -309,15 +324,14 @@ fn choose_set<'a>(
         .into_iter()
         .filter(|s| posted(&s.files) > most && names(s, &|n| !names::names_one_episode(n)));
     let of_pack = named.len() < count;
-    let target = |s: &names::ArchiveSet<'a>, named| Target {
+    let target = |s: &names::ArchiveSet<'a>, told| Target {
         files: s.files.clone(),
         random: s.random,
-        named,
-        of_pack: named && of_pack,
-        beside: !named && beside(s),
+        told,
+        of_pack: told == Told::Named && of_pack,
     };
-    let targets: Vec<_> = (named.iter().map(|s| target(s, true)))
-        .chain(unnamed.map(|s| target(s, false)))
+    let targets: Vec<_> = (named.iter().map(|s| target(s, Told::Named)))
+        .chain(unnamed.map(|s| target(s, unnamed_is(s))))
         .collect();
     if targets.is_empty() {
         return Err(no_episode());
@@ -368,9 +382,8 @@ fn choose<'a>(
         vec![Target {
             files: vec![videos[at]],
             random: false,
-            named: true,
+            told: Told::Named,
             of_pack: episode.is_some() && videos.len() > 1,
-            beside: false,
         }]
     } else if !sets.is_empty() {
         let others: Vec<&NzbFile> = (videos.iter().chain(&archives))
@@ -387,9 +400,8 @@ fn choose<'a>(
         vec![Target {
             files: vec![largest],
             random: true,
-            named: false,
+            told: Told::Nothing,
             of_pack: false,
-            beside: false,
         }]
     };
     let first = &targets[0];
@@ -855,15 +867,14 @@ impl Search<'_> {
                         targets.push(Target {
                             files: vec![volume.file],
                             random: false,
-                            named: false,
+                            told: target.told,
                             of_pack: false,
-                            beside: target.beside,
                         });
                     }
                 }
             }
             if targets.len() < 2 {
-                if !target.beside {
+                if target.told != Told::Doubted {
                     return Ok((target, volumes, None));
                 }
                 targets = vec![target];
@@ -883,10 +894,12 @@ impl Search<'_> {
                 Ok(found) => {
                     // Most of the post is no single episode's.
                     target.of_pack |= posted(&target.files) * 2 <= all;
-                    if target.named || self.episode.is_none_or(|e| e.is_in(&found.name)) {
+                    if target.told == Told::Named
+                        || self.episode.is_none_or(|e| e.is_in(&found.name))
+                    {
                         return Ok((target, volumes, Some(found)));
                     }
-                    if target.beside {
+                    if target.told == Told::Doubted {
                         why = Some(no_episode());
                     } else if unnamed.is_none() {
                         unnamed = Some((target, volumes, Some(found)));
@@ -898,7 +911,7 @@ impl Search<'_> {
                     }
                 }
                 // Not known to hold the episode: what is wrong with it is no reason yet.
-                Err(e) if !target.named && e.is_bad_source => why = why.or(Some(e)),
+                Err(e) if target.told != Told::Named && e.is_bad_source => why = why.or(Some(e)),
                 Err(e) => return Err(scoped(e, target.of_pack)),
             }
         }
@@ -922,9 +935,8 @@ impl Search<'_> {
             let some = (0..files.len()).filter(|i| of(*i));
             some.map(|i| files[i].1).sum()
         };
-        let inner = |i: usize| names::is_inner_archive(files[i].0);
-        // The film is in the inner archive when that holds more than the videos beside it.
-        if size(&inner) > size(&|i| places.contains(&i)) {
+        // However small it is beside a video, as 0.8.0.
+        if paths.iter().any(|path| names::is_inner_archive(path)) {
             return Err(unreadable(Unreadable::Nested));
         }
         if places.is_empty() {
