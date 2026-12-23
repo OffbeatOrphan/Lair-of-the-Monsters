@@ -20,6 +20,7 @@ confirm:
   - clue: altmount-missing-volumes
     answer: yes
 fix: "#245 (PR #252, 6efbc7c; ADR 0005 amended 2026-11-23): a read-error is retried once with the Walk's other checks stopped, then the Source is not uploaded"
+superseded: 0.9.0
 seen:
   - check: 2026-11-21T050927Z-baseline-218-wifi
     title: The Witcher S01E01
@@ -86,3 +87,4 @@ The chain (read-error, original uploaded, AltMount refusal) is proved by the log
 - 2026-11-24: its confirming recipe runs (#283): Clues unscramble-read-error, original-uploaded-after-unscramble, altmount-missing-volumes.
 - 2026-12-01: #403: the Play-time check of a Scrambled RAR set reads every part's first article, kept for Unscramble, so the prepare reads only what the check could not; a missing first article (430 or no data, asked twice) blocks the set at the check, and is no longer uploaded when Unscramble finds it (a Source failure). A read-error after a passed check is still not uploaded (#245) and still a check miss: Pan's Labyrinth's 4K4U set, Case log `check-miss-unscramble-4195e7e9`, whose cause is [unscramble-read-cause-unknown](unscramble-read-cause-unknown.md)'s.
 - 2026-12-01: #411 takes the first-article reads out of the Play-time check again (they ran into their 15 s on both of Pan's Labyrinth's big sets, drill-down `2026-12-01T152238Z-drill-down`), so Unscramble reads them all for the Source it prepares; a missing one ends its read at once, and each of its readers keeps its connection from part to part. A set missing a first article is a check miss again, not uploaded.
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in Unscramble, which 0.9.0 took out; the Yamata Reactor puts a Scrambled RAR set (RAR4 and RAR5) in order by its volumes' own headers. A lead only for plays AltMount made.

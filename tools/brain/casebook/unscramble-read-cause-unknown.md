@@ -16,6 +16,7 @@ confirm:
   - clue: provider-read-failed
     answer: yes
 fix: none yet
+superseded: 0.9.0
 seen:
   - check: 2026-11-21T050927Z-baseline-218-wifi
     title: The Witcher S01E01
@@ -58,3 +59,4 @@ None yet. [unscramble-read-error](unscramble-read-error.md)'s fix (#245) keeps s
 - 2026-11-24: a `check miss` sign added (#283): the Source passed its Play-time check before AltMount refused it, so Diagnosis fingerprints the failure as a check miss when the play still ended in video (a fallback that hides a check miss, README "Not signs").
 - 2026-12-01: #403 records the failed read (`why` on the `unscramble` step line, dev switch on) and moves the first-article reads into the Play-time check. Pan's Labyrinth's 4K4U set (check `2026-12-01T133841Z-before-381-pans-labyrinth`, Case log `check-miss-unscramble-4195e7e9`) ended `read-error` twice although all 133 of its first articles read intact 13 minutes later: not a missing article. The cause stays open.
 - 2026-12-01: #411 found a lead, not proved. While the same Walk's checks hold connections, Unscramble's readers outnumber the slots left, and a connection given back while anyone waits for one is closed (`nntpConnection.ts`), so every part's read opened a new connection, with its DNS lookup and login (138 reads on 138 connections in the scrambled-set suite); #245's retry, with the Walk's checks stopped, has the cap to itself and opens few. A new connection's DNS lookup failed in both of Pan's Labyrinth's runs while first articles were read (`getaddrinfo EAI_AGAIN news.newshosting.com`: the 7z check's header read at 13:38:58 in `2026-12-01T133841Z-before-381-pans-labyrinth`, its STATs at 15:23:00 in `2026-12-01T152238Z-drill-down`). #411 has each reader keep its connection; the next `read-error`'s `why` will show whether its reads fail on new connections.
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in Unscramble, which 0.9.0 took out; the Yamata Reactor puts a Scrambled RAR set (RAR4 and RAR5) in order by its volumes' own headers. A lead only for plays AltMount made.

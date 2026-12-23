@@ -43,7 +43,7 @@ seen:
 ## History
 ```
 
-The fields, all ten, in this order (and `accepts`, the one that may be left out, right after `fix`):
+The fields, all ten, in this order (and the two that may be left out, `accepts` and then `superseded`, right after `fix`):
 
 | Field | What it holds |
 |---|---|
@@ -57,6 +57,7 @@ The fields, all ten, in this order (and `accepts`, the one that may be left out,
 | `confirm` | The confirming test: a recipe of Clues, each a `clue` name with the `answer` (`yes` or `no`) that proves the cause on this failure's own evidence. Until a Clue is built the recipe names the Clue it will need. An old cause whose evidence is gone says `none (no evidence kept)`. |
 | `fix` | The ticket and PR, the workaround for a cause that isn't KaijuFlow's, or `none yet`. |
 | `accepts` | Optional. `nothing to play`: the fix ticket's acceptance counts a Drill-down that ends with nothing to play as a pass (#362). The [Drill-down](../docs/formats.md#drill-down) then marks the entry `proved fixed` when its play's only failure is nothing to play, every Source KaijuFlow looked at failed its check: no Source failed after its check (no failed AltMount import), no Regeneration, no check miss, no slow play (indexers down is no pass: nothing was searched). `no Source listed`: the fix is meant to leave the title's list empty (#469), so the Drill-down marks the entry `proved fixed` when its play's only failure is a list that held no Source (KaijuFlow's search, or its filters, kept none) every search got a real answer (a timeout, or an error or web page in place of results, proves nothing), and Diagnosis proved no KaijuFlow cause on it. Each value counts only its own case; any other failure still reopens it. Give it only when the fix ticket's acceptance says so. |
+| `superseded` | Optional. The Version that took the cause's own code away: `0.9.0`, where the Yamata Reactor took the place of AltMount, Unscramble and the check made for them (#1314). The entry stays, `status` and all, for the evidence of older plays: Diagnosis makes it a lead only for a play AltMount made (its log names a Source the play prepared, `clues.made_with_altmount`), and a Drill-down on any other play leaves it unmarked. |
 | `seen` | Every occurrence: `check` (the run or check folder, or what is left of it), `title`, `play` (which press, or the evidence folder Diagnosis proved it in; optional), `date` (`YYYY-MM-DD`), `rules` (the masking rules' version Diagnosis matched it with; optional, absent on the converted ones). The index counts them and gives the first and last date. Diagnosis adds an occurrence only when the entry's confirming test passed on that failure (`diagnosis.py record`, [formats](../docs/formats.md#diagnosis)). |
 
 Values are plain text, or a JSON string in double quotes when they hold a `#`, a `: `, or start with a sign YAML reads otherwise (`"`, `[`, `-`, `*` and the like); the check names the line that needs quotes. The front matter is a small subset of YAML: `field: value`, and lists under `field:` whose items are a value (`  - value`) or `key: value` pairs (`  - key: value`, then `    key: value`).

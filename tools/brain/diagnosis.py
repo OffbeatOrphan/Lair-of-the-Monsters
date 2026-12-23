@@ -229,10 +229,13 @@ def load_index(folder=None):
         return json.load(f)['entries']
 
 
-def leads(fp, entries):
-    """The entries whose match fits, most occurrences first, each with the sign that fit."""
+def leads(fp, entries, altmount=True):
+    """The entries whose match fits, most occurrences first, each with the sign that fit. `altmount`: AltMount made the play
+    (clues.made_with_altmount); without it an entry whose cause went with AltMount (`superseded`) is none."""
     out = []
     for e in entries:
+        if e.get('superseded') and not altmount:
+            continue
         sign = next((m for m in e['match'] if sign_fits(m['sign'], fp)), None)
         if sign:
             out.append({'id': e['id'], 'sign': sign['sign'], 'sign_rules': sign['rules'], 'occurrences': e['occurrences'],
@@ -288,9 +291,10 @@ def diagnose(folder, entries=None, library=None, rules=None):
     library = clues.CLUES if library is None else library
     rules = load_rules() if rules is None else rules
     out = []
+    altmount = clues.made_with_altmount(ev)
     for f in failures(ev):
         fp = fingerprint(f, ev, rules)
-        tried = [prove(lead, ev, f, library) for lead in leads(fp, entries)]
+        tried = [prove(lead, ev, f, library) for lead in leads(fp, entries, altmount)]
         v, cause, proved_by, says = verdict(tried)
         out.append({'release': f['release'], 'kind': f['kind'], 'where': f['where'], 'reason': f['reason'],
                     'fingerprint': fp, 'leads': tried, 'verdict': v, 'cause': cause, 'proved_by': proved_by, 'says': says})

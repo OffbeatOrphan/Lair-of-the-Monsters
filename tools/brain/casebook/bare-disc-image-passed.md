@@ -18,6 +18,7 @@ confirm:
   - clue: altmount-no-allowed-extension
     answer: yes
 fix: "#120 (PR #139): a bare .iso or .img as the largest file is blocked as \"Disc image\" without sampling"
+superseded: 0.9.0
 seen:
   - check: archive/2026-11-13T053200Z-baseline
     title: The Matrix
@@ -57,3 +58,4 @@ Nothing tested and rejected yet.
 ## History
 
 - 2026-11-24: converted from the casebook sweep (draft A7).
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in the check made for AltMount and in what AltMount refused; the Yamata Reactor's check is its own prepare, which refuses a disc image. A lead only for plays AltMount made.

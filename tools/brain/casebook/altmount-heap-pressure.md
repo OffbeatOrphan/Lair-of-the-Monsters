@@ -14,6 +14,7 @@ confirm:
   - clue: import-wait-long
     answer: yes
 fix: none yet
+superseded: 0.9.0
 seen:
   - check: 2026-11-20T223814Z-baseline-189
     title: no play tied to it
@@ -52,3 +53,4 @@ None yet.
 - 2026-11-24: converted from the casebook sweep (draft D7).
 - 2026-11-24: its slow-play sign names the last step line, `first_byte ok` (was `slow play | import_wait ok | *`, which no fingerprint gives: a slow play's video came, so its last step line is `first_byte`; where the time went is the confirming test's to tell; review of #279).
 - 2026-11-24: its slow-play sign is `slow play | first_byte ok | *most time in import_wait*` (rules 2): the step of the played Source that took the most time, `import_wait`, as rules 2's fingerprint gives it (review of #279, round 2).
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in AltMount v0.4.0, which 0.9.0 took out. A lead only for plays AltMount made.

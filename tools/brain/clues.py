@@ -7,7 +7,8 @@ failure Diagnosis is proving (`release`, the Source that failed, or None for a p
 evidence so every claim can be checked against it. A Casebook entry's `confirm` is a recipe of Clue names, each with the
 answer that proves the cause (tools/brain/casebook/README.md); `casebook.py check` counts a recipe as a confirming test
 that runs only when every Clue it names is registered here. A new Clue is built only for a truly new question, and
-nothing is ever deleted from the library. Each Clue is tried in `npm run check:brain` on two real captures, the cause
+nothing is ever deleted from the library: the Clues that read AltMount's log answer for the plays it made, before 0.9.0
+(`made_with_altmount`). Each Clue is tried in `npm run check:brain` on two real captures, the cause
 present (yes) and absent (no): test_diagnosis.py.
 """
 import collections
@@ -104,6 +105,14 @@ def altmount_lines(evidence, release):
             continue
         out.append(line)
     return out
+
+
+def made_with_altmount(evidence):
+    """Whether AltMount, the Backend until 0.9.0, made this play: its log names a Source the play prepared. The Yamata
+    Reactor hands AltMount nothing, so a copy that still runs beside it names none."""
+    sources = {s['title'] for s in evidence.steps if s.get('step') in PREPARE and s.get('title')}
+    names = [re.compile(br.upload_name(release)) for release in sources]
+    return any(name.search(line) for line in evidence.am_lines for name in names)
 
 
 def _altmount_said(evidence, failure, pattern, what):
@@ -1474,13 +1483,15 @@ VIDEO = re.compile(rf'\.{MEDIA}$', re.I)
 BARE_NUMBER = re.compile(r'^(?:\[[^\]]*\][ ._]*)*(.+?)[ ._]+-[ ._]+0*(\d{1,4})(?:v\d)?(?=[ ._]*[\[(.]|[ ._]|$)')
 CHECK_LIST = ']   files: '  # up to 3 of the files an archive's header names, as the Health check logs them
 ARCHIVE_COUNT = re.compile(r'\] Archive: .*, (\d+) files')  # the line before it: how many the header names
-PASS_RULE = 'health/altmountPassRule'  # KaijuFlow's port of AltMount v0.4.0's matcher, and its pack rule (#346, #461)
+# KaijuFlow's port of AltMount v0.4.0's matcher, and its pack rule (#346, #461): gone from the app with 0.9.0, kept for the
+# evidence of the plays AltMount made
+PASS_RULE = 'tools/brain/retired/altmountPassRule'
 
 
 @clue('check-passed-episode-not-in-pack', "Did the Play-time check pass a Source in which no video file is one AltMount's "
       'matcher reads as the requested episode (a single file of many episodes, or only extras), not named SSEE?')
 def check_passed_episode_not_in_pack(evidence, failure):
-    """KaijuFlow's (#287, Case log check-miss-import-wait-f98e6990): the pass rule (src/health/altmountPassRule.ts,
+    """KaijuFlow's (#287, Case log check-miss-import-wait-f98e6990): the pass rule (now retired/altmountPassRule.ts,
     #346) refused a pack only when two or more of its videos named other episodes of the season, so a release of one
     video (Star.Wars.Clone.Wars.S01E01-E10...mkv, read as episodes 1 and 10) or of videos that name no episode (only the
     NCOP and NCED extras) passed the check, and AltMount then found no file for the episode; #461 refuses both. A

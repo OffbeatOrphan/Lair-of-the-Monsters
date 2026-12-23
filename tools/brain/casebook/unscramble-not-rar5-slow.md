@@ -12,6 +12,7 @@ confirm:
   - clue: unscramble-not-rar5-slow
     answer: yes
 fix: "#193 (in PR #225): a set with no RAR or number names is decided from the names alone"
+superseded: 0.9.0
 seen:
   - check: 2026-11-09 runs (logs lost)
     title: 7 imports
@@ -53,3 +54,4 @@ Nothing tested and rejected yet.
 - 2026-11-24: converted from the casebook sweep (draft B6). Seen in most runs up to `2026-11-23T183239Z-baseline-218`.
 - 2026-11-24: its slow-play sign names the last step line, `first_byte ok` (was `slow play | unscramble ok | *`, which no fingerprint gives: a slow play's video came, so its last step line is `first_byte`; where the time went is the confirming test's to tell; review of #279).
 - 2026-11-24: its slow-play sign is `slow play | first_byte ok | *most time in unscramble*` (rules 2): the step of the played Source that took the most time, `unscramble`, as rules 2's fingerprint gives it (review of #279, round 2).
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in Unscramble, which 0.9.0 took out; the Yamata Reactor puts a Scrambled RAR set (RAR4 and RAR5) in order by its volumes' own headers. A lead only for plays AltMount made.

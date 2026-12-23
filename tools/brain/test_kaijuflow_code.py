@@ -11,15 +11,15 @@ import unittest.mock
 
 import kaijuflow_code
 
-MODULE = 'health/altmountPassRule'
+MODULE = 'tools/brain/retired/altmountPassRule'
 
 
 class NoNodeModulesTest(unittest.TestCase):
     def test_a_checkout_without_node_modules_names_npm_ci(self):
         repo = tempfile.mkdtemp(prefix='kf-no-node-modules-')
         self.addCleanup(shutil.rmtree, repo, True)
-        os.makedirs(os.path.join(repo, 'src', 'health'))
-        shutil.copy(os.path.join(kaijuflow_code.REPO, 'src', MODULE + '.ts'), os.path.join(repo, 'src', 'health'))
+        os.makedirs(os.path.join(repo, os.path.dirname(MODULE)))
+        shutil.copy(os.path.join(kaijuflow_code.REPO, MODULE + '.ts'), os.path.join(repo, os.path.dirname(MODULE)))
         with unittest.mock.patch.object(kaijuflow_code, 'REPO', repo):
             with self.assertRaises(RuntimeError) as caught:
                 kaijuflow_code.call(MODULE, 'altMountReadsEpisode', [['Show.S01E02.1080p.mkv', 1, 2]])

@@ -12,6 +12,7 @@ confirm:
   - clue: check-passed-archive-pack-read-in-part
     answer: yes
 fix: none yet
+superseded: 0.9.0
 seen:
   - check: 2026-12-17T135857Z-full-check-no-head-start
     title: Slam Dunk S01E43
@@ -57,3 +58,4 @@ None yet.
 ## History
 
 - 2026-12-17: written up from Case log `check-miss-import-wait-f98e6990` (probable) by the diagnosing agent (#287).
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in the check made for AltMount and in what AltMount refused; the Yamata Reactor's check is its own prepare. A lead only for plays AltMount made.

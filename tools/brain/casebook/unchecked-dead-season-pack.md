@@ -16,6 +16,7 @@ confirm:
   - clue: articles-missing
     answer: yes
 fix: "#190 (PR #210): no Unchecked Source goes to AltMount; #203 (PR #225): the check samples the wanted episode's file; #191 deleted the list-time check"
+superseded: 0.9.0
 seen:
   - check: 2026-11-20T223814Z-baseline-189
     title: The Twilight Zone S02E06
@@ -65,3 +66,4 @@ Nothing tested and rejected yet.
 - 2026-11-24: converted from the casebook sweep (draft A2).
 - 2026-11-24: its confirming recipe runs (#283): Clues played-source-unchecked, altmount-fast-fail-refused.
 - 2026-11-24: the recipe also needs `articles-missing` (#284), a live Clue: the pack's articles are gone from the provider.
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in the check made for AltMount and in what AltMount refused; the Yamata Reactor's check is its own prepare. A lead only for plays AltMount made.

@@ -12,6 +12,7 @@ confirm:
   - clue: check-passed-episode-not-in-pack
     answer: yes
 fix: "#461 (the fix ticket; #549, which `diagnosis.py fix` filed too, closed as its duplicate)"
+superseded: 0.9.0
 seen:
   - check: 2026-12-02T135955Z-full-check
     title: "Star Wars: Clone Wars S01E04"
@@ -73,3 +74,4 @@ None yet.
 - 2026-12-03: written up from Case log `check-miss-import-wait-f98e6990` (proved) by the diagnosing agent (#287).
 - 2026-12-03: its fix is #461, an open ticket for the same cause (owner); #549, filed by Diagnosis the same day, closed as its duplicate.
 - 2026-12-03: proved fixed by the Drill-down 2026-12-03T140206Z-drill-down: Star Wars: Clone Wars S01E04 played with no failure (evidence/01-star-wars-clone-wars-s01e04). (Drill-down, #272)
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in the check made for AltMount and in what AltMount refused; the Yamata Reactor's check is its own prepare. A lead only for plays AltMount made.

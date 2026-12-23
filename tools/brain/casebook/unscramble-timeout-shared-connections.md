@@ -18,6 +18,7 @@ confirm:
   - clue: altmount-missing-volumes
     answer: yes
 fix: "#119 (PR #139): Unscrambles run one at a time, each with its own 15 s; #192 and #226 prepare only the played Source; #245 stops an unordered set from going up"
+superseded: 0.9.0
 seen:
   - check: archive/2026-11-13T053200Z-baseline
     title: Inception
@@ -62,3 +63,4 @@ Nothing tested and rejected yet.
 
 - 2026-11-24: converted from the casebook sweep (draft A3).
 - 2026-11-24: a `check miss` sign added (#283): the Source passed its Play-time check before AltMount refused it, so Diagnosis fingerprints the failure as a check miss when the play still ended in video (a fallback that hides a check miss, README "Not signs").
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in Unscramble, which 0.9.0 took out; the Yamata Reactor puts a Scrambled RAR set (RAR4 and RAR5) in order by its volumes' own headers. A lead only for plays AltMount made.
