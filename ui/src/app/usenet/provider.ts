@@ -8,7 +8,7 @@ export interface ProviderView {
   username: string;
   connections: number | null;
   hasPassword: boolean;
-  /** "Verify TLS certificates": one setting for Codename: Kaiju's and the built-in AltMount's provider connections. */
+  /** "Verify TLS certificates": whether the Yamata Reactor's connections to the provider check its certificate. */
   verifyTlsCertificates: boolean;
 }
 
@@ -44,7 +44,7 @@ export async function loadProvider(): Promise<{ provider: ProviderView | null } 
   return { provider: r.body.provider ?? null };
 }
 
-/** Save and test: logs in to the provider; saves (Codename: Kaiju and the built-in AltMount) only when that works. */
+/** Save and test: logs in to the provider; saves, and gives it to the Yamata Reactor, only when that works. */
 export async function saveProvider(input: ProviderInput): Promise<SaveReply> {
   const r = await api<Partial<SaveReply> & { error?: string }>('/api/usenet/provider', { method: 'POST', body: input });
   return {

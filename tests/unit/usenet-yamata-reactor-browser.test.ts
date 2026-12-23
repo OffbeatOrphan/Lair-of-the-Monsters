@@ -197,16 +197,16 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
 
     await openUsenet();
 
-    // 2. Rail shows active Yamata Reactor metrics and legacy AltMount sidecar rail is absent.
+    // 2. Rail shows the Yamata Reactor's metrics, and no other program's rail.
     await railRegion().getByText('Streams each Source').waitFor();
     await railRegion().getByText('Running, built in').waitFor();
     await railRegion().getByText('8 / 20 (2 busy)').waitFor();
     await railRegion().getByText('Playing').waitFor();
-    assert.equal(await page.getByRole('region', { name: 'AltMount', exact: true }).count(), 0, 'legacy AltMount rail must not render when Yamata Reactor is active');
+    assert.equal(await page.getByRole('region', { name: 'AltMount', exact: true }).count(), 0, 'no AltMount rail');
 
     // No legacy internal terms leaked into visible Usenet page text.
     const visibleText = await page.locator('main').innerText();
-    assert.doesNotMatch(visibleText, /\b(Distributor|AltMount|NNTP)\b/i, 'Usenet page must not expose Distributor, AltMount, or NNTP in Yamata Reactor mode');
+    assert.doesNotMatch(visibleText, /\b(Distributor|AltMount|NNTP)\b/i, 'Usenet page must not expose Distributor, AltMount, or NNTP');
 
     // 3. Hidden tuning keys must NOT appear on the Usenet tuning form.
     const tuningText = await tuningRegion().innerText();
@@ -347,8 +347,18 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     const failed = page.getByText('Couldn\'t load the Yamata Reactor\'s settings: The server is busy.');
     assert.equal(await playbackWith({ status: 503, json: { error: 'The server is busy.' } }, () => failed.waitFor()), 0);
     assert.equal(await page.getByLabel('Early check threshold (pieces)').count(), 0, 'no form for a Backend nobody knows');
-    const altmount = { ok: true, state: 'Connected, built in', builtIn: true, backend: 'altmount' };
-    assert.equal(await playbackWith({ status: 200, json: altmount }, () => page.getByLabel(/quiet zone/i).first().waitFor()), 1);
+    const nameless = page.getByText('Couldn\'t load the Yamata Reactor\'s settings: Codename: Kaiju did not say what streams the videos.');
+    assert.equal(await playbackWith({ status: 200, json: { ok: true, state: 'Connected, built in' } }, () => nameless.waitFor()), 0);
+
+    // The Usenet page's rail says a failed look too, beside a tuning form that loaded, and Check again finds it back.
+    await page.route('**/api/usenet/altmount', route => route.fulfill({ status: 503, json: { error: 'The server is busy.' } }));
+    await openUsenet();
+    await railRegion().getByText('Status unavailable').waitFor();
+    await railRegion().getByText('The server is busy.').waitFor();
+    assert.equal(await tuningRegion().getByText(/Saved for when/).count(), 0, 'the numbers are in use, whatever the look said');
+    await page.unroute('**/api/usenet/altmount');
+    await railRegion().getByRole('button', { name: 'Check again' }).click();
+    await railRegion().getByText('Running, built in').waitFor();
     asks.length = 0;
     await openPlayback();
     assert.equal(asks.length, 1);

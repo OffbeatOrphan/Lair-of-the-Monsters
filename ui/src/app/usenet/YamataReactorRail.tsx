@@ -2,24 +2,19 @@
 // when reported, and a quiet Check again control when attention is needed.
 import { Block } from '@/components/layout';
 import { Button, StateLine } from '@/components/form';
-import { deriveYamataReactorRailView, isYamataReactorBackend, type UsenetEngineStatus } from './yamataReactorModel';
+import { deriveYamataReactorRailView, type UsenetEngineStatus } from './yamataReactorModel';
 
 export function YamataReactorRail({
   engine,
-  tuningInUse,
-  tuningError,
   onCheck,
 }: {
   engine: UsenetEngineStatus | null;
-  tuningInUse: boolean | null;
-  tuningError?: string | null;
   onCheck: () => void;
 }) {
-  const view = deriveYamataReactorRailView({ engine, tuningInUse, tuningError });
-  const note = isYamataReactorBackend(engine) ? 'Streams each Source' : 'Built in';
+  const view = deriveYamataReactorRailView({ engine });
 
   return (
-    <Block title="Yamata Reactor" note={note}>
+    <Block title="Yamata Reactor" note="Streams each Source">
       <div className="flex flex-col gap-2 px-4 py-3" role="status" aria-live="polite">
         <StateLine tone={view.tone}>{view.state}</StateLine>
         {view.summary && (
