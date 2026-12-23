@@ -65,7 +65,7 @@ else:
 # The blank machine's own commands. Its disk is $T/machine, and it is on while $T/on is there.
 MACHINE = {
     'start': '''#!/bin/sh
-echo "start $*" >> $T/calls
+echo "start${1:+ $*}" >> $T/calls
 [ ! -e $T/check-plays ] || { echo "not started: a check is playing"; exit 1; }
 mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
 ''',
@@ -268,7 +268,9 @@ class VersionTestCase(unittest.TestCase):
         for folder, programs in (('home/kf-test-machine', MACHINE), ('inside', INSIDE)):
             for name, text in programs.items():
                 self.write(f'{folder}/{name}', text)
-        self.env = {'HOME': self.home, 'PATH': self.path('bin') + ':/usr/bin:/bin', 'T': self.top, 'LANG': 'C.UTF-8'}
+        self.write('meminfo', 'MemTotal:       16777216 kB\nMemAvailable:    8388608 kB\n')
+        self.env = {'HOME': self.home, 'PATH': self.path('bin') + ':/usr/bin:/bin', 'T': self.top, 'LANG': 'C.UTF-8',
+                    'KF_STAND_IN_MEMINFO': self.path('meminfo')}
 
     def end_programs(self):
         """Ends what still runs "in the machine": the older Version's program and the Releases stand-in."""
@@ -350,7 +352,7 @@ class PassTest(VersionTestCase):
         self.assertNotIn('0.1.1', said)
         self.assertTrue(self.has_signature(draft), said)
         # each on a blank machine, which ends blank and off
-        self.assertEqual(self.calls('start', 'stop', 'reset'), ['reset', 'start --wait'] * 2 + ['reset'])
+        self.assertEqual(self.calls('start', 'stop', 'reset'), ['reset', 'start'] * 2 + ['reset'])
 
     def test_with_no_older_updater_it_is_tried_from_the_newest_test_version(self):
         """0.1.1's own case. A Test Version is tried from the one before it, never from a Version, and holds nothing back."""
@@ -542,6 +544,290 @@ class StandInTest(VersionTestCase):
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 2, r)
         self.assertIn('only on the blank test machine', r.stderr)
+
+
+class MemoryWaitTest(VersionTestCase):
+    """Short of memory: says free and missing at once, again every 30s, stops after 10 minutes."""
+
+    def test_short_of_memory_reports_free_and_missing_every_30s_and_proceeds_when_freed(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('meminfo', 'MemTotal:       16777216 kB\nMemAvailable:    4194304 kB\n')
+        with subprocess.Popen(
+            [sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), '0.1.2'],
+            env={**self.env, 'KF_STAND_IN_MINUTE': '0.1'},
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL,
+        ) as p:
+            lines, waiting = [], []
+            for line in p.stdout:
+                lines.append(line)
+                if 'Waiting for memory' in line:
+                    waiting.append(line)
+                    if len(waiting) == 2:
+                        self.write('meminfo', 'MemTotal:       16777216 kB\nMemAvailable:    8388608 kB\n')
+            code, said = p.wait(timeout=30), ''.join(lines)
+        self.assertEqual(code, 0, said)
+        self.assertGreaterEqual(len(waiting), 2, said)
+        self.assertIn('4096 MiB', waiting[0])
+        self.assertIn('2048 MiB', waiting[0])
+        self.assertIn('4.0 GB', waiting[0])
+        self.assertIn('2.0 GB', waiting[0])
+        self.assertTrue(self.has_signature(draft), said)
+
+    def test_short_of_memory_stops_after_ten_minutes_with_nothing_half_done(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('meminfo', 'MemTotal:       16777216 kB\nMemAvailable:    4194304 kB\n')
+        code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.06'})
+        self.assertEqual(code, 1, said)
+        waiting = [line for line in said.splitlines() if 'Waiting for memory' in line]
+        self.assertGreaterEqual(len(waiting), 3, said)
+        self.assertIn('4096 MiB', waiting[0])
+        self.assertIn('2048 MiB', waiting[0])
+        self.assertIn('10 minutes', said)
+        self.assertEqual(self.calls('start', 'stop', 'reset'), [])
+        self.assertFalse(self.has_signature(draft))
+        self.assertFalse(os.path.exists(os.path.join(self.kept('0.1.2'), 'tested.json')))
+
+    def test_start_refusing_once_for_memory_waits_and_passes(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "start${1:+ $*}" >> $T/calls
+if [ ! -e "$T/refused-once" ]; then
+  touch "$T/refused-once"
+  echo "not started: under 6 GB of memory available (start --wait waits for it)"
+  exit 1
+fi
+mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
+''')
+        code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.06'})
+        self.assertEqual(code, 0, said)
+        self.assertEqual(self.calls('start'), ['start', 'start', 'start'])
+        self.assertTrue(self.has_signature(draft), said)
+
+    def test_start_keeping_memory_refusal_stops_after_ten_minutes(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "start${1:+ $*}" >> $T/calls
+echo "not started: under 6 GB of memory available (start --wait waits for it)"
+exit 1
+''')
+        code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.06'})
+        self.assertEqual(code, 1, said)
+        self.assertIn('10 minutes', said)
+        self.assertGreaterEqual(len(self.calls('start')), 2, said)
+        self.assertFalse(self.has_signature(draft))
+        self.assertFalse(os.path.exists(os.path.join(self.kept('0.1.2'), 'tested.json')))
+
+    def test_start_refusing_for_another_reason_is_not_retried(self):
+        self.release('0.1.1')
+        draft = self.signed_draft('0.1.2')
+        self.write('check-plays', '')
+        code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.06'})
+        self.assertEqual(code, 1, said)
+        self.assertIn('a check is playing', said)
+        self.assertEqual(self.calls('start'), ['start'])
+        self.assertFalse(self.has_signature(draft))
+
+
+class LiveOutputAndHeartbeatTest(VersionTestCase):
+    """Machine script output streams live (and stays in failure messages), and long steps emit a heartbeat every 30s."""
+
+    def test_machine_script_output_shows_live_and_stays_in_failure_message(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.2')
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "booting blank machine"
+while [ ! -e "$T/go" ]; do sleep 0.02; done
+echo "not started: a check is playing"
+exit 1
+''')
+        saw_live = False
+        with subprocess.Popen(
+            [sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), '0.1.2'],
+            env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL,
+        ) as p:
+            lines = []
+            for line in p.stdout:
+                lines.append(line)
+                if 'booting blank machine' in line and not saw_live:
+                    saw_live = True
+                    self.write('go', '')
+            code, said = p.wait(timeout=30), ''.join(lines)
+        self.assertTrue(saw_live, said)
+        self.assertEqual(code, 1, said)
+        self.assertIn("The blank machine's `start` says:", said)
+        tail = said.split("The blank machine's `start` says:", 1)[1]
+        self.assertIn('booting blank machine', tail)
+        self.assertIn('not started: a check is playing', tail)
+
+    def test_long_step_prints_a_line_at_least_every_30_seconds(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.2')
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "start${1:+ $*}" >> $T/calls
+sleep 0.16
+mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
+''')
+        self.write('inside/apt-get', '''#!/bin/sh
+echo "apt-get $*" >> $T/calls
+case "$*" in *install*docker.io*docker-compose-v2*) sleep 0.2; touch $KF_STAND_IN_ROOT/docker-is-in;; esac
+''')
+        code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.1'})
+        self.assertEqual(code, 0, said)
+        heartbeats = [line for line in said.splitlines() if 'still running:' in line]
+        self.assertGreaterEqual(len(heartbeats), 3, said)
+
+
+class ProgressFileTest(VersionTestCase):
+    """A progress file beside tested.json holds step, start and last duration; right after stop + rerun; no secret."""
+
+    def read_progress(self, number):
+        path = os.path.join(self.kept(number), 'progress.json')
+        with open(path, encoding='utf-8') as f:
+            raw = f.read()
+        return raw, json.loads(raw)
+
+    def test_progress_file_tracks_step_start_last_duration_and_holds_no_secret(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.2')
+        code, said = self.run_tool('0.1.2')
+        self.assertEqual(code, 0, said)
+        raw, prog = self.read_progress('0.1.2')
+        self.assertEqual(prog['version'], '0.1.2')
+        self.assertEqual(prog['status'], 'done')
+        self.assertEqual(prog['step'], 'the forced failure from 0.1.1')
+        self.assertTrue(prog['stepStartedAt'].endswith('Z'), prog)
+        self.assertEqual(prog['passed'], ['the update from 0.1.1', 'the forced failure from 0.1.1'])
+        self.assertGreater(prog['durations']['the update from 0.1.1'], 0)
+        self.assertGreater(prog['durations']['the forced failure from 0.1.1'], 0)
+        self.assertNotIn("the machine's password", raw)
+
+        # Publish 0.1.2 and test 0.1.3: while step 1 runs, progress.json already shows lastDurationSeconds from 0.1.2.
+        self.write('releases/v0.1.2/.about', json.dumps({
+            'isDraft': False, 'isPrerelease': False, 'name': 'Codename: Kaiju 0.1.2', 'body': 'What 0.1.2 changes'}))
+        self.signed_draft('0.1.3')
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "start${1:+ $*}" >> $T/calls
+echo "paused-for-progress"
+while [ ! -e "$T/go" ]; do sleep 0.02; done
+mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
+''')
+        mid_prog = None
+        with subprocess.Popen(
+            [sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), '0.1.3'],
+            env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL,
+        ) as p:
+            lines = []
+            for line in p.stdout:
+                lines.append(line)
+                if 'paused-for-progress' in line and mid_prog is None:
+                    _, mid_prog = self.read_progress('0.1.3')
+                    self.write('go', '')
+            code, said = p.wait(timeout=30), ''.join(lines)
+        self.assertEqual(code, 0, said)
+        self.assertIsNotNone(mid_prog)
+        self.assertEqual(mid_prog['status'], 'running')
+        self.assertEqual(mid_prog['step'], 'the update from 0.1.2')
+        self.assertTrue(mid_prog['stepStartedAt'].endswith('Z'), mid_prog)
+        self.assertIsInstance(mid_prog['lastDurationSeconds'], (int, float))
+        self.assertGreater(mid_prog['lastDurationSeconds'], 0)
+
+    def test_progress_file_is_right_after_a_stop_and_a_second_run(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.2')
+        # Pause on the second start (forced failure) so we can stop it cleanly with SIGTERM.
+        self.write('home/kf-test-machine/start', '''#!/bin/sh
+echo "start${1:+ $*}" >> $T/calls
+if [ -e "$T/pause-next" ]; then
+  echo "ready-to-stop"
+  while [ ! -e "$T/never" ]; do sleep 0.05; done
+fi
+touch "$T/pause-next"
+mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
+''')
+        with subprocess.Popen(
+            [sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), '0.1.2'],
+            env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL,
+        ) as p:
+            lines = []
+            for line in p.stdout:
+                lines.append(line)
+                if 'ready-to-stop' in line:
+                    p.terminate()
+            code, said = p.wait(timeout=30), ''.join(lines)
+        self.assertNotEqual(code, 0, said)
+        _, stopped = self.read_progress('0.1.2')
+        self.assertEqual(stopped['status'], 'stopped')
+        self.assertEqual(stopped['step'], 'the forced failure from 0.1.1')
+        self.assertEqual(stopped['passed'], ['the update from 0.1.1'])
+        self.assertTrue(stopped['stepStartedAt'].endswith('Z'), stopped)
+
+        # Second run resumes from step 2 and finishes cleanly.
+        self.write('home/kf-test-machine/start', MACHINE['start'])
+        code, said = self.run_tool('0.1.2')
+        self.assertEqual(code, 0, said)
+        self.assertIn('Passed before: the update from 0.1.1', said)
+        _, done = self.read_progress('0.1.2')
+        self.assertEqual(done['status'], 'done')
+        self.assertEqual(done['step'], 'the forced failure from 0.1.1')
+        self.assertEqual(done['passed'], ['the update from 0.1.1', 'the forced failure from 0.1.1'])
+        self.assertGreaterEqual(done['stepStartedAt'], stopped['stepStartedAt'])
+        self.assertIn('the update from 0.1.1', done['durations'])
+        self.assertIn('the forced failure from 0.1.1', done['durations'])
+
+
+class RehearsalTest(VersionTestCase):
+    """`versiontest.py rehearse <published>`: published files + signature, newest before it, no pass record."""
+
+    def published_signed(self, number):
+        folder = self.release(number, draft=False)
+        with open(os.path.join(folder, versionfile.FILE), 'rb') as f:
+            sig = self.key.sign(f.read())
+        with open(os.path.join(folder, versionfile.FILE + '.sig'), 'wb') as f:
+            f.write(sig)
+        return folder
+
+    def test_rehearsal_uses_published_version_from_newest_before_it_and_leaves_no_pass_record(self):
+        self.release('0.1.0', updater=False)
+        self.release('0.1.1')
+        self.release('0.1.2')
+        self.published_signed('0.1.3')
+        self.release('0.2.0')
+        code, said = self.run_tool('rehearse', '0.1.3')
+        self.assertEqual(code, 0, said)
+        self.assertIn('Passed: the update from 0.1.2\n', said)
+        self.assertIn('Passed: the forced failure from 0.1.2\n', said)
+        self.assertNotIn('0.1.1', said)
+        self.assertNotIn('0.2.0', said)
+        self.assertFalse(os.path.exists(self.kept('0.1.3')), 'rehearsal must not write in kaijuflow-signed/v<number>')
+        prog_path = os.path.join(self.home, '.local', 'share', 'kaijuflow-signed', 'rehearsal', 'v0.1.3', 'progress.json')
+        with open(prog_path, encoding='utf-8') as f:
+            prog = json.load(f)
+        self.assertEqual(prog['status'], 'done')
+        self.assertTrue(prog['rehearsal'])
+
+    def test_rehearsal_refuses_draft_or_unsigned_published_version(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.3')
+        code, said = self.run_tool('rehearse', '0.1.3')
+        self.assertEqual(code, 1, said)
+        self.assertIn('draft', said)
+        self.assertEqual(self.calls('start', 'stop', 'reset'), [])
+
+        folder = self.release('0.1.2')
+        code, said = self.run_tool('rehearse', '0.1.2')
+        self.assertEqual(code, 1, said)
+        self.assertEqual(self.calls('start', 'stop', 'reset'), [])
+
+        with open(os.path.join(folder, versionfile.FILE + '.sig'), 'wb') as f:
+            f.write(b'not a valid signature')
+        code, said = self.run_tool('rehearse', '0.1.2')
+        self.assertEqual(code, 1, said)
+        self.assertIn('signature', said)
+        self.assertEqual(self.calls('start', 'stop', 'reset'), [])
 
 
 if __name__ == '__main__':
