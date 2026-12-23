@@ -2643,6 +2643,9 @@
       "tools/brain/indexers.example.json",
       "tools/brain/masking-rules.json"
     ],
+    "test_release.py": [
+      "*"
+    ],
     "test_retired.py": [
       "release/",
       "release/versionfile.py",

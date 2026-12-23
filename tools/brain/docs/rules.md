@@ -408,14 +408,14 @@ No Version is published before its Kaiju Version Helper passed on the blank test
 No clean copy goes to the app's public repo before that exact copy, the same Git tree, passed in the Lair every test the public repo runs on a pull request, and "cannot tell" is never a yes.
 
 - **Why:** a failure of ours never shows first in the app's public repo, and a late change cannot slip out untested (owner, 2026-12-22, the grilling of spec #1273).
-- **Enforced by:** `.github/workflows/clean-copy-proof.yml` makes the proof and `copyproof.py ask` reads it (`test_copyproof.py`, which also holds the workflow to the copy's own); asking before the push: by hand, until the owner's `open` does it (#1285).
+- **Enforced by:** `.github/workflows/clean-copy-proof.yml` makes the proof and `copyproof.py ask` reads it (`test_copyproof.py`, which also holds the workflow to the copy's own); the owner's `open` asks before the push and goes on with a yes only (`test_release.py`).
 
 ### Only the owner pushes to the app's public repo
 
-Only the owner puts anything into the app's public repo (pushes of branches and tags, and the pull requests that push them): agents build and check the clean copy in the Lair and hand the owner the command, which the owner types with `! ck-owner` in the session (first `! ck-owner git -C ~/code/Codename-Kaiju push origin main:version-X.Y.Z`; every line in order: DEVELOPING.md, "The way in").
+Only the owner puts anything into the app's public repo (pushes of branches and tags, and the pull requests that push them): agents build and check the clean copy in the Lair and hand the owner the command, which the owner types with `! ck-owner` in the session. The commands are the words of `tools/brain/release.py`, each with the Version's number: `open`, `ship`, `sign`, `finish` and `withdraw` (first `! ck-owner python3 -I tools/brain/release.py open X.Y.Z`; every line in order: DEVELOPING.md, "The way in"). An agent may only practise them, with `--practice` at the end and without the key: that sends and changes nothing.
 
 - **Why:** the owner alone decides and does what goes public; agents get it ready but never send it, even with the owner's yes (owner, 2026-12-09, after the app's first push, #718).
-- **Enforced by:** `appguard.py` refuses an agent's push to the app's repo even when it passes every other check, and a `gh pr create` that would push there (`test_appguard.py`, `owner_only`); the GitHub key lock: the agents' key is scoped to the Lair and cannot write to `OffbeatOrphan/Codename-Kaiju`, while the owner uses their passphrase-locked release key through `ck-owner`, which `appguard.py` refuses to agents (`test_appguard.py`, `OwnersKeyTest`); the guard's known limits, by hand.
+- **Enforced by:** `appguard.py` refuses an agent's push to the app's repo even when it passes every other check, and a `gh pr create` that would push there (`test_appguard.py`, `owner_only`); the GitHub key lock: the agents' key is scoped to the Lair and cannot write to `OffbeatOrphan/Codename-Kaiju`, while the owner uses their passphrase-locked release key through `ck-owner`, which `appguard.py` refuses to agents (`test_appguard.py`, `OwnersKeyTest`), as it does the five words but in practice mode (`OwnersCommandsTest`); the guard's known limits, by hand.
 
 ### Every Version gets a security check first
 
