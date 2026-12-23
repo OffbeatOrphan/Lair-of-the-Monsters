@@ -138,10 +138,10 @@ class StepsTest(unittest.TestCase):
             with self.subTest(command):
                 self.assertTrue(command.removeprefix('ck-owner ').startswith(OWNERS.removeprefix('ck-owner ')))
 
-    def test_the_owner_tells_the_lead_how_a_line_ended(self):
+    def test_the_owner_tells_the_ai_how_a_line_ended(self):
         said, lead = part("The owner's lines"), part("The lead's steps, in order").split('\n1. ')[0]
         for word in ('`Stopped:`', 'Next'):
-            self.assertIn(word, said.split('tell the lead how it ended')[1])
+            self.assertIn(word, said.split('tell the AI how it ended')[1])
             self.assertIn(word, lead)
 
     def test_each_step_ends_in_something_to_check(self):
