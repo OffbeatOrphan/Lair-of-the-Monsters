@@ -98,7 +98,7 @@ Paste each line into a terminal window of your own, in any folder. That goes for
 
 ### The lead's steps, in order
 
-Work in `~/code/Lair-of-the-Monsters`, on `main` and up to date (`git -C ~/code/Lair-of-the-Monsters pull`). The tools refuse an old or changed folder and name this one.
+Work in `~/code/Lair-of-the-Monsters`, on `main` and up to date (`git -C ~/code/Lair-of-the-Monsters pull`). The tools refuse an old or changed folder and name this one; only `versiontest.py rehearse` does not ask, so that a rehearsal can try a branch's tools.
 
 Before each of the owner's lines, run it yourself with `--practice` at the end and without `ck-owner`. It changes nothing, and it names what it could not check. Hand the line over only when its step below says so and practice ends well: exit 0, and no line that starts with "Warning" (it warns where the real line would stop at the folder). "Cannot tell" is never a yes.
 
@@ -111,7 +111,7 @@ You do not see the owner's terminal. After each line, wait until they say how it
    - **Done when** it ends with exit 0, and `python3 -I tools/brain/release.py open 0.9.0 --practice` ends well. Hand over line 1.
 3. **GitHub's tests, after `open`.** Find the pull request's number with `gh pr list -R OffbeatOrphan/Codename-Kaiju --head version-0.9.0`. Watch it with `python3 -I tools/brain/prwatch.py <n> --repo OffbeatOrphan/Codename-Kaiju --watch`, about 8 minutes; it only reads. Then look at everything public: `python3 -I tools/brain/lookout.py`.
    - **Done when** the watcher says GREEN, the lookout ends with exit 0, and `python3 -I tools/brain/release.py ship 0.9.0 --practice` ends well. Hand over line 2. Never GitHub's merge button: it makes another commit than the one that was searched and tested.
-4. **The draft, after `ship`.** GitHub builds it in about a minute and a half ("What GitHub builds", below): `gh run list -R OffbeatOrphan/Codename-Kaiju --workflow publish-version.yml --limit 3`.
+4. **The draft, after `ship`.** GitHub builds it in about a minute and a half ("What GitHub builds", below): `gh run list -R OffbeatOrphan/Codename-Kaiju --workflow publish-version.yml --limit 3`. After a new copy there are two runs for the same tag: only the one on the commit that `ship` named counts (`--json headSha,event,conclusion`).
    - **Done when** the run for `v0.9.0` with the event `push` says `completed` and `success`. You cannot see the draft itself: GitHub shows it only to the owner's key.
 5. **The checks before the signature.** When the bar names a check, prepare it with `--version 0.9.0` ([RUNBOOK.md](tools/brain/RUNBOOK.md)); the owner starts it in their terminal window, with `ck-owner` before the line, since it reads the draft. It runs on the draft's own image. The security check (its rule is linked above) is done by now too, since a fix after the signature means signing and testing again. Last changes to the words of the notes come now ("The notes", below).
    - **Done when** the bar is met, the security check is done, and `python3 -I tools/brain/release.py sign 0.9.0 --practice` ends well. Hand over line 3.
@@ -131,6 +131,8 @@ A stopped line says why, and its `Next:` line says who acts. This table is for w
 | --- | --- |
 | **A tool refuses its folder** | Go to the folder it names and bring it up to date. Another merge alone does not stop the tools, only one that changes `tools/`, `release/` or `installer/`. |
 | **The proof says "No": a test failed** | Read the run it names. Failed by chance: start it again with `gh run rerun <run> --failed`, and the flaky test gets its own fix. A real bug: a new copy. |
+| **The proof says "No": the run was stopped** | Pushing the same commit again starts nothing. Start it by hand: `gh workflow run clean-copy-proof.yml --ref release-0.9.0`. |
+| **The proof says "No": the run does not count** | The branch has its own workflow or tools. They go into `main` first; then merge `main` into the branch and push it. |
 | **The proof says "No": no run was on these files** (a late merge) | Something merged since the proof changes the copy. Prove `main` as it is now: `git fetch origin`, then `git push origin origin/main:refs/heads/release-0.9.0`. At "Yes", make the copy again (step 2). |
 | **A test failed on GitHub after `open`, by chance** | Read it with `python3 -I tools/brain/prwatch.py <n> --repo OffbeatOrphan/Codename-Kaiju --fail-log`. Wait until no test runs any more, then the owner types line 1 again: only the failed tests start again. |
 | **A test failed on GitHub after `open`, a real bug** | A new copy, and the owner types line 1 again. |
@@ -139,7 +141,7 @@ A stopped line says why, and its `Next:` line says who acts. This table is for w
 | **The lookout says "Cannot tell"** | Run it again later. GitHub answers only some questions an hour without a login. |
 | **GitHub refuses the owner's key** | The line names the permission. The owner adds it on GitHub's page of their keys and types the line again. |
 | **The draft's build failed, by chance** | Typing `ship` again starts nothing, as the tag is right already. Find the run with the list of step 4 and read it: `gh run view <run> -R OffbeatOrphan/Codename-Kaiju --log-failed`. The owner starts it again: `ck-owner gh run rerun <run> --failed -R OffbeatOrphan/Codename-Kaiju`, or "Re-run jobs", then "Re-run failed jobs", on that run's page. |
-| **The draft's build refused the Version, or shows a real bug** | A new copy, then `ship` again: it moves the tag, and the new draft takes the old one's place. |
+| **The draft's build refused the Version, or shows a real bug** | A new copy, then `ship` again: it moves the tag, and the new draft takes the old one's place. The old draft stays until the new build has ended: `sign` and `finish` refuse it. |
 | **`sign` finds something in the title or the notes** | Change the words ("The notes", below), then the owner types line 3 again. |
 | **`sign` finds something in the files or the image, or the draft is not what the tag makes** | Nothing was signed. A find: a new copy, then `ship` and `sign` again. A difference: tell the owner, and find out why before anything is signed. |
 | **The blank machine's test was stopped, lost the ThinkPad, or failed by chance** | None of these is a pass. Read the log it names. The same line again goes on where it was; what passed is kept. |
