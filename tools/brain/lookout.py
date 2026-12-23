@@ -13,7 +13,9 @@ Exit 0: all of it was looked at, and nothing was found. 1: finds; the owner is a
 It looks at every branch, tag and pull request with all their commits and files; the texts and comments of the repo, its pull
 requests, tickets, commits and Releases; its labels and milestones; the Releases' files; and the account's own page and gists with
 their files. Another public repo of the account is a find: it cannot read them all, and anything old there leads to the app (#761).
-It does not look at the image (searched before a Version is published), the logs of GitHub's tests, or a commit no branch holds any
+Each published Version above 0.8.0 is held against the receipt of its last search on this computer (lastsearch.py, #1283): title, notes,
+files and the image its Version file names. No receipt, or any difference, is a find that says what differs.
+It does not look at the image itself (searched before a Version is published), the logs of GitHub's tests, or a commit no branch holds any
 more. A wiki, discussions, projects or a website it cannot read: that one is on is a find.
 
 Known, told as such, and no find (#1279): the Lair, by its full name, and the committer's address of GitHub's own test merge of a
@@ -35,6 +37,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'release')]  # python3 -I leaves them off
 import cleansearch  # noqa: E402
+import lastsearch  # noqa: E402
 import versionfile  # noqa: E402
 
 REPO = versionfile.REPO
@@ -46,6 +49,7 @@ ALERT = 'notify-send'
 STATE = '~/.local/share/kf-run/lookout.json'
 UNITS = '~/.config/systemd/user'
 DAY = 24 * 3600
+SEARCHED_FROM = (0, 8, 0)  # each published Version above it has a receipt of its last search (#1283)
 FEW = 4  # tries, an hour of them: a laptop that just woke up has no wifi yet
 CUT_OFF = 'the look was cut off before its end'
 
@@ -206,6 +210,7 @@ def releases(tmp):
     for release in ask(f'/repos/{REPO}/releases', list):
         tag = release['tag_name']
         yield from texts(f'the Release {tag}', release)
+        contents = {}
         for file in release['assets']:
             data, _ = fetch(file['browser_download_url'])
             if len(data) != file['size']:
@@ -216,6 +221,29 @@ def releases(tmp):
             os.makedirs(folder, exist_ok=True)
             with open(os.path.join(folder, file['name'].replace('/', '_')), 'xb') as f:
                 f.write(data)
+            contents[file['name']] = (file.get('label'), data)
+        yield from unlike_searched(release, contents)
+
+
+def unlike_searched(release, contents):
+    """A find when a published Version above SEARCHED_FROM is not what was searched last, by the receipt of that search
+    (lastsearch.py), or has none. `contents`: {file name: (its label, its bytes)}, as a stranger gets them."""
+    tag = release['tag_name']
+    number = versionfile.number_of_tag(tag)
+    if not number or tuple(map(int, number.group(1).split('.'))) <= SEARCHED_FROM:
+        return
+    number = number.group(0)
+    try:
+        image = versionfile.fingerprint_of(json.loads(contents[versionfile.FILE][1])['codename_kaiju'])
+    except (KeyError, TypeError, ValueError):
+        image = None  # no Version file, or none that names an image: that differs from any receipt
+    differs = lastsearch.differences(number, lastsearch.describe(number, release.get('name'), release.get('body'), {
+        name: (label, versionfile.fingerprint(data)) for name, (label, data) in contents.items()}, image))
+    again = f'If that is as it should be, the last search is made again: signversion.py search {number}'
+    if differs is None:
+        yield f'the Release {tag}: there is no receipt of its last search on this computer, so nobody knows whether this is what was searched. {again}'
+    elif differs:
+        yield f"the Release {tag} is not what was searched last: {'; '.join(differs)}. {again}"
 
 
 def account(tmp):
