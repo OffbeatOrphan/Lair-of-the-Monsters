@@ -21,7 +21,7 @@ const { StreamMeter, LONGEST_KEPT, MAX_WAIT_LINES } = await import('../../src/pl
 const { parseStepLine } = await import('../../src/utils/stepTiming.ts');
 const { bindDetailedLog, cleanLog } = await import('../../src/utils/appLog.ts');
 
-const test = (name: string, fn: (t: TestContext) => Promise<void> | void) => nodeTest(name, { timeout: 20_000 }, fn);
+const test = (name: string, fn: (t: TestContext) => Promise<void> | void) => nodeTest(name, { timeout: 8_000 }, fn);
 type Line = NonNullable<ReturnType<typeof parseStepLine>>;
 const linesOf = (logs: string): Line[] => logs.split('\n').map(parseStepLine).filter((l): l is Line => l !== null);
 
@@ -44,11 +44,13 @@ test('waits are timed to the millisecond, the short ones counted and only a long
   });
   assert.deepEqual(lines.map(l => l.step), ['stream_wait', 'stream_end']);
   const [wait, end] = lines;
-  assert.deepEqual([wait.ms, wait.ok, wait.into_ms, wait.bytes, wait.stream], [137, true, 45, 300, 7]);
+  assert.deepEqual([wait.ms, wait.ok, wait.into_ms, wait.stream], [137, true, 45, 7]);
+  assert.equal(wait.bytes, 300);
   assert.deepEqual(end.waits, { from_1_ms: 3, from_10_ms: 2, from_100_ms: 1, from_1_s: 0 });
   assert.deepEqual(end.longest.map((w: { ms: number }) => w.ms), [137, 42, 3]);
   assert.match(end.longest[0].t, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
-  assert.deepEqual([end.why, end.ok, end.bytes, end.first_byte_ms, end.waited_ms, end.player_full_ms], ['done', true, 400, 12, 182, 0]);
+  assert.deepEqual([end.why, end.ok, end.first_byte_ms, end.waited_ms, end.player_full_ms], ['done', true, 12, 182, 0]);
+  assert.equal(end.bytes, 400);
 });
 
 test('time the player is full is the player\'s, never a wait', async () => {
@@ -178,7 +180,8 @@ test('a Reactor that goes quiet in the middle leaves a wait line, with what it w
   assert.ok(wait.ms >= 100, `${wait.ms} ms`);
   assert.equal(wait.bytes, PIECE.length);
   assert.ok(wait.in_hand_sec > 1900, `half of 4000 s was sent: ${wait.in_hand_sec}`);
-  assert.deepEqual([end.why, end.bytes, end.waits.from_100_ms, end.sent_sec, end.stream], ['done', PIECE.length * 2, 1, 4000, wait.stream]);
+  assert.deepEqual([end.why, end.waits.from_100_ms, end.sent_sec, end.stream], ['done', 1, 4000, wait.stream]);
+  assert.equal(end.bytes, PIECE.length * 2);
   // The answer is read just before the video goes on, or just after: when it was, it is this one.
   if ('open' in wait) assert.deepEqual([wait.open, wait.busy, wait.missing], [9, 4, 2]);
   bindDetailedLog(() => false);
@@ -214,7 +217,7 @@ test('a player that stops reading leaves no wait line: the time is the player\'s
   const { lines } = await heard(() => new Promise<void>((resolve, reject) => {
     http.get(baseUrl, { agent: false }, (res) => {
       res.pause();
-      void held.then(() => { res.on('data', (c: Buffer) => { got += c.length; }); res.on('end', resolve); });
+      void held.then(() => { res.on('data', (c: Buffer) => { got += c.length; }); res.on('end', resolve); res.resume(); });
     }).on('error', reject);
   }));
   assert.equal(got, PIECE.length * pieces);
@@ -242,7 +245,7 @@ test('each way a stream ends has its own word', async () => {
   const replaced = await heard(async () => { await opened(); (await opened({ Range: 'bytes=0-' })).destroy(); }, 2);
   assert.deepEqual(replaced.lines.filter(l => l.step === 'stream_end').map(l => l.why), ['replaced', 'viewer_left']);
 
-  send = half;
+  send = (_req, res) => { head(res, PIECE.length * 2); res.end(); };
   const none = await captureLogs(async () => { await fetch(baseUrl, { method: 'HEAD' }); });
   assert.deepEqual(linesOf(none), [], 'a HEAD sends no video');
 });
