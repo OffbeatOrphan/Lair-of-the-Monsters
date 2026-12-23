@@ -1,0 +1,45 @@
+# `control.sock`: the locked contract
+
+HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types are in `crates/reactor/src/types.rs`; the two change together. New keys are camelCase; keys the older Go program or saved settings already had keep their snake_case.
+
+**The program:** `kaiju-distributor -socket <path> [-data <dir>] [-cache <dir>]`. Once it listens, stdout gets `ready` (what `src/distributor/program.ts` waits for), then `🧭 Distributor: ready`. Its log goes to stderr. It ends when its stdin closes or on SIGTERM, within 1 s.
+
+**Every refusal:** `{"error": "plain words", "isBadSource": bool, "reason": "word"}`, never a login, a host or a value of the request. `isBadSource: true` marks the Source dead for good, so only for a Source that is itself bad. Always possible: 400 `bad_request`, 404 `not_found`, 405 `method_not_allowed`, 413 `too_large` (bodies over 32 MB; prepare 128 MB), 501 `not_implemented` (a stub).
+
+## Live now
+
+| Call | Answer |
+|---|---|
+| `GET /v1/health` | 200 `{configured, pool: {plan, open, busy, login_error?}, providers: [{id, plan, open, busy, priority, login_error}], playing, copies}` |
+| `GET /v1/live` | 200 `{plan, open, busy, by_copy: {id: n}, other, copies: [{id, backend, playing, total, checked, ahead, read, missing, play_bucket, ahead_bucket, buckets}]}`. `by_copy` is empty: the shared pool does not know which file a connection serves |
+| `GET /v1/notices` | 200 `application/x-ndjson`, stays open: `{type: "hole"\|"big_hole", copy: <fileId>, missing, at, of}` a line |
+| `POST /v1/config` | 200 `{providers: <count>, connections: <sum>}` |
+| `POST /v1/login-test` | 200 `{ok, code?, message?}`: `code` is the provider's, for a refusal only. Body: `host`, `port`, `tls`, `verifyTls`, `username`, `password` |
+
+`POST /v1/config` (the whole of it each time; the Go program's was `PUT` with one `provider`):
+
+- `providers` (required, may be empty): `[{id, host, port, tls = true, verifyTls = true, username, password, connections, priority?, backbone?, accountType = "unlimited" | "block"}]`. Lower `priority` is asked first; left out it is 0, or 1 for a block account.
+- `settings`: `piece_inflight` 4, `stat_inflight` 10, `send_threshold` 300, `gate_threshold` 750, `slow_copy_sec` 4.5, `gate_wait_sec` 2, `retry_late_sec` 0.5, `silent_provider_sec` 2, `check_ahead` true, `big_hole_pieces` 5. Any other key is ignored.
+- `cache`: `memoryBytes` (128 MB), `diskBytes` (3 GB; 0 is off). `limits`: `maxPrepares`, `maxStreams`, `maxStreamsPerBiome`; null is none.
+
+## Stubs: 501 until built
+
+**`POST /v1/prepare`** `{jobId, key, nzb | nzbPath, release: {title, indexer?, guid?, sizeBytes?}, password?, episode?: {season, episode, pattern?}, nzbHoles?: [{file, article?}], lane: "blocking" | "readAhead" | "background", biome?}`. `nzb` is base64, gzipped or not. 200:
+`{fileId, key, name, size, mime, durationSec | null, archiveKind: "none" | "rar" | "7z", libraryHit, timings: {parseMs, gateMs, archiveMs, durationMs, totalMs}}`.
+Bad Source: 422 `missing_articles`, `bad_nzb`, `no_video`, `no_episode`, `wrong_password`, `unsupported_archive`; 404 `gone`. Not the Source's fault: 409 `cancelled`, 503 `provider_unavailable` or `not_configured`, 504 `slow`.
+
+**`GET /v1/prepared?key=`** 200 as prepare's, `libraryHit: true`, also after a restart; 404 `not_prepared`. **`DELETE /v1/jobs/{id}`** 204; 404 `unknown_job`.
+
+**`GET`, `HEAD /v1/stream/{fileId}?biome=&_norange=1`** 206 with `Content-Range` for a good `Range`; 200 and the whole file without one, for a bad one, and with `_norange=1`; never 416. Headers: `Accept-Ranges: bytes`, `Content-Length`, `Content-Type`, `ETag`. 404 `unknown_file` (not bad: prepare it again), 404 `missing_articles` (bad: the first byte is not there), 503 `provider_unavailable`.
+
+**`POST /v1/cache/clear`** `{scope: "cache" | "all"}`: 200 `{scope, freedBytes}`. `all` also forgets the prepared files (`state.files.clear()`).
+
+## Who owns which file
+
+| Files in `crates/reactor/src/` | Builder |
+|---|---|
+| `nzb.rs`, `names.rs`, `gate.rs`, `prepare.rs`, `duration.rs`, `catalog.rs` | prepare |
+| `http_range.rs`, `stream.rs`, `check_ahead.rs`, `repair_hook.rs` | stream |
+| the rest, `Cargo.toml`, `Cargo.lock` | neither |
+
+Keep each stub's function names and arguments. The streamer reads a file through `app.files.file(id)`; its tests pass a stand-in to `AppState::with`. All Usenet calls go through `app.usenet`, which takes a `Lane`. Both tell `app.live` and `app.notices` what they do.

@@ -1,0 +1,376 @@
+//! The words of CONTRACT.md: every JSON body, and what the modules share.
+
+use std::fmt;
+use std::path::PathBuf;
+
+use axum::Json;
+use axum::extract::Request;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use infinidysk_core::FileMeta;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+/// The most a request's body may hold, `/v1/prepare` apart.
+pub const MAX_BODY_BYTES: usize = 32 << 20;
+/// `/v1/prepare` carries a whole NZB in base64.
+pub const MAX_PREPARE_BODY_BYTES: usize = 128 << 20;
+
+/// Who waits for an article. Every call to Usenet names one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Lane {
+    /// A player or a user waits for it now.
+    #[default]
+    Blocking,
+    /// A playing film will want it soon.
+    ReadAhead,
+    /// Nobody waits: an Ambush, a check.
+    Background,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AccountType {
+    #[default]
+    Unlimited,
+    /// Paid by the gigabyte: asked last unless `priority` says otherwise.
+    Block,
+}
+
+const fn yes() -> bool {
+    true
+}
+
+/// A server and its login. Its `Debug` shows neither.
+#[derive(Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderLogin {
+    pub host: String,
+    pub port: u16,
+    #[serde(default = "yes")]
+    pub tls: bool,
+    /// `verify_tls` is its name in the older program's body.
+    #[serde(default = "yes", alias = "verify_tls")]
+    pub verify_tls: bool,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub password: String,
+}
+
+impl fmt::Debug for ProviderLogin {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ProviderLogin (hidden)")
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderSpec {
+    /// Stable across edits, and shown by `/v1/health`.
+    pub id: String,
+    #[serde(flatten)]
+    pub login: ProviderLogin,
+    pub connections: usize,
+    /// Lower is asked first. Left out: 0, or 1 for a block account.
+    pub priority: Option<u32>,
+    /// Providers on one backbone hold the same articles: one miss counts for all.
+    pub backbone: Option<String>,
+    #[serde(default)]
+    pub account_type: AccountType,
+}
+
+/// The tuning numbers, under the names they are saved by. Any other key is ignored, a retired one too.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub piece_inflight: usize,
+    pub stat_inflight: usize,
+    pub send_threshold: usize,
+    pub gate_threshold: usize,
+    pub slow_copy_sec: f64,
+    pub gate_wait_sec: f64,
+    pub retry_late_sec: f64,
+    pub silent_provider_sec: f64,
+    pub check_ahead: bool,
+    pub big_hole_pieces: usize,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            piece_inflight: 4,
+            stat_inflight: 10,
+            send_threshold: 300,
+            gate_threshold: 750,
+            slow_copy_sec: 4.5,
+            gate_wait_sec: 2.0,
+            retry_late_sec: 0.5,
+            silent_provider_sec: 2.0,
+            check_ahead: true,
+            big_hole_pieces: 5,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CacheCaps {
+    pub memory_bytes: u64,
+    /// 0 turns the disk cache off.
+    pub disk_bytes: u64,
+}
+
+impl Default for CacheCaps {
+    fn default() -> Self {
+        Self {
+            memory_bytes: 128 << 20,
+            disk_bytes: 3 << 30,
+        }
+    }
+}
+
+/// None: no limit but the connections'.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Limits {
+    pub max_prepares: Option<usize>,
+    pub max_streams: Option<usize>,
+    pub max_streams_per_biome: Option<usize>,
+}
+
+/// The body of `POST /v1/config`: the whole of it each time.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Config {
+    pub providers: Vec<ProviderSpec>,
+    #[serde(default)]
+    pub settings: Settings,
+    #[serde(default)]
+    pub cache: CacheCaps,
+    #[serde(default)]
+    pub limits: Limits,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Configured {
+    pub providers: usize,
+    pub connections: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LoginTest {
+    pub ok: bool,
+    /// The provider's code, for a refusal only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoticeKind {
+    Hole,
+    BigHole,
+}
+
+/// One line of `GET /v1/notices`.
+#[derive(Clone, Debug, Serialize)]
+pub struct Notice {
+    #[serde(rename = "type")]
+    pub kind: NoticeKind,
+    /// The `fileId`.
+    pub copy: String,
+    pub missing: usize,
+    pub at: usize,
+    pub of: usize,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ArchiveKind {
+    #[default]
+    #[serde(rename = "none")]
+    None,
+    #[serde(rename = "rar")]
+    Rar,
+    #[serde(rename = "7z")]
+    SevenZip,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Release {
+    pub title: String,
+    pub indexer: Option<String>,
+    pub guid: Option<String>,
+    pub size_bytes: Option<u64>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct EpisodeHint {
+    pub season: u32,
+    pub episode: u32,
+    /// A regular expression a file of the episode matches.
+    pub pattern: Option<String>,
+}
+
+/// An article (or, without `article`, a whole volume) the NZB leaves out, as Codename: Kaiju found it.
+#[derive(Clone, Debug, Deserialize)]
+pub struct NzbHole {
+    pub file: String,
+    pub article: Option<u32>,
+}
+
+/// The body of `POST /v1/prepare`: `nzb` or `nzbPath`, never both.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrepareRequest {
+    pub job_id: String,
+    pub key: String,
+    /// The NZB in base64, gzipped or not.
+    pub nzb: Option<String>,
+    pub nzb_path: Option<PathBuf>,
+    #[serde(default)]
+    pub release: Release,
+    pub password: Option<String>,
+    pub episode: Option<EpisodeHint>,
+    #[serde(default)]
+    pub nzb_holes: Vec<NzbHole>,
+    #[serde(default)]
+    pub lane: Lane,
+    pub biome: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Timings {
+    pub parse_ms: u64,
+    pub gate_ms: u64,
+    pub archive_ms: u64,
+    pub duration_ms: u64,
+    pub total_ms: u64,
+}
+
+/// The answer of `POST /v1/prepare` and `GET /v1/prepared`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Prepared {
+    pub file_id: String,
+    pub key: String,
+    pub name: String,
+    pub size: u64,
+    pub mime: String,
+    pub duration_sec: Option<f64>,
+    pub archive_kind: ArchiveKind,
+    pub library_hit: bool,
+    pub timings: Timings,
+}
+
+/// A prepared file as the catalog keeps it and the streamer reads it.
+#[derive(Clone, Debug)]
+pub struct CatalogFile {
+    pub prepared: Prepared,
+    /// Where each byte is: segments, volume slices and the AES key.
+    pub meta: FileMeta,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ClearScope {
+    Cache,
+    All,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct ClearRequest {
+    pub scope: ClearScope,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cleared {
+    pub scope: ClearScope,
+    pub freed_bytes: u64,
+}
+
+/// Every refusal: `{"error", "isBadSource", "reason"}`. Never a login, a host or a value of the request.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApiError {
+    #[serde(skip)]
+    pub status: StatusCode,
+    pub error: String,
+    /// True only when the Source itself is bad: it is then marked dead for good.
+    pub is_bad_source: bool,
+    pub reason: &'static str,
+}
+
+impl ApiError {
+    pub fn new(status: StatusCode, reason: &'static str, error: impl Into<String>) -> Self {
+        Self {
+            status,
+            error: error.into(),
+            is_bad_source: false,
+            reason,
+        }
+    }
+
+    pub fn bad_request(error: impl Into<String>) -> Self {
+        Self::new(StatusCode::BAD_REQUEST, "bad_request", error)
+    }
+
+    /// The Source is dead: 422, or 404 when what it names is gone.
+    pub fn bad_source(status: StatusCode, reason: &'static str, error: impl Into<String>) -> Self {
+        Self {
+            is_bad_source: true,
+            ..Self::new(status, reason, error)
+        }
+    }
+
+    #[must_use]
+    pub fn not_built() -> Self {
+        Self::new(
+            StatusCode::NOT_IMPLEMENTED,
+            "not_implemented",
+            "not built yet",
+        )
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        (self.status, Json(self)).into_response()
+    }
+}
+
+/// Reads a JSON body of at most `max` bytes. What it says of a bad one never repeats a value: it can be a password.
+pub async fn read_json<T: DeserializeOwned>(request: Request, max: usize) -> Result<T, ApiError> {
+    let body = axum::body::to_bytes(request.into_body(), max)
+        .await
+        .map_err(|_| {
+            ApiError::new(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "too_large",
+                format!(
+                    "the body could not be read whole, or is over {} MB",
+                    max >> 20
+                ),
+            )
+        })?;
+    serde_json::from_slice(&body).map_err(|e| {
+        let said = e.to_string();
+        ApiError::bad_request(if e.is_data() && said.starts_with("missing field") {
+            said
+        } else if e.is_data() {
+            format!(
+                "a field has the wrong type or value (line {}, column {})",
+                e.line(),
+                e.column()
+            )
+        } else {
+            "the body is not one whole JSON value".to_owned()
+        })
+    })
+}

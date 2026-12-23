@@ -8,6 +8,10 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+# Codename: Kaiju: its own tests need the testkit crate, which is not vendored (VENDORED.md).
+[lib]
+test = false
+
 [features]
 # Developer diagnostics: `spawn_named` gives each task a name and a span of its own for
 # tokio-console. It needs RUSTFLAGS="--cfg tokio_unstable". The `tokio-console` feature of
@@ -35,7 +39,6 @@ turmoil.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
-infinidysk-testkit.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 tracing-subscriber.workspace = true
 
