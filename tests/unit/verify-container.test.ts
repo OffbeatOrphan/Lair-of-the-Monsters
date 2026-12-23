@@ -192,11 +192,9 @@ function runInnerCheck(inspectBody: string, mutate?: (root: string) => void) {
       writeFileSync(join(appDir, 'ui', 'dist', asset), 'asset\n');
     }
 
-    // The Go program, and the Yamata Reactor as it ends without its socket option (crates/reactor/src/main.rs).
-    mkdirSync(join(appDir, 'yamata-reactor'));
-    writeFileSync(join(appDir, 'kaiju-distributor'), '#!/bin/sh\n');
-    writeFileSync(join(appDir, 'yamata-reactor', 'kaiju-distributor'), '#!/bin/sh\necho "ERROR -socket is required" >&2\nexit 1\n');
-    for (const p of ['kaiju-distributor', 'yamata-reactor/kaiju-distributor']) chmodSync(join(appDir, p), 0o755);
+    // The Yamata Reactor as it ends without its socket option (distributor/crates/reactor/src/main.rs).
+    writeFileSync(join(appDir, 'kaiju-distributor'), '#!/bin/sh\necho "ERROR -socket is required" >&2\nexit 1\n');
+    chmodSync(join(appDir, 'kaiju-distributor'), 0o755);
 
     // Minimal PATH with real `find` plus fake `node` and BusyBox-style `wget` (--version exits 1, --help exits 0).
     writeFileSync(join(safeBin, 'node'), '#!/bin/sh\necho v24.0.0\n');
@@ -344,11 +342,9 @@ test('in-container static check passes on clean fake root and fails on every for
     assert.notEqual(r.status, 0, `must fail when source map ${mapPath} is present`);
   }
 
-  for (const program of ['kaiju-distributor', 'yamata-reactor/kaiju-distributor']) {
-    const r = runInnerCheck(inner, root => rmSync(join(root, 'app', program)));
-    assert.notEqual(r.status, 0, `must fail when /app/${program} is missing`);
-  }
-  const broken = runInnerCheck(inner, root => writeFileSync(join(root, 'app/yamata-reactor/kaiju-distributor'), '#!/no/such/loader\n'));
+  const missing = runInnerCheck(inner, root => rmSync(join(root, 'app/kaiju-distributor')));
+  assert.notEqual(missing.status, 0, 'must fail when /app/kaiju-distributor is missing');
+  const broken = runInnerCheck(inner, root => writeFileSync(join(root, 'app/kaiju-distributor'), '#!/no/such/loader\n'));
   assert.notEqual(broken.status, 0, 'must fail when the Yamata Reactor cannot start in the image');
   assert.match(broken.stderr, /Yamata Reactor does not run/);
 

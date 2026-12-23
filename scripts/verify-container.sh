@@ -54,12 +54,12 @@ docker run --rm --entrypoint sh "$IMAGE" -ceu '
     fi
   done
 
-  # The Go program AltMount uses, and the Yamata Reactor beside it, which says so when it is run without its socket
+  # The Yamata Reactor, which says so when it is run without its socket
   if [ ! -x "$app_root/kaiju-distributor" ]; then
     echo "FAIL: missing program: $app_root/kaiju-distributor" >&2
     exit 1
   fi
-  said="$("$app_root/yamata-reactor/kaiju-distributor" 2>&1 || true)"
+  said="$("$app_root/kaiju-distributor" 2>&1 || true)"
   case "$said" in
     *"-socket is required"*) ;;
     *)

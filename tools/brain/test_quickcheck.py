@@ -1069,6 +1069,16 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(qc.headline(check, []), 'No verdict: ninjacentral said its limit was reached at 2026-11-25T10:03:00Z, so the '
                                                  'check stopped (the cap rule).')
 
+    def test_a_version_of_one_container_is_named_without_altmount(self):
+        """From 0.9.0 on a Version file names one image; the report of an older Version still names both."""
+        app, altmount = 'ghcr.io/offbeatorphan/codename-kaiju@sha256:' + 'a' * 64, 'ghcr.io/kipsilabs/altmount@sha256:' + 'b' * 64
+        one = {'version': '0.9.0', 'commit': 'abc1234', 'codename_kaiju': app}
+        for version, line in ((one, f'Version 0.9.0, commit abc1234: Codename: Kaiju {app}.'),
+                              ({**one, 'version': '0.8.0', 'altmount': altmount}, f'Version 0.8.0, commit abc1234: Codename: Kaiju {app}, '
+                               f'AltMount {altmount}.')):
+            with self.subTest(line):
+                self.assertIn(line, qc.render_report(check_record(version=version), [outcome('A')]).splitlines())
+
     def test_report_title_marks_no_head_start_and_freeze_text_covers_stress_phases(self):
         text = qc.render_report(check_record(head_start=False), [outcome('A')])
         self.assertTrue(text.startswith('# Quick check (no Head start) 2026-11-25T10:00:00.000Z\n'))

@@ -10,7 +10,7 @@ Catches mechanical mistakes before they waste a 10-minute GitHub CI run:
   6. UI build (`npm --prefix ui run build`: colour check, UI TypeScript, Vite build) when any ui/ file changed or was
      deleted and ui/node_modules exists, so a UI build break such as TS6133 fails here and not on GitHub; without
      ui/node_modules it says that it skipped the build.
-  7. `cargo fmt --check` and `cargo check --workspace --tests` in distributor/rust/ when a Rust file there (.rs, .toml or
+  7. `cargo fmt --check` and `cargo check --workspace --tests` in distributor/ when a Rust file there (.rs, .toml or
      Cargo.lock) changed or was deleted. ~/.cargo/bin is looked in first, as a shell older than the Rust install has it
      nowhere on its PATH; without cargo it says that it skipped them.
 
@@ -33,7 +33,7 @@ import cleansearch  # noqa: E402
 import plainwords  # noqa: E402
 
 UI_BUILD = ['npm', '--prefix', 'ui', 'run', 'build']
-RUST = 'distributor/rust'
+RUST = 'distributor'
 CARGO_CHECKS = (['cargo', 'fmt', '--check'], ['cargo', 'check', '--workspace', '--tests'])
 
 

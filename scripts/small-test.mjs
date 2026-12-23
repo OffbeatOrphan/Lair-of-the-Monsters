@@ -4,7 +4,7 @@
 //   node scripts/small-test.mjs needed release <base> <head>    prints "yes" when release/, installer/, parity Python,
 //                                                               package files, .github/ or this script changed, else "no"
 //   node scripts/small-test.mjs needed docker [<base> <head>]   prints "yes" when container-build inputs changed (or without refs), else "no"
-//   node scripts/small-test.mjs needed rust <base> <head>       prints "yes" when distributor/rust/, its workflow or this script
+//   node scripts/small-test.mjs needed rust <base> <head>       prints "yes" when distributor/, its workflow or this script
 //                                                               changed, else "no" (.github/workflows/distributor.yml)
 //   node scripts/small-test.mjs needed reactor <base> <head>    prints "yes" when `rust` does or what the app's tests with the
 //                                                               real Yamata Reactor read changed, else "no" (the same file)
@@ -37,7 +37,7 @@ const DOCKER_TRIGGERS = new Set([
 ]);
 
 // The Yamata Reactor's workspace, but its pages. Only the image builds it on musl, so any other file there builds the image.
-const rustSource = path => path.startsWith('distributor/rust/') && !path.endsWith('.md');
+const rustSource = path => path.startsWith('distributor/') && !path.endsWith('.md');
 const RUST_READS = new Set(['.github/workflows/distributor.yml', 'scripts/small-test.mjs']);
 
 const APP_SKIP_DIR = /^(docs|release|installer|tools)\//;

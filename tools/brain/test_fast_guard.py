@@ -138,36 +138,35 @@ class FastGuardTest(unittest.TestCase):
 
     def test_a_changed_rust_file_runs_both_cargo_checks_with_the_home_cargo_folder_first_on_path(self):
         folder = self.stand_in_cargo()
-        rs = self.write('distributor/rust/crates/reactor/src/main.rs', 'fn main() {}\n')
+        rs = self.write('distributor/crates/reactor/src/main.rs', 'fn main() {}\n')
         self.assertEqual(fast_guard.run_checks(self.repo, [rs]), [])
-        where = os.path.realpath(os.path.join(self.repo, 'distributor', 'rust'))
+        where = os.path.realpath(os.path.join(self.repo, 'distributor'))
         path = f'{folder}:/usr/bin:/bin'
         self.assertEqual([[os.path.realpath(cwd), *rest] for cwd, *rest in self.cargo_runs()],
                          [[where, 'fmt --check', path], [where, 'check --workspace --tests', path]])
 
     def test_a_failing_cargo_check_fails_the_guard_and_says_why(self):
         self.stand_in_cargo(code=101)
-        rs = self.write('distributor/rust/crates/reactor/src/main.rs', 'fn main() {}\n')
+        rs = self.write('distributor/crates/reactor/src/main.rs', 'fn main() {}\n')
         failures = fast_guard.run_checks(self.repo, [rs])
         self.assertEqual([f.splitlines()[0] for f in failures],
                          ['cargo fmt --check failed:', 'cargo check --workspace --tests failed:'])
         self.assertIn('E0308', failures[1])
 
     def test_which_files_start_the_cargo_checks(self):
-        for rel, want in (('distributor/rust/crates/nntp/src/lib.rs', True), ('distributor/rust/Cargo.lock', True),
-                          ('distributor/rust/crates/reactor/Cargo.toml', True), ('distributor/rust/providers/eweka.toml', True),
-                          ('distributor/rust/CONTRACT.md', False), ('distributor/internal/nntp/conn.go', False),
-                          ('distributor/README.md', False), ('src/server.ts', False)):
+        for rel, want in (('distributor/crates/nntp/src/lib.rs', True), ('distributor/Cargo.lock', True),
+                          ('distributor/crates/reactor/Cargo.toml', True), ('distributor/providers/eweka.toml', True),
+                          ('distributor/CONTRACT.md', False), ('src/server.ts', False)):
             with self.subTest(rel):
                 self.assertIs(fast_guard.rust_changed([rel]), want)
                 self.assertIs(fast_guard.rust_changed([], [rel]), want, 'a deleted file counts as a changed one')
         self.stand_in_cargo()
-        go = self.write('distributor/internal/nntp/conn.go', 'package nntp\n')
-        self.assertEqual(fast_guard.run_checks(self.repo, [go]), [])
+        page = self.write('distributor/CONTRACT.md', '# The contract\n')
+        self.assertEqual(fast_guard.run_checks(self.repo, [page]), [])
         self.assertEqual(self.cargo_runs(), [])
 
     def test_without_cargo_the_skipped_rust_checks_are_said(self):
-        rs = self.write('distributor/rust/crates/reactor/src/main.rs', 'fn main() {}\n')
+        rs = self.write('distributor/crates/reactor/src/main.rs', 'fn main() {}\n')
         out = io.StringIO()
         with mock.patch.object(fast_guard.shutil, 'which', return_value=None), contextlib.redirect_stdout(out):
             self.assertEqual(fast_guard.main(['--repo', self.repo, '--files', rs]), 0)

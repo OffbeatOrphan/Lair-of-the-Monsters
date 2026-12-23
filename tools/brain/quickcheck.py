@@ -1335,9 +1335,10 @@ def render_report(check, outcomes):
         lines += [f"TMDB could not be asked for the length of {br.plural(len(no_length), 'title')} ({', '.join(no_length)}), so a video "
                   f"too short for {'it' if len(no_length) == 1 else 'them'} was not looked for.", '']
     v = check.get('version')
-    if v:  # #558: a check on a Version's image names it, its commit and both fingerprints
+    if v:  # #558: a check on a Version's image names it, its commit and each image's fingerprint (one from 0.9.0 on)
         image = v.get('codename_kaiju') or v.get('kaijuflow')  # a check before #757 saved it under the old name
-        lines += [f"Version {v['version']}, commit {v['commit']}: Codename: Kaiju {image}, AltMount {v['altmount']}.", '']
+        altmount = f", AltMount {v['altmount']}" if 'altmount' in v else ''
+        lines += [f"Version {v['version']}, commit {v['commit']}: Codename: Kaiju {image}{altmount}.", '']
     if check.get('tvdb') == 'off':  # #399: a check may play without TVDB on purpose (testbed.py tvdb off)
         lines += ['TVDB was off for this check (testbed.py tvdb off): its plays looked titles up without TVDB; '
                   f'`{testbed.TVDB_ON}` puts the key back.', '']

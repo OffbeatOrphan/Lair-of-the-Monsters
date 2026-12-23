@@ -1,5 +1,5 @@
 """Tests for KaijuFlow's image (#557): what its build gets to see, the Node it is built and checked on, and the compose files
-that run it beside AltMount.
+that run it.
 
 The build context is the repository's tracked files (`git archive HEAD`, as brainrun.build_image and a checkout build it) plus
 the leftovers a local build would also see, filtered by `.dockerignore` the way Docker filters it (moby's patternmatcher).
@@ -18,7 +18,7 @@ ALLOW_LIST = tuple(i for i in brainrun.BUILD_INPUTS if i not in ('Dockerfile', '
 # Made-up leftovers of a local build or a local copy, never tracked, that a `docker build .` would also see.
 LEFTOVERS = ('node_modules/express/index.js', 'ui/node_modules/react/index.js', 'dist/server.js', 'ui/dist/index.html',
              '.env', 'config/config.json', 'src/server.log', 'notes.md',
-             'distributor/rust/target/release/kaiju-distributor')
+             'distributor/target/release/kaiju-distributor')
 
 
 def _pattern_regex(pattern):
@@ -87,7 +87,7 @@ class BuildContextTest(unittest.TestCase):
 
     def test_a_local_builds_leftovers_inside_the_allowed_folders_stay_out(self):
         for path in ('ui/node_modules/react/index.js', 'ui/dist/index.html', 'src/server.log',
-                     'distributor/rust/target/release/kaiju-distributor'):
+                     'distributor/target/release/kaiju-distributor'):
             self.assertFalse(let_in(path, self.patterns), path)
 
     def test_everything_on_the_allow_list_reaches_the_build(self):
@@ -126,8 +126,6 @@ class NodeTest(unittest.TestCase):
 
 DEV_COMPOSE = os.path.join(brainrun.REPO, 'docker-compose.yml')
 TEST_COMPOSE = os.path.join(brainrun.REPO, 'tools', 'brain', 'compose.test.yaml')
-# AltMount named by tag and fingerprint: a Version's compose file copies an exact AltMount (spec #554, ADR 0017).
-PINNED_ALTMOUNT = re.compile(r'^ghcr\.io/kipsilabs/altmount:v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$')
 
 
 def read(path):
@@ -150,12 +148,21 @@ class ComposeTest(unittest.TestCase):
         self.assertIn('codename-kaiju:dev', images(dev))
         self.assertEqual(top(read(TEST_COMPOSE), 'name'), ['kaijuflow-test'])
 
-    def test_both_compose_files_run_the_same_altmount_by_tag_and_fingerprint(self):
-        dev = [i for i in images(read(DEV_COMPOSE)) if 'altmount' in i]
-        test = [i for i in images(read(TEST_COMPOSE)) if 'altmount' in i]
-        self.assertEqual(len(dev), 1, dev)
-        self.assertRegex(dev[0], PINNED_ALTMOUNT)
-        self.assertEqual(test, dev)
+    def test_codename_kaiju_is_one_container(self):
+        """The Yamata Reactor runs inside it (#1314). What only the development copy runs is in a dev block, which a Version's
+        compose file leaves out whole: `depends_on:` too, as Compose refuses an empty one."""
+        dev = read(DEV_COMPOSE)
+        self.assertEqual(services(dev), ['codename-kaiju', 'config-owner'])
+        self.assertEqual(set(images(dev)), {'codename-kaiju:dev'})
+        version = re.sub(r'(?ms)^# dev-block: begin\n.*?^# dev-block: end\n', '', dev)
+        self.assertEqual(services(version), ['codename-kaiju'])
+        self.assertNotIn('depends_on', version)
+        self.assertNotIn('altmount', dev.lower())
+
+
+def services(text):
+    """The names of a compose file's services, in its order."""
+    return re.findall(r'(?m)^  ([\w-]+):$', re.search(r'(?ms)^services:\n(.*?)(?=^\w|\Z)', text)[1])
 
 
 def service(text, name):
@@ -175,13 +182,8 @@ class PowersTest(unittest.TestCase):
         self.assertNotIn('cap_add', kaiju)
         self.assertIn('no-new-privileges:true', kaiju)
 
-    def test_altmount_keeps_only_what_its_start_up_needs_to_hand_its_folder_to_its_user(self):
-        text = read(DEV_COMPOSE)
-        altmount = service(text, 'altmount')
-        self.assertIn('cap_drop: [ALL]', altmount)
-        kept = re.search(r'cap_add: \[([^\]]*)\]', altmount)[1].replace(' ', '').split(',')
-        self.assertEqual(sorted(kept), sorted(['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'FSETID', 'KILL', 'SETGID', 'SETUID', 'SETPCAP']))
-        code = re.sub(r'(?m)\s*#.*$', '', text)  # the lines, not the comments about them
+    def test_no_container_gets_the_machine_itself(self):
+        code = re.sub(r'(?m)\s*#.*$', '', read(DEV_COMPOSE))  # the lines, not the comments about them
         for never in ('privileged', 'SYS_ADMIN', '/dev/fuse', 'devices', 'docker.sock', 'network_mode', 'pid:'):
             self.assertNotIn(never, code, never)
 
