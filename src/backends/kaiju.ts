@@ -205,7 +205,7 @@ export interface KaijuBackend extends Backend {
   onNotice(listener: (n: DistributorNotice) => void): () => void;
   /** A player's stream of this video opened: keeps its showing alive until all streams close. Returns an idempotent end callback. */
   streamOpened(videoPath: string): () => void;
-  /** Whether this video was marked dead after its showing ended due to a big hole. */
+  /** Whether this video was marked dead for a big hole: once its showing ended, or at once when nobody watched it. */
   hasBigHole(videoPath: string): boolean;
   /** Clear a prior big-hole mark once the video is prepared again and its first byte served. */
   preparedAgain(videoPath: string): void;
@@ -413,7 +413,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
   const showings = new Map<string, Showing>();
   /** Logged check-ahead holes per videoPath (`${type}/${at}`), cleared only on `preparedAgain`. */
   const loggedHoles = new Map<string, Set<string>>();
-  /** Videos marked dead after their showing ended for a big hole. */
+  /** Videos marked dead for a big hole. */
   const holed = new Set<string>();
 
   let configChain: Promise<string> = Promise.resolve('');
@@ -459,14 +459,16 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     });
   }
 
+  function showingOver(videoPath: string, showing: Showing): void {
+    showings.delete(videoPath);
+    if (!showing.bigHole || holed.has(videoPath)) return;
+    evictReadyByVideoPath(videoPath, true, `Gate: ${bigHoleWords(showing.bigHole)}`);
+    holed.add(videoPath);
+  }
+
   function endLater(videoPath: string, showing: Showing): void {
     clearTimeout(showing.over);
-    showing.over = setTimeout(() => {
-      showings.delete(videoPath);
-      if (!showing.bigHole || holed.has(videoPath)) return;
-      evictReadyByVideoPath(videoPath, true, `Gate: ${bigHoleWords(showing.bigHole)}`);
-      holed.add(videoPath);
-    }, SHOWING_OVER_MS);
+    showing.over = setTimeout(() => showingOver(videoPath, showing), SHOWING_OVER_MS);
     showing.over.unref();
   }
 
@@ -477,7 +479,11 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     if (n.type !== 'big_hole') return;
     const showing = showingOf(n.copy);
     showing.bigHole ??= n;
-    if (showing.open === 0 && !showing.over) endLater(n.copy, showing);
+    if (showing.open > 0 || showing.over) return;
+    // Nobody watches it: it is dead at once. A video not yet remembered as ready is still being prepared, and there is
+    // nothing to mark: the hole is kept for the end of its showing.
+    if (readySourceOf(n.copy)) showingOver(n.copy, showing);
+    else endLater(n.copy, showing);
   }
 
   function keepSecret(...values: (string | undefined)[]): void {

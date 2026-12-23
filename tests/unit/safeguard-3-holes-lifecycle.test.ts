@@ -182,6 +182,91 @@ test('boundary 6 consecutive 430s (and duplicate big_hole notices): idempotent s
   assert.match(recall(source).dead?.message ?? '', /5 pieces missing, a big hole at 50 of 100/);
 });
 
+/** The notices sent so far are all heard once this one is. */
+const heardAll = async (mark: string) => {
+  reactor.notice({ type: 'hole', copy: mark, missing: 1, at: 1, of: 100 });
+  await until(() => seenCopies.has(mark), `notices before ${mark} flushed`);
+};
+
+test('a big hole while a stream is open (open === 1) is logged and marks nothing; after it closes, dead at 10m00s and not at 9m59s', async t => {
+  assert.equal(SHOWING_OVER_MS, 600_000);
+  const source = film('Boundary.Open.2026');
+  let videoPath = '';
+  const logs = await captureLogs(async () => {
+    videoPath = (await getOrCreateStream(source, undefined, { verbose: false })).videoPath;
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const end = videoSending(videoPath);
+    await until(reactor.heard, 'backend listens to reactor notices');
+    reactor.notice({ type: 'big_hole', copy: videoPath, missing: 5, at: 50, of: 100 });
+    await heardAll('sentinel-open');
+    t.mock.timers.tick(3 * 600_000);
+    assert.equal(hasBigHole(videoPath), false, 'however long the stream stays open');
+    assert.ok(recall(source).ready);
+    assert.equal(recall(source).dead, undefined);
+
+    end();
+    t.mock.timers.tick(599_999);
+    assert.equal(hasBigHole(videoPath), false, 'open === 0 for 599_999 ms');
+    assert.ok(recall(source).ready);
+    assert.equal(recall(source).dead, undefined);
+    t.mock.timers.tick(1);
+    assert.equal(hasBigHole(videoPath), true, 'open === 0 for 600_000 ms');
+    assert.equal(recall(source).ready, undefined);
+    assert.ok(recall(source).dead);
+  });
+  t.mock.timers.reset();
+  assert.deepEqual(holeSteps(logs, source.title).map(s => [s.result, s.ok, s.at]), [['big_hole', false, 50]]);
+  // The Reactor's catalog still has the video: the dead mark is what keeps it from being found there.
+  const before = reactor.prepares.length;
+  await assert.rejects(() => getOrCreateStream(source, undefined, { verbose: false }), /big hole at 50 of 100/);
+  assert.equal(reactor.prepares.length, before);
+});
+
+for (const played of [false, true]) {
+  test(`a big hole of a ready video nobody watches (open === 0, no timer; ${played ? 'its showing was over' : 'never played'}) marks it dead at once`, async t => {
+    const source = film(`Boundary.Idle.${played}.2026`);
+    let videoPath = '';
+    const logs = await captureLogs(async () => {
+      videoPath = (await getOrCreateStream(source, undefined, { verbose: false })).videoPath;
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      if (played) {
+        videoSending(videoPath)();
+        t.mock.timers.tick(600_000);
+        assert.ok(recall(source).ready, 'no hole was known when its showing ended');
+      }
+      await until(reactor.heard, 'backend listens to reactor notices');
+      reactor.notice({ type: 'big_hole', copy: videoPath, missing: 5, at: 50, of: 100 });
+      await heardAll(`sentinel-idle-${played}`);
+      assert.equal(hasBigHole(videoPath), true, 'with no time passed');
+      assert.equal(recall(source).ready, undefined);
+      assert.match(recall(source).dead?.message ?? '', /5 pieces missing, a big hole at 50 of 100/);
+    });
+    t.mock.timers.reset();
+    assert.deepEqual(holeSteps(logs, source.title).map(s => s.result), ['big_hole']);
+  });
+}
+
+test('a big hole found before the video is remembered as ready is not lost: it is dead once its first showing is over', async t => {
+  // The first byte a prepare reads starts the Reactor's check ahead, so its notice can come before the play goes on.
+  const source = film('Boundary.Early.2026');
+  await captureLogs(async () => {
+    const video = await backend.prepare(source);
+    await until(reactor.heard, 'backend listens to reactor notices');
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    reactor.notice({ type: 'big_hole', copy: video.videoPath, missing: 5, at: 50, of: 100 });
+    await heardAll('sentinel-early');
+    backend.preparedAgain(video.videoPath);
+    remember({ source, ready: video });
+    const end = videoSending(video.videoPath);
+    assert.equal(hasBigHole(video.videoPath), false);
+    end();
+    t.mock.timers.tick(600_000);
+    assert.equal(hasBigHole(video.videoPath), true);
+    assert.ok(recall(source).dead);
+  });
+  t.mock.timers.reset();
+});
+
 // End-to-end 4 / 5 / 6 consecutive 430s test against the REAL compiled Rust kaiju-distributor binary!
 const RUST = reactorForUnitTest();
 
