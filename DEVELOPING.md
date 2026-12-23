@@ -145,7 +145,7 @@ The lead needs no key to read what is public: the tests, `main`, a published Rel
 4. **The blank machine tests its update.** The rule: [rules.md](tools/brain/docs/rules.md#a-version-passes-on-the-blank-machine-first), "A Version passes on the blank machine first". The owner signs the draft (`ck-owner python3 -I tools/brain/signversion.py 0.1.2`, "The owner's signature", below), then types this in their own terminal, where the main checkout's `installer/rescue.py` holds the owner's keys:
 
    ```sh
-   ck-owner python3 -I ~/code/KaijuFlow/tools/brain/versiontest.py 0.1.2
+   ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/versiontest.py 0.1.2
    ```
 
    It gives the blank test machine (`~/kf-test-machine`) the draft's exact files and the signature, as if they were published, and tries there the update from each older Version that has the Updater (with none, from the newest Test Version), then a forced failure, which must go back by itself with the settings kept. Each starts on a blank machine. When all passed, the tool puts the signature on the draft, and nothing else does: installed copies take no Version without it. What passed counts for that exact draft only: one built again is signed and tested again. Published too early, even as a pre-release, a Version can no longer get its signature this way, so no installed Codename: Kaiju is offered it. When something did not pass, the tool names the step and its log; a passed step is kept, so the same line goes on where it stopped. The machine needs 6 GB of free memory and does not start while a check plays.
