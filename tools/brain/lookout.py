@@ -9,12 +9,18 @@ clean test (cleansearch.py) finds anything old or private there.
 Exit 0: all of it was looked at, and nothing was found. 1: finds; the owner is alerted (notify-send), about the same finds once a day.
 2: cannot tell: GitHub did not answer, or there is no public repo. That is never "nothing found". It is tried again at the next
 `due`, and the owner is alerted when a day has gone by without a whole look. Until it is switched on it never alerts.
+Started from an old or changed folder (freshfolder.py) it says so and looks all the same.
 
 It looks at every branch, tag and pull request with all their commits and files; the texts and comments of the repo, its pull
 requests, tickets, commits and Releases; its labels and milestones; the Releases' files; and the account's own page and gists with
-their files. Another public repo of the account is a find: it cannot read them all, and anything old there leads to the app (#761). Not at the image (searched before a
-Version is published), the logs of GitHub's tests, or a commit no branch holds any more. A wiki, discussions, projects or a website
-it cannot read: that one is on is a find.
+their files. Another public repo of the account is a find: it cannot read them all, and anything old there leads to the app (#761).
+Each published Version above 0.8.0 is held against the receipt of its last search on this computer (lastsearch.py, #1283): title, notes,
+files and the image its Version file names. No receipt, or any difference, is a find that says what differs.
+It does not look at the image itself (searched before a Version is published), the logs of GitHub's tests, or a commit no branch holds any
+more. A wiki, discussions, projects or a website it cannot read: that one is on is a find.
+
+Known, told as such, and no find (#1279): the Lair, by its full name, and the committer's address of GitHub's own test merge of a
+pull request, by its exact form (`test_merges`). Here alone, never at door 1 or in the clean copy's search.
 """
 import fcntl
 import hashlib
@@ -32,16 +38,21 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'release')]  # python3 -I leaves them off
 import cleansearch  # noqa: E402
+import freshfolder  # noqa: E402
+import lastsearch  # noqa: E402
 import versionfile  # noqa: E402
 
 REPO = versionfile.REPO
+LAIR = 'OffbeatOrphan/Lair-of-the-Monsters'  # public on purpose (#1279); by its full name, and no other repo
 API = 'https://api.github.com'
 GIT = f'https://github.com/{REPO}.git'
-COMMAND = os.path.abspath(__file__)
+COMMAND = f'{freshfolder.FOLDER}/tools/brain/lookout.py'  # the timer's: the main folder's, wherever `on` was typed
+FOLDER = HERE  # the folder that is held against GitHub's main; tests name a stand-in
 ALERT = 'notify-send'
 STATE = '~/.local/share/kf-run/lookout.json'
 UNITS = '~/.config/systemd/user'
 DAY = 24 * 3600
+SEARCHED_FROM = (0, 8, 0)  # each published Version above it has a receipt of its last search (#1283)
 FEW = 4  # tries, an hour of them: a laptop that just woke up has no wifi yet
 CUT_OFF = 'the look was cut off before its end'
 
@@ -73,6 +84,10 @@ KillMode=process
 
 class CannotTell(Exception):
     """Why, in one sentence."""
+
+
+class Known(str):
+    """Something accepted: told in one line, and no find."""
 
 
 class NoRepo(CannotTell):
@@ -135,10 +150,36 @@ def texts(whose, what, path=''):
         yield from texts(whose, value, path)
 
 
+def test_merges(folder):
+    """{commit: its pull request's number} of GitHub's own test merges (#1279): where GitHub alone writes (refs/pull/<number>/merge),
+    made by the public stand-in, committed by GitHub, with exactly two parents, the first on the public main, the second a pull
+    request's newest commit. Only GitHub's address as their committer is no find: their text and files are searched as any other's."""
+    refs = {name: sha for sha, kind, name in (line.split(' ', 2) for line in cleansearch.git(
+        folder, 'for-each-ref', '--format=%(objectname) %(objecttype) %(refname)').decode('utf-8', 'replace').splitlines()) if kind == 'commit'}
+    heads = {sha for name, sha in refs.items() if re.fullmatch(r'refs/pull/\d+/head', name)}
+    form = re.compile(rb'tree [0-9a-f]+\nparent ([0-9a-f]+)\nparent ([0-9a-f]+)\nauthor %s <%s> \d+ [+-]\d{4}%s\d+ [+-]\d{4}\n'
+                      % (*(re.escape(w.encode()) for w in cleansearch.STAND_IN), re.escape(cleansearch.GITHUB)))
+    out = {}
+    for name, sha in refs.items():
+        pull = re.fullmatch(r'refs/pull/(\d+)/merge', name)
+        made = pull and form.match(cleansearch.git(folder, 'cat-file', 'commit', sha))
+        if not made or 'refs/heads/main' not in refs:
+            continue
+        first, second = (p.decode() for p in made.groups())
+        if second in heads and cleansearch.git(folder, 'rev-list', '--max-count=1', first, '^refs/heads/main', '--') == b'':
+            out[sha] = pull[1]
+    return out
+
+
 def code(tmp):
     folder = os.path.join(tmp, 'code.git')
     git('clone', '-q', '--mirror', GIT, folder)
-    yield cleansearch.Repo(folder)
+    try:
+        merges = test_merges(folder)
+    except cleansearch.CannotRun:
+        merges = {}  # nothing is accepted then, and it is searched all the same
+    yield from (Known(f"GitHub's own test merge of pull request #{pull} ({sha[:10]})") for sha, pull in merges.items())
+    yield cleansearch.Repo(folder, test_merges=tuple(merges))
 
 
 def pages(tmp):
@@ -172,6 +213,7 @@ def releases(tmp):
     for release in ask(f'/repos/{REPO}/releases', list):
         tag = release['tag_name']
         yield from texts(f'the Release {tag}', release)
+        contents = {}
         for file in release['assets']:
             data, _ = fetch(file['browser_download_url'])
             if len(data) != file['size']:
@@ -182,13 +224,38 @@ def releases(tmp):
             os.makedirs(folder, exist_ok=True)
             with open(os.path.join(folder, file['name'].replace('/', '_')), 'xb') as f:
                 f.write(data)
+            contents[file['name']] = (file.get('label'), data)
+        yield from unlike_searched(release, contents)
+
+
+def unlike_searched(release, contents):
+    """A find when a published Version above SEARCHED_FROM is not what was searched last, by the receipt of that search
+    (lastsearch.py), or has none. `contents`: {file name: (its label, its bytes)}, as a stranger gets them."""
+    tag = release['tag_name']
+    number = versionfile.number_of_tag(tag)
+    if not number or tuple(map(int, number.group(1).split('.'))) <= SEARCHED_FROM:
+        return
+    number = number.group(0)
+    try:
+        image = versionfile.fingerprint_of(json.loads(contents[versionfile.FILE][1])['codename_kaiju'])
+    except (KeyError, TypeError, ValueError):
+        image = None  # no Version file, or none that names an image: that differs from any receipt
+    differs = lastsearch.differences(number, lastsearch.describe(number, release.get('name'), release.get('body'), {
+        name: (label, versionfile.fingerprint(data)) for name, (label, data) in contents.items()}, image))
+    again = f"If that is as it should be, the owner makes the last search again: ck-owner {freshfolder.owners_line('signversion.py')} search {number}"
+    if differs is None:
+        yield f'the Release {tag}: there is no receipt of its last search on this computer, so nobody knows whether this is what was searched. {again}'
+    elif differs:
+        yield f"the Release {tag} is not what was searched last: {'; '.join(differs)}. {again}"
 
 
 def account(tmp):
-    """The account's other public repos, a find each as it cannot read them, and its gists with their files (#761)."""
+    """The account's other public repos, a find each but the Lair as it cannot read them, and its gists with their files (#761)."""
     owner = REPO.split('/')[0]
     for repo in ask(f'/users/{owner}/repos', list):
-        if repo['full_name'].lower() != REPO.lower():
+        if repo['full_name'] == LAIR:
+            yield Known(f'{LAIR}, public on purpose')
+        elif repo['full_name'].lower() != REPO.lower():
             yield f"{repo['full_name']}: another public repo of the account. The lookout does not read it, and anything old there leads to the app"
     top = os.path.join(tmp, 'gists')
     for gist in ask(f'/users/{owner}/gists', list):
@@ -206,13 +273,14 @@ def account(tmp):
 
 
 def look():
-    """(every find in what is public, why a part of it could not be read). What could be read is searched either way."""
-    things, finds, why = [], [], []
+    """(every find in what is public, what is known and accepted there, why a part of it could not be read). What could be read is
+    searched either way."""
+    things, finds, known, why = [], [], [], []
     with tempfile.TemporaryDirectory(prefix='kf-lookout-') as tmp:
         for part in (code, pages, releases, account):
             try:
                 for thing in part(tmp):
-                    (finds if isinstance(thing, str) else things).append(thing)
+                    (known if isinstance(thing, Known) else finds if isinstance(thing, str) else things).append(thing)
             except NoRepo as e:
                 why = [str(e)]
                 break
@@ -220,7 +288,7 @@ def look():
                 why.append(str(e))
             except (OSError, LookupError, TypeError, AttributeError) as e:  # an answer unlike GitHub's
                 why.append(f"the {part.__name__} could not be read ({type(e).__name__})")
-        return finds + (cleansearch.search(*things) if things else []), why
+        return finds + (cleansearch.search(*things) if things else []), known, why
 
 
 # --------------------------------------------------------------------------- what is known, and telling the owner
@@ -260,7 +328,7 @@ def tell_finds(state, finds):
     """Alerts the owner, about the same finds once a day."""
     if finds and is_on() and (state.get('told') != finds or time.time() - state.get('told_at', 0) >= DAY):
         more = f', and {len(finds) - 1} more' if len(finds) > 1 else ''
-        alert(f"The lookout found something in the app's public repo: {finds[0][:200]}{more}. Ask a session to run the public-repo check to see all of it.")
+        alert(f"The lookout found something in the app's public repo: {finds[0][:200]}{more}. Ask the AI to run the public-repo check to see all of it.")
         state.update(told=finds, told_at=time.time())
 
 
@@ -272,6 +340,11 @@ def tell_overdue(state):
         state['overdue_told'] = now
 
 
+def say_known(known):
+    for what in known:
+        print(f'Known: {what}. That is no find.')
+
+
 def refs():
     """What every branch, tag and pull request points at now, as one short text; None when GitHub did not answer."""
     try:
@@ -280,19 +353,31 @@ def refs():
         return None
 
 
-def look_and_tell(only_due=False):
+def kept(longest):
+    """The finds of the last look, [] when it was clean; None when that answer does not count: not whole, a later try that broke off,
+    older than `longest` seconds, or something was pushed since, or it was made from an old or
+    changed folder, whose word lists may be old. The owner's `ship` (release.py, #1286) goes by it."""
+    state, now_there = load(), refs()
+    looked, finds = state.get('looked'), state.get('finds')
+    of_now = now_there and state.get('refs') == now_there and isinstance(looked, (int, float)) and 0 <= time.time() - looked <= longest
+    return finds if of_now and state.get('right_folder') is True and state.get('tries') == 0 and isinstance(finds, list) else None
+
+
+def look_and_tell(only_due=False, right_folder=False):
     """The exit code; everything is said on the way."""
     state, now_there = load(), refs()  # asked before the look: a push during it is seen by the next one
     if only_due and now_there and state.get('refs') == now_there and time.time() - state.get('looked', 0) < DAY:
         print(f"No push since the last look ({time.strftime('%Y-%m-%d %H:%M', time.localtime(state['looked']))}), which found this:")
+        say_known(state.get('known', []))
         return cleansearch.say(state['finds'])
     state.setdefault('tries', 0)
     if state['tries'] and state['why'] == CUT_OFF:
         tell_overdue(state)
     state.update(tries=state['tries'] + 1, why=CUT_OFF)
     save(state)
-    finds, why = look()
+    finds, known, why = look()
     state['why'] = '; '.join(why)
+    say_known(known)
     if finds or not why:
         cleansearch.say(finds)
     if why:
@@ -304,7 +389,7 @@ def look_and_tell(only_due=False):
         if why:
             tell_overdue(state)
         else:
-            state.update(refs=now_there, looked=time.time(), finds=finds, tries=0)
+            state.update(refs=now_there, looked=time.time(), finds=finds, known=known, tries=0, right_folder=right_folder)
     finally:
         save(state)
     return 1 if finds else 2 if why else 0
@@ -325,12 +410,12 @@ def remove_units():
             os.remove(unit(name))
 
 
-def switch_on():
+def switch_on(right_folder=False):
     cmd = os.path.expanduser(COMMAND)
     if not os.path.exists(cmd):
         raise CannotTell(f'Not switched on: {COMMAND} is not there')
     was_on = is_on()
-    code = look_and_tell()
+    code = look_and_tell(right_folder=right_folder)
     if load()['tries']:
         print('Not switched on: the first look must be a whole one.' if not was_on else 'It was switched on already, and stays so.')
         return 2
@@ -363,10 +448,13 @@ def switch_off():
 
 
 def main(argv):
-    do = {(): look_and_tell, ('due',): lambda: look_and_tell(only_due=True), ('on',): switch_on, ('off',): switch_off}.get(tuple(argv))
+    why = None
+    do = {(): lambda: look_and_tell(right_folder=not why), ('due',): lambda: look_and_tell(only_due=True, right_folder=not why), ('on',): lambda: switch_on(not why), ('off',): switch_off}.get(tuple(argv))
     if not do:
         print(__doc__)
         return 2
+    if do is not switch_off and (why := freshfolder.refusal(FOLDER)):  # only said: an alarm must not go silent
+        print(f'Warning, the look goes on all the same: {why}')
     os.makedirs(os.path.dirname(os.path.expanduser(STATE)), exist_ok=True)
     with open(os.path.expanduser(STATE) + '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)

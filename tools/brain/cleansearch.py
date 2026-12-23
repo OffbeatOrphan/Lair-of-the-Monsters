@@ -6,11 +6,16 @@ pre-push hook, the guard, the publishing step and the lookout all ask it.
 `finds` is a list of lines to show, and `[]` means nothing was found. It never raises: a search that could not run, or could not
 look inside something, is a find too. What can be searched, as many as you like in one call:
 
-    Repo(folder)               every branch, tag and commit: their names, texts and authors, and every file name and file
+    Repo(folder)               every branch, tag and commit: their names, texts and authors, and every file name and file. A find in
+                               a commit names a branch, tag or pull request that holds it
     Repo(folder, [sha, '^' + known])   only these commits (and tags) and not what `known` holds; give the branch's name as a Text
     Files(path, others=[...])  a file or a folder, such as a Release's files or a saved image (`docker save`). `others` are the
                                paths of other people's files ('usr/*', 'app/node_modules/*'): only unmistakable words count there
     Text(label, words)         a title, a pull request's text, notes, a branch's name
+
+`search(..., about=d)`, with `d` an empty dict, also puts in it `fingerprint`: one line that stands for this very search, with its
+word lists, private words and secrets, and shows none of them. The same things searched with the same fingerprint give the same
+answer. It is left out when the search did not end, or met a 7z or rar, which another program opens.
 
 The same from a shell; exit 0 only when nothing was found:
 
@@ -32,7 +37,9 @@ import base64
 import bz2
 import dataclasses
 import fnmatch
+import functools
 import gzip
+import hashlib
 import html
 import io
 import json
@@ -57,6 +64,9 @@ WORDS = os.path.join(HERE, 'clean-words.txt')
 PRIVATE_WORDS = '~/.config/kf-private/private-words.txt'  # a fixed place outside every repo and every build's folder (#718's review)
 TEST_DIR = '~/kaijuflow-test'  # never another one: an agent's TEST_DIR must not choose which keys are looked for
 KEY_FILE = 'indexers.json'
+GITHUB = b'\ncommitter GitHub <noreply@github.com> '  # its line in a commit GitHub itself made
+with open(os.path.abspath(__file__), 'rb') as _f:
+    SOURCE = _f.read()  # now, as it was loaded: the file can change while a search runs
 STAND_IN = ('OffbeatOrphan', '282180860+OffbeatOrphan@users.noreply.github.com')  # the public commits' author: no find
 
 # Between a name's parts: up to six signs, each a run of spaces and line ends however long, a markup tag (<tspan x="0">), or another
@@ -70,6 +80,7 @@ COLORS = re.compile(rb'''(?:(?<![a-z])(?:[a-z]+-)*(?:colou?r|background|border|o
 SHORTEST_KEY = 10  # as backup.sh: a shorter value is a setting or a common word
 SHORT, RUN = 6, 8  # in a binary file, a match under SHORT letters counts only in RUN readable ones: else it is there by chance
 DEEPEST = 8
+SEVEN = (b'Rar!\x1a\x07', b'7z\xbc\xaf\x27\x1c')  # how a file that 7z opens begins
 BASE64 = re.compile(rb'[A-Za-z0-9+/]{12,}={0,2}|[A-Za-z0-9_-]{12,}={0,2}')  # a run long enough to hold the old name
 
 
@@ -77,6 +88,7 @@ BASE64 = re.compile(rb'[A-Za-z0-9+/]{12,}={0,2}|[A-Za-z0-9_-]{12,}={0,2}')  # a 
 class Repo:
     folder: str
     revs: tuple | list | None = None
+    test_merges: tuple | list = ()  # only the lookout gives them (#1279): commits whose committer's address is GitHub's own, and no find
 
 
 @dataclasses.dataclass(frozen=True)
@@ -95,8 +107,8 @@ class CannotRun(Exception):
     """Said in one sentence, as a find."""
 
 
-def search(*things):
-    """Every find, one line each; [] when there is none. Never raises."""
+def search(*things, about=None):
+    """Every find, one line each; [] when there is none. Never raises. `about`, a dict, gets the search's `fingerprint`."""
     finds = {}  # in order, each once
     try:
         if not things:
@@ -104,6 +116,8 @@ def search(*things):
         look = _Look(finds)
         for thing in things:
             {Repo: look.repo, Files: look.files, Text: look.text}[type(thing)](thing)
+        if about is not None and look.alone:
+            about['fingerprint'] = look.fingerprint()
     except Exception as e:  # noqa: BLE001  whatever went wrong, the answer is no
         why = e if isinstance(e, CannotRun) else type(e).__name__
         finds[f'The search could not run: {why}'] = None
@@ -307,7 +321,7 @@ def _opened(data):
     if data.startswith(b'\x28\xb5\x2f\xfd'):
         from compression import zstd  # Python 3.14; without it the file cannot be looked into
         return [(None, zstd.decompress(data))]
-    if data.startswith((b'Rar!\x1a\x07', b'7z\xbc\xaf\x27\x1c')):
+    if data.startswith(SEVEN):
         return _seven(data)
     if data[257:262] == b'ustar':
         return _tar(io.BytesIO(data))
@@ -375,6 +389,16 @@ def _tar(file):
                 yield m.name, tar.extractfile(m).read()
 
 
+HOLDERS = ((r'refs/heads/(main)', 'on the branch {}'), (r'refs/heads/(.+)', 'on the branch {}'), (r'refs/tags/(.+)', 'in the tag {}'),
+           (r'refs/pull/(\d+)/head', 'in pull request #{}'), (r'refs/pull/(\d+)/merge', 'in the test merge of pull request #{}'), (r'(.+)', 'in {}'))
+
+
+def held_by(folder, commit):
+    """A branch, tag or pull request that holds the commit, the first of that order (#1279); '' when none does."""
+    names = git(folder, 'for-each-ref', '--format=%(refname)', '--contains', commit).decode('utf-8', 'surrogateescape').splitlines()
+    return next((words.format(m[1]) for rx, words in HOLDERS for m in (re.fullmatch(rx, name) for name in names) if m), '')
+
+
 class _Look:
     def __init__(self, finds):
         self.words = _word_list()
@@ -388,9 +412,26 @@ class _Look:
         self.seen = set()
         self.written = True  # a repo's files and a text are what a person wrote; a Files search reads what was built
         self.in_repo = False  # inside notes (#896) are looked for only in a repo's files
+        self.holder = lambda: ''  # what holds the commit being searched
+        self.told = {}  # {a find: it with what holds it}
+        self.alone = True  # no other program had a part in the answer: 7z can be missing, too slow or out of memory one time
+
+    def fingerprint(self):
+        """One line for all that decides what this search finds: its code, this Python, and every word and secret it looks for.
+        The keys among them are long and random, so nothing can be guessed back from it."""
+        lists = ([(where, what, rx.pattern) for where, what, rx in self.words],
+                 *([rx.pattern for rx in some] for some in (self.names, self.parts, self.fine)), self.secrets)
+        return hashlib.sha256(repr((SOURCE, sys.version, lists)).encode()).hexdigest()
 
     def found(self, place, what):
-        """A find. A private name, an address or a key can be in the place itself, a file's name: it is not shown."""
+        find = f'{self.shown(place)}: {what}'
+        if find not in self.told:  # in one more commit it is no other find
+            held = self.holder()
+            self.told[find] = f'{find} ({self.shown(held)})' if held else find
+        self.finds[self.told[find]] = None
+
+    def shown(self, place):
+        """A private name, an address or a key can be in the place itself, a file's name: it is not shown."""
         shown = place.encode('utf-8', 'surrogateescape')
         for s in self.secrets:
             shown = shown.replace(s, b'***')
@@ -398,7 +439,7 @@ class _Look:
             shown = re.sub(rx.pattern, b'***', shown, flags=re.I)
         for at, length in reversed(list(emails(shown.lower()))):
             shown = shown[:at] + b'***' + shown[at + length:]
-        self.finds[f"{shown.decode('utf-8', 'replace')}: {what}"] = None
+        return shown.decode('utf-8', 'replace')
 
     def bytes(self, place, path, data, others=False, packed=False):
         """Look through `data` as it is, as a reader sees it, and, of a binary file, without its empty bytes (two-byte text). Of a
@@ -486,6 +527,7 @@ class _Look:
         """A file's bytes and, of an archive, what is in it."""
         theirs = theirs or any(fnmatch.fnmatchcase(path, o) for o in others)
         mixed = False
+        self.alone = self.alone and not data.startswith(SEVEN)
         try:
             inside = _opened(data)
             # An image's layer holds their files and ours: as a whole it is read as theirs, and then each file in it as what it is.
@@ -570,7 +612,10 @@ class _Look:
         with _Objects(folder) as objects:
             starts = [r if r.startswith('^') else self.commit_of(objects, r) for r in dict.fromkeys(wanted)]
             for commit in git(folder, 'rev-list', *starts, '--').decode().split():
-                self.commit(folder, objects, commit)
+                if thing.revs is None:
+                    self.holder = functools.cache(lambda commit=commit: held_by(folder, commit))
+                self.commit(folder, objects, commit, commit in thing.test_merges)
+        self.holder = lambda: ''
 
     def commit_of(self, objects, sha):
         """The commit a branch or tag points at; the tags on the way are searched."""
@@ -583,8 +628,11 @@ class _Look:
             raise CannotRun(f'a branch or tag points at a {kind}, not at a commit')
         return sha
 
-    def commit(self, folder, objects, commit):
-        self.bytes(f'the commit {commit[:10]}, its author and text', '', objects.read(commit)[1])
+    def commit(self, folder, objects, commit, test_merge=False):
+        about = objects.read(commit)[1]
+        if test_merge:  # the first such line is the committer's own: all before it is Git's
+            about = about.replace(GITHUB, b'\ncommitter GitHub ', 1)
+        self.bytes(f'the commit {commit[:10]}, its author and text', '', about)
         for entry in git(folder, 'ls-tree', '-r', '-t', '-z', '--full-tree', commit).split(b'\0')[:-1]:
             about, _, raw = entry.partition(b'\t')
             _, kind, sha = about.decode().split()

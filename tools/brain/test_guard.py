@@ -640,11 +640,14 @@ class PublishVersionTest(GuardCase):
                              'docker inspect ghcr.io/reyespascal/kaijuflow:0.1.0',
                              'git commit -m "never docker push ghcr.io/reyespascal/kaijuflow:0.1.0"'))
 
-    def test_the_owners_tag_line_in_developing_md_is_refused(self):
-        """The line the owner pastes to tag a Version (DEVELOPING.md, "The owner tags it") is the owner's alone."""
+    def test_the_owners_lines_in_developing_md_are_refused(self):
+        """The lines the owner types to make a Version (DEVELOPING.md, "The owner's lines") are the owner's alone, without the key too."""
         with open(os.path.join(HERE, '..', '..', 'DEVELOPING.md')) as f:
-            line = re.search(r'\*\*The owner tags it\.\*\*.*?```sh\n(.*?)\n\s*```', f.read(), re.S).group(1).strip()
-        self.assert_refused((line,))
+            lines = re.findall(r'`([^`]*ck-owner [^`]*)`', f.read().split("\n### The owner's lines\n")[1].split('\n### ')[0])
+        self.assertEqual([re.search(r'release\.py (\w+)', line)[1] for line in lines], ['open', 'ship', 'sign', 'finish', 'withdraw'])
+        for line in (*lines, *(line.replace('ck-owner ', '') for line in lines)):
+            code, err = self.hook(line)
+            self.assertEqual((code, 'Only the owner types' in err), (2, True), line)
 
     def test_moving_a_version_tag_is_refused(self):
         """A tag moved to the fixed commit is the owner's line (spec #554, point a): an agent's is refused, forced or not."""
@@ -731,7 +734,8 @@ class SettingsHookTest(GuardCase):
         super().setUp()
         self.home = os.environ['HOME'] = os.path.join(self.home, 'a home')  # a space: the command quotes its paths
         self.td = os.path.join(self.home, 'kaijuflow-test')
-        self.main = os.path.join(self.home, 'code', 'KaijuFlow')
+        self.main = os.path.join(self.home, 'code', 'Lair-of-the-Monsters')
+        self.old_main = os.path.join(self.home, 'code', 'KaijuFlow')
         self.worktree = os.path.join(self.home, 'code', 'KF wt 1')
         os.makedirs(self.worktree)
         with open(os.path.join(HERE, '..', '..', '.claude', 'settings.json')) as f:
@@ -783,7 +787,13 @@ class SettingsHookTest(GuardCase):
 
     def test_the_main_folders_guard_judges_a_worktree_whose_own_lets_everything_through(self):
         self.real_guard(self.main)
+        self.files(self.old_main, guard='')
         self.files(self.worktree, guard='')
+        self.assert_judged()
+
+    def test_without_a_main_folder_the_old_folder_is_not_used(self):
+        self.files(self.old_main, guard='')
+        self.real_guard(self.worktree)
         self.assert_judged()
 
     def test_nothing_in_the_worktree_stands_in_for_a_part_of_the_main_folders_guard(self):
