@@ -1,7 +1,7 @@
 //! Turns an NZB into a file that can be streamed: reads the NZB, picks the video, and at once runs the gate and finds where
 //! the video's bytes are, in a loose file, joined parts, a RAR set or a 7z. Nothing is unpacked or written but the catalog.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -33,7 +33,7 @@ use crate::nzb::{self, Nzb, NzbFile};
 use crate::state::{AppState, Dirs};
 use crate::types::{
     ApiError, ArchiveKind, CatalogFile, Config, Lane, MAX_PREPARE_BODY_BYTES, NzbHole,
-    PrepareRequest, Prepared, Timings, read_json,
+    PrepareRequest, Prepared, Timings, read_json, without_secrets,
 };
 
 /// The longest a prepare may take while someone waits for it, and otherwise.
@@ -41,12 +41,17 @@ const MOST_WAITED: Duration = Duration::from_secs(30);
 const MOST: Duration = Duration::from_secs(120);
 /// The length is worth no longer wait than this.
 const MOST_FOR_LENGTH: Duration = Duration::from_secs(3);
-const MAX_NZB_FILE: u64 = 512 << 20;
 /// Read at once around an archive's header, and of a video to tell what it is.
 const HEADER: u64 = 64 << 10;
 const HEAD: u64 = 256 << 10;
 /// Bytes that are no header are let be when a volume's last file ends less than this before its end.
 const TAIL: u64 = 128 << 10;
+/// The most pieces a file's layout may hold.
+const MAX_SEGMENTS: u64 = 1_000_000;
+/// Upper bound for a 7z archive's header bytes, decoded header and parsed index.
+const MAX_SEVENZIP_HEADER: usize = 32 << 20;
+/// Fetched articles one volume holds in memory for header neighbor reads.
+const HELD_ARTICLES: usize = 8;
 
 /// Where a disc image says that it is one.
 const DISC_MARK: usize = (32 << 10) + 1;
@@ -113,8 +118,10 @@ pub async fn post_prepare(
     if asked.job_id.is_empty() || asked.key.is_empty() {
         return Err(ApiError::bad_request("jobId and key are required"));
     }
-    if asked.nzb.is_some() == asked.nzb_path.is_some() {
-        return Err(ApiError::bad_request("give nzb or nzbPath, one of them"));
+    if asked.nzb_path.is_some() || asked.nzb.is_none() {
+        return Err(ApiError::bad_request(
+            "give nzb in base64; nzbPath is not supported",
+        ));
     }
     let (catalog, key) = (Arc::clone(&app.catalog), asked.key.clone());
     if let Some(mut known) = blocking(move || catalog.prepared(&key)).await? {
@@ -227,21 +234,15 @@ fn archive_refusal(error: &ArchiveError) -> ApiError {
     }
 }
 
-/// Reads the NZB of the request, whichever way it came.
+/// Reads the NZB of the request from base64.
 fn read_nzb(asked: &mut PrepareRequest) -> Result<Nzb, ApiError> {
-    let raw = if let Some(text) = asked.nzb.take() {
-        base64::engine::general_purpose::STANDARD
-            .decode(text.trim_ascii())
-            .map_err(|_| ApiError::bad_request("nzb is not base64"))?
-    } else {
-        let gone = |_| ApiError::bad_request("nzbPath cannot be read");
-        let path = asked.nzb_path.take().unwrap_or_default();
-        let is = std::fs::metadata(&path).map_err(gone)?;
-        if !is.is_file() || is.len() > MAX_NZB_FILE {
-            return Err(ApiError::bad_request("nzbPath is no NZB"));
-        }
-        std::fs::read(path).map_err(gone)?
-    };
+    let text = asked
+        .nzb
+        .take()
+        .ok_or_else(|| ApiError::bad_request("nzb is required"))?;
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(text.trim_ascii())
+        .map_err(|_| ApiError::bad_request("nzb is not base64"))?;
     nzb::parse(&raw)
 }
 
@@ -267,7 +268,9 @@ struct Target<'a> {
 }
 
 fn posted(files: &[&NzbFile]) -> u64 {
-    files.iter().map(|f| f.posted()).sum()
+    files
+        .iter()
+        .fold(0_u64, |sum, f| sum.saturating_add(f.posted()))
 }
 
 /// What the names of the files, all of them together the video, say can never be streamed.
@@ -359,16 +362,28 @@ fn choose<'a>(
         .collect();
     let sets = names::archive_sets(&archives);
     let readable = sets.iter().filter(|s| told_by_name(&s.files).is_none());
-    let in_sets: u64 = readable.map(|s| posted(&s.files)).sum();
+    let bad_sizes = || bad("bad_nzb", "the NZB's sizes do not add up");
+    let in_sets: u64 = readable
+        .map(|s| posted(&s.files))
+        .try_fold(0_u64, u64::checked_add)
+        .ok_or_else(bad_sizes)?;
     let others = nzb.files.iter().filter(|f| !names::is_par2(&f.name));
-    let all: u64 = others.clone().map(NzbFile::posted).sum();
+    let all: u64 = others
+        .clone()
+        .map(NzbFile::posted)
+        .try_fold(0_u64, u64::checked_add)
+        .ok_or_else(bad_sizes)?;
     // Beside a video a disc is an extra; so it is beside a larger archive or a larger file that no name tells.
     let in_disc = posted(&disc);
-    if videos.is_empty() && in_disc > in_sets && in_disc * 2 >= all {
+    if videos.is_empty()
+        && in_disc > in_sets
+        && in_disc.checked_mul(2).ok_or_else(bad_sizes)? >= all
+    {
         return Err(unreadable(Unreadable::Disc));
     }
     let other = |f: &&&NzbFile| episode.is_some_and(|e| e.is_not_in(&f.name));
-    let from_videos = !videos.is_empty() && in_sets <= posted(&videos) * 2;
+    let from_videos =
+        !videos.is_empty() && in_sets <= posted(&videos).checked_mul(2).ok_or_else(bad_sizes)?;
     let targets = if from_videos {
         let sized: Vec<_> = videos
             .iter()
@@ -398,10 +413,10 @@ fn choose<'a>(
             .collect();
         let largest = others
             .max_by_key(|f| f.posted())
-            .filter(|f| f.posted() * 2 > all);
+            .filter(|f| u128::from(f.posted()) * 2 > u128::from(all));
         let files = match largest {
             Some(largest) => vec![largest],
-            None if alike.len() > 1 && posted(&alike) * 2 > all => alike,
+            None if alike.len() > 1 && u128::from(posted(&alike)) * 2 > u128::from(all) => alike,
             None => return Err(bad("no_video", "it holds no video")),
         };
         vec![Target {
@@ -492,12 +507,18 @@ struct Layout {
 fn layout(file: &NzbFile, first: &Body) -> Layout {
     let size = first.file_size;
     let part = first.data.len() as u64;
-    let shift = u32::from(file.segments.first().is_some_and(|s| s.number == 0));
-    let highest = file.segments.last().map_or(0, |s| s.number + shift);
+    let shift = u64::from(file.segments.first().is_some_and(|s| s.number == 0));
+    let highest = file
+        .segments
+        .last()
+        .map_or(0, |s| u64::from(s.number) + shift);
     let count = if part == 0 { 0 } else { size.div_ceil(part) };
     let numbered = file.segments.windows(2).all(|w| w[0].number < w[1].number);
+    let most = (file.segments.len() as u64)
+        .saturating_mul(2)
+        .min(MAX_SEGMENTS);
     let mut items = Vec::new();
-    let trusted = numbered && first.offset == 0 && u64::from(highest) == count;
+    let trusted = numbered && first.offset == 0 && highest == count && highest <= most;
     let item = |id: &str, size: u64| Segment {
         id: id.to_owned(),
         size: u32::try_from(size).unwrap_or(u32::MAX),
@@ -508,7 +529,7 @@ fn layout(file: &NzbFile, first: &Body) -> Layout {
         let mut at = 0;
         for number in 1..=highest {
             // One not listed keeps its place, without an id.
-            let there = listed.next_if(|s| s.number + shift == number);
+            let there = listed.next_if(|s| u64::from(s.number) + shift == number);
             let len = part.min(size - at);
             items.push(item(there.map_or("", |s| &s.id), len));
             at += len;
@@ -530,9 +551,9 @@ fn layout(file: &NzbFile, first: &Body) -> Layout {
     }
     let starts = items
         .iter()
-        .scan(0, |at, s| {
+        .scan(0_u64, |at, s| {
             let start = *at;
-            *at += u64::from(s.size);
+            *at = at.saturating_add(u64::from(s.size));
             Some(start)
         })
         .collect();
@@ -553,7 +574,7 @@ struct Volume<'a> {
     lane: Lane,
     file: &'a NzbFile,
     layout: OnceCell<Layout>,
-    held: Mutex<HashMap<usize, Body>>,
+    held: Mutex<VecDeque<(usize, Body)>>,
 }
 
 impl<'a> Volume<'a> {
@@ -594,25 +615,25 @@ impl<'a> Volume<'a> {
     }
 
     async fn fetch(&self, at: usize, id: &str) -> Result<Body, ApiError> {
-        let held = |v: &Self| {
-            v.held
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .get(&at)
-                .cloned()
-        };
-        if let Some(body) = held(self) {
-            return Ok(body);
+        {
+            let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(pos) = held.iter().position(|(i, _)| *i == at) {
+                let (_, body) = held.remove(pos).expect("just found");
+                held.push_front((at, body.clone()));
+                drop(held);
+                return Ok(body);
+            }
         }
         if id.is_empty() {
             return Err(self.hole(at));
         }
         let body = self.app.usenet.body(self.lane, id, None).await;
         let body = body.map_err(|e| gate::refusal(&e))?;
-        self.held
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(at, body.clone());
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        held.retain(|(i, _)| *i != at);
+        held.push_front((at, body.clone()));
+        held.truncate(HELD_ARTICLES);
+        drop(held);
         Ok(body)
     }
 
@@ -625,8 +646,8 @@ impl<'a> Volume<'a> {
             .starts
             .partition_point(|s| *s <= offset)
             .saturating_sub(1);
-        while offset + (out.len() as u64) < end {
-            let want = offset + out.len() as u64;
+        while offset.saturating_add(out.len() as u64) < end {
+            let want = offset.saturating_add(out.len() as u64);
             let Some(item) = of.segments.items.get(at) else {
                 break;
             };
@@ -705,9 +726,10 @@ impl Found {
         let from = offset / block * block;
         // A block needs the one before it.
         let before = from.saturating_sub(block);
-        let mut bytes = self
-            .posted(volumes, before, end.next_multiple_of(block))
-            .await?;
+        let to = end
+            .checked_next_multiple_of(block)
+            .ok_or_else(|| unsupported("its archive's sizes do not add up"))?;
+        let mut bytes = self.posted(volumes, before, to).await?;
         let mut iv = crypt.iv;
         if from > 0 && bytes.len() >= BLOCK {
             iv.copy_from_slice(&bytes[..BLOCK]);
@@ -726,14 +748,17 @@ impl Found {
         from: u64,
         to: u64,
     ) -> Result<Vec<u8>, ApiError> {
-        let (mut out, mut at) = (Vec::new(), 0);
+        let bad_sizes = || unsupported("its archive's sizes do not add up");
+        let (mut out, mut at) = (Vec::new(), 0_u64);
         for (volume, data, _) in &self.parts {
-            let len = data.end - data.start;
-            let (a, b) = (from.max(at), to.min(at + len));
+            let len = data.end.checked_sub(data.start).ok_or_else(bad_sizes)?;
+            let end = at.checked_add(len).ok_or_else(bad_sizes)?;
+            let (a, b) = (from.max(at), to.min(end));
             if a < b {
-                out.extend(volumes[*volume].read(data.start + a - at, b - a).await?);
+                let start = data.start.checked_add(a - at).ok_or_else(bad_sizes)?;
+                out.extend(volumes[*volume].read(start, b - a).await?);
             }
-            at += len;
+            at = end;
         }
         Ok(out)
     }
@@ -798,14 +823,15 @@ fn numbered(file: &NzbFile) -> bool {
 
 /// `data` of the volumes laid end to end, by volume.
 fn across(volumes: &[Volume<'_>], data: &Range<u64>) -> Vec<(usize, Range<u64>, bool)> {
-    let (mut out, mut at) = (Vec::new(), 0);
+    let (mut out, mut at) = (Vec::new(), 0_u64);
     for (i, volume) in volumes.iter().enumerate() {
         let size = volume.layout.get().map_or(0, |l| l.size);
-        let (a, b) = (data.start.max(at), data.end.min(at + size));
+        let end = at.saturating_add(size);
+        let (a, b) = (data.start.max(at), data.end.min(end));
         if a < b {
             out.push((i, a - at..b - at, b < data.end));
         }
-        at += size;
+        at = end;
     }
     out
 }
@@ -891,7 +917,11 @@ impl Search<'_> {
                 targets = vec![target];
             }
         }
-        let all: u64 = targets.iter().map(|t| posted(&t.files)).sum();
+        let all: u64 = targets
+            .iter()
+            .map(|t| posted(&t.files))
+            .try_fold(0_u64, u64::checked_add)
+            .ok_or_else(|| bad("bad_nzb", "the NZB's sizes do not add up"))?;
         let mut why: Option<ApiError> = None;
         // The first found by no name: the asked episode, unless a video in another archive names one.
         let mut unnamed = None;
@@ -904,7 +934,7 @@ impl Search<'_> {
             match of_it.locate(&volumes).await {
                 Ok(found) => {
                     // Most of the post is no single episode's.
-                    target.of_pack |= posted(&target.files) * 2 <= all;
+                    target.of_pack |= u128::from(posted(&target.files)) * 2 <= u128::from(all);
                     if target.told == Told::Named
                         || self.episode.is_none_or(|e| e.is_in(&found.name))
                     {
@@ -942,22 +972,24 @@ impl Search<'_> {
             !disc[*i] && names::is_video_in_archive(files[*i].0, files[*i].1, self.release)
         };
         let places: Vec<usize> = (0..files.len()).filter(is_video).collect();
-        let size = |of: &dyn Fn(usize) -> bool| -> u64 {
-            let some = (0..files.len()).filter(|i| of(*i));
-            some.map(|i| files[i].1).sum()
+        let size = |of: &dyn Fn(usize) -> bool| -> Result<u64, ApiError> {
+            (0..files.len())
+                .filter(|i| of(*i))
+                .try_fold(0_u64, |sum, i| sum.checked_add(files[i].1))
+                .ok_or_else(|| unsupported("its archive's sizes do not add up"))
         };
         // However small it is beside a video, as 0.8.0.
         if paths.iter().any(|path| names::is_inner_archive(path)) {
             return Err(unreadable(Unreadable::Nested));
         }
         if places.is_empty() {
-            let all = size(&|_| true);
-            if disc.contains(&true) && size(&|i| disc[i]) * 2 >= all {
+            let all = size(&|_| true)?;
+            if disc.contains(&true) && u128::from(size(&|i| disc[i])?) * 2 >= u128::from(all) {
                 return Err(unreadable(Unreadable::Disc));
             }
             let largest = (0..files.len()).max_by_key(|i| files[*i].1);
             return largest
-                .filter(|i| files[*i].1 * 2 > all)
+                .filter(|i| u128::from(files[*i].1) * 2 > u128::from(all))
                 .ok_or_else(|| bad("no_video", "its archive holds no video"));
         }
         let videos: Vec<_> = places.iter().map(|i| files[*i]).collect();
@@ -1046,7 +1078,8 @@ impl Search<'_> {
                 .iter()
                 .filter_map(|v| v.layout.get())
                 .map(|l| l.size)
-                .sum();
+                .try_fold(0_u64, u64::checked_add)
+                .ok_or_else(|| unsupported("its archive's sizes do not add up"))?;
             let mut found = whole(
                 name.get(..set.len()).unwrap_or(name),
                 all,
@@ -1094,7 +1127,11 @@ impl Search<'_> {
                     if offset >= size || whole {
                         break; // no end header: some posters' volumes have none
                     }
-                    (from, bytes) = (offset, volume.read(offset, len.max(HEADER)).await?);
+                    let next = volume.read(offset, len.max(HEADER)).await?;
+                    if offset == from && next.len() <= bytes.len() {
+                        break;
+                    }
+                    (from, bytes) = (offset, next);
                 }
                 rar::Step::Key(kdf) => {
                     let derived = self.keys.derive(&kdf).await?;
@@ -1117,7 +1154,7 @@ impl Search<'_> {
                     // Else the next file can start here, however near the end: the next episode of a pack.
                     let last = entry.split_after || entry.data.end >= size;
                     entries.push(entry);
-                    if last && !(unnamed && scanner.format() == Some(Format::Rar4)) {
+                    if last && !(scanner.format() == Some(Format::Rar4) && scanner.volume().multi) {
                         break;
                     }
                 }
@@ -1147,11 +1184,18 @@ impl Search<'_> {
             .await?;
         let mut scans: Vec<Scanned> = scans.into_iter().flatten().collect();
         scans.sort_by_key(|s| s.at);
+        let bad_sizes = || unsupported("its archive's sizes do not add up");
         let mut sizes: Vec<(&str, u64)> = Vec::new();
         for entry in scans.iter().flat_map(|s| &s.entries) {
-            let here = entry.data.end - entry.data.start;
+            let here = entry
+                .data
+                .end
+                .checked_sub(entry.data.start)
+                .ok_or_else(bad_sizes)?;
             match sizes.iter_mut().find(|(name, _)| *name == entry.name) {
-                Some((_, size)) if entry.size.is_none() => *size += here,
+                Some((_, size)) if entry.size.is_none() => {
+                    *size = size.checked_add(here).ok_or_else(bad_sizes)?;
+                }
                 Some(_) => {}
                 None => sizes.push((&entry.name, entry.size.unwrap_or(here))),
             }
@@ -1180,16 +1224,20 @@ impl Search<'_> {
         if numbers.len() == scans.len() {
             scrambled = scans.windows(2).any(|w| w[0].number > w[1].number);
             scans.sort_by_key(|s| s.number);
-        } else if self.random && scans.len() > 1 {
+        } else if (self.random || !numbers.is_empty()) && scans.len() > 1 {
             return Err(unsupported("its volumes do not say their order"));
         }
         let mut parts: Vec<(usize, Range<u64>, bool)> = Vec::new();
-        let (mut goes_on, mut entry_of) = (false, None);
+        let (mut goes_on, mut last_number, mut entry_of) = (false, None::<u32>, None);
         for scan in &scans {
             let here = scan.entries.iter().find(|e| e.name == *name);
-            let Some(entry) =
-                here.filter(|e| e.split_before == goes_on && (goes_on || parts.is_empty()))
-            else {
+            let contiguous = !goes_on
+                || last_number
+                    .zip(scan.number)
+                    .is_none_or(|(a, b)| a.checked_add(1) == Some(b));
+            let Some(entry) = here.filter(|e| {
+                contiguous && e.split_before == goes_on && (goes_on || parts.is_empty())
+            }) else {
                 if goes_on || here.is_some() {
                     return Err(volume_gone(volumes, scan, parts.len()));
                 }
@@ -1200,6 +1248,7 @@ impl Search<'_> {
             }
             parts.push((scan.at, entry.data.clone(), entry.split_after));
             goes_on = entry.split_after;
+            last_number = scan.number;
             entry_of.get_or_insert((entry, scan.format));
         }
         let Some((entry, format)) = entry_of else {
@@ -1211,7 +1260,12 @@ impl Search<'_> {
                 .ok_or_else(|| unsupported("its archive lists no file"))?;
             return Err(volume_gone(volumes, last, scans.len()));
         }
-        let posted: u64 = parts.iter().map(|(_, r, _)| r.end - r.start).sum();
+        let posted: u64 = parts
+            .iter()
+            .try_fold(0_u64, |sum, (_, r, _)| {
+                sum.checked_add(r.end.checked_sub(r.start)?)
+            })
+            .ok_or_else(bad_sizes)?;
         let (mut crypt, mut proved) = (None, true);
         if entry.encrypted {
             let how = entry.crypt.as_ref();
@@ -1221,7 +1275,8 @@ impl Search<'_> {
             (crypt, proved) = (Some(made.0), made.1 || scans.iter().any(|s| s.opened));
         }
         let needs = if crypt.is_some() {
-            size.next_multiple_of(BLOCK as u64)
+            size.checked_next_multiple_of(BLOCK as u64)
+                .ok_or_else(bad_sizes)?
         } else {
             size
         };
@@ -1250,8 +1305,9 @@ impl Search<'_> {
             .iter()
             .filter_map(|v| v.layout.get())
             .map(|l| l.size)
-            .sum();
-        let mut reader = sevenzip::Reader::new();
+            .try_fold(0_u64, u64::checked_add)
+            .ok_or_else(|| unsupported("its archive's sizes do not add up"))?;
+        let mut reader = sevenzip::Reader::with_limit(MAX_SEVENZIP_HEADER);
         let laid = Found {
             parts: across(volumes, &(0..all)),
             ..whole("", all, ArchiveKind::SevenZip)
@@ -1260,10 +1316,14 @@ impl Search<'_> {
         let entries = loop {
             match reader.next(from, &bytes).map_err(|e| archive_refusal(&e))? {
                 sevenzip::Step::Need { offset, len } => {
-                    if offset.checked_add(len).is_none_or(|end| end > all) {
+                    let Some(end) = offset.checked_add(len).filter(|&end| end <= all) else {
+                        return Err(unsupported("its archive ends too soon"));
+                    };
+                    let next = laid.posted(volumes, offset, end).await?;
+                    if (next.len() as u64) < len {
                         return Err(unsupported("its archive ends too soon"));
                     }
-                    (from, bytes) = (offset, laid.posted(volumes, offset, offset + len).await?);
+                    (from, bytes) = (offset, next);
                 }
                 sevenzip::Step::Key(kdf) => {
                     let derived = self.keys.derive(&kdf).await?;
@@ -1340,15 +1400,17 @@ fn iso(at: SystemTime) -> String {
 
 /// One step line, as `src/utils/stepTiming.ts` writes them, on stderr with the rest of the log.
 fn step(step: &str, asked: &PrepareRequest, ms: u64, ok: bool, more: serde_json::Value) {
+    let source = asked.release.indexer.as_deref().map(without_secrets);
+    let title = without_secrets(&asked.release.title);
     let mut line = json!({
-        "step": step, "source": asked.release.indexer, "ms": ms, "ok": ok,
-        "t": iso(SystemTime::now()), "title": asked.release.title,
+        "step": step, "source": source, "ms": ms, "ok": ok,
+        "t": iso(SystemTime::now()), "title": title,
     });
     if let (Some(line), serde_json::Value::Object(more)) = (line.as_object_mut(), more) {
         line.extend(more);
         line.retain(|_, v| !v.is_null());
     }
-    eprintln!("[KAIJU-STEP] {line}");
+    eprintln!("[KAIJU-STEP] {}", without_secrets(&line.to_string()));
 }
 
 fn password(asked: &PrepareRequest, nzb: &Nzb) -> Option<String> {
@@ -1532,13 +1594,15 @@ async fn prepare(
         .meta(&volumes)
         .ok_or_else(|| unsupported("its archive's sizes do not add up"))?;
     timings.total_ms = ms(started);
-    let name = found.name.rsplit('/').next().unwrap_or(&found.name);
+    let base = found.name.rsplit(['/', '\\']).next().unwrap_or(&found.name);
+    let name: String = base.chars().filter(|c| !c.is_control()).collect();
+    let mime = names::mime(&name, &head).to_owned();
     let prepared = Prepared {
         file_id: file_id.clone(),
         key: asked.key.clone(),
-        name: name.to_owned(),
+        name,
         size: found.size,
-        mime: names::mime(name, &head).to_owned(),
+        mime,
         duration_sec: match length {
             Ok(Some(Said::Seconds(s))) => Some(s),
             _ => None,
@@ -1572,5 +1636,18 @@ mod tests {
         let at = |s: u64| iso(UNIX_EPOCH + Duration::from_millis(s));
         assert_eq!(at(0), "1970-01-01T00:00:00.000Z");
         assert_eq!(at(1_709_210_096_789), "2024-02-29T12:34:56.789Z");
+    }
+
+    #[test]
+    fn secrets_in_braces_and_queries_are_hidden() {
+        assert_eq!(
+            without_secrets("Film.2024.{{first}}.and.%7b%7bsecond%7d%7d.mkv"),
+            "Film.2024.{{***}}.and.{{***}}.mkv"
+        );
+        assert_eq!(
+            without_secrets("https://idx.test/nzb?id=9&APIKEY=k1&PASSWORD=p2#top"),
+            "https://idx.test/nzb?id=9&APIKEY=***&PASSWORD=***#top"
+        );
+        assert_eq!(without_secrets("Plain.Film.2024"), "Plain.Film.2024");
     }
 }

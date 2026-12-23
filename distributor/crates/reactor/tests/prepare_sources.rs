@@ -869,3 +869,361 @@ fn an_episodes_own_file_is_not_gated_as_the_whole_season() {
     let open: Value = serde_json::from_str(open).expect("JSON");
     assert_eq!(open["yes"], 300, "the gate of one episode, not of two");
 }
+
+#[test]
+fn sparse_and_high_segment_numbers_do_not_overflow_or_amplify_layout() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({}));
+    let data = film(PART * 2);
+    for (key, high, claimed_count) in [
+        ("u32max", u32::MAX, 2_usize),
+        ("sparse", 500_000_u32, 500_001_usize),
+        ("huge", 500_000_000_u32, 500_000_001_usize),
+    ] {
+        let (first_id, last_id) = (format!("{key}-0@x"), format!("{key}-1@x"));
+        held.lock().expect("no panic").insert(
+            first_id.clone(),
+            Article {
+                name: "Film.mkv".into(),
+                offset: 0,
+                size: claimed_count * PART,
+                data: data[..PART].to_vec(),
+            },
+        );
+        held.lock().expect("no panic").insert(
+            last_id.clone(),
+            Article {
+                name: "Film.mkv".into(),
+                offset: PART,
+                size: claimed_count * PART,
+                data: data[PART..].to_vec(),
+            },
+        );
+        let nzb = format!(
+            "<nzb><file subject='\"Film.mkv\" yEnc (1/2)'><segments>\
+             <segment bytes='{b}' number='0'>{first_id}</segment>\
+             <segment bytes='{b}' number='{high}'>{last_id}</segment>\
+             </segments></file></nzb>",
+            b = PART + 30
+        );
+        let (status, said) = p.prepare(&nzb, json!({"jobId": key, "key": key}));
+        assert_eq!(status, 200, "{key}: {said}");
+        let kept = p
+            .catalog()
+            .file(said["fileId"].as_str().expect("an id"))
+            .expect("kept");
+        let lists = kept.meta.segment_lists();
+        assert_eq!(lists.len(), 1);
+        assert_eq!(lists[0].items.len(), 2, "{key}: amplified sparse segments");
+        assert!(
+            !lists[0].sizes_trusted,
+            "{key}: sparse layout cannot be trusted"
+        );
+    }
+}
+
+#[test]
+fn overflowing_encrypted_rar_and_volume_sizes_are_bad_sources_without_panicking() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({}));
+    let salt = [5_u8; 8];
+
+    // 1. Encrypted RAR4 with 64-bit unpacked size u64::MAX - 1 (panics in u64::next_multiple_of(16)).
+    let name = b"Film.mkv";
+    let mut file4 = Vec::new();
+    file4.extend_from_slice(&32_u32.to_le_bytes()); // packed low
+    file4.extend_from_slice(&0xffff_fffe_u32.to_le_bytes()); // unpacked low
+    file4.extend([3, 0, 0, 0, 0, 0, 0, 0, 0, 29, 0x30]);
+    file4.extend_from_slice(&u16::try_from(name.len()).expect("short name").to_le_bytes());
+    file4.extend([0; 4]);
+    file4.extend_from_slice(&0_u32.to_le_bytes()); // packed high
+    file4.extend_from_slice(&0xffff_ffff_u32.to_le_bytes()); // unpacked high -> u64::MAX - 1
+    file4.extend_from_slice(name);
+    file4.extend_from_slice(&salt);
+    let rar4_huge = [
+        b"Rar!\x1a\x07\x00".to_vec(),
+        rar4_block(0x73, 0x0100, &[0; 6]),
+        rar4_block(0x74, 0x8000 | 0x0100 | 0x0404, &file4),
+        vec![0; 32],
+        rar4_block(0x7b, 0, &[]),
+    ]
+    .concat();
+    let nzb4 = post(&held, "rar4huge", &[("f.rar".into(), rar4_huge)]);
+    let (status, said) = p.prepare(
+        &nzb4,
+        json!({"jobId": "r4h", "key": "r4h", "password": "word"}),
+    );
+    assert_eq!(
+        (
+            status,
+            said["reason"].as_str(),
+            said["isBadSource"].as_bool()
+        ),
+        (422, Some("unsupported_archive"), Some(true)),
+        "rar4huge: {said}"
+    );
+
+    // 2. Encrypted RAR5 with unpacked size u64::MAX and extensionless entry name (exercises pick *2 + next_multiple_of).
+    let max_vint = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01];
+    let rec_body = [&[1, 0, 0, 4][..], &[3_u8; 16], &[9_u8; 16]].concat();
+    let rec = [vint(rec_body.len()), rec_body].concat();
+    let entry_name = b"obfuscatedname";
+    let mut head5 = [vint(2), vint(3), vint(rec.len()), vint(32), vint(0)].concat();
+    head5.extend_from_slice(&max_vint); // unpacked size = u64::MAX
+    head5.extend([vint(0), vint(0), vint(0), vint(entry_name.len())].concat());
+    head5.extend_from_slice(entry_name);
+    head5.extend_from_slice(&rec);
+    let block5 = |content: &[u8]| {
+        let sized = [vint(content.len()), content.to_vec()].concat();
+        [crc32fast::hash(&sized).to_le_bytes().to_vec(), sized].concat()
+    };
+    let rar5_huge = [
+        b"Rar!\x1a\x07\x01\x00".to_vec(),
+        block5(&[vint(1), vint(0), vint(0)].concat()),
+        block5(&head5),
+        vec![0; 32],
+        block5(&[vint(5), vint(0), vint(0)].concat()),
+    ]
+    .concat();
+    let nzb5 = post(&held, "rar5huge", &[("f.rar".into(), rar5_huge)]);
+    let (status, said) = p.prepare(
+        &nzb5,
+        json!({"jobId": "r5h", "key": "r5h", "password": "word"}),
+    );
+    assert_eq!(
+        (
+            status,
+            said["reason"].as_str(),
+            said["isBadSource"].as_bool()
+        ),
+        (422, Some("unsupported_archive"), Some(true)),
+        "rar5huge: {said}"
+    );
+
+    // 3. Multi-volume .001 and 7z whose yEnc volume sizes overflow u64 when summed.
+    for (tag, first_name, second_name, head_bytes) in [
+        ("cutovf", "Film.mkv.001", "Film.mkv.002", film(64)),
+        (
+            "7zovf",
+            "Film.7z.001",
+            "Film.7z.002",
+            b"7z\xbc\xaf\x27\x1c\x00\x04".to_vec(),
+        ),
+    ] {
+        let (id1, id2) = (format!("{tag}-0@x"), format!("{tag}-1@x"));
+        for (id, fname) in [(&id1, first_name), (&id2, second_name)] {
+            held.lock().expect("no panic").insert(
+                id.clone(),
+                Article {
+                    name: fname.into(),
+                    offset: 0,
+                    size: usize::try_from(10_000_000_000_000_000_000_u64).expect("64-bit"),
+                    data: head_bytes.clone(),
+                },
+            );
+        }
+        let nzb = format!(
+            "<nzb>\
+             <file subject='\"{first_name}\" yEnc (1/1)'><segments><segment bytes='100' number='1'>{id1}</segment></segments></file>\
+             <file subject='\"{second_name}\" yEnc (1/1)'><segments><segment bytes='100' number='1'>{id2}</segment></segments></file>\
+             </nzb>"
+        );
+        let (status, said) = p.prepare(&nzb, json!({"jobId": tag, "key": tag}));
+        assert_eq!(
+            (
+                status,
+                said["reason"].as_str(),
+                said["isBadSource"].as_bool()
+            ),
+            (422, Some("unsupported_archive"), Some(true)),
+            "{tag}: {said}"
+        );
+    }
+}
+
+#[test]
+fn step_lines_on_stderr_hide_braced_passwords_and_query_secrets() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({}));
+    let locked = locked_set(&film(5_000), false);
+    let nzb = post(&held, "secretlog", &locked);
+    let title = "Film.2024.{{word}}.%7B%7BextraSecret%7D%7D?password=querySecret&apikey=apiSecret";
+    let indexer = "https://indexer.example/get?apikey=apiSecret&password=querySecret";
+    let (status, said) = p.prepare(
+        &nzb,
+        json!({
+            "jobId": "secretlog",
+            "key": "secretlog",
+            "release": {"title": title, "indexer": indexer},
+        }),
+    );
+    assert_eq!(
+        status, 200,
+        "title brace password still opens archive: {said}"
+    );
+    let log = p.log();
+    assert!(log.contains("[KAIJU-STEP]"), "{log}");
+    assert!(log.contains("{{***}}"), "{log}");
+    assert!(log.contains("password=***"), "{log}");
+    assert!(log.contains("apikey=***"), "{log}");
+    for leaked in ["{{word}}", "extraSecret", "querySecret", "apiSecret"] {
+        assert!(!log.contains(leaked), "stderr leaked {leaked}: {log}");
+    }
+}
+
+#[test]
+fn a_7z_claiming_an_oversized_header_is_refused_without_breaking_210_part_rar5() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({}));
+
+    // 1. Hostile 7z start header claiming a 40 MiB (> 32 MiB cap) next-header at offset 0.
+    // Total virtual archive size is 64 MiB via yEnc header, with only segment 1 present; if the
+    // reader tried to fetch the 40 MiB header instead of rejecting the size upfront, it would hit
+    // missing segments / hole rather than unsupported_archive.
+    let next_offset = 0_u64.to_le_bytes();
+    let next_size = (40_u64 << 20).to_le_bytes();
+    let next_crc = 0_u32.to_le_bytes();
+    let start_body = [&next_offset[..], &next_size, &next_crc].concat();
+    let start_crc = crc32fast::hash(&start_body).to_le_bytes();
+    let mut head_7z = [&b"7z\xbc\xaf\x27\x1c\x00\x04"[..], &start_crc, &start_body].concat();
+    head_7z.resize(PART, 0);
+    held.lock().expect("no panic").insert(
+        "7zbig-0@x".into(),
+        Article {
+            name: "Huge.7z".into(),
+            offset: 0,
+            size: 64 << 20,
+            data: head_7z,
+        },
+    );
+    let nzb_7z = "<nzb><file subject='\"Huge.7z\" yEnc (1/1)'><segments>\
+                  <segment bytes='1030' number='1'>7zbig-0@x</segment>\
+                  </segments></file></nzb>";
+    let (status, said) = p.prepare(nzb_7z, json!({"jobId": "7zbig", "key": "7zbig"}));
+    assert_eq!(
+        (
+            status,
+            said["reason"].as_str(),
+            said["isBadSource"].as_bool()
+        ),
+        (422, Some("unsupported_archive"), Some(true)),
+        "7zbig: {said}"
+    );
+
+    // 2. Legitimate 210-part RAR5 release prepares and plays intact.
+    let big_film = film(210 * 120);
+    let vols: Files = big_film
+        .chunks(120)
+        .enumerate()
+        .map(|(i, data)| {
+            let v = rar5(
+                Cut {
+                    name: "Film.2024.mkv",
+                    of: big_film.len(),
+                    data,
+                    volume: i,
+                    volumes: 210,
+                    method: 0,
+                },
+                &[],
+            );
+            (format!("Movie.part{:03}.rar", i + 1), v)
+        })
+        .collect();
+    assert_eq!(vols.len(), 210);
+    let nzb_210 = post(&held, "r210", &vols);
+    let (status, said) = p.prepare(&nzb_210, json!({"jobId": "r210", "key": "r210"}));
+    assert_eq!(status, 200, "210-part RAR5: {said}");
+    assert_eq!(said["archiveKind"], "rar5");
+    let kept = p
+        .catalog()
+        .file(said["fileId"].as_str().expect("an id"))
+        .expect("kept");
+    assert!(put_together(&kept.meta, &held) == big_film);
+}
+
+#[test]
+fn nzb_path_is_refused_and_prepared_names_strip_backslashes_and_control_bytes() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({}));
+    let data = film(5_000);
+
+    // 1. `nzbPath` is rejected with 400 bad_request even when pointing to a real NZB on disk.
+    let real_nzb = post(&held, "disknzb", &named(&["Film.mkv"], vec![data.clone()]));
+    let on_disk = p.dir.path().join("real.nzb");
+    std::fs::write(&on_disk, &real_nzb).expect("written");
+    let (status, said) = p.ask(
+        "POST",
+        "/v1/prepare",
+        &json!({
+            "jobId": "disknzb",
+            "key": "disknzb",
+            "nzbPath": on_disk,
+            "release": {"title": "Film.2024"},
+        }),
+    );
+    assert_eq!(
+        (
+            status,
+            said["reason"].as_str(),
+            said["isBadSource"].as_bool()
+        ),
+        (400, Some("bad_request"), Some(false)),
+        "nzbPath must not read local files: {said}"
+    );
+
+    // 2. Backslashes and NUL/control bytes in an archive entry's name are stripped from Prepared.name.
+    let dirty_entry = rar5(
+        Cut {
+            name: "Folder\\Sub\\Dirty\0\x07Film.2024.mkv",
+            of: data.len(),
+            data: &data,
+            volume: 0,
+            volumes: 1,
+            method: 0,
+        },
+        &[],
+    );
+    let nzb_dirty = post(&held, "dirtyname", &[("f.rar".into(), dirty_entry)]);
+    let (status, said) = p.prepare(&nzb_dirty, json!({"jobId": "dirty", "key": "dirty"}));
+    assert_eq!(status, 200, "dirtyname: {said}");
+    assert_eq!(said["name"], "DirtyFilm.2024.mkv");
+    assert_eq!(said["mime"], "video/x-matroska");
+}
+
+#[test]
+fn equal_unnamed_volumes_prepare_from_eight_characters_and_not_seven() {
+    let held = Held::default();
+    let p = Program::start(provider(&held), &json!({}));
+    let data = film(6_000);
+    let raw: Vec<Vec<u8>> = volumes(&data, data.len(), |c| rar5(c, &[]));
+
+    for (tag, names, expect_ok) in [
+        ("len7", ["a1b2c3d", "e5f6g7h", "i9j0k1l"], false),
+        ("len8", ["a1b2c3d4", "e5f6g7h8", "i9j0k1l2"], true),
+        ("len9", ["a1b2c3d4e", "e5f6g7h8i", "i9j0k1l2m"], true),
+    ] {
+        let files = named(&names, raw.clone());
+        let nzb = post(&held, tag, &files);
+        let (status, said) = p.prepare(&nzb, json!({"jobId": tag, "key": tag}));
+        if expect_ok {
+            assert_eq!(status, 200, "{tag}: {said}");
+            assert_eq!(said["archiveKind"], "scrambled-rar5", "{tag}");
+            let kept = p
+                .catalog()
+                .file(said["fileId"].as_str().expect("an id"))
+                .expect("kept");
+            assert!(put_together(&kept.meta, &held) == data, "{tag}");
+        } else {
+            assert_eq!(
+                (
+                    status,
+                    said["reason"].as_str(),
+                    said["isBadSource"].as_bool()
+                ),
+                (422, Some("no_video"), Some(true)),
+                "{tag}: {said}"
+            );
+        }
+    }
+}

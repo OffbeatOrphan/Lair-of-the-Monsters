@@ -3,13 +3,14 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::num::NonZeroUsize;
-use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use axum::Json;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use infinidysk_core::FileMeta;
+use regex::Regex;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -133,13 +134,35 @@ impl Default for CacheCaps {
     }
 }
 
-/// None: no limit but the connections'.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+/// The default cap on prepares under way at once when `limits.maxPrepares` is left out.
+pub const DEFAULT_MAX_PREPARES: usize = 16;
+
+#[allow(
+    clippy::option_option,
+    reason = "serde distinguishes a field left out from explicit null"
+)]
+fn optional_limit<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<usize>, D::Error> {
+    Option::<usize>::deserialize(d)
+}
+
+/// None (`null`): no limit but the connections'. Left out, `maxPrepares` defaults to [`DEFAULT_MAX_PREPARES`].
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Limits {
+    #[serde(deserialize_with = "optional_limit")]
     pub max_prepares: Option<usize>,
     pub max_streams: Option<usize>,
     pub max_streams_per_biome: Option<usize>,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_prepares: Some(DEFAULT_MAX_PREPARES),
+            max_streams: None,
+            max_streams_per_biome: None,
+        }
+    }
 }
 
 /// The body of `POST /v1/config`: the whole of it each time.
@@ -302,7 +325,7 @@ pub struct NzbHole {
     pub article: Option<u32>,
 }
 
-/// The body of `POST /v1/prepare`: `nzb` or `nzbPath`, never both.
+/// The body of `POST /v1/prepare`: `nzb` in base64 (never a local file path).
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrepareRequest {
@@ -310,7 +333,7 @@ pub struct PrepareRequest {
     pub key: String,
     /// The NZB in base64, gzipped or not.
     pub nzb: Option<String>,
-    pub nzb_path: Option<PathBuf>,
+    pub nzb_path: Option<serde::de::IgnoredAny>,
     #[serde(default)]
     pub release: Release,
     pub password: Option<String>,
@@ -465,6 +488,20 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         (self.status, Json(self)).into_response()
     }
+}
+
+/// Takes `{{password}}` (encoded or not) and query secrets (`?password=`, `?apikey=`) out of a log line.
+#[must_use]
+pub fn without_secrets(text: &str) -> String {
+    static BRACED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)(?:\{|%7b){2}.*?(?:\}|%7d){2}").expect("a pattern of this file")
+    });
+    static QUERY: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"(?i)([?&](?:password|pass|pwd|apikey|api_key|token)=)[^&#\s"']*"#)
+            .expect("a pattern of this file")
+    });
+    let no_braces = BRACED.replace_all(text, "{{***}}");
+    QUERY.replace_all(&no_braces, "${1}***").into_owned()
 }
 
 /// Reads a JSON body of at most `max` bytes. What it says of a bad one never repeats a value: it can be a password.

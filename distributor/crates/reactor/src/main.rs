@@ -6,18 +6,44 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use nix::sys::stat::{Mode, umask};
+use nix::sys::stat::{Mode, fchmod, umask};
 use reactor::server;
-use reactor::state::{AppState, Dirs};
-use tokio::net::UnixListener;
+use reactor::state::{AppState, Dirs, ensure_private_dir};
+use reactor::types::without_secrets;
+use tokio::net::{UnixListener, UnixSocket};
 use tokio::signal::unix::{SignalKind, signal};
 
 /// Codename: Kaiju ends a program still up 1.5 s after it closed its stdin.
 const STOP_WAIT: Duration = Duration::from_secs(1);
 
+/// Stderr for the log: hides `{{password}}` and query secrets on every line written.
+struct SafeStderr(Vec<u8>);
+
+impl Write for SafeStderr {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        std::io::stderr().flush()
+    }
+}
+
+impl Drop for SafeStderr {
+    fn drop(&mut self) {
+        if !self.0.is_empty() {
+            let line = without_secrets(&String::from_utf8_lossy(&self.0));
+            let _ = std::io::stderr().write_all(line.as_bytes());
+        }
+    }
+}
+
 fn main() -> ExitCode {
+    // Set once before any thread starts so cache and catalog files are never world-readable.
+    umask(Mode::from_bits_truncate(0o077));
     tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
+        .with_writer(|| SafeStderr(Vec::new()))
         .with_ansi(false)
         .without_time()
         .with_target(false)
@@ -64,38 +90,45 @@ fn listen(socket: &Path) -> std::io::Result<UnixListener> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e),
     }
-    let before = umask(Mode::from_bits_truncate(0o177));
-    let listener = UnixListener::bind(socket);
-    umask(before);
-    listener
+    let unbound = UnixSocket::new_stream()?;
+    fchmod(&unbound, Mode::from_bits_truncate(0o600)).map_err(std::io::Error::other)?;
+    unbound.bind(socket)?;
+    unbound.listen(1024)
 }
 
-#[tokio::main]
-async fn run((socket, dirs): (PathBuf, Dirs)) -> Result<(), String> {
-    let app = AppState::new(dirs);
-    let stop = app.stop.clone();
-    // A thread, not a task: a read of stdin cannot be cancelled.
-    std::thread::spawn({
-        let stop = stop.clone();
-        move || {
-            let mut buf = [0; 256];
-            while std::io::stdin().read(&mut buf).is_ok_and(|n| n > 0) {}
-            stop.cancel();
-        }
-    });
-    let mut term = signal(SignalKind::terminate()).map_err(|e| e.to_string())?;
-    tokio::spawn({
-        let stop = stop.clone();
-        async move {
-            tokio::select! { _ = term.recv() => {}, _ = tokio::signal::ctrl_c() => {} }
-            stop.cancel();
-        }
-    });
+fn run((socket, dirs): (PathBuf, Dirs)) -> Result<(), String> {
+    ensure_private_dir(&dirs.data).map_err(|e| format!("data folder: {e}"))?;
+    ensure_private_dir(&dirs.cache).map_err(|e| format!("cache folder: {e}"))?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?;
+    runtime.block_on(async move {
+        let app = AppState::new(dirs);
+        let stop = app.stop.clone();
+        // A thread, not a task: a read of stdin cannot be cancelled.
+        std::thread::spawn({
+            let stop = stop.clone();
+            move || {
+                let mut buf = [0; 256];
+                while std::io::stdin().read(&mut buf).is_ok_and(|n| n > 0) {}
+                stop.cancel();
+            }
+        });
+        let mut term = signal(SignalKind::terminate()).map_err(|e| e.to_string())?;
+        tokio::spawn({
+            let stop = stop.clone();
+            async move {
+                tokio::select! { _ = term.recv() => {}, _ = tokio::signal::ctrl_c() => {} }
+                stop.cancel();
+            }
+        });
 
-    let listener = listen(&socket).map_err(|e| format!("control socket: {e}"))?;
-    let ended = serve(listener, app).await;
-    let _ = std::fs::remove_file(&socket);
-    ended
+        let listener = listen(&socket).map_err(|e| format!("control socket: {e}"))?;
+        let ended = serve(listener, app).await;
+        let _ = std::fs::remove_file(&socket);
+        ended
+    })
 }
 
 async fn serve(listener: UnixListener, app: AppState) -> Result<(), String> {

@@ -572,6 +572,47 @@ async fn a_stored_rar4_plays_however_its_volumes_are_named() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_stored_rar4_with_misleading_part_names_follows_its_headers_and_refuses_bad_numbers() {
+    let p = Program::start().await;
+    let raw = rar4(INNER, 4500, Lock::No, 0x30);
+    assert_eq!(raw.len(), 5);
+
+    let mut swapped_raw = raw.clone();
+    swapped_raw.swap(1, 2); // `.part2.rar` / `.r00` and `.part3.rar` / `.r01` hold swapped volume contents
+    let swapped_parts = named(swapped_raw.clone(), |i| format!("f.part{}.rar", i + 1));
+    p.plays(
+        "swapped .partNN.rar",
+        &swapped_parts,
+        json!({}),
+        "scrambled-rar4",
+        &[4500, 9000, 13_500, 18_000],
+    )
+    .await;
+
+    let swapped_old = named(swapped_raw, |i| format!("f.{}", old_style(i)));
+    p.plays(
+        "swapped .rNN",
+        &swapped_old,
+        json!({}),
+        "scrambled-rar4",
+        &[4500, 9000, 13_500, 18_000],
+    )
+    .await;
+
+    // Duplicate volume number in RAR4 end header (both part2 and part3 claim volume 1) is refused cleanly.
+    let mut dup = raw;
+    dup[2] = dup[1].clone();
+    let dup_parts = named(dup, |i| format!("d.part{}.rar", i + 1));
+    p.refuses(
+        "duplicate RAR4 header volume number",
+        &dup_parts,
+        json!({}),
+        "unsupported_archive",
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_locked_rar_or_7z_plays_with_the_requests_password_and_no_other() {
     let p = Program::start().await;
     for lock in [Lock::Data, Lock::Headers] {

@@ -31,7 +31,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::check_ahead::{self, Known, Pieces};
 use crate::http_range;
-use crate::state::{AppState, Dirs};
+use crate::state::{AppState, Dirs, ensure_private_dir};
 use crate::types::{
     ApiError, CacheCaps, CatalogFile, ClearRequest, ClearScope, Cleared, Config, Limits,
     MAX_BODY_BYTES, read_json,
@@ -109,6 +109,9 @@ impl Streams {
     }
 
     async fn apply(&self, caps: &mut Caps) {
+        if caps.now.disk_bytes > 0 {
+            let _ = ensure_private_dir(&self.dir);
+        }
         caps.folder = if caps.now.disk_bytes == 0 {
             None
         } else if caps.folder.is_some() {

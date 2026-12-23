@@ -1,4 +1,4 @@
-//! Reads an NZB's files and segments, and finds what it leaves out (the rules of `src/health/nzbHoles.ts`).
+//! Reads an NZB's files and segments, and finds what it leaves out.
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -14,7 +14,9 @@ use crate::names::{
 use crate::types::{ApiError, NzbHole};
 
 /// The most an NZB may be once unpacked: a small gzip can hold a very big text.
-const MAX_XML: u64 = 512 << 20;
+const MAX_XML: u64 = 128 << 20;
+/// The most articles an NZB may list across its files.
+const MAX_SEGMENTS: usize = 1_000_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NzbSegment {
@@ -38,7 +40,9 @@ pub struct NzbFile {
 
 impl NzbFile {
     pub fn posted(&self) -> u64 {
-        self.segments.iter().map(|s| s.bytes).sum()
+        self.segments
+            .iter()
+            .fold(0_u64, |sum, s| sum.saturating_add(s.bytes))
     }
 }
 
@@ -62,6 +66,8 @@ fn unpack(raw: &[u8]) -> Result<Cow<'_, [u8]>, ApiError> {
     } else if raw.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
         zstd::stream::read::Decoder::new(raw)
             .and_then(|z| z.take(MAX_XML + 1).read_to_end(&mut out))
+    } else if raw.len() as u64 > MAX_XML {
+        return Err(bad("the NZB is too large"));
     } else {
         return Ok(Cow::Borrowed(raw));
     };
@@ -100,6 +106,7 @@ pub fn parse(raw: &[u8]) -> Result<Nzb, ApiError> {
     let mut nzb = Nzb::default();
     let mut file: Option<(NzbFile, HashSet<u32>)> = None;
     let (mut inside, mut words, mut root) = (In::Nothing, String::new(), false);
+    let (mut segments, mut total_bytes) = (0_usize, 0_u64);
     let mut passwords = HashSet::new();
     loop {
         let event = reader
@@ -129,13 +136,21 @@ pub fn parse(raw: &[u8]) -> Result<Nzb, ApiError> {
                         }
                     }
                     b"segment" => {
-                        let number = |of| attribute(&tag, of).and_then(|v| v.trim().parse().ok());
-                        inside = In::Segment {
-                            bytes: number(b"bytes").unwrap_or(0),
-                            number: number(b"number")
-                                .and_then(|n| u32::try_from(n).ok())
-                                .unwrap_or(0),
+                        let raw_bytes = attribute(&tag, b"bytes");
+                        let bytes = match raw_bytes.as_deref().map(str::trim) {
+                            None | Some("") => 0,
+                            Some(v) => match v.parse::<u64>() {
+                                Ok(n) => n,
+                                Err(_) if v.bytes().all(|b| b.is_ascii_digit()) => {
+                                    return Err(bad("the NZB's sizes do not add up"));
+                                }
+                                Err(_) => 0,
+                            },
                         };
+                        let number = attribute(&tag, b"number")
+                            .and_then(|v| v.trim().parse::<u64>().ok())
+                            .map_or(0, |n| u32::try_from(n).unwrap_or(u32::MAX));
+                        inside = In::Segment { bytes, number };
                     }
                     _ => {}
                 }
@@ -167,6 +182,14 @@ pub fn parse(raw: &[u8]) -> Result<Nzb, ApiError> {
                             if number > 0 && !seen.insert(number) {
                                 f.had_duplicate_numbers = true;
                             } else {
+                                if segments >= MAX_SEGMENTS {
+                                    return Err(bad("the NZB lists too many articles"));
+                                }
+                                total_bytes = total_bytes
+                                    .checked_add(bytes)
+                                    .filter(|b| b.checked_mul(20).is_some())
+                                    .ok_or_else(|| bad("the NZB's sizes do not add up"))?;
+                                segments += 1;
                                 f.segments.push(NzbSegment {
                                     id: id.to_owned(),
                                     bytes,
@@ -203,7 +226,7 @@ fn left_out(file: &NzbFile) -> Option<u32> {
     if file.had_duplicate_numbers || file.segments.first()?.number < 1 {
         return None;
     }
-    (1..)
+    (1..=u32::MAX)
         .zip(&file.segments)
         .find(|(want, s)| *want != s.number)
         .map(|(want, _)| want)
@@ -224,7 +247,9 @@ impl names::Named for Choice<'_> {
 }
 
 fn posted<'a>(files: impl IntoIterator<Item = &'a &'a NzbFile>) -> u64 {
-    files.into_iter().map(|f| f.posted()).sum()
+    files
+        .into_iter()
+        .fold(0_u64, |sum, f| sum.saturating_add(f.posted()))
 }
 
 /// The worst hole when every choice of the asked episode's has one, and whether it is that episode's alone.
@@ -241,9 +266,11 @@ fn hole_in_every(
     let unknown: u64 = files
         .iter()
         .filter(|f| !known.contains(&std::ptr::from_ref(*f)) && !is_par2(&f.name))
-        .map(NzbFile::posted)
-        .sum();
-    if unknown * 2 >= choices.iter().map(|c| posted(&c.files)).sum() {
+        .fold(0_u64, |sum, f| sum.saturating_add(f.posted()));
+    let chosen: u64 = choices
+        .iter()
+        .fold(0_u64, |sum, c| sum.saturating_add(posted(&c.files)));
+    if u128::from(unknown) * 2 >= u128::from(chosen) {
         return None;
     }
     let mut named: HashMap<String, usize> = HashMap::new();
@@ -363,8 +390,8 @@ fn missing_volume(set: &ArchiveSet<'_>, others: &[&ArchiveSet<'_>]) -> Option<St
                 parts.iter().zip(&other.files).any(|(p, f)| {
                     let size = f.posted();
                     (p.naming, p.order) == (naming, want)
-                        && size * 2 >= largest
-                        && size <= largest * 2
+                        && u128::from(size) * 2 >= u128::from(largest)
+                        && u128::from(size) <= u128::from(largest) * 2
                 })
             })
     });

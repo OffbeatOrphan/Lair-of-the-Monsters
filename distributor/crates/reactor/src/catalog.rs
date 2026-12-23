@@ -16,7 +16,7 @@ use axum::response::{IntoResponse, Response};
 use infinidysk_core::blob;
 use serde::Deserialize;
 
-use crate::state::{AppState, Dirs};
+use crate::state::{AppState, Dirs, ensure_private_dir};
 use crate::types::{ApiError, CatalogFile, Prepared};
 
 const MARK: &[u8; 4] = b"KJF1";
@@ -26,6 +26,9 @@ const FIXED: usize = 12;
 const MAX_HEAD: usize = 1 << 20;
 /// The files whose segments stay in memory: a big film's take some MB.
 const HELD: usize = 16;
+/// The most `.film` entries and total bytes kept on disk in `reactor-catalog/`.
+pub const MAX_CATALOG_FILES: usize = 512;
+pub const MAX_CATALOG_BYTES: u64 = 256 << 20;
 
 /// What the streamer asks of the catalog. A test gives it a stand-in (`AppState::with`).
 pub trait FileLookup: Send + Sync {
@@ -39,18 +42,44 @@ struct Known {
     /// The `fileId` of each key.
     ids: HashMap<String, String>,
     keys: HashMap<String, String>,
+    sizes: HashMap<String, u64>,
+    /// From oldest to most recently prepared or hit.
+    order: VecDeque<String>,
+    total_bytes: u64,
     held: VecDeque<Arc<CatalogFile>>,
 }
 
 impl Known {
-    fn add(&mut self, id: &str, key: &str) -> Option<String> {
+    fn add(&mut self, id: &str, key: &str, bytes: u64) -> Option<String> {
+        if let Some(prev) = self.sizes.remove(id) {
+            self.total_bytes = self.total_bytes.saturating_sub(prev);
+        }
+        self.order.retain(|x| x != id);
+        self.order.push_back(id.to_owned());
+        self.sizes.insert(id.to_owned(), bytes);
+        self.total_bytes = self.total_bytes.saturating_add(bytes);
         self.keys.insert(id.to_owned(), key.to_owned());
         let old = self.ids.insert(key.to_owned(), id.to_owned());
-        old.filter(|old| old != id)
+        let old = old.filter(|old| old != id);
+        if let Some(old) = &old {
+            self.forget(old);
+        }
+        old
+    }
+
+    fn touch(&mut self, id: &str) {
+        if self.keys.contains_key(id) {
+            self.order.retain(|x| x != id);
+            self.order.push_back(id.to_owned());
+        }
     }
 
     fn forget(&mut self, id: &str) {
         self.held.retain(|f| f.prepared.file_id != id);
+        self.order.retain(|x| x != id);
+        if let Some(bytes) = self.sizes.remove(id) {
+            self.total_bytes = self.total_bytes.saturating_sub(bytes);
+        }
         if let Some(key) = self.keys.remove(id)
             && self.ids.get(&key).is_some_and(|now| now == id)
         {
@@ -58,10 +87,24 @@ impl Known {
         }
     }
 
+    fn evict(&mut self, max_files: usize, max_bytes: u64) -> Vec<String> {
+        let cap = max_files.max(1);
+        let mut evicted = Vec::new();
+        while self.order.len() > cap || (self.order.len() > 1 && self.total_bytes > max_bytes) {
+            let Some(oldest) = self.order.pop_front() else {
+                break;
+            };
+            self.forget(&oldest);
+            evicted.push(oldest);
+        }
+        evicted
+    }
+
     /// The file when it is in memory.
     fn find(&mut self, id: &str) -> Option<Arc<CatalogFile>> {
         let held = self.held.iter().find(|f| f.prepared.file_id == id).cloned();
         if let Some(file) = &held {
+            self.touch(id);
             self.hold(file);
         }
         held
@@ -77,6 +120,8 @@ impl Known {
 
 pub struct Catalog {
     dir: PathBuf,
+    max_files: usize,
+    max_bytes: u64,
     known: Mutex<Known>,
 }
 
@@ -116,15 +161,24 @@ impl Catalog {
     /// Reads the folder. A file half written when the program ended is deleted.
     #[must_use]
     pub fn new(dirs: &Dirs) -> Self {
+        Self::with_limits(dirs, MAX_CATALOG_FILES, MAX_CATALOG_BYTES)
+    }
+
+    /// Reads the folder with explicit entry-count and byte-size caps.
+    #[must_use]
+    pub fn with_limits(dirs: &Dirs, max_files: usize, max_bytes: u64) -> Self {
         let mut known = Known::default();
         let mut found: Vec<_> = fs::read_dir(&dirs.data)
             .into_iter()
             .flatten()
             .flatten()
-            .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+            .filter_map(|e| {
+                let meta = e.metadata().ok()?;
+                Some((meta.modified().ok()?, meta.len(), e.path()))
+            })
             .collect();
-        found.sort(); // of two with one key the newer stays
-        for (_, path) in found {
+        found.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.2.cmp(&b.2))); // of two with one key the newer stays
+        for (_, bytes, path) in found {
             let ext = path.extension().and_then(|e| e.to_str());
             let stem = path.file_stem().and_then(|s| s.to_str());
             let gone = match (ext, stem) {
@@ -133,11 +187,8 @@ impl Catalog {
                 }
                 (Some(END), Some(id)) => match read_head(&path) {
                     Ok(p) if p.file_id == id => {
-                        let old = known.add(id, &p.key);
-                        old.map(|old| {
-                            known.forget(&old);
-                            dirs.data.join(format!("{old}.{END}"))
-                        })
+                        let old = known.add(id, &p.key, bytes);
+                        old.map(|old| dirs.data.join(format!("{old}.{END}")))
                     }
                     _ => Some(path.clone()),
                 },
@@ -147,8 +198,13 @@ impl Catalog {
                 let _ = fs::remove_file(gone);
             }
         }
+        for evicted in known.evict(max_files, max_bytes) {
+            let _ = fs::remove_file(dirs.data.join(format!("{evicted}.{END}")));
+        }
         Self {
             dir: dirs.data.clone(),
+            max_files,
+            max_bytes,
             known: Mutex::new(known),
         }
     }
@@ -175,29 +231,31 @@ impl Catalog {
         let id = file.prepared.file_id.clone();
         let file = Arc::new(file);
         let written = self.write(&id, &file);
-        let old = {
+        let bytes = written.as_ref().copied().unwrap_or(0);
+        let removed = {
             let mut known = self.known();
             known.hold(&file);
-            let old = known.add(&id, &file.prepared.key);
-            if let Some(old) = &old {
-                known.forget(old);
-            }
-            old
+            let old = known.add(&id, &file.prepared.key, bytes);
+            let mut removed = known.evict(self.max_files, self.max_bytes);
+            drop(known);
+            removed.extend(old);
+            removed
         };
-        if let Some(old) = old {
-            let _ = fs::remove_file(self.path(&old));
+        for gone in removed {
+            let _ = fs::remove_file(self.path(&gone));
         }
-        written
+        written.map(drop)
     }
 
-    fn write(&self, id: &str, file: &CatalogFile) -> io::Result<()> {
+    fn write(&self, id: &str, file: &CatalogFile) -> io::Result<u64> {
         let head = serde_json::to_vec(&file.prepared)?;
         let meta = blob::encode_meta(&file.meta).map_err(|_| broken())?;
         let len = u32::try_from(head.len())
             .map_err(|_| broken())?
             .to_le_bytes();
         let body = [&len[..], &head, &meta].concat();
-        fs::create_dir_all(&self.dir)?;
+        let total = (MARK.len() + 4 + body.len()) as u64;
+        ensure_private_dir(&self.dir)?;
         let tmp = self
             .dir
             .join(format!("{id}.{}.film.tmp", uuid::Uuid::new_v4()));
@@ -212,7 +270,8 @@ impl Catalog {
             out.write_all(&crc32fast::hash(&body).to_le_bytes())?;
             out.write_all(&body)?;
             out.sync_all()?;
-            fs::rename(&tmp, self.path(id))
+            fs::rename(&tmp, self.path(id))?;
+            Ok(total)
         })();
         if done.is_err() {
             let _ = fs::remove_file(&tmp);
@@ -232,7 +291,10 @@ impl FileLookup for Catalog {
         match read_whole(&self.path(file_id)) {
             Ok(file) => {
                 let file = Arc::new(file);
-                self.known().hold(&file);
+                let mut known = self.known();
+                known.touch(file_id);
+                known.hold(&file);
+                drop(known);
                 Some(file)
             }
             Err(why) => {

@@ -1,7 +1,9 @@
 //! What every handler shares. One of each for the whole program: nothing here belongs to one Biome or one provider.
 
+use std::fs::{self, DirBuilder};
 use std::ops::Deref;
-use std::path::PathBuf;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use tokio_util::sync::CancellationToken;
@@ -14,6 +16,12 @@ use crate::repair_hook::{NoopRepair, RepairLookup};
 use crate::stream::Streams;
 use crate::types::Config;
 use crate::usenet::Usenet;
+
+/// Makes `path` and tightens its permissions to `0700` so only this user can traverse or read it.
+pub fn ensure_private_dir(path: &Path) -> std::io::Result<()> {
+    DirBuilder::new().recursive(true).mode(0o700).create(path)?;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700))
+}
 
 /// Where the program keeps its files.
 #[derive(Clone, Debug)]
