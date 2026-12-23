@@ -275,7 +275,7 @@ test('non-fatal configure() error still saves settings and reports warning clean
   );
 });
 
-test('reset to defaults via DELETE and via PUT {} clears overrides to {} while preserving altmountLogin', async () => {
+test('DELETE resets to the defaults and keeps altmountLogin; a PUT keeps every number it leaves out', async () => {
   await withServer({ inUse: false }, async ({ call, configureCalls }) => {
     configData.distributor = {
       altmountLogin: { ...SECRET_LOGIN },
@@ -296,18 +296,17 @@ test('reset to defaults via DELETE and via PUT {} clears overrides to {} while p
     assert.deepEqual(diskAfterDelete.distributor?.settings, {});
     assert.deepEqual(diskAfterDelete.distributor?.altmountLogin, SECRET_LOGIN);
 
-    // Save an override, then reset via PUT {}
-    const saveRes = await call('PUT', '', { big_hole_pieces: 15 });
-    assert.equal(saveRes.status, 200);
-    assert.deepEqual(configData.distributor?.settings, { big_hole_pieces: 15 });
-
-    const emptyPutRes = await call('PUT', '', {});
-    assert.equal(emptyPutRes.status, 200);
-    assertNoSecretLeak(emptyPutRes.text);
-    assert.deepEqual(emptyPutRes.json.overrides, {});
-    assert.deepEqual(emptyPutRes.json.settings, DISTRIBUTOR_SETTINGS_DEFAULTS);
-    assert.deepEqual(configData.distributor?.settings, {});
+    // A form that shows only some of the numbers saves those alone.
+    assert.equal((await call('PUT', '', { big_hole_pieces: 15, quiet_zone_ms: 250 })).status, 200);
+    const partial = await call('PUT', '', { big_hole_pieces: 5, piece_inflight: 8 });
+    assert.equal(partial.status, 200);
+    assertNoSecretLeak(partial.text);
+    assert.deepEqual(partial.json.overrides, { piece_inflight: 8, quiet_zone_ms: 250 }, 'one back at its default is no override');
+    assert.deepEqual(partial.json.settings, { ...DISTRIBUTOR_SETTINGS_DEFAULTS, piece_inflight: 8, quiet_zone_ms: 250 });
+    assert.deepEqual(configData.distributor?.settings, partial.json.overrides);
     assert.deepEqual(configData.distributor?.altmountLogin, SECRET_LOGIN);
+    assert.equal((await call('PUT', '', {})).status, 200);
+    assert.deepEqual(configData.distributor?.settings, partial.json.overrides);
   });
 });
 

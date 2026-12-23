@@ -2,6 +2,8 @@
 // rail and tuning controls on the Usenet page. Kept free of React and path aliases so
 // both the settings app and Node unit tests import it directly.
 
+import { parseNumbers, type NumericFieldSpec } from './tuningFields.ts';
+
 export type EngineBackendId = 'altmount' | 'kaiju';
 
 export interface YamataReactorHealthView {
@@ -28,9 +30,7 @@ export interface YamataTuningSettings {
   send_threshold: number;
   gate_threshold: number;
   slow_copy_sec: number;
-  gate_wait_sec: number;
   retry_late_sec: number;
-  silent_provider_sec: number;
   check_ahead: boolean;
   big_hole_pieces: number;
 }
@@ -43,19 +43,13 @@ export interface YamataTuningState {
   settings: YamataTuningSettings;
   defaults: YamataTuningSettings;
   overrides: Partial<YamataTuningSettings>;
+  /** The saved numbers the form does not show, as they came: a save leaves them, an Undo brings them back. */
+  unshown: Record<string, unknown>;
   inUse: boolean;
   warning?: string;
 }
 
-export interface YamataNumericFieldSpec {
-  key: YamataTuningNumericKey;
-  label: string;
-  hint: (defaults: YamataTuningSettings) => string;
-  integer: boolean;
-  min: number;
-  max: number;
-  step: number;
-}
+export type YamataNumericFieldSpec = NumericFieldSpec<YamataTuningNumericKey, YamataTuningSettings>;
 
 export interface YamataTuningGroupSpec {
   id: string;
@@ -79,11 +73,14 @@ export interface YamataReactorRailView {
 
 /**
  * Legacy or inactive keys kept out of the Yamata Reactor tuning form:
+ * - `gate_wait_sec`, `silent_provider_sec`: the Yamata Reactor checks them and does not use them (CONTRACT.md).
  * - `stat_inflight`: downloads and checks share `piece_inflight` in the shared pool.
  * - `kaiju_share_pct`, `altmount_share_pct`, `quiet_zone_ms`: unused without a separate sidecar.
  */
 export const HIDDEN_YAMATA_TUNING_KEYS = [
   'stat_inflight',
+  'gate_wait_sec',
+  'silent_provider_sec',
   'kaiju_share_pct',
   'altmount_share_pct',
   'quiet_zone_ms',
@@ -94,9 +91,7 @@ export const YAMATA_TUNING_DEFAULTS: Readonly<YamataTuningSettings> = Object.fre
   send_threshold: 300,
   gate_threshold: 750,
   slow_copy_sec: 4.5,
-  gate_wait_sec: 2,
   retry_late_sec: 0.5,
-  silent_provider_sec: 2,
   check_ahead: true,
   big_hole_pieces: 5,
 });
@@ -160,16 +155,6 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
         step: 0.1,
       },
       {
-        key: 'gate_wait_sec',
-        label: 'Longest time to hold a release (seconds)',
-        hint: (d) =>
-          `Default: ${d.gate_wait_sec} (1–10). Longest time a release is held while its remaining pieces are checked. Higher gives the full check more time to finish; lower moves to another copy sooner.`,
-        integer: false,
-        min: 1,
-        max: 10,
-        step: 0.1,
-      },
-      {
         key: 'retry_late_sec',
         label: 'Late check retry (seconds)',
         hint: (d) =>
@@ -177,16 +162,6 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
         integer: false,
         min: 0.1,
         max: 10,
-        step: 0.1,
-      },
-      {
-        key: 'silent_provider_sec',
-        label: 'Silent provider timeout (seconds)',
-        hint: (d) =>
-          `Default: ${d.silent_provider_sec} (0.2–30). Wait with no bytes from the provider before trying another connection. Higher tolerates brief pauses; lower triggers a retry sooner.`,
-        integer: false,
-        min: 0.2,
-        max: 30,
         step: 0.1,
       },
     ],
@@ -235,9 +210,7 @@ export function pickYamataTuning(raw?: Partial<Record<string, unknown>> | null):
     send_threshold: num('send_threshold'),
     gate_threshold: num('gate_threshold'),
     slow_copy_sec: num('slow_copy_sec'),
-    gate_wait_sec: num('gate_wait_sec'),
     retry_late_sec: num('retry_late_sec'),
-    silent_provider_sec: num('silent_provider_sec'),
     check_ahead: typeof raw?.check_ahead === 'boolean' ? raw.check_ahead : YAMATA_TUNING_DEFAULTS.check_ahead,
     big_hole_pieces: num('big_hole_pieces'),
   };
@@ -254,6 +227,33 @@ export function pickYamataOverrides(raw?: Partial<Record<string, unknown>> | nul
   return out;
 }
 
+export interface TuningReply {
+  settings?: Partial<Record<string, unknown>>;
+  defaults?: Partial<Record<string, unknown>>;
+  overrides?: Partial<Record<string, unknown>>;
+  inUse?: boolean;
+  warning?: string;
+  error?: string;
+  message?: string;
+}
+
+export function parseTuningReply(body: TuningReply): YamataTuningState {
+  const hidden: readonly string[] = HIDDEN_YAMATA_TUNING_KEYS;
+  return {
+    settings: pickYamataTuning(body.settings),
+    defaults: pickYamataTuning(body.defaults),
+    overrides: pickYamataOverrides(body.overrides),
+    unshown: Object.fromEntries(Object.entries(body.overrides ?? {}).filter(([key]) => hidden.includes(key))),
+    inUse: body.inUse === true,
+    warning: body.warning ? sanitizeUserFacingReactorText(body.warning) : undefined,
+  };
+}
+
+/** What an Undo of a reset saves again: the form's numbers and the ones it does not show. */
+export function settingsToRestore(state: YamataTuningState): Record<string, unknown> {
+  return { ...state.unshown, ...state.settings };
+}
+
 export function toYamataTuningDraft(settings: Partial<YamataTuningSettings>): YamataTuningDraft {
   const merged = pickYamataTuning(settings);
   return {
@@ -261,9 +261,7 @@ export function toYamataTuningDraft(settings: Partial<YamataTuningSettings>): Ya
     send_threshold: String(merged.send_threshold),
     gate_threshold: String(merged.gate_threshold),
     slow_copy_sec: String(merged.slow_copy_sec),
-    gate_wait_sec: String(merged.gate_wait_sec),
     retry_late_sec: String(merged.retry_late_sec),
-    silent_provider_sec: String(merged.silent_provider_sec),
     check_ahead: merged.check_ahead,
     big_hole_pieces: String(merged.big_hole_pieces),
   };
@@ -273,26 +271,7 @@ export function validateYamataTuningDraft(draft: YamataTuningDraft): {
   parsed?: YamataTuningSettings;
   errors: YamataTuningFieldErrors;
 } {
-  const errors: YamataTuningFieldErrors = {};
-  const numbers: Partial<Record<YamataTuningNumericKey, number>> = {};
-
-  for (const spec of ALL_YAMATA_NUMERIC_FIELDS) {
-    const raw = draft[spec.key].trim();
-    const num = raw === '' ? Number.NaN : Number(raw);
-    if (!Number.isFinite(num)) {
-      errors[spec.key] = `Enter a ${spec.integer ? 'whole ' : ''}number from ${spec.min} to ${spec.max}.`;
-      continue;
-    }
-    if (spec.integer && !Number.isInteger(num)) {
-      errors[spec.key] = `Must be a whole number from ${spec.min} to ${spec.max}.`;
-      continue;
-    }
-    if (num < spec.min || num > spec.max) {
-      errors[spec.key] = `Must be between ${spec.min} and ${spec.max}.`;
-      continue;
-    }
-    numbers[spec.key] = num;
-  }
+  const { numbers, errors } = parseNumbers(ALL_YAMATA_NUMERIC_FIELDS, draft);
 
   const sendThreshold = numbers.send_threshold;
   const gateThreshold = numbers.gate_threshold;
@@ -304,17 +283,7 @@ export function validateYamataTuningDraft(draft: YamataTuningDraft): {
 
   return {
     errors,
-    parsed: {
-      piece_inflight: numbers.piece_inflight!,
-      send_threshold: numbers.send_threshold!,
-      gate_threshold: numbers.gate_threshold!,
-      slow_copy_sec: numbers.slow_copy_sec!,
-      gate_wait_sec: numbers.gate_wait_sec!,
-      retry_late_sec: numbers.retry_late_sec!,
-      silent_provider_sec: numbers.silent_provider_sec!,
-      check_ahead: draft.check_ahead,
-      big_hole_pieces: numbers.big_hole_pieces!,
-    },
+    parsed: { ...(numbers as Record<YamataTuningNumericKey, number>), check_ahead: draft.check_ahead },
   };
 }
 

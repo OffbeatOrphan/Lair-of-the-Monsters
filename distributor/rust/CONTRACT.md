@@ -10,7 +10,7 @@ HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types
 - `sourceOnly`: this indexer's Source alone;
 - `episodeOnly`: the asked episode alone, in a post with a file or an archive set for each (`ApiError::for_this_episode_only`).
 
- Always possible: 400 `bad_request`, 404 `not_found`, 405 `method_not_allowed`, 413 `too_large` (bodies over 32 MB; prepare 128 MB), 501 `not_implemented` (a stub).
+ Always possible: 400 `bad_request`, 404 `not_found`, 405 `method_not_allowed`, 413 `too_large` (bodies over 32 MB; prepare 128 MB), 501 `not_implemented`.
 
 ## Live now
 
@@ -28,19 +28,20 @@ HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types
 - `settings`: `piece_inflight` 4, `stat_inflight` 10, `send_threshold` 300, `gate_threshold` 750, `slow_copy_sec` 4.5, `gate_wait_sec` 2, `retry_late_sec` 0.5, `silent_provider_sec` 2, `check_ahead` true, `big_hole_pieces` 5. Any other key is ignored.
 - `cache`: `memoryBytes` (128 MB), `diskBytes` (3 GB; 0 is off). `limits`: `maxPrepares`, `maxStreams`, `maxStreamsPerBiome`; null is none. Over one of them: 503 `busy` at once (`ApiError::busy`), never a wait and never a bad Source. A library hit and a `HEAD` do not count; a stream without `biome` counts toward `maxStreams` only.
 - A change never goes over a provider's plan: requests under way end on their connections, and new ones wait until those are closed.
+- `gate_wait_sec` and `silent_provider_sec` are checked and not used: prepare answers once its gate is open, and a silent provider is given up after a fixed 10 s.
 - `stat_inflight` is read and not used: the shared pool sends at most `piece_inflight` requests down a connection, BODY and STAT alike. So connections x `piece_inflight` is the most a gate can have under way.
 
-## Stubs: 501 until built
+## Prepare, stream and clear: live too
 
-**`POST /v1/prepare`** `{jobId, key, nzb | nzbPath, release: {title, indexer?, guid?, sizeBytes?}, password?, episode?: {season, episode, pattern?}, episodes?, nzbHoles?: [{file, article?}], lane: "blocking" | "readAhead" | "background", biome?}`. `nzb` is base64, gzipped or not. `episodes` (1 or more; left out: 1) is how many a whole season's post holds: the gate checks `gate_threshold` times that. 200:
+**`POST /v1/prepare`** `{jobId, key, nzb | nzbPath, release: {title, indexer?, guid?, sizeBytes?}, password?, episode?: {season, episode, pattern?}, episodes?, nzbHoles?: [{file, article?}], lane: "blocking" | "readAhead" | "background", biome?}`. `nzb` is base64, gzipped or not. `episodes` (1 or more; left out: 1) is how many a whole season's post holds: the gate checks `gate_threshold` times that, but for a post with a file for each episode, where only the asked one's is checked. Codename: Kaiju writes the `import_wait` step line, from this answer; the program writes `gate_send` and `gate_open`. 200:
 `{fileId, key, name, size, mime, durationSec | null, archiveKind: "none" | "rar" | "7z", libraryHit, timings: {parseMs, gateMs, archiveMs, durationMs, totalMs}}`.
 Bad Source: 422 `missing_articles`, `bad_nzb`, `no_video`, `no_episode`, `wrong_password`, `unsupported_archive`, `nzb_hole` (with `sourceOnly` and `hole`: `ApiError::nzb_hole`); 404 `gone`. Not the Source's fault: 409 `cancelled`, 503 `provider_unavailable`, `not_configured` or `busy`, 504 `slow`.
 
 **`GET /v1/prepared?key=`** 200 as prepare's, `libraryHit: true`, also after a restart; 404 `not_prepared`. **`DELETE /v1/jobs/{id}`** 204; 404 `unknown_job`.
 
-**`GET`, `HEAD /v1/stream/{fileId}?biome=&_norange=1`** 206 with `Content-Range` for a good `Range`; 200 and the whole file without one, for a bad one, and with `_norange=1`; never 416. Headers: `Accept-Ranges: bytes`, `Content-Length`, `Content-Type`, `ETag`. 404 `unknown_file` (not bad: prepare it again), 404 `missing_articles` (bad: the first byte is not there), 503 `provider_unavailable` or `busy`.
+**`GET`, `HEAD /v1/stream/{fileId}?biome=&_norange=1`** 206 with `Content-Range` for a good `Range`; 200 and the whole file without one, for a bad one, and with `_norange=1`; never 416. Headers: `Accept-Ranges: bytes`, `Content-Length`, `Content-Type`, `ETag`. 404 `unknown_file` (not bad: prepare it again), 404 `missing_articles` (bad: the first byte asked for is not there, at the film's start or after a seek into a hole that cannot be filled), 503 `provider_unavailable` or `busy`.
 
-**`POST /v1/cache/clear`** `{scope: "cache" | "all"}`: 200 `{scope, freedBytes}`. `all` also forgets the prepared files (`state.files.clear()`).
+**`POST /v1/cache/clear`** `{scope: "cache" | "all"}`: 200 `{scope, freedBytes}`. `all` also forgets the prepared files (`state.files.clear()`). 500 `failed` when the disk refused.
 
 ## Who owns which file
 

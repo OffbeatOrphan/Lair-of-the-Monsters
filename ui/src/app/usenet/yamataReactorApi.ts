@@ -1,13 +1,12 @@
 // API calls for the Usenet page's Yamata Reactor rail and tuning form.
 import { api } from '@/lib/api';
 import {
-  pickYamataOverrides,
-  pickYamataTuning,
+  parseTuningReply,
   sanitizeUserFacingReactorText,
   type EngineBackendId,
+  type TuningReply,
   type UsenetEngineStatus,
   type YamataReactorHealthView,
-  type YamataTuningSettings,
   type YamataTuningState,
 } from './yamataReactorModel';
 
@@ -22,30 +21,10 @@ type EngineReply = {
   error?: string;
 };
 
-type TuningReply = {
-  settings?: Partial<Record<string, unknown>>;
-  defaults?: Partial<Record<string, unknown>>;
-  overrides?: Partial<Record<string, unknown>>;
-  inUse?: boolean;
-  warning?: string;
-  error?: string;
-  message?: string;
-};
-
 const tuningWhy = (status: number, body: TuningReply) =>
   status === 401
     ? 'You are signed out. Sign in again, then try saving.'
     : sanitizeUserFacingReactorText(body.error ?? body.message ?? `Codename: Kaiju answered ${status}.`);
-
-function parseTuningReply(body: TuningReply): YamataTuningState {
-  return {
-    settings: pickYamataTuning(body.settings),
-    defaults: pickYamataTuning(body.defaults),
-    overrides: pickYamataOverrides(body.overrides),
-    inUse: body.inUse === true,
-    warning: body.warning ? sanitizeUserFacingReactorText(body.warning) : undefined,
-  };
-}
 
 export async function loadUsenetEngineStatus(): Promise<UsenetEngineStatus> {
   const r = await api<EngineReply>('/api/usenet/altmount');
@@ -74,7 +53,8 @@ export async function loadYamataTuning(): Promise<YamataTuningState> {
   return parseTuningReply(r.body);
 }
 
-export async function saveYamataTuning(settings: YamataTuningSettings): Promise<YamataTuningState> {
+/** Saves these settings; one left out keeps what is saved. */
+export async function saveYamataTuning(settings: object): Promise<YamataTuningState> {
   const r = await api<TuningReply>('/api/distributor-settings', { method: 'PUT', body: settings });
   if (r.status !== 200 || !r.body?.settings || !r.body?.defaults) {
     throw new Error(tuningWhy(r.status, r.body ?? {}));

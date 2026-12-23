@@ -558,14 +558,6 @@ struct Found {
 }
 
 impl Found {
-    fn label(&self) -> &'static str {
-        if self.crypt.is_some() {
-            "encrypted"
-        } else {
-            self.label
-        }
-    }
-
     async fn read(
         &self,
         volumes: &[Volume<'_>],
@@ -1132,7 +1124,11 @@ async fn prepare(
         .iter()
         .map(|f| Volume::new(app, asked.lane, f))
         .collect();
-    let episodes = asked.episodes.map_or(1, std::num::NonZero::get);
+    // A post with a file for each episode: `target` is the asked one's alone.
+    let episodes = match asked.episodes {
+        Some(count) if !target.of_pack => count.get(),
+        _ => 1,
+    };
     let gated = async {
         let (mut yes, mut sent) = (0, false);
         let said = gate
@@ -1250,17 +1246,6 @@ async fn prepare(
             why.kind()
         );
     }
-    step(
-        "import_wait",
-        &asked,
-        timings.total_ms,
-        true,
-        json!({
-            "job": asked.job_id, "archive_kind": found.label(), "parts": found.parts.len(),
-            "parse_ms": timings.parse_ms, "gate_ms": timings.gate_ms,
-            "archive_ms": timings.archive_ms, "duration_ms": timings.duration_ms,
-        }),
-    );
     Ok(prepared)
 }
 

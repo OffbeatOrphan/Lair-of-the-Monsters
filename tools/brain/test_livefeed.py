@@ -46,6 +46,25 @@ class HuntTest(Base):
             ('gate_open', 'now'), ('altmount', 'ok'), ('gate_open', 'ok'), ('playing', 'ok')])
         self.assertEqual([e.get('yes') for e in self.events('copy') if e['state'] == 'ok' and 'gate' in e['step']], [300, 750])
 
+    def test_a_copy_the_yamata_reactor_prepares_goes_from_its_gate_to_playing(self):
+        # Its prepare is the check: the gate's lines (the program's own, with no ref) come before play_check, and
+        # import_wait is the library hit after it.
+        hunt = livefeed.Hunt(self.live, {'tt1': 's1'}.get, hunting=lambda: 's1')
+        for step in (dict(step='gate_send', ref=None, yes=300, ended='send'), dict(step='gate_open', ref=None, yes=750, ended='open'),
+                     dict(step='play_check', status='verified_stored', archive_kind='rar', parse_ms=1, gate_ms=900, archive_ms=700,
+                          duration_ms=40, ms=960),
+                     dict(step='import_wait', includes_upload=True, job='j', archive_kind='rar', library_hit=True, ms=3),
+                     dict(step='played', ref=None)):
+            hunt.feed(line(title='A', source='x', **step))
+        self.assertEqual({e['copy'] for e in self.events('copy')}, {'s1-1'})
+        last = {e['step']: (e['state'], e.get('ms')) for e in self.events('copy')}
+        self.assertEqual(last, {'nzb': ('ok', None), 'health': ('ok', 960), 'gate_send': ('ok', 5), 'gate_open': ('ok', 5),
+                                'altmount': ('ok', 3), 'playing': ('ok', None)})
+
+    def test_a_refused_prepare_names_no_program(self):
+        self.hunt.feed(line(title='A', source='x', step='import_wait', ok=False, job='j'))
+        self.assertEqual(self.events('copy')[-1]['why'], 'its prepare was refused')
+
     def test_a_dropped_copy_says_why(self):
         self.hunt.feed(line(title='A', source='x', step='gate_send', ok=False, yes=12, ended='bad', reason='missing_430'))
         last = self.events('copy')[-1]

@@ -11,7 +11,7 @@ import { pipeline } from 'stream';
 import { promisify } from 'util';
 import fs from 'fs';
 import path from 'path';
-import { getActiveBackend, isSourceFailure, type Backend, type BackendSource } from '../backends/index.js';
+import { getActiveBackend, isForgottenVideo, isSourceFailure, type Backend, type BackendSource } from '../backends/index.js';
 import { getOrCreateStream, isPreparing, evictReadyByVideoPath, setPrepareFn, cleanupExpiredCache, isVideoPathBroken, markVideoPathBroken, clearVideoPathBroken, type PlaySource } from './streamCache.js';
 import { recall, keyOf, sourcesOf } from './sourceMemory.js';
 import { logPlayed, logPlayFailed } from '../utils/stepTiming.js';
@@ -23,7 +23,7 @@ import { getDeliveryLog, WebDav404Error, isPlayEntryActive } from './utils.js';
 import { episodeOf, episodeForTile, playContextOfTile, type PlayContext } from './playContext.js';
 import { claimSession, getSessionPromise, getSessionBackups, playEntryFromCandidates, walkFoundNothing, type PlayBackupStream } from './playEntry.js';
 import { requireHealthySource, SourceOnlyError } from './playTimeCheck.js';
-import { hasBigHole, prepareWithGate, type GateCopy } from './gate.js';
+import { hasBigHole, preparedAgain, prepareWithGate, type GateCopy } from './gate.js';
 import { WalkLimits, WALK_MAX_GRABS } from './walk.js';
 import { grabRelease, markSourceAlone, refusedBy } from './releaseGrab.js';
 import { linkedSource, linkRefsOf } from './streamLinks.js';
@@ -299,7 +299,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
       return ready;
     } catch (err) {
       markVideoPathBroken(ready.videoPath);
-      if (!isSourceFailure(err)) throw err;
+      if (!isSourceFailure(err) && !isForgottenVideo(err)) throw err;
     }
   }
 
@@ -345,6 +345,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   } else {
     video = await backend.prepare(fetched, { logPrefix });
     await probe(video);
+    preparedAgain(video.videoPath);
   }
 
   const totalElapsed = Math.round((Date.now() - budgetStart) / 1000);

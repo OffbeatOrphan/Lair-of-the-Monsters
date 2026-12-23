@@ -6,11 +6,13 @@ import { activeBackendId, type Backend, type BackendId } from './types.js';
 
 export type {
   Backend,
+  BackendHealth,
   BackendId,
   BackendSource,
   BackendStatus,
   CacheClearResult,
   CacheClearScope,
+  CheckedSource,
   MediaRequest,
   NzbHole,
   PrepareOptions,
@@ -23,6 +25,7 @@ export {
   PrepareCancelledError,
   ReactorBusyError,
   activeBackendId,
+  isForgottenVideo,
   isSourceFailure,
   isSourceOnlyFailure,
 } from './types.js';

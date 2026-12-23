@@ -132,6 +132,18 @@ class StatsTest(unittest.TestCase):
         self.assertEqual(m['indexer_wait_s'], 0.3)
         self.assertEqual(m['probe_s'], 0.15)
 
+    def test_the_yamata_reactors_preparing_is_in_the_check_and_its_import_is_the_library_hit(self):
+        def at(sec, **step):
+            t = f'2026-12-22T18:00:{sec:06.3f}Z'
+            return f'{t} [KAIJU-STEP] ' + json.dumps({'source': 'X', 'title': 'Rel.A', 'ok': True, 't': t, **step})
+        steps, unread = br.read_step_lines('\n'.join([
+            at(4, step='play_check', status='verified_stored', archive_kind='rar', parse_ms=2, gate_ms=1500, archive_ms=1200,
+               duration_ms=90, ms=1600),
+            at(4.01, step='import_wait', includes_upload=True, job='j', archive_kind='rar', library_hit=True, ms=4)]))
+        self.assertEqual((len(steps), unread), (2, 0))
+        m = br.visit_metrics(self.visit(steps=steps, played_source='Rel.A'))
+        self.assertEqual((m['health_s'], m['import_s']), (1.6, 0.004))
+
     def test_a_visit_without_step_lines_takes_its_import_from_the_backend_log(self):
         v = self.visit(steps=[], imports=[{'ok': True, 'seconds': 3.5}])
         m = br.visit_metrics(v)

@@ -49,12 +49,13 @@ import { builtInAltmountError, ensureBuiltInAltmount, startBuiltInAltmountSetup 
 import { isAltmountBuiltIn } from './backends/altmountBuiltIn.js';
 import { distributor } from './distributor/index.js';
 import { getActiveBackend } from './backends/index.js';
+import { backendCapabilities } from './backends/capabilities.js';
 import { noSavedSecretsInWords } from './config/savedSecrets.js';
 import { configData, configUnreadable, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, NEWEST_VERSION_FILE, appProvider } from './config/index.js';
 import { bindVerifyTlsCertificates } from './health/nntpConnection.js';
 import { createStatusRoutes } from './routes/status.js';
 import { createHealthHandler } from './routes/health.js';
-import { clearReadyCache, forgetDeadSources } from './play/index.js';
+import { clearCacheWith } from './status/clearCache.js';
 import { createSetupRoutes } from './routes/setup.js';
 import { createUsenetProviderRoutes } from './routes/usenetProvider.js';
 import { createTitleLookupRoutes } from './routes/titleLookups.js';
@@ -71,7 +72,7 @@ import { createInstallRoutes } from './routes/install.js';
 import { isNewer, isVersion, readNewestVersion } from './setup/newestVersion.js';
 import { createVersionRoutes } from './routes/version.js';
 import { testUsenetLogin } from './health/usenetLoginTest.js';
-import { startStartupCheck } from './setup/startupCheck.js';
+import { checkYamataReactorReadiness, startStartupCheck } from './setup/startupCheck.js';
 import { HelperRepair } from './setup/helperRepair.js';
 import { Updating } from './setup/updating.js';
 import { videoPlaying } from './play/playingFile.js';
@@ -199,8 +200,10 @@ const syncProvider = async (): Promise<string> => {
 // The Usenet page's two checks, which the start-up check runs too.
 const verifyTlsCertificates = () => config.healthChecks?.verifyTlsCertificates !== false;
 const altmountState = async () => {
-  const s = await getActiveBackend().status();
-  return { builtIn: isAltmountBuiltIn(), setupError: builtInAltmountError(), ok: s.ok, httpStatus: s.httpStatus, message: s.message };
+  const backend = getActiveBackend();
+  const s = await backend.status();
+  return { backend: backend.id, builtIn: isAltmountBuiltIn(), setupError: builtInAltmountError(), ok: s.ok, httpStatus: s.httpStatus, message: s.message,
+    ...(backend.capabilities.socketStream ? { reactorServes: true, reactor: await backend.reactorHealth?.() ?? null } : {}) };
 };
 
 app.use('/api/usenet', createUsenetProviderRoutes({
@@ -274,25 +277,10 @@ app.use('/api/lookups', createTitleLookupRoutes({
   testTvdb: testTvdbKey,
 }));
 
-// The Status page: Clear cache forgets saved searches, remembered Sources, and cached video bytes; Clear history
-// also wipes the Yamata Reactor's disk cache and prepared catalog (`scope: 'all'`).
+// The Status page. Its Clear cache forgets saved searches, remembered Sources and the Backend's cached video.
 app.use('/api/status', createStatusRoutes({
   version: CODENAME_KAIJU_VERSION,
-  clearCache: async () => {
-    const searches = clearSearchCache();
-    const sources = clearReadyCache() + forgetDeadSources();
-    const backend = getActiveBackend();
-    if (!backend.clearCache) return { searches, sources };
-    const cleared = await backend.clearCache('cache');
-    return { searches, sources, freedBytes: cleared.freedBytes };
-  },
-  clearHistory: async () => {
-    const backend = getActiveBackend();
-    if (!backend.clearCache) return {};
-    const cleared = await backend.clearCache('all');
-    clearReadyCache();
-    return { freedBytes: cleared.freedBytes };
-  },
+  clearCache: clearCacheWith(clearSearchCache),
   profileNameOf,
 }));
 
@@ -379,6 +367,8 @@ installShutdownHandlers(async () => {
     settingsLost: () => unreadableFile()?.error ?? (settingsEmptied(hasAnyUsers())
       ? 'config/config.json holds no settings, though there is a login: no indexer, Usenet provider or TMDB or TVDB key.' : null),
     altmount: altmountState,
+    reactorServes: backendCapabilities().socketStream === true,
+    reactor: () => checkYamataReactorReadiness(async () => await getActiveBackend().reactorHealth?.() ?? null),
     providerLogin: () => {
       const p = appProvider(getProviders());
       return p ? { host: p.host, port: p.port, useTLS: p.useTLS !== false, username: p.username ?? '', password: p.password ?? '',

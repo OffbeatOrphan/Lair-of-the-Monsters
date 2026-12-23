@@ -8,6 +8,7 @@
  */
 
 import type { StreamData } from '../play/types.js';
+import type { DistributorNotice } from '../distributor/types.js';
 import type { BackendCapabilities } from './capabilities.js';
 
 export type BackendId = 'altmount' | 'kaiju';
@@ -92,6 +93,17 @@ export interface PrepareOptions {
   biome?: string;
 }
 
+/** What a Backend's own check read of a Source it found healthy. */
+export interface CheckedSource {
+  /** The video's name and its length in seconds, when they could be read. */
+  name: string;
+  durationSec?: number;
+  /** The video lies in an archive. */
+  inArchive: boolean;
+  /** The check's numbers, for its step line. */
+  numbers: Record<string, unknown>;
+}
+
 /** Options for probe. `title` and `source` only label the first-byte step line. */
 export interface ProbeOptions {
   logPrefix?: string;
@@ -116,6 +128,16 @@ export interface BackendStatus {
   testPath?: string;
 }
 
+/** How a Backend's own provider connections stand, and how many videos play. */
+export interface BackendHealth {
+  configured: boolean;
+  open: number;
+  busy: number;
+  plan: number;
+  playing: number;
+  loginError: string;
+}
+
 export interface Backend {
   readonly id: BackendId;
   readonly label: string;
@@ -127,6 +149,12 @@ export interface Backend {
 
   /** Cheap check that a remembered prepared video still exists on the Backend. */
   stillPrepared(mediaPath: string): Promise<boolean>;
+
+  /**
+   * The Play-time check, when the Backend makes it itself on its own connections; without it Codename: Kaiju's health
+   * check runs. A healthy Source's prepare then finds the work done. Throws as prepare does; `stop` ends it.
+   */
+  check?(source: BackendSource, opts?: { stop?: AbortSignal; logPrefix?: string }): Promise<CheckedSource>;
 
   /**
    * Prepare: hand the Source to the Backend and wait until its video is found.
@@ -169,8 +197,11 @@ export interface Backend {
     verifyTlsCertificates?: boolean;
   }): Promise<{ ok: boolean; message: string; code?: number }>;
 
+  /** Hear each hole the Backend finds ahead of a video that plays (`copy` is its mediaPath). Returns the listener's end. Optional. */
+  onNotice?(listener: (n: DistributorNotice) => void): () => void;
+
   /** Provider pool health snapshot for Status connections. Optional. */
-  reactorHealth?(): Promise<{ configured: boolean; open: number; loginError: string } | null>;
+  reactorHealth?(): Promise<BackendHealth | null>;
 }
 
 /** A Scrambled RAR set whose length, read after Unscramble, is clearly too short: nothing was uploaded, and the
@@ -242,6 +273,11 @@ export function sourceFailure(
  */
 export function isSourceFailure(err: unknown): boolean {
   return (err as { isBadSource?: boolean } | null)?.isBadSource === true;
+}
+
+/** True when the Backend no longer knows a video it once prepared: nothing is wrong with the Source, prepare it again. */
+export function isForgottenVideo(err: unknown): boolean {
+  return (err as { reason?: string } | null)?.reason === 'unknown_file';
 }
 
 /** True when a bad-Source error applies only to this indexer's copy (e.g. an NZB hole). */

@@ -287,14 +287,14 @@ test('default BACKEND_ID stays altmount; BACKEND_ID=kaiju and createBackend sele
   delete process.env.BACKEND_ID;
 });
 
-test('POST /v1/config sends plural providers array, settings, cache, limits, and accepts empty providers', async () => {
+test('POST /v1/config sends the one provider as a list, settings, cache, limits, and accepts empty providers', async () => {
   const b = makeBackend();
   assert.equal(await b.configure(), '');
 
   const call = standIn.calls.find(c => c.method === 'POST' && c.url === '/v1/config');
   assert.ok(call, 'POST /v1/config was sent');
-  assert.equal(call.json.providers.length, 2, 'only enabled providers sent');
-  assert.deepEqual(call.json.providers[0], {
+  // The one provider the Usenet page shows, still as a list: never a saved backup it can't show or switch off.
+  assert.deepEqual(call.json.providers, [{
     id: 'primary-1',
     host: 'news.primary-secret.example',
     port: 563,
@@ -304,18 +304,7 @@ test('POST /v1/config sends plural providers array, settings, cache, limits, and
     password: 'secret-pass-one',
     connections: 20,
     accountType: 'unlimited',
-  });
-  assert.deepEqual(call.json.providers[1], {
-    id: 'block-2',
-    host: 'news.block-secret.example',
-    port: 119,
-    tls: false,
-    verifyTls: false,
-    username: 'secret-user-two',
-    password: 'secret-pass-two',
-    connections: 10,
-    accountType: 'block',
-  });
+  }]);
   assert.deepEqual(call.json.settings, { gate_threshold: 800, check_ahead: true });
   assert.deepEqual(call.json.cache, { memoryBytes: 128 * 1024 * 1024, diskBytes: 3 * 1024 * 1024 * 1024 });
   assert.deepEqual(call.json.limits, { maxPrepares: 4, maxStreams: 8, maxStreamsPerBiome: 2 });

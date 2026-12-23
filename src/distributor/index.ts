@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { DEFAULT_PLAN_CONNECTIONS, isAltmountBuiltIn } from '../backends/altmountBuiltIn.js';
+import { backendCapabilities } from '../backends/capabilities.js';
 import { appProvider, config, configData, saveConfigFile } from '../config/index.js';
 import type { UsenetProvider } from '../types.js';
 import { runCheck, type RunningCheck } from './check.js';
@@ -124,8 +125,9 @@ export function createDistributor(): Distributor {
 
   const log = (message: string): void => console.log(`🧭 Distributor: ${redact(message)}`);
 
+  // The Yamata Reactor has the provider to itself: its program is another one, though it can lie at the same path.
   const inUse = (): boolean =>
-    !!fs.statSync(binPath(), { throwIfNoEntry: false })?.isFile() && (isAltmountBuiltIn() || !!env('KAIJU_DISTRIBUTOR_HOST'));
+    !backendCapabilities().socketStream && !!fs.statSync(binPath(), { throwIfNoEntry: false })?.isFile() && (isAltmountBuiltIn() || !!env('KAIJU_DISTRIBUTOR_HOST'));
 
   const savedProvider = (): UsenetProvider | undefined => appProvider(config.healthChecks?.providers ?? []);
 

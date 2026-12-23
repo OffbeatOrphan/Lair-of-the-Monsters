@@ -334,7 +334,7 @@ class Hunt:
         elif what == 'gate_open':
             self._say(copy, 'gate_open', 'ok' if ok else 'no', ms=ms, yes=step.get('yes'), why=step.get('reason') or (None if ok else step.get('ended')))
         elif what == 'import_wait':
-            self._say(copy, 'altmount', 'ok' if ok else 'no', ms=ms, why=None if ok else step.get('reason') or 'AltMount refused it')
+            self._say(copy, 'altmount', 'ok' if ok else 'no', ms=ms, why=None if ok else step.get('reason') or 'its prepare was refused')
         elif what == 'played':
             self._say(copy, 'playing', 'ok')
         elif what == 'play_failed':

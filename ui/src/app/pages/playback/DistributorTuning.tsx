@@ -3,6 +3,8 @@
 // saving, resetting to defaults, and undoing a reset.
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, FormFooter, StateLine, TextField, Toggle, type SaveResult } from '@/components/form';
+import { parseNumbers, type NumericFieldSpec } from '@/usenet/tuningFields';
+import { ALL_YAMATA_NUMERIC_FIELDS, type YamataTuningNumericKey } from '@/usenet/yamataReactorModel';
 import {
   loadDistributorSettings,
   resetDistributorSettings,
@@ -15,17 +17,11 @@ type NumericKey = Exclude<keyof DistributorSettings, 'check_ahead'>;
 type DraftValues = Record<NumericKey, string> & { check_ahead: boolean };
 type FieldErrors = Partial<Record<NumericKey, string>>;
 
-interface NumericFieldSpec {
-  key: NumericKey;
-  label: string;
-  hint: (d: DistributorSettings) => string;
-  integer: boolean;
-  min: number;
-  max: number;
-  step: number;
-}
+type FieldSpec = NumericFieldSpec<NumericKey, DistributorSettings>;
+/** A field that reads the same on the Usenet page's form. */
+const shared = (key: YamataTuningNumericKey): FieldSpec => ALL_YAMATA_NUMERIC_FIELDS.find((f) => f.key === key)!;
 
-const CONNECTION_FIELDS: readonly NumericFieldSpec[] = [
+const CONNECTION_FIELDS: readonly FieldSpec[] = [
   {
     key: 'kaiju_share_pct',
     label: 'Codename: Kaiju connection share (%)',
@@ -68,7 +64,7 @@ const CONNECTION_FIELDS: readonly NumericFieldSpec[] = [
   },
 ];
 
-const THRESHOLD_FIELDS: readonly NumericFieldSpec[] = [
+const THRESHOLD_FIELDS: readonly FieldSpec[] = [
   {
     key: 'send_threshold',
     label: 'Send threshold (pieces)',
@@ -79,19 +75,10 @@ const THRESHOLD_FIELDS: readonly NumericFieldSpec[] = [
     max: 2000,
     step: 1,
   },
-  {
-    key: 'gate_threshold',
-    label: 'Pieces to check before letting it out',
-    hint: (d) =>
-      `Default: ${d.gate_threshold} (300–2000). Verified pieces needed before it is let out to play. Higher catches more incomplete copies before playback; lower lets playback start sooner.`,
-    integer: true,
-    min: 300,
-    max: 2000,
-    step: 1,
-  },
+  shared('gate_threshold'),
 ];
 
-const TIMEOUT_FIELDS: readonly NumericFieldSpec[] = [
+const TIMEOUT_FIELDS: readonly FieldSpec[] = [
   {
     key: 'slow_copy_sec',
     label: 'Slow copy timeout (seconds)',
@@ -112,16 +99,7 @@ const TIMEOUT_FIELDS: readonly NumericFieldSpec[] = [
     max: 10,
     step: 0.1,
   },
-  {
-    key: 'retry_late_sec',
-    label: 'Late check retry (seconds)',
-    hint: (d) =>
-      `Default: ${d.retry_late_sec} (0.1–10). Wait before asking another connection for a slow piece check. Higher avoids extra retries on high-latency links; lower recovers from a slow connection faster.`,
-    integer: false,
-    min: 0.1,
-    max: 10,
-    step: 0.1,
-  },
+  shared('retry_late_sec'),
   {
     key: 'silent_provider_sec',
     label: 'Silent provider timeout (seconds)',
@@ -144,18 +122,9 @@ const TIMEOUT_FIELDS: readonly NumericFieldSpec[] = [
   },
 ];
 
-const BIG_HOLE_FIELD: NumericFieldSpec = {
-  key: 'big_hole_pieces',
-  label: 'Big hole threshold (pieces)',
-  hint: (d) =>
-    `Default: ${d.big_hole_pieces} (1–100). Consecutive missing pieces counted as a big hole while checking ahead. Higher ignores larger gaps; lower flags a copy as broken after fewer missing pieces.`,
-  integer: true,
-  min: 1,
-  max: 100,
-  step: 1,
-};
+const BIG_HOLE_FIELD = shared('big_hole_pieces');
 
-const ALL_NUMERIC_FIELDS: readonly NumericFieldSpec[] = [
+const ALL_NUMERIC_FIELDS: readonly FieldSpec[] = [
   ...CONNECTION_FIELDS,
   ...THRESHOLD_FIELDS,
   ...TIMEOUT_FIELDS,
@@ -181,26 +150,7 @@ function toDraft(s: DistributorSettings): DraftValues {
 }
 
 function validateDraft(draft: DraftValues): { parsed?: DistributorSettings; errors: FieldErrors } {
-  const errors: FieldErrors = {};
-  const numbers: Partial<Record<NumericKey, number>> = {};
-
-  for (const spec of ALL_NUMERIC_FIELDS) {
-    const raw = draft[spec.key].trim();
-    const num = raw === '' ? Number.NaN : Number(raw);
-    if (!Number.isFinite(num)) {
-      errors[spec.key] = `Enter a ${spec.integer ? 'whole ' : ''}number from ${spec.min} to ${spec.max}.`;
-      continue;
-    }
-    if (spec.integer && !Number.isInteger(num)) {
-      errors[spec.key] = `Must be a whole number from ${spec.min} to ${spec.max}.`;
-      continue;
-    }
-    if (num < spec.min || num > spec.max) {
-      errors[spec.key] = `Must be between ${spec.min} and ${spec.max}.`;
-      continue;
-    }
-    numbers[spec.key] = num;
-  }
+  const { numbers, errors } = parseNumbers(ALL_NUMERIC_FIELDS, draft);
 
   const kaijuShare = numbers.kaiju_share_pct;
   const altmountShare = numbers.altmount_share_pct;
@@ -218,21 +168,7 @@ function validateDraft(draft: DraftValues): { parsed?: DistributorSettings; erro
 
   return {
     errors,
-    parsed: {
-      kaiju_share_pct: numbers.kaiju_share_pct!,
-      altmount_share_pct: numbers.altmount_share_pct!,
-      piece_inflight: numbers.piece_inflight!,
-      stat_inflight: numbers.stat_inflight!,
-      send_threshold: numbers.send_threshold!,
-      gate_threshold: numbers.gate_threshold!,
-      slow_copy_sec: numbers.slow_copy_sec!,
-      gate_wait_sec: numbers.gate_wait_sec!,
-      retry_late_sec: numbers.retry_late_sec!,
-      silent_provider_sec: numbers.silent_provider_sec!,
-      quiet_zone_ms: numbers.quiet_zone_ms!,
-      check_ahead: draft.check_ahead,
-      big_hole_pieces: numbers.big_hole_pieces!,
-    },
+    parsed: { ...(numbers as Record<NumericKey, number>), check_ahead: draft.check_ahead },
   };
 }
 
@@ -302,7 +238,7 @@ export function DistributorTuning() {
     if (result.phase === 'done') setResult({ phase: 'idle' });
   };
 
-  const renderField = (spec: NumericFieldSpec) => (
+  const renderField = (spec: FieldSpec) => (
     <TextField
       key={spec.key}
       label={spec.label}

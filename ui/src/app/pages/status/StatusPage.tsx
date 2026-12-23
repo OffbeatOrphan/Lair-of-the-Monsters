@@ -65,7 +65,7 @@ function Strip({ verdict, checking, onCheck }: { verdict: Verdict | 'loading' | 
   if (verdict === 'loading') {
     tone = 'checking';
     text = 'Checking…';
-    reason = 'Asking the Yamata Reactor, your Usenet provider, each indexer and TMDB.';
+    reason = 'Asking what plays the video, your Usenet provider, each indexer and TMDB.';
   } else if ('error' in verdict) {
     if (verdict.error.message === SETUP_REQUIRED) {
       tone = 'warn';
@@ -118,13 +118,14 @@ function Two({ top, sub, tone }: { top: ReactNode; sub?: ReactNode; tone?: State
   );
 }
 
-const NAMES = ['Yamata Reactor', 'Usenet provider', 'Indexers', 'Finding titles'];
+/** The rows while their states are awaited: the name of what streams comes with the answer. */
+const NAMES = ['Streaming', 'Usenet provider', 'Indexers', 'Finding titles'];
 
 function Connections({ data, now, checking, onCheck }: { data: StatusData | null; now: number; checking: boolean; onCheck: () => void }) {
   const c = data?.connections;
   const rows: { name: string; tone: StateTone; state: string; detail?: string; to?: { label: string; path: string }; }[] = c
     ? [
-        { name: c.altmount.label ?? 'Yamata Reactor', ...c.altmount },
+        { name: c.altmount.label ?? 'Streaming', ...c.altmount },
         { name: 'Usenet provider', ...c.provider, to: c.provider.tone === 'ok' ? undefined : { label: c.provider.tone === 'off' ? 'Add provider' : 'Fix provider', path: '/usenet' } },
         { name: 'Indexers', ...c.indexers, to: c.indexers.tone === 'ok' ? undefined : { label: c.indexers.tone === 'off' ? 'Add an indexer' : 'Open indexers', path: '/indexers' } },
         {
@@ -210,7 +211,7 @@ function ClearHistory({ onCleared }: { onCleared: () => void }) {
       </button>
       <Dialog open={asking} onClose={close} title="Clear the play history?" finalFocus={opener}>
         <div className="flex flex-col gap-3">
-          <p className="m-0">Every saved play goes from Recent plays and Today, along with cached video and saved catalog entries. Your settings and install links stay, and a film that is playing carries on.</p>
+          <p className="m-0">Every saved play goes from Recent plays and Today. Your settings and install links stay, and a film that is playing carries on.</p>
           <div className="-mx-6 -mb-5 mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border bg-raised px-6 py-2.5">
             <Button kind="danger" onClick={go} disabled={busy}>Clear history</Button>
             <Button onClick={close}>Cancel</Button>
@@ -327,7 +328,7 @@ function DetailedLog() {
   );
 }
 
-function ThisApp({ version }: { version: string | null }) {
+function ThisApp({ version, cachesVideo }: { version: string | null; cachesVideo: boolean }) {
   const [clear, setClear] = useState<{ phase: 'idle' } | { phase: 'busy' } | { phase: 'done'; ok: boolean; text: string }>({ phase: 'idle' });
   const run = async () => {
     setClear({ phase: 'busy' });
@@ -353,7 +354,7 @@ function ThisApp({ version }: { version: string | null }) {
               ) : clear.phase === 'done' ? (
                 <StateLine tone={clear.ok ? 'ok' : 'danger'} className="text-[13px]">{clear.text}</StateLine>
               ) : (
-                'Saved searches, cached video, and which Sources played before. Settings stay.'
+                `Saved searches, ${cachesVideo ? 'cached video, ' : ''}and which Sources played before. Settings stay.`
               )}
             </span>
           </span>
@@ -417,7 +418,7 @@ export function StatusPage() {
           <Connections data={data} now={now} checking={checking} onCheck={recheck} />
           <RecentPlays data={data} now={now} onCleared={() => void fetchStatus(false)} />
           <Today data={data} />
-          <ThisApp version={data?.version ?? null} />
+          <ThisApp version={data?.version ?? null} cachesVideo={data?.cachesVideo === true} />
         </div>
       )}
     </div>

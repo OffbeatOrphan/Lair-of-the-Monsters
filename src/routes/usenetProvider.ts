@@ -6,7 +6,8 @@
  *                               Play-time check and writes it to the built-in AltMount. The result is said in words.
  *                               `verifyTlsCertificates` (the Usenet page's Advanced), when sent, is tested and
  *                               saved with it; left out, the saved setting is used and kept.
- *   GET  /api/usenet/altmount — AltMount's state in words for the Usenet page's status line.
+ *   GET  /api/usenet/altmount — the Backend's state in words for the Usenet page's rail: which one it is (`backend`), and
+ *                               the Yamata Reactor's connections (`reactor`) when that is it.
  * Codename: Kaiju's provider is `appProvider` (its first switched-on main provider with an address); a save changes
  * that one, or adds it when there is none.
  * A save with no password keeps the saved one, so the form never needs it back; another server, port, TLS setting or
@@ -17,6 +18,7 @@ import { Router } from 'express';
 import type { UsenetProvider } from '../types.js';
 import type { LoginResult, UsenetLogin } from '../health/usenetLoginTest.js';
 import { appProvider } from '../config/providerCrud.js';
+import type { BackendHealth, BackendId } from '../backends/index.js';
 
 interface UsenetProviderDeps {
   getProviders: () => UsenetProvider[];
@@ -28,8 +30,10 @@ interface UsenetProviderDeps {
   /** "Verify TLS certificates" (one setting for every provider connection, Codename: Kaiju's and AltMount's). */
   getVerifyTlsCertificates: () => boolean;
   setVerifyTlsCertificates: (on: boolean) => void;
-  /** AltMount's state: whether Codename: Kaiju runs it, its last setup error, and whether it answers. */
-  altmount: () => Promise<{ builtIn: boolean; setupError: string; ok: boolean; httpStatus: number; message: string }>;
+  /** The Backend's state: whether Codename: Kaiju runs it, its last setup error, and whether it answers. `reactorServes`:
+   *  it is the Yamata Reactor, with its health (null: none came). */
+  altmount: () => Promise<{ backend: BackendId; builtIn: boolean; setupError: string; ok: boolean; httpStatus: number; message: string;
+    reactorServes?: boolean; reactor?: BackendHealth | null }>;
 }
 
 /** What the form shows. */
@@ -96,16 +100,22 @@ export function createUsenetProviderRoutes(deps: UsenetProviderDeps): Router {
   // An AltMount of the viewer's own (not the built-in one) gets its check's message as it is.
   router.get('/altmount', async (_req, res) => {
     const a = await deps.altmount();
-    const { builtIn } = a;
-    if (a.ok) return res.json({ ok: true, state: builtIn ? 'Connected, built in' : 'Connected', builtIn });
-    if (!builtIn) return res.json({ ok: false, state: 'Not answering', detail: a.message, builtIn });
+    const { backend, builtIn } = a;
+    if (a.reactorServes) {
+      const reactor = a.reactor ? { reactor: a.reactor } : {};
+      return res.json(a.ok ? { ok: true, state: 'Running, built in', builtIn: true, backend, ...reactor }
+        : { ok: false, state: 'Not answering', builtIn: true, backend, ...reactor,
+          detail: 'The Yamata Reactor, which streams your videos, does not answer. If this stays, restart Codename: Kaiju, then check again.' });
+    }
+    if (a.ok) return res.json({ ok: true, state: builtIn ? 'Connected, built in' : 'Connected', builtIn, backend });
+    if (!builtIn) return res.json({ ok: false, state: 'Not answering', detail: a.message, builtIn, backend });
     if (a.httpStatus === 500) {
-      return res.json({ ok: false, state: 'Not answering', builtIn,
+      return res.json({ ok: false, state: 'Not answering', builtIn, backend,
         detail: 'Codename: Kaiju can\'t reach the built-in AltMount. Check that it is running beside Codename: Kaiju (docker compose ps), then check again.' });
     }
     // Codename: Kaiju's own setup error names the fix (a restart repeats a failed setup); "restart" fits only Not ready.
-    if (a.setupError) return res.json({ ok: false, state: 'Not set up', builtIn, detail: a.setupError });
-    res.json({ ok: false, state: 'Not ready', builtIn,
+    if (a.setupError) return res.json({ ok: false, state: 'Not set up', builtIn, backend, detail: a.setupError });
+    res.json({ ok: false, state: 'Not ready', builtIn, backend,
       detail: 'The built-in AltMount answers but doesn\'t take Codename: Kaiju\'s streams. Restart Codename: Kaiju so it sets AltMount up again, then check again.' });
   });
 
