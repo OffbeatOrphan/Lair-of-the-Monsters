@@ -533,7 +533,7 @@ class OwnersCommandsTest(AppGuardCase):
     def test_practice_is_refused_when_something_on_the_line_can_take_it_away(self):
         real = f'{self.OPEN} --practice'
         self.no(f'{self.OPEN} # --practice', f'{self.OPEN} #--practice', f'{self.OPEN}; echo --practice', f'{self.OPEN} "x --practice"', f'{self.OPEN} --practice=no', f'{self.OPEN} --prac',
-                f'{self.OPEN} -- --practice', f'{self.OPEN} $P --practice', f'P=--practice; {self.OPEN} $P', f'{self.OPEN} ${{P:---practice}}', f'{self.OPEN} $(echo --practice)', f'{self.OPEN}\n--practice',
+                f'{self.OPEN} -- --practice', f'{self.OPEN} $P --practice', f'{self.RUN} open $P --practice', f'{self.RUN} open {{0.9.0,x}} --practice', f'{self.RUN} open 0.* --practice', f'P=--practice; {self.OPEN} $P', f'{self.OPEN} ${{P:---practice}}', f'{self.OPEN} $(echo --practice)', f'{self.OPEN}\n--practice',
                 f'{real} open', f'{real} > tools/brain/release.py', f'{real}; {self.OPEN}', f'{self.OPEN}; {real}', f'{real} & {self.OPEN}', f'{real} | xargs {self.OPEN}',
                 f'python3() {{ command python3 "${{@:1:4}}"; }}; {real}', f"alias python3='x'; {real}", f'true; {real}', f'PATH=/tmp/x {real}', f'export PATH=/tmp/x; {real}', f'env PATH=/tmp/x {real}',
                 f'echo {real} | xargs -n 5 env', f'echo {real} | parallel', f'echo x | xargs {real}', './python3 -I tools/brain/release.py open 0.9.0 --practice', 'python3 tools/brain/release.py open 0.9.0 --practice',
