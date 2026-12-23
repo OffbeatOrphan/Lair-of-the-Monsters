@@ -17,7 +17,7 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use bytes::BytesMut;
 use futures_util::StreamExt;
-use infinidysk_core::crypt::{BLOCK, Chains};
+use infinidysk_core::crypt::{BLOCK, Chain, Chains};
 use infinidysk_core::{FileMeta, media};
 use infinidysk_nntp::Expect;
 use infinidysk_stream::{
@@ -521,6 +521,10 @@ struct Decrypting {
     /// Decrypted bytes before the first one asked for.
     skip: usize,
     held: BytesMut,
+    /// Where `held` begins among the posted bytes.
+    from: u64,
+    /// The posted bytes that are missing.
+    holes: Vec<Range<u64>>,
 }
 
 impl Reader {
@@ -579,14 +583,14 @@ impl Reader {
         let bytes = if self.viewer.0.map.chains.is_some() {
             self.decrypted(most).await?
         } else {
-            self.taken(most).await?
+            self.taken(most).await?.0
         };
         self.left.start += bytes.len() as u64;
         Ok(Some(bytes))
     }
 
-    /// At most `most` bytes from the spans, as they were posted.
-    async fn taken(&mut self, most: u64) -> io::Result<Bytes> {
+    /// At most `most` bytes from the spans, as they were posted, and the hole they are in: all of it.
+    async fn taken(&mut self, most: u64) -> io::Result<(Bytes, Option<Range<u64>>)> {
         let short = || io::Error::from(io::ErrorKind::UnexpectedEof);
         let film = &self.viewer.0;
         let span = film.map.span_of(self.posted).ok_or_else(short)?;
@@ -597,9 +601,9 @@ impl Reader {
         let bytes = poll_fn(|cx| self.segments.poll_chunk(cx, most))
             .await?
             .ok_or_else(short)?;
-        let bytes = film.mend(span, laid, bytes);
+        let (bytes, hole) = film.mend(span, laid, bytes);
         self.posted += bytes.len() as u64;
-        Ok(bytes)
+        Ok((bytes, hole))
     }
 
     async fn decrypted(&mut self, most: u64) -> io::Result<Bytes> {
@@ -622,6 +626,8 @@ impl Reader {
                 iv: (block == 0).then_some(chain.iv),
                 skip: usize::try_from(into % SIXTEEN).unwrap_or(0),
                 held: BytesMut::new(),
+                from: self.posted,
+                holes: Vec::new(),
             }
         };
         loop {
@@ -629,56 +635,81 @@ impl Reader {
                 let mut iv = [0; BLOCK];
                 iv.copy_from_slice(&now.held.split_to(BLOCK));
                 now.iv = Some(iv);
+                now.from += SIXTEEN;
             }
             let blocks = now.held.len() / BLOCK * BLOCK;
             if let Some(iv) = now.iv.as_mut().filter(|_| blocks > 0) {
                 let mut plain = now.held.split_to(blocks);
                 chains.ciphers[chain.cipher].decrypt(iv, &mut plain);
+                for hole in &now.holes {
+                    blank(&mut plain, now.from, hole, chain, film.filler);
+                }
+                now.from += blocks as u64;
                 let _ = plain.split_to(std::mem::take(&mut now.skip));
                 let of_chain = chain.start + (chain.size - chain.skip) - self.left.start;
                 plain.truncate(usize::try_from(most.min(of_chain)).unwrap_or(usize::MAX));
                 self.decrypting = Some(now);
                 return Ok(plain.freeze());
             }
-            let more = self.taken(ends - self.posted).await?;
+            let (more, hole) = self.taken(ends - self.posted).await?;
             now.held.extend_from_slice(&more);
+            if let Some(hole) = hole.filter(|hole| now.holes.last() != Some(hole)) {
+                now.holes.push(hole);
+            }
         }
     }
 }
 
+/// Puts filler over what a hole made noise of: `plain`, decrypted from the posted bytes from `from` on. A block needs the
+/// one before it, so the block after the hole is noise too.
+fn blank(plain: &mut [u8], from: u64, hole: &Range<u64>, chain: &Chain, filler: Filler) {
+    const SIXTEEN: u64 = BLOCK as u64;
+    let first = chain.at + chain.skip;
+    let start = (hole.start - (hole.start - chain.at) % SIXTEEN).max(first);
+    let end = (chain.at + (hole.end - chain.at).next_multiple_of(SIXTEEN) + SIXTEEN)
+        .min(chain.at + chain.size);
+    let (now, until) = (start.max(from), end.min(from + plain.len() as u64));
+    if now >= until {
+        return;
+    }
+    // Made for the whole hole each time, so that its packets fall alike wherever a reader comes in.
+    let filled = filler.fill(chain.start + (start - first), size(end - start));
+    plain[size(now - from)..size(until - from)]
+        .copy_from_slice(&filled[size(now - start)..size(until - start)]);
+}
+
+/// A length that is in memory.
+fn size(n: u64) -> usize {
+    usize::try_from(n).unwrap_or(usize::MAX)
+}
+
 impl Film {
-    /// Notes the piece as read, and puts null packets into one that is missing where the stream's own filler cannot: a
-    /// transport stream inside an archive. `laid` is where `bytes` are in the layout, all in one piece and in `span`.
-    fn mend(&self, span: &Span, laid: u64, bytes: Bytes) -> Bytes {
+    /// Notes the piece as read. When it is missing, also says which bytes of `span` are, and puts null packets there
+    /// where the stream's own filler cannot: into a transport stream inside an archive. `laid` is where `bytes` are in
+    /// the layout, all in one piece and in `span`.
+    fn mend(&self, span: &Span, laid: u64, bytes: Bytes) -> (Bytes, Option<Range<u64>>) {
         let map = &self.map;
         let piece = map.piece_of(laid);
         if self.pieces.known(piece) != Known::Missing {
             self.pieces.read(piece, true);
-            return bytes;
+            return (bytes, None);
         }
         let from = piece.checked_sub(1).map_or(0, |i| map.ends[i]);
-        let part = |of: &[u8], start: u64| {
-            let skip = usize::try_from(laid - start).unwrap_or(usize::MAX);
-            Bytes::copy_from_slice(&of[skip..skip + bytes.len()])
-        };
-        let size = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);
-        if matches!(self.meta, FileMeta::Nzb(_)) {
-            let filled = self.filler.fill(from, size(map.ends[piece] - from));
-            self.pieces.read(piece, part(&filled, from) != bytes);
-            return bytes;
-        }
-        // It may have come after all: from a repair, or from a provider that was away.
-        let filled = bytes.iter().all(|&b| b == 0);
-        self.pieces.read(piece, !filled);
-        if !filled || map.chains.is_some() {
-            return bytes;
-        }
         let start = from.max(span.laid);
         let end = map.ends[piece].min(span.laid + span.len);
-        let filler = self
-            .filler
-            .fill(span.at + (start - span.laid), size(end - start));
-        part(&filler, start)
+        let hole = span.at + (start - span.laid)..span.at + (end - span.laid);
+        let filled = self.filler.fill(hole.start, size(end - start));
+        let filled = &filled[size(laid - start)..][..bytes.len()];
+        // It may have come after all: from a repair, or from a provider that was away.
+        let missing = bytes.iter().all(|&b| b == 0) || bytes == filled;
+        self.pieces.read(piece, !missing);
+        if !missing {
+            (bytes, None)
+        } else if map.chains.is_some() {
+            (bytes, Some(hole))
+        } else {
+            (Bytes::copy_from_slice(filled), Some(hole))
+        }
     }
 }
 

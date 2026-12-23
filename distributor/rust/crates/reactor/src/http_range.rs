@@ -1,4 +1,4 @@
-//! Reads a `Range` header (RFC 9110). A bad one means the whole file, never 416 (docs/adr/0002-bad-range-full-file.md).
+//! Reads a `Range` header (RFC 9110). A bad one means the whole file, never 416: players recover from that.
 
 use std::ops::Range;
 

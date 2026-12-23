@@ -303,6 +303,41 @@ async fn a_hole_in_a_transport_stream_is_null_packets_where_its_packets_fall() {
 }
 
 #[tokio::test]
+async fn a_hole_in_an_encrypted_film_is_filler_and_not_decrypted_noise() {
+    let world = World::new().await;
+    let film = transport_stream(500);
+    for (name, filler) in [("film.mkv", [0; 4]), ("film.ts", [0x47, 0x1F, 0xFF, 0x10])] {
+        let id = name.replace('.', "");
+        let parts = world.volumes(&id, &encrypt(&film), 4000, 1000);
+        let meta = FileMeta::Multipart(MultipartFile {
+            parts,
+            crypt: Some(crypt(film.len())),
+        });
+        world.add(catalog_file(&id, name, meta));
+        world.provider.fault(&format!("{id}-1-1@x"), Fault::Gone);
+        // The piece is 4923..5923; each block needs the one before it, so the last one spoils one more.
+        let hole = 4912..5952;
+        let got = world.get(&id).await;
+        assert!(got.whole(), "{name}");
+        same(&got.body[..hole.start], &film[..hole.start], name);
+        same(&got.body[hole.end..], &film[hole.end..], name);
+        for at in (0..film.len()).step_by(188) {
+            if hole.start <= at && at + 188 <= hole.end {
+                assert_eq!(got.body[at..at + 4], filler, "{name}: packet at {at}");
+            }
+        }
+        for from in [hole.start, 5000, 5922, 5923, 5936, hole.end - 1, hole.end] {
+            let part = world.part(&id, &format!("{from}-{}", hole.end + 99)).await;
+            same(
+                &part.body,
+                &got.body[from..hole.end + 100],
+                &format!("{name} from {from}"),
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn no_answer_from_a_provider_is_not_the_sources_fault() {
     let world = World::new().await;
     world.film("f", "film.mkv", &video(5000), 500);
