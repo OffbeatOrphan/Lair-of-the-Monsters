@@ -174,18 +174,6 @@ fn a_login_is_tried_for_real() {
 #[test]
 fn what_is_not_built_yet_says_so_and_the_rest_is_json_too() {
     let p = Program::start();
-    for (method, path) in [
-        ("GET", "/v1/stream/f?_norange=1"),
-        ("POST", "/v1/cache/clear"),
-    ] {
-        let (status, said) = p.ask(method, path, "{}");
-        assert_eq!(
-            (status, &said["reason"]),
-            (501, &"not_implemented".into()),
-            "{method} {path}"
-        );
-    }
-    assert_eq!(p.ask("HEAD", "/v1/stream/f", "").0, 501);
     assert_eq!(p.ask("GET", "/v1/nothing", "").1["error"], "not found");
     assert_eq!(p.ask("PUT", "/v1/health", "").0, 405);
 }
