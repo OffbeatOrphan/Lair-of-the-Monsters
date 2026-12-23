@@ -2,7 +2,7 @@
 
 use axum::Json;
 use axum::extract::{Request, State};
-use infinidysk_nntp::Connection;
+use infinidysk_nntp::{Connection, Error};
 
 use crate::config::{check_login, endpoint};
 use crate::state::AppState;
@@ -39,10 +39,7 @@ pub async fn post_login_test(
     }
     let tried = match endpoint(&login) {
         Ok(endpoint) => match Connection::connect(&endpoint).await {
-            Ok(connection) => {
-                connection.quit().await;
-                Ok(())
-            }
+            Ok(connection) => ask_once(connection, login.username.is_empty()).await,
             Err(error) => Err(error),
         },
         Err(error) => Err(error),
@@ -59,6 +56,16 @@ pub async fn post_login_test(
             message: Some(hide(error.connect_problem(), &login)),
         },
     }))
+}
+
+/// Without a username nothing was sent yet, and a server may ask for a login only at the first question: one is asked then.
+async fn ask_once(mut connection: Connection, nameless: bool) -> Result<(), Error> {
+    let mut refused = None;
+    if nameless && let Err(error) = connection.body("login-test@kaiju.invalid").await {
+        refused = Some(error).filter(|e| e.reply_code() == Some(480));
+    }
+    connection.quit().await;
+    refused.map_or(Ok(()), Err)
 }
 
 /// A server's refusal can repeat the login it was sent.

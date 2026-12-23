@@ -13,6 +13,7 @@ What differs from upstream, all of it:
 
 - `crates/nntp/Cargo.toml` and `crates/stream/Cargo.toml`: the `infinidysk-testkit` dev-dependency is gone and `[lib] test = false`
   is added. The crates' own tests need that test crate, which is not vendored; their `tests/` folders are left out with it.
+- `crates/archive/src/rar.rs`: `Scanner::has_decrypted` says that an encrypted header was read, so the password is right.
 - `crates/nntp/`: a connection that slept with the machine gets no work. Upstream's clocks stand still while Linux is
   suspended, so a connection that died meanwhile looked just used, and what was asked of it waited 10 s. Now one without work
   and unheard for over 70 s by the clock on the wall is closed before any work goes out, on every plan. All of the change:
@@ -26,7 +27,8 @@ What differs from upstream, all of it:
 - `crates/nntp/`: a login test is a login. Upstream's `Pool::retry` said yes as soon as a connection was open, so a cancelled
   account, or a connection that slept, still passed. All of the change:
   - `src/pool.rs`: `Pool::retry` makes a new connection within the plan; on a full plan it closes one without work first, and
-    asks over an open one (`Pool::answers`) only when each has work. It uses `drop_slept` too. It fails with a new
+    asks over an open one (`Pool::answers`) only when each has work. It uses `drop_slept` too. After it,
+    it asks for an article that does not exist: a server may ask for a login (480) only then. It fails with a new
     `LoginRefused`, which has the number of the provider's answer: `DialFailure` has a field `code`, `State` a `connect_code`.
   - `src/lib.rs`: `Error::reply_code`, and `LoginRefused` is public. `src/client.rs`: the type `Client::retry` returns.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
