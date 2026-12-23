@@ -50,7 +50,7 @@ What 0.9.0 starts from, the Yamata Reactor being built on a vendored `infinidysk
 |---|---|
 | Compressed archives | RAR packed with `-m1` to `-m5`, and a 7z with any coder that is not plain storing |
 | ZIP, and an archive in an archive | also when the inner archive is small beside a video |
-| Disc images and raw discs | `.iso`, `.img`, `.bin`, `.mdf`, `.nrg`; the folders `BDMV` and `VIDEO_TS`; a `COMPLETE BLURAY` post, told by its files |
+| Disc images and raw discs | `.iso`, `.img`, `.bin`, `.mdf`, `.nrg`; the folders `BDMV` and `VIDEO_TS`; a full Blu-ray's files under any name. A release named `COMPLETE BLURAY` is not even listed (`src/addon/filters.ts`) |
 | Encrypted RAR4, RAR5 or 7z | with no password, or a wrong one |
 
 A post with no video in it and an NZB with a hole (ADR 0004) are blocked too, as before.
