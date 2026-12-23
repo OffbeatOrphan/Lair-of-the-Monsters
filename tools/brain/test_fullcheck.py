@@ -8,6 +8,8 @@ import io
 import json
 import os
 import random
+import re
+import subprocess
 import threading
 import unittest
 
@@ -1651,6 +1653,34 @@ class ResourcePollerWiringTest(unittest.TestCase):
         self.assertIn('256.0 MB', report)
         self.assertIn('Rewind seek (90% -> 30%)', report)
         self.assertIn('Warm restart replay:', report)
+
+
+class StopDistributorTest(unittest.TestCase):
+    """Which program the scene that stops the Distributor looks for. The script itself is never run here."""
+
+    def matched(self, lines):
+        """Those of `lines`, the command lines of a container's programs, that the script's own grep finds."""
+        seen = []
+
+        def run(argv, **_how):
+            seen.append(argv)
+            return mock.Mock(returncode=0)
+
+        with mock.patch.object(brainrun.subprocess, 'run', run):
+            brainrun.RealIO(dict(test_dir=tempdir(self), user_id='u')).stop_distributor()
+        self.assertEqual(seen[0][:4], ['docker', 'exec', brainrun.KF_CONTAINER, 'sh'])
+        flags, pattern = re.search(r"\| grep -q(E?) '([^']+)'", seen[0][-1]).groups()
+        found = subprocess.run(['grep', *(['-E'] if flags else []), pattern], input='\n'.join(lines),
+                               capture_output=True, text=True, timeout=15)
+        return found.stdout.splitlines()
+
+    def test_it_finds_the_yamata_reactor_and_the_go_distributor_and_nothing_else(self):
+        programs = ['/app/yamata-reactor/kaiju-distributor -socket /tmp/s/control.sock',
+                    '/app/kaiju-distributor -socket /tmp/s/control.sock']
+        others = ['node dist/server.js', '/app/altmount/altmount serve', 'cat /app/yamata-reactor/VERSION',
+                  '/app/other/kaiju-distributor -socket s']
+        self.assertEqual(self.matched(others + programs), programs)
+        self.assertEqual(self.matched(others), [])
 
 
 if __name__ == '__main__':

@@ -525,7 +525,7 @@ class RealIO:
         """Scene 2 (#1006): kills ONLY `/app/kaiju-distributor` inside `kaijuflow-test`."""
         script = (
             'killed=0; for p in /proc/[0-9]*; do pid="${p#/proc/}"; [ "$pid" = "$$" ] && continue; '
-            "if tr '\\0' ' ' < \"$p/cmdline\" 2>/dev/null | grep -q '/app/[k]aiju-distributor'; then "
+            "if tr '\\0' ' ' < \"$p/cmdline\" 2>/dev/null | grep -qE '/app/(yamata-reactor/)?[k]aiju-distributor'; then "
             'kill -9 "$pid" && killed=$((killed + 1)); fi; done; [ "$killed" -gt 0 ]'
         )
         r = subprocess.run(['docker', 'exec', KF_CONTAINER, 'sh', '-c', script], capture_output=True, text=True, timeout=15)
