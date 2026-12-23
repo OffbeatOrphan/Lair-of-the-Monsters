@@ -13,6 +13,9 @@ import { cacheNzbContent } from '../../src/health/nzbContentCache.ts';
 import { unscrambleNzb } from '../../src/archive/unscramble.ts';
 import { scrambledRarSet, startFakeNntp } from '../integration/parity/fake-nntp.mjs';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const savedHealthChecks = configData.healthChecks;
 const servers: Array<{ close(): Promise<void> }> = [];
 after(async () => {

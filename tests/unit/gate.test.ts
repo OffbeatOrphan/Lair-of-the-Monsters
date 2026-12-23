@@ -30,6 +30,9 @@ import { createFakeDistributor } from '../integration/parity/fake-gate-distribut
 import { useFakeNews } from '../integration/parity/fake-nntp.mjs';
 import { captureLogs } from './capture-logs.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const servers: http.Server[] = [];
 const listen = async (handler: http.RequestListener) => {
   const s = http.createServer(handler);

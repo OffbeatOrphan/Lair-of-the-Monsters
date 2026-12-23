@@ -269,21 +269,24 @@ function makeBackend(overrides: Partial<Parameters<typeof createKaijuBackend>[0]
   });
 }
 
-test('default BACKEND_ID stays altmount; BACKEND_ID=kaiju and createBackend select kaiju', () => {
-  assert.equal(BACKEND_ID, 'altmount');
-  assert.equal(activeBackendId(), 'altmount');
-  assert.equal(getActiveBackend().id, 'altmount');
-  assert.equal(backendCapabilities().socketStream, undefined);
+test('the Yamata Reactor is the default Backend; BACKEND_ID=altmount still selects AltMount', () => {
+  assert.equal(BACKEND_ID, 'kaiju');
+  for (const unknown of [undefined, '', 'nzbdav']) {
+    if (unknown === undefined) delete process.env.BACKEND_ID; else process.env.BACKEND_ID = unknown;
+    assert.equal(activeBackendId(), 'kaiju', `BACKEND_ID=${unknown}`);
+    assert.equal(getActiveBackend().id, 'kaiju');
+    assert.equal(backendCapabilities().socketStream, true);
+  }
 
   const direct = createBackend('kaiju');
   assert.equal(direct.id, 'kaiju');
   assert.equal(direct.label, 'Yamata Reactor');
   assert.equal(direct.capabilities.socketStream, true);
 
-  process.env.BACKEND_ID = 'kaiju';
-  assert.equal(activeBackendId(), 'kaiju');
-  assert.equal(getActiveBackend().id, 'kaiju');
-  assert.equal(backendCapabilities().socketStream, true);
+  process.env.BACKEND_ID = 'altmount';
+  assert.equal(activeBackendId(), 'altmount');
+  assert.equal(getActiveBackend().id, 'altmount');
+  assert.equal(backendCapabilities().socketStream, undefined);
   delete process.env.BACKEND_ID;
 });
 

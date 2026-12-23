@@ -14,6 +14,9 @@ import { rar5VideoFirstArticle, startFakeNntp } from '../integration/parity/fake
 import { capturedNzbWithNews, nzbWithNews, type F } from './health-nzb.ts';
 import { captureLogs } from './capture-logs.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const savedHealthChecks = configData.healthChecks;
 after(() => { configData.healthChecks = savedHealthChecks; });
 

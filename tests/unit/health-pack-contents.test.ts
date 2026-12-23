@@ -13,6 +13,9 @@ import { checkSource } from '../../src/play/playTimeCheck.ts';
 import { buildEpisodePattern } from '../../src/play/utils.ts';
 import { archiveFixture, nzbWithNews, type F } from './health-nzb.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const savedHealthChecks = configData.healthChecks;
 after(() => { configData.healthChecks = savedHealthChecks; });
 

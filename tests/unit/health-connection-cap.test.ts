@@ -15,6 +15,9 @@ import { checkSource } from '../../src/play/playTimeCheck.ts';
 import { cacheNzbContent } from '../../src/health/nzbContentCache.ts';
 import type { UsenetProvider } from '../../src/types.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 // --- Fake NNTP server shared by two providers; counts open connections ---
 let open = 0;
 let peak = 0;

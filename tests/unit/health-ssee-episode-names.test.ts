@@ -17,6 +17,9 @@ import { buildEpisodePattern } from '../../src/play/utils.ts';
 import { nzbWithNews } from './health-nzb.ts';
 import { altMountReadsEpisode } from '../../src/health/altmountPassRule.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const savedHealthChecks = configData.healthChecks;
 after(() => { configData.healthChecks = savedHealthChecks; });
 

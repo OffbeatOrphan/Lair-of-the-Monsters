@@ -153,6 +153,7 @@ export async function createPlayTimeWorld({ root, listen, anime }) {
   // Codename: Kaiju's address goes into the stream list's links (the request's baseUrl), so it listens first.
   let app;
   const kaiju = await listen((req, res) => app(req, res));
+  process.env.BACKEND_ID = 'altmount'; // this world's Backend is fake AltMount: the Yamata Reactor is the default
   const backend = await createFakeAltmount(listen);
   const { config, configData } = await load('config/index');
   backend.configure(configData);

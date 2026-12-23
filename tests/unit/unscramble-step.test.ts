@@ -13,6 +13,9 @@ import { captureLogs } from './capture-logs.ts';
 import { sevenZipSet } from './health-nzb.ts';
 import { parseStepLine } from '../../src/utils/stepTiming.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const servers: Array<{ close(): Promise<void> }> = [];
 const savedHealthChecks = configData.healthChecks;
 after(async () => {
