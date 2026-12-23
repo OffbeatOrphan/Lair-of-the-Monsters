@@ -12,6 +12,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createAltmountSetupFake } from './parity/fake-altmount-setup.mjs';
 import { FakeDistributor } from './parity/fake-distributor.mjs';
+import { freePorts } from './parity/free-ports.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
@@ -27,7 +28,6 @@ const listenOn = async (handler, port = 0) => {
   servers.push(s);
   return s.address().port;
 };
-const freePort = () => listenOn(() => {}).then(p => { servers.pop().close(); return p; });
 const until = async (what, ok, ms = 60_000) => {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 50))) if (await ok()) return;
   throw new Error(`timed out waiting for ${what}`);
@@ -36,11 +36,11 @@ const configFile = root + '/config/config.json';
 const saved = () => JSON.parse(fs.readFileSync(configFile, 'utf8'));
 
 let app, gone, out = '', all = '', kaiju = '';
-const startServer = async env => {
+const startServer = async (env, port) => {
   out = '';
-  const port = await freePort();
-  kaiju = `http://127.0.0.1:${port}`;
-  app = spawn(process.execPath, [root + '/dist/server.js'], { cwd: root, env: { ...process.env, ALTMOUNT_BUILT_IN: 'true', ALTMOUNT_URL: AM, PORT: String(port), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const listenPort = port ?? (await freePorts(1))[0];
+  kaiju = `http://127.0.0.1:${listenPort}`;
+  app = spawn(process.execPath, [root + '/dist/server.js'], { cwd: root, env: { ...process.env, ALTMOUNT_BUILT_IN: 'true', ALTMOUNT_URL: AM, PORT: String(listenPort), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   const { pid } = app;
   gone = new Promise(r => app.once('exit', (code, signal) => r({ pid, code, signal })));
   const heard = d => { out += d; all += d; };
@@ -69,7 +69,7 @@ const step = async (id, fn) => { await fn(); report.results.push({ id, status: '
 const PROVIDER = { id: 'p1', name: 'Synthetic News', host: 'news.synthetic.invalid', port: 563, useTLS: true, username: 'synthetic-user', password: 'synthetic-pass-1', enabled: true, type: 'pool', connections: 30 };
 const program = await FakeDistributor.create();
 const am = createAltmountSetupFake();
-const amPort = await freePort();
+const [amPort, firstPort] = await freePorts(2);
 const AM = `http://127.0.0.1:${amPort}`;
 const doorOf = ([p, ...more]) => ({ host: p?.host, port: p?.port, tls: p?.tls, max_connections: p?.max_connections, more: more.length });
 
@@ -81,7 +81,7 @@ try {
 
   await step('a start with a provider kept: the program gets its config, and AltMount, up later, the door once that is taken', async () => {
     program.replies.set('PUT /v1/config', { status: 500, body: { error: 'busy' } });
-    await startServer(program.env);
+    await startServer(program.env, firstPort);
     first = await program.waitFor('started');
     const asked = await program.call('PUT', '/v1/config');
     const { provider, plan_connections, backends } = asked.msg.json;
