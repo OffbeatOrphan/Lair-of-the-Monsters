@@ -252,8 +252,10 @@ async fn a_seek_into_a_big_hole_is_refused_and_into_a_small_one_is_filled() {
     same(&small.body, &filled, "small");
     let into_its_end = world.part("f", "54000-55999").await;
     assert_eq!(into_its_end.status, 206, "one piece of it is filled");
-    let big = world.part("f", "50000-").await;
-    assert!(!big.whole(), "five in a row are not");
+    // It breaks off so soon that its head may be lost too.
+    let range = "Range: bytes=50000-\r\n";
+    let big = world.open("GET", "/v1/stream/f", range, "").await;
+    assert!(read_all(big).await < 150_000, "five in a row are not");
     let want = (404, "missing_articles".to_owned(), true);
     assert_eq!(world.part("f", "50000-").await.reason(), want);
 }
