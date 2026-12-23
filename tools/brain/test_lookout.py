@@ -15,6 +15,7 @@ from unittest import mock
 import cleansearch
 import lookout
 from test_cleansearch import SearchCase
+from test_freshfolder import git, up_to_date
 
 R = f'/repos/{lookout.REPO}'
 OWNER = lookout.REPO.split('/')[0]
@@ -74,7 +75,10 @@ class LookoutCase(SearchCase):
         os.makedirs(os.path.join(self.top, 'bin'))
         self.program('bin/notify-send', 'shift; echo "$@" >> ~/alerts')
         self.program('bin/systemctl', 'echo "$@" >> ~/systemctl; [ ! -e ~/systemctl-fails ]')
-        for patch in (mock.patch.object(lookout, 'API', self.github.url), mock.patch.object(lookout, 'GIT', self.public),
+        self.lair = os.path.join(self.top, 'lair')  # the folder it runs from, with a stand-in for its GitHub
+        self.program('lair/tools/brain/lookout.py', 'true')
+        up_to_date(self.lair)
+        for patch in (mock.patch.object(lookout, 'FOLDER', self.lair), mock.patch.object(lookout, 'API', self.github.url), mock.patch.object(lookout, 'GIT', self.public),
                       mock.patch.object(lookout.time, 'time', lambda: self.now),
                       mock.patch.dict(os.environ, {'PATH': f"{self.top}/bin:{os.environ['PATH']}"})):
             patch.start()
@@ -117,6 +121,32 @@ class LookTest(LookoutCase):
         code, said = self.run_it()
         self.assertEqual((code, self.alerts), (0, []), said)
         self.assertIn('Nothing old or private was found', said)
+
+    def test_an_old_or_changed_folder_is_said_and_it_still_looks(self):
+        """#1275: an alarm must not go silent, so what stops the release tools is only a warning here."""
+        self.assertNotIn('Warning', self.run_it()[1])
+        self.write('src/a.ts', 'MothraWing\n')
+        self.commit()
+        self.push()
+        def changed():
+            self.program('lair/tools/brain/lookout.py', 'false')
+        def older():
+            up_to_date(self.lair)
+            git(self.lair, 'reset', '-q', '--hard', 'HEAD^')
+        def no_answer():
+            shutil.rmtree(self.lair + '.github')
+        for make_it_so, why in ((changed, 'changes of its own'), (older, "not the ones on GitHub's main"), (no_answer, 'GitHub did not answer')):
+            for how in ((), ('due',)):
+                with self.subTest(why, how=how):
+                    if how == ():
+                        make_it_so()
+                    code, said = self.run_it(*how)
+                    self.assertEqual(code, 1, said)
+                    self.assertIn('src/a.ts:1: the old name', said)
+                    self.assertIn('Warning', said)
+                    self.assertIn(why, said)
+                    self.assertIn('code/Lair-of-the-Monsters', said)
+        self.assertEqual(self.run_it('off')[0], 0)
 
     def test_a_planted_word_in_the_code_raises_an_alert_that_names_the_place_and_the_kind(self):
         self.write('src/a.ts', 'one\ntwo MothraWing\n')

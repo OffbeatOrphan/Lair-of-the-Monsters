@@ -2116,6 +2116,13 @@
       "tools/brain/indexers.example.json",
       "tools/brain/masking-rules.json"
     ],
+    "test_freshfolder.py": [
+      "README.md",
+      "installer/",
+      "release/",
+      "tests/integration/parity/steplines.py",
+      "tools/brain/"
+    ],
     "test_frontier.py": [
       "tests/integration/parity/",
       "tests/integration/parity/steplines.py",

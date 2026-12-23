@@ -12,7 +12,8 @@ exact files and the signature given to it as a published Release (versiontest_in
   before it; a Test Version is tried from that one too;
 - a forced failure, from that same Version: it must go back by itself with the settings kept.
 A passed step is kept with the signature, for that exact Version file, so a run that was stopped goes on where it was. After a
-step that did not pass the machine is off with its disk kept, and the step's log says what happened.
+step that did not pass the machine is off with its disk kept, and the step's log says what happened. Both lines stop in an old or
+changed folder (freshfolder.py).
 
 `stand-in` gives the machine a Release's files, draft or published: `unsigned` leaves the signature out, `changed` changes one
 letter of the Version file after it was signed.
@@ -233,9 +234,11 @@ def main(argv):
     numbers = [a.removeprefix('v') for a in argv]
     try:
         if len(argv) == 1 and versionfile.NUMBER.match(numbers[0]):
+            signversion.fresh_folder()
             test_version(numbers[0])
         elif len(argv) in (2, 3) and argv[0] == 'stand-in' and versionfile.NUMBER.match(numbers[1]) and \
                 argv[2:] in ([], ['unsigned'], ['changed']):
+            signversion.fresh_folder()
             stand_in(numbers[1], *(argv[2:] or ['signed']))
         else:
             print(USAGE, file=sys.stderr)
