@@ -20,7 +20,7 @@ HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types
 | `GET /v1/live` | 200 `{plan, open, busy, by_copy: {id: n}, other, copies: [{id, backend, playing, total, checked, ahead, read, missing, play_bucket, ahead_bucket, buckets}]}`. `by_copy` is empty: the shared pool does not know which file a connection serves |
 | `GET /v1/notices` | 200 `application/x-ndjson`, stays open: `{type: "hole"\|"big_hole", copy: <fileId>, missing, at, of}` a line |
 | `POST /v1/config` | 200 `{providers: <count>, connections: <sum>}` |
-| `POST /v1/login-test` | 200 `{ok, code?, message?}`: `code` is the provider's, for a refusal only. Body: `host`, `port`, `tls`, `verifyTls`, `username`, `password` |
+| `POST /v1/login-test` | 200 `{ok, code?, message?}`: `code` is the provider's, for a refusal only; 480 when it needs a login and was given no username. Body: `host`, `port`, `tls`, `verifyTls`, `username`, `password` |
 
 `POST /v1/config` (the whole of it each time):
 
@@ -41,11 +41,11 @@ HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types
 | `archiveKind` | The video is |
 |---|---|
 | `plain` | a loose file |
-| `rar4`, `rar5` | stored in a RAR of that format, whose names give its volumes' order |
-| `scrambled-rar4`, `scrambled-rar5` | the same, but its names do not: the volumes' own headers do |
+| `rar4`, `rar5` | stored in a RAR of that format, whose names give its volumes' order: `.partNN.rar`, or `.rar`, `.r00` to `.r99`, then `.s00`, `.t00` |
+| `scrambled-rar4`, `scrambled-rar5` | the same, but its names do not: the volumes' own headers do. Without a number in each it is refused, never guessed |
 | `7z` | stored in a 7z, whole or cut in volumes |
 | `.001` | cut into plain pieces (`film.mkv.001`), with no archive |
-| `encrypted` | stored in a RAR or 7z of any format and order, that a password opened |
+| `encrypted` | stored in a RAR or 7z of any format and order, that a password opened: the request's `password`, else the NZB's, else the title's `{{password}}`. `name` and `durationSec` are always the opened video's own |
 
 Bad Source: 422 `missing_articles`, `bad_nzb`, `no_video`, `no_episode`, `wrong_password`, `unsupported_archive`, `nzb_hole` (with `sourceOnly` and `hole`: `ApiError::nzb_hole`); 404 `gone`. Not the Source's fault: 409 `cancelled`, 503 `provider_unavailable`, `not_configured` or `busy`, 504 `slow`.
 

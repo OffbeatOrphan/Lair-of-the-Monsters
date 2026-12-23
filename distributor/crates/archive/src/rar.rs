@@ -117,6 +117,11 @@ impl Scanner {
         &self.volume
     }
 
+    /// Whether an encrypted header was read: the password is the right one.
+    pub const fn has_decrypted(&self) -> bool {
+        self.decrypted
+    }
+
     /// Supplies the key a [`Step::Key`] asked for.
     pub fn add_key(&mut self, kdf: Kdf, derived: Derived) {
         self.keys.push((kdf, derived));

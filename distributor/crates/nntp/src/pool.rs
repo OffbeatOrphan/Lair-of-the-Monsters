@@ -1873,11 +1873,30 @@ impl Pool {
         !state.may_dial(Instant::now()) && state.live() == 0
     }
 
+    /// [`Pool::log_in`], then one question when there is no login: a server may greet without a login, and ask for it (480) only then.
+    pub async fn retry(&self) -> Result<(), LoginRefused> {
+        let ids = || -> Vec<u32> { self.lock().workers.iter().map(|w| w.link.id).collect() };
+        let before = ids();
+        self.log_in().await?;
+        // A login was the question, and so was what it asked over a connection that has work.
+        if self.endpoint.credentials.is_some() || ids().iter().all(|id| before.contains(id)) {
+            return Ok(());
+        }
+        let asked = self.body("login-test@kaiju.invalid");
+        match tokio::time::timeout(Duration::from_secs(5), asked).await {
+            Ok(Err(why)) if why.reply_code() == Some(480) => Err(LoginRefused {
+                code: Some(480),
+                why: why.connect_problem().into(),
+            }),
+            _ => Ok(()),
+        }
+    }
+
     /// Logs in now, as the next probe of a paused provider would, and ends the pause when it works. Joins a login already
     /// running rather than send another. A connection that is open proves no login, for the account can have ended since:
     /// a new one is made within the plan, on a full plan in the place of one without work. Only when each has work does
     /// an answer over one of them count. `Ok` once a login or that answer came; else why not.
-    pub async fn retry(&self) -> Result<(), LoginRefused> {
+    async fn log_in(&self) -> Result<(), LoginRefused> {
         enum Action {
             Dial(Slot),
             Ask,

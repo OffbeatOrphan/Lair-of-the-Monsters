@@ -536,7 +536,7 @@ pub struct Endpoint {
     host: String,
     port: u16,
     tls: Option<(Arc<ClientConfig>, ServerName<'static>)>,
-    credentials: Option<Credentials>,
+    pub(crate) credentials: Option<Credentials>,
     timeout: Duration,
     usage: Option<Arc<Usage>>,
     bandwidth: Option<Arc<Bandwidth>>,

@@ -392,13 +392,20 @@ fn choose<'a>(
             .collect();
         choose_set(&sets, &others, episode)?
     } else {
-        // A name that says nothing: the largest file, when it is most of the post.
+        // A name that says nothing: the largest file, when it is most of the post, else all such files as one set.
+        let alike: Vec<&NzbFile> = (others.clone())
+            .filter(|f| names::says_nothing(&f.name))
+            .collect();
         let largest = others
             .max_by_key(|f| f.posted())
-            .filter(|f| f.posted() * 2 > all)
-            .ok_or_else(|| bad("no_video", "it holds no video"))?;
+            .filter(|f| f.posted() * 2 > all);
+        let files = match largest {
+            Some(largest) => vec![largest],
+            None if alike.len() > 1 && posted(&alike) * 2 > all => alike,
+            None => return Err(bad("no_video", "it holds no video")),
+        };
         vec![Target {
-            files: vec![largest],
+            files,
             random: true,
             told: Told::Nothing,
             of_pack: false,
@@ -769,6 +776,8 @@ struct Scanned {
     number: Option<u32>,
     format: Option<Format>,
     entries: Vec<rar::Entry>,
+    /// Its headers were encrypted, and the password opened them.
+    opened: bool,
 }
 
 fn whole(name: &str, size: u64, kind: ArchiveKind) -> Found {
@@ -780,6 +789,11 @@ fn whole(name: &str, size: u64, kind: ArchiveKind) -> Found {
         proved: true,
         kind,
     }
+}
+
+/// Whether the file's name has nothing but a number to say its place: a scrambled set's, or a joined video's.
+fn numbered(file: &NzbFile) -> bool {
+    names::archive_part_of(&file.name).is_some_and(|p| p.naming == Naming::Number)
 }
 
 /// `data` of the volumes laid end to end, by volume.
@@ -982,9 +996,15 @@ impl Search<'_> {
 
     async fn locate(&self, volumes: &[Volume<'_>]) -> Result<Found, ApiError> {
         let (mut first, mut format) = (0, None);
-        if self.random {
+        // A par2 can have the first number of a scrambled set.
+        let random = self.random
+            || (volumes.len() > 1
+                && numbered(volumes[0].file)
+                && volumes[0].read(0, 8).await? == b"PAR2\0PKT");
+        let this = Self { random, ..*self };
+        if random {
             // Which of them is what, only their first bytes say.
-            self.open_all(volumes).await?;
+            this.open_all(volumes).await?;
             let mut largest = 0;
             for (i, v) in volumes.iter().enumerate() {
                 let size = v.open().await?.size;
@@ -999,8 +1019,8 @@ impl Search<'_> {
             format = detect(&volumes[0].read(0, 8).await?);
         }
         match format {
-            Some(Format::Rar4 | Format::Rar5) => return self.rar(volumes).await,
-            Some(Format::SevenZip) if self.random => {
+            Some(Format::Rar4 | Format::Rar5) => return this.rar(volumes).await,
+            Some(Format::SevenZip) if random => {
                 return self.seven(&volumes[first..=first]).await.map(|mut found| {
                     found.parts.iter_mut().for_each(|p| p.0 += first);
                     found
@@ -1015,7 +1035,7 @@ impl Search<'_> {
         if let Some(what) = no_video_at_all(&volumes[first].read(0, 8).await?, false) {
             return Err(unreadable(what));
         }
-        if volumes.len() > 1 && !self.random {
+        if volumes.len() > 1 && !random {
             // `film.mkv.001`: one file cut in pieces.
             let part = part.filter(|p| p.naming == Naming::Number);
             let set = part
@@ -1035,7 +1055,12 @@ impl Search<'_> {
             found.parts = across(volumes, &(0..all));
             return Ok(found);
         }
-        let mut found = whole(name, size, ArchiveKind::Plain);
+        // `film.mkv.001` alone is the video itself.
+        let own = part
+            .filter(|p| p.naming == Naming::Number)
+            .and_then(|p| name.get(..p.set.len()))
+            .filter(|set| names::has_video_extension(set));
+        let mut found = whole(own.unwrap_or(name), size, ArchiveKind::Plain);
         found.parts[0].0 = first;
         Ok(found)
     }
@@ -1045,14 +1070,13 @@ impl Search<'_> {
         let size = volume.open().await?.size;
         let mut scanner = rar::Scanner::new();
         let (mut from, mut bytes) = (0, volume.read(0, HEADER).await?);
-        if self.random && !matches!(detect(&bytes), Some(Format::Rar4 | Format::Rar5)) {
-            return Ok(None); // a par2 among files with a random name each
-        }
-        let mut entries: Vec<rar::Entry> = Vec::new();
         // An old RAR says a volume's number at its end only, which no name says of a scrambled set.
-        let unnamed = self.random
-            || names::archive_part_of(&volume.file.name)
-                .is_some_and(|p| p.naming == Naming::Number);
+        let unnamed = self.random || numbered(volume.file);
+        if unnamed && !matches!(detect(&bytes), Some(Format::Rar4 | Format::Rar5)) {
+            return Ok(None); // a par2 among files whose names do not tell it
+        }
+        let mut opened = false;
+        let mut entries: Vec<rar::Entry> = Vec::new();
         loop {
             let step = match scanner.next(from, &bytes) {
                 Ok(step) => step,
@@ -1078,6 +1102,7 @@ impl Search<'_> {
                 }
                 rar::Step::End { .. } => break,
                 rar::Step::Entry(entry) => {
+                    opened = scanner.has_decrypted();
                     let ours = self.episode.is_none_or(|e| {
                         e.is_in(&entry.name) || !names::names_one_episode(&entry.name)
                     });
@@ -1107,6 +1132,7 @@ impl Search<'_> {
             number: scanner.volume().number,
             format: scanner.format(),
             entries,
+            opened,
         }))
     }
 
@@ -1121,13 +1147,6 @@ impl Search<'_> {
             .await?;
         let mut scans: Vec<Scanned> = scans.into_iter().flatten().collect();
         scans.sort_by_key(|s| s.at);
-        // The volumes' own numbers say their order, whatever their names say.
-        let numbers: HashSet<u32> = scans.iter().filter_map(|s| s.number).collect();
-        let mut scrambled = false;
-        if numbers.len() == scans.len() {
-            scrambled = scans.windows(2).any(|w| w[0].number > w[1].number);
-            scans.sort_by_key(|s| s.number);
-        }
         let mut sizes: Vec<(&str, u64)> = Vec::new();
         for entry in scans.iter().flat_map(|s| &s.entries) {
             let here = entry.data.end - entry.data.start;
@@ -1150,10 +1169,24 @@ impl Search<'_> {
                 e
             }
         })?];
+        let name = &name.to_owned();
+        if self.random {
+            // Another archive's volumes can be among them, as its subtitles'.
+            scans.retain(|s| s.entries.iter().any(|e| e.name == *name));
+        }
+        // The volumes' own numbers say their order, whatever their names say.
+        let numbers: HashSet<u32> = scans.iter().filter_map(|s| s.number).collect();
+        let mut scrambled = false;
+        if numbers.len() == scans.len() {
+            scrambled = scans.windows(2).any(|w| w[0].number > w[1].number);
+            scans.sort_by_key(|s| s.number);
+        } else if self.random && scans.len() > 1 {
+            return Err(unsupported("its volumes do not say their order"));
+        }
         let mut parts: Vec<(usize, Range<u64>, bool)> = Vec::new();
         let (mut goes_on, mut entry_of) = (false, None);
         for scan in &scans {
-            let here = scan.entries.iter().find(|e| e.name == name);
+            let here = scan.entries.iter().find(|e| e.name == *name);
             let Some(entry) =
                 here.filter(|e| e.split_before == goes_on && (goes_on || parts.is_empty()))
             else {
@@ -1185,7 +1218,7 @@ impl Search<'_> {
             let how =
                 how.ok_or_else(|| unsupported("its archive has a cipher that is not read"))?;
             let made = self.crypt(how, size).await?;
-            (crypt, proved) = (Some(made.0), made.1);
+            (crypt, proved) = (Some(made.0), made.1 || scans.iter().any(|s| s.opened));
         }
         let needs = if crypt.is_some() {
             size.next_multiple_of(BLOCK as u64)
@@ -1223,7 +1256,7 @@ impl Search<'_> {
             parts: across(volumes, &(0..all)),
             ..whole("", all, ArchiveKind::SevenZip)
         };
-        let (mut from, mut bytes) = (0, Vec::new());
+        let (mut from, mut bytes, mut opened) = (0, Vec::new(), false);
         let entries = loop {
             match reader.next(from, &bytes).map_err(|e| archive_refusal(&e))? {
                 sevenzip::Step::Need { offset, len } => {
@@ -1235,6 +1268,7 @@ impl Search<'_> {
                 sevenzip::Step::Key(kdf) => {
                     let derived = self.keys.derive(&kdf).await?;
                     reader.add_key(kdf, derived);
+                    opened = true; // read on, its headers match their checksum
                 }
                 sevenzip::Step::Done(entries) => break entries,
             }
@@ -1255,7 +1289,7 @@ impl Search<'_> {
             name: entry.name.clone(),
             size: entry.size,
             parts: across(volumes, data),
-            proved: crypt.is_none(),
+            proved: crypt.is_none() || opened,
             kind: if crypt.is_some() {
                 ArchiveKind::Encrypted
             } else {
@@ -1471,10 +1505,7 @@ async fn prepare(
         .map_err(|e| scoped(e, target.of_pack))?;
     let head = Bytes::from(head);
     let known = names::sniff(&head);
-    let ends = |with: &[&str]| with.iter().any(|e| found.name.to_lowercase().ends_with(e));
-    let told = [".mkv", ".webm", ".mp4", ".m4v", ".avi"];
-    if known.is_none() && !found.proved && (ends(&told) || !names::has_video_extension(&found.name))
-    {
+    if known.is_none() && !found.proved {
         let why = archive_refusal(&ArchiveError::WrongPassword);
         return Err(scoped(why, target.of_pack));
     }
