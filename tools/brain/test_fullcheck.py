@@ -1557,6 +1557,51 @@ class ResourcePollerWiringTest(unittest.TestCase):
         # 20 regular/scene visits + 1 warm post-restart replay = 21 polled visits
         self.assertEqual(len(polled), 21)
 
+    def test_end_to_end_integrated_sensors_produce_prepare_resources_rewind_and_warm_replay(self):
+        # Real livefeed.ContainerResources + real peaks.ResourcePoller + starts.prepare_breakdown +
+        # peaks.check_peaks + fullcheck.report_lines + quickcheck.render_report through run_full (no Docker).
+        cpu_ticks = [200]
+
+        def fake_read_file(path):
+            if path == '/proc/4242/status':
+                return 'Name:\tnode\nVmRSS:\t   262144 kB\n'
+            if path == '/proc/4242/stat':
+                cpu_ticks[0] += 50
+                return f'4242 (node) S 1 1 1 0 -1 0 0 0 0 0 {cpu_ticks[0]} 0 0 0 20 0 1 0 100\n'
+            raise FileNotFoundError(path)
+
+        reader = brainrun.livefeed.ContainerResources(
+            {'kaiju': brainrun.KF_CONTAINER, 'altmount': brainrun.ALTMOUNT_CONTAINER},
+            inspect_pid=lambda name: 4242 if name == brainrun.KF_CONTAINER else None,
+            read_file=fake_read_file,
+            clk_tck=100,
+        )
+
+        class IntegratedWorld(FullWorld):
+            def container_resources(self):
+                return reader.read
+
+        cfg = full_cfg(self)
+        cfg['resource_poll_s'] = 0.05
+        code, out = run_full(cfg, IntegratedWorld())
+        self.assertEqual(code, 0, out)
+
+        saved_peaks = json.loads(read(cfg['runs_root'], FOLDER, brainrun.peaks.PEAKS_FILE))
+        overall_res = saved_peaks['overall'].get('container_resources')
+        self.assertIsNotNone(overall_res)
+        self.assertIn('kaiju', overall_res['containers'])
+        self.assertNotIn('altmount', overall_res['containers'])  # absent container omitted cleanly
+        self.assertAlmostEqual(overall_res['containers']['kaiju']['peak_rss_mb'], 256.0, places=3)
+        self.assertGreater(overall_res['total_cpu_s'], 0.0)
+        self.assertTrue(all(p.get('container_resources') for p in saved_peaks['plays']))
+
+        report = read(cfg['runs_root'], FOLDER, 'report.md')
+        self.assertIn('## Prepare & Unravel', report)
+        self.assertIn('## Container resources', report)
+        self.assertIn('256.0 MB', report)
+        self.assertIn('Rewind seek (90% -> 30%)', report)
+        self.assertIn('Warm restart replay:', report)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1921,7 +1921,8 @@ class PrepareAndUnravelTest(unittest.TestCase):
         fast_v = SlowStartTest().visit(first_byte=9.5)
         fast_o = qc.judge(fast_v)
         self.assertIsNotNone(slow_v['waited'])
-        self.assertIsNone(fast_v['waited'])
+        # #1300: collect_check_visit computes waited on every played visit; Starts over 20 s still excludes <= 20 s
+        self.assertIsNotNone(fast_v['waited'])
         # LOTR log: play_check verified_stored, unscramble 114 ms (not-scrambled), import_wait 6400 ms, first_byte 84 ms
         want = {'prepare_ms': 6598, 'unravel_ms': 114, 'altmount_ms': 6484, 'archive_kind': 'rar5'}
         self.assertEqual(slow_o['prepare'], want)

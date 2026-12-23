@@ -422,7 +422,9 @@ class FullCheckPeaksTest(Fake):
         def visit(kind, vid, pause_s, watch=None, step=None):
             if watch == fullcheck.SECOND_FILM:
                 time.sleep(second_film_late_s)
-            record_peak(vid)
+            # #1300: Scene 3b warm replay replays an already-played title without adding a duplicate check['visits'] entry
+            if vid not in world.busy:
+                record_peak(vid)
             if watch in films:
                 films[watch] = vid
             return original(kind, vid, pause_s, watch, step=step)
