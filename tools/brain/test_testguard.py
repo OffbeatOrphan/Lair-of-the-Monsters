@@ -114,7 +114,7 @@ class AllowedTest(TestGuardCase):
         self.allows(*[c for c in commands if not c.startswith(('DONE', 'BLOCKED'))])
 
     def test_our_own_tools(self):
-        self.allows('python3 -I tools/brain/cleancopy.py --test')
+        self.allows('python3 -I tools/brain/cleancopy.py 0.9.0')
 
     def test_text_that_only_mentions_a_full_run(self):
         self.allows('git commit -m "no more npm run check here; bash tools/brain/check.sh"', "grep -rn 'npm run check' docs", 'echo npm run check',

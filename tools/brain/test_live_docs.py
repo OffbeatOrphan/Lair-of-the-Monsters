@@ -97,5 +97,66 @@ class OldInstallPiecesTest(unittest.TestCase):
                 self.assertLess(len(text.splitlines()), 40, 'a pointer is a few lines; the full guide is #1022')
 
 
+OLD_FOLDER = re.compile(r'code/KaijuFlow\b')
+RELEASE_TOOL = re.compile(
+    r'\b(?:cleancopy|cleansearch|apppush|signversion|versiontest|lookout|publishversion|versionfile'
+    r'|release|copyproof|versionthere|versionsteps|lastsearch|freshfolder)\.py\b'
+    r'|code/KaijuFlow/release/')
+
+
+def old_folder_release_lines(name, text):
+    """`<name>:<line>: <line text>` for lines telling anyone to run a release tool from the old folder."""
+    return [f'{name}:{n}: {line.strip()}' for n, line in enumerate(text.splitlines(), 1)
+            if OLD_FOLDER.search(line) and RELEASE_TOOL.search(line)]
+
+
+class GuardFolderDocsTest(unittest.TestCase):
+    def test_guard_text_and_live_pages_name_the_lairs_main_folder(self):
+        with open(os.path.join(REPO, 'tools/brain/guard.py'), encoding='utf-8') as f:
+            guard_head = ''.join(f.readlines()[:25])
+        self.assertIn('~/code/Lair-of-the-Monsters', guard_head)
+        self.assertNotIn('~/code/KaijuFlow', guard_head)
+
+        with open(os.path.join(REPO, 'tools/brain/docs/rules.md'), encoding='utf-8') as f:
+            rules = f.read()
+        guard_rule = rules.split('\n### The guard\n', 1)[1].split('\n### ', 1)[0]
+        self.assertIn('~/code/Lair-of-the-Monsters', guard_rule)
+
+        with open(os.path.join(REPO, 'docs/agents/testing.md'), encoding='utf-8') as f:
+            testing = f.read()
+        guard_line = next(line for line in testing.splitlines() if line.startswith('- **Guard hook:**'))
+        self.assertIn('~/code/Lair-of-the-Monsters', guard_line)
+
+    def test_old_folder_release_tool_detector_catches_old_folder_and_allows_lair(self):
+        for bad in (
+            'ck-owner python3 -I ~/code/KaijuFlow/tools/brain/versiontest.py 0.1.2',
+            'python3 -I ~/code/KaijuFlow/tools/brain/signversion.py 0.1.2',
+            'python3 -I ~/code/KaijuFlow/tools/brain/lookout.py',
+            'python3 -I ~/code/KaijuFlow/tools/brain/cleancopy.py',
+            'ck-owner python3 -I ~/code/KaijuFlow/tools/brain/release.py open 0.9.0',
+            'python3 -I ~/code/KaijuFlow/tools/brain/copyproof.py ask --commit HEAD',
+            'cd ~/code/KaijuFlow && python3 -I tools/brain/versiontest.py 0.1.2',
+            'python3 -I ~/code/KaijuFlow/release/publishversion.py',
+        ):
+            with self.subTest(bad=bad):
+                self.assertEqual(len(old_folder_release_lines('d.md', bad)), 1, bad)
+        for good in (
+            'ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/versiontest.py 0.1.2',
+            'Old folder names (`~/code/KaijuFlow`, `~/kaijuflow-notes`).',
+        ):
+            with self.subTest(good=good):
+                self.assertEqual(old_folder_release_lines('d.md', good), [], good)
+
+    def test_no_live_page_tells_anyone_to_run_a_release_tool_from_the_old_folder(self):
+        found = []
+        for rel in tracked():
+            if not rel.endswith('.md') or rel.startswith(('docs/upstream/', 'tools/brain/archive/')):
+                continue
+            with open(os.path.join(REPO, rel), encoding='utf-8') as f:
+                found += old_folder_release_lines(rel, f.read())
+        self.assertEqual(found, [], 'a live page runs a release tool from the old folder (use ~/code/Lair-of-the-Monsters):\n'
+                         + '\n'.join(found))
+
+
 if __name__ == '__main__':
     unittest.main()

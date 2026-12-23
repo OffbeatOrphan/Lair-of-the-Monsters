@@ -26,6 +26,10 @@ naming it (a grep, a message, a comment) and a command that starts with a `$( )`
 `gh issue` or `gh pr` (`create`, `edit`, `comment`) command with a closed single-quoted heredoc body (`--body-file - <<'EOF'`
 or `--body "$(cat <<'EOF'\n...\nEOF\n)"`, with no other commands, pipes, backticks, file redirects, wrappers or `$( )`, and
 targeting another repo than the app's) passes without its heredoc body being scanned for `ck-owner` or the app's address (#1263).
+Since #1285 also the owner's commands, `tools/brain/release.py` with any word (`open`, `ship`, `sign`, `finish`, `withdraw`), in the
+same ways (RELEASE), and as a module, in Python's code or on its stdin. An agent may only practise, as one plain line: `python3 -I
+tools/brain/release.py <word> <number> --practice`, with no variable, wrapper or wildcard, nothing but a `cd` before it and only
+what AFTER names behind it. Its `--help`, reading it and naming it pass.
 
 Everything else passes unseen, and reads always do. GitHub is never asked. When this part itself fails, only a push or a write that
 could be the app's is refused.
@@ -38,6 +42,8 @@ Known limits (each one an agent's way around doors 1 and 2 on purpose; door 1, d
 - `ck-owner` run from a file (`python3 x.py`, a script), from a pipe into a shell on a line that does not name it (`cat f | bash`),
   by a name built at run time (`$(printf 'ck-%s' owner)`, `"ck-" + "owner"` in code, `ck-{owner,}`), a copy made by another
   program (`cat > f`, `tee`), and its locked key read by another program than gpg; the owner's passphrase box still asks;
+- `release.py` run in ways like those last ones, moved first, or started by a program this file does not know (another launcher than
+  uv, pipx, coverage and ipython; a scheduler, an editor); without the owner's key it stops before it changes anything;
 - the guard's own files and the main checkout's door 1 (apppush.py, cleansearch.py, its word lists) changed by the Edit or Write
   tool: the guard sees only Bash, Read and Grep, and a guard an agent can edit is no sandbox;
 - sessions started outside this repo, which have no guard.
@@ -61,16 +67,21 @@ CLONE = '~/code/Codename-Kaiju'  # cleancopy.FOLDER, written out: a guard that c
 SECONDS = 5
 
 ONE_WAY = ("The app's public repo only gets clean copies, through the check before the push. The one way: `tools/brain/cleancopy.py` makes the copy, "
-           "and the owner brings it in with their own key: first to a branch, typing `! ck-owner git -C ~/code/Codename-Kaiju push origin main:version-X.Y.Z` "
-           "in the session, then a pull request, and once its six tests passed the same commit to main (DEVELOPING.md, \"The way in\").")
+           "and the owner brings it in with their own key: first to a branch with its pull request, typing "
+           "`ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py open X.Y.Z` in a terminal window of their own, and once GitHub's tests passed the same commit to main, with `ship` "
+           "in place of `open` (DEVELOPING.md, \"How a Version is made\").")
 # Only the owner puts anything into the app's public repo (rules.md, "Only the owner pushes to the app's public repo"): a push that
-# passes every other check is still not an agent's, so it is handed to the owner, whose `!` line runs without the guard.
+# passes every other check is still not an agent's, so it is handed to the owner, whose own terminal has no guard. The Lair's folder is freshfolder.FOLDER, written out as CLONE is.
 REFUSE_OWNER = ("Only the owner pushes to the app's public repo, never an agent, even with their yes. This push passes the other checks: "
-                "hand the owner the push you meant, with `! ck-owner` before it. Main takes only a commit whose six tests passed, so a new copy goes to a "
-                "branch first: `! ck-owner git -C ~/code/Codename-Kaiju push origin main:version-X.Y.Z` (DEVELOPING.md, \"The way in\").")
+                "hand the owner their own command, which makes the push: `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py open X.Y.Z` in a terminal window of their own for a new copy, which goes "
+                "to a branch first, and `ship` in place of `open` once its tests passed (DEVELOPING.md, \"How a Version is made\").")
 # `ck-owner` unlocks the owner's own key for the app's public repo with their passphrase, for one command; the agents' key cannot write there.
-REFUSE_OWNERS_KEY = ("Only the owner types `ck-owner`, with `!` before it, in the session: it unlocks their own key for the app's public repo with their "
-                     "passphrase, so no agent runs it, even with their yes. Hand them the command instead, as `! ck-owner <the command>`.")
+REFUSE_OWNERS_KEY = ("Only the owner types `ck-owner`: it unlocks their own key for the app's public repo with their "
+                     "passphrase, so no agent runs it, even with their yes. Hand them the command instead, as `ck-owner <the command>`, for a terminal window of their own.")
+# The owner's commands (release.py): each puts something into the app's public repo, or takes it away.
+REFUSE_RELEASE = ("Only the owner types the commands of `tools/brain/release.py`: they change the app's public repo. Hand them the line, for a terminal window of their own, as "
+                  '`ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py <word> <number>`. An agent may only practise, which changes nothing, with exactly '
+                  'this line in a call of its own: `python3 -I tools/brain/release.py <word> <number> --practice`.')
 REFUSE_PUSH = 'This push to the app\'s public repo is refused: {}. ' + ONE_WAY
 REFUSE_CODE = 'This would change code or move things in the app\'s public repo without the check before a push. ' + ONE_WAY
 REFUSE_TEXT = ("The clean test says no to this text for the app's public repo or its account: {}. Nothing old or private goes there: write it without that. "
@@ -116,6 +127,18 @@ WRAPPER_VALUES = {name: set(options.split()) for name, options in {
     'systemd-inhibit': '--what --who --why --mode'}.items()}
 TAKES_TEXT = {'env', 'eval', 'watch', 'flock', 'script', 'parallel', *SHELLS}  # a command line as one word
 OWNERS_KEY = re.compile(r'(?<![\w.-])ck-owner(?![\w.-])')
+RELEASE = re.compile(r'(?<![\w.-])release\.py(?![\w.-])')
+RELEASE_WORD = r'(?:open|ship|sign|finish|withdraw)'
+RELEASE_LINE = re.compile(r'(?<![\w.-])release\.py[\'"]?\s+' + RELEASE_WORD + r'\b(?![^;&|\n]*--practice)')
+STARTERS = {'uv', 'pipx', 'coverage'}  # with `run`: a program that starts another, or a Python file
+START_VALUES = {'--with', '--python', '-p', '--directory', '--project', '--group', '--extra', '--env-file', '--spec', '--source', '--rcfile', '--data-file'}
+TYPISTS = {'tmux', 'screen', 'ssh'}  # what they are given as text is typed or run as a line elsewhere
+LATER = {'at', 'batch', 'make', 'gmake'}  # run lines that come to them through a pipe or a heredoc
+# Python's code that takes release.py in as a module, and what in it runs a file
+RELEASE_IN_CODE = re.compile(r'\bimport\s+(?:[\w.]+\s*,\s*)*(?:tools\.brain\.)?release\b(?!\.)|\bfrom\s+(?:tools\.brain\.)?release\s+import\b'
+                             r'|\bfrom\s+tools\.brain\s+import\s[^\n;]*\brelease\b|(?:import_module|__import__|run_module)\W+(?:tools\.brain\.)?release\b')
+RUNS_A_FILE = re.compile(r'\b(?:run_path|exec|spec_from_file_location|SourceFileLoader)\b')
+READS_A_FILE = {'py_compile', 'compileall', 'unittest', 'ast', 'tokenize', 'ruff', 'mypy', 'pyflakes', 'pycodestyle'}  # as `python3 -m`
 SOURCES = {'source', '.', *SHELLS}  # each runs a file it is given
 COPIES = {'ln', 'cp', 'install', 'rsync'}  # each makes a copy or a link that runs as ck-owner does
 AFTER = {'tail', 'head', 'cat', 'grep', 'echo', 'true', 'cd'}  # what may stand after a push to the app's repo: none of them writes a file
@@ -352,6 +375,7 @@ class App:
         self.before = []  # the commands so far but `cd`
         self.folders = []  # where the call has been
         self.lost = self.made = self.sent = False  # in a folder not known; a clone or remote made on this line; the app's repo written to
+        self.practised = False  # release.py's practice mode stands on the line
         self.main = mainguard.Main()  # the main guard reads each git and gh call as this reads it: variables, wrappers and aliases (#718's review)
 
     def is_standalone_lair_gh_heredoc(self, command, cwd):
@@ -495,6 +519,8 @@ class App:
         if name in ('cd', 'pushd', 'popd') and not call.writes:
             self.go(call, whole)
             return None
+        if self.practised and (name not in AFTER or call.writes):
+            return REFUSE_RELEASE
         if self.sent and (name not in AFTER or call.writes):
             return REFUSE_PUSH.format('another command stands beside it in this call')
         refused = self.one(call, whole, depth)
@@ -515,6 +541,9 @@ class App:
         name = call.name
         if self.owners_key(call, whole):
             return REFUSE_OWNERS_KEY
+        if self.release(call, whole):
+            self.practised = self.practice(call, depth)
+            return None if self.practised else REFUSE_RELEASE
         if name in WRAPPERS:
             return self.wrapper(call, whole, depth)
         if name.startswith('git-'):
@@ -570,6 +599,79 @@ class App:
             return True
         return bool(head and BLIND.search(head[0]) and self.may_be_it(head[0], whole))
 
+    def release(self, call, whole):
+        """Whether `call` runs release.py, the owner's commands: by itself, by Python, or as something only known when it runs that may
+        be it. Wrappers come here with the words after them, as for `owners_key`."""
+        rest, plain = list(self.head(call)), []
+        while rest:
+            redirect, word = REDIRECT.fullmatch(rest[0]), rest.pop(0)
+            if redirect and not redirect[2] and rest:
+                rest.pop(0)
+            elif not redirect:
+                plain.append((unquote(word), word))
+        if not plain and call.name in ('xargs', 'parallel') and RELEASE.search(whole):
+            return True  # `echo python3 release.py open | xargs env`: what it runs comes to it
+        return any(words and self.runs_release(words, call, whole) for words in ([(w, w) for w in call.words], plain))
+
+    @staticmethod
+    def names_release(word):
+        """Whether the file `word` is release.py: by its name, or a wildcard that matches it."""
+        name = os.path.basename(word)
+        return name == 'release.py' or bool(re.search(r'[*?[]', name)) and fnmatch.fnmatchcase('release.py', name)
+
+    def runs_release(self, words, call, whole):
+        """`release` for one reading of the command: each of its `words` as the command gets it, and as written."""
+        first, name, args = words[0][0], os.path.basename(words[0][0]), [w for w, _ in words[1:]]
+        named = RELEASE.search(whole)
+        if name in STARTERS and 'run' in args:
+            i = args.index('run') + 1
+            while i < len(args) and args[i].startswith('-'):
+                i += 2 if args[i] in START_VALUES else 1
+            return i < len(args) and self.runs_release(words[i + 1:], call, whole)
+        if re.fullmatch(r'ipython[\d.]*', name) and any(map(self.names_release, args)):
+            return True
+        if name in TYPISTS and RELEASE_LINE.search(' '.join(args)) or name in LATER and RELEASE_LINE.search(whole):
+            return True
+        if '{}' in args[:-1] and re.fullmatch(RELEASE_WORD, args[args.index('{}') + 1]) and '--practice' not in args and \
+                any(map(self.names_release, re.findall(r'[^\s\'"=/]+', whole))):
+            return True  # `find -name 'rel*.py' -exec python3 {} open`
+        if self.names_release(first) or first == '{}' and named or name in COPIES and any(map(self.names_release, args)):
+            return True
+        if BLIND.search(words[0][1]):  # `$PY release.py open`, `$x open`
+            return any(map(self.names_release, args)) or self.may_be_it(words[0][1], whole, names=RELEASE)
+        if name in SOURCES:
+            kind, given = shell_input([name, *args])
+            if kind == 'file':
+                return self.names_release(given)
+            return bool(named and (kind == 'stdin' or kind == 'text' and (given is None or given == '{}' or BLIND.search(given))))
+        if re.sub(r'[\d.]+$', '', name) not in {'python', 'pypy'}:
+            return False
+        i = 0
+        while i < len(args) and args[i].startswith('-') and args[i] != '-':  # Python's own options, up to what it runs
+            module = re.fullmatch(r'-[a-zA-Z]*?m(.*)', args[i], re.S)
+            if module and not re.match(r'-[a-zA-Z]*?[cWX]', args[i][:module.start(1)]):
+                rest = [module[1], *args[i + 1:]] if module[1] else args[i + 1:]
+                return bool(rest) and (rest[0] in ('release', 'tools.brain.release')
+                                       or rest[0].partition('.')[0] not in READS_A_FILE and any(map(self.names_release, rest[1:])))
+            if re.match(r'-[a-zA-Z]*?c', args[i]) and not re.match(r'-[a-zA-Z]*?[WX]', args[i]):
+                return False  # its code: `program`
+            i += 2 if re.fullmatch(r'-[a-zA-Z]*?[WX]|--check-hash-based-pycs', args[i]) else 1
+        if i >= len(args) or args[i] in ('-', '/dev/stdin'):
+            return bool(named and not call.stdin and '--version' not in args)  # a pipe, a file or `xargs`; a heredoc is code: `program`
+        return self.names_release(args[i]) or args[i] == '{}' and bool(named) or bool(
+            BLIND.search(words[i + 1][1]) and self.may_be_it(words[i + 1][1], whole, names=RELEASE))
+
+    def practice(self, call, depth):
+        """Whether `call`, which runs release.py, is its practice mode or its help, and nothing on the line can make it another."""
+        if depth or self.before or self.set:
+            return False
+        # As written, so that a setting before it, a redirect, a variable or a comment is a word too many
+        words = [unquote(w) for w in raw_words(call.raw) if w != '2>&1']
+        if words[:2] not in (['python3', '-I'], ['/usr/bin/python3', '-I']) or os.path.basename(''.join(words[2:3])) != 'release.py':
+            return False
+        args = words[3:]
+        return args in (['--help'], ['-h']) or len(args) == 3 and args.count('--practice') == 1 and all(re.fullmatch(r'[\w.-]+', a) for a in args)
+
     @staticmethod
     def head(call):
         """The words of `call` as written, from the one it runs on: assignments, redirects and words like `then` and `!` before it
@@ -604,21 +706,22 @@ class App:
                 before, words = word, words[1:]
         return words
 
-    def may_be_it(self, word, whole, seen=()):
-        """Whether `word`, only known when it runs, may be ck-owner: by what its `$( )` runs, or by what this line or this laptop
-        sets its variables to. A variable this line sets some other way (`for c in`, `read c`, `"$@"`) may be anything the line names."""
-        if 'ck-owner' in word:
+    def may_be_it(self, word, whole, seen=(), names=OWNERS_KEY):
+        """Whether `word`, only known when it runs, may be ck-owner, or what `names` finds: by what its `$( )` runs, or by what this line or
+        this laptop sets its variables to. A variable this line sets some other way (`for c in`, `read c`, `"$@"`) may be anything the line names."""
+        text = 'ck-owner' if names is OWNERS_KEY else 'release.py'
+        if text in word:
             return True
         for name in re.findall(r'\$\{?[#!]?([A-Za-z_]\w*|[@*#?$!\d-])', word):
             if name in seen:
                 continue
             if name in self.said:
-                if any(self.may_be_it(text, whole, (*seen, name)) for text in self.said[name]):
+                if any(self.may_be_it(said, whole, (*seen, name), names) for said in self.said[name]):
                     return True
             elif name in os.environ and re.match(r'[A-Za-z_]', name):
-                if 'ck-owner' in os.environ[name]:
+                if text in os.environ[name]:
                     return True
-            elif OWNERS_KEY.search(whole) and (not re.match(r'[A-Za-z_]', name) or '${!' in word
+            elif names.search(whole) and (not re.match(r'[A-Za-z_]', name) or '${!' in word
                                                or re.search(rf'(?<![\w.${{/-]){name}(?![\w.-])', whole)):
                 return True
         return False
@@ -683,6 +786,9 @@ class App:
         code = '\n'.join([*call.words[1:], call.stdin])
         if OWNERS_KEY.search(code) and (RUNS_A_PROGRAM.search(code) or re.sub(r'[\d.]+$', '', call.name) in BACKTICKS and re.search(r'`|%x', code)):
             return REFUSE_OWNERS_KEY
+        if RELEASE_IN_CODE.search(code) or RELEASE.search(code) and (RUNS_A_PROGRAM.search(code) or RUNS_A_FILE.search(code) or re.sub(
+                r'[\d.]+$', '', call.name) in BACKTICKS and re.search(r'`|%x', code)):
+            return REFUSE_RELEASE
         clone = os.path.realpath(os.path.expanduser(CLONE))
         near = any(os.path.realpath(f) == clone or os.path.realpath(f).startswith(clone + os.sep) for f in [call.cwd, *self.folders])
         if re.search(r'\bgit\b', code) and re.search(r'\b(?:push|send-pack|http-push)\b', code) and (near or is_app(code) or re.search(NAME, code, re.I)):
@@ -703,10 +809,12 @@ class App:
         if command == 'config' and any(w.lower().startswith('alias.') for w in args):
             if 'ck-owner' in ' '.join([*args, call.raw]):
                 return REFUSE_OWNERS_KEY
+            if RELEASE.search(' '.join([*args, call.raw])):
+                return REFUSE_RELEASE
             if re.search(r'push|send-pack', ' '.join(args)):
                 return REFUSE_UNSEEN
         if command in ('rebase', 'submodule', 'bisect'):  # each runs a command for every commit or folder
-            texts = [re.sub(r'^--exec=', '', w) for w in args if re.search(r'\bpush\b', w) and ' ' in w or OWNERS_KEY.search(w)]
+            texts = [re.sub(r'^--exec=', '', w) for w in args if re.search(r'\bpush\b', w) and ' ' in w or OWNERS_KEY.search(w) or RELEASE.search(w)]
             for text in [' '.join(args[1:])] if args[:1] == ['run'] else texts:
                 inner = _Call(text, text, call.cwd)
                 inner.wrapped = True

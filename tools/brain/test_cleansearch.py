@@ -150,6 +150,24 @@ class RepoTest(SearchCase):
         self.git('switch', '-q', 'main')
         self.one(search(Repo(self.app)), 'a.txt:1')
 
+    def test_a_find_in_a_commit_names_a_branch_first_and_main_before_any_other(self):
+        self.write('a.txt', 'mothrawing')
+        self.commit()
+        for ref in ('refs/pull/1/head', 'refs/tags/a', 'refs/heads/a'):
+            self.git('update-ref', ref, 'HEAD')
+        self.one(search(Repo(self.app)), 'a.txt:1', '(on the branch main)')
+        self.write('a.txt', 'mothrawing\nmore')  # the same find in another commit is one find
+        self.commit()
+        self.one(search(Repo(self.app)), 'a.txt:1', '(on the branch main)')
+
+    def test_a_private_name_in_the_name_of_what_holds_it_is_not_shown(self):
+        self.git('switch', '-q', '-c', 'jo@bloggs.example')
+        self.write('a.txt', 'mothrawing')
+        self.commit()
+        finds = search(Repo(self.app))
+        self.assertTrue(any('a.txt:1' in f and '***' in f for f in finds), finds)
+        self.assertNotIn('bloggs', ' '.join(finds))
+
     def test_only_the_commits_asked_for_are_searched(self):
         self.write('a.txt', 'mothrawing')
         old = self.commit()
@@ -221,7 +239,7 @@ class FilesAndTextTest(SearchCase):
                     self.assertNotIn('gojira', find.lower())
         self.new_repo()
         self.commit(who=('x', 'kim@gojira.net'))
-        self.assertTrue(all('its author and text' in f and f.endswith('an email address') for f in search(Repo(self.app)) or ['']))
+        self.assertTrue(all('its author and text' in f and f.endswith('an email address (on the branch main)') for f in search(Repo(self.app)) or ['']))
         for text in ('a@example.com b@mail.example.org poster@example.invalid x@y.invalid', 'git@github.com:a/b.git', cleansearch.STAND_IN[1],
                      'L@byrinth', 'L@byrinth.2012.DVDRip.x264', 'L@byrinth.mkv', 'logo@2x.png', 'x/y:v1@sha256:abc', 'npm i tsx@4.7.0', 't@t', '@media.x'):
             with self.subTest(text):

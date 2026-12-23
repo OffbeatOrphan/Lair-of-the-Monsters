@@ -72,109 +72,129 @@ The settings env can set for a user are not tuning numbers and work with the dev
 
 ## How a Version is made
 
-A Version (GLOSSARY) is made in five steps, and only the owner takes the first and the last (ADR 0018; [rules.md](tools/brain/docs/rules.md), "Only the owner publishes a Version"). The lead gives the owner the tag line only when the Version's ticket holds the owner's bar for it: no bar, no Version.
+The owner types four lines, `open`, `ship`, `sign` and `finish`, and clicks "Publish release". The AI (the lead agent) does everything between them and hands over one line at a time. The example Version here is 0.9.0; a Test Version (GLOSSARY) goes the same way as `0.9.0-test.1`.
 
-**Before the tag: a clean copy with its notes.** A Version is built in the app's public repo, from the clean copy of this one ([tools/brain/README.md](tools/brain/README.md), "The app's clean copy and the clean test"). With normal pull requests here, the lead raises `package.json`'s number and writes the Version's notes in plain words in `release/notes/<X.Y.Z>.md` (a Test Version uses its Version's), without the Version's name and the Install section, which the publishing workflow adds. They are never made from commits or pull requests. Codename: Kaiju's What changed shows the notes to people who already have Codename: Kaiju, so it leaves out the sections headed exactly "What you need" and "Install" (at any heading level, up to the next heading of the same or a higher level; `ui/src/app/version/Notes.tsx`): put nothing in them that an update needs said, and let the rest read well without them. Then the copy is made and tested (`python3 -I tools/brain/cleancopy.py <number> --test`, in the background). It says when the notes or the number are missing, and when anything old or private is in the copy, the notes too. Once a copy was pushed, a file `Codename-Kaiju` never had stops it, with nothing made, until the line names it with `--allow-new <path>` (#1254); the search always runs, and the copy's tests (`npm run check`, `test:a4` and `test:integration`) run only once it found nothing. Only with nothing found is the owner asked for the go to push it.
+The rules behind it: [Only the owner publishes a Version](tools/brain/docs/rules.md#only-the-owner-publishes-a-version), [Only the owner pushes to the app's public repo](tools/brain/docs/rules.md#only-the-owner-pushes-to-the-apps-public-repo), [A copy is proven in the Lair first](tools/brain/docs/rules.md#a-copy-is-proven-in-the-lair-first), [A Version passes on the blank machine first](tools/brain/docs/rules.md#a-version-passes-on-the-blank-machine-first), [Every Version gets a security check first](tools/brain/docs/rules.md#every-version-gets-a-security-check-first).
 
-**The way in: a branch, its six tests, then the same commit to `main`.** The public `main` takes a commit only once six tests passed on that very commit (Small tests, A4 test, Big app test 1 to 4), from the owner too. The lead gives the owner these lines one at a time, with the Version's number, to type in the session (`ck-owner`: tools/brain/README.md):
+### The owner's lines
 
-1. The copy goes to a branch. From here on it is public.
+Paste each line into a terminal window of your own, in any folder. That goes for every line of yours on this page.
 
-   ```
-   ! ck-owner git -C ~/code/Codename-Kaiju push origin main:version-0.1.0
-   ```
-
-2. A pull request starts the six tests:
-
-   ```
-   ! ck-owner gh pr create -R OffbeatOrphan/Codename-Kaiju --base main --head version-0.1.0 --title "Codename: Kaiju 0.1.0" --body "Codename: Kaiju 0.1.0"
-   ```
-
-   Right after it the lead runs `python3 -I tools/brain/lookout.py` by hand. With "Cannot tell" it is run again: that is no clean answer. With a find, tell the owner: nothing goes to `main`, and they type line 4 at once, which also closes the pull request. Its commits stay readable on GitHub after that, until GitHub's support removes them.
-3. With all six passed and nothing found, the same commit goes to `main`, and GitHub marks the pull request as merged by itself. **Never the merge button:** it makes a new commit by another author, which the check before a push never saw.
-
-   ```
-   ! ck-owner git -C ~/code/Codename-Kaiju push origin main
-   ```
-
-4. The branch goes:
-
-   ```
-   ! ck-owner git -C ~/code/Codename-Kaiju push origin --delete version-0.1.0
-   ```
-
-When a test fails, the fix is made here, the copy is made again, and line 1 is typed with `push -f` (the branch only, never `main`); the pull request takes the new commit, its tests start over, and the lead runs `python3 -I tools/brain/lookout.py` again. A copy made again after its tests passed is another commit, so GitHub refuses line 3 until the new one has passed.
-
-Not proved yet (2026-12-12): GitHub's documentation says a commit whose required tests passed on another branch may be pushed straight to the protected one, and the tests of a pull request are kept on the branch's own commit; neither was tried on the public repo. Nor is it known here what the owner's key may do. When GitHub refuses a line, nothing has changed there, and its message says which case it is. ("Nothing was pushed (door 1, ...)" is not GitHub's: the check before a push refused it here, and says why. Nothing went out; the lead reads the reason and makes the copy again.)
-- **"workflow" or "workflows" (line 1):** the key may not change the test files in `.github/workflows/`. The owner gives that key "Workflows: read and write" on GitHub's page of their keys, and types the line again.
-- **"Resource not accessible" (line 2):** the key may not open pull requests. The owner opens it in the browser, logged in, with the same title: `https://github.com/OffbeatOrphan/Codename-Kaiju/compare/main...version-0.1.0`.
-- **"protected branch" (line 3):** the lead checks that the pull request's newest commit is the copy's, and that all six passed on it. If so, GitHub does not take the commit this way, and the owner decides. The way that keeps the same commit: the owner switches off "Do not allow bypassing the above settings" for `main` in the repo's settings, types line 3 again, and switches it on at once; the lead reads the setting back. Still never the merge button.
-
-**Whose key.** GitHub shows a draft Release only to a key that can write to its repo. The agents' GitHub account (`offbeatorphan-bot`) and key have write access only to the Lair and its notes repo, not to `OffbeatOrphan/Codename-Kaiju`, so for them a draft is "release not found". Release pushes, tags and draft Release operations use the owner's passphrase-locked release key through `ck-owner`. Every step below that reads or changes a draft is the owner's, with `ck-owner` before the command:
-
-| Step | What it does with the draft | Who types it, and where |
+| | You type | What it does |
 | --- | --- | --- |
-| 1, the tag line | Makes GitHub build it | The owner, in their own terminal |
-| 3, a check with `--version` | Reads its Version file | The owner starts it, in their own terminal |
-| `ck-owner python3 -I tools/brain/signversion.py search 0.1.0` | Reads all of it | The owner, in the session with `!` before it |
-| `ck-owner python3 -I tools/brain/signversion.py 0.1.0` | Reads all of it; puts a Test Version's signature on it | The owner, in their own terminal |
-| 4, `versiontest.py` | Reads its files; puts the signature on it | The owner, in their own terminal |
-| 5, `ck-owner gh release edit` | Changes its notes | The owner, in the session with `!` before it |
-| 5, "Publish release" | Publishes it | The owner, in the browser |
+| 1 | `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py open 0.9.0` | Puts the copy on a branch of the public repo and opens its pull request. From then on it is public. |
+| 2 | `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py ship 0.9.0` | Puts that same copy in the public `main`, removes the branch and tags the Version. GitHub then builds the draft. |
+| 3 | `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py sign 0.9.0` | Searches the draft, asks your signing password and signs it. |
+| 4 | `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py finish 0.9.0` | Puts the signature on the draft, searches it a last time and gives you its link. |
+| 5 | You click "Publish release", on the page of the link line 4 gives | Publishes the Version. |
 
-The lead needs no key to read what is public: the tests, `main`, a published Release, and `python3 -I tools/brain/lookout.py`, which never logs in.
+- **Only type a line when the AI gives it to you.** Each line asks for the passphrase of your key in a box on the screen.
+- **It shows its plan, then waits 5 seconds.** Ctrl+C stops it. A line typed too early or twice does no harm.
+- **Then tell the AI how it ended:** the AI does not see that window.
+  - A line starts with `Stopped:`? Copy everything from there to the end: why it stopped, what was done and what was not, and what comes next.
+  - Else, when its last line starts with `Next:`, say "it ended with Next".
+  - Neither? Copy what it says.
+- **To take the copy back before line 2:** `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py withdraw 0.9.0`. It says what stays readable by direct link.
 
-**The five steps:**
+### The lead's steps, in order
 
-1. **The owner tags it.** The lead gives the owner this line, with the Version's number, to type in the copy's folder (`~/code/Codename-Kaiju`) in their own terminal (an agent's own Bash is refused); `ck-owner` asks their passphrase for the push, made with their own key (tools/brain/README.md, `ck-owner`):
+Work in `~/code/Lair-of-the-Monsters`, on `main` and up to date (`git -C ~/code/Lair-of-the-Monsters pull`). The tools refuse an old or changed folder and name this one; only `versiontest.py rehearse` does not ask, so that a rehearsal can try a branch's tools.
 
-   ```sh
-   git fetch origin && s=$(gh release view v0.1.0 --json isDraft --jq .isDraft 2>&1); case "$s" in true|*"release not found"*) git tag -f v0.1.0 origin/main && ck-owner git push -f origin refs/tags/v0.1.0 ;; *) echo "Not tagged: v0.1.0 is published, or GitHub could not say ($s)" ;; esac
-   ```
+Before each of the owner's lines, run it yourself with `--practice` at the end and without `ck-owner`. It changes nothing, and it names what it could not check. Hand the line over only when its step below says so and practice ends well: exit 0, and no line that starts with "Warning" (it warns where the real line would stop at the folder). "Cannot tell" is never a yes.
 
-   It tags `main`'s tip, but only when GitHub has no Release of the number or only its draft (which the question, asked with the agents' key, cannot see: both answers tag): a published Version's tag is never moved (its Release's source archives would change). A Version is tagged `vX.Y.Z`, a Test Version `vX.Y.Z-test.N` (`v0.1.0-test.1`, `v0.1.0-test.2`, …). `X.Y.Z` must be Codename: Kaiju's own number, in `package.json`.
-2. **GitHub builds a draft.** The tag starts the publishing workflow, "Publish a Version" ([.github/workflows/publish-version.yml](.github/workflows/publish-version.yml)), which runs only for the repo's owner and only in the app's public repo: its file is in this repo too, where it refuses every tag and Release before it builds or tags anything. It refuses a tag of another form or number, a number already published, a commit without the Version's written notes, and one whose `installer/rescue.py` lacks the owner's two public keys ("The owner's signature", below). It builds the image once from the tagged commit, for `linux/amd64` only (the Beta's), with the tag's number in it, pushes it to `ghcr.io/offbeatorphan/codename-kaiju` as `<number>-candidate`, and makes a hidden draft Release, marked as a pre-release for a Test Version, holding:
-   - `codename-kaiju-version.json`, the Version file: the number, the commit and the fingerprints of Codename: Kaiju's and AltMount's images and of the three files below, and the address of the Releases list, where installed copies look for Versions from then on;
-   - `docker-compose.yml`, the Version's compose file: this repo's development one made project `codename-kaiju` (the everyday Codename: Kaiju), with both images by fingerprint and no build line;
-   - `codename_kaiju.py`, the Installer's program (`installer/codename_kaiju.py` of the tagged commit; spec #565, ADR 0016);
-   - `rescue.py`, the rescue program (`installer/rescue.py` of the tagged commit; ADR 0017);
-   - the notes: the Version's name, its text from `release/notes/`, and an Install section with the Installer's two lines for this tag, the install line and the removal line. Each downloads this Version's `codename_kaiju.py` from its own Release and runs it with `sudo`; both stay as they are when the notes are changed on the draft.
+You do not see the owner's terminal. After each line, wait until they say how it ended. "It ended with Next": go on with the next step. `Stopped:`: read what they copied, then "When a step stops", below. When in doubt after `open` or `ship`, the same practice line says "All of it is done already" once it is.
 
-   Everything but checkout, build and push is [release/publishversion.py](release/publishversion.py), tested with a fake GitHub in `npm run check:release`.
-3. **The check its bar names runs on that image.** When the bar names one, the lead prepares that check with `--version <number>` (`tools/brain/RUNBOOK.md`) and the owner starts it with `ck-owner` before the line (only its questions about the Version's Release get the key, nothing else it starts): it reads the Version file from the draft, downloads the image by its fingerprint and checks it, and refuses when the test copy's AltMount is not the Version's.
-4. **The blank machine tests its update.** The rule: [rules.md](tools/brain/docs/rules.md#a-version-passes-on-the-blank-machine-first), "A Version passes on the blank machine first". The owner signs the draft (`ck-owner python3 -I tools/brain/signversion.py 0.1.2`, "The owner's signature", below), then types this in their own terminal, where the main checkout's `installer/rescue.py` holds the owner's keys:
+1. **The Version's branch.** Check that the Version's ticket holds the owner's bar: no bar, no Version. On a branch `release-0.9.0` from `main`, raise the number in `package.json` and write `release/notes/0.9.0.md` ("The notes", below). A Test Version uses its Version's branch, number and notes. Push it and open its pull request to `main`. The push also starts the proof of the copy (`.github/workflows/clean-copy-proof.yml`), about 10 minutes.
+   - From the main folder, see which files would be new to the public repo and what is missing: `git fetch origin`, then `python3 -I tools/brain/cleancopy.py 0.9.0 --dry-run --commit origin/release-0.9.0`.
+   - **Done when** the pull request is merged and, after another `git fetch origin`, `python3 -I tools/brain/copyproof.py ask --commit origin/main` says "Yes". "Still running": ask again later. "No": "When a step stops", below.
+2. **The copy.** Bring the main folder up to date, then `python3 -I tools/brain/cleancopy.py 0.9.0`. It stops, with nothing made, at a file the public repo never had. Look at each such file. When all of them belong there, list them one path a line in a file and add `--allow-new-file <file>`.
+   - **Done when** it ends with exit 0, and `python3 -I tools/brain/release.py open 0.9.0 --practice` ends well. Hand over line 1.
+3. **GitHub's tests, after `open`.** Find the pull request's number with `gh pr list -R OffbeatOrphan/Codename-Kaiju --head version-0.9.0`. Watch it with `python3 -I tools/brain/prwatch.py <n> --repo OffbeatOrphan/Codename-Kaiju --watch`, about 8 minutes; it only reads. Then look at everything public: `python3 -I tools/brain/lookout.py`.
+   - **Done when** the watcher says GREEN, the lookout ends with exit 0, and `python3 -I tools/brain/release.py ship 0.9.0 --practice` ends well. Hand over line 2. Never GitHub's merge button: it makes another commit than the one that was searched and tested.
+4. **The draft, after `ship`.** GitHub builds it in about a minute and a half ("What GitHub builds", below): `gh run list -R OffbeatOrphan/Codename-Kaiju --workflow publish-version.yml --limit 3`. After a new copy there are two runs for the same tag: only the one on the commit that `ship` named counts (`--json headSha,event,conclusion`).
+   - **Done when** the run for `v0.9.0` with the event `push` says `completed` and `success`. You cannot see the draft itself: GitHub shows it only to the owner's key.
+5. **The checks before the signature.** When the bar names a check, prepare it with `--version 0.9.0` ([RUNBOOK.md](tools/brain/RUNBOOK.md)); the owner starts it in their terminal window, with `ck-owner` before the line, since it reads the draft. It runs on the draft's own image. The security check (its rule is linked above) is done by now too, since a fix after the signature means signing and testing again. Last changes to the words of the notes come now ("The notes", below).
+   - **Done when** the bar is met, the security check is done, and `python3 -I tools/brain/release.py sign 0.9.0 --practice` ends well. Hand over line 3.
+6. **The blank machine, after `sign`.** `python3 -I tools/brain/versiontest.py 0.9.0`, about 7 minutes. You run it, without the owner's key. It tries the update from the newest published Version, then a forced failure that must go back by itself.
+   - **Where it runs:** you start it on the Dell, and the blank machine runs on the ThinkPad. When the ThinkPad cannot start it, it says why and goes on on the Dell. Its first line names the computer. Signing, both keys and the record of what passed stay on the Dell. It needs 6 GB of free memory there and waits up to 10 minutes for it. It waits for a live check that plays on the ThinkPad, two hours at most, and a check started meanwhile waits for it.
+   - **How far it is:** `~/.local/share/kaijuflow-signed/v0.9.0/progress.json` has the step, when it started and how long it took last time.
+   - **Done when** it says "passed on the blank machine", and `python3 -I tools/brain/release.py finish 0.9.0 --practice` ends well. Hand over line 4.
+7. **The publish, after `finish`.** The owner opens the link, reads the notes, sees that the install and the removal line are both there, and clicks "Publish release". If that button is not there, the edit button (the pencil) shows it. "Set as a pre-release" is not ticked; for a Test Version it stays ticked. Before `finish` ended well, nothing is published: a Version published without its signature is offered to no installed Codename: Kaiju, and can no longer get one this way.
+   - Right after it, run `python3 -I tools/brain/lookout.py`.
+   - **Done when** the lookout ends with exit 0, and the list of step 4 has a run for `v0.9.0` with the event `release` that says `success`. That run gives the image its number and builds nothing.
 
-   ```sh
-   ck-owner python3 -I ~/code/KaijuFlow/tools/brain/versiontest.py 0.1.2
-   ```
+### When a step stops
 
-   It gives the blank test machine (`~/kf-test-machine`) the draft's exact files and the signature, as if they were published, and tries there the update from each older Version that has the Updater (with none, from the newest Test Version), then a forced failure, which must go back by itself with the settings kept. Each starts on a blank machine. When all passed, the tool puts the signature on the draft, and nothing else does: installed copies take no Version without it. What passed counts for that exact draft only: one built again is signed and tested again. Published too early, even as a pre-release, a Version can no longer get its signature this way, so no installed Codename: Kaiju is offered it. When something did not pass, the tool names the step and its log; a passed step is kept, so the same line goes on where it stopped. The machine needs 6 GB of free memory and does not start while a check plays.
-5. **The owner reads the notes and publishes.** A last change to the words is made in `release/notes/` here and on the draft (editing a draft's notes is allowed), and the owner reads them there. The file in `release/notes/` never goes on the draft itself: it has two marks where the draft has its install and removal lines. The draft's own text is fetched with `! ck-owner gh release view v0.1.0 -R OffbeatOrphan/Codename-Kaiju --json body --jq .body > /tmp/notes-0.1.0.md`, the lead changes the words in it, and it goes back with `! ck-owner gh release edit v0.1.0 -R OffbeatOrphan/Codename-Kaiju --notes-file /tmp/notes-0.1.0.md`. The owner sees that both lines are still there. Then, in this order:
-   - **The last search, on the final draft,** with the signature on it and the last words in it: `! ck-owner python3 -I tools/brain/signversion.py search 0.1.0`. Only with "Nothing old or private was found" is it published.
-   - **No edit after it.** Anything changed on the draft, one letter too, means that search again.
-   - **The owner publishes it** with "Publish release" on GitHub's Releases page, with "Set as a pre-release" not ticked (a Test Version keeps it ticked).
-   - **The lead runs `python3 -I tools/brain/lookout.py` by hand at once.** It looks at everything public without a login; a find goes to the owner at once.
+A stopped line says why, and its `Next:` line says who acts. This table is for what needs more than that. **"A new copy"** means: the fix goes to `main` as in step 1, from a new branch `release-0.9.0`, then steps 2 and 3 again. Typed again, `open` puts the new copy in the old one's place, on the branch only.
 
-   The publish runs the workflow again: it adds the number as a tag to the same image (`ghcr.io/offbeatorphan/codename-kaiju:0.1.0`) and builds nothing. There is no `latest` tag: installs name fingerprints.
+| What happened | What to do |
+| --- | --- |
+| **A tool refuses its folder** | Go to the folder it names and bring it up to date. Another merge alone does not stop the tools, only one that changes `tools/`, `release/` or `installer/`. |
+| **The proof says "No": a test failed** | Read the run it names. Failed by chance: start it again with `gh run rerun <run> --failed`, and the flaky test gets its own fix. A real bug: a new copy. |
+| **The proof says "No": the run was stopped** | Pushing the same commit again starts nothing. Start it by hand: `gh workflow run clean-copy-proof.yml --ref release-0.9.0`. |
+| **The proof says "No": the run does not count** | The branch has its own workflow or tools. They go into `main` first; then merge `main` into the branch and push it. |
+| **The proof says "No": no run was on these files** (a late merge) | Something merged since the proof changes the copy. Prove `main` as it is now: `git fetch origin`, then `git push origin origin/main:refs/heads/release-0.9.0`. At "Yes", make the copy again (step 2). |
+| **A test failed on GitHub after `open`, by chance** | Read it with `python3 -I tools/brain/prwatch.py <n> --repo OffbeatOrphan/Codename-Kaiju --fail-log`. Wait until no test runs any more, then the owner types line 1 again: only the failed tests start again. |
+| **A test failed on GitHub after `open`, a real bug** | A new copy, and the owner types line 1 again. |
+| **The lookout finds something before `ship`** | Tell the owner at once and hand over the `withdraw` line. Its last lines name what stays readable until GitHub's support removes it. Then a new copy without the find. If the find is not in the copy (another page or repo of the account), it is put right there. |
+| **The lookout finds something after `ship`** | Tell the owner at once. `withdraw` refuses now: `main` is public history. Nothing is signed or published until the owner has decided. |
+| **The lookout says "Cannot tell"** | Run it again later. GitHub answers only some questions an hour without a login. |
+| **GitHub refuses the owner's key** | The line names the permission. The owner adds it on GitHub's page of their keys and types the line again. |
+| **The draft's build failed, by chance** | Typing `ship` again starts nothing, as the tag is right already. Find the run with the list of step 4 and read it: `gh run view <run> -R OffbeatOrphan/Codename-Kaiju --log-failed`. The owner starts it again: `ck-owner gh run rerun <run> --failed -R OffbeatOrphan/Codename-Kaiju`, or "Re-run jobs", then "Re-run failed jobs", on that run's page. |
+| **The draft's build refused the Version, or shows a real bug** | A new copy, then `ship` again: it moves the tag, and the new draft takes the old one's place. The old draft stays until the new build has ended: `sign` and `finish` refuse it. |
+| **`sign` finds something in the title or the notes** | Change the words ("The notes", below), then the owner types line 3 again. |
+| **`sign` finds something in the files or the image, or the draft is not what the tag makes** | Nothing was signed. A find: a new copy, then `ship` and `sign` again. A difference: tell the owner, and find out why before anything is signed. |
+| **The blank machine's test was stopped, lost the ThinkPad, or failed by chance** | None of these is a pass. Read the log it names. The same line again goes on where it was; what passed is kept. |
+| **The blank machine's test shows a real bug** | A new copy, then `ship`, `sign` and the whole test again: a pass counts for one exact draft. |
+| **`finish` says the draft changed since it was signed** | Find out what changed it. Then `sign`, the blank machine and `finish` again. |
+| **The words on the draft changed after `finish`** | The owner types line 4 again before the publish, for one letter too. |
+| **The words changed after the publish** | The owner types `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py search 0.9.0`, then you run `python3 -I tools/brain/lookout.py`. |
 
-A number is spent only once it is published. When a candidate fails and is fixed, the owner types the same tag line again once a new clean copy with the fix is in `main` ("The way in"): the tag moves to the fixed commit, and the workflow replaces the draft and its image. A published number is never built again.
+A number is spent only once it is published. Until then the same number is used again; a published one never is.
 
-**0.1.0 went out in another order** (#587; the owner's choice for that Version): the owner published the draft as a pre-release before its check and made the image package public (once); the lead installed it on `brain` from the Release page's line, set it up through its pages and played titles on it; the full check ran on the same image with the installed copy stopped meanwhile (`--stop-everyday-kaijuflow`, on the owner's word); the owner ruled on its one fail, then made it the full release, which built nothing. So a pre-release is not always a Test Version: the number tells them apart. Published as a pre-release, a number is spent too. Which order the next Version takes is the owner's to say, on its ticket.
+### The notes
+
+`release/notes/0.9.0.md` says in plain words what is new. It is written by hand, never made from commits or pull requests.
+
+- Leave out the Version's name and the Install section: the publishing workflow adds both.
+- Codename: Kaiju's What changed shows the notes to people who update, without the sections headed exactly "What you need" and "Install" (each up to the next heading of the same or a higher level; `ui/src/app/version/Notes.tsx`). So put nothing there that an update needs said, and let the rest read well without them.
+- **A change once the draft is there** is made in `release/notes/` and on the draft. The file itself never goes on the draft: it may have two marks where the draft has its install and removal lines. So the owner fetches the draft's own text, the AI changes the words in it, and the owner puts it back:
+
+  ```
+  ck-owner gh release view v0.9.0 -R OffbeatOrphan/Codename-Kaiju --json body --jq .body > /tmp/notes-0.9.0.md
+  ck-owner gh release edit v0.9.0 -R OffbeatOrphan/Codename-Kaiju --notes-file /tmp/notes-0.9.0.md
+  ```
+
+### What GitHub builds
+
+The tag starts the workflow "Publish a Version" ([.github/workflows/publish-version.yml](.github/workflows/publish-version.yml)). It runs only for the repo's owner and only in the app's public repo. It refuses a tag of another form or number, a number already published, a commit without the Version's written notes, and one whose `installer/rescue.py` lacks the owner's two public keys. It builds the image once from the tagged commit, for `linux/amd64` only, pushes it to `ghcr.io/offbeatorphan/codename-kaiju` as `<number>-candidate`, and makes a hidden draft Release (marked as a pre-release for a Test Version) with:
+
+- `codename-kaiju-version.json`, the Version file: the number, the commit, the fingerprints of Codename: Kaiju's and AltMount's images and of the three files below, and the address of the Releases list, where installed copies look for Versions from then on;
+- `docker-compose.yml`, the Version's compose file: this repo's development one made project `codename-kaiju` (the everyday Codename: Kaiju), with both images by fingerprint and no build line;
+- `codename_kaiju.py`, the Installer's program (`installer/codename_kaiju.py` of the tagged commit; spec #565, ADR 0016);
+- `rescue.py`, the rescue program (`installer/rescue.py` of the tagged commit; ADR 0017);
+- the notes: the Version's name, its text from `release/notes/`, and the Installer's install line and removal line for this tag. Each downloads this Version's `codename_kaiju.py` from its own Release and runs it with `sudo`; both stay as they are when the notes are changed.
+
+The publish starts it again: it adds the number as a tag to the same image and builds nothing. There is no `latest` tag: installs name fingerprints. Everything but checkout, build and push is [release/publishversion.py](release/publishversion.py), tested with a fake GitHub in `npm run check:release`.
+
+**0.1.0 went out in another order** (#587; the owner's choice for that Version): the owner published the draft as a pre-release before its check and made the image package public (once); the lead installed it on `brain` from the Release page's line, set it up through its pages and played titles on it; the full check ran on the same image with the installed copy stopped meanwhile (`--stop-everyday-kaijuflow`, on the owner's word); the owner ruled on its one fail, then made it the full release, which built nothing. So a pre-release is not always a Test Version: the number tells them apart. Published as a pre-release, a number is spent too. No later Version can go out that way: `sign` and `finish` refuse a published one.
 
 ### The owner's signature
 
-Installed copies take an update only when the owner signed its Version file (ADR 0017; spec #574). The owner signs between step 2 and step 4, a Test Version before its publish too, with `ck-owner python3 -I tools/brain/signversion.py` ([tools/brain/signversion.py](tools/brain/signversion.py)), in a terminal window of their own: it asks for a password, so it refuses inside Claude Code. The password is never typed in a chat.
+Installed copies take an update only when the owner signed its Version file (ADR 0017; spec #574). The owner signs with `sign`, line 3 of "The owner's lines". It asks for a password, so it refuses inside Claude Code. The password is never typed in a chat.
 
-- **The keys, once:** `python3 -I tools/brain/signversion.py make main`, then `python3 -I tools/brain/signversion.py make spare`. Each makes one file, locked with its own password, and says where it is; the owner copies both files into their own cloud, never to GitHub. Either key signs. A session then runs `python3 -I tools/brain/signversion.py public` and puts the two public lines (not secret) in `KEYS` in `installer/rescue.py`, as two quoted lines, with a pull request.
-- **Each Version:** `ck-owner python3 -I tools/brain/signversion.py 0.1.1` (`ck-owner python3 -I tools/brain/signversion.py 0.1.1 spare` with the spare key). A box asks the passphrase of their GitHub key, then the terminal asks the signing key's password. First it looks for anything old or private (the clean test) in the draft's title, notes and files and in the whole image, which Docker downloads: one to two minutes. With a find, or when it could not look at all of it, it shows why, asks for no password and signs nothing. Then it holds the draft against the commit the owner tagged in `~/code/Codename-Kaiju`: the Version file must name that commit and its AltMount pin, `codename_kaiju.py` and `rescue.py` must be that commit's `installer/` files byte for byte, and `docker-compose.yml` the one the publishing workflow makes from that commit's; with any difference, or no such tag there (`git -C ~/code/Codename-Kaiju fetch origin --tags --force` first), it signs nothing either (#1254). The same search comes first on its own (`! ck-owner python3 -I tools/brain/signversion.py search 0.1.1`, in the session, so the lead reads what it says), and the lead asks the owner to sign only when it found nothing. Then it signs the draft's Version file and checks the signature as a computer will. A Test Version's signature goes on its draft at once. A Version's stays on `brain`, in `~/.local/share/kaijuflow-signed/`, until its test on the blank machine passed (step 4); the title, notes and files are searched again just before it goes on. A draft built again is signed again.
-- **A lost file or password:** the cloud's copy goes back in its place, or the other key signs. Nothing else is lost. To change a key, a Version carries the new `KEYS` and is signed with a key the computers still accept; with both keys lost, each computer needs one install by hand.
+- **What `sign` does before it asks:** it looks for anything old or private in the draft's title, notes and files and in the whole image, one to two minutes. An image found clean is searched again only when the image, the search or what it looks for changed. Then it holds the draft against the commit the owner tagged in `~/code/Codename-Kaiju`: the commit, AltMount's pin, both programs, the compose file and the address of the Releases list. With a find or a difference it asks for no password and signs nothing.
+- **What it keeps:** the signature and the draft's exact files, title and notes, in `~/.local/share/kaijuflow-signed/`. The blank machine's test reads those. A Test Version's signature goes on its draft at once; a Version's goes on with `finish`, once that test passed. A draft built again is signed again.
+- **What `finish` leaves:** a receipt of its last search, of exactly what it read, in `~/.local/share/kaijuflow-searched/`. The lookout holds each published Version above 0.8.0 against its receipt, so a later change is noticed.
+- **The keys, made once:** `python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make main`, then `python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make spare`. Each makes one file, locked with its own password, and says where it is; the owner copies both files into their own cloud, never to GitHub. The AI then runs `python3 -I tools/brain/signversion.py public` and puts the two public lines (not secret) in `KEYS` in `installer/rescue.py`, as two quoted lines, with a pull request.
+- **A lost file or password:** the cloud's copy goes back in its place, or the spare key signs: `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py 0.9.0 spare`. Nothing else is lost. To change a key, a Version carries the new `KEYS` and is signed with a key the computers still accept; with both keys lost, each computer needs one install by hand.
 
 ### Before the repo moves or goes private
 
 Installed copies look for Versions at one address, the list of Releases. Each signed Version file says in `place` where to look from then on, and the signed one with the highest number a computer has seen counts (#705). The computer goes over once the list there holds a signed Release of that number or a higher one; until then it keeps looking at the old place, and afterwards it never asks the old one again. So do this in order, while the repo is still public where it is:
 
 1. **Have the new place first.** The new account or repo name must be the owner's before a Version names it: whoever has that address decides what computers see there (never what they install, which is signed). It must be a list in GitHub's form that anyone can read without logging in: `https://api.github.com/repos/<owner>/<repo>/releases`. A private repo's list and files cannot be read, so if the code goes private, the Releases go to a public repo of their own.
-2. **Publish a Version that says so, at the old place.** In `step_draft` of [release/publishversion.py](release/publishversion.py), set `place` to the new address, with a pull request; then make, sign, test and publish the Version as always. Before signing, read `place` in the draft's `codename-kaiju-version.json`. Computers with a Version follow only a Version no longer marked a pre-release; every later one published at the old place must say the new address too.
+2. **Publish a Version that says so, at the old place.** In `step_draft` of [release/publishversion.py](release/publishversion.py), set `place` to the new address, and `PLACE` in `tools/brain/signversion.py` to the same, with a pull request; then make, sign, test and publish the Version as always. `sign` refuses a draft whose `place` is another. Computers with a Version follow only a Version no longer marked a pre-release; every later one published at the old place must say the new address too.
 3. **Put that Release at the new place.** When GitHub moves or renames the repo, the Releases go along. Into another repo, copy it: the same tag, notes and files, byte for byte, with `codename-kaiju-version.json.sig`, published and not a pre-release. Check it in a browser window that is not logged in: the address opens, and the Release's files download.
 4. **Keep the images public.** Version files and compose files name them at `ghcr.io/offbeatorphan/codename-kaiju`, and going back to an older Version downloads them from there. The package's visibility is its own setting on GitHub: look at it after the change. A move to another account leaves the images at the old name, so that account and its package stay.
 5. **Change the addresses in the code** for the Versions after it: `PAGES` and `FIRST_PLACE` in `installer/codename_kaiju.py`, `RELEASES_LIST` and the repair line in `src/setup/helperRepair.ts`, `REPO` in `release/versionfile.py`, `IMAGE` there too if the images move, and the links in README.md, INSTALLATION.md and SETUP.md. `step_draft` takes the workflow's own repo again if the Releases are made there.
