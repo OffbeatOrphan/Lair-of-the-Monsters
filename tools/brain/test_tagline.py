@@ -111,12 +111,12 @@ class WhoTypesItTest(AppGuardCase):
                 else:
                     self.assertIsNone(said)
 
-    def test_what_changes_the_public_repo_or_reads_a_draft_has_the_owners_key(self):
+    def test_what_changes_the_public_repo_or_reads_a_draft_has_the_owners_key_and_nothing_else_has(self):
+        """The blank machine's test neither: the key is not open meanwhile (#1287)."""
+        needs = re.compile(r'release\.py \w+ \S+$|signversion\.py (?:search )?\d|gh release |gh run rerun .*' + re.escape(APP))
         for command in commands(section()):
-            words = re.search(r'release\.py \w+ \S+(?! --practice)$|signversion\.py (?:search )?\d|gh release |gh run rerun .*' + re.escape(APP), command)
-            if words:
-                with self.subTest(command):
-                    self.assertIn('ck-owner', command)
+            with self.subTest(command):
+                self.assertEqual('ck-owner' in command, bool(needs.search(command)))
 
 
 class StepsTest(unittest.TestCase):
