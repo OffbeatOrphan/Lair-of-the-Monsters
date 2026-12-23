@@ -211,7 +211,7 @@ export async function createFakeReactor(listen) {
       // one does, one is asked then, and only a 480 is a refusal.
       const said = login.username ? '' : await connection.ask('BODY <login-test@kaiju.invalid>').catch(() => '');
       connection.close();
-      if (said.startsWith('480')) return { ok: false, code: 480, message: `The server needs a login: ${said}` };
+      if (said.startsWith('480')) return { ok: false, code: 480, message: `The server refused the connection: ${said}` };
       return { ok: true };
     } catch (e) { return { ok: false, message: e.message, ...(e.code ? { code: e.code } : {}) }; }
   }
