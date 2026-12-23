@@ -1,5 +1,5 @@
 // Safeguard 3a & 3b (TypeScript): streamOpened / hasBigHole / preparedAgain live on the Yamata Reactor
-// backend (`src/backends/kaiju.ts`) and `src/play/playingFile.ts` with zero reliance on `src/play/gate.ts`.
+// backend (`src/backends/kaiju.ts`) and `src/play/playingFile.ts`.
 // Explicit 3-value boundary tests (4, 5, 6 consecutive 430s) covering both the notice-listener lifecycle
 // and end-to-end Rust `kaiju-distributor` check-ahead behavior.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/safeguard-3-holes-lifecycle.test.ts

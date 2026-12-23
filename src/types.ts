@@ -113,7 +113,7 @@ export interface UsenetProvider {
   password: string;              // Usenet account password
   enabled: boolean;              // Can turn providers on/off
   type: 'pool' | 'backup';      // Pool = primary, Backup = fallback for missing articles
-  connections?: number;          // Connections the account allows; the built-in AltMount gets them
+  connections?: number;          // Connections the account allows; the Yamata Reactor gets them
 }
 
 // Health check configuration for verifying NZB availability. The check runs when a

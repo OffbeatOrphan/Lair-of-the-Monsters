@@ -1,6 +1,5 @@
-// AltMount's leftovers in config.json: its login to the Distributor, the two connection shares and the quiet zone. While
-// AltMount is the Backend (BACKEND_ID=altmount) they are in use and a start keeps them; under the Yamata Reactor, the
-// default, a start drops them and says nothing.
+// AltMount's leftovers in config.json: its login, the two connection shares and the quiet zone. A start drops them and
+// says nothing, whatever an old BACKEND_ID in the environment says.
 // The starts are processes of their own over a throwaway copy of src/, so the real startup writes the real file and the
 // repo's config/ is never touched.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/altmount-settings-dropped.test.ts
@@ -21,23 +20,17 @@ const old = () => ({
   distributor: { altmountLogin: { ...LOGIN }, settings: { kaiju_share_pct: 70, altmount_share_pct: 30, quiet_zone_ms: 95, gate_threshold: 900 } },
 });
 
-test('under AltMount all four stay', () => {
+test('all four go, and the other numbers stay', () => {
   const c = old();
-  assert.equal(dropAltmountSettings(c, 'altmount'), false);
-  assert.deepEqual(c, old());
-});
-
-test('under the kaiju Backend all four go, and the other numbers stay', () => {
-  const c = old();
-  assert.equal(dropAltmountSettings(c, 'kaiju'), true);
+  assert.equal(dropAltmountSettings(c), true);
   assert.deepEqual(c, { indexers: [], headStartMigrated: true, distributor: { settings: { gate_threshold: 900 } } });
-  assert.equal(dropAltmountSettings(c, 'kaiju'), false, 'a second start finds nothing to drop');
+  assert.equal(dropAltmountSettings(c), false, 'a second start finds nothing to drop');
 });
 
-test('a config with no Distributor section, or half of one, is left as it is', () => {
+test('a config with no `distributor` section, or half of one, is left as it is', () => {
   for (const c of [{}, { distributor: null }, { distributor: {} }, { distributor: { settings: null } }, { distributor: { settings: { piece_inflight: 6 } } }]) {
     const before = structuredClone(c);
-    assert.equal(dropAltmountSettings(c as Record<string, unknown>, 'kaiju'), false);
+    assert.equal(dropAltmountSettings(c as Record<string, unknown>), false);
     assert.deepEqual(c, before);
   }
 });
@@ -62,12 +55,13 @@ function start(backend: 'altmount' | 'kaiju' | undefined, config: object) {
   }
 }
 
-test('a start with BACKEND_ID=altmount keeps them in config.json; the default and BACKEND_ID=kaiju drop them without a word', () => {
-  const kept = start('altmount', old());
-  assert.deepEqual(kept.saved, old());
-  for (const backend of [undefined, 'kaiju'] as const) {
+test('a start drops them from config.json without a word', () => {
+  const clean = { indexers: [], headStartMigrated: true, distributor: { settings: { gate_threshold: 900 } } };
+  const nothingToDrop = start(undefined, clean);
+  assert.deepEqual(nothingToDrop.saved, clean);
+  for (const backend of [undefined, 'kaiju', 'altmount'] as const) {
     const dropped = start(backend, old());
-    assert.deepEqual(dropped.saved, { indexers: [], headStartMigrated: true, distributor: { settings: { gate_threshold: 900 } } }, `BACKEND_ID ${backend}`);
-    assert.equal(dropped.log, kept.log, 'the drop is not announced');
+    assert.deepEqual(dropped.saved, clean, `BACKEND_ID ${backend}`);
+    assert.equal(dropped.log, nothingToDrop.log, 'the drop is not announced');
   }
 });

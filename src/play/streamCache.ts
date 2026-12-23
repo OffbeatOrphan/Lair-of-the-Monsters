@@ -37,7 +37,7 @@ const pendingCache = new Map<string, Pending>();
 const BROKEN_VIDEO_PATH_TTL_MS = 60_000;
 const brokenVideoPaths = new Map<string, number>(); // videoPath → expiresAt
 
-/** Mark a video path as broken (WebDAV 4xx/5xx during streaming or probe). */
+/** Mark a video path as broken (the Backend answered 4xx/5xx during streaming or probe). */
 export function markVideoPathBroken(videoPath: string): void {
   brokenVideoPaths.set(videoPath, Date.now() + BROKEN_VIDEO_PATH_TTL_MS);
 }

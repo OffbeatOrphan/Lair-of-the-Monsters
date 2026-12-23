@@ -226,9 +226,3 @@ test('GET /api/status and verdict use Yamata Reactor label and StatusPage.tsx ex
   // The search box finds the check by either name.
   assert.match(page('status.search.ts'), /words: '[^']*\baltmount\b[^']*\byamata reactor\b/);
 });
-
-test('with AltMount, which keeps no video here, the Status answer says so', async () => {
-  process.env.BACKEND_ID = 'altmount';
-  const data = await (await fetch(`${baseUrl}/api/status?fresh=1`)).json() as { cachesVideo: boolean; connections: { altmount: { label?: string } } };
-  assert.deepEqual([data.cachesVideo, data.connections.altmount.label], [false, 'AltMount']);
-});
