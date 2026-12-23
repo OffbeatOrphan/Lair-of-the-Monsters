@@ -1,7 +1,7 @@
 // UsenetPage Yamata Reactor rail and tuning model tests:
-// - omits stat_inflight (BODY and STAT share piece_inflight) and AltMount-only keys
+// - omits the three saved numbers the Yamata Reactor does not use
 // - validates the 7 Yamata Reactor tuning settings that do something and builds clean payloads
-// - derives every rail state cleanly for active Yamata Reactor and pre-cutover modes
+// - derives every rail state: checking, running, connected in part, not answering, and a failed look
 // - ensures zero "Distributor", "AltMount", or "NNTP" leak into Yamata Reactor user-facing text
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -40,11 +40,8 @@ test('Yamata Reactor tuning exposes only active shared-pool fields and omits sta
     'retry_late_sec',
     'big_hole_pieces',
   ]);
-  for (const hidden of HIDDEN_YAMATA_TUNING_KEYS) {
-    assert.ok(!keys.includes(hidden as never), `${hidden} must be hidden for Yamata Reactor`);
-  }
   // CONTRACT.md: checked and not used.
-  for (const unused of ['stat_inflight', 'gate_wait_sec', 'silent_provider_sec'] as const) assert.ok(HIDDEN_YAMATA_TUNING_KEYS.includes(unused));
+  assert.deepEqual([...HIDDEN_YAMATA_TUNING_KEYS], ['stat_inflight', 'gate_wait_sec', 'silent_provider_sec']);
 });
 
 test('validateYamataTuningDraft validates bounds, cross-field egress rule, and excludes hidden keys', () => {
@@ -80,7 +77,6 @@ test('deriveYamataReactorRailView handles active Yamata Reactor states and metri
       backend: 'kaiju',
       reactor: { configured: true, open: 8, busy: 2, plan: 20, playing: 1, copies: 1 },
     },
-    tuningInUse: true,
   });
   assert.equal(ready.tone, 'ok');
   assert.equal(ready.state, 'Running, built in');
@@ -97,7 +93,6 @@ test('deriveYamataReactorRailView handles active Yamata Reactor states and metri
       backend: 'kaiju',
       reactor: { configured: true, open: 4, plan: 20, loginError: '481 Max connections reached' },
     },
-    tuningInUse: true,
   });
   assert.equal(warn.tone, 'warn');
   assert.equal(warn.state, 'Connected in part');
@@ -111,7 +106,6 @@ test('deriveYamataReactorRailView handles active Yamata Reactor states and metri
       detail: 'Distributor is not running on NNTP socket',
       backend: 'kaiju',
     },
-    tuningInUse: false,
   });
   assert.equal(down.tone, 'danger');
   assert.equal(down.canRetry, true);
@@ -119,39 +113,26 @@ test('deriveYamataReactorRailView handles active Yamata Reactor states and metri
   assert.match(down.summary, /Yamata Reactor/);
 });
 
-test('deriveYamataReactorRailView handles checking, pre-cutover standby/running, and errors', () => {
-  const checking = deriveYamataReactorRailView({ engine: null, tuningInUse: null });
-  assert.equal(checking.tone, 'checking');
-
-  const standby = deriveYamataReactorRailView({
-    engine: { ok: true, state: 'Connected, built in', builtIn: true },
-    tuningInUse: false,
-  });
-  assert.equal(standby.tone, 'off');
-  assert.equal(standby.state, 'Standby');
-  assert.equal(standby.canRetry, false);
-
-  const running = deriveYamataReactorRailView({
-    engine: { ok: true, state: 'Connected, built in', builtIn: true },
-    tuningInUse: true,
-  });
-  assert.equal(running.tone, 'ok');
-  assert.equal(running.state, 'Running, built in');
+test('deriveYamataReactorRailView says it is checking until the engine answers, and a failed look is never taken for running', () => {
+  const checking = deriveYamataReactorRailView({ engine: null });
+  assert.deepEqual([checking.tone, checking.canRetry], ['checking', false]);
 
   const failed = deriveYamataReactorRailView({
-    engine: { ok: true, state: 'Connected, built in', builtIn: true },
-    tuningInUse: null,
-    tuningError: 'Could not reach the Distributor',
+    engine: { ok: false, state: 'Unknown', detail: 'Could not reach the Distributor' },
   });
-  assert.equal(failed.tone, 'danger');
-  assert.equal(failed.canRetry, true);
-  assert.doesNotMatch(failed.summary, FORBIDDEN_UI_TERMS);
+  assert.deepEqual([failed.tone, failed.state, failed.canRetry], ['danger', 'Status unavailable', true]);
+  assert.equal(failed.summary, 'Could not reach the Yamata Reactor');
+
+  // An answer that does not say what streams the videos is a failed look too, even one that says ok.
+  const nameless = deriveYamataReactorRailView({ engine: { ok: true, state: 'Connected, built in', builtIn: true } });
+  assert.deepEqual([nameless.tone, nameless.state, nameless.canRetry], ['danger', 'Status unavailable', true]);
+  assert.match(nameless.summary, /did not say what streams the videos/);
 });
 
 test('Yamata Reactor user-facing text never exposes Distributor, AltMount, or NNTP', () => {
   assert.equal(
-    sanitizeUserFacingReactorText('The Distributor sent NNTP pieces to AltMount.'),
-    'The Yamata Reactor sent Usenet pieces to Yamata Reactor.',
+    sanitizeUserFacingReactorText('The Distributor sent NNTP pieces.'),
+    'The Yamata Reactor sent Usenet pieces.',
   );
 
   for (const group of YAMATA_TUNING_GROUPS) {
@@ -198,22 +179,19 @@ test('GET /api/usenet/altmount names the Reactor and its health, and the rail tu
   await withRoutes({ ...REACTOR, ok: true, message: 'ready', reactor: { configured: true, open: 8, busy: 2, plan: 20, playing: 1, loginError: '' } }, async call => {
     const engine = await call('GET', '/api/usenet/altmount');
     assert.equal(isYamataReactorBackend(engine), true);
-    const rail = deriveYamataReactorRailView({ engine, tuningInUse: true });
+    const rail = deriveYamataReactorRailView({ engine });
     assert.deepEqual([rail.tone, rail.state], ['ok', 'Running, built in']);
     assert.deepEqual(rail.metrics, [{ label: 'Connections', value: '8 / 20 (2 busy)' }, { label: 'Playing', value: '1' }]);
   });
   await withRoutes({ ...REACTOR, ok: false, httpStatus: 503, message: 'Yamata Reactor is not answering', reactor: null }, async call => {
-    const rail = deriveYamataReactorRailView({ engine: await call('GET', '/api/usenet/altmount'), tuningInUse: true });
+    const rail = deriveYamataReactorRailView({ engine: await call('GET', '/api/usenet/altmount') });
     assert.deepEqual([rail.tone, rail.state, rail.canRetry], ['danger', 'Not answering', true]);
     assert.match(rail.summary, /restart Codename: Kaiju/i, 'it says what to do');
-  });
-  await withRoutes({ builtIn: true, setupError: '', httpStatus: 200, backend: 'altmount', ok: true, message: '' }, async call => {
-    assert.deepEqual(await call('GET', '/api/usenet/altmount'), { ok: true, state: 'Connected, built in', builtIn: true, backend: 'altmount' });
   });
 });
 
 test('saving the tuning form keeps the saved numbers the form does not show, and Undo brings them all back after a reset', async () => {
-  const stored = { kaiju_share_pct: 70, altmount_share_pct: 30, quiet_zone_ms: 200, gate_wait_sec: 3, piece_inflight: 8 };
+  const stored = { stat_inflight: 24, gate_wait_sec: 3, silent_provider_sec: 8, piece_inflight: 8 };
   await withRoutes({ ...REACTOR, ok: true, message: '' }, async (call, saved) => {
     const before = parseTuningReply(await call('GET', '/api/distributor-settings'));
     const checked = validateYamataTuningDraft({ ...toYamataTuningDraft(before.settings), piece_inflight: '6' });

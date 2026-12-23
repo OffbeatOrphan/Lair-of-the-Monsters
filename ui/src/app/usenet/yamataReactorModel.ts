@@ -4,7 +4,7 @@
 
 import { parseNumbers, type NumericFieldSpec } from './tuningFields.ts';
 
-export type EngineBackendId = 'altmount' | 'kaiju';
+export type EngineBackendId = 'kaiju';
 
 export interface YamataReactorHealthView {
   configured: boolean;
@@ -45,7 +45,6 @@ export interface YamataTuningState {
   overrides: Partial<YamataTuningSettings>;
   /** The saved numbers the form does not show, as they came: a save leaves them, an Undo brings them back. */
   unshown: Record<string, unknown>;
-  inUse: boolean;
   warning?: string;
 }
 
@@ -72,18 +71,14 @@ export interface YamataReactorRailView {
 }
 
 /**
- * Legacy or inactive keys kept out of the Yamata Reactor tuning form:
+ * Saved numbers the Yamata Reactor does not use, kept out of the Yamata Reactor tuning form:
  * - `gate_wait_sec`, `silent_provider_sec`: the Yamata Reactor checks them and does not use them (CONTRACT.md).
  * - `stat_inflight`: downloads and checks share `piece_inflight` in the shared pool.
- * - `kaiju_share_pct`, `altmount_share_pct`, `quiet_zone_ms`: unused without a separate sidecar.
  */
 export const HIDDEN_YAMATA_TUNING_KEYS = [
   'stat_inflight',
   'gate_wait_sec',
   'silent_provider_sec',
-  'kaiju_share_pct',
-  'altmount_share_pct',
-  'quiet_zone_ms',
 ] as const;
 
 export const YAMATA_TUNING_DEFAULTS: Readonly<YamataTuningSettings> = Object.freeze({
@@ -192,11 +187,13 @@ export function isYamataReactorBackend(status: UsenetEngineStatus | null): boole
   return status?.backend === 'kaiju';
 }
 
-/** Ensures internal or legacy wording never leaks into Yamata Reactor user-facing copy. */
+/** Said when an answer about the engine does not name it: a failed look. */
+export const NO_BACKEND_NAMED = 'Codename: Kaiju did not say what streams the videos.';
+
+/** Ensures internal wording never leaks into Yamata Reactor user-facing copy. */
 export function sanitizeUserFacingReactorText(text: string): string {
   return text
     .replace(/\bDistributor\b/gi, 'Yamata Reactor')
-    .replace(/\bAltMount\b/gi, 'Yamata Reactor')
     .replace(/\bNNTP\b/gi, 'Usenet');
 }
 
@@ -231,7 +228,6 @@ export interface TuningReply {
   settings?: Partial<Record<string, unknown>>;
   defaults?: Partial<Record<string, unknown>>;
   overrides?: Partial<Record<string, unknown>>;
-  inUse?: boolean;
   warning?: string;
   error?: string;
   message?: string;
@@ -244,7 +240,6 @@ export function parseTuningReply(body: TuningReply): YamataTuningState {
     defaults: pickYamataTuning(body.defaults),
     overrides: pickYamataOverrides(body.overrides),
     unshown: Object.fromEntries(Object.entries(body.overrides ?? {}).filter(([key]) => hidden.includes(key))),
-    inUse: body.inUse === true,
     warning: body.warning ? sanitizeUserFacingReactorText(body.warning) : undefined,
   };
 }
@@ -302,14 +297,8 @@ function reactorMetricsOf(reactor?: YamataReactorHealthView): YamataReactorMetri
   return metrics;
 }
 
-export function deriveYamataReactorRailView(input: {
-  engine: UsenetEngineStatus | null;
-  tuningInUse: boolean | null;
-  tuningError?: string | null;
-}): YamataReactorRailView {
-  const { engine, tuningInUse, tuningError } = input;
-
-  if (engine === null && tuningInUse === null && !tuningError) {
+export function deriveYamataReactorRailView({ engine }: { engine: UsenetEngineStatus | null }): YamataReactorRailView {
+  if (engine === null) {
     return {
       tone: 'checking',
       state: 'Checking Yamata Reactor…',
@@ -319,72 +308,42 @@ export function deriveYamataReactorRailView(input: {
     };
   }
 
-  if (isYamataReactorBackend(engine)) {
-    const metrics = reactorMetricsOf(engine?.reactor);
-    if (engine?.ok) {
-      if (engine.reactor?.loginError) {
-        return {
-          tone: 'warn',
-          state: 'Connected in part',
-          summary: sanitizeUserFacingReactorText(engine.reactor.loginError),
-          metrics,
-          canRetry: true,
-        };
-      }
-      return {
-        tone: 'ok',
-        state: sanitizeUserFacingReactorText(engine.state || 'Running, built in'),
-        summary: 'Codename: Kaiju runs the Yamata Reactor and gives it your provider; there is nothing to manage.',
-        metrics,
-        canRetry: false,
-      };
-    }
+  if (!isYamataReactorBackend(engine)) {
     return {
       tone: 'danger',
-      state: sanitizeUserFacingReactorText(engine?.state || 'Not answering'),
+      state: 'Status unavailable',
+      summary: sanitizeUserFacingReactorText(engine.detail || NO_BACKEND_NAMED),
+      metrics: [],
+      canRetry: true,
+    };
+  }
+
+  const metrics = reactorMetricsOf(engine.reactor);
+  if (!engine.ok) {
+    return {
+      tone: 'danger',
+      state: sanitizeUserFacingReactorText(engine.state || 'Not answering'),
       summary: sanitizeUserFacingReactorText(
-        engine?.detail || 'Codename: Kaiju could not reach the Yamata Reactor. Check that it is running, then check again.',
+        engine.detail || 'Codename: Kaiju could not reach the Yamata Reactor. Check that it is running, then check again.',
       ),
       metrics,
       canRetry: true,
     };
   }
-
-  if (tuningError) {
+  if (engine.reactor?.loginError) {
     return {
-      tone: 'danger',
-      state: 'Status unavailable',
-      summary: sanitizeUserFacingReactorText(tuningError),
-      metrics: [],
+      tone: 'warn',
+      state: 'Connected in part',
+      summary: sanitizeUserFacingReactorText(engine.reactor.loginError),
+      metrics,
       canRetry: true,
     };
   }
-
-  if (tuningInUse === null) {
-    return {
-      tone: 'checking',
-      state: 'Checking Yamata Reactor…',
-      summary: '',
-      metrics: [],
-      canRetry: false,
-    };
-  }
-
-  if (tuningInUse) {
-    return {
-      tone: 'ok',
-      state: 'Running, built in',
-      summary: 'Shares your Usenet connections across checking and streaming. Playing always comes first.',
-      metrics: [],
-      canRetry: false,
-    };
-  }
-
   return {
-    tone: 'off',
-    state: 'Standby',
-    summary: 'Built in and ready. Your tuning numbers are saved for when the Yamata Reactor is running.',
-    metrics: [],
+    tone: 'ok',
+    state: sanitizeUserFacingReactorText(engine.state || 'Running, built in'),
+    summary: 'Codename: Kaiju runs the Yamata Reactor and gives it your provider; there is nothing to manage.',
+    metrics,
     canRetry: false,
   };
 }

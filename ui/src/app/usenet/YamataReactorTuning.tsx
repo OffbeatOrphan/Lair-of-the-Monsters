@@ -1,5 +1,5 @@
 // Editable raw Yamata Reactor tuning numbers, on the Usenet page and in the Playback page's Yamata Reactor section.
-// Omits inactive shared-pool and legacy keys so every shown setting takes effect.
+// Omits the saved numbers the Yamata Reactor does not use, so every shown setting takes effect.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Block } from '@/components/layout';
 import { Button, FormFooter, StateLine, TextField, Toggle, type SaveResult } from '@/components/form';
@@ -34,7 +34,6 @@ function SectionGroup({ title, note, children }: { title: string; note?: string;
 interface TuningProps {
   load: YamataTuningLoad;
   onUpdated: (state: YamataTuningState) => void;
-  activeYamata: boolean;
 }
 
 export function YamataReactorTuning(props: TuningProps) {
@@ -46,7 +45,7 @@ export function YamataReactorTuning(props: TuningProps) {
 }
 
 /** The form alone, for a page with a section of its own around it. */
-export function YamataReactorTuningForm({ load, onUpdated, activeYamata }: TuningProps) {
+export function YamataReactorTuningForm({ load, onUpdated }: TuningProps) {
   const [draft, setDraft] = useState<YamataTuningDraft | null>(null);
   const [errors, setErrors] = useState<YamataTuningFieldErrors>({});
   const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
@@ -75,7 +74,7 @@ export function YamataReactorTuningForm({ load, onUpdated, activeYamata }: Tunin
   }
   if (!draft) return null;
 
-  const { defaults, inUse } = load.state;
+  const { defaults } = load.state;
   const busy = result.phase === 'busy';
 
   const setNumeric = (key: YamataTuningNumericKey, value: string) => {
@@ -164,12 +163,6 @@ export function YamataReactorTuningForm({ load, onUpdated, activeYamata }: Tunin
 
   return (
     <form noValidate className="flex flex-col gap-4 p-4" onSubmit={onSubmit}>
-      {!inUse && !activeYamata && (
-        <p className="m-0 text-[13px] text-text-muted">
-          Saved for when the built-in Yamata Reactor is running.
-        </p>
-      )}
-
       {YAMATA_TUNING_GROUPS.map((group) => (
         <SectionGroup key={group.id} title={group.title} note={group.note}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
