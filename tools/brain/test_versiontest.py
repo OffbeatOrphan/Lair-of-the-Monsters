@@ -393,7 +393,10 @@ class PassTest(VersionTestCase):
     def test_what_passed_is_not_run_again_for_the_same_draft(self):
         self.release('0.1.1')
         draft = self.signed_draft('0.1.2')
-        self.assertEqual(self.run_tool('0.1.2')[0], 0)
+        code, said = self.run_tool('0.1.2')
+        self.assertEqual(code, 0, said)
+        self.assertEqual(said.rstrip().splitlines()[-1], 'Next: the owner types, in a terminal window of their own: '
+                         'ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py finish 0.1.2')
         starts = self.calls('start')
         code, said = self.run_tool('0.1.2')
         self.assertEqual(code, 0, said)
@@ -522,7 +525,7 @@ class HoldTest(VersionTestCase):
                 code, said = self.run_tool('0.1.2')
                 self.assertEqual(code, 1, said)
                 self.assertIn(words, said)
-                self.assertIn('release.py sign 0.1.2', said)
+                self.assertIn('ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py sign 0.1.2', said)
                 self.assertEqual(self.calls('start', 'stop', 'reset'), [])
                 self.assertFalse(os.path.exists(os.path.join(self.kept('0.1.2'), 'tested.json')))
 

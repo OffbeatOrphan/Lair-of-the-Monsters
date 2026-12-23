@@ -13,6 +13,7 @@ from unittest import mock
 import appguard
 import apppush
 import cleancopy
+import freshfolder
 import cleansearch
 import guard
 import lookout
@@ -387,14 +388,14 @@ class AnotherRepoMadePublicTest(AppGuardCase):
 
 class OwnersKeyTest(AppGuardCase):
     """The owner's own key for the app's public repo is locked with their passphrase; `ck-owner` unlocks it for one command. The
-    agents' key cannot write there, so only the owner types it, with `!` before it."""
+    agents' key cannot write there, so only the owner types it."""
     CK = 'ck-owner git -C ~/code/Codename-Kaiju push origin main'
 
     def test_the_owner_is_handed_the_way_in_through_their_key(self):
         """Main takes only a commit whose tests passed, so the first push goes to a branch, never straight to main: `open`, then `ship`."""
         for said in (appguard.REFUSE_OWNER, appguard.ONE_WAY, self.judge(DO, self.app)):
             with self.subTest(said):
-                self.assertIn('`! ck-owner python3 -I tools/brain/release.py open X.Y.Z`', said)
+                self.assertIn(f'`ck-owner python3 -I {freshfolder.FOLDER}/tools/brain/release.py open X.Y.Z` in a terminal window of their own', said)
                 self.assertNotIn(self.CK, said)
                 self.assertIn('"How a Version is made"', said)
 
@@ -491,6 +492,16 @@ class OwnersCommandsTest(AppGuardCase):
         for word in ('open', 'ship', 'sign', 'finish', 'withdraw'):
             self.no(f'{self.RUN} {word} 0.9.0', f'cd {self.lair} && {self.RUN} {word} 0.9.0 2>&1 | tail -5')
         self.refuses(f'ck-owner {self.OPEN}', why='Only the owner types `ck-owner`')
+
+    def test_the_owners_whole_line_is_refused_with_and_without_the_key(self):
+        """The form the owner is handed (#1288), its folder written in each way a shell reads it."""
+        folder = freshfolder.FOLDER.removeprefix('~')
+        for home in ('~', '$HOME', '${HOME}', os.path.expanduser('~')):
+            for word in ('open', 'ship', 'sign', 'finish', 'withdraw'):
+                line = f'python3 -I {home}{folder}/tools/brain/release.py {word} 0.9.0'
+                self.no(line, line.replace(f'{home}{folder}/tools/brain/release.py', f'"{home}{folder}/tools/brain/release.py"'))
+                self.refuses(f'ck-owner {line}', f'~/.local/bin/ck-owner {line}', f'cd / && ck-owner {line}', f"bash -c 'ck-owner {line}'", why='Only the owner types `ck-owner`')
+        self.assertIn(f'`ck-owner python3 -I {freshfolder.FOLDER}/tools/brain/release.py <word> <number>`', self.judge(self.OPEN))
 
     def test_in_any_form(self):
         there = f'{HERE}/release.py open 0.9.0'

@@ -643,7 +643,7 @@ class PublishVersionTest(GuardCase):
     def test_the_owners_lines_in_developing_md_are_refused(self):
         """The lines the owner types to make a Version (DEVELOPING.md, "The owner's lines") are the owner's alone, without the key too."""
         with open(os.path.join(HERE, '..', '..', 'DEVELOPING.md')) as f:
-            lines = re.findall(r'`(?:! )?([^`]*ck-owner [^`]*)`', f.read().split("\n### The owner's lines\n")[1].split('\n### ')[0])
+            lines = re.findall(r'`([^`]*ck-owner [^`]*)`', f.read().split("\n### The owner's lines\n")[1].split('\n### ')[0])
         self.assertEqual([re.search(r'release\.py (\w+)', line)[1] for line in lines], ['open', 'ship', 'sign', 'finish', 'withdraw'])
         for line in (*lines, *(line.replace('ck-owner ', '') for line in lines)):
             code, err = self.hook(line)

@@ -8,10 +8,11 @@ import json
 import os
 import shutil
 
+from test_freshfolder import NOT_WHOLE
 from test_signversion import BUILT, HERE, MAIN, VersionCase, versionfile
 
 SIG = versionfile.FILE + '.sig'
-OWNERS = 'ck-owner python3 -I tools/brain/release.py'
+OWNERS = 'ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py'
 
 
 class WordCase(VersionCase):
@@ -36,6 +37,7 @@ class WordCase(VersionCase):
         code, said = self.sign(*line, tool='release.py', **more)
         if code != 2:
             self.assertRegex(said, r'Next: [^:]*(?:: [^:]*)?$')  # the last thing it says
+        self.assertNotRegex(said, NOT_WHOLE)
         return code, said
 
     def does(self, *line, **more):

@@ -26,6 +26,7 @@ from test_appguard import AppGuardCase
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = re.compile(r'python3 -I (?:\S*/)?tools/brain/(\w+\.py)')
 APP = release.REPO
+OWNERS = f'ck-owner python3 -I {freshfolder.FOLDER}/tools/brain/'  # an owner's line of our own, whole: it works in any folder
 
 # {a tool: (its module, {what it does once the line is read: what the stand-in gives})}. One of them is reached, or the line is wrong
 DOINGS = {
@@ -52,7 +53,7 @@ def commands(text):
     boxes = re.findall(r'^ *```\w*\n(.*?)^ *```', text, re.S | re.M)
     lines = [line.strip() for box in boxes for line in box.splitlines()]
     spans = re.findall(r'`([^`\n]+)`', re.sub(r'^ *```\w*\n.*?^ *```', '', text, flags=re.S | re.M))
-    return [re.sub(r'<(?:n|run)>', '12', c) for c in (*spans, *lines) if re.match(r'(?:! |cd |ck-owner |git |gh |python3 )', c)]
+    return [re.sub(r'<(?:n|run)>', '12', c) for c in (*spans, *lines) if re.match(r'(?:cd |ck-owner |git |gh |python3 )', c)]
 
 
 def takes(command):
@@ -93,7 +94,7 @@ class CommandsTest(unittest.TestCase):
     def test_the_guards_messages_hand_over_a_line_the_tool_takes(self):
         for said in (appguard.ONE_WAY, appguard.REFUSE_OWNER):
             lines = [c for c in commands(said.replace('X.Y.Z', '0.9.0')) if 'ck-owner' in c]
-            self.assertEqual(lines, ['! ck-owner python3 -I tools/brain/release.py open 0.9.0'])
+            self.assertEqual(lines, [f'{OWNERS}release.py open 0.9.0'])
             self.assertTrue(takes(lines[0]))
 
 
@@ -124,10 +125,24 @@ class StepsTest(unittest.TestCase):
         rows = [row.split(' | ') for row in re.findall(r'^\| (\d \| .*) \|$', part("The owner's lines"), re.M)]
         self.assertEqual([row[0] for row in rows], ['1', '2', '3', '4', '5'])
         self.assertEqual([re.search(r'release\.py (\w+) 0\.9\.0`', row[1])[1] for row in rows[:4]], ['open', 'ship', 'sign', 'finish'])
-        for row in rows[:4]:
-            own = release.WORDS[re.search(r'release\.py (\w+)', row[1])[1]].where != ''  # `sign` asks a password: never in the session
-            self.assertEqual((row[1].startswith('`! '), 'terminal' in row[2]), (not own, own), row)
+        self.assertTrue(all(row[1].startswith(f'`{OWNERS}release.py ') for row in rows[:4]), rows)
         self.assertIn('Publish release', rows[4][1])
+
+    def test_every_line_of_the_owners_is_whole_and_for_one_place(self):
+        """#1288: a terminal window of their own, said once above the table; never `!`, a `cd` or a folder it must be typed in."""
+        self.assertIn('a terminal window of your own, in any folder', part("The owner's lines").split('| You type')[0])
+        self.assertNotRegex(section(), r'! ?ck-owner|cd \S+ &&|in the session')
+        ours = [c for c in commands(section()) if TOOL.search(c) and ('ck-owner' in c or 'signversion.py make' in c)]
+        self.assertGreater(len(ours), 7)
+        for command in ours:
+            with self.subTest(command):
+                self.assertTrue(command.removeprefix('ck-owner ').startswith(OWNERS.removeprefix('ck-owner ')))
+
+    def test_the_owner_tells_the_lead_how_a_line_ended(self):
+        said, lead = part("The owner's lines"), part("The lead's steps, in order").split('\n1. ')[0]
+        for word in ('`Stopped:`', 'Next'):
+            self.assertIn(word, said.split('tell the lead how it ended')[1])
+            self.assertIn(word, lead)
 
     def test_each_step_ends_in_something_to_check(self):
         steps = self.steps()
@@ -164,7 +179,7 @@ class StepsTest(unittest.TestCase):
         self.assertIn('`withdraw`', way('lookout finds', 'before `ship`'))
         self.assertIn('`withdraw` refuses', way('lookout finds', 'after `ship`'))
         rerun = way("draft's build failed", 'by chance')  # `ship` again starts nothing (#1286)
-        self.assertIn(f'! ck-owner gh run rerun <run> --failed -R {APP}', rerun)
+        self.assertIn(f'`ck-owner gh run rerun <run> --failed -R {APP}', rerun)
         self.assertIn('Typing `ship` again starts nothing', rerun)
         self.assertIn('goes on where it was', way('blank machine', 'by chance'))
         self.assertIn('the whole test again', way('blank machine', 'real bug'))
@@ -173,8 +188,8 @@ class StepsTest(unittest.TestCase):
     def test_the_words_on_the_draft_are_changed_in_its_own_text(self):
         """release/notes/ can hold two marks where the draft has its install and removal lines, so that file never goes on it."""
         view, edit = [c for c in commands(part('The notes')) if 'gh release' in c]
-        self.assertRegex(view, rf'^! ck-owner gh release view v0\.9\.0 -R {APP} --json body --jq \.body > \S+$')
-        self.assertEqual(edit, f'! ck-owner gh release edit v0.9.0 -R {APP} --notes-file {view.split()[-1]}')
+        self.assertRegex(view, rf'^ck-owner gh release view v0\.9\.0 -R {APP} --json body --jq \.body > \S+$')
+        self.assertEqual(edit, f'ck-owner gh release edit v0.9.0 -R {APP} --notes-file {view.split()[-1]}')
 
     def test_the_old_way_is_gone(self):
         self.assertNotRegex(section(), r'six tests|[Nn]ot proved yet|push origin main|push -f|git tag|--draft=false|gh pr create|gh pr merge')

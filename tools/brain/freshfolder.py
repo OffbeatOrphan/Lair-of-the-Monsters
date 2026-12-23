@@ -16,6 +16,11 @@ MAIN = 'refs/heads/main'
 LONGEST = 120  # seconds for one answer from GitHub
 
 
+def owners_line(tool):
+    """`tool` as the owner is handed it: whole, so that it works in any terminal window, whatever folder that is in (#1288)."""
+    return f'python3 -I {FOLDER}/tools/brain/{tool}'
+
+
 class No(Exception):
     """Why the folder may not be used."""
 

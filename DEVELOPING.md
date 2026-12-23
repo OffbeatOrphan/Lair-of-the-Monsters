@@ -78,24 +78,31 @@ The rules behind it: [Only the owner publishes a Version](tools/brain/docs/rules
 
 ### The owner's lines
 
-| | You type | Where | What it does |
-| --- | --- | --- | --- |
-| 1 | `! ck-owner python3 -I tools/brain/release.py open 0.9.0` | in the session | Puts the copy on a branch of the public repo and opens its pull request. From then on it is public. |
-| 2 | `! ck-owner python3 -I tools/brain/release.py ship 0.9.0` | in the session | Puts that same copy in the public `main`, removes the branch and tags the Version. GitHub then builds the draft. |
-| 3 | `cd ~/code/Lair-of-the-Monsters && ck-owner python3 -I tools/brain/release.py sign 0.9.0` | in a terminal window of your own | Searches the draft, asks your signing password and signs it. |
-| 4 | `! ck-owner python3 -I tools/brain/release.py finish 0.9.0` | in the session | Puts the signature on the draft, searches it a last time and gives you its link. |
-| 5 | You click "Publish release" | on the page of that link | Publishes the Version. |
+Paste each line into a terminal window of your own, in any folder. That goes for every line of yours on this page.
+
+| | You type | What it does |
+| --- | --- | --- |
+| 1 | `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py open 0.9.0` | Puts the copy on a branch of the public repo and opens its pull request. From then on it is public. |
+| 2 | `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py ship 0.9.0` | Puts that same copy in the public `main`, removes the branch and tags the Version. GitHub then builds the draft. |
+| 3 | `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py sign 0.9.0` | Searches the draft, asks your signing password and signs it. |
+| 4 | `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py finish 0.9.0` | Puts the signature on the draft, searches it a last time and gives you its link. |
+| 5 | You click "Publish release", on the page of the link line 4 gives | Publishes the Version. |
 
 - **Only type a line when the lead gives it to you.** Each line asks for the passphrase of your key in a box on the screen.
-- **It shows its plan, then waits 5 seconds.** Ctrl+C stops it.
-- **Its last line starts with `Next:`** and says who does what now. After a stop it also says what was done and what was not. A line typed too early or twice does no harm.
-- **To take the copy back before line 2:** `! ck-owner python3 -I tools/brain/release.py withdraw 0.9.0`. It says what stays readable by direct link.
+- **It shows its plan, then waits 5 seconds.** Ctrl+C stops it. A line typed too early or twice does no harm.
+- **Then tell the lead how it ended:** the lead does not see that window.
+  - A line starts with `Stopped:`? Copy everything from there to the end: why it stopped, what was done and what was not, and what comes next.
+  - Else, when its last line starts with `Next:`, say "it ended with Next".
+  - Neither? Copy what it says.
+- **To take the copy back before line 2:** `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py withdraw 0.9.0`. It says what stays readable by direct link.
 
 ### The lead's steps, in order
 
 Work in `~/code/Lair-of-the-Monsters`, on `main` and up to date (`git -C ~/code/Lair-of-the-Monsters pull`). The tools refuse an old or changed folder and name this one.
 
 Before each of the owner's lines, run it yourself with `--practice` at the end and without `ck-owner`. It changes nothing, and it names what it could not check. Hand the line over only when its step below says so and practice ends well: exit 0, and no line that starts with "Warning" (it warns where the real line would stop at the folder). "Cannot tell" is never a yes.
+
+You do not see the owner's terminal. After each line, wait until they say how it ended. "It ended with Next": go on with the next step. `Stopped:`: read what they copied, then "When a step stops", below. When in doubt after `open` or `ship`, the same practice line says "All of it is done already" once it is.
 
 1. **The Version's branch.** Check that the Version's ticket holds the owner's bar: no bar, no Version. On a branch `release-0.9.0` from `main`, raise the number in `package.json` and write `release/notes/0.9.0.md` ("The notes", below). A Test Version uses its Version's branch, number and notes. Push it and open its pull request to `main`. The push also starts the proof of the copy (`.github/workflows/clean-copy-proof.yml`), about 10 minutes.
    - From the main folder, see which files would be new to the public repo and what is missing: `git fetch origin`, then `python3 -I tools/brain/cleancopy.py 0.9.0 --dry-run --commit origin/release-0.9.0`.
@@ -106,7 +113,7 @@ Before each of the owner's lines, run it yourself with `--practice` at the end a
    - **Done when** the watcher says GREEN, the lookout ends with exit 0, and `python3 -I tools/brain/release.py ship 0.9.0 --practice` ends well. Hand over line 2. Never GitHub's merge button: it makes another commit than the one that was searched and tested.
 4. **The draft, after `ship`.** GitHub builds it in about a minute and a half ("What GitHub builds", below): `gh run list -R OffbeatOrphan/Codename-Kaiju --workflow publish-version.yml --limit 3`.
    - **Done when** the run for `v0.9.0` with the event `push` says `completed` and `success`. You cannot see the draft itself: GitHub shows it only to the owner's key.
-5. **The checks before the signature.** When the bar names a check, prepare it with `--version 0.9.0` ([RUNBOOK.md](tools/brain/RUNBOOK.md)); the owner starts it, with `ck-owner` before the line, since it reads the draft. It runs on the draft's own image. The security check (its rule is linked above) is done by now too, since a fix after the signature means signing and testing again. Last changes to the words of the notes come now ("The notes", below).
+5. **The checks before the signature.** When the bar names a check, prepare it with `--version 0.9.0` ([RUNBOOK.md](tools/brain/RUNBOOK.md)); the owner starts it in their terminal window, with `ck-owner` before the line, since it reads the draft. It runs on the draft's own image. The security check (its rule is linked above) is done by now too, since a fix after the signature means signing and testing again. Last changes to the words of the notes come now ("The notes", below).
    - **Done when** the bar is met, the security check is done, and `python3 -I tools/brain/release.py sign 0.9.0 --practice` ends well. Hand over line 3.
 6. **The blank machine, after `sign`.** `python3 -I tools/brain/versiontest.py 0.9.0`, about 7 minutes. You run it, without the owner's key. It tries the update from the newest published Version, then a forced failure that must go back by itself.
    - **Where it runs:** on the Dell, on the blank machine in `~/kf-test-machine`. It needs 6 GB of free memory, waits up to 10 minutes for it, and does not start while a live check plays.
@@ -131,7 +138,7 @@ A stopped line says why, and its `Next:` line says who acts. This table is for w
 | **The lookout finds something after `ship`** | Tell the owner at once. `withdraw` refuses now: `main` is public history. Nothing is signed or published until the owner has decided. |
 | **The lookout says "Cannot tell"** | Run it again later. GitHub answers only some questions an hour without a login. |
 | **GitHub refuses the owner's key** | The line names the permission. The owner adds it on GitHub's page of their keys and types the line again. |
-| **The draft's build failed, by chance** | Typing `ship` again starts nothing, as the tag is right already. Find the run with the list of step 4 and read it: `gh run view <run> -R OffbeatOrphan/Codename-Kaiju --log-failed`. The owner starts it again: `! ck-owner gh run rerun <run> --failed -R OffbeatOrphan/Codename-Kaiju`, or "Re-run jobs", then "Re-run failed jobs", on that run's page. |
+| **The draft's build failed, by chance** | Typing `ship` again starts nothing, as the tag is right already. Find the run with the list of step 4 and read it: `gh run view <run> -R OffbeatOrphan/Codename-Kaiju --log-failed`. The owner starts it again: `ck-owner gh run rerun <run> --failed -R OffbeatOrphan/Codename-Kaiju`, or "Re-run jobs", then "Re-run failed jobs", on that run's page. |
 | **The draft's build refused the Version, or shows a real bug** | A new copy, then `ship` again: it moves the tag, and the new draft takes the old one's place. |
 | **`sign` finds something in the title or the notes** | Change the words ("The notes", below), then the owner types line 3 again. |
 | **`sign` finds something in the files or the image, or the draft is not what the tag makes** | Nothing was signed. A find: a new copy, then `ship` and `sign` again. A difference: tell the owner, and find out why before anything is signed. |
@@ -139,7 +146,7 @@ A stopped line says why, and its `Next:` line says who acts. This table is for w
 | **The blank machine's test shows a real bug** | A new copy, then `ship`, `sign` and the whole test again: a pass counts for one exact draft. |
 | **`finish` says the draft changed since it was signed** | Find out what changed it. Then `sign`, the blank machine and `finish` again. |
 | **The words on the draft changed after `finish`** | The owner types line 4 again before the publish, for one letter too. |
-| **The words changed after the publish** | The owner types `! ck-owner python3 -I tools/brain/signversion.py search 0.9.0`, then you run `python3 -I tools/brain/lookout.py`. |
+| **The words changed after the publish** | The owner types `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py search 0.9.0`, then you run `python3 -I tools/brain/lookout.py`. |
 
 A number is spent only once it is published. Until then the same number is used again; a published one never is.
 
@@ -152,8 +159,8 @@ A number is spent only once it is published. Until then the same number is used 
 - **A change once the draft is there** is made in `release/notes/` and on the draft. The file itself never goes on the draft: it may have two marks where the draft has its install and removal lines. So the owner fetches the draft's own text, the lead changes the words in it, and the owner puts it back:
 
   ```
-  ! ck-owner gh release view v0.9.0 -R OffbeatOrphan/Codename-Kaiju --json body --jq .body > /tmp/notes-0.9.0.md
-  ! ck-owner gh release edit v0.9.0 -R OffbeatOrphan/Codename-Kaiju --notes-file /tmp/notes-0.9.0.md
+  ck-owner gh release view v0.9.0 -R OffbeatOrphan/Codename-Kaiju --json body --jq .body > /tmp/notes-0.9.0.md
+  ck-owner gh release edit v0.9.0 -R OffbeatOrphan/Codename-Kaiju --notes-file /tmp/notes-0.9.0.md
   ```
 
 ### What GitHub builds
@@ -177,8 +184,8 @@ Installed copies take an update only when the owner signed its Version file (ADR
 - **What `sign` does before it asks:** it looks for anything old or private in the draft's title, notes and files and in the whole image, one to two minutes. An image found clean is searched again only when the image, the search or what it looks for changed. Then it holds the draft against the commit the owner tagged in `~/code/Codename-Kaiju`: the commit, AltMount's pin, both programs, the compose file and the address of the Releases list. With a find or a difference it asks for no password and signs nothing.
 - **What it keeps:** the signature and the draft's exact files, title and notes, in `~/.local/share/kaijuflow-signed/`. The blank machine's test reads those. A Test Version's signature goes on its draft at once; a Version's goes on with `finish`, once that test passed. A draft built again is signed again.
 - **What `finish` leaves:** a receipt of its last search, of exactly what it read, in `~/.local/share/kaijuflow-searched/`. The lookout holds each published Version above 0.8.0 against its receipt, so a later change is noticed.
-- **The keys, made once:** `python3 -I tools/brain/signversion.py make main`, then `python3 -I tools/brain/signversion.py make spare`. Each makes one file, locked with its own password, and says where it is; the owner copies both files into their own cloud, never to GitHub. A session then runs `python3 -I tools/brain/signversion.py public` and puts the two public lines (not secret) in `KEYS` in `installer/rescue.py`, as two quoted lines, with a pull request.
-- **A lost file or password:** the cloud's copy goes back in its place, or the spare key signs: `ck-owner python3 -I tools/brain/signversion.py 0.9.0 spare`, in a terminal window of the owner's own. Nothing else is lost. To change a key, a Version carries the new `KEYS` and is signed with a key the computers still accept; with both keys lost, each computer needs one install by hand.
+- **The keys, made once:** `python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make main`, then `python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make spare`. Each makes one file, locked with its own password, and says where it is; the owner copies both files into their own cloud, never to GitHub. A session then runs `python3 -I tools/brain/signversion.py public` and puts the two public lines (not secret) in `KEYS` in `installer/rescue.py`, as two quoted lines, with a pull request.
+- **A lost file or password:** the cloud's copy goes back in its place, or the spare key signs: `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py 0.9.0 spare`. Nothing else is lost. To change a key, a Version carries the new `KEYS` and is signed with a key the computers still accept; with both keys lost, each computer needs one install by hand.
 
 ### Before the repo moves or goes private
 
