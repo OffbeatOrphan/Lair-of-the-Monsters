@@ -11,6 +11,9 @@ import { testUsenetLogin, type LoginResult } from '../../src/health/usenetLoginT
 import { startStartupCheck } from '../../src/setup/startupCheck.js';
 import { captureLogs } from './capture-logs.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 /** The provider's real answer to one login that ends in `line`. */
 async function answered(line: string): Promise<LoginResult> {
   const server = net.createServer(socket => {

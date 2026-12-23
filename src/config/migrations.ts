@@ -15,7 +15,7 @@
 
 import '../utils/envFile.js';
 import { configData, configUnreadable, saveConfigFile } from './schema.js';
-import { BACKEND_ID } from '../backends/types.js';
+import { activeBackendId } from '../backends/types.js';
 import { dropAltmountSettings, dropDeletedSettings, dropIndexerProxy, INDEXER_PROXY_ENV } from './deletedSettingsMigration.js';
 import { foldResultsSettings } from './resultsSettings.js';
 import { foldEntryStyle, ENTRY_STYLE_NAMES } from './entryStyle.js';
@@ -78,7 +78,7 @@ if (!configUnreadable() && configData.indexers.length === 0) {
     console.log('✅ Removed deleted settings');
   }
   // Said nowhere: without AltMount these change nothing.
-  if (dropAltmountSettings(configData as unknown as Record<string, unknown>, BACKEND_ID)) saveConfigFile(configData);
+  if (dropAltmountSettings(configData as unknown as Record<string, unknown>, activeBackendId())) saveConfigFile(configData);
 }
 
 // The Ambush: a config that saved the old default, the Play entry on a press, gets the new one once.

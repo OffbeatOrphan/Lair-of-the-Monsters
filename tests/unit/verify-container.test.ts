@@ -34,6 +34,7 @@ interface FakeDockerOptions {
   rootRequestFails?: boolean;
   containerCrashes?: boolean;
   stopExitCode?: number;
+  startupCheck?: string;
 }
 
 function runWithFakeDocker(args: string[], opts: FakeDockerOptions = {}) {
@@ -96,6 +97,10 @@ case "$cmd" in
     exit 0
     ;;
   exec)
+    if [[ "$*" == *"/app/config/startup-check.json"* ]]; then
+      printf '%s\\n' "\${FAKE_STARTUP_CHECK}"
+      exit 0
+    fi
     if [[ "$*" == *"http://127.0.0.1:1337/health"* ]]; then
       printf '%s\\n' "\${FAKE_HEALTH_BODY}"
       exit 0
@@ -155,6 +160,8 @@ esac
         FAKE_CRASH: opts.containerCrashes ? '1' : '0',
         FAKE_ROOT_FAIL: opts.rootRequestFails ? '1' : '0',
         FAKE_STOP_EXIT_CODE: String(opts.stopExitCode ?? 0),
+        VERIFY_STARTUP_TRIES: '1',
+        FAKE_STARTUP_CHECK: opts.startupCheck ?? '{"version":"0.6.0","altmount":"reached","provider":"not set up"}',
         FAKE_HEALTH_BODY: opts.healthBody ?? '{"status":"ok","indexers":0,"version":"0.6.0"}',
         FAKE_ROOT_BODY: opts.rootBody ?? '<!doctype html><html lang="en"><body>Codename: Kaiju</body></html>',
       },
@@ -271,6 +278,16 @@ test('verify-container.sh fails on unhealthy /health JSON and dumps logs before 
   assert.match(res.err, /fake container logs/);
   assert.ok(res.calls.some(c => c.startsWith('rm -f ')));
   assert.ok(res.calls.some(c => c.startsWith('image rm ')));
+});
+
+test('verify-container.sh fails when the start-up check does not say the Backend was reached, and dumps logs', () => {
+  for (const startupCheck of ['{"altmount":"not reached","altmountDetail":"Codename: Kaiju could not reach the Yamata Reactor."}', 'cut off {', '']) {
+    const res = runWithFakeDocker([], { startupCheck });
+    assert.notEqual(res.status, 0, `"${startupCheck}" must fail`);
+    assert.match(res.err, /the Yamata Reactor was not reached/);
+    assert.match(res.err, /fake container logs/);
+    assert.ok(res.calls.some(c => c.startsWith('rm -f ')));
+  }
 });
 
 test('verify-container.sh dumps logs when GET / fails or returns non-HTML', () => {

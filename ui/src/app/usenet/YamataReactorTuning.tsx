@@ -1,4 +1,4 @@
-// Editable raw Yamata Reactor tuning numbers on the Usenet page.
+// Editable raw Yamata Reactor tuning numbers, on the Usenet page and in the Playback page's Yamata Reactor section.
 // Omits inactive shared-pool and legacy keys so every shown setting takes effect.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Block } from '@/components/layout';
@@ -31,15 +31,22 @@ function SectionGroup({ title, note, children }: { title: string; note?: string;
   );
 }
 
-export function YamataReactorTuning({
-  load,
-  onUpdated,
-  activeYamata,
-}: {
+interface TuningProps {
   load: YamataTuningLoad;
   onUpdated: (state: YamataTuningState) => void;
   activeYamata: boolean;
-}) {
+}
+
+export function YamataReactorTuning(props: TuningProps) {
+  return (
+    <Block title="Yamata Reactor tuning" note="Playing always comes first">
+      <YamataReactorTuningForm {...props} />
+    </Block>
+  );
+}
+
+/** The form alone, for a page with a section of its own around it. */
+export function YamataReactorTuningForm({ load, onUpdated, activeYamata }: TuningProps) {
   const [draft, setDraft] = useState<YamataTuningDraft | null>(null);
   const [errors, setErrors] = useState<YamataTuningFieldErrors>({});
   const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
@@ -52,160 +59,152 @@ export function YamataReactorTuning({
     }
   }, [load]);
 
-  const content = (() => {
-    if (load.phase === 'loading') {
-      return (
-        <div role="status" className="px-4 py-3">
-          <StateLine tone="checking">Loading the Yamata Reactor…</StateLine>
-        </div>
-      );
-    }
-    if (load.phase === 'failed') {
-      return (
-        <div className="px-4 py-3">
-          <StateLine tone="danger">Couldn't load the Yamata Reactor's settings: {load.why}</StateLine>
-        </div>
-      );
-    }
-    if (!draft) return null;
-
-    const { defaults, inUse } = load.state;
-    const busy = result.phase === 'busy';
-
-    const setNumeric = (key: YamataTuningNumericKey, value: string) => {
-      setDraft((prev) => (prev ? { ...prev, [key]: value } : prev));
-      setUndoSettings(null);
-      if (errors[key]) {
-        setErrors((prev) => {
-          const next = { ...prev };
-          delete next[key];
-          return next;
-        });
-      }
-      if (result.phase === 'done') setResult({ phase: 'idle' });
-    };
-
-    const renderField = (spec: YamataNumericFieldSpec) => (
-      <TextField
-        key={spec.key}
-        label={spec.label}
-        type="number"
-        inputMode={spec.integer ? 'numeric' : 'decimal'}
-        min={spec.min}
-        max={spec.max}
-        step={spec.step}
-        className="tabular-nums"
-        value={draft[spec.key]}
-        onChange={(e) => setNumeric(spec.key, e.target.value)}
-        hint={spec.hint(defaults)}
-        error={errors[spec.key]}
-      />
-    );
-
-    const onSubmit = async (e: FormEvent) => {
-      e.preventDefault();
-      const checked = validateYamataTuningDraft(draft);
-      setErrors(checked.errors);
-      if (!checked.parsed) {
-        setResult({ phase: 'done', ok: false, text: 'Fix the highlighted values before saving.' });
-        return;
-      }
-
-      setUndoSettings(null);
-      setBusyText('Saving…');
-      setResult({ phase: 'busy' });
-      try {
-        const updated = await saveYamataTuning(checked.parsed);
-        onUpdated(updated);
-        setDraft(toYamataTuningDraft(updated.settings));
-        setResult({ phase: 'done', ok: true, text: 'Saved', warning: updated.warning });
-      } catch (err) {
-        setResult({ phase: 'done', ok: false, text: (err as Error).message });
-      }
-    };
-
-    const onReset = async () => {
-      const previous = Object.keys({ ...load.state.overrides, ...load.state.unshown }).length > 0 ? settingsToRestore(load.state) : null;
-      setErrors({});
-      setBusyText('Resetting…');
-      setResult({ phase: 'busy' });
-      try {
-        const updated = await resetYamataTuning();
-        onUpdated(updated);
-        setDraft(toYamataTuningDraft(updated.settings));
-        setUndoSettings(previous);
-        setResult({ phase: 'done', ok: true, text: 'Reset to defaults', warning: updated.warning });
-      } catch (err) {
-        setResult({ phase: 'done', ok: false, text: (err as Error).message });
-      }
-    };
-
-    const onUndo = async () => {
-      if (!undoSettings) return;
-      setErrors({});
-      setBusyText('Restoring…');
-      setResult({ phase: 'busy' });
-      try {
-        const restored = await saveYamataTuning(undoSettings);
-        onUpdated(restored);
-        setDraft(toYamataTuningDraft(restored.settings));
-        setUndoSettings(null);
-        setResult({ phase: 'done', ok: true, text: 'Restored previous settings', warning: restored.warning });
-      } catch (err) {
-        setResult({ phase: 'done', ok: false, text: (err as Error).message });
-      }
-    };
-
+  if (load.phase === 'loading') {
     return (
-      <form noValidate className="flex flex-col gap-4 p-4" onSubmit={onSubmit}>
-        {!inUse && !activeYamata && (
-          <p className="m-0 text-[13px] text-text-muted">
-            Saved for when the built-in Yamata Reactor is running.
-          </p>
-        )}
-
-        {YAMATA_TUNING_GROUPS.map((group) => (
-          <SectionGroup key={group.id} title={group.title} note={group.note}>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {group.id === 'check-ahead' && (
-                <div className="flex min-w-0 flex-col">
-                  <Toggle
-                    label="Check ahead while playing"
-                    note={`Default: ${defaults.check_ahead ? 'On' : 'Off'}. Keeps checking upcoming pieces on spare connections while you watch; turn off to reduce background checks during playback.`}
-                    checked={draft.check_ahead}
-                    onChange={(checked) => {
-                      setDraft((prev) => (prev ? { ...prev, check_ahead: checked } : prev));
-                      setUndoSettings(null);
-                      if (result.phase === 'done') setResult({ phase: 'idle' });
-                    }}
-                  />
-                </div>
-              )}
-              {group.fields.map(renderField)}
-            </div>
-          </SectionGroup>
-        ))}
-
-        <FormFooter result={result} busyText={busyText}>
-          <Button kind="primary" type="submit" disabled={busy}>
-            Save
-          </Button>
-          <Button kind="secondary" type="button" onClick={onReset} disabled={busy}>
-            Reset to defaults
-          </Button>
-          {undoSettings && (
-            <Button kind="quiet" type="button" onClick={onUndo} disabled={busy}>
-              Undo<span className="sr-only"> reset to defaults</span>
-            </Button>
-          )}
-        </FormFooter>
-      </form>
+      <div role="status" className="px-4 py-3">
+        <StateLine tone="checking">Loading the Yamata Reactor…</StateLine>
+      </div>
     );
-  })();
+  }
+  if (load.phase === 'failed') {
+    return (
+      <div className="px-4 py-3">
+        <StateLine tone="danger">Couldn't load the Yamata Reactor's settings: {load.why}</StateLine>
+      </div>
+    );
+  }
+  if (!draft) return null;
+
+  const { defaults, inUse } = load.state;
+  const busy = result.phase === 'busy';
+
+  const setNumeric = (key: YamataTuningNumericKey, value: string) => {
+    setDraft((prev) => (prev ? { ...prev, [key]: value } : prev));
+    setUndoSettings(null);
+    if (errors[key]) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+    if (result.phase === 'done') setResult({ phase: 'idle' });
+  };
+
+  const renderField = (spec: YamataNumericFieldSpec) => (
+    <TextField
+      key={spec.key}
+      label={spec.label}
+      type="number"
+      inputMode={spec.integer ? 'numeric' : 'decimal'}
+      min={spec.min}
+      max={spec.max}
+      step={spec.step}
+      className="tabular-nums"
+      value={draft[spec.key]}
+      onChange={(e) => setNumeric(spec.key, e.target.value)}
+      hint={spec.hint(defaults)}
+      error={errors[spec.key]}
+    />
+  );
+
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const checked = validateYamataTuningDraft(draft);
+    setErrors(checked.errors);
+    if (!checked.parsed) {
+      setResult({ phase: 'done', ok: false, text: 'Fix the highlighted values before saving.' });
+      return;
+    }
+
+    setUndoSettings(null);
+    setBusyText('Saving…');
+    setResult({ phase: 'busy' });
+    try {
+      const updated = await saveYamataTuning(checked.parsed);
+      onUpdated(updated);
+      setDraft(toYamataTuningDraft(updated.settings));
+      setResult({ phase: 'done', ok: true, text: 'Saved', warning: updated.warning });
+    } catch (err) {
+      setResult({ phase: 'done', ok: false, text: (err as Error).message });
+    }
+  };
+
+  const onReset = async () => {
+    const previous = Object.keys({ ...load.state.overrides, ...load.state.unshown }).length > 0 ? settingsToRestore(load.state) : null;
+    setErrors({});
+    setBusyText('Resetting…');
+    setResult({ phase: 'busy' });
+    try {
+      const updated = await resetYamataTuning();
+      onUpdated(updated);
+      setDraft(toYamataTuningDraft(updated.settings));
+      setUndoSettings(previous);
+      setResult({ phase: 'done', ok: true, text: 'Reset to defaults', warning: updated.warning });
+    } catch (err) {
+      setResult({ phase: 'done', ok: false, text: (err as Error).message });
+    }
+  };
+
+  const onUndo = async () => {
+    if (!undoSettings) return;
+    setErrors({});
+    setBusyText('Restoring…');
+    setResult({ phase: 'busy' });
+    try {
+      const restored = await saveYamataTuning(undoSettings);
+      onUpdated(restored);
+      setDraft(toYamataTuningDraft(restored.settings));
+      setUndoSettings(null);
+      setResult({ phase: 'done', ok: true, text: 'Restored previous settings', warning: restored.warning });
+    } catch (err) {
+      setResult({ phase: 'done', ok: false, text: (err as Error).message });
+    }
+  };
 
   return (
-    <Block title="Yamata Reactor tuning" note="Playing always comes first">
-      {content}
-    </Block>
+    <form noValidate className="flex flex-col gap-4 p-4" onSubmit={onSubmit}>
+      {!inUse && !activeYamata && (
+        <p className="m-0 text-[13px] text-text-muted">
+          Saved for when the built-in Yamata Reactor is running.
+        </p>
+      )}
+
+      {YAMATA_TUNING_GROUPS.map((group) => (
+        <SectionGroup key={group.id} title={group.title} note={group.note}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {group.id === 'check-ahead' && (
+              <div className="flex min-w-0 flex-col">
+                <Toggle
+                  label="Check ahead while playing"
+                  note={`Default: ${defaults.check_ahead ? 'On' : 'Off'}. Keeps checking upcoming pieces on spare connections while you watch; turn off to reduce background checks during playback.`}
+                  checked={draft.check_ahead}
+                  onChange={(checked) => {
+                    setDraft((prev) => (prev ? { ...prev, check_ahead: checked } : prev));
+                    setUndoSettings(null);
+                    if (result.phase === 'done') setResult({ phase: 'idle' });
+                  }}
+                />
+              </div>
+            )}
+            {group.fields.map(renderField)}
+          </div>
+        </SectionGroup>
+      ))}
+
+      <FormFooter result={result} busyText={busyText}>
+        <Button kind="primary" type="submit" disabled={busy}>
+          Save
+        </Button>
+        <Button kind="secondary" type="button" onClick={onReset} disabled={busy}>
+          Reset to defaults
+        </Button>
+        {undoSettings && (
+          <Button kind="quiet" type="button" onClick={onUndo} disabled={busy}>
+            Undo<span className="sr-only"> reset to defaults</span>
+          </Button>
+        )}
+      </FormFooter>
+    </form>
   );
 }

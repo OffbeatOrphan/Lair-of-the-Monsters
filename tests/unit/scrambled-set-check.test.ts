@@ -16,6 +16,9 @@ import { isSourceFailure } from '../../src/backends/types.ts';
 import { capturedScrambledSet, startFakeNntp } from '../integration/parity/fake-nntp.mjs';
 import { captureLogs } from './capture-logs.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const FIXTURE = readFileSync(new URL('../fixtures/nzbs/scrambled-set-framestor.nzb', import.meta.url), 'utf8');
 const servers: Array<{ close(): Promise<void> }> = [];
 const savedHealthChecks = configData.healthChecks;

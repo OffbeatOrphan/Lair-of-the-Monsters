@@ -10,6 +10,9 @@ import { parseStepLine } from '../../src/utils/stepTiming.ts';
 import { captureLogs } from './capture-logs.ts';
 import { nzbWithNews } from './health-nzb.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const saved = configData.healthChecks;
 after(() => { configData.healthChecks = saved; });
 

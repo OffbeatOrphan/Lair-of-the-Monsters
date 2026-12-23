@@ -136,6 +136,24 @@ if ! printf '%s\n' "$root_html" | grep -qi '<!doctype html'; then
 fi
 echo "Root HTML check OK."
 
+# The Backend it starts by itself (the Yamata Reactor, with no BACKEND_ID set) answers: the file the helper reads says so
+startup_check=""
+backend_reached=0
+for _ in $(seq 1 "${VERIFY_STARTUP_TRIES:-60}"); do
+  startup_check="$(docker exec "$CONTAINER_NAME" cat /app/config/startup-check.json 2>/dev/null || true)"
+  if node -e 'try { process.exit(JSON.parse(process.argv[1]).altmount === "reached" ? 0 : 1); } catch { process.exit(1); }' "$startup_check"; then
+    backend_reached=1
+    break
+  fi
+  sleep 0.5
+done
+if [ "$backend_reached" -ne 1 ]; then
+  echo "FAIL: the Yamata Reactor was not reached: ${startup_check:-no start-up check was written}" >&2
+  docker logs "$CONTAINER_NAME" >&2 || true
+  exit 1
+fi
+echo "Start-up check OK: the Yamata Reactor was reached."
+
 docker stop -t 10 "$CONTAINER_NAME" >/dev/null
 exit_code="$(docker inspect -f '{{.State.ExitCode}}' "$CONTAINER_NAME" 2>/dev/null || echo unknown)"
 if [ "$exit_code" != "0" ] && [ "$exit_code" != "143" ]; then

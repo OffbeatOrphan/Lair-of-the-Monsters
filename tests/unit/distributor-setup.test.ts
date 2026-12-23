@@ -25,6 +25,9 @@ import { createAltmountSetupFake } from '../integration/parity/fake-altmount-set
 import { scrambledRarSet } from '../integration/parity/fake-nntp.mjs';
 import { captureLogs } from './capture-logs.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const servers: (http.Server | net.Server)[] = [];
 const listenHttp = async (handler: http.RequestListener): Promise<string> => {
   const s = http.createServer(handler);

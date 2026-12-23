@@ -13,6 +13,9 @@ import { connectToUsenet, bindVerifyTlsCertificates } from '../../src/health/ind
 import { testUsenetLogin } from '../../src/health/usenetLoginTest.ts';
 import { createUsenetProviderRoutes } from '../../src/routes/usenetProvider.ts';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const fixture = (name: string) => fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
 
 // --- Fake NNTP server over TLS with a self-signed certificate ---

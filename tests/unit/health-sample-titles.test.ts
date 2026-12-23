@@ -12,6 +12,9 @@ import { renameEpisodeFiles } from '../../src/archive/episodeRename.ts';
 import { archiveFixture, nzbWithNews, type F } from './health-nzb.ts';
 import { rar5VideoFirstArticle } from '../integration/parity/fake-nntp.mjs';
 
+// The AltMount path, chosen by hand: the Yamata Reactor is the default.
+process.env.BACKEND_ID = 'altmount';
+
 const savedHealthChecks = configData.healthChecks;
 after(() => { configData.healthChecks = savedHealthChecks; });
 

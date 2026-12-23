@@ -9,6 +9,7 @@ import os from 'node:os';
 import http from 'node:http';
 
 const ROOT = process.env.A4_APP_ROOT;
+process.env.BACKEND_ID = 'altmount'; // chosen by hand: the Yamata Reactor is the default
 if (!ROOT || !process.env.A4_RESULTS || !fs.existsSync(path.join(path.dirname(ROOT), 'app-import.started'))) {
   throw new Error('FAIL CLOSED: A4 gate sentinel or disposable root missing');
 }

@@ -4,7 +4,8 @@
  * A Backend turns one chosen Source into a Stream Codename: Kaiju can serve. Every
  * caller (stream handling, the Play entry, dashboard status)
  * talks to the Backend through this interface and never calls a Backend's own
- * code directly. AltMount is Codename: Kaiju's only Backend.
+ * code directly. The Yamata Reactor (`kaiju`) is Codename: Kaiju's Backend; AltMount
+ * can still be chosen with BACKEND_ID=altmount, for Parity.
  */
 
 import type { StreamData } from '../play/types.js';
@@ -13,8 +14,8 @@ import type { BackendCapabilities } from './capabilities.js';
 
 export type BackendId = 'altmount' | 'kaiju';
 
-/** The id of the default Backend; ready entries are tagged with it. */
-export const BACKEND_ID: BackendId = 'altmount';
+/** The id of the default Backend: the Yamata Reactor. */
+export const BACKEND_ID: BackendId = 'kaiju';
 
 /** The active Backend id: honors BACKEND_ID env var when set to a known id, else defaults to BACKEND_ID. */
 export function activeBackendId(): BackendId {
