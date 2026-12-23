@@ -377,6 +377,11 @@ class FilesAndTextTest(SearchCase):
         self.assertEqual(self.found('a.png', png(chunk(b'iTXt', b'Title\0\0\0\0\0An app'), chunk(b'IDAT', zlib.compress(b'\0\0')))), [])
         self.one(self.found('a.png', png(chunk(b'zTXt', b'Comment\0\0' + zlib.compress(b'MothraWing')[:-3]))), 'could not be looked into')
 
+    def test_vendored_source_is_other_peoples_and_ours_beside_it_is_not(self):
+        words = 'fn main() {} // the owner said "make it quick", mw-x'
+        self.assertEqual(self.found('distributor/rust/crates/nntp/src/pool.rs', words), [])
+        self.assertNotEqual(self.found('distributor/rust/crates/reactor/src/main.rs', words), [])
+
     def test_in_other_peoples_files_only_unmistakable_words_count(self):
         theirs = '// the owner said "make it quick", Josephine, mw-x -----BEGIN PRIVATE KEY'
         self.assertEqual(len(self.found('app/node_modules/x/a.js', theirs)), 4)

@@ -1,4 +1,4 @@
-"""Fast local pre-push guard (~2-5 seconds) for Codename: Kaiju.
+"""Fast local pre-push guard (~2-5 seconds; the first Rust or UI build takes minutes) for Codename: Kaiju.
 
 Catches mechanical mistakes before they waste a 10-minute GitHub CI run:
   1. Syntax check (`node --check`) on changed .mjs/.js files (catches merge-conflict typos in integration tests).
@@ -10,6 +10,9 @@ Catches mechanical mistakes before they waste a 10-minute GitHub CI run:
   6. UI build (`npm --prefix ui run build`: colour check, UI TypeScript, Vite build) when any ui/ file changed or was
      deleted and ui/node_modules exists, so a UI build break such as TS6133 fails here and not on GitHub; without
      ui/node_modules it says that it skipped the build.
+  7. `cargo fmt --check` and `cargo check --workspace --tests` in distributor/rust/ when a Rust file there (.rs, .toml or
+     Cargo.lock) changed or was deleted. ~/.cargo/bin is looked in first, as a shell older than the Rust install has it
+     nowhere on its PATH; without cargo it says that it skipped them.
 
     python3 -I tools/brain/fast_guard.py [--base origin/main] [--files path1 path2 ...]
     npm run check:fast
@@ -30,6 +33,8 @@ import cleansearch  # noqa: E402
 import plainwords  # noqa: E402
 
 UI_BUILD = ['npm', '--prefix', 'ui', 'run', 'build']
+RUST = 'distributor/rust'
+CARGO_CHECKS = (['cargo', 'fmt', '--check'], ['cargo', 'check', '--workspace', '--tests'])
 
 
 def _git_paths(repo, base, diff_filter, untracked):
@@ -60,6 +65,17 @@ def deleted_files(repo, base='origin/main'):
 def ui_changed(files, deleted=()):
     """Whether any changed or deleted file is under ui/ (step 6)."""
     return any(rel.startswith('ui/') for rel in (*files, *deleted))
+
+
+def rust_changed(files, deleted=()):
+    """Whether any changed or deleted file is a Rust file of the workspace: source, a .toml or Cargo.lock (step 7)."""
+    return any(rel.startswith(RUST + '/') and (rel.endswith(('.rs', '.toml')) or os.path.basename(rel) == 'Cargo.lock')
+               for rel in (*files, *deleted))
+
+
+def cargo_path():
+    """PATH with ~/.cargo/bin, where rustup puts cargo, in front."""
+    return os.pathsep.join(p for p in (os.path.expanduser('~/.cargo/bin'), os.environ.get('PATH')) if p)
 
 
 def check_clean_app_files(repo, files):
@@ -103,8 +119,8 @@ def check_plain_words(repo, files):
         return [f'plainwords check failed: {e}']
 
 
-def _run(argv, cwd):
-    r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=180)
+def _run(argv, cwd, env=None, timeout=180):
+    r = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
     if r.returncode == 0:
         return None
     out = '\n'.join(part.strip() for part in (r.stdout, r.stderr) if part and part.strip()) or f'exit {r.returncode}'
@@ -112,7 +128,7 @@ def _run(argv, cwd):
 
 
 def run_checks(repo, files, deleted=()):
-    """Returns list of failure messages (empty list = all fast checks passed). `deleted`: paths gone from disk, for step 6 only."""
+    """Returns list of failure messages (empty list = all fast checks passed). `deleted`: paths gone from disk, for steps 6 and 7."""
     failures = []
     if not files and not deleted:
         return failures
@@ -171,6 +187,13 @@ def run_checks(repo, files, deleted=()):
         if err:
             failures.append(err)
 
+    # 7. Rust format and type check (tests too) when a Rust file changed; a cold check builds every package first
+    if rust_changed(files, deleted) and shutil.which('cargo', path=cargo_path()):
+        for argv in CARGO_CHECKS:
+            err = _run(argv, os.path.join(repo, RUST), env={**os.environ, 'PATH': cargo_path()}, timeout=900)
+            if err:
+                failures.append(err)
+
     return failures
 
 
@@ -187,6 +210,8 @@ def main(argv=None):
         return 0
     if ui_changed(files, deleted) and not os.path.isdir(os.path.join(a.repo, 'ui', 'node_modules')):
         print('fast_guard: UI build skipped: no ui/node_modules (run npm --prefix ui ci).')
+    if rust_changed(files, deleted) and not shutil.which('cargo', path=cargo_path()):
+        print('fast_guard: Rust checks skipped: no cargo (install Rust with rustup).')
     failures = run_checks(a.repo, files, deleted)
     if failures:
         print(f'fast_guard FAILED ({len(failures)} check(s) on {len(files)} file(s)):', file=sys.stderr)

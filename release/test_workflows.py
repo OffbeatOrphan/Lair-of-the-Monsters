@@ -1,5 +1,5 @@
 """Tests that hold the workflows to their safety rules: every job a pull request starts runs only in the owner's repo,
-never in a fork's; every action from elsewhere runs by a full commit, every Go tool by an exact version, and no npm
+never in a fork's; every action from elsewhere runs by a full commit, every Go and Cargo tool by an exact version, and no npm
 install runs a package's own scripts. Package flaws also scans the published image once a day, and Package
 staleness runs once a month. The publishing workflow's own: test_publishversion.py.
 
@@ -79,6 +79,21 @@ class WorkflowTest(unittest.TestCase):
                 with self.subTest(f'{name}: {tool}'):
                     self.assertRegex(tool, r'^[\w./-]+@v\d+\.\d+\.\d+$')
         self.assertGreater(seen, 1)
+
+    def test_every_cargo_tool_is_installed_by_an_exact_version_with_its_own_lock_file(self):
+        seen = 0
+        for name in sorted(os.listdir(WORKFLOWS)):
+            for command in re.findall(r'\bcargo install [^\n&;|]*', read(name)):
+                seen += 1
+                with self.subTest(f'{name}: {command}'):
+                    self.assertRegex(command.strip(), r'^cargo install --locked --version \d+\.\d+\.\d+ [\w-]+$')
+        self.assertGreater(seen, 0)
+
+    def test_package_flaws_checks_the_rust_program(self):
+        steps = re.split(r'(?m)^(?=      - )', jobs(read('package-flaws.yml'))[0])
+        audits = [s for s in steps if '&& cargo audit\n' in s]
+        self.assertEqual(len(audits), 1, steps)
+        self.assertIn('\n        if: always()\n        working-directory: distributor/rust\n', audits[0])
 
     def test_no_npm_install_runs_a_packages_own_scripts(self):
         """`npm ci`, also as `npm ci --prefix ui` or `npm --prefix ui ci`, always with --ignore-scripts."""

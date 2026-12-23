@@ -170,3 +170,7 @@ Its NNTP client gives an attempt 2 s, then asks the same piece again on another 
 `go test ./...` in this folder is quick and needs no network, and `go test -race -tags e2e ./...` runs the whole-program
 tests (with `go vet -tags e2e ./...`). GitHub runs both with the race detector, and the real AltMount v0.4.0 against the
 fake provider (`.github/workflows/distributor.yml`). Test time with `testing/synctest` where it fits.
+
+The Rust program that will take this one's place is in `rust/` (`rust/CONTRACT.md`). `cargo test --workspace` there runs its
+tests; GitHub runs them in the same workflow when a file under `rust/` changed. The image holds it at
+`/app/yamata-reactor/kaiju-distributor`, and nothing starts it yet.

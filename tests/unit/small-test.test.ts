@@ -32,7 +32,7 @@ function put(dir: string, path: string) {
   writeFileSync(join(dir, path), `${path}\n`);
 }
 
-function neededAfter(part: 'app' | 'release' | 'docker', change: (dir: string) => void, base = 'HEAD^1') {
+function neededAfter(part: 'app' | 'release' | 'docker' | 'rust', change: (dir: string) => void, base = 'HEAD^1') {
   const dir = mkdtempSync(join(tmpdir(), 'ck-small-test-'));
   try {
     const env = cleanGitEnv();
@@ -108,16 +108,32 @@ for (const path of ['src/b.ts', 'ui/src/App.tsx', 'ui/README.md', 'package.json'
 }
 
 for (const path of ['Dockerfile', '.dockerignore', 'tsconfig.json', 'ui/vite.config.ts',
-  'scripts/docker-entrypoint.sh', 'scripts/verify-container.sh', 'somewhere/unplaced.txt']) {
+  'scripts/docker-entrypoint.sh', 'scripts/verify-container.sh', 'distributor/rust/Cargo.lock',
+  'distributor/rust/crates/reactor/src/main.rs', 'somewhere/unplaced.txt']) {
   test(`docker smoke check runs on ${path}`, () => {
     assert.equal(neededAfter('docker', dir => { put(dir, path); put(dir, 'docs/b.md'); }), 'yes');
   });
 }
 
 for (const path of ['src/types.ts', 'src/server.ts', 'ui/src/App.tsx', 'docs/note.md', 'README.md',
-  'release/publishversion.py', 'tests/unit/a.test.ts', '.github/workflows/ci.yml']) {
+  'release/publishversion.py', 'tests/unit/a.test.ts', '.github/workflows/ci.yml', 'distributor/rust/CONTRACT.md',
+  'distributor/internal/nntp/conn.go']) {
   test(`docker smoke check skips ${path}`, () => {
     assert.equal(neededAfter('docker', dir => put(dir, path)), 'no');
+  });
+}
+
+for (const path of ['distributor/rust/crates/reactor/src/main.rs', 'distributor/rust/Cargo.lock', 'distributor/rust/rust-toolchain.toml',
+  '.github/workflows/distributor.yml', 'scripts/small-test.mjs', 'somewhere/unplaced.txt']) {
+  test(`the Rust checks run on ${path}`, () => {
+    assert.equal(neededAfter('rust', dir => { put(dir, path); put(dir, 'docs/b.md'); }), 'yes');
+  });
+}
+
+for (const path of ['distributor/internal/nntp/conn.go', 'distributor/go.mod', 'distributor/rust/CONTRACT.md', 'src/server.ts',
+  '.github/workflows/ci.yml']) {
+  test(`the Rust checks skip ${path}`, () => {
+    assert.equal(neededAfter('rust', dir => put(dir, path)), 'no');
   });
 }
 
@@ -165,9 +181,9 @@ test('every repo file statically read by release/*.py and installer/*.py starts 
   }
 });
 
-test('in doubt app, release and docker run: no base, unknown base, empty diff', () => {
+test('in doubt app, release, docker and rust run: no base, unknown base, empty diff', () => {
   const note = (dir: string) => put(dir, 'docs/b.md');
-  for (const part of ['app', 'release', 'docker'] as const) {
+  for (const part of ['app', 'release', 'docker', 'rust'] as const) {
     assert.equal(neededAfter(part, note, ''), 'yes', `${part} empty base`);
     assert.equal(neededAfter(part, note, '0'.repeat(40)), 'yes', `${part} bad base`);
     assert.equal(neededAfter(part, () => {}), 'yes', `${part} empty diff`);
@@ -185,4 +201,18 @@ test('workflow runs container smoke verification conditionally inside the app jo
   assert.match(appJob, /node scripts\/small-test\.mjs needed docker HEAD\^1 HEAD/);
   assert.match(appJob, /echo "docker_needed=\$docker_needed"/);
   assert.match(appJob, /if: steps\.scope\.outputs\.docker_needed == 'yes'\n\s+run: bash scripts\/verify-container\.sh/);
+});
+
+test('the Distributor workflow runs the Go tests always and the Rust checks when they are needed', () => {
+  const text = readFileSync(join(REPO, '.github/workflows/distributor.yml'), 'utf8');
+  const job = /^  go:\n[\s\S]*?(?=^  altmount:\n)/m.exec(text)?.[0] ?? '';
+  assert.match(job, /^    name: Distributor test$/m);
+  assert.match(job, /fetch-depth: 2\n/); // HEAD^1 is there to compare with
+  assert.match(job, /node scripts\/small-test\.mjs needed rust HEAD\^1 HEAD/);
+  const steps = job.split(/^(?=      - )/m).slice(1);
+  const conditional = (s: string) => s.includes("if: steps.scope.outputs.rust != 'no'\n");
+  const go = steps.filter(s => /\bgo (?:vet|test)\b|gofmt/.test(s)), rust = steps.filter(s => /\bcargo \w|rustup|rust-cache@/.test(s));
+  assert.ok(go.length >= 4 && !go.some(conditional), 'every Go step runs on every change');
+  assert.ok(rust.length >= 4 && rust.every(conditional), 'every Rust step waits for the answer');
+  for (const command of ['cargo fmt --check', 'cargo test --workspace --locked']) assert.ok(rust.some(s => s.includes(`run: ${command}\n`)), command);
 });

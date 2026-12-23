@@ -4,6 +4,8 @@
 //   node scripts/small-test.mjs needed release <base> <head>    prints "yes" when release/, installer/, parity Python,
 //                                                               package files, .github/ or this script changed, else "no"
 //   node scripts/small-test.mjs needed docker [<base> <head>]   prints "yes" when container-build inputs changed (or without refs), else "no"
+//   node scripts/small-test.mjs needed rust <base> <head>       prints "yes" when distributor/rust/, its workflow or this script
+//                                                               changed, else "no" (.github/workflows/distributor.yml)
 //   node scripts/small-test.mjs needed brain <base> <head>      prints "yes" or "no"
 //   node scripts/small-test.mjs needed brain-lint <base> <head> prints "yes" or "no"
 //   node scripts/small-test.mjs lane <n> <of> [<base> <head>]   prints the brain test files lane n of <of> runs
@@ -32,6 +34,10 @@ const DOCKER_TRIGGERS = new Set([
   'scripts/verify-container.sh',
 ]);
 
+// The Yamata Reactor's workspace, but its pages. Only the image builds it on musl, so any other file there builds the image.
+const rustSource = path => path.startsWith('distributor/rust/') && !path.endsWith('.md');
+const RUST_READS = new Set(['.github/workflows/distributor.yml', 'scripts/small-test.mjs']);
+
 const APP_SKIP_DIR = /^(docs|release|installer|tools)\//;
 const appSkipped = path => !APP_READS.has(path) && !DOCKER_TRIGGERS.has(path) && (APP_SKIP_DIR.test(path) || /^[^/]+\.md$/.test(path));
 const releaseTriggers = path =>
@@ -39,7 +45,8 @@ const releaseTriggers = path =>
   || /^tests\/integration\/parity\/[^/]+\.py$/.test(path)
   || /^(?:ui\/)?package(?:-lock)?\.json$/.test(path)
   || RELEASE_READS.has(path);
-const dockerTriggers = path => DOCKER_TRIGGERS.has(path);
+const dockerTriggers = path => DOCKER_TRIGGERS.has(path) || rustSource(path);
+const rustTriggers = path => RUST_READS.has(path) || rustSource(path);
 
 function changedFiles(base, head) {
   if (!base || !head) return null;
@@ -68,6 +75,12 @@ function neededDocker(base, head) {
   return changed.some(dockerTriggers);
 }
 
+function neededRust(base, head) {
+  const changed = changedFiles(base, head);
+  if (!changed || changed.some(p => !knownPath(p))) return true;
+  return changed.some(rustTriggers);
+}
+
 const args = process.argv.slice(2);
 const [command, a, b, c, d] = args;
 
@@ -77,6 +90,8 @@ if (command === 'needed' && a === 'app' && args.length === 4) {
   console.log(neededRelease(b, c) ? 'yes' : 'no');
 } else if (command === 'needed' && a === 'docker' && (args.length === 2 || args.length === 4)) {
   console.log(neededDocker(b, c) ? 'yes' : 'no');
+} else if (command === 'needed' && a === 'rust' && args.length === 4) {
+  console.log(neededRust(b, c) ? 'yes' : 'no');
 // Lair only: brain tools
 } else if (command === 'needed' && (a === 'brain' || a === 'brain-lint') && args.length === 4) {
   const sub = a === 'brain' ? 'needed' : 'lint';
@@ -88,6 +103,6 @@ if (command === 'needed' && a === 'app' && args.length === 4) {
   process.exit(r.status ?? 1);
 // End Lair only
 } else {
-  console.error('Usage: small-test.mjs needed <app|release|brain|brain-lint> <base> <head> | needed docker [<base> <head>] | lane <n> <of> [<base> <head>]');
+  console.error('Usage: small-test.mjs needed <app|release|rust|brain|brain-lint> <base> <head> | needed docker [<base> <head>] | lane <n> <of> [<base> <head>]');
   process.exit(2);
 }
