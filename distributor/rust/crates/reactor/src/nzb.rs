@@ -79,7 +79,11 @@ fn attribute(tag: &BytesStart<'_>, name: &[u8]) -> Option<String> {
             let key: &[u8] = a.key.local_name().into_inner().as_ref();
             key == name
         })
-        .and_then(|a| a.unescape_value().ok().map(Cow::into_owned))
+        .and_then(|a| {
+            a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .ok()
+                .map(Cow::into_owned)
+        })
 }
 
 /// Reads an NZB. Every refusal is the NZB's own fault: `bad_nzb`.
@@ -90,10 +94,8 @@ pub fn parse(raw: &[u8]) -> Result<Nzb, ApiError> {
         Segment { bytes: u64, number: u32 },
     }
     let raw = unpack(raw)?;
-    let text = std::str::from_utf8(&raw).map_or_else(
-        |_| encoding_rs::WINDOWS_1252.decode(&raw).0,
-        Cow::Borrowed,
-    );
+    let text = std::str::from_utf8(&raw)
+        .map_or_else(|_| encoding_rs::WINDOWS_1252.decode(&raw).0, Cow::Borrowed);
     let mut reader = Reader::from_str(&text);
     let mut nzb = Nzb::default();
     let mut file: Option<(NzbFile, HashSet<u32>)> = None;
@@ -270,7 +272,12 @@ fn hole_in_every(
         worst = Some(
             worst
                 .into_iter()
-                .chain(holes.into_iter().min_by_key(|h| h.article.unwrap_or(0)).map(Some)?)
+                .chain(
+                    holes
+                        .into_iter()
+                        .min_by_key(|h| h.article.unwrap_or(0))
+                        .map(Some)?,
+                )
                 .min_by_key(|h| h.article.unwrap_or(0))?,
         );
     }
@@ -296,7 +303,9 @@ pub fn hole_in_video(
 
 /// Each file's place in a RAR or 7z set, when all are named one way and no place is taken twice.
 fn places_in(set: &ArchiveSet<'_>) -> Option<Vec<Part>> {
-    let parts: Vec<Part> = archive_parts_of(&set.files).into_iter().collect::<Option<_>>()?;
+    let parts: Vec<Part> = archive_parts_of(&set.files)
+        .into_iter()
+        .collect::<Option<_>>()?;
     let naming = parts.first()?.naming;
     let places: HashSet<u32> = parts.iter().map(|p| p.order).collect();
     (!set.random

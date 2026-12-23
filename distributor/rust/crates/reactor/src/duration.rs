@@ -43,7 +43,10 @@ fn element(b: &[u8], at: usize) -> Option<(u64, u64, usize)> {
     Some((id, size, at + a + c))
 }
 
-#[allow(clippy::cast_precision_loss, reason = "a scale and a film's length are far under 2^52")]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "a scale and a film's length are far under 2^52"
+)]
 fn matroska(b: &[u8]) -> Option<f64> {
     let mut at = 0;
     loop {
@@ -68,7 +71,9 @@ fn matroska(b: &[u8]) -> Option<f64> {
             let value = info.get(start..at)?;
             match (id, value.len()) {
                 (SCALE, 1..=8) => scale = number(value),
-                (DURATION, 4) => length = Some(f64::from(f32::from_be_bytes(value.try_into().ok()?))),
+                (DURATION, 4) => {
+                    length = Some(f64::from(f32::from_be_bytes(value.try_into().ok()?)));
+                }
                 (DURATION, 8) => length = Some(f64::from_be_bytes(value.try_into().ok()?)),
                 _ => {}
             }
@@ -99,15 +104,25 @@ fn boxes<T>(b: &[u8], mut each: impl FnMut(&[u8], &[u8], u64) -> ControlFlow<T>)
     }
 }
 
-#[allow(clippy::cast_precision_loss, reason = "a film's length is far under 2^52")]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "a film's length is far under 2^52"
+)]
 fn movie(moov: &[u8]) -> Option<f64> {
     let (mut length, mut fragments) = (None, false);
     boxes(moov, |name, b, _| {
         match name {
             b"mvex" => fragments = true, // its header does not give the whole length then
             b"mvhd" => {
-                let (scale, ticks) = if b.first() == Some(&1) { (20..24, 24..32) } else { (12..16, 16..20) };
-                length = b.get(scale).zip(b.get(ticks)).map(|(s, t)| number(t) as f64 / number(s) as f64);
+                let (scale, ticks) = if b.first() == Some(&1) {
+                    (20..24, 24..32)
+                } else {
+                    (12..16, 16..20)
+                };
+                length = b
+                    .get(scale)
+                    .zip(b.get(ticks))
+                    .map(|(s, t)| number(t) as f64 / number(s) as f64);
             }
             _ => {}
         }
@@ -124,7 +139,11 @@ pub fn read(b: &[u8], at: u64, size: u64) -> Said {
         let mut next = 0;
         let moov = boxes(b, |name, content, end| {
             next = end;
-            if name == b"moov" { ControlFlow::Break(movie(content)) } else { ControlFlow::Continue(()) }
+            if name == b"moov" {
+                ControlFlow::Break(movie(content))
+            } else {
+                ControlFlow::Continue(())
+            }
         });
         if moov.is_none() && at == 0 && next > b.len() as u64 && next < size {
             return Said::From(next);

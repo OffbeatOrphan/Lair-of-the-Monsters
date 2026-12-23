@@ -26,7 +26,10 @@ re!(
     BRACKETED,
     r"(?i)\[([^\[\]]+\.(?:mkv|mp4|avi|m4v|ts|m2ts|wmv|webm|mov|mpg|mpeg|rar|r\d{2,}|zip|7z))\]"
 );
-re!(BRACKETED_SNN, r#"(?i)\[([^\[\]]+\.s\d{2})\]\s*-\s*\[\d+/\d+\]\s*-\s*"""#);
+re!(
+    BRACKETED_SNN,
+    r#"(?i)\[([^\[\]]+\.s\d{2})\]\s*-\s*\[\d+/\d+\]\s*-\s*"""#
+);
 re!(COUNT_BEFORE, r"^\s*\[\d+/\d+\]\s*-?\s*");
 re!(COUNT_AFTER, r"(?i)(?:\s+yEnc)?\s*\(\d+/\d+\)$");
 re!(PART_RAR, r"(?i)^(.+)\.part(\d+)\.rar$");
@@ -42,8 +45,14 @@ re!(
 );
 re!(SAMPLE_WORD, r"(?i)(?:^|[^a-z0-9])sample(?:[^a-z0-9]|$)");
 re!(EPISODE, r"(?i)(?:^|[^a-z0-9])(s\d{1,2}[ ._-]?e\d{1,3})");
-re!(MORE_EPISODES, r"(?i)^(?:\d|[^a-z0-9]*(?:(?:to|and)[^a-z0-9]*)?e\d|[ ._]?-[ ._]?\d{1,3}(?:\D|$))");
-re!(MARK, r"(?i)(?:^|[^a-z0-9])(?:s(\d{1,2})e?(\d{2,3})|(\d{1,2})x(\d{2,3}))(?:\D|$)");
+re!(
+    MORE_EPISODES,
+    r"(?i)^(?:\d|[^a-z0-9]*(?:(?:to|and)[^a-z0-9]*)?e\d|[ ._]?-[ ._]?\d{1,3}(?:\D|$))"
+);
+re!(
+    MARK,
+    r"(?i)(?:^|[^a-z0-9])(?:s(\d{1,2})e?(\d{2,3})|(\d{1,2})x(\d{2,3}))(?:\D|$)"
+);
 
 /// The name a subject quotes.
 pub fn quoted_name(subject: &str) -> Option<&str> {
@@ -128,18 +137,21 @@ pub fn videos_of<'a>(files: &'a [NzbFile], release: &str) -> Vec<&'a NzbFile> {
             samples_in(&f.name) == 0
                 || (titled
                     && f.posted() * 3 >= largest
-                    && (!SAMPLE_WORD.is_match(base(&f.name)) || f.posted() / 21 * 20 > SAMPLE_BYTES))
+                    && (!SAMPLE_WORD.is_match(base(&f.name))
+                        || f.posted() / 21 * 20 > SAMPLE_BYTES))
         })
         .collect()
 }
 
 pub fn is_archive(name: &str) -> bool {
     let name = name.to_lowercase();
-    !ends(&name, &[".par2", ".nfo", ".sfv", ".txt", ".srt", ".idx", ".sub"])
-        && (ends(&name, &[".rar", ".zip", ".7z", ".tar", ".gz", ".bz2"])
-            || [&R_NN, &S_NN, &NUMBER, &RANDOM]
-                .iter()
-                .any(|p| p.is_match(&name)))
+    !ends(
+        &name,
+        &[".par2", ".nfo", ".sfv", ".txt", ".srt", ".idx", ".sub"],
+    ) && (ends(&name, &[".rar", ".zip", ".7z", ".tar", ".gz", ".bz2"])
+        || [&R_NN, &S_NN, &NUMBER, &RANDOM]
+            .iter()
+            .any(|p| p.is_match(&name)))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -286,7 +298,10 @@ impl Episode {
         };
         let (s, e) = (hint.season, hint.episode);
         // This engine has no look-ahead; at a pattern's end these two say the same.
-        let sent = hint.pattern.as_deref().map(|p| p.replace(r"(?!\d)", r"(?:\D|$)"));
+        let sent = hint
+            .pattern
+            .as_deref()
+            .map(|p| p.replace(r"(?!\d)", r"(?:\D|$)"));
         let own = format!(r"S0*{s}(?:[. _-]?E\d+|-\d{{1,2}})*(?:[. _-]?E0*{e}|-0*{e})(?:\D|$)");
         let pattern = sent
             .and_then(|p| compile(&p).ok())

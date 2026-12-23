@@ -58,8 +58,19 @@ impl Known {
         }
     }
 
+    /// None: no such file, so never a path a caller made up. `Some(None)`: on disk only.
+    fn find(&mut self, id: &str) -> Option<Option<Arc<CatalogFile>>> {
+        self.keys.get(id)?;
+        let held = self.held.iter().find(|f| f.prepared.file_id == id).cloned();
+        if let Some(file) = &held {
+            self.hold(file);
+        }
+        Some(held)
+    }
+
     fn hold(&mut self, file: &Arc<CatalogFile>) {
-        self.held.retain(|f| f.prepared.file_id != file.prepared.file_id);
+        self.held
+            .retain(|f| f.prepared.file_id != file.prepared.file_id);
         self.held.push_front(Arc::clone(file));
         self.held.truncate(HELD);
     }
@@ -118,7 +129,9 @@ impl Catalog {
             let ext = path.extension().and_then(|e| e.to_str());
             let stem = path.file_stem().and_then(|s| s.to_str());
             let gone = match (ext, stem) {
-                (Some("tmp"), Some(stem)) if stem.ends_with(".film") => Some(path.clone()),
+                (Some("tmp"), Some(stem)) if stem.rsplit('.').next() == Some(END) => {
+                    Some(path.clone())
+                }
                 (Some(END), Some(id)) => match read_head(&path) {
                     Ok(p) if p.file_id == id => {
                         let old = known.add(id, &p.key);
@@ -181,10 +194,14 @@ impl Catalog {
     fn write(&self, id: &str, file: &CatalogFile) -> io::Result<()> {
         let head = serde_json::to_vec(&file.prepared)?;
         let meta = blob::encode_meta(&file.meta).map_err(|_| broken())?;
-        let len = u32::try_from(head.len()).map_err(|_| broken())?.to_le_bytes();
+        let len = u32::try_from(head.len())
+            .map_err(|_| broken())?
+            .to_le_bytes();
         let body = [&len[..], &head, &meta].concat();
         fs::create_dir_all(&self.dir)?;
-        let tmp = self.dir.join(format!("{id}.{}.film.tmp", uuid::Uuid::new_v4()));
+        let tmp = self
+            .dir
+            .join(format!("{id}.{}.film.tmp", uuid::Uuid::new_v4()));
         let done = (|| {
             // It can hold an archive's key: for this user alone.
             let mut out = fs::OpenOptions::new()
@@ -207,14 +224,8 @@ impl Catalog {
 
 impl FileLookup for Catalog {
     fn file(&self, file_id: &str) -> Option<Arc<CatalogFile>> {
-        {
-            let mut known = self.known();
-            known.keys.get(file_id)?; // never a path a caller made up
-            let held = known.held.iter().find(|f| f.prepared.file_id == file_id).cloned();
-            if let Some(file) = held {
-                known.hold(&file);
-                return Some(file);
-            }
+        if let Some(held) = self.known().find(file_id)? {
+            return Some(held);
         }
         match read_whole(&self.path(file_id)) {
             Ok(file) => {
@@ -225,7 +236,10 @@ impl FileLookup for Catalog {
             Err(why) => {
                 self.known().forget(file_id);
                 if why.kind() != io::ErrorKind::NotFound {
-                    tracing::warn!("a prepared file could not be read and is dropped: {}", why.kind());
+                    tracing::warn!(
+                        "a prepared file could not be read and is dropped: {}",
+                        why.kind()
+                    );
                     let _ = fs::remove_file(self.path(file_id));
                 }
                 None
