@@ -178,6 +178,11 @@ class FinishTest(WordCase):
         self.assertNotIn('Publish release', said)
         self.assertIsNone(self.receipt())
 
+    def test_a_find_on_line_403_is_not_taken_for_githubs_no(self):
+        self.passed()
+        self.about(self.draft, body='x\n' * 402 + 'mothrawing')
+        self.assertNotIn('Your key may not', self.refuses('its notes:403: the old name', 'finish', '0.9.0'))
+
     def test_a_stop_half_way_goes_on_where_it_was(self):
         self.passed()
         images = os.path.join(self.releases, 'images')

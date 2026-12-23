@@ -389,7 +389,7 @@ def sign_plan(job):
     def attach():
         change(job, signing, signversion.attach, job.number, may=('Contents',))
 
-    return [Step('The whole draft is searched and held against the tagged commit. Then you type your signing password, and it is signed and saved here.',
+    return [Step('The whole draft is searched and held against the tagged commit, and with your signing password it is signed and saved here.',
                  lambda: there and signing(signversion.is_signed, job.number), sign),
             *([Step('The signature goes on the draft.', lambda: there and signing(signversion.is_attached, job.number), attach)] if signversion.is_test(job.number) else [])]
 
