@@ -14,7 +14,7 @@ use crate::usenet::Usenet;
 /// Fewer than this are never asked at once, however small the plan.
 const LEAST_AT_ONCE: usize = 4;
 
-/// Only a 430 of every provider condemns a Source (ADR 0004). All else says nothing about it.
+/// Only a 430 of every provider condemns a Source. All else says nothing about it.
 pub fn refusal(error: &Error) -> ApiError {
     if matches!(error, Error::NotFound) {
         return ApiError::bad_source(

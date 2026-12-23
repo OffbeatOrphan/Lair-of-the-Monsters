@@ -58,14 +58,13 @@ impl Known {
         }
     }
 
-    /// None: no such file, so never a path a caller made up. `Some(None)`: on disk only.
-    fn find(&mut self, id: &str) -> Option<Option<Arc<CatalogFile>>> {
-        self.keys.get(id)?;
+    /// The file when it is in memory.
+    fn find(&mut self, id: &str) -> Option<Arc<CatalogFile>> {
         let held = self.held.iter().find(|f| f.prepared.file_id == id).cloned();
         if let Some(file) = &held {
             self.hold(file);
         }
-        Some(held)
+        held
     }
 
     fn hold(&mut self, file: &Arc<CatalogFile>) {
@@ -224,7 +223,10 @@ impl Catalog {
 
 impl FileLookup for Catalog {
     fn file(&self, file_id: &str) -> Option<Arc<CatalogFile>> {
-        if let Some(held) = self.known().find(file_id)? {
+        if !self.known().keys.contains_key(file_id) {
+            return None; // never a path a caller made up
+        }
+        if let Some(held) = self.known().find(file_id) {
             return Some(held);
         }
         match read_whole(&self.path(file_id)) {
