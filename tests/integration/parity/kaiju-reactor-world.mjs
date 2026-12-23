@@ -9,29 +9,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startFakeNntp } from './fake-nntp.mjs';
+import { findReactorBinary } from './reactor-binary.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../..');
 const REAL_CONFIG_DIR = path.join(REPO_ROOT, 'config');
-
-/** Locate the real compiled Rust `kaiju-distributor` binary. */
-export function findReactorBinary() {
-  const candidates = [
-    process.env.KAIJU_REACTOR_BIN?.trim(),
-    process.env.KAIJU_DISTRIBUTOR_BIN?.trim(),
-    path.join(REPO_ROOT, 'distributor/rust/target/debug/kaiju-distributor'),
-    path.join(REPO_ROOT, 'distributor/rust/target/release/kaiju-distributor'),
-    '/app/yamata-reactor/kaiju-distributor',
-    '/app/kaiju-distributor',
-  ].filter(Boolean);
-  for (const bin of candidates) {
-    if (fs.statSync(bin, { throwIfNoEntry: false })?.isFile()) return bin;
-  }
-  throw new Error(
-    `Compiled kaiju-distributor binary not found. Checked:\n  ${candidates.join('\n  ')}\n` +
-    'Build it with: PATH="$HOME/.cargo/bin:$PATH" cargo build --manifest-path distributor/rust/Cargo.toml --bin kaiju-distributor',
-  );
-}
 
 /**
  * Redirect reads/writes under `<repo>/config` to a disposable temp dir so tests never touch workspace `config/`.

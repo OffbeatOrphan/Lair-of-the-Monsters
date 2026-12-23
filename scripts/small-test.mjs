@@ -6,6 +6,8 @@
 //   node scripts/small-test.mjs needed docker [<base> <head>]   prints "yes" when container-build inputs changed (or without refs), else "no"
 //   node scripts/small-test.mjs needed rust <base> <head>       prints "yes" when distributor/rust/, its workflow or this script
 //                                                               changed, else "no" (.github/workflows/distributor.yml)
+//   node scripts/small-test.mjs needed reactor <base> <head>    prints "yes" when `rust` does or what the app's tests with the
+//                                                               real Yamata Reactor read changed, else "no" (the same file)
 //   node scripts/small-test.mjs needed brain <base> <head>      prints "yes" or "no"
 //   node scripts/small-test.mjs needed brain-lint <base> <head> prints "yes" or "no"
 //   node scripts/small-test.mjs lane <n> <of> [<base> <head>]   prints the brain test files lane n of <of> runs
@@ -47,6 +49,9 @@ const releaseTriggers = path =>
   || RELEASE_READS.has(path);
 const dockerTriggers = path => DOCKER_TRIGGERS.has(path) || rustSource(path);
 const rustTriggers = path => RUST_READS.has(path) || rustSource(path);
+// The app's tests with the real Yamata Reactor (tests/unit/reactor-binary.test.ts lists them): the app and what they import.
+const REACTOR_READS = /^(?:src|tests\/integration\/parity|tests\/fixtures|tests\/unit\/fixtures)\/|^tests\/unit\/(?:safeguard-3-|stand-in-reactor\.|redirect-config\.|capture-logs\.)|^(?:package(?:-lock)?|tsconfig)\.json$/;
+const reactorTriggers = path => rustTriggers(path) || REACTOR_READS.test(path);
 
 function changedFiles(base, head) {
   if (!base || !head) return null;
@@ -81,6 +86,12 @@ function neededRust(base, head) {
   return changed.some(rustTriggers);
 }
 
+function neededReactor(base, head) {
+  const changed = changedFiles(base, head);
+  if (!changed || changed.some(p => !knownPath(p))) return true;
+  return changed.some(reactorTriggers);
+}
+
 const args = process.argv.slice(2);
 const [command, a, b, c, d] = args;
 
@@ -92,6 +103,8 @@ if (command === 'needed' && a === 'app' && args.length === 4) {
   console.log(neededDocker(b, c) ? 'yes' : 'no');
 } else if (command === 'needed' && a === 'rust' && args.length === 4) {
   console.log(neededRust(b, c) ? 'yes' : 'no');
+} else if (command === 'needed' && a === 'reactor' && args.length === 4) {
+  console.log(neededReactor(b, c) ? 'yes' : 'no');
 // Lair only: brain tools
 } else if (command === 'needed' && (a === 'brain' || a === 'brain-lint') && args.length === 4) {
   const sub = a === 'brain' ? 'needed' : 'lint';
@@ -103,6 +116,6 @@ if (command === 'needed' && a === 'app' && args.length === 4) {
   process.exit(r.status ?? 1);
 // End Lair only
 } else {
-  console.error('Usage: small-test.mjs needed <app|release|rust|brain|brain-lint> <base> <head> | needed docker [<base> <head>] | lane <n> <of> [<base> <head>]');
+  console.error('Usage: small-test.mjs needed <app|release|rust|reactor|brain|brain-lint> <base> <head> | needed docker [<base> <head>] | lane <n> <of> [<base> <head>]');
   process.exit(2);
 }

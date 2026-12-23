@@ -467,6 +467,11 @@ impl Episode {
         };
         self.pattern.is_match(says) || episodes_of(path).contains(&self.numbers)
     }
+
+    /// Whether a path names an episode, and not this one.
+    pub fn is_not_in(&self, path: &str) -> bool {
+        !episodes_of(path).is_empty() && !self.is_in(path)
+    }
 }
 
 pub trait Named {
@@ -517,7 +522,7 @@ pub fn choices_for<'a, T: Named>(all: &'a [T], episode: Option<&Episode>) -> Vec
 }
 
 /// The asked episode's one of `(name, size)`: the largest named for it; a video that is no extra and whose name says no
-/// other episode when it is the only such one. None: the episode is not there. Without an episode, the largest that is no
+/// episode when it is the only one but for extras. None: the episode is not there. Without an episode, the largest that is no
 /// extra, else the largest.
 pub fn pick_video(videos: &[(&str, u64)], episode: Option<&Episode>) -> Option<usize> {
     let largest = |of: &dyn Fn(&str) -> bool| {
@@ -529,9 +534,10 @@ pub fn pick_video(videos: &[(&str, u64)], episode: Option<&Episode>) -> Option<u
         return largest(&|name| !is_extra(name)).or_else(|| largest(&|_| true));
     };
     largest(&|name| episode.is_in(name)).or_else(|| {
-        let unnamed = |name: &str| !is_extra(name) && episodes_of(name).is_empty();
-        let few = videos.iter().filter(|(name, _)| unnamed(name)).count() == 1;
-        few.then(|| largest(&unnamed)).flatten()
+        // Beside other episodes, one without a number is what came with them: a recap, a gag reel.
+        let mut own = (videos.iter().enumerate()).filter(|(_, (name, _))| !is_extra(name));
+        let (at, (name, _)) = own.next()?;
+        (own.next().is_none() && episodes_of(name).is_empty()).then_some(at)
     })
 }
 

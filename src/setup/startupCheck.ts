@@ -26,7 +26,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { LoginResult, UsenetLogin } from '../health/usenetLoginTest.js';
+import type { LoginResult, UsenetLogin } from './loginResult.js';
 import { replaceFile } from '../utils/replaceFile.js';
 
 export const STARTUP_CHECK_FILE_NAME = 'startup-check.json';

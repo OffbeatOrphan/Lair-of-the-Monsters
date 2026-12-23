@@ -438,6 +438,107 @@ async fn a_pack_with_an_archive_for_each_episode_gives_the_asked_one() {
         .await;
 }
 
+/// The one video without a number among a season's episodes is never played for the episode the season lacks: loose, in one
+/// archive, in an archive for each, and with one of the two loose and the other packed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pack_without_the_episode_never_gives_its_one_unnumbered_video() {
+    let p = Program::start().await;
+    let none = ("no_episode", EPISODE);
+    let gag = "Probe.Show.S01.Gag.Reel.mkv";
+    let names = [
+        "Probe.Show.S01E01.mkv",
+        "Probe.Show.S01E02.mkv",
+        "Probe.Show.S01E03.mkv",
+        gag,
+    ];
+    let loose = named(&names, 3000);
+    p.refuses("gag-loose", &loose, Some(9), none).await;
+    assert_eq!(p.asked("gag-loose"), 0, "told by the names alone");
+    assert_eq!(p.finds("gag-two", &loose, Some(2)).await, names[1]);
+
+    let data = film(3000);
+    let inside: Vec<_> = names.iter().map(|n| stored(n, &data)).collect();
+    let one = one_rar("Probe.Show.S01.rar", &inside);
+    p.refuses("gag-one-rar", &one, Some(9), none).await;
+    assert_eq!(p.finds("gag-one-two", &one, Some(2)).await, names[1]);
+
+    // An archive for each. The unnumbered one is the largest or the smallest: the order they are looked into.
+    let each = |size: usize, rar: &dyn Fn(usize) -> String, inside: &dyn Fn(usize) -> String| {
+        let big = film(size);
+        let one = |i: usize| {
+            let data = if i == 3 { &big } else { &data };
+            (rar(i), rar5(0, false, &[stored(&inside(i), data)]))
+        };
+        (0..4).map(one).collect::<Vec<_>>()
+    };
+    let own = |i: usize| names[i].to_owned();
+    let random = |i: usize| ["Tq8Zr1Lm5Vx.bin", "Tq8Zr1Lm5Vx"][i % 2].to_owned();
+    let by_name = |i: usize| names[i].replace(".mkv", ".rar");
+    let blank = |i: usize| format!("part-{i}-of-it.rar");
+    for size in [2000, 4000] {
+        for (tag, rar, inside) in [
+            (
+                "own",
+                &by_name as &dyn Fn(usize) -> String,
+                &own as &dyn Fn(usize) -> String,
+            ),
+            ("unnamed-inside", &by_name, &random),
+            ("blank", &blank, &own),
+        ] {
+            let tag = format!("gag-{tag}-{size}");
+            p.refuses(&tag, &each(size, rar, inside), Some(9), none)
+                .await;
+        }
+        let tag = format!("gag-each-two-{size}");
+        assert_eq!(
+            p.finds(&tag, &each(size, &blank, &own), Some(2)).await,
+            names[1]
+        );
+    }
+
+    let mut mixed = named(&[gag], 3000);
+    mixed.extend(one_rar("Probe.Show.S01E01.rar", &[stored(names[0], &data)]));
+    p.refuses("gag-loose-beside", &mixed, Some(9), none).await;
+    let mut mixed = named(&names[..1], 1000);
+    mixed.extend(one_rar("Probe.Show.rar", &[stored(gag, &film(9000))]));
+    p.refuses("gag-packed-beside", &mixed, Some(9), none).await;
+}
+
+/// Where nothing beside it names an episode, a video whose name says nothing passes as before.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lone_unnumbered_video_passes_beside_what_names_no_episode() {
+    let p = Program::start().await;
+    let (small, big) = (film(1000), film(5000));
+    let random = "a8Fk2LqP9zXw3RtY7mNb.mkv";
+    for (tag, other) in [("small", &small), ("big", &big)] {
+        let extras = rar5(0, false, &[stored("Extras/NCOP.mkv", other)]);
+        let files = vec![
+            (
+                "one.rar".to_owned(),
+                rar5(0, false, &[stored(random, &film(3000))]),
+            ),
+            ("two.rar".to_owned(), extras),
+        ];
+        assert_eq!(
+            p.finds(&format!("lone-{tag}"), &files, Some(4)).await,
+            random
+        );
+    }
+    // An archive named for the episode is trusted, whatever the name inside.
+    let files: Vec<_> = (4..=5)
+        .map(|e| {
+            (
+                format!("S.S01E0{e}.rar"),
+                rar5(0, false, &[stored(random, &big)]),
+            )
+        })
+        .collect();
+    assert_eq!(p.finds("trusted", &files, Some(4)).await, random);
+    let mut one = named(&["S.S01E03.mkv"], 1000);
+    one.push(files[0].clone());
+    assert_eq!(p.finds("trusted-one", &one, Some(4)).await, random);
+}
+
 /// `tests/unit/health-archive-sets.test.ts`: a season pack of one 7z an episode, each under a random name.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_random_name_for_each_episodes_7z_is_looked_into() {
@@ -588,23 +689,27 @@ async fn an_archive_in_an_archive_is_refused() {
             .await;
         assert!(why.contains("another archive"), "{why}");
     }
-    // Beside the video: refused when it holds more than the video does, as a film with a trailer beside it.
-    for (tag, size, plays) in [
-        ("less", 2999, true),
-        ("same", 3000, true),
-        ("more", 3001, false),
-    ] {
-        let inner = film(size);
-        let files = one_rar(
-            "s.rar",
-            &[stored("Film.mkv", &data), stored("in.rar", &inner)],
-        );
-        if plays {
-            assert_eq!(p.finds(tag, &files, None).await, "Film.mkv");
-        } else {
-            p.refuses(tag, &files, None, UNSUPPORTED).await;
+    // Beside the video in it too, however small and wherever it is: a film with its subtitles packed, or a season.
+    for (i, inner) in ["in.rar", "Subs/Film.zip", "Subs.7z.001"]
+        .into_iter()
+        .enumerate()
+    {
+        for size in [0, 1, 2999, 3000, 3001] {
+            let small = film(3001)[..size].to_vec();
+            let inside = [stored("S.S01E04.mkv", &data), stored(inner, &small)];
+            for (kind, episode) in [("film", None), ("asked", Some(4)), ("lacks", Some(5))] {
+                let tag = format!("beside-{i}-{size}-{kind}");
+                let why = p
+                    .refuses(&tag, &one_rar("s.rar", &inside), episode, UNSUPPORTED)
+                    .await;
+                assert!(why.contains("another archive"), "{tag}: {why}");
+            }
         }
     }
+    // Beside the archive, and not in it, another one does no harm.
+    let mut files = one_rar("Film.rar", &[stored("Film.mkv", &data)]);
+    files.extend(one_rar("Film.Subs.rar", &[stored("Film.srt", b"1")]));
+    assert_eq!(p.finds("two-archives", &files, None).await, "Film.mkv");
 }
 
 #[tokio::test(flavor = "multi_thread")]

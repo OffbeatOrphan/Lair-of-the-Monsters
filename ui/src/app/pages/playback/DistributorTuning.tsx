@@ -192,29 +192,29 @@ function SectionGroup({ title, note, children }: { title: string; note?: string;
 
 /** The section, once it is known which Backend runs. */
 export function DistributorTuning() {
-  const [altmount, setAltmount] = useState<boolean | null>(null);
+  const [altmount, setAltmount] = useState(false);
   const [tuning, setTuning] = useState<YamataTuningLoad>({ phase: 'loading' });
   useEffect(() => {
     let live = true;
-    loadUsenetEngineStatus().then(
-      (engine) => live && setAltmount(engine.backend === 'altmount'),
-      () => live && setAltmount(false),
-    );
-    loadYamataTuning().then(
-      (state) => live && setTuning({ phase: 'ready', state }),
-      (e: Error) => live && setTuning({ phase: 'failed', why: e.message }),
-    );
+    const load = async () => {
+      const engine = await loadUsenetEngineStatus();
+      if (!engine.backend) throw new Error(engine.detail ?? 'Codename: Kaiju did not say what streams the videos.');
+      // AltMount's form asks for its numbers itself.
+      if (engine.backend === 'altmount') return live && setAltmount(true);
+      const state = await loadYamataTuning();
+      if (live) setTuning({ phase: 'ready', state });
+    };
+    load().catch((e: Error) => live && setTuning({ phase: 'failed', why: e.message }));
     return () => {
       live = false;
     };
   }, []);
   if (altmount) return <AltmountTuning />;
-  const load: YamataTuningLoad = altmount === null ? { phase: 'loading' } : tuning;
   return (
     // The search box lands on the first control in its target, so there is no target before the form is there.
-    <div data-search-target={load.phase === 'ready' ? 'distributor-tuning' : undefined}>
+    <div data-search-target={tuning.phase === 'ready' ? 'distributor-tuning' : undefined}>
       <YamataReactorTuningForm
-        load={load}
+        load={tuning}
         onUpdated={(state) => setTuning({ phase: 'ready', state })}
         activeYamata
       />

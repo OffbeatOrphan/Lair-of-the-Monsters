@@ -1,94 +1,22 @@
-// The real server (src/server.ts) with no BACKEND_ID, so with the Yamata Reactor, the default Backend: a small program stands in for it
-// (KAIJU_REACTOR_BIN), started and ended by the server as the real one is, and notes each thing it is asked. A copy of
-// src/ gives the server a config folder of its own; it reaches nothing but this computer.
+// The real server (src/server.ts) with no BACKEND_ID, so with the Yamata Reactor, the default Backend
+// (tests/unit/reactor-server.ts starts it, with a small program in the Reactor's place).
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/kaiju-server.test.ts
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import net, { type AddressInfo } from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
-import { REPO_ROOT } from './redirect-config.ts';
-
-const PROGRAM = `#!${process.execPath}
-const fs = require('node:fs'), http = require('node:http');
-const note = (what, body) => fs.appendFileSync(process.env.STANDIN_NOTES, JSON.stringify({ what, body }) + '\\n');
-const answers = {
-  '/v1/config': b => ({ providers: b.providers.length, connections: 7 }),
-  '/v1/health': () => ({ configured: true, pool: { plan: 7, open: 0, busy: 0 }, providers: [], playing: false, copies: 0 }),
-  '/v1/login-test': () => ({ ok: true }),
-  '/v1/cache/clear': b => ({ scope: b.scope, freedBytes: 2097152 }),
-};
-http.createServer((req, res) => {
-  let text = '';
-  req.on('data', d => { text += d; }).on('end', () => {
-    const body = text ? JSON.parse(text) : undefined;
-    if (req.url === '/v1/notices') return res.writeHead(200).flushHeaders();
-    note(req.url, body);
-    const answer = answers[req.url];
-    res.writeHead(answer ? 200 : 404).end(JSON.stringify(answer ? answer(body) : { error: 'not found' }));
-  });
-}).listen(process.argv[process.argv.indexOf('-socket') + 1], () => { note('started'); console.log('ready'); });
-process.stdin.resume().on('end', () => { note('stdin closed'); process.exit(0); });
-`;
-const OFFLINE = `import dns from 'node:dns';
-const lookup = dns.lookup;
-dns.lookup = (host, ...rest) => (host === 'localhost' ? lookup(host, ...rest) : rest.at(-1)(Object.assign(new Error('offline'), { code: 'ENOTFOUND' })));`;
-
-const app = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-kaiju-server-'));
-after(() => fs.rmSync(app, { recursive: true, force: true }));
-fs.cpSync(path.join(REPO_ROOT, 'src'), path.join(app, 'src'), { recursive: true });
-for (const f of ['package.json', 'tsconfig.json']) fs.copyFileSync(path.join(REPO_ROOT, f), path.join(app, f));
-fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(app, 'node_modules'));
-const at = (name: string) => path.join(app, name);
-fs.writeFileSync(at('reactor.cjs'), PROGRAM, { mode: 0o755 });
-fs.writeFileSync(at('offline.mjs'), OFFLINE);
-fs.mkdirSync(at('config'));
-const provider = { host: '127.0.0.1', port: 9, useTLS: false, username: 'someone', password: 'synthetic-word', connections: 7 };
-fs.writeFileSync(at('config/config.json'), JSON.stringify({ indexers: [], healthChecks: { providers: [{ id: 'p', name: 'P', enabled: true, type: 'pool', ...provider }] } }));
-
-const notes = () => (fs.existsSync(at('notes')) ? fs.readFileSync(at('notes'), 'utf8').trim().split('\n').map(l => JSON.parse(l) as { what: string; body?: any }) : []);
-const asked = (what: string) => notes().filter(n => n.what === what).map(n => n.body);
+import { provider, startReactorServer } from './reactor-server.ts';
 
 test('server.ts runs the Yamata Reactor: start, start-up check, saves, both Clear buttons and the stop', { timeout: 90_000 }, async t => {
-  const free = net.createServer().listen(0, '127.0.0.1');
-  await new Promise(r => free.once('listening', r));
-  const { port } = free.address() as AddressInfo;
-  await new Promise(r => free.close(r));
-  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(BACKEND_ID|INDEXER_|HEALTH_CHECK_|ALTMOUNT|KAIJU_|NODE_TEST_CONTEXT|NODE_OPTIONS|BASE_URL)/.test(k)));
-  const server = spawn(process.execPath, ['--import', './offline.mjs', '--import', 'tsx', 'src/server.ts'], {
-    cwd: app, signal: t.signal, stdio: ['ignore', 'pipe', 'pipe'],
-    // The Go Distributor's program is there too, as in the image: running it would leave its own note.
-    env: { ...clean, PORT: String(port), ALTMOUNT_BUILT_IN: 'true', KAIJU_REACTOR_BIN: at('reactor.cjs'), KAIJU_DISTRIBUTOR_BIN: at('reactor.cjs'), STANDIN_NOTES: at('notes') },
-  });
-  const ended = new Promise<number | null>(r => server.once('exit', r));
-  server.on('error', () => {}); // the test's time was up
-  let log = '';
-  for (const out of [server.stdout, server.stderr]) out.on('data', d => { log += d; });
-  /** Waits for a line of the server's log. */
-  const says = (line: RegExp) => new Promise<void>((resolve, reject) => {
-    const look = () => { if (line.test(log)) resolve(); };
-    for (const out of [server.stdout, server.stderr]) out.on('data', look);
-    void ended.then(() => reject(new Error(`it ended before it said ${line}\n${log.slice(-3000)}`)));
-    look();
-  });
-  let token = '';
-  const api = async (method: string, url: string, body?: unknown) => {
-    const r = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
-    const said = await r.json() as any;
-    assert.equal(r.status, 200, `${method} ${url}: ${JSON.stringify(said)}`);
-    return said;
-  };
+  const { api, asked, log, says, signUp, startupCheck, stop } = await startReactorServer(t.signal);
+  let last: { what: string }[] = [];
   try {
     await says(/is running!/);
     await says(/Start-up check: Yamata Reactor reached, the Usenet provider logged in/);
-    const check = JSON.parse(fs.readFileSync(at('config/startup-check.json'), 'utf8'));
+    const check = startupCheck();
     assert.deepEqual([check.altmount, check.provider], ['reached', 'logged in']);
     assert.equal(asked('/v1/login-test').length, 1, 'the Reactor makes the login');
     assert.deepEqual(asked('/v1/config').map(c => c.providers[0].password), ['synthetic-word']);
 
-    token = (await api('POST', '/api/auth/setup', { username: 'viewer', password: 'synthetic-password' })).token;
+    await signUp();
     await api('POST', '/api/usenet/provider', { ...provider, password: 'changed-word' });
     assert.equal(asked('/v1/config').at(-1).providers[0].password, 'changed-word', 'a saved provider reaches it');
     const tuning = await api('PUT', '/api/distributor-settings', { send_threshold: 200 });
@@ -101,11 +29,49 @@ test('server.ts runs the Yamata Reactor: start, start-up check, saves, both Clea
     assert.deepEqual(asked('/v1/cache/clear'), [], 'Clear history asks the Reactor nothing');
     assert.equal((await api('POST', '/api/status/clear-cache')).freedBytes, 2097152);
     assert.deepEqual(asked('/v1/cache/clear'), [{ scope: 'all' }]);
-    assert.doesNotMatch(log, /AltMount/, 'AltMount is never set up');
+    assert.doesNotMatch(log(), /AltMount/, 'AltMount is never set up');
   } finally {
-    server.kill('SIGTERM');
-    await ended;
+    last = await stop();
   }
-  assert.equal(notes().at(-1)?.what, 'stdin closed', 'it ends with the server');
-  assert.equal(asked('started').length, 1, 'one program, once');
+  assert.equal(last.at(-1)?.what, 'stdin closed', 'it ends with the server');
+  assert.equal(last.filter(n => n.what === 'started').length, 1, 'one program, once');
+});
+
+/** What the Reactor says of a login; the words Save and test gives for it; and whether the start-up check tries that login again:
+ *  never one the provider rejected, which could lock the account, but for once and much later when its words are unclear. */
+const LOGINS: [name: string, answer: { code?: number; message: string }, words: string, again: 'no' | 'later' | 'soon'][] = [
+  ['wrong password', { code: 481, message: 'wrong password' }, 'Login failed: the server rejected the username or password. Check both.', 'no'],
+  ['no login given', { code: 480, message: 'login first' }, 'This server needs a login: enter the username and password from your provider\'s welcome email.', 'no'],
+  ['refused in unclear words', { code: 482, message: 'no' }, 'Login failed: the server rejected the username or password. Check both.', 'later'],
+  ['out of connections', { code: 481, message: 'too many connections' }, 'Login failed: the server refused this account (too many connections). It may be out of connections or not active.', 'soon'],
+  ['account not active', { code: 502, message: 'not active' }, 'Login failed: the server refused this account (not active). It may be out of connections or not active.', 'soon'],
+  ['not reached', { code: 0, message: 'no answer' }, 'Couldn\'t log in to the server (no answer). Check the server address, port and TLS.', 'soon'],
+  ['not tried', { message: 'the Distributor is busy' }, 'Codename: Kaiju couldn\'t test the login: the Yamata Reactor is busy.', 'soon'],
+];
+
+test('server.ts says what each failed login means, and tries again only one that was not rejected', { timeout: 90_000 }, async t => {
+  const one = async ([name, answer, words, again]: typeof LOGINS[number]) => {
+    const s = await startReactorServer(t.signal, { ok: false, ...answer });
+    try {
+      await s.says(/is running!/);
+      const done = /Start-up check: Yamata Reactor reached, the Usenet provider failed/;
+      // A second try comes 1 s after the first.
+      await s.askedTimes('/v1/login-test', again === 'soon' ? 2 : 1);
+      if (again !== 'soon') {
+        await new Promise(r => setTimeout(r, 1500)); // sleep-ok: shows that no second try comes
+        assert.equal(s.asked('/v1/login-test').length, 1, `${name}: not tried again`);
+      }
+      assert.equal(done.test(s.log()), again === 'no', `${name}: the check is over`);
+      assert.deepEqual([s.startupCheck().provider, s.startupCheck().providerDetail], ['failed', words], name);
+
+      await s.signUp();
+      const saved = await s.call('POST', '/api/usenet/provider', { ...provider, password: 'typed-word' });
+      assert.deepEqual([saved.status, saved.said], [422, { ok: false, message: words }], name);
+      assert.equal(s.asked('/v1/login-test').at(-1).password, 'typed-word');
+      assert.equal(s.asked('/v1/config').some(c => c.providers[0].password === 'typed-word'), false, `${name}: not saved`);
+    } finally {
+      await s.stop();
+    }
+  };
+  await Promise.all(LOGINS.map(one));
 });

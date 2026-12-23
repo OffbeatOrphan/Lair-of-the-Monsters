@@ -10,7 +10,8 @@ import net, { type AddressInfo } from 'node:net';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { redirectConfigDir, REPO_ROOT } from './redirect-config.ts';
+import { redirectConfigDir } from './redirect-config.ts';
+import { reactorForUnitTest } from '../integration/parity/reactor-binary.mjs';
 import { captureLogs } from './capture-logs.ts';
 import { standInReactor, until, type PrepareAnswer } from './stand-in-reactor.ts';
 
@@ -182,7 +183,7 @@ test('boundary 6 consecutive 430s (and duplicate big_hole notices): idempotent s
 });
 
 // End-to-end 4 / 5 / 6 consecutive 430s test against the REAL compiled Rust kaiju-distributor binary!
-const RUST_BIN = path.join(REPO_ROOT, 'distributor/rust/target/debug/kaiju-distributor');
+const RUST = reactorForUnitTest();
 
 function yencEncode(id: string, data: Buffer, offset: number, totalSize: number): Buffer {
   // Simple CRC32 table for valid yEnc pcrc32
@@ -214,7 +215,7 @@ function yencEncode(id: string, data: Buffer, offset: number, totalSize: number)
   return Buffer.concat([header, Buffer.from(body), trailer]);
 }
 
-test('real Rust kaiju-distributor binary + KaijuBackend: 4, 5, 6 consecutive 430s end-to-end', { timeout: 60_000, skip: !fs.existsSync(RUST_BIN) }, async () => {
+test('real Rust kaiju-distributor binary + KaijuBackend: 4, 5, 6 consecutive 430s end-to-end', { timeout: 60_000, skip: RUST.skip }, async () => {
   const PIECE = 1024;
   const PIECES = 20;
   const TOTAL = PIECE * PIECES;
@@ -267,7 +268,7 @@ test('real Rust kaiju-distributor binary + KaijuBackend: 4, 5, 6 consecutive 430
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-s3-real-reactor-'));
   const realBackend = createKaijuBackend({
-    binPath: RUST_BIN,
+    binPath: RUST.bin,
     dataDir: path.join(tmp, 'data'),
     cacheDir: path.join(tmp, 'cache'),
     getProviders: () => [{

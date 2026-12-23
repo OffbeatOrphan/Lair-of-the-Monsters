@@ -253,6 +253,61 @@ async fn corrupt_middle_piece_merging_two_small_holes_emits_big_hole_once() {
     wait_missing(&world, 9).await;
 }
 
+/// A piece passed over as unsure joins its two sides only until it is there: missing after all, it joins them anew.
+#[tokio::test]
+async fn a_piece_first_unsure_then_there_then_missing_still_makes_a_big_hole() {
+    let film_bytes = video(100 * PIECE);
+    // 50, 51, .. gone from the start, 53 after them, and .. 55 found missing by playing: 4, 5 and 6 in a row.
+    for (from, is_big) in [(52, false), (51, true), (50, true)] {
+        let world = World::new().await;
+        world.film("f", "film.mkv", &film_bytes, PIECE);
+        world
+            .configure(json!({"settings": {"retry_late_sec": 0.1}}))
+            .await;
+        for i in from..53 {
+            world.provider.fault(&format!("f-{i}@x"), Fault::Gone);
+        }
+        let late = Fault::Late(Duration::from_millis(600));
+        world.provider.fault("f-53@x", late);
+        let mut notices = Notices::listen(&world).await;
+        assert_eq!(world.part("f", "0-999").await.status, 206);
+        assert_eq!(notices.all().await, [hole(from, 1, 100)]);
+        let gone = 53 - from;
+        let row = async || world.ask("GET", "/v1/live", "", "").await.json()["copies"][0].clone();
+        let there = async {
+            loop {
+                let row = row().await;
+                let count = |what: &str| row[what].as_u64().unwrap_or(0);
+                if count("ahead") + count("read") == 100 - gone {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(15), there)
+            .await
+            .expect("piece 53 is there");
+
+        // Playing finds 54 and 55 without their bytes, then 53.
+        for (i, says) in [
+            (54, vec![hole(54, gone + 1, 100)]),
+            (55, vec![]),
+            (
+                53,
+                if is_big {
+                    vec![big(from, gone + 3, 100)]
+                } else {
+                    vec![]
+                },
+            ),
+        ] {
+            world.provider.fault(&format!("f-{i}@x"), Fault::Corrupt);
+            world.part("f", &format!("{i}000-{i}999")).await;
+            assert_eq!(notices.all().await, says, "from {from}, piece {i}");
+        }
+    }
+}
+
 #[tokio::test]
 async fn verify_tls_defaults_true_accepts_both_keys_and_tracks_toggles() {
     // Default is true when omitted.

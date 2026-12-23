@@ -332,6 +332,27 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     assert.equal(asked('/v1/config').at(-1)?.settings?.piece_inflight, 5);
     for (const [k, v] of keptOverrides) assert.equal(readConfig().distributor?.settings[k], v, `the Playback page keeps ${k}`);
 
+    // A failed look at which Backend runs is said, never taken for an answer; and each look at the numbers is asked for once.
+    const asks: string[] = [];
+    page.on('request', r => { if (r.method() === 'GET' && r.url().endsWith('/api/distributor-settings')) asks.push(r.url()); });
+    const playbackWith = async (engine: { status: number; json: unknown }, ready: () => Promise<void>) => {
+      asks.length = 0;
+      await page.route('**/api/usenet/altmount', route => route.fulfill(engine));
+      await page.goto(`${base}/playback`);
+      await ready();
+      await page.waitForLoadState('networkidle');
+      await page.unroute('**/api/usenet/altmount');
+      return asks.length;
+    };
+    const failed = page.getByText('Couldn\'t load the Yamata Reactor\'s settings: The server is busy.');
+    assert.equal(await playbackWith({ status: 503, json: { error: 'The server is busy.' } }, () => failed.waitFor()), 0);
+    assert.equal(await page.getByLabel('Early check threshold (pieces)').count(), 0, 'no form for a Backend nobody knows');
+    const altmount = { ok: true, state: 'Connected, built in', builtIn: true, backend: 'altmount' };
+    assert.equal(await playbackWith({ status: 200, json: altmount }, () => page.getByLabel(/quiet zone/i).first().waitFor()), 1);
+    asks.length = 0;
+    await openPlayback();
+    assert.equal(asks.length, 1);
+
     // The search box lands on that form's first number.
     await page.goto(`${base}/status`);
     await page.locator('main h1').filter({ hasText: 'Status' }).waitFor();

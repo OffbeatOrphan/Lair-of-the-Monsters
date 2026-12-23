@@ -46,7 +46,7 @@ pub use connection::{
 };
 pub use downloads::{Blocker, Demand, Downloads, FollowGuard};
 pub use io_runtime::{IoRuntime, IoRuntimeConfig, IoRuntimeStats, PrimaryHooks};
-pub use pool::{Completion, DialFailure, DialProblem, Goodbye, Pool, PoolConfig};
+pub use pool::{Completion, DialFailure, DialProblem, Goodbye, LoginRefused, Pool, PoolConfig};
 pub use socks::Proxy;
 pub use stats::{
     LATENCY_BUCKETS, PauseKind, Paused, ProviderStats, Rescue, Workload, WorkloadStats,
@@ -237,6 +237,17 @@ impl Error {
             },
             Self::InvalidArgument(what) => format!("Invalid {what}."),
             other => other.to_string(),
+        }
+    }
+
+    /// The number of the provider's answer that refused a connection.
+    #[must_use]
+    pub const fn reply_code(&self) -> Option<u16> {
+        match self {
+            Self::AuthRejected { code, .. }
+            | Self::ConnectionLimit { code, .. }
+            | Self::Status { code, .. } => Some(*code),
+            _ => None,
         }
     }
 

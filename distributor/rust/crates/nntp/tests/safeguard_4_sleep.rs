@@ -21,6 +21,10 @@ struct Provider {
     asked: Mutex<Vec<usize>>,
     /// Connections up to this number died without a sign: they stay open and answer nothing.
     dead: AtomicUsize,
+    /// The account ended: a new connection is refused, an open one still works.
+    ended: AtomicBool,
+    /// So many new connections are still one too many.
+    full: AtomicUsize,
     /// An article is held back while this is set.
     hold: AtomicBool,
 }
@@ -50,6 +54,17 @@ impl Provider {
     }
 
     fn serve(&self, mut out: &TcpStream, number: usize) -> Option<&'static str> {
+        if self.ended.load(SeqCst) {
+            out.write_all(b"481 the account has ended\r\n").ok()?;
+            return None;
+        }
+        if (self.full)
+            .try_update(SeqCst, SeqCst, |n| n.checked_sub(1))
+            .is_ok()
+        {
+            out.write_all(b"502 too many connections\r\n").ok()?;
+            return None;
+        }
         out.write_all(b"200 hello\r\n").ok()?;
         for line in BufReader::new(out).lines() {
             let line = line.ok()?;
@@ -69,7 +84,8 @@ impl Provider {
             while self.hold.load(SeqCst) {
                 thread::sleep(Duration::from_millis(2));
             }
-            out.write_all(b"223 0 <a@x>\r\n").ok()?;
+            let id = line.split_whitespace().last().unwrap_or("<a@x>");
+            out.write_all(format!("223 0 {id}\r\n").as_bytes()).ok()?;
         }
         None
     }
@@ -225,4 +241,83 @@ async fn a_connection_with_work_is_kept_through_the_jump() {
         asked.await.expect("no panic").expect("answered");
     }
     assert_eq!(world.provider.asked(), [1, 1]);
+}
+
+#[tokio::test]
+async fn a_login_test_logs_in_anew_also_while_connections_are_open() {
+    let mut all = tokio::task::JoinSet::new();
+    for plan in [1, 2, 3, 5] {
+        for secs in [0, 69, 70, 71] {
+            all.spawn(async move {
+                let world = World::new(plan);
+                world.pool.prewarm(plan).await;
+                world.provider.dead.store(plan, SeqCst);
+                world.sleep(secs);
+                assert_eq!(world.pool.retry().await, Ok(()), "plan {plan}, {secs} s");
+                assert_eq!(world.logins(), plan + 1, "plan {plan}, {secs} s");
+            });
+        }
+    }
+    while let Some(one) = all.join_next().await {
+        one.expect("this plan");
+    }
+}
+
+#[tokio::test]
+async fn a_login_test_never_goes_over_the_plan() {
+    for plan in [1, 2, 3, 5] {
+        for open in [0, 1, plan] {
+            let world = World::new(plan);
+            world.pool.prewarm(open).await;
+            assert_eq!(world.pool.retry().await, Ok(()), "plan {plan}, {open} open");
+            assert_eq!(world.logins(), open + 1, "plan {plan}, {open} open");
+            let peak = world.provider.peak.load(SeqCst);
+            assert_eq!(peak, plan.min(open + 1), "plan {plan}, {open} open");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_login_test_says_that_the_account_ended_while_its_connection_is_open() {
+    for plan in [1, 2, 3, 5] {
+        for open in [1, plan] {
+            let world = World::new(plan);
+            world.pool.prewarm(open).await;
+            world.provider.ended.store(true, SeqCst);
+            let refused = world.pool.retry().await.expect_err("the account ended");
+            assert_eq!(
+                refused.code,
+                Some(481),
+                "plan {plan}, {open} open: {}",
+                refused.why
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_login_test_takes_no_connection_that_has_work_and_asks_over_it() {
+    let world = World::new(1);
+    world.provider.hold.store(true, SeqCst);
+    let pool = Arc::clone(&world.pool);
+    let film = tokio::spawn(async move { pool.stat("a@x").await });
+    until("it is asked", || world.provider.asked().len() == 1).await;
+    let pool = Arc::clone(&world.pool);
+    let test = tokio::spawn(async move { pool.retry().await });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(!test.is_finished(), "the provider has not answered yet");
+    world.provider.hold.store(false, SeqCst);
+    film.await.expect("no panic").expect("answered");
+    assert_eq!(test.await.expect("no panic"), Ok(()));
+    assert_eq!((world.provider.asked(), world.logins()), (vec![1, 1], 1));
+}
+
+#[tokio::test]
+async fn a_provider_that_still_counts_the_closed_connection_fails_no_login_test() {
+    let world = World::new(1);
+    world.ask().await;
+    world.provider.full.store(2, SeqCst);
+    assert_eq!(world.pool.retry().await, Ok(()));
+    world.ask().await; // nor does anyone wait after it
+    assert_eq!(world.logins(), 4);
 }
