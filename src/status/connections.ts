@@ -12,7 +12,6 @@ import { shownAddress } from '../config/savedSecrets.js';
 import { getActiveBackend } from '../backends/index.js';
 import { isAltmountBuiltIn } from '../backends/altmountBuiltIn.js';
 import { distributor } from '../distributor/index.js';
-import { connectToUsenet, closeGracefully } from '../health/nntpConnection.js';
 import { fetchIndexerCaps } from '../parsers/newznabClient.js';
 import { getIndexerStats } from '../statsTracker.js';
 import { tvdbLoginBody } from '../lookups/keyTests.js';
@@ -80,10 +79,12 @@ async function checkProvider(): Promise<Connections['provider']> {
       useTLS: prov.useTLS !== false,
       username: prov.username ?? '',
       password: prov.password ?? '',
+      verifyTlsCertificates: config.healthChecks?.verifyTlsCertificates !== false,
     }));
   }
   if (distributor.inUse()) return checkProviderViaPool(p, () => distributor.health(), prov => distributor.loginTest(prov));
   try {
+    const { connectToUsenet, closeGracefully } = await import('../health/nntpConnection.js');
     const socket = await connectToUsenet(p, AbortSignal.timeout(PROVIDER_TIMEOUT_MS), { proveRead: true });
     closeGracefully(socket);
     return { tone: 'ok', state: 'Connected', detail: p.host };
