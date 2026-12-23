@@ -14,3 +14,7 @@ Go, with nothing but its standard library, because the program moves every byte 
 - AltMount is given the Distributor's address in place of the provider's. Without the Distributor it reaches nothing, so Codename: Kaiju starts it again when it stops.
 - Its numbers are settings in the app, with the values the tests ended on.
 - An exam on GitHub runs it with the real, pinned AltMount; moving the pin means passing it.
+
+**Amended 2026-12-22** (spec #1313, #1314, the owner's decision). From 0.9.0 the Distributor (in the app: the Yamata Reactor) is a Rust program, `/app/kaiju-distributor`, built from `distributor/` as one file that needs no library of the system's, on parts of InfiniDysk kept in the repo (`distributor/VENDORED.md`). It replaces both the Go program and AltMount: it no longer stands between AltMount and the provider, but fetches the pieces, puts the film together and serves it to the app (ADR 0001). Its contract is `distributor/CONTRACT.md`. What stands: the app starts, stops and steers it, it holds the one pool of connections, never more than the plan allows, playback comes first, and its numbers are settings in the app. Choosing copies and marking them dead stay in TypeScript.
+
+No longer true of the above: that it is in Go, that it runs only where the app sets AltMount up, that AltMount is given its address, and that an exam runs it with the pinned AltMount. With AltMount gone, fixes to any part of playback come through Codename: Kaiju's own Versions.

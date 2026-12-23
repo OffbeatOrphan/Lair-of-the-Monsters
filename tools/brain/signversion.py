@@ -367,7 +367,8 @@ def refuse_unlike_source(number, says, files):
     """Stop unless the draft of Version `number`, its files in the folder `files` and its Version file saying `says`, is what
     the commit the owner tagged v<number> in the app's clone makes: that commit named, its installer/ programs byte for byte,
     and its development compose file made into the Version's as the publishing workflow makes it;
-    Codename: Kaiju's image in its own repository and no AltMount (a Version is one container since 0.9.0), and the place the workflow writes, where computers look from then on."""
+    Codename: Kaiju's image in its own repository and no AltMount (a Version is one container since 0.9.0), and the place
+    the workflow writes, where computers look from then on."""
     image = versionfile.FINGERPRINT.match(says['codename_kaiju']).group(1)  # its form was checked (versionfile.fault)
     if image != versionfile.IMAGE:
         raise Stop(f"The draft of Codename: Kaiju {number} names the image {says['codename_kaiju']}, which is not Codename: Kaiju's image\n"
