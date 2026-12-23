@@ -403,7 +403,7 @@ impl ApiError {
         }
     }
 
-    /// The NZB leaves out a piece the video needs: that indexer's Source alone is dead (ADR 0004).
+    /// The NZB leaves out a piece the video needs: that indexer's Source alone is dead.
     #[must_use]
     pub fn nzb_hole(hole: NzbHole) -> Self {
         Self {

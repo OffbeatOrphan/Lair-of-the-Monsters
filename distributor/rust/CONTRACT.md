@@ -4,7 +4,7 @@ HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types
 
 **The program:** `kaiju-distributor -socket <path> -data <dir> -cache <dir>`, all three required. The socket's folder is deleted with each run, so the other two are lasting folders: `/app/config/reactor-catalog/` and `/app/config/reactor-cache/` in the container. Whoever keeps files there makes the folder. Once it listens, stdout gets `ready` (what `src/distributor/program.ts` waits for), then `🧭 Distributor: ready`. Its log goes to stderr. It ends when its stdin closes or on SIGTERM, within 1 s.
 
-**Every refusal:** `{"error": "plain words", "isBadSource": bool, "sourceOnly": bool, "episodeOnly": bool, "reason": "word", "hole"?: {file, article?}}`, never a login, a host or a value of the request (`hole` apart). `isBadSource: true` marks the Source dead for good, so only for a Source that is itself bad. How far the mark reaches (ADR 0004), both at once possible:
+**Every refusal:** `{"error": "plain words", "isBadSource": bool, "sourceOnly": bool, "episodeOnly": bool, "reason": "word", "hole"?: {file, article?}}`, never a login, a host or a value of the request (`hole` apart). `isBadSource: true` marks the Source dead for good, so only for a Source that is itself bad. How far the mark reaches, both at once possible:
 
 - neither: the Release, on every indexer and for every episode;
 - `sourceOnly`: this indexer's Source alone;

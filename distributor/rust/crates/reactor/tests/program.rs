@@ -44,7 +44,11 @@ impl Program {
         let mut s = UnixStream::connect(self.folder.path().join("control.sock")).unwrap();
         s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
         let length = body.len();
-        write!(s, "{method} {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n{body}").unwrap();
+        // In one write: a stub answers and closes before it has read the body.
+        let whole = format!(
+            "{method} {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n{body}"
+        );
+        s.write_all(whole.as_bytes()).unwrap();
         s
     }
 
