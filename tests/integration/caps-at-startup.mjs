@@ -33,7 +33,20 @@ const until = async (what, ok, ms = 60_000) => {
 const configFile = root + '/config/config.json';
 const saved = () => { try { return JSON.parse(fs.readFileSync(configFile, 'utf8')); } catch { return null; } };
 
-const freePort = () => listen(() => {}).then(p => { servers.pop().close(); return p; });
+// Hold all requested sockets open until every port is assigned so the OS cannot hand out the same port twice.
+const freePorts = async (n = 1) => {
+  const held = [];
+  try {
+    for (let i = 0; i < n; i++) {
+      const s = http.createServer(() => {});
+      await new Promise(r => s.listen(0, '127.0.0.1', r));
+      held.push(s);
+    }
+    return held.map(s => s.address().port);
+  } finally {
+    await Promise.all(held.map(s => new Promise(r => s.close(r))));
+  }
+};
 let app;
 let out = '';
 const startServer = port => {
@@ -59,7 +72,7 @@ try {
   fs.writeFileSync(configFile, JSON.stringify({ cacheEnabled: true, cacheTTL: 9000, indexers: [
     { name: 'Fake', url: `http://127.0.0.1:${indexerPort}/api`, apiKey: 'synthetic-indexer-key', enabled: true },
     { name: 'Off', url: `http://127.0.0.1:${indexerPort}/off/api`, apiKey: 'synthetic-indexer-key', enabled: false }] }, null, 2));
-  const port = await freePort(); // a free port for the server
+  const [port] = await freePorts(1); // a free port for the server
   startServer(port);
 
   await until('the caps saved in config.json', () => saved()?.indexers?.find(i => i.name === 'Fake')?.caps?.movieSearchParams);
@@ -74,14 +87,13 @@ try {
   await stopServer();
 
   // A real start's order: nothing listens on the indexer's address while Codename: Kaiju starts.
-  const laterPort = await freePort();
+  const [laterPort, port2] = await freePorts(2);
   const laterAsked = [];
   fs.writeFileSync(configFile, JSON.stringify({ cacheEnabled: true, cacheTTL: 9000, indexers: [
     { name: 'Later', url: `http://127.0.0.1:${laterPort}/api`, apiKey: 'synthetic-indexer-key', enabled: true }] }, null, 2));
   fs.writeFileSync(root + '/config/users.json', JSON.stringify({ jwtSecret: 'synthetic-secret', users: [{ id: 'u1',
     username: 'synthetic', passwordHash: 'x', manifests: [{ id: 'synthetic-manifest', name: 'Main', createdAt: '2026-11-30T00:00:00Z' }],
     createdAt: '2026-11-30T00:00:00Z' }] }, null, 2));
-  const port2 = await freePort();
   startServer(port2);
   await until('the startup caps fetch to fail', () => /Caps of Later could not be fetched/.test(out));
   assert.match(out, /Caps of Later could not be fetched, asked by IMDb for now \(tried again by the next search\)/);
