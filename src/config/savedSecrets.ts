@@ -37,8 +37,8 @@ function savedSecrets(): string[] {
   const all = [
     ...configData.indexers.flatMap((i) => [i.apiKey, ...secretsIn(i.url)]),
     ...(configData.healthChecks?.providers ?? []).map((p) => p.password),
+    // AltMount's, which an upgraded config.json can still hold.
     config.altmountApiKey, configData.altmountApiKey, ...secretsIn(config.altmountUrl), configData.altmountBuiltIn?.password,
-    configData.distributor?.altmountLogin?.password,
     tmdbApiKey, tvdbApiKey, tvdbPin,
   ];
   return [...new Set(all.filter((s): s is string => typeof s === 'string' && s.length >= 3))];

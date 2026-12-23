@@ -269,25 +269,21 @@ function makeBackend(overrides: Partial<Parameters<typeof createKaijuBackend>[0]
   });
 }
 
-test('the Yamata Reactor is the default Backend; BACKEND_ID=altmount still selects AltMount', () => {
+test('the Yamata Reactor is the Backend, whatever an old BACKEND_ID says', () => {
   assert.equal(BACKEND_ID, 'kaiju');
-  for (const unknown of [undefined, '', 'nzbdav']) {
+  for (const unknown of [undefined, '', 'nzbdav', 'altmount']) {
     if (unknown === undefined) delete process.env.BACKEND_ID; else process.env.BACKEND_ID = unknown;
     assert.equal(activeBackendId(), 'kaiju', `BACKEND_ID=${unknown}`);
     assert.equal(getActiveBackend().id, 'kaiju');
     assert.equal(backendCapabilities().socketStream, true);
   }
+  delete process.env.BACKEND_ID;
 
   const direct = createBackend('kaiju');
   assert.equal(direct.id, 'kaiju');
   assert.equal(direct.label, 'Yamata Reactor');
   assert.equal(direct.capabilities.socketStream, true);
 
-  process.env.BACKEND_ID = 'altmount';
-  assert.equal(activeBackendId(), 'altmount');
-  assert.equal(getActiveBackend().id, 'altmount');
-  assert.equal(backendCapabilities().socketStream, undefined);
-  delete process.env.BACKEND_ID;
 });
 
 test('POST /v1/config sends the one provider as a list, settings, cache, limits, and accepts empty providers', async () => {

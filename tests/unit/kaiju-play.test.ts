@@ -1,5 +1,5 @@
 // A play with the Yamata Reactor as the Backend, from a press to its video: the Reactor's own prepare is the
-// Play-time check, and the Go Distributor, whose program is in the image too, is never asked.
+// Play-time check, and a Source nothing checked is never handed over.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/kaiju-play.test.ts
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,22 +10,16 @@ import { captureLogs } from './capture-logs.ts';
 import { badSource, standInReactor, until, type PrepareAnswer } from './stand-in-reactor.ts';
 
 redirectConfigDir('ck-kaiju-play-');
-process.env.BACKEND_ID = 'kaiju';
-// As today's image has it: the Go program is there and AltMount is built in.
-process.env.ALTMOUNT_BUILT_IN = 'true';
-process.env.KAIJU_DISTRIBUTOR_BIN = process.execPath;
 const { createKaijuBackend, setKaijuBackendForTests } = await import('../../src/backends/index.ts');
-const { distributor } = await import('../../src/distributor/index.ts');
+const { SHOWING_OVER_MS } = await import('../../src/backends/kaiju.ts');
 const { config, configData } = await import('../../src/config/index.ts');
-const { enabledHealthCheckProviders } = await import('../../src/play/playTimeCheck.ts');
 const { prepareStream } = await import('../../src/play/streamHandler.ts');
 const { getSessionPromise, playEntryFromCandidates } = await import('../../src/play/playEntry.ts');
 const { makePlayContext } = await import('../../src/play/playContext.ts');
 const { recall, forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
 const { getOrCreateStream, setPrepareFn } = await import('../../src/play/streamCache.ts');
 const { testUsenetLogin } = await import('../../src/health/usenetLoginTest.ts');
-const { hasBigHole, SHOWING_OVER_MS } = await import('../../src/play/gate.ts');
-const { videoSending } = await import('../../src/play/playingFile.ts');
+const { hasBigHole, videoSending } = await import('../../src/play/playingFile.ts');
 const { parseStepLine } = await import('../../src/utils/stepTiming.ts');
 
 configData.healthChecks = { providers: [{ id: 'p', name: 'P', host: '127.0.0.1', port: 9, useTLS: false, username: 'u', password: 'p', enabled: true, type: 'pool', connections: 10 }] } as typeof configData.healthChecks;
@@ -49,9 +43,23 @@ const film = (title: string, answer: PrepareAnswer = {}) => { answers.set(title,
 const preparesOf = (title: string) => reactor.prepares.filter(p => p.release.title === title);
 const steps = (logs: string, step: string) => logs.split('\n').map(parseStepLine).filter(r => r?.step === step).map(r => r as Record<string, unknown>);
 
-test('the Go Distributor is not in use, and no health-check connection is opened beside the Reactor\'s', () => {
-  assert.equal(distributor.inUse(), false);
-  assert.deepEqual(enabledHealthCheckProviders(), []);
+test('a Backend with no check of its own is never handed a Source, clicked or by the Play entry, and none is marked dead', async () => {
+  const clicked = film('Unchecked.Click.2024');
+  const entry = film('Unchecked.Entry.2024');
+  const play = makePlayContext({ manifestKey: 'test', type: 'movie', imdbId: 'tt9000009' });
+  setKaijuBackendForTests({ ...backend, check: undefined } as unknown as typeof backend);
+  try {
+    await captureLogs(async () => {
+      await assert.rejects(prepareStream(clicked), /could not check the Source: the Backend makes no Play-time check/);
+      const ended = playEntryFromCandidates(play, [{ ...entry, size: 1000 }] as Parameters<typeof playEntryFromCandidates>[1], config.play as unknown as Parameters<typeof playEntryFromCandidates>[2]);
+      await assert.rejects(getSessionPromise(play.sessionKey)!, /All candidates exhausted/);
+      await ended;
+    });
+  } finally {
+    setKaijuBackendForTests(backend);
+  }
+  assert.deepEqual([...preparesOf(clicked.title), ...preparesOf(entry.title)], []);
+  assert.deepEqual([recall(clicked).dead, recall(entry, play).dead], [undefined, undefined]);
 });
 
 test('a clicked Source plays: the Reactor\'s prepare is its check, and the hand-off finds it made', async () => {

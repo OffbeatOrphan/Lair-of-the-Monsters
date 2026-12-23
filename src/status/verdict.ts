@@ -21,7 +21,7 @@ export function verdictOf(c: Connections): Verdict {
   if (notSetUp) {
     return { level: 'warn', text: 'Codename: Kaiju is not set up yet.', reason: 'Three short steps: create a login, connect, then install.', action: { label: 'Finish setup', to: '/setup/connect' } };
   }
-  const engine = c.altmount.label ?? 'AltMount';
+  const engine = c.altmount.label ?? 'Yamata Reactor';
   if (c.altmount.tone === 'danger' || c.altmount.tone === 'off') {
     return {
       level: 'danger',

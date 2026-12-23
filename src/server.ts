@@ -45,11 +45,7 @@ import { createIndexerTableRoutes } from './routes/indexerTable.js';
 import { createSettingsRoutes } from './routes/settings.js';
 import { createDistributorSettingsRoutes } from './routes/distributorSettings.js';
 import { createPlayStreamRoutes } from './routes/play.js';
-import { builtInAltmountError, ensureBuiltInAltmount, startBuiltInAltmountSetup } from './backends/altmountSetup.js';
-import { isAltmountBuiltIn } from './backends/altmountBuiltIn.js';
-import { distributor } from './distributor/index.js';
 import { getActiveBackend } from './backends/index.js';
-import { backendCapabilities } from './backends/capabilities.js';
 import { noSavedSecretsInWords } from './config/savedSecrets.js';
 import { configData, configUnreadable, saveConfigFile, changeConfig, CONFIG_FILE, HELPER_FILE, NEWEST_VERSION_FILE, appProvider } from './config/index.js';
 import { createStatusRoutes } from './routes/status.js';
@@ -174,23 +170,14 @@ app.use('/api/distributor-settings', createDistributorSettingsRoutes({
     configData.distributor = { ...configData.distributor, settings };
     saveConfigFile(configData);
   }),
-  // AltMount is told its share of the connections too; Yamata Reactor receives the whole config directly.
-  configure: async () => (getActiveBackend().capabilities.socketStream || distributor.inUse() ? syncProvider() : ''),
-  inUse: () => Boolean(getActiveBackend().capabilities.socketStream) || distributor.inUse(),
+  configure: () => syncProvider(),
+  inUse: () => true,
 }));
 
-/** After a provider save: push to the Yamata Reactor when active, else the Distributor and built-in AltMount. */
+/** After a provider save or a changed number: the Yamata Reactor gets the whole config. Resolves to why it did not take it, or ''. */
 const syncProvider = async (): Promise<string> => {
-  const backend = getActiveBackend();
-  if (backend.capabilities.socketStream && backend.configure) {
-    const failed = await backend.configure();
-    return failed && `the Yamata Reactor didn't take it: ${failed}`;
-  }
-  const refused = await distributor.configure();
-  // AltMount's set-up needs the Distributor's config: it tries again by itself.
-  if (refused) void ensureBuiltInAltmount();
-  const failed = refused || await ensureBuiltInAltmount();
-  return failed && `the ${refused ? 'Distributor' : 'built-in AltMount'} didn't take it: ${failed}`;
+  const failed = await getActiveBackend().configure?.();
+  return failed ? `the Yamata Reactor didn't take it: ${failed}` : '';
 };
 
 // The Usenet page's two checks, which the start-up check runs too.
@@ -198,21 +185,17 @@ const verifyTlsCertificates = () => config.healthChecks?.verifyTlsCertificates !
 
 const testProviderLogin = async (s: UsenetLogin): Promise<LoginResult> => {
   const backend = getActiveBackend();
-  if (backend.capabilities.socketStream && backend.loginTest) {
-    return loginResult(await backend.loginTest({
-      ...s,
-      verifyTlsCertificates: s.verifyTlsCertificates ?? verifyTlsCertificates(),
-    }));
-  }
-  const { testUsenetLogin } = await import('./health/usenetLoginTest.js');
-  return testUsenetLogin(s);
+  if (!backend.loginTest) return loginResult({ ok: false, message: `the ${backend.label} has no login test` });
+  return loginResult(await backend.loginTest({
+    ...s,
+    verifyTlsCertificates: s.verifyTlsCertificates ?? verifyTlsCertificates(),
+  }));
 };
 
-const altmountState = async () => {
+const reactorState = async () => {
   const backend = getActiveBackend();
-  const s = await backend.status();
-  return { backend: backend.id, builtIn: isAltmountBuiltIn(), setupError: builtInAltmountError(), ok: s.ok, httpStatus: s.httpStatus, message: s.message,
-    ...(backend.capabilities.socketStream ? { reactorServes: true, reactor: await backend.reactorHealth?.() ?? null } : {}) };
+  const [status, reactor] = await Promise.all([backend.status(), backend.reactorHealth?.() ?? null]);
+  return { ...status, backend: backend.id, reactor };
 };
 
 app.use('/api/usenet', createUsenetProviderRoutes({
@@ -226,7 +209,7 @@ app.use('/api/usenet', createUsenetProviderRoutes({
     configData.healthChecks = { providers: [], ...configData.healthChecks, verifyTlsCertificates: on };
     saveConfigFile(configData);
   },
-  altmount: altmountState,
+  altmount: reactorState,
 }));
 
 app.use('/api/setup', createSetupRoutes({
@@ -352,34 +335,22 @@ answerRouteErrors(app);
 import fs from 'fs';
 try { fs.unlinkSync(path.join(__dirname, '..', 'config', 'segment-cache.json')); } catch {}
 
-// Graceful shutdown — persist caches and pending user updates, and stop the active Backend / Distributor
-installShutdownHandlers(async () => {
-  await getActiveBackend().stop?.();
-  await distributor.stop();
-});
+// Graceful shutdown — persist caches and pending user updates, and stop the Backend
+installShutdownHandlers(async () => { await getActiveBackend().stop?.(); });
 
-// Async startup: start the active Backend / Distributor, load anime databases, then start listening
+// Async startup: start the Backend, load anime databases, then start listening
 (async () => {
-  const activeBackend = getActiveBackend();
-  if (activeBackend.capabilities.socketStream) {
-    activeBackend.start?.();
-  } else {
-    // TLS certificate checks for legacy Node NNTP health checks follow the current setting.
-    const { bindVerifyTlsCertificates } = await import('./health/nntpConnection.js');
-    bindVerifyTlsCertificates(verifyTlsCertificates);
-    // Start the Distributor before anything checks the provider or sets AltMount up.
-    distributor.start();
-  }
+  getActiveBackend().start?.();
 
   // The start-up check file for the helper: an earlier start's is removed before anything else, then
-  // AltMount and the provider are checked in the background. It searches no indexer and plays nothing.
+  // the Yamata Reactor and the provider are checked in the background. It searches no indexer and plays nothing.
   void startStartupCheck({
     configDir: path.dirname(CONFIG_FILE),
     version: CODENAME_KAIJU_VERSION,
     settingsLost: () => unreadableFile()?.error ?? (settingsEmptied(hasAnyUsers())
       ? 'config/config.json holds no settings, though there is a login: no indexer, Usenet provider or TMDB or TVDB key.' : null),
-    altmount: altmountState,
-    reactorServes: backendCapabilities().socketStream === true,
+    // The file's word for a Backend that is ready stays `altmount: 'reached'`: an 0.8.0 helper reads it before it keeps an update.
+    reactorServes: true,
     reactor: () => checkYamataReactorReadiness(async () => await getActiveBackend().reactorHealth?.() ?? null),
     providerLogin: () => {
       const p = appProvider(getProviders());
@@ -401,16 +372,13 @@ installShutdownHandlers(async () => {
     console.error('⚠️  Anime database initialization failed (addon will still work for IMDB IDs):', (err as Error).message);
   }
 
-  // Both save what they did in config.json. With one that can't be read, AltMount would get a login that is then lost.
+  // It saves what it did in config.json: not with one that can't be read.
   if (!configUnreadable()) {
     // One-time best-effort migration. Fire-and-forget so it never blocks
     // listening; gated internally by a config version flag.
     runStaleIndexerStatsCleanup().catch(err =>
       console.error('Stale indexer stats cleanup error:', err)
     );
-
-    // The built-in AltMount: set up through its API, tried again until it answers.
-    if (!activeBackend.capabilities.socketStream) startBuiltInAltmountSetup();
   }
 
   // Each enabled Newznab indexer with no caps saved has them fetched now, so the first search need not wait.

@@ -1,7 +1,7 @@
 // Safeguard 3c: Forward `verifyTlsCertificates` (`verifyTls`) cleanly from server.ts / connections.ts / kaiju.ts
 // into Rust `POST /v1/config` AND `POST /v1/login-test` (verified against a real self-signed TLS NNTP server +
-// real Rust `kaiju-distributor` binary), and decouple static imports of `gate.ts`, `playTimeCheck.ts`, and
-// `src/health/*` across `playingFile.ts`, `streamHandler.ts`, `playEntry.ts`, `server.ts`, and `status/connections.ts`.
+// real Rust `kaiju-distributor` binary), and keep every import of the deleted Node health check
+// (`gate.ts`, `playTimeCheck.ts`, `src/health/*`) out of `playingFile.ts`, `streamHandler.ts`, `playEntry.ts`, `server.ts`, and `status/connections.ts`.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/safeguard-3-tls-decouple.test.ts
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ const { getConnections } = await import('../../src/status/connections.ts');
 const RUST = reactorForUnitTest();
 const fixture = (name: string) => fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
 
-test('target kaiju-path files have zero static imports of gate.ts, playTimeCheck.ts, or src/health/*', () => {
+test('target files import none of gate.ts, playTimeCheck.ts, or src/health/*', () => {
   const files = [
     'src/play/playingFile.ts',
     'src/play/streamHandler.ts',
@@ -32,21 +32,21 @@ test('target kaiju-path files have zero static imports of gate.ts, playTimeCheck
     'src/server.ts',
     'src/status/connections.ts',
   ];
-  // Match static ES imports (`import ... from '...'` or `import '...'`), NOT lazy `await import(...)`.
-  const staticImportRe = /^\s*import\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
+  // Static ES imports (`import ... from '...'` or `import '...'`), and lazy ones (`await import(...)`).
+  const staticImportRe = /^\s*import\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]/gm;
   const forbiddenRe = /(?:^|\/)(?:gate|playTimeCheck)\.js$|\/health\//;
   const violations: string[] = [];
 
   for (const rel of files) {
     const src = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
     for (const m of src.matchAll(staticImportRe)) {
-      const target = m[1];
+      const target = m[1] ?? m[2];
       if (forbiddenRe.test(target)) {
-        violations.push(`${rel} statically imports ${target}`);
+        violations.push(`${rel} imports ${target}`);
       }
     }
   }
-  assert.deepEqual(violations, [], 'kaiju-path files must not statically import deleted 090-05 modules');
+  assert.deepEqual(violations, [], 'nothing on a play\'s path imports the deleted modules');
 });
 
 test('status/connections.ts forwards verifyTlsCertificates to backend.loginTest on kaiju path', async () => {

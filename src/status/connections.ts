@@ -1,17 +1,14 @@
 /**
- * The Status page's connections: AltMount, the Usenet provider, the indexers and the
+ * The Status page's connections: the Yamata Reactor, the Usenet provider, the indexers and the
  * title lookups, each with its state in words and when it was last checked.
  *
- * A check asks each one the cheapest question that proves it answers: AltMount's own reachability check, a login to the
- * provider, each indexer's caps, TMDB's configuration and a TVDB login. An indexer's last real search counts too, when it
+ * A check asks each one the cheapest question that proves it answers: the Yamata Reactor's health, a login to the
+ * provider through it, each indexer's caps, TMDB's configuration and a TVDB login. An indexer's last real search counts too, when it
  * came after the check: a wrong key often still answers caps, but not a search. Checks are kept for CHECK_TTL_MS, so the
  * page can be opened again and again without asking anyone; "Check again" asks at once.
  */
 import { config, getIndexers, appProvider } from '../config/index.js';
-import { shownAddress } from '../config/savedSecrets.js';
 import { getActiveBackend } from '../backends/index.js';
-import { isAltmountBuiltIn } from '../backends/altmountBuiltIn.js';
-import { distributor } from '../distributor/index.js';
 import { fetchIndexerCaps } from '../parsers/newznabClient.js';
 import { getIndexerStats } from '../statsTracker.js';
 import { tvdbLoginBody } from '../lookups/keyTests.js';
@@ -34,6 +31,7 @@ export interface IndexerState {
 
 export interface Connections {
   checkedAt: string;
+  /** The Yamata Reactor, under the key every page and check reads it by. */
   altmount: { tone: Tone; state: string; detail?: string; label?: string };
   provider: { tone: Tone; state: string; detail?: string };
   indexers: { tone: Tone; state: string; detail?: string; list: IndexerState[]; off: number };
@@ -50,21 +48,10 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
 
 const words = (err: unknown) => (err instanceof Error ? err.message : String(err)).split('\n')[0].replace(/^Error:\s*/, '').trim();
 
-async function checkAltmount(): Promise<Connections['altmount']> {
+async function checkBackend(): Promise<Connections['altmount']> {
   const backend = getActiveBackend();
-  const builtIn = isAltmountBuiltIn();
-  if (!backend.capabilities.socketStream && !config.altmountUrl) {
-    return { tone: 'off', state: 'Not set up', detail: 'Codename: Kaiju has no AltMount address yet.', label: backend.label };
-  }
   const s = await backend.status().catch((err) => ({ ok: false, message: words(err) }));
-  if (s.ok) {
-    return {
-      tone: 'ok',
-      state: backend.capabilities.socketStream ? 'Connected' : (builtIn ? 'Connected, built in' : 'Connected'),
-      detail: backend.capabilities.socketStream ? s.message : shownAddress(config.altmountUrl ?? ''),
-      label: backend.label,
-    };
-  }
+  if (s.ok) return { tone: 'ok', state: 'Connected', detail: s.message, label: backend.label };
   return { tone: 'danger', state: /not reachable|not answering/i.test(s.message) ? 'Not answering' : 'Not working', detail: s.message, label: backend.label };
 }
 
@@ -72,29 +59,17 @@ async function checkProvider(): Promise<Connections['provider']> {
   const p = appProvider(config.healthChecks?.providers ?? []);
   if (!p) return { tone: 'off', state: 'Not set up', detail: 'Codename: Kaiju needs your Usenet provider to read releases.' };
   const backend = getActiveBackend();
-  if (backend.capabilities.socketStream && backend.reactorHealth && backend.loginTest) {
-    return checkProviderViaPool(p, () => backend.reactorHealth!(), prov => backend.loginTest!({
-      host: prov.host,
-      port: prov.port,
-      useTLS: prov.useTLS !== false,
-      username: prov.username ?? '',
-      password: prov.password ?? '',
-      verifyTlsCertificates: config.healthChecks?.verifyTlsCertificates !== false,
-    }));
-  }
-  if (distributor.inUse()) return checkProviderViaPool(p, () => distributor.health(), prov => distributor.loginTest(prov));
-  try {
-    const { connectToUsenet, closeGracefully } = await import('../health/nntpConnection.js');
-    const socket = await connectToUsenet(p, AbortSignal.timeout(PROVIDER_TIMEOUT_MS), { proveRead: true });
-    closeGracefully(socket);
-    return { tone: 'ok', state: 'Connected', detail: p.host };
-  } catch (err) {
-    const why = words(err);
-    return { tone: 'danger', state: /auth|password|481|482/i.test(why) ? 'Login failed' : 'Not answering', detail: `${p.host}: ${why}` };
-  }
+  return checkProviderViaPool(p, async () => await backend.reactorHealth?.() ?? null, async prov => await backend.loginTest?.({
+    host: prov.host,
+    port: prov.port,
+    useTLS: prov.useTLS !== false,
+    username: prov.username ?? '',
+    password: prov.password ?? '',
+    verifyTlsCertificates: config.healthChecks?.verifyTlsCertificates !== false,
+  }) ?? { ok: false, message: `the ${backend.label} has no login test` });
 }
 
-/** The provider as the Yamata Reactor / Distributor has it, since nothing else talks to it. Its open connections prove
+/** The provider as the Yamata Reactor has it, since nothing else talks to it. Its open connections prove
  *  the provider works; with none (it closes idle ones) it logs in once. */
 async function checkProviderViaPool(
   p: UsenetProvider,
@@ -204,7 +179,7 @@ export function getConnections({ fresh = false } = {}): Promise<Connections> {
   if (!fresh && last && Date.now() - last.at < CHECK_TTL_MS) return Promise.resolve(last.value);
   if (running) return running;
   running = (async () => {
-    const [altmount, provider, indexers, lookups] = await Promise.all([checkAltmount(), checkProvider(), checkIndexers(), checkLookups()]);
+    const [altmount, provider, indexers, lookups] = await Promise.all([checkBackend(), checkProvider(), checkIndexers(), checkLookups()]);
     const value: Connections = { checkedAt: new Date().toISOString(), altmount, provider, indexers, lookups };
     last = { at: Date.now(), value };
     return value;

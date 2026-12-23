@@ -305,3 +305,12 @@ test('startup _fb Regeneration redirects distinguish 404 missing_articles, 404 u
   assert.equal(resEvil.status, 404);
   assert.equal(resEvil.headers.get('location'), null);
 });
+
+test('a file path that climbs out of its folder is refused and never reaches the Reactor', async () => {
+  for (const bad of ['../../etc/passwd', '/movies/../../x.mkv', 'movies\\..\\x.mkv']) {
+    const res = await fetch(`${baseUrl}/biome-alpha/play/v?path=${encodeURIComponent(bad)}`);
+    await res.arrayBuffer();
+    assert.equal(res.status, 400, bad);
+  }
+  assert.deepEqual(sock.seen, [], 'the Reactor was asked for nothing');
+});
