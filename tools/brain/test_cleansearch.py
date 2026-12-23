@@ -42,7 +42,7 @@ MADE_UP_LIST = '# made up\neverywhere | the old name | mothra~wing\nours | a sho
 
 def stand_in_search(repo):
     """The search in `repo`, a test's copy of the tools, with the made-up word list."""
-    for path in (*(f'tools/brain/{n}.py' for n in ('cleansearch', 'testbed', 'brainreport', 'common')), 'tests/integration/parity/steplines.py'):
+    for path in (*(f'tools/brain/{n}.py' for n in ('cleansearch', 'testbed', 'brainreport', 'common', 'livefeed')), 'tests/integration/parity/steplines.py'):
         os.makedirs(os.path.dirname(os.path.join(repo, path)), exist_ok=True)
         shutil.copy(os.path.join(cleansearch.LAIR, path), os.path.join(repo, path))
     with open(os.path.join(repo, 'tools/brain/clean-words.txt'), 'w') as f:
