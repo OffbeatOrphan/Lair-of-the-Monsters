@@ -342,6 +342,11 @@ def not_ready(folder, version):
     return out + ([f'package.json: the number there is {own}, not {number}'] if own != number else [])
 
 
+def more_finds(folder, version):
+    """What beside the clean test keeps a made copy from going out; `open` asks it too (release.py)."""
+    return broken_links(folder) + not_ready(folder, version) + plainwords.finds(folder, version)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='cleancopy.py', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('version')
@@ -389,7 +394,7 @@ def main(argv=None):
         return 0
     try:
         made = make(a.version, a.commit, folder, REPO, allow_new)
-        more = broken_links(folder) + not_ready(folder, a.version) + plainwords.finds(folder, a.version)
+        more = more_finds(folder, a.version)
     except (Stop, OSError) as e:
         print(f'cleancopy: {e}', file=sys.stderr)
         return 2

@@ -1,0 +1,475 @@
+"""release.py, the owner's commands (#1285): each line is run as the owner types it, in a stand-in home. A local bare repo stands in
+for the app's public repo, reached through the clone's real pre-push hook, and a `gh` for GitHub: it keeps what it is told in a
+file and writes down each call. Nothing leaves this machine.
+    python3 -I -m unittest discover -s tools/brain -p 'test_release.py'
+"""
+import contextlib
+import io
+import json
+import os
+import re
+import sys
+from unittest import mock
+
+import apppush
+import cleancopy
+import copyproof
+import freshfolder
+import release
+from test_apppush import OLD, TOOL, PushCase
+from test_freshfolder import up_to_date
+
+REPO, BRANCH = release.REPO, 'version-0.9.0'
+LAIR_RUNS = f'repos/{copyproof.LAIR}/actions'
+
+# As gh does: GitHub's JSON, or its error and exit 1. `state.json` is GitHub; the branches are asked of the bare repo
+GH = '''#!{python}
+import json, os, subprocess, sys
+here = os.path.dirname(os.path.abspath(__file__))
+args = sys.argv[1:]
+with open(here + '/calls', 'a') as f:
+    f.write(json.dumps([bool(os.environ.get('GH_TOKEN')), *args]) + '\\n')
+s = json.load(open(here + '/state.json'))
+def no(why):
+    print(why, file=sys.stderr)
+    sys.exit(1)
+def git(*a):
+    return subprocess.run(['git', '-C', s['public'], *a], capture_output=True, text=True)
+if any(' '.join(args).startswith(b) for b in s['broken']):
+    no(s['broken'][next(b for b in s['broken'] if ' '.join(args).startswith(b))])
+heads = dict(reversed(line.split()) for line in git('for-each-ref', '--format=%(objectname) %(refname:short)', 'refs/heads').stdout.splitlines())
+for p in s['pulls']:  # a branch that is gone closes its pull request
+    if p['state'] == 'open' and p['head']['ref'] in heads:
+        p['head']['sha'] = heads[p['head']['ref']]
+    elif p['state'] == 'open' and s['closes']:
+        p['state'] = 'closed'
+if args[0] == 'api':
+    path = args[1]
+    if path in s['answers']:
+        out = s['answers'][path]
+    elif path.startswith('repos/{repo}/pulls?head=OffbeatOrphan:'):
+        out = [p for p in s['pulls'] if 'head=OffbeatOrphan:' + p['head']['ref'] + '&' in path]
+    elif path.startswith('repos/{repo}/releases'):
+        out = s['releases']
+    elif path.startswith('repos/{repo}/actions/runs?head_sha='):
+        found = [r for r in s['runs'] if 'head_sha=' + r['head_sha'] + '&' in path]
+        out = {{'total_count': len(found), 'workflow_runs': found}}
+    elif path.startswith('repos/{repo}/compare/main...') and args[2:] == ['--jq', '.status']:
+        sha = path.partition('...')[2]
+        held = git('merge-base', '--is-ancestor', sha, 'main').returncode
+        if held > 1:
+            no('gh: Not Found (HTTP 404)')
+        print('ahead' if held else 'identical' if sha == heads['main'] else 'behind')
+        sys.exit(0)
+    else:
+        no('gh: Not Found (HTTP 404)')
+    print(json.dumps(out))
+elif not os.environ.get('GH_TOKEN'):
+    no('GraphQL: Resource not accessible by personal access token')
+elif args[:2] == ['pr', 'create']:
+    of = dict(zip(args[2::2], args[3::2]))
+    if of['--head'] not in heads:
+        no('pull request create failed: Head sha can\\'t be blank')
+    s['pulls'].append({{'number': 40 + len(s['pulls']), 'state': 'open', 'merged_at': None, 'title': of['--title'], 'head': {{'ref': of['--head'], 'sha': heads[of['--head']]}}}})
+elif args[:2] == ['pr', 'close']:
+    next(p for p in s['pulls'] if str(p['number']) == args[2])['state'] = 'closed'
+elif args[:2] == ['run', 'rerun'] and args[3] == '--failed':
+    next(r for r in s['runs'] if str(r['id']) == args[2]).update(status='queued', conclusion=None)
+else:
+    no('unknown command')
+json.dump(s, open(here + '/state.json', 'w'))
+if s['lost'] and ' '.join(args).startswith(s['lost']):
+    no('error connecting to api.github.com')
+'''
+
+
+class ReleaseCase(PushCase):
+    def setUp(self):
+        super().setUp()
+        self.public = f'{self.top}/github/{REPO}.git'
+        self.git('init', '-q', '--bare', '-b', 'main', self.public, cwd=self.top)
+        self.git('remote', 'set-url', 'origin', self.public)
+        self.git('commit', '-q', '--amend', '-m', 'Codename: Kaiju 0.8.0')
+        self.main = self.git('rev-parse', 'HEAD')
+        self.patch(apppush, 'FIRST_COMMIT', None)  # as before the real first push; the hook's own process gets it from a stand-in
+        with open(f'{self.top}/door.py', 'w') as f:
+            f.write(f'import sys\nsys.path.insert(0, {os.path.dirname(TOOL)!r})\nimport apppush\napppush.FIRST_COMMIT = None\nsys.exit(apppush.main(sys.argv[1:]))\n')
+        self.patch(apppush, 'TOOL', f'{self.top}/door.py')
+        apppush.install(self.app)
+        self.git('push', '-q', 'origin', 'main')
+        self.copy = self.make_copy()
+        self.lair = f'{self.top}/lair'
+        os.makedirs(f'{self.lair}/tools')
+        up_to_date(self.lair)
+        self.patch(release, 'HERE', f'{self.lair}/tools')
+        self.patch(release, 'PAUSE', 0)
+        self.bin = f'{self.top}/bin'
+        os.makedirs(self.bin)
+        with open(f'{self.bin}/gh', 'w') as f:
+            f.write(GH.format(python=sys.executable, repo=REPO))
+        os.chmod(f'{self.bin}/gh', 0o755)
+        os.environ.update(PATH=f"{self.bin}:{os.environ['PATH']}", GH_TOKEN='the owners')
+        self.save({'public': self.public, 'pulls': [], 'runs': [], 'releases': [], 'answers': {}, 'broken': {}, 'closes': True, 'lost': ''})
+        self.proven(self.copy)
+
+    def patch(self, *args):
+        self.enterContext(mock.patch.object(*args))
+
+    def make_copy(self, words='An app, better.\n', number='0.9.0', name=None):
+        """The clean copy as cleancopy.py leaves it: one commit on what was pushed."""
+        self.git('reset', '-q', '--hard', 'refs/remotes/origin/main')
+        os.makedirs(f'{self.app}/release/notes', exist_ok=True)
+        for path, text in (('package.json', json.dumps({'version': number.partition('-')[0]})), (f"release/notes/{number.partition('-')[0]}.md", 'New.\n')):
+            with open(f'{self.app}/{path}', 'w') as f:
+                f.write(text)
+        return self.commit(name or f'Codename: Kaiju {number}', words)
+
+    def state(self):
+        with open(f'{self.bin}/state.json') as f:
+            return json.load(f)
+
+    def save(self, state):
+        with open(f'{self.bin}/state.json', 'w') as f:
+            json.dump(state, f)
+
+    def github(self, **more):
+        self.save({**self.state(), **more})
+
+    def proven(self, commit, conclusion='success', status='completed'):
+        tree = self.git('rev-parse', f'{commit}^{{tree}}')
+        ended = conclusion if status == 'completed' else None
+        run = {'id': 1, 'event': 'push', 'status': status, 'conclusion': ended, 'run_started_at': '2026-12-22T10:00:00Z', 'html_url': 'https://x/1',
+               'head_repository': {'full_name': copyproof.LAIR}}
+        jobs = [{'name': f'The copy is {tree}', 'conclusion': 'success'}, {'name': f'Proven copy {tree}', 'conclusion': ended}]
+        self.github(answers={f'{LAIR_RUNS}/workflows/{copyproof.WORKFLOW}/runs?per_page=100': {'total_count': 1, 'workflow_runs': [run]},
+                             f'{LAIR_RUNS}/runs/1/jobs?per_page=100': {'total_count': 2, 'jobs': jobs}})
+
+    def ran(self, commit, *conclusions):
+        """GitHub's tests on `commit`, one workflow each; None: still running."""
+        self.github(runs=[{'id': 70 + i, 'workflow_id': i, 'event': 'pull_request', 'head_sha': commit, 'status': 'completed' if c else 'in_progress', 'conclusion': c}
+                          for i, c in enumerate(conclusions)])
+
+    def calls(self, *start):
+        """What `gh` was told so far that begins like `start`, each as (with the owner's key?, its words)."""
+        if not os.path.exists(f'{self.bin}/calls'):
+            return []
+        with open(f'{self.bin}/calls') as f:
+            return [c for c in map(json.loads, f) if c[1:1 + len(start)] == list(start)]
+
+    def changes(self):
+        return [c[1:] for c in self.calls() if c[1] != 'api']
+
+    def type(self, *line):
+        """The line, as typed: (exit code, what the owner sees)."""
+        out = io.StringIO()
+        with mock.patch.dict(os.environ), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            try:
+                code = release.main(list(line))
+            except SystemExit as e:
+                code = e.code
+        said = out.getvalue()
+        if code != 2:
+            self.assertTrue(said.splitlines()[-1].startswith('Next: '), said)
+        self.assertNotIn('Traceback', said)
+        return code, said
+
+    def does(self, *line):
+        code, said = self.type(*line)
+        self.assertEqual(code, 0, said)
+        return said
+
+    def stops(self, why, *line):
+        """It stops with this reason, and nothing was sent."""
+        before, told = self.there(), self.changes()
+        code, said = self.type(*line)
+        self.assertEqual(code, 1, said)
+        self.assertRegex(said, why)
+        self.assertIn('Nothing was changed.', said)
+        self.assertEqual((self.there(), self.changes()), (before, told), said)
+        return said
+
+    def branches(self):
+        return dict(reversed(row.split()) for row in self.git('for-each-ref', '--format=%(objectname) %(refname:short)', cwd=self.public).splitlines())
+
+
+class OpenTest(ReleaseCase):
+    def test_the_copy_goes_to_its_branch_with_a_pull_request_after_the_plan(self):
+        said = self.does('open', '0.9.0')
+        self.assertEqual(self.branches(), {'main': self.main, BRANCH: self.copy})
+        self.assertEqual(self.changes(), [['pr', 'create', '-R', REPO, '--base', 'main', '--head', BRANCH, '--title', 'Codename: Kaiju 0.9.0', '--body', 'Codename: Kaiju 0.9.0']])
+        order = [said.index(w) for w in ('The plan:', '  1. The copy goes to', '  2. Its pull request', '1. Done:', '2. Done:', 'Next: GitHub tests it')]
+        self.assertEqual(order, sorted(order), said)
+        self.assertIn('ck-owner python3 -I tools/brain/release.py withdraw 0.9.0', said)
+
+    def test_the_lair_is_asked_without_the_owners_key_and_the_app_with_it(self):
+        self.does('open', '0.9.0')
+        self.assertEqual({(key, REPO in ' '.join(words)) for key, *words in self.calls()}, {(False, False), (True, True)})
+
+    def test_a_copy_that_is_not_proven_stops(self):
+        for how, why in (({'conclusion': 'failure'}, 'did not pass its tests in the Lair'), ({'status': 'in_progress'}, 'still running')):
+            self.proven(self.copy, **how)
+            self.stops(why, 'open', '0.9.0')
+        self.proven(self.main)  # other files than these
+        self.stops('did not pass its tests in the Lair', 'open', '0.9.0')
+        self.github(answers={})
+        self.stops('cannot tell whether this copy passed', 'open', '0.9.0')
+
+    def test_a_copy_that_is_not_clean_stops(self):
+        for words in (f'Was {OLD}.\n', '[there](not-here.md)\n'):
+            self.proven(self.make_copy(words))
+            self.stops('The copy is not clean:\n  .*README.md:1', 'open', '0.9.0')
+
+    def test_a_copy_that_is_not_the_version_named_stops(self):
+        self.stops('is "Codename: Kaiju 0.9.0", not Codename: Kaiju 0.9.1', 'open', '0.9.1')
+        self.proven(self.make_copy(number='0.9.1', name='Codename: Kaiju 0.9.0'))
+        self.stops('the number there is 0.9.1, not 0.9.0', 'open', '0.9.0')
+
+    def test_a_folder_that_is_not_as_the_copy_was_made_stops(self):
+        with open(f'{self.app}/mine', 'w') as f:
+            f.write('x')
+        self.stops('has changes of its own', 'open', '0.9.0')
+        os.remove(f'{self.app}/mine')
+        self.commit('Codename: Kaiju 0.9.0', 'More.\n')
+        self.stops('not pushed and not a copy made here', 'open', '0.9.0')
+
+    def test_a_copy_on_an_old_main_stops(self):
+        side = f'{self.top}/side'
+        self.git('clone', '-q', self.public, side, cwd=self.top)
+        self.git('-C', side, *(w for k, v in zip(('user.name', 'user.email'), cleancopy.cleansearch.STAND_IN) for w in ('-c', f'{k}={v}')), 'commit', '-q', '--allow-empty', '-m', 'x')
+        self.git('-C', side, 'push', '-q', 'origin', 'main')
+        self.stops('has to be made again', 'open', '0.9.0')
+
+    def test_what_is_in_main_or_published_is_not_opened(self):
+        self.github(releases=[{'tag_name': 'v0.9.0', 'draft': False}])
+        self.stops('is published', 'open', '0.9.0')
+        self.github(releases=[{'tag_name': 'v0.9.0', 'draft': True}])  # a candidate that failed: its number is still free
+        self.does('open', '0.9.0')
+        self.git('push', '-q', 'origin', 'main')
+        self.stops('in the public main already', 'open', '0.9.0')
+
+    def test_without_the_key_or_a_real_number_it_stops(self):
+        os.environ['GH_TOKEN'] = ''
+        self.assertIn('ck-owner python3 -I tools/brain/release.py open 0.9.0', self.stops('needs your key', 'open', '0.9.0'))
+        for number in ('main', '0.9', '0.9.0:main', '../main'):
+            self.assertEqual(self.type('open', number)[0], 2)
+
+    def test_from_an_old_or_changed_folder_it_stops_before_anything_is_asked(self):
+        with open(f'{self.lair}/tools/x.py', 'w') as f:
+            f.write('changed\n')
+        self.stops('This folder has changes of its own', 'open', '0.9.0')
+        self.stops('This folder has changes of its own', 'withdraw', '0.9.0')
+        self.assertEqual(self.calls(), [])
+
+    def test_a_door_that_is_gone_changed_or_passed_over_stops(self):
+        hook = f'{self.app}/.git/hooks/pre-push'
+        with open(hook, 'a') as f:
+            f.write('exit 0\n')
+        self.stops('check before every push is not in place', 'open', '0.9.0')
+        os.remove(hook)
+        self.stops('check before every push is not in place', 'open', '0.9.0')
+        apppush.install(self.app)
+        self.git('config', 'core.hooksPath', '/nowhere')
+        self.stops('check before every push is not in place', 'open', '0.9.0')
+
+    def test_a_clone_that_sends_elsewhere_stops(self):
+        self.git('remote', 'set-url', '--add', '--push', 'origin', f'{self.top}/public.git')
+        self.stops('does not send to', 'open', '0.9.0')
+
+    def test_door_1_runs_and_its_no_is_shown(self):
+        with open(f'{self.top}/door.py', 'w') as f:
+            f.write("import sys\nsys.exit('Nothing was pushed (door 1)')\n")
+        self.stops(r'Nothing was pushed \(door 1\)', 'open', '0.9.0')
+
+    def test_no_tag_goes_along(self):
+        self.git('tag', '-a', 'v0.9.0', '-m', 'x')
+        self.git('config', 'push.followTags', 'true')
+        self.does('open', '0.9.0')
+        self.assertEqual(self.branches(), {'main': self.main, BRANCH: self.copy})
+
+
+class OpenAgainTest(ReleaseCase):
+    def setUp(self):
+        super().setUp()
+        self.does('open', '0.9.0')
+        self.told = len(self.changes())
+
+    def more(self):
+        return self.changes()[self.told:]
+
+    def test_on_the_same_copy_only_the_failed_tests_start_again(self):
+        self.ran(self.copy, 'success', 'failure', None, 'cancelled')
+        said = self.does('open', '0.9.0')
+        self.assertEqual(self.more(), [['run', 'rerun', '71', '--failed', '-R', REPO], ['run', 'rerun', '73', '--failed', '-R', REPO]])
+        self.assertIn('1. Already so:', said)
+        self.does('open', '0.9.0')  # they run now
+        self.assertEqual(len(self.more()), 2)
+
+    def test_a_failure_that_a_newer_run_of_the_same_test_took_over_is_left(self):
+        self.ran(self.copy, 'failure', 'success')
+        runs = self.state()['runs']
+        self.github(runs=[*runs, {**runs[0], 'id': 90, 'conclusion': 'success'}])
+        self.assertIn("GitHub's tests all passed", self.does('open', '0.9.0'))
+        self.assertEqual(self.more(), [])
+
+    def test_with_all_tests_passed_it_says_so_and_does_nothing(self):
+        self.ran(self.copy, 'success', 'skipped')
+        said = self.does('open', '0.9.0')
+        self.assertIn('All of it is done already', said)
+        self.assertRegex(said.splitlines()[-1], 'puts 0.9.0 in main')
+        self.assertEqual(self.more(), [])
+
+    def test_a_new_copy_takes_the_old_ones_place_on_the_branch_alone(self):
+        self.ran(self.copy, 'failure')
+        new = self.make_copy('An app, fixed.\n')
+        self.proven(new)
+        self.assertIn(f'takes the place of the old one ({self.copy[:10]})', self.does('open', '0.9.0'))
+        self.assertEqual(self.branches(), {'main': self.main, BRANCH: new})
+        self.assertEqual(self.more(), [])  # the pull request takes it, and its tests start by themselves
+
+    def test_a_branch_that_moved_meanwhile_is_not_replaced(self):
+        self.proven(self.make_copy('An app, fixed.\n'))
+        look = release.check_clean
+
+        def moved(job):
+            look(job)
+            self.git('update-ref', f'refs/heads/{BRANCH}', self.main, cwd=self.public)
+        self.patch(release, 'check_clean', moved)
+        code, said = self.type('open', '0.9.0')
+        self.assertEqual((code, self.branches()[BRANCH]), (1, self.main), said)
+
+    def test_after_withdraw_it_opens_a_new_pull_request(self):
+        self.does('withdraw', '0.9.0')
+        self.ran(self.copy, 'failure')
+        self.does('open', '0.9.0')
+        self.assertEqual([p['state'] for p in self.state()['pulls']], ['closed', 'open'])
+        self.assertNotIn('rerun', str(self.more()))
+
+
+class StopHalfWayTest(ReleaseCase):
+    def test_after_a_stop_at_the_pull_request_the_same_line_goes_on(self):
+        self.github(broken={'pr create': 'HTTP 502: Bad Gateway'})
+        code, said = self.type('open', '0.9.0')
+        self.assertEqual(code, 1)
+        self.assertRegex(said, r'Bad Gateway[\s\S]*Done:\n  The copy goes to[^\n]*\nNot done:\n  Its pull request')
+        self.assertNotIn('Nothing was changed', said)
+        self.github(broken={})
+        self.assertRegex(self.does('open', '0.9.0'), r'1\. Already so[\s\S]*2\. Done')
+        self.assertEqual((self.branches()[BRANCH], len(self.state()['pulls'])), (self.copy, 1))
+
+    def test_an_answer_that_was_lost_is_told_as_done_and_not_done_twice(self):
+        self.github(lost='pr create')
+        self.assertRegex(self.type('open', '0.9.0')[1], r'Done:\n  The copy[^\n]*\n  Its pull request')
+        self.github(lost='')
+        self.does('open', '0.9.0')
+        self.assertEqual(len(self.state()['pulls']), 1)
+
+    def test_a_step_that_cannot_be_looked_at_after_it_failed_is_told_as_not_known(self):
+        self.github(broken={'pr create': 'HTTP 502'})
+        real, asked = release.pulls, []
+
+        def pulls(job):
+            asked.append(1)
+            if self.changes():
+                raise release.Stop('GitHub gave no answer')
+            return real(job)
+        self.patch(release, 'pulls', pulls)
+        self.assertRegex(self.type('open', '0.9.0')[1], r'Not known whether this was done:\n  Its pull request')
+
+    def test_a_key_that_may_not_do_it_says_what_the_key_needs(self):
+        self.github(broken={'pr create': 'GraphQL: Resource not accessible by personal access token (createPullRequest)'})
+        self.assertIn('"Pull requests: read and write"', self.type('open', '0.9.0')[1].splitlines()[-1])
+
+    def test_ctrl_c_at_the_plan_changes_nothing(self):
+        self.enterContext(mock.patch.object(release, 'pause', side_effect=KeyboardInterrupt))
+        self.assertIn('The plan:', self.stops('You stopped it', 'open', '0.9.0'))
+
+    def test_an_answer_that_is_no_answer_stops(self):
+        path = f'repos/{REPO}/pulls?head=OffbeatOrphan:{BRANCH}&base=main&state=all&per_page=100'
+        self.github(answers={path: {'message': 'x'}})
+        self.stops('something else than was asked', 'withdraw', '0.9.0')
+
+
+class WithdrawTest(ReleaseCase):
+    def test_the_branch_goes_the_pull_request_closes_and_what_stays_is_named(self):
+        for closes in (True, False):  # GitHub closes it by itself, or not yet
+            with self.subTest(closes=closes):
+                self.does('open', '0.9.0')
+                self.github(closes=closes)
+                said = self.does('withdraw', '0.9.0')
+                self.assertEqual(self.branches(), {'main': self.main})
+                n = self.state()['pulls'][-1]['number']
+                self.assertEqual({p['state'] for p in self.state()['pulls']} - {'closed'} if not closes else set(), set())
+                self.assertEqual(['pr', 'close', str(n), '-R', REPO] in self.changes(), not closes)
+                for page in (f'{release.PAGE}/pull/{n} ', f'{release.PAGE}/commit/{self.copy}', 'support.github.com'):
+                    self.assertIn(page, said)
+                self.assertIn('All of it is done already', self.does('withdraw', '0.9.0'))
+
+    def test_once_it_is_in_main_it_stops(self):
+        self.does('open', '0.9.0')
+        self.git('push', '-q', 'origin', 'main')  # as ship does, stopped before the branch went
+        self.stops('in the public main already', 'withdraw', '0.9.0')
+        self.git('push', '-q', 'origin', f':{BRANCH}')
+        self.stops('in the public main already', 'withdraw', '0.9.0')
+
+    def test_a_second_copy_of_a_number_whose_first_is_in_main_can_go(self):
+        self.does('open', '0.9.0')
+        self.git('push', '-q', 'origin', 'main', f':{BRANCH}')
+        self.github(pulls=[{**self.state()['pulls'][0], 'state': 'closed', 'merged_at': '2026-12-22T11:00:00Z'}])
+        self.stops('in the public main already', 'withdraw', '0.9.0')
+        first, new = self.copy, self.make_copy('An app, fixed.\n')
+        self.proven(new)
+        self.does('open', '0.9.0')
+        self.does('withdraw', '0.9.0')
+        self.assertEqual(self.branches(), {'main': first})
+
+    def test_with_nothing_there_or_no_answer_it_stops(self):
+        self.stops('nothing to take back', 'withdraw', '0.9.0')
+        self.does('open', '0.9.0')
+        self.github(broken={f'api repos/{REPO}/compare': 'HTTP 502'})
+        self.stops('HTTP 502', 'withdraw', '0.9.0')
+
+    def test_another_versions_branch_stays(self):
+        self.git('push', '-q', 'origin', f'main:refs/heads/{BRANCH}-test.1')
+        self.does('open', '0.9.0')
+        self.does('withdraw', '0.9.0')
+        self.assertEqual(self.branches(), {'main': self.main, f'{BRANCH}-test.1': self.copy})
+
+
+class PracticeTest(ReleaseCase):
+    def test_it_needs_no_key_changes_nothing_and_says_what_it_could_not_check(self):
+        for word in ('open', 'withdraw'):
+            for key in ('', 'the owners'):
+                with self.subTest(word, key=key):
+                    os.environ['GH_TOKEN'] = key
+                    before, told, state = self.there(), self.changes(), self.state()
+                    said = self.does(word, '0.9.0', '--practice')
+                    self.assertEqual((self.there(), self.changes(), self.state()), (before, told, state))
+                    self.assertIn('The plan:', said)
+                    self.assertIn('Practice could not check: whether your key may', said)
+                    self.assertEqual(said.splitlines()[-1], f'Next: for real, you type: ck-owner python3 -I tools/brain/release.py {word} 0.9.0')
+            os.environ['GH_TOKEN'] = 'the owners'
+            if word == 'open':
+                self.does('open', '0.9.0')
+        self.assertEqual({c[0] for c in self.calls('api', f'repos/{REPO}/releases?per_page=100')}, {True, False})  # the key is taken off in practice
+
+    def test_from_a_branch_it_warns_and_goes_on(self):
+        with open(f'{self.lair}/tools/x.py', 'w') as f:
+            f.write('changed\n')
+        said = self.does('open', '0.9.0', '--practice')
+        self.assertIn('Warning: for real it would stop here. This folder has changes of its own', said)
+        self.assertIn(os.path.expanduser(freshfolder.FOLDER), said)
+
+    def test_what_stops_the_real_one_stops_it_too(self):
+        self.proven(self.copy, 'failure')
+        self.stops('did not pass its tests', 'open', '0.9.0', '--practice')
+        self.proven(self.copy)
+        self.patch(apppush, 'refusals', lambda *a: ['a reason'])
+        self.stops('The check before the push says no:\n  a reason', 'open', '0.9.0', '--practice')
+
+    def test_every_change_goes_through_the_one_way_that_practice_cannot_pass(self):
+        with open(release.__file__) as f:
+            text = f.read()
+        self.assertEqual(re.findall(r"^.*(?:'push', |'(?:create|close|rerun)').*$", text, re.M), re.findall(r"^ +change\(job, g.*$", text, re.M))
+        with self.assertRaises(AssertionError):
+            release.change(release.Job('open', '0.9.0', True), lambda: self.fail('it ran'), may=())
+        self.assertEqual(self.type('open', '0.9.0', '--prac')[0], 2)

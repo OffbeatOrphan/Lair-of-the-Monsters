@@ -478,6 +478,76 @@ class OwnersKeyTest(AppGuardCase):
                      why='Only the owner types `ck-owner`')
 
 
+class OwnersCommandsTest(AppGuardCase):
+    """release.py's five words (#1285) are the owner's, in the ways `ck-owner` is; an agent may only practise."""
+    WHY = 'Only the owner types the commands of `tools/brain/release.py`'
+    RUN = 'python3 -I tools/brain/release.py'
+    OPEN = f'{RUN} open 0.9.0'
+
+    def no(self, *commands):
+        self.refuses(*commands, why=self.WHY)
+
+    def test_each_word_is_refused(self):
+        for word in ('open', 'ship', 'sign', 'finish', 'withdraw'):
+            self.no(f'{self.RUN} {word} 0.9.0', f'cd {self.lair} && {self.RUN} {word} 0.9.0 2>&1 | tail -5')
+        self.refuses(f'ck-owner {self.OPEN}', why='Only the owner types `ck-owner`')
+
+    def test_in_any_form(self):
+        there = f'{HERE}/release.py open 0.9.0'
+        self.no(self.RUN, f'{self.RUN} $W 0.9.0', there, f'python3 {there}', f'python {there}', f'/usr/bin/python3.14 -I {there}', f'python3 -W ignore -X dev {there}',
+                './release.py open 0.9.0', 'cd tools/brain; python3 release.py open 0.9.0', f'GH_TOKEN=x {self.OPEN}', f'! {self.OPEN}', f'if true; then {self.OPEN}; fi',
+                f'({self.OPEN})', f'{self.OPEN} &', f'{self.OPEN} > /tmp/x', f'echo $({self.OPEN})', 'python3 -I "tools/brain/release.py" open 0.9.0',
+                "python3 -I tools/brain/rel'ease'.py open 0.9.0", 'python3 -I tools/brain/relea?e.py open 0.9.0', 'python3 -I tools/brain/r*.py open 0.9.0',
+                "python3 -I $'tools/brain/\\x72elease.py' open 0.9.0", "$'python3' -I tools/brain/release.py open 0.9.0")
+
+    def test_through_a_wrapper_or_a_shell(self):
+        self.no(*(f'{w} {self.OPEN}' for w in ('env', 'env -i', 'sudo -u x', 'timeout 9', 'nohup', 'time', 'exec', 'command', 'nice -n 5', 'setsid -f', 'eval', 'xargs')),
+                f"bash -c '{self.OPEN}'", f'sh -c "{self.OPEN}"', f"eval '{self.OPEN}'", f"fish -c '{self.OPEN}'", f"bash <<< '{self.OPEN}'", f"echo '{self.OPEN}' | bash",
+                f'bash <<E\n{self.OPEN}\nE', f"echo '{self.OPEN}' | xargs -I{{}} sh -c {{}}", 'echo tools/brain/release.py open 0.9.0 | xargs python3 -I',
+                'ls tools/brain/release.py | xargs -I{} python3 -I {} open 0.9.0', 'find . -name release.py -exec python3 {} open 0.9.0 \\;',
+                'find . -name release.py -exec {} open 0.9.0 \\;', f'watch "{self.OPEN}"', 'bash tools/brain/release.py open 0.9.0')
+
+    def test_as_something_only_known_when_it_runs(self):
+        self.no('x=tools/brain/release.py; python3 -I $x open 0.9.0', 'x=release.py; python3 -I "tools/brain/$x" open 0.9.0', 'PY=python3; $PY tools/brain/release.py open 0.9.0',
+                '$(which python3) tools/brain/release.py open 0.9.0', 'python3 $(ls tools/brain/release.py) open 0.9.0', '"$KF_NO_SUCH_PY" tools/brain/release.py open 0.9.0',
+                'for f in tools/brain/release.py; do python3 $f open 0.9.0; done', 'set -- tools/brain/release.py open; python3 "$@"', 'r="python3 -I tools/brain/release.py"; $r open 0.9.0',
+                f'a=({self.OPEN}); "${{a[@]}}"', 'x=release.p; x+=y; python3 $x open 0.9.0')
+
+    def test_as_code_a_module_or_a_copy(self):
+        self.no('python3 -m release open 0.9.0', 'python3 -mrelease open 0.9.0', 'python3 -m tools.brain.release open 0.9.0', 'python3 -Im pdb tools/brain/release.py open 0.9.0',
+                "python3 -c 'import release; release.main([\"open\", \"0.9.0\"])'", "python3 -c 'from release import main'", "python3 -c 'import os, release'",
+                "python3 -c 'import runpy; runpy.run_path(\"tools/brain/release.py\")'", "python3 -c 'import importlib; importlib.import_module(\"release\").main()'",
+                "python3 - open 0.9.0 <<'E'\nexec(open('tools/brain/release.py').read())\nE", "python3 - <<'E'\nimport release\nE",
+                'python3 - open 0.9.0 < tools/brain/release.py', 'cat tools/brain/release.py | python3 - open 0.9.0',
+                f"python3 -c 'import os; os.system(\"{self.OPEN}\")'", f"perl -e 'exec \"{self.OPEN}\"'", f"node -e 'require(\"child_process\").execSync(\"{self.OPEN}\")'",
+                f"git rebase -x '{self.OPEN}' HEAD~1", f"git submodule foreach '{self.OPEN}'", f'git bisect run {self.OPEN}', f"git config alias.o '!{self.OPEN}'",
+                'cp tools/brain/release.py /tmp/x.py; python3 /tmp/x.py open 0.9.0', 'ln -s "$PWD/tools/brain/release.py" /tmp/x', 'install tools/brain/release.py /tmp/x')
+
+    def test_practice_passes(self):
+        there = f'/usr/bin/python3 -I {HERE}/release.py'
+        for word in ('open', 'ship', 'sign', 'finish', 'withdraw'):
+            line = f'{self.RUN} {word} 0.9.0 --practice'
+            self.allows(line, f'{self.RUN} --practice {word} 0.9.0-test.1', f'{there} {word} 0.9.0 --practice', f'cd {self.lair} && {line}', f'{line} 2>&1 | tail -20', f'{line}; echo "exit $?"')
+        self.allows(f'{self.RUN} --help')
+
+    def test_practice_is_refused_when_something_on_the_line_can_take_it_away(self):
+        real = f'{self.OPEN} --practice'
+        self.no(f'{self.OPEN} # --practice', f'{self.OPEN} #--practice', f'{self.OPEN}; echo --practice', f'{self.OPEN} "x --practice"', f'{self.OPEN} --practice=no', f'{self.OPEN} --prac',
+                f'{self.OPEN} -- --practice', f'{self.OPEN} $P --practice', f'P=--practice; {self.OPEN} $P', f'{self.OPEN} ${{P:---practice}}', f'{self.OPEN} $(echo --practice)', f'{self.OPEN}\n--practice',
+                f'{real} open', f'{real} > tools/brain/release.py', f'{real}; {self.OPEN}', f'{self.OPEN}; {real}', f'{real} & {self.OPEN}', f'{real} | xargs {self.OPEN}',
+                f'python3() {{ command python3 "${{@:1:4}}"; }}; {real}', f"alias python3='x'; {real}", f'true; {real}', f'PATH=/tmp/x {real}', f'export PATH=/tmp/x; {real}', f'env PATH=/tmp/x {real}',
+                f'echo {real} | xargs -n 5 env', f'echo {real} | parallel', f'echo x | xargs {real}', f'./python3 -I tools/brain/release.py open 0.9.0 --practice', 'python3 tools/brain/release.py open 0.9.0 --practice',
+                f'{real} | tee tools/brain/release.py', f'timeout 9 {real}', f"python3 -c 'import os; os.system(\"{real}\")'")
+
+    def test_reading_or_naming_it_passes(self):
+        self.allows('cat tools/brain/release.py', 'grep -n open tools/brain/release.py', 'git add tools/brain/release.py tools/brain/test_release.py', f'git commit -m "{self.OPEN}"',
+                    f'echo "type: ! ck-owner {self.OPEN}"', "python3 -I -m unittest discover -s tools/brain -p 'test_release.py'", 'python3 -m py_compile tools/brain/release.py',
+                    'ruff check tools/brain/release.py', 'wc -l tools/brain/*.py', "python3 -c 'print(open(\"tools/brain/release.py\").read())'", 'python3 --version; ls tools/brain/release.py',
+                    'python3 -I tools/brain/rulescheck.py; grep x tools/brain/release.py', 'python3 -I release/publishversion.py open', 'python3 -I tools/brain/x.py release.py open',
+                    'git log -- tools/brain/release.py', 'bash x.sh; cat tools/brain/release.py', 'find . -name release.py', 'gh release view v0.8.0 -R OffbeatOrphan/Codename-Kaiju',
+                    'for f in a b; do python3 -I $f; done; cat tools/brain/x.py')
+
+
 class HookTest(AppGuardCase):
     def test_the_guard_as_claude_code_runs_it(self):
         for command, code in ((f'{DO} --no-verify', 2), (f'gh issue comment 5 -R {APP} -b {OLD}', 2), (f'gh issue comment 5 -R {APP} -b x', 0), ('git push origin fix-9', 0)):
