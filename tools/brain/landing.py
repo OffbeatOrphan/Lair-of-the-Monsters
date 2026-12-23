@@ -1,7 +1,7 @@
 """What prwatch.py does by itself once a pull request's tests are judged (#1180): brings it up to date with main, has its live check
 played on the ThinkPad, and merges it. rules.md: "PRs merge one at a time, and some only by the owner's click".
 
-It acts only on an open pull request to main, not a draft, the owner's own, in this very repo while that is public. One only
+It acts only on an open pull request to main, not a draft, from the owner or an approved account, in this very repo while that is public. One only
 the owner's click merges is brought up to date and checked too, and then left to that click. RED, CONFLICT and any answer it does not know stop it. The order, each round afresh:
 
 1. Behind main: `gh pr update-branch`, then the new commit is watched.
@@ -183,7 +183,7 @@ class Landing:
         if got['state'] != 'OPEN':
             self.stop(code, f"it is {got['state'].lower()}", 'open it again if it is still wanted', got)
         if not prwatch.is_owners(got, owner):
-            self.stop(7, "it is not the owner's own, from a branch of this repo", 'leave it alone; the owner looks at it', got)
+            self.stop(7, 'it is not from the owner or an approved account, from a branch of this repo', 'leave it alone; the owner looks at it', got)
         if got['isDraft'] is not False:
             self.stop(code, 'it is a draft', f'gh pr ready {self.pr} once it is built and had its review, then start prwatch.py {self.pr} again', got)
         if got['baseRefName'] != 'main':
