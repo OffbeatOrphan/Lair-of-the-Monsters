@@ -9,6 +9,7 @@ clean test (cleansearch.py) finds anything old or private there.
 Exit 0: all of it was looked at, and nothing was found. 1: finds; the owner is alerted (notify-send), about the same finds once a day.
 2: cannot tell: GitHub did not answer, or there is no public repo. That is never "nothing found". It is tried again at the next
 `due`, and the owner is alerted when a day has gone by without a whole look. Until it is switched on it never alerts.
+Started from an old or changed folder (freshfolder.py) it says so and looks all the same.
 
 It looks at every branch, tag and pull request with all their commits and files; the texts and comments of the repo, its pull
 requests, tickets, commits and Releases; its labels and milestones; the Releases' files; and the account's own page and gists with
@@ -37,6 +38,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'release')]  # python3 -I leaves them off
 import cleansearch  # noqa: E402
+import freshfolder  # noqa: E402
 import lastsearch  # noqa: E402
 import versionfile  # noqa: E402
 
@@ -45,6 +47,7 @@ LAIR = 'OffbeatOrphan/Lair-of-the-Monsters'  # public on purpose (#1279); by its
 API = 'https://api.github.com'
 GIT = f'https://github.com/{REPO}.git'
 COMMAND = os.path.abspath(__file__)
+FOLDER = HERE  # the folder that is held against GitHub's main; tests name a stand-in
 ALERT = 'notify-send'
 STATE = '~/.local/share/kf-run/lookout.json'
 UNITS = '~/.config/systemd/user'
@@ -439,6 +442,8 @@ def main(argv):
     if not do:
         print(__doc__)
         return 2
+    if do is not switch_off and (why := freshfolder.refusal(FOLDER)):  # only said: an alarm must not go silent
+        print(f'Warning, the look goes on all the same: {why}')
     os.makedirs(os.path.dirname(os.path.expanduser(STATE)), exist_ok=True)
     with open(os.path.expanduser(STATE) + '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)

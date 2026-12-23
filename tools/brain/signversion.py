@@ -13,6 +13,8 @@ Code or without a terminal. The search asks for none, so the owner can type it i
 gives the owner's passphrase-locked release key for the public app repo: a draft shows only to a key that can write there, which the agents' Lair-scoped key cannot. A signing key is a file in ~/kaijuflow-test/signing-keys, locked with its own password by openssl
 (scrypt, AES-256), so a copy of it can be in the owner's own cloud; unlocked it is only ever in memory. Never on GitHub.
 
+Signing and the search stop in an old or changed folder (freshfolder.py); the other lines need no network.
+
 Before it asks for the password, signing looks through the whole draft with the clean test (#754): the title, the notes, every
 file and the whole image, which Docker downloads. One find, or a search that could not run, and nothing is signed. Then it holds
 the draft against the commit the owner tagged in the app's clone (~/code/Codename-Kaiju, where the tag line is typed): the
@@ -48,6 +50,7 @@ import warnings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, *(os.path.normpath(os.path.join(HERE, '..', '..', d)) for d in ('release', 'installer'))]  # python3 -I leaves them off
 import cleansearch  # noqa: E402  the clean test
+import freshfolder  # noqa: E402
 import lastsearch  # noqa: E402  the last search's receipt, and how a receipt is read and written
 import publishversion  # noqa: E402  the publishing workflow's own making of a Version's compose file
 import rescue  # noqa: E402  the laptop's own check, with the keys it accepts
@@ -78,6 +81,12 @@ class Stop(Exception):
     def __init__(self, message, after='Nothing was changed.'):
         super().__init__(message)
         self.after = after
+
+
+def fresh_folder():
+    """Stop when these tools are in an old or changed folder (freshfolder.py)."""
+    if why := freshfolder.refusal(HERE):
+        raise Stop(why)
 
 
 def key_path(which, kind='key'):
@@ -384,19 +393,18 @@ def app_git(*args):
 
 
 def last_search(number):
-    """The last search of Version `number`, the one way in (`search`, and `finish`, #1287): all of it is searched and held against
+    """The last search of Version `number`, the one way in for another tool (`finish`, #1287); `search` makes the same one: all of it is searched and held against
     the tagged commit with the owner's signature on it, and the receipt the lookout asks for is written (lastsearch.py). Stop, and
-    no receipt, on a find, on any difference and without the right signature. A draft, or a published one after a wanted edit."""
+    no receipt, on a find, on any difference, without the right signature and from an old or changed folder (#1275). A draft, or a
+    published one after a wanted edit."""
+    fresh_folder()
     refuse_finds(number, *version_file(number), source=True, last=True)
 
 
 def search_version(number):
     files = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'assets'))['assets']
     last = SIGNATURE_FILE in [f['name'] for f in files]
-    if last:
-        last_search(number)
-    else:
-        refuse_finds(number, *version_file(number), source=True)
+    refuse_finds(number, *version_file(number), source=True, last=last)
     print(f'Codename: Kaiju {number}: Nothing old or private was found in its title, its notes, its files or its image, and it is what\n'
           f'the commit tagged {versionfile.tag(number)} makes.')
     print('This was the last search, and its receipt is kept: after any change on the Release, type the same line again.' if last else
@@ -488,8 +496,10 @@ def main(argv):
         elif argv == ['public']:
             public()
         elif len(argv) == 2 and argv[0] == 'search' and versionfile.NUMBER.match(argv[1].removeprefix('v')):
+            fresh_folder()
             search_version(argv[1].removeprefix('v'))
         elif versionfile.NUMBER.match(number) and (len(argv) == 1 or len(argv) == 2 and argv[1] in OTHER):
+            fresh_folder()
             sign_version(number, argv[1] if len(argv) == 2 else 'main')
         else:
             print(USAGE, file=sys.stderr)

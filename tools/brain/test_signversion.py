@@ -29,6 +29,7 @@ import rescue  # noqa: E402
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
 from test_cleansearch import KEY, MADE_UP_LIST, stand_in_home, stand_in_search, tar  # noqa: E402
+from test_freshfolder import up_to_date  # noqa: E402
 
 MAIN, SPARE = 'correct horse battery staple', 'another four words here'  # throwaway passwords
 QUESTION = re.compile(rb"(?:New|The same|key's) password: ")
@@ -109,7 +110,7 @@ class SignCase(unittest.TestCase):
             os.makedirs(folder)
         for name in ('versionfile.py', 'publishversion.py'):
             shutil.copy(os.path.join(REPO, 'release', name), self.path('repo/release'))
-        for name in ('signversion.py', 'lastsearch.py'):
+        for name in ('signversion.py', 'lastsearch.py', 'freshfolder.py'):
             shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
         stand_in_search(self.path('repo'))
         stand_in_home(self.home)
@@ -127,6 +128,7 @@ class SignCase(unittest.TestCase):
     def put_keys_in(self, *keys):
         with open(self.path('repo/installer/rescue.py'), 'w') as f:
             f.write(test_signature.rescue_program(*keys))
+        up_to_date(self.path('repo'))  # else signing refuses the folder (#1275)
 
     def locked_key(self, which, password):
         """A key file as `signversion.py make` leaves it, but locked the quick way: its public line."""
@@ -229,6 +231,20 @@ class MakeTest(SignCase):
         self.assertIn('too short', said)
         self.assertIn('not the same', said)
         self.assertIn("main key's password", said)
+
+    def test_the_keys_need_no_network_and_no_folder_as_on_main(self):
+        """#1275: only signing and the search ask GitHub whether the tools are the newest."""
+        shutil.rmtree(self.path('repo.github'))
+        with open(self.path('repo/mine'), 'w') as f:
+            f.write('x')
+        code, said = self.sign('make', 'main', typed=[MAIN, MAIN])
+        self.assertEqual(code, 0, said)
+        code, said = self.sign('public')
+        self.assertEqual(code, 0, said)
+        self.assertIn('main: ', said)
+        code, said = self.sign('0.1.1')
+        self.assertEqual(code, 1, said)
+        self.assertIn('changes of its own: mine', said)
 
     def test_stopping_halfway_makes_nothing(self):
         code, said = self.sign('make', 'main', typed=[MAIN, None])
@@ -622,6 +638,7 @@ class ImageOnceTest(VersionCase):
                 ('another secret', lambda: self.add(os.path.join(self.home, cleansearch.TEST_DIR[2:], '.env'), 'A_PASSWORD=long-enough-to-count\n'))):
             with self.subTest(what):
                 change()
+                up_to_date(self.path('repo'))  # it came with a newer main
                 self.searched()
                 self.not_searched()
 
@@ -827,6 +844,19 @@ class LastSearchTest(VersionCase):
         before = self.receipt()
         os.rename(self.draft, self.draft + '-away')
         self.search(code=1)
+        self.assertEqual(self.receipt(), before)
+
+    def test_from_an_old_or_changed_folder_there_is_no_last_search(self):
+        """#1275: by either way in, before anything is asked or voided."""
+        self.put_signature_on()
+        self.search()
+        before, calls = self.receipt(), os.path.join(self.releases, 'calls')
+        with open(self.path('repo/mine'), 'w') as f:
+            f.write('x')
+        os.remove(calls)
+        self.assertIn('changes of its own: mine', self.search(code=1))
+        self.assertIn('changes of its own: mine', self.last_search())
+        self.assertFalse(os.path.exists(calls))
         self.assertEqual(self.receipt(), before)
 
     def test_a_published_version_is_searched_again_after_a_wanted_edit(self):
