@@ -351,11 +351,49 @@ class ResourcePoller:
             return summarize_resource_samples(list(self.samples))
 
 
-def overall_container_resources(res_list):
-    """Aggregates per-play `container_resources` dicts into overall peaks and CPU totals, or None when absent."""
-    valid = [r for r in res_list if isinstance(r, dict) and r.get('containers')]
-    if not valid:
+def _parse_interval(interval):
+    if not interval or len(interval) != 2:
         return None
+    a, b = interval
+    if a is None or b is None:
+        return None
+    try:
+        start = a if hasattr(a, 'tzinfo') else br.parse_ts(a)
+        end = b if hasattr(b, 'tzinfo') else br.parse_ts(b)
+    except (TypeError, ValueError):
+        return None
+    return (start, end) if end > start else None
+
+
+def _non_overlapping_weights(intervals):
+    """Per-item uncovered fraction in [0.0, 1.0] so concurrent plays (e.g. Scene 1) do not double-count shared container CPU."""
+    weights = [1.0] * len(intervals)
+    timed = [(iv[0], iv[1], i) for i, iv in enumerate(intervals) if iv is not None]
+    timed.sort(key=lambda x: (x[0], -(x[1] - x[0]).total_seconds(), x[2]))
+    covered_until = None
+    for start, end, idx in timed:
+        if covered_until is None or start >= covered_until:
+            weights[idx] = 1.0
+            covered_until = end
+        elif end <= covered_until:
+            weights[idx] = 0.0
+        else:
+            dur = (end - start).total_seconds()
+            weights[idx] = (end - covered_until).total_seconds() / dur if dur > 0 else 0.0
+            covered_until = end
+    return weights
+
+
+def overall_container_resources(res_list, intervals=None):
+    """Aggregates per-play `container_resources` dicts into overall peaks and deduplicated CPU/sample totals, or None when absent."""
+    paired = []
+    for idx, r in enumerate(res_list):
+        if isinstance(r, dict) and r.get('containers'):
+            iv = _parse_interval(intervals[idx]) if intervals is not None and idx < len(intervals) else None
+            paired.append((r, iv))
+    if not paired:
+        return None
+    valid = [r for r, _ in paired]
     names = []
     for r in valid:
         for name in r['containers']:
@@ -363,17 +401,20 @@ def overall_container_resources(res_list):
                 names.append(name)
     containers = {}
     for name in names:
-        entries = [r['containers'][name] for r in valid if name in r['containers']]
+        c_items = [(r['containers'][name], iv) for r, iv in paired if name in r['containers']]
+        entries = [e for e, _ in c_items]
+        weights = _non_overlapping_weights([iv for _, iv in c_items])
         containers[name] = {
             'peak_rss_mb': round(max(float(e['peak_rss_mb']) for e in entries), 6),
-            'cpu_s': round(sum(float(e['cpu_s']) for e in entries), 6),
+            'cpu_s': round(sum(float(e['cpu_s']) * w for e, w in zip(entries, weights)), 6),
             'peak_cpu_s': round(max(float(e['cpu_s']) for e in entries), 6),
         }
+    all_weights = _non_overlapping_weights([iv for _, iv in paired])
     return {
         'containers': containers,
         'total_peak_rss_mb': round(max(float(r['total_peak_rss_mb']) for r in valid), 6),
-        'total_cpu_s': round(sum(float(r['total_cpu_s']) for r in valid), 6),
-        'samples': sum(int(r.get('samples') or 0) for r in valid),
+        'total_cpu_s': round(sum(c['cpu_s'] for c in containers.values()), 6),
+        'samples': sum(round(int(r.get('samples') or 0) * w) for r, w in zip(valid, all_weights)),
     }
 
 
@@ -409,7 +450,10 @@ def check_peaks(check):
     when recorded, in play order) and the overall ones (the largest of each, how many plays overlapped, and overall
     container RAM/CPU peaks when recorded)."""
     visits = check.get('visits') or []
-    overall_res = overall_container_resources([v.get('container_resources') for v in visits])
+    overall_res = overall_container_resources(
+        [v.get('container_resources') for v in visits],
+        intervals=[(v.get('t_start'), v.get('t_end')) for v in visits],
+    )
     plays = []
     for v in visits:
         steps = v.get('steps') or []

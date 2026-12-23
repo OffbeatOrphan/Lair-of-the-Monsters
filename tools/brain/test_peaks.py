@@ -759,6 +759,59 @@ class ContainerResourcesPeaksReportTest(unittest.TestCase):
         self.assertIn('| First Film | 142.5 MB / 4.25 s | 142.5 MB | 4.25 s |', rendered)
         self.assertIn('Overall: peak RAM 142.5 MB total (kaiju 142.5 MB); total CPU 4.25 s (kaiju 4.25 s) across 5 samples.', rendered)
 
+    def test_overall_container_resources_deduplicates_overlapping_scene_1_visits(self):
+        # Scene 1 concurrent topology: second_film and third_film finish inside long_film and may appear
+        # before long_film in check['visits']. Overall CPU and sample counts must not double/triple-count.
+        def res(rss, cpu, samples):
+            return {
+                'containers': {'kaiju': {'peak_rss_mb': rss, 'cpu_s': cpu}},
+                'total_peak_rss_mb': rss,
+                'total_cpu_s': cpu,
+                'samples': samples,
+            }
+
+        visits = [
+            # third_film finishes first (nested inside long_film & second_film)
+            {'label': 'Third Film', 'id': 'tt3', 'steps': [], 'altmount_pool': None,
+             't_start': '2026-12-23T10:02:15.000Z', 't_end': '2026-12-23T10:03:45.000Z',
+             'container_resources': res(250.0, 15.0, 90)},
+            # second_film finishes second (nested inside long_film)
+            {'label': 'Second Film', 'id': 'tt2', 'steps': [], 'altmount_pool': None,
+             't_start': '2026-12-23T10:01:30.000Z', 't_end': '2026-12-23T10:05:30.000Z',
+             'container_resources': res(220.0, 40.0, 240)},
+            # long_film finishes last (covers 10:00:00..10:10:00)
+            {'label': 'Long Film', 'id': 'tt1', 'steps': [], 'altmount_pool': None,
+             't_start': '2026-12-23T10:00:00.000Z', 't_end': '2026-12-23T10:10:00.000Z',
+             'container_resources': res(200.0, 40.0, 600)},
+            # Adjacent non-overlapping visit right at 10:10:00..10:11:10
+            {'label': 'Fourth Film', 'id': 'tt4', 'steps': [], 'altmount_pool': None,
+             't_start': '2026-12-23T10:10:00.000Z', 't_end': '2026-12-23T10:11:10.000Z',
+             'container_resources': res(150.0, 5.0, 70)},
+        ]
+        overall = peaks.check_peaks({'visits': visits})['overall']['container_resources']
+        self.assertEqual(overall['containers']['kaiju']['cpu_s'], 45.0)
+        self.assertEqual(overall['total_cpu_s'], 45.0)
+        self.assertEqual(overall['samples'], 670)
+        # RAM peak still takes max across all plays including nested concurrent plays
+        self.assertEqual(overall['containers']['kaiju']['peak_rss_mb'], 250.0)
+        self.assertEqual(overall['total_peak_rss_mb'], 250.0)
+
+        # 4-point overlap boundary around boundary t=10 s (base window [0, 10]):
+        # nested ([2, 8] -> +0), partial overlap ([9, 19] -> +90% = 9.0), adjacent ([10, 20] -> +100% = 10.0),
+        # disjoint ([11, 21] -> +100% = 10.0).
+        base = res(100.0, 10.0, 10)
+        b_win = ('2026-12-23T10:00:00.000Z', '2026-12-23T10:00:10.000Z')
+        for label, win, want_cpu, want_samples in (
+            ('nested', ('2026-12-23T10:00:02.000Z', '2026-12-23T10:00:08.000Z'), 10.0, 10),
+            ('overlap_1s', ('2026-12-23T10:00:09.000Z', '2026-12-23T10:00:19.000Z'), 19.0, 19),
+            ('adjacent', ('2026-12-23T10:00:10.000Z', '2026-12-23T10:00:20.000Z'), 20.0, 20),
+            ('disjoint', ('2026-12-23T10:00:11.000Z', '2026-12-23T10:00:21.000Z'), 20.0, 20),
+        ):
+            with self.subTest(boundary=label):
+                got = peaks.overall_container_resources([base, res(100.0, 10.0, 10)], intervals=[b_win, win])
+                self.assertEqual(got['total_cpu_s'], want_cpu)
+                self.assertEqual(got['samples'], want_samples)
+
 
 if __name__ == '__main__':
     unittest.main()
