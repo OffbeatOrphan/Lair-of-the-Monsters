@@ -22,9 +22,9 @@ The `kaijuflow:test` image is built from the repository's clean commit and rebui
 
 ### Connection caps
 
-With the built-in Distributor on, Codename: Kaiju's provider plan of 100 (`expected-settings.json`, AltMount opening none of its own) is the pool cap, and provider connections counted every second from outside Codename: Kaiju across both containers' `/proc/<pid>/net/tcp` and `tcp6` (with `docker exec cat` fallback) never go even 1 connection over the plan.
+Codename: Kaiju's provider plan of 100 (`expected-settings.json`) is the Yamata Reactor's pool cap, and provider connections counted every second from outside Codename: Kaiju in its container's (and, in a check of a Version up to 0.8.0, AltMount's) `/proc/<pid>/net/tcp` and `tcp6` (with `docker exec cat` fallback) never go even 1 connection over the plan.
 
-- **Why:** the Usenet plan (`testbed.PROVIDER_LIMIT`, `expected-settings.json`); with the Distributor (#1006, ADR 0019), Codename: Kaiju and AltMount share one pool under that plan, and counting from outside catches any connection opened past it.
+- **Why:** the Usenet plan (`testbed.PROVIDER_LIMIT`, `expected-settings.json`); one pool under that plan does all Usenet work (#1006, ADR 0019), and counting from outside catches any connection opened past it.
 - **Enforced by:** `brainrun.preflight` check 4 (`testbed.connection_caps`, `expected-settings.json` holding `healthChecks.providers[*].connections`: 100); `livefeed.Connections` and `livefeed.ContainerConnections` (`test_livefeed.py`, `test_preflight.py`, `test_testbed.py`).
 
 ### The Dell and the ThinkPad
@@ -45,7 +45,7 @@ Every real-use check (a quick check, a full check, a batch check, and `brainrun.
 
 ### Indexers change only through the indexer command
 
-An indexer is added, switched on or off, or removed in the test setup only with `testbed.py indexer add|on|off|remove` (agents may run it, the test copies stopped), the default key file is the only one used (never `--key-file`), and the test copy of AltMount has no indexers switched on.
+An indexer is added, switched on or off, or removed in the test setup only with `testbed.py indexer add|on|off|remove` (agents may run it, the test copies stopped), the default key file is the only one used (never `--key-file`), and AltMount's test copy, which only a check of a Version up to 0.8.0 starts, has no indexers switched on.
 
 - **Why:** adding the second indexer took four hand edits agents were blocked from (owner, 2026-11-24, when the second indexer was switched on; spec #298); KaijuFlow searches and AltMount only streams (#302).
 - **Enforced by:** `testbed.py indexer` (`test_testbed_indexer.py`); `brainrun.preflight` check 2 (key file mode and switches; `--fix` switches Codename: Kaiju to match); `--key-file` by hand.
@@ -98,10 +98,10 @@ A check resets the two test copies once, after drawing its titles and before its
 
 ### The test copies run the Distributor
 
-Both quick checks and full checks run with the built-in Distributor on (`ALTMOUNT_BUILT_IN=true` and the `codename-kaiju` alias in `tools/brain/compose.test.yaml`, no copied `altmount.db` on reset, provider plan of 100 in `tools/brain/expected-settings.json`), and if the Distributor is not in use after reset, the check refuses to play.
+Both quick checks and full checks run Codename: Kaiju's one container with its Yamata Reactor (provider plan of 100 in `tools/brain/expected-settings.json`), AltMount's test copy is started and reset only for a check of a Version whose Version file names an AltMount (up to 0.8.0), and if the Reactor is not in use after reset, the check refuses to play.
 
-- **Why:** the test copies must run the Distributor as an installed Codename: Kaiju does so checks test the shared pool and gate rather than an unproxied AltMount (#1006, ADR 0019).
-- **Enforced by:** `tools/brain/compose.test.yaml`, `tools/brain/expected-settings.json`, `testbed.reset` (no copied `altmount.db`), `testbed.wait_distributor` (`testbed.distributor_problem`, `brainrun.RealIO.reset`; `test_testbed.py`).
+- **Why:** a check must run what an installed Codename: Kaiju runs: one container from 0.9.0 on, with the shared pool and gate (#1006, #1314, ADR 0019), and nothing beside it that the Version does not ship.
+- **Enforced by:** `tools/brain/compose.test.yaml`, `tools/brain/expected-settings.json`, `testbed.check_sides`, `testbed.wait_distributor` (`testbed.distributor_problem`, `brainrun.RealIO.reset`; `test_testbed.py`).
 
 ## Checks and verdicts
 
@@ -156,14 +156,14 @@ A title fails when no video came while some Source passed, was tried or was left
 
 ### What is reported but is not a fail
 
-A slow play (right video after 60 s), a start over 20 s, with what it waited on, a check miss (a Source the health check passed that AltMount refused, or that froze while watched), a Regeneration, a next-episode play's speed (on its own line, apart from the typical title to video), nothing to play (every Source checked said no, or every switched-on indexer down), Scene 1 lag warnings (simulated player buffer under 5 s or busy seek over 4 s, over 2× the quiet seek), and any 0.4.0 feature marked `never came up` are reported and never fail a title or check, a title one indexer missed is judged on the list the others gave, and no extra test second-guesses a Source's reason.
+A slow play (right video after 60 s), a start over 20 s, with what it waited on, a check miss (a Source the Play-time check passed that then did not play, or that froze while watched), a Regeneration, a next-episode play's speed (on its own line, apart from the typical title to video), nothing to play (every Source checked said no, or every switched-on indexer down), Scene 1 lag warnings (simulated player buffer under 5 s or busy seek over 4 s, over 2× the quiet seek), and any 0.4.0 feature marked `never came up` are reported and never fail a title or check, a title one indexer missed is judged on the list the others gave, and no extra test second-guesses a Source's reason.
 
 - **Why:** "yes to all 3" (owner, 2026-12-06), to listing a start over 20 s here (#612); "a slow play is not a fail intnernallty but externally to a user it is a given up" (owner, 2026-11-24); "really no Source" is shown, not assumed (#268 story 13); one indexer's outage is not blamed on a title that had Sources (spec #298, #304); a feature that did not arise during a check is not a failure (#1006); Scene 1 lag warnings flag contention slowdowns without failing playback that kept buffering (#1009).
 - **Enforced by:** `quickcheck.judge`, `_empty_list`, `SLOW_PLAY_S`, `SLOW_START_S`, `slow_start_text`, `typical_line`; `fullcheck.next_episode_line`; `livefeed.FEATURES_040` (`test_quickcheck.py`, `test_fullcheck.py`, `test_livefeed.py`).
 
 ### The verdict and the report
 
-A check passes on zero fails, one stopped by the cap rule, by hand or by a failure has no verdict, and its `report.md` gives verdict and fails first (including any connections over the plan, unplanned Distributor stops, or failed scenes), then totals, the indexer table, provider connections, Distributor health, all 13 effective Distributor tuning settings (value and default), and a line per 0.4.0 feature (`worked`, `failed`, or `never came up`), with no per-title table and no comparison with an earlier check.
+A check passes on zero fails, one stopped by the cap rule, by hand or by a failure has no verdict, and its `report.md` gives verdict and fails first (including any connections over the plan, unplanned Distributor stops, or failed scenes), then totals, the indexer table, provider connections, Distributor health, all 10 effective Distributor tuning settings (value and default), and a line per 0.4.0 feature (`worked`, `failed`, or `never came up`), with no per-title table and no comparison with an earlier check.
 
 - **Why:** "the top prioirty is zero failed plays because thats the whole point of the health checking systems" (owner, 2026-11-24); titles differ from check to check, so speed differences are noise (ADR 0010); connections, tuning settings, and per-feature status document Distributor behavior (#1006).
 - **Enforced by:** `quickcheck.verdict`, `quickcheck.check_fails`, `headline`, `render_report`, `connections_report_lines`, `distributor_report_lines`, `distributor_tuning_lines`, `livefeed.distributor_settings_rows`, `livefeed.FEATURES_040`, `fullcheck.report_lines`; `brainrun.quick_check_command` (exit codes; `test_quickcheck.py`, `test_fullcheck.py`, `test_livefeed.py`).
@@ -196,11 +196,11 @@ Live Clues read Usenet over one read-only connection (STAT, BODY checked in memo
 - **Why:** "yes to all 3" (owner, 2026-11-30), to extending this rule to the indexer searches of the Clue `search-missed-yearless-release` (#320, Case log `nothing-to-play-indexer-page-1ee0d82c`); #279's standing go covers "any live read-only Clues" (#284).
 - **Enforced by:** `nntp.Usenet`, `clues.py`; the searches by `diagnosis.live_searches` and `brainrun.StandinSearch` (#320).
 
-### What AltMount streams changes only on evidence
+### What the Yamata Reactor streams changes only on evidence
 
-The health check's pass list changes only when a check, a Drill-down or a probe on the AltMount test copy shows AltMount streaming or refusing a kind, a change made on a probe is then proved by a Drill-down and taken back if that fails, and a kind not yet shown either way is probed on the AltMount test copy only when titles fail for lack of a playable Source.
+The archive and video kinds the Yamata Reactor's Prepare accepts or blocks change only when a check, a Drill-down or a live probe on the Yamata Reactor's test copy shows it streaming a kind from its first byte and seeking cleanly, or failing to, a change made on a probe is then proved by a live Drill-down and taken back if that fails, and a kind not yet shown either way is probed or added only when real titles fail for lack of a playable Source, never on speculation.
 
-- **Why:** "Number 1, yes." and "4 yes." (owner, 2026-12-03, grilling of spec #530, round 1: Q1 asked whether the probe counts as evidence, the change made on it, a Drill-down proving it and the change taken back if it fails; Q4 asked for ADR 0009's amendment and this rule's wording; #536, after the probe of stored RAR4 sets on the test copy); "proven only" (owner, 2026-11-20, ADR 0009). The list of unproven kinds that stood here was taken out on 2026-12-09 (#744), the owner's pick: it went stale each time a kind was proven, as the stored 7z with a locked header was.
+- **Why:** a Source that passes and then does not play costs a showing, and support for kinds nobody meets is weight for nothing, so only what is proven passes (owner, 2026-11-20, ADR 0009); a probe counts as evidence, but a Drill-down has the last word (owner, 2026-12-03, #536). The rule was about AltMount until 0.9.0, when the Yamata Reactor's own Prepare took over what passes (#1314). It lists no unproven kinds: such a list went stale each time one was proven (#744).
 - **Enforced by:** no tool; by hand.
 
 ### Retired commands stay retired

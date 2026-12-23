@@ -8,6 +8,7 @@ import datetime
 import io
 import json
 import os
+import re
 import unittest
 
 from unittest import mock
@@ -210,6 +211,20 @@ class RightTitleTest(unittest.TestCase):
                                ('Some.Show.S01-S04.COMPLETE.1080p', True), ('Some.Show.Season.3.1080p', True),
                                ('Some.Show.1080p.WEB', False)):
             self.assertEqual(qc.right_title(release, title)[0], right, release)
+
+    def test_an_episode_written_with_no_e(self):
+        """S0407 is S04E07 and S01071 is S01E71, only where no episode is written plainly; the same names as the app's
+        copy is tested on (tests/unit/search-flow.test.ts)."""
+        for release, season, episode, right in (
+                ('The.Wire.S0407.1080p.BluRay.DD5.1.x264-CtrlHD', 4, 7, True), ('The.Wire.S0407.mkv', 4, 7, True),
+                ('the wire s01071 720p', 1, 71, True), ('The.Wire.S0407.mkv', 4, 8, False),
+                ('The.Wire.S01071.mkv', 10, 71, False), ('The.Wire.S04E08.S0407.mkv', 4, 7, False),
+                ('The.Wire.4x08.S0407.mkv', 4, 7, False), ('The.Wire.S2024.1080p.mkv', 20, 24, False),
+                ('The.Wire.S1987.1080p.mkv', 19, 87, False), ('The.Wire.S040712.mkv', 4, 7, False),
+                ('The.Wire.S1080p.mkv', 10, 80, False), ('The.Wire.XS0407.mkv', 4, 7, False),
+                ('The.Wire.S04.1080p-S1234', 4, 7, True)):
+            title = ['series', 'tt1:1:1', f'The Wire S{season:02d}E{episode:02d}', 'popular-episode', '2006-10-22']
+            self.assertEqual(qc.right_title(release, title)[0], right, f'{release} as {title[2]}')
 
     def test_a_daily_show_is_known_by_its_air_date(self):
         """Invented names: no daily show is in the recordings."""
@@ -1069,6 +1084,16 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(qc.headline(check, []), 'No verdict: ninjacentral said its limit was reached at 2026-11-25T10:03:00Z, so the '
                                                  'check stopped (the cap rule).')
 
+    def test_a_version_of_one_container_is_named_without_altmount(self):
+        """From 0.9.0 on a Version file names one image; the report of an older Version still names both."""
+        app, altmount = 'ghcr.io/offbeatorphan/codename-kaiju@sha256:' + 'a' * 64, 'ghcr.io/kipsilabs/altmount@sha256:' + 'b' * 64
+        one = {'version': '0.9.0', 'commit': 'abc1234', 'codename_kaiju': app}
+        for version, line in ((one, f'Version 0.9.0, commit abc1234: Codename: Kaiju {app}.'),
+                              ({**one, 'version': '0.8.0', 'altmount': altmount}, f'Version 0.8.0, commit abc1234: Codename: Kaiju {app}, '
+                               f'AltMount {altmount}.')):
+            with self.subTest(line):
+                self.assertIn(line, qc.render_report(check_record(version=version), [outcome('A')]).splitlines())
+
     def test_report_title_marks_no_head_start_and_freeze_text_covers_stress_phases(self):
         text = qc.render_report(check_record(head_start=False), [outcome('A')])
         self.assertTrue(text.startswith('# Quick check (no Head start) 2026-11-25T10:00:00.000Z\n'))
@@ -1834,7 +1859,36 @@ class PrepareAndUnravelTest(unittest.TestCase):
         report = qc.render_report(check_record(visits=[v]), [o])
         self.assertIn('## Starts over 20 s', report)
         self.assertIn('| KaijuFlow PlayTime log-ok | played | plain | 2 ms | 0 ms | 2 ms |', report)
-        self.assertIn('Typical prepare: 2 ms (median of 1 play; Unravel 0 ms, AltMount 2 ms).', report)
+        self.assertIn('Typical prepare: 2 ms (median of 1 play; Unravel 0 ms, Backend 2 ms).', report)
+
+    def test_the_reactors_own_prepare_in_its_play_check_is_counted_once(self):
+        # #1314: from 0.9.0 on the whole prepare happens in play_check, and import_wait after it is a library hit
+        title = ['movie', 'tt9', 'Reactor Film', 'popular-film', '2024-01-01']
+        name = 'Reactor.Film.2024'
+        times = {'parse_ms': 40, 'gate_ms': 2000, 'archive_ms': 900, 'duration_ms': 60}
+        check = {'step': 'play_check', 'ref': 'tt9', 'title': name, 'ok': True, 'status': 'verified_stored', 'archive_kind': 'rar5',
+                 **times, 'ms': 2600, 't': '2026-12-20T10:00:03.000Z'}
+        hit = {'step': 'import_wait', 'ref': 'tt9', 'title': name, 'ms': 6, 'ok': True, 'includes_upload': True, 'library_hit': True,
+               'archive_kind': 'rar5', 't': '2026-12-20T10:00:04.000Z'}
+        first = {'step': 'first_byte', 'ref': 'tt9', 'title': name, 'ms': 30, 'ok': True, 't': '2026-12-20T10:00:05.000Z'}
+        other = {**check, 'title': 'Other.Film.2020', 'gate_ms': 9000}
+        old = {k: v for k, v in check.items() if k not in times}  # 0.8.0's check, which prepared nothing
+
+        def said(*steps):
+            v = {**visit(title=title, steps=list(steps), first_byte=3.5), 'id': 'tt9', 'waited': None}
+            return v, qc.judge(v)
+        for name_, steps, want in (
+                ('prepared in the check', (other, check, hit, first), 2136),  # 40 + the longer of 2000 and 900 + 60, + 6 + 30
+                ('the archive took longer', ({**check, 'archive_ms': 2500}, hit, first), 2636),
+                ('prepared in import_wait', ({**old, 'library_hit': True}, {**hit, **times, 'ms': 2110}, first), 2140),
+                ("0.8.0's check", (old, hit, first), 36)):
+            with self.subTest(name_):
+                v, o = said({'step': 'played', 'title': name, 'ms': 0, 'ok': True, 't': '2026-12-20T10:00:06.000Z'}, *steps)
+                self.assertEqual((o['prepare']['prepare_ms'], o['prepare']['altmount_ms']), (want, want))
+        v, o = said(check, hit, first, {'step': 'played', 'title': name, 'ms': 0, 'ok': True, 't': '2026-12-20T10:00:06.000Z'})
+        sec = self.prepare_section(check_record(visits=[v]), [o])
+        self.assertIn('| Title | Outcome | Archive | Prepare | Unravel | Backend |', sec)
+        self.assertIn('Typical prepare: 2136 ms (median of 1 play; Unravel -, Backend 2136 ms).', sec)
 
     def test_upload_counted_unless_import_wait_includes_upload(self):
         base_title = ['movie', 'tt1', 'Upload Film', 'popular-film', '2024-01-01']
@@ -2076,6 +2130,18 @@ class PrepareAndUnravelTest(unittest.TestCase):
         # Empty check (no visits, no outcomes) renders None.
         self.assertEqual(self.prepare_section(check_record(), []), 'None.')
 
+    def test_each_kind_the_yamata_reactor_says_is_read_as_it_is_also_on_a_library_hit(self):
+        # The words of distributor/CONTRACT.md's table, as src/backends/kaiju.ts writes them in import_wait.
+        with open(os.path.join(HERE, '..', '..', 'distributor', 'CONTRACT.md'), encoding='utf-8') as f:
+            table = f.read().split('| `archiveKind` | The video is |\n|---|---|\n')[1].split('\n\n')[0]
+        kinds = [kind for row in table.splitlines() for kind in re.findall(r'`([^`]+)`', row.split(' | ')[0])]
+        self.assertEqual(sorted(kinds), sorted(['plain', 'rar4', 'scrambled-rar4', 'rar5', 'scrambled-rar5', '7z', '.001', 'encrypted']))
+        for kind in kinds:
+            for hit in ({}, {'library_hit': True}):
+                step = {'step': 'import_wait', 'ref': 'tt1', 'title': 'Film.2024', 'ms': 3, 'ok': True,
+                        'includes_upload': True, 'archive_kind': kind, **hit}
+                self.assertEqual(starts.archive_kind({'id': 'tt1', 'steps': [step]}), kind, hit)
+
     def test_collect_check_visit_classifies_real_v080_kf_text_archive_lines(self):
         # Real v0.8.0 logs emit archive format and encryption in plain-text kf_text (healthCheckPipeline.ts),
         # while [KAIJU-STEP] play_check emits only status="verified_stored" or "blocked".
@@ -2228,7 +2294,7 @@ class QuickCheckRunTest(unittest.TestCase):
         code, out = run_check(cfg, world)
         self.assertEqual(code, 0, out)
         self.assertIn('Pass: 0 fails in 5 titles (5 gave the right video, 0 had nothing to show).', out)
-        self.assertEqual(world.calls[:5], [('preflight',), ('draw', 'quick', qc.QUICK_KINDS), ('reset', tuple(brainrun.ALL_TESTBED)),
+        self.assertEqual(world.calls[:5], [('preflight',), ('draw', 'quick', qc.QUICK_KINDS), ('reset', tuple(brainrun.testbed.check_sides())),
                                            ('open-store',), ('standin', 'record')])
         self.assertEqual([c[1] for c in world.calls if c[0] == 'visit'], [t[1] for t in DRAWN])  # each title once
         # the Browse pause only, no pause after a title: the settle is retired (spec #298's review, P6)
@@ -2373,7 +2439,7 @@ class QuickCheckRunTest(unittest.TestCase):
         code, out = run_check(cfg, world)
         self.assertEqual(code, 1, out)
         self.assertIn('No verdict: the check failed: TMDB gave no new rare-film title in 8 pages', out)
-        self.assertNotIn(('reset', tuple(brainrun.ALL_TESTBED)), world.calls)
+        self.assertNotIn(('reset', tuple(brainrun.testbed.check_sides())), world.calls)
         self.assertIn('| quick-check | failed |', read(cfg['runs_root'], 'INDEX.md'))
 
     def test_an_indexer_that_does_not_answer_is_nothing_to_play_not_a_fail(self):

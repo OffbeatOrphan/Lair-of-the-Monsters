@@ -49,7 +49,6 @@ APP = ('src/', 'ui/', 'distributor/', 'tests/', 'installer/', 'release/', 'scrip
        '.dockerignore', '.env.example', '.gitignore', 'DEVELOPING.md', 'Dockerfile', 'INSTALLATION.md', 'LICENSE', 'README.md', 'SECURITY.md', 'SETUP.md',
        'docker-compose.yml', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.test.json')
 LAIR = ('tools/', 'docs/', '.claude/', '.agents/', '.githooks/', 'CLAUDE.md', 'GLOSSARY.md',
-        '.github/workflows/altmount-watch.yml',  # it makes tickets, which are the Lair's
         '.github/workflows/clean-copy-proof.yml',  # proves the copy before it goes out (copyproof.py, #1282)
         '.github/workflows/measure-brain-reads.yml',  # measures tools/brain tests, which are the Lair's (#953)
         '.github/required-checks.txt')  # the checks a PR to main must pass; the app has main's lock instead (#939)
@@ -77,8 +76,8 @@ EDITS = (
     ('scripts/small-test.mjs', '|docs|tools|\\.claude)\\/', '|docs)\\/'),
     ('scripts/small-test.mjs', '/^(docs|release|installer|tools)\\//', '/^(docs|release|installer)\\//'),
     ('scripts/small-test.mjs', re.compile(r'// Lair only: brain tools\n.*?// End Lair only\n', re.S), ''),
-    ('scripts/small-test.mjs', 'needed <app|release|brain|brain-lint> <base> <head> | needed docker [<base> <head>] | lane <n> <of> [<base> <head>]',
-     'needed <app|release> <base> <head> | needed docker [<base> <head>]'),
+    ('scripts/small-test.mjs', 'needed <app|release|rust|reactor|brain|brain-lint> <base> <head> | needed docker [<base> <head>] | lane <n> <of> [<base> <head>]',
+     'needed <app|release|rust|reactor> <base> <head> | needed docker [<base> <head>]'),
     ('.github/workflows/a4-isolated.yml', re.compile(r'      # A pull request that changes only rule pages passes without running.*?GITHUB_OUTPUT"\n', re.S), ''),
     ('.github/workflows/a4-isolated.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),
     ('.github/workflows/a4-isolated.yml', "        if: steps.scope.outputs.rules_only != 'yes'\n", ''),

@@ -18,6 +18,7 @@ confirm:
   - clue: altmount-dropped-damaged-file
     answer: yes
 fix: "workaround: none needed for the viewer, the showing regenerates on the next Source (a check miss); the Health check samples 3 articles by design, as in damaged-post-past-check-sample, and AltMount's fast-fail check stops the damaged post before it plays"
+superseded: 0.9.0
 seen:
   - check: 2026-12-03T184203Z-full-check
     title: The Lion King
@@ -68,3 +69,4 @@ A cause that is Usenet's gets a workaround, no ticket. None is needed for the vi
 
 - 2026-12-03: written up from Case log `check-miss-import-wait-f6344f68` (probable) by the diagnosing agent (#287).
 - 2026-12-03: proved by the Drill-down 2026-12-03T195039Z-drill-down, added to the Case log with `case repeat`.
+- 2026-12-23: superseded by 0.9.0 (#1314): the post is still damaged, but AltMount's refusal and the 3-article sample are gone; the Yamata Reactor's Gate checks far more of it before it plays. A lead only for plays AltMount made.

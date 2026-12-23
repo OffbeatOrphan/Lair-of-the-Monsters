@@ -18,6 +18,7 @@ confirm:
   - clue: articles-missing
     answer: yes
 fix: "workaround: none needed for the viewer, the showing regenerates on the next Source (a check miss); the Health check samples 3 articles by design, so a post missing a few percent of its articles passes it now and then, and AltMount's fast-fail check stops it before it plays"
+superseded: 0.9.0
 seen:
   - check: 2026-12-01T221648Z-after-389-pans-labyrinth
     title: Pan's Labyrinth
@@ -70,3 +71,4 @@ The repeat was found by the Diagnosis fix in the same change: several Sources sh
 ## History
 
 - 2026-12-01: written up from Case log `check-miss-import-wait-ba6c483f` (proved) by the diagnosing agent (#287).
+- 2026-12-23: superseded by 0.9.0 (#1314): the post is still damaged, but AltMount's refusal and the 3-article sample are gone; the Yamata Reactor's Gate checks far more of it before it plays. A lead only for plays AltMount made.

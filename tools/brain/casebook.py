@@ -24,7 +24,8 @@ REGENERATE = 'run python3 -I tools/brain/casebook.py index'
 FIELDS = ('id', 'title', 'kind', 'step', 'whose', 'status', 'match', 'confirm', 'fix', 'seen')
 # The one field an entry may leave out, after `fix`: what its fix's proof accepts besides a play with no failure (#362, #469).
 ACCEPTS = ('nothing to play', 'no Source listed')
-ORDER = FIELDS[:FIELDS.index('fix') + 1] + ('accepts',) + FIELDS[FIELDS.index('fix') + 1:]
+# `superseded`: the Version that took the cause's code away (0.9.0: AltMount, Unscramble and the check made for them).
+ORDER = FIELDS[:FIELDS.index('fix') + 1] + ('accepts', 'superseded') + FIELDS[FIELDS.index('fix') + 1:]
 SECTIONS = ('What the viewer saw', 'Signs', 'Cause', 'How it was proved', 'Ruled out', 'Fix', 'History')
 KINDS = ('fail', 'regeneration', 'check miss', 'slow play', 'wrong title', 'nothing to play')
 # Where a play went wrong: KaijuFlow's step-line names (tools/brain/docs/formats.md, "Step lines"), `search` (#279)
@@ -40,6 +41,7 @@ NO_EVIDENCE = 'none (no evidence kept)'
 ANSWERS = ('yes', 'no')
 NAME = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 DATE = re.compile(r'^\d{4}-\d\d-\d\d$')
+VERSION = re.compile(r'^\d+\.\d+\.\d+$')
 # A value written without quotes may not hold what YAML would read otherwise.
 PLAIN_BAD = re.compile(r'(^["\'\[\]{}&*!|>%@`#,?-]|: | #|:$)')
 
@@ -146,7 +148,7 @@ def check_fields(fields, name):
         extra = [f for f in fields if f not in ORDER]
         detail = (f'missing {", ".join(missing)}' if missing else '') + ('; ' if missing and extra else '') + \
             (f'unknown {", ".join(extra)}' if extra else '')
-        raise FormatError(f'{name}: the fields must be {", ".join(FIELDS)} in that order (accepts may follow fix)'
+        raise FormatError(f'{name}: the fields must be {", ".join(FIELDS)} in that order (accepts, then superseded, may follow fix)'
                           + (f' ({detail})' if detail else ''))
     for key in ('id', 'title', 'kind', 'step', 'whose', 'status', 'fix'):
         if not isinstance(fields[key], str):
@@ -157,6 +159,8 @@ def check_fields(fields, name):
     for key, allowed in (('kind', KINDS), ('step', STEPS), ('whose', WHOSE), ('status', STATUSES), ('accepts', ACCEPTS)):
         if key in fields and fields[key] not in allowed:
             raise FormatError(f'{name}: {key} {fields[key]!r} is not one of: {", ".join(allowed)}')
+    if 'superseded' in fields and not (isinstance(fields['superseded'], str) and VERSION.match(fields['superseded'])):
+        raise FormatError(f'{name}: superseded {fields["superseded"]!r} must be the Version that retired the cause, as 0.9.0')
     if fields['whose'] == 'unknown' and fields['status'] != 'open':
         raise FormatError(f'{name}: whose unknown is only for an open entry')
     if not isinstance(fields['match'], list) or not fields['match']:
@@ -239,7 +243,8 @@ def index_row(fields):
     dates = sorted(s['date'] for s in fields['seen'])
     return {
         'id': fields['id'], 'file': fields['file'], 'title': fields['title'], 'kind': fields['kind'],
-        'step': fields['step'], 'whose': fields['whose'], 'status': fields['status'], 'match': fields['match'],
+        'step': fields['step'], 'whose': fields['whose'], 'status': fields['status'],
+        **({'superseded': fields['superseded']} if 'superseded' in fields else {}), 'match': fields['match'],
         'confirm': fields['confirm'], 'occurrences': len(fields['seen']),
         'first_seen': dates[0] if dates else None, 'last_seen': dates[-1] if dates else None,
     }

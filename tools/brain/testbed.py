@@ -1,7 +1,8 @@
 """Reset and emptiness check for the test copies (spec #58, ticket #60).
 
-    python3 -I tools/brain/testbed.py up|stop|status
+    python3 -I tools/brain/testbed.py up [side ...]|stop|status
     python3 -I tools/brain/testbed.py reset [side ...]    cold reset, then the emptiness check
+        (up, reset and check without a side: Codename: Kaiju alone; name altmount-kf too for a Version up to 0.8.0)
     python3 -I tools/brain/testbed.py check [side ...]    emptiness check only
     python3 -I tools/brain/testbed.py settings [--limit 100]   every test copy's settings and the connection budget, read from its config files
     python3 -I tools/brain/testbed.py apply <copy> [--expected FILE]   back up one copy's config, write the expected settings
@@ -17,8 +18,8 @@
     python3 -I tools/brain/testbed.py tvdb off|on|status   (#399) stop KaijuFlow's test copy, back its config up and move
         its TVDB key (and PIN) aside into the test folder, or put back exactly that; status says which. Prints no key.
 
-Sides: altmount-kf (KaijuFlow's AltMount copy, the Backend) and kaijuflow (its health/dead caches): the one setup a run
-plays (#185). The other test copies of the runs before #185 (Upstream, NzbDAV, AltMount direct) stay stopped and
+Sides: kaijuflow (its health/dead caches, and what the Yamata Reactor in it prepared and cached), the one a check runs
+(#185), and altmount-kf (its AltMount copy), which only a check of a Version that ships AltMount starts (check_sides). The other test copies of the runs before #185 (Upstream, NzbDAV, AltMount direct) stay stopped and
 on disk, but nothing here sets them up, resets or reads them any more (#187).
 Config folders (with secrets) live in TEST_DIR (default ~/kaijuflow-test), never in the repo.
 Every Docker command is pinned to compose project `kaijuflow-test` and to the two test services
@@ -38,6 +39,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import brainreport as br  # noqa: E402
+import livefeed  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
 PROJECT = "kaijuflow-test"
@@ -50,6 +52,14 @@ SIDES = {
     "altmount-kf": dict(kind="altmount", conf="altmount-kf/config", tpl="altmount", port=8087),
     "kaijuflow": dict(kind="cache", conf="config", tpl="kaijuflow", port=1338),
 }
+
+
+def check_sides(version=None):
+    """The sides a check resets and starts. From 0.9.0 on Codename: Kaiju is one container; only a check of an older Version,
+    whose Version file (`version`) names an AltMount, runs AltMount's test copy too."""
+    return ["altmount-kf", "kaijuflow"] if "altmount" in (version or {}) else ["kaijuflow"]
+
+
 CACHE_FILES = ("healthy-nzbs.json", "dead-nzbs.json")
 # The plays the Play entry remembers (its sessions, kept 2 h across restarts): a cold reset removes
 # them, or a cold round would replay a Source the reset AltMount no longer holds (#190).
@@ -60,6 +70,8 @@ REGEN_GROUPS_FILE = "regeneration-groups.json"
 SEARCH_MEMORY_FILE = "search-memory.json"
 # The Sources the stream lists' links name (#1126): a reset removes them as it does the lists.
 STREAM_LINKS_FILE = "stream-links.jsonl"
+# What the Yamata Reactor prepared and what it cached (src/backends/kaiju.ts, #1317): a cold round must play neither.
+REACTOR_DIRS = ("reactor-catalog", "reactor-cache")
 
 
 def compose_cmd(test_dir, verb, *services):
@@ -72,6 +84,8 @@ def compose_cmd(test_dir, verb, *services):
     cmd = ["docker", "compose", "-p", PROJECT, "--env-file", os.path.join(test_dir, ".env"), "-f", COMPOSE_FILE, verb]
     if verb == "up":
         cmd.append("-d")
+    if verb == "run":  # only ever to remove folders a root container made (_clear_reactor); the image's own user is not root
+        cmd += ["--rm", "--no-deps", "--user", "0:0", "--entrypoint", "rm"]
     return cmd + list(services)
 
 
@@ -106,6 +120,18 @@ def _empty_dir(path):
     if os.path.isdir(path):
         for name in os.listdir(path):
             _rm(os.path.join(path, name))
+
+
+def _clear_reactor(test_dir, runner):
+    """Removes what the Yamata Reactor prepared and cached. Older images ran as root, so this user may not be allowed to
+    empty the folders they left: then a throwaway container of the same service does, as root."""
+    conf = os.path.join(test_dir, SIDES["kaijuflow"]["conf"])
+    try:
+        for name in REACTOR_DIRS:
+            _rm(os.path.join(conf, name))
+    except PermissionError:
+        if runner(compose_cmd(test_dir, "run", "kaijuflow") + ["-rf"] + ["/app/config/" + name for name in REACTOR_DIRS]) != 0:
+            raise RuntimeError("what the Yamata Reactor prepared and cached could not be removed; kaijuflow was not started")
 
 
 def _restore(test_dir, side):
@@ -156,6 +182,8 @@ def reset(test_dir, sides=None, runner=_run, wait=wait_ready, log=None):
         if runner(compose_cmd(test_dir, "stop", s)) != 0:
             raise RuntimeError("docker compose stop %s failed; nothing wiped for it" % s)
         _restore(test_dir, s)
+        if s == "kaijuflow":
+            _clear_reactor(test_dir, runner)
         log("reset %s: restored from template" % s)
         if runner(compose_cmd(test_dir, "up", s)) != 0:
             raise RuntimeError("docker compose up %s failed" % s)
@@ -167,11 +195,18 @@ SET_UP_LINE = "AltMount is set up (built in)"  # src/backends/altmountSetup.ts, 
 DOOR_HOST = "codename-kaiju"  # the Distributor's door as AltMount knows it (compose.test.yaml's alias)
 
 
-def distributor_problem(test_dir, kf_log):
-    """Why the Distributor is not what AltMount reaches Usenet through, or None when it is (#1006): Codename: Kaiju's log
-    since its start says AltMount is set up, and AltMount's one provider is the Distributor's door."""
+# src/setup/startupCheck.ts, once the Reactor answered and the provider's login was settled (test_testbed ties the two)
+REACTOR_LINE = re.compile(r"Start-up check: (Yamata Reactor (?:not )?reached), the Usenet (provider .+?)\s*$", re.M)
+
+
+def distributor_problem(test_dir, kf_log, live):
+    """Why the program that reaches Usenet is not in use, or None when it is, by Codename: Kaiju's log since its start.
+    With the Yamata Reactor as the Backend (#1317): reactor_problem. With AltMount (#1006): the log says AltMount is set
+    up, and AltMount's one provider is the Distributor's door."""
+    if REACTOR_LINE.search(kf_log):
+        return reactor_problem(kf_log, live)
     if SET_UP_LINE not in kf_log:
-        return "Codename: Kaiju has not set its AltMount up"
+        return "Codename: Kaiju has not said that it reached its Yamata Reactor, and has not set its AltMount up"
     text = _read_text(os.path.join(test_dir, CONFIG_FILES["altmount-kf"])) or ""
     hosts = [r["host"] for r in provider_rows(br.flatten_yaml(text))]
     if hosts != [DOOR_HOST]:  # never the hosts themselves: one is the provider's
@@ -179,11 +214,30 @@ def distributor_problem(test_dir, kf_log):
     return None
 
 
-def wait_distributor(test_dir, read_log, timeout=90, clock=time.monotonic, sleep=time.sleep):
-    """Waits until the Distributor is in use (distributor_problem); RuntimeError with the reason when it is not in time."""
+def reactor_problem(kf_log, live):
+    """Why the Yamata Reactor is not in use, or None when it is: the start-up check reached it and logged in to the
+    provider, it has not stopped since, and it answers now with its provider's connections (`live`, its GET /v1/live)."""
+    reached, provider = REACTOR_LINE.findall(kf_log)[-1]
+    if reached != "Yamata Reactor reached" or provider != "provider logged in":
+        return "Codename: Kaiju's start-up check said: %s, the Usenet %s" % (reached, provider)
+    states = [m.group(1) for m in map(livefeed.DISTRIBUTOR_LINE.search, kf_log.splitlines()) if m]
+    if states and states[-1] != "ready":
+        return "the Yamata Reactor stopped and is not back"
+    now = live()
+    if now is None:
+        return "the Yamata Reactor does not answer"
+    if not now.get("plan"):
+        return "the Yamata Reactor has no Usenet provider"
+    return None
+
+
+def wait_distributor(test_dir, read_log, timeout=90, clock=time.monotonic, sleep=time.sleep, live=None):
+    """Waits until the program that reaches Usenet is in use (distributor_problem); RuntimeError with the reason when it is
+    not in time."""
+    live = live or (lambda: livefeed.fetch_distributor_live(TEST_CONTAINERS[0]))
     end = clock() + timeout
     while True:
-        problem = distributor_problem(test_dir, read_log())
+        problem = distributor_problem(test_dir, read_log(), live)
         if problem is None:
             return
         if clock() >= end:
@@ -280,6 +334,9 @@ def _check_cache(test_dir, side, _http):
         out.append("%s: %s holds %d entries" % (side, SESSIONS_FILE, len(held)))
     if os.path.exists(os.path.join(test_dir, SIDES[side]["conf"], SEARCH_MEMORY_FILE)):
         out.append("%s: %s is left from an earlier round" % (side, SEARCH_MEMORY_FILE))
+    prepared = len(_files_under(os.path.join(test_dir, SIDES[side]["conf"], REACTOR_DIRS[0])))  # its cache is never empty once it runs
+    if prepared:
+        out.append("%s: %s holds %d prepared files" % (side, REACTOR_DIRS[0], prepared))
     return out
 
 
@@ -297,8 +354,7 @@ def check_empty(test_dir, sides=None, http=default_http):
 
 STANDIN_PORT = 1340
 PROVIDER_LIMIT = 100  # NewsHosting plan, owner 2026-11-09
-DEFAULT_PLAN = 20  # the plan when the provider names none (DEFAULT_PLAN_CONNECTIONS, src/backends/altmountBuiltIn.ts)
-KF_DEFAULT_CONNECTION_CAP = 8  # KaijuFlow's health-check cap when its config names none (DEFAULT_HEALTH_CHECK_CONNECTION_CAP, src/health/nntpConnection.ts; test_testbed ties the two)
+DEFAULT_PLAN = 20  # the plan when the provider names none (DEFAULT_PLAN_CONNECTIONS, src/backends/kaiju.ts; test_testbed ties the two)
 STANDIN_HOST = "host.docker.internal"
 # One table of the sides in the settings table, in column order: title (column head), short name, and the JSON config
 # (relative to the test folder) of the sides that have one.
@@ -1170,6 +1226,8 @@ def main(argv):
         print(__doc__)
         return 2
     cmd, sides = argv[1], argv[2:]
+    if cmd not in ("stop", "status"):  # those two are for every copy
+        sides = sides or check_sides()
     start = time.time()
     code = 0
     if cmd in ("up", "stop", "status"):
@@ -1178,8 +1236,8 @@ def main(argv):
         code = _run(argv_)
     else:
         if cmd == "reset":
-            reset(test_dir, sides or None, log=print)
-        problems = check_empty(test_dir, sides or None)
+            reset(test_dir, sides, log=print)
+        problems = check_empty(test_dir, sides)
         for p in problems:
             print("NOT EMPTY: " + p)
         if problems:

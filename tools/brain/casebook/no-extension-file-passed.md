@@ -18,6 +18,7 @@ confirm:
   - clue: altmount-extension-refused
     answer: yes
 fix: none yet
+superseded: 0.9.0
 seen:
   - check: 2026-11-23T183239Z-baseline-218
     title: The Witcher S01E01
@@ -54,3 +55,4 @@ None yet; no ticket names it. The backup prepare that reached it was removed by 
 
 - 2026-11-24: converted from the casebook sweep (draft A12); it was new in that sweep. It is not counted in that run's fallbacks.
 - 2026-11-24: the recorded NZB checked by hand (#283): its video file is `3YuT.mkv`; see Ruled out. Its Clues check-passed-source and altmount-extension-refused are built; nzb-file-without-extension is not, so a look-alike is *suspected*.
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in the check made for AltMount and in what AltMount refused; the Yamata Reactor's check is its own prepare. A lead only for plays AltMount made.

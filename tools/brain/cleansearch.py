@@ -244,6 +244,12 @@ SERVICES = tuple(f'tests/fixtures/{name}/' for name in
                  ('anilist', 'anime-lists', 'backends', 'cinemeta', 'indexer-answers', 'indexer-caps', 'tmdb', 'tvdb'))
 
 
+# Other people's source kept in the repo unmodified (distributor/VENDORED.md): searched as an image's own packages are, for our
+# keys and private names, not for how we write.
+VENDORED = tuple(f'distributor/{name}/' for name in
+                 ('crates/core', 'crates/archive', 'crates/nntp', 'crates/stream', 'providers', 'vendor/simd-yenc'))
+
+
 def captured(path):
     """Whether a file is what a service answered, kept for a test: no quote of the owner, and a cast can hold anyone's first name."""
     return path.startswith('tests/') and path.endswith(('.json', '.xml', '.tsv'))
@@ -525,7 +531,7 @@ class _Look:
 
     def file(self, place, path, data, others=(), theirs=False, depth=0):
         """A file's bytes and, of an archive, what is in it."""
-        theirs = theirs or any(fnmatch.fnmatchcase(path, o) for o in others)
+        theirs = theirs or path.startswith(VENDORED) or any(fnmatch.fnmatchcase(path, o) for o in others)
         mixed = False
         self.alone = self.alone and not data.startswith(SEVEN)
         try:

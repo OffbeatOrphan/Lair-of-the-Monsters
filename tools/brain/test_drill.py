@@ -72,7 +72,7 @@ class ProvedFixedTest(unittest.TestCase):
     def test_it_plays_the_one_title_cold_and_live_with_the_quick_checks_verdict_and_draws_nothing(self):
         self.assertEqual(self.code, 0, self.out)
         self.assertIn('Pass: 0 fails in 1 title (1 gave the right video, 0 had nothing to show).', self.out)
-        self.assertEqual(self.world.calls[:4], [('preflight',), ('reset', tuple(brainrun.ALL_TESTBED)),
+        self.assertEqual(self.world.calls[:4], [('preflight',), ('reset', tuple(brainrun.testbed.check_sides())),
                                                 ('open-store',), ('standin', 'record')])
         self.assertNotIn('draw', [c[0] for c in self.world.calls])
         self.assertEqual([c[1] for c in self.world.calls if c[0] == 'visit'], [WITCHER[1]])
@@ -105,6 +105,19 @@ class ProvedFixedTest(unittest.TestCase):
         before = read(self.book, 'unscramble-read-error.md')
         diagnosis.record(self.folder, self.book)  # nothing is written twice
         self.assertEqual(read(self.book, 'unscramble-read-error.md'), before)
+
+    def test_a_play_of_the_reactors_proves_nothing_of_a_cause_that_went_with_altmount(self):  # #1314
+        path = os.path.join(self.book, 'unscramble-read-error.md')
+        text = read(self.book, 'unscramble-read-error.md')
+        with open(path, 'w') as f:
+            f.write(text.replace('\nseen:\n', '\nsuperseded: 0.9.0\nseen:\n', 1))
+        casebook.write_index(self.book)
+        diagnosis.record(self.folder, self.book)
+        fields, sections = entry(self.book, 'unscramble-read-error')
+        self.assertEqual(fields['status'], 'fixed awaiting proof')
+        self.assertIn('did not mark it proved fixed: The Witcher S01E01 played with no failure '
+                      '(evidence/01-the-witcher-s01e01); its cause went with 0.9.0, and AltMount did not make this play',
+                      sections['History'])
 
 
 

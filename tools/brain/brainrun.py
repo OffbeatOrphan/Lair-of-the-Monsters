@@ -95,9 +95,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.append(os.path.join(REPO, 'release'))
 import versionfile  # noqa: E402
 
-MAIN_SIDES = ['kaijuflow']  # one setup (#185): KaijuFlow with its AltMount copy; the other test copies stay stopped
-ALL_TESTBED = ['altmount-kf', 'kaijuflow']  # the test copies a check resets: the setup's own
-# every side's containers: KaijuFlow's, with the [KAIJU-STEP] lines, and its AltMount's, whose log holds the imports
+MAIN_SIDES = ['kaijuflow']  # one setup (#185): KaijuFlow; the other test copies stay stopped
+ALL_TESTBED = ['altmount-kf', 'kaijuflow']  # what the archived runs reset; a check resets testbed.check_sides
+# KaijuFlow's container, with the [KAIJU-STEP] lines, and AltMount's, which only a check of a Version up to 0.8.0 runs
 KF_CONTAINER, ALTMOUNT_CONTAINER = br.CLIENT_CONTAINER, 'altmount-kf-test'
 GRACE_S = 5
 BROWSE_PAUSE_S = 5  # the Browse pause of every check (#205): a viewer reading the page between the list and the play
@@ -277,6 +277,7 @@ class RealIO:
         self.testbed = testbed
         self.repo = REPO
         self.turn = None
+        self.with_altmount = False  # whether the last reset started AltMount's test copy
 
     def now(self):
         return datetime.datetime.now(datetime.timezone.utc)
@@ -309,8 +310,8 @@ class RealIO:
 
     def altmount_pool(self):
         """AltMount's pool metrics in the test copy (peaks.pool_of: KaijuFlow's AltMount address and the user it made there),
-        read while each play runs (#379); None when KaijuFlow's config names no AltMount of its own."""
-        return peaks.pool_of(self.cfg['test_dir'])
+        read while each play runs (#379); None when this check runs no AltMount or KaijuFlow's config names none."""
+        return peaks.pool_of(self.cfg['test_dir']) if self.with_altmount else None
 
     def altmount_note(self):
         """The sentence saying why AltMount's connection peaks cannot be recorded, with its fix, or None (#405)."""
@@ -318,6 +319,8 @@ class RealIO:
 
     def altmount_image(self):
         """{'image', 'id'} of AltMount's test copy as it runs (docker inspect, read-only), or None when it is not up."""
+        if not self.with_altmount:
+            return None
         r = subprocess.run(['docker', 'inspect', '-f', '{{.Config.Image}} {{.Image}}', ALTMOUNT_CONTAINER],
                            capture_output=True, text=True, timeout=60)
         parts = r.stdout.split()
@@ -453,13 +456,14 @@ class RealIO:
 
     def reset(self, sides, log=print):
         since = br.iso(self.now())
+        self.with_altmount = 'altmount-kf' in sides
         self.testbed.reset(self.cfg['test_dir'], sides, log=log)
         problems = self.testbed.check_empty(self.cfg['test_dir'], sides)
         if problems:
             raise RuntimeError('a test Backend is not empty after reset: ' + '; '.join(problems[:3]))
         if 'kaijuflow' in sides:
             self.testbed.wait_distributor(self.cfg['test_dir'], lambda: self.logs(KF_CONTAINER, since))
-            log('the Distributor is in use: AltMount reaches Usenet through it alone')
+            log('the Yamata Reactor is in use: it alone reaches Usenet')
 
     def _compose(self, verb, *services):
         return self.testbed._run(self.testbed.compose_cmd(self.cfg['test_dir'], verb, *services))
@@ -525,7 +529,7 @@ class RealIO:
         """Scene 2 (#1006): kills ONLY `/app/kaiju-distributor` inside `kaijuflow-test`."""
         script = (
             'killed=0; for p in /proc/[0-9]*; do pid="${p#/proc/}"; [ "$pid" = "$$" ] && continue; '
-            "if tr '\\0' ' ' < \"$p/cmdline\" 2>/dev/null | grep -q '/app/[k]aiju-distributor'; then "
+            "if tr '\\0' ' ' < \"$p/cmdline\" 2>/dev/null | grep -qE '/app/(yamata-reactor/)?[k]aiju-distributor'; then "
             'kill -9 "$pid" && killed=$((killed + 1)); fi; done; [ "$killed" -gt 0 ]'
         )
         r = subprocess.run(['docker', 'exec', KF_CONTAINER, 'sh', '-c', script], capture_output=True, text=True, timeout=15)
@@ -679,6 +683,8 @@ class RealIO:
     def logs(self, container, since):
         if container not in self.testbed.TEST_CONTAINERS:
             raise ValueError('not a test container: ' + container)
+        if container not in self._containers().values():
+            return ''  # not part of this check
         r = subprocess.run(['docker', 'logs', '--timestamps', '--since', since, container], capture_output=True, text=True, timeout=60)
         return r.stdout + r.stderr
 
@@ -688,18 +694,22 @@ class RealIO:
             raise ValueError('not a test container: ' + container)
         return livefeed.LogFollower(container, since, on_line).start()
 
+    def _containers(self):
+        """The test containers this check runs: {label: container}."""
+        return {'kaiju': KF_CONTAINER, **({'altmount': ALTMOUNT_CONTAINER} if self.with_altmount else {})}
+
     def provider_connections(self):
-        """Open provider connections in both test containers, counted from `/proc/<pid>/net/tcp` and `tcp6` (#1006)."""
+        """Open provider connections in each running test container (_containers), counted from `/proc/<pid>/net/tcp` and `tcp6` (#1006)."""
         if not hasattr(self, '_conn_reader'):
-            self._conn_reader = livefeed.ContainerConnections({'kaiju': KF_CONTAINER, 'altmount': ALTMOUNT_CONTAINER})
+            self._conn_reader = livefeed.ContainerConnections(self._containers())
         return self._conn_reader()
 
     def container_resources(self):
-        """1-second container RAM (RSS MB) and CPU seconds reader for both test containers (#1300), or None."""
+        """1-second container RAM (RSS MB) and CPU seconds reader for each running test container (#1300), or None."""
         cls = getattr(livefeed, 'ContainerResources', None)
         if cls is None:
             return None
-        return cls({'kaiju': KF_CONTAINER, 'altmount': ALTMOUNT_CONTAINER}).read
+        return cls(self._containers()).read
 
     def distributor_open(self):
         """The Distributor's own open-connection count, or None when not exposed outside the container (#1006)."""
@@ -1392,14 +1402,16 @@ def preflight(cfg, io, seen=None, stop_everyday=None):
     so the check keeps what was judged. Its steps are the functions below it, which the archive's retired preflights
     (archive/retired_run.py) put together their own way. `stop_everyday`, given by a check told to stop the everyday
     KaijuFlow (play_check), stops it in everyday_problems, before the load is read and the indexers are searched."""
-    problems, rebuilt = image_problems(cfg, io, seen)
+    judged = {} if seen is None else seen
+    problems, rebuilt = image_problems(cfg, io, judged)
+    with_altmount = 'altmount-kf' in testbed.check_sides(judged.get('version'))
     rep, readable, more = setup_problems(cfg, io)
-    problems += more + key_file_problems(cfg, io, rep, readable) + copies_problems(cfg, io, rep, readable)
+    problems += more + key_file_problems(cfg, io, rep, readable) + copies_problems(cfg, io, rep, readable, with_altmount)
     # (#560) before the load and the searches, which the everyday KaijuFlow would share; stopped only when nothing above
     # refused, so a check that cannot start never stops it (#554 review)
     problems += everyday_problems(cfg, io, seen, None if problems else stop_everyday)
     load, probe, more = load_problems(cfg, io, rebuilt, False)
-    power, machine = machine_problems(cfg, io)
+    power, machine = machine_problems(cfg, io, with_altmount)
     problems += more + machine
     if seen is not None:
         seen['load'] = load
@@ -1407,7 +1419,7 @@ def preflight(cfg, io, seen=None, stop_everyday=None):
         # (#399) TVDB switched off by testbed.py tvdb off: a warning, never a refusal (a check may play without it on purpose)
         seen['tvdb'] = io.tvdb_state()
     # (#405) AltMount's connection peaks can be read: a warning, a refusal only for the full check, whose peaks #370 needs
-    note = io.altmount_note()
+    note = io.altmount_note() if with_altmount else None
     if note and cfg.get('full_check'):
         problems.append(Problem(note))
     elif note and seen is not None:
@@ -1493,7 +1505,9 @@ def version_problems(number, io, seen=None):
 
 def altmount_version_problem(number, v, io):
     """Why AltMount's test copy is not the AltMount Version `number` names (its Version file `v`), or None (#558, spec
-    #554 point d: a check on a Version covers both images it ships)."""
+    #554 point d: a check on a Version covers every image it ships). A Version from 0.9.0 on is one container and names none."""
+    if 'altmount' not in v:
+        return None
     got = io.altmount_fingerprints()
     if got is None:
         return (f"AltMount's test copy ({ALTMOUNT_CONTAINER}) has no container, so nothing says which AltMount the check would "
@@ -1574,8 +1588,10 @@ def key_file_problems(cfg, io, rep, readable):
     return problems
 
 
-def copies_problems(cfg, io, rep, readable):
-    """3. to 6.: the indexer addresses, the connection caps, the sort and filter settings and the stand-in's port."""
+def copies_problems(cfg, io, rep, readable, with_altmount=True):
+    """3. to 6.: the indexer addresses, the connection caps, the sort and filter settings and the stand-in's port. AltMount's
+    test copy is judged only when the check runs it (`with_altmount`)."""
+    sides = [s for s in testbed.SETTINGS_SIDES if with_altmount or s != 'altmount-kf']
     problems, port, titles = [], cfg.get('standin_port', 1340), {side: v['short'] for side, v in testbed.SETTINGS.items()}
     # 3. every indexer address in KaijuFlow is the indexer stand-in's (explained once, in the first sentence)
     what = ' (the local program that replays recorded indexer answers)'
@@ -1588,11 +1604,11 @@ def copies_problems(cfg, io, rep, readable):
                 what = ''
 
     # 4. the connection caps fit the provider limit
-    for s in testbed.SETTINGS_SIDES:
+    for s in sides:
         if rep['caps'].get(s) is None:
             problems.append(f"The connection cap of {titles[s]} cannot be read from its config: check the file ({TESTBED} settings).")
     if rep['total'] > rep['limit']:
-        per = ', '.join(f'{titles[s]} {rep["caps"][s]}' for s in testbed.SETTINGS_SIDES if rep['caps'].get(s) is not None)
+        per = ', '.join(f'{titles[s]} {rep["caps"][s]}' for s in sides if rep['caps'].get(s) is not None)
         problems.append(f'The test copies may open {rep["total"]} connections together ({per}), over the provider limit of {rep["limit"]}: '
                         f"lower the caps ({TESTBED} settings shows each copy's).")
 
@@ -1601,7 +1617,7 @@ def copies_problems(cfg, io, rep, readable):
     shown = os.path.relpath(path, REPO) if os.path.abspath(path).startswith(REPO + os.sep) else path
     try:
         expected = load_expected_settings(path)
-        for side in testbed.SETTINGS_SIDES:  # per copy, so each sentence carries the apply command of its copy
+        for side in sides:  # per copy, so each sentence carries the apply command of its copy
             mine = [dict(e, copies=[side]) for e in expected if side in e['copies']]
             problems += [Problem(t, ApplySettings(side)) for t in setting_differences(mine, rep['settings'], shown, apply=side)]
     except ValueError as e:
@@ -1636,8 +1652,9 @@ def load_problems(cfg, io, rebuilt, wait):
     return load, probe, problems
 
 
-def machine_problems(cfg, io):
-    """8. to 10.: the pinned addresses, the router's answer for the news server and the power: (power, problems)."""
+def machine_problems(cfg, io, with_altmount=True):
+    """8. to 10.: the pinned addresses (KaijuFlow's altmountUrl only when the check runs AltMount), the router's answer for
+    the news server and the power: (power, problems)."""
     problems = []
     # 8. the pinned addresses are this machine's (#217): a stale altmountUrl made every play fail on 2026-11-20
     pinned, env = io.pinned_addresses(), os.path.join(cfg['test_dir'], '.env')
@@ -1645,7 +1662,8 @@ def machine_problems(cfg, io):
         mine, unread = io.machine_addresses(), None
     except LookupFailed as e:
         mine, unread = [], str(e)
-        problems.append(f"This machine's addresses cannot be read ({unread}), so HOST_IP in {env} and Codename: Kaiju's altmountUrl cannot "
+        url = " and Codename: Kaiju's altmountUrl" if with_altmount else ''
+        problems.append(f"This machine's addresses cannot be read ({unread}), so HOST_IP in {env}{url} cannot "
                         'be checked: check that ip -j addr show works.')
     others = [str(a) for a in mine if not a.is_loopback and not a.is_link_local]
     shown = _list(others) if others else 'only loopback and link-local ones'
@@ -1656,7 +1674,9 @@ def machine_problems(cfg, io):
         problems.append(f'HOST_IP in {env} is {pinned["HOST_IP"]}, which is not an address this machine has now ({shown}): '
                         f'set it to the current one, then start the test copies again ({TESTBED} up).')
     host = pinned['altmount_host']
-    if pinned['altmount_url'] == 'missing':
+    if not with_altmount:
+        pass  # nothing reads it
+    elif pinned['altmount_url'] == 'missing':
         problems.append("Codename: Kaiju's config has no altmountUrl, so it cannot reach its AltMount: set it, with the owner's go.")
     elif pinned['altmount_url'] == 'no host':
         problems.append("Codename: Kaiju's altmountUrl names no host (it needs the form http://<address>:<port>), so it cannot reach its "
@@ -1783,7 +1803,9 @@ def preflight_command(cfg, io):
     if seen.get('altmount_peaks'):
         print(seen['altmount_peaks'])
     if not problems:
-        machine = (f'; the machine is plugged in, HOST_IP and altmountUrl are its addresses, {NEWS_HOST} resolves outside 10.x'
+        pinned = ('HOST_IP and altmountUrl are its addresses' if 'altmount-kf' in testbed.check_sides(seen.get('version'))
+                  else 'HOST_IP is its address')
+        machine = (f'; the machine is plugged in, {pinned}, {NEWS_HOST} resolves outside 10.x'
                    " and the indexer allowance holds the check's requests, and every indexer answered its search")
         print(f'Setup is right for a check: image, indexers, addresses, connection caps, sort and filter settings and port all check out{machine}.')
         if quickcheck.busy(seen.get('load')):
@@ -1799,9 +1821,9 @@ def preflight_command(cfg, io):
 
 
 def version_line(v):
-    """The preflight's line naming the Version a check runs on (#558): its number, commit and both fingerprints."""
-    return (f"The test image is Version {v['version']}'s (commit {v['commit'][:7]}): Codename: Kaiju {v['codename_kaiju']}, "
-            f"with AltMount {v['altmount']} in the test copy.")
+    """The preflight's line naming the Version a check runs on (#558): its number, commit and each image's fingerprint."""
+    altmount = f", with AltMount {v['altmount']} in the test copy" if 'altmount' in v else ''
+    return f"The test image is Version {v['version']}'s (commit {v['commit'][:7]}): Codename: Kaiju {v['codename_kaiju']}{altmount}."
 
 
 # --------------------------------------------------------------------------- what every check shares
@@ -2202,8 +2224,8 @@ def play_check(cfg, io, kind, steps):
                 check['stage'] = 'the reset'
                 live.write('stage', name='reset', say='Resetting test copies and verifying the Distributor')
                 say(f'{STEP}{RESET}')
-                io.reset(ALL_TESTBED, say)
-                check['altmount'] = io.altmount_image()  # after the reset, which starts the copy (#287: what changed)
+                io.reset(testbed.check_sides(check['version']), say)
+                check['altmount'] = io.altmount_image()  # after the reset, which starts the copy (#287); None from 0.9.0 on
                 if check['version']:  # the AltMount the reset started is the Version's too (#558), or nothing is played
                     problem = altmount_version_problem(check['version']['version'], check['version'], io)
                     if problem:

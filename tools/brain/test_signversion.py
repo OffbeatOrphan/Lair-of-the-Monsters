@@ -86,11 +86,10 @@ else:
     assert args[:2] == ['pull', '--quiet'], args
 '''
 BUILT = sorted([versionfile.FILE, *versionfile.PARTS.values()])  # a draft's files before its signature
-ALTMOUNT = 'ghcr.io/kipsilabs/altmount@sha256:' + 'b' * 64
 PLACE = f'https://api.github.com/repos/{versionfile.REPO}/releases'  # the `place` the publishing workflow writes
 # The development compose file at the tagged commit, in the form publishversion.version_compose reads
 DEV_COMPOSE = ('name: codename-kaiju-dev\nservices:\n  codename-kaiju:\n    build: .\n    image: codename-kaiju:dev\n'
-               '  altmount:\n    image: ghcr.io/kipsilabs/altmount:v1@' + ALTMOUNT.split('@')[1] + '\n')
+               '    restart: unless-stopped\n')
 
 
 def saved_image(files, label=''):
@@ -289,11 +288,11 @@ class VersionCase(SignCase):
         super().setUp()
         self.put_keys_in(self.locked_key('main', MAIN), self.locked_key('spare', SPARE))
 
-    def release(self, number, draft=True, names=None, files=(), image=(), label='', source=(), commit=None, altmount=ALTMOUNT,
+    def release(self, number, draft=True, names=None, files=(), image=(), label='', source=(), commit=None, altmount=None,
                 app_repo=versionfile.IMAGE, place=PLACE, **about):
         """A Release of `number` as the publishing workflow leaves it, built from the commit the owner tagged in the app's
         clone, but for what `files` (the Release's), `image` and `label` (the image's), `about` (its title and notes), and
-        `source` (the tagged commit's files), `commit`, `altmount`, `app_repo` (the repository of its image) and `place`
+        `source` (the tagged commit's files), `commit`, `altmount` (an image the Version file should not name), `app_repo` (the repository of its image) and `place`
         (the Version file's) change: its folder."""
         folder = os.path.join(self.releases, 'v' + number)
         os.makedirs(folder)
@@ -307,9 +306,9 @@ class VersionCase(SignCase):
         programs = {name: dict(files).get(name, b'# clean\n') for name in ('codename_kaiju.py', 'rescue.py')}
         self.commit = self.tag(number, {**{f'installer/{n}': data for n, data in programs.items()},
                                         'docker-compose.yml': DEV_COMPOSE.encode(), **dict(source)})
-        files = {**programs, 'docker-compose.yml': publishversion.version_compose(DEV_COMPOSE, number, app)[0].encode(), **dict(files)}
+        files = {**programs, 'docker-compose.yml': publishversion.version_compose(DEV_COMPOSE, number, app).encode(), **dict(files)}
         version = {'version': names or number, 'commit': commit or self.commit, 'codename_kaiju': app,
-                   'altmount': altmount, 'place': place, 'later': 'é',
+                   **({'altmount': altmount} if altmount else {}), 'place': place, 'later': 'é',
                    **{part: versionfile.fingerprint(files[name]) for part, name in versionfile.PARTS.items()}}
         files[versionfile.FILE] = json.dumps(version, ensure_ascii=False).encode() + b'\r\n'  # signed byte for byte, whatever it holds
         for name, data in {**files, '.about': json.dumps({'name': f'App {number}', 'body': 'What changed', **about}).encode()}.items():
@@ -507,7 +506,7 @@ class VersionTest(VersionCase):
                 self.assertFalse(os.path.exists(self.kept(version)))
 
     def test_a_draft_unlike_the_commit_the_owner_tagged_is_refused_before_the_password(self):
-        """Each of the draft's files, and its Version file's commit and AltMount, against the tag in ~/code/Codename-Kaiju."""
+        """Each of the draft's files, and its Version file's commit, against the tag in ~/code/Codename-Kaiju."""
         other = b'# another\n'
         for number, (draft, words) in enumerate((
                 ({'source': {'installer/codename_kaiju.py': other}}, 'codename_kaiju.py is not the one'),
@@ -517,7 +516,7 @@ class VersionTest(VersionCase):
                  'docker-compose.yml is not the one'),
                 ({'source': {'docker-compose.yml': b'no compose file'}}, 'docker-compose.yml is not the one'),
                 ({'commit': 'd' * 40}, 'built from commit ddddddd'),
-                ({'altmount': 'ghcr.io/kipsilabs/altmount@sha256:' + 'f' * 64}, 'AltMount'),
+                ({'altmount': 'ghcr.io/kipsilabs/altmount@sha256:' + 'f' * 64}, 'names an AltMount image'),
                 # the image of another repository, its compose file made from the tagged commit with it: only its name differs
                 ({'app_repo': 'ghcr.io/someone/codename-kaiju'}, 'is not Codename: Kaiju\'s image'),
                 ({'app_repo': versionfile.IMAGE + '-x'}, 'is not Codename: Kaiju\'s image'),

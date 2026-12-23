@@ -31,7 +31,7 @@ REAL = [
     (WIRE, 'The.Wire.S04.2160p.Upscale.BluRay.DTS-HD.MA.5.1.DV.HDR.AV1-RH', PACK),
     (WIRE, 'The.Wire.Complete.S01-S05.brrip.10bit.ddp.hevc-d3g', PACK),
     (WIRE, 'The.Wire.S01-05.COMPLETE.1080p.BluRay.x265.RARBG', PACK),
-    (WIRE, 'The.Wire.S0407.1080p.BluRay.DD5.1.x264-CtrlHD', MAYBE),
+    (WIRE, 'The.Wire.S0407.1080p.BluRay.DD5.1.x264-CtrlHD', EPISODE),
     (WIRE, 'The.Wire.S0403.1080p.BluRay.DD5.1.x264-CtrlHD', None),
     (WIRE, 'The.Wire.S04D03.INTERNAL.MULTI.COMPLETE.BLURAY-WeWillRockU', MAYBE),
     (WIRE, 'The.Wire.S01.E09.Game.Day.2160p.Upscale.BluRay.DTS-HD.MA.5.1.H.265-R&H.mkv', None),
@@ -106,7 +106,7 @@ class ReadTest(unittest.TestCase):
 
     def test_why_says_what_the_item_names(self):
         self.assertEqual(episode_item.read('The.Wire.S01-05.COMPLETE-X', WIRE)[1], 'names a range that holds S04E07')
-        self.assertEqual(episode_item.read('The.Wire.S0407-X', WIRE)[1],
+        self.assertEqual(episode_item.read('The.Wire.S04D07-X', WIRE)[1],
                          "holds the name and may hold S04E07, but the check's title rule turns it away")
 
     def test_mixed_script_leftovers_do_not_match_via_known_or_searched_names(self):

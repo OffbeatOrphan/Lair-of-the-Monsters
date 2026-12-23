@@ -41,7 +41,7 @@ class ThisRepoTest(CopyCase):
         for path in ('LICENSE', 'src/server.ts', 'release/publishversion.py', 'installer/rescue.py', '.github/workflows/publish-version.yml'):
             self.assertIn(path, files)
         self.assertEqual([f for f in files if f.startswith(('tools/', '.claude/', 'docs/adr/', 'docs/agents/')) or f in ('CLAUDE.md', 'GLOSSARY.md')], [])
-        self.assertNotIn('.github/workflows/altmount-watch.yml', files)
+        self.assertNotIn('.github/workflows/clean-copy-proof.yml', files)  # the Lair's own
         self.assertEqual((self.git('status', '--porcelain'), self.git('remote'), os.listdir(os.path.join(self.app, '.git', 'hooks'))), ('', '', ['pre-push']))
         with open(os.path.join(self.app, 'package.json')) as f:
             self.assertNotIn('brain', f.read())

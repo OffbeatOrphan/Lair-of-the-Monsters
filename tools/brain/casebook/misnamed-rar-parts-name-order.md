@@ -16,6 +16,7 @@ confirm:
   - clue: segment-crc-bad
     answer: no
 fix: "Workaround to weigh: KaijuFlow could read a .partNN.rar set's RAR5 volume numbers when its NZB posts parts out of name order, and rename them in volume order before upload, as Unscramble does for number-named sets (an ADR 0005 amendment, the owner's)"
+superseded: 0.9.0
 seen:
   - check: 2026-12-03T061151Z-full-check
     title: The Iron Giant
@@ -63,3 +64,4 @@ Not KaijuFlow's to fix (AltMount's ordering by name; NzbDAV reads the headers), 
 ## History
 
 - 2026-12-03: written up from Case log `check-miss-import-wait-b153a7c9` (proved) by the diagnosing agent (#287).
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in AltMount v0.4.0, which 0.9.0 took out; the Yamata Reactor orders volumes by their own headers. A lead only for plays AltMount made.

@@ -16,7 +16,8 @@ confirming recipe of Clues runs on every failure of the drill's play (diagnosis.
 - **reopened**: a failure appeared, its cause proved again by the recipe, or a new one (a fix that moved the problem
   does not count);
 - **not marked**: the entry has no fix to prove (`fix: none yet`), or no confirming test that runs (`proved fixed` and
-  `reopened` claim proof, casebook/README.md), or its failure was a freeze and the drill did not watch the play (only
+  `reopened` claim proof, casebook/README.md), or its cause went with AltMount (`superseded`, #1314) and AltMount did not
+  make the drill's play, or its failure was a freeze and the drill did not watch the play (only
   `--full` watches, so only it can prove a freeze fixed); its History still gets the Drill-down's line.
 
 Played from a batch's temporary copy, before its fix is merged (#667, batchcheck.py; the folder holds `batch.json`), it proves
@@ -246,6 +247,7 @@ def mark(run_dir, suspected, book=None, library=None, no_proof=None):
     entries, _ = casebook.load(book)
     index = {e['id']: e for e in diagnosis.load_index(book)}
     fails = diagnosis.failures(ev)
+    altmount = clues.made_with_altmount(ev)
     for s in suspected:
         fields = entries.get(s['entry'])
         row = {'entry': s['entry'], 'from': s['from'], 'before': fields and fields['status'], 'recipe': []}
@@ -277,7 +279,10 @@ def mark(run_dir, suspected, book=None, library=None, no_proof=None):
                 why = (f"a new failure appeared: {(first.get('release') or fails[0]['release'] or 'the play')}: "
                        f"{first.get('says') or fails[0]['kind']} ({rel})")
                 would = 'reopened'
-        if fields['fix'] == 'none yet':
+        if fields.get('superseded') and not altmount:
+            row.update(result='not marked', would=would,
+                       why=why + f"; its cause went with {fields['superseded']}, and AltMount did not make this play")
+        elif fields['fix'] == 'none yet':
             row.update(result='not marked', would=would, why=why + '; it has no fix to prove (fix: none yet)')
         elif not runnable(fields, library):
             row.update(result='not marked', would=would,

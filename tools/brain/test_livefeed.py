@@ -3,6 +3,7 @@ import datetime
 import itertools
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -45,6 +46,25 @@ class HuntTest(Base):
             ('nzb', 'ok'), ('health', 'ok'), ('gate_send', 'now'), ('gate_send', 'ok'), ('altmount', 'now'),
             ('gate_open', 'now'), ('altmount', 'ok'), ('gate_open', 'ok'), ('playing', 'ok')])
         self.assertEqual([e.get('yes') for e in self.events('copy') if e['state'] == 'ok' and 'gate' in e['step']], [300, 750])
+
+    def test_a_copy_the_yamata_reactor_prepares_goes_from_its_gate_to_playing(self):
+        # Its prepare is the check: the gate's lines (the program's own, with no ref) come before play_check, and
+        # import_wait is the library hit after it.
+        hunt = livefeed.Hunt(self.live, {'tt1': 's1'}.get, hunting=lambda: 's1')
+        for step in (dict(step='gate_send', ref=None, yes=300, ended='send'), dict(step='gate_open', ref=None, yes=750, ended='open'),
+                     dict(step='play_check', status='verified_stored', archive_kind='rar', parse_ms=1, gate_ms=900, archive_ms=700,
+                          duration_ms=40, ms=960),
+                     dict(step='import_wait', includes_upload=True, job='j', archive_kind='rar', library_hit=True, ms=3),
+                     dict(step='played', ref=None)):
+            hunt.feed(line(title='A', source='x', **step))
+        self.assertEqual({e['copy'] for e in self.events('copy')}, {'s1-1'})
+        last = {e['step']: (e['state'], e.get('ms')) for e in self.events('copy')}
+        self.assertEqual(last, {'nzb': ('ok', None), 'health': ('ok', 960), 'gate_send': ('ok', 5), 'gate_open': ('ok', 5),
+                                'altmount': ('ok', 3), 'playing': ('ok', None)})
+
+    def test_a_refused_prepare_names_no_program(self):
+        self.hunt.feed(line(title='A', source='x', step='import_wait', ok=False, job='j'))
+        self.assertEqual(self.events('copy')[-1]['why'], 'its prepare was refused')
 
     def test_a_dropped_copy_says_why(self):
         self.hunt.feed(line(title='A', source='x', step='gate_send', ok=False, yes=12, ended='bad', reason='missing_430'))
@@ -121,13 +141,14 @@ class HuntTest(Base):
             program = f.read()
         for words in ("log('ready')", '`stopped by ${signal}`', '`exited with code ${code}`'):
             self.assertIn(words, program)
-        with open(os.path.join(REPO, 'src/distributor/index.ts'), encoding='utf-8') as f:
+        with open(os.path.join(REPO, 'src/backends/kaiju.ts'), encoding='utf-8') as f:
             self.assertIn('🧭 Distributor: ${', f.read())
 
     def test_distributor_tuning_settings_match_the_apps_defaults(self):
         with open(os.path.join(REPO, 'src/config/distributorSettings.ts'), encoding='utf-8') as f:
             ts = f.read()
-        self.assertEqual(len(livefeed.DISTRIBUTOR_SETTINGS), 13)
+        defaults = re.search(r'DISTRIBUTOR_SETTINGS_DEFAULTS\b.*?\{\n(.*?)\n\}', ts, re.S)[1]
+        self.assertEqual([key for key, *_ in livefeed.DISTRIBUTOR_SETTINGS], re.findall(r'(?m)^  (\w+):', defaults))
         for key, _label, default in livefeed.DISTRIBUTOR_SETTINGS:
             want = 'true' if default is True else 'false' if default is False else str(default)
             self.assertRegex(ts, rf'\b{key}:\s*{want}\b')
@@ -250,7 +271,7 @@ class PlayCheckWiringTest(unittest.TestCase):
         for want in ('check', 'stage', 'distributor', 'show', 'show_step', 'copy', 'show_end', 'feature', 'indexers', 'end'):
             self.assertIn(want, types)
         check_ev = next(e for e in events if e['type'] == 'check')
-        self.assertEqual(len(check_ev['distributor_settings']), 13)
+        self.assertEqual(len(check_ev['distributor_settings']), len(livefeed.DISTRIBUTOR_SETTINGS))
         self.assertEqual(check_ev['send_threshold'], 300)
         self.assertEqual(check_ev['gate_threshold'], 750)
         show_kinds = {e['kind'] for e in events if e['type'] == 'show'}
@@ -260,7 +281,7 @@ class PlayCheckWiringTest(unittest.TestCase):
         with open(os.path.join(folder, 'raw.json'), encoding='utf-8') as f:
             raw = json.load(f)
         self.assertIsNotNone(raw['connections'])
-        self.assertEqual(len(raw['distributor_settings']), 13)
+        self.assertEqual(len(raw['distributor_settings']), len(livefeed.DISTRIBUTOR_SETTINGS))
         self.assertEqual(len(raw['features']), len(livefeed.FEATURES_040))
         report = open_read(os.path.join(folder, 'report.md'))
         self.assertIn('## Provider connections', report)
@@ -331,7 +352,7 @@ class PlayCheckWiringTest(unittest.TestCase):
         # No sleep(5) occurred, and set_head_start(False) ran before reset and restored True after stop_all
         self.assertEqual([c for c in world.calls if c[0] == 'sleep'], [])
         set_off = world.calls.index(('set-head-start', False))
-        reset_i = world.calls.index(('reset', ('altmount-kf', 'kaijuflow')))
+        reset_i = world.calls.index(('reset', ('kaijuflow',)))
         stop_i = world.calls.index(('stop-all',))
         set_on = world.calls.index(('set-head-start', True))
         self.assertLess(set_off, reset_i)

@@ -14,6 +14,13 @@ npm ci
 npm run build
 ```
 
+The Yamata Reactor, the Rust program that checks, prepares and streams (`distributor/`, its contract in [distributor/CONTRACT.md](distributor/CONTRACT.md)), needs the Rust that `distributor/rust-toolchain.toml` names. In the image it is `/app/kaiju-distributor`; `KAIJU_REACTOR_BIN` names another one to run.
+
+```sh
+cd distributor
+cargo build --locked --bin kaiju-distributor   # makes target/debug/kaiju-distributor
+```
+
 ## Testing it
 
 ```sh
@@ -26,13 +33,15 @@ npm run check:upstream     # the upstream guard alone: nothing of the upstream p
 npm run check:brain        # the speed-check tools: the same
 ```
 
+The Yamata Reactor's own tests, in `distributor/`: `cargo fmt --check` and `cargo test --workspace --locked`.
+
 Use fabricated credentials and synthetic fixtures for testing. The things the scripts don't tell you are in [docs/agents/testing.md](docs/agents/testing.md).
 
 ## The speed and real-use checks
 
 - What a run is and how it is judged, and the words it uses: [tools/brain/docs/rules.md](tools/brain/docs/rules.md) and [GLOSSARY.md](GLOSSARY.md), "Measuring"; spec #183 replaced most of [ADR 0007](docs/adr/0007-speed-tests-play-as-at-home.md) (its amendment of 2026-11-20).
 - How a run is made: [tools/brain/RUNBOOK.md](tools/brain/RUNBOOK.md); the tools: [tools/brain/README.md](tools/brain/README.md).
-- The plan: spec [#58](https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/58); the speed-test build: spec [#159](https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/159); Codename: Kaiju with AltMount, fast and lean: spec [#183](https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/183) (the map since 2026-11-20).
+- The plan: spec [#58](https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/58); the speed-test build: spec [#159](https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/159); Codename: Kaiju fast and lean: spec [#183](https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/183) (the map since 2026-11-20); one container with the Yamata Reactor: spec [#1313](https://github.com/OffbeatOrphan/Lair-of-the-Monsters/issues/1313).
 - The latest results: the [Speed Check page](https://claude.ai/artifact/VUydiLAYH9gbJ63FtXk3qD).
 
 ## The dev switch
@@ -58,17 +67,15 @@ The tuning numbers are env-only values that change how Codename: Kaiju plays. Th
 
 | Env | What it sets | Default |
 |---|---|---|
-| `PLAY_MOVIES_TIMEOUT` | How long the Play entry waits for the Backend to prepare a film's Source, in seconds (0 to 90; 0 waits without a limit) | 30 |
+| `PLAY_MOVIES_TIMEOUT` | How long the Play entry waits for the Backend to prepare a film's Source, in seconds (0 to 90; 0 sets no limit here). The Yamata Reactor itself gives up after 30 | 30 |
 | `PLAY_TV_TIMEOUT` | The same for an episode | 15 |
 | `PLAY_SEASON_PACK_TIMEOUT` | The same for an episode in a season pack | 30 |
 | `PLAY_CANDIDATE_COUNT` | The Sources the Play-time check checks at once, from the top of the list down (1 to 10) | 3 |
 | `PLAY_WHEN_TO_RESOLVE` | When the Play entry begins: `on-results` (the Head start: as soon as a player asks for the list) or `on-tile-selection` (on a press of the Play entry). It overrides the Playback page's Head start setting; with the dev switch off that setting applies | the saved setting, else `on-results` |
-| `ALTMOUNT_PREPARE_TIMEOUT` | The AltMount prepare cap: how long AltMount may take to prepare a Source, in seconds (at least 1) | 300 |
 | `PLAY_FIRST_SOURCE_SWITCH_MS` | The switch to the next Source: a clicked list entry still loading after this long gets the next Source prepared beside it, and whichever is ready first plays, in milliseconds (0 turns it off) | 25000 |
-| `PLAY_STREAM_MAX_RECONNECTS` | The reconnect limit of a play: how many reconnects in a row with no film between them Codename: Kaiju makes to the Backend before it gives up a stream (one after film came through does not count; `STREAM_MAX_RECONNECTS` works too) | 30 |
 | `PLAY_MAX_SELF_REDIRECTS` | The self-redirect limit of a play: how often Codename: Kaiju answers a waiting player with a redirect to itself before it stops redirecting | 500 |
 
-The settings env can set for a user are not tuning numbers and work with the dev switch off: the indexers' search timeout (`SEARCH_TIMEOUT`), AltMount's address (`ALTMOUNT_URL`, `ALTMOUNT_API_KEY`, `ALTMOUNT_CATEGORY`) and the User-Agent override (`CODENAME_KAIJU_USER_AGENT`). They are in [.env.example](.env.example).
+The settings env can set for a user are not tuning numbers and work with the dev switch off: the indexers' search timeout (`SEARCH_TIMEOUT`) and the User-Agent override (`CODENAME_KAIJU_USER_AGENT`). They are in [.env.example](.env.example).
 
 ## How a Version is made
 
@@ -169,8 +176,8 @@ A number is spent only once it is published. Until then the same number is used 
 
 The tag starts the workflow "Publish a Version" ([.github/workflows/publish-version.yml](.github/workflows/publish-version.yml)). It runs only for the repo's owner and only in the app's public repo. It refuses a tag of another form or number, a number already published, a commit without the Version's written notes, and one whose `installer/rescue.py` lacks the owner's two public keys. It builds the image once from the tagged commit, for `linux/amd64` only, pushes it to `ghcr.io/offbeatorphan/codename-kaiju` as `<number>-candidate`, and makes a hidden draft Release (marked as a pre-release for a Test Version) with:
 
-- `codename-kaiju-version.json`, the Version file: the number, the commit, the fingerprints of Codename: Kaiju's and AltMount's images and of the three files below, and the address of the Releases list, where installed copies look for Versions from then on;
-- `docker-compose.yml`, the Version's compose file: this repo's development one made project `codename-kaiju` (the everyday Codename: Kaiju), with both images by fingerprint and no build line;
+- `codename-kaiju-version.json`, the Version file: the number, the commit, the fingerprints of Codename: Kaiju's image and of the three files below, and the address of the Releases list, where installed copies look for Versions from then on;
+- `docker-compose.yml`, the Version's compose file: this repo's development one made project `codename-kaiju` (the everyday Codename: Kaiju), with the image by fingerprint and no build line;
 - `codename_kaiju.py`, the Installer's program (`installer/codename_kaiju.py` of the tagged commit; spec #565, ADR 0016);
 - `rescue.py`, the rescue program (`installer/rescue.py` of the tagged commit; ADR 0017);
 - the notes: the Version's name, its text from `release/notes/`, and the Installer's install line and removal line for this tag. Each downloads this Version's `codename_kaiju.py` from its own Release and runs it with `sudo`; both stay as they are when the notes are changed.
@@ -183,7 +190,7 @@ The publish starts it again: it adds the number as a tag to the same image and b
 
 Installed copies take an update only when the owner signed its Version file (ADR 0017; spec #574). The owner signs with `sign`, line 3 of "The owner's lines". It asks for a password, so it refuses inside Claude Code. The password is never typed in a chat.
 
-- **What `sign` does before it asks:** it looks for anything old or private in the draft's title, notes and files and in the whole image, one to two minutes. An image found clean is searched again only when the image, the search or what it looks for changed. Then it holds the draft against the commit the owner tagged in `~/code/Codename-Kaiju`: the commit, AltMount's pin, both programs, the compose file and the address of the Releases list. With a find or a difference it asks for no password and signs nothing.
+- **What `sign` does before it asks:** it looks for anything old or private in the draft's title, notes and files and in the whole image, one to two minutes. An image found clean is searched again only when the image, the search or what it looks for changed. Then it holds the draft against the commit the owner tagged in `~/code/Codename-Kaiju`: the commit, the one image, both programs, the compose file and the address of the Releases list. With a find or a difference it asks for no password and signs nothing.
 - **What it keeps:** the signature and the draft's exact files, title and notes, in `~/.local/share/kaijuflow-signed/`. The blank machine's test reads those. A Test Version's signature goes on its draft at once; a Version's goes on with `finish`, once that test passed. A draft built again is signed again.
 - **What `finish` leaves:** a receipt of its last search, of exactly what it read, in `~/.local/share/kaijuflow-searched/`. The lookout holds each published Version above 0.8.0 against its receipt, so a later change is noticed.
 - **The keys, made once:** `python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make main`, then `python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make spare`. Each makes one file, locked with its own password, and says where it is; the owner copies both files into their own cloud, never to GitHub. The AI then runs `python3 -I tools/brain/signversion.py public` and puts the two public lines (not secret) in `KEYS` in `installer/rescue.py`, as two quoted lines, with a pull request.

@@ -108,9 +108,13 @@ def _holds(hay, needle):
 EPISODE_LABEL = re.compile(r'^(.*) S(\d+)E(\d+)$')  # an episode's label from the draw: "Show Name S01E02"
 
 
+NO_E = re.compile(r's(?!(?:19|20)\d\d$)(\d\d)(\d{2,3})')  # S0407, S01071; S2024 is a year
+
+
 def _markers(tokens):
     """(episodes, seasons) a release name names: {(season, episode)} from S01E02, S01E01E02, S01E01-E03 and 1x02, and
-    {season} from a season pack's S01, S01-S03 or "Season 1"."""
+    {season} from a season pack's S01, S01-S03 or "Season 1". One written with no E (S0407 is S04E07, S01071 is S01E71)
+    counts only in a name that holds none of these."""
     episodes, seasons = set(), set()
     for i, t in enumerate(tokens):
         m = re.fullmatch(r's(\d{1,3})((?:e\d{1,4})+)', t) or (
@@ -137,6 +141,8 @@ def _markers(tokens):
             seasons |= set(range(int(m.group(1)), int(end.group(1)) + 1)) if end else {int(m.group(1))}
         elif t == 'season' and i + 1 < len(tokens) and tokens[i + 1].isdigit():
             seasons.add(int(tokens[i + 1]))
+    if not episodes and not seasons:
+        episodes = {(int(m.group(1)), int(m.group(2))) for m in map(NO_E.fullmatch, tokens) if m}
     return episodes, seasons
 
 
@@ -216,8 +222,8 @@ def _film_year(rel, j):
 def _episode_start(rel, j):
     """Whether an episode, season or date marker starts at word j, past any SHOW_TAGS, years and TVDB numbers."""
     for k, w in enumerate(rel[j:], j):
-        if re.fullmatch(r's\d{1,3}(e\d{1,4})*|\d{1,2}x\d{1,3}|season', w) or (_year(w) and k + 2 < len(rel)
-                                                                             and rel[k + 1].isdigit() and rel[k + 2].isdigit()):
+        if (re.fullmatch(r's\d{1,3}(e\d{1,4})*|\d{1,2}x\d{1,3}|season', w) or NO_E.fullmatch(w)
+                or (_year(w) and k + 2 < len(rel) and rel[k + 1].isdigit() and rel[k + 2].isdigit())):
             return True
         if not (_year(w) or w in SHOW_TAGS or re.fullmatch(r'\d{5,}', w)):
             return False
@@ -1207,11 +1213,11 @@ def typical_line(outcomes):
             'the start, the Browse pause left out).')
 
 
-PREPARE_HEADS = ('Title', 'Outcome', 'Archive', 'Prepare', 'Unravel', 'AltMount')
+PREPARE_HEADS = ('Title', 'Outcome', 'Archive', 'Prepare', 'Unravel', 'Backend')
 
 
 def prepare_rows(check, outcomes):
-    """Per-play Prepare / Unravel / AltMount ms and archive kind for every judged play (#1300).
+    """Per-play Prepare / Unravel / Backend ms and archive kind for every judged play (#1300).
 
     Works directly from each visit's kept step lines, imports, and waited breakdown (or the outcome alone when the check
     record carries no visits), even for fast starts (<= 20 s) where `visit['waited']` is None.
@@ -1237,7 +1243,7 @@ def prepare_rows(check, outcomes):
 
 
 def prepare_report_lines(check, outcomes):
-    """The report's table of per-play Prepare / Unravel / AltMount ms and archive kind (#1300)."""
+    """The report's table of per-play Prepare / Unravel / Backend ms and archive kind (#1300)."""
     rows = prepare_rows(check, outcomes)
     if not rows:
         return ['None.']
@@ -1256,7 +1262,7 @@ def prepare_report_lines(check, outcomes):
         unrs = [r['unravel_ms'] for r in rows if r['unravel_ms'] is not None]
         ams = [r['altmount_ms'] for r in rows if r['altmount_ms'] is not None]
         parts = [f"Unravel {starts.ms_text(round(statistics.median(unrs)))}" if unrs else 'Unravel -',
-                 f"AltMount {starts.ms_text(round(statistics.median(ams)))}" if ams else 'AltMount -']
+                 f"Backend {starts.ms_text(round(statistics.median(ams)))}" if ams else 'Backend -']
         out += ['', f"Typical prepare: {starts.ms_text(round(statistics.median(preps)))} (median of {br.plural(len(preps), 'play')}; {', '.join(parts)})."]
     return out
 
@@ -1335,9 +1341,10 @@ def render_report(check, outcomes):
         lines += [f"TMDB could not be asked for the length of {br.plural(len(no_length), 'title')} ({', '.join(no_length)}), so a video "
                   f"too short for {'it' if len(no_length) == 1 else 'them'} was not looked for.", '']
     v = check.get('version')
-    if v:  # #558: a check on a Version's image names it, its commit and both fingerprints
+    if v:  # #558: a check on a Version's image names it, its commit and each image's fingerprint (one from 0.9.0 on)
         image = v.get('codename_kaiju') or v.get('kaijuflow')  # a check before #757 saved it under the old name
-        lines += [f"Version {v['version']}, commit {v['commit']}: Codename: Kaiju {image}, AltMount {v['altmount']}.", '']
+        altmount = f", AltMount {v['altmount']}" if 'altmount' in v else ''
+        lines += [f"Version {v['version']}, commit {v['commit']}: Codename: Kaiju {image}{altmount}.", '']
     if check.get('tvdb') == 'off':  # #399: a check may play without TVDB on purpose (testbed.py tvdb off)
         lines += ['TVDB was off for this check (testbed.py tvdb off): its plays looked titles up without TVDB; '
                   f'`{testbed.TVDB_ON}` puts the key back.', '']

@@ -24,8 +24,8 @@ Since 0.5.0 the settings app, the release notes and the live check page (`tools/
 |---|---|---|---|
 | Biome | Device profile | settings app, release notes | `deviceProfiles`, `src/config/deviceProfiles.ts` |
 | Ambush | Head start | settings app, release notes, live check page | `play.whenToResolve`, `headStart` |
-| Unravel | Unscramble | release notes only | `src/archive/unscramble.ts` |
-| Taste Test | Health check | release notes, live check page | `src/play/playTimeCheck.ts` |
+| Unravel | Unscramble | release notes only | none since 0.9.0: part of Prepare |
+| Taste Test | Health check | release notes, live check page | `check` in `src/backends/kaiju.ts` |
 | Dredge | Kaiju Search | release notes only | `src/addon/kaijuSearch.ts` |
 | Poke the Beast | Try it | settings app, release notes | `by: "try-it"`, `/setup/try`, `ui/src/app/setup/TryIt.tsx` |
 | Field Notes | Detailed log | settings app, release notes | `detailedLog` |
@@ -83,11 +83,11 @@ The Status page's switch that lets Codename: Kaiju's log name titles, releases a
 _Avoid_: verbose, debug log, the Dev switch (that one adds lines for development and has no switch in the app)
 
 **Installer**:
-What puts a Version of Codename: Kaiju, with its AltMount, on a Linux computer from one command copied from the Version's Release page, once, using the Docker already there (ADR 0016).
+What puts a Version of Codename: Kaiju on a Linux computer from one command copied from the Version's Release page, once, using the Docker already there (ADR 0016).
 _Avoid_: auto-installer (upstream's scripts), setup (that is first-time setup inside Codename: Kaiju)
 
 **Updater**:
-What tells the owner a newer Version is out and, when the owner clicks, moves Codename: Kaiju and its AltMount to it, keeping their settings and going back by itself when the new Version fails its check (ADR 0017).
+What tells the owner a newer Version is out and, when the owner clicks, moves Codename: Kaiju to it, keeping its settings and going back by itself when the new Version fails its check (ADR 0017).
 _Avoid_: upgrade script, auto-update (when it asks first)
 
 **Clean copy**:
@@ -192,19 +192,19 @@ The playable link a Backend produced for one Source. A list entry's link names i
 _Avoid_: tile, source (when you mean the link)
 
 **Backend**:
-A separate service that takes one Source, prepares it, and serves its video file to the Player. AltMount is Codename: Kaiju's only Backend.
+What takes one Source, prepares it, and serves its video file to the Player. Since 0.9.0 the one Backend is the Yamata Reactor, Codename: Kaiju's own Rust program (`distributor/`, built on a vendored copy of `infinidysk` v2.3.0, `distributor/VENDORED.md`). It does all of it inside **Prepare**, with no AltMount and no Unscramble step before it. Until 0.9.0 the Backend was AltMount.
 _Avoid_: streamer, engine, provider (providers are Usenet servers)
 
 **Distributor**:
-Codename: Kaiju's own program between AltMount and the Usenet provider. It holds the one set of connections to the provider, shares them between playback, preparing and checks (playback first), and holds the gate (ADR 0019). In the app: the Yamata Reactor.
+The code's name for the Yamata Reactor, Codename: Kaiju's own Rust program and its one **Backend** (`distributor/`). The app starts, stops and steers it. It fetches a film's pieces from the Usenet provider, prepares the film and serves it, holds the one set of connections to the provider, shares them between playback, preparing and checks (playback first), and holds the gate (ADR 0019). Before 0.9.0 it was a Go program between AltMount and the provider. In the app: the Yamata Reactor.
 _Avoid_: proxy, relay, middleman
 
 **Gate**:
-The Distributor's check of one copy, in two steps. At the first (300 pieces found, as set) the copy may be sent to AltMount; at the second (750, for each episode of a whole-season set, and the first piece of every part) it opens and the film may play. In the app: Egress.
+The Distributor's check of one copy inside **Prepare**, in two steps. The first asks for 300 of its pieces, spread evenly, and gives up a copy a viewer waits for that is too slow to answer; the second asks for the rest of 750 (as set; that many for each episode a whole-season set holds), and only then does it open and may the film play. Before 0.9.0 the copy was sent to AltMount at the first step. In the app: Egress.
 _Avoid_: filter, lock, threshold (the number, not the gate)
 
 **Door**:
-One of the Distributor's two ways in, each with its own login: AltMount's, and the one for Codename: Kaiju's own checks.
+One of the two ways into the Distributor before 0.9.0, each with its own login: AltMount's, and the one for Codename: Kaiju's own checks. Since 0.9.0 there are none: the app talks to it over one private socket (`distributor/CONTRACT.md`).
 _Avoid_: port, endpoint, listener
 
 **Player**:
@@ -244,7 +244,7 @@ How Cinema Street gets the video to the Player: through Codename: Kaiju's own bu
 _Avoid_: delivery method, streaming method, streaming mode, proxy (as a choice)
 
 **Parity**:
-The bar a Backend's path through Codename: Kaiju must meet, tested by the shared Parity scenarios against the fake AltMount: a good Source plays, seeking works, and a Source that fails shows the failure video and is not offered again.
+The bar a Backend's path through Codename: Kaiju must meet, tested by the shared Parity scenarios against the fake Yamata Reactor (`tests/integration/parity/fake-reactor.mjs`), and by the archive and episode suites against the real program: a good Source plays, seeking works, and a Source that fails shows the failure video and is not offered again.
 _Avoid_: compatibility, support (unqualified)
 
 ### Preparing a Source
@@ -253,8 +253,12 @@ _Avoid_: compatibility, support (unqualified)
 A Source whose RAR parts are named only by numbers that do not match their real volume order.
 _Avoid_: obfuscated release (obfuscated names can still be in order), broken RAR, shuffled parts
 
+**Prepare**:
+The Backend's work on one Source before its video can play: finding which file is the video and where its bytes lie, and that enough of its articles are at the provider. Since 0.9.0 the Yamata Reactor does it in one go: it puts the volumes of a RAR4, RAR5 or 7z set in order (a scrambled RAR set's by their own headers, a 7z's by the numbers in their names), joins a video cut into plain pieces (`.mkv.001`, `.002` …) end to end, and decrypts (AES) what a password opens. It unpacks nothing and changes no NZB. Which kinds pass is ADR 0009's. In the code: `POST /v1/prepare` (`distributor/crates/reactor/src/prepare.rs`).
+_Avoid_: import (AltMount's word), mount, unpack
+
 **Unscramble**:
-Renaming the parts of a Scrambled RAR set into a normal RAR volume series in their real volume order, before the Source goes to the Backend. It reads every part's first article to do so, which the Health check does not, so it is what finds one missing: such a set is a bad Source and is not sent to the Backend. When its reads fail for connection trouble it is tried once more, and a set it still can't unscramble that way is not sent to the Backend either (ADR 0005). In the code: `src/archive/unscramble.ts`; in the release notes: Unravel.
+Putting the parts of a **Scrambled RAR set** in their real volume order. Since 0.9.0 it is no step of its own: the Yamata Reactor does it inside **Prepare**, by the volumes' own headers, for RAR4 and RAR5 alike, and renames nothing. Before 0.9.0 Codename: Kaiju renamed the parts in the NZB before the Source went to AltMount, for RAR5 only (ADR 0005); that code is deleted. In the release notes: Unravel.
 _Avoid_: reorder, repair, fix names
 
 **Entry style**:
@@ -266,7 +270,7 @@ The Health check of Pulse Hunt's Sources and the prepare of the first Healthy on
 _Avoid_: prefetch, pre-warm, auto-queue
 
 **Health check**:
-The check of a Source picked to be tried (by the Head start, a press of Pulse Hunt, or a click on an entry) after the list has already gone out; a Source is played only if it passes. The list goes out at once, unchecked. Before it asks Usenet anything it looks for a hole in the NZB: an article number missing between 1 and the highest one listed, in a file the video needs (its RAR or 7z volumes, or the plain video file), or whole volumes missing from its RAR set, below the highest one listed. A Source with a hole is dead, on that indexer only (ADR 0004); the totals in the subjects are never counted, and what cannot be judged passes. Codename: Kaiju's only health check: the list is never checked before it is shown, and no setting turns it off; what it passes is ADR 0009's. In the code: the Play-time check (`playTimeCheck.ts`); in the release notes and on the live check page: Taste Test.
+The check of a Source picked to be tried (by the Head start, a press of Pulse Hunt, or a click on an entry) after the list has already gone out; a Source is played only if it passes. The list goes out at once, unchecked. Since 0.9.0 the check is the Yamata Reactor's whole **Prepare**, so a Source that passes is ready to play, and there is no hand-off to AltMount and no Unscramble after it. Before it asks Usenet anything it looks for a hole in the NZB: an article number missing between 1 and the highest one listed, in a file the video needs (its RAR or 7z volumes, or the plain video file), or whole volumes missing from its RAR set, below the highest one listed. A Source with a hole is dead, on that indexer only (ADR 0004); the totals in the subjects are never counted, and what cannot be judged passes. Codename: Kaiju's only health check: the list is never checked before it is shown, and no setting turns it off; what it passes is ADR 0009's. In the code: the Play-time check (`check` in `src/backends/kaiju.ts`); in the release notes and on the live check page: Taste Test.
 _Avoid_: Play-time check, lazy check, on-demand check, deferred check, list-time check (deleted)
 
 **Pulse Hunt**:
@@ -274,7 +278,7 @@ The entry on top of Codename: Kaiju's stream list, named "Pulse Hunt" with the d
 _Avoid_: Play entry, Play (the button), Best entry, Best (it read as "highest quality" when it means "the first that works"), auto entry, smart pick, top pick (the top pick is the first Source of a list), upstream's name for it and its settings (no umbrella name replaces it)
 
 **Hunt**:
-One showing's progress down a list: grabbing and checking Sources a few at a time from the top until one is healthy, the list runs out, or the hunt stops ("a hunt", "the hunt", "hunts on"). A Source found healthy goes before every one still hunted above it that it is the **Gemini** of, and plays at once (#658). A worse one waits for the one above, but when that one's NZB has not come 15 s after it was asked for, the ready one plays. With nothing ready an NZB has 30 s, its whole body, then its indexer has failed. A maybe waits for every sure Source, however slow, and so does a remade show's season pack with no year in its name, which may be the other version's. A failed grab is replaced once. Why it failed decides what follows (ADR 0004): an indexer that refuses a grab (a limit, an outage, refused credentials) is skipped for the rest of the hunt, while a Source the indexer says is gone is a bad Source and the hunt moves on. A hunt stops after 30 grabs and ends as if the list had run out, so a list of gone Sources can't be hunted to its end. A hunt ends when a Player on the same Device profile asks for another title's list (#1058; another profile's list never stops it): its unfinished grabs and checks stop, unless a press is still waiting on it for its video, and a video already playing goes on. While a slower indexer is still to answer after the list went out (#301), the hunt takes its Sources as they come: it does not run out before they do, and it plays no maybe while a sure Source may still come. A Head start begins a hunt; a press of Pulse Hunt joins it, and hunts on its own only when there is none (On Click, or the Head start was stopped), so the 30 grabs are one hunt's whether it began before or at the press, and a press whose video is gone goes on down the list in the same hunt, with the grabs it has left: one showing, one hunt. A clicked list entry that fails hunts on too (#255), one Source at a time: first Pulse Hunt's ready Source, then the Sources its Head start found healthy, when they are in the clicked entry's resolution band; then down the list from the entry to its end, and on from the top to the entry above it. It has the same grabs, the same skip of a refusing indexer and its own 30 grabs, kept across the self-redirects of its showing. A clicked Source still preparing after 25 s gets the next one prepared beside it and whichever is ready first plays; when every later one fails, the showing goes back to it (#192). A Player is always waiting on it for its video, so another title's list does not stop it; an Escape does: its unfinished grabs and checks stop, and a prepare already under way finishes, ready for the next showing. A Source that needs no grab (one the Backend already holds, or remembered ready) is never held back by a hunt's limits. A Source clearly too short goes last (#745): its video runs more than 5% under the title's length on TMDB (a film's, or that very episode's) and another Source the hunt checked runs more than 5% longer. It plays only when nothing else does and is never marked dead; copies within 5% of each other keep their order, and a length that can't be read never moves a Source down. The length is read from the file's first bytes by its Health check, or for a Scrambled RAR set after Unscramble. In the code: the Walk (`walk.ts`).
+One showing's progress down a list: grabbing and checking Sources a few at a time from the top until one is healthy, the list runs out, or the hunt stops ("a hunt", "the hunt", "hunts on"). A Source found healthy goes before every one still hunted above it that it is the **Gemini** of, and plays at once (#658). A worse one waits for the one above, but when that one's NZB has not come 15 s after it was asked for, the ready one plays. With nothing ready an NZB has 30 s, its whole body, then its indexer has failed. A maybe waits for every sure Source, however slow, and so does a remade show's season pack with no year in its name, which may be the other version's. A failed grab is replaced once. Why it failed decides what follows (ADR 0004): an indexer that refuses a grab (a limit, an outage, refused credentials) is skipped for the rest of the hunt, while a Source the indexer says is gone is a bad Source and the hunt moves on. A hunt stops after 30 grabs and ends as if the list had run out, so a list of gone Sources can't be hunted to its end. A hunt ends when a Player on the same Device profile asks for another title's list (#1058; another profile's list never stops it): its unfinished grabs and checks stop, unless a press is still waiting on it for its video, and a video already playing goes on. While a slower indexer is still to answer after the list went out (#301), the hunt takes its Sources as they come: it does not run out before they do, and it plays no maybe while a sure Source may still come. A Head start begins a hunt; a press of Pulse Hunt joins it, and hunts on its own only when there is none (On Click, or the Head start was stopped), so the 30 grabs are one hunt's whether it began before or at the press, and a press whose video is gone goes on down the list in the same hunt, with the grabs it has left: one showing, one hunt. A clicked list entry that fails hunts on too (#255), one Source at a time: first Pulse Hunt's ready Source, then the Sources its Head start found healthy, when they are in the clicked entry's resolution band; then down the list from the entry to its end, and on from the top to the entry above it. It has the same grabs, the same skip of a refusing indexer and its own 30 grabs, kept across the self-redirects of its showing. A clicked Source still preparing after 25 s gets the next one prepared beside it and whichever is ready first plays; when every later one fails, the showing goes back to it (#192). A Player is always waiting on it for its video, so another title's list does not stop it; an Escape does: its unfinished grabs and checks stop, and a prepare already under way finishes, ready for the next showing. A Source that needs no grab (one the Backend already holds, or remembered ready) is never held back by a hunt's limits. A Source clearly too short goes last (#745): its video runs more than 5% under the title's length on TMDB (a film's, or that very episode's) and another Source the hunt checked runs more than 5% longer. It plays only when nothing else does and is never marked dead; copies within 5% of each other keep their order, and a length that can't be read never moves a Source down. The length is read from the file's first bytes by its Health check, a Scrambled RAR set's too. In the code: the Walk (`walk.ts`).
 _Avoid_: walk, pool loop, fallback walk, search (search finds the list; the hunt checks it)
 
 **Gemini**:
@@ -282,7 +286,7 @@ A ready Source no worse than one above it in the Hunt, which plays at once inste
 _Avoid_: twin, equivalent, comparable release, duplicate (the same upload on two indexers is one Release)
 
 **Try it**:
-Setup's last step before Install: a showing with no Player, as a press of Pulse Hunt would be (#391). Codename: Kaiju searches a well-known film (The Super Mario Bros. Movie, 2023: long lists on every indexer, family-friendly) by itself, as a Player's list would (#449), hunts down that list with Pulse Hunt's own Hunt (a few Sources at a time, sure first, the same 30 grabs and refusing-indexer skip, no resolution band), hands the first healthy Source to AltMount and waits for its video's first bytes, hunting on when AltMount refuses one. It says only what it proved: the video arrived, in how many seconds of its own (press to video, no Player's list counted), from which Source (its place in the list the Player gets, or a backup indexer's) and how many the hunt skipped above it (failed, or passed by for a refusing indexer); it fails only when Pulse Hunt would, with Pulse Hunt's words (the reason a Player's press records), and a hunt that ends in an error is said as an error. Past the Slow showing's 60 s the page says it is still waiting; a video that then arrives passes, named slow. It is seen as any showing: the Status page shows it, Search memory learns from it, its dead and ready marks are kept, and its step lines are a showing's, marked as Try it's (`by: "try-it"`). It is setup's only: nothing in search or showing calls it. In the app: Poke the Beast, setup's step 3 ("Poke the Beast and install").
+Setup's last step before Install: a showing with no Player, as a press of Pulse Hunt would be (#391). Codename: Kaiju searches a well-known film (The Super Mario Bros. Movie, 2023: long lists on every indexer, family-friendly) by itself, as a Player's list would (#449), hunts down that list with Pulse Hunt's own Hunt (a few Sources at a time, sure first, the same 30 grabs and refusing-indexer skip, no resolution band), hands the first healthy Source to the Yamata Reactor and waits for its video's first bytes, hunting on when the Reactor refuses one. It says only what it proved: the video arrived, in how many seconds of its own (press to video, no Player's list counted), from which Source (its place in the list the Player gets, or a backup indexer's) and how many the hunt skipped above it (failed, or passed by for a refusing indexer); it fails only when Pulse Hunt would, with Pulse Hunt's words (the reason a Player's press records), and a hunt that ends in an error is said as an error. Past the Slow showing's 60 s the page says it is still waiting; a video that then arrives passes, named slow. It is seen as any showing: the Status page shows it, Search memory learns from it, its dead and ready marks are kept, and its step lines are a showing's, marked as Try it's (`by: "try-it"`). It is setup's only: nothing in search or showing calls it. In the app: Poke the Beast, setup's step 3 ("Poke the Beast and install").
 _Avoid_: test play, demo, smoke test
 
 **Escape**:
@@ -290,7 +294,7 @@ A showing the viewer leaves before its video arrives: backing out, picking anoth
 _Avoid_: skip (a skip happens inside a showing: a Source that fails its check, an indexer that refuses), cancel, fail
 
 **Regeneration**:
-A showing coming back on another Source after an import failed (the played entry's own, or with Pulse Hunt a checked Source that AltMount refused), instead of ending. A Source skipped because its check failed costs no import, so skipping it is no Regeneration. A showing that regenerated is counted as started, with its extra seconds in its title to video.
+A showing coming back on another Source after its **Prepare** failed (the played entry's own, or with Pulse Hunt a checked Source that the Yamata Reactor then refused), instead of ending. A Source skipped because its check failed was never handed over to play, so skipping it is no Regeneration. A showing that regenerated is counted as started, with its extra seconds in its title to video.
 _Avoid_: fallback, upstream's name for it, UF
 
 **Showing context**:
@@ -316,7 +320,7 @@ A later showing of a Source the Backend already holds, so the video starts from 
 _Avoid_: cached play, repeat play
 
 **Side**:
-One setup that is played in a timed run: Codename: Kaiju with its AltMount, or the same with one page asked of each indexer. Earlier runs also had upstream and AltMount direct as sides.
+One setup that is played in a timed run: Codename: Kaiju, or the same with one page asked of each indexer. Earlier runs also had upstream and AltMount direct as sides.
 _Avoid_: variant, candidate, contestant
 
 **AltMount direct**:
@@ -332,7 +336,7 @@ A short fixed piece of single-thread work (about 1 s on Brain plugged in) that a
 _Avoid_: benchmark (it measures the machine, not Codename: Kaiju)
 
 **Top pick**:
-The first Source in a side's list for a title. Two top picks are the same Source when their sizes match. A round plays the first entry of a side's list: the top pick, or on Codename: Kaiju's list (since #190) Pulse Hunt above it, which plays the first Healthy Source. Video that arrives only after an import failed (the played entry's own, or with Pulse Hunt a checked Source that AltMount refused) is a showing that regenerated (Regeneration).
+The first Source in a side's list for a title. Two top picks are the same Source when their sizes match. A round plays the first entry of a side's list: the top pick, or on Codename: Kaiju's list (since #190) Pulse Hunt above it, which plays the first Healthy Source. Video that arrives only after a **Prepare** failed (the played entry's own, or with Pulse Hunt a checked Source that the Yamata Reactor then refused) is a showing that regenerated (Regeneration).
 _Avoid_: first result, winner
 
 **Fail**:
@@ -430,7 +434,7 @@ The known causes of failed showings, one readable file per cause in a fixed form
 _Avoid_: known-error database, FAQ, list of bugs
 
 **Clue**:
-One small reusable yes/no test that answers a single question from the evidence or from a live read-only look at Usenet or AltMount (are all the articles there? what reason did AltMount give? did Unscramble rename the volumes?). A cause's confirming test is a recipe of Clues; a new Clue is built only for a truly new question, and none is ever deleted.
+One small reusable yes/no test that answers a single question from the evidence or from a live read-only look at Usenet or the Yamata Reactor (are all the articles there? what reason did the Reactor give? which kind of archive was it?). A cause's confirming test is a recipe of Clues; a new Clue is built only for a truly new question, and none is ever deleted.
 _Avoid_: probe, check (a check plays titles), test (unqualified)
 
 **Case log**:
@@ -558,13 +562,13 @@ A word of the search recipes, which were not built; defined in ADR 0012, "The re
 Code that looks unused today, or used by one thing only, but is kept on purpose for work planned before 1.0 (another Backend, more than one Usenet provider; no ticket yet). A dead-code cleanup leaves these alone ([Parked Pre-1.0 seams stay intact](tools/brain/docs/rules.md#parked-pre-10-seams-stay-intact)).
 
 **Backend slot**:
-The `Backend` interface (`src/backends/types.ts`) that every caller (stream handling, the Play entry, the status) goes through, with AltMount (`src/backends/altmount.ts`) its only Backend, and the **Parity** scenarios (`tests/integration/parity/`) that any Backend must pass. Kept so another Backend can be put behind it and judged by Parity. Keep the interface's shape and the scenarios, though one Backend uses them.
+The `Backend` interface (`src/backends/types.ts`) that every caller (stream handling, the Play entry, the status) goes through, with the Yamata Reactor (`src/backends/kaiju.ts`) its only Backend, and the **Parity** scenarios (`tests/integration/parity/`) that any Backend must pass. Kept so another Backend can be put behind it and judged by Parity. Keep the interface's shape and the scenarios, though one Backend uses them.
 
 **Library hit**:
-A Source the Backend already holds, which plays without a grab: the Hunt's `library` marks and its `via: 'library'` (`src/play/walk.ts`), found by the Backend's `findPrepared` (`src/backends/types.ts`, called from `src/play/playEntry.ts` and `src/play/streamHandler.ts`). AltMount's `findPrepared` always answers none, so no Hunt meets a library hit today; kept for a Backend that keeps what it prepared.
+A Source the Backend already holds, which plays without a grab: the Hunt's `library` marks and its `via: 'library'` (`src/play/walk.ts`), found by the Backend's `findPrepared` (`src/backends/types.ts`, called from `src/play/playEntry.ts` and `src/play/streamHandler.ts`). The Yamata Reactor keeps what it prepared, through restarts, so its `findPrepared` finds it. Before 0.9.0 AltMount's always answered none.
 
 **Pool and backup providers**:
-The `UsenetProvider[]` list and its `type: 'pool' | 'backup'` (`src/types.ts`), and `appProvider` in `src/config/providerCrud.ts`, the first switched-on provider that is not a backup and has an address. The pages hold one provider today, but the list and its pool and backup kinds stay, read by the Health check's article checks (`src/health/articleChecker.ts`, `src/health/healthCheckPipeline.ts`), for a backup provider.
+The `UsenetProvider[]` list and its `type: 'pool' | 'backup'` (`src/types.ts`), and `appProvider` in `src/config/providerCrud.ts`, the first switched-on provider that is not a backup and has an address. The pages hold one provider today, but the list and its pool and backup kinds stay, for a backup provider: the Yamata Reactor takes a list of providers (`POST /v1/config`), and `src/backends/kaiju.ts` sends it the one `appProvider` gives.
 
 **POST /api/indexers**:
 The route (`src/routes/indexers.ts`) that saves an indexer as given, without the test search that `POST /api/indexers/add` needs, behind the sign-in like every `/api` route. No page calls it; the browser suites, the integration suites and `npm run ui:shots` seed an indexer with it. A deliberate test seam: keep it.

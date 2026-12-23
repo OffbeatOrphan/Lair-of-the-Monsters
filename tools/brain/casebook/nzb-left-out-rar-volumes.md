@@ -16,6 +16,7 @@ confirm:
   - clue: altmount-missing-volumes
     answer: yes
 fix: none yet
+superseded: 0.9.0
 seen:
   - check: 2026-12-18T015108Z-quick-check
     title: The Cat in the Hat
@@ -63,3 +64,4 @@ None yet.
 ## History
 
 - 2026-12-18: written up from Case log `fail-import-wait-a8d52f46` (probable) by the diagnosing agent (#287).
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in the check made for AltMount and in what AltMount refused; the Yamata Reactor's check is its own prepare. A lead only for plays AltMount made.

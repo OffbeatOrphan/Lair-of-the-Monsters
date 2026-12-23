@@ -27,3 +27,35 @@ Nothing else was seen, so nothing else passes.
 - Amended 2026-12-11 (#872): a Source whose NZB leaves out an article of a file the video needs is blocked, though AltMount fills some such holes and streams the Source as degraded. Decided by the owner; what counts as a hole (since #1048 also whole volumes left out of a RAR set, though AltMount skips a set by its names only when the first volume or more than 5% of them is missing), and what passes in doubt, is in [ADR 0004](0004-dead-means-bad-source.md#a-hole-in-the-nzb-872-2026-12-11).
 - Amended 2026-12-06 (#624): a video with "sample" in its name was always taken for a clip, so a film or episode with the word in its own title was blocked. It passes when the release's name has the word as often, or when it is an episode of a pack of loose videos that no other video there names; and nothing else in the release is over 3 times its size, and AltMount keeps it: v0.4.0 drops a file with the whole word in its name up to 200 MiB (`isSampleOrProof`), and was seen to offer bigger ones (#614). Inside an archive the release's name must have the word.
 - Amended 2026-12-09 (#744): a stored 7z whose header is encrypted passes when the password in the NZB's own metadata opens the header and the header's checksum matches; the other rules then apply as to any 7z (stored, not nested, holding a video). The evidence is a probe on the AltMount test copy (v0.4.0, the image Codename: Kaiju pins) on 2026-12-08, in #744's comments: AltMount streamed all 4 stored locked 7z releases tried (3 titles), taking the password from the NZB itself, with reads and a decode at the start, 25, 50 and 75%, where Codename: Kaiju had blocked the same archives as "Encrypted archive (password in NZB)". Its header reader could not open a locked header (the right password was taken for a wrong one, a coder's properties were misread, and a header encrypted but not packed was never decrypted); the same change fixes it. A password found only in the NZB's URL (`{{…}}` or `password=`) does not count, since AltMount reads it from the NZB: such a 7z is blocked as "Encrypted archive (password only in the NZB URL)". Names that can be read while the contents are locked prove no password, so a 7z whose header is not encrypted but whose files are is still blocked. Still blocked: a compressed locked 7z (as "Compressed archive"; AltMount refuses compressed 7z), a wrong or missing password, locked RAR4 and RAR5 (#804), and an encrypted ZIP. Decided by the owner on 2026-12-08; a Drill-down proves it after the merge, and the change is taken back if it does not play (rule "What AltMount streams changes only on evidence").
+
+**Amended 2026-12-22** (spec #1313, #1314). From 0.9.0 there is no AltMount to match (ADR 0001, ADR 0011): the Yamata Reactor, which streams the film, makes the check too, and its check is its whole prepare (`check` in `src/backends/kaiju.ts`, `distributor/CONTRACT.md`). What stands is the rule itself, that a Source passes only when it is shown to stream: the program that will play it has by then found where the video's bytes lie in it, and enough of its pieces at the provider. So the list above is no longer kept beside the Backend; what the Reactor can read is the list.
+
+What 0.9.0 starts from, the Yamata Reactor being built on a vendored `infinidysk` v2.3.0 (`distributor/VENDORED.md`). Where the points above say otherwise, this holds from 0.9.0 on; they stay as the history of what AltMount streamed.
+
+**Passes (the 0.9.0 baseline):**
+
+| Kind | What of it |
+|---|---|
+| Plain video | one loose file (`.mkv`, `.mp4` …) |
+| Video cut into plain pieces | `.mkv.001`, `.mkv.002`, `.mp4.001` …: read end to end as one file, in the order of their numbers |
+| Stored RAR4, however named | `.partNN.rar`; `.rar` with `.r00` to `.r99`, going on as `.s00`, `.s01` …; named by numbers only (scrambled); named by a hash with no `.rar`. Where the names do not give the order, the volume number in each volume's own header does |
+| Stored RAR5 | one volume, many, or scrambled and hash-named, in the order of their headers |
+| Stored 7z | one file, or cut in volumes (`.7z.001` …), in the order of their numbers: a 7z volume has no number inside it |
+| Stored RAR4, RAR5 or 7z with a password | the file data encrypted (`-p`) or the headers too (`-hp`, `-mhe=on`), when the password opens it. It is taken from the NZB's own XML (`<meta type="password">`), else from `{{password}}` in the release's name or in the NZB's URL, else from `?password=` in that URL. One found only in the URL did not count before |
+| One episode of a pack or an archive | found by `S04E07`, `4x07`, `S0407` or `S01071` (no `E`), or a daily show's aired date. Extras are passed over (an `Extras/` folder, `NCOP`, `NCED`, `Creditless`). A pack without the asked episode is blocked for that episode only (`episodeOnly: true`), and its other episodes still play |
+
+**Blocked at once, as a bad Source (`isBadSource: true`, [ADR 0004](0004-dead-means-bad-source.md)):**
+
+| Kind | What of it |
+|---|---|
+| Compressed archives | RAR packed with `-m1` to `-m5`, and a 7z with any coder that is not plain storing |
+| ZIP, and an archive in an archive | also when the inner archive is small beside a video |
+| Disc images and raw discs | `.iso`, `.img`, `.bin`, `.mdf`, `.nrg`; the folders `BDMV` and `VIDEO_TS`; a full Blu-ray's files under any name. A release named `COMPLETE BLURAY` is not even listed (`src/addon/filters.ts`) |
+| Encrypted RAR4, RAR5 or 7z | with no password, or a wrong one |
+
+A post with no video in it and an NZB with a hole (ADR 0004) are blocked too, as before.
+
+- A Scrambled RAR set passes without Unscramble: the Reactor puts the volumes in order by their own headers as it prepares, and changes no NZB.
+- The two tables are the baseline, and Prepare is what decides. They change only under the rule "What the Yamata Reactor streams changes only on evidence" (`tools/brain/docs/rules.md`), the name since 0.9.0 of the rule "What AltMount streams changes only on evidence" that the points above cite. Its three limits stand: a change needs a check, a Drill-down or a live probe, now on the Yamata Reactor's test copy, that shows the kind streaming from its first byte and seeking cleanly, or failing; one made on a probe is proved by a live Drill-down and taken back if that fails; and an unproven kind is probed or added only when real titles fail for lack of a playable Source.
+- A kind that passes is then held by the tests on the real program, in `distributor/crates/reactor/tests/` and `tests/integration/parity/kaiju-archives.mjs`. They keep it working; they are not the evidence that lets a new kind in.
+- Prepare says which kind each Source was (`archiveKind` in `distributor/CONTRACT.md`), and the step lines and a check's report carry the same word, so a check shows which kinds played and which failed.

@@ -4,12 +4,12 @@ The test copies of the one setup and the 1338 test container. Back to the [runbo
 
 ## Test copies of the one setup (spec #58, #187)
 
-`compose.test.yaml` starts the test copies of the one setup a check plays (#185), KaijuFlow and its AltMount, in their own compose project `kaijuflow-test` (own container names, own network `kaijuflow-test-net`, own config folders), so no compose command on it can reach a live container:
+`compose.test.yaml` holds the test copies a check plays (#185): KaijuFlow, and its AltMount, which only a check of a Version up to 0.8.0 starts (`testbed.check_sides`, #1314). They have their own compose project `kaijuflow-test` (own container names, own network `kaijuflow-test-net`, own config folders), so no compose command on it can reach a live container:
 
 | Service | Container | Port | Role |
 |---|---|---|---|
-| `kaijuflow` | `kaijuflow-test` | 1338 | KaijuFlow, Backend = `altmount-kf` |
-| `altmount-kf` | `altmount-kf-test` | 8087 | AltMount for KaijuFlow |
+| `kaijuflow` | `kaijuflow-test` | 1338 | Codename: Kaiju, with its Yamata Reactor |
+| `altmount-kf` | `altmount-kf-test` | 8087 | AltMount, for a Version up to 0.8.0 |
 
 The test copies of the runs before #185 (`uu-test`, `nzbdav-test`, `altmount-addon-test`, with their config folders `uu/config/`, `nzbdav/config/`, `altmount-addon/config/`) stay stopped and on disk, kept, not deleted; since #187 neither `compose.test.yaml` nor `testbed.py` sets them up, resets or reads them. Their compose entries are in git history (`compose.test.yaml` before #187).
 
@@ -19,7 +19,7 @@ Recipe (from the repo root; `testbed.py` runs every Docker command through the t
 
 1. Rebuild KaijuFlow's image from the commit under test: `docker build -t kaijuflow:test .`
 2. Start: `python3 -I tools/brain/testbed.py up` (both) or `... up kaijuflow` (named services). Wait until `status` shows them healthy.
-3. Cold reset (a check does it by itself): `python3 -I tools/brain/testbed.py reset` (both) or `... reset altmount-kf`. It stops each copy, restores it from `templates/` (AltMount's database, metadata, `.nzbs` and segment cache, KaijuFlow's health/dead caches and stats), starts it again and runs the emptiness check. Settings, logins and users are kept. Exit code 0 and the line `EMPTY: ...` mean every checked Backend holds no imported item.
+3. Cold reset (a check does it by itself): `python3 -I tools/brain/testbed.py reset` (Codename: Kaiju alone) or `... reset altmount-kf kaijuflow` (both). It stops each copy, restores it from `templates/` (AltMount's database, metadata, `.nzbs` and segment cache, KaijuFlow's health/dead caches and stats), starts it again and runs the emptiness check. Settings, logins and users are kept. Exit code 0 and the line `EMPTY: ...` mean every checked Backend holds no imported item.
 4. Emptiness check alone: `python3 -I tools/brain/testbed.py check [side ...]` (database tables, the Backend's own API/WebDAV listing, leftover files, cache files). Exit 1 and `NOT EMPTY: ...` lines otherwise.
 5. Stop when done: `python3 -I tools/brain/testbed.py stop`. `status` lists the test containers.
 

@@ -299,7 +299,7 @@ class WorkflowTest(unittest.TestCase):
                     continue
                 self.assertNotIn(key, expected)
                 expected[key] = self.as_proof(job)
-        self.assertGreaterEqual(len(expected), 7)
+        self.assertGreaterEqual(len(expected), 6)
         for key, job in expected.items():
             with self.subTest(key):
                 self.assertEqual(self.jobs.get(key), job, f'the job {key} of {copyproof.WORKFLOW} must read:\n{job}')

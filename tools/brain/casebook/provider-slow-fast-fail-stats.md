@@ -12,6 +12,7 @@ confirm:
   - clue: altmount-import-stalled-on-stats
     answer: yes
 fix: none yet
+superseded: 0.9.0
 seen:
   - check: 2026-12-02T135955Z-full-check
     title: The Closer S04E04
@@ -58,3 +59,4 @@ None yet. A cause that is Usenet's gets a workaround, no ticket.
 
 - 2026-12-02: written up from Case log `regeneration-first-byte-b1ab7eb0` (probable) by the diagnosing agent (#287).
 - 2026-12-03: re-signed as a check miss by the owner ("Re-sign as a check miss"): the NTb post whose import stalled had passed its Health check, which Diagnosis did not see while a blocked NTb post of the same name came first (#423). Old sign `regeneration | first_byte ok | -` (kind regeneration); the Case log keeps the old fingerprint.
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in AltMount v0.4.0, which 0.9.0 took out. A lead only for plays AltMount made.

@@ -14,6 +14,7 @@ confirm:
   - clue: altmount-refused-import
     answer: yes
 fix: none yet
+superseded: 0.9.0
 seen:
   - check: 2026-12-20T173255Z-quick-check
     title: "X-Men: Days of Future Past"
@@ -66,3 +67,4 @@ None yet (tracked in #1214). A cause that is indexer's gets a workaround in Code
 ## History
 
 - 2026-12-20: written up from Case log `check-miss-import-wait-fa960df0` (proved) by the diagnosing agent (#287).
+- 2026-12-23: superseded by 0.9.0 (#1314): the cause was in AltMount v0.4.0, which 0.9.0 took out. A lead only for plays AltMount made.
