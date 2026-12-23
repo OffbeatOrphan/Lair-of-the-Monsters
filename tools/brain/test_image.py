@@ -17,7 +17,8 @@ import brainrun
 ALLOW_LIST = tuple(i for i in brainrun.BUILD_INPUTS if i not in ('Dockerfile', '.dockerignore', '.gitattributes'))
 # Made-up leftovers of a local build or a local copy, never tracked, that a `docker build .` would also see.
 LEFTOVERS = ('node_modules/express/index.js', 'ui/node_modules/react/index.js', 'dist/server.js', 'ui/dist/index.html',
-             '.env', 'config/config.json', 'src/server.log', 'notes.md')
+             '.env', 'config/config.json', 'src/server.log', 'notes.md',
+             'distributor/rust/target/release/kaiju-distributor')
 
 
 def _pattern_regex(pattern):
@@ -85,7 +86,8 @@ class BuildContextTest(unittest.TestCase):
         self.assertEqual(outside, [], 'the image ignore list lets these in, but they are not on the allow-list')
 
     def test_a_local_builds_leftovers_inside_the_allowed_folders_stay_out(self):
-        for path in ('ui/node_modules/react/index.js', 'ui/dist/index.html', 'src/server.log'):
+        for path in ('ui/node_modules/react/index.js', 'ui/dist/index.html', 'src/server.log',
+                     'distributor/rust/target/release/kaiju-distributor'):
             self.assertFalse(let_in(path, self.patterns), path)
 
     def test_everything_on_the_allow_list_reaches_the_build(self):

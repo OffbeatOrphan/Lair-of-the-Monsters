@@ -54,6 +54,20 @@ docker run --rm --entrypoint sh "$IMAGE" -ceu '
     fi
   done
 
+  # The Go program AltMount uses, and the Yamata Reactor beside it, which says so when it is run without its socket
+  if [ ! -x "$app_root/kaiju-distributor" ]; then
+    echo "FAIL: missing program: $app_root/kaiju-distributor" >&2
+    exit 1
+  fi
+  said="$("$app_root/yamata-reactor/kaiju-distributor" 2>&1 || true)"
+  case "$said" in
+    *"-socket is required"*) ;;
+    *)
+      echo "FAIL: the Yamata Reactor does not run in this image: $said" >&2
+      exit 1
+      ;;
+  esac
+
   maps="$(find "$app_root/dist" "$app_root/ui/dist" -name "*.map")"
   if [ -n "$maps" ]; then
     echo "FAIL: unexpected source map files found:" >&2
