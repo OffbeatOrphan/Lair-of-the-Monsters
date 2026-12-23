@@ -66,6 +66,8 @@ else:
 DOCKER = '''#!/usr/bin/python3 -I
 import os, shutil, sys
 args = sys.argv[1:]
+with open(os.path.join(os.environ['GH_RELEASES'], 'docker-calls'), 'a') as f:
+    f.write(args[0] + '\\n')
 image, _, digest = args[-1].partition('@sha256:')
 saved = os.path.join(os.environ['GH_RELEASES'], 'images', digest)
 if not os.path.exists(saved):
@@ -257,8 +259,8 @@ class PlaceTest(SignCase):
             self.assertIn('signversion.py make main', said)
 
 
-class VersionTest(SignCase):
-    """`signversion.py <number>`, between GitHub's build and the publish."""
+class VersionCase(SignCase):
+    """A draft of a Version, between GitHub's build and the publish."""
 
     def setUp(self):
         super().setUp()
@@ -313,6 +315,10 @@ class VersionTest(SignCase):
         git('tag', '-f', 'v' + number)
         return git('rev-parse', 'HEAD')
 
+    def put(self, path, data):
+        with open(path, 'wb') as f:
+            f.write(data)
+
     def on(self, draft):
         """The files on a draft."""
         return sorted(n for n in os.listdir(draft) if not n.startswith('.'))
@@ -325,6 +331,10 @@ class VersionTest(SignCase):
         return subprocess.run([sys.executable, '-I', self.path('repo/installer/rescue.py'), 'check',
                                os.path.join(version_folder, versionfile.FILE),
                                os.path.join(signature_folder, versionfile.FILE + '.sig')]).returncode == 0
+
+
+class VersionTest(VersionCase):
+    """`signversion.py <number>`, between GitHub's build and the publish."""
 
     def test_a_versions_signature_stays_on_brain(self):
         draft = self.release('0.1.1')
@@ -516,10 +526,6 @@ class VersionTest(SignCase):
         self.assertEqual(code, 1, said)
         self.assertIn('The search could not run', said)
 
-    def put(self, path, data):
-        with open(path, 'wb') as f:
-            f.write(data)
-
     def test_notes_changed_after_the_signing_are_searched_before_the_signature_goes_on(self):
         draft = self.release('0.2.0')
         self.assertEqual(self.sign('0.2.0', typed=[MAIN])[0], 0)
@@ -548,6 +554,52 @@ class VersionTest(SignCase):
         code, said = self.sign('0.1.1')
         self.assertEqual(code, 1, said)
         self.assertIn('cloud', said)
+
+
+class ImageOnceTest(VersionCase):
+    """#1278: the image is searched once, and again only when something that could change the answer did."""
+
+    def setUp(self):
+        super().setUp()
+        self.receipts = os.path.join(self.home, '.local', 'share', 'kaijuflow-searched')
+        self.draft = self.release('0.2.0')
+
+    def search(self, number='0.2.0', code=0):
+        """(what `signversion.py search` said, what Docker was asked for): it must end with `code`."""
+        calls = os.path.join(self.releases, 'docker-calls')
+        if os.path.exists(calls):
+            os.remove(calls)
+        got, said = self.sign('search', number)
+        self.assertEqual(got, code, said)
+        if not os.path.exists(calls):
+            return said, []
+        with open(calls) as f:
+            return said, f.read().split()
+
+    def searched(self, number='0.2.0', code=0):
+        said, docker = self.search(number, code)
+        self.assertEqual(docker, ['pull', 'save'], said)
+        self.assertNotIn('was searched before', said)
+        return said
+
+    def not_searched(self):
+        said, docker = self.search()
+        self.assertEqual(docker, [], said)
+        self.assertIn('was searched before', said)
+        return said
+
+    def receipt(self):
+        """The path of the one receipt there is."""
+        name, = os.listdir(self.receipts)
+        return os.path.join(self.receipts, name)
+
+    def test_after_a_clean_search_the_image_is_neither_downloaded_nor_saved(self):
+        self.searched()
+        self.not_searched()
+        code, said = self.sign('0.2.0', typed=[MAIN])  # nor when it is signed
+        self.assertEqual(code, 0, said)
+        self.assertIn('was searched before', said)
+        self.not_searched()
 
 
 if __name__ == '__main__':

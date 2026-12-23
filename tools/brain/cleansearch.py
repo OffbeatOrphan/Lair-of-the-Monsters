@@ -12,6 +12,10 @@ look inside something, is a find too. What can be searched, as many as you like 
                                paths of other people's files ('usr/*', 'app/node_modules/*'): only unmistakable words count there
     Text(label, words)         a title, a pull request's text, notes, a branch's name
 
+`search(..., about=d)`, with `d` an empty dict, also puts in it `fingerprint`: one line that stands for this very search, with its
+word lists, private words and secrets, and shows none of them. The same things searched with the same fingerprint give the same
+answer. It is left out when the search did not end, or met a 7z or rar, which another program opens.
+
 The same from a shell; exit 0 only when nothing was found:
 
     python3 -I tools/brain/cleansearch.py repo FOLDER [SHA | ^SHA ...]
@@ -33,6 +37,7 @@ import bz2
 import dataclasses
 import fnmatch
 import gzip
+import hashlib
 import html
 import io
 import json
@@ -57,6 +62,8 @@ WORDS = os.path.join(HERE, 'clean-words.txt')
 PRIVATE_WORDS = '~/.config/kf-private/private-words.txt'  # a fixed place outside every repo and every build's folder (#718's review)
 TEST_DIR = '~/kaijuflow-test'  # never another one: an agent's TEST_DIR must not choose which keys are looked for
 KEY_FILE = 'indexers.json'
+with open(os.path.abspath(__file__), 'rb') as _f:
+    SOURCE = _f.read()  # now, as it was loaded: the file can change while a search runs
 STAND_IN = ('OffbeatOrphan', '282180860+OffbeatOrphan@users.noreply.github.com')  # the public commits' author: no find
 
 # Between a name's parts: up to six signs, each a run of spaces and line ends however long, a markup tag (<tspan x="0">), or another
@@ -70,6 +77,7 @@ COLORS = re.compile(rb'''(?:(?<![a-z])(?:[a-z]+-)*(?:colou?r|background|border|o
 SHORTEST_KEY = 10  # as backup.sh: a shorter value is a setting or a common word
 SHORT, RUN = 6, 8  # in a binary file, a match under SHORT letters counts only in RUN readable ones: else it is there by chance
 DEEPEST = 8
+SEVEN = (b'Rar!\x1a\x07', b'7z\xbc\xaf\x27\x1c')  # how a file that 7z opens begins
 BASE64 = re.compile(rb'[A-Za-z0-9+/]{12,}={0,2}|[A-Za-z0-9_-]{12,}={0,2}')  # a run long enough to hold the old name
 
 
@@ -95,8 +103,8 @@ class CannotRun(Exception):
     """Said in one sentence, as a find."""
 
 
-def search(*things):
-    """Every find, one line each; [] when there is none. Never raises."""
+def search(*things, about=None):
+    """Every find, one line each; [] when there is none. Never raises. `about`, a dict, gets the search's `fingerprint`."""
     finds = {}  # in order, each once
     try:
         if not things:
@@ -104,6 +112,8 @@ def search(*things):
         look = _Look(finds)
         for thing in things:
             {Repo: look.repo, Files: look.files, Text: look.text}[type(thing)](thing)
+        if about is not None and look.alone:
+            about['fingerprint'] = look.fingerprint()
     except Exception as e:  # noqa: BLE001  whatever went wrong, the answer is no
         why = e if isinstance(e, CannotRun) else type(e).__name__
         finds[f'The search could not run: {why}'] = None
@@ -307,7 +317,7 @@ def _opened(data):
     if data.startswith(b'\x28\xb5\x2f\xfd'):
         from compression import zstd  # Python 3.14; without it the file cannot be looked into
         return [(None, zstd.decompress(data))]
-    if data.startswith((b'Rar!\x1a\x07', b'7z\xbc\xaf\x27\x1c')):
+    if data.startswith(SEVEN):
         return _seven(data)
     if data[257:262] == b'ustar':
         return _tar(io.BytesIO(data))
@@ -388,6 +398,14 @@ class _Look:
         self.seen = set()
         self.written = True  # a repo's files and a text are what a person wrote; a Files search reads what was built
         self.in_repo = False  # inside notes (#896) are looked for only in a repo's files
+        self.alone = True  # no other program had a part in the answer: 7z can be missing, too slow or out of memory one time
+
+    def fingerprint(self):
+        """One line for all that decides what this search finds: its code, this Python, and every word and secret it looks for.
+        The keys among them are long and random, so nothing can be guessed back from it."""
+        lists = ([(where, what, rx.pattern) for where, what, rx in self.words],
+                 *([rx.pattern for rx in some] for some in (self.names, self.parts, self.fine)), self.secrets)
+        return hashlib.sha256(repr((SOURCE, sys.version, lists)).encode()).hexdigest()
 
     def found(self, place, what):
         """A find. A private name, an address or a key can be in the place itself, a file's name: it is not shown."""
@@ -486,6 +504,7 @@ class _Look:
         """A file's bytes and, of an archive, what is in it."""
         theirs = theirs or any(fnmatch.fnmatchcase(path, o) for o in others)
         mixed = False
+        self.alone = self.alone and not data.startswith(SEVEN)
         try:
             inside = _opened(data)
             # An image's layer holds their files and ours: as a whole it is read as theirs, and then each file in it as what it is.
