@@ -30,9 +30,11 @@ those of the images, and the lookout holds the published Version against it (las
 leaves none, and any new search voids the one before. After a wanted edit of a published Version, `search` is typed again.
 
 Signing reads the draft's Version file, signs exactly those bytes and checks the signature as a laptop will. Both files are
-kept in ~/.local/share/kaijuflow-signed/<tag>. A Test Version's signature then goes on its draft at once; a Version's stays
-on this computer until its test on the blank machine passed (#707): `attach` refuses before that, and versiontest.py
-calls it after. It searches the title, notes and files once more, as they can have changed since.
+kept in ~/.local/share/kaijuflow-signed/<tag>, with the draft's exact files, title and notes as they were searched (`save`): the
+blank machine's test (versiontest.py) reads those, so it needs no key (#1287). A Test Version's signature then goes on its draft at
+once; a Version's stays on this computer until that test passed (#707): `attach` refuses before that, and the owner's `finish`
+(release.py) calls it after. It searches the title, notes and files once more, as they can have changed since.
+The owner's `sign` (release.py) is `sign_version` too, with the main key.
 """
 import base64
 import contextlib
@@ -40,6 +42,7 @@ import getpass
 import hashlib
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -64,6 +67,8 @@ SIGNED_FOLDER = os.path.expanduser('~/.local/share/kaijuflow-signed')
 SEARCHED_FOLDER = os.path.expanduser(lastsearch.FOLDER)  # the receipts of searched images (#1278), and of the last searches (#1283)
 SIGNATURE_FILE = versionfile.FILE + '.sig'
 TESTED_FILE = 'tested.json'  # beside the signature: what the blank machine's test passed (#707)
+SAVED_FILES, SAVED_ABOUT = 'files', 'about.json'  # beside it too: the draft's files, and its title and notes, as they were signed (#1287)
+UPDATE, FAILURE = 'the update from ', 'the forced failure from '  # the two steps of that test, each with the older Version's number
 OTHER = {'main': 'spare', 'spare': 'main'}
 SHORTEST = 16  # letters in a password: the locked file will be in a cloud, where a short one could be guessed
 # In the image, the folders of Node's and Linux's files and the packages: any other folder is ours
@@ -72,6 +77,7 @@ SHOWN = 20  # finds
 with open(os.path.abspath(__file__), 'rb') as _f:
     SOURCE = _f.read()  # now, as it was loaded: the file can change while a search runs
 TOOL = 'python3 -I tools/brain/signversion.py'
+SIGN = 'ck-owner python3 -I tools/brain/release.py sign'
 USAGE = __doc__.split('\n\n')[1]
 
 
@@ -210,6 +216,11 @@ def version_file(number):
         gh('release', 'download', versionfile.tag(number), '--pattern', versionfile.FILE, '--dir', folder)
         with open(os.path.join(folder, versionfile.FILE), 'rb') as f:
             data = f.read()
+    return data, read_version_file(number, data)
+
+
+def read_version_file(number, data):
+    """What `data`, the Version file of Version `number`, says; Stop when it cannot be used."""
     try:
         says = json.loads(data)
     except ValueError:
@@ -217,7 +228,7 @@ def version_file(number):
     why = versionfile.fault(says, number)
     if why:
         raise Stop(f"Codename: Kaiju {number}'s {versionfile.FILE} cannot be used: {why}.")
-    return data, says
+    return says
 
 
 def draft_version_file(number):
@@ -284,6 +295,7 @@ def refuse_finds(number, data, says, image=True, source=False, last=False):
     its files, which must be the ones the Version file (`data`, and what it `says`) names, and with `image` the whole image, unless
     a receipt says that this same search found nothing in it before.
     With `source`, then also when the draft is not what the commit the owner tagged makes (refuse_unlike_source).
+    Returns the Release's title and notes, {'name', 'body'}, and {name: bytes} of all its files, exactly as they were searched.
     Any search voids the receipt of an earlier last search; with `last` (last_search) a clean one writes a new one, of exactly
     what it read, and Stop when the owner's signature is not on it or not right."""
     release = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'isDraft,name,body,assets'))
@@ -323,8 +335,8 @@ def refuse_finds(number, data, says, image=True, source=False, last=False):
             finds = list(dict.fromkeys([*finds, *more]))  # why a search could not run is said once
         if finds:
             more = [f'and {len(finds) - SHOWN} more'] if len(finds) > SHOWN else []
-            said = [f'Something old or private is in the draft of Codename: Kaiju {number}, or it could not be searched, so it is',
-                    'not signed and must not be published. Tell the session:'] if release['isDraft'] else [
+            said = [f'Something old or private is in the draft of Codename: Kaiju {number}, or it could not be searched, so it',
+                    'must not be published. Tell the session:' if last else 'is not signed and must not be published. Tell the session:'] if release['isDraft'] else [
                     f'Something old or private is in Codename: Kaiju {number}, which is published, or it could not be searched.', 'Tell the session at once:']
             raise Stop('\n'.join([*said, *finds[:SHOWN], *more]))
         if new:
@@ -341,6 +353,7 @@ def refuse_finds(number, data, says, image=True, source=False, last=False):
             except OSError as e:
                 raise Stop(f'Nothing was found, but the receipt of this search could not be written ({e.strerror}), so it does not count as the\n'
                            'last one. Tell the session.') from None
+    return {'name': release['name'], 'body': release['body']}, there
 
 
 def refuse_unlike_source(number, says, files):
@@ -422,44 +435,111 @@ def kept_signature(number, data):
         with open(kept(number, SIGNATURE_FILE), 'rb') as f:
             signature = f.read()
     except FileNotFoundError:
-        raise Stop(f'Codename: Kaiju {number} is not signed yet. The owner signs it: ck-owner {TOOL} {number}') from None
+        raise Stop(f'Codename: Kaiju {number} is not signed yet. The owner signs it: {SIGN} {number}') from None
     if not rescue.signed(data, signature):
-        raise Stop(f'The draft of Codename: Kaiju {number} changed since it was signed. Sign it again: ck-owner {TOOL} {number}')
+        raise Stop(f'The draft of Codename: Kaiju {number} changed since it was signed. Sign it again: {SIGN} {number}')
     return signature
+
+
+def save(number, data, signature, about, files):
+    """Keep what was signed on this computer: the Version file `data`, its signature, and the draft's title and notes (`about`) and
+    `files` as refuse_finds gave them. The signature goes first and comes last: with it there, all of the rest is."""
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(kept(number, SIGNATURE_FILE))
+    with contextlib.suppress(FileNotFoundError):
+        shutil.rmtree(kept(number, SAVED_FILES))
+    for name, content in files.items():
+        if name != SIGNATURE_FILE:  # of an earlier signing
+            lastsearch.write_own(os.path.join(kept(number, SAVED_FILES), name), content)
+    for name, content in ((SAVED_ABOUT, json.dumps(about).encode()), (versionfile.FILE, data), (SIGNATURE_FILE, signature)):
+        lastsearch.write_own(kept(number, name), content)
+
+
+def saved(number):
+    """What `save` kept of Version `number`: (its Version file's bytes, what that says, its signature, the draft's title and notes, and
+    {name: bytes} of the draft's files). Stop unless the signature is right for that Version file and each file it names is the one it names."""
+    again = f'So it is signed again: {SIGN} {number}'
+    try:
+        with open(kept(number, SIGNATURE_FILE), 'rb') as f:
+            signature = f.read()
+    except FileNotFoundError:
+        raise Stop(f'Codename: Kaiju {number} is not signed yet. The owner signs it: {SIGN} {number}') from None
+    files = {}
+    try:
+        with open(kept(number, versionfile.FILE), 'rb') as f:
+            data = f.read()
+        with open(kept(number, SAVED_ABOUT), encoding='utf-8') as f:
+            about = json.load(f)
+        for name in os.listdir(kept(number, SAVED_FILES)):
+            with open(os.path.join(kept(number, SAVED_FILES), name), 'rb') as f:
+                files[name] = f.read()
+        whole = isinstance(about, dict) and set(about) == {'name', 'body'}
+    except (OSError, ValueError):
+        whole = False
+    if not whole:
+        raise Stop(f"What was saved of Codename: Kaiju {number}'s draft when it was signed is not whole. {again}")
+    if not rescue.signed(data, signature):
+        raise Stop(f'The Version file saved of Codename: Kaiju {number} is not the one that was signed. {again}')
+    says = read_version_file(number, data)
+    for name, right in ((versionfile.FILE, versionfile.fingerprint(data)), *((name, says.get(part)) for part, name in versionfile.PARTS.items())):
+        if name not in files or versionfile.fingerprint(files[name]) != right:
+            raise Stop(f"The saved {name} of Codename: Kaiju {number} is not the one its signed Version file names. {again}")
+    return data, says, signature, about, files
 
 
 def tested(number, data):
     """What the blank machine's test (versiontest.py, #707) passed with exactly this Version file: {'versionFile', 'passed':
-    [the steps], 'done': whether that was all of them}. A draft built again starts from nothing."""
-    fresh = {'versionFile': versionfile.fingerprint(data), 'passed': [], 'done': False}
+    [the steps], 'done': whether that was all of them, 'rehearsal': False}. A draft built again starts from nothing."""
+    fresh = {'versionFile': versionfile.fingerprint(data), 'passed': [], 'done': False, 'rehearsal': False}
     try:
         with open(kept(number, TESTED_FILE), encoding='utf-8') as f:
             record = json.load(f)
     except (FileNotFoundError, ValueError):
         return fresh
-    return record if isinstance(record, dict) and record.get('versionFile') == fresh['versionFile'] else fresh
+    ours = isinstance(record, dict) and record.get('versionFile') == fresh['versionFile'] and record.get('rehearsal') is False
+    return record if ours and isinstance(record.get('passed'), list) else fresh
+
+
+def refuse_untested(number, data):
+    """Stop unless the blank machine's test passed whole with exactly this Version file: both steps, from the same older Version."""
+    record = tested(number, data)
+    if record.get('done') is not True or not any(UPDATE + str(step).removeprefix(FAILURE) in record['passed'] for step in record['passed'] if str(step).startswith(FAILURE)):
+        raise Stop(f'Codename: Kaiju {number} has not passed its test on the blank machine, so its signature stays here.\n'
+                   f'The session runs it, without your key: python3 -I {HERE}/versiontest.py {number}')
+
+
+def signed_draft(number, untested=False):
+    """The Version file on the draft of Version `number` and what it says, when that is the one the owner signed and, but for
+    `untested`, the one the blank machine's test passed with."""
+    data, says = draft_version_file(number)
+    kept_signature(number, data)
+    if not untested:
+        refuse_untested(number, data)
+    return data, says
 
 
 def attach(number):
     """Put the kept signature of Version `number` on its draft, if it is right for the Version file there now and, but for
     a Test Version, the blank machine's test passed with that file: the hold before a publish (#707)."""
-    data, says = draft_version_file(number)
-    kept_signature(number, data)
-    if not versionfile.NUMBER.match(number).group(2) and tested(number, data)['done'] is not True:
-        raise Stop(f'Codename: Kaiju {number} has not passed its test on the blank machine, so its signature stays here.\n'
-                   f'The owner runs it: ck-owner python3 -I {HERE}/versiontest.py {number}')
+    data, says = signed_draft(number, untested=is_test(number))
     refuse_finds(number, data, says, image=False)  # the image is the one searched before it was signed
     gh('release', 'upload', versionfile.tag(number), kept(number, SIGNATURE_FILE), '--clobber')
 
 
-def sign_version(number, which):
+def is_test(number):
+    return bool(versionfile.NUMBER.match(number).group(2))
+
+
+def sign_version(number, which='main'):
+    """Search the draft of Version `number`, hold it against the tagged commit, ask the owner's password and sign it: kept here with all of
+    the draft (`save`), and on the draft at once for a Test Version. What `sign` of release.py does (#1287)."""
     own_terminal()
     path = key_path(which)
     if not os.path.exists(path):
         raise Stop(f'Your {which} key is not on this computer. Copy its file from your cloud to this place:\n    {path}')
     data, says = draft_version_file(number)
     print(f'One or two minutes, please: Codename: Kaiju {number} is searched for anything old or private first.', flush=True)
-    refuse_finds(number, data, says, source=True)
+    about, files = refuse_finds(number, data, says, source=True)
     print(f"Codename: Kaiju {number} is ready to sign. GitHub built it from commit {says['commit'][:7]}.\n"
           'Nothing shows while you type. That is normal.\n')
     for left in (2, 1, 0):
@@ -472,15 +552,16 @@ def sign_version(number, which):
     if not rescue.signed(data, signature):
         raise Stop(f'Codename: Kaiju does not know this key: the public line of your {which} key is not in installer/rescue.py\n'
                    'here. Tell the session.')
-    os.makedirs(os.path.join(SIGNED_FOLDER, versionfile.tag(number)), exist_ok=True)
-    for name, content in ((versionfile.FILE, data), (SIGNATURE_FILE, signature)):
-        with open(kept(number, name), 'wb') as f:
-            f.write(content)
-    if versionfile.NUMBER.match(number).group(2):
+    save(number, data, signature, about, files)
+    if is_test(number):
         try:
             attach(number)
         except Stop as e:
             raise Stop(str(e), after='It is signed, but the signature is not on GitHub yet. Type the same line again.') from None
+
+
+def say_signed(number):
+    if is_test(number):
         print(f'\nDone. Codename: Kaiju {number} is signed, and the signature is on its draft. Tell the session: "signed".')
     else:
         print(f'\nDone. Codename: Kaiju {number} is signed. The signature stays on this computer until the test machine has tried\n'
@@ -500,7 +581,8 @@ def main(argv):
             search_version(argv[1].removeprefix('v'))
         elif versionfile.NUMBER.match(number) and (len(argv) == 1 or len(argv) == 2 and argv[1] in OTHER):
             fresh_folder()
-            sign_version(number, argv[1] if len(argv) == 2 else 'main')
+            sign_version(number, *argv[1:])
+            say_signed(number)
         else:
             print(USAGE, file=sys.stderr)
             return 2
