@@ -51,7 +51,7 @@ test('a Backend with no check of its own is never handed a Source, clicked or by
   try {
     await captureLogs(async () => {
       await assert.rejects(prepareStream(clicked), /could not check the Source: the Backend makes no Play-time check/);
-      const ended = playEntryFromCandidates(play, [{ ...entry, size: 1000 }] as Parameters<typeof playEntryFromCandidates>[1], config.play);
+      const ended = playEntryFromCandidates(play, [{ ...entry, size: 1000 }] as Parameters<typeof playEntryFromCandidates>[1], config.play as unknown as Parameters<typeof playEntryFromCandidates>[2]);
       await assert.rejects(getSessionPromise(play.sessionKey)!, /All candidates exhausted/);
       await ended;
     });
