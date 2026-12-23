@@ -643,8 +643,9 @@ class App:
 
     def practice(self, call, depth):
         """Whether `call`, which runs release.py, is its practice mode or its help, and nothing on the line can make it another."""
-        if depth or self.before or self.set or call.wrapped or call.piped or call.env or call.writes or call.blind or BLIND.search(call.raw):
+        if depth or self.before or self.set:
             return False
+        # As written, so that a setting before it, a redirect, a variable or a comment is a word too many
         words = [unquote(w) for w in raw_words(call.raw) if w != '2>&1']
         if words[:2] not in (['python3', '-I'], ['/usr/bin/python3', '-I']) or os.path.basename(''.join(words[2:3])) != 'release.py':
             return False

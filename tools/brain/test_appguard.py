@@ -536,7 +536,7 @@ class OwnersCommandsTest(AppGuardCase):
                 f'{self.OPEN} -- --practice', f'{self.OPEN} $P --practice', f'P=--practice; {self.OPEN} $P', f'{self.OPEN} ${{P:---practice}}', f'{self.OPEN} $(echo --practice)', f'{self.OPEN}\n--practice',
                 f'{real} open', f'{real} > tools/brain/release.py', f'{real}; {self.OPEN}', f'{self.OPEN}; {real}', f'{real} & {self.OPEN}', f'{real} | xargs {self.OPEN}',
                 f'python3() {{ command python3 "${{@:1:4}}"; }}; {real}', f"alias python3='x'; {real}", f'true; {real}', f'PATH=/tmp/x {real}', f'export PATH=/tmp/x; {real}', f'env PATH=/tmp/x {real}',
-                f'echo {real} | xargs -n 5 env', f'echo {real} | parallel', f'echo x | xargs {real}', f'./python3 -I tools/brain/release.py open 0.9.0 --practice', 'python3 tools/brain/release.py open 0.9.0 --practice',
+                f'echo {real} | xargs -n 5 env', f'echo {real} | parallel', f'echo x | xargs {real}', './python3 -I tools/brain/release.py open 0.9.0 --practice', 'python3 tools/brain/release.py open 0.9.0 --practice',
                 f'{real} | tee tools/brain/release.py', f'timeout 9 {real}', f"python3 -c 'import os; os.system(\"{real}\")'")
 
     def test_reading_or_naming_it_passes(self):

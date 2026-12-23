@@ -411,6 +411,12 @@ class WithdrawTest(ReleaseCase):
         self.git('push', '-q', 'origin', f':{BRANCH}')
         self.stops('in the public main already', 'withdraw', '0.9.0')
 
+    def test_one_that_went_in_by_githubs_button_as_another_commit_stops(self):
+        self.does('open', '0.9.0')
+        self.github(pulls=[{**self.state()['pulls'][0], 'state': 'closed', 'merged_at': '2026-12-22T11:00:00Z'}])
+        self.git('push', '-q', 'origin', f':{BRANCH}')
+        self.stops('in the public main already', 'withdraw', '0.9.0')
+
     def test_a_second_copy_of_a_number_whose_first_is_in_main_can_go(self):
         self.does('open', '0.9.0')
         self.git('push', '-q', 'origin', 'main', f':{BRANCH}')
@@ -470,6 +476,8 @@ class PracticeTest(ReleaseCase):
         with open(release.__file__) as f:
             text = f.read()
         self.assertEqual(re.findall(r"^.*(?:'push', |'(?:create|close|rerun)').*$", text, re.M), re.findall(r"^ +change\(job, g.*$", text, re.M))
+        ran = []
         with self.assertRaises(AssertionError):
-            release.change(release.Job('open', '0.9.0', True), lambda: self.fail('it ran'), may=())
+            release.change(release.Job('open', '0.9.0', True), lambda: ran.append(1), may=())
+        self.assertEqual(ran, [])
         self.assertEqual(self.type('open', '0.9.0', '--prac')[0], 2)
