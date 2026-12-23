@@ -156,8 +156,8 @@ def change(job, tool, *args, may):
 
 
 @contextlib.contextmanager
-def without_key():
-    """The Lair is asked as in a session: the owner's key is for the app's repo."""
+def key_aside():
+    """Takes the owner's key away for a while and puts it back: the Lair is asked as in a session."""
     kept = {k: os.environ.pop(k) for k in KEYS if k in os.environ}
     try:
         yield
@@ -252,7 +252,7 @@ def check_not_published(job):
 
 
 def check_proven(job):
-    with without_key():
+    with key_aside():
         answer, why = copyproof.ask(copyproof.tree_of(job.folder, job.copy))
     if answer == copyproof.RUNNING:
         raise Stop(f'The tests of this copy in the Lair are still running: {why}', 'Next: the AI waits for them and tells you. Then you type the same line again.')
@@ -343,7 +343,7 @@ def check_open(job):
 
 def check_passed(job):
     """Every check that the public main requires: its newest run passed, on exactly this commit."""
-    with without_key():  # anyone may read them
+    with key_aside():  # anyone may read them
         try:
             names = prwatch.expected_checks('main', prwatch.gh, REPO)
         except prwatch.GhError as e:
@@ -367,7 +367,7 @@ def check_passed(job):
 def check_looked(job):
     """A whole look by the lookout, of the public repo as it is now, found nothing. It looks itself when the kept answer is not of now."""
     unsure = 'The lookout cannot tell whether the public repo is clean'
-    with without_key():  # it looks as a stranger
+    with key_aside():  # it looks as a stranger
         finds = lookout.kept(LOOK)
         if finds is None:
             print('The lookout looks at everything public now. This can take some minutes.', flush=True)

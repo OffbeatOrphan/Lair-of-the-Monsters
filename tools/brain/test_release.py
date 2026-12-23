@@ -28,7 +28,9 @@ REPO, BRANCH = release.REPO, 'version-0.9.0'
 OWNERS = 'ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py'
 LAIR_RUNS = f'repos/{copyproof.LAIR}/actions'
 
-# As gh does: GitHub's JSON, or its error and exit 1. `state.json` is GitHub; the branches are asked of the bare repo
+# Read on gh 2.106.0 (2026-12-22): `gh api --help`, `gh pr create --help`, `gh pr close --help`, `gh run rerun --help`,
+# and read-only `gh api repos/.../compare/main...HEAD --jq .status` (identical/behind/ahead/diverged) and `branches/main`.
+# Prints GitHub's JSON (or `--jq .status`), or its error on stderr and exits 1. `state.json` is GitHub; branches are asked of the bare repo.
 GH = '''#!{python}
 import json, os, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__))
@@ -70,7 +72,8 @@ if args[0] == 'api':
         held = git('merge-base', '--is-ancestor', sha, 'main').returncode
         if held > 1:
             no('gh: Not Found (HTTP 404)')
-        print('ahead' if held else 'identical' if sha == heads['main'] else 'behind')
+        ahead = git('merge-base', '--is-ancestor', 'main', sha).returncode
+        print('identical' if sha == heads['main'] else 'behind' if held == 0 else 'ahead' if ahead == 0 else 'diverged')
         sys.exit(0)
     else:
         no('gh: Not Found (HTTP 404)')
@@ -79,12 +82,14 @@ elif not os.environ.get('GH_TOKEN'):
     no('GraphQL: Resource not accessible by personal access token')
 elif args[:2] == ['pr', 'create']:
     of = dict(zip(args[2::2], args[3::2]))
+    if of.get('-R') != '{repo}':
+        no('unknown repo')
     if of['--head'] not in heads:
         no('pull request create failed: Head sha can\\'t be blank')
     s['pulls'].append({{'number': 40 + len(s['pulls']), 'state': 'open', 'merged_at': None, 'title': of['--title'], 'head': {{'ref': of['--head'], 'sha': heads[of['--head']]}}}})
-elif args[:2] == ['pr', 'close']:
+elif args[:2] == ['pr', 'close'] and args[3:] == ['-R', '{repo}']:
     next(p for p in s['pulls'] if str(p['number']) == args[2])['state'] = 'closed'
-elif args[:2] == ['run', 'rerun'] and args[3] == '--failed':
+elif args[:2] == ['run', 'rerun'] and args[3:] == ['--failed', '-R', '{repo}']:
     next(r for r in s['runs'] if str(r['id']) == args[2]).update(status='queued', conclusion=None)
 else:
     no('unknown command')

@@ -72,7 +72,7 @@ The settings env can set for a user are not tuning numbers and work with the dev
 
 ## How a Version is made
 
-The owner types four lines, `open`, `ship`, `sign` and `finish`, and clicks "Publish release". The lead, an agent, does everything between them and hands over one line at a time. The example Version here is 0.9.0; a Test Version (GLOSSARY) goes the same way as `0.9.0-test.1`.
+The owner types four lines, `open`, `ship`, `sign` and `finish`, and clicks "Publish release". The AI (the lead agent) does everything between them and hands over one line at a time. The example Version here is 0.9.0; a Test Version (GLOSSARY) goes the same way as `0.9.0-test.1`.
 
 The rules behind it: [Only the owner publishes a Version](tools/brain/docs/rules.md#only-the-owner-publishes-a-version), [Only the owner pushes to the app's public repo](tools/brain/docs/rules.md#only-the-owner-pushes-to-the-apps-public-repo), [A copy is proven in the Lair first](tools/brain/docs/rules.md#a-copy-is-proven-in-the-lair-first), [A Version passes on the blank machine first](tools/brain/docs/rules.md#a-version-passes-on-the-blank-machine-first), [Every Version gets a security check first](tools/brain/docs/rules.md#every-version-gets-a-security-check-first).
 
@@ -88,9 +88,9 @@ Paste each line into a terminal window of your own, in any folder. That goes for
 | 4 | `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/release.py finish 0.9.0` | Puts the signature on the draft, searches it a last time and gives you its link. |
 | 5 | You click "Publish release", on the page of the link line 4 gives | Publishes the Version. |
 
-- **Only type a line when the lead gives it to you.** Each line asks for the passphrase of your key in a box on the screen.
+- **Only type a line when the AI gives it to you.** Each line asks for the passphrase of your key in a box on the screen.
 - **It shows its plan, then waits 5 seconds.** Ctrl+C stops it. A line typed too early or twice does no harm.
-- **Then tell the lead how it ended:** the lead does not see that window.
+- **Then tell the AI how it ended:** the AI does not see that window.
   - A line starts with `Stopped:`? Copy everything from there to the end: why it stopped, what was done and what was not, and what comes next.
   - Else, when its last line starts with `Next:`, say "it ended with Next".
   - Neither? Copy what it says.
@@ -158,7 +158,7 @@ A number is spent only once it is published. Until then the same number is used 
 
 - Leave out the Version's name and the Install section: the publishing workflow adds both.
 - Codename: Kaiju's What changed shows the notes to people who update, without the sections headed exactly "What you need" and "Install" (each up to the next heading of the same or a higher level; `ui/src/app/version/Notes.tsx`). So put nothing there that an update needs said, and let the rest read well without them.
-- **A change once the draft is there** is made in `release/notes/` and on the draft. The file itself never goes on the draft: it may have two marks where the draft has its install and removal lines. So the owner fetches the draft's own text, the lead changes the words in it, and the owner puts it back:
+- **A change once the draft is there** is made in `release/notes/` and on the draft. The file itself never goes on the draft: it may have two marks where the draft has its install and removal lines. So the owner fetches the draft's own text, the AI changes the words in it, and the owner puts it back:
 
   ```
   ck-owner gh release view v0.9.0 -R OffbeatOrphan/Codename-Kaiju --json body --jq .body > /tmp/notes-0.9.0.md
@@ -186,7 +186,7 @@ Installed copies take an update only when the owner signed its Version file (ADR
 - **What `sign` does before it asks:** it looks for anything old or private in the draft's title, notes and files and in the whole image, one to two minutes. An image found clean is searched again only when the image, the search or what it looks for changed. Then it holds the draft against the commit the owner tagged in `~/code/Codename-Kaiju`: the commit, AltMount's pin, both programs, the compose file and the address of the Releases list. With a find or a difference it asks for no password and signs nothing.
 - **What it keeps:** the signature and the draft's exact files, title and notes, in `~/.local/share/kaijuflow-signed/`. The blank machine's test reads those. A Test Version's signature goes on its draft at once; a Version's goes on with `finish`, once that test passed. A draft built again is signed again.
 - **What `finish` leaves:** a receipt of its last search, of exactly what it read, in `~/.local/share/kaijuflow-searched/`. The lookout holds each published Version above 0.8.0 against its receipt, so a later change is noticed.
-- **The keys, made once:** `python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make main`, then `python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make spare`. Each makes one file, locked with its own password, and says where it is; the owner copies both files into their own cloud, never to GitHub. A session then runs `python3 -I tools/brain/signversion.py public` and puts the two public lines (not secret) in `KEYS` in `installer/rescue.py`, as two quoted lines, with a pull request.
+- **The keys, made once:** `python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make main`, then `python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py make spare`. Each makes one file, locked with its own password, and says where it is; the owner copies both files into their own cloud, never to GitHub. The AI then runs `python3 -I tools/brain/signversion.py public` and puts the two public lines (not secret) in `KEYS` in `installer/rescue.py`, as two quoted lines, with a pull request.
 - **A lost file or password:** the cloud's copy goes back in its place, or the spare key signs: `ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py 0.9.0 spare`. Nothing else is lost. To change a key, a Version carries the new `KEYS` and is signed with a key the computers still accept; with both keys lost, each computer needs one install by hand.
 
 ### Before the repo moves or goes private

@@ -120,7 +120,8 @@ def of_main(commit, tools='1' * 40, workflow='2' * 40):
 
 
 class AskCase(CopyCase):
-    """The command, with a stand-in `gh` before the real one. As gh does, it prints GitHub's JSON, or its error and exits 1."""
+    """The command, with a stand-in `gh` before the real one. Read on gh 2.106.0 (2026-12-22): `gh api --help` and read-only
+    `gh api` calls print GitHub's JSON on stdout, or its error on stderr and exit 1."""
 
     def ask(self, *runs, args=('--tree', TREE), total=None, broken=None, jobs_answer=True, more=None):
         answers = {f'repos/{copyproof.LAIR}/actions/workflows/clean-copy-proof.yml/runs?per_page=100':

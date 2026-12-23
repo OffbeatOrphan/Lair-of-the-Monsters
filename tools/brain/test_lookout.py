@@ -18,7 +18,7 @@ import lookout
 import test_signversion
 from test_signversion import test_signature
 from test_cleansearch import SearchCase
-from test_freshfolder import git, up_to_date
+from test_freshfolder import NOT_WHOLE, git, up_to_date
 
 R = f'/repos/{lookout.REPO}'
 OWNER = lookout.REPO.split('/')[0]
@@ -402,6 +402,18 @@ class LastSearchTest(LookoutCase):
             self.differs(f'the file {name}', 'its image')
         swap(name, b'no json')
         self.differs(f'the file {name}', 'its image')
+
+    def test_a_find_prints_the_owners_whole_line_for_the_last_search(self):
+        self.make('0.9.0')
+        self.publish('0.9.0', name='App 0.9')
+        whole = 'ck-owner python3 -I ~/code/Lair-of-the-Monsters/tools/brain/signversion.py search 0.9.0'
+        said = self.differs('its title', whole)
+        self.assertIsNone(NOT_WHOLE.search(said), said)
+        os.remove(os.path.join(self.receipts, 'last-v0.9.0.json'))
+        code, said = self.run_it()
+        self.assertEqual(code, 1, said)
+        self.assertIn(whole, said)
+        self.assertIsNone(NOT_WHOLE.search(said), said)
 
     def test_without_a_receipt_it_is_a_find(self):
         self.make('0.9.0')

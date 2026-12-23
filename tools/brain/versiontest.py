@@ -3,8 +3,8 @@ when that passed does the owner's `finish` (release.py) put the signature on the
 
     python3 -I tools/brain/versiontest.py 0.1.2                             the whole test, after the owner's `sign`
     python3 -I tools/brain/versiontest.py rehearse 0.1.2                    rehearse on a published Version (leaves no pass record)
-    python3 -I tools/brain/versiontest.py stand-in 0.1.2 [unsigned|changed] only the stand-in for the Releases list, on the
-                                                                            machine while it is on (#582)
+    python3 -I tools/brain/versiontest.py stand-in 0.1.2 [unsigned|changed] only the stand-in for the Releases list, on this
+                                                                            computer's blank machine while it is on (#582)
 
 The AI runs it (#1287). It takes no key of the owner's, drops one it is given, and never puts a signature on: it reads what `sign`
 saved here (`signversion.saved`), which must fit the signed Version file, and the older Version, which is public. Each step starts on
@@ -20,8 +20,9 @@ the memory, and never beside a live check there. It says so in its first line. W
 machine not whole), it says why and runs them here. A lost connection, a run that is stopped or an answer it cannot read is no pass, and
 the machine there turns itself off within 3 minutes; the same line again goes on where it was.
 
-`stand-in` gives the machine a Release's files: `unsigned` leaves the signature out, `changed` changes one letter of the Version file
-after it was signed. A draft's needs the owner's key, so only the owner types that.
+`stand-in` gives this computer's blank machine (~/kf-test-machine, while it is on) a Release's files: `unsigned` leaves the
+signature out, `changed` changes one letter of the Version file after it was signed. A draft's needs the owner's key, so only the
+owner types that.
 """
 import contextlib
 import datetime
@@ -388,14 +389,14 @@ class Keeper:
         self.save(status='done', phase='done')
 
 
-def without_key():
-    """The owner's key is for the app's repo: nothing here needs it, so no program started from here gets it (#1287)."""
+def drop_key():
+    """The owner's key is for the app's repo: nothing here needs it, so it is dropped for good before any program starts (#1287)."""
     for name in ('GH_TOKEN', 'GITHUB_TOKEN'):
         os.environ.pop(name, None)
 
 
 def test_version(number):
-    without_key()
+    drop_key()
     data, version, signature, about, files = signversion.saved(number)
     plan = make_plan(number, data, version, signature, about, files)
     folder = os.path.dirname(signversion.kept(number, PROGRESS_FILE))
@@ -406,7 +407,7 @@ def test_version(number):
 
 
 def rehearse_version(number):
-    without_key()
+    drop_key()
     none = f'There is no published Codename: Kaiju {number}, and a rehearsal uses a published Version.'
     try:
         draft = json.loads(gh('release', 'view', versionfile.tag(number), '--json', 'isDraft'))['isDraft']

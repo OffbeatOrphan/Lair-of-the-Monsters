@@ -66,6 +66,8 @@ class FolderCase(unittest.TestCase):
         stand_in_home(self.home)
         clone_of_this_repo(self.lair)
         os.makedirs(os.path.join(self.top, 'bin'))
+        # Read on gh 2.106.0 (2026-12-22): `gh release view --help` and read-only `gh release view v0.0.0-nonexistent` print
+        # "release not found" on stderr and exit 1.
         with open(os.path.join(self.top, 'bin', 'gh'), 'w') as f:
             f.write('#!/bin/sh\necho "$*" >> "$ASKED"\necho "release not found" >&2\nexit 1\n')
         os.chmod(f.name, 0o755)
