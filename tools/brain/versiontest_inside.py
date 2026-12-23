@@ -253,19 +253,17 @@ class Laptop:
         return self.last_result()
 
     def last_result(self):
-        """The result once nothing more comes: Codename: Kaiju tries a failed update once more by itself, which starts within
-        a few minutes (spec #574, "One more try")."""
-        seen, since = {}, time.monotonic()
+        """The result once the update ends. The test writes the request file itself with no recorded click, so Codename: Kaiju
+        does not start a second try (spec #1273)."""
+        seen = {}
 
         def settled():
-            nonlocal seen, since
+            nonlocal seen
             now = read_json(os.path.join(self.config, 'update-result.json'))
             if now != seen:
-                seen, since = now, time.monotonic()
+                seen = now
                 say(f"  {now.get('state')}" + (f": {now['failed']}" if now.get('failed') else ''))
-            if now.get('state') not in ('updated', 'went back', 'nothing changed'):
-                return None
-            return now if now['state'] == 'updated' or now.get('again') or time.monotonic() - since > 5 * MINUTE else None
+            return now if now.get('state') in ('updated', 'went back', 'nothing changed') else None
         return wait(60, settled, lambda: f"the update did not end within an hour; its last word was {seen.get('state')}")
 
 

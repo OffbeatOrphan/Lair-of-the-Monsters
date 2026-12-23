@@ -398,9 +398,9 @@ Only the owner publishes a Version, against the bar the owner alone sets for tha
 
 ### A Version passes on the blank machine first
 
-No Version is published before its Kaiju Version Helper passed on the blank test machine with that draft's exact files: the update from each older Version that has the Updater, and a forced failure that goes back by itself with the settings kept.
+No Version is published before its Kaiju Version Helper passed on the blank test machine with that draft's exact files: the update from the newest published Version that has the Updater (until the owner opens Versions to everyone; a Test Version is tried from the newest Test Version before it), and a forced failure from that same Version that goes back by itself with the settings kept.
 
-- **Why:** no Version goes out to people until its updater has worked on an empty computer (owner, 2026-12-06, #707).
+- **Why:** no Version goes out to people until its updater has worked on an empty computer (owner, 2026-12-06, #707); while nobody else has older Versions, only the newest published one is tried as a start (owner, 2026-12-22, #1273).
 - **Enforced by:** `signversion.attach` puts the owner's signature on a draft only after `versiontest.py` passed with that exact draft, and installed copies of Codename: Kaiju take no Version without it (`test_signversion.py`); the order before publishing (DEVELOPING.md, "How a Version is made", step 4) by hand.
 
 ### A copy is proven in the Lair first
@@ -438,7 +438,7 @@ The Lair (`OffbeatOrphan/Lair-of-the-Monsters`) is public on purpose until the o
 Nothing shows the test folder's key files or a test copy's config, settings are read with `testbed.py read-settings` (secrets as `***`), AltMount's failed NZBs are the one exception (#280), and the guard is a guardrail, not a sandbox.
 
 - **Why:** the key files hold the indexer keys and the provider login.
-- **Enforced by:** `tools/brain/guard.py`, run by `.agents/hooks.json` (`agy_guard.py`, `test_agy_guard.py`) on Antigravity/Gemini, `.claude/settings.json` on Claude Code on Bash, Read, Grep, Edit, Write, MultiEdit, NotebookEdit and AskUserQuestion (`failed_nzb`; `test_guard.py`), and `.githooks/pre-push` (`fast_guard.py`, `test_fast_guard.py`) on git pushes. The main checkout's copy runs when present (#867; `SettingsHookTest`; when it is not, and the limits: `guard.py`'s docstring); someone working on the guard tests their copy through the test suite, not their own hook.
+- **Enforced by:** `tools/brain/guard.py`, run by `.agents/hooks.json` (`agy_guard.py`, `test_agy_guard.py`) on Antigravity/Gemini, `.claude/settings.json` on Claude Code on Bash, Read, Grep, Edit, Write, MultiEdit, NotebookEdit and AskUserQuestion (`failed_nzb`; `test_guard.py`), and `.githooks/pre-push` (`fast_guard.py`, `test_fast_guard.py`) on git pushes. The Lair's main folder's copy (`~/code/Lair-of-the-Monsters`) runs when present (#867, #1274; `SettingsHookTest`; when it is not, and the limits: `guard.py`'s docstring); someone working on the guard tests their copy through the test suite, not their own hook.
 
 ### After the guard refuses
 
