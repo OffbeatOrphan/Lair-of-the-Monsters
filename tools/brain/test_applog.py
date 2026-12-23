@@ -1,7 +1,7 @@
 """The app's log (src/utils/appLog.ts, #1127) as these tools read it. With Detailed log on, as in every test copy, the app
-takes only keys and what follows an address's `?` out of its lines: every captured log is put through the app's own
-cleaning here, and the tools must read the same from it. With it off, as the everyday app comes, its requests can still be
-counted.
+takes only keys, what follows an address's `?` and the archive password in a release name's `{{...}}` out of its lines:
+every captured log is put through the app's own cleaning here, and the tools must read the same from it, with `{{***}}`
+where a password was. With it off, as the everyday app comes, its requests can still be counted.
 
     python3 -I -m unittest discover -s tools/brain -p 'test_applog.py'
 """
@@ -24,6 +24,8 @@ from test_everydayuse import START, EverydayDocker, download, search
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGS = sorted(glob.glob(os.path.join(HERE, 'fixtures', '**', 'logs', 'kaijuflow-test.log'), recursive=True))
 INSTALL_KEY = re.compile(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?=:(?:movie|series):)')
+BRACED = re.compile(r'\{\{([^{}\n]+)\}\}')  # an archive password in a release name
+CAPTURED_PASSWORDS = {'AWz5gQtSzA', 'px10ucgTNnSKmOJtq'}  # the ones in the captured logs
 SCRIPT = """
 import { bindDetailedLog, cleanLog, keepOutOfLog } from './src/utils/appLog.ts';
 let s = ''; for await (const c of process.stdin) s += c;
@@ -42,6 +44,11 @@ def as_the_app_writes(texts, detailed):
     if r.returncode != 0:
         raise RuntimeError(f"the app's cleaning could not run (npm ci at the root first): {r.stderr.strip()[-600:]}")
     return json.loads(r.stdout)
+
+
+def braced_masked(text):
+    """`text` with each archive password as the app writes it, and nothing else changed."""
+    return BRACED.sub('{{***}}', text)
 
 
 def what_is_read(text):
@@ -76,9 +83,13 @@ class DetailedLogOn(unittest.TestCase):
             with open(path, errors='replace') as f:
                 texts.append(f.read())
         self.assertGreater(len(texts), 30)
+        self.assertEqual({p for t in texts for p in BRACED.findall(t)}, CAPTURED_PASSWORDS)
         for path, before, after in zip(LOGS, texts, as_the_app_writes(texts, True)):
             self.assertIsNone(INSTALL_KEY.search(after), path)
-            was, now = what_is_read(before), what_is_read(after)
+            self.assertEqual(BRACED.findall(after), ['***'] * len(BRACED.findall(before)), path)
+            for password in CAPTURED_PASSWORDS:
+                self.assertFalse(password in after, f'{path} still holds {password}')
+            was, now = what_is_read(braced_masked(before)), what_is_read(after)
             for reader in was:
                 with self.subTest(log=os.path.relpath(path, HERE), reader=reader):
                     self.assertEqual(now[reader], was[reader])

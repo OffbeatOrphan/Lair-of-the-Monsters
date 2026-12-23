@@ -3,8 +3,9 @@
 // has a fake Usenet provider that checks the login. The viewer already has a provider saved with an old password
 // (Codename: Kaiju and the Yamata Reactor both hold it). Headless Chromium, as the viewer, opens /usenet, gets a wrong
 // password refused with the reason and nothing written, then saves the right one and sees it reach the Yamata Reactor;
-// turns "Verify TLS certificates" off under Advanced and reads its warning; sees the Yamata Reactor's status, "Running,
-// built in", and what it says when the Yamata Reactor stops answering; and saves and resets a tuning number.
+// turns "Verify TLS certificates" off under Advanced, reads its warning and gives the password again to save it;
+// sees the Yamata Reactor's status, "Running, built in", and what it says when the Yamata Reactor stops answering; and
+// saves and resets a tuning number.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -151,7 +152,14 @@ try {
     assert.equal(await p.getByRole('switch', { name: 'Verify TLS certificates' }).getAttribute('aria-checked'), 'false', 'the setting itself is kept');
   });
 
-  await check('saving with the TLS check off saves it in Codename: Kaiju and tells the Yamata Reactor; a reload shows it off', async () => {
+  await check('saving with the TLS check off asks for the password again; with it, it is saved in Codename: Kaiju and told to the Yamata Reactor, and a reload shows it off', async () => {
+    const before = await kept(), asked = usenet.logins.length, configs = backend.configs.length;
+    assert.equal(before.live.verifyTlsCertificates, true);
+    await save();
+    await result().getByText('Enter the password for this account.').waitFor();
+    assert.deepEqual([await kept(), usenet.logins.length, backend.configs.length], [before, asked, configs], 'nothing is tested, saved or handed over');
+    assert.equal(inReactor().verifyTls, true, 'the Yamata Reactor still checks certificates');
+    await provider().getByLabel('Password').fill(USENET_LOGIN.password);
     await save();
     await result().getByText('Connected, 30 connections allowed').waitFor();
     assert.equal((await api('/api/usenet/provider')).body.provider.verifyTlsCertificates, false);
