@@ -78,6 +78,7 @@ with open(os.path.abspath(__file__), 'rb') as _f:
     SOURCE = _f.read()  # now, as it was loaded: the file can change while a search runs
 TOOL = 'python3 -I tools/brain/signversion.py'
 SIGN = 'ck-owner python3 -I tools/brain/release.py sign'
+FINISH = SIGN.removesuffix('sign') + 'finish'
 USAGE = __doc__.split('\n\n')[1]
 
 
@@ -497,13 +498,13 @@ def tested(number, data):
     except (FileNotFoundError, ValueError):
         return fresh
     ours = isinstance(record, dict) and record.get('versionFile') == fresh['versionFile'] and record.get('rehearsal') is False
-    return record if ours and isinstance(record.get('passed'), list) else fresh
+    return {**fresh, **record} if ours and isinstance(record.get('passed'), list) else fresh
 
 
 def refuse_untested(number, data):
     """Stop unless the blank machine's test passed whole with exactly this Version file: both steps, from the same older Version."""
     record = tested(number, data)
-    if record.get('done') is not True or not any(UPDATE + str(step).removeprefix(FAILURE) in record['passed'] for step in record['passed'] if str(step).startswith(FAILURE)):
+    if record['done'] is not True or not any(UPDATE + str(step).removeprefix(FAILURE) in record['passed'] for step in record['passed'] if str(step).startswith(FAILURE)):
         raise Stop(f'Codename: Kaiju {number} has not passed its test on the blank machine, so its signature stays here.\n'
                    f'The session runs it, without your key: python3 -I {HERE}/versiontest.py {number}')
 

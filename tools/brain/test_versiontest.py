@@ -18,13 +18,15 @@ import tempfile
 import unittest
 import urllib.error
 import urllib.request
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(REPO, 'release'), os.path.join(REPO, 'installer')]
+import signversion  # noqa: E402  its own saving of what was signed
 import test_signature  # noqa: E402  its throwaway keys
 import versionfile  # noqa: E402
-from test_cleansearch import stand_in_home, stand_in_search  # noqa: E402  the clean test, which `attach` asks (#754)
+from test_cleansearch import stand_in_home, stand_in_search  # noqa: E402  signversion.py imports the clean test
 from test_freshfolder import up_to_date  # noqa: E402
 
 ALTMOUNT = 'ghcr.io/kipsilabs/altmount:v0.4.0@sha256:' + 'b' * 64
@@ -33,6 +35,9 @@ GH = '''#!/usr/bin/python3 -I
 import fnmatch, json, os, shutil, sys
 args, top = sys.argv[1:], os.environ['T'] + '/releases'
 assert args[args.index('--repo') + 1] == 'OffbeatOrphan/Codename-Kaiju', args
+key = bool(os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN'))
+with open(os.environ['T'] + '/asked', 'a') as f:
+    f.write(f"{'with the key' if key else 'no key'}: {' '.join(args[:3])}\\n")
 def about(tag):
     with open(f'{top}/{tag}/.about') as f:
         return {'tagName': tag, 'assets': [{'name': n, 'label': ''} for n in os.listdir(f'{top}/{tag}') if n[0] != '.'], **json.load(f)}
@@ -40,10 +45,10 @@ def fields(release):
     return {k: release[k] for k in args[args.index('--json') + 1].split(',')}
 if args[:2] == ['release', 'list']:
     assert int(args[args.index('--limit') + 1]) >= 1000, args
-    print(json.dumps([fields(about(tag)) for tag in sorted(os.listdir(top))]))
+    print(json.dumps([fields(about(tag)) for tag in sorted(os.listdir(top)) if key or not about(tag)['isDraft']]))
     sys.exit()
 folder = f'{top}/{args[2]}'
-if not os.path.isdir(folder):
+if not os.path.isdir(folder) or about(args[2])['isDraft'] and not key:  # GitHub shows a draft only to who can write there
     sys.exit('release not found')
 if args[:2] == ['release', 'view']:
     print(json.dumps(fields(about(args[2]))))
@@ -54,10 +59,6 @@ elif args[:2] == ['release', 'download']:
         sys.exit('no assets match the file pattern')
     for name in names:
         shutil.copyfile(f'{folder}/{name}', os.path.join(args[args.index('--dir') + 1], name))
-elif args[:2] == ['release', 'upload']:
-    if os.path.exists(os.environ['T'] + '/no-upload'):
-        sys.exit('HTTP 502')
-    shutil.copy(args[3], folder)
 else:
     sys.exit(f'a gh command the stand-in does not know: {args}')
 '''
@@ -65,7 +66,7 @@ else:
 # The blank machine's own commands. Its disk is $T/machine, and it is on while $T/on is there.
 MACHINE = {
     'start': '''#!/bin/sh
-echo "start${1:+ $*}" >> $T/calls
+echo "start${1:+ $*}" >> $T/calls; [ -z "$GH_TOKEN$GITHUB_TOKEN" ] || echo "with the key: start" >> $T/asked
 [ ! -e $T/check-plays ] || { echo "not started: a check is playing"; exit 1; }
 mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo on
 ''',
@@ -305,26 +306,40 @@ class VersionTestCase(unittest.TestCase):
         self.write(f'releases/{tag}/{versionfile.FILE}', text)
         return self.path(f'releases/{tag}')
 
-    def signed_draft(self, number):
-        """A draft signed by the owner, the signature kept on brain as `signversion.py` leaves it."""
-        draft = self.release(number, draft=True)
-        with open(os.path.join(draft, versionfile.FILE), 'rb') as f:
-            signature = self.key.sign(f.read())
-        os.makedirs(self.kept(number), exist_ok=True)
-        with open(os.path.join(self.kept(number), versionfile.FILE + '.sig'), 'wb') as f:
-            f.write(signature)
+    def signed_draft(self, number, **built):
+        """A draft signed by the owner, all of it saved here with its signature as `signversion.py` leaves it. One that is there is signed again."""
+        draft = self.path(f'releases/v{number}')
+        if not os.path.exists(draft):
+            self.release(number, draft=True, **built)
+        files = {}
+        for name in os.listdir(draft):
+            with open(os.path.join(draft, name), 'rb') as f:
+                files[name] = f.read()
+        about = json.loads(files.pop('.about'))
+        data = files[versionfile.FILE]
+        with mock.patch.object(signversion, 'SIGNED_FOLDER', os.path.dirname(self.kept(number))):
+            signversion.save(number, data, self.key.sign(data), {'name': about['name'], 'body': about['body']}, files)
         return draft
 
     def kept(self, number):
         return os.path.join(self.home, '.local', 'share', 'kaijuflow-signed', 'v' + number)
 
-    def has_signature(self, draft):
-        return versionfile.FILE + '.sig' in os.listdir(draft)
+    def holds(self, number):
+        """Whether the record says that this Version passed whole. The test never puts the signature on, passed or not."""
+        self.assertNotIn(versionfile.FILE + '.sig', os.listdir(self.path(f'releases/v{number}')))
+        with mock.patch.object(signversion, 'SIGNED_FOLDER', os.path.dirname(self.kept(number))):
+            with open(os.path.join(self.kept(number), versionfile.FILE), 'rb') as f:
+                data = f.read()
+            try:
+                signversion.refuse_untested(number, data)
+            except signversion.Stop:
+                return False
+            return True
 
     def run_tool(self, *args, timeout=120, env=None):
         """(exit code, all it said) of `versiontest.py <args>`."""
         r = subprocess.run([sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), *args],
-                           env={**self.env, **(env or {})},
+                           env={**self.env, 'GH_TOKEN': 'the owners', 'GITHUB_TOKEN': 'the owners', **(env or {})},
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
         self.assertNotIn('Traceback', r.stdout)
         return r.returncode, r.stdout
@@ -343,60 +358,81 @@ class PassTest(VersionTestCase):
         self.release('0.1.0', updater=False)
         for number in ('0.1.1-test.2', '0.1.1', '0.1.2', '0.1.10', '0.2.0'):
             self.release(number)
-        draft = self.signed_draft('0.1.3')
+        self.signed_draft('0.1.3')
         code, said = self.run_tool('0.1.3')
         self.assertEqual(code, 0, said)
         self.assertIn('Codename: Kaiju 0.1.3: the update from 0.1.2\n', said)
         self.assertEqual([line for line in said.splitlines() if line.startswith('Passed')],
                          ['Passed: the update from 0.1.2', 'Passed: the forced failure from 0.1.2'])
         self.assertNotIn('0.1.1', said)
-        self.assertTrue(self.has_signature(draft), said)
+        self.assertTrue(self.holds('0.1.3'), said)
         # each on a blank machine, which ends blank and off
         self.assertEqual(self.calls('start', 'stop', 'reset'), ['reset', 'start'] * 2 + ['reset'])
 
     def test_with_no_older_updater_it_is_tried_from_the_newest_test_version(self):
-        """0.1.1's own case. A Test Version is tried from the one before it, never from a Version, and holds nothing back."""
+        """0.1.1's own case. A Test Version is tried from the one before it, never from a Version, and passes the same way."""
         self.release('0.1.0', updater=False)
         for number in ('0.1.1-test.2', '0.1.1-test.10'):
             self.release(number)
-        draft = self.signed_draft('0.1.1')
+        self.signed_draft('0.1.1')
         code, said = self.run_tool('v0.1.1')
         self.assertEqual(code, 0, said)
         self.assertIn('Passed: the update from 0.1.1-test.10\n', said)
         self.assertIn('Passed: the forced failure from 0.1.1-test.10\n', said)
         self.assertNotIn('test.2', said)
-        self.assertTrue(self.has_signature(draft))
+        self.assertTrue(self.holds('0.1.1'))
 
         self.write('releases/v0.1.1/.about', json.dumps({'isDraft': False, 'isPrerelease': False, 'name': '', 'body': ''}))
-        draft = self.signed_draft('0.1.2-test.1')
+        self.signed_draft('0.1.2-test.1')
         code, said = self.run_tool('0.1.2-test.1')
         self.assertEqual(code, 0, said)
         self.assertIn('Passed: the update from 0.1.1-test.10\n', said)
         self.assertNotIn('from 0.1.1\n', said)
-        self.assertFalse(self.has_signature(draft))
+        self.assertTrue(self.holds('0.1.2-test.1'))
 
     def test_what_passed_is_not_run_again_for_the_same_draft(self):
         self.release('0.1.1')
         draft = self.signed_draft('0.1.2')
-        self.write('no-upload', '')
-        code, said = self.run_tool('0.1.2')
-        self.assertEqual(code, 1, said)
-        self.assertIn('HTTP 502', said)
-        self.assertIn('Run the same line again', said)
-        os.remove(self.path('no-upload'))
+        self.assertEqual(self.run_tool('0.1.2')[0], 0)
         starts = self.calls('start')
         code, said = self.run_tool('0.1.2')
         self.assertEqual(code, 0, said)
         self.assertEqual(self.calls('start'), starts)
-        self.assertTrue(self.has_signature(draft))
+        self.signed_draft('0.1.2')  # signed again, with the same Version file: what passed still counts
+        self.assertTrue(self.holds('0.1.2'))
         # built again: another Version file, signed again, and tested from the start
         shutil.rmtree(draft)
-        self.release('0.1.2', draft=True, image='e' * 64)
-        with open(os.path.join(draft, versionfile.FILE), 'rb') as f, \
-                open(os.path.join(self.kept('0.1.2'), versionfile.FILE + '.sig'), 'wb') as signature:
-            signature.write(self.key.sign(f.read()))
+        self.signed_draft('0.1.2', image='e' * 64)
+        self.assertFalse(self.holds('0.1.2'))
         self.assertEqual(self.run_tool('0.1.2')[0], 0)
         self.assertEqual(self.calls('start'), starts * 2)
+        self.assertTrue(self.holds('0.1.2'))
+
+    def test_a_version_published_since_it_passed_is_tried_too_before_it_counts(self):
+        self.release('0.1.1')
+        self.signed_draft('0.1.3')
+        self.assertEqual(self.run_tool('0.1.3')[0], 0)
+        self.release('0.1.2')
+        self.write('fault', 'settings lost')
+        code, said = self.run_tool('0.1.3')
+        self.assertEqual(code, 1, said)
+        self.assertFalse(self.holds('0.1.3'))
+        os.remove(self.path('fault'))
+        self.assertEqual(self.run_tool('0.1.3')[0], 0)
+        self.assertTrue(self.holds('0.1.3'))
+
+    def test_it_needs_only_what_was_saved_and_no_key(self):
+        """#1287: the draft itself is never asked for, no key of the owner's reaches GitHub or the machine, and no signature goes on."""
+        self.release('0.1.1')
+        shutil.rmtree(self.signed_draft('0.1.2'))
+        code, said = self.run_tool('0.1.2')
+        self.assertEqual(code, 0, said)
+        with open(self.path('asked')) as f:
+            asked = f.read()
+        self.assertIn('no key: release download v0.1.1', asked)
+        for words in ('with the key', 'v0.1.2', 'upload'):
+            self.assertNotIn(words, asked)
+        self.assertRegex(said.splitlines()[-1], r'^Next: .*release\.py finish 0\.1\.2$')
 
     def test_forced_failure_ends_at_the_first_went_back_without_waiting_for_a_second_try(self):
         """With no recorded click, no second try comes; the forced failure must not wait out the 5-minute window."""
@@ -414,7 +450,7 @@ class HoldTest(VersionTestCase):
 
     def test_each_way_to_go_wrong(self):
         self.release('0.1.1')
-        draft = self.signed_draft('0.1.2')
+        self.signed_draft('0.1.2')
         for fault, step, words in (
                 ('no install', 'update', 'could not be installed'),
                 ('nothing changed', 'update', 'ended with "nothing changed": the download failed'),
@@ -429,7 +465,7 @@ class HoldTest(VersionTestCase):
                 self.assertEqual(code, 1, said)
                 self.assertIn(words, said)
                 self.assertIn(f'did not pass: the {step} from 0.1.1. Do not publish it.', said)
-                self.assertFalse(self.has_signature(draft))
+                self.assertFalse(self.holds('0.1.2'))
                 self.assertEqual(self.calls('start', 'stop', 'reset')[-1], 'stop')  # off, its disk kept
                 with open(os.path.join(self.kept('0.1.2'), f"the-{step.replace(' ', '-')}-from-0.1.1.log")) as f:
                     self.assertIn('what the laptop logged', f.read())
@@ -438,11 +474,11 @@ class HoldTest(VersionTestCase):
         """Its rescue program, with the keys the laptop trusts, does not find the signature right."""
         self.release('0.1.1')
         self.rescue = test_signature.rescue_program(test_signature.ThrowawayKey().public)
-        draft = self.signed_draft('0.1.2')
+        self.signed_draft('0.1.2')
         code, said = self.run_tool('0.1.2')
         self.assertEqual(code, 1, said)
         self.assertIn("0.1.1's helper never offered 0.1.2", said)
-        self.assertFalse(self.has_signature(draft))
+        self.assertFalse(self.holds('0.1.2'))
 
     def test_what_is_not_ready_is_refused_before_the_machine_is_touched(self):
         def refused(words, *args):
@@ -450,35 +486,54 @@ class HoldTest(VersionTestCase):
             self.assertEqual(code, 1, said)
             self.assertIn(words, said)
             self.assertEqual(self.calls('start', 'stop', 'reset'), [])
-        refused('release not found')
-        draft = self.release('0.1.2', draft=True)
         refused('not signed yet')
-        shutil.rmtree(draft)
+        self.release('0.1.2', draft=True)
+        refused('not signed yet')
         self.signed_draft('0.1.2')
         refused('nothing to update from')
         self.release('0.1.1')
         self.write('on', '')
         refused('The blank machine is on')
         os.remove(self.path('on'))
-        self.write('releases/v0.1.2/docker-compose.yml', 'another')
-        refused("0.1.2's docker-compose.yml is not the one its Version file names")
-        self.write(f'releases/v0.1.2/{versionfile.FILE}', versionfile.text(
-            '0.1.2', 'd' * 40, f'{versionfile.IMAGE}@sha256:' + 'a' * 64, ALTMOUNT, dict.fromkeys(versionfile.PARTS.values(), b''), ''))
-        refused('changed since it was signed')
-        refused('already published', '0.1.1')
-        shutil.rmtree(draft)
-        self.signed_draft('0.1.2')
         shutil.rmtree(self.path('home/kf-test-machine'))
         refused('is not on this computer')
 
+    def test_saved_files_that_do_not_fit_the_signed_version_file_stop_it_before_the_machine(self):
+        self.release('0.1.1')
+        kept = os.path.relpath(self.kept('0.1.2'), self.top)
+
+        def other_version_file():
+            text = versionfile.text('0.1.2', 'd' * 40, f'{versionfile.IMAGE}@sha256:' + 'a' * 64, ALTMOUNT, dict.fromkeys(versionfile.PARTS.values(), b''), '')
+            for name in (versionfile.FILE, f'files/{versionfile.FILE}'):
+                self.write(f'{kept}/{name}', text)
+        for words, change in (
+                ('The saved docker-compose.yml of', lambda: self.write(f'{kept}/files/docker-compose.yml', 'another')),
+                ('The saved rescue.py of', lambda: os.remove(self.path(f'{kept}/files/rescue.py'))),
+                (f'The saved {versionfile.FILE} of', lambda: self.write(f'{kept}/files/{versionfile.FILE}', '{}')),
+                ('is not the one that was signed', other_version_file),
+                ('is not the one that was signed', lambda: self.write(f'{kept}/{versionfile.FILE}.sig', 'x' * 64)),
+                ('is not whole', lambda: os.remove(self.path(f'{kept}/about.json'))),
+                ('is not whole', lambda: self.write(f'{kept}/about.json', '[]')),
+                ('is not whole', lambda: os.remove(self.path(f'{kept}/{versionfile.FILE}'))),
+                ('is not whole', lambda: shutil.rmtree(self.path(f'{kept}/files')))):
+            with self.subTest(words):
+                self.signed_draft('0.1.2')
+                change()
+                code, said = self.run_tool('0.1.2')
+                self.assertEqual(code, 1, said)
+                self.assertIn(words, said)
+                self.assertIn('release.py sign 0.1.2', said)
+                self.assertEqual(self.calls('start', 'stop', 'reset'), [])
+                self.assertFalse(os.path.exists(os.path.join(self.kept('0.1.2'), 'tested.json')))
+
     def test_a_machine_that_does_not_start_is_said(self):
         self.release('0.1.1')
-        draft = self.signed_draft('0.1.2')
+        self.signed_draft('0.1.2')
         self.write('check-plays', '')
         code, said = self.run_tool('0.1.2')
         self.assertEqual(code, 1, said)
         self.assertIn('a check is playing', said)
-        self.assertFalse(self.has_signature(draft))
+        self.assertFalse(self.holds('0.1.2'))
 
     def test_anything_else_shows_the_commands(self):
         for args in ([], ['0.1'], ['0.1.2', 'now'], ['stand-in'], ['stand-in', '0.1.2', 'off'], ['--help']):
@@ -551,7 +606,7 @@ class MemoryWaitTest(VersionTestCase):
 
     def test_short_of_memory_reports_free_and_missing_every_30s_and_proceeds_when_freed(self):
         self.release('0.1.1')
-        draft = self.signed_draft('0.1.2')
+        self.signed_draft('0.1.2')
         self.write('meminfo', 'MemTotal:       16777216 kB\nMemAvailable:    4194304 kB\n')
         with subprocess.Popen(
             [sys.executable, '-I', self.path('repo/tools/brain/versiontest.py'), '0.1.2'],
@@ -572,11 +627,11 @@ class MemoryWaitTest(VersionTestCase):
         self.assertIn('2048 MiB', waiting[0])
         self.assertIn('4.0 GB', waiting[0])
         self.assertIn('2.0 GB', waiting[0])
-        self.assertTrue(self.has_signature(draft), said)
+        self.assertTrue(self.holds('0.1.2'), said)
 
     def test_short_of_memory_stops_after_ten_minutes_with_nothing_half_done(self):
         self.release('0.1.1')
-        draft = self.signed_draft('0.1.2')
+        self.signed_draft('0.1.2')
         self.write('meminfo', 'MemTotal:       16777216 kB\nMemAvailable:    4194304 kB\n')
         code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.06'})
         self.assertEqual(code, 1, said)
@@ -586,12 +641,12 @@ class MemoryWaitTest(VersionTestCase):
         self.assertIn('2048 MiB', waiting[0])
         self.assertIn('10 minutes', said)
         self.assertEqual(self.calls('start', 'stop', 'reset'), [])
-        self.assertFalse(self.has_signature(draft))
+        self.assertFalse(self.holds('0.1.2'))
         self.assertFalse(os.path.exists(os.path.join(self.kept('0.1.2'), 'tested.json')))
 
     def test_start_refusing_once_for_memory_waits_and_passes(self):
         self.release('0.1.1')
-        draft = self.signed_draft('0.1.2')
+        self.signed_draft('0.1.2')
         self.write('home/kf-test-machine/start', '''#!/bin/sh
 echo "start${1:+ $*}" >> $T/calls
 if [ ! -e "$T/refused-once" ]; then
@@ -604,11 +659,11 @@ mkdir -p $T/machine$(getent passwd $(id -un) | cut -d: -f6); touch $T/on; echo o
         code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.06'})
         self.assertEqual(code, 0, said)
         self.assertEqual(self.calls('start'), ['start', 'start', 'start'])
-        self.assertTrue(self.has_signature(draft), said)
+        self.assertTrue(self.holds('0.1.2'), said)
 
     def test_start_keeping_memory_refusal_stops_after_ten_minutes(self):
         self.release('0.1.1')
-        draft = self.signed_draft('0.1.2')
+        self.signed_draft('0.1.2')
         self.write('home/kf-test-machine/start', '''#!/bin/sh
 echo "start${1:+ $*}" >> $T/calls
 echo "not started: under 6 GB of memory available (start --wait waits for it)"
@@ -618,18 +673,18 @@ exit 1
         self.assertEqual(code, 1, said)
         self.assertIn('10 minutes', said)
         self.assertGreaterEqual(len(self.calls('start')), 2, said)
-        self.assertFalse(self.has_signature(draft))
+        self.assertFalse(self.holds('0.1.2'))
         self.assertFalse(os.path.exists(os.path.join(self.kept('0.1.2'), 'tested.json')))
 
     def test_start_refusing_for_another_reason_is_not_retried(self):
         self.release('0.1.1')
-        draft = self.signed_draft('0.1.2')
+        self.signed_draft('0.1.2')
         self.write('check-plays', '')
         code, said = self.run_tool('0.1.2', env={'KF_STAND_IN_MINUTE': '0.06'})
         self.assertEqual(code, 1, said)
         self.assertIn('a check is playing', said)
         self.assertEqual(self.calls('start'), ['start'])
-        self.assertFalse(self.has_signature(draft))
+        self.assertFalse(self.holds('0.1.2'))
 
 
 class LiveOutputAndHeartbeatTest(VersionTestCase):
@@ -808,6 +863,16 @@ class RehearsalTest(VersionTestCase):
             prog = json.load(f)
         self.assertEqual(prog['status'], 'done')
         self.assertTrue(prog['rehearsal'])
+        with open(self.path('asked')) as f:
+            self.assertNotIn('with the key', f.read())
+        # not even put in the record's place
+        self.signed_draft('0.1.3-test.1')
+        with open(os.path.join(self.kept('0.1.3-test.1'), versionfile.FILE), 'rb') as f:
+            fits = {**prog, 'versionFile': versionfile.fingerprint(f.read()), 'done': True}
+        for rehearsal, passed in ((True, False), (False, True)):
+            with open(os.path.join(self.kept('0.1.3-test.1'), 'tested.json'), 'w') as f:
+                json.dump({**fits, 'rehearsal': rehearsal}, f)
+            self.assertEqual(self.holds('0.1.3-test.1'), passed)
 
     def test_rehearsal_refuses_draft_or_unsigned_published_version(self):
         self.release('0.1.1')
