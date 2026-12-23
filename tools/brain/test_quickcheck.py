@@ -22,6 +22,7 @@ import pool
 import quickcheck as qc
 import retired
 import searches
+import starts
 import testbed
 from test_preflight import PLENTY, FakeWorld, make_cfg, run_command
 from test_settings import SECRET, make_copies, put_limits, tempdir
@@ -489,7 +490,8 @@ class JudgeTest(unittest.TestCase):
         steps = step_lines('kaijuflow-best-dead-first.txt')
         kept = qc.visit_steps(steps + [{'step': 'played', 'ref': 'tt999', 'title': 'Other', 't': '2026-11-23T20:35:13.000Z'}],
                               'tt1000010', '2026-11-23T20:35:11.000Z')
-        self.assertEqual([s['step'] for s in kept], ['indexer_page', 'play_check', 'play_check', 'play_check', 'played'])
+        self.assertEqual([s['step'] for s in kept],
+                         ['indexer_page', 'play_check', 'play_check', 'unscramble', 'play_check', 'import_wait', 'first_byte', 'played'])
         self.assertEqual(qc.visit_steps(steps, 'tt1000010', '2026-11-23T20:36:00.000Z'), [])  # lines before the visit
         at_start = [{'step': 'played', 'ref': 'tt1000010', 'title': 'A', 't': '2026-11-23T20:35:11.000Z'}]
         self.assertEqual(len(qc.visit_steps(at_start, 'tt1000010', '2026-11-23T20:35:11Z')), 1)  # times as times, not text
@@ -1796,6 +1798,389 @@ class SlowStartTest(unittest.TestCase):
         self.assertEqual(self.section(self.visit(first_byte=20.0)), ['None.'])
 
 
+class PrepareAndUnravelTest(unittest.TestCase):
+    """#1300: keep prepare step lines and report Prepare / Unravel / AltMount ms and archive kind on every play."""
+
+    def prepare_section(self, check, outcomes):
+        report = qc.render_report(check, outcomes)
+        self.assertIn('## Prepare & Unravel\n\n', report)
+        return report.split('## Prepare & Unravel\n\n', 1)[1].split('\n\n## ', 1)[0]
+
+    def test_kept_steps_retains_unscramble_upload_import_wait_and_first_byte_and_drops_foreign(self):
+        for step in ('unscramble', 'upload', 'import_wait', 'first_byte'):
+            self.assertIn(step, qc.KEPT_STEPS)
+        steps = [
+            {'step': 'play_check', 'ref': 'tt1', 'title': 'Other.Film.2020', 'ok': True, 'status': 'verified', 't': '2026-12-20T10:00:00.000Z'},
+            {'step': 'unscramble', 'title': 'Other.Film.2020', 'ms': 999, 'ok': True, 'result': 'unscrambled', 'parts': 12, 't': '2026-12-20T10:00:01.000Z'},
+            {'step': 'import_wait', 'title': 'Other.Film.2020', 'ms': 888, 'ok': True, 't': '2026-12-20T10:00:02.000Z'},
+            {'step': 'play_check', 'ref': 'tt2', 'title': 'Own.Film.2024', 'ok': True, 'status': 'verified_stored', 't': '2026-12-20T10:00:03.000Z'},
+            {'step': 'unscramble', 'ref': 'tt2', 'title': 'Own.Film.2024', 'ms': 45, 'ok': True, 'result': 'not-scrambled', 'parts': 0, 't': '2026-12-20T10:00:04.000Z'},
+            {'step': 'upload', 'ref': 'tt2', 'title': 'Own.Film.2024', 'ms': 30, 'ok': True, 't': '2026-12-20T10:00:05.000Z'},
+            {'step': 'import_wait', 'ref': 'tt2', 'title': 'Own.Film.2024', 'ms': 300, 'ok': True, 't': '2026-12-20T10:00:06.000Z'},
+            {'step': 'first_byte', 'ref': 'tt2', 'title': 'Own.Film.2024', 'ms': 15, 'ok': True, 't': '2026-12-20T10:00:07.000Z'},
+            {'step': 'played', 'title': 'Own.Film.2024', 'ms': 0, 'ok': True, 't': '2026-12-20T10:00:08.000Z'},
+            {'step': 'first_byte', 'ref': 'tt999', 'title': 'Third.Film.2021', 'ms': 50, 'ok': True, 't': '2026-12-20T10:00:09.000Z'},
+        ]
+        kept = qc.visit_steps(steps, 'tt2', '2026-12-20T10:00:01.000Z')
+        self.assertEqual([s['step'] for s in kept], ['play_check', 'unscramble', 'upload', 'import_wait', 'first_byte', 'played'])
+
+    def test_fast_start_reports_prepare_unravel_altmount_ms_and_archive_kind_without_waited(self):
+        # Fast start <= 20 s: visit['waited'] is None, yet report.md still prints per-play breakdown from kept steps.
+        title = ['movie', 'tt1000010', 'KaijuFlow PlayTime log-ok', 'popular-film', '2026-03-01']
+        steps = qc.visit_steps(step_lines('kaijuflow-best-dead-first.txt'), 'tt1000010', '2026-11-23T20:35:11.000Z')
+        v = {**visit(title=title, steps=steps, first_byte=3.5), 'id': 'tt1000010', 'waited': None}
+        o = qc.judge(v)
+        self.assertEqual(o['prepare'], {'prepare_ms': 2, 'unravel_ms': 0, 'altmount_ms': 2, 'archive_kind': 'plain'})
+        report = qc.render_report(check_record(visits=[v]), [o])
+        self.assertIn('## Starts over 20 s', report)
+        self.assertIn('| KaijuFlow PlayTime log-ok | played | plain | 2 ms | 0 ms | 2 ms |', report)
+        self.assertIn('Typical prepare: 2 ms (median of 1 play; Unravel 0 ms, AltMount 2 ms).', report)
+
+    def test_upload_counted_unless_import_wait_includes_upload(self):
+        base_title = ['movie', 'tt1', 'Upload Film', 'popular-film', '2024-01-01']
+        rel = 'Upload.Film.2024.1080p.WEB'
+        separate = [
+            {'step': 'play_check', 'ref': 'tt1', 'title': rel, 'ok': True, 'status': 'verified', 't': '2026-12-20T10:00:01.000Z'},
+            {'step': 'unscramble', 'ref': 'tt1', 'title': rel, 'ms': 10, 'ok': True, 'result': 'not-scrambled', 'parts': 0, 't': '2026-12-20T10:00:02.000Z'},
+            {'step': 'upload', 'ref': 'tt1', 'title': rel, 'ms': 120, 'ok': True, 't': '2026-12-20T10:00:03.000Z'},
+            {'step': 'import_wait', 'ref': 'tt1', 'title': rel, 'ms': 400, 'ok': True, 't': '2026-12-20T10:00:04.000Z'},
+            {'step': 'first_byte', 'ref': 'tt1', 'title': rel, 'ms': 30, 'ok': True, 't': '2026-12-20T10:00:05.000Z'},
+            {'step': 'played', 'title': rel, 'ms': 0, 'ok': True, 't': '2026-12-20T10:00:06.000Z'},
+        ]
+        v_sep = {**visit(title=base_title, steps=separate, first_byte=2.0), 'id': 'tt1'}
+        o_sep = qc.judge(v_sep)
+        self.assertEqual(o_sep['prepare'], {'prepare_ms': 560, 'unravel_ms': 10, 'altmount_ms': 550, 'archive_kind': 'plain'})
+
+        combined = [dict(s, includes_upload=True) if s['step'] == 'import_wait' else s for s in separate]
+        v_inc = {**visit(title=base_title, steps=combined, first_byte=2.0), 'id': 'tt1'}
+        o_inc = qc.judge(v_inc)
+        self.assertEqual(o_inc['prepare'], {'prepare_ms': 440, 'unravel_ms': 10, 'altmount_ms': 430, 'archive_kind': 'plain'})
+
+    def test_missing_zero_partial_and_malformed_steps_handled_cleanly(self):
+        t = ['movie', 'tt1', 'Edge Film', 'popular-film', '2024-01-01']
+        rel = 'Edge.Film.2024.1080p.WEB'
+        # Missing steps completely
+        v_empty = {**visit(title=t, steps=[], sources=0, best=False), 'id': 'tt1'}
+        o_empty = qc.judge(v_empty)
+        self.assertEqual(o_empty['prepare'], {'prepare_ms': None, 'unravel_ms': None, 'altmount_ms': None, 'archive_kind': 'unknown'})
+
+        # Zero ms steps stay 0 ms, not None
+        zero_steps = [
+            {'step': 'play_check', 'ref': 'tt1', 'title': rel, 'ok': True, 'status': 'verified'},
+            {'step': 'unscramble', 'ref': 'tt1', 'title': rel, 'ms': 0, 'ok': True, 'result': 'not-scrambled', 'parts': 0},
+            {'step': 'import_wait', 'ref': 'tt1', 'title': rel, 'ms': 0, 'ok': True, 'includes_upload': True},
+            {'step': 'first_byte', 'ref': 'tt1', 'title': rel, 'ms': 0, 'ok': True},
+            {'step': 'played', 'title': rel, 'ms': 0, 'ok': True},
+        ]
+        v_zero = {**visit(title=t, steps=zero_steps, first_byte=0.5), 'id': 'tt1'}
+        o_zero = qc.judge(v_zero)
+        self.assertEqual(o_zero['prepare'], {'prepare_ms': 0, 'unravel_ms': 0, 'altmount_ms': 0, 'archive_kind': 'plain'})
+
+        # Partial steps: only unscramble present, no AltMount steps
+        partial_steps = [{'step': 'unscramble', 'ref': 'tt1', 'title': rel, 'ms': 150, 'ok': True, 'result': 'unscrambled', 'parts': 10}]
+        v_part = {**visit(title=t, steps=partial_steps, plays=False), 'id': 'tt1'}
+        o_part = qc.judge(v_part)
+        self.assertEqual(o_part['prepare'], {'prepare_ms': 150, 'unravel_ms': 150, 'altmount_ms': None, 'archive_kind': 'scrambled-rar5'})
+
+        # Malformed ms values are ignored cleanly without crashing
+        bad_steps = [
+            {'step': 'unscramble', 'ref': 'tt1', 'title': rel, 'ms': '?', 'ok': True, 'result': 'not-scrambled', 'parts': 0},
+            {'step': 'upload', 'ref': 'tt1', 'title': rel, 'ms': True, 'ok': True},
+            {'step': 'import_wait', 'ref': 'tt1', 'title': rel, 'ms': -5, 'ok': True},
+            {'step': 'first_byte', 'ref': 'tt1', 'title': rel, 'ms': 12, 'ok': True},
+            {'step': 'played', 'title': rel, 'ms': 0, 'ok': True},
+        ]
+        v_bad = {**visit(title=t, steps=bad_steps, first_byte=1.0), 'id': 'tt1'}
+        o_bad = qc.judge(v_bad)
+        self.assertEqual(o_bad['prepare'], {'prepare_ms': 12, 'unravel_ms': None, 'altmount_ms': 12, 'archive_kind': 'unknown'})
+
+        sec = self.prepare_section(check_record(visits=[v_empty, v_zero, v_part, v_bad]), [o_empty, o_zero, o_part, o_bad])
+        self.assertIn('| Edge Film | fail | unknown | - | - | - |', sec)
+        self.assertIn('| Edge Film | played | plain | 0 ms | 0 ms | 0 ms |', sec)
+        self.assertIn('| Edge Film | fail | scrambled-rar5 | 150 ms | 150 ms | - |', sec)
+        self.assertIn('| Edge Film | played | unknown | 12 ms | - | 12 ms |', sec)
+
+    def test_regeneration_uses_played_release_steps_from_real_scrambled_rar5_fixture(self):
+        # Real Pan's Labyrinth capture: 2 earlier failed sources (FraMeSToR) + 3rd played scrambled RAR5 (playBD)
+        folder = os.path.join(HERE, 'fixtures', '2026-12-01-same-name-refusal', '01-pan-s-labyrinth-check')
+        raw_steps = [json.loads(line) for line in read(folder, 'steps.jsonl').splitlines() if line.strip()]
+        kept = qc.visit_steps(raw_steps, 'tt0457430', '2026-12-01T22:16:50.000Z')
+        title = ['movie', 'tt0457430', "Pan's Labyrinth", 'rare-film', '2006-10-11']
+        v = {**visit(title=title, steps=kept, first_byte=18.5), 'id': 'tt0457430', 'waited': None}
+        o = qc.judge(v, names=lambda: ['El laberinto del fauno'])
+        self.assertEqual(o['outcome'], 'played')
+        # Played source (playBD): unscramble 5054 ms (unscrambled, 131 parts), import_wait 5542 ms, first_byte 13 ms
+        self.assertEqual(o['prepare'], {'prepare_ms': 10609, 'unravel_ms': 5054, 'altmount_ms': 5555, 'archive_kind': 'scrambled-rar5'})
+        sec = self.prepare_section(check_record(visits=[v]), [o])
+        self.assertIn("| Pan's Labyrinth | played | scrambled-rar5 | 10609 ms | 5054 ms | 5555 ms |", sec)
+
+    def test_real_stuck_download_log_reports_both_starts_over_20s_and_prepare_breakdown(self):
+        # End-to-end through collect_check_visit -> starts.waited -> judge -> render_report (slow start + fast start)
+        slow_v = SlowStartTest().visit(first_byte=31.8)
+        slow_o = qc.judge(slow_v)
+        fast_v = SlowStartTest().visit(first_byte=9.5)
+        fast_o = qc.judge(fast_v)
+        self.assertIsNotNone(slow_v['waited'])
+        # #1300: collect_check_visit computes waited on every played visit; Starts over 20 s still excludes <= 20 s
+        self.assertIsNotNone(fast_v['waited'])
+        # LOTR log: play_check verified_stored, unscramble 114 ms (not-scrambled), import_wait 6400 ms, first_byte 84 ms
+        want = {'prepare_ms': 6598, 'unravel_ms': 114, 'altmount_ms': 6484, 'archive_kind': 'rar5'}
+        self.assertEqual(slow_o['prepare'], want)
+        self.assertEqual(fast_o['prepare'], want)
+        report = qc.render_report(check_record(visits=[slow_v, fast_v]), [slow_o, fast_o])
+        starts_sec = report.split('## Starts over 20 s')[1].split('\n## ')[0]
+        self.assertIn('video 31.80 s after the press. It waited on: an NZB download 23.0 s, AltMount 6.5 s, Health checks 2.1 s.', starts_sec)
+        self.assertNotIn('9.50 s', starts_sec)
+        prep_sec = report.split('## Prepare & Unravel\n\n', 1)[1].split('\n\n## ', 1)[0]
+        self.assertEqual(prep_sec.count('| The Lord of the Rings: The Fellowship of the Ring | played | rar5 | 6598 ms | 114 ms | 6484 ms |'), 2)
+
+    def test_fallbacks_to_imports_and_waited_when_prepare_steps_are_absent(self):
+        t = ['movie', 'tt1', 'Legacy Film', 'popular-film', '2024-01-01']
+        rel = 'Legacy.Film.2024.1080p.WEB'
+        v_imp = {
+            **visit(title=t, steps=[{'step': 'play_check', 'ref': 'tt1', 'title': rel, 'ok': True, 'status': 'verified'},
+                                    {'step': 'played', 'title': rel, 'ms': 0, 'ok': True}], first_byte=4.0),
+            'id': 'tt1',
+            'imports': [{'name': f'{rel}.kj-1234abcd-0123456789abcdef', 'seconds': 2.345, 'ok': True}],
+        }
+        o_imp = qc.judge(v_imp)
+        self.assertEqual(o_imp['prepare'], {'prepare_ms': 2345, 'unravel_ms': None, 'altmount_ms': 2345, 'archive_kind': 'plain'})
+
+        v_wait = {
+            **visit(title=t, steps=[{'step': 'played', 'title': rel, 'ms': 0, 'ok': True}], first_byte=25.0),
+            'id': 'tt1',
+            'waited': [['AltMount', 6.5], ['Unscramble', 2.0]],
+        }
+        o_wait = qc.judge(v_wait)
+        self.assertEqual(o_wait['prepare'], {'prepare_ms': 8500, 'unravel_ms': 2000, 'altmount_ms': 6500, 'archive_kind': 'unknown'})
+
+    def test_all_seven_archive_kinds_classified_and_rendered_in_report(self):
+        cases = [
+            ('Plain Film', 'plain',
+             [{'step': 'play_check', 'ref': 'tt1', 'title': 'Plain.Film.2024.001.1080p.WEB', 'ok': True, 'status': 'verified'},
+              {'step': 'unscramble', 'ref': 'tt1', 'title': 'Plain.Film.2024.001.1080p.WEB', 'ms': 1, 'ok': True, 'result': 'not-scrambled', 'parts': 0},
+              {'step': 'import_wait', 'ref': 'tt1', 'title': 'Plain.Film.2024.001.1080p.WEB', 'ms': 100, 'ok': True, 'includes_upload': True},
+              {'step': 'played', 'title': 'Plain.Film.2024.001.1080p.WEB', 'ms': 0, 'ok': True}], {}, True),
+            ('Rar5 Film', 'rar5',
+             [{'step': 'play_check', 'ref': 'tt2', 'title': 'Rar5.Film.2024.1080p.REMUX', 'ok': True, 'status': 'verified_stored'},
+              {'step': 'unscramble', 'ref': 'tt2', 'title': 'Rar5.Film.2024.1080p.REMUX', 'ms': 5, 'ok': True, 'result': 'not-scrambled', 'parts': 0},
+              {'step': 'import_wait', 'ref': 'tt2', 'title': 'Rar5.Film.2024.1080p.REMUX', 'ms': 300, 'ok': True, 'includes_upload': True},
+              {'step': 'played', 'title': 'Rar5.Film.2024.1080p.REMUX', 'ms': 0, 'ok': True}], {}, True),
+            ('Scrambled Film', 'scrambled-rar5',
+             [{'step': 'play_check', 'ref': 'tt3', 'title': 'Scrambled.Film.2024.2160p', 'ok': True, 'status': 'verified_stored'},
+              {'step': 'unscramble', 'ref': 'tt3', 'title': 'Scrambled.Film.2024.2160p', 'ms': 2500, 'ok': True, 'result': 'unscrambled', 'parts': 80},
+              {'step': 'import_wait', 'ref': 'tt3', 'title': 'Scrambled.Film.2024.2160p', 'ms': 400, 'ok': True, 'includes_upload': True},
+              {'step': 'played', 'title': 'Scrambled.Film.2024.2160p', 'ms': 0, 'ok': True}], {}, True),
+            ('Rar4 Film', 'rar4',
+             [{'step': 'play_check', 'ref': 'tt4', 'title': 'Rar4.Film.2024.1080p', 'ok': True, 'status': 'verified_stored'},
+              {'step': 'unscramble', 'ref': 'tt4', 'title': 'Rar4.Film.2024.1080p', 'ms': 3, 'ok': True, 'result': 'not-scrambled', 'parts': 0},
+              {'step': 'play_failed', 'ref': 'tt4', 'title': 'Rar4.Film.2024.1080p', 'ok': False, 'reason': 'RAR4 archive'}], {}, False),
+            ('SevenZ Film', '7z',
+             [{'step': 'play_check', 'ref': 'tt5', 'title': 'SevenZ.Film.2024.7z.001', 'ok': True, 'status': 'verified_stored'},
+              {'step': 'unscramble', 'ref': 'tt5', 'title': 'SevenZ.Film.2024.7z.001', 'ms': 2, 'ok': True, 'result': 'not-scrambled', 'parts': 0},
+              {'step': 'import_wait', 'ref': 'tt5', 'title': 'SevenZ.Film.2024.7z.001', 'ms': 500, 'ok': True, 'includes_upload': True},
+              {'step': 'played', 'title': 'SevenZ.Film.2024.7z.001', 'ms': 0, 'ok': True}], {}, True),
+            ('Split Film', '.001',
+             [{'step': 'play_check', 'ref': 'tt6', 'title': 'Split.Film.2024.1080p.mkv.001', 'ok': False, 'status': 'blocked'},
+              {'step': 'play_failed', 'ref': 'tt6', 'title': 'Split.Film.2024.1080p.mkv.001', 'ok': False,
+               'reason': 'Video cut into plain pieces: AltMount refuses them'}], {}, False),
+            ('Encrypted Film', 'encrypted',
+             [{'step': 'play_check', 'ref': 'tt7', 'title': 'Encrypted.Film.2024.1080p', 'ok': True, 'status': 'verified_stored'},
+              {'step': 'play_failed', 'ref': 'tt7', 'title': 'Encrypted.Film.2024.1080p', 'ok': False,
+               'reason': 'failed to open password-protected 7zip archive'}], {}, False),
+        ]
+        visits, outcomes = [], []
+        for idx, (label, want_kind, steps, extra, plays_ok) in enumerate(cases, 1):
+            tid = f'tt{idx}'
+            t = ['movie', tid, label, 'popular-film', '2024-01-01']
+            v = {**visit(title=t, steps=steps, plays=plays_ok, first_byte=2.5), 'id': tid, **extra}
+            o = qc.judge(v)
+            self.assertEqual(o['prepare']['archive_kind'], want_kind, label)
+            visits.append(v)
+            outcomes.append(o)
+        sec = self.prepare_section(check_record(visits=visits), outcomes)
+        for label, want_kind, *_ in cases:
+            self.assertIn(f'| {label} |', sec)
+            self.assertIn(f'| {want_kind} |', sec)
+
+    def test_numeric_boundaries_slow_start_wait_text_ms_and_scrambled_parts(self):
+        # 1. Slow start threshold (limit = SLOW_START_S = 20 s): 0, limit-1 (19), limit (20), limit+1 (21)
+        limit = qc.SLOW_START_S
+        for start_s, in_slow in ((0.0, False), (limit - 1, False), (limit, False), (limit + 1, True)):
+            with self.subTest(boundary='slow_start_s', start_s=start_s):
+                rel = 'Boundary.Film.2024.1080p.WEB'
+                steps = [
+                    {'step': 'play_check', 'ref': 'tt1', 'title': rel, 'ok': True, 'status': 'verified'},
+                    {'step': 'unscramble', 'ref': 'tt1', 'title': rel, 'ms': 10, 'ok': True, 'result': 'not-scrambled', 'parts': 0},
+                    {'step': 'import_wait', 'ref': 'tt1', 'title': rel, 'ms': 200, 'ok': True, 'includes_upload': True},
+                    {'step': 'played', 'title': rel, 'ms': 0, 'ok': True},
+                ]
+                v = {**visit(title=['movie', 'tt1', 'Boundary Film', 'popular-film', '2024-01-01'], steps=steps, first_byte=start_s),
+                     'id': 'tt1', 'waited': [['AltMount', 2.0]] if in_slow else None}
+                o = qc.judge(v)
+                report = qc.render_report(check_record(visits=[v]), [o])
+                starts_sec = report.split('## Starts over 20 s')[1].split('\n## ')[0]
+                prep_sec = report.split('## Prepare & Unravel\n\n', 1)[1].split('\n\n## ', 1)[0]
+                self.assertEqual('Boundary Film' in starts_sec, in_slow)
+                self.assertIn('| Boundary Film | played | plain | 210 ms | 10 ms | 200 ms |', prep_sec)
+
+        # 2. Wait text display threshold (limit = MIN_WAIT_S = 1 s): 0/empty, 0.9 (<limit), 1.0 (limit), 1.1 (>limit)
+        self.assertEqual(starts.text([]), '')
+        self.assertEqual(starts.text([[starts.ALTMOUNT, 0.0]]), '')
+        self.assertEqual(starts.text([[starts.ALTMOUNT, starts.MIN_WAIT_S - 0.1]]), '')
+        self.assertEqual(starts.text([[starts.ALTMOUNT, float(starts.MIN_WAIT_S)]]), 'AltMount 1.0 s')
+        self.assertEqual(starts.text([[starts.ALTMOUNT, starts.MIN_WAIT_S + 0.1]]), 'AltMount 1.1 s')
+
+        # 3. Valid ms lower bound (limit = 0 ms): None/empty, -1 (limit-1), 0 (limit), 1 (limit+1)
+        self.assertIsNone(starts.valid_ms(None))
+        self.assertIsNone(starts.valid_ms(-1))
+        self.assertEqual(starts.valid_ms(0), 0)
+        self.assertEqual(starts.valid_ms(1), 1)
+        self.assertEqual(starts.ms_text(None), '-')
+        self.assertEqual(starts.ms_text(0), '0 ms')
+        self.assertEqual(starts.ms_text(1), '1 ms')
+
+        # 4. Scrambled parts threshold (limit = MIN_SCRAMBLED_PARTS = 2): 0, limit-1 (1), limit (2), limit+1 (3)
+        p_limit = starts.MIN_SCRAMBLED_PARTS
+        for parts, want_kind in ((0, 'unknown'), (p_limit - 1, 'unknown'), (p_limit, 'scrambled-rar5'), (p_limit + 1, 'scrambled-rar5')):
+            with self.subTest(boundary='scrambled_parts', parts=parts):
+                v = {'id': 'tt1', 'title': ['movie', 'tt1', 'Parts Film', 'popular-film', '2024-01-01'],
+                     'steps': [{'step': 'unscramble', 'ref': 'tt1', 'title': 'Parts.Film.2024', 'ms': 500, 'ok': True,
+                                'result': 'read-error', 'parts': parts}]}
+                self.assertEqual(starts.archive_kind(v), want_kind)
+                report = qc.render_report(check_record(visits=[v]), [qc.judge({**visit(title=v['title'], steps=v['steps'], plays=False), 'id': 'tt1'})])
+                self.assertIn(f'| Parts Film | fail | {want_kind} | 500 ms | 500 ms | - |', report)
+
+    def test_same_name_two_nzbs_fixture_uses_winning_attempt_archive_kind_and_sums_prepare(self):
+        # 07-an-officer-and-a-spy: same release name tried twice — first failed unscramble (missing-article, 168 parts, 2713 ms),
+        # second was not-scrambled (15 ms) and played (import_wait 2474 ms, first_byte 10 ms).
+        folder = os.path.join(HERE, 'fixtures', '2026-12-03-same-name-nzbs', '07-an-officer-and-a-spy')
+        raw_steps = [json.loads(line) for line in read(folder, 'steps.jsonl').splitlines() if line.strip()]
+        kept = qc.visit_steps(raw_steps, 'tt2398149', '2026-12-02T14:11:50.000Z')
+        title = ['movie', 'tt2398149', 'An Officer and a Spy', 'rare-film', '2019-11-13']
+        v = {**visit(title=title, steps=kept, first_byte=5.2), 'id': 'tt2398149', 'waited': None}
+        o = qc.judge(v)
+        self.assertEqual(o['outcome'], 'played')
+        self.assertEqual(o['prepare'], {'prepare_ms': 5212, 'unravel_ms': 2728, 'altmount_ms': 2484, 'archive_kind': 'rar5'})
+
+    def test_explicit_metadata_fields_and_outcomes_only_report_rendering(self):
+        t = ['movie', 'tt1', 'Meta Film', 'popular-film', '2024-01-01']
+        for extra, want in (({'encrypted': True}, 'encrypted'), ({'archive_kind': '7z'}, '7z'),
+                            ({'format': 'rar4'}, 'rar4'), ({'format': '.001'}, '.001')):
+            v = {'id': 'tt1', 'title': t, 'steps': [{'step': 'play_check', 'ref': 'tt1', 'title': 'Meta.Film.2024', **extra}]}
+            self.assertEqual(starts.archive_kind(v), want, extra)
+        # Outcomes-only render_report (no check['visits']) still renders every play cleanly
+        sec = self.prepare_section(check_record(), [outcome('Alpha'), outcome('Beta', 'fail', why='no video', video=False)])
+        self.assertIn('| Alpha | played | unknown | - | - | - |', sec)
+        self.assertIn('| Beta | fail | unknown | - | - | - |', sec)
+        # Empty check (no visits, no outcomes) renders None.
+        self.assertEqual(self.prepare_section(check_record(), []), 'None.')
+
+    def test_collect_check_visit_classifies_real_v080_kf_text_archive_lines(self):
+        # Real v0.8.0 logs emit archive format and encryption in plain-text kf_text (healthCheckPipeline.ts),
+        # while [KAIJU-STEP] play_check emits only status="verified_stored" or "blocked".
+        def run_kf_log(tid, label, kf_log, played=True):
+            times = iter([br.parse_ts('2026-12-21T07:20:00.000Z'), br.parse_ts('2026-12-21T07:20:10.000Z')])
+
+            class FakeIO:
+                def now(self):
+                    return next(times)
+
+                def sleep(self, s):
+                    pass
+
+                def logs(self, container, since):
+                    return kf_log if container == brainrun.KF_CONTAINER else ''
+
+                def check_visit(self, kind, vid, pause_s, step=None):
+                    return {'list_status': 200, 'list_s': 1.0, 'note': None, 'sources': 2, 'best': True,
+                            'play': {'plays': played, 'first_byte_s': 1.5 if played else None, 'note': None if played else 'no video'}}
+
+            t = ['movie', tid, label, 'popular-film', '2024-01-01']
+            v = brainrun.collect_check_visit({'browse_pause': 0, 'indexers': ['althub']}, FakeIO(), t, {})
+            return v, qc.judge(v)
+
+        # 1. Parallel health checks: release A is rar5, release B is 7z (played) -> must classify as 7z, not rar5.
+        log_7z = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [hashA001] 5 files (0 video, 1 archive)',
+            '2026-12-21T07:20:01.001Z   [hashA001] Checking archive: hashA001.part01.rar',
+            '2026-12-21T07:20:01.050Z   [hashB002] 9 files (0 video, 1 archive)',
+            '2026-12-21T07:20:01.051Z   [hashB002] Checking archive: hashB002.7z.001',
+            '2026-12-21T07:20:01.200Z   [hashA001] Archive: rar5, encrypted=false, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.201Z   [hashA001]   files: Alpha.Film.2024.1080p.WEB-A.mkv',
+            '2026-12-21T07:20:01.210Z   [hashA001] → Verified: stored archive',
+            '2026-12-21T07:20:01.211Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":210,"ok":true,"t":"2026-12-21T07:20:01.211Z","ref":"tt101","title":"Alpha.Film.2024.1080p.WEB-A","status":"verified_stored"}',
+            '2026-12-21T07:20:01.300Z   [hashB002] Archive: 7z, encrypted=false, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.301Z   [hashB002]   files: Alpha.Film.2024.1080p.WEB-B.mkv',
+            '2026-12-21T07:20:01.310Z   [hashB002] → Verified: stored archive',
+            '2026-12-21T07:20:01.311Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":260,"ok":true,"t":"2026-12-21T07:20:01.311Z","ref":"tt101","title":"Alpha.Film.2024.1080p.WEB-B","status":"verified_stored"}',
+            '2026-12-21T07:20:01.320Z [KAIJU-STEP] {"step":"unscramble","source":"altHUB","ms":3,"ok":true,"t":"2026-12-21T07:20:01.320Z","ref":"tt101","title":"Alpha.Film.2024.1080p.WEB-B","result":"not-scrambled","parts":0}',
+            '2026-12-21T07:20:01.600Z [KAIJU-STEP] {"step":"import_wait","source":"altHUB","ms":280,"ok":true,"t":"2026-12-21T07:20:01.600Z","ref":"tt101","title":"Alpha.Film.2024.1080p.WEB-B","includes_upload":true}',
+            '2026-12-21T07:20:01.610Z [KAIJU-STEP] {"step":"played","source":"altHUB","ms":0,"ok":true,"t":"2026-12-21T07:20:01.610Z","ref":"tt101","title":"Alpha.Film.2024.1080p.WEB-B"}',
+        ])
+        _, o_7z = run_kf_log('tt101', 'Alpha Film', log_7z, played=True)
+        self.assertEqual(o_7z['prepare']['archive_kind'], '7z')
+
+        # 2. Properly-named stored RAR4 played -> rar4, not rar5.
+        log_rar4 = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [betaRar4] Checking archive: Beta.Film.2024.part01.rar',
+            '2026-12-21T07:20:01.100Z   [betaRar4] Archive: rar4, encrypted=false, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.110Z   [betaRar4] → Verified: stored archive',
+            '2026-12-21T07:20:01.111Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":110,"ok":true,"t":"2026-12-21T07:20:01.111Z","ref":"tt102","title":"Beta.Film.2024.1080p.BluRay","status":"verified_stored"}',
+            '2026-12-21T07:20:01.400Z [KAIJU-STEP] {"step":"played","source":"altHUB","ms":0,"ok":true,"t":"2026-12-21T07:20:01.400Z","ref":"tt102","title":"Beta.Film.2024.1080p.BluRay"}',
+        ])
+        _, o_rar4 = run_kf_log('tt102', 'Beta Film', log_rar4, played=True)
+        self.assertEqual(o_rar4['prepare']['archive_kind'], 'rar4')
+
+        # 3. Password-opened encrypted 7z played -> encrypted, not rar5.
+        log_enc = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [gammaEnc] Checking archive: gammaEnc.7z.001',
+            '2026-12-21T07:20:01.100Z   [gammaEnc] Archive: 7z, encrypted=true, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.110Z   [gammaEnc] → Verified: stored archive',
+            '2026-12-21T07:20:01.111Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":110,"ok":true,"t":"2026-12-21T07:20:01.111Z","ref":"tt103","title":"Gamma.Film.2024.1080p","status":"verified_stored"}',
+            '2026-12-21T07:20:01.400Z [KAIJU-STEP] {"step":"played","source":"altHUB","ms":0,"ok":true,"t":"2026-12-21T07:20:01.400Z","ref":"tt103","title":"Gamma.Film.2024.1080p"}',
+        ])
+        _, o_enc = run_kf_log('tt103', 'Gamma Film', log_enc, played=True)
+        self.assertEqual(o_enc['prepare']['archive_kind'], 'encrypted')
+
+        # 4. Blocked .001 plain pieces (no play_failed step) -> .001, not unknown.
+        log_001 = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [delta001] Checking archive: Delta.Film.2024.mkv.001',
+            '2026-12-21T07:20:01.100Z   [delta001] Archive: unknown, encrypted=false, compression=unknown, 0 files',
+            '2026-12-21T07:20:01.110Z   [delta001] → Blocked: Video cut into plain pieces: AltMount refuses them',
+            '2026-12-21T07:20:01.111Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":110,"ok":false,"t":"2026-12-21T07:20:01.111Z","ref":"tt104","title":"Delta.Film.2024.1080p","status":"blocked"}',
+        ])
+        _, o_001 = run_kf_log('tt104', 'Delta Film', log_001, played=False)
+        self.assertEqual(o_001['prepare']['archive_kind'], '.001')
+
+        # 5. Blocked RAR4 archive (no play_failed step) -> rar4, not unknown.
+        log_blk_rar4 = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [epsRar4] Checking archive: epsRar4.part01.rar',
+            '2026-12-21T07:20:01.100Z   [epsRar4] Archive: rar4, encrypted=false, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.110Z   [epsRar4] → Blocked: RAR4 archive',
+            '2026-12-21T07:20:01.111Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":110,"ok":false,"t":"2026-12-21T07:20:01.111Z","ref":"tt105","title":"Epsilon.Film.2024.1080p","status":"blocked"}',
+        ])
+        _, o_blk_rar4 = run_kf_log('tt105', 'Epsilon Film', log_blk_rar4, played=False)
+        self.assertEqual(o_blk_rar4['prepare']['archive_kind'], 'rar4')
+
+        # 6. Scrambled RAR5 with Archive: rar5 + unscramble result=unscrambled -> scrambled-rar5.
+        log_scr = '\n'.join([
+            '2026-12-21T07:20:01.000Z   [zetaScr] Checking archive: 00001.bin',
+            '2026-12-21T07:20:01.100Z   [zetaScr] Archive: rar5, encrypted=false, compression=stored, 1 files [MKV]',
+            '2026-12-21T07:20:01.110Z   [zetaScr] → Verified: stored archive',
+            '2026-12-21T07:20:01.111Z [KAIJU-STEP] {"step":"play_check","source":"altHUB","ms":110,"ok":true,"t":"2026-12-21T07:20:01.111Z","ref":"tt106","title":"Zeta.Film.2024.2160p","status":"verified_stored"}',
+            '2026-12-21T07:20:01.200Z [KAIJU-STEP] {"step":"unscramble","source":"altHUB","ms":900,"ok":true,"t":"2026-12-21T07:20:01.200Z","ref":"tt106","title":"Zeta.Film.2024.2160p","result":"unscrambled","parts":40}',
+            '2026-12-21T07:20:01.400Z [KAIJU-STEP] {"step":"played","source":"altHUB","ms":0,"ok":true,"t":"2026-12-21T07:20:01.400Z","ref":"tt106","title":"Zeta.Film.2024.2160p"}',
+        ])
+        _, o_scr = run_kf_log('tt106', 'Zeta Film', log_scr, played=True)
+        self.assertEqual(o_scr['prepare']['archive_kind'], 'scrambled-rar5')
+
+        # 7. PREPARE_STEPS only contains steps retained by quickcheck.KEPT_STEPS (no unreachable nzb_fetch).
+        for step_name in starts.PREPARE_STEPS:
+            self.assertIn(step_name, qc.KEPT_STEPS)
+
+
+
 class HeadlineTest(unittest.TestCase):
     def test_the_first_line_says_how_many_titles_gave_video_and_how_many_had_nothing_to_show(self):
         cfg, world = check_cfg(self), CheckWorld(plays={'tt0000003': None})
@@ -2256,12 +2641,12 @@ class CheckPreflightTest(unittest.TestCase):
                       'and the check may need 180', text)
 
     def test_the_full_checks_preflight_alone_asks_for_the_full_checks_allowance(self):
-        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1126, 100)})  # 45 titles x 25 + 2 = 1127 searches
+        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1151, 100)})  # 46 titles x 25 + 2 = 1152 searches
         full = dict(self.cfg, full_check=True)
         code, text = run_command(full, FakeWorld(full))
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 1126 searches left today, and the check may need 1127', text)
-        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1127, 100)})
+        self.assertIn('drunkenslug has 1151 searches left today, and the check may need 1152', text)
+        self.limits({'ninjacentral': (2000, 450), 'drunkenslug': (1152, 100)})
         code, text = run_command(full, FakeWorld(full))
         self.assertEqual(code, 0, text)
 
@@ -2276,28 +2661,28 @@ class CheckPreflightTest(unittest.TestCase):
         return run_command(full, FakeWorld(full))
 
     def test_a_backup_indexer_needs_a_fifth_of_the_checks_searches(self):
-        # #448 / #1009: a backup is asked only on a miss, so it is budgeted for a fifth of the check's
-        # titles: 45 x 25 / 5 = 225 searches, + 2 for the preflight's search and the caps fetch
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (226, 100)})
+        # #448 / #1009 / #1300: a backup is asked only on a miss, so it is budgeted for a fifth of the check's
+        # titles: 46 x 25 / 5 = 230 searches, + 2 for the preflight's search and the caps fetch
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (231, 100)})
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 226 searches left today, and the check may need 227 of it as a backup indexer', text)
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (227, 100)})
+        self.assertIn('drunkenslug has 231 searches left today, and the check may need 232 of it as a backup indexer', text)
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (232, 100)})
         self.assertEqual(code, 0, text)
 
     def test_a_backup_indexer_needs_a_fifth_of_the_checks_downloads_and_the_others_hold_them_all(self):
-        # a fifth of 45 titles at 5 = 45 downloads for the backup; the others keep today's budget, all 225 between them
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 44)})
+        # a fifth of 46 titles at 5 = 46 downloads for the backup; the others keep today's budget, all 230 between them
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 45)})
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 44 downloads left today, and the check may need 45 of it as a backup indexer', text)
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 100)}, used=450 - 224)
+        self.assertIn('drunkenslug has 45 downloads left today, and the check may need 46 of it as a backup indexer', text)
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1000, 100)}, used=450 - 229)
         self.assertEqual(code, 1, text)
-        self.assertIn('ninjacentral has 224 downloads left today, and the check may need 225', text)
+        self.assertIn('ninjacentral has 229 downloads left today, and the check may need 230', text)
         self.assertNotIn('between them', text)
 
     def test_every_indexer_a_backup_is_every_indexer_asked_at_once(self):
-        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1126, 100)}, backups=('ninjacentral', 'drunkenslug'))
+        code, text = self.backup_check({'ninjacentral': (2000, 450), 'drunkenslug': (1151, 100)}, backups=('ninjacentral', 'drunkenslug'))
         self.assertEqual(code, 1, text)
-        self.assertIn('drunkenslug has 1126 searches left today, and the check may need 1127', text)
+        self.assertIn('drunkenslug has 1151 searches left today, and the check may need 1152', text)
         self.assertNotIn('as a backup', text)
 
     def test_a_drill_down_asks_for_one_titles_allowance(self):

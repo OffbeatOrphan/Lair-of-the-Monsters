@@ -235,6 +235,189 @@ class Poller:
         return {'peak': self.peak, 'max': self.max, 'reads': self.reads, 'unread': self.unread}
 
 
+def cpu_delta_s(prev_s, curr_s):
+    """Non-negative CPU delta between two cumulative readings in seconds (clamped >= 0 on restart/wrap)."""
+    return round(max(0.0, float(curr_s) - float(prev_s)), 6)
+
+
+def accumulate_cpu_s(readings):
+    """Total CPU seconds elapsed across a sequence of cumulative readings (clamping negative restart wraps to 0)."""
+    if len(readings) < 2:
+        return 0.0
+    total = 0.0
+    for prev, curr in zip(readings, readings[1:]):
+        total += cpu_delta_s(prev, curr)
+    return round(total, 6)
+
+
+def _normalize_reading(reading):
+    """Validates a single reader() output into {name: {'rss_mb': float, 'cpu_s': float}}, or None when empty."""
+    if not isinstance(reading, dict):
+        return None
+    out = {}
+    for name, vals in reading.items():
+        if not isinstance(vals, dict):
+            continue
+        rss, cpu = vals.get('rss_mb'), vals.get('cpu_s')
+        if rss is None or cpu is None:
+            continue
+        try:
+            out[str(name)] = {'rss_mb': max(0.0, float(rss)), 'cpu_s': max(0.0, float(cpu))}
+        except (TypeError, ValueError):
+            continue
+    return out or None
+
+
+def summarize_resource_samples(samples):
+    """Turns ResourcePoller samples into a per-play summary dict, or None when zero valid samples were collected."""
+    if not samples:
+        return None
+    names = []
+    for s in samples:
+        for name in s.get('containers') or {}:
+            if name not in names:
+                names.append(name)
+    if not names:
+        return None
+    containers = {}
+    for name in names:
+        rss_vals = [s['containers'][name]['rss_mb'] for s in samples if name in s['containers']]
+        cpu_vals = [s['containers'][name]['cpu_s'] for s in samples if name in s['containers']]
+        containers[name] = {
+            'peak_rss_mb': round(max(rss_vals), 6),
+            'cpu_s': accumulate_cpu_s(cpu_vals),
+        }
+    total_peak_rss_mb = round(max(
+        sum(v['rss_mb'] for v in s['containers'].values()) for s in samples
+    ), 6)
+    total_cpu_s = round(sum(c['cpu_s'] for c in containers.values()), 6)
+    return {
+        'containers': containers,
+        'total_peak_rss_mb': total_peak_rss_mb,
+        'total_cpu_s': total_cpu_s,
+        'samples': len(samples),
+    }
+
+
+class ResourcePoller:
+    """Reads container RAM (RSS MB) and cumulative CPU seconds via `reader()` at once, every `every` seconds in a
+    thread, and once more at stop(). `samples` holds each valid reading as `{'t': iso, 'containers': {...}}`.
+    `stop()` returns `{'containers': {name: {'peak_rss_mb', 'cpu_s'}}, 'total_peak_rss_mb', 'total_cpu_s', 'samples'}`
+    or None when zero valid samples were collected (#1300)."""
+
+    def __init__(self, reader, now, every=POLL_S):
+        self.reader, self.now, self.every, self.samples = reader, now, every, []
+        self.unread = 0
+        self._stop, self._lock, self._started = threading.Event(), threading.Lock(), False
+        self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def _call_reader(self):
+        if callable(self.reader):
+            return self.reader()
+        return self.reader.read()
+
+    def _sample(self):
+        try:
+            raw = self._call_reader()
+            norm = _normalize_reading(raw)
+        except Exception:  # noqa: BLE001  (container starting or stopping: counted unread, play continues)
+            with self._lock:
+                self.unread += 1
+            return
+        if not norm:
+            with self._lock:
+                self.unread += 1
+            return
+        t = br.iso(self.now())
+        with self._lock:
+            self.samples.append({'t': t, 'containers': norm})
+
+    def _run(self):
+        self._sample()
+        while not self._stop.wait(self.every):
+            self._sample()
+
+    def start(self):
+        self._started = True
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop.set()
+        if self._started:
+            self._thread.join()
+        self._sample()
+        with self._lock:
+            return summarize_resource_samples(list(self.samples))
+
+
+def _parse_interval(interval):
+    if not interval or len(interval) != 2:
+        return None
+    a, b = interval
+    if a is None or b is None:
+        return None
+    try:
+        start = a if hasattr(a, 'tzinfo') else br.parse_ts(a)
+        end = b if hasattr(b, 'tzinfo') else br.parse_ts(b)
+    except (TypeError, ValueError):
+        return None
+    return (start, end) if end > start else None
+
+
+def _non_overlapping_weights(intervals):
+    """Per-item uncovered fraction in [0.0, 1.0] so concurrent plays (e.g. Scene 1) do not double-count shared container CPU."""
+    weights = [1.0] * len(intervals)
+    timed = [(iv[0], iv[1], i) for i, iv in enumerate(intervals) if iv is not None]
+    timed.sort(key=lambda x: (x[0], -(x[1] - x[0]).total_seconds(), x[2]))
+    covered_until = None
+    for start, end, idx in timed:
+        if covered_until is None or start >= covered_until:
+            weights[idx] = 1.0
+            covered_until = end
+        elif end <= covered_until:
+            weights[idx] = 0.0
+        else:
+            dur = (end - start).total_seconds()
+            weights[idx] = (end - covered_until).total_seconds() / dur if dur > 0 else 0.0
+            covered_until = end
+    return weights
+
+
+def overall_container_resources(res_list, intervals=None):
+    """Aggregates per-play `container_resources` dicts into overall peaks and deduplicated CPU/sample totals, or None when absent."""
+    paired = []
+    for idx, r in enumerate(res_list):
+        if isinstance(r, dict) and r.get('containers'):
+            iv = _parse_interval(intervals[idx]) if intervals is not None and idx < len(intervals) else None
+            paired.append((r, iv))
+    if not paired:
+        return None
+    valid = [r for r, _ in paired]
+    names = []
+    for r in valid:
+        for name in r['containers']:
+            if name not in names:
+                names.append(name)
+    containers = {}
+    for name in names:
+        c_items = [(r['containers'][name], iv) for r, iv in paired if name in r['containers']]
+        entries = [e for e, _ in c_items]
+        weights = _non_overlapping_weights([iv for _, iv in c_items])
+        containers[name] = {
+            'peak_rss_mb': round(max(float(e['peak_rss_mb']) for e in entries), 6),
+            'cpu_s': round(sum(float(e['cpu_s']) * w for e, w in zip(entries, weights)), 6),
+            'peak_cpu_s': round(max(float(e['cpu_s']) for e in entries), 6),
+        }
+    all_weights = _non_overlapping_weights([iv for _, iv in paired])
+    return {
+        'containers': containers,
+        'total_peak_rss_mb': round(max(float(r['total_peak_rss_mb']) for r in valid), 6),
+        'total_cpu_s': round(sum(c['cpu_s'] for c in containers.values()), 6),
+        'samples': sum(round(int(r.get('samples') or 0) * w) for r, w in zip(valid, all_weights)),
+    }
+
+
 def _t(s):
     try:
         return br.parse_ts(s['t'])
@@ -263,20 +446,32 @@ def overlapped(steps):
 
 
 def check_peaks(check):
-    """Every play's peaks in a check ({'label', 'id', 'kaijuflow', 'altmount', 'overlap'}, in play order) and the
-    overall ones (the largest of each, and how many plays overlapped)."""
+    """Every play's peaks in a check ({'label', 'id', 'kaijuflow', 'altmount', 'overlap'}, plus 'container_resources'
+    when recorded, in play order) and the overall ones (the largest of each, how many plays overlapped, and overall
+    container RAM/CPU peaks when recorded)."""
+    visits = check.get('visits') or []
+    overall_res = overall_container_resources(
+        [v.get('container_resources') for v in visits],
+        intervals=[(v.get('t_start'), v.get('t_end')) for v in visits],
+    )
     plays = []
-    for v in check.get('visits') or []:
+    for v in visits:
         steps = v.get('steps') or []
-        plays.append({'label': v.get('label'), 'id': v.get('id'), 'kaijuflow': kaijuflow_peak(steps),
-                      'altmount': v.get('altmount_pool'), 'overlap': overlapped(steps)})
+        entry = {'label': v.get('label'), 'id': v.get('id'), 'kaijuflow': kaijuflow_peak(steps),
+                 'altmount': v.get('altmount_pool'), 'overlap': overlapped(steps)}
+        if overall_res is not None:
+            entry['container_resources'] = v.get('container_resources')
+        plays.append(entry)
 
     def top(side, key):
         seen = [p[side] for p in plays if p[side] and p[side].get('peak') is not None]
         best = max(seen, key=lambda x: x['peak'], default=None)
         return {'peak': best['peak'], key: best.get(key)} if best else None
-    return {'plays': plays, 'overall': {'kaijuflow': top('kaijuflow', 'cap'), 'altmount': top('altmount', 'max'),
-                                        'overlapped': sum(1 for p in plays if p['overlap'])}}
+    overall = {'kaijuflow': top('kaijuflow', 'cap'), 'altmount': top('altmount', 'max'),
+               'overlapped': sum(1 for p in plays if p['overlap'])}
+    if overall_res is not None:
+        overall['container_resources'] = overall_res
+    return {'plays': plays, 'overall': overall}
 
 
 def write(run_dir, peaks):
@@ -292,8 +487,45 @@ def _cell(side, key):
     return f"{side['peak']} of {side.get(key)}" if side.get(key) is not None else str(side['peak'])
 
 
+def _mb(val):
+    return f'{float(val):.1f} MB'
+
+
+def _cpu(val):
+    return f'{float(val):.2f} s'
+
+
+def _resource_report_lines(plays, overall_res):
+    names = list((overall_res.get('containers') or {}).keys())
+    if not names:
+        return []
+    out = ['## Container resources', '',
+           f'Peak RAM (RSS MB) and CPU seconds per play (read every {POLL_S:g} s across running containers).', '']
+    cols = ['Play'] + [f'{n} RAM / CPU' for n in names] + ['Total peak RAM', 'Total CPU']
+    out += ['| ' + ' | '.join(cols) + ' |', '|' + '|'.join(['---'] * len(cols)) + '|']
+    for p in plays:
+        res = p.get('container_resources')
+        if not res or not res.get('containers'):
+            cells = ['not recorded'] * (len(names) + 2)
+        else:
+            cs = res['containers']
+            cells = [
+                f"{_mb(cs[n]['peak_rss_mb'])} / {_cpu(cs[n]['cpu_s'])}" if n in cs else 'not running'
+                for n in names
+            ] + [_mb(res['total_peak_rss_mb']), _cpu(res['total_cpu_s'])]
+        out.append('| ' + ' | '.join([str(p['label'])] + cells) + ' |')
+    oc = overall_res['containers']
+    ram_parts = ', '.join(f"{n} {_mb(oc[n]['peak_rss_mb'])}" for n in names)
+    cpu_parts = ', '.join(f"{n} {_cpu(oc[n]['cpu_s'])}" for n in names)
+    out += ['', f"Overall: peak RAM {_mb(overall_res['total_peak_rss_mb'])} total ({ram_parts}); "
+                f"total CPU {_cpu(overall_res['total_cpu_s'])} ({cpu_parts}) "
+                f"across {br.plural(int(overall_res.get('samples') or 0), 'sample')}."]
+    return out
+
+
 def report_lines(peaks):
-    """The report's section: both peaks per play and overall, and the plays whose Head start's checks ran during the stream."""
+    """The report's section: both peaks per play and overall, the plays whose Head start's checks ran during the
+    stream, and container RAM/CPU peaks when recorded."""
     out = ['## Connection peaks', '',
            "The most Usenet connections in use at once during each play, from its list request to the end of its video: "
            "Codename: Kaiju's checks (its play_check lines, of its cap) and AltMount's whole pool (read every "
@@ -309,4 +541,9 @@ def report_lines(peaks):
     out += ['', f"Overall: Codename: Kaiju checks {_cell(o.get('kaijuflow'), 'cap')}, AltMount "
                 f"{_cell(o.get('altmount'), 'max')}; {o.get('overlapped', 0)} of {br.plural(len(plays), 'play')} "
                 "had Head start checks during the stream."]
+    overall_res = o.get('container_resources')
+    if overall_res:
+        res_lines = _resource_report_lines(plays, overall_res)
+        if res_lines:
+            out += [''] + res_lines
     return out

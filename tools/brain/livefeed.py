@@ -489,6 +489,363 @@ class ContainerConnections:
         return out
 
 
+CGROUP_ROOT = '/sys/fs/cgroup'
+KB_PER_MB = 1024.0
+BYTES_PER_MB = 1024.0 * 1024.0
+USEC_PER_S = 1_000_000.0
+NSEC_PER_S = 1_000_000_000.0
+_VM_RSS_RE = re.compile(r'^VmRSS:\s*(\d+)\s*kB\b', re.MULTILINE | re.IGNORECASE)
+_USAGE_USEC_RE = re.compile(r'^usage_usec\s+(\d+)\b', re.MULTILINE)
+_INACTIVE_FILE_RE = re.compile(r'^(?:total_)?inactive_file\s+(\d+)\b', re.MULTILINE)
+_EXEC_RESOURCES_SH = (
+    'for p in /proc/[0-9]*; do '
+    '[ -r "$p/status" ] && grep "^VmRSS:" "$p/status"; '
+    '[ -r "$p/stat" ] && echo "STAT $(cat "$p/stat")"; '
+    'done; '
+    '[ -r /sys/fs/cgroup/cpu.stat ] && echo "CGV2 $(grep "^usage_usec " /sys/fs/cgroup/cpu.stat)"; '
+    '[ -r /sys/fs/cgroup/cpuacct/cpuacct.usage ] && echo "CGV1 $(cat /sys/fs/cgroup/cpuacct/cpuacct.usage)"; '
+    'true'
+)
+
+
+def _default_clk_tck():
+    try:
+        hz = os.sysconf('SC_CLK_TCK')
+        return hz if hz and hz > 0 else 100
+    except (AttributeError, OSError, ValueError):
+        return 100
+
+
+def kb_to_mb(kb):
+    """Converts KiB (as reported by Linux `/proc/<pid>/status` `VmRSS`) to MiB."""
+    return max(0.0, float(kb)) / KB_PER_MB
+
+
+def bytes_to_mb(num_bytes):
+    """Converts bytes (as reported by Linux cgroup memory files) to MiB."""
+    return max(0.0, float(num_bytes)) / BYTES_PER_MB
+
+
+def ticks_to_seconds(ticks, hz=100):
+    """Converts Linux `/proc/<pid>/stat` CPU clock ticks to seconds."""
+    if hz <= 0:
+        raise ValueError(f'clk_tck must be positive, got {hz}')
+    return max(0.0, float(ticks)) / float(hz)
+
+
+def usec_to_seconds(usec):
+    """Converts cgroup v2 `cpu.stat` `usage_usec` microseconds to seconds."""
+    return max(0.0, float(usec)) / USEC_PER_S
+
+
+def nsec_to_seconds(nsec):
+    """Converts cgroup v1 `cpuacct.usage` nanoseconds to seconds."""
+    return max(0.0, float(nsec)) / NSEC_PER_S
+
+
+def parse_vm_rss_kb(status_text):
+    """Reads `VmRSS` in kB from `/proc/<pid>/status` text, or None when absent."""
+    if not status_text:
+        return None
+    m = _VM_RSS_RE.search(status_text)
+    return int(m.group(1)) if m else None
+
+
+def parse_proc_stat_ticks(stat_text):
+    """Reads cumulative CPU ticks (`utime + stime + cutime + cstime`) from `/proc/<pid>/stat`, or None."""
+    if not stat_text:
+        return None
+    end = stat_text.rfind(')')
+    if end < 0:
+        return None
+    fields = stat_text[end + 1:].split()
+    if len(fields) < 15:
+        return None
+    try:
+        vals = [int(fields[i]) for i in (11, 12, 13, 14)]
+    except ValueError:
+        return None
+    return sum(max(0, v) for v in vals)
+
+
+def parse_cgroup_paths(cgroup_text):
+    """Parses `/proc/<pid>/cgroup` into cgroup v2 (`v2`) and v1 (`memory`, `cpuacct`) relative paths."""
+    paths = {}
+    if not cgroup_text:
+        return paths
+    for line in cgroup_text.splitlines():
+        parts = line.split(':', 2)
+        if len(parts) != 3:
+            continue
+        hier, ctrls, rel = parts[0].strip(), parts[1].strip(), parts[2].strip().lstrip('/')
+        if hier == '0' and not ctrls:
+            paths['v2'] = rel
+        elif ctrls:
+            for ctrl in ctrls.split(','):
+                if ctrl in ('memory', 'cpuacct'):
+                    paths[ctrl] = (ctrls, rel)
+    return paths
+
+
+def parse_cgroup_cpu_s(text, v1=False):
+    """Parses cumulative container CPU seconds from cgroup v2 `cpu.stat` or v1 `cpuacct.usage`."""
+    if not text:
+        return None
+    if v1:
+        try:
+            return nsec_to_seconds(int(text.strip()))
+        except ValueError:
+            return None
+    m = _USAGE_USEC_RE.search(text)
+    return usec_to_seconds(int(m.group(1))) if m else None
+
+
+def parse_cgroup_memory_mb(current_text, stat_text=''):
+    """Parses container RAM in MiB from cgroup `memory.current` minus `inactive_file` (when present)."""
+    if not current_text:
+        return None
+    try:
+        current = int(current_text.strip())
+    except ValueError:
+        return None
+    m = _INACTIVE_FILE_RE.search(stat_text or '')
+    inactive = int(m.group(1)) if m else 0
+    return bytes_to_mb(max(0, current - inactive))
+
+
+def _default_exec_resources(container):
+    try:
+        r = subprocess.run(['docker', 'exec', container, 'sh', '-c', _EXEC_RESOURCES_SH],
+                           capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def parse_exec_resources(text, clk_tck=100):
+    """Parses the stdout of `_default_exec_resources` into `{'rss_mb', 'cpu_s'}`, or None."""
+    if not text:
+        return None
+    rss_vals = [int(m.group(1)) for m in _VM_RSS_RE.finditer(text)]
+    if not rss_vals:
+        return None
+    cpu_s = None
+    stat_ticks = []
+    for line in text.splitlines():
+        if line.startswith('CGV2 '):
+            got = parse_cgroup_cpu_s(line[5:], v1=False)
+            if got is not None:
+                cpu_s = got
+        elif line.startswith('CGV1 ') and cpu_s is None:
+            got = parse_cgroup_cpu_s(line[5:], v1=True)
+            if got is not None:
+                cpu_s = got
+        elif line.startswith('STAT '):
+            ticks = parse_proc_stat_ticks(line[5:])
+            if ticks is not None:
+                stat_ticks.append(ticks)
+    if cpu_s is None:
+        if not stat_ticks:
+            return None
+        cpu_s = ticks_to_seconds(sum(stat_ticks), clk_tck)
+    return {'rss_mb': kb_to_mb(sum(rss_vals)), 'cpu_s': cpu_s}
+
+
+class ContainerResources:
+    """Reads RAM (`rss_mb`, float MiB) and cumulative CPU seconds (`cpu_s`, float s) for each running container
+    ({label: container_name}) from host `/proc` and cgroups, falling back per container to `docker exec` on
+    PermissionError. Stopped or absent containers are omitted without raising (#1300)."""
+
+    def __init__(self, containers, inspect_pid=_default_pid, read_file=_default_read,
+                 exec_read=_default_exec_resources, cgroup_root=CGROUP_ROOT, clk_tck=None):
+        self.containers = dict(containers)
+        self._pid_fn, self._read_fn, self._exec_fn = inspect_pid, read_file, exec_read
+        self._cgroup_root = cgroup_root.rstrip('/')
+        self._clk_tck = _default_clk_tck() if clk_tck is None else clk_tck
+        self._pids = {}
+        self._use_exec = set()
+        self._lock = threading.Lock()
+
+    def _try_read(self, path):
+        try:
+            return self._read_fn(path)
+        except (OSError, KeyError):
+            return None
+
+    def _cg_path(self, *parts):
+        cleaned = [p.strip('/') for p in parts if p and p.strip('/')]
+        return self._cgroup_root + ('/' + '/'.join(cleaned) if cleaned else '')
+
+    def _container_pids(self, main_pid, cg_paths):
+        procs_text = None
+        if 'v2' in cg_paths:
+            procs_text = self._try_read(self._cg_path(cg_paths['v2'], 'cgroup.procs'))
+        if procs_text is None and 'memory' in cg_paths:
+            ctrls, rel = cg_paths['memory']
+            for mount in (ctrls, 'memory'):
+                procs_text = self._try_read(self._cg_path(mount, rel, 'cgroup.procs'))
+                if procs_text is not None:
+                    break
+        pids = []
+        if procs_text:
+            for tok in procs_text.split():
+                try:
+                    p = int(tok)
+                except ValueError:
+                    continue
+                if p > 0 and p not in pids:
+                    pids.append(p)
+        if main_pid not in pids:
+            pids.insert(0, main_pid)
+        return pids
+
+    def _cgroup_cpu(self, cg_paths):
+        if 'v2' in cg_paths:
+            cpu_stat = self._try_read(self._cg_path(cg_paths['v2'], 'cpu.stat'))
+            got = parse_cgroup_cpu_s(cpu_stat, v1=False)
+            if got is not None:
+                return got
+        if 'cpuacct' in cg_paths:
+            ctrls, rel = cg_paths['cpuacct']
+            for mount in (ctrls, 'cpuacct'):
+                usage = self._try_read(self._cg_path(mount, rel, 'cpuacct.usage'))
+                got = parse_cgroup_cpu_s(usage, v1=True)
+                if got is not None:
+                    return got
+        return None
+
+    def _cgroup_memory(self, cg_paths):
+        if 'v2' in cg_paths:
+            cur = self._try_read(self._cg_path(cg_paths['v2'], 'memory.current'))
+            stat = self._try_read(self._cg_path(cg_paths['v2'], 'memory.stat')) or ''
+            got = parse_cgroup_memory_mb(cur, stat)
+            if got is not None:
+                return got
+        if 'memory' in cg_paths:
+            ctrls, rel = cg_paths['memory']
+            for mount in (ctrls, 'memory'):
+                cur = self._try_read(self._cg_path(mount, rel, 'memory.usage_in_bytes'))
+                stat = self._try_read(self._cg_path(mount, rel, 'memory.stat')) or ''
+                got = parse_cgroup_memory_mb(cur, stat)
+                if got is not None:
+                    return got
+        return None
+
+    def _inspect_safe(self, container):
+        try:
+            pid = self._pid_fn(container)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return pid if isinstance(pid, int) and pid > 0 else None
+
+    def _read_from_proc(self, key, container):
+        with self._lock:
+            pid = self._pids.get(key)
+        if not pid:
+            pid = self._inspect_safe(container)
+            with self._lock:
+                if pid:
+                    self._pids[key] = pid
+                else:
+                    self._pids.pop(key, None)
+        if not pid:
+            return None, False
+        try:
+            main_status = self._read_fn(f'/proc/{pid}/status')
+        except PermissionError:
+            return None, True
+        except (FileNotFoundError, KeyError):
+            pid = self._inspect_safe(container)
+            with self._lock:
+                if pid:
+                    self._pids[key] = pid
+                else:
+                    self._pids.pop(key, None)
+            if not pid:
+                return None, False
+            try:
+                main_status = self._read_fn(f'/proc/{pid}/status')
+            except PermissionError:
+                return None, True
+            except (OSError, KeyError):
+                with self._lock:
+                    self._pids.pop(key, None)
+                return None, False
+        except OSError:
+            return None, False
+
+        cg_paths = parse_cgroup_paths(self._try_read(f'/proc/{pid}/cgroup'))
+        pids = self._container_pids(pid, cg_paths)
+
+        rss_kb_list = []
+        main_rss = parse_vm_rss_kb(main_status)
+        if main_rss is not None:
+            rss_kb_list.append(main_rss)
+        for p in pids:
+            if p == pid:
+                continue
+            kb = parse_vm_rss_kb(self._try_read(f'/proc/{p}/status'))
+            if kb is not None:
+                rss_kb_list.append(kb)
+        if rss_kb_list:
+            rss_mb = kb_to_mb(sum(rss_kb_list))
+        else:
+            rss_mb = self._cgroup_memory(cg_paths)
+            if rss_mb is None:
+                return None, False
+
+        cpu_s = self._cgroup_cpu(cg_paths)
+        if cpu_s is None:
+            try:
+                main_stat = self._read_fn(f'/proc/{pid}/stat')
+            except PermissionError:
+                return None, True
+            except (OSError, KeyError):
+                return None, False
+            ticks_list = []
+            main_ticks = parse_proc_stat_ticks(main_stat)
+            if main_ticks is not None:
+                ticks_list.append(main_ticks)
+            for p in pids:
+                if p == pid:
+                    continue
+                t = parse_proc_stat_ticks(self._try_read(f'/proc/{p}/stat'))
+                if t is not None:
+                    ticks_list.append(t)
+            if not ticks_list:
+                return None, False
+            cpu_s = ticks_to_seconds(sum(ticks_list), self._clk_tck)
+
+        return {'rss_mb': rss_mb, 'cpu_s': cpu_s}, False
+
+    def _read_from_exec(self, container):
+        try:
+            out = self._exec_fn(container)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return parse_exec_resources(out, self._clk_tck)
+
+    def read(self):
+        out = {}
+        for key, container in self.containers.items():
+            res = None
+            with self._lock:
+                use_exec = key in self._use_exec
+            if not use_exec:
+                res, need_exec = self._read_from_proc(key, container)
+                if need_exec:
+                    with self._lock:
+                        self._use_exec.add(key)
+                    use_exec = True
+            if use_exec:
+                res = self._read_from_exec(container)
+            if res is not None:
+                out[key] = res
+        return out
+
+    __call__ = read
+
+
 class LogFollower:
     """Follows `docker logs -f --timestamps --since <since> <container>` in a thread and feeds each line to `on_line`.
     Reconnects if the container restarts before `stop()` is called."""
