@@ -192,7 +192,7 @@ The playable link a Backend produced for one Source. A list entry's link names i
 _Avoid_: tile, source (when you mean the link)
 
 **Backend**:
-A separate service that takes one Source, prepares it, and serves its video file to the Player. AltMount is Codename: Kaiju's only Backend.
+What takes one Source, prepares it, and serves its video file to the Player. The Yamata Reactor is Codename: Kaiju's only Backend, and since 0.9.0 its own program; before that it was AltMount.
 _Avoid_: streamer, engine, provider (providers are Usenet servers)
 
 **Distributor**:
@@ -558,10 +558,10 @@ A word of the search recipes, which were not built; defined in ADR 0012, "The re
 Code that looks unused today, or used by one thing only, but is kept on purpose for work planned before 1.0 (another Backend, more than one Usenet provider; no ticket yet). A dead-code cleanup leaves these alone ([Parked Pre-1.0 seams stay intact](tools/brain/docs/rules.md#parked-pre-10-seams-stay-intact)).
 
 **Backend slot**:
-The `Backend` interface (`src/backends/types.ts`) that every caller (stream handling, the Play entry, the status) goes through, with AltMount (`src/backends/altmount.ts`) its only Backend, and the **Parity** scenarios (`tests/integration/parity/`) that any Backend must pass. Kept so another Backend can be put behind it and judged by Parity. Keep the interface's shape and the scenarios, though one Backend uses them.
+The `Backend` interface (`src/backends/types.ts`) that every caller (stream handling, the Play entry, the status) goes through, with the Yamata Reactor (`src/backends/kaiju.ts`) its only Backend, and the **Parity** scenarios (`tests/integration/parity/`) that any Backend must pass. Kept so another Backend can be put behind it and judged by Parity. Keep the interface's shape and the scenarios, though one Backend uses them.
 
 **Library hit**:
-A Source the Backend already holds, which plays without a grab: the Hunt's `library` marks and its `via: 'library'` (`src/play/walk.ts`), found by the Backend's `findPrepared` (`src/backends/types.ts`, called from `src/play/playEntry.ts` and `src/play/streamHandler.ts`). AltMount's `findPrepared` always answers none, so no Hunt meets a library hit today; kept for a Backend that keeps what it prepared.
+A Source the Backend already holds, which plays without a grab: the Hunt's `library` marks and its `via: 'library'` (`src/play/walk.ts`), found by the Backend's `findPrepared` (`src/backends/types.ts`, called from `src/play/playEntry.ts` and `src/play/streamHandler.ts`). The Yamata Reactor keeps what it prepared, through restarts, so its `findPrepared` finds it. Before 0.9.0 AltMount's always answered none.
 
 **Pool and backup providers**:
 The `UsenetProvider[]` list and its `type: 'pool' | 'backup'` (`src/types.ts`), and `appProvider` in `src/config/providerCrud.ts`, the first switched-on provider that is not a backup and has an address. The pages hold one provider today, but the list and its pool and backup kinds stay, for a backup provider: the Yamata Reactor takes a list of providers (`POST /v1/config`), and `src/backends/kaiju.ts` sends it the one `appProvider` gives.

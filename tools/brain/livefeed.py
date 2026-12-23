@@ -19,12 +19,10 @@ CONNECTIONS_FILE = 'connections.json'
 DISTRIBUTOR_LOG = 'distributor.log'
 PROVIDER_PORTS = (119, 563)  # Usenet's own; never 443, where the app asks TMDB and TVDB
 ESTABLISHED = '01'  # /proc/net/tcp's state of an open connection
-SEND_THRESHOLD = 300  # distributor/internal/settings/settings.go: SendThreshold
-GATE_THRESHOLD = 750  # distributor/internal/settings/settings.go: GateThreshold
-# All 13 Distributor tuning settings (src/config/distributorSettings.ts; tied by test_livefeed.py).
+SEND_THRESHOLD = 300  # distributor/CONTRACT.md: send_threshold
+GATE_THRESHOLD = 750  # distributor/CONTRACT.md: gate_threshold
+# All the Yamata Reactor's tuning settings (src/config/distributorSettings.ts; tied by test_livefeed.py).
 DISTRIBUTOR_SETTINGS = (
-    ('kaiju_share_pct', 'Kaiju connection share (%)', 60),
-    ('altmount_share_pct', 'AltMount connection share (%)', 40),
     ('piece_inflight', 'Body requests per connection', 4),
     ('stat_inflight', 'Stat requests per connection', 10),
     ('send_threshold', 'Send threshold (pieces)', SEND_THRESHOLD),
@@ -33,14 +31,13 @@ DISTRIBUTOR_SETTINGS = (
     ('gate_wait_sec', 'Gate wait timeout (seconds)', 2),
     ('retry_late_sec', 'Late check retry (seconds)', 0.5),
     ('silent_provider_sec', 'Silent provider timeout (seconds)', 2),
-    ('quiet_zone_ms', 'Quiet zone (ms)', 120),
     ('check_ahead', 'Check ahead while playing', True),
     ('big_hole_pieces', 'Big hole threshold (pieces)', 5),
 )
 
 
 def distributor_settings_rows(kf_settings):
-    """The 13 effective Distributor tuning settings from Kaiju's flattened settings dict (`check['settings']['kaijuflow']`),
+    """The effective tuning settings of the Yamata Reactor from Kaiju's flattened settings dict (`check['settings']['kaijuflow']`),
     merged onto the app's defaults: [{'key', 'label', 'value', 'default'}]."""
     kf = kf_settings or {}
     rows = []

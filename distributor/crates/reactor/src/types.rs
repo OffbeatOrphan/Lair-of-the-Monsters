@@ -249,15 +249,32 @@ pub struct Notice {
     pub of: usize,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// What the video was found in, in the words the check tools read. There is no default: an answer or a catalog entry
+/// without one of these words is refused, never taken for a loose file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum ArchiveKind {
-    #[default]
-    #[serde(rename = "none")]
-    None,
-    #[serde(rename = "rar")]
-    Rar,
+    /// A loose file.
+    Plain,
+    Rar4,
+    /// A RAR4 set whose names do not say its order: its own headers do.
+    ScrambledRar4,
+    Rar5,
+    ScrambledRar5,
     #[serde(rename = "7z")]
     SevenZip,
+    /// A video cut into plain pieces (`film.mkv.001`): no archive.
+    #[serde(rename = ".001")]
+    Pieces,
+    /// A RAR or a 7z whose video a password opened, whatever its format.
+    Encrypted,
+}
+
+impl ArchiveKind {
+    #[must_use]
+    pub const fn is_archive(self) -> bool {
+        !matches!(self, Self::Plain | Self::Pieces)
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

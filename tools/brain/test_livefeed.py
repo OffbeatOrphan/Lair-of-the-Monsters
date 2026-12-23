@@ -3,6 +3,7 @@ import datetime
 import itertools
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -140,13 +141,14 @@ class HuntTest(Base):
             program = f.read()
         for words in ("log('ready')", '`stopped by ${signal}`', '`exited with code ${code}`'):
             self.assertIn(words, program)
-        with open(os.path.join(REPO, 'src/distributor/index.ts'), encoding='utf-8') as f:
+        with open(os.path.join(REPO, 'src/backends/kaiju.ts'), encoding='utf-8') as f:
             self.assertIn('🧭 Distributor: ${', f.read())
 
     def test_distributor_tuning_settings_match_the_apps_defaults(self):
         with open(os.path.join(REPO, 'src/config/distributorSettings.ts'), encoding='utf-8') as f:
             ts = f.read()
-        self.assertEqual(len(livefeed.DISTRIBUTOR_SETTINGS), 13)
+        defaults = re.search(r'DISTRIBUTOR_SETTINGS_DEFAULTS\b.*?\{\n(.*?)\n\}', ts, re.S)[1]
+        self.assertEqual([key for key, *_ in livefeed.DISTRIBUTOR_SETTINGS], re.findall(r'(?m)^  (\w+):', defaults))
         for key, _label, default in livefeed.DISTRIBUTOR_SETTINGS:
             want = 'true' if default is True else 'false' if default is False else str(default)
             self.assertRegex(ts, rf'\b{key}:\s*{want}\b')
@@ -269,7 +271,7 @@ class PlayCheckWiringTest(unittest.TestCase):
         for want in ('check', 'stage', 'distributor', 'show', 'show_step', 'copy', 'show_end', 'feature', 'indexers', 'end'):
             self.assertIn(want, types)
         check_ev = next(e for e in events if e['type'] == 'check')
-        self.assertEqual(len(check_ev['distributor_settings']), 13)
+        self.assertEqual(len(check_ev['distributor_settings']), len(livefeed.DISTRIBUTOR_SETTINGS))
         self.assertEqual(check_ev['send_threshold'], 300)
         self.assertEqual(check_ev['gate_threshold'], 750)
         show_kinds = {e['kind'] for e in events if e['type'] == 'show'}
@@ -279,7 +281,7 @@ class PlayCheckWiringTest(unittest.TestCase):
         with open(os.path.join(folder, 'raw.json'), encoding='utf-8') as f:
             raw = json.load(f)
         self.assertIsNotNone(raw['connections'])
-        self.assertEqual(len(raw['distributor_settings']), 13)
+        self.assertEqual(len(raw['distributor_settings']), len(livefeed.DISTRIBUTOR_SETTINGS))
         self.assertEqual(len(raw['features']), len(livefeed.FEATURES_040))
         report = open_read(os.path.join(folder, 'report.md'))
         self.assertIn('## Provider connections', report)

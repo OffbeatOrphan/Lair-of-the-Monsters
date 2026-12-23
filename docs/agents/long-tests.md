@@ -5,7 +5,7 @@ point 6, #798); its output is kept in `~/kaijuflow-notes/long-tests/`. Each need
 
 | Long test | What it proves | How long |
 |---|---|---|
-| `video-proxy-long-film` | A 2.5-hour film read at TV speed (1 MiB/s, in 64 MiB refills with a pause after each) and paused 6 times by the viewer, at random points for a random 30 s to 5 min each (a seed it prints; `LONG_FILM_SEED` plays the same pauses again), over a link AltMount drops whenever it is left quiet, is never cut off (#770's grilling): the proxy's own numbers, nothing scaled down, about 40 reconnects against the limit of 30, none counted. Its scaled-down twin, seconds long, is in `tests/unit/video-proxy-reconnects.test.ts`. | 2.5 to 3 hours |
+| None now | The one there was, `video-proxy-long-film`, went with the video proxy it tested (0.9.0, #1314). | |
 
 **A diagnosing agent's probe** that needs no real key and runs long (the 2026-12-08 probe of the TV's cut-off film ran 10
 minutes at film speed against a fake AltMount) runs on the test machine too. Only its output comes back: a probe that writes files prints what matters.

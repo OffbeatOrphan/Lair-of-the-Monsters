@@ -203,6 +203,10 @@ async fn without_a_range_it_is_200_and_with_one_206() {
         ),
         ("", "Range: bytes=5-9\r\n", 206, "bytes 5-9/10000", 5..10),
         ("&_norange=1", "Range: bytes=5-9\r\n", 200, "", 0..10_000),
+        // A bad one, over the socket too.
+        ("", "Range: bytes=9-5\r\n", 200, "", 0..10_000),
+        ("", "Range: bytes=a-b\r\n", 200, "", 0..10_000),
+        ("", "Range: items=5-9\r\n", 200, "", 0..10_000),
     ] {
         for method in ["GET", "HEAD"] {
             let path = format!("/v1/stream/f?biome=a{query}");

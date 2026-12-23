@@ -164,8 +164,8 @@ def _normalize_archive_kind(value, unscrambled=False):
         return 'scrambled-rar5'
     if raw == 'rar5':
         return 'scrambled-rar5' if unscrambled else 'rar5'
-    if raw == 'rar4':
-        return 'rar4'
+    if raw in ('rar4', 'scrambled-rar4'):
+        return raw
     if raw in ('7z', '7zip', '7-zip'):
         return '7z'
     if raw in ('.001', '001', 'split', 'plain-split'):
@@ -311,7 +311,7 @@ def archive_inspections(kf_text, ref=None):
 
 
 def archive_kind(visit, outcome=None):
-    """Archive kind of one play (`plain`, `rar5`, `scrambled-rar5`, `rar4`, `7z`, `.001`, `encrypted`, or `unknown`).
+    """Archive kind of one play (`plain`, `rar5`, `scrambled-rar5`, `rar4`, `scrambled-rar4`, `7z`, `.001`, `encrypted`, or `unknown`).
 
     Read from kept step lines (`play_check`, `unscramble`, `import_wait`, `played`, `play_failed`), v0.8.0 health-check
     archive inspection metadata (`visit['archive_checks']` or `visit['kf_text']`), AltMount imports, and outcome metadata.

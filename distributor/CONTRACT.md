@@ -34,7 +34,19 @@ HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types
 ## Prepare, stream and clear: live too
 
 **`POST /v1/prepare`** `{jobId, key, nzb | nzbPath, release: {title, indexer?, guid?, sizeBytes?}, password?, episode?: {season, episode, pattern?}, episodes?, nzbHoles?: [{file, article?}], lane: "blocking" | "readAhead" | "background", biome?}`. `nzb` is base64, gzipped or not. `episodes` (1 or more; left out: 1) is how many a whole season's post holds: the gate checks `gate_threshold` times that, but for a post with a file for each episode, where only the asked one's is checked. Codename: Kaiju writes the `import_wait` step line, from this answer; the program writes `gate_send` and `gate_open`. 200:
-`{fileId, key, name, size, mime, durationSec | null, archiveKind: "none" | "rar" | "7z", libraryHit, timings: {parseMs, gateMs, archiveMs, durationMs, totalMs}}`.
+`{fileId, key, name, size, mime, durationSec | null, archiveKind, libraryHit, timings: {parseMs, gateMs, archiveMs, durationMs, totalMs}}`.
+
+`archiveKind` is exactly one of these. It is kept in the catalog, so a library hit and `GET /v1/prepared` say the same word, also after a restart; an entry with any other word is dropped and its Source prepared again. Codename: Kaiju writes it as `archive_kind` in the `play_check` and `import_wait` step lines, which the check tools read.
+
+| `archiveKind` | The video is |
+|---|---|
+| `plain` | a loose file |
+| `rar4`, `rar5` | stored in a RAR of that format, whose names give its volumes' order |
+| `scrambled-rar4`, `scrambled-rar5` | the same, but its names do not: the volumes' own headers do |
+| `7z` | stored in a 7z, whole or cut in volumes |
+| `.001` | cut into plain pieces (`film.mkv.001`), with no archive |
+| `encrypted` | stored in a RAR or 7z of any format and order, that a password opened |
+
 Bad Source: 422 `missing_articles`, `bad_nzb`, `no_video`, `no_episode`, `wrong_password`, `unsupported_archive`, `nzb_hole` (with `sourceOnly` and `hole`: `ApiError::nzb_hole`); 404 `gone`. Not the Source's fault: 409 `cancelled`, 503 `provider_unavailable`, `not_configured` or `busy`, 504 `slow`.
 
 **`GET /v1/prepared?key=`** 200 as prepare's, `libraryHit: true`, also after a restart; 404 `not_prepared`. **`DELETE /v1/jobs/{id}`** 204; 404 `unknown_job`.

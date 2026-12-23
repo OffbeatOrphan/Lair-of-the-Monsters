@@ -88,7 +88,6 @@ export interface Config {
   altmountUrl?: string;
   altmountApiKey?: string;
   altmountCategory: string;                   // Accessor default DEFAULT_ALTMOUNT_CATEGORY
-  altmountPrepareTimeout: number;             // Seconds, accessor default 300; env only (ALTMOUNT_PREPARE_TIMEOUT), a tuning number
   searchTimeoutOverride?: number; // SEARCH_TIMEOUT env var override (seconds, 1-120)
 }
 
