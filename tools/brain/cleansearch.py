@@ -222,11 +222,23 @@ NOBODYS = re.compile(rb'(?:^|\.)(?:example\.[a-z]+|example|invalid)$')  # names 
 FILE_NAME = re.compile(rb'\.(?:19|20)\d\d(?:\.|$)|\.(?:mkv|mp4|avi|nzb|nfo|rar|png|jpg|svg|webp|js|mjs|ts|css|json|html)$')  # L@byrinth.2012, logo@2x.png
 
 
+CREDITED = (b'cryptogams by <appro', b'openssl.org', b'>')  # OpenSSL's credit line, in every program built with its fast code
+
+
+def built_in(low, m, before):
+    """Whether an address is one every built Distributor holds: OpenSSL's credit line, whole, or the made-up message id its login
+    test asks for (nntp/src/pool.rs), which Rust stores with other texts right against it, so its end is not seen."""
+    ahead, domain, behind = CREDITED
+    return (m[1] == domain and low.endswith(ahead, 0, m.start()) and low.startswith(behind, m.end(1))
+            or before.endswith(b'login-test') and m[1].startswith(b'kaiju.invalid'))
+
+
 def emails(low):
     """(where it starts, its length) of each email address in `low` (small letters) that may be somebody's."""
     for m in EMAIL.finditer(low):
         before = re.search(rb"[a-z0-9._%+'-]+$", low[max(0, m.start() - 64):m.start()])[0]
-        if not (NOBODYS.search(m[1]) or FILE_NAME.search(m[1] + m[2]) or before + b'@' + m[1] in (b'git@github.com', STAND_IN[1].lower().encode())):
+        if not (NOBODYS.search(m[1]) or FILE_NAME.search(m[1] + m[2]) or before + b'@' + m[1] in (b'git@github.com', STAND_IN[1].lower().encode())
+                or built_in(low, m, before)):
             yield m.start() - len(before), len(before) + 1 + len(m[1])
 
 

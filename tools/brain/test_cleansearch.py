@@ -247,6 +247,20 @@ class FilesAndTextTest(SearchCase):
         self.assertEqual(self.found('app/node_modules/x/a.js', 'kim@gojira.net', ['app/node_modules/*']), [])
         self.assertEqual(self.found('a.bin', b'\0\xff\x01k@g.ne\0\xff'), [])  # there by chance
 
+    def test_the_two_addresses_every_built_distributor_holds_are_not_found(self):
+        """The Rust program holds OpenSSL's credit line, and its own made-up message id with the next text right behind it."""
+        credit = b'\0\0AES for x86_64, CRYPTOGAMS by <appro@openssl.org>\0\x90\xff'
+        glued = b"\0\xfflimiting poollogin-test@kaiju.invalidThe provider's previous connections\0"
+        for data in (credit, glued, credit + glued):
+            with self.subTest(data):
+                self.assertEqual(self.found('app/kaiju-distributor', data), [])
+        for words in (b'someone@example-real.org', b'appro@other.org', b'login-test@kaiju.org', b'user@kaiju.com', b'someone@kaiju.invalidthe.org',
+                      b'appro@openssl.org', b'<appro@openssl.org>', b'mail by <appro@openssl.org>', b'CRYPTOGAMS by appro@openssl.org',
+                      b'CRYPTOGAMS by <kim@openssl.org>', b'CRYPTOGAMS by <appro@openssl.org.gojira.net>', b'CRYPTOGAMS by <appro@openssl.org',
+                      b'login-test@kaiju.invalidkim@gojira.net'):
+            with self.subTest(words):
+                self.one(self.found('app/kaiju-distributor', credit + glued + b'\0' + words + b'\0\xff'), 'an email address')
+
     def test_what_may_go_public_is_not_found(self):
         for name, text in (('src/a.py', 'say("the owner", "is in")\n'), ('src/a.ts', "// 15 s (the owner's decision of 2026-12-06)"),
                            ('src/a.json', '{"apikey": "' + 'a' * 32 + '"}'), ('tests/a.json', '{"cast": ["Josephine Tey"]}'),
