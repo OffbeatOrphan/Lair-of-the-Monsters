@@ -224,9 +224,8 @@ impl Check {
         self.looked[i] = true;
         let now = pieces.known(i);
         if now != Known::Missing {
-            if now == Known::Unsure {
-                self.bridged[i] = true;
-            }
+            // Once it is there, it parts its two sides again.
+            self.bridged[i] = now == Known::Unsure;
             return;
         }
         if std::mem::replace(&mut self.counted[i], true) {
