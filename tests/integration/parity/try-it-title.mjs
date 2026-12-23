@@ -11,8 +11,8 @@ let scenarioNo = 0;
 
 /**
  * Offer Poke the Beast's title on the fake indexer, in list order (same quality, sizes going down from `top` GB, so Codename: Kaiju's
- * sort keeps it, each too small to be the Gemini of the one above). Each spec: { kind: 'healthy' | 'dead' (articles missing: fails its Health check) | 'rejected' (passes
- * its check, AltMount fails its import) | 'refused' (on an indexer that refuses every grab: its own link), maybe?: a
+ * sort keeps it, each too small to be the Gemini of the one above). Each spec: { kind: 'healthy' | 'dead' (articles missing: fails its Health check) | 'rejected' (its articles
+ * are there, the Reactor refuses it) | 'refused' (on an indexer that refuses every grab: its own link), maybe?: a
  * maybe of Search Flow (`-CE` between the name and the year), title?: its release name, for a second upload of one }. Tags are the scenario's own, so no scenario meets
  * another's dead or ready marks.
  */

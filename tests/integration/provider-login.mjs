@@ -145,7 +145,7 @@ try {
   await check('a server that needs no login still saves with no username, and Status says Connected', async () => {
     const r = await save(noUsername(open));
     assert.equal(r.status, 200, JSON.stringify(r.json));
-    assert.equal(r.json.message, 'Connected (the server asked for no login), 20 connections allowed');
+    assert.equal(r.json.message, 'Connected, 20 connections allowed');
     const { provider } = (await api('/api/status?fresh=1')).json.connections;
     assert.deepEqual([provider.state, provider.detail], ['Connected', open.host]);
   });

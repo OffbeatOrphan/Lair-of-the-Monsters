@@ -94,6 +94,7 @@ export async function createFakeReactor(listen) {
   const calls = []; // { method, path, body } per call on the socket, the NZB left out
   const prepares = []; // { tag, jobId, key, lane, biome, episode, episodes, libraryHit, reason } per prepare asked for
   const configs = []; // what POST /v1/config brought, in order
+  const given = new Map(); // tag -> the NZBs it was given to prepare
   const handed = []; // tag per Source handed over to play, in order: the app looked at its first byte
   const streams = []; // { tag, method, range, biome } per stream asked for
   const grabs = []; // { tag, asked, answered, closed } per NZB link fetched: the indexer's side of a grab
@@ -101,11 +102,12 @@ export async function createFakeReactor(listen) {
   const stalledGrabs = new Map(); // tag -> a promise its NZB's second half waits for
   const slowPrepares = new Map(); // tag prefix -> ms
   const readyAt = new Map(); // tag -> when its slow prepare is done, whoever asks
+  const held = new Set(); // { tag, finish } per slow prepare under way
   const noticed = new Set(); // the open notice streams
   const starts = []; // { args } per start of the program
   let news = null;
   let fixture = () => { throw new Error('useNews was given no archive fixtures'); };
-  let down = false, indexerDown = 0, provider = null;
+  let down = false, indexerDown = 0, provider = null, configRefusal;
   const of = (map, tag) => [...map].find(([prefix]) => tag.startsWith(prefix))?.[1];
   const post = ids => { if (news) for (const id of ids) news.articles.set(id, Buffer.alloc(200, 0x41)); };
 
@@ -131,9 +133,9 @@ export async function createFakeReactor(listen) {
   });
 
   /** The file of `source` that is asked for, by its name: the app's own pattern when it sends one, else SxxEyy. */
-  function wanted(source, episode) {
+  function wanted(source, { episode, release }) {
     if (source.files.length === 1) return source.files[0];
-    if (!episode) return undefined;
+    if (!episode) return source.files.find(f => f.name === `${release?.title}.mkv`); // a film's own video, by its release's name
     const se = new RegExp(`S0*${episode.season}[ ._-]*E?0*${episode.episode}(?!\\d)`, 'i');
     const patterns = [se, ...(episode.pattern ? [new RegExp(episode.pattern, 'i')] : [])];
     return source.files.find(f => patterns.some(p => p.test(f.name)));
@@ -144,7 +146,7 @@ export async function createFakeReactor(listen) {
     if (!source) return bad('bad_nzb', 'the NZB cannot be read');
     const { tag } = source;
     if (!provider) return { status: 503, body: refusal('not_configured', 'no Usenet provider is set up') };
-    const file = wanted(source, body.episode);
+    const file = wanted(source, body);
     if (!file || source.noEpisodeFile) return bad('no_episode', 'the asked episode is not in it', { episodeOnly: true });
     const pack = source.files.length > 1;
     const mine = filesOf(nzb).filter(f => (pack ? f.name === file.name : !/\.(par2|nfo)$/.test(f.name)));
@@ -167,12 +169,14 @@ export async function createFakeReactor(listen) {
     if (ms) {
       if (!readyAt.has(tag)) readyAt.set(tag, Date.now() + ms);
       await new Promise(done => {
-        const timer = setTimeout(done, readyAt.get(tag) - Date.now());
-        stop.addEventListener('abort', () => { clearTimeout(timer); done(); }, { once: true });
+        const job = { tag, finish: () => { clearTimeout(timer); held.delete(job); done(); } };
+        const timer = setTimeout(job.finish, readyAt.get(tag) - Date.now());
+        held.add(job);
+        stop.addEventListener('abort', job.finish, { once: true });
       });
       if (stop.aborted) { readyAt.delete(tag); return CANCELLED; }
     }
-    if (source.refused) return bad(source.refused, `refused: ${source.refused}`);
+    if (source.refused) return bad(source.refused, source.said ?? `refused: ${source.refused}`);
     if (source.neverReady) { await new Promise(r => setTimeout(r, 300)); return { status: 504, body: refusal('slow', 'the providers were too slow') }; }
     return { file };
   }
@@ -183,6 +187,7 @@ export async function createFakeReactor(listen) {
     const { jobId, key, lane, biome, episode, episodes } = body;
     const asked = { tag, jobId, key, lane, biome, episode, episodes, libraryHit: catalog.has(key) };
     prepares.push(asked);
+    given.set(tag, [...(given.get(tag) ?? []), nzb]);
     if (asked.libraryHit) return { status: 200, body: { ...catalog.get(key).prepared, libraryHit: true, timings: NO_TIMINGS } };
     const job = new AbortController();
     jobs.set(jobId, job);
@@ -266,6 +271,7 @@ export async function createFakeReactor(listen) {
       return res.end();
     }
     if (at === 'POST /v1/config') {
+      if (configRefusal) return json(400, refusal('bad_request', configRefusal));
       configs.push(body);
       provider = body.providers[0] ?? null;
       return json(200, { providers: body.providers.length, connections: plan || (provider?.connections ?? 0) });
@@ -330,6 +336,18 @@ process.on('SIGTERM', () => process.exit(0));
       if (!dead) post(ids);
       return add(tag, title, [{ media, name: file }], { nzb: nzbXml(tag, [fileXml(file, ids)]) });
     },
+    /** A film with another video beside it in its NZB, listed first. The film's file is named after its release. */
+    addMovieBeside(tag, title, media, beside, besideMedia) {
+      const files = [{ media: besideMedia, name: beside }, { media, name: `${title}.mkv` }];
+      files.forEach((_, i) => post(idsOf(`${tag}-f${i + 1}`)));
+      return add(tag, title, files, { nzb: nzbXml(tag, files.map((f, i) => fileXml(f.name, idsOf(`${tag}-f${i + 1}`), `${i + 1}/2`))) });
+    },
+    /** A film in a Scrambled RAR set (scrambledRarSet in fake-nntp.mjs, made with this `tag`). */
+    addScrambled(tag, title, media, set) {
+      post(filesOf(set.nzb).flatMap(f => f.segments.map(s => s.id)));
+      for (const [id, bytes] of set.articles) news.articles.set(id, bytes);
+      return add(tag, title, [{ media, name: `${title}.mkv` }], { nzb: set.nzb, archiveKind: 'rar' });
+    },
     /** One episode, or a season pack when several: [{ season, episode, media, name? }] (name: the file's, without .mkv).
      *  opts { dead }: an episode's articles are missing; { deadEpisodes: [numbers] }: those of a pack's episodes are. */
     addSeries(tag, title, episodes, { dead = false, deadEpisodes = [] } = {}) {
@@ -352,10 +370,11 @@ process.on('SIGTERM', () => process.exit(0));
       });
       return add(tag, title, [{ media, name: `${title}.mkv` }], { nzb: nzbXml(tag, files), noEpisodeFile, archiveKind: /\.7z/.test(parts[0].name) ? '7z' : 'rar' });
     },
-    /** A film whose articles are all there and that the Reactor refuses for good, for `reason` (the contract's word). */
-    addRefused(tag, title, reason = 'unsupported_archive') {
+    /** A film whose articles are all there and that the Reactor refuses for good, for `reason` (the contract's word).
+     *  `said`: its words for it, which can repeat the release's name or the login. */
+    addRefused(tag, title, reason = 'unsupported_archive', said) {
       const link = this.addMovie(tag, title, Buffer.from('unused'));
-      sources.get(tag).refused = reason;
+      Object.assign(sources.get(tag), { refused: reason, said });
       return link;
     },
     /** A film never ready in time: 504 `slow`, which is not its own fault. */
@@ -404,6 +423,15 @@ process.on('SIGTERM', () => process.exit(0));
     },
     /** Sources whose tag starts with prefix take ms to prepare from the first ask, once their articles are found (0: at once). */
     slowPrepares(prefix, ms) { if (ms > 0) slowPrepares.set(prefix, ms); else slowPrepares.delete(prefix); },
+    /** Whether a slow prepare of this Source is under way. */
+    preparing: tag => [...held].some(job => job.tag === tag),
+    /** The slow prepares under way of Sources whose tag starts with prefix are done now, as is every later one of theirs. */
+    finishPrepares(prefix) {
+      for (const tag of readyAt.keys()) if (tag.startsWith(prefix)) readyAt.set(tag, 0);
+      for (const job of [...held]) if (job.tag.startsWith(prefix)) job.finish();
+    },
+    /** The Reactor refuses every config with these words (undefined: takes them again). */
+    refuseConfigs(said) { configRefusal = said; },
     /** Every open notice stream gets this line: { type: 'hole' | 'big_hole', copy, missing, at, of }. */
     notice(n) { for (const res of noticed) res.write(`${JSON.stringify(n)}\n`); },
     /** The Reactor answers nothing (true), or does again (false). The NZB links stay served: they are the indexer's. */
@@ -414,6 +442,8 @@ process.on('SIGTERM', () => process.exit(0));
     handedFor: tag => handed.filter(t => t === tag).length,
     /** How often the Reactor was asked to prepare this Source, by a check or to play it, whatever came of it. */
     preparesFor: tag => prepares.filter(p => p.tag === tag).length,
+    /** The NZBs it was given to prepare this Source, as they came. */
+    nzbsFor: tag => given.get(tag) ?? [],
     close() { server.closeAllConnections(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); },
   };
 }

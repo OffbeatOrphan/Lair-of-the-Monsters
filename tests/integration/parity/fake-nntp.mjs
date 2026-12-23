@@ -1,6 +1,6 @@
 // Fake news server + synthetic Scrambled RAR sets. Loopback only.
 // Serves made-up RAR5 first articles (yEnc) for BODY, counts reads and open
-// connections. Shared by the Parity suite and the Unscramble unit tests.
+// connections. Shared by the Parity suites and the unit tests.
 import net from 'node:net';
 import { crc32 } from 'node:zlib';
 
@@ -30,7 +30,7 @@ export function rar5FirstArticle(volume, fillerBytes = 300) {
  * First bytes of RAR5 volume `volume` as a real Scrambled set has them: the
  * main archive header, then a stored file header for `name` (the video each
  * volume holds a piece of), then filler for its packed data. The health check
- * reads the file header; Unscramble reads only the volume number.
+ * reads the file header; the volume number gives its place.
  */
 export function rar5VideoFirstArticle(volume, name = 'synthetic.mkv', size = 9000000) {
   const plain = rar5FirstArticle(volume);

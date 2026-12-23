@@ -303,7 +303,7 @@ export const entryTitle = s => JSON.parse(Buffer.from(new URL(s.url).searchParam
 
 /** How long the slow indexer takes to answer a search in the list deadline's scenarios. */
 const SLOW_INDEXER_MS = 1500;
-// Unscramble's pause runs on Node's monotonic timer clock while the fake news server stamps its asks with Date.now()
+// An app's timer runs on Node's monotonic timer clock while the fake news server stamps its asks with Date.now()
 // in whole milliseconds, so a 1000 ms pause can measure 999 ms between two stamps (seen on CI). The pause asserts
 // allow this much.
 const CLOCK_SLACK_MS = 2;
