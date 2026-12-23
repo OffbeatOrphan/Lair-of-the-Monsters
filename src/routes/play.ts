@@ -91,27 +91,14 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     }
   });
 
-  // WebDAV video proxy — pipes video with server-side auth + transparent reconnect.
-  // Android ExoPlayer doesn't support credentials in redirect URLs (user:pass@host),
-  // so the stream handler redirects here and we add the Authorization header ourselves.
-  // Uses native http/https.request() for zero-overhead Node-to-Node streaming.
-  // On mid-stream upstream drops, transparently reconnects from the last byte sent
-  // using Range requests — the player never sees the interruption.
-  const MAX_PROXY_RETRIES = 3;
-  // The reconnect limit (30): a tuning number (STREAM_MAX_RECONNECTS works too), set with the dev switch on.
-  const upstreamMaxReconnects = (): number =>
-    tuningInt('PLAY_STREAM_MAX_RECONNECTS', tuningInt('STREAM_MAX_RECONNECTS', 30, 1), 1);
-  const RECONNECT_BASE_DELAY_MS = 50;
-  const RECONNECT_MAX_DELAY_MS = 8000;
+  // Per-file request tracker — aborts superseded/excess connections. Every Backend's video goes through it: it is no
+  // part of the WebDAV proxy below.
   const MAX_CONCURRENT_PER_FILE = 6;
-  const TCP_KEEPALIVE_DELAY_MS = 10_000; // Initial delay before first TCP keepalive probe on idle WebDAV sockets — detects dead connections (NAT timeout, TLS half-open) so they get culled from the pool.
-
-  // Per-file request tracker — aborts superseded/excess connections.
-  interface TrackedReq { id: number; rangeStart: number; isFullRequest: boolean; abort: () => void; }
+  interface TrackedReq { id: number; isFullRequest: boolean; abort: () => void; }
   const activeRequests = new Map<string, TrackedReq[]>();
   let reqIdCounter = 0;
 
-  function trackRequest(filePath: string, rangeStart: number, isFullRequest: boolean, abort: () => void): number {
+  function trackRequest(filePath: string, isFullRequest: boolean, abort: () => void): number {
     const id = ++reqIdCounter;
     if (!activeRequests.has(filePath)) activeRequests.set(filePath, []);
     const tracked = activeRequests.get(filePath)!;
@@ -139,7 +126,7 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
       oldest.abort();
     }
 
-    remaining.push({ id, rangeStart, isFullRequest, abort });
+    remaining.push({ id, isFullRequest, abort });
     activeRequests.set(filePath, remaining);
     return id;
   }
@@ -151,6 +138,20 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     if (filtered.length === 0) activeRequests.delete(filePath);
     else activeRequests.set(filePath, filtered);
   }
+
+  // WebDAV video proxy — pipes video with server-side auth + transparent reconnect.
+  // Android ExoPlayer doesn't support credentials in redirect URLs (user:pass@host),
+  // so the stream handler redirects here and we add the Authorization header ourselves.
+  // Uses native http/https.request() for zero-overhead Node-to-Node streaming.
+  // On mid-stream upstream drops, transparently reconnects from the last byte sent
+  // using Range requests — the player never sees the interruption.
+  const MAX_PROXY_RETRIES = 3;
+  // The reconnect limit (30): a tuning number (STREAM_MAX_RECONNECTS works too), set with the dev switch on.
+  const upstreamMaxReconnects = (): number =>
+    tuningInt('PLAY_STREAM_MAX_RECONNECTS', tuningInt('STREAM_MAX_RECONNECTS', 30, 1), 1);
+  const RECONNECT_BASE_DELAY_MS = 50;
+  const RECONNECT_MAX_DELAY_MS = 8000;
+  const TCP_KEEPALIVE_DELAY_MS = 10_000; // Initial delay before first TCP keepalive probe on idle WebDAV sockets — detects dead connections (NAT timeout, TLS half-open) so they get culled from the pool.
 
   const agentOpts = {
     keepAlive: true,
@@ -359,12 +360,11 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
 
     const clientRange = parseClientRange(req.headers.range as string);
     const isFullRequest = !req.headers.range;
-    const rangeStart = clientRange?.start ?? 0;
 
     // Track this request and get an abort handle
     let currentUpstream: http.IncomingMessage | undefined;
     let aborted = false;
-    const reqId = trackRequest(safePath, rangeStart, isFullRequest, () => {
+    const reqId = trackRequest(safePath, isFullRequest, () => {
       aborted = true;
       currentUpstream?.destroy();
       if (!res.writableFinished) res.destroy();
@@ -640,7 +640,8 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
 
   const SAFE_FWD_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'cache-control', 'content-disposition'] as const;
 
-  /** Slim :1337 doorway for the Yamata Reactor (mountPlayerLinks checked the Biome): playingFile keep-awake, GET/HEAD + Range/_norange=1 over control.sock. */
+  /** Slim :1337 doorway for the Yamata Reactor (mountPlayerLinks checked the Biome): playingFile keep-awake, GET/HEAD + Range/_norange=1 over control.sock,
+   *  and the per-file request tracker for each GET. */
   async function proxyReactorStream(req: any, res: any, videoPath: string, media: MediaRequest): Promise<void> {
     const biome = typeof req.params?.manifestKey === 'string' && req.params.manifestKey ? req.params.manifestKey : undefined;
     const method = req.method === 'HEAD' ? 'HEAD' : 'GET';
@@ -650,11 +651,27 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
     const headers: Record<string, string> = { ...media.headers };
     if (req.headers.range && req.query._norange !== '1') headers.Range = String(req.headers.range);
 
+    // A HEAD sends no video: it ends no stream and counts as none. An ended stream closes as if its player had left.
+    const reqId = method === 'HEAD' ? undefined : trackRequest(videoPath, !headers.Range, () => res.destroy());
     const sent = method === 'HEAD' ? undefined : videoSending(videoPath);
     try {
       await new Promise<void>((resolve, reject) => {
-        const upReq = http.request({ socketPath: media.socketPath, method, path: `${target.pathname}${target.search}`, headers, agent: false }, upstream => {
-          const status = upstream.statusCode ?? 502;
+        let upReq: http.ClientRequest | undefined;
+        const ask = (): void => {
+          upReq = http.request({ socketPath: media.socketPath, method, path: `${target.pathname}${target.search}`, headers, agent: false }, answered);
+          upReq.on('error', reject);
+          upReq.end();
+        };
+        const answered = (upstream: http.IncomingMessage): void => {
+          let status = upstream.statusCode ?? 502;
+          // The Range starts past this file's end: the player kept its place in another file. It starts over from byte 0.
+          if (status === 416 && headers.Range) {
+            upstream.resume();
+            delete headers.Range;
+            console.warn(`\u26A0\uFE0F Yamata Reactor 416 for ${named(videoPath)} — asking again without Range`);
+            ask();
+            return;
+          }
           if (status !== 200 && status !== 206) {
             const chunks: Buffer[] = [];
             upstream.on('data', (c: Buffer) => chunks.push(c));
@@ -670,19 +687,22 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
           }
           const fwd: Record<string, string | string[]> = {};
           for (const h of SAFE_FWD_HEADERS) { const v = upstream.headers[h]; if (v) fwd[h] = v; }
+          fwd['accept-ranges'] = 'bytes';
+          // Infuse's FFmpeg fails on a 206 or a Content-Range it did not ask for.
+          if (!headers.Range) { status = 200; delete fwd['content-range']; }
           res.socket?.setNoDelay(true);
           res.writeHead(status, fwd);
           if (method === 'HEAD') { upstream.resume(); res.end(); resolve(); return; }
           upstream.on('error', () => { if (!res.writableFinished) res.destroy(); resolve(); });
           upstream.pipe(res);
           res.once('finish', resolve);
-        });
-        // The player left, before or after the first bytes: the Reactor stops reading for it, and nothing failed.
-        res.once('close', () => { resolve(); upReq.destroy(); });
-        upReq.on('error', reject);
-        upReq.end();
+        };
+        // The player left or its stream was ended, before or after the first bytes: the Reactor stops reading for it, and nothing failed.
+        res.once('close', () => { resolve(); upReq?.destroy(); });
+        ask();
       });
     } finally {
+      if (reqId !== undefined) untrackRequest(videoPath, reqId);
       sent?.();
     }
   }
