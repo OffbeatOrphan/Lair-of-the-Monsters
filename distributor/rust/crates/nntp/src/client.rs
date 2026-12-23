@@ -957,7 +957,7 @@ impl Client {
     /// it works, and closes its circuit once a connection is open. Shares a login
     /// already being tried. Refused while a [`Diagnostic`] is held, as the login could take
     /// a connection the diagnostic counts on. `None` when no provider in use has that id.
-    pub async fn retry(&self, key: &str) -> Option<Result<(), Arc<str>>> {
+    pub async fn retry(&self, key: &str) -> Option<Result<(), crate::LoginRefused>> {
         let providers = self.snapshot();
         let entry = providers.iter().find(|e| e.provider.key == key)?;
         let Ok(_open) = self.gate.try_read() else {

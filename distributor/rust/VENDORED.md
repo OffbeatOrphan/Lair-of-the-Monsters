@@ -23,6 +23,12 @@ What differs from upstream, all of it:
     and each reply read in `run_loop` stamp `heard`. `State::drop_slept` stands in for `workers.retain(..)` where work is
     given out (`wait_fresh_ready`, `worker_with_budget`, `has_fresh_fallback`, `lend_idle`) and is new in `try_early_body`.
     Such a connection has 0.5 s to answer its QUIT, not 2 s: its place in the plan is held meanwhile.
+- `crates/nntp/`: a login test is a login. Upstream's `Pool::retry` said yes as soon as a connection was open, so a cancelled
+  account, or a connection that slept, still passed. All of the change:
+  - `src/pool.rs`: `Pool::retry` makes a new connection within the plan; on a full plan it closes one without work first, and
+    asks over an open one (`Pool::answers`) only when each has work. It uses `drop_slept` too. It fails with a new
+    `LoginRefused`, which has the number of the provider's answer: `DialFailure` has a field `code`, `State` a `connect_code`.
+  - `src/lib.rs`: `Error::reply_code`, and `LoginRefused` is public. `src/client.rs`: the type `Client::retry` returns.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.
 

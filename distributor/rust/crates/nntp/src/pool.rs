@@ -270,6 +270,8 @@ struct State {
     failed_at: Option<Instant>,
     /// Why that connect failed; cleared once one succeeds.
     connect_error: Option<Arc<str>>,
+    /// The number of the provider's answer then.
+    connect_code: Option<u16>,
     /// That connect failed at the SOCKS5 proxy, not at the provider.
     route_failed: bool,
     connected: bool,
@@ -740,6 +742,35 @@ pub struct DialFailure {
     pub problem: DialProblem,
     /// Worded for the person who set the provider up.
     pub reason: String,
+    /// The number of the provider's answer.
+    pub code: Option<u16>,
+}
+
+/// Why [`Pool::retry`] could not log in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoginRefused {
+    /// The number of the provider's answer.
+    pub code: Option<u16>,
+    /// Worded for the person who set the provider up.
+    pub why: Arc<str>,
+}
+
+impl From<&str> for LoginRefused {
+    fn from(why: &str) -> Self {
+        Self {
+            code: None,
+            why: why.into(),
+        }
+    }
+}
+
+impl From<&Error> for LoginRefused {
+    fn from(error: &Error) -> Self {
+        Self {
+            code: error.reply_code(),
+            why: error.connect_problem().into(),
+        }
+    }
 }
 
 /// The kind of a [`DialFailure`].
@@ -785,6 +816,7 @@ impl DialFailure {
             stage: stage.label(),
             problem,
             reason: error.connect_problem(),
+            code: error.reply_code(),
         }
     }
 
@@ -1841,18 +1873,21 @@ impl Pool {
         !state.may_dial(Instant::now()) && state.live() == 0
     }
 
-    /// Tries a login now, as the next probe of a paused provider would, and ends the
-    /// pause when it works. Joins a probe or retry already running rather than send
-    /// another. `Ok` once a connection is open; else why none could be.
-    pub async fn retry(&self) -> Result<(), Arc<str>> {
+    /// Logs in now, as the next probe of a paused provider would, and ends the pause when it works. Joins a login already
+    /// running rather than send another. A connection that is open proves no login, for the account can have ended since:
+    /// a new one is made within the plan, on a full plan in the place of one without work. Only when each has work does
+    /// an answer over one of them count. `Ok` once a login or that answer came; else why not.
+    pub async fn retry(&self) -> Result<(), LoginRefused> {
         enum Action {
             Dial(Slot),
+            Ask,
             Wait,
             WaitRecovery(tokio::time::Instant),
-            WaitRetiredSlot,
+            WaitRetiredSlot { open: bool },
         }
         let mut joined = false;
         let mut slot_deadline: Option<tokio::time::Instant> = None;
+        let before: Vec<u32> = self.lock().workers.iter().map(|w| w.link.id).collect();
         loop {
             let mut changed = pin!(self.changed.notified());
             changed.as_mut().enable();
@@ -1861,51 +1896,72 @@ impl Pool {
                 if state.closing || self.retired.is_cancelled() {
                     return Err("The provider settings changed; try again.".into());
                 }
-                state.workers.retain(|w| !w.tx.is_closed());
-                if !state.workers.is_empty() {
+                state.drop_slept(&self.wall);
+                if state.workers.iter().any(|w| !before.contains(&w.link.id)) {
                     return Ok(());
                 }
+                let open = !state.workers.is_empty();
                 let now = Instant::now();
                 let recovery = state.recovery(now).copied();
                 let probing = state.pause.as_ref().is_some_and(|p| p.probing.is_some())
                     || recovery.is_some_and(|r| r.probing.is_some());
-                let local_busy =
-                    probing || state.retrying > 0 || state.slots >= self.config.max_connections;
-                if joined && !local_busy {
-                    // The probe this joined ended without opening a connection.
-                    return Err(state.connect_error.clone().unwrap_or_else(|| {
-                        if recovery.is_some_and(|r| r.refused) {
-                            "The provider is still releasing a closed connection; try again shortly."
-                                .into()
-                        } else {
-                            "The provider could not be reached.".into()
-                        }
-                    }));
+                let full = state.slots >= self.limit(&state);
+                let trying = probing || state.retrying > 0 || (full && state.connecting > 0);
+                if joined && !trying && !open {
+                    // The login this joined ended without opening a connection.
+                    return Err(state.connect_error.clone().map_or_else(
+                        || {
+                            if recovery.is_some_and(|r| r.refused) {
+                                "The provider is still releasing a closed connection; try again shortly."
+                                    .into()
+                            } else {
+                                "The provider could not be reached.".into()
+                            }
+                        },
+                        |why| LoginRefused {
+                            code: state.connect_code,
+                            why,
+                        },
+                    ));
                 }
-                if local_busy {
-                    joined = true;
+                joined = trying;
+                if trying {
                     Action::Wait
                 } else if state.dial_hold {
-                    Action::Wait
+                    if open { Action::Ask } else { Action::Wait }
                 } else if let Some(wait_until) = recovery
                     .filter(|r| r.refused && now < r.next_at)
                     .map(|r| r.next_at.min(r.until))
                 {
                     let left = wait_until.saturating_duration_since(now);
                     Action::WaitRecovery(tokio::time::Instant::now() + left)
+                } else if full && state.serving() < state.slots {
+                    Action::Wait // one is saying goodbye
+                } else if full {
+                    let idle = |w: &Worker| w.load.load(Ordering::Relaxed) == 0;
+                    if let Some(at) = state.workers.iter().position(idle) {
+                        state.workers.swap_remove(at);
+                        // The provider may count it a while longer: its refusal then pauses nobody.
+                        state.begin_recovery(1, now);
+                        Action::Wait
+                    } else {
+                        Action::Ask
+                    }
                 } else {
                     let reservation = state.reserve_retry(self.config.max_connections, now);
                     let retired_full = state.total_occupied() >= self.config.max_connections;
                     drop(state);
                     match reservation {
                         Some(reservation) => Action::Dial(self.slot(reservation.probe)),
-                        None if retired_full => Action::WaitRetiredSlot,
+                        None if retired_full => Action::WaitRetiredSlot { open },
+                        None if open => Action::Ask,
                         None => Action::Wait,
                     }
                 }
             };
-            let slot = match action {
+            let mut slot = match action {
                 Action::Dial(slot) => slot,
+                Action::Ask => return self.answers().await,
                 Action::WaitRecovery(until) => {
                     tokio::select! {
                         () = changed => {},
@@ -1921,7 +1977,7 @@ impl Pool {
                     }
                     continue;
                 }
-                Action::WaitRetiredSlot => {
+                Action::WaitRetiredSlot { open } => {
                     let wait = async {
                         tokio::select! {
                             () = changed => {},
@@ -1932,6 +1988,9 @@ impl Pool {
                         tokio::time::Instant::now() + RETRY_SLOT_WAIT.min(self.endpoint.timeout())
                     });
                     if tokio::time::timeout_at(until, wait).await.is_err() {
+                        if open {
+                            return self.answers().await;
+                        }
                         return Err(
                             "The provider's previous connections are still closing; try again."
                                 .into(),
@@ -1940,19 +1999,52 @@ impl Pool {
                     continue;
                 }
             };
-            let _retrying = Retrying(self);
-            return match self.open(slot, None).await {
-                Ok(Some(_)) => Ok(()),
-                Ok(None) => Err(self
-                    .connect_error()
-                    .unwrap_or_else(|| "The provider refused the connection.".into())),
+            let (tell, mut told) = oneshot::channel();
+            slot.report = Some(tell);
+            let retrying = Retrying(self);
+            let opened = self.open(slot, None).await;
+            drop(retrying);
+            let error = match opened {
+                Ok(Some(_)) => return Ok(()),
+                Ok(None) => None,
                 Err(
                     Failure::Connect(error)
                     | Failure::Route(error)
                     | Failure::Paused(error)
                     | Failure::Request(error),
-                ) => Err(error.connect_problem().into()),
+                ) => Some(error),
             };
+            let Ok(failed) = told.try_recv() else {
+                return Err(error.map_or_else(
+                    || "The provider refused the connection.".into(),
+                    |e| (&e).into(),
+                ));
+            };
+            if failed.is_explicit_limit() {
+                let (open, recovering) = {
+                    let mut state = self.lock();
+                    let recovering = state.recovery(Instant::now()).is_some_and(|r| r.refused);
+                    (state.live() > 0, recovering)
+                };
+                if open {
+                    return self.answers().await; // the account has fewer than the plan says, all in use
+                }
+                if recovering {
+                    continue;
+                }
+            }
+            return Err(LoginRefused {
+                code: failed.code,
+                why: failed.reason.into(),
+            });
+        }
+    }
+
+    /// Whether the provider answers over the connections that are open.
+    async fn answers(&self) -> Result<(), LoginRefused> {
+        match self.stat("login-test@kaiju.invalid").await {
+            Ok(()) | Err(Error::NotFound) => Ok(()),
+            Err(error) => Err((&error).into()),
         }
     }
 
@@ -3338,6 +3430,7 @@ impl Pool {
                     if let Some(kind) = refusal.filter(|_| others == 0 && !route) {
                         let (new_run, wait) = state.pause(kind, &reason, started, now);
                         state.connect_error = Some(reason.as_str().into());
+                        state.connect_code = error.reply_code();
                         let retry_in_s = wait.as_secs();
                         match kind {
                             PauseKind::Login if new_run => tracing::warn!(
@@ -3400,6 +3493,7 @@ impl Pool {
                             );
                         }
                         state.connect_error = Some(reason.into());
+                        state.connect_code = error.reply_code();
                         Err(if route {
                             Failure::Route(error)
                         } else {
@@ -3668,6 +3762,7 @@ impl Pool {
             let mut state = self.lock();
             if state.closing || dials.is_cancelled() {
                 return Err(DialFailure {
+                    code: None,
                     stage: "resolve",
                     problem: DialProblem::Cancelled,
                     reason: "The provider settings changed.".to_owned(),
@@ -3677,6 +3772,7 @@ impl Pool {
                 && Instant::now() < pause.until
             {
                 return Err(DialFailure {
+                    code: None,
                     stage: "resolve",
                     problem: match pause.kind {
                         PauseKind::Login => DialProblem::Auth,
@@ -3701,6 +3797,7 @@ impl Pool {
             match open.await {
                 Ok(Some((_, _, id))) => Ok(id),
                 _ => Err(failed.await.unwrap_or_else(|_| DialFailure {
+                    code: None,
                     stage: "resolve",
                     problem: DialProblem::Cancelled,
                     reason: "The connect was stopped.".to_owned(),
