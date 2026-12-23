@@ -3,6 +3,7 @@ folder to use. Each tool runs as a command, in a clone of this repo as it is com
 that knows no Release writes down that it was asked. The lookout, which only warns: test_lookout.py.
     python3 -I -m unittest discover -s tools/brain -p 'test_freshfolder.py'
 """
+import concurrent.futures
 import os
 import shutil
 import subprocess
@@ -78,28 +79,34 @@ class FolderCase(unittest.TestCase):
         return sorted(os.path.join(at, name) for at, _, names in os.walk(self.home) for name in names)
 
     def run_tool(self, line, **env):
-        """(exit code, all it said, whether anything was made in the home folder or asked of GitHub)"""
-        before, asked = self.there(), os.path.join(self.top, 'asked')
+        """(exit code, all it said, whether it asked GitHub about a Release)"""
+        asked = tempfile.mktemp(prefix='asked-', dir=self.top)
         tool, *args = line.split()
         r = subprocess.run([sys.executable, '-I', os.path.join(self.lair, 'tools', 'brain', tool), *args], capture_output=True, text=True,
                            start_new_session=True, cwd='/',
                            env={'HOME': self.home, 'PATH': f'{self.top}/bin:/usr/bin:/bin', 'LANG': 'C.UTF-8', 'ASKED': asked, **env})
-        return r.returncode, r.stdout + r.stderr, self.there() != before or os.path.exists(asked)
+        return r.returncode, r.stdout + r.stderr, os.path.exists(asked)
+
+    def each(self, **env):
+        """What run_tool says of each of TOOLS, run at the same time: [(its line, what it says past the check, the answer)]"""
+        with concurrent.futures.ThreadPoolExecutor(len(TOOLS)) as pool:
+            return [(*tool, answer) for tool, answer in zip(TOOLS, pool.map(lambda tool: self.run_tool(tool[0], **env), TOOLS))]
 
     def each_goes_on(self, **env):
-        for line, said_after in TOOLS:
+        for line, said_after, (_, said, _) in self.each(**env):
             with self.subTest(line):
-                self.assertIn(said_after, self.run_tool(line, **env)[1])
+                self.assertIn(said_after, said)
 
     def each_stops(self, *why):
-        for line, _ in TOOLS:
+        before = self.there()
+        for line, _, (code, said, asked) in self.each():
             with self.subTest(line):
-                code, said, touched = self.run_tool(line)
                 self.assertNotEqual(code, 0, said)
                 for words in why:
                     self.assertIn(words, said)
                 self.assertNotIn('Traceback', said)
-                self.assertFalse(touched, said)
+                self.assertFalse(asked, said)
+        self.assertEqual(self.there(), before)
 
 
 class ToolsTest(FolderCase):
