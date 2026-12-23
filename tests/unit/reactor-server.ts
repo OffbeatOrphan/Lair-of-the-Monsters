@@ -81,14 +81,13 @@ export async function startReactorServer(signal: AbortSignal, login: Record<stri
     api,
     notes,
     asked: (what: string) => notes().filter(n => n.what === what).map(n => n.body),
-    /** Waits until the Reactor was asked `what` `times` times. */
-    askedTimes: (what: string, times: number) => new Promise<void>(resolve => {
-      const look = () => {
-        if (notes().filter(n => n.what === what).length < times) return;
-        watcher.close();
-        resolve();
-      };
+    /** Waits until the Reactor was asked `what` `times` times, for 20 s at most. */
+    askedTimes: (what: string, times: number) => new Promise<void>((resolve, reject) => {
+      const end = (then: () => void) => { watcher.close(); clearTimeout(limit); then(); };
+      const count = () => notes().filter(n => n.what === what).length;
+      const look = () => { if (count() >= times) end(resolve); };
       const watcher = fs.watch(at('notes'), look);
+      const limit = setTimeout(() => end(() => reject(new Error(`${what} was asked ${count()} of ${times} times\n${log.slice(-3000)}`))), 20_000);
       look();
     }),
     log: () => log,

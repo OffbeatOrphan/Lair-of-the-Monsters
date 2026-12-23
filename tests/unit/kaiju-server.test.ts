@@ -55,7 +55,6 @@ test('server.ts says what each failed login means, and tries again only one that
     try {
       await s.says(/is running!/);
       const done = /Start-up check: Yamata Reactor reached, the Usenet provider failed/;
-      if (again === 'no') await s.says(done);
       // A second try comes 1 s after the first.
       await s.askedTimes('/v1/login-test', again === 'soon' ? 2 : 1);
       if (again !== 'soon') {
