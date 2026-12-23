@@ -1,16 +1,13 @@
 //! The built program over its real control socket, with a stand-in provider.
+#![allow(clippy::unwrap_used, reason = "a test's helpers may")]
 
 mod provider;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
 use std::time::Duration;
 
-use reactor::repair_hook::{NoopRepair, RepairLookup};
-use reactor::types::Lane;
-use reactor::usenet::Usenet;
 use serde_json::{Value, json};
 
 struct Program {
@@ -25,6 +22,10 @@ impl Program {
         let mut child = Command::new(env!("CARGO_BIN_EXE_kaiju-distributor"))
             .arg("-socket")
             .arg(folder.path().join("control.sock"))
+            .arg("-data")
+            .arg(folder.path().join("data"))
+            .arg("-cache")
+            .arg(folder.path().join("cache"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -131,7 +132,7 @@ fn a_config_is_taken_whole_or_refused_without_repeating_a_value() {
         assert_eq!((status, &said["isBadSource"]), (400, &false.into()));
         let error = said["error"].as_str().unwrap();
         assert!(
-            error.contains(why) && !error.contains("secret-word"),
+            error.contains(why) && !error.contains("secret-word") && !error.contains("900"),
             "{error}"
         );
     }
@@ -144,7 +145,7 @@ fn a_config_is_taken_whole_or_refused_without_repeating_a_value() {
 
 #[test]
 fn a_login_is_tried_for_real() {
-    let provider = provider::start("right-word");
+    let provider = provider::start(provider::Rules::default());
     let p = Program::start();
     let ask = |password| {
         p.ask(
@@ -188,42 +189,19 @@ fn what_is_not_built_yet_says_so_and_the_rest_is_json_too() {
     assert_eq!(p.ask("PUT", "/v1/health", "").0, 405);
 }
 
-#[tokio::test]
-async fn every_lane_reaches_the_provider_through_one_client() {
-    let provider = provider::start("right-word");
-    let repairs: Arc<dyn RepairLookup> = Arc::new(NoopRepair);
-    let usenet = Usenet::new(repairs);
-    let endpoint = infinidysk_nntp::Endpoint::new(
-        "127.0.0.1",
-        provider.port,
-        infinidysk_nntp::TlsMode::Plain,
-        None,
-        Duration::from_secs(5),
-    )
-    .unwrap();
-    let limits = infinidysk_nntp::PoolConfig {
-        max_connections: 2,
-        pipeline_depth: 1,
-        idle_timeout: Duration::from_secs(5),
-        min_connections: 0,
-    };
-    let pool = infinidysk_nntp::Pool::with_own_downloads(endpoint, limits).unwrap();
-    usenet.client().replace([infinidysk_nntp::Provider {
-        pool,
-        key: "one".into(),
-        name: "one".into(),
-        priority: 0,
-        backbone: None,
-    }]);
-    for lane in [Lane::Blocking, Lane::ReadAhead, Lane::Background] {
+#[test]
+fn an_address_that_cannot_be_read_is_refused_in_json_too() {
+    let p = Program::start();
+    for (method, path) in [
+        ("GET", "/v1/prepared"),
+        ("GET", "/v1/stream/%ff"),
+        ("DELETE", "/v1/jobs/%ff"),
+    ] {
+        let (status, said) = p.ask(method, path, "");
         assert_eq!(
-            &usenet.body(lane, "here@x", None).await.unwrap().data[..],
-            provider::BYTES
+            (status, &said["reason"], &said["isBadSource"]),
+            (400, &"bad_request".into(), &false.into()),
+            "{method} {path}"
         );
-        usenet.stat(lane, "here@x").await.unwrap();
-        assert!(matches!(
-            usenet.stat(lane, "gone@x").await,
-            Err(infinidysk_nntp::Error::NotFound)
-        ));
     }
 }

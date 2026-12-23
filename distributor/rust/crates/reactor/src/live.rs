@@ -6,28 +6,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use axum::Json;
 use axum::extract::State;
 use infinidysk_nntp::ProviderStats;
-use serde::Serialize;
-use serde_json::{Value, json};
 
 use crate::login_test::hide;
 use crate::state::AppState;
-
-/// One file's pieces, summed up. `buckets`: one sign for each part of it, `0` unchecked, `1` checked by the gate,
-/// `2` checked ahead, `3` read, `4` missing.
-#[derive(Clone, Debug, Default, Serialize)]
-pub struct LiveCopy {
-    pub id: String,
-    pub backend: String,
-    pub playing: bool,
-    pub total: usize,
-    pub checked: usize,
-    pub ahead: usize,
-    pub read: usize,
-    pub missing: usize,
-    pub play_bucket: usize,
-    pub ahead_bucket: usize,
-    pub buckets: String,
-}
+use crate::types::{Health, LiveCopy, LiveNow, PoolHealth, ProviderHealth};
 
 /// The files being prepared or played: whoever works on one keeps its row true and takes it out.
 #[derive(Default)]
@@ -56,46 +38,50 @@ impl Live {
     }
 }
 
-pub async fn get_health(State(app): State<AppState>) -> Json<Value> {
+pub async fn get_health(State(app): State<AppState>) -> Json<Health> {
     let stats = app.usenet.client().stats();
     let config = app.config();
     let error = |s: &ProviderStats| {
         let said = s.connect_error.as_ref()?.to_string();
-        Some(
-            config
-                .providers
-                .iter()
-                .fold(said, |said, p| hide(said, &p.login)),
-        )
+        let logins = config.providers.iter().map(|p| &p.login);
+        Some(logins.fold(said, hide))
     };
-    let providers: Vec<_> = stats
-        .iter()
-        .map(|s| {
-            json!({"id": s.key, "plan": s.max_connections, "open": s.live, "busy": s.active, "priority": s.priority,
-                   "login_error": error(s).unwrap_or_default()})
-        })
-        .collect();
-    let mut pool = json!({"plan": sum(&stats, |s| s.max_connections), "open": sum(&stats, |s| s.live),
-                          "busy": sum(&stats, |s| s.active)});
-    if let Some(said) = stats.iter().find_map(error) {
-        pool["login_error"] = said.into();
-    }
     let rows = app.live.rows();
-    Json(
-        json!({"configured": !config.providers.is_empty(), "pool": pool, "providers": providers,
-                "playing": rows.values().any(|c| c.playing), "copies": rows.len()}),
-    )
+    Json(Health {
+        configured: !config.providers.is_empty(),
+        pool: PoolHealth {
+            plan: sum(&stats, |s| s.max_connections),
+            open: sum(&stats, |s| s.live),
+            busy: sum(&stats, |s| s.active),
+            login_error: stats.iter().find_map(error),
+        },
+        providers: stats
+            .iter()
+            .map(|s| ProviderHealth {
+                id: s.key.clone(),
+                plan: s.max_connections,
+                open: s.live,
+                busy: s.active,
+                priority: s.priority,
+                login_error: error(s).unwrap_or_default(),
+            })
+            .collect(),
+        playing: rows.values().any(|c| c.playing),
+        copies: rows.len(),
+    })
 }
 
-pub async fn get_live(State(app): State<AppState>) -> Json<Value> {
+pub async fn get_live(State(app): State<AppState>) -> Json<LiveNow> {
     let stats = app.usenet.client().stats();
     let busy = sum(&stats, |s| s.active);
-    let copies: Vec<_> = app.live.rows().values().cloned().collect();
-    // The shared pool does not know which file a connection works for, so all of them are `other`.
-    Json(
-        json!({"plan": sum(&stats, |s| s.max_connections), "open": sum(&stats, |s| s.live), "busy": busy,
-                "by_copy": {}, "other": busy, "copies": copies}),
-    )
+    Json(LiveNow {
+        plan: sum(&stats, |s| s.max_connections),
+        open: sum(&stats, |s| s.live),
+        busy,
+        by_copy: BTreeMap::new(),
+        other: busy,
+        copies: app.live.rows().values().cloned().collect(),
+    })
 }
 
 fn sum(stats: &[ProviderStats], of: impl Fn(&ProviderStats) -> usize) -> usize {

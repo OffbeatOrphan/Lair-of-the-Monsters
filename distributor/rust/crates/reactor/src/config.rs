@@ -12,7 +12,8 @@ use infinidysk_nntp::{
 
 use crate::state::AppState;
 use crate::types::{
-    AccountType, ApiError, Config, Configured, MAX_BODY_BYTES, ProviderLogin, Settings, read_json,
+    AccountType, ApiError, Config, Configured, MAX_BODY_BYTES, ProviderLogin, ProviderSpec,
+    Settings, read_json,
 };
 
 pub(crate) const NNTP_TIMEOUT: Duration = Duration::from_secs(10);
@@ -28,13 +29,13 @@ pub async fn post_config(
     let _one_at_a_time = app.configuring.lock().await;
     let old = app.config();
     let connections = config.providers.iter().map(|p| p.connections).sum();
+    let depth = config.settings.piece_inflight;
     // The same providers keep their open connections.
-    if old.providers != config.providers
-        || old.settings.piece_inflight != config.settings.piece_inflight
-    {
+    if old.providers != config.providers || old.settings.piece_inflight != depth {
         let pools = pools(&config, connections)
             .map_err(|_| ApiError::bad_request("a provider's host is not a server's name"))?;
-        app.usenet.client().replace(pools);
+        app.usenet
+            .set_providers(pools, background_slots(&config.providers, depth));
     }
     app.set_config(config.clone());
     app.prepares.configure(&config).await;
@@ -68,6 +69,28 @@ pub(crate) fn endpoint(login: &ProviderLogin) -> Result<Endpoint, Error> {
     )
 }
 
+/// A blank name is no name: two unnamed providers must never count as one backbone.
+fn backbone(spec: &ProviderSpec) -> Option<String> {
+    let name = spec.backbone.as_deref()?.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+fn priority(spec: &ProviderSpec) -> u32 {
+    spec.priority
+        .unwrap_or_else(|| u32::from(spec.account_type == AccountType::Block))
+}
+
+/// The requests nobody waits for that the providers asked first take at once: a pool of 4 connections or more keeps one
+/// connection's worth of its places free for a player.
+fn background_slots(providers: &[ProviderSpec], depth: usize) -> usize {
+    let first = providers.iter().map(priority).min();
+    providers
+        .iter()
+        .filter(|spec| Some(priority(spec)) == first)
+        .map(|spec| (spec.connections - usize::from(spec.connections >= 4)) * depth)
+        .sum()
+}
+
 fn pools(config: &Config, connections: usize) -> Result<Vec<Provider>, Error> {
     let depth = config.settings.piece_inflight;
     let downloads = Downloads::new(connections * depth);
@@ -85,10 +108,8 @@ fn pools(config: &Config, connections: usize) -> Result<Vec<Provider>, Error> {
                 pool: Pool::new(endpoint(&spec.login)?, limits, Arc::clone(&downloads))?,
                 key: spec.id.clone(),
                 name: spec.id.clone(),
-                priority: spec
-                    .priority
-                    .unwrap_or_else(|| u32::from(spec.account_type == AccountType::Block)),
-                backbone: spec.backbone.clone(),
+                priority: priority(spec),
+                backbone: backbone(spec),
             })
         })
         .collect()
@@ -121,11 +142,16 @@ fn check(config: &Config) -> Result<(), String> {
     Ok(())
 }
 
-fn within<T: PartialOrd + std::fmt::Display>(name: &str, v: T, lo: T, hi: T) -> Result<(), String> {
+fn within<T: Copy + PartialOrd + std::fmt::Display>(
+    name: &str,
+    v: T,
+    lo: T,
+    hi: T,
+) -> Result<(), String> {
     if v >= lo && v <= hi {
         Ok(())
     } else {
-        Err(format!("{name} must be in {lo}..{hi}, got {v}"))
+        Err(format!("{name} must be in {lo}..{hi}"))
     }
 }
 

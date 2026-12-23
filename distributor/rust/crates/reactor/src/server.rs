@@ -1,7 +1,9 @@
 //! The routes of `control.sock`, each handed to the module that answers it.
 
 use axum::Router;
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
+use axum::middleware::map_response;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 
 use crate::state::AppState;
@@ -28,5 +30,19 @@ pub fn router(app: AppState) -> Router {
                 "method not allowed",
             )
         })
+        .layer(map_response(json_refusal))
         .with_state(app)
+}
+
+/// axum refuses an address it cannot read (`Path`, `Query`) in plain text, before the handler runs.
+async fn json_refusal(answer: Response) -> Response {
+    let plain = answer
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|is| is.as_bytes().starts_with(b"text/plain"));
+    if answer.status() == StatusCode::BAD_REQUEST && plain {
+        return ApiError::bad_request("a part of the address is missing or cannot be read")
+            .into_response();
+    }
+    answer
 }

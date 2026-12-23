@@ -16,6 +16,7 @@ impl Streams {
     }
 
     /// A new config was taken: its cache caps and limits hold from now on.
+    #[allow(clippy::unused_async, reason = "not built yet")]
     pub async fn configure(&self, _config: &Config) {}
 }
 

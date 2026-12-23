@@ -16,6 +16,7 @@ impl Prepares {
     }
 
     /// A new config was taken.
+    #[allow(clippy::unused_async, reason = "not built yet")]
     pub async fn configure(&self, _config: &Config) {}
 }
 

@@ -1,11 +1,12 @@
-//! `kaiju-distributor -socket <path> [-data <dir>] [-cache <dir>]`: runs until its stdin closes or it is told to stop.
+//! `kaiju-distributor -socket <path> -data <dir> -cache <dir>`: runs until its stdin closes or it is told to stop.
 
 use std::io::{Read, Write};
-use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::os::unix::fs::FileTypeExt;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
+use nix::sys::stat::{Mode, umask};
 use reactor::server;
 use reactor::state::{AppState, Dirs};
 use tokio::net::UnixListener;
@@ -46,13 +47,27 @@ fn args(mut given: impl Iterator<Item = String>) -> Result<(PathBuf, Dirs), Stri
                 .ok_or_else(|| format!("{name} needs a value"))?,
         ));
     }
-    let socket: PathBuf = socket.ok_or("-socket is required")?;
-    let beside = |name: &str| socket.with_file_name(name);
+    let socket = socket.ok_or("-socket is required")?;
+    // No default: the socket's folder is deleted with the program, and the prepared files must outlive it.
     let dirs = Dirs {
-        data: data.unwrap_or_else(|| beside("data")),
-        cache: cache.unwrap_or_else(|| beside("cache")),
+        data: data.ok_or("-data is required")?,
+        cache: cache.ok_or("-cache is required")?,
     };
     Ok((socket, dirs))
+}
+
+/// The control socket, never open to another user. One left behind by a program that was ended hard is replaced.
+fn listen(socket: &Path) -> std::io::Result<UnixListener> {
+    match std::fs::symlink_metadata(socket) {
+        Ok(is) if is.file_type().is_socket() => std::fs::remove_file(socket)?,
+        Ok(_) => return Err(std::io::Error::other("its path is another file's")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    let before = umask(Mode::from_bits_truncate(0o177));
+    let listener = UnixListener::bind(socket);
+    umask(before);
+    listener
 }
 
 #[tokio::main]
@@ -77,21 +92,25 @@ async fn run((socket, dirs): (PathBuf, Dirs)) -> Result<(), String> {
         }
     });
 
-    let listener = UnixListener::bind(&socket).map_err(|e| format!("control socket: {e}"))?;
-    std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600))
-        .map_err(|e| format!("control socket: {e}"))?;
+    let listener = listen(&socket).map_err(|e| format!("control socket: {e}"))?;
+    let ended = serve(listener, app).await;
+    let _ = std::fs::remove_file(&socket);
+    ended
+}
+
+async fn serve(listener: UnixListener, app: AppState) -> Result<(), String> {
+    let stop = app.stop.clone();
     // `ready` is what Codename: Kaiju waits for; the second line is the one it writes to the container's log itself.
     let mut out = std::io::stdout();
     writeln!(out, "ready\n🧭 Distributor: ready")
         .and_then(|()| out.flush())
         .map_err(|e| e.to_string())?;
 
-    let served = axum::serve(listener, server::router(app.clone()))
+    let served = axum::serve(listener, server::router(app))
         .with_graceful_shutdown(stop.clone().cancelled_owned());
     tokio::select! {
         ended = async { served.await } => ended.map_err(|e| e.to_string())?,
         () = async { stop.cancelled().await; tokio::time::sleep(STOP_WAIT).await } => {}
     }
-    let _ = std::fs::remove_file(&socket);
     Ok(())
 }

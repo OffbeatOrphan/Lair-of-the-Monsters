@@ -1,6 +1,8 @@
 //! The words of CONTRACT.md: every JSON body, and what the modules share.
 
+use std::collections::BTreeMap;
 use std::fmt;
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
 use axum::Json;
@@ -169,6 +171,65 @@ pub struct LoginTest {
     pub message: Option<String>,
 }
 
+/// The answer of `GET /v1/health`, under the older program's names. `open` and `busy` count connections.
+#[derive(Debug, Serialize)]
+pub struct Health {
+    pub configured: bool,
+    pub pool: PoolHealth,
+    pub providers: Vec<ProviderHealth>,
+    pub playing: bool,
+    pub copies: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PoolHealth {
+    pub plan: usize,
+    pub open: usize,
+    pub busy: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub login_error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProviderHealth {
+    pub id: String,
+    pub plan: usize,
+    pub open: usize,
+    pub busy: usize,
+    pub priority: u32,
+    /// Empty: none.
+    pub login_error: String,
+}
+
+/// The answer of `GET /v1/live`.
+#[derive(Debug, Serialize)]
+pub struct LiveNow {
+    pub plan: usize,
+    pub open: usize,
+    pub busy: usize,
+    /// Empty, and every busy connection is `other`: the shared pool does not know which file one works for.
+    pub by_copy: BTreeMap<String, usize>,
+    pub other: usize,
+    pub copies: Vec<LiveCopy>,
+}
+
+/// One file's pieces, summed up. `buckets`: one sign for each part of it, `0` unchecked, `1` checked by the gate,
+/// `2` checked ahead, `3` read, `4` missing.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct LiveCopy {
+    pub id: String,
+    pub backend: String,
+    pub playing: bool,
+    pub total: usize,
+    pub checked: usize,
+    pub ahead: usize,
+    pub read: usize,
+    pub missing: usize,
+    pub play_bucket: usize,
+    pub ahead_bucket: usize,
+    pub buckets: String,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NoticeKind {
@@ -217,9 +278,10 @@ pub struct EpisodeHint {
 }
 
 /// An article (or, without `article`, a whole volume) the NZB leaves out, as Codename: Kaiju found it.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NzbHole {
     pub file: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub article: Option<u32>,
 }
 
@@ -236,6 +298,8 @@ pub struct PrepareRequest {
     pub release: Release,
     pub password: Option<String>,
     pub episode: Option<EpisodeHint>,
+    /// The episodes a whole season's post holds: the gate checks `gate_threshold` pieces for each. Left out: one.
+    pub episodes: Option<NonZeroUsize>,
     #[serde(default)]
     pub nzb_holes: Vec<NzbHole>,
     #[serde(default)]
@@ -295,7 +359,7 @@ pub struct Cleared {
     pub freed_bytes: u64,
 }
 
-/// Every refusal: `{"error", "isBadSource", "reason"}`. Never a login, a host or a value of the request.
+/// Every refusal. Never a login, a host or a value of the request, but for `hole`.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApiError {
@@ -304,7 +368,14 @@ pub struct ApiError {
     pub error: String,
     /// True only when the Source itself is bad: it is then marked dead for good.
     pub is_bad_source: bool,
+    /// Only this indexer's copy of the Source is bad: another indexer's may be whole.
+    pub source_only: bool,
+    /// Only the asked episode is bad: the post's others may play.
+    pub episode_only: bool,
     pub reason: &'static str,
+    /// What the NZB leaves out, for the dead mark's words.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hole: Option<NzbHole>,
 }
 
 impl ApiError {
@@ -313,7 +384,10 @@ impl ApiError {
             status,
             error: error.into(),
             is_bad_source: false,
+            source_only: false,
+            episode_only: false,
             reason,
+            hole: None,
         }
     }
 
@@ -327,6 +401,37 @@ impl ApiError {
             is_bad_source: true,
             ..Self::new(status, reason, error)
         }
+    }
+
+    /// The NZB leaves out a piece the video needs: that indexer's Source alone is dead (ADR 0004).
+    #[must_use]
+    pub fn nzb_hole(hole: NzbHole) -> Self {
+        Self {
+            source_only: true,
+            hole: Some(hole),
+            ..Self::bad_source(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "nzb_hole",
+                "the NZB leaves out a piece the video needs",
+            )
+        }
+    }
+
+    /// For a bad Source with a file or an archive set for each episode.
+    #[must_use]
+    pub fn for_this_episode_only(mut self) -> Self {
+        self.episode_only = true;
+        self
+    }
+
+    /// A number of [`Limits`] is reached. Nobody waits in line: Codename: Kaiju asks again.
+    #[must_use]
+    pub fn busy() -> Self {
+        Self::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "busy",
+            "as many are under way as the limit allows",
+        )
     }
 
     #[must_use]
