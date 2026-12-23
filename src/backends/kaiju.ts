@@ -3,14 +3,14 @@
  * (`kaiju-distributor`) over a private Unix domain socket (`control.sock`).
  *
  * Implements the Backend slot (`src/backends/types.ts`) strictly against
- * `distributor/rust/CONTRACT.md`.
+ * its CONTRACT.md (`distributor/`).
  */
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { DEFAULT_PLAN_CONNECTIONS } from './altmountBuiltIn.js';
+import { fileURLToPath } from 'node:url';
 import { KAIJU_CAPABILITIES } from './capabilities.js';
 import { grabSourceNzb } from './sourceNzb.js';
 import {
@@ -42,8 +42,9 @@ import { cleanFilePath } from '../utils/cleanFilePath.js';
 import { logStep, timeStep } from '../utils/stepTiming.js';
 import { evictReadyByVideoPath, readySourceOf } from '../play/sourceMemory.js';
 
-export const PRIMARY_REACTOR_BIN = '/app/yamata-reactor/kaiju-distributor';
-export const FALLBACK_REACTOR_BIN = '/app/kaiju-distributor';
+/** The plan's connections when the provider names none (the Usenet form shows the same 20). */
+export const DEFAULT_PLAN_CONNECTIONS = 20;
+const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 /** A showing is over when no player asked for its video for this long: a seek or a pause closes the stream too. */
 export const SHOWING_OVER_MS = 10 * 60_000;
 
@@ -208,13 +209,25 @@ export interface KaijuBackend extends Backend {
 
 const env = (name: string): string => process.env[name]?.trim() ?? '';
 
-/** Resolve the Yamata Reactor executable: env override, then `/app/yamata-reactor/kaiju-distributor`, then `/app/kaiju-distributor`. */
-export function resolveReactorBin(explicit?: string): string {
+/** Where the program can be, best first: the image, then one built in this checkout. `yamata-reactor/` and `rust/` are
+ *  its places in a tree or an image that still has the Go program beside it. */
+export function reactorBinCandidates(appDir = '/app', repoRoot = REPO_ROOT): string[] {
+  const name = 'kaiju-distributor';
+  return [
+    path.join(appDir, name),
+    path.join(appDir, 'yamata-reactor', name),
+    ...['distributor/target', 'distributor/rust/target'].flatMap(target =>
+      ['release', 'debug'].map(profile => path.join(repoRoot, target, profile, name))),
+  ];
+}
+
+/** The Yamata Reactor's program: the one asked for, else the environment's, else the first candidate that is there. With
+ *  none there it is the first, so the failed start names where the image has it. */
+export function resolveReactorBin(explicit?: string, candidates = reactorBinCandidates()): string {
   if (explicit?.trim()) return explicit.trim();
   const fromEnv = env('KAIJU_REACTOR_BIN') || env('KAIJU_DISTRIBUTOR_BIN');
   if (fromEnv) return fromEnv;
-  if (fs.statSync(PRIMARY_REACTOR_BIN, { throwIfNoEntry: false })?.isFile()) return PRIMARY_REACTOR_BIN;
-  return FALLBACK_REACTOR_BIN;
+  return candidates.find(bin => fs.statSync(bin, { throwIfNoEntry: false })?.isFile()) ?? candidates[0];
 }
 
 /** Deterministic, URL-safe, secret-free catalog key for a Source and optional episode. */
@@ -848,7 +861,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     const { stop, logPrefix } = opts;
     let nzb: string;
     try {
-      ({ nzb } = await grabSourceNzb(source, { logPrefix, stop, skipUnscramble: true, untimed: true }));
+      nzb = await grabSourceNzb(source, { logPrefix, stop, untimed: true });
     } catch (err) {
       if (stop?.aborted) throw new PrepareCancelledError();
       throw err;
@@ -863,13 +876,13 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
   }
 
   async function prepare(source: BackendSource, opts: PrepareOptions = {}): Promise<PreparedVideo> {
-    const { logPrefix = '', timeoutMs = 0, stop, goesLast } = opts;
+    const { logPrefix = '', stop, goesLast } = opts;
     const isCancelled = () => opts.isCancelled?.() === true || stop?.aborted === true;
     if (isCancelled()) throw new PrepareCancelledError();
 
-    let grabbed: Awaited<ReturnType<typeof grabSourceNzb>>;
+    let nzb: string;
     try {
-      grabbed = await grabSourceNzb(source, { budgetMs: timeoutMs, logPrefix, stop, skipUnscramble: true });
+      nzb = await grabSourceNzb(source, { logPrefix, stop });
     } catch (err) {
       if (isCancelled()) throw new PrepareCancelledError();
       throw err;
@@ -877,7 +890,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
     if (isCancelled()) throw new PrepareCancelledError();
 
     const jobId = crypto.randomUUID();
-    const prepared = await askPrepare(source, grabbed.nzb, jobId, { ...opts, timeoutMs: grabbed.remainingMs }, ask => timeStep(
+    const prepared = await askPrepare(source, nzb, jobId, opts, ask => timeStep(
       { step: 'import_wait', source: source.indexerName, title: source.title, includes_upload: true },
       ask,
       reply => ({ job: jobId, ...(worked(reply) ? stepNumbers(parsePrepared(reply.body)) : { ok: false }) }),

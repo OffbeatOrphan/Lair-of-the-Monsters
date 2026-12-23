@@ -30,7 +30,7 @@ interface ProgramDeps {
 }
 
 /**
- * Runs the Distributor's program as a child process and keeps it running: started again when it stops, at once the first
+ * Runs the Yamata Reactor's program as a child process and keeps it running: started again when it stops, at once the first
  * time, then after a wait that doubles until a child stays up for a minute.
  */
 export function createProgram({ command, log, onReady, onGone }: ProgramDeps): Program {
@@ -110,7 +110,7 @@ export function createProgram({ command, log, onReady, onGone }: ProgramDeps): P
       if (running) return;
       running = true;
       restarts = 0;
-      // The doors' ports are free again only once the last child is gone.
+      // The last child lets go of the catalog and the cache folder only once it is gone.
       if (stopping) void stopping.then(() => { if (running && !child) startChild(); });
       else startChild();
     },

@@ -4,15 +4,18 @@
  * A Backend turns one chosen Source into a Stream Codename: Kaiju can serve. Every
  * caller (stream handling, the Play entry, dashboard status)
  * talks to the Backend through this interface and never calls a Backend's own
- * code directly. The Yamata Reactor (`kaiju`) is Codename: Kaiju's Backend; AltMount
- * can still be chosen with BACKEND_ID=altmount, for Parity.
+ * code directly. The Yamata Reactor (`kaiju`) is its only Backend. The slot stays, so that
+ * another Backend can be put behind it and judged by Parity (GLOSSARY.md, "Backend slot").
  */
 
 import type { StreamData } from '../play/types.js';
 import type { DistributorNotice } from '../distributor/types.js';
 import type { BackendCapabilities } from './capabilities.js';
 
-export type BackendId = 'altmount' | 'kaiju';
+export type BackendId = 'kaiju';
+
+/** Every Backend BACKEND_ID can name. */
+const BACKEND_IDS: readonly BackendId[] = ['kaiju'];
 
 /** The id of the default Backend: the Yamata Reactor. */
 export const BACKEND_ID: BackendId = 'kaiju';
@@ -20,7 +23,7 @@ export const BACKEND_ID: BackendId = 'kaiju';
 /** The active Backend id: honors BACKEND_ID env var when set to a known id, else defaults to BACKEND_ID. */
 export function activeBackendId(): BackendId {
   const raw = process.env.BACKEND_ID?.trim();
-  return raw === 'kaiju' || raw === 'altmount' ? raw : BACKEND_ID;
+  return BACKEND_IDS.find(id => id === raw) ?? BACKEND_ID;
 }
 
 /** An article (or, without `article`, a whole volume) left out of an NZB. */
@@ -58,12 +61,6 @@ export interface BackendSource {
   nzbHoles?: NzbHole[];
 }
 
-/** Under the Distributor's gate: returns the cleaned NZB and upload name tag for a grabbed NZB. */
-export type GateUpload = (
-  grabbed: string,
-  about: { title: string; season?: number; episode?: number; episodePattern?: string },
-) => { nzb: string; nameTag: string } | undefined;
-
 export interface PrepareOptions {
   logPrefix?: string;
   /** How long to wait for the Backend job, in ms. 0 = no limit. */
@@ -73,17 +70,12 @@ export interface PrepareOptions {
   onJob?: (jobId: string) => void;
   /** Checked between steps; when it returns true, prepare stops with PrepareCancelledError. */
   isCancelled?: () => boolean;
-  /** The Walk's: stops its other checks for an Unscramble retry; returns the function that starts them again. */
-  stopChecks?: () => () => void;
-  /** The hunt's: whether a Source whose video runs `length` seconds goes last (walk.ts). Asked when Unscramble has
-   *  put a Scrambled RAR set in order and its length was read: true gives the Source back, nothing uploaded
-   *  (GoesLastError). */
+  /** The hunt's: whether a Source whose video runs `length` seconds goes last (walk.ts). Asked once the Backend has
+   *  read the length: true gives the Source back (GoesLastError). */
   goesLast?: (length: number) => boolean;
-  /** The Walk's: aborts when the Walk ends. Cuts the grab and an Unscramble under way off, so their
-   *  connections close at once; prepare then stops with PrepareCancelledError. */
+  /** The Walk's: aborts when the Walk ends. Cuts off the grab and the Backend's work under way;
+   *  prepare then stops with PrepareCancelledError. */
   stop?: AbortSignal;
-  /** Under the Distributor's gate: provides the cleaned NZB and upload tag right before upload. */
-  gateUpload?: GateUpload;
   /** Optional archive password hint passed to the Backend. */
   password?: string;
   /** Known NZB holes forwarded to the Yamata Reactor on prepare. */
@@ -152,8 +144,8 @@ export interface Backend {
   stillPrepared(mediaPath: string): Promise<boolean>;
 
   /**
-   * The Play-time check, when the Backend makes it itself on its own connections; without it Codename: Kaiju's health
-   * check runs. A healthy Source's prepare then finds the work done. Throws as prepare does; `stop` ends it.
+   * The Play-time check, made by the Backend itself on its own connections. A healthy Source's prepare then finds the
+   * work done. Throws as prepare does; `stop` ends it.
    */
   check?(source: BackendSource, opts?: { stop?: AbortSignal; logPrefix?: string }): Promise<CheckedSource>;
 
@@ -205,8 +197,7 @@ export interface Backend {
   reactorHealth?(): Promise<BackendHealth | null>;
 }
 
-/** A Scrambled RAR set whose length, read after Unscramble, is clearly too short: nothing was uploaded, and the
- *  hunt puts it last. Not a Source failure: it is never marked dead. */
+/** A Source whose video, its length read by the Backend, is clearly too short: the hunt puts it last. Not a Source failure: it is never marked dead. */
 export class GoesLastError extends Error {
   constructor(readonly length: number) {
     super(`its video runs ${(length / 60).toFixed(1)} min: goes last`);
