@@ -2,10 +2,10 @@
 draw of a hard-case title with nothing to play, the next episode and the search by name.
 
 A full check (`brainrun.py check --full`) plays 12 new titles as the quick check plays a title (quickcheck.py judges
-each, and writes report.md), and then watches each play for 60 s at about its bitrate with three seeks (30%, 65%, 90%);
-between plays it browses as a viewer does. This module holds what it decides, with its I/O passed in (a read,
-a clock, TMDB's `get`), so the tests can feed it anything. The rules: tools/brain/docs/rules.md, "How a title is
-watched" and "How a full check browses".
+each, and writes report.md), and then watches each play for 70 s at about its bitrate with three forward seeks
+(30%, 65%, 90%) and one backward rewind seek (90% -> 30%); between plays it browses as a viewer does. This module holds
+what it decides, with its I/O passed in (a read, a clock, TMDB's `get`), so the tests can feed it anything. The rules:
+tools/brain/docs/rules.md, "How a title is watched" and "How a full check browses".
 """
 import os
 import re
@@ -24,7 +24,8 @@ import quickcheck  # noqa: E402
 
 WATCH_S = 30  # seconds of video read from the start (rules.md, "How a title is watched")
 SEEK_FRACTIONS = (0.30, 0.65, 0.90)  # three seeks across the file after the initial watch (#1009)
-AFTER_SKIP_S = 10  # seconds read after each seek (30 s start + 3x10 s seeks = 60 s total)
+REWIND_SEEK_FRACTION = 0.30  # backward seek (90% -> 30%) after forward seeks to measure cache hit latency (#1300)
+AFTER_SKIP_S = 10  # seconds read after each seek (30 s start + 3 forward + 1 rewind x 10 s = 70 s total)
 STALL_LIMIT_S = 10  # a read that brings nothing for this long is a freeze (rules.md, "How a title is watched")
 CHUNK_S = 5  # seconds of video one read asks for
 STOP_AFTER_S = 15  # a play the viewer stops early: seconds watched before another title is picked
@@ -75,21 +76,42 @@ def _buf_state(buf_s):
     return 'smooth'
 
 
+def _resolve_rewind(after_skip_s, seeks, rewind_seek):
+    if after_skip_s <= 0 or rewind_seek is False:
+        return None
+    if rewind_seek is not None:
+        return rewind_seek
+    return REWIND_SEEK_FRACTION if seeks is None else None
+
+
+def planned_watch_s(watch_s=WATCH_S, after_skip_s=AFTER_SKIP_S, seeks=None, rewind_seek=None):
+    """Planned watch duration in seconds: initial watch plus forward seeks and optional backward rewind seek (#1300)."""
+    base = max(0, watch_s)
+    if after_skip_s <= 0:
+        return base
+    n_forward = len(SEEK_FRACTIONS) if seeks is None else len(seeks)
+    has_rewind = _resolve_rewind(after_skip_s, seeks, rewind_seek) is not None
+    return base + (n_forward + (1 if has_rewind else 0)) * after_skip_s
+
+
 def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SKIP_S, stall_s=STALL_LIMIT_S,
-          on_skip=None, on_seek=None, on_buffer=None, seeks=None):
+          on_skip=None, on_seek=None, on_buffer=None, seeks=None, rewind_seek=None):
     """A viewer watching a video: `watch_s` seconds from the start, read CHUNK_S seconds at a time at about `rate` bytes
     a second (paced by `sleep`, as a player keeps pace), then seeks to each fraction in `seeks` (default SEEK_FRACTIONS:
-    30%, 65%, 90%) and reads `after_skip_s` seconds at each (none when `after_skip_s == 0`). `read(offset, length,
-    timeout)` -> (ok, why) reads one range, not ok when it brought nothing for `stall_s` seconds (url_reader: the
-    timeout bounds each wait for bytes, not the whole read) or went wrong; `clock()` gives seconds. A read that is not
-    ok is a freeze, and the watch ends there; a steady stream slower than the bitrate is not (the watch only runs late),
-    but a watch is stopped before a read that would start LATE_STOP times its planned time after it began."""
+    30%, 65%, 90%) and reads `after_skip_s` seconds at each (none when `after_skip_s == 0`), followed by one backward
+    rewind seek (default REWIND_SEEK_FRACTION: 90% -> 30%, recording `rewind_seek_s`) when default seeks run or
+    `rewind_seek` is given. `read(offset, length, timeout)` -> (ok, why) reads one range, not ok when it brought nothing
+    for `stall_s` seconds (url_reader: the timeout bounds each wait for bytes, not the whole read) or went wrong;
+    `clock()` gives seconds. A read that is not ok is a freeze, and the watch ends there; a steady stream slower than
+    the bitrate is not (the watch only runs late), but a watch is stopped before a read that would start LATE_STOP times
+    its planned time after it began."""
     chunk = max(1, rate * CHUNK_S)
     seek_points = (SEEK_FRACTIONS if seeks is None else tuple(seeks)) if after_skip_s > 0 else ()
-    planned, began_watch = watch_s + len(seek_points) * after_skip_s, clock()
+    rewind_frac = _resolve_rewind(after_skip_s, seeks, rewind_seek)
+    planned, began_watch = planned_watch_s(watch_s, after_skip_s, seeks=seeks, rewind_seek=rewind_seek), clock()
     late = []
 
-    def phase(name, start, seconds, seek_pct=None):
+    def phase(name, start, seconds, seek_pct=None, seek_label=None):
         began, at, offset, first_s = clock(), 0, start, None
         while at < seconds and offset < size:
             if clock() - began_watch >= LATE_STOP * planned:
@@ -102,10 +124,11 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
             if first_s is None:
                 first_s = round(dt, 3)
                 if seek_pct is not None and on_seek:
+                    extra = {'label': seek_label} if seek_label else {}
                     if ok:
-                        on_seek({'state': 'resumed', 'pct': seek_pct, 'seek_s': first_s, 'verdict': seek_verdict(first_s)})
+                        on_seek({'state': 'resumed', 'pct': seek_pct, 'seek_s': first_s, 'verdict': seek_verdict(first_s), **extra})
                     else:
-                        on_seek({'state': 'froze', 'pct': seek_pct, 'seek_s': first_s, 'why': why})
+                        on_seek({'state': 'froze', 'pct': seek_pct, 'seek_s': first_s, 'why': why, **extra})
             if not ok:
                 return at, {'phase': name, 'at_s': at, 'offset': offset, 'why': why}, first_s
             if on_buffer and dt > 0:
@@ -126,8 +149,8 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
         return dict(out, wall_s=round(clock() - began_watch, 1), planned_s=planned, stopped_late=bool(late))
 
     watched, freeze, _ = phase('watch', 0, watch_s)
-    out = {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze, 'seeks': []}
-    if freeze or late or not seek_points:
+    out = {'watched_s': watched, 'after_skip_s': None, 'freeze': freeze, 'seeks': [], 'rewind_seek_s': None}
+    if freeze or late or (not seek_points and rewind_frac is None):
         return ended(out)
     if on_skip:
         on_skip()
@@ -145,6 +168,19 @@ def watch(read, size, rate, clock, sleep, watch_s=WATCH_S, after_skip_s=AFTER_SK
             break
         if late:
             break
+    if not freeze and not late and rewind_frac is not None:
+        pct = int(round(rewind_frac * 100))
+        if on_seek:
+            on_seek({'state': 'started', 'pct': pct, 'label': 'rewind', 'at_s': watched + total_skip})
+        got_s, freeze, first_s = phase('skip', int(size * rewind_frac), after_skip_s, seek_pct=pct, seek_label='rewind')
+        total_skip += got_s
+        if not (late and got_s == 0 and first_s is None):
+            out['seeks'].append({'pct': pct, 'watched_s': got_s, 'seek_s': first_s,
+                                 'verdict': seek_verdict(first_s), 'rewind': True})
+            if got_s > 0:
+                out['rewind_seek_s'] = first_s
+        if freeze:
+            out['freeze'] = freeze
     out['after_skip_s'] = (total_skip or None) if late else total_skip
     return ended(out)
 
@@ -443,13 +479,16 @@ SCENE_PAUSES = {LONG_FILM: 3, SECOND_FILM: 1, THIRD_FILM: 2, DIST_STOPPED: 1, OL
 SCENE_PLAYED = 5  # long film, second film, third film, distributor stopped, old list
 SCENE_REPLACE_TRIES = 2  # replacements drawn for a scene title with nothing to play
 SCENE_RELIST = 1  # the old-list scene searches its title a second time when pressed after forgetting
+SCENE_WARM_REPLAY = 1  # Scene 3b (#1300): post-restart warm replay issues a live search once the list cache clears
 FULL_CHECK = checkkinds.FULL  # the check's kind (meta.json, the report's name)
 NEXT_EPISODE = 'next episode'  # a next-episode play's role (GLOSSARY "Next-episode play"), apart from fresh plays
 # The titles a full check may ask the indexers for at most, for the allowance (quickcheck.need): the 12, the 4 extras,
-# the 2 next episodes, every hard-case replacement (8), and the 3 scenes after them (4 played, 3 browsed, 8 replacements, 1 relist) = 42.
+# the 2 next episodes, every hard-case replacement (8), and the 3 scenes after them (5 played, 3 browsed, 10 replacements,
+# 1 relist, 1 warm replay) = 46.
 ALLOWANCE_TITLES = (sum(FULL_KINDS.values()) + sum(EXTRA_KINDS.values()) + NEXT_EPISODES
                     + len(HARD_KINDS) * REPLACE_TRIES
-                    + SCENE_PLAYED + LONG_BROWSE_COUNT + SCENE_PLAYED * SCENE_REPLACE_TRIES + SCENE_RELIST)
+                    + SCENE_PLAYED + LONG_BROWSE_COUNT + SCENE_PLAYED * SCENE_REPLACE_TRIES
+                    + SCENE_RELIST + SCENE_WARM_REPLAY)
 # A full check's downloads, charged per title (owner's pick, 2026-12-02; was 10, the owner's pick of 2026-11-30): the
 # Walk grabs about 2.3 NZBs a play (#250: 182 over 80 plays), so 36 titles at 5 is 180, under the 450 + 100 a day; the
 # quick check and a Drill-down keep 30.
@@ -613,6 +652,97 @@ HEAD_TEXT = {HEAD_STOPPED: '; its Head start stopped at the next list',
              HEAD_NOT_BEGUN: '; no Head start began'}
 
 
+def rewind_seek_stats(outcomes):
+    """Aggregate stats over watched outcomes that recorded `rewind_seek_s` (90% -> 30%): count, median/min/max,
+    and verdict of the median. None when none recorded."""
+    times = [float(o['watch']['rewind_seek_s'])
+             for o in outcomes or []
+             if (o.get('watch') or {}).get('rewind_seek_s') is not None]
+    if not times:
+        return None
+    med = round(statistics.median(times), 3)
+    return {'count': len(times), 'median_s': med, 'min_s': round(min(times), 3), 'max_s': round(max(times), 3),
+            'verdict': seek_verdict(med)}
+
+
+def rewind_seek_line(outcomes):
+    """Plain-English summary of backward rewind seek (90% -> 30%) latencies across watched plays."""
+    stats = rewind_seek_stats(outcomes)
+    if not stats:
+        return 'Rewind seek (90% -> 30%): none recorded.'
+    n = stats['count']
+    plays_word = 'play' if n == 1 else 'plays'
+    return (f"Rewind seek (90% -> 30%): median {stats['median_s']:.2f} s "
+            f"(min {stats['min_s']:.2f} s, max {stats['max_s']:.2f} s, {stats['verdict']}) across {n} {plays_word}.")
+
+
+WARM_LIBRARY_HIT = 'library-hit'
+WARM_COLD_REIMPORT = 'cold-reimport'
+WARM_UNKNOWN = 'unknown'
+WARM_FAILED = 'failed'
+WARM_SKIPPED = 'skipped'
+# Matches primary library hit lines (`📚 Library hit — ...`, `✅ Resolved via library in ...s`, `library-hit`),
+# while excluding `Backup ready (library hit, ...)` and `Library hit deferred`.
+PRIMARY_LIBRARY_HIT_RE = re.compile(r'(?:Library hit\s*[—:-]|Resolved via library|\blibrary-hit\b)', re.IGNORECASE)
+
+
+def pick_warm_replay_title(visits):
+    """Picks one already-played title from earlier in the check for Scene 3's warm post-restart replay (#1300):
+    prefers a clean base title (`role` is None, played without freeze or cap cut), falling back to any clean
+    earlier played visit; None when no earlier title played."""
+    def _playable(v):
+        if v.get('cut_by_limit'):
+            return False
+        play = v.get('play') or {}
+        if not play.get('plays'):
+            return False
+        watch_info = play.get('watch') or {}
+        return not watch_info.get('freeze')
+
+    for prefer_base in (True, False):
+        for v in visits or []:
+            if prefer_base and v.get('role') is not None:
+                continue
+            if _playable(v) and v.get('title'):
+                return list(v['title'])
+    return None
+
+
+def warm_replay_mode(kf_text, steps, played=True):
+    """Classifies Scene 3's warm post-restart replay from Codename: Kaiju logs and step lines (#1300):
+    `library-hit` when primary resolution hit the persisted library, `cold-reimport` when it re-imported/prepared
+    without a library hit, `unknown` when logs and steps are empty, or `failed` when no video played."""
+    if not played:
+        return WARM_FAILED
+    text = kf_text or ''
+    step_list = list(steps or [])
+    hit_by_log = bool(PRIMARY_LIBRARY_HIT_RE.search(text))
+    hit_by_step = any(
+        (s.get('step') in ('library_hit', 'library-hit') and s.get('ok', True) is not False)
+        or s.get('via') == 'library'
+        or s.get('library_hit') is True
+        for s in step_list
+    )
+    if hit_by_log or hit_by_step:
+        return WARM_LIBRARY_HIT
+    if step_list or text.strip():
+        return WARM_COLD_REIMPORT
+    return WARM_UNKNOWN
+
+
+def warm_replay_text(warm_replay):
+    """Plain-English summary of Scene 3's warm post-restart replay sensor for report.md (#1300; measuring only)."""
+    wr = warm_replay or {}
+    fb = f"{wr['first_byte_s']:.2f} s" if wr.get('first_byte_s') is not None else 'n/a'
+    if wr.get('ok'):
+        return f"{wr.get('title') or '?'}: {wr.get('mode') or WARM_UNKNOWN}, first byte {fb} (measuring only)"
+    who = f"{wr['title']}: " if wr.get('title') else ''
+    mode = wr.get('mode') or WARM_FAILED
+    why = wr.get('why') or 'failed'
+    fb_part = f" (first byte {fb})" if wr.get('first_byte_s') is not None else ''
+    return f"{who}{mode} — {why}{fb_part} (measuring only; not a fail)"
+
+
 def report_lines(check, outcomes):
     """The full check's sections of report.md (quickcheck.render_report adds them): the watch and its freezes, the
     next-episode plays on their own line, apart from fresh plays' typical speed, the viewer between plays and the
@@ -621,10 +751,12 @@ def report_lines(check, outcomes):
     frozen = [o for o in watched if o['watch'].get('freeze')]
     stopped = [o for o in watched if o.get('role') == STOPPED_EARLY]
     seeks_str = ', '.join(f'{int(round(f * 100))}%' for f in SEEK_FRACTIONS)
-    lines = [f'## Watching ({WATCH_S} s from the start at about the bitrate, then seeks to {seeks_str} for {AFTER_SKIP_S} s '
-             f'each; a read with nothing for {STALL_LIMIT_S} s is a freeze)', '',
+    rewind_pct = int(round(REWIND_SEEK_FRACTION * 100))
+    lines = [f'## Watching ({WATCH_S} s from the start at about the bitrate, then seeks to {seeks_str} and rewind to '
+             f'{rewind_pct}% for {AFTER_SKIP_S} s each; a read with nothing for {STALL_LIMIT_S} s is a freeze)', '',
              f"{len(watched) - len(stopped)} plays watched; {len(stopped)} stopped early after {STOP_AFTER_S} s, as a viewer "
-             'who picks another title.']
+             'who picks another title.',
+             rewind_seek_line(outcomes)]
     lines += [f"- {o['label']}: {quickcheck.freeze_text(o['watch']['freeze'])}." for o in frozen] or [
         'None: no video froze or broke on the skip.']
     lines += ['', f'## Slow watching (a watch that took more than {SLOW_WATCH} times its planned time: a viewer would have '
@@ -652,6 +784,8 @@ def report_lines(check, outcomes):
             lines.append(f"- **{sc['name']}** ({status}): {detail}")
             if sc.get('simulated'):
                 lines.append(f"  - Note: {sc['simulated']}")
+            if sc.get('warm_replay'):
+                lines.append(f"  - Warm restart replay: {warm_replay_text(sc['warm_replay'])}")
     return lines
 
 

@@ -52,8 +52,11 @@ SEARCHES_OF_A_TITLE = {
 # What one title can ask of an indexer at most, for the allowance check: its searches and the Walk's 30 grabs (#228).
 NEED_PER_TITLE = {'search': sum(SEARCHES_OF_A_TITLE.values()), 'download': 30}
 # the step lines a check keeps per visit (KaijuFlow's [KAIJU-STEP]): each indexer page's answer, the search's filter count, the
-# list going out, the Play-time check's, the play's
-KEPT_STEPS = ('indexer_page', 'list_filter', 'list', 'play_check', 'played', 'play_failed')
+# list going out, the Play-time check's, the prepare/unravel steps (#1300), and the play's
+KEPT_STEPS = ('indexer_page', 'list_filter', 'list', 'play_check',
+              'unscramble', 'upload', 'import_wait', 'first_byte',
+              'played', 'play_failed')
+_FOREIGN_TITLE_STEPS = ('unscramble', 'upload', 'import_wait', 'first_byte', 'played', 'play_failed')
 LOOKUP_STEPS = ('title_lookup', 'title_request')  # what a list's title lookup waited for (#1037, dev switch only)
 
 BUSY_LOAD = 1.0  # the 1-minute load average at or above which the machine is busy
@@ -464,7 +467,7 @@ def visit_steps(steps, vid, since):
     foreign = other - own
     return [s for s in recent if (s.get('step') in KEPT_STEPS or _says_backups(s) or (s.get('step') in LOOKUP_STEPS and s.get('ref') == vid))
             and s.get('ref') in (None, vid)
-            and not (s.get('ref') is None and s.get('step') in ('played', 'play_failed') and s.get('title') in foreign)]
+            and not (s.get('ref') is None and s.get('step') in _FOREIGN_TITLE_STEPS and s.get('title') in foreign)]
 
 
 def asked_names(steps, vid, since):
@@ -581,7 +584,9 @@ def judge(visit, names=lambda: (), indexers=()):
            'allowed_word': None, 'role': visit.get('role'), 'waited': visit.get('waited')}
 
     def end(outcome, why):
-        return {**out, 'outcome': outcome, 'why': why}
+        res = {**out, 'outcome': outcome, 'why': why}
+        res['prepare'] = starts.prepare_breakdown(visit, res)
+        return res
 
     if visit.get('list_status') != 200:
         return end(FAIL, f"Codename: Kaiju's list did not come: {visit.get('note') or 'HTTP %s' % visit.get('list_status')}")
@@ -1202,6 +1207,60 @@ def typical_line(outcomes):
             'the start, the Browse pause left out).')
 
 
+PREPARE_HEADS = ('Title', 'Outcome', 'Archive', 'Prepare', 'Unravel', 'AltMount')
+
+
+def prepare_rows(check, outcomes):
+    """Per-play Prepare / Unravel / AltMount ms and archive kind for every judged play (#1300).
+
+    Works directly from each visit's kept step lines, imports, and waited breakdown (or the outcome alone when the check
+    record carries no visits), even for fast starts (<= 20 s) where `visit['waited']` is None.
+    """
+    visits = judged(check)
+    pairs = (list(zip(visits, outcomes)) if visits and len(visits) == len(outcomes)
+             else [(v, None) for v in visits] if visits
+             else [(None, o) for o in outcomes])
+    rows = []
+    for v, o in pairs:
+        if v is not None:
+            info = starts.prepare_breakdown(v, o)
+            if o and info['prepare_ms'] is None and info['archive_kind'] == starts.UNKNOWN_ARCHIVE and o.get('prepare'):
+                info = dict(o['prepare'])
+            label = (o or {}).get('label') or v.get('label') or (v.get('title') or [None, None, '?'])[2]
+            status = (o or {}).get('outcome') or ''
+        else:
+            info = dict(o['prepare']) if o.get('prepare') else starts.prepare_breakdown({}, o)
+            label = o.get('label') or '?'
+            status = o.get('outcome') or ''
+        rows.append({'label': label, 'outcome': status, **info})
+    return rows
+
+
+def prepare_report_lines(check, outcomes):
+    """The report's table of per-play Prepare / Unravel / AltMount ms and archive kind (#1300)."""
+    rows = prepare_rows(check, outcomes)
+    if not rows:
+        return ['None.']
+    out = ['| ' + ' | '.join(PREPARE_HEADS) + ' |', '|' + '---|' * len(PREPARE_HEADS)]
+    for r in rows:
+        out.append('| ' + ' | '.join([
+            str(r['label']).replace('|', '/'),
+            r['outcome'] or '-',
+            r['archive_kind'],
+            starts.ms_text(r['prepare_ms']),
+            starts.ms_text(r['unravel_ms']),
+            starts.ms_text(r['altmount_ms']),
+        ]) + ' |')
+    preps = [r['prepare_ms'] for r in rows if r['prepare_ms'] is not None]
+    if preps:
+        unrs = [r['unravel_ms'] for r in rows if r['unravel_ms'] is not None]
+        ams = [r['altmount_ms'] for r in rows if r['altmount_ms'] is not None]
+        parts = [f"Unravel {starts.ms_text(round(statistics.median(unrs)))}" if unrs else 'Unravel -',
+                 f"AltMount {starts.ms_text(round(statistics.median(ams)))}" if ams else 'AltMount -']
+        out += ['', f"Typical prepare: {starts.ms_text(round(statistics.median(preps)))} (median of {br.plural(len(preps), 'play')}; {', '.join(parts)})."]
+    return out
+
+
 def slow_start_text(o):
     """One start over SLOW_START_S in the report, with what it waited on (starts.waited)."""
     waits = starts.text(o.get('waited'))
@@ -1263,8 +1322,9 @@ def distributor_tuning_lines(rows):
 
 def render_report(check, outcomes):
     """report.md of a quick check: pass or fail first (and a busy machine), the fails, then slow plays, check misses, Regenerations, nothing to
-    play, the typical title to video, the allowed words offered (#286), and a ticket text for each fail and check miss.
-    Totals only: no title by title, no comparison with an earlier check."""
+    play, the typical title to video, measuring-only per-play tables (Title lookup, Prepare & Unravel, Connection peaks,
+    Container resources), the allowed words offered (#286), and a ticket text for each fail and check miss. No comparison
+    with an earlier check."""
     suffix = ' (no Head start)' if check.get('head_start') is False else ''
     lines = [f"# {check_name(check)}{suffix} {check['started']}", '', headline(check, outcomes), '']
     if busy(check.get('start_load')):  # #612: it stops no check, so whoever reads the times is told
@@ -1322,6 +1382,7 @@ def render_report(check, outcomes):
     lines += ['', '## Indexers', ''] + indexer_lines(check, outcomes)
     lines += ['', '## Found by', ''] + way_lines(check, outcomes)
     lines += ['', '## Title lookup', ''] + title_lookup_lines(check)
+    lines += ['', '## Prepare & Unravel', ''] + prepare_report_lines(check, outcomes)
     lines += [''] + peaks.report_lines(peaks.check_peaks(check))
     if check.get('connections') is not None:
         lines += [''] + connections_report_lines(check['connections'])

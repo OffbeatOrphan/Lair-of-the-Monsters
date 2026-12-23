@@ -60,24 +60,30 @@ class WatchTest(unittest.TestCase):
     def test_a_watch_reads_at_about_the_bitrate_for_its_seconds_then_seeks_across_three_points(self):
         clock = Clock()
         read = reader(clock)
-        skips = []
-        got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep, on_skip=lambda: skips.append(clock.t))
+        skips, seek_events = [], []
+        got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep,
+                       on_skip=lambda: skips.append(clock.t), on_seek=seek_events.append)
         self.assertIsNone(got['freeze'])
-        total_skip = len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S
+        total_skip = (len(fc.SEEK_FRACTIONS) + 1) * fc.AFTER_SKIP_S
         self.assertEqual((got['watched_s'], got['after_skip_s']), (fc.WATCH_S, total_skip))
         self.assertEqual(len(skips), 1)  # on_skip fires once before the first seek
-        self.assertEqual([s['pct'] for s in got['seeks']], [30, 65, 90])
+        self.assertEqual([s['pct'] for s in got['seeks']], [30, 65, 90, 30])
         self.assertTrue(all(s['watched_s'] == fc.AFTER_SKIP_S and s['seek_s'] == 0.5 for s in got['seeks']))
+        self.assertTrue(got['seeks'][-1].get('rewind'))
+        self.assertEqual(got['rewind_seek_s'], 0.5)
+        rewind_events = [e for e in seek_events if e.get('label') == 'rewind']
+        self.assertEqual([e['state'] for e in rewind_events], ['started', 'resumed'])
+        self.assertEqual(rewind_events[1]['pct'], 30)
         chunk = fc.CHUNK_S * MB
         offsets = [r[0] for r in read.reads]
         before = fc.WATCH_S // fc.CHUNK_S
         per_seek = fc.AFTER_SKIP_S // fc.CHUNK_S
         self.assertEqual(offsets[:before], [i * chunk for i in range(before)])  # from the start, one chunk after another
-        for idx, frac in enumerate(fc.SEEK_FRACTIONS):
+        for idx, frac in enumerate((*fc.SEEK_FRACTIONS, fc.REWIND_SEEK_FRACTION)):
             self.assertEqual(offsets[before + idx * per_seek], int(4000 * MB * frac))
-        self.assertEqual(len(offsets), before + len(fc.SEEK_FRACTIONS) * per_seek)
+        self.assertEqual(len(offsets), before + (len(fc.SEEK_FRACTIONS) + 1) * per_seek)
         self.assertTrue(all(r[1] == chunk and r[2] == fc.STALL_LIMIT_S for r in read.reads))
-        # paced like a player: the whole watch takes its planned 60 s, not the time of the reads alone
+        # paced like a player: the whole watch takes its planned 70 s, not the time of the reads alone
         self.assertAlmostEqual(clock.t, fc.WATCH_S + total_skip, delta=1)
 
     def test_a_read_that_stalls_past_the_limit_is_a_freeze_at_its_second(self):
@@ -88,6 +94,7 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(got['freeze'], {'phase': 'watch', 'at_s': 3 * fc.CHUNK_S, 'offset': stall_at,
                                          'why': f'no bytes in {fc.STALL_LIMIT_S} s'})
         self.assertIsNone(got['after_skip_s'])
+        self.assertIsNone(got['rewind_seek_s'])
 
     def test_a_slow_read_under_the_limit_is_no_freeze(self):
         clock = Clock()
@@ -104,7 +111,8 @@ class WatchTest(unittest.TestCase):
         got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep)
         self.assertIsNone(got['freeze'])
         self.assertEqual((got['watched_s'], got['after_skip_s']),
-                         (fc.WATCH_S, len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S))
+                         (fc.WATCH_S, (len(fc.SEEK_FRACTIONS) + 1) * fc.AFTER_SKIP_S))
+        self.assertEqual(got['rewind_seek_s'], fc.STALL_LIMIT_S + 5)
 
     def test_a_read_that_errors_after_the_skip_is_a_freeze_on_the_skip(self):
         clock = Clock()
@@ -114,6 +122,38 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(got['watched_s'], fc.WATCH_S)
         self.assertEqual(got['after_skip_s'], fc.AFTER_SKIP_S)  # 30% seek finished, 65% seek froze
         self.assertEqual([s['pct'] for s in got['seeks']], [30, 65])
+        self.assertIsNone(got['rewind_seek_s'])
+
+    def test_rewind_seek_records_distinct_latency_and_enforces_stall_limit_boundaries(self):
+        # 4-point stall boundary on the backward 90% -> 30% seek: 0, limit-1, limit, limit+1
+        off_30 = int(4000 * MB * 0.30)
+        for spent, expect_freeze in ((0.0, False), (fc.STALL_LIMIT_S - 1, False),
+                                     (fc.STALL_LIMIT_S, False), (fc.STALL_LIMIT_S + 1, True)):
+            clock = Clock()
+            hits_30 = [0]
+
+            def read(offset, length, timeout, _spent=spent, _hits=hits_30, _clk=clock):
+                if offset == off_30:
+                    _hits[0] += 1
+                    if _hits[0] == 2:  # second visit to 30% is the backward rewind seek
+                        _clk.t += min(_spent, timeout)
+                        if _spent > timeout:
+                            return False, f'no bytes in {timeout} s'
+                        return True, None
+                _clk.t += 0.4
+                return True, None
+
+            got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep)
+            if expect_freeze:
+                self.assertIsNotNone(got['freeze'])
+                self.assertEqual(got['freeze']['phase'], 'skip')
+                self.assertEqual(got['freeze']['offset'], off_30)
+                self.assertIsNone(got['rewind_seek_s'])
+            else:
+                self.assertIsNone(got['freeze'])
+                self.assertEqual(got['rewind_seek_s'], round(spent, 3))
+                self.assertEqual(got['seeks'][-1]['pct'], 30)
+                self.assertTrue(got['seeks'][-1]['rewind'])
 
     def test_custom_seeks_like_second_film_mode(self):
         clock = Clock()
@@ -122,13 +162,15 @@ class WatchTest(unittest.TestCase):
         self.assertIsNone(got['freeze'])
         self.assertEqual((got['watched_s'], got['after_skip_s'], got['planned_s']), (150, 90, 240))
         self.assertEqual([s['pct'] for s in got['seeks']], [50])
+        self.assertIsNone(got['rewind_seek_s'])
         self.assertEqual(read.reads[150 // fc.CHUNK_S][0], 2000 * MB)
 
     def test_a_play_stopped_early_reads_its_seconds_and_does_not_skip(self):
         clock = Clock()
         read = reader(clock)
         got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep, watch_s=fc.STOP_AFTER_S, after_skip_s=0)
-        self.assertEqual((got['watched_s'], got['after_skip_s'], got['freeze'], got['seeks']), (fc.STOP_AFTER_S, None, None, []))
+        self.assertEqual((got['watched_s'], got['after_skip_s'], got['freeze'], got['seeks'], got['rewind_seek_s']),
+                         (fc.STOP_AFTER_S, None, None, [], None))
         self.assertTrue(all(r[0] < 1200 * MB for r in read.reads))
 
     def test_a_short_file_is_read_to_its_end_and_no_further(self):
@@ -140,7 +182,8 @@ class WatchTest(unittest.TestCase):
 
     def test_a_watch_records_its_wall_time_and_its_planned_time(self):
         clock = Clock()
-        planned = fc.WATCH_S + len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S
+        planned = fc.planned_watch_s()
+        self.assertEqual(planned, fc.WATCH_S + (len(fc.SEEK_FRACTIONS) + 1) * fc.AFTER_SKIP_S)
         got = fc.watch(reader(clock), 4000 * MB, 1 * MB, clock, clock.sleep)
         self.assertEqual((got['planned_s'], got['stopped_late']), (planned, False))
         self.assertAlmostEqual(got['wall_s'], planned, delta=1)
@@ -148,21 +191,68 @@ class WatchTest(unittest.TestCase):
         self.assertEqual(stopped['planned_s'], fc.STOP_AFTER_S)
 
     def test_a_watch_is_stopped_at_three_times_its_planned_time_and_marked_so_and_no_freeze(self):
-        # bytes come all along (no stall), 5 s of video every 36 s: stops in watch phase at 3x planned (180 s)
+        # bytes come all along (no stall), 5 s of video every 42 s: stops in watch phase at 3x planned (210 s)
         clock = Clock()
 
         def read(offset, length, timeout):
-            clock.t += 36
+            clock.t += 42
             return True, None
         got = fc.watch(read, 4000 * MB, 1 * MB, clock, clock.sleep)
-        planned = fc.WATCH_S + len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S
-        self.assertEqual((got['stopped_late'], got['freeze'], got['after_skip_s']), (True, None, None))
+        planned = fc.planned_watch_s()
+        self.assertEqual((got['stopped_late'], got['freeze'], got['after_skip_s'], got['rewind_seek_s']),
+                         (True, None, None, None))
         self.assertEqual(got['wall_s'], fc.LATE_STOP * planned)  # stopped at the first read that would start past it
-        self.assertEqual(got['watched_s'], fc.LATE_STOP * planned // 36 * fc.CHUNK_S)
+        self.assertEqual(got['watched_s'], fc.LATE_STOP * planned // 42 * fc.CHUNK_S)
 
     def test_the_bitrate_is_the_size_over_a_typical_runtime_of_its_type(self):
         self.assertEqual(fc.bitrate(6600 * MB, 'movie'), 6600 * MB // (fc.RUNTIME_MIN['movie'] * 60))
         self.assertEqual(fc.bitrate(2700 * MB, 'series'), 2700 * MB // (fc.RUNTIME_MIN['series'] * 60))
+
+    def test_planned_watch_s_seek_verdict_slow_watching_and_rewind_stats_four_point_boundaries(self):
+        # planned_watch_s: 0/empty, 1 seek, default 3 forward + 1 rewind, explicit rewind disabled
+        self.assertEqual(fc.planned_watch_s(watch_s=0, after_skip_s=0), 0)
+        self.assertEqual(fc.planned_watch_s(watch_s=15, after_skip_s=0), 15)
+        self.assertEqual(fc.planned_watch_s(watch_s=30, after_skip_s=10, seeks=(0.5,), rewind_seek=None), 40)
+        self.assertEqual(fc.planned_watch_s(watch_s=30, after_skip_s=10, seeks=None, rewind_seek=False), 60)
+        self.assertEqual(fc.planned_watch_s(watch_s=30, after_skip_s=10), 70)
+
+        # seek_verdict: 0/None, limit-0.01, limit, limit+0.01 around 1.2, 2.5, 5.0
+        self.assertIsNone(fc.seek_verdict(None))
+        self.assertEqual(fc.seek_verdict(0.0), 'instant')
+        self.assertEqual(fc.seek_verdict(1.19), 'instant')
+        self.assertEqual(fc.seek_verdict(1.2), 'instant')
+        self.assertEqual(fc.seek_verdict(1.21), 'fast')
+        self.assertEqual(fc.seek_verdict(2.49), 'fast')
+        self.assertEqual(fc.seek_verdict(2.5), 'fast')
+        self.assertEqual(fc.seek_verdict(2.51), 'slow')
+        self.assertEqual(fc.seek_verdict(4.99), 'slow')
+        self.assertEqual(fc.seek_verdict(5.0), 'slow')
+        self.assertEqual(fc.seek_verdict(5.01), 'lagged')
+
+        # slow_watching: 0/empty, limit-1, limit, limit+1 around SLOW_WATCH * planned_s
+        planned = fc.planned_watch_s()
+        limit = fc.SLOW_WATCH * planned
+        self.assertFalse(fc.slow_watching({'wall_s': 0, 'planned_s': 0, 'stopped_late': False}))
+        self.assertFalse(fc.slow_watching({'wall_s': limit - 1, 'planned_s': planned, 'stopped_late': False}))
+        self.assertFalse(fc.slow_watching({'wall_s': limit, 'planned_s': planned, 'stopped_late': False}))
+        self.assertTrue(fc.slow_watching({'wall_s': limit + 1, 'planned_s': planned, 'stopped_late': False}))
+
+        # rewind_seek_stats & report_lines: reports measured numbers without inventing an un-ratified REWIND_SLOW_S threshold
+        self.assertFalse(hasattr(fc, 'REWIND_SLOW_S'))
+        self.assertIsNone(fc.rewind_seek_stats([]))
+        self.assertIsNone(fc.rewind_seek_stats([{'label': 'A', 'watch': {'rewind_seek_s': None}}]))
+        self.assertEqual(fc.rewind_seek_line([]), 'Rewind seek (90% -> 30%): none recorded.')
+        outcomes = [
+            {'label': 'Under', 'watch': {'watched_s': 30, 'after_skip_s': 40, 'rewind_seek_s': 2.49}},
+            {'label': 'Exact', 'watch': {'watched_s': 30, 'after_skip_s': 40, 'rewind_seek_s': 2.5}},
+            {'label': 'Over', 'watch': {'watched_s': 30, 'after_skip_s': 40, 'rewind_seek_s': 2.51}},
+        ]
+        stats = fc.rewind_seek_stats(outcomes)
+        self.assertEqual(stats, {'count': 3, 'min_s': 2.49, 'median_s': 2.5, 'max_s': 2.51, 'verdict': 'fast'})
+        report = '\n'.join(fc.report_lines({'started': '2026-12-23T00:00:00Z', 'viewer': [], 'replaced': [], 'titles': []}, outcomes))
+        self.assertIn('Rewind seek (90% -> 30%): median 2.50 s (min 2.49 s, max 2.51 s, fast) across 3 plays.', report)
+        self.assertNotIn('rewind seek (90% -> 30%) took', report)
+
 
 
 class StressWatchTest(unittest.TestCase):
@@ -351,12 +441,13 @@ class ViewerPlanTest(unittest.TestCase):
     def plan(self, seed=1):
         return fc.viewer_plan(self.titles, self.extras, random.Random(seed))
 
-    def test_twelve_titles_half_episodes_with_every_hard_kind_and_45_allowance(self):
+    def test_twelve_titles_half_episodes_with_every_hard_kind_and_46_allowance(self):
         self.assertEqual(len(self.titles), 12)
         self.assertEqual(sum(n for k, n in fc.FULL_KINDS.items() if k.startswith('popular')), 4)
         self.assertEqual(sum(1 for t in self.titles if t[0] == 'series'), 6)
         self.assertTrue(set(fc.HARD_KINDS) <= set(fc.FULL_KINDS))
-        self.assertEqual(fc.ALLOWANCE_TITLES, 45)
+        self.assertEqual(fc.SCENE_WARM_REPLAY, 1)
+        self.assertEqual(fc.ALLOWANCE_TITLES, 46)
 
     def test_browse_pause_mix_is_assigned_to_play_next_and_stop_steps(self):
         steps = self.plan(1)
@@ -544,12 +635,19 @@ class FullWorld(CheckWorld):
     and left, a search by name, the next episode and replacement draws (`replacements`: {kind: [titles]})."""
 
     def __init__(self, plays=None, watches=None, replacements=None, seed=7, left_running=(),
-                 dist_recovery_s=4.5, dist_fail=False, old_list_relist=True):
+                 dist_recovery_s=4.5, dist_fail=False, old_list_relist=True,
+                 warm_replay_library_hit=False, warm_replay_fail=False, warm_restart_error=None,
+                 warm_replay_cap_hit=False):
         self.replacements = {k: [list(t) for t in v] for k, v in (replacements or {}).items()}
         spare = [t for ts in self.replacements.values() for t in ts]
         super().__init__(plays=plays, drawn=TITLES + EXTRAS + spare)
         self.watches, self.seed = watches or {}, seed
         self.dist_recovery_s, self.dist_fail, self.old_list_relist = dist_recovery_s, dist_fail, old_list_relist
+        self.warm_replay_library_hit = warm_replay_library_hit
+        self.warm_replay_fail = warm_replay_fail
+        self.warm_restart_error = warm_restart_error
+        self.warm_replay_cap_hit = warm_replay_cap_hit
+        self._warm_restarted = False
         self._scene_seq = 900
         self._scene_plays = plays or {}
         # KaijuFlow's Head start of a list asked for and left: begun by the list, stopped by the next list request
@@ -582,7 +680,37 @@ class FullWorld(CheckWorld):
             self.plays[t[1]] = self._scene_plays.get(t[1], f'Scene.Film.{n}.2021.1080p.WEB')
         return [t]
 
+    def restart_kaijuflow(self, log=print):
+        self.calls.append(('restart-kaijuflow',))
+        if self.warm_restart_error:
+            raise RuntimeError(self.warm_restart_error)
+        self.takes(2.0)
+        self._warm_restarted = True
+
     def check_visit(self, kind, vid, pause_s, watch=None, step=None):
+        if self._warm_restarted:
+            self._warm_restarted = False
+            self.list_asked(kind, vid)
+            if self.warm_replay_cap_hit:
+                self.takes(1.0)
+                self.marker_ = {'indexer': 'ninjacentral', 'time': br.iso(self.clock)}
+                return {'list_status': 200, 'list_s': 1.0, 'note': None, 'sources': 0, 'best': False,
+                        'browse_pause_s': pause_s, 'play': None}
+            if self.warm_replay_fail:
+                self.takes(1.0)
+                return {'list_status': 200, 'list_s': 1.0, 'note': None, 'sources': 2, 'best': True,
+                        'browse_pause_s': pause_s, 'play': {'plays': False, 'first_byte_s': None, 'note': 'HTTP 500'}}
+            got = super().check_visit(kind, vid, pause_s, step)
+            t = br.iso(self.clock)
+            release = self.plays.get(vid) or ''
+            if self.warm_replay_library_hit:
+                if got.get('play'):
+                    got['play']['first_byte_s'] = 0.25
+                self.emit_log(f'{t} ▶️ Play entry [mk:{kind}:{vid}::] 📚 Library hit — {release} [NZBGeek]')
+                self.emit_log(f'{t} ▶️ Play entry [mk:{kind}:{vid}::] ✅ Resolved via library in 0.25s')
+            else:
+                self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'import_wait', 'ref': vid, 'title': release, 'ms': 4200, 'ok': True, 't': t}))
+            return got
         self.list_asked(kind, vid)
         got = super().check_visit(kind, vid, pause_s, step)
         if watch and (got.get('play') or {}).get('plays'):
@@ -606,12 +734,16 @@ class FullWorld(CheckWorld):
                      'freeze': None}
             else:
                 full = watch == fc.WATCHED
-                total_skip = len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S
+                total_skip = (len(fc.SEEK_FRACTIONS) + 1) * fc.AFTER_SKIP_S
                 self.takes(fc.WATCH_S + total_skip if full else fc.STOP_AFTER_S)
+                seeks = ([{'pct': int(round(f * 100)), 'watched_s': fc.AFTER_SKIP_S, 'seek_s': 0.5}
+                          for f in fc.SEEK_FRACTIONS]
+                         + [{'pct': int(round(fc.REWIND_SEEK_FRACTION * 100)), 'watched_s': fc.AFTER_SKIP_S,
+                             'seek_s': 0.35, 'rewind': True}]) if full else []
                 w = {'watched_s': fc.WATCH_S if full else fc.STOP_AFTER_S,
                      'after_skip_s': total_skip if full else None,
-                     'seeks': ([{'pct': int(round(f * 100)), 'watched_s': fc.AFTER_SKIP_S, 'seek_s': 0.5}
-                                for f in fc.SEEK_FRACTIONS] if full else []),
+                     'seeks': seeks,
+                     'rewind_seek_s': 0.35 if full else None,
                      'freeze': None}
             got['play']['watch'] = self.watches.get(vid) or w
         return got
@@ -702,12 +834,15 @@ class FullWorld(CheckWorld):
         self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'played', 'title': release, 't': t}))
         if watch and step:
             step(brainrun.VISIT_STEPS['watch'])
-        total_skip = len(fc.SEEK_FRACTIONS) * fc.AFTER_SKIP_S
+        total_skip = (len(fc.SEEK_FRACTIONS) + 1) * fc.AFTER_SKIP_S
         self.takes(fc.WATCH_S + total_skip)
         return {'plays': True, 'first_byte_s': 3.0, 'note': None,
                 'watch': {'watched_s': fc.WATCH_S, 'after_skip_s': total_skip,
-                          'seeks': [{'pct': int(round(f * 100)), 'watched_s': fc.AFTER_SKIP_S, 'seek_s': 0.5}
-                                    for f in fc.SEEK_FRACTIONS],
+                          'seeks': ([{'pct': int(round(f * 100)), 'watched_s': fc.AFTER_SKIP_S, 'seek_s': 0.5}
+                                     for f in fc.SEEK_FRACTIONS]
+                                    + [{'pct': int(round(fc.REWIND_SEEK_FRACTION * 100)), 'watched_s': fc.AFTER_SKIP_S,
+                                        'seek_s': 0.35, 'rewind': True}]),
+                          'rewind_seek_s': 0.35,
                           'freeze': None}}
 
     def browse(self, kind, vid):
@@ -759,7 +894,7 @@ class FullCheckProgressTest(unittest.TestCase):
         self.assertEqual(lines[:4], [
             '10:00:00 [0/?] full check started', '10:00:00 [0/?] > draw', '10:00:00 [0/20] titles: 0 of 12 done',
             '10:00:00 [0/20] > reset'])
-        self.assertTrue(any('watched 30 s, 30 s across 3 seeks' in ln for ln in lines))
+        self.assertTrue(any('watched 30 s, 40 s across 4 seeks (rewind 0.35 s)' in ln for ln in lines))
         # the titles drawn, done out of 12: a next episode, a play stopped early and scenes are plays, not titles
         titles = [ln.split(' ', 2)[2] for ln in lines if ' titles: ' in ln]
         self.assertEqual(titles, [f'titles: {n} of 12 done' for n in range(13)])
@@ -807,7 +942,8 @@ class FullCheckRunTest(unittest.TestCase):
         report = read(folder, 'report.md')
         self.assertTrue(report.startswith('# Full check '))
         self.assertIn('Pass: 0 fails in 20 titles (20 gave the right video, 0 had nothing to show).', report)
-        self.assertIn('## Watching (30 s from the start at about the bitrate, then seeks to 30%, 65%, 90% for 10 s each', report)
+        self.assertIn('## Watching (30 s from the start at about the bitrate, then seeks to 30%, 65%, 90% and rewind to 30% for 10 s each', report)
+        self.assertIn('Rewind seek (90% -> 30%): median 0.35 s (min 0.35 s, max 0.35 s, instant) across 15 plays.', report)
         self.assertIn('## Scenes after the 12 titles', report)
         self.assertIn('Lowest buffer: 24.5 s of 30 s · Seek (quiet vs. busy): 0.45 s vs. 0.85 s', report)
         self.assertIn('2.5 h was not waited', report)
@@ -818,6 +954,10 @@ class FullCheckRunTest(unittest.TestCase):
         self.assertIn('5.00 s (median of 13 plays with the right video', report)  # 12 fresh plays and the 1 stopped early
         self.assertIn('## The viewer between plays', report)
         self.assertIn('| full-check | pass |', read(cfg['runs_root'], 'INDEX.md'))
+        # live.jsonl watch step planned_s matches planned_watch_s() (70 s with rewind)
+        events = [json.loads(ln) for ln in read(folder, 'live.jsonl').splitlines()]
+        watch_steps = [e for e in events if e['type'] == 'show_step' and e['step'] == 'watch' and e.get('planned_s') == fc.planned_watch_s()]
+        self.assertEqual(len(watch_steps), 12 + fc.NEXT_EPISODES + 1)  # 12 base + 2 next + 1 old_list
 
     def test_a_browsed_titles_head_start_is_seen_to_stop_at_the_next_list(self):
         cfg = full_cfg(self)
@@ -1058,14 +1198,82 @@ class RealWatchTest(unittest.TestCase):
             return 206, {'Content-Range': f'bytes {rng}/{size}'}, b'x' * min(end - start + 1, 65536 if limit else end - start + 1), {'ready': 0.1, 'first_byte': 0.1}
         real = brainrun.RealIO(dict(test_dir=tempdir(self), user_id='u'))
         real.sleep, steps = (lambda s: None), []
-        with mock.patch.object(common, 'get', side_effect=get), mock.patch.object(brainrun.time, 'sleep'):
+        with mock.patch.object(common, 'get', side_effect=get), mock.patch.object(brainrun.time, 'sleep'), \
+                mock.patch.object(fc.time, 'monotonic', return_value=100.0):
             out = real.check_visit('movie', 'tt0000001', 5, fc.STOPPED_EARLY, step=steps.append)
         self.assertEqual(steps, ['Browse pause', 'press of Best', 'watch'])  # as each starts: the progress lines (#496)
         self.assertEqual(out['play']['watch'], {'watched_s': fc.STOP_AFTER_S, 'after_skip_s': None, 'freeze': None, 'seeks': [],
-                                                'wall_s': 0.0, 'planned_s': fc.STOP_AFTER_S, 'stopped_late': False})
+                                                'rewind_seek_s': None, 'wall_s': 0.0, 'planned_s': fc.STOP_AFTER_S,
+                                                'stopped_late': False})
         self.assertTrue(all(url == best['url'] for url, _ in ranges))
         chunk = fc.bitrate(size, 'movie') * fc.CHUNK_S
         self.assertEqual(ranges[1:], [(best['url'], f'{i * chunk}-{(i + 1) * chunk - 1}') for i in range(fc.STOP_AFTER_S // fc.CHUNK_S)])
+
+    def test_a_full_watched_press_seeks_forward_and_rewinds_90_to_30_recording_rewind_seek_s(self):
+        best = {'name': 'KaijuFlow', 'title': 'Best', 'url': 'http://localhost:1338/u/play/stream/play-entry?x=1'}
+        body = json.dumps({'streams': [best, {'name': 'KaijuFlow', 'title': 'A'}]}).encode()
+        size = 6600 * 1_000_000
+        ranges = []
+        clk = Clock()
+
+        def get(url, rng=None, timeout=None, limit=None):
+            if '/stream/' in url and rng is None:
+                return 200, {}, body, {'ready': 1.0, 'total': 1.2}
+            ranges.append(rng)
+            start, end = (int(x) for x in rng.split('-'))
+            clk.t += 0.25
+            return 206, {'Content-Range': f'bytes {rng}/{size}'}, b'x' * min(end - start + 1, 65536 if limit else end - start + 1), {'ready': 0.1, 'first_byte': 0.25}
+
+        real = brainrun.RealIO(dict(test_dir=tempdir(self), user_id='u'))
+        real.sleep = lambda s: None
+        with mock.patch.object(common, 'get', side_effect=get), \
+                mock.patch.object(fc.time, 'monotonic', side_effect=clk), \
+                mock.patch.object(fc.time, 'sleep', side_effect=clk.sleep):
+            out = real.check_visit('movie', 'tt0000001', 0, fc.WATCHED)
+        w = out['play']['watch']
+        self.assertIsNone(w['freeze'])
+        self.assertEqual([s['pct'] for s in w['seeks']], [30, 65, 90, 30])
+        self.assertTrue(w['seeks'][-1]['rewind'])
+        self.assertEqual(w['rewind_seek_s'], 0.25)
+        self.assertEqual(w['planned_s'], fc.planned_watch_s())
+        # First chunk of each seek: 30%, 65%, 90%, then backward rewind to 30%
+        watch_reads = ranges[1:]
+        before = fc.WATCH_S // fc.CHUNK_S
+        per_seek = fc.AFTER_SKIP_S // fc.CHUNK_S
+        seek_starts = [int(watch_reads[before + idx * per_seek].split('-')[0]) for idx in range(4)]
+        self.assertEqual(seek_starts, [int(size * f) for f in (*fc.SEEK_FRACTIONS, fc.REWIND_SEEK_FRACTION)])
+
+    def test_real_io_press_stream_forwards_on_seek_and_on_buffer_including_rewind(self):
+        best = {'name': 'KaijuFlow', 'title': 'Best', 'url': 'http://localhost:1338/u/play/stream/play-entry?x=1'}
+        size = 6600 * 1_000_000
+        clk = Clock()
+
+        def get(url, rng=None, timeout=None, limit=None):
+            start, end = (int(x) for x in rng.split('-'))
+            clk.t += 0.2
+            return 206, {'Content-Range': f'bytes {rng}/{size}'}, b'x' * min(end - start + 1, 65536 if limit else end - start + 1), {'ready': 0.1, 'first_byte': 0.2}
+
+        steps, skips, seeks, buffers = [], [], [], []
+
+        def step_cb(name):
+            steps.append(name)
+
+        step_cb.on_skip = lambda: skips.append(True)
+        step_cb.on_seek = seeks.append
+        step_cb.on_buffer = buffers.append
+
+        real = brainrun.RealIO(dict(test_dir=tempdir(self), user_id='u'))
+        with mock.patch.object(common, 'get', side_effect=get), \
+                mock.patch.object(fc.time, 'monotonic', side_effect=clk), \
+                mock.patch.object(fc.time, 'sleep', side_effect=clk.sleep):
+            out = real.press_stream(best, 'movie', watch=fc.WATCHED, step=step_cb)
+        self.assertEqual(steps, ['press of Best', 'watch'])
+        self.assertEqual(skips, [True])
+        self.assertTrue(buffers)
+        resumed = [e for e in seeks if e.get('state') == 'resumed']
+        self.assertEqual([e['pct'] for e in resumed], [30, 65, 90, 30])
+        self.assertEqual(resumed[-1].get('label'), 'rewind')
+        self.assertEqual(out['watch']['rewind_seek_s'], 0.2)
 
 
 class FullCheckScenesTest(unittest.TestCase):
@@ -1150,6 +1358,299 @@ class FullCheckScenesTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(conf, testbed.SESSIONS_FILE)))
         self.assertFalse(os.path.exists(os.path.join(conf, testbed.REGEN_GROUPS_FILE)))
         self.assertTrue(os.path.exists(os.path.join(conf, 'config.json')))
+
+    def test_warm_replay_helpers_classify_library_hit_cold_reimport_empty_and_failed(self):
+        # Empty/missing inputs & failed play
+        self.assertEqual(fc.warm_replay_mode('', [], played=False), fc.WARM_FAILED)
+        self.assertEqual(fc.warm_replay_mode('', [], played=True), fc.WARM_UNKNOWN)
+        self.assertIsNone(fc.pick_warm_replay_title([]))
+        self.assertIsNone(fc.pick_warm_replay_title([{'title': TITLES[0], 'play': {'plays': False}}]))
+
+        # Library hit via console log lines and step lines
+        self.assertEqual(fc.warm_replay_mode('2026-12-23T01:00:00Z 📚 Library hit — Film.1.2020', [], played=True),
+                         fc.WARM_LIBRARY_HIT)
+        self.assertEqual(fc.warm_replay_mode('2026-12-23T01:00:00Z ✅ Resolved via library in 0.2s', [], played=True),
+                         fc.WARM_LIBRARY_HIT)
+        self.assertEqual(fc.warm_replay_mode('', [{'step': 'played', 'via': 'library'}], played=True),
+                         fc.WARM_LIBRARY_HIT)
+        self.assertEqual(fc.warm_replay_mode('', [{'step': 'library_hit', 'ok': True}], played=True),
+                         fc.WARM_LIBRARY_HIT)
+
+        # Backup/deferred library hits must NOT falsely count as primary library-hit
+        backup_only = '2026-12-23T01:00:00Z Backup ready (library hit, videoPath: /v.mkv)\n2026-12-23T01:00:00Z Library hit deferred (list order)'
+        self.assertEqual(fc.warm_replay_mode(backup_only, [{'step': 'import_wait', 'ms': 4100}], played=True),
+                         fc.WARM_COLD_REIMPORT)
+        self.assertEqual(fc.warm_replay_mode('', [{'step': 'upload', 'ms': 800}, {'step': 'played'}], played=True),
+                         fc.WARM_COLD_REIMPORT)
+
+        # pick_warm_replay_title prefers a clean base title (role None) over a role play or frozen/cut visit
+        visits = [
+            {'title': TITLES[0], 'role': None, 'cut_by_limit': True, 'play': {'plays': True}},
+            {'title': EXTRAS[0], 'role': fc.STOPPED_EARLY, 'play': {'plays': True}},
+            {'title': TITLES[1], 'role': None, 'play': {'plays': True, 'watch': {'freeze': {'phase': 'watch'}}}},
+            {'title': TITLES[2], 'role': None, 'play': {'plays': True, 'watch': {'freeze': None}}},
+        ]
+        self.assertEqual(fc.pick_warm_replay_title(visits), list(TITLES[2]))
+        # Fallback to any clean played visit if no base title succeeded
+        self.assertEqual(fc.pick_warm_replay_title([visits[1]]), list(EXTRAS[0]))
+
+    def test_scene_3_warm_post_restart_replay_measures_cold_reimport_and_library_hit_without_extra_draws(self):
+        base_ids = {t[1] for t in TITLES}
+        for lib_hit, want_mode, want_fb in ((False, fc.WARM_COLD_REIMPORT, 3.0), (True, fc.WARM_LIBRARY_HIT, 0.25)):
+            cfg = full_cfg(self)
+            world = FullWorld(warm_replay_library_hit=lib_hit)
+            code, out = run_full(cfg, world)
+            self.assertEqual(code, 0, out)
+            # Restart happened once AFTER forget_lists, and drew no extra TMDB title
+            self.assertEqual(world.calls.count(('restart-kaijuflow',)), 1)
+            self.assertGreater(world.calls.index(('restart-kaijuflow',)), world.calls.index(('forget-lists',)))
+            draw_calls = [c for c in world.calls if c[0] == 'draw']
+            self.assertEqual(len(draw_calls), 2 + fc.SCENE_PLAYED + fc.LONG_BROWSE_COUNT)
+            folder = os.path.join(cfg['runs_root'], FOLDER)
+            raw = json.loads(read(folder, 'raw.json'))
+            s3 = next(s for s in raw['scenes'] if s['id'] == 'old_list')
+            self.assertTrue(s3['ok'])
+            self.assertTrue(s3['relisted'])
+            wr = s3['warm_replay']
+            self.assertTrue(wr['ok'])
+            self.assertTrue(wr['plays'])
+            self.assertIn(wr['id'], base_ids)
+            self.assertEqual(wr['first_byte_s'], want_fb)
+            self.assertEqual(wr['mode'], want_mode)
+            self.assertIs(wr['library_hit'], lib_hit)
+            self.assertIs(wr['cold_reimport'], not lib_hit)
+            self.assertIsNone(wr['why'])
+            report = read(folder, 'report.md')
+            self.assertIn(f"  - Warm restart replay: {wr['title']}: {want_mode}, first byte {want_fb:.2f} s (measuring only)", report)
+
+    def test_scene_3_warm_replay_failure_and_restart_error_are_measuring_only_and_do_not_fail_scene_3(self):
+        for kwargs, want_msg in (({'warm_replay_fail': True}, 'no video'),
+                                 ({'warm_restart_error': 'docker down'}, 'warm restart failed: RuntimeError: docker down')):
+            cfg = full_cfg(self)
+            code, out = run_full(cfg, FullWorld(**kwargs))
+            self.assertEqual(code, 0, out)
+            folder = os.path.join(cfg['runs_root'], FOLDER)
+            raw = json.loads(read(folder, 'raw.json'))
+            s3 = next(s for s in raw['scenes'] if s['id'] == 'old_list')
+            self.assertTrue(s3['ok'])
+            self.assertFalse(s3['warm_replay']['ok'])
+            self.assertIn(want_msg, s3['warm_replay']['why'])
+            self.assertEqual(s3['warm_replay']['mode'], fc.WARM_FAILED)
+            report = read(folder, 'report.md')
+            self.assertIn('  - Warm restart replay: ', report)
+            self.assertIn('measuring only; not a fail', report)
+            self.assertNotIn('FAIL —', report)
+
+    def test_cap_reached_during_scene_3b_warm_replay_does_not_mark_scene_3a_cut_by_limit(self):
+        cfg = full_cfg(self)
+        code, out = run_full(cfg, FullWorld(warm_replay_cap_hit=True))
+        self.assertEqual(code, brainrun.EXIT_NO_VERDICT, out)
+        folder = os.path.join(cfg['runs_root'], FOLDER)
+        meta = json.loads(read(folder, 'meta.json'))
+        raw = json.loads(read(folder, 'raw.json'))
+        self.assertEqual(meta['status'], 'null')
+        self.assertEqual(meta['null']['indexer'], 'ninjacentral')
+        old_list_visit = raw['visits'][-1]
+        self.assertEqual(old_list_visit.get('role'), fc.OLD_LIST)
+        self.assertFalse(old_list_visit.get('cut_by_limit'))
+        self.assertTrue(any(o.get('role') == fc.OLD_LIST and o.get('outcome') == 'played' for o in raw['outcomes']))
+
+    def test_real_io_restart_kaijuflow_restarts_without_wiping_any_files(self):
+        import testbed
+        td = os.path.join(tempdir(self), 'kaijuflow-test')
+        conf = os.path.join(td, 'config')
+        os.makedirs(conf)
+        kept_files = (testbed.SESSIONS_FILE, testbed.REGEN_GROUPS_FILE, 'config.json', 'library.db')
+        for name in kept_files:
+            with open(os.path.join(conf, name), 'w') as f:
+                f.write('kept')
+        cmds, waited, dist_waits = [], [], []
+        real = brainrun.RealIO(dict(test_dir=td, user_id='u'))
+        real.logs = lambda c, since: testbed.SET_UP_LINE
+        with mock.patch.object(real.testbed, '_run', side_effect=lambda argv: cmds.append(argv) or 0), \
+                mock.patch.object(real.testbed, 'wait_ready', side_effect=waited.append), \
+                mock.patch.object(real.testbed, 'wait_distributor', side_effect=lambda d, fn: dist_waits.append(d)):
+            real.restart_kaijuflow(log=lambda msg: None)
+        self.assertEqual((cmds[0][-2:], cmds[1][-3:]), (['stop', 'kaijuflow'], ['up', '-d', 'kaijuflow']))
+        self.assertEqual(waited, ['kaijuflow'])
+        self.assertEqual(dist_waits, [td])
+        for name in kept_files:
+            self.assertTrue(os.path.exists(os.path.join(conf, name)), f'{name} should NOT be wiped on warm restart')
+
+
+class ResourcePollerWiringTest(unittest.TestCase):
+    """#1300: shared contract wiring for livefeed.ContainerResources, peaks.ResourcePoller, and unconditional waited."""
+
+    def test_real_io_container_resources_returns_reader_when_available_and_none_when_absent(self):
+        real = brainrun.RealIO(dict(test_dir=tempdir(self), user_id='u'))
+        with mock.patch.object(brainrun.livefeed, 'ContainerResources', None, create=True):
+            self.assertIsNone(real.container_resources())
+
+        seen_arg = []
+
+        class FakeContainerResources:
+            def __init__(self, containers):
+                seen_arg.append(dict(containers))
+
+            def read(self):
+                return {'kaiju': {'rss_mb': 128.5, 'cpu_s': 3.2}}
+
+        with mock.patch.object(brainrun.livefeed, 'ContainerResources', FakeContainerResources, create=True):
+            reader_fn = real.container_resources()
+        self.assertTrue(callable(reader_fn))
+        self.assertEqual(seen_arg, [{'kaiju': brainrun.KF_CONTAINER, 'altmount': brainrun.ALTMOUNT_CONTAINER}])
+        self.assertEqual(reader_fn(), {'kaiju': {'rss_mb': 128.5, 'cpu_s': 3.2}})
+
+    def test_collect_check_visit_polls_resources_stops_on_error_and_computes_waited_for_fast_plays(self):
+        summary = {'containers': {'kaiju': {'peak_rss_mb': 210.0, 'cpu_s': 1.5}},
+                   'total_peak_rss_mb': 210.0, 'total_cpu_s': 1.5, 'samples': 2}
+        pollers = []
+
+        class FakeResourcePoller:
+            def __init__(self, reader_fn, now_fn, every=1.0):
+                self.reader_fn, self.now_fn, self.every = reader_fn, now_fn, every
+                self.started = False
+                self.stopped = False
+                self.samples = [{'t': '2026-12-23T00:00:01Z', 'containers': reader_fn()}]
+                pollers.append(self)
+
+            def start(self):
+                self.started = True
+                return self
+
+            def stop(self):
+                self.stopped = True
+                return summary
+
+        t_base = br.parse_ts('2026-12-23T00:00:10.000Z')
+        title = ['movie', 'tt0000001', 'Film 1', 'popular-film', '2020-01-01']
+        log_lines = '\n'.join([
+            '2026-12-23T00:00:11.000Z [KAIJU-STEP] ' + json.dumps({'step': 'import_wait', 'ref': 'tt0000001', 'title': 'Film.1.2020', 'ms': 1500, 't': '2026-12-23T00:00:11.000Z'}),
+            '2026-12-23T00:00:12.000Z [KAIJU-STEP] ' + json.dumps({'step': 'played', 'title': 'Film.1.2020', 't': '2026-12-23T00:00:12.000Z'}),
+        ])
+
+        class MiniIO:
+            def __init__(self, fail=False, first_byte_s=3.0, plays=True):
+                self.fail, self.first_byte_s, self.plays = fail, first_byte_s, plays
+                self.i = 0
+
+            def now(self):
+                self.i += 1
+                return t_base + brainrun.datetime.timedelta(seconds=self.i)
+
+            def sleep(self, s):
+                pass
+
+            def logs(self, container, since):
+                return log_lines if container == brainrun.KF_CONTAINER else ''
+
+            def check_visit(self, kind, vid, pause_s, step=None):
+                if self.fail:
+                    raise RuntimeError('boom')
+                return {'list_status': 200, 'list_s': 1.0, 'note': None, 'sources': 2, 'best': True,
+                        'play': {'plays': self.plays, 'first_byte_s': self.first_byte_s, 'note': None}}
+
+        res_reader = lambda: {'kaiju': {'rss_mb': 210.0, 'cpu_s': 1.5}}
+        plays_buf = []
+        with mock.patch.object(brainrun.peaks, 'ResourcePoller', FakeResourcePoller, create=True):
+            v = brainrun.collect_check_visit({'browse_pause': 0, 'indexers': [], 'resource_poll_s': 0.5},
+                                             MiniIO(first_byte_s=3.0), title, {}, plays=plays_buf, resources=res_reader)
+        self.assertEqual(v['container_resources'], summary)
+        self.assertEqual(len(pollers), 1)
+        self.assertTrue(pollers[0].started and pollers[0].stopped)
+        self.assertEqual(pollers[0].every, 0.5)
+        self.assertEqual(plays_buf[0]['resources'], pollers[0].samples)
+        # waited computed even on fast plays (<= 20 s)
+        self.assertIsNotNone(v['waited'])
+        self.assertTrue(any(what == 'AltMount' for what, _ in v['waited']))
+
+        # No video -> waited stays None; resources=None -> container_resources is None
+        v_no = brainrun.collect_check_visit({'browse_pause': 0, 'indexers': []},
+                                            MiniIO(first_byte_s=None, plays=False), title, {})
+        self.assertIsNone(v_no['waited'])
+        self.assertIsNone(v_no['container_resources'])
+
+        # Poller stops in finally even if check_visit raises
+        with mock.patch.object(brainrun.peaks, 'ResourcePoller', FakeResourcePoller, create=True):
+            with self.assertRaises(RuntimeError):
+                brainrun.collect_check_visit({'browse_pause': 0, 'indexers': []},
+                                             MiniIO(fail=True), title, {}, resources=res_reader)
+        self.assertTrue(pollers[-1].started and pollers[-1].stopped)
+
+    def test_play_check_passes_container_resources_through_every_visit_and_warm_replay(self):
+        summary = {'containers': {'kaiju': {'peak_rss_mb': 150.0, 'cpu_s': 2.0}},
+                   'total_peak_rss_mb': 150.0, 'total_cpu_s': 2.0, 'samples': 1}
+        polled = []
+
+        class FakeResourcePoller:
+            def __init__(self, reader_fn, now_fn, every=1.0):
+                self.samples = [{'t': '2026-12-23T00:00:01Z', 'containers': reader_fn()}]
+
+            def start(self):
+                return self
+
+            def stop(self):
+                polled.append(True)
+                return summary
+
+        class ResourceWorld(FullWorld):
+            def container_resources(self):
+                return lambda: {'kaiju': {'rss_mb': 150.0, 'cpu_s': 2.0}}
+
+        cfg = full_cfg(self)
+        with mock.patch.object(brainrun.peaks, 'ResourcePoller', FakeResourcePoller, create=True):
+            code, out = run_full(cfg, ResourceWorld())
+        self.assertEqual(code, 0, out)
+        raw = json.loads(read(cfg['runs_root'], FOLDER, 'raw.json'))
+        self.assertEqual(len(raw['visits']), 20)
+        self.assertTrue(all(v.get('container_resources') == summary for v in raw['visits']))
+        # 20 regular/scene visits + 1 warm post-restart replay = 21 polled visits
+        self.assertEqual(len(polled), 21)
+
+    def test_end_to_end_integrated_sensors_produce_prepare_resources_rewind_and_warm_replay(self):
+        # Real livefeed.ContainerResources + real peaks.ResourcePoller + starts.prepare_breakdown +
+        # peaks.check_peaks + fullcheck.report_lines + quickcheck.render_report through run_full (no Docker).
+        cpu_ticks = [200]
+
+        def fake_read_file(path):
+            if path == '/proc/4242/status':
+                return 'Name:\tnode\nVmRSS:\t   262144 kB\n'
+            if path == '/proc/4242/stat':
+                cpu_ticks[0] += 50
+                return f'4242 (node) S 1 1 1 0 -1 0 0 0 0 0 {cpu_ticks[0]} 0 0 0 20 0 1 0 100\n'
+            raise FileNotFoundError(path)
+
+        reader = brainrun.livefeed.ContainerResources(
+            {'kaiju': brainrun.KF_CONTAINER, 'altmount': brainrun.ALTMOUNT_CONTAINER},
+            inspect_pid=lambda name: 4242 if name == brainrun.KF_CONTAINER else None,
+            read_file=fake_read_file,
+            clk_tck=100,
+        )
+
+        class IntegratedWorld(FullWorld):
+            def container_resources(self):
+                return reader.read
+
+        cfg = full_cfg(self)
+        cfg['resource_poll_s'] = 0.05
+        code, out = run_full(cfg, IntegratedWorld())
+        self.assertEqual(code, 0, out)
+
+        saved_peaks = json.loads(read(cfg['runs_root'], FOLDER, brainrun.peaks.PEAKS_FILE))
+        overall_res = saved_peaks['overall'].get('container_resources')
+        self.assertIsNotNone(overall_res)
+        self.assertIn('kaiju', overall_res['containers'])
+        self.assertNotIn('altmount', overall_res['containers'])  # absent container omitted cleanly
+        self.assertAlmostEqual(overall_res['containers']['kaiju']['peak_rss_mb'], 256.0, places=3)
+        self.assertGreater(overall_res['total_cpu_s'], 0.0)
+        self.assertTrue(all(p.get('container_resources') for p in saved_peaks['plays']))
+
+        report = read(cfg['runs_root'], FOLDER, 'report.md')
+        self.assertIn('## Prepare & Unravel', report)
+        self.assertIn('## Container resources', report)
+        self.assertIn('256.0 MB', report)
+        self.assertIn('Rewind seek (90% -> 30%)', report)
+        self.assertIn('Warm restart replay:', report)
 
 
 if __name__ == '__main__':
