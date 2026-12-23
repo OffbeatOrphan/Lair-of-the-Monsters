@@ -72,7 +72,7 @@ test('server.ts runs the Yamata Reactor: start, start-up check, saves, both Clea
   };
   let token = '';
   const api = async (method: string, url: string, body?: unknown) => {
-    const r = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body && JSON.stringify(body) });
+    const r = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
     const said = await r.json() as any;
     assert.equal(r.status, 200, `${method} ${url}: ${JSON.stringify(said)}`);
     return said;

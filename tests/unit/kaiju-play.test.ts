@@ -22,7 +22,7 @@ const { prepareStream } = await import('../../src/play/streamHandler.ts');
 const { getSessionPromise, playEntryFromCandidates } = await import('../../src/play/playEntry.ts');
 const { makePlayContext } = await import('../../src/play/playContext.ts');
 const { recall, forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
-const { getOrCreateStream } = await import('../../src/play/streamCache.ts');
+const { getOrCreateStream, setPrepareFn } = await import('../../src/play/streamCache.ts');
 const { testUsenetLogin } = await import('../../src/health/usenetLoginTest.ts');
 const { hasBigHole, SHOWING_OVER_MS } = await import('../../src/play/gate.ts');
 const { videoSending } = await import('../../src/play/playingFile.ts');
@@ -168,6 +168,13 @@ test('a hole in one indexer\'s NZB marks that Source alone: the Release still pl
   assert.equal(recall(holed).dead, undefined);
   const gone = await prepared('All.Gone.2024', badSource('missing_articles'));
   assert.ok(recall(gone).dead, 'missing articles are the Release\'s');
+
+  // A play's check marks it first. Refused at the hand-off instead, the mark is getOrCreateStream's own, and as far.
+  setPrepareFn(source => backend.prepare(source));
+  const late = await prepared('Late.Hole.2024', badSource('nzb_hole', { sourceOnly: true, hole: { file: 'a.r03' } }));
+  assert.equal(recall(late).dead, undefined);
+  const lateGone = await prepared('Late.Gone.2024', badSource('missing_articles'));
+  assert.ok(recall(lateGone).dead);
 });
 
 test('Save and test logs in through the Reactor, and says what its answer means', async () => {
