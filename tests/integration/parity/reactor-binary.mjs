@@ -9,8 +9,8 @@ const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 export function findReactorBinary(env = process.env, root = REPO_ROOT) {
   const named = env.KAIJU_REACTOR_BIN?.trim() || env.KAIJU_DISTRIBUTOR_BIN?.trim();
   const candidates = named ? [named] : [
-    path.join(root, 'distributor/rust/target/debug/kaiju-distributor'),
-    path.join(root, 'distributor/rust/target/release/kaiju-distributor'),
+    // The Rust program's folder, and where it was before it took the Go program's place.
+    ...['distributor', 'distributor/rust'].flatMap(dir => ['debug', 'release'].map(kind => path.join(root, dir, `target/${kind}/kaiju-distributor`))),
     '/app/yamata-reactor/kaiju-distributor',
     '/app/kaiju-distributor',
   ];
@@ -19,7 +19,7 @@ export function findReactorBinary(env = process.env, root = REPO_ROOT) {
   }
   throw new Error(
     `Compiled kaiju-distributor binary not found. Checked:\n  ${candidates.join('\n  ')}\n` +
-    'Build it with: PATH="$HOME/.cargo/bin:$PATH" cargo build --manifest-path distributor/rust/Cargo.toml --bin kaiju-distributor',
+    'Build it with: PATH="$HOME/.cargo/bin:$PATH" cargo build --manifest-path distributor/Cargo.toml --bin kaiju-distributor',
   );
 }
 

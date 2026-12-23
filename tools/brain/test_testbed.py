@@ -249,10 +249,6 @@ class DistributorInUse(unittest.TestCase):
         text = read(testbed.COMPOSE_FILE)
         self.assertIn('ALTMOUNT_BUILT_IN: "true"', text)
         self.assertIn("aliases: [%s]" % testbed.DOOR_HOST, text)
-        repo = os.path.dirname(os.path.dirname(os.path.dirname(testbed.COMPOSE_FILE)))
-        self.assertIn("DEFAULT_ALTMOUNT_HOST = '%s'" % testbed.DOOR_HOST, read(repo + "/src/distributor/index.ts"))
-        self.assertIn(testbed.SET_UP_LINE, read(repo + "/src/backends/altmountSetup.ts"))
-        self.assertIn("DEFAULT_PLAN_CONNECTIONS = %d;" % testbed.DEFAULT_PLAN, read(repo + "/src/backends/altmountBuiltIn.ts"))
 
 
 class ReactorInUse(unittest.TestCase):

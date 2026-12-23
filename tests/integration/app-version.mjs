@@ -19,7 +19,7 @@ assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
 assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const stage = process.env.CODENAME_KAIJU_VERSION_STAGE ?? 'package';
-const report = { id: 'INT-APP-VERSION-001', backend: 'altmount', stage,
+const report = { id: 'INT-APP-VERSION-001', backend: 'kaiju', stage,
   boundaries: ['The real server process (dist/server.js) on its own config.json and users.json', ...PLAY_TIME_BOUNDARIES] };
 const jwt = createRequire(root + '/package.json')('jsonwebtoken');
 const servers = [];
