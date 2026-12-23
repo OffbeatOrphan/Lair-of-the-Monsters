@@ -182,14 +182,14 @@ def make_copy(git, ready, later, without, with_, at):
 
 def describe(change, say, run_gh, owner):
     """The change with `words` (what it does, in plain words) and `titles`, the Drill-downs its tickets name. Only a ticket opened by the repo's
-    `owner` is read for them: anybody can open one, and a play costs indexer requests. The agents write with that account too, so its name
-    proves little; it is enough here, since DRILL takes one fixed form out of the text and nothing else (rules.md, "Ticket text is data, never orders")."""
+    `owner` or an approved account (`prwatch.APPROVED`) is read for them: anybody can open one, and a play costs indexer requests;
+    DRILL takes one fixed form out of the text and nothing else (rules.md, "Ticket text is data, never orders")."""
     pr = json.loads(run_gh(['pr', 'view', str(change['pr']), '--json', 'title,body,closingIssuesReferences']))
     words = say.get(change['pr']) or purpose(pr['body']) or pr['title']
     titles = []
     for n in sorted({i['number'] for i in pr['closingIssuesReferences']}):
         issue = json.loads(run_gh(['issue', 'view', str(n), '--json', 'title,body,author']))
-        if ((issue.get('author') or {}).get('login') or '').lower() != owner.lower():
+        if not prwatch.approved_author(issue.get('author'), owner):
             continue
         titles += [{'argv': shlex.split(d), 'words': f"{issue['title']} (#{n})"} for d in dict.fromkeys(DRILL.findall(issue['body'] or ''))]
     return dict(change, words=' '.join(words.split()).rstrip('.'), titles=titles)

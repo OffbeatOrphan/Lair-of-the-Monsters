@@ -91,9 +91,14 @@ def issue_node(number, title, state='OPEN', labels=(), body='', closed_at=None, 
 
 
 def ticket_node(number, title, state='OPEN', blocked_by=(), comments=(), reason=None):
-    """A spec's ticket as board_quest._specs' answer gives it; `comments` (body, authorAssociation) each."""
+    """A spec's ticket as board_quest._specs' answer gives it; `comments` (body, authorAssociation[, login[, typename]]) each."""
+    def comment_node(c):
+        node = {'body': c[0], 'authorAssociation': c[1]}
+        if len(c) > 2:
+            node['author'] = None if c[2] is None else {'__typename': c[3] if len(c) > 3 else 'User', 'login': c[2]}
+        return node
     return {'number': number, 'title': title, 'url': url(number), 'state': state, 'stateReason': reason, 'closedAt': None, 'body': '',
-            'blockedBy': {'nodes': list(blocked_by)}, 'comments': {'nodes': [{'body': b, 'authorAssociation': a} for b, a in comments]}}
+            'blockedBy': {'nodes': list(blocked_by)}, 'comments': {'nodes': [comment_node(c) for c in comments]}}
 
 
 # the map labelled `milestone:current` as the tracker gives it: a done step and two held behind it; a grilling with a

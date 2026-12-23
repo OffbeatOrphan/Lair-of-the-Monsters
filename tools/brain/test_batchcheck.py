@@ -80,7 +80,9 @@ class Hub(test_needscheck.Hub):
     def __call__(self, args):
         if args[:2] == ['issue', 'view']:
             title, body = self.issues[int(args[2])]
-            return json.dumps({'title': title, 'body': body, 'author': {'login': self.by.get(int(args[2]), 'Owner')}})
+            who = self.by.get(int(args[2]), 'Owner')
+            author = who if isinstance(who, dict) or who is None else {'is_bot': False, 'login': who}
+            return json.dumps({'title': title, 'body': body, 'author': author})
         return super().__call__(args)
 
 
@@ -529,6 +531,19 @@ class TitleTest(Case):
         for words in ('tt15', 'tt16', '--title 1=tt15'):
             self.assertIn(words, ' '.join(self.ended(batch)['tell']))
         self.assertNotIn('tt9', str(self.ended(batch)) + self.out)
+
+    def test_approved_account_tickets_name_drill_titles_too(self):
+        self.hub.issues[45] = ('Agents ticket', 'brainrun.py drill --title tt2222222')
+        self.hub.issues[46] = ('Strangers ticket', 'brainrun.py drill --title tt9999999')
+        self.hub.issues[47] = ('Bot ticket', 'brainrun.py drill --title tt8888888')
+        self.hub.issues[48] = ('App prefix ticket', 'brainrun.py drill --title tt7777777')
+        self.hub.by[45] = 'offbeatorphan-bot'
+        self.hub.by[46] = 'stranger'
+        self.hub.by[47] = {'is_bot': True, 'login': 'offbeatorphan-bot'}
+        self.hub.by[48] = {'is_bot': False, 'login': 'app/offbeatorphan-bot'}
+        self.change(1, closes=[45, 46, 47, 48])
+        batch = self.ask()
+        self.assertEqual([t['argv'][1] for t in batch['titles']], ['tt2222222'])
 
     def test_what_can_go_in_is_said_by_needscheck_alone(self):
         fix = self.change(1)  # not setUp's commit, unless both were made in the same second

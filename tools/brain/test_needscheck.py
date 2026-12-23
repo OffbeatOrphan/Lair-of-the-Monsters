@@ -575,12 +575,16 @@ class WaitingTest(Case):
 
     def test_only_the_owners_own_pull_requests_are_listed(self):
         for n, more in enumerate((dict(author={'login': 'someone'}), dict(isCrossRepository=True), dict(author=None), dict(author={}),
-                                  dict(isCrossRepository=None), dict(author={'is_bot': True, 'login': 'app/owner'})), 2):
+                                  dict(isCrossRepository=None), dict(author={'is_bot': True, 'login': 'app/owner'}),
+                                  dict(author={'is_bot': True, 'login': 'offbeatorphan-bot'}),
+                                  dict(author={'is_bot': False, 'login': 'app/offbeatorphan-bot'}),
+                                  dict(author={'login': 'offbeatorphan-bot'}, isCrossRepository=True)), 3):
             self.hub.pr(n, self.branch(f'b{n}', f'src/play/{n}.ts'), f'src/play/{n}.ts', title=f'Words {n}', **more)
         self.assertEqual(self.waiting(), ([], []))
         self.assertEqual(self.watch('--waiting'), (0, 'No change needs a quick check.'))
         self.hub.pr(1, self.branch('b1', 'src/play/1.ts'), 'src/play/1.ts', author={'login': 'owner'})  # a login has no case
-        self.assertEqual([c['pr'] for part in self.waiting() for c in part], [1])
+        self.hub.pr(2, self.branch('b2', 'src/play/2.ts'), 'src/play/2.ts', author={'login': 'offbeatorphan-bot'})
+        self.assertEqual([c['pr'] for part in self.waiting() for c in part], [1, 2])
         self.watch('--waiting')
         self.assertNotIn('Words', self.out)
 
