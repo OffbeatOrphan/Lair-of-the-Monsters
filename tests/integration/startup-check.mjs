@@ -13,6 +13,7 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { createAltmountSetupFake } from './parity/fake-altmount-setup.mjs';
 import { startFakeNntp } from './parity/fake-nntp.mjs';
+import { freePorts } from './parity/free-ports.mjs';
 const root = process.env.A4_APP_ROOT, output = process.env.INTEGRATION_RESULTS;
 assert.ok(root && output && fs.existsSync(root + '/../app-import.started'));
 assert.match(root, /codename-kaiju-a4-[^/]+\/positive\/work$/);
@@ -29,7 +30,6 @@ const listenOn = async (handler, port = 0) => {
   servers.push(s);
   return s.address().port;
 };
-const freePort = () => listenOn(() => {}).then(p => { servers.pop().close(); return p; });
 const until = async (what, ok, ms = 60_000) => {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 100))) if (await ok()) return;
   throw new Error(`timed out waiting for ${what}`);
@@ -46,9 +46,9 @@ const listening = () => new Set(['/proc/net/tcp', '/proc/net/tcp6'].flatMap(f =>
 
 let app, out = '', kaiju = '', kaijuPort = 0, startedAt = 0;
 const VERSION = '0.1.1-test.2';
-const startServer = async env => {
+const startServer = async (env, port) => {
   out = '';
-  kaijuPort = await freePort();
+  kaijuPort = port ?? (await freePorts(1))[0];
   kaiju = `http://127.0.0.1:${kaijuPort}`;
   startedAt = Date.now();
   app = spawn(process.execPath, [root + '/dist/server.js'], { cwd: root,
@@ -82,14 +82,14 @@ try {
   // What an earlier start left: a passing file of another Version. It must never stand for this start.
   fs.writeFileSync(checkFile, JSON.stringify({ version: '0.0.9', altmount: 'reached', provider: 'logged in' }));
 
-  const amPort = await freePort();
+  const [amPort, firstKaijuPort] = await freePorts(2);
   const AM = `http://127.0.0.1:${amPort}`;
   const altmount = createAltmountSetupFake();
   const builtIn = { ALTMOUNT_BUILT_IN: 'true', ALTMOUNT_URL: AM };
 
   await step('a good start, AltMount up after Codename: Kaiju; the file says this Version, AltMount reached, the provider logged in', async () => {
     const preListening = listening();
-    await startServer(builtIn);
+    await startServer(builtIn, firstKaijuPort);
     const atListen = startupCheck();
     assert.ok(atListen === null || atListen.version === VERSION, `an earlier start's file is gone by the time Codename: Kaiju listens: ${JSON.stringify(atListen)}`);
     await new Promise(r => setTimeout(r, 1500)); // Codename: Kaiju's first tries meet nothing
@@ -116,8 +116,8 @@ try {
 
   await step('AltMount not reached is written as such, with what went wrong', async () => {
     await stopServer();
-    const nobody = await freePort();
-    await startServer({ ALTMOUNT_BUILT_IN: 'true', ALTMOUNT_URL: `http://127.0.0.1:${nobody}` });
+    const [nobody, port] = await freePorts(2);
+    await startServer({ ALTMOUNT_BUILT_IN: 'true', ALTMOUNT_URL: `http://127.0.0.1:${nobody}` }, port);
     await until('this start\'s file', () => startupCheck()?.altmount);
     const file = startupCheck();
     assert.equal(file.version, VERSION);
