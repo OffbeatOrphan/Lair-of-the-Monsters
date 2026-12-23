@@ -108,36 +108,34 @@ for (const path of ['src/b.ts', 'ui/src/App.tsx', 'ui/README.md', 'package.json'
 }
 
 for (const path of ['Dockerfile', '.dockerignore', 'tsconfig.json', 'ui/vite.config.ts',
-  'scripts/docker-entrypoint.sh', 'scripts/verify-container.sh', 'distributor/rust/Cargo.lock',
-  'distributor/rust/crates/reactor/src/main.rs', 'somewhere/unplaced.txt']) {
+  'scripts/docker-entrypoint.sh', 'scripts/verify-container.sh', 'distributor/Cargo.lock',
+  'distributor/crates/reactor/src/main.rs', 'somewhere/unplaced.txt']) {
   test(`docker smoke check runs on ${path}`, () => {
     assert.equal(neededAfter('docker', dir => { put(dir, path); put(dir, 'docs/b.md'); }), 'yes');
   });
 }
 
 for (const path of ['src/types.ts', 'src/server.ts', 'ui/src/App.tsx', 'docs/note.md', 'README.md',
-  'release/publishversion.py', 'tests/unit/a.test.ts', '.github/workflows/ci.yml', 'distributor/rust/CONTRACT.md',
-  'distributor/internal/nntp/conn.go']) {
+  'release/publishversion.py', 'tests/unit/a.test.ts', '.github/workflows/ci.yml', 'distributor/CONTRACT.md']) {
   test(`docker smoke check skips ${path}`, () => {
     assert.equal(neededAfter('docker', dir => put(dir, path)), 'no');
   });
 }
 
-for (const path of ['distributor/rust/crates/reactor/src/main.rs', 'distributor/rust/Cargo.lock', 'distributor/rust/rust-toolchain.toml',
+for (const path of ['distributor/crates/reactor/src/main.rs', 'distributor/Cargo.lock', 'distributor/rust-toolchain.toml',
   '.github/workflows/distributor.yml', 'scripts/small-test.mjs', 'somewhere/unplaced.txt']) {
   test(`the Rust checks run on ${path}`, () => {
     assert.equal(neededAfter('rust', dir => { put(dir, path); put(dir, 'docs/b.md'); }), 'yes');
   });
 }
 
-for (const path of ['distributor/internal/nntp/conn.go', 'distributor/go.mod', 'distributor/rust/CONTRACT.md', 'src/server.ts',
-  '.github/workflows/ci.yml']) {
+for (const path of ['distributor/CONTRACT.md', 'src/server.ts', '.github/workflows/ci.yml']) {
   test(`the Rust checks skip ${path}`, () => {
     assert.equal(neededAfter('rust', dir => put(dir, path)), 'no');
   });
 }
 
-for (const path of ['distributor/rust/crates/reactor/src/main.rs', '.github/workflows/distributor.yml', 'scripts/small-test.mjs',
+for (const path of ['distributor/crates/reactor/src/main.rs', '.github/workflows/distributor.yml', 'scripts/small-test.mjs',
   'src/backends/kaiju.ts', 'src/play/streamHandler.ts', 'package-lock.json', 'package.json', 'tsconfig.json',
   'tests/integration/parity/kaiju-archives.mjs', 'tests/integration/parity/archive-builder.mjs',
   'tests/fixtures/archives/nested.7z', 'tests/unit/safeguard-3-tls-decouple.test.ts', 'tests/unit/stand-in-reactor.ts',
@@ -147,7 +145,7 @@ for (const path of ['distributor/rust/crates/reactor/src/main.rs', '.github/work
   });
 }
 
-for (const path of ['docs/b.md', 'ui/src/App.tsx', 'distributor/internal/nntp/conn.go', 'distributor/rust/CONTRACT.md',
+for (const path of ['docs/b.md', 'ui/src/App.tsx', 'distributor/CONTRACT.md',
   'tests/integration/parity-altmount.mjs', 'tests/unit/gate.test.ts', 'release/publishversion.py', '.github/workflows/ci.yml']) {
   test(`the app's tests with the real Yamata Reactor skip ${path}`, () => {
     assert.equal(neededAfter('reactor', dir => put(dir, path)), 'no');
@@ -220,20 +218,22 @@ test('workflow runs container smoke verification conditionally inside the app jo
   assert.match(appJob, /if: steps\.scope\.outputs\.docker_needed == 'yes'\n\s+run: bash scripts\/verify-container\.sh/);
 });
 
-test('the Distributor workflow runs the Go tests always and the Rust checks when they are needed', () => {
+test('the Distributor workflow is one job, whose Rust checks run when they are needed', () => {
   const text = readFileSync(join(REPO, '.github/workflows/distributor.yml'), 'utf8');
-  const job = /^  go:\n[\s\S]*?(?=^  altmount:\n)/m.exec(text)?.[0] ?? '';
-  assert.match(job, /^    name: Distributor test$/m);
-  assert.match(job, /fetch-depth: 2\n/); // HEAD^1 is there to compare with
-  assert.match(job, /node scripts\/small-test\.mjs needed rust HEAD\^1 HEAD/);
-  const steps = job.split(/^(?=      - )/m).slice(1);
-  assert.match(job, /node scripts\/small-test\.mjs needed reactor HEAD\^1 HEAD/);
+  const jobs = text.slice(text.indexOf('\njobs:\n'));
+  assert.deepEqual([...jobs.matchAll(/^    name: (.+)$/gm)].map(m => m[1]), ['Distributor test']); // .github/required-checks.txt names it
+  assert.doesNotMatch(text, /setup-go|\bgo (?:vet|test|run)\b|gofmt|AltMount/);
+  assert.match(jobs, /fetch-depth: 2\n/); // HEAD^1 is there to compare with
+  assert.match(jobs, /^        working-directory: distributor$/m);
+  for (const part of ['rust', 'reactor']) assert.ok(jobs.includes(`node scripts/small-test.mjs needed ${part} HEAD^1 HEAD`), part);
+  const steps = jobs.split(/^(?=      - )/m).slice(1);
   const waitsFor = (part: string) => (s: string) => s.includes(`if: steps.scope.outputs.${part} != 'no'\n`);
-  const go = steps.filter(s => /\bgo (?:vet|test)\b|gofmt/.test(s)), rust = steps.filter(s => /\bcargo (?:fmt|test)\b/.test(s));
+  const rust = steps.filter(s => /\bcargo (?:fmt|clippy|test)\b/.test(s));
   const reactor = steps.filter(s => /rustup|rust-cache@|setup-node@|npm ci|cargo build|--test-force-exit/.test(s));
-  assert.ok(go.length >= 4 && !go.some(s => s.includes('if: ')), 'every Go step runs on every change');
-  assert.ok(rust.length === 2 && rust.every(waitsFor('rust')), 'the Rust tests wait for their answer');
+  assert.ok(rust.length === 3 && rust.every(waitsFor('rust')), 'the Rust tests wait for their answer');
   // Every change that needs the Rust tests needs these too.
   assert.ok(reactor.length === 6 && reactor.every(waitsFor('reactor')), 'what the app\'s tests with the real program need waits for theirs');
-  for (const command of ['cargo fmt --check', 'cargo test --workspace --locked']) assert.ok(rust.some(s => s.includes(`run: ${command}\n`)), command);
+  for (const command of ['cargo fmt --check', 'cargo clippy --workspace --tests --locked -- -D warnings', 'cargo test --workspace --locked']) {
+    assert.ok(rust.some(s => s.includes(`run: ${command}\n`)), command);
+  }
 });

@@ -244,9 +244,9 @@ SERVICES = tuple(f'tests/fixtures/{name}/' for name in
                  ('anilist', 'anime-lists', 'backends', 'cinemeta', 'indexer-answers', 'indexer-caps', 'tmdb', 'tvdb'))
 
 
-# Other people's source kept in the repo unmodified (distributor/rust/VENDORED.md): searched as an image's own packages are, for our
+# Other people's source kept in the repo unmodified (distributor/VENDORED.md): searched as an image's own packages are, for our
 # keys and private names, not for how we write.
-VENDORED = tuple(f'distributor/rust/{name}/' for name in
+VENDORED = tuple(f'distributor/{name}/' for name in
                  ('crates/core', 'crates/archive', 'crates/nntp', 'crates/stream', 'providers', 'vendor/simd-yenc'))
 
 

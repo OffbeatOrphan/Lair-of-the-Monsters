@@ -379,8 +379,8 @@ class FilesAndTextTest(SearchCase):
 
     def test_vendored_source_is_other_peoples_and_ours_beside_it_is_not(self):
         words = 'fn main() {} // the owner said "make it quick", mw-x'
-        self.assertEqual(self.found('distributor/rust/crates/nntp/src/pool.rs', words), [])
-        self.assertNotEqual(self.found('distributor/rust/crates/reactor/src/main.rs', words), [])
+        self.assertEqual(self.found('distributor/crates/nntp/src/pool.rs', words), [])
+        self.assertNotEqual(self.found('distributor/crates/reactor/src/main.rs', words), [])
 
     def test_in_other_peoples_files_only_unmistakable_words_count(self):
         theirs = '// the owner said "make it quick", Josephine, mw-x -----BEGIN PRIVATE KEY'

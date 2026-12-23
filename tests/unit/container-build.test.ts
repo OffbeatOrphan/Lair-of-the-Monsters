@@ -2,7 +2,7 @@
 // - The editable vector logo stays in ui/assets/icon.svg, never copied into ui/dist/, while ui/public/ keeps the
 //   served runtime assets.
 // - Production backend and UI builds emit no .js.map source maps.
-// - Dockerfile Stage 5 strips unused package-manager tools from the running container while keeping node and wget.
+// - The runtime stage strips unused package-manager tools from the running container while keeping node and wget.
 // - Every base image is named by its tag and its fingerprint, and no npm install runs a package's own scripts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -131,34 +131,34 @@ test('Dockerfile Stage 5 runtime trims npm, corepack, and yarn while keeping nod
 test('Dockerfile names every base image by its tag and its fingerprint', () => {
   // A tag can be moved to another image; the fingerprint (the multi-platform index's sha256) cannot.
   const froms = readFileSync(join(REPO, 'Dockerfile'), 'utf8').match(/^FROM .*$/gm) ?? [];
-  assert.equal(froms.length, 5, `Dockerfile must have its five stages: ${froms.join(' | ')}`);
+  assert.equal(froms.length, 4, `Dockerfile must have its four stages: ${froms.join(' | ')}`);
   for (const from of froms) {
     assert.match(from, /^FROM (?:--platform=\S+ )?[a-z0-9./-]+:[\w.-]+@sha256:[0-9a-f]{64} AS [\w-]+$/, from);
   }
 });
 
-test('the Yamata Reactor is built on Alpine with the Rust its workspace names, beside the Go program and never over it', () => {
+test('the Yamata Reactor is built on Alpine with the Rust its workspace names, and is the one program built beside the app', () => {
   const dockerfile = readFileSync(join(REPO, 'Dockerfile'), 'utf8');
-  const channel = /^channel = "([\d.]+)"$/m.exec(readFileSync(join(REPO, 'distributor/rust/rust-toolchain.toml'), 'utf8'))![1];
+  const channel = /^channel = "([\d.]+)"$/m.exec(readFileSync(join(REPO, 'distributor/rust-toolchain.toml'), 'utf8'))![1];
   const stage = /^FROM rust:\S+ AS reactor-builder[\s\S]*?(?=^FROM )/m.exec(dockerfile)?.[0] ?? '';
   assert.ok(stage.startsWith(`FROM rust:${channel}-alpine`), `the image builds with another Rust than ${channel}: ${stage.split('\n')[0]}`);
   assert.equal(stage.match(/cargo build --release --locked -p reactor/g)?.length, 2, 'the packages first, then the program');
 
   // The first build's layer lasts only while no source of the reactor's own is copied before it
-  const own = stage.indexOf('COPY distributor/rust/crates/reactor/src/');
+  const own = stage.indexOf('COPY distributor/crates/reactor/src/');
   assert.ok(own > stage.indexOf('cargo build'), 'the reactor\'s own source is copied after the packages are built');
-  assert.doesNotMatch(stage.slice(0, own), /^COPY distributor\/(?:rust\/)?(?:crates\/)?(?:reactor\/)? /m);
+  assert.doesNotMatch(stage.slice(0, own), /^COPY distributor\/(?:crates\/)?(?:reactor\/)? /m);
 
   // Every member of the workspace is there for the first build
-  for (const crate of readdirSync(join(REPO, 'distributor/rust/crates'))) {
-    assert.match(stage.slice(0, own), new RegExp(`^COPY distributor/rust/crates/${crate}/`, 'm'), `crates/${crate} is not copied`);
+  for (const crate of readdirSync(join(REPO, 'distributor/crates'))) {
+    assert.match(stage.slice(0, own), new RegExp(`^COPY distributor/crates/${crate}/`, 'm'), `crates/${crate} is not copied`);
   }
 
   const copied = [...dockerfile.matchAll(/^COPY --from=(\S+-builder) (\S*kaiju-distributor) (\S+)$/gm)].map(m => m.slice(1));
   assert.deepEqual(copied, [
-    ['distributor-builder', '/app/kaiju-distributor', '/app/kaiju-distributor'],
-    ['reactor-builder', '/app/yamata-reactor/kaiju-distributor', '/app/yamata-reactor/kaiju-distributor'],
+    ['reactor-builder', '/app/kaiju-distributor', '/app/kaiju-distributor'],
   ]);
+  assert.match(stage, /&& install -D target\/release\/kaiju-distributor \/app\/kaiju-distributor$/m);
 });
 
 test('Dockerfile runs no package\'s own install scripts', () => {
