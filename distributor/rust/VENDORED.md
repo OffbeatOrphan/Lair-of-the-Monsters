@@ -13,7 +13,7 @@ What differs from upstream, all of it:
 
 - `crates/nntp/Cargo.toml` and `crates/stream/Cargo.toml`: the `infinidysk-testkit` dev-dependency is gone and `[lib] test = false`
   is added. The crates' own tests need that test crate, which is not vendored; their `tests/` folders are left out with it.
-- `crates/nntp/`: a connection that slept with the machine gets no work (#1329). Upstream's clocks stand still while Linux is
+- `crates/nntp/`: a connection that slept with the machine gets no work. Upstream's clocks stand still while Linux is
   suspended, so a connection that died meanwhile looked just used, and what was asked of it waited 10 s. Now one without work
   and unheard for over 70 s by the clock on the wall is closed before any work goes out, on every plan. All of the change:
   - `src/wall_clock.rs` and `tests/safeguard_4_sleep.rs` are ours. `[lib] test = false` stays: only that test runs.
