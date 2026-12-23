@@ -530,6 +530,15 @@ class TitleTest(Case):
             self.assertIn(words, ' '.join(self.ended(batch)['tell']))
         self.assertNotIn('tt9', str(self.ended(batch)) + self.out)
 
+    def test_approved_account_tickets_name_drill_titles_too(self):
+        self.hub.issues[45] = ('Agents ticket', 'brainrun.py drill --title tt2222222')
+        self.hub.issues[46] = ('Strangers ticket', 'brainrun.py drill --title tt9999999')
+        self.hub.by[45] = 'offbeatorphan-bot'
+        self.hub.by[46] = 'stranger'
+        self.change(1, closes=[45, 46])
+        batch = self.ask()
+        self.assertEqual([t['argv'][1] for t in batch['titles']], ['tt2222222'])
+
     def test_what_can_go_in_is_said_by_needscheck_alone(self):
         fix = self.change(1)  # not setUp's commit, unless both were made in the same second
         self.result = lambda argv, cwd: 'fail' if 'drill' in argv else 'pass'
