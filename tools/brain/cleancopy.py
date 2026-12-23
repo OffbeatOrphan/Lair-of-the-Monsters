@@ -9,7 +9,7 @@ pushes and asks GitHub nothing.
     python3 -I tools/brain/cleancopy.py VERSION --allow-new PATH...           takes these files the public repo never had
 
 Exit 0: made, nothing old or private, no broken link and no word of our own where users read (plainwords.py) is in it, and it has the Version's number and its written notes
-(release/notes/<X.Y.Z>.md), and with --test its tests passed. 1: made, with finds, or a test did not pass. 2: not made.
+(release/notes/<X.Y.Z>.md), and with --test its tests passed. 1: made, with finds, or a test did not pass. 2: not made, also from an old or changed folder (freshfolder.py).
 
 --test runs the copy's TESTS in its folder, one after another. A test named in READS whose files are all the same as at a commit
 of main where it passed (its first parents, back from the copy's commit) takes that kept pass (kf_results.py) instead of
@@ -40,6 +40,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(REPO, 'tools', 'brain'))  # python3 -I leaves it off
 import apppush  # noqa: E402
 import cleansearch  # noqa: E402
+import freshfolder  # noqa: E402
 import plainwords  # noqa: E402
 
 FOLDER = '~/code/' + apppush.APP.partition('/')[2]  # the app's clone, by its repo's name
@@ -405,6 +406,9 @@ def main(argv=None):
     ap.add_argument('--test', action='store_true', help="then the copy's tests, when nothing was found")
     ap.add_argument('--allow-new', action='extend', nargs='+', default=[], metavar='PATH', help='files the public repo never had, taken by name')
     a = ap.parse_args(argv)
+    if why := freshfolder.refusal(REPO):
+        print(f'cleancopy: {why}\nNothing was made.', file=sys.stderr)
+        return 2
     folder = os.path.abspath(os.path.expanduser(a.folder))
     try:
         made = make(a.version, a.commit, folder, REPO, a.allow_new)

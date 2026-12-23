@@ -12,6 +12,8 @@ Code or without a terminal. The search asks for none, so the owner can type it i
 gives the owner's passphrase-locked release key for the public app repo: a draft shows only to a key that can write there, which the agents' Lair-scoped key cannot. A signing key is a file in ~/kaijuflow-test/signing-keys, locked with its own password by openssl
 (scrypt, AES-256), so a copy of it can be in the owner's own cloud; unlocked it is only ever in memory. Never on GitHub.
 
+Signing and the search stop in an old or changed folder (freshfolder.py); the other lines need no network.
+
 Before it asks for the password, signing looks through the whole draft with the clean test (#754): the title, the notes, every
 file and the whole image, which Docker downloads. One find, or a search that could not run, and nothing is signed. Then it holds
 the draft against the commit the owner tagged in the app's clone (~/code/Codename-Kaiju, where the tag line is typed): the
@@ -37,6 +39,7 @@ import warnings
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, *(os.path.normpath(os.path.join(HERE, '..', '..', d)) for d in ('release', 'installer'))]  # python3 -I leaves them off
 import cleansearch  # noqa: E402  the clean test
+import freshfolder  # noqa: E402
 import publishversion  # noqa: E402  the publishing workflow's own making of a Version's compose file
 import rescue  # noqa: E402  the laptop's own check, with the keys it accepts
 import versionfile  # noqa: E402
@@ -63,6 +66,12 @@ class Stop(Exception):
     def __init__(self, message, after='Nothing was changed.'):
         super().__init__(message)
         self.after = after
+
+
+def fresh_folder():
+    """Stop when these tools are in an old or changed folder (freshfolder.py)."""
+    if why := freshfolder.refusal(HERE):
+        raise Stop(why)
 
 
 def key_path(which, kind='key'):
@@ -392,8 +401,10 @@ def main(argv):
         elif argv == ['public']:
             public()
         elif len(argv) == 2 and argv[0] == 'search' and versionfile.NUMBER.match(argv[1].removeprefix('v')):
+            fresh_folder()
             search_draft(argv[1].removeprefix('v'))
         elif versionfile.NUMBER.match(number) and (len(argv) == 1 or len(argv) == 2 and argv[1] in OTHER):
+            fresh_folder()
             sign_version(number, argv[1] if len(argv) == 2 else 'main')
         else:
             print(USAGE, file=sys.stderr)
