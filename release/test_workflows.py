@@ -124,7 +124,6 @@ class WorkflowTest(unittest.TestCase):
         read_only = {'': {'contents': 'read'}}
         expected = {
             'a4-isolated.yml': read_only,
-            'altmount-watch.yml': {'': {'contents': 'read', 'issues': 'write'}},
             'ci.yml': read_only,
             'clean-copy-proof.yml': read_only,
             'distributor.yml': read_only,
@@ -135,7 +134,7 @@ class WorkflowTest(unittest.TestCase):
             'publish-version.yml': {'': {}, 'draft': {'contents': 'write', 'packages': 'write'},
                                     'publish': {'contents': 'read', 'packages': 'write'}},
         }
-        optional = {'altmount-watch.yml', 'clean-copy-proof.yml', 'measure-brain-reads.yml'}
+        optional = {'clean-copy-proof.yml', 'measure-brain-reads.yml'}
         present = {name: permissions(read(name)) for name in sorted(os.listdir(WORKFLOWS))}
         self.assertEqual(present, {name: perms for name, perms in expected.items()
                                    if name not in optional or name in present})

@@ -214,40 +214,9 @@ class PreflightTest(unittest.TestCase):
     def test_a_check_that_passes_names_the_machine_checks_too(self):
         code, text = run_command(self.cfg, self.world())
         self.assertEqual(code, 0, text)
-        self.assertIn('the machine is plugged in, HOST_IP and altmountUrl are its addresses, news.newshosting.com resolves outside '
+        self.assertIn('the machine is plugged in, HOST_IP is its address, news.newshosting.com resolves outside '
                       "10.x and the indexer allowance holds the check's requests, and every indexer answered its search", text)
         self.assertIn('CPU probe: 950 ms (governor powersave, energy preference performance).', text)
-
-    def test_a_copy_reaching_altmount_with_an_api_key_records_its_peaks_without_a_warning(self):
-        code, text = run_command(self.cfg, self.world())  # the fixture: altmountApiKey, no altmountBuiltIn (#405)
-        self.assertEqual(code, 0, text)
-        self.assertNotIn('connection peaks', text)
-
-    def test_an_altmount_that_cannot_be_read_is_a_warning_naming_its_fix(self):
-        for name, spoil, fix in (
-                ('no JWT_SECRET', lambda: rewrite(os.path.join(self.td, '.env'), lambda t: re.sub(r'(?m)^JWT_SECRET=.*\n', '', t)),
-                 "the test folder's .env holds no JWT_SECRET, the secret AltMount's test copy signs its logins with: put AltMount's "
-                 'JWT_SECRET back in .env'),
-                ('no user', lambda: put_altmount_users(self.td, [('someone-else', 'another-key')]),
-                 'templates/altmount/altmount.db, the AltMount database the reset puts back, holds no user with Codename: Kaiju\'s '
-                 "AltMount API key (altmountApiKey): set Codename: Kaiju's altmountApiKey to its user's API key")):
-            with self.subTest(name):
-                self.td = make_copies(self)
-                self.cfg = make_cfg(self.td)
-                spoil()
-                code, text = run_command(self.cfg, self.world())
-                self.assertEqual(code, 0, text)  # a warning: the check may go
-                self.assertIn("AltMount's connection peaks will not be recorded: " + fix, text)
-                self.assertIn('Setup is right', text)
-                self.assertNotIn(SECRET, text)
-                seen = {}
-                self.assertEqual(brainrun.preflight(self.cfg, self.world(), seen), [])
-                self.assertIn(fix, seen['altmount_peaks'])
-
-    def test_an_altmount_that_cannot_be_read_stops_a_full_check(self):
-        self.cfg['full_check'] = True
-        put_altmount_users(self.td, [('someone-else', 'another-key')])
-        self.assert_stops(self.world(), "AltMount's connection peaks will not be recorded", "set Codename: Kaiju's altmountApiKey")
 
     def test_a_machine_on_battery_stops_a_check(self):
         self.assert_stops(self.world(power='battery'), 'The machine runs on battery', 'plug it in')
@@ -308,28 +277,21 @@ class PreflightTest(unittest.TestCase):
         self.assert_stops(self.world(), 'HOST_IP', '192.0.2.99', os.path.join(self.td, '.env'),
                           'not an address this machine has', HOST_IP)
 
-    def test_an_altmount_url_on_an_address_the_machine_does_not_have_stops_a_check(self):
-        self.copies(altmount_url='http://192.0.2.99:8087')
-        self.assert_stops(self.world(), 'altmountUrl', '192.0.2.99', 'not an address this machine has', HOST_IP)
-
-    def test_a_login_in_the_altmount_url_is_never_printed(self):
-        self.copies(altmount_url=f'http://kf:{SECRET}@192.0.2.99:8087')
-        self.assert_stops(self.world(), 'altmountUrl', '192.0.2.99')
-
-    def test_a_missing_host_ip_or_altmount_url_stops_a_check(self):
+    def test_a_missing_host_ip_stops_a_check(self):
         self.copies(host_ip=None)
         self.assert_stops(self.world(), 'no HOST_IP', os.path.join(self.td, '.env'))
-        self.copies(altmount_url=None)
-        self.assert_stops(self.world(), 'no altmountUrl')
 
-    def test_an_altmount_url_without_a_scheme_is_named_for_what_it_is(self):
-        self.copies(altmount_url=f'kf:{SECRET}@{HOST_IP}:8087')
-        self.assert_stops(self.world(), 'altmountUrl names no host', 'http://<address>:<port>')
-
-    def test_an_altmount_url_on_a_host_name_is_left_to_docker(self):
-        self.copies(altmount_url='http://altmount-kf-test:8080')
-        code, text = run_command(self.cfg, self.world())
-        self.assertEqual(code, 0, text)
+    def test_nothing_of_altmount_is_asked_of_a_check_that_runs_none(self):
+        # #1314: Codename: Kaiju is one container from 0.9.0 on
+        for spoil in (dict(altmount_url=None), dict(altmount_url='http://192.0.2.99:8087')):
+            self.copies(**spoil)
+            put_altmount_users(self.td, [('someone-else', 'another-key')])
+            os.remove(os.path.join(self.td, 'altmount-kf', 'config', 'config.yaml'))
+            for cfg in (self.cfg, dict(self.cfg, full_check=True)):
+                code, text = run_command(cfg, self.world())
+                self.assertEqual(code, 0, text)
+                self.assertNotIn('AltMount', text)
+                self.assertNotIn('altmount', text)
 
     def test_addresses_are_compared_as_addresses_not_as_text(self):
         self.copies(host_ip='2001:DB8:0::10', altmount_url='http://[2001:db8:0:0::10]:8087')
@@ -338,7 +300,7 @@ class PreflightTest(unittest.TestCase):
 
     def test_a_machine_whose_addresses_cannot_be_read_stops_with_one_sentence(self):
         self.assert_stops(self.world(machine=brainrun.LookupFailed('ip is not installed')),
-                          "This machine's addresses cannot be read (ip is not installed)", 'HOST_IP', 'altmountUrl')
+                          "This machine's addresses cannot be read (ip is not installed)", 'HOST_IP')
 
     def test_a_machine_with_only_loopback_addresses_says_so(self):
         self.copies(altmount_url='http://altmount-kf-test:8080')

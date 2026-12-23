@@ -917,7 +917,7 @@ class FullCheckRunTest(unittest.TestCase):
         code, out = run_full(cfg, world)
         self.assertEqual(code, 0, out)
         self.assertEqual(world.calls[:4], [('preflight',), ('draw', 'full', fc.FULL_KINDS), ('draw', 'full', fc.EXTRA_KINDS),
-                                           ('reset', tuple(brainrun.ALL_TESTBED))])
+                                           ('reset', tuple(brainrun.testbed.check_sides()))])
         watched = [c[1] for c in world.calls if c[0] == 'watch' and c[2] == fc.WATCHED]
         stopped = [c[1] for c in world.calls if c[0] == 'watch' and c[2] == fc.STOPPED_EARLY]
         self.assertEqual(sorted(t[1] for t in TITLES), sorted(v for v in watched if v in {t[1] for t in TITLES}))
@@ -1137,7 +1137,7 @@ class FullCheckRunTest(unittest.TestCase):
         # Zero browse pauses across all 20 plays
         self.assertEqual([c for c in world.calls if c[0] == 'sleep'], [])
         # Config toggled off before reset and restored after stop-all
-        self.assertLess(world.calls.index(('set-head-start', False)), world.calls.index(('reset', tuple(brainrun.ALL_TESTBED))))
+        self.assertLess(world.calls.index(('set-head-start', False)), world.calls.index(('reset', tuple(brainrun.testbed.check_sides()))))
         self.assertLess(world.calls.index(('stop-all',)), world.calls.index(('set-head-start', True)))
         events = [json.loads(ln) for ln in read(folder, 'live.jsonl').splitlines()]
         check_ev = next(e for e in events if e['type'] == 'check')
@@ -1500,7 +1500,7 @@ class ResourcePollerWiringTest(unittest.TestCase):
         with mock.patch.object(brainrun.livefeed, 'ContainerResources', FakeContainerResources, create=True):
             reader_fn = real.container_resources()
         self.assertTrue(callable(reader_fn))
-        self.assertEqual(seen_arg, [{'kaiju': brainrun.KF_CONTAINER, 'altmount': brainrun.ALTMOUNT_CONTAINER}])
+        self.assertEqual(seen_arg, [{'kaiju': brainrun.KF_CONTAINER}])  # no AltMount: only an older Version's check starts it
         self.assertEqual(reader_fn(), {'kaiju': {'rss_mb': 128.5, 'cpu_s': 3.2}})
 
     def test_collect_check_visit_polls_resources_stops_on_error_and_computes_waited_for_fast_plays(self):

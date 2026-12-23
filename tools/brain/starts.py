@@ -26,7 +26,7 @@ MIN_SCRAMBLED_PARTS = 2  # Unscramble only inspects number-named sets of at leas
 UNRAVEL_STEPS = ('unscramble',)
 ALTMOUNT_STEPS = ('upload', 'import_wait', 'first_byte')
 PREPARE_STEPS = (*UNRAVEL_STEPS, *ALTMOUNT_STEPS)
-ARCHIVE_KINDS = ('plain', 'rar5', 'scrambled-rar5', 'rar4', '7z', '.001', 'encrypted')
+ARCHIVE_KINDS = ('plain', 'rar5', 'scrambled-rar5', 'rar4', 'scrambled-rar4', '7z', '.001', 'encrypted')
 UNKNOWN_ARCHIVE = 'unknown'
 
 _SCRAMBLED_ATTEMPT_RESULTS = {'missing-article', 'read-error', 'duplicate-volume', 'volume-gap', 'timeout', 'stopped'}
@@ -398,8 +398,19 @@ def archive_kind(visit, outcome=None):
     return UNKNOWN_ARCHIVE
 
 
+def reactor_ms(step):
+    """The Yamata Reactor's own prepare inside a `play_check` line (from 0.9.0 on), without the NZB's download, which the
+    line's `ms` holds too. The gate and the archive's reading go on at once, so the longer of them counts. None for a line
+    that carries no such numbers: 0.8.0's check, a library hit, a failed one."""
+    if valid_ms(step.get('gate_ms')) is None:
+        return None
+    parse, gate, archive, duration = (valid_ms(step.get(k)) or 0 for k in ('parse_ms', 'gate_ms', 'archive_ms', 'duration_ms'))
+    return parse + max(gate, archive) + duration
+
+
 def prepare_breakdown(visit, outcome=None):
-    """Per-play Prepare / Unravel / AltMount ms and archive kind (#1300).
+    """Per-play Prepare / Unravel / Backend ms and archive kind (#1300). `altmount_ms` is the Backend's part, whichever it is:
+    AltMount's up to 0.8.0, then the Yamata Reactor's, whose prepare happens in the Play-time check (reactor_ms, #1314).
 
     Reads kept step lines (`unscramble` -> `unravel_ms`; `upload`, `import_wait`, `first_byte` -> `altmount_ms`;
     total `prepare_ms` across preparing steps), falling back to `visit['imports']` and `visit['waited']` / `outcome['waited']`
@@ -416,6 +427,7 @@ def prepare_breakdown(visit, outcome=None):
     uploads = [] if includes_upload else [s for s in prep if s.get('step') == 'upload']
     first_bytes = [s for s in prep if s.get('step') == 'first_byte']
     altmount_vals = [ms for s in (uploads + import_waits + first_bytes) if (ms := valid_ms(s.get('ms'))) is not None]
+    altmount_vals += [ms for s in _matching_steps(steps, ('play_check',), release) if (ms := reactor_ms(s)) is not None]
     altmount_ms = sum(altmount_vals) if altmount_vals else None
 
     waits = visit.get('waited') or outcome.get('waited') or []

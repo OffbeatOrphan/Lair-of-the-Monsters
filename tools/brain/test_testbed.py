@@ -6,13 +6,17 @@ Seams: compose_cmd() (what may be run), reset() (what it does to config folders 
 and check_empty() (what counts as empty), all against fakes: a temp TEST_DIR, a recording
 runner instead of Docker, and canned HTTP replies.
 """
+import contextlib
+import io
 import os
 import re
 import sqlite3
 import tempfile
+import types
 import unittest
 from unittest import mock
 
+import brainrun
 import testbed
 
 LIVE = ("usenet-ultimate", "nzbdav", "altmount-altmount-1", "ds-xml-proxy")
@@ -209,6 +213,64 @@ class Reset(unittest.TestCase):
     def test_unknown_side_is_refused(self):
         with self.assertRaises(ValueError):
             testbed.reset(self.bed.dir, sides=["usenet-ultimate"], runner=Runner(), wait=lambda s: None)
+
+
+class CheckSides(unittest.TestCase):
+    """#1314: from 0.9.0 on AltMount's test copy is neither started nor reset, unless a check names an older Version."""
+
+    OLD = {"version": "0.8.0", "commit": "c" * 40, "codename_kaiju": "kf@sha256:1", "altmount": "am@sha256:2"}
+    NEW = {k: v for k, v in dict(OLD, version="0.9.0").items() if k != "altmount"}
+
+    def setUp(self):
+        self.bed = Bed()
+        self.addCleanup(self.bed.close)
+
+    def test_only_a_version_whose_file_names_an_altmount_runs_it(self):
+        self.assertEqual(testbed.check_sides(), ["kaijuflow"])
+        self.assertEqual(testbed.check_sides(self.NEW), ["kaijuflow"])
+        self.assertEqual(testbed.check_sides(self.OLD), ["altmount-kf", "kaijuflow"])
+
+    def world(self, version):
+        """The real reset of brainrun's world for a check of `version`, with Docker stood in: (world, services touched)."""
+        world, runner = brainrun.RealIO({"test_dir": self.bed.dir}), Runner(self.bed)
+        world.testbed = types.SimpleNamespace(
+            TEST_CONTAINERS=testbed.TEST_CONTAINERS, wait_distributor=lambda *a: None,
+            reset=lambda d, sides, log: testbed.reset(d, sides, runner=runner, wait=lambda s: None, log=log),
+            check_empty=lambda d, sides: testbed.check_empty(d, sides, http=http_empty))
+        world.reset(testbed.check_sides(version), log=lambda msg: None)
+        return world, {c[-1] for c in runner.calls}
+
+    def test_a_check_of_0_9_0_leaves_altmounts_container_and_files_alone_and_reads_nothing_of_it(self):
+        for version in (None, self.NEW):
+            world, touched = self.world(version)
+            self.assertEqual(touched, {"kaijuflow"})
+            self.assertTrue(os.path.exists(self.bed.dir + "/altmount-kf/config/.nzbs/a/x.nzb"))
+            with mock.patch.object(brainrun.subprocess, "run", side_effect=AssertionError("asked Docker about AltMount")):
+                self.assertEqual(world.logs(brainrun.ALTMOUNT_CONTAINER, "2026-12-20T10:00:00Z"), "")
+                self.assertIsNone(world.altmount_image())
+            self.assertIsNone(world.altmount_pool())
+            with mock.patch.object(brainrun.livefeed, "ContainerConnections") as counted:  # one it cannot read gives no count
+                world.provider_connections()
+            counted.assert_called_once_with({"kaiju": brainrun.KF_CONTAINER})
+
+    def test_a_check_of_0_8_0_starts_and_reads_altmount_too(self):
+        world, touched = self.world(self.OLD)
+        self.assertEqual(touched, {"altmount-kf", "kaijuflow"})
+        self.assertFalse(os.path.exists(self.bed.dir + "/altmount-kf/config/.nzbs/a/x.nzb"))
+        with mock.patch.object(brainrun.livefeed, "ContainerConnections") as counted:
+            world.provider_connections()
+        counted.assert_called_once_with({"kaiju": brainrun.KF_CONTAINER, "altmount": brainrun.ALTMOUNT_CONTAINER})
+
+    def test_the_command_starts_and_resets_codename_kaiju_alone_unless_a_side_is_named(self):
+        for argv, want in ((["up"], ["kaijuflow"]), (["up", "altmount-kf"], ["altmount-kf"]), (["stop"], [])):
+            with self.subTest(argv), mock.patch.object(testbed, "_run", return_value=0) as ran, \
+                 mock.patch.dict(os.environ, {"TEST_DIR": self.bed.dir}), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(testbed.main(["testbed.py", *argv]), 0)
+                self.assertEqual([a for a in ran.call_args.args[0] if a in testbed.SIDES], want)
+        with mock.patch.object(testbed, "reset") as reset, mock.patch.object(testbed, "check_empty", return_value=[]) as empty, \
+             contextlib.redirect_stdout(io.StringIO()):
+            testbed.main(["testbed.py", "reset"])
+        self.assertEqual((reset.call_args.args[1], empty.call_args.args[1]), (["kaijuflow"], ["kaijuflow"]))
 
 
 class DistributorInUse(unittest.TestCase):
@@ -411,12 +473,12 @@ class CheckEmpty(unittest.TestCase):
 
 class KaijuFlowDefaultCap(unittest.TestCase):
     def test_the_settings_reader_assumes_kaijuflows_own_default_connection_cap(self):
-        # a copy whose config names no cap runs on KaijuFlow's default: the reader must count the same number
-        src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "health", "nntpConnection.ts")
+        # a provider that names no plan gets Codename: Kaiju's default: the reader must count the same number
+        src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "backends", "kaiju.ts")
         with open(src, encoding="utf-8") as f:
-            m = re.search(r"export const DEFAULT_HEALTH_CHECK_CONNECTION_CAP = (\d+);", f.read())
-        self.assertIsNotNone(m, "KaijuFlow's default cap is no longer where the brain tools look for it")
-        self.assertEqual(testbed.KF_DEFAULT_CONNECTION_CAP, int(m.group(1)))
+            m = re.search(r"export const DEFAULT_PLAN_CONNECTIONS = (\d+);", f.read())
+        self.assertIsNotNone(m, "Codename: Kaiju's default plan is no longer where the brain tools look for it")
+        self.assertEqual(testbed.DEFAULT_PLAN, int(m.group(1)))
 
 
 class SetHeadStart(unittest.TestCase):
