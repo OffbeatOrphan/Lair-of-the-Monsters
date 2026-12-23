@@ -128,6 +128,23 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
 
   const SAFE_FWD_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'cache-control', 'content-disposition'] as const;
 
+  function parseRegenerationTarget(req: any, fb: unknown): URL | null {
+    if (typeof fb !== 'string' || !fb.startsWith('/') || fb.startsWith('//')) return null;
+    if (/[\\\x00-\x1f\x7f]/.test(fb)) return null;
+    const base = resolveBaseUrl(req);
+    const streamPrefix = `${req.baseUrl}/stream`;
+    try {
+      const baseOrigin = new URL(base).origin;
+      const target = new URL(fb, base);
+      if (target.origin !== baseOrigin) return null;
+      if (/%2f|%5c/i.test(target.pathname)) return null;
+      if (target.pathname !== streamPrefix && !target.pathname.startsWith(`${streamPrefix}/`)) return null;
+      return target;
+    } catch {
+      return null;
+    }
+  }
+
   /** Slim :1337 doorway for the Yamata Reactor (mountPlayerLinks checked the Biome): playingFile keep-awake, GET/HEAD + Range/_norange=1 over control.sock,
    *  and the per-file request tracker for each GET. */
   async function proxyReactorStream(req: any, res: any, videoPath: string, media: MediaRequest): Promise<void> {
@@ -232,10 +249,9 @@ export function createPlayStreamRoutes(deps: PlayDeps): Router {
         markVideoPathBroken(videoPath);
 
         // Redirect to Regeneration for ANY upstream error when _fb available.
-        // _fb contains the relative path — reconstruct as same-origin URL.
-        const fb = req.query._fb;
-        if (typeof fb === 'string' && fb.startsWith('/') && !fb.startsWith('//')) {
-          const regenerationUrl = new URL(`${resolveBaseUrl(req)}${fb}`);
+        // _fb contains the relative path — reconstruct as same-origin URL restricted to this Biome's /stream route.
+        const regenerationUrl = parseRegenerationTarget(req, req.query._fb);
+        if (regenerationUrl) {
           // Site 6 of 6 redirect sites. Operates on the reconstructed
           // `regenerationUrl` (built from `_fb`) rather than the original request
           // URL, so it uses `incrementRedirectCounterOnUrl` instead of the

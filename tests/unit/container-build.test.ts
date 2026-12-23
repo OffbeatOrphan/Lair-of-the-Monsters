@@ -169,3 +169,38 @@ test('Dockerfile runs no package\'s own install scripts', () => {
   assert.equal(installs.length, 3, `Dockerfile must install packages in three stages: ${installs.join(' | ')}`);
   for (const install of installs) assert.ok(install.split(/\s+/).includes('--ignore-scripts'), install);
 });
+
+test('Dockerfile runtime stage owns /app/config as node:node (0700) and declares USER node before ENTRYPOINT so non-root runs enforce umask 077', () => {
+  const dockerfile = readFileSync(join(REPO, 'Dockerfile'), 'utf8');
+  const runtimeStage = /^FROM node:\S+ AS runtime[\s\S]*$/m.exec(dockerfile)?.[0] ?? '';
+  assert.ok(runtimeStage.length > 0, 'Dockerfile must define a runtime stage');
+
+  assert.match(runtimeStage, /chown\s+-R\s+node:node\s+\/app\/config\b/, 'runtime stage must chown /app/config to node:node');
+  assert.match(runtimeStage, /chmod\s+0?700\s+\/app\/config\b/, 'runtime stage must set /app/config mode 0700');
+
+  const userMatch = /^USER\s+(\S+)\s*$/m.exec(runtimeStage);
+  assert.ok(userMatch, 'runtime stage must set a non-root USER directive');
+  assert.equal(userMatch[1], 'node', 'runtime USER must be node (UID 1000, matching docker-compose default)');
+  const entrypointIdx = runtimeStage.search(/^ENTRYPOINT\b/m);
+  assert.ok(entrypointIdx > (userMatch.index ?? Infinity), 'USER node must appear before ENTRYPOINT');
+
+  const cfgDir = mkdtempSync(join(tmpdir(), 'ck-entrypoint-umask-'));
+  const fakeBin = mkdtempSync(join(tmpdir(), 'ck-entrypoint-bin-'));
+  try {
+    // Simulate USER node (UID 1000) even if the test runner itself ever executes as UID 0.
+    const idBin = join(fakeBin, 'id');
+    spawnSync('/bin/sh', ['-c', 'printf "#!/bin/sh\\n[ \\"\\$*\\" = -u ] && echo 1000 || exec /usr/bin/id \\"\\$@\\"\\n" > "$1" && chmod 0755 "$1"', '--', idBin]);
+    const r = spawnSync('/bin/sh', ['-c', 'umask 022; exec "$1" /bin/sh -c umask', '--', join(REPO, 'scripts/docker-entrypoint.sh')], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH ?? '/usr/bin:/bin'}`, KAIJU_CONFIG_DIR: cfgDir },
+    });
+    assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+    assert.match(r.stdout.trim().split('\n').at(-1) ?? '', /^0*77$/, `non-root USER node run must set umask 077, got: ${r.stdout}`);
+    const createdCfg = join(cfgDir, 'config.json');
+    assert.ok(existsSync(createdCfg), 'entrypoint must create default config.json');
+    assert.equal(statSync(createdCfg).mode & 0o777, 0o600, 'default config.json must be created with 0600 permissions');
+  } finally {
+    rmSync(cfgDir, { recursive: true, force: true });
+    rmSync(fakeBin, { recursive: true, force: true });
+  }
+});

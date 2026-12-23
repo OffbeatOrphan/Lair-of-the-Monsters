@@ -32,6 +32,14 @@ else
 fi
 
 echo "Verifying runtime binaries and built assets inside $IMAGE..."
+image_user="$(docker inspect -f '{{.Config.User}}' "$IMAGE" 2>/dev/null || true)"
+case "$image_user" in
+  ""|root|0|0:*|root:*)
+    echo "FAIL: image must declare a non-root USER (got: ${image_user:-<empty>})" >&2
+    exit 1
+    ;;
+esac
+
 docker run --rm --entrypoint sh "$IMAGE" -ceu '
   app_root="${VERIFY_APP_ROOT:-/app}"
   usr_local="${VERIFY_USR_LOCAL:-/usr/local}"

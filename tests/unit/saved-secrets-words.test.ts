@@ -52,3 +52,22 @@ test('what an upgraded config still holds of AltMount is taken out too: its key,
   });
   assert.equal(said('Refused: synthetic-old-key, synthetic-old-login, synthetic-built-in', 'unrelated-password'), 'Refused: •••, •••, •••');
 });
+
+test('loginError and login_error fields inside nested API answers have saved secrets scrubbed in every encoded form', () => {
+  configData.healthChecks = {
+    providers: [{ id: 'p', name: 'P', host: 'news.example', port: 563, useTLS: true, username: 'synthetic-user', password: 'a/secret+password', enabled: true, type: 'pool' }],
+  };
+  configData.approvedAddresses = ['kaiju.example.net'];
+  let sent: any = {};
+  const res = { json: (body: unknown) => { sent = body; } } as unknown as Response;
+  noSavedSecretsInWords({} as Request, res, () => {});
+  res.json({
+    ok: true,
+    reactor: {
+      loginError: `At kaiju.example.net login failed for a/secret+password and a%2fsecret%2bpassword`,
+      providers: [{ login_error: `Basic ${Buffer.from('a/secret+password').toString('base64')}` }],
+    },
+  });
+  assert.equal(sent.reactor.loginError, 'At kaiju.example.net login failed for ••• and •••');
+  assert.equal(sent.reactor.providers[0].login_error, 'Basic •••');
+});

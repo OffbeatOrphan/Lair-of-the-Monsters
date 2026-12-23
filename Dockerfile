@@ -79,8 +79,8 @@ COPY --from=ui-builder /app/ui/dist ./ui/dist
 # Copy built Yamata Reactor: Codename: Kaiju starts and stops it
 COPY --from=reactor-builder /app/kaiju-distributor /app/kaiju-distributor
 
-# Create config directory (config.json is created at runtime by entrypoint)
-RUN mkdir -p /app/config
+# Create config directory owned by node:node (1000:1000, matching docker-compose's default user)
+RUN mkdir -p /app/config && chown -R node:node /app/config && chmod 0700 /app/config
 
 # Copy entrypoint script
 COPY scripts/docker-entrypoint.sh /app/docker-entrypoint.sh
@@ -96,6 +96,8 @@ EXPOSE 1337
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://localhost:1337/health || exit 1
+
+USER node
 
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["node", "dist/server.js"]

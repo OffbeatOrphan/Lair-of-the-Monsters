@@ -118,3 +118,39 @@ test('a pack without the asked episode keeps the reason too, for that episode al
   assert.equal(recall(source, episode(4)).dead?.message, 'Play-time check: no file of it is the asked episode');
   assert.equal(recall(source, episode(5)).dead, undefined);
 });
+
+test('healthy-nzbs.json and dead-nzbs.json never store {{password}}, URL userinfo, ?password=, or indexer ?apikey= / ?r= in plaintext', () => {
+  const readyFile = path.join(tmpDir, 'healthy-nzbs.json');
+  const { getCacheEntries } = memory;
+
+  const readySource = {
+    nzbUrl: 'https://idxuser:secret-url-login@indexer.example/getnzb/item-ready/Film%7B%7Bsecret-ready-path%7D%7D.nzb?t=get&id=ready-42&apikey=secret-ready-apikey&r=secret-ready-rss&password=secret-ready-qpw',
+    title: 'Ready.Film.2026{{secret-ready-title}}',
+    indexerName: 'Idx',
+  };
+  const deadSource = {
+    nzbUrl: 'https://indexer.example/getnzb/item-dead/Film{{secret-dead-path}}.nzb&i=synthetic-account-id&r=secret-dead-rss&apikey=secret-dead-apikey&password=secret-dead-qpw',
+    title: 'Dead.Film.2026{{secret-dead-title}}',
+    indexerName: 'Idx',
+  };
+
+  remember({ source: readySource, ready: { nzoId: 'job-r', videoPath: 'fid-r', videoSize: 2048 } });
+  remember({ source: deadSource, dead: sourceFailure('Play-time check: broken archive'), everyEpisode: true });
+
+  // Recall works with original URLs AND after rotating the indexer API key.
+  assert.equal(recall(readySource).ready?.videoPath, 'fid-r');
+  assert.equal(
+    recall({ ...readySource, nzbUrl: readySource.nzbUrl.replace('secret-ready-apikey', 'rotated-apikey') }).ready?.videoPath,
+    'fid-r',
+  );
+  assert.match(recall(deadSource).dead?.message ?? '', /broken archive/);
+
+  const readyRaw = real.readFileSync(readyFile, 'utf8') as string;
+  const deadRaw = real.readFileSync(deadFile, 'utf8') as string;
+  const entriesRaw = JSON.stringify(getCacheEntries());
+  const forbidden = /secret-url-login|secret-ready-path|secret-ready-apikey|secret-ready-rss|secret-ready-qpw|secret-ready-title|secret-dead-path|secret-dead-rss|secret-dead-apikey|secret-dead-qpw|secret-dead-title|synthetic-account-id/;
+
+  assert.doesNotMatch(readyRaw, forbidden, 'healthy-nzbs.json holds no plaintext secret');
+  assert.doesNotMatch(deadRaw, forbidden, 'dead-nzbs.json holds no plaintext secret');
+  assert.doesNotMatch(entriesRaw, forbidden, 'getCacheEntries() exposes no plaintext secret');
+});

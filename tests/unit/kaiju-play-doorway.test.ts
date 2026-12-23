@@ -314,3 +314,107 @@ test('a file path that climbs out of its folder is refused and never reaches the
   }
   assert.deepEqual(sock.seen, [], 'the Reactor was asked for nothing');
 });
+
+test('resolveBaseUrl and /play/v _fb validation clamp X-Forwarded-Proto, reject hostile Host headers, and restrict _fb to the current Biome stream path', async () => {
+  const { resolveBaseUrl } = await import('../../src/utils/urlHelpers.ts');
+
+  // Stand up an Express app with `trust proxy = 1` matching src/server.ts:81.
+  const proxyApp = express();
+  proxyApp.set('trust proxy', 1);
+  mountPlayerLinks(proxyApp, {
+    meta: { manifest: { id: 'a', name: 'A' }, resolveBaseUrl, getContext: () => undefined, profileNameOf: () => undefined },
+    addon: { manifest: () => ({ id: 'a' }), streams: async () => ({ streams: [] }) },
+    playRoutes: createPlayStreamRoutes({ config: configData as any, handleStream: async () => {} }),
+    validateManifestKey: (req, res, next) => {
+      if (req.params.manifestKey === 'biome-alpha') next();
+      else res.status(404).json({ error: 'Not found' });
+    },
+    rememberPlayerAddressOf: (_req, _res, next) => next(),
+    contextMiddleware: () => (_req, _res, next) => next(),
+  });
+  const proxySrv = http.createServer(proxyApp);
+  await new Promise<void>(r => proxySrv.listen(0, '127.0.0.1', r));
+  const proxyPort = (proxySrv.address() as AddressInfo).port;
+
+  sock.setOverride((_req, res) => {
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'unknown file', isBadSource: false, sourceOnly: false, episodeOnly: false, reason: 'unknown_file' }));
+  });
+
+  /** Raw HTTP request helper so we can send arbitrary Host and X-Forwarded-Proto headers that fetch() forbids setting. */
+  const rawGet = (reqPath: string, headers: Record<string, string>) =>
+    new Promise<{ status: number; location: string | undefined }>((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port: proxyPort, method: 'GET', path: reqPath, headers }, res => {
+        res.resume();
+        res.on('end', () => resolve({
+          status: res.statusCode ?? 0,
+          location: typeof res.headers.location === 'string' ? res.headers.location : undefined,
+        }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+
+  const savedBaseEnv = process.env.BASE_URL;
+  delete process.env.BASE_URL;
+  try {
+    const validFb = `/biome-alpha/play/stream/movie.mkv?t=${encodeTileEnvelope({ ref: 'ref-m03', rc: 0, ci: 0 })}`;
+
+    // 1. Spoofed X-Forwarded-Proto schemes (`javascript`, `data`, `ftp`) are clamped to `http`, while `https` is honored.
+    await captureLogs(async () => {
+      const jsProto = await rawGet(`/biome-alpha/play/v?path=fid-p1&_fb=${encodeURIComponent(validFb)}`, {
+        Host: 'kaiju.local:1337',
+        'X-Forwarded-Proto': 'javascript',
+      });
+      assert.equal(jsProto.status, 302);
+      assert.ok(jsProto.location?.startsWith('http://kaiju.local:1337/biome-alpha/play/stream/movie.mkv?'), `got ${jsProto.location}`);
+
+      const httpsProto = await rawGet(`/biome-alpha/play/v?path=fid-p2&_fb=${encodeURIComponent(validFb)}`, {
+        Host: '[::1]:8443',
+        'X-Forwarded-Proto': 'https',
+      });
+      assert.equal(httpsProto.status, 302);
+      assert.ok(httpsProto.location?.startsWith('https://[::1]:8443/biome-alpha/play/stream/movie.mkv?'), `got ${httpsProto.location}`);
+    });
+
+    // 2. Malformed / credential-bearing Host headers never throw 500 or inject userinfo/paths; fall back to localhost.
+    await captureLogs(async () => {
+      for (const badHost of ['victim@evil.example', 'evil.example/path', 'evil.example\\path', 'evil.example:99999', 'evil.example:0', '[not-ipv6]']) {
+        const got = await rawGet(`/biome-alpha/play/v?path=fid-host&_fb=${encodeURIComponent(validFb)}`, { Host: badHost });
+        assert.equal(got.status, 302, `Host: ${badHost} must not 500`);
+        assert.ok(got.location?.startsWith('http://localhost/biome-alpha/play/stream/movie.mkv?'), `Host: ${badHost} -> ${got.location}`);
+      }
+    });
+
+    // 3. Hostile _fb values (backslash normalization, control chars, other routes, other Biomes, traversal) are refused (404, no Location).
+    for (const badFb of [
+      '/\\evil.example',
+      '/\n/evil.example',
+      '/\t/evil.example',
+      '/configure',
+      '/api/status',
+      '/biome-other/play/stream/movie.mkv',
+      '/stremio/biome-alpha/play/stream/movie.mkv', // request came on /biome-alpha/play, not /stremio/biome-alpha/play
+      '/biome-alpha/play/stream/../../configure',
+      '/biome-alpha/play/stream/..%2f..%2fconfigure',
+      '/biome-alpha/play/stream-evil',
+    ]) {
+      const got = await rawGet(`/biome-alpha/play/v?path=fid-badfb&_fb=${encodeURIComponent(badFb)}`, { Host: '127.0.0.1:1337' });
+      assert.equal(got.status, 404, `_fb=${JSON.stringify(badFb)} must not redirect`);
+      assert.equal(got.location, undefined, `_fb=${JSON.stringify(badFb)} must emit no Location`);
+    }
+
+    // 4. Valid /stremio/:manifestKey/play/v with matching /stremio/:manifestKey/play/stream... redirects cleanly.
+    await captureLogs(async () => {
+      const stremioFb = `/stremio/biome-alpha/play/stream/play-entry?t=${encodeTileEnvelope({ ref: 'ref-s', rc: 0, ci: 0 })}`;
+      const okStremio = await rawGet(`/stremio/biome-alpha/play/v?path=fid-ok&_fb=${encodeURIComponent(stremioFb)}`, { Host: '192.168.1.20:1337' });
+      assert.equal(okStremio.status, 302);
+      assert.ok(okStremio.location?.startsWith('http://192.168.1.20:1337/stremio/biome-alpha/play/stream/play-entry?'), `got ${okStremio.location}`);
+    });
+  } finally {
+    if (savedBaseEnv === undefined) delete process.env.BASE_URL;
+    else process.env.BASE_URL = savedBaseEnv;
+    proxySrv.closeAllConnections();
+    await new Promise<void>(r => proxySrv.close(() => r()));
+  }
+});
