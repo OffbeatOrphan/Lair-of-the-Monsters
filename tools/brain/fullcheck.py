@@ -676,6 +676,72 @@ def rewind_seek_line(outcomes):
             f"(min {stats['min_s']:.2f} s, max {stats['max_s']:.2f} s, {stats['verdict']}) across {n} {plays_word}.")
 
 
+WARM_LIBRARY_HIT = 'library-hit'
+WARM_COLD_REIMPORT = 'cold-reimport'
+WARM_UNKNOWN = 'unknown'
+WARM_FAILED = 'failed'
+WARM_SKIPPED = 'skipped'
+# Matches primary library hit lines (`📚 Library hit — ...`, `✅ Resolved via library in ...s`, `library-hit`),
+# while excluding `Backup ready (library hit, ...)` and `Library hit deferred`.
+PRIMARY_LIBRARY_HIT_RE = re.compile(r'(?:Library hit\s*[—:-]|Resolved via library|\blibrary-hit\b)', re.IGNORECASE)
+
+
+def pick_warm_replay_title(visits):
+    """Picks one already-played title from earlier in the check for Scene 3's warm post-restart replay (#1300):
+    prefers a clean base title (`role` is None, played without freeze or cap cut), falling back to any clean
+    earlier played visit; None when no earlier title played."""
+    def _playable(v):
+        if v.get('cut_by_limit'):
+            return False
+        play = v.get('play') or {}
+        if not play.get('plays'):
+            return False
+        watch_info = play.get('watch') or {}
+        return not watch_info.get('freeze')
+
+    for prefer_base in (True, False):
+        for v in visits or []:
+            if prefer_base and v.get('role') is not None:
+                continue
+            if _playable(v) and v.get('title'):
+                return list(v['title'])
+    return None
+
+
+def warm_replay_mode(kf_text, steps, played=True):
+    """Classifies Scene 3's warm post-restart replay from Codename: Kaiju logs and step lines (#1300):
+    `library-hit` when primary resolution hit the persisted library, `cold-reimport` when it re-imported/prepared
+    without a library hit, `unknown` when logs and steps are empty, or `failed` when no video played."""
+    if not played:
+        return WARM_FAILED
+    text = kf_text or ''
+    step_list = list(steps or [])
+    hit_by_log = bool(PRIMARY_LIBRARY_HIT_RE.search(text))
+    hit_by_step = any(
+        (s.get('step') in ('library_hit', 'library-hit') and s.get('ok', True) is not False)
+        or s.get('via') == 'library'
+        or s.get('library_hit') is True
+        for s in step_list
+    )
+    if hit_by_log or hit_by_step:
+        return WARM_LIBRARY_HIT
+    if step_list or text.strip():
+        return WARM_COLD_REIMPORT
+    return WARM_UNKNOWN
+
+
+def warm_replay_text(warm_replay):
+    """Plain-English summary of Scene 3's warm post-restart replay for report.md (#1300)."""
+    wr = warm_replay or {}
+    fb = f"{wr['first_byte_s']:.2f} s" if wr.get('first_byte_s') is not None else 'n/a'
+    if wr.get('ok'):
+        return f"{wr.get('title') or '?'}: {wr.get('mode') or WARM_UNKNOWN}, first byte {fb} (pass)"
+    who = f"{wr['title']}: " if wr.get('title') else ''
+    why = wr.get('why') or 'failed'
+    fb_part = f" (first byte {fb})" if wr.get('first_byte_s') is not None else ''
+    return f"{who}FAIL — {why}{fb_part}"
+
+
 def report_lines(check, outcomes):
     """The full check's sections of report.md (quickcheck.render_report adds them): the watch and its freezes, the
     next-episode plays on their own line, apart from fresh plays' typical speed, the viewer between plays and the
@@ -721,6 +787,8 @@ def report_lines(check, outcomes):
             lines.append(f"- **{sc['name']}** ({status}): {detail}")
             if sc.get('simulated'):
                 lines.append(f"  - Note: {sc['simulated']}")
+            if sc.get('warm_replay'):
+                lines.append(f"  - Warm restart replay: {warm_replay_text(sc['warm_replay'])}")
     return lines
 
 

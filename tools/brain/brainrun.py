@@ -540,6 +540,18 @@ class RealIO:
         self.testbed.wait_distributor(self.cfg['test_dir'], lambda: self.logs(KF_CONTAINER, since))
         log('forget lists: the Distributor is in use again')
 
+    def restart_kaijuflow(self, log=print):
+        """Scene 3 (#1300): restarts kaijuflow without wiping its library/disk cache or session files, then waits
+        for HTTP ready and the Distributor."""
+        since = br.iso(self.now())
+        if self._compose('stop', 'kaijuflow') != 0:
+            raise RuntimeError('docker compose stop kaijuflow failed; warm restart aborted')
+        if self._compose('up', 'kaijuflow') != 0:
+            raise RuntimeError('docker compose up kaijuflow failed during warm restart')
+        self.testbed.wait_ready('kaijuflow')
+        self.testbed.wait_distributor(self.cfg['test_dir'], lambda: self.logs(KF_CONTAINER, since))
+        log('warm restart: kaijuflow is up with library and cache kept')
+
     def browse(self, kind, vid):
         """A title's list asked for and left (a full check's viewer, run_viewer_step): read_list's answer."""
         return read_list(common.get(f'{list_base(self.cfg)}/stream/{kind}/{vid}.json', timeout=180, limit=0))[0]
@@ -2356,7 +2368,8 @@ def play_check(cfg, io, kind, steps):
                                                         + (' and was replaced' if len(check['replaced']) > replaced else ''))
                 if kind == FULL_CHECK:
                     run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names, live_lock,
-                                    conn_counter=conn_counter, plan_conns=plan_conns)
+                                    conn_counter=conn_counter, plan_conns=plan_conns, logbuf=logbuf,
+                                    secrets=secrets, altmount=altmount, started=started)
                 _write(os.path.join(run_dir, 'titles.json'), json.dumps(check['titles'], indent=1))
             except CapReached as e:
                 check['status'], check['null'] = 'null', {'indexer': e.indexer, 'time': e.time, 'where': e.where}
@@ -2468,7 +2481,8 @@ def start_everyday_after_check(io, check, say):
 
 
 def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names, live_lock,
-                    conn_counter=None, plan_conns=None):
+                    conn_counter=None, plan_conns=None, logbuf=None, secrets=(), altmount=None,
+                    resources=None, started=None):
     """The 3 scenes after a full check's 12 titles (#1006, #1009):
     1. 10-minute stress & lag scene: baseline + quiet seek (25%), contention with overlapping 4-minute second film (50% seek)
        and 3 rapid browses (+5 s, +20 s, +160 s) + busy seek (60%), 75 s pause, resume + seek (85%).
@@ -2753,10 +2767,72 @@ def run_full_scenes(cfg, io, check, run_dir, play, hunt, live, say, cached_names
         o_why = f"{to[2]} played without re-searching its expired list"
     sim_note = ('The test copy was made to forget the list (play-sessions.json and regeneration-groups.json were '
                 'removed while Kaiju was stopped; 2.5 h was not waited).')
+
+    # --- Scene 3b (#1300): Warm post-restart replay of an already-played title (no wipe, no extra TMDB draw) ---
+    warm_target = fullcheck.pick_warm_replay_title(check.get('visits') or [])
+    if warm_target is None:
+        warm_replay = {
+            'title': None, 'id': None, 'ok': False, 'plays': False, 'first_byte_s': None,
+            'mode': fullcheck.WARM_SKIPPED, 'library_hit': False, 'cold_reimport': False,
+            'why': 'no earlier played title available to replay',
+        }
+    else:
+        say(f"{STEP}scene: warm restart replay ({warm_target[2]})")
+        restart_err = None
+        hunt.mark_stopping(True, now=io.now)
+        try:
+            if hasattr(io, 'restart_kaijuflow'):
+                io.restart_kaijuflow(say)
+        except Exception as e:  # noqa: BLE001
+            restart_err = br.scrub_text(f'{type(e).__name__}: {e}')
+        finally:
+            hunt.mark_stopping(False, now=io.now)
+        if restart_err is not None:
+            warm_replay = {
+                'title': warm_target[2], 'id': warm_target[1], 'ok': False, 'plays': False,
+                'first_byte_s': None, 'mode': fullcheck.WARM_FAILED,
+                'library_hit': False, 'cold_reimport': False,
+                'why': f'warm restart failed: {restart_err}',
+            }
+        else:
+            live.write('distributor', state='running')
+            warm_after = br.iso(io.now())
+            warm_plays = []
+            wv = collect_check_visit(cfg, io, warm_target, logbuf if logbuf is not None else {}, warm_plays,
+                                     secrets, after=warm_after, watch=None, pool=altmount,
+                                     log_lock=live_lock, pause_s=0)
+            _check_cap(io, {'limit': wv['limit'], 'side': 'Codename: Kaiju', 'title': warm_target[2], 't_end': wv['t_end']},
+                       since=started)
+            warm_kf_text = warm_plays[0]['kf_text'] if warm_plays else ''
+            warm_steps, _ = br.read_step_lines(warm_kf_text)
+            wplay = wv.get('play') or {}
+            wo = quickcheck.judge(wv, names=lambda t=warm_target: cached_names(t), indexers=check['indexers'])
+            w_ok = wo['outcome'] == quickcheck.PLAYED
+            w_mode = fullcheck.warm_replay_mode(warm_kf_text, warm_steps, played=w_ok)
+            w_why = None if w_ok else (wo.get('why') or wplay.get('note') or 'no video')
+            warm_replay = {
+                'title': warm_target[2], 'id': warm_target[1], 'ok': w_ok,
+                'plays': bool(wplay.get('plays')), 'first_byte_s': wplay.get('first_byte_s'),
+                'mode': w_mode,
+                'library_hit': w_mode == fullcheck.WARM_LIBRARY_HIT,
+                'cold_reimport': w_mode == fullcheck.WARM_COLD_REIMPORT,
+                'why': w_why,
+            }
+
+    s3_reasons = []
+    if o_why:
+        s3_reasons.append(o_why)
+    if not warm_replay['ok']:
+        s3_reasons.append(f"warm replay: {warm_replay['why']}")
+    s3_why = '; '.join(s3_reasons) if s3_reasons else None
+    s3_summary = (f"{to[2]} re-searched its expired list and played the right video; "
+                  f"warm replay: {fullcheck.warm_replay_text(warm_replay)}"
+                  if s3_why is None else s3_why)
     s3 = {'id': 'old_list', 'name': 'Old list pressed',
-          'ok': o_why is None, 'why': o_why, 'title': to[2] if to else None,
+          'ok': s3_why is None, 'why': s3_why, 'title': to[2] if to else None,
           'relisted': relisted, 'simulated': sim_note,
-          'summary': (f"{to[2]} re-searched its expired list and played the right video" if o_why is None else o_why)}
+          'warm_replay': warm_replay,
+          'summary': s3_summary}
     check['scenes'].append(s3)
     if not s3['ok']:
         live.write('fail', show=check.get('_show_ids', {}).get(id(vo)), say=f"{s3['name']}: {s3['why']}")

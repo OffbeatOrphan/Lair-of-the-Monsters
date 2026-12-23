@@ -639,12 +639,17 @@ class FullWorld(CheckWorld):
     and left, a search by name, the next episode and replacement draws (`replacements`: {kind: [titles]})."""
 
     def __init__(self, plays=None, watches=None, replacements=None, seed=7, left_running=(),
-                 dist_recovery_s=4.5, dist_fail=False, old_list_relist=True):
+                 dist_recovery_s=4.5, dist_fail=False, old_list_relist=True,
+                 warm_replay_library_hit=False, warm_replay_fail=False, warm_restart_error=None):
         self.replacements = {k: [list(t) for t in v] for k, v in (replacements or {}).items()}
         spare = [t for ts in self.replacements.values() for t in ts]
         super().__init__(plays=plays, drawn=TITLES + EXTRAS + spare)
         self.watches, self.seed = watches or {}, seed
         self.dist_recovery_s, self.dist_fail, self.old_list_relist = dist_recovery_s, dist_fail, old_list_relist
+        self.warm_replay_library_hit = warm_replay_library_hit
+        self.warm_replay_fail = warm_replay_fail
+        self.warm_restart_error = warm_restart_error
+        self._warm_restarted = False
         self._scene_seq = 900
         self._scene_plays = plays or {}
         # KaijuFlow's Head start of a list asked for and left: begun by the list, stopped by the next list request
@@ -677,7 +682,32 @@ class FullWorld(CheckWorld):
             self.plays[t[1]] = self._scene_plays.get(t[1], f'Scene.Film.{n}.2021.1080p.WEB')
         return [t]
 
+    def restart_kaijuflow(self, log=print):
+        self.calls.append(('restart-kaijuflow',))
+        if self.warm_restart_error:
+            raise RuntimeError(self.warm_restart_error)
+        self.takes(2.0)
+        self._warm_restarted = True
+
     def check_visit(self, kind, vid, pause_s, watch=None, step=None):
+        if self._warm_restarted:
+            self._warm_restarted = False
+            self.list_asked(kind, vid)
+            if self.warm_replay_fail:
+                self.takes(1.0)
+                return {'list_status': 200, 'list_s': 1.0, 'note': None, 'sources': 2, 'best': True,
+                        'browse_pause_s': pause_s, 'play': {'plays': False, 'first_byte_s': None, 'note': 'HTTP 500'}}
+            got = super().check_visit(kind, vid, pause_s, step)
+            t = br.iso(self.clock)
+            release = self.plays.get(vid) or ''
+            if self.warm_replay_library_hit:
+                if got.get('play'):
+                    got['play']['first_byte_s'] = 0.25
+                self.emit_log(f'{t} ▶️ Play entry [mk:{kind}:{vid}::] 📚 Library hit — {release} [NZBGeek]')
+                self.emit_log(f'{t} ▶️ Play entry [mk:{kind}:{vid}::] ✅ Resolved via library in 0.25s')
+            else:
+                self.emit_log(f'{t} [KAIJU-STEP] ' + json.dumps({'step': 'import_wait', 'ref': vid, 'title': release, 'ms': 4200, 'ok': True, 't': t}))
+            return got
         self.list_asked(kind, vid)
         got = super().check_visit(kind, vid, pause_s, step)
         if watch and (got.get('play') or {}).get('plays'):
@@ -1293,6 +1323,109 @@ class FullCheckScenesTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(conf, testbed.SESSIONS_FILE)))
         self.assertFalse(os.path.exists(os.path.join(conf, testbed.REGEN_GROUPS_FILE)))
         self.assertTrue(os.path.exists(os.path.join(conf, 'config.json')))
+
+    def test_warm_replay_helpers_classify_library_hit_cold_reimport_empty_and_failed(self):
+        # Empty/missing inputs & failed play
+        self.assertEqual(fc.warm_replay_mode('', [], played=False), fc.WARM_FAILED)
+        self.assertEqual(fc.warm_replay_mode('', [], played=True), fc.WARM_UNKNOWN)
+        self.assertIsNone(fc.pick_warm_replay_title([]))
+        self.assertIsNone(fc.pick_warm_replay_title([{'title': TITLES[0], 'play': {'plays': False}}]))
+
+        # Library hit via console log lines and step lines
+        self.assertEqual(fc.warm_replay_mode('2026-12-23T01:00:00Z 📚 Library hit — Film.1.2020', [], played=True),
+                         fc.WARM_LIBRARY_HIT)
+        self.assertEqual(fc.warm_replay_mode('2026-12-23T01:00:00Z ✅ Resolved via library in 0.2s', [], played=True),
+                         fc.WARM_LIBRARY_HIT)
+        self.assertEqual(fc.warm_replay_mode('', [{'step': 'played', 'via': 'library'}], played=True),
+                         fc.WARM_LIBRARY_HIT)
+        self.assertEqual(fc.warm_replay_mode('', [{'step': 'library_hit', 'ok': True}], played=True),
+                         fc.WARM_LIBRARY_HIT)
+
+        # Backup/deferred library hits must NOT falsely count as primary library-hit
+        backup_only = '2026-12-23T01:00:00Z Backup ready (library hit, videoPath: /v.mkv)\n2026-12-23T01:00:00Z Library hit deferred (list order)'
+        self.assertEqual(fc.warm_replay_mode(backup_only, [{'step': 'import_wait', 'ms': 4100}], played=True),
+                         fc.WARM_COLD_REIMPORT)
+        self.assertEqual(fc.warm_replay_mode('', [{'step': 'upload', 'ms': 800}, {'step': 'played'}], played=True),
+                         fc.WARM_COLD_REIMPORT)
+
+        # pick_warm_replay_title prefers a clean base title (role None) over a role play or frozen/cut visit
+        visits = [
+            {'title': TITLES[0], 'role': None, 'cut_by_limit': True, 'play': {'plays': True}},
+            {'title': EXTRAS[0], 'role': fc.STOPPED_EARLY, 'play': {'plays': True}},
+            {'title': TITLES[1], 'role': None, 'play': {'plays': True, 'watch': {'freeze': {'phase': 'watch'}}}},
+            {'title': TITLES[2], 'role': None, 'play': {'plays': True, 'watch': {'freeze': None}}},
+        ]
+        self.assertEqual(fc.pick_warm_replay_title(visits), list(TITLES[2]))
+        # Fallback to any clean played visit if no base title succeeded
+        self.assertEqual(fc.pick_warm_replay_title([visits[1]]), list(EXTRAS[0]))
+
+    def test_scene_3_warm_post_restart_replay_measures_cold_reimport_and_library_hit_without_extra_draws(self):
+        base_ids = {t[1] for t in TITLES}
+        for lib_hit, want_mode, want_fb in ((False, fc.WARM_COLD_REIMPORT, 3.0), (True, fc.WARM_LIBRARY_HIT, 0.25)):
+            cfg = full_cfg(self)
+            world = FullWorld(warm_replay_library_hit=lib_hit)
+            code, out = run_full(cfg, world)
+            self.assertEqual(code, 0, out)
+            # Restart happened once AFTER forget_lists, and drew no extra TMDB title
+            self.assertEqual(world.calls.count(('restart-kaijuflow',)), 1)
+            self.assertGreater(world.calls.index(('restart-kaijuflow',)), world.calls.index(('forget-lists',)))
+            draw_calls = [c for c in world.calls if c[0] == 'draw']
+            self.assertEqual(len(draw_calls), 2 + fc.SCENE_PLAYED + fc.LONG_BROWSE_COUNT)
+            folder = os.path.join(cfg['runs_root'], FOLDER)
+            raw = json.loads(read(folder, 'raw.json'))
+            s3 = next(s for s in raw['scenes'] if s['id'] == 'old_list')
+            self.assertTrue(s3['ok'])
+            self.assertTrue(s3['relisted'])
+            wr = s3['warm_replay']
+            self.assertTrue(wr['ok'])
+            self.assertTrue(wr['plays'])
+            self.assertIn(wr['id'], base_ids)
+            self.assertEqual(wr['first_byte_s'], want_fb)
+            self.assertEqual(wr['mode'], want_mode)
+            self.assertIs(wr['library_hit'], lib_hit)
+            self.assertIs(wr['cold_reimport'], not lib_hit)
+            self.assertIsNone(wr['why'])
+            report = read(folder, 'report.md')
+            self.assertIn(f"  - Warm restart replay: {wr['title']}: {want_mode}, first byte {want_fb:.2f} s (pass)", report)
+
+    def test_scene_3_warm_replay_failure_and_restart_error_fail_scene_3(self):
+        for kwargs, want_msg in (({'warm_replay_fail': True}, 'no video'),
+                                 ({'warm_restart_error': 'docker down'}, 'warm restart failed: RuntimeError: docker down')):
+            cfg = full_cfg(self)
+            code, out = run_full(cfg, FullWorld(**kwargs))
+            self.assertEqual(code, brainrun.EXIT_FAILS, out)
+            folder = os.path.join(cfg['runs_root'], FOLDER)
+            raw = json.loads(read(folder, 'raw.json'))
+            s3 = next(s for s in raw['scenes'] if s['id'] == 'old_list')
+            self.assertFalse(s3['ok'])
+            self.assertFalse(s3['warm_replay']['ok'])
+            self.assertIn(want_msg, s3['warm_replay']['why'])
+            self.assertEqual(s3['warm_replay']['mode'], fc.WARM_FAILED)
+            report = read(folder, 'report.md')
+            self.assertIn('  - Warm restart replay: ', report)
+            self.assertIn('FAIL —', report)
+
+    def test_real_io_restart_kaijuflow_restarts_without_wiping_any_files(self):
+        import testbed
+        td = os.path.join(tempdir(self), 'kaijuflow-test')
+        conf = os.path.join(td, 'config')
+        os.makedirs(conf)
+        kept_files = (testbed.SESSIONS_FILE, testbed.REGEN_GROUPS_FILE, 'config.json', 'library.db')
+        for name in kept_files:
+            with open(os.path.join(conf, name), 'w') as f:
+                f.write('kept')
+        cmds, waited, dist_waits = [], [], []
+        real = brainrun.RealIO(dict(test_dir=td, user_id='u'))
+        real.logs = lambda c, since: testbed.SET_UP_LINE
+        with mock.patch.object(real.testbed, '_run', side_effect=lambda argv: cmds.append(argv) or 0), \
+                mock.patch.object(real.testbed, 'wait_ready', side_effect=waited.append), \
+                mock.patch.object(real.testbed, 'wait_distributor', side_effect=lambda d, fn: dist_waits.append(d)):
+            real.restart_kaijuflow(log=lambda msg: None)
+        self.assertEqual((cmds[0][-2:], cmds[1][-3:]), (['stop', 'kaijuflow'], ['up', '-d', 'kaijuflow']))
+        self.assertEqual(waited, ['kaijuflow'])
+        self.assertEqual(dist_waits, [td])
+        for name in kept_files:
+            self.assertTrue(os.path.exists(os.path.join(conf, name)), f'{name} should NOT be wiped on warm restart')
 
 
 if __name__ == '__main__':
