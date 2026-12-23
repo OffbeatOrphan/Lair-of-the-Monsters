@@ -340,9 +340,11 @@ def landed(commit, branch, repo=kf_state.REPO_DIR):
 
 
 def _trusted_comment(c):
-    """Whether a comment was written by the repo's owner or an approved account (`prwatch.APPROVED`)."""
-    login = (c.get('author') or {}).get('login') or ''
-    return c.get('authorAssociation') == 'OWNER' or login.lower() in {a.lower() for a in prwatch.APPROVED}
+    """Whether a comment was written by the repo's owner or a real user account in `prwatch.APPROVED`."""
+    assoc = c.get('authorAssociation')
+    if assoc == 'OWNER':
+        return True
+    return assoc in ('COLLABORATOR', 'MEMBER') and prwatch.approved_author(c.get('author'), require_user_type=True)
 
 
 def in_branch(specs, agents, landed=landed):
@@ -622,7 +624,7 @@ def _specs(ctx, maps, extra):
     if kept and kept[0] == (ctx.read_at, wanted):
         return kept[1]
     fields = ' '.join(f'i{n}: {_repository(ctx.repo)}{{issue(number:{n}){{subIssues(first:100){{nodes{{{BLOCKER} stateReason '
-                      f'blockedBy(first:20){{nodes{{{BLOCKER}}}}} comments(last:20){{nodes{{body authorAssociation author{{login}}}}}}}}}}}}' for n in wanted)
+                      f'blockedBy(first:20){{nodes{{{BLOCKER}}}}} comments(last:20){{nodes{{body authorAssociation author{{__typename login}}}}}}}}}}}}' for n in wanted)
     try:
         answer = json.loads(ctx.run_gh(['api', 'graphql', '-f', f'query=query{{ {fields} }}']))['data'] or {}
     except Exception:  # whatever went wrong, the Road itself is read: it shows without its specs' paths

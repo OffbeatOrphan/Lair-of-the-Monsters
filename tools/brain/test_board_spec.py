@@ -107,11 +107,16 @@ class Read(Spec):
             self.assertEqual(got[832] == bs.DONE, built, said)
         for comment, built in (((MERGED[0][0], 'COLLABORATOR', 'offbeatorphan-bot'), True),
                                ((MERGED[0][0], 'COLLABORATOR', 'OffbeatOrphan-Bot'), True),
+                               ((MERGED[0][0], 'NONE', 'offbeatorphan-bot', 'Bot'), False),
+                               ((MERGED[0][0], 'COLLABORATOR', 'offbeatorphan-bot', 'Bot'), False),
+                               ((MERGED[0][0], 'COLLABORATOR', 'offbeatorphan-bot', 'Mannequin'), False),
+                               ((MERGED[0][0], 'NONE', 'offbeatorphan-bot', 'User'), False),
+                               ((MERGED[0][0], 'COLLABORATOR', None), False),
                                ((MERGED[0][0], 'COLLABORATOR', 'stranger'), False),
                                ((MERGED[0][0], 'NONE', 'stranger'), False)):
             got = self.states(self.board([s.ticket_node(832, 'Cut', comments=[comment])]))
             self.assertEqual(got[832] == bs.DONE, built, comment)
-        self.assertTrue(any('author{login}' in q for q in self.asked), self.asked)
+        self.assertTrue(any('author{__typename login}' in q for q in self.asked), self.asked)
         self.assertEqual(self.states(self.board([s.ticket_node(832, 'Cut', 'CLOSED', reason='COMPLETED'), self.TICKETS[3]]))[832], bs.DONE)
 
     def test_a_dropped_ticket_is_no_part_of_it(self):
