@@ -11,6 +11,7 @@ import re
 import sqlite3
 import tempfile
 import unittest
+from unittest import mock
 
 import testbed
 
@@ -71,6 +72,8 @@ class Bed:
         write(d + "/config/search-memory.json", '{"tt1": {"name": "Frieren"}}')  # #387
         write(d + "/config/stream-links.jsonl", '{"ref": "a"}')  # #1126
         write(d + "/config/config.json", '{"keep": true}')
+        write(d + "/config/reactor-catalog/f1.film")  # what the Yamata Reactor prepared and cached (#1317)
+        write(d + "/config/reactor-cache/articles-1/block")
         # a stopped test copy of the runs before #185: nothing here touches it (#187)
         write(d + "/uu/config/healthy-nzbs.json", '{"a": 1}')
 
@@ -250,6 +253,115 @@ class DistributorInUse(unittest.TestCase):
         self.assertIn("DEFAULT_ALTMOUNT_HOST = '%s'" % testbed.DOOR_HOST, read(repo + "/src/distributor/index.ts"))
         self.assertIn(testbed.SET_UP_LINE, read(repo + "/src/backends/altmountSetup.ts"))
         self.assertIn("DEFAULT_PLAN_CONNECTIONS = %d;" % testbed.DEFAULT_PLAN, read(repo + "/src/backends/altmountBuiltIn.ts"))
+
+
+class ReactorInUse(unittest.TestCase):
+    """#1317: with the Yamata Reactor as the Backend no AltMount is set up, and the Reactor itself is what must be in use."""
+    READY = "2026-12-22T10:00:00Z 🧭 Distributor: ready\n"
+    REACHED = "2026-12-22T10:00:02Z 🩺 Start-up check: Yamata Reactor reached, the Usenet provider logged in\n"
+
+    def setUp(self):
+        self.bed = Bed()
+        self.addCleanup(self.bed.close)
+
+    def wait(self, log, live=lambda: {"plan": 20, "open": 1}):
+        now = [0]
+        testbed.wait_distributor(self.bed.dir, lambda: log, timeout=5, clock=lambda: now[0],
+                                 sleep=lambda s: now.__setitem__(0, now[0] + s), live=live)
+
+    def refused(self, why, log, **kw):
+        with self.assertRaisesRegex(RuntimeError, "the Distributor is not in use.*" + why):
+            self.wait(log, **kw)
+
+    def test_a_reactor_that_is_up_logged_in_and_has_its_provider_passes(self):
+        self.wait(self.READY + self.REACHED)
+
+    def test_one_that_came_back_after_a_stop_passes(self):
+        self.wait(self.READY + self.REACHED + "🧭 Distributor: stopped by SIGKILL\n" + self.READY)
+
+    def test_ready_alone_is_not_enough(self):
+        self.refused("has not said", self.READY)
+
+    def test_one_that_was_not_reached_is_refused(self):
+        self.refused("Yamata Reactor not reached", self.REACHED.replace("reached", "not reached"))
+
+    def test_a_provider_that_did_not_take_the_login_is_refused(self):
+        for said in ("failed", "not set up"):
+            self.refused("provider " + said, self.READY + self.REACHED.replace("logged in", said))
+
+    def test_one_that_stopped_and_is_not_back_is_refused(self):
+        for said in ("stopped by SIGKILL", "exited with code 101", "failed to start: spawn ENOENT", "not ready in 10 s, ending it"):
+            self.refused("stopped and is not back", self.READY + self.REACHED + "🧭 Distributor: %s\n" % said)
+
+    def test_one_that_does_not_answer_now_is_refused(self):
+        self.refused("does not answer", self.READY + self.REACHED, live=lambda: None)
+
+    def test_one_that_did_not_take_its_provider_is_refused(self):
+        self.refused("has no Usenet provider", self.READY + self.REACHED, live=lambda: {"plan": 0})
+
+    def test_the_program_is_asked_in_kaijus_test_container(self):
+        with mock.patch.object(testbed.livefeed, "fetch_distributor_live", return_value={"plan": 20}) as asked:
+            testbed.wait_distributor(self.bed.dir, lambda: self.READY + self.REACHED, timeout=0)
+        asked.assert_called_once_with("kaijuflow-test")
+
+    def test_the_lines_and_folders_are_the_ones_the_app_uses(self):
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(testbed.COMPOSE_FILE)))
+        check = read(repo + "/src/setup/startupCheck.ts")
+        self.assertIn("`🩺 Start-up check: ${engineLabel} ${content.altmount}, the Usenet provider ${content.provider}`", check)
+        self.assertIn("isKaiju ? 'Yamata Reactor' : 'AltMount'", check)
+        kaiju = read(repo + "/src/backends/kaiju.ts")
+        self.assertIn("console.log(`🧭 Distributor: ", kaiju)
+        for folder in testbed.REACTOR_DIRS:
+            self.assertIn("'%s'" % folder, kaiju)
+
+
+class ReactorReset(unittest.TestCase):
+    """#1317: a cold round must not play what the Yamata Reactor prepared or cached in an earlier one."""
+
+    def setUp(self):
+        self.bed = Bed()
+        self.addCleanup(self.bed.close)
+        self.conf = self.bed.dir + "/config"
+
+    def reset(self, runner):
+        testbed.reset(self.bed.dir, sides=["kaijuflow"], runner=runner, wait=lambda s: None)
+
+    def test_a_reset_removes_its_catalog_and_its_cache(self):
+        self.assertTrue(any("reactor-catalog" in p for p in testbed.check_empty(self.bed.dir, ["kaijuflow"])))
+        runner = Runner()
+        self.reset(runner)
+        for folder in testbed.REACTOR_DIRS:
+            self.assertFalse(os.path.exists(os.path.join(self.conf, folder)), folder)
+        self.assertEqual(testbed.check_empty(self.bed.dir, ["kaijuflow"]), [])
+        self.assertEqual([c[8] for c in runner.calls], ["stop", "up"])
+
+    def test_folders_the_containers_root_user_owns_are_removed_by_a_container(self):
+        runner = Runner()
+        real = testbed.shutil.rmtree
+
+        def rmtree(path, *a, **kw):
+            if "reactor-" in path:
+                raise PermissionError(13, "Permission denied", path)
+            return real(path, *a, **kw)
+
+        def run(argv):
+            if "run" in argv:
+                for folder in testbed.REACTOR_DIRS:
+                    real(os.path.join(self.conf, folder))
+            return runner(argv)
+        with mock.patch.object(testbed.shutil, "rmtree", side_effect=rmtree):
+            self.reset(run)
+        self.assertEqual([c[8] for c in runner.calls], ["stop", "run", "up"])
+        self.assertEqual(runner.calls[1][9:], ["--rm", "--no-deps", "--entrypoint", "rm", "kaijuflow", "-rf",
+                                               "/app/config/reactor-catalog", "/app/config/reactor-cache"])
+        self.assertIn(":/app/config", read(testbed.COMPOSE_FILE))
+
+    def test_a_reset_that_cannot_remove_them_stops(self):
+        def run(argv):
+            return 1 if "run" in argv else 0
+        with mock.patch.object(testbed.shutil, "rmtree", side_effect=PermissionError(13, "Permission denied")):
+            with self.assertRaisesRegex(RuntimeError, "Yamata Reactor"):
+                self.reset(run)
 
 
 class CheckEmpty(unittest.TestCase):
