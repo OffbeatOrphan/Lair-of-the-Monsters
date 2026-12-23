@@ -34,10 +34,10 @@ def up_to_date(folder):
     if not os.path.exists(os.path.join(folder, '.git')):
         git(folder, 'init', '-q')
     if not os.path.exists(folder + '.github'):
-        git(folder, 'init', '-q', '--bare', folder + '.github')
-        git(folder, 'remote', 'add', 'origin', folder + '.github')
         with open(os.path.join(folder, '.git', 'info', 'exclude'), 'w') as f:
             f.write('__pycache__/\n')
+        git(folder, 'init', '-q', '--bare', folder + '.github')
+        git(folder, 'remote', 'add', 'origin', folder + '.github')
     git(folder, 'add', '-A')
     git(folder, 'commit', '-q', '--allow-empty', '-m', 'files')
     git(folder, 'push', '-q', '--force', 'origin', 'HEAD:refs/heads/main')
@@ -47,7 +47,8 @@ def clone_of_this_repo(folder):
     """This repo at HEAD in `folder`, up to date with its stand-in for GitHub."""
     subprocess.run(['git', 'clone', '-q', '--shared', '--no-checkout', REPO, folder], check=True)
     git(folder, 'checkout', '-q', '--detach', git(REPO, 'rev-parse', 'HEAD'))
-    git(folder, 'remote', 'remove', 'origin')
+    subprocess.run(['git', 'clone', '-q', '--shared', '--bare', REPO, folder + '.github'], check=True)  # shared: nothing is packed or sent
+    git(folder, 'remote', 'set-url', 'origin', folder + '.github')
     up_to_date(folder)
 
 
@@ -70,7 +71,7 @@ class FolderCase(unittest.TestCase):
     def newer_main(self, name):
         """GitHub's main gets a commit that changes `name`; the folder stays as it was."""
         other = os.path.join(self.top, 'other')
-        subprocess.run(['git', 'clone', '-q', '-b', 'main', self.github, other], check=True)
+        subprocess.run(['git', 'clone', '-q', '--shared', '-b', 'main', self.github, other], check=True)
         self.write(name, '\n# newer\n', other)
         git(other, 'commit', '-q', '-a', '-m', 'newer')
         git(other, 'push', '-q', 'origin', 'main')
