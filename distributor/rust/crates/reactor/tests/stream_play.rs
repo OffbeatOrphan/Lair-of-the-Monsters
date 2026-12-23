@@ -9,7 +9,9 @@ use infinidysk_core::{FileMeta, MultipartFile, Slice, SlicedFile};
 use infinidysk_nntp::{ArticleFuture, Body, RepairKey};
 use reactor::repair_hook::RepairLookup;
 use serde_json::json;
-use stream_world::{Fault, World, catalog_file, crypt, encrypt, read, same, until, video};
+use stream_world::{
+    Fault, World, catalog_file, crypt, encrypt, read, read_on, read_some, same, until, video,
+};
 use tokio::io::AsyncReadExt;
 
 #[tokio::test]
@@ -209,15 +211,24 @@ async fn a_film_whose_first_piece_is_corrupt_is_refused_once_that_is_known() {
     assert_eq!(world.get("f").await.reason(), want);
 }
 
-/// Plays a film of 20 pieces with `gone` of them missing in a row from the sixth on.
+/// Plays a film of 200 pieces with `gone` of them missing in a row from the sixth on. A stream that breaks off loses
+/// what its connection has not sent yet, so the provider says they are missing only once the player has all before them.
 async fn with_hole(world: &World, name: &str, gone: usize) -> (bool, Vec<u8>, Vec<u8>) {
     let id = format!("{}{gone}", name.replace('.', ""));
     let film = video(200_000);
     world.film(&id, name, &film, 1000);
     for i in 5..5 + gone {
-        world.provider.fault(&format!("{id}-{i}@x"), Fault::Gone);
+        world
+            .provider
+            .fault(&format!("{id}-{i}@x"), Fault::GoneHeld);
     }
-    let got = world.get(&id).await;
+    world.provider.hold(true);
+    let path = format!("/v1/stream/{id}");
+    let mut s = world.open("GET", &path, "", "").await;
+    let wait = tokio::time::timeout(Duration::from_secs(15), read_some(&mut s, 5000));
+    let before = wait.await.expect("the pieces before the hole");
+    world.provider.hold(false);
+    let got = read_on(before, s).await;
     assert_eq!(got.status, 200);
     (got.whole(), got.body, film)
 }
@@ -230,9 +241,14 @@ async fn a_small_hole_is_filled_and_a_big_one_ends_the_stream() {
             let (whole, got, mut film) = with_hole(&world, name, gone).await;
             assert_eq!(whole, gone <= most, "{name}, {gone} missing");
             film[5000..5000 + 1000 * gone].fill(0);
+            // One that ends says so at the latest where no more is filled.
             let n = got.len();
-            // The last bytes before a stream breaks off may be lost with its connection.
-            assert!(n > 4000, "{name}, {gone} missing: only {n} bytes came");
+            let ends = if whole {
+                film.len()..=film.len()
+            } else {
+                5000..=5000 + 1000 * most
+            };
+            assert!(ends.contains(&n), "{name}, {gone} missing: {n} bytes came");
             same(&got, &film[..n], &format!("{name}, {gone} missing"));
         }
     }

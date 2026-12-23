@@ -7,7 +7,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::ops::Range;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -32,6 +32,8 @@ pub fn lock<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
 pub enum Fault {
     None,
     Gone,
+    /// Gone too, but that is said only while [`Provider::hold`] is off.
+    GoneHeld,
     /// Its checksum is wrong.
     Corrupt,
     /// It is answered this late.
@@ -51,6 +53,8 @@ struct Posted {
 pub struct Provider {
     articles: Mutex<HashMap<String, Posted>>,
     asked: Mutex<Vec<String>>,
+    held: Mutex<bool>,
+    let_go: Condvar,
 }
 
 impl Provider {
@@ -91,8 +95,12 @@ impl Provider {
             if let Fault::Late(late) = fault {
                 thread::sleep(late);
             }
+            if fault == Fault::GoneHeld {
+                let held = self.let_go.wait_while(lock(&self.held), |held| *held);
+                drop(held.unwrap_or_else(PoisonError::into_inner));
+            }
             let answer = match (fault, verb) {
-                (Fault::Gone, _) => b"430 no such article\r\n".to_vec(),
+                (Fault::Gone | Fault::GoneHeld, _) => b"430 no such article\r\n".to_vec(),
                 (Fault::Refused, _) => b"503 not now\r\n".to_vec(),
                 (_, "STAT") => format!("223 0 <{id}>\r\n").into_bytes(),
                 _ => {
@@ -103,6 +111,12 @@ impl Provider {
             out.write_all(&answer).ok()?;
         }
         None
+    }
+
+    /// Whether the answers for [`Fault::GoneHeld`] wait.
+    pub fn hold(&self, on: bool) {
+        *lock(&self.held) = on;
+        self.let_go.notify_all();
     }
 
     pub fn fault(&self, id: &str, fault: Fault) {
@@ -466,13 +480,32 @@ impl World {
     }
 }
 
-pub async fn read(mut s: UnixStream) -> Answer {
-    let mut all = Vec::new();
-    let _ = s.read_to_end(&mut all).await; // an answer that breaks off is looked at too
-    let end = all
-        .windows(4)
+/// Where an answer's head ends and its body starts.
+fn body_at(all: &[u8]) -> Option<usize> {
+    all.windows(4)
         .position(|w| w == b"\r\n\r\n")
-        .expect("an answer's head");
+        .map(|at| at + 4)
+}
+
+/// Reads until `body` bytes of an answer's body are there, or it ends.
+pub async fn read_some(s: &mut UnixStream, body: usize) -> Vec<u8> {
+    let mut all = Vec::new();
+    while body_at(&all).is_none_or(|at| all.len() < at + body) {
+        if !matches!(s.read_buf(&mut all).await, Ok(1..)) {
+            break;
+        }
+    }
+    all
+}
+
+pub async fn read(s: UnixStream) -> Answer {
+    read_on(Vec::new(), s).await
+}
+
+/// Reads an answer to its end, after what [`read_some`] read of it.
+pub async fn read_on(mut all: Vec<u8>, mut s: UnixStream) -> Answer {
+    let _ = s.read_to_end(&mut all).await; // an answer that breaks off is looked at too
+    let end = body_at(&all).expect("an answer's head") - 4;
     let head = String::from_utf8_lossy(&all[..end]).into_owned();
     let mut lines = head.lines();
     let status = lines.next().and_then(|l| l.get(9..12)?.parse().ok());
