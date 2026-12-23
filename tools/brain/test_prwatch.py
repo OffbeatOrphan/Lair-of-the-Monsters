@@ -799,6 +799,149 @@ class OtherRepoTest(unittest.TestCase):
                     self.assertEqual((code, lines), (0, ['PR #230 GREEN at b025f27']))
                     self.assertEqual(fake.branch_calls, [['api', f'repos/{self.PUBLIC}/branches/main']])
 
+    def test_refuses_queue_waiting_and_malformed_repo_without_calling_gh_or_land(self):
+        """With another repo named, `--queue` and `--waiting` are refused (exit 2) regardless of flag position,
+        and malformed/duplicate `--repo` values exit 2 without touching GitHub or landing."""
+        def boom(args):
+            raise AssertionError(f'gh should not be called: {args!r}')
+        bad_argvs = (
+            ['--queue', '230', '--repo', self.PUBLIC],
+            ['--repo', self.PUBLIC, '--queue', '230'],
+            ['--queue', '230', '231', '-R', self.PUBLIC],
+            ['--queue', '--repo=' + self.PUBLIC, '230', '--no-quick-check'],
+            ['--waiting', '--repo', self.PUBLIC],
+            ['--repo', self.PUBLIC, '--waiting'],
+            ['230', '--repo'],
+            ['230', '-R'],
+            ['230', '--repo='],
+            ['230', '--repo', 'no-slash'],
+            ['230', '--repo', 'a/b/c'],
+            ['230', '--repo', '../evil'],
+            ['230', '--repo', 'owner/..'],
+            ['230', '--repo', self.PUBLIC, '-R', self.PUBLIC],
+        )
+        for argv in bad_argvs:
+            with self.subTest(argv=argv):
+                self.assertEqual(run(argv, boom, land=never)[0], 2)
+
+    def test_no_quick_check_with_another_repo_still_never_acts_or_prints_skipped(self):
+        fake = OtherRepoGh(self.PUBLIC, GREEN)
+        with mock.patch.object(needscheck, 'needs', side_effect=AssertionError('needscheck was called')):
+            code, lines = run(['230', '--repo', self.PUBLIC, '--no-quick-check'], fake, land=never)
+        self.assertEqual((code, lines), (0, ['PR #230 GREEN at b025f27']))
+
+    def test_required_check_not_listed_yet_counts_as_running_until_it_passes(self):
+        """Checks required by the other repo's `main` branch protection that GitHub has not listed yet count as running."""
+        missing_one = dict(GREEN, statusCheckRollup=[c for c in GREEN['statusCheckRollup'] if c['name'] != 'discovery-stream'])
+        expected = tuple(c['name'] for c in GREEN['statusCheckRollup'])
+        code, lines = run(['230', '--repo', self.PUBLIC, '--now'], OtherRepoGh(self.PUBLIC, missing_one, contexts=expected), land=never)
+        self.assertEqual((code, lines), (0, [
+            'PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for discovery-stream (not listed by GitHub yet)']))
+
+        fake = OtherRepoGh(self.PUBLIC, missing_one, missing_one, GREEN, contexts=expected)
+        code, lines = run(['230', '--repo', self.PUBLIC], fake, land=never)
+        self.assertEqual((code, lines), (0, ['PR #230: watching 3 checks at b025f27, 1 still running', 'PR #230 GREEN at b025f27']))
+        self.assertEqual(len(fake.calls), 3)
+        self.assertEqual(len(fake.branch_calls), 1)  # protection read once
+
+        code, lines = run(['230', '--repo', self.PUBLIC, '--timeout', '30'],
+                          OtherRepoGh(self.PUBLIC, missing_one, contexts=expected), land=never)
+        self.assertEqual((code, lines[-1]), (3, 'PR #230 TIMEOUT at b025f27: 1 of 3 checks still running after 30 s; '
+                                                'not listed by GitHub: discovery-stream'))
+
+    def test_failed_check_on_another_repo_is_told_at_once_by_name(self):
+        failed_early = with_checks(RED, **{'a4-isolated': {'status': 'IN_PROGRESS', 'conclusion': ''}})
+        fake = OtherRepoGh(self.PUBLIC, failed_early, GREEN, branch_response=prwatch.GhError('HTTP 502'))
+        code, lines = run(['230', '--repo', self.PUBLIC], fake, land=never)
+        self.assertEqual((code, lines), (1, ['PR #230 RED at b025f27: discovery-stream (1 check still running)']))
+        self.assertEqual(len(fake.calls), 1)
+        self.assertEqual(fake.branch_calls, [])
+
+    def test_unreadable_or_empty_branch_protection_is_never_green(self):
+        bad_responses = (
+            (prwatch.GhError('gh: Bad Gateway (HTTP 502)'), 'HTTP 502'),
+            (prwatch.GhError('gh: Not Found (HTTP 404)'), 'HTTP 404'),
+            ('not json', ''),
+            ({'name': 'main', 'protection': {'enabled': False}}, 'no protection enabled'),
+            ({'name': 'main', 'protection': {'enabled': True}}, 'no required_status_checks'),
+            ({'name': 'main', 'protection': {'enabled': True, 'required_status_checks': {'contexts': [], 'checks': []}}}, 'names no required check'),
+        )
+        for resp, expected_msg in bad_responses:
+            with self.subTest(resp=resp):
+                code, lines = run(['230', '--repo', self.PUBLIC, '--now'], OtherRepoGh(self.PUBLIC, GREEN, branch_response=resp), land=never)
+                self.assertEqual(code, 2, lines)
+                if expected_msg:
+                    self.assertIn(expected_msg, lines[0])
+
+    def test_checks_fallback_and_non_main_base_and_sha_and_fail_log_on_another_repo(self):
+        # When `contexts` is absent/empty, falls back to `required_status_checks.checks[].context`.
+        checks_only = {
+            'name': 'main',
+            'protection': {
+                'enabled': True,
+                'required_status_checks': {
+                    'contexts': [],
+                    'checks': [{'context': c['name'], 'app_id': 15368} for c in GREEN['statusCheckRollup']],
+                },
+            },
+        }
+        self.assertEqual(run(['230', '--repo', self.PUBLIC, '--now'],
+                             OtherRepoGh(self.PUBLIC, GREEN, branch_response=checks_only), land=never),
+                         (0, ['PR #230 GREEN at b025f27']))
+
+        # Non-main base does not read main's protection.
+        fake_dev = OtherRepoGh(self.PUBLIC, dict(GREEN, baseRefName='dev'), branch_response=prwatch.GhError('HTTP 404'))
+        self.assertEqual(run(['230', '--repo', self.PUBLIC, '--now'], fake_dev, land=never), (0, ['PR #230 GREEN at b025f27']))
+        self.assertEqual(fake_dev.branch_calls, [])
+
+        # Explicit --sha is still honored.
+        pushed = 'c0ffee1' + GREEN['headRefOid'][7:]
+        code, lines = run(['230', '--repo', self.PUBLIC, '--sha', 'c0ffee1'],
+                          OtherRepoGh(self.PUBLIC, GREEN, dict(GREEN, headRefOid=pushed)), land=never)
+        self.assertEqual((code, lines[-1]), (0, 'PR #230 GREEN at c0ffee1'))
+
+        # --fail-log works read-only on another repo.
+        jid = FailLogTest.JOB_DISCOVERY
+        fake_log = OtherRepoGh(self.PUBLIC, RED, logs={jid: 'line 1\n\x1b[31mline 2\x1b[0m\n'})
+        code, lines = run(['230', '--repo', self.PUBLIC, '--fail-log', '--lines', '2'], fake_log, land=never)
+        self.assertEqual(code, 0, lines)
+        self.assertIn('line 2', '\n'.join(lines))
+        self.assertEqual(fake_log.log_calls, [['api', f'repos/{self.PUBLIC}/actions/jobs/{jid}/logs', '--allow-escape-sequences']])
+
+    def test_cli_subprocess_reaches_caller_and_never_acts_on_another_repo(self):
+        """End-to-end CLI invocation (`prwatch.py` as `__main__`, with `landing.land` wired in) against a stand-in `gh`:
+        plain `<pr> --repo`, `--now --repo`, RED, missing required check, and refused `--queue --repo`."""
+        here = os.path.dirname(os.path.abspath(__file__))
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, 'gh'), 'w') as f:
+                f.write(
+                    f'#!{sys.executable}\nimport json, os, sys\nsys.path.insert(0, {here!r})\nimport test_prwatch\n'
+                    "cfg = json.loads(os.environ['OTHER_REPO_CFG'])\n"
+                    "fake = test_prwatch.OtherRepoGh(cfg['repo'], cfg['answer'], contexts=cfg['contexts'])\n"
+                    "print(fake(sys.argv[1:]))\n"
+                )
+            os.chmod(f.name, 0o755)
+            all_names = [c['name'] for c in GREEN['statusCheckRollup']]
+            missing_one = dict(GREEN, statusCheckRollup=[c for c in GREEN['statusCheckRollup'] if c['name'] != 'discovery-stream'])
+            cases = (
+                (['230', '--repo', self.PUBLIC], GREEN, 0, 'PR #230 GREEN at b025f27'),
+                (['230', '--repo', self.PUBLIC, '--now'], missing_one, 0,
+                 'PR #230 STILL RUNNING at b025f27: 2 of 3 checks passed, none failed; waiting for discovery-stream (not listed by GitHub yet)'),
+                (['230', '--repo', self.PUBLIC], RED, 1, 'PR #230 RED at b025f27: discovery-stream'),
+                (['--queue', '230', '--repo', self.PUBLIC], GREEN, 2, ''),
+            )
+            for argv, answer, want_code, want_line in cases:
+                with self.subTest(argv=argv):
+                    env = {**os.environ, 'PATH': folder + os.pathsep + os.environ['PATH'],
+                           'OTHER_REPO_CFG': json.dumps({'repo': self.PUBLIC, 'answer': answer, 'contexts': all_names})}
+                    r = subprocess.run([sys.executable, '-I', os.path.join(here, 'prwatch.py'), *argv],
+                                       capture_output=True, text=True, timeout=60, cwd=folder, env=env)
+                    self.assertEqual(r.returncode, want_code, r.stdout + r.stderr)
+                    if want_line:
+                        self.assertEqual(r.stdout.strip(), want_line)
+                    else:
+                        self.assertIn('read-only', r.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()
