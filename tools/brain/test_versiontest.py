@@ -256,7 +256,8 @@ class VersionTestCase(unittest.TestCase):
             os.makedirs(self.path(folder))
         for name in ('versionfile.py', 'publishversion.py'):  # signversion.py imports both
             shutil.copy(os.path.join(REPO, 'release', name), self.path('repo/release'))
-        for name in ('signversion.py', 'lastsearch.py', 'freshfolder.py', 'versiontest.py', 'versiontest_inside.py'):
+        for name in ('signversion.py', 'lastsearch.py', 'freshfolder.py', 'versiontest.py', 'versionsteps.py', 'versionthere.py', 'versiontest_inside.py',
+                     'batchgo.py', 'brain_state.py', 'checkwatch.py', 'thinkpad.py', 'turns.py'):
             shutil.copy(os.path.join(HERE, name), self.path('repo/tools/brain'))
         stand_in_search(self.path('repo'))
         stand_in_home(self.home)

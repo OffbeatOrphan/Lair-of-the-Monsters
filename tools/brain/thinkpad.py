@@ -1,6 +1,6 @@
 """The ThinkPad, where every live check runs (#1180): `ThinkPad` starts one there and reads how it went (batchrun.py), over SSH or,
 on the ThinkPad itself, without; `freshen` and `backup` keep the notes the same on both machines: they say what was played, how much
-of the allowance is left and what each check showed.
+of the allowance is left and what each check showed. `ThinkPad.open` starts another program there, to talk with (versiontest.py, #1301).
 
 Where it is stands in ~/.config/codename-kaiju/thinkpad.json (mode 600) and nowhere in this repo, which is public, or in the notes:
 
@@ -71,6 +71,14 @@ class ThinkPad:
         if r.returncode == NO_CONNECTION and not self.here:
             raise NoAnswer(self.nameless((r.stderr.strip().splitlines() or ['the connection was lost'])[-1]))
         return r
+
+    def open(self, line, stderr):
+        """The shell line `line` started there, to talk with: its stdin and stdout are pipes, unbuffered. Ctrl+C here does not reach it. No
+        key or setting of this computer goes along: ssh gets only what it needs itself of the environment, and passes on no key agent."""
+        env = {k: os.environ[k] for k in ('HOME', 'PATH', 'USER', 'LANG', 'SSH_AUTH_SOCK') if k in os.environ}
+        alone = ['-o', 'ForwardAgent=no', '-o', 'ForwardX11=no', '-o', 'ClearAllForwardings=yes', '-o', 'ControlPath=none']
+        return subprocess.Popen(['sh', '-c', line] if self.here else [*self.ssh(), *alone, self.login, line], env=env, cwd=os.path.expanduser('~'),
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr, bufsize=0, start_new_session=True)
 
     def nameless(self, text):
         """`text` without the ThinkPad's login and address."""

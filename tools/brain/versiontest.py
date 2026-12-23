@@ -8,46 +8,49 @@ when that passed does the owner's `finish` (release.py) put the signature on the
 
 A session runs it (#1287). It takes no key of the owner's, drops one it is given, and never puts a signature on: it reads what `sign`
 saved here (`signversion.saved`), which must fit the signed Version file, and the older Version, which is public. Each step starts on
-a blank machine (~/kf-test-machine), with those exact files and the signature given to it as a published Release (versiontest_inside.py):
+a blank machine (~/kf-test-machine, on the ThinkPad), with those exact files and the signature given to it as a published Release (versiontest_inside.py):
 - the update from the newest published Version that has the Updater. With none, as for 0.1.1, from the newest Test Version
   before it; a Test Version is tried from that one too;
 - a forced failure, from that same Version: it must go back by itself with the settings kept.
 A passed step is kept with the signature, for that exact Version file, so a run that was stopped goes on where it was. After a
 step that did not pass the machine is off with its disk kept, and the step's log says what happened. The machine does not start while a
 live check plays. The first and the last line stop in an old or changed folder (freshfolder.py).
-In three parts, for #1301: the plan (`make_plan`), the steps on the machine (`run_steps`), the record (`Keeper`).
+The plan (`make_plan`) and the record (`Keeper`) are made here, on the Dell; the steps run on the ThinkPad (#1301; versionthere.py), which has
+the memory, and never beside a live check there. It says so in its first line. Where the ThinkPad cannot start them (off, out of reach, its
+machine not whole), it says why and runs them here. A lost connection, a run that is stopped or an answer it cannot read is no pass, and
+the machine there turns itself off within 3 minutes; the same line again goes on where it was.
 
 `stand-in` gives the machine a Release's files: `unsigned` leaves the signature out, `changed` changes one letter of the Version file
 after it was signed. A draft's needs the owner's key, so only the owner types that.
 """
 import contextlib
-import dataclasses
 import datetime
-import fcntl
 import io
 import json
 import os
 import re
 import select
+import shlex
 import signal
 import subprocess
 import sys
-import tarfile
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python3 -I leaves it off
+import batchgo  # noqa: E402  where the live checks' turn is kept
 import signversion  # noqa: E402  what the owner signed, and the record of what passed
+import thinkpad  # noqa: E402
 import versionfile  # noqa: E402
+import versionsteps  # noqa: E402  the steps, and the blank machine
+import versionthere  # noqa: E402  the same on the ThinkPad
 from signversion import Stop, gh, release_file  # noqa: E402
+from versionsteps import MINUTE, Plan, Step  # noqa: E402
 
-MACHINE = os.path.expanduser('~/kf-test-machine')
-INSIDE = 'versiontest_inside.py'
-FOLDER = 'versiontest'  # in the machine's home folder
-MINUTE = float(os.environ.get('KF_STAND_IN_MINUTE', 60))  # seconds
-MEMINFO = os.environ.get('KF_STAND_IN_MEMINFO', '/proc/meminfo')
-MIN_MEMORY_MIB = 6144  # 6 GB, matching ~/kf-test-machine/start
-START_LOW_MEMORY = 'not started: under 6 GB of memory available'  # ~/kf-test-machine/start
+THINKPAD, THIS_COMPUTER = 'the ThinkPad', 'this computer'
+KEPT = 'What passed before is kept: the same line again goes on where it was.'
+TURNS_ITSELF_OFF = 'The blank machine there turns itself off within 3 minutes.'  # versionthere.py: SILENCE, STOPPING and the force after it
 PROGRESS_FILE = 'progress.json'  # beside tested.json: step, start and last duration
 DURATIONS_FILE = os.path.join(signversion.SIGNED_FOLDER, 'versiontest-durations.json')
 USAGE = __doc__.split('\n\n')[1]
@@ -99,164 +102,6 @@ def served(number, data, signature, about, parts):
     return {f'releases/{versionfile.tag(number)}/{name}': content for name, content in files.items() if content is not None}
 
 
-# --- The blank machine, by its own commands
-def stream_output(proc, label, on_line=None, started=None):
-    """Stream `proc.stdout` line by line as it comes, printing a heartbeat every 30 s (MINUTE / 2) of silence."""
-    interval = MINUTE / 2
-    started = time.monotonic() if started is None else started
-    last_output = time.monotonic()
-    fd = proc.stdout.fileno()
-    buf = b''
-    lines = []
-
-    def emit(raw_line):
-        nonlocal last_output
-        line = raw_line.decode('utf-8', errors='replace')
-        lines.append(line)
-        last_output = time.monotonic()
-        if on_line is not None:
-            on_line(line)
-        else:
-            print('  ' + line, end='', flush=True)
-
-    try:
-        while True:
-            wait_for = max(0.0, last_output + interval - time.monotonic())
-            ready, _, _ = select.select([fd], [], [], wait_for)
-            if ready:
-                chunk = os.read(fd, 4096)
-                if not chunk:
-                    break
-                buf += chunk
-                while b'\n' in buf:
-                    raw_line, buf = buf.split(b'\n', 1)
-                    emit(raw_line + b'\n')
-            else:
-                elapsed = int(time.monotonic() - started)
-                print(f'  still running: {label} ({elapsed}s)', flush=True)
-                last_output = time.monotonic()
-    except BaseException:
-        proc.terminate()
-        raise
-    if buf:
-        emit(buf + (b'\n' if not buf.endswith(b'\n') else b''))
-    return ''.join(lines)
-
-
-def machine(*argv):
-    with subprocess.Popen([os.path.join(MACHINE, argv[0]), *argv[1:]], stdin=subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as p:
-        out = stream_output(p, f"the blank machine's `{argv[0]}`")
-        code = p.wait()
-    if code != 0:
-        raise Stop(f"The blank machine's `{argv[0]}` says: {out.strip()}")
-
-
-def machine_is_on():
-    return subprocess.run(['systemctl', '--user', '-q', 'is-active', 'kf-test-machine']).returncode == 0
-
-
-def available_memory_mib():
-    with open(MEMINFO, encoding='utf-8') as f:
-        for line in f:
-            if line.startswith('MemAvailable:'):
-                return int(line.split()[1]) // 1024
-    raise Stop(f'Could not read available memory from {MEMINFO}.')
-
-
-def memory_timeout_error():
-    free = available_memory_mib()
-    if free < MIN_MEMORY_MIB:
-        missing = MIN_MEMORY_MIB - free
-        return Stop(
-            f'Not enough memory after 10 minutes: {free} MiB ({free / 1024:.1f} GB) free, '
-            f'{missing} MiB ({missing / 1024:.1f} GB) missing (needs 6 GB). Close something and run the same line again.')
-    return Stop(
-        'Not enough memory after 10 minutes: the blank machine kept refusing under 6 GB of memory available. '
-        'Close something and run the same line again.')
-
-
-def wait_for_memory(deadline=None, next_say=None):
-    """Wait until `deadline` (default 10 minutes) for 6 GB of available memory, reporting free and missing at once and every 30s."""
-    free = available_memory_mib()
-    if free >= MIN_MEMORY_MIB:
-        return next_say
-    now = time.monotonic()
-    if deadline is None:
-        deadline = now + 10 * MINUTE
-    if next_say is None:
-        next_say = now
-    while True:
-        free = available_memory_mib()
-        if free >= MIN_MEMORY_MIB:
-            return next_say
-        missing = MIN_MEMORY_MIB - free
-        now = time.monotonic()
-        if now >= deadline:
-            raise memory_timeout_error()
-        if now >= next_say:
-            print(
-                f'Waiting for memory: {free} MiB ({free / 1024:.1f} GB) free, '
-                f'{missing} MiB ({missing / 1024:.1f} GB) missing (needs 6 GB)...',
-                flush=True)
-            next_say = now + MINUTE / 2
-        time.sleep(min(MINUTE / 12, max(0.0, min(next_say, deadline) - time.monotonic())))
-
-
-@contextlib.contextmanager
-def the_machine():
-    """The machine for this run alone."""
-    try:
-        fd = os.open(MACHINE, os.O_RDONLY)
-    except FileNotFoundError:
-        raise Stop(f'The blank test machine is not on this computer ({MACHINE}).') from None
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield
-    except BlockingIOError:
-        raise Stop('Another run of this test uses the blank machine.') from None
-    finally:
-        os.close(fd)
-
-
-def send(files):
-    """Puts {path: bytes} in the machine's FOLDER, with the program for it, in place of what was there."""
-    with open(os.path.join(HERE, INSIDE), 'rb') as f:
-        files = {INSIDE: f.read(), **files}
-    packed = io.BytesIO()
-    with tarfile.open(fileobj=packed, mode='w') as tar:
-        for name, data in files.items():
-            info = tarfile.TarInfo(name)
-            info.size, info.mode = len(data), 0o644
-            tar.addfile(info, io.BytesIO(data))
-    r = subprocess.run([os.path.join(MACHINE, 'ssh'), f'rm -rf {FOLDER} && mkdir {FOLDER} && tar -x -C {FOLDER}'],
-                       input=packed.getvalue(), capture_output=True)
-    if r.returncode != 0:
-        raise Stop(f'The files could not be put on the blank machine: {r.stderr.decode(errors="replace").strip()}')
-
-
-def inside(words, log, label='the blank machine test'):
-    """Runs the program on the machine as root: its exit code. What it says goes to `log`, and shown up to a "---" line."""
-    with open(os.path.join(MACHINE, 'password')) as f:
-        password = (f.read().strip() + '\n').encode('utf-8')  # sudo's, on the machine
-    with subprocess.Popen([os.path.join(MACHINE, 'ssh'), f'sudo -S /usr/bin/python3 -I {FOLDER}/{INSIDE} {words}'],
-                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as p:
-        with contextlib.suppress(BrokenPipeError):
-            p.stdin.write(password)
-            p.stdin.close()
-        show = True
-
-        def on_line(line):
-            nonlocal show
-            log.write(line)
-            show = show and not line.startswith('---')
-            if show:
-                print('  ' + line, end='', flush=True)
-
-        stream_output(p, label, on_line=on_line)
-        return p.wait()
-
-
 def now_iso():
     return datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
@@ -288,21 +133,6 @@ def save_last_duration(kind, seconds):
 
 
 # --- 1. The plan: all that the steps need, from what was saved and the public older Version
-@dataclasses.dataclass(frozen=True)
-class Step:
-    name: str  # as the record has it
-    kind: str  # 'update' or 'failure', versiontest_inside.py's word
-    files: dict  # {path: bytes}, all that the blank machine gets
-
-
-@dataclasses.dataclass(frozen=True)
-class Plan:
-    number: str
-    version_file: str  # its fingerprint: what a pass is a pass of
-    rehearsal: bool
-    steps: tuple
-
-
 def make_plan(number, data, version, signature, about, parts, rehearsal=False):
     """The Plan for the Version whose Version file is `data`, saying `version`."""
     release, steps = served(number, data, signature, about, parts), []
@@ -312,73 +142,213 @@ def make_plan(number, data, version, signature, about, parts, rehearsal=False):
     return Plan(number, versionfile.fingerprint(data), rehearsal, tuple(steps))
 
 
-# --- 2. The steps, on the blank machine. This part needs the Plan and the machine, no key and no file of the owner's (#1301)
-def run_steps(plan, passed, log_dir, tell):
-    """Run each step of `plan` that is not in `passed`, on a blank machine of its own; Stop at the first that does not pass. What a
-    step says goes to a file in `log_dir`. How far it is goes to `tell(state, step, seconds=None)`, state 'waiting for memory',
-    'running', 'passed' (which took `seconds`), 'failed' or 'stopped'."""
-    with the_machine():
-        if machine_is_on():
-            raise Stop('The blank machine is on, so someone may be using it. Turn it off first: ~/kf-test-machine/stop')
-        blank = False
-        for step in plan.steps:
-            if step.name in passed:
-                print(f'Passed before: {step.name}', flush=True)
-                continue
-            print(f'Codename: Kaiju {plan.number}: {step.name}', flush=True)
-            began = time.monotonic()
-            attempted_start = False
+# --- 2. The steps, beside the blank machine (versionsteps.py)
+def log_path(folder, step):
+    return os.path.join(folder, re.sub(r'[^\w.-]+', '-', step) + '.log')
+
+
+@contextlib.contextmanager
+def told_as_a_stop(folder=''):
+    """What stops the steps, as this program says it; the step's log is in `folder`."""
+    try:
+        yield
+    except versionsteps.NotPassed as e:
+        raise Stop(str(e) + (f'\nWhat happened: {log_path(folder, e.step)}' if e.step else ''), after=e.after) from None
+
+
+class Cannot(Exception):
+    """The ThinkPad did not start the steps, and will not; the words say why."""
+
+
+class OnTheThinkPad:
+    """The steps of `plan` run there (versionthere.py says how, and what comes back). A step passed once all of its lines were heard, in
+    order, for exactly this plan; the whole only when the last lines say so too, and that no machine is left on."""
+
+    def __init__(self, plan, keeper, open_log, pad):
+        self.plan, self.keeper, self.open_log, self.pad = plan, keeper, open_log, pad
+        self.left = [s for s in plan.steps if s.name not in keeper.passed]
+        try:
+            job = versionthere.job(plan, keeper.passed, os.path.relpath(batchgo.BATCHES, os.path.expanduser('~')))
+        except OSError as e:
+            raise Cannot(f"this computer's own blank machine is not whole, so the one there cannot be held against it ({e})") from None
+        self.mark = versionthere.mark(job)
+        self.out = bytearray(b'%012d' % len(job) + job)  # what is still to be sent
+        self.half = b''  # a line that is not whole yet
+        self.step = self.state = self.log = None  # the last step it told of
+        self.ready = self.done = False
+        self.cannot = self.stop = self.off = None
+
+    def run(self):
+        """Returns when all passed; Cannot when it could not be started there, Stop for any other end."""
+        with tempfile.TemporaryFile() as err:
+            self.p = self.pad.open(f'python3 -I -c {shlex.quote(versionthere.START)}', err)
             try:
-                deadline, next_say = began + 10 * MINUTE, None
-                while True:
-                    tell('waiting for memory', step)
-                    next_say = wait_for_memory(deadline, next_say)
-                    tell('running', step)
-                    if not blank:
-                        machine('reset')
-                        blank = True
-                    attempted_start = True
-                    try:
-                        machine('start')
-                    except Stop as start_err:
-                        if START_LOW_MEMORY not in str(start_err):
-                            raise
-                        attempted_start = False
-                        now = time.monotonic()
-                        if now >= deadline:
-                            raise memory_timeout_error() from None
-                        if next_say is None or now >= next_say:
-                            free = available_memory_mib()
-                            missing = max(0, MIN_MEMORY_MIB - free)
-                            print(
-                                f'Waiting for memory: {free} MiB ({free / 1024:.1f} GB) free, '
-                                f'{missing} MiB ({missing / 1024:.1f} GB) missing (needs 6 GB)...',
-                                flush=True)
-                            next_say = now + MINUTE / 2
-                        time.sleep(min(MINUTE / 12, max(0.0, deadline - time.monotonic())))
-                        continue
-                    blank = False
-                    break
-                send(step.files)
-                os.makedirs(log_dir, exist_ok=True)
-                log_path = os.path.join(log_dir, re.sub(r'[^\w.-]+', '-', step.name) + '.log')
-                with open(log_path, 'w') as log:
-                    code = inside(f'{step.kind} {FOLDER}/plan.json', log, label=step.name)
-                if code != 0:
-                    raise Stop(f'Codename: Kaiju {plan.number} did not pass: {step.name}. Do not publish it.\nWhat happened: {log_path}',
-                               after='The machine is off, its disk kept until the next run.')
-            except BaseException as e:
-                tell('failed' if isinstance(e, Stop) else 'stopped', step)
-                if attempted_start:
-                    try:
-                        machine('stop')
-                    except Stop as stop_err:
-                        print(f'The blank machine may still be on. {stop_err}', file=sys.stderr)
-                raise
-            tell('passed', step, round(time.monotonic() - began, 2))
-            print(f'Passed: {step.name}', flush=True)
-            machine('reset')
-            blank = True
+                os.set_blocking(self.p.stdin.fileno(), False)
+                try:
+                    self.listen()
+                except BaseException:
+                    self.tell_stopped()
+                    self.hang_up()
+                    raise
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    self.p.wait(10)
+                err.seek(0)
+                self.judge(self.pad.nameless((err.read().decode(errors='replace').strip().splitlines() or ['it gave no reason'])[-1]))
+            finally:
+                for f in filter(None, (self.p.stdin, self.p.stdout, self.log)):
+                    f.close()
+                if self.p.poll() is None:
+                    self.p.kill()  # only the connection: what runs there turns itself off without it
+                    self.p.wait()
+
+    def listen(self, longest=None):
+        """Until the ThinkPad has said all. With `longest`, for so many seconds at most, and only to hear that its machine is off."""
+        began = heard = beat = time.monotonic()
+        out, back = self.p.stdin, self.p.stdout
+        while True:
+            now = time.monotonic()
+            if longest is not None and (now > began + longest or self.off is not None):
+                return
+            if now > heard + 3 * MINUTE:
+                raise self.lost('it said nothing for 3 minutes') if self.ready else Cannot('it did not answer within 3 minutes')
+            if not self.out and now > beat + versionthere.BEAT:
+                self.out += b'.'
+                beat = now
+            can_read, can_write, _ = select.select([back], [out] if self.out and not out.closed else [], [], versionthere.BEAT / 5)
+            if can_write:
+                try:
+                    del self.out[:os.write(out.fileno(), self.out[:65536])]
+                except BlockingIOError:
+                    pass
+                except BrokenPipeError:  # what it said until then is still to be heard
+                    out.close()
+            if can_read:
+                data = os.read(back.fileno(), 65536)
+                if not data:
+                    return
+                heard = now
+                *lines, self.half = (self.half + data).split(b'\n')
+                for line in lines:
+                    self.hear(line, only_off=longest is not None)
+
+    def hear(self, line, only_off):
+        try:
+            kind, *what = json.loads(line)
+            hears = getattr(self, f'on_{kind}', None)
+            if not hears:
+                raise ValueError(kind)
+            if kind == 'off' or not only_off:
+                hears(*what)
+        except (ValueError, TypeError):
+            if self.ready and not only_off:  # before that, a login may say something of its own
+                raise Stop(f'The ThinkPad gave an answer that this computer cannot read, so {self.not_passed()}: {line[:200].decode(errors="replace")}',
+                           after=KEPT) from None
+
+    def on_ready(self):
+        self.ready = True
+        print(f"The blank machine's test of Codename: Kaiju {self.plan.number} runs on the ThinkPad.", flush=True)
+        self.keeper.on(THINKPAD)
+
+    def on_cannot(self, why):
+        self.cannot = why
+
+    def on_say(self, words):
+        print(words, flush=True)
+
+    def on_log(self, words):
+        if self.state != 'running':
+            raise ValueError('log')
+        if not self.log:
+            self.log = self.open_log(self.step)
+        self.log.write(words)
+
+    def on_tell(self, state, name, seconds, mark):
+        self.same_plan(mark)
+        step = self.left[0] if self.left else None
+        if not step or name != step.name or state == 'passed' and (self.state != 'running' or not isinstance(seconds, (int, float))):
+            raise ValueError(state)
+        self.step, self.state = step, state
+        self.keeper.tell(state, step, seconds)
+        if state == 'passed':
+            self.left.pop(0)
+            if self.log:
+                self.log.close()
+                self.log = None
+
+    def on_stop(self, why, after, step):
+        self.stop = Stop(why + (f'\nWhat happened: {self.log.name}' if step and self.log else ''), after=after)
+
+    def on_done(self, mark):
+        self.same_plan(mark)
+        if self.left:
+            raise ValueError('done')
+        self.done = True
+
+    def on_off(self, off):
+        self.off = off is True
+
+    def same_plan(self, mark):
+        if mark != self.mark:
+            raise Stop(f'The ThinkPad answered for another plan than this one, so {self.not_passed()}.', after=KEPT)
+
+    def not_passed(self):
+        return f'Codename: Kaiju {self.plan.number} has not passed: do not publish it'
+
+    def lost(self, why):
+        return Stop(f'The test on the ThinkPad broke off ({why}), so {self.not_passed()}.\n{TURNS_ITSELF_OFF}', after=KEPT)
+
+    def tell_stopped(self):
+        if self.step and self.state not in ('passed', 'failed', 'stopped'):
+            self.state = 'stopped'
+            self.keeper.tell('stopped', self.step)
+
+    def hang_up(self):
+        """Ends the test there, and waits to hear that its machine is off."""
+        self.p.stdin.close()
+        if self.ready:
+            print('\nStopping: the blank machine on the ThinkPad is turned off.', flush=True)
+            self.listen(longest=2.5 * MINUTE)
+            print('It is off.' if self.off else TURNS_ITSELF_OFF, flush=True)
+
+    def judge(self, last_words):
+        """After its last line: returns only when all passed."""
+        if not self.ready:
+            raise Cannot(self.cannot or f'it could not be reached ({last_words})')
+        if self.done and self.off and self.p.returncode == 0:
+            return
+        self.tell_stopped()
+        stop = self.stop
+        if not stop:
+            if self.off is not False:
+                raise self.lost(last_words)
+            stop = Stop(f'The steps on the ThinkPad ended, but {self.not_passed()}.', after=KEPT)
+        if not self.off:
+            stop.after += '\nThe blank machine on the ThinkPad may still be on. There: ~/kf-test-machine/stop'
+        raise stop
+
+
+def run(plan, keeper, folder):
+    """Each step of `plan` that has not passed yet, on the ThinkPad, or here when that cannot start it; Stop at the first that does not
+    pass. What was started there and did not pass is never tried again here by itself."""
+    def open_log(step):
+        os.makedirs(folder, exist_ok=True)
+        return open(log_path(folder, step.name), 'w')
+    before = [s.name for s in plan.steps if s.name in keeper.passed]
+    if before:
+        print(*(f'Passed before: {name}' for name in before), sep='\n', flush=True)
+    if len(before) == len(plan.steps):
+        return
+    pad = None
+    try:
+        pad = thinkpad.ThinkPad()
+        OnTheThinkPad(plan, keeper, open_log, pad).run()
+    except (Cannot, thinkpad.Trouble) as e:
+        if pad and pad.here:
+            raise Stop(f"The ThinkPad cannot run the blank machine's test: {e}.") from None
+        print(f"The ThinkPad cannot run the blank machine's test: {e}.\nSo it runs on this computer.", flush=True)
+        keeper.on(THIS_COMPUTER)
+        with told_as_a_stop(folder):
+            versionsteps.run_steps(plan, keeper.passed, open_log, keeper.tell)
 
 
 # --- 3. The record of what passed, and the progress file beside it
@@ -394,7 +364,7 @@ class Keeper:
             was = {}
         durations = was.get('durations')
         self.progress = {
-            'version': plan.number, 'versionFile': plan.version_file, 'rehearsal': plan.rehearsal, 'status': 'running',
+            'version': plan.number, 'versionFile': plan.version_file, 'rehearsal': plan.rehearsal, 'computer': THIS_COMPUTER, 'status': 'running',
             'step': was.get('step'), 'kind': was.get('kind'), 'phase': 'starting', 'startedAt': now_iso(),
             'stepStartedAt': was.get('stepStartedAt'), 'updatedAt': now_iso(), 'lastDurationSeconds': None,
             'passed': list(self.passed), 'durations': durations if isinstance(durations, dict) else {}}
@@ -403,6 +373,14 @@ class Keeper:
     def save(self, **updates):
         self.progress.update(updates, updatedAt=now_iso(), passed=list(self.passed))
         write_json_atomic(self.path, self.progress)
+
+    def on(self, computer):
+        """`computer` runs the steps."""
+        self.save(computer=computer)
+
+    def took(self, step):
+        """What the time such a step took is kept under: each computer has its own."""
+        return step.kind if self.progress['computer'] == THIS_COMPUTER else f"{step.kind}, {self.progress['computer']}"
 
     def keep_record(self):
         if self.record is not None:
@@ -414,9 +392,9 @@ class Keeper:
             if self.record and self.record['done']:  # a step more than when it passed, from a newer Version: not whole any more
                 self.record['done'] = False
                 self.keep_record()
-            self.save(step=step.name, kind=step.kind, stepStartedAt=now_iso(), lastDurationSeconds=load_last_durations().get(step.kind))
+            self.save(step=step.name, kind=step.kind, stepStartedAt=now_iso(), lastDurationSeconds=load_last_durations().get(self.took(step)))
         if state == 'passed':
-            save_last_duration(step.kind, seconds)
+            save_last_duration(self.took(step), seconds)
             self.passed.append(step.name)
             self.keep_record()
             self.progress['durations'][step.name] = seconds
@@ -444,7 +422,7 @@ def test_version(number):
     plan = make_plan(number, data, version, signature, about, files)
     folder = os.path.dirname(signversion.kept(number, PROGRESS_FILE))
     keeper = Keeper(plan, folder, signversion.tested(number, data))
-    run_steps(plan, keeper.passed, folder, keeper.tell)
+    run(plan, keeper, folder)
     keeper.done()
     print(f'\nCodename: Kaiju {number} passed on the blank machine.\nNext: the owner types, in a terminal window of their own: {signversion.FINISH} {number}')
 
@@ -460,7 +438,7 @@ def rehearse_version(number):
     plan = make_plan(number, data, version, signature, *on_github(number, version), rehearsal=True)
     folder = os.path.join(signversion.SIGNED_FOLDER, 'rehearsal', versionfile.tag(number))
     keeper = Keeper(plan, folder)
-    run_steps(plan, keeper.passed, folder, keeper.tell)
+    run(plan, keeper, folder)
     keeper.done()
     print(f'\nRehearsal of Codename: Kaiju {number} passed (from {plan.steps[-1].name.removeprefix(signversion.FAILURE)}). No pass record was written.')
 
@@ -472,11 +450,11 @@ def stand_in(number, how):
         letter = version['commit'][:1].encode()
         data = data.replace(version['commit'].encode(), (b'b' if letter == b'a' else b'a') + version['commit'][1:].encode())
     files = served(number, data, None if how == 'unsigned' else signature, *on_github(number, version))
-    with the_machine():
-        if not machine_is_on():
+    with told_as_a_stop(), versionsteps.the_machine():
+        if not versionsteps.machine_is_on():
             raise Stop('The blank machine is off. Turn it on first: ~/kf-test-machine/start --wait')
-        send(files)
-        if inside('stand-in', io.StringIO()) != 0:
+        versionsteps.send(files)
+        if versionsteps.inside('stand-in', io.StringIO()) != 0:
             raise Stop('The stand-in did not start on the blank machine.', after='')
 
 
