@@ -119,3 +119,66 @@ check('last resorts', [
   ['Paper.Lantern.2019.2160p.Ai-Enhanced.x265-NOBODY', { aiUpscale: true }],
   ['The.Upscale.2019.1080p.WEB-DL-NOBODY', { aiUpscale: false }],
 ]);
+
+check('languages in the name', [
+  ['Paper.Lantern.2019.German.1080p.BluRay-NOBODY', { languages: ['de'], severalLanguages: false }],
+  ['Paper.Lantern.2019.ITA.ENG.1080p.BluRay-NOBODY', { languages: ['en', 'it'], severalLanguages: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL-NOBODY', { languages: [], severalLanguages: false }],
+  // German and the original: DL is Dual Language there, and Download in WEB-DL
+  ['Paper.Lantern.2019.German.DL.1080p.BluRay-NOBODY', { languages: ['de'], severalLanguages: true }],
+  ['Paper.Lantern.2019.German.DL.1080p.WEB-DL-NOBODY', { languages: ['de'], severalLanguages: true }],
+  ['Paper.Lantern.2019.German.1080p.WEB-DL-NOBODY', { languages: ['de'], severalLanguages: false }],
+  ['Paper.Lantern.2019.German.1080p.WEB.DL-NOBODY', { languages: ['de'], severalLanguages: false }],
+  ['Paper.Lantern.2019.MULTi.1080p.BluRay-NOBODY', { languages: [], severalLanguages: true }],
+  ['Paper.Lantern.2019.Dual.Audio.1080p.BluRay-NOBODY', { languages: [], severalLanguages: true }],
+  ['Paper.Lantern.2019.MULTi.FRENCH.1080p.BluRay-NOBODY', { languages: ['fr'], severalLanguages: true }],
+  ['Paper.Lantern.2019.Multi.Subs.1080p.BluRay-NOBODY', { languages: [], severalLanguages: false }],
+  // A language of the title is not one of the copy
+  ['The.Danish.Lantern.2019.1080p.BluRay-NOBODY', { languages: [] }],
+  ['The.Danish.Lantern.2019.Danish.1080p.BluRay-NOBODY', { languages: ['da'] }],
+  ['The.Danish.Lantern.2019.German.1080p.BluRay-NOBODY', { languages: ['de'] }],
+]);
+
+check('subtitles in the name are no voices', [
+  ['Paper.Lantern.2019.1080p.WEB-DL.ESub-NOBODY', { languages: [], subtitles: ['en'] }],
+  ['Paper.Lantern.2019.NL.Subs.1080p.WEB-DL-NOBODY', { languages: [], subtitles: ['nl'] }],
+  ['Paper.Lantern.2019.VOSTFR.1080p.WEB-DL-NOBODY', { languages: [], subtitles: ['fr'] }],
+  ['Paper.Lantern.2019.KORSUB.1080p.WEBRip-NOBODY', { languages: [], subtitles: ['ko'] }],
+  ['Paper.Lantern.2019.German.Subbed.1080p.WEB-DL-NOBODY', { languages: [], subtitles: ['de'] }],
+  ['Paper.Lantern.2019.Japanese.ENSUB.1080p.BluRay-NOBODY', { languages: ['ja'], subtitles: ['en'] }],
+  // Spoken too, so it is both
+  ['Paper.Lantern.2019.ITA.ENG.1080p.WEB-DL.EngSub-NOBODY', { languages: ['en', 'it'], subtitles: ['en'] }],
+  ['Paper.Lantern.2019.ENG.JAP.Sub.ITA.1080p.BluRay-NOBODY', { languages: ['en', 'ja', 'it'] }],
+]);
+
+check('dubs', [
+  ['Paper.Lantern.2019.DUBBED.1080p.BluRay-NOBODY', { dubbed: true, languages: [] }],
+  ['Paper.Lantern.2019.English.Dub.1080p.BluRay-NOBODY', { dubbed: true, languages: ['en'] }],
+  ['Paper.Lantern.2019.MULTi.1080p.BluRay-NOBODY', { dubbed: false }],
+  ['Rub.a.Dub.2019.1080p.BluRay-NOBODY', { dubbed: false }],
+]);
+
+test('what the indexer says of the languages counts when the name says none', () => {
+  const said = { indexerLanguages: ['English', 'French'], indexerSubtitles: ['Dutch', 'English'] };
+  const voices = (title: string) => {
+    const { languages, severalLanguages, subtitles } = factsOf({ title, ...said });
+    return { languages, severalLanguages, subtitles };
+  };
+  assert.deepEqual(voices('Paper.Lantern.2019.1080p.WEB-DL-NOBODY'), { languages: ['en', 'fr'], severalLanguages: false, subtitles: ['nl', 'en'] });
+  assert.deepEqual(voices('Paper.Lantern.2019.MULTi.1080p.WEB-DL-NOBODY'), { languages: ['en', 'fr'], severalLanguages: false, subtitles: ['nl', 'en'] }, 'then they are named');
+  assert.deepEqual(voices('Paper.Lantern.2019.German.1080p.WEB-DL-NOBODY'), { languages: ['de'], severalLanguages: false, subtitles: ['nl', 'en'] }, 'the name goes first');
+});
+
+test('an indexer\'s words for a language become its code', () => {
+  const codes = (...said: string[]) => factsOf({ title: 'Paper.Lantern.2019.1080p.WEB-DL-NOBODY', indexerSubtitles: said }).subtitles;
+  assert.deepEqual(codes('English', 'english (US)', 'en', 'eng', 'en-GB'), ['en'], 'once each');
+  assert.deepEqual(codes('Spanish (ES)', 'Spanish'), ['es']);
+  assert.deepEqual(codes('Spanish (Latin America)'), ['es-419']);
+  assert.deepEqual(codes('es-MX'), ['es-419']);
+  assert.deepEqual(codes('Portuguese (BR)'), ['pt']);
+  assert.deepEqual(codes('Norwegian Bokmal'), ['no']);
+  assert.deepEqual(codes('nb'), ['no']);
+  assert.deepEqual(codes('Chinese (Simplified)', 'Mandarin', 'Cantonese', 'TW'), ['zh']);
+  assert.deepEqual(codes('Unknown (he)'), ['he']);
+  assert.deepEqual(codes('Unknown', '', 'Klingonish', 'Hans'), [], 'nothing that is no language');
+});

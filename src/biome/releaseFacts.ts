@@ -5,11 +5,15 @@
  */
 
 import { capReleaseName, parseMetadata, type ParsedMetadata } from '../parsers/metadataParsers.js';
+import { languageCodes } from './languageCode.js';
 import type { Color, ReleaseFacts, Service, Source } from './picks.js';
 
 /** What the facts are read from: a search's find has all of it. */
 export interface ReleaseToRead {
   title: string;
+  /** The languages its indexer says are spoken in it, and those of its subtitles, in the indexer's words. */
+  indexerLanguages?: readonly string[];
+  indexerSubtitles?: readonly string[];
 }
 
 /** The name with its title taken out, as the app reads the title: what is left are the tags. An x stands where it was,
@@ -61,6 +65,31 @@ function colorOf(visualTag: string, source: string, from: Source | 'other', tags
   return visualTag.startsWith('HDR') || /\bHLG\b/i.test(tags) ? 'hdr' : 'sdr';
 }
 
+/** What the app's reading gives for "several languages": no language by name. */
+const SEVERAL = ['multi audio', 'dual audio'];
+const UNNAMED = [...SEVERAL, 'multi subs'];
+/** A language named for its subtitles: "NLSubs", "ESub", "NL-RetailSub", "German.Subbed", and the French and Korean
+ *  words. Not "JAP sub ITA": there it stands before the subtitles' own language. */
+const SUBTITLES = /\b(?:VOSTFR|SUBFRENCH|KORSUBS?|[a-z]{1,3}(?:[ ._-]?retail)?subs?|[a-z]+[ ._-](?:subs|subbed))\b/gi;
+
+const named = (words: string): string[] => languageCodes(parseMetadata(words).languages.filter((l) => !UNNAMED.includes(l)));
+
+/** The languages of a copy: the name's, and the indexer's where the name says none. */
+function languagesOf(release: ReleaseToRead, read: ParsedMetadata, tags: string): Pick<ReleaseFacts, 'languages' | 'severalLanguages' | 'subtitles'> {
+  const subtitleWords = tags.match(SUBTITLES);
+  // Read again without the title and the subtitles, whose languages the app's reading counts too
+  const spoken = read.languages.some((l) => !UNNAMED.includes(l)) ? named(tags.replace(SUBTITLES, ' ')) : [];
+  const several = read.languages.some((l) => SEVERAL.includes(l));
+  // German.DL is German and the original; the DL of WEB-DL is a download
+  const german = spoken.length > 0 && /(?<!WEB[ ._-]?)\bDL\b/i.test(tags);
+  const languages = spoken.length ? spoken : languageCodes(release.indexerLanguages);
+  return {
+    languages,
+    severalLanguages: spoken.length || !languages.length ? several || german : false,
+    subtitles: [...new Set([...(subtitleWords ? named(`x 2000 ${subtitleWords.join(' ')}`) : []), ...languageCodes(release.indexerSubtitles)])],
+  };
+}
+
 /** Copies filmed or leaked before the film was for sale, as the app names their source. */
 const CINEMA = ['CAM', 'TeleSync', 'TeleCine', 'SCR', 'WORKPRINT'];
 /** "DC" in capitals alone, as it is a word of titles too; none of these as the first word of the name. */
@@ -78,10 +107,8 @@ export function factsOf(release: ReleaseToRead): ReleaseFacts {
   const late = afterYear(tags);
   const source = sourceOf(read.source, tags);
   return {
-    languages: [],
-    severalLanguages: false,
-    dubbed: false,
-    subtitles: [],
+    ...languagesOf(release, read, tags),
+    dubbed: /\bdub(?:bed|s)?\b/i.test(late),
     sharpness: sharpnessOf(read.resolution),
     source,
     service: source === 'web' ? serviceOf(late) : undefined,
