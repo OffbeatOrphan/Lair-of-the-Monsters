@@ -25,6 +25,7 @@ const CAM = `${NAME}.1080p.CAM.x264-EEEE`;
 const DUB = `${NAME}.FRENCH.1080p.WEB-DL.H.264-FFFF`;
 
 const PICKS: BiomePicks = {
+  screenSharpness: '4k', screenColor: 'dv',
   languages: [['en']], foreign: 'original', dubs: false, sharpness: [['4k']], source: [], service: [],
   color: [['dvHdr'], ['hdr']], extras: [], maxGbPerHour: null, holdOn: 'sharpness',
   lastResort: { cinema: false, threeD: false, burnedIn: false, aiUpscale: false, badlyMade: false },
@@ -137,3 +138,27 @@ test('neverPlaysEntry says Source / Sources in GLOSSARY words', () => {
     '2 Sources found, but your answers say never to play any of them. You can change them under Biomes in Codename: Kaiju.',
   );
 });
+
+test('screen-blocked copies are never listed, hunted, counted as sure for backups, or picked as a Gemini', () => {
+  const UHD_1440 = `${NAME}.1440p.WEB-DL.H.264-IIII`;
+  const HD = `${NAME}.720p.WEB-DL.H.264-JJJJ`;
+  const UNKNOWN = `${NAME}.WEB-DL.H.264-KKKK`;
+  answered({ screenSharpness: '1080p', screenColor: 'hdr', sharpness: [['1080p']], color: [['dvHdr', 'hdr']] });
+  const { rule, play } = ruleOf();
+  assert.equal(rule.holdsSure([found(DV_HDR), found(HDR), found(DV), found(UHD_1440)]), false);
+  assert.equal(rule.leftOut([found(DV_HDR), found(HDR), found(DV), found(UHD_1440)]), 4);
+  assert.deepEqual(names(rule.keeps([found(DV_HDR), found(UHD_1440), found(DV), found(FHD), found(HD), found(UNKNOWN)])), [FHD, HD, UNKNOWN]);
+  assert.deepEqual(names(rule.candidates([found(DV_HDR), found(UHD_1440), found(DV), found(FHD), found(HD), found(UNKNOWN)])), [FHD, HD, UNKNOWN]);
+  const biome = biomeOf(play);
+  assert.equal(isGemini(candidate(DV), candidate(FHD), biome), false);
+  assert.equal(isGemini(candidate(DV_HDR), candidate(FHD), biome), false);
+  assert.equal(isGemini(candidate(UHD_1440), candidate(FHD), biome), false);
+  const fhdDvHdr = `${NAME}.1080p.BluRay.REMUX.DV.H.265-LLLL`;
+  const fhdHdr = `${NAME}.1080p.BluRay.REMUX.HDR10.H.265-MMMM`;
+  assert.equal(isGemini(candidate(fhdDvHdr), candidate(fhdHdr), biome), true, 'Dolby Vision from a disc counts as HDR');
+  answered({ screenSharpness: '1080p', screenColor: 'sdr', sharpness: [['1080p']], color: [['sdr']] });
+  const sdrBiome = biomeOf(ruleOf().play);
+  assert.equal(isGemini(candidate(fhdDvHdr), candidate(FHD), sdrBiome), false);
+  assert.equal(isGemini(candidate(fhdHdr), candidate(FHD), sdrBiome), false);
+});
+
