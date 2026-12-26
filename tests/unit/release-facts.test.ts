@@ -35,7 +35,7 @@ check('sharpness', [
   ['Paper.Lantern.2019.2160p.WEB-DL-NOBODY', { sharpness: '4k' }],
   ['Paper.Lantern.2019.1440p.WEB-DL-NOBODY', { sharpness: '1440p' }],
   ['Paper.Lantern.2019.810p.WEB-DL-NOBODY', { sharpness: '720p' }],
-  ['Paper.Lantern.2019.480p.WEB-DL-NOBODY', { sharpness: '480p' }],
+  ['Paper.Lantern.2019.480p.WEB-DL-NOBODY', { sharpness: 'lower' }],
   ['Paper.Lantern.2019.WEB-DL-NOBODY', { sharpness: 'Unknown' }],
 ]);
 
@@ -82,6 +82,7 @@ check('color', [
   ['Paper.Lantern.2019.2160p.WEB-DL.HDR10.H.265-NOBODY', { color: 'hdr' }],
   ['Paper.Lantern.2019.2160p.WEB-DL.HDR10+.H.265-NOBODY', { color: 'hdr' }],
   ['Paper.Lantern.2019.2160p.HLG.HDTV.H.265-NOBODY', { color: 'hdr' }],
+  ['Paper.Lantern.2019.2160p.WEB-DL.DV.HLG.H.265-NOBODY', { color: 'dvHdr' }],
   ['Paper.Lantern.2019.2160p.SDR.WEB-DL.H.265-NOBODY', { color: 'sdr' }],
   ['Paper.Lantern.2019.1080p.WEB-DL.10bit.H.265-NOBODY', { color: 'sdr' }],
 ]);
@@ -168,7 +169,9 @@ test('what the indexer says of the languages counts when the name says none', ()
     return { languages, severalLanguages, subtitles };
   };
   assert.deepEqual(voices('Paper.Lantern.2019.1080p.WEB-DL-NOBODY'), { languages: ['en', 'fr'], severalLanguages: false, subtitles: ['nl', 'en'] });
-  assert.deepEqual(voices('Paper.Lantern.2019.MULTi.1080p.WEB-DL-NOBODY'), { languages: ['en', 'fr'], severalLanguages: false, subtitles: ['nl', 'en'] }, 'then they are named');
+  for (const several of ['MULTi', 'Dual.Audio']) {
+    assert.deepEqual(voices(`Paper.Lantern.2019.${several}.1080p.WEB-DL-NOBODY`), { languages: ['en', 'fr'], severalLanguages: true, subtitles: ['nl', 'en'] }, 'the name still says there are several: the indexer may name the dub alone');
+  }
   assert.deepEqual(voices('Paper.Lantern.2019.German.1080p.WEB-DL-NOBODY'), { languages: ['de'], severalLanguages: false, subtitles: ['nl', 'en'] }, 'the name goes first');
 });
 
@@ -183,7 +186,9 @@ test('an indexer\'s words for a language become its code', () => {
   assert.deepEqual(codes('nb'), ['no']);
   assert.deepEqual(codes('Chinese (Simplified)', 'Mandarin', 'Cantonese', 'TW'), ['zh']);
   assert.deepEqual(codes('Unknown (he)'), ['he']);
+  assert.deepEqual(codes('Filipino', 'Tagalog', 'tl', 'fil', 'tgl'), ['fil']);
   assert.deepEqual(codes('Unknown', '', 'Klingonish', 'Hans'), [], 'nothing that is no language');
+  assert.deepEqual(codes('und', 'Unknown (und)', 'mul', 'zxx', 'mis', 'en_12', 'ab-c1'), [], 'nor a code for none, for several, or a broken one');
 });
 
 check('release groups', [

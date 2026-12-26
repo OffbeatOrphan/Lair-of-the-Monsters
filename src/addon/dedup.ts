@@ -13,20 +13,7 @@ import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { isBareArchivePart, matchedJunkKind, safeLogTitle, JUNK_EMOJI } from './junkFilter.js';
 import { named } from '../utils/appLog.js';
-import { mergeLanguageLists } from '../utils/languageCodes.js';
-
-function mergeIndexerLanguagesOnto(kept: any, dup: any): any {
-  const langs = mergeLanguageLists(kept.indexerLanguages, dup.indexerLanguages);
-  const subs = mergeLanguageLists(kept.indexerSubtitles, dup.indexerSubtitles);
-  const langsChanged = langs !== undefined && (kept.indexerLanguages?.length !== langs.length || langs.some((v, i) => kept.indexerLanguages?.[i] !== v));
-  const subsChanged = subs !== undefined && (kept.indexerSubtitles?.length !== subs.length || subs.some((v, i) => kept.indexerSubtitles?.[i] !== v));
-  if (!langsChanged && !subsChanged) return kept;
-  return {
-    ...kept,
-    ...(langs ? { indexerLanguages: langs } : {}),
-    ...(subs ? { indexerSubtitles: subs } : {}),
-  };
-}
+import { mergeSaidLanguages } from '../utils/languageCodes.js';
 
 /**
  * Baseline junk filter — strips bare archive parts and NZB containers that
@@ -70,7 +57,7 @@ export function deduplicateByIndexerContent(allResults: any[]): any[] {
     const key = indexerContentKey(r);
     const existingIdx = seen.get(key);
     if (existingIdx !== undefined) {
-      deduped[existingIdx] = mergeIndexerLanguagesOnto(deduped[existingIdx], r);
+      deduped[existingIdx] = { ...deduped[existingIdx], ...mergeSaidLanguages(deduped[existingIdx], r) };
       duplicates.push({ title: r.title, indexer: r.indexerName || 'Unknown' });
       continue;
     }
@@ -112,7 +99,7 @@ export function deduplicateByUrl(allResults: any[]): any[] {
     }
     const existing = seen.get(r.link);
     if (existing) {
-      deduped[existing.idx] = mergeIndexerLanguagesOnto(deduped[existing.idx], r);
+      deduped[existing.idx] = { ...deduped[existing.idx], ...mergeSaidLanguages(deduped[existing.idx], r) };
       duplicates.push({ title: r.title, indexer: existing.indexer });
       continue;
     }

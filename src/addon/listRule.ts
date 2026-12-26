@@ -92,7 +92,7 @@ export function listRuleForTitle(asked: AskedTitle, facts: TitleFacts, { names =
   const play = makePlayContext({
     manifestKey: asked.manifestKey, type: asked.type, imdbId: asked.imdbId, season: asked.season, episode: asked.episode,
     aired: facts.episodeAired, episodesInSeason: facts.episodesInSeason, flow: facts.flow, show: asked.show, length: facts.tmdbLength,
-    runtime: facts.runtime,    originalLanguage: facts.originalLanguage,
+    runtime: facts.runtime, originalLanguage: facts.originalLanguage,
   });
   return { facts, play, rule: listRule(facts, play, asked.imdbId, names, () => resultsSettingsFor(asked.manifestKey)) };
 }

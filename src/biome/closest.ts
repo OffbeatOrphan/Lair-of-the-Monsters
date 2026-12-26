@@ -1,14 +1,14 @@
 // "Closest first": what comes after a person's picks when nothing picked is there, worked out from the first pick.
 // The order of a list and the words that tell it both go by this one table. The pages use it too, so it keeps to
 // what picks.ts says about that.
-import type { BiomePicks, Color, Levels, Sharpness, Source } from './picks.js';
+import type { BiomePicks, Color, Levels, ReleaseFacts, Source } from './picks.js';
 
 /** The three things a person can hold on to, in the order they count when nothing else says so. */
 export const HELD = ['sharpness', 'source', 'color'] as const;
 export type Held = (typeof HELD)[number];
 
-/** A sharpness a release can have; `lower` is anything below 720p. */
-export type AnySharpness = Sharpness | '1440p' | 'lower';
+/** A sharpness a release can have, when its name says it. */
+export type AnySharpness = Exclude<ReleaseFacts['sharpness'], 'Unknown'>;
 export interface HeldValue {
   sharpness: AnySharpness;
   source: Source;
