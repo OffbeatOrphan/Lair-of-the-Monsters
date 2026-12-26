@@ -118,6 +118,26 @@ test('several languages with only another one named still holds the original', (
   assert.deepEqual(list(found, picks(), ENGLISH), ['german and more']);
 });
 
+test('Latin American Spanish is the original of a title listed as Spanish; as a pick it stays apart', () => {
+  const SPANISH: TitleToOrder = { originalLanguage: 'es', minutes: 120 };
+  const found = [release('says latin american', { languages: ['es-419'] }, 10), release('says spanish', { languages: ['es'] }, 20), release('says english', { languages: ['en'] }, 30)];
+  assert.deepEqual(list(found, picks(), SPANISH), ['says spanish', 'says latin american']);
+  assert.deepEqual(list(found, picks({ dubs: true }), SPANISH), ['says spanish', 'says latin american', 'says english']);
+  assert.deepEqual(list(found, picks({ foreign: 'dubbed', languages: [['es-419'], ['en']] }), SPANISH), ['says latin american', 'says english', 'says spanish']);
+  assert.deepEqual(list(found, picks({ languages: [['es-419']] }), JAPANESE), [], 'a dub of any other title');
+});
+
+test('a title in Spanish is not foreign to someone who speaks Latin American Spanish: its subtitles decide nothing', () => {
+  const found = [release('subtitled', { subtitles: ['es-419'] }, 10), release('bigger', {}, 20)];
+  assert.deepEqual(list(found, picks({ languages: [['es-419']] }), { originalLanguage: 'es', minutes: 120 }), ['bigger', 'subtitled']);
+  assert.deepEqual(list(found, picks({ languages: [['es-419']] }), JAPANESE), ['subtitled', 'bigger']);
+});
+
+test('several languages with only the dub named by the indexer plays as the original', () => {
+  const found = [release('several, english named', { languages: ['en'], severalLanguages: true }), release('says english', { languages: ['en'] })];
+  assert.deepEqual(list(found, picks(), JAPANESE), ['several, english named']);
+});
+
 test('a title nobody knows the language of: only a name that says it is a dub is one', () => {
   const found = [release('says nothing', {}, 20), release('says english', { languages: ['en'] }, 10),
     release('says korean', { languages: ['ko'] }, 30), release('dubbed', { dubbed: true, languages: ['en'] }, 40)];
@@ -130,7 +150,7 @@ test('a title nobody knows the language of: only a name that says it is a dub is
 const LAST_RESORT = { cinema: 'cinema recording', threeD: '3D', burnedIn: 'burned-in subtitles', aiUpscale: 'AI upscale', badlyMade: 'badly made copy' } as const;
 for (const key of Object.keys(LAST_RESORT) as (keyof typeof LAST_RESORT)[]) {
   test(`${LAST_RESORT[key]}: left out on Never; switched on, behind everything else`, () => {
-    const found = [release('last resort', { [key]: true, sharpness: '4k', source: 'remux' }, 60), release('soft and small', { sharpness: '480p' }, 1)];
+    const found = [release('last resort', { [key]: true, sharpness: '4k', source: 'remux' }, 60), release('soft and small', { sharpness: 'lower' }, 1)];
     assert.deepEqual(list(found, picks()), ['soft and small']);
     assert.deepEqual(list(found, picks({ lastResort: { ...NEVER, [key]: true } })), ['soft and small', 'last resort']);
     const others = Object.fromEntries(Object.keys(NEVER).map((k) => [k, k !== key])) as BiomePicks['lastResort'];
@@ -153,7 +173,7 @@ test('Dolby Vision without HDR goes behind the rest, a switched-on last resort t
 
 test('over the size limit: behind the rest, the closest to the picks first and the smaller of two that are alike', () => {
   const found = [release('huge', { sharpness: '4k' }, 60), release('big', { sharpness: '4k' }, 30), release('big and soft', { sharpness: '720p' }, 20),
-    release('at the limit', { sharpness: '480p' }, 16), release('small', { sharpness: '480p' }, 1)];
+    release('at the limit', { sharpness: 'lower' }, 16), release('small', { sharpness: 'lower' }, 1)];
   assert.deepEqual(list(found, picks({ sharpness: [['4k']], maxGbPerHour: 8 })), ['at the limit', 'small', 'big', 'huge', 'big and soft']);
   assert.deepEqual(list(found, picks({ sharpness: [['4k']] })), ['huge', 'big', 'big and soft', 'at the limit', 'small']);
   assert.deepEqual(list(found, picks({ sharpness: [['4k']], maxGbPerHour: 8 }), { originalLanguage: 'en' }),
@@ -169,9 +189,9 @@ test('two equal and one below: the equal ones by size, the lower one after both,
 
 const named = <K extends 'sharpness' | 'source' | 'color'>(key: K, values: string[]) => values.map((v) => release(v, { [key]: v }));
 const CLOSEST: ['sharpness' | 'source' | 'color', string, string[]][] = [
-  ['sharpness', '4k', ['4k', '1440p', '1080p', '720p', '480p', 'Unknown']],
-  ['sharpness', '1080p', ['1080p', '1440p', '4k', '720p', '480p', 'Unknown']],
-  ['sharpness', '720p', ['720p', '1080p', '480p', '1440p', '4k', 'Unknown']],
+  ['sharpness', '4k', ['4k', '1440p', '1080p', '720p', 'lower', 'Unknown']],
+  ['sharpness', '1080p', ['1080p', '1440p', '4k', '720p', 'lower', 'Unknown']],
+  ['sharpness', '720p', ['720p', '1080p', 'lower', '1440p', '4k', 'Unknown']],
   ['source', 'remux', ['remux', 'bluray', 'web', 'other']],
   ['source', 'bluray', ['bluray', 'remux', 'web', 'other']],
   ['source', 'web', ['web', 'bluray', 'remux', 'other']],
@@ -252,7 +272,7 @@ test('subtitles in the person\'s languages, by level, for a foreign title only',
 
 test('nothing picked at all: the sharper, then the better source, then the bigger file', () => {
   const found = [
-    release('480p', { sharpness: '480p', source: 'remux' }, 90), release('not said', { sharpness: 'Unknown' }, 90), release('1440p', { sharpness: '1440p' }, 1),
+    release('480p', { sharpness: 'lower', source: 'remux' }, 90), release('not said', { sharpness: 'Unknown' }, 90), release('1440p', { sharpness: '1440p' }, 1),
     release('4k web', { sharpness: '4k' }, 30), release('4k bluray', { sharpness: '4k', source: 'bluray' }, 20), release('4k remux', { sharpness: '4k', source: 'remux' }, 10),
     release('4k television', { sharpness: '4k', source: 'other' }, 80), release('4k web, bigger', { sharpness: '4k' }, 40),
   ];

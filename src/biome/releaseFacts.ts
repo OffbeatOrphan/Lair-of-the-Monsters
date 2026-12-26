@@ -36,11 +36,11 @@ function afterYear(tags: string): string {
   return at?.[1] ? tags.slice(at.index) : tags;
 }
 
-/** The app's word for a resolution; an odd height (810p) is the nearest one a person can pick. */
-function sharpnessOf(resolution: string): string {
-  const lines = /^\d+p$/.test(resolution) ? parseInt(resolution, 10) : 0;
-  if (lines === 1440 || lines < 650) return resolution;
-  return lines >= 1800 ? '4k' : lines >= 1000 ? '1080p' : '720p';
+/** The app's word for a resolution as the order's; an odd height (810p) is the nearest one a person can pick. */
+function sharpnessOf(resolution: string): ReleaseFacts['sharpness'] {
+  if (resolution === '4k' || resolution === '1440p') return resolution;
+  const lines = parseInt(resolution, 10);
+  return !lines ? 'Unknown' : lines >= 1800 ? '4k' : lines >= 1000 ? '1080p' : lines >= 650 ? '720p' : 'lower';
 }
 
 function sourceOf(source: string, tags: string): Source | 'other' {
@@ -63,12 +63,13 @@ function serviceOf(tags: string): Service | undefined {
 }
 
 function colorOf(visualTag: string, source: string, from: Source | 'other', tags: string): Color {
+  // HLG is HDR as television sends it; the app's reading does not know it
+  const hlg = /\bHLG\b/i.test(tags);
   if (/\bDV\b/.test(visualTag)) {
     // Dolby Vision named alone: a disc always has HDR under it, a service's file does not
-    return visualTag.includes(',') || (from !== 'web' && /remux|bluray|bdrip|brrip/i.test(source)) ? 'dvHdr' : 'dv';
+    return hlg || visualTag.includes(',') || (from !== 'web' && /remux|bluray|bdrip|brrip/i.test(source)) ? 'dvHdr' : 'dv';
   }
-  // HLG is HDR as television sends it; the app's reading does not know it
-  return visualTag.startsWith('HDR') || /\bHLG\b/i.test(tags) ? 'hdr' : 'sdr';
+  return visualTag.startsWith('HDR') || hlg ? 'hdr' : 'sdr';
 }
 
 /** What the app's reading gives for "several languages": no language by name. */
@@ -91,7 +92,8 @@ function languagesOf(release: ReleaseToRead, read: ParsedMetadata, tags: string)
   const languages = spoken.length ? spoken : languageCodes(release.indexerLanguages);
   return {
     languages,
-    severalLanguages: spoken.length || !languages.length ? several || german : false,
+    // Also when the indexer names some: it may name the dub alone
+    severalLanguages: several || german,
     subtitles: [...new Set([...(subtitleWords ? named(`x 2000 ${subtitleWords.join(' ')}`) : []), ...languageCodes(release.indexerSubtitles)])],
   };
 }
