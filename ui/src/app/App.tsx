@@ -18,6 +18,7 @@ import { PlaybackPage } from '@/pages/playback/PlaybackPage';
 import { InstallPage } from '@/pages/install/InstallPage';
 import { TryItStep } from '@/setup/TryIt';
 import { AccountPage } from '@/pages/Account';
+import { AddBiomePage, BiomePage, SetUpBiomeStep } from '@/biome/QuestionsRoutes';
 import { IndexersPage } from '@/pages/indexers/IndexersPage';
 
 /** Each page's component. */
@@ -56,6 +57,9 @@ export function App() {
                     const Step = builtSteps[s.path];
                     return <Route key={s.path} path={s.path} element={<Step />} />;
                   })}
+                  <Route path="/setup/biome" element={<SetUpBiomeStep />} />
+                  <Route path="/biomes/new" element={<AddBiomePage />} />
+                  <Route path="/biomes/:id" element={<BiomePage />} />
                   <Route path="*" element={<NotFoundPage />} />
                 </Routes>
               </LoginNeeded>
