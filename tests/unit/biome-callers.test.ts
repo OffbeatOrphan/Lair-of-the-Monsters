@@ -411,10 +411,10 @@ test('a stale clicked 4K tile after lowering the screen to 1080p never plays: li
   // 2. Live group with no allowed copy on main and a 1080p copy on backup: asks backup and plays only 1080p.
   clearSearchCache();
   answered({ screenSharpness: '4k', sharpness: [['4k']], color: [] });
-  const r2 = film('tt9100020', 'Fog Signal');
-  const uhdOnly = r2('2160p.WEB-DL.HDR10.H.265-AAAA');
-  const bUhd = r2('2160p.WEB-DL.H.265-BBBB');
-  const bFhd = r2('1080p.WEB-DL.H.264-CCCC');
+  const fogFilm = film('tt9100020', 'Fog Signal');
+  const uhdOnly = fogFilm('2160p.WEB-DL.HDR10.H.265-AAAA');
+  const bUhd = fogFilm('2160p.WEB-DL.H.265-BBBB');
+  const bFhd = fogFilm('1080p.WEB-DL.H.264-CCCC');
   const backup = await makeIndexer('Backup', [{ title: bUhd, size: 25 }, { title: bFhd, size: 8 }], { backup: true });
   const entries2 = await search('tt9100020', [await makeIndexer('Main', [{ title: uhdOnly, size: 25 }]), backup]);
   assert.deepEqual(listed(entries2), [uhdOnly]);
@@ -426,8 +426,8 @@ test('a stale clicked 4K tile after lowering the screen to 1080p never plays: li
   // 3. Live group with nothing allowed anywhere: failure video with zero grabs.
   clearSearchCache();
   answered({ screenSharpness: '4k', sharpness: [['4k']], color: [] });
-  const r3 = film('tt9100021', 'Dry Dock');
-  const onlyUhd = r3('2160p.WEB-DL.HDR10.H.265-AAAA');
+  const dryDockFilm = film('tt9100021', 'Dry Dock');
+  const onlyUhd = dryDockFilm('2160p.WEB-DL.HDR10.H.265-AAAA');
   const entries3 = await search('tt9100021', [await makeIndexer('Main', [{ title: onlyUhd, size: 25 }])]);
   answered({ screenSharpness: '1080p', sharpness: [['1080p']], color: [] });
   from = reactor.prepares.length;
