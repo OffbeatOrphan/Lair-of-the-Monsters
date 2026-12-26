@@ -7,6 +7,7 @@ const KEY = 'setup_biome_draft';
 /** Full answers, to check one kept answer by itself: an answer is right when these are right with it in them. */
 const RIGHT: BiomePicks = {
   ...(notSetUp() as Pick<BiomePicks, 'dubs' | 'lastResort'>),
+  screenSharpness: 'notSure', screenColor: 'notSure',
   languages: [['en']], foreign: 'original', sharpness: [], source: [['web']], service: [], color: [], extras: [], maxGbPerHour: null, holdOn: 'best',
 };
 
