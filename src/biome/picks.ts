@@ -1,4 +1,4 @@
-// A Biome's answers to its eight questions and what is known about a release (spec #1349): their shapes, the values each
+// A Biome's answers to its eight questions and what is known about a release: their shapes, the values each
 // question allows, and the check of a set of answers. The server and the settings app's pages both use this file (the
 // pages through ui/src/app/biome.ts), and the image builds the pages with this folder alone beside them: what a page
 // uses here imports nothing from outside src/biome/, no Node, and only what an ES2020 browser has.

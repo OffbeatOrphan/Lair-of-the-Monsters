@@ -1,4 +1,4 @@
-// A Biome's answers (spec #1349): the check says in words what is wrong with a set of them, and a Biome that is not set
+// A Biome's answers: the check says in words what is wrong with a set of them, and a Biome that is not set
 // up has nothing answered but the switches, which start on Never. The pages reach the same module through
 // ui/src/app/biome.ts; that the image's settings app is built with it is in container-build.test.ts.
 import test from 'node:test';
