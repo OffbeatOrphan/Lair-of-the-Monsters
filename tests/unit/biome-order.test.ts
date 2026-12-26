@@ -2,7 +2,7 @@
 // Each test names the releases by what sets them apart; everything else about them is the same.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closestFirst, inOrder, noWorse, type ListedRelease, type TitleToOrder } from '../../src/biome/order.ts';
+import { inOrder, noWorse, type ListedRelease, type TitleToOrder } from '../../src/biome/order.ts';
 import type { BiomePicks, ReleaseFacts } from '../../src/biome/picks.ts';
 
 const GB = 1e9;
@@ -298,13 +298,4 @@ test('no worse: every step but the size is the same or better', () => {
   assert.equal(may({ sharpness: '4k', color: 'hdr', burnedIn: true }), false, 'never plays');
   assert.equal(may({ sharpness: '4k', color: 'dvHdr', languages: ['de'] }), false, 'a dub nobody wants');
   assert.equal(may({ sharpness: '4k', color: 'hdr' }, 90, { ...wanted, maxGbPerHour: 30 }), false, 'over the limit');
-});
-
-// ── What comes after the picks, for the page's words ─────────────────
-
-test('the backups: the levels picked, then the closest to the first pick', () => {
-  assert.deepEqual(closestFirst('source', [['web']]), [['web'], ['bluray'], ['remux']]);
-  assert.deepEqual(closestFirst('sharpness', [['1080p'], ['4k']]), [['1080p'], ['4k'], ['1440p'], ['720p'], ['lower']]);
-  assert.deepEqual(closestFirst('color', [['hdr', 'sdr']]), [['hdr', 'sdr'], ['dvHdr'], ['dv']]);
-  assert.deepEqual(closestFirst('color', []), [], 'any');
 });

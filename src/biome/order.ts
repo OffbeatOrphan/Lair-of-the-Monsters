@@ -2,7 +2,8 @@
 // left out. Pure, and the one home of that order: every list, Pulse Hunt and the choice of a backup ask here.
 // A page may use it too, so it keeps to picks.ts's rule: nothing from outside src/biome/, no Node, ES2020.
 
-import type { BiomePicks, Color, Levels, ReleaseFacts, Sharpness, Source } from './picks.js';
+import { HELD, heldOrder, stepsAway, withClosest, type Held } from './closest.js';
+import type { BiomePicks, ReleaseFacts } from './picks.js';
 
 /** A release as the order sees it. */
 export interface ListedRelease {
@@ -55,31 +56,6 @@ export function neverPlays(facts: ReleaseFacts, picks: BiomePicks, title: TitleT
 const lastResortsOf = (facts: ReleaseFacts, picks: BiomePicks) =>
   (Object.keys(picks.lastResort) as (keyof BiomePicks['lastResort'])[]).filter((key) => facts[key]);
 
-/** The three a person can hold on to, in the order they count otherwise. */
-const HELD = ['sharpness', 'source', 'color'] as const;
-type Held = (typeof HELD)[number];
-/** What a level can hold: the picks, and for the sharpness also what nobody can pick. `lower` is all below 720p. */
-export interface Closest { sharpness: Sharpness | '1440p' | 'lower'; source: Source; color: Color }
-
-/** From each first pick, what comes closest to it. */
-const CLOSEST: { [K in Held]: Record<string, Closest[K][]> } = {
-  sharpness: {
-    '4k': ['1440p', '1080p', '720p', 'lower'],
-    '1080p': ['1440p', '4k', '720p', 'lower'],
-    '720p': ['1080p', 'lower', '1440p', '4k'],
-  },
-  source: { remux: ['bluray', 'web'], bluray: ['remux', 'web'], web: ['bluray', 'remux'] },
-  color: { dvHdr: ['hdr', 'sdr', 'dv'], dv: ['dvHdr', 'hdr', 'sdr'], hdr: ['dvHdr', 'sdr', 'dv'], sdr: ['hdr', 'dvHdr', 'dv'] },
-};
-
-/** The levels a person picked, then what they did not pick, the closest to their first pick first; [] for "any". */
-export function closestFirst<K extends Held>(question: K, picked: BiomePicks[K]): Levels<Closest[K]> {
-  const levels = picked as Levels<Closest[K]>;
-  if (!levels.length) return [];
-  const all = levels.flat();
-  return [...levels, ...CLOSEST[question][levels[0][0]].filter((v) => !all.includes(v)).map((v) => [v])];
-}
-
 /** The name reader's word as the order's: a height it has no word for (810p) is the one it is closest to. */
 function sharpnessOf(word: string): string {
   if (word === '4k' || word === '1440p' || word === 'Unknown') return word;
@@ -95,15 +71,6 @@ function levelOf(levels: readonly (readonly string[])[], value: string | undefin
   return at < 0 ? levels.length : at;
 }
 
-/** How many steps a release is away from the best level, for "the closest to all of it": 1440p is half a step, so what
- *  comes after it is not a step further for it. */
-function stepsAway(levels: readonly (readonly string[])[], value: string): number {
-  const at = levelOf(levels, value);
-  if (at === levels.length) return at;
-  const before = levels.slice(0, at).filter((level) => !level.includes('1440p')).length;
-  return value === '1440p' ? before - 0.5 : before;
-}
-
 /** The best first, for a question nobody answered. A sharpness the name does not say is likelier to be a fair one. */
 const SHARPEST = ['4k', '1440p', '1080p', '720p', 'Unknown', 'lower'], BEST_SOURCE = ['remux', 'bluray', 'web', 'other'];
 
@@ -115,8 +82,11 @@ const sizeStep = (size: number): number => (size > 0 ? Math.round(Math.log(size)
 function stepsOf({ facts, size }: ListedRelease, picks: BiomePicks, title: TitleToOrder): number[] {
   const { languages, holdOn, maxGbPerHour } = picks;
   const over = maxGbPerHour !== null && !!title.minutes && size / 1e9 / (title.minutes / 60) > maxGbPerHour;
-  const held = [...HELD].sort((a, b) => Number(b === holdOn) - Number(a === holdOn))
-    .map((question) => ({ levels: closestFirst(question, picks[question]) as string[][], value: valueOf(question, facts) }));
+  const held = heldOrder(holdOn).map((question) => {
+    const levels: string[][] = withClosest(question, picks[question]), at = levelOf(levels, valueOf(question, facts));
+    // On no level at all (television, a sharpness the name does not say): further than every one of them.
+    return { at, steps: at < levels.length ? stepsAway(levels, at) : at };
+  });
   const foreign = !languages.flat().some((l) => l === title.originalLanguage);
   const nothingPicked = ![...HELD, 'extras' as const].some((question) => picks[question].length);
   return [
@@ -125,8 +95,8 @@ function stepsOf({ facts, size }: ListedRelease, picks: BiomePicks, title: Title
     Number(facts.color === 'dv' && !picks.color.flat().includes('dv')),
     lastResortsOf(facts, picks).length,
     Number(over),
-    holdOn === 'best' ? held.reduce((sum, { levels, value }) => sum + stepsAway(levels, value), 0) : 0,
-    ...held.map(({ levels, value }) => levelOf(levels, value)),
+    holdOn === 'best' ? held.reduce((sum, { steps }) => sum + steps, 0) : 0,
+    ...held.map(({ at }) => at),
     facts.source === 'web' ? levelOf(picks.service, facts.service) : 0,
     ...picks.extras.map((level) => level.filter((extra) => !facts[extra]).length),
     foreign ? Math.min(...facts.subtitles.map((l) => levelOf(languages, l)), languages.length) : 0,
