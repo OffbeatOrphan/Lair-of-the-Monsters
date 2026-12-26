@@ -130,7 +130,7 @@ async function startFakeUsenetLogin() {
 
 /**
  * Start the fakes, write Codename: Kaiju's config.json pointing at them (with `config` merged over it) and start the real
- * server. Returns { base, backend, news, indexer, tmdb, tvdb, usenet, setupUser(), setUpBiome(), savedProviders(), kill(), restart(),
+ * server. Returns { base, backend, news, indexer, tmdb, tvdb, usenet, setupUser(), setUpBiome(), giveOldSettings(), savedProviders(), kill(), restart(),
  * stop(), log() }.
  * - `usenet`: a provider that checks the login (USENET_LOGIN); not in the config.
  * - `backend`: the fake Yamata Reactor (fake-reactor.mjs). The server starts it as its own; `backend.configs` holds each
@@ -214,6 +214,16 @@ export async function createUiWorld({ root, config = {}, presetHosts = [], redir
       const r = await fetch(`${base}/api/profiles/${manifestKey}/picks`, { method: 'PUT',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ picks: ANY_PICKS }) });
       if (!r.ok) throw new Error('the Biome was not set up: ' + await r.text());
+    },
+    /** Give an added Biome three old settings (which resolutions to show, what to prefer, entries per resolution), as one
+     *  from before Version 0.9.2 has them in users.json: nothing in the app changes them. Restarts Codename: Kaiju. */
+    async giveOldSettings(key, filters) {
+      await kill();
+      const file = root + '/config/users.json';
+      const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+      saved.users.flatMap((u) => u.manifests).find((m) => m.id === key).filters = filters;
+      fs.writeFileSync(file, JSON.stringify(saved));
+      await start();
     },
     /** The Usenet providers as Codename: Kaiju keeps them in its config.json: no settings answer says a password. */
     savedProviders: () => JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).healthChecks?.providers ?? [],
