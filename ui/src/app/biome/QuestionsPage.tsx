@@ -144,7 +144,7 @@ export function QuestionsPage(props: QuestionsPageProps) {
             const locked = i > at;
             const done = i < at;
             return (
-              <section key={q.id} className={cn(box, 'overflow-hidden', isOpen && 'border-accent')}>
+              <section key={q.id} data-search-target={locked ? undefined : `biome-${q.id}`} className={cn(box, 'overflow-hidden', isOpen && 'border-accent')}>
                 <h2 className="m-0">
                   <button
                     type="button"
@@ -159,7 +159,7 @@ export function QuestionsPage(props: QuestionsPageProps) {
                     <span className="min-w-0 flex-1">
                       <span className={cn('block', isOpen ? 'font-display text-[17px] leading-6 font-bold' : 'font-semibold')}>{isOpen ? q.ask : q.name}</span>
                       {done && !isOpen && <span className="block text-[13px] leading-[18px] text-text-muted">{q.said(draft)}</span>}
-                      {done && !isOpen && q.id === 'size' && limitTooSmallForRemux(draft) && (
+                      {done && !isOpen && q.id === 'maxGbPerHour' && limitTooSmallForRemux(draft) && (
                         <span className="block text-[13px] leading-[18px] text-warn">Remux copies are usually bigger than this, so they’d wait behind the rest.</span>
                       )}
                     </span>

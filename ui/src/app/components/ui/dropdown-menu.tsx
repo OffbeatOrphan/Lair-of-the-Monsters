@@ -45,11 +45,12 @@ function DropdownMenuContent({
 const itemLook =
   'flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-sm px-3 text-[14px] text-text no-underline outline-none data-[highlighted]:bg-raised';
 
-/** A menu entry that is a link (a page address), so it can be opened in a new tab too. */
+/** A menu entry that is a link (a page address), so it can be opened in a new tab too. The menu closes with it. */
 function DropdownMenuLinkItem({ className, ...props }: MenuPrimitive.LinkItem.Props) {
   return (
     <MenuPrimitive.LinkItem
       data-slot="dropdown-menu-item"
+      closeOnClick
       className={cn(itemLook, className)}
       {...props}
     />

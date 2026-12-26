@@ -2,41 +2,35 @@
 // are kept in this browser on the way (biomeDraft.ts) and saved together at the end, which opens Poke the Beast.
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import { notSetUp, type BiomePicks } from '@/biome';
+import { notSetUp } from '@/biome';
 import { MainAndRail, PageHead, box } from '@/components/layout';
 import { StateLine } from '@/components/form';
 import { useAuth } from '@/auth/auth';
 import { SignInForm } from '@/auth/SignIn';
-import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { PlanPanel } from '@/biome/PlanPanel';
 import { QuestionsPage } from '@/biome/QuestionsPage';
+import { loadProfiles, savePicks, type Profile } from '@/pages/results/profiles';
 import { SetupRail } from './SetupRail';
 import { useSetupState } from './useSetupState';
 import { forgetDraft, keepDraft, keptDraft } from './biomeDraft';
-
-interface Biome {
-  key: string;
-  name: string;
-  default: boolean;
-  picks?: BiomePicks;
-}
-type Refusal = { error?: string; message?: string };
-const why = (status: number, body: Refusal | null) => body?.error ?? body?.message ?? `Codename: Kaiju answered ${status}. Try again.`;
 
 export function BiomeStep() {
   const { status } = useAuth();
   const { state, error } = useSetupState();
   const navigate = useNavigate();
-  const [biome, setBiome] = useState<Biome | null>(null);
+  const [biome, setBiome] = useState<Profile | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     if (status !== 'authenticated') return;
-    void api<Biome[] & Refusal>('/api/profiles').then((r) => {
-      const first = r.status === 200 ? r.body.find((b) => b.default) : undefined;
-      setBiome(first ?? null);
-      setProblem(first || r.status === 401 ? null : r.status === 200 ? 'This login has no Biome. Sign out and in again, then reload this page.' : why(r.status, r.body));
-    });
+    loadProfiles().then(
+      (all) => {
+        const first = all.find((p) => p.default);
+        setBiome(first ?? null);
+        setProblem(first ? null : 'This login has no Biome. Sign out and in again, then reload this page.');
+      },
+      (e: unknown) => setProblem(`Your Biome could not be loaded: ${(e as Error).message} Reload the page to try again.`),
+    );
   }, [status]);
 
   if (status === 'setup_required') return <Navigate to="/setup/login" replace />;
@@ -56,8 +50,7 @@ export function BiomeStep() {
         )}
         onDraft={keepDraft}
         onComplete={async (picks) => {
-          const r = await api<Refusal>(`/api/profiles/${biome.key}/picks`, { method: 'PUT', body: { picks } });
-          if (r.status !== 200) throw new Error(why(r.status, r.body));
+          await savePicks(biome.key, picks);
           forgetDraft();
           void navigate('/setup/try');
         }}
