@@ -449,6 +449,17 @@ test('leaving the questions half answered asks too', () => at('/biomes/new?name=
   assert.equal((await biomes()).length, 1);
 }));
 
+test('on a phone, the question on leaving comes in place of the Pages menu', () => at('/biomes/new?name=Shimagon', async (page) => {
+  await press(page, 'English');
+  await page.getByRole('button', { name: /^Pages/ }).click();
+  await page.getByRole('menuitem', { name: 'Status' }).click();
+  await leaving(page).waitFor();
+  await page.getByRole('menu', { includeHidden: true }).waitFor({ state: 'detached' });
+  await leaving(page).getByRole('button', { name: 'Stay here' }).click();
+  await leaving(page).waitFor({ state: 'detached' });
+  assert.equal(await choice(page, 'English').getAttribute('aria-pressed'), 'true');
+}, { viewport: { width: 390, height: 800 } }));
+
 test('signed out, it asks to sign in first; a Biome that is gone says so', async () => {
   await at('/biomes/default', async (page) => {
     await main(page).getByRole('heading', { level: 1, name: 'Sign in' }).waitFor();
