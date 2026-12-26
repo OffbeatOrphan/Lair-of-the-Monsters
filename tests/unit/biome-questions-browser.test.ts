@@ -199,7 +199,7 @@ test('adding asks the same questions under its name, and can be cancelled', () =
   await answer(page, 0, 8);
   await button(page, 'Add Shimagon').waitFor();
   await button(page, 'Cancel').click();
-  await page.waitForURL((u) => !u.pathname.startsWith('/biomes'));
+  await page.waitForURL((u) => u.pathname === '/biomes');
 }));
 
 test('later all are folded, and one is changed by itself', () => at('/setup/biome', async (page) => {
