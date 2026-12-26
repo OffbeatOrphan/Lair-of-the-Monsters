@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { notSetUp, picksProblem, type BiomeDraft } from '../../src/biome/picks.ts';
-import { answer, firstLimit, limitSaid, limitTooSmallForRemux, passed, QUESTIONS, resumeAt } from '../../ui/src/app/biome/questions.ts';
+import { answer, firstLimit, limitTooSmallForRemux, passed, QUESTIONS, resumeAt } from '../../ui/src/app/biome/questions.ts';
 
 const full: BiomeDraft = {
   ...notSetUp(), languages: [['en'], ['fr', 'de']], foreign: 'original', sharpness: [['4k', '1080p'], ['720p']], source: [['remux'], ['web']],
@@ -45,7 +45,6 @@ test('folded, each question says its answer', () => {
 });
 
 test('the size starts where the picks fit, and warns when a Remux no longer does', () => {
-  assert.equal(limitSaid(1), 'Films up to about 2 GB, episodes up to about 0.8 GB');
   for (const sharpness of [[['4k']], [['1080p']], []] as BiomeDraft['sharpness'][]) {
     const d = { ...full, sharpness };
     assert.equal(limitTooSmallForRemux({ ...d, maxGbPerHour: firstLimit(d) }), false);

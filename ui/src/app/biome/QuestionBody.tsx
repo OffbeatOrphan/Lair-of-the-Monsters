@@ -4,11 +4,12 @@ import { GB_PER_HOUR, LANGUAGES, LAST_RESORTS, type BiomeDraft, type Language } 
 import { Button } from '@/components/form';
 import { box } from '@/components/layout';
 import { NeverSwitch, Tile } from '@/biome/parts';
-import { Picker } from '@/biome/PickerStandIn';
+import { Picker } from '@/biome/Picker';
 import {
-  COLOR_CHOICES, EXTRA_CHOICES, firstLimit, HOLD_ON_CHOICES, LANGUAGE_CHOICES, languagesSaid, LAST_RESORT_CHOICES, limitSaid,
-  limitTooSmallForRemux, SERVICE_CHOICES, SHARPNESS_CHOICES, SOURCE_CHOICES, wantsStreaming, type QuestionId,
+  COLOR_CHOICES, EXTRA_CHOICES, firstLimit, HOLD_ON_CHOICES, LANGUAGE_CHOICES, LAST_RESORT_CHOICES, limitTooSmallForRemux,
+  SERVICE_CHOICES, SHARPNESS_CHOICES, SOURCE_CHOICES, wantsStreaming, type QuestionId,
 } from '@/biome/questions';
+import { languageName, sizeWords } from '@/biome/words';
 
 interface Props {
   answers: BiomeDraft;
@@ -33,7 +34,7 @@ function Languages({ answers, change }: Props) {
   const id = useId();
   const [usual] = useState(usualLanguages);
   const several = (answers.languages?.length ?? 0) > 1;
-  const first = languagesSaid(answers);
+  const first = languageName(answers.languages?.[0]?.[0] ?? 'en');
   return (
     <>
       <Picker
@@ -98,7 +99,7 @@ function Size({ answers, change }: Props) {
       </div>
       {!!limit && (
         <div className="rounded-sm border border-accent bg-raised p-3.5">
-          <p className="font-display m-0 text-[17px] leading-6 font-bold">{limitSaid(limit)}</p>
+          <p className="font-display m-0 text-[17px] leading-6 font-bold">{sizeWords(limit)}</p>
           <p id={`${id}-each`} className="m-0 text-[13px] leading-[18px] text-text-muted">{limit} GB for each hour. Bigger ones wait behind the rest.</p>
           <input
             type="range"
@@ -108,7 +109,7 @@ function Size({ answers, change }: Props) {
             value={GB_PER_HOUR.indexOf(limit)}
             onChange={(e) => change({ maxGbPerHour: GB_PER_HOUR[+e.target.value] })}
             aria-label="The most a file may be"
-            aria-valuetext={limitSaid(limit)}
+            aria-valuetext={sizeWords(limit)}
             aria-describedby={`${id}-each`}
             className="mt-2 h-9 w-full cursor-pointer accent-accent"
           />
@@ -141,7 +142,7 @@ export function QuestionBody({ id, answers, change }: Props & { id: QuestionId }
     case 'color': return <Picker options={COLOR_CHOICES} value={answers.color ?? null} onChange={(v) => change({ color: v ?? undefined })} any={ANY} hint={HAPPY} />;
     case 'extras':
       return <Picker options={EXTRA_CHOICES} value={answers.extras ?? null} onChange={(v) => change({ extras: v ?? undefined })} any="Nothing else" hint="Tap all you’d like. Nothing here is a must." together />;
-    case 'size': return <Size answers={answers} change={change} />;
+    case 'maxGbPerHour': return <Size answers={answers} change={change} />;
     case 'lastResort': {
       const now = answers.lastResort ?? NONE;
       return (

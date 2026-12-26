@@ -1,6 +1,7 @@
 // The Device profiles over the settings API (GET/POST /api/profiles, GET /api/profiles/new-name,
-// PUT/PATCH/DELETE /api/profiles/:key), through the app's one API helper (lib/api.ts). Each call gives what Codename:
+// PUT/PATCH/DELETE /api/profiles/:key, PUT /api/profiles/:key/picks), through the app's one API helper (lib/api.ts). Each call gives what Codename:
 // Kaiju answered, or throws its refusal in words.
+import type { BiomePicks } from '@/biome';
 import { api } from '@/lib/api';
 import { fromConfig, type ResultsSettings } from './api';
 
@@ -14,6 +15,9 @@ export interface Profile {
   /** The default profile: first, today's link, never deleted. */
   default: boolean;
   filters: ProfileSettings;
+  /** Whether its eight questions are answered; only then it has `picks`. */
+  setUp: boolean;
+  picks?: BiomePicks;
   createdAt: string;
   lastUsedAt?: string;
   note?: string;
@@ -45,7 +49,8 @@ export async function suggestName(): Promise<string> {
   return r.body.name;
 }
 
-export async function addProfile(name: string): Promise<Profile> {
+/** With no name it gets a kaiju name. */
+export async function addProfile(name?: string): Promise<Profile> {
   const r = await api<Raw>('/api/profiles', { method: 'POST', body: { name } });
   if (r.status !== 200) refused(r);
   return profileOf(r.body);
@@ -61,6 +66,13 @@ export async function changeProfile(key: string, sent: { name?: string; note?: s
 /** Save a profile's three Results settings (not the default's: those go with Entry style to /api/settings). */
 export async function saveProfileSettings(key: string, filters: ProfileSettings): Promise<Profile> {
   const r = await api<Raw>(`/api/profiles/${encodeURIComponent(key)}`, { method: 'PUT', body: { filters } });
+  if (r.status !== 200) refused(r);
+  return profileOf(r.body);
+}
+
+/** Save a profile's answers to the eight questions, all of them at once. */
+export async function savePicks(key: string, picks: BiomePicks): Promise<Profile> {
+  const r = await api<Raw>(`/api/profiles/${encodeURIComponent(key)}/picks`, { method: 'PUT', body: { picks } });
   if (r.status !== 200) refused(r);
   return profileOf(r.body);
 }
