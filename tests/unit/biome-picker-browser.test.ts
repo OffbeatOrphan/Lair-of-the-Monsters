@@ -14,6 +14,9 @@ import { chromium, type Browser, type BrowserContextOptions, type Page } from 'p
 import { AxeBuilder } from '@axe-core/playwright';
 import { REPO_ROOT } from './redirect-config.ts';
 
+// What the code that runs in the page reads there; the tests are type-checked without a browser's names.
+declare const document: any, getComputedStyle: any, scrollBy: any, innerWidth: number, innerHeight: number, scrollY: number;
+
 const ui = path.join(REPO_ROOT, 'ui');
 const fixture = path.join(REPO_ROOT, 'tests/unit/fixtures/biome-picker');
 const built = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-biome-picker-'));
@@ -62,7 +65,9 @@ async function withPicker(ask: string, use: (page: Page) => Promise<void>, how: 
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(`${base}?ask=${ask}`);
-    await page.getByRole('group', { name: 'To pick' }).waitFor();
+    const tapped = page.getByRole('group', { name: 'To pick' });
+    await tapped.waitFor();
+    assert.match(await tapped.evaluate((el: any) => getComputedStyle(el).display), /^(grid|flex)$/, 'the page has the app\'s styles');
     await use(page);
     assert.deepEqual(errors, [], 'the page threw nothing');
   } finally {
@@ -80,10 +85,10 @@ const answer = async (page: Page) => JSON.parse(await page.getByTestId('answer')
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** The levels as shown: [what the level is called, the picks on it]. */
 const levels = (page: Page) =>
-  page.getByRole('list', { name: 'Your order' }).evaluate((list) =>
-    [...list.querySelectorAll('li:not([aria-hidden])')].map((li) => [
+  page.getByRole('list', { name: 'Your order' }).evaluate((list: any) =>
+    [...list.querySelectorAll('li:not([aria-hidden])')].map((li: any) => [
       li.querySelector('[data-level-name]')!.textContent,
-      [...li.querySelectorAll('[role=group]')].map((card) => card.getAttribute('aria-label')),
+      [...li.querySelectorAll('[role=group]')].map((card: any) => card.getAttribute('aria-label')),
     ]));
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent);
 const said = (page: Page) => page.getByRole('status').innerText();
@@ -248,7 +253,7 @@ test('all of it by keyboard: focus follows the pick that moved', () =>
 test('a screen reader hears what is picked, on which level, and where a pick went', () =>
   withPicker('sharpness', async (page) => {
     await threeInOrder(page);
-    const about = (name: string) => choice(page, name).evaluate((b) => document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent);
+    const about = (name: string) => choice(page, name).evaluate((b: any) => document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent);
     assert.equal(await about('1080p'), '2nd choice');
     await button(page, '1080p: up').click();
     assert.equal(await said(page), '1080p: 1st choice');
@@ -256,6 +261,165 @@ test('a screen reader hears what is picked, on which level, and where a pick wen
     await button(page, '4K: equal to above (1080p)').click();
     assert.equal(await said(page), '4K: 1st choice, equal to 1080p');
   }));
+
+const middle = async (page: Page, name: string) => {
+  const box = (await page.getByRole('list', { name: 'Your order' }).getByRole('group', { name, exact: true }).boundingBox())!;
+  return { x: box.x + 60, y: box.y + box.height / 2 };
+};
+/** Takes hold of a card with the mouse; it is not moved yet. */
+const grab = async (page: Page, name: string) => {
+  const at = await middle(page, name);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  return at;
+};
+/** Where the lit line says a dragged card would land: above a level, or below them all; null when nothing is lit. */
+const landing = (page: Page) =>
+  page.getByRole('list', { name: 'Your order' }).evaluate((list: any) => {
+    const lit = [...list.querySelectorAll('li[aria-hidden]')].filter((el: any) => el.getBoundingClientRect().height > 0 && getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)');
+    if (lit.length > 1) return `${lit.length} places are lit`;
+    if (!lit.length) return null;
+    const next = lit[0].nextElementSibling;
+    return next ? `above ${next.querySelector('[data-level-name]')!.firstChild!.textContent}` : 'below them all';
+  });
+
+/** Waits until the lit line says so: a move is drawn a moment after the pointer made it. */
+async function lands(page: Page, where: string | null) {
+  const until = Date.now() + 3000;
+  let now = await landing(page);
+  while (now !== where && Date.now() < until) now = await landing(page);
+  assert.equal(now, where);
+}
+
+test('a card dropped right on another takes its place, up and down', () =>
+  withPicker('sharpness', async (page) => {
+    await threeInOrder(page);
+    await grab(page, '720p');
+    const on4k = await middle(page, '4K');
+    await page.mouse.move(on4k.x, on4k.y, { steps: 8 });
+    await lands(page, 'above 1st choice');
+    await page.mouse.up();
+    assert.deepEqual(await answer(page), [['720p'], ['4k'], ['1080p']]);
+    assert.equal(await said(page), '720p: 1st choice');
+    await lands(page, null);
+    await grab(page, '720p');
+    const on1080 = await middle(page, '1080p');
+    await page.mouse.move(on1080.x, on1080.y, { steps: 8 });
+    await lands(page, 'below them all');
+    await page.mouse.up();
+    assert.deepEqual(await answer(page), [['4k'], ['1080p'], ['720p']]);
+  }));
+
+test('a card let go far outside the list still lands', () =>
+  withPicker('sharpness', async (page) => {
+    await threeInOrder(page);
+    await grab(page, '4K');
+    await page.mouse.move(890, 890, { steps: 5 });
+    await lands(page, 'below them all');
+    await page.mouse.up();
+    assert.deepEqual(await answer(page), [['1080p'], ['720p'], ['4k']]);
+    await grab(page, '720p');
+    await page.mouse.move(2, 2, { steps: 5 });
+    await lands(page, 'above 1st choice');
+    await page.mouse.up();
+    assert.deepEqual(await answer(page), [['720p'], ['1080p'], ['4k']]);
+  }));
+
+test('a fast drag shows its landing place at the first move, and lands where it is let go', () =>
+  withPicker('sharpness', async (page) => {
+    await threeInOrder(page);
+    const on4k = await middle(page, '4K');
+    await grab(page, '720p');
+    await page.mouse.move(on4k.x, on4k.y);
+    await lands(page, 'above 1st choice');
+    const carried = (await page.locator('[data-carried]').boundingBox())!;
+    assert.ok(carried.y < on4k.y && carried.y + carried.height > on4k.y, 'the card is under the pointer');
+    await page.mouse.up();
+    assert.deepEqual(await answer(page), [['720p'], ['4k'], ['1080p']]);
+  }));
+
+test('dragged out of an equal pair: just above or just below the other, and nothing while it is still over it', () =>
+  withPicker('sharpness', async (page) => {
+    await threeInOrder(page);
+    await button(page, '1080p: equal to above (4K)').click();
+    const from = await grab(page, '1080p');
+    await page.mouse.move(from.x, (await middle(page, '4K')).y, { steps: 4 });
+    await lands(page, null);
+    await page.mouse.up();
+    assert.deepEqual(await answer(page), [['4k', '1080p'], ['720p']], 'dragging alone never changes what is equal');
+    await grab(page, '1080p');
+    await page.mouse.move(from.x, from.y - 120, { steps: 4 });
+    await lands(page, 'above 1st choice');
+    await page.mouse.up();
+    assert.deepEqual(await answer(page), [['1080p'], ['4k'], ['720p']]);
+    await button(page, '720p: equal to above (4K)').click();
+    await grab(page, '4K');
+    await page.mouse.move(from.x, 880, { steps: 4 });
+    await lands(page, 'below them all');
+    await page.mouse.up();
+    assert.deepEqual(await answer(page), [['1080p'], ['720p'], ['4k']]);
+  }));
+
+test('Escape puts a dragged card back, and a click on a card moves nothing', () =>
+  withPicker('sharpness', async (page) => {
+    await threeInOrder(page);
+    await grab(page, '4K');
+    await page.mouse.move(400, 880, { steps: 3 });
+    await lands(page, 'below them all');
+    await page.keyboard.press('Escape');
+    await lands(page, null);
+    await page.mouse.up();
+    await grab(page, '1080p');
+    await page.mouse.up();
+    assert.deepEqual(await answer(page), [['4k'], ['1080p'], ['720p']]);
+  }));
+
+test('held at the edge of the window, the page moves along until the list ends', () =>
+  withPicker('languages&tall', async (page) => {
+    await press(page, 'English', 'Spanish', 'Japanese');
+    await page.evaluate(() => {
+      const first = document.querySelector('ol li:not([aria-hidden])')!;
+      scrollBy(0, first.getBoundingClientRect().bottom - innerHeight + 5);
+    });
+    const at = await grab(page, 'English');
+    await page.mouse.move(at.x, 395, { steps: 3 });
+    await page.waitForFunction(() => document.querySelector('ol')!.getBoundingClientRect().bottom <= innerHeight);
+    await lands(page, 'below them all');
+    await page.mouse.up();
+    assert.deepEqual(await answer(page), [['es'], ['ja'], ['en']]);
+  }, { viewport: { width: 900, height: 400 } }));
+
+test('by touch: tap, press and hold to drag, and a swipe over the cards scrolls instead', () =>
+  withPicker('sharpness&tall', async (page) => {
+    for (const name of ['4K', '1080p', '720p']) await choice(page, name).tap();
+    await button(page, 'Put them in order').tap();
+    await button(page, '4K: down').tap();
+    assert.deepEqual(await answer(page), [['1080p'], ['4k'], ['720p']]);
+    await page.evaluate(() => document.querySelector('ol')!.scrollIntoView({ block: 'center' }));
+    const fingers = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
+      fingers.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+    const slide = async (a: { x: number; y: number }, b: { x: number; y: number }) => {
+      for (let i = 1; i <= 6; i++) await touch('touchMove', { x: a.x + ((b.x - a.x) * i) / 6, y: a.y + ((b.y - a.y) * i) / 6 });
+    };
+
+    const from = await middle(page, '720p'), to = await middle(page, '1080p');
+    const before = await page.evaluate(() => scrollY);
+    await touch('touchStart', from);
+    await page.locator('[data-carried]').waitFor();
+    await slide(from, to);
+    await lands(page, 'above 1st choice');
+    assert.equal(await page.evaluate(() => scrollY), before, 'the page stays still under a held card');
+    await touch('touchEnd');
+    assert.deepEqual(await answer(page), [['720p'], ['1080p'], ['4k']]);
+
+    const start = await middle(page, '4K');
+    await touch('touchStart', start);
+    await slide(start, { x: start.x, y: start.y - 200 });
+    await touch('touchEnd');
+    await page.waitForFunction((y) => scrollY > y + 50, before);
+    assert.deepEqual(await answer(page), [['720p'], ['1080p'], ['4k']], 'a swipe moves the page, not the card');
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }));
 
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const [ask, picks] of [['sharpness', ['4K', '1080p', '720p']], ['languages', ['English', 'Spanish', 'Japanese']]] as const) {

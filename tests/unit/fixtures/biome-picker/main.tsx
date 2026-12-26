@@ -2,7 +2,7 @@
 // questions ask it. ?ask= picks one of them; ?tall puts room above and below, for a page that scrolls.
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@/app.css';
+import './page.css';
 import { Picker, type Choice, type PickerProps } from '@/biome/Picker';
 import type { Levels } from '@/biome/levels';
 

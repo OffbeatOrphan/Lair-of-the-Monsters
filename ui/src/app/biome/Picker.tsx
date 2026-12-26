@@ -2,12 +2,13 @@
 // gives each a level, and then the arrows and dragging move a pick above or below another, never onto its level: only
 // "Equal to above" does that. Languages are in order from the start. It keeps nothing itself but what is being
 // dragged: the page gives it the answer and gets the new one.
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/form';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { allEqual, allInOrder, atEnd, joinAbove, levelOf, step, tap, type Levels } from '@/biome/levels';
+import { allEqual, allInOrder, atEnd, joinAbove, levelOf, place, step, tap, type Levels } from '@/biome/levels';
+import { useLevelDrag } from '@/biome/useLevelDrag';
 
 export interface Choice<T extends string> {
   value: T;
@@ -41,6 +42,8 @@ function nth(n: number) {
 }
 
 const wordLook = 'min-h-9 cursor-pointer rounded-sm border border-border-strong bg-surface px-3 py-1.5 text-left text-[14px] leading-[22px] hover:border-accent hover:bg-accent-soft max-[620px]:min-h-11';
+
+const cardLook = 'flex min-h-10 items-center gap-0.5 rounded-sm border border-accent bg-accent-soft py-0.5 pr-1 pl-3 select-none';
 
 export function Picker<T extends string>({ options, more, value, onChange, any, hint, look = 'tiles', inOrder = false, together = false }: PickerProps<T>) {
   const id = useId();
@@ -76,6 +79,7 @@ export function Picker<T extends string>({ options, more, value, onChange, any, 
     const others = next[at].filter((v) => v !== pick);
     change(next, `${nameOf(pick)}: ${levelName(at)}${others.length ? `, equal to ${namesOf(others)}` : ''}`, ...focus);
   };
+  const { listRef, carried, grab } = useLevelDrag(levels, (pick, to) => moved(place(levels, pick, to), pick));
   const toggle = (pick: T) => {
     const back = picks.includes(pick) && !options.some((c) => c.value === pick);
     change(tap(levels, pick, inOrder), '', ...(back ? ['more'] : []));
@@ -139,6 +143,11 @@ export function Picker<T extends string>({ options, more, value, onChange, any, 
     );
   };
 
+  /** The room between two levels, lit while a dragged card would land there. */
+  const gap = (i: number) => (
+    <li aria-hidden data-lit={carried?.to === i} className={cn('h-2.5 rounded-sm', carried?.to === i && 'bg-accent')} />
+  );
+
   return (
     <div ref={root} className="flex flex-col gap-3">
       {hint && <p className="m-0 text-text-muted">{hint}</p>}
@@ -168,43 +177,48 @@ export function Picker<T extends string>({ options, more, value, onChange, any, 
 
       {sorted && (
         <>
-          <ol aria-label="Your order" className="m-0 list-none p-0">
+          <ol ref={listRef} aria-label="Your order" className="m-0 list-none p-0">
             {levels.map((level, i) => (
-              <li
-                key={level.join(' ')}
-                className="mb-2.5 grid grid-cols-[92px_minmax(0,1fr)] items-center gap-2.5 rounded-sm border border-border bg-raised p-2 pl-3 last:mb-0 max-[620px]:grid-cols-1 max-[620px]:gap-1.5 max-[620px]:pl-2"
-              >
-                <span id={`${id}-${i}`} data-level-name className="font-semibold">
-                  {levelName(i)}
-                  {level.length > 1 && <span className="block text-[13px] leading-[18px] font-normal text-text-muted">{together ? 'All of these' : 'Equally good'}</span>}
-                </span>
-                <span className="flex min-w-0 flex-col gap-1.5">
-                  {level.map((pick) => (
-                    <span
-                      key={pick}
-                      role="group"
-                      aria-label={nameOf(pick)}
-                      className="flex min-h-10 items-center gap-0.5 rounded-sm border border-accent bg-accent-soft py-0.5 pr-1 pl-3"
-                    >
-                      <span className="min-w-0 flex-1 font-semibold">{nameOf(pick)}</span>
-                      {i > 0 && level.length === 1 && (
-                        <Button
-                          kind="quiet"
-                          data-control={`equal ${pick}`}
-                          aria-label={`${nameOf(pick)}: equal to above (${namesOf(levels[i - 1])})`}
-                          onClick={() => moved(joinAbove(levels, pick), pick, `up ${pick}`)}
-                          className="mr-1.5 text-[13px] font-normal"
-                        >
-                          Equal to above
-                        </Button>
-                      )}
-                      {arrow(pick, 'up')}
-                      {arrow(pick, 'down')}
-                    </span>
-                  ))}
-                </span>
-              </li>
+              <Fragment key={level.join(' ')}>
+                {gap(i)}
+                <li
+                  data-level
+                  className="grid grid-cols-[92px_minmax(0,1fr)] items-center gap-2.5 rounded-sm border border-border bg-raised p-2 pl-3 max-[620px]:grid-cols-1 max-[620px]:gap-1.5 max-[620px]:pl-2"
+                >
+                  <span id={`${id}-${i}`} data-level-name className="font-semibold">
+                    {levelName(i)}
+                    {level.length > 1 && <span className="block text-[13px] leading-[18px] font-normal text-text-muted">{together ? 'All of these' : 'Equally good'}</span>}
+                  </span>
+                  <span className="flex min-w-0 flex-col gap-1.5">
+                    {level.map((pick) => (
+                      <span
+                        key={pick}
+                        role="group"
+                        aria-label={nameOf(pick)}
+                        onPointerDown={grab(pick)}
+                        className={cn(cardLook, 'cursor-grab [-webkit-touch-callout:none]', carried?.pick === pick && 'cursor-grabbing opacity-40')}
+                      >
+                        <span className="min-w-0 flex-1 font-semibold">{nameOf(pick)}</span>
+                        {i > 0 && level.length === 1 && (
+                          <Button
+                            kind="quiet"
+                            data-control={`equal ${pick}`}
+                            aria-label={`${nameOf(pick)}: equal to above (${namesOf(levels[i - 1])})`}
+                            onClick={() => moved(joinAbove(levels, pick), pick, `up ${pick}`)}
+                            className="mr-1.5 text-[13px] font-normal"
+                          >
+                            Equal to above
+                          </Button>
+                        )}
+                        {arrow(pick, 'up')}
+                        {arrow(pick, 'down')}
+                      </span>
+                    ))}
+                  </span>
+                </li>
+              </Fragment>
             ))}
+            {gap(levels.length)}
           </ol>
           <p className="m-0 text-[13px] text-text-muted">
             Drag, or use the arrows, to change the order.{' '}
@@ -230,6 +244,16 @@ export function Picker<T extends string>({ options, more, value, onChange, any, 
           >
             Put them in order
           </Button>
+        </div>
+      )}
+      {carried && (
+        <div
+          aria-hidden
+          data-carried
+          style={{ left: carried.left, top: carried.top, width: carried.width }}
+          className={cn(cardLook, 'pointer-events-none fixed z-50 font-semibold shadow-pop')}
+        >
+          {nameOf(carried.pick)}
         </div>
       )}
       <p role="status" className="sr-only">
