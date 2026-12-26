@@ -1,7 +1,7 @@
 // The page of a Biome's eight questions in a real browser, at its own addresses: the real server serves the built
 // settings app (npm run build && npm run build:ui first) with its fakes on loopback, and headless Chromium goes through the
 // questions by mouse and by keyboard, in light and dark, on a desk and on a phone. What was saved is read back from the
-// server's own API.
+// server's own API. The first set-up around /setup/biome is setup-biome-step.test.ts's.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/biome-questions-browser.test.ts
 // UI_SHOTS=<folder> keeps a picture of each state.
 import { after, afterEach, before, test } from 'node:test';
@@ -294,7 +294,7 @@ test('all eight questions, with the picker\'s orders: the panel follows every pi
   await next(page).click();
   assert.equal((await biomes())[0].setUp, false, 'nothing is saved before the last button');
   await button(page, 'Next step').click();
-  await main(page).getByRole('heading', { level: 1, name: 'King of the Kaiju' }).waitFor();
+  await main(page).getByRole('heading', { level: 1, name: 'Poke the Beast and install' }).waitFor();
 
   const [saved] = await biomes();
   assert.equal(saved.setUp, true);
@@ -303,7 +303,8 @@ test('all eight questions, with the picker\'s orders: the panel follows every pi
     color: [['dvHdr', 'hdr'], ['sdr']], extras: [['imax', 'atmos']], maxGbPerHour: 40,
     lastResort: { cinema: false, threeD: true, burnedIn: false, aiUpscale: false, badlyMade: false }, holdOn: 'best',
   });
-  await page.reload();
+  await page.goto(world.base + '/biomes/default');
+  await main(page).getByRole('heading', { level: 1, name: 'King of the Kaiju' }).waitFor();
   await said(page, '4K, then 1080p');
   await said(page, 'Dolby Vision with HDR or HDR without Dolby Vision, then normal color');
 }));
@@ -510,6 +511,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       assert.equal(await focused(page), 'Next step');
       await look('ready');
       await page.keyboard.press('Enter');
+      await main(page).getByRole('heading', { level: 1, name: 'Poke the Beast and install' }).waitFor();
+      await page.goto(world.base + '/biomes/default');
       await main(page).getByRole('heading', { level: 1, name: 'King of the Kaiju' }).waitFor();
       await look('later');
     }, { colorScheme, viewport: { width, height: 900 } }));
