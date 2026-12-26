@@ -16,7 +16,7 @@ export const pages: Page[] = [
   { id: 'indexers', path: '/indexers', title: 'Indexers', summary: 'Where Codename: Kaiju searches for releases.' },
   { id: 'usenet', path: '/usenet', title: 'Usenet', summary: 'Your Usenet provider and the Yamata Reactor, which streams from it.' },
   { id: 'results', path: '/results', title: 'Results', summary: 'Which releases your player lists, and in what order.' },
-  { id: 'playback', path: '/playback', title: 'Playback', summary: 'How Codename: Kaiju starts a play.' },
+  { id: 'playback', path: '/playback', title: 'Playback', summary: 'How Codename: Kaiju starts a play and how the list looks.' },
   { id: 'install', path: '/install', title: 'Install', summary: 'Add Codename: Kaiju to your player.' },
   { id: 'account', path: '/account', title: 'Account', summary: 'Your login, where these settings open, the version Codename: Kaiju runs, and the credits it owes.' },
 ];

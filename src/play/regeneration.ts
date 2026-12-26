@@ -4,8 +4,8 @@
  * fails comes back on the next one. Groups expire after a TTL to avoid unbounded growth.
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
+import fs from 'fs';
+import path from 'path';
 import { fileURLToPath } from 'url';
 import type { RegenerationCandidate, RegenerationGroup } from './types.js';
 import type { PlayContext } from './playContext.js';

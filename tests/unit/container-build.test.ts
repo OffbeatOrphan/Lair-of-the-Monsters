@@ -3,6 +3,7 @@
 //   served runtime assets.
 // - Production backend and UI builds emit no .js.map source maps.
 // - The settings app builds from what its own stage copies, the server's modules it shares included.
+// - The image has the MIT notice of the TRaSH Guides' group lists, in the built file that holds them.
 // - The runtime stage strips unused package-manager tools from the running container while keeping node and wget.
 // - Every base image is named by its tag and its fingerprint, and no npm install runs a package's own scripts.
 import test from 'node:test';
@@ -104,6 +105,11 @@ test('backend TypeScript build omits .js.map source maps', () => {
     });
     assert.equal(r.status, 0, `tsc failed:\n${r.stdout}\n${r.stderr}`);
     assert.ok(existsSync(join(outDir, 'server.js')), 'backend build must emit server.js');
+
+    // The image copies this folder whole (COPY --from=backend-builder /app/dist)
+    const groups = readFileSync(join(outDir, 'biome/releaseGroups.js'), 'utf8');
+    assert.match(groups, /Copyright \(c\) 2021 TRaSH/, 'the group lists must ship with whose they are');
+    assert.match(groups, /Permission is hereby granted, free of charge[\s\S]*THE SOFTWARE IS PROVIDED "AS IS"/, 'and with the whole MIT notice');
 
     const backendMaps = walk(outDir, outDir).filter((p) => p.endsWith('.map'));
     assert.deepEqual(backendMaps, [], `backend build must not emit source maps: ${backendMaps.slice(0, 5).join(', ')}`);

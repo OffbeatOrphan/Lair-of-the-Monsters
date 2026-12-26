@@ -110,24 +110,23 @@ try {
     await ctx.close();
   });
 
-  await check('the three settings are saved for the picked profile only; Entry style stays shared', async () => {
+  await check('the three settings are saved for the picked profile only; Entry style stays untouched', async () => {
+    await api('/api/settings', { method: 'PUT', body: JSON.stringify({ entryStyle: 'compact' }) });
     const { ctx, page } = await open();
     await page.getByRole('button', { name: 'Mom\'s TV', exact: true }).click();
     assert.equal(await settingsFor(page), 'Settings for Mom\'s TV');
     await page.getByRole('checkbox', { name: '4K' }).uncheck();
-    await page.getByRole('radio', { name: /^Compact/ }).check();
     await bar(page).filter({ hasText: 'Unsaved changes' }).waitFor();
     await page.getByRole('button', { name: 'Save' }).click();
     await bar(page).filter({ hasText: 'Saved' }).waitFor();
     const tv = await profileNamed('Mom\'s TV');
     assert.deepEqual(tv.filters, { ...DEFAULTS, enabledPriorities: { resolution: { '4k': false } } });
     assert.deepEqual((await profiles())[0].filters, { ...DEFAULTS, maxStreamsPerResolution: 2 }, 'the default\'s are as they were');
-    assert.equal((await api('/api/config')).body.entryStyle, 'compact', 'Entry style is the shared one');
+    assert.equal((await api('/api/config')).body.entryStyle, 'compact', 'Entry style is untouched');
 
     await page.getByRole('button', { name: 'King of the Kaiju', exact: true }).click();
     assert.equal(await page.getByRole('checkbox', { name: '4K' }).isChecked(), true, 'the default shows its own');
     assert.equal(await page.getByLabel('Show at most').inputValue(), '2');
-    assert.equal(await page.getByRole('radio', { name: /^Compact/ }).isChecked(), true, 'and the shared Entry style');
     await page.reload();
     await page.getByRole('button', { name: 'Mom\'s TV', exact: true }).click();
     assert.equal(await page.getByRole('checkbox', { name: '4K' }).isChecked(), false, 'a reload shows the TV\'s own');
