@@ -152,7 +152,7 @@ try {
     assert.equal(huntRes.status, 200);
     assert.equal(huntRes.headers.get('content-type'), 'video/mp4', 'failure video, never the live 4K copy');
     await huntRes.body.cancel();
-    await clearSearches();
+    // Keep dead marks in Source memory: the cached list re-runs the Biome filter with them.
     const afterDead = await list(tv1080);
     assert.equal(afterDead.length, 1);
     assert.equal(afterDead[0].name, 'Nothing to play');
