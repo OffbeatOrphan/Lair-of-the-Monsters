@@ -35,7 +35,7 @@ Since 0.5.0 the settings app, the release notes and the live check page (`tools/
 Pulse Hunt, Regeneration, Source and the Installer have one name everywhere. **Stalk** is on the list too, for the Hunt, but nothing users read uses it yet.
 
 **Biome**:
-The app's name for a **Device profile**: the Results page's list of Biomes, the Install page's install links ("One for each Biome") and the Biome named beside each of the Status page's Recent plays. What it plays, and in which order, is said by its **Biome's answers**; the Biomes page takes the Results page's place (from #1361).
+The app's name for a **Device profile**: the cards on the Biomes page, the Install page's install links ("One for each Biome") and the Biome named beside each of the Status page's Recent plays. What it plays, and in which order, is said by its **Biome's answers**.
 
 **Ambush**:
 The app's name for the **Head start**: the Playback page's switch.
@@ -212,19 +212,19 @@ An app that asks Codename: Kaiju for a title's list and plays its Streams: Strem
 _Avoid_: Platter (briefly its name on 2026-12-02), client, Stremio (when any Player is meant)
 
 **Device profile**:
-A named set of the Results page's sort and filter rules for one screen a **Player** plays on ("King of the Kaiju", the default: 4K first; "Mom's TV": 1080p first, 4K left out), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts from Codename: Kaiju's own defaults, and a deleted one's link stops working. The Install page's "New link" replaces a profile's link, the default's too (security work, part T1): the old link stops at once, with any press or video it had under way, and the profile keeps its name and settings; its Player must add the add-on again, which the page says before it does anything. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared. A **Biome's answers** take the place of the rules, and a new one then starts with nothing picked (from #1361). In the app: a Biome.
+A named set of the **Biome's answers** for one screen a **Player** plays on ("King of the Kaiju", the default: 4K first; "Mom's TV": 1080p first), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts with nothing picked, and a deleted one's link stops working. The Install page's "New link" replaces a profile's link, the default's too (security work, part T1): the old link stops at once, with any press or video it had under way, and the profile keeps its name and settings; its Player must add the add-on again, which the page says before it does anything. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared. In the app: a Biome.
 _Avoid_: machine (that is the test machine), device (alone), screen profile, user
 
 **Biome's answers**:
-What a person says about how they like to watch on one **Device profile**, in eight questions (from #1360): languages (with dubs), sharpness, where it's from (with the streaming service), color, extras, a file size limit, the **Last resorts**, and what to hold on to when not everything can be had. Every list, Pulse Hunt, the **Hunt** and its backups follow them. A Biome is set up when all eight are answered; nothing is picked beforehand, and the first set-up can't be finished before the default one is set up (from #1362). One that is not set up goes by its three old settings: which resolutions to show, what to prefer, entries per resolution. In the code: `picks`, a `BiomePicks` (`src/biome/picks.ts`).
+What a person says about how they like to watch on one **Device profile**, in eight questions: languages (with dubs), sharpness, where it's from (with the streaming service), color, extras, a file size limit, the **Last resorts**, and what to hold on to when not everything can be had. Every list, Pulse Hunt, the **Hunt** and its backups follow them. A Biome is set up when all eight are answered; nothing is picked beforehand, and the first set-up can't be finished before the default one is set up. One from before Version 0.9.2 that is not set up goes by its three old settings, which no page changes any more: which resolutions to show, what to prefer, entries per resolution. In the code: `picks`, a `BiomePicks` (`src/biome/picks.ts`).
 _Avoid_: preferences, filters, sort order, Results settings (the old three)
 
 **Level**:
-One step in the order a person gives their picks within one of the **Biome's answers** (from #1360): the best level comes first, and everything on one level is equally good. What is tapped shares a level until it is put in order; no level at all means any. What was not picked comes after every level, the closest to the first pick first.
+One step in the order a person gives their picks within one of the **Biome's answers**: the best level comes first, and everything on one level is equally good. What is tapped shares a level until it is put in order; no level at all means any. What was not picked comes after every level, the closest to the first pick first.
 _Avoid_: rank, tier, priority, row
 
 **Last resort**:
-A kind of release that never plays unless the person switches it on in the **Biome's answers** (from #1360): cinema recordings, 3D, burned-in subtitles, upscaled by AI, badly made copies. Switched on, it plays only when there is nothing else, behind all the rest; on Never, the start for each, it is in no list and is never a backup. Not a **Backup indexer**, which is about where to search.
+A kind of release that never plays unless the person switches it on in the **Biome's answers**: cinema recordings, 3D, burned-in subtitles, upscaled by AI, badly made copies. Switched on, it plays only when there is nothing else, behind all the rest; on Never, the start for each, it is in no list and is never a backup. Not a **Backup indexer**, which is about where to search.
 _Avoid_: fallback, filter, blocked, excluded
 
 **Approved address**:
@@ -274,7 +274,7 @@ Putting the parts of a **Scrambled RAR set** in their real volume order. Since 0
 _Avoid_: reorder, repair, fix names
 
 **Entry style**:
-How each entry of Codename: Kaiju's stream list reads in a player: one of three ready-made styles, set on the Results page (#337). Detailed (the default) gives the title, then a line each for the language, codec and size, HDR and audio, and group, indexer and age; Compact gives two short lines; Release name gives the release's own name, then its size and indexer. Pulse Hunt reads the same in every style. It replaced upstream's drag-to-build stream display; an old layout loads as its nearest style.
+How each entry of Codename: Kaiju's stream list reads in a player: one of three ready-made styles, set on the Playback page (#337). Detailed (the default) gives the title, then a line each for the language, codec and size, HDR and audio, and group, indexer and age; Compact gives two short lines; Release name gives the release's own name, then its size and indexer. Pulse Hunt reads the same in every style. It replaced upstream's drag-to-build stream display; an old layout loads as its nearest style.
 _Avoid_: stream display, display config, format, template
 
 **Head start**:
