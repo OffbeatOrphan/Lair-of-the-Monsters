@@ -33,6 +33,30 @@ function list(releases: ListedRelease[], answers: BiomePicks, title = ENGLISH): 
   return names;
 }
 
+// ── The ten steps, each by itself ────────────────────────────────────
+
+/** Two releases that differ in one thing only; the worse one's name comes first, so a tie would put it first. */
+const STEPS: [step: string, better: Partial<ReleaseFacts>, worse: Partial<ReleaseFacts>, answers: Partial<BiomePicks>, gb?: [better: number, worse: number]][] = [
+  ['1, language', { languages: ['ja'] }, { languages: ['en'] }, { dubs: true }],
+  ['2, Dolby Vision without HDR', { color: 'sdr' }, { color: 'dv' }, {}],
+  ['3, a switched-on last resort', {}, { cinema: true }, { lastResort: { ...NEVER, cinema: true } }],
+  ['4, the size limit', {}, {}, { maxGbPerHour: 8 }, [10, 40]],
+  ['5, sharpness', { sharpness: '1080p' }, { sharpness: '4k' }, { sharpness: [['1080p']] }],
+  ['5, source', { source: 'web' }, { source: 'remux' }, { source: [['web']] }],
+  ['5, color', { color: 'sdr' }, { color: 'hdr' }, { color: [['sdr']] }],
+  ['6, service', { service: 'nf' }, { service: 'amzn' }, { source: [['web']], service: [['nf']] }],
+  ['7, extras', { imax: true }, {}, { extras: [['imax']] }],
+  ['8, subtitles', { subtitles: ['en'] }, { subtitles: ['fr'] }, {}],
+  ['9, the sharper when none was picked', { sharpness: '1080p' }, { sharpness: '720p' }, {}],
+  ['9, the better source when none was picked', { source: 'bluray' }, { source: 'web' }, {}],
+  ['10, the bigger file', {}, {}, {}, [12, 10]],
+];
+for (const [step, better, worse, answers, [gb, worseGb] = [10, 10]] of STEPS) {
+  test(`step ${step}, decides when all else is the same`, () => {
+    assert.deepEqual(list([release('a, worse', worse, worseGb), release('b, better', better, gb)], picks(answers), JAPANESE), ['b, better', 'a, worse']);
+  });
+}
+
 // ── Language ─────────────────────────────────────────────────────────
 
 const SPOKEN = [
