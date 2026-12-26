@@ -111,31 +111,30 @@ test('each Biome\'s answers are saved, leave its three settings and the other Bi
     const all = await biomes();
     assert.deepEqual(all.map((b) => [b.setUp, b.picks]), [[true, PICKS], [true, OTHER_PICKS], [false, undefined]], when);
     assert.deepEqual(all.slice(0, 2).map((b) => b.filters), [OLD, OLD_TV], when);
-    assert.deepEqual((await api('GET', '/api/config')).json.filters, OLD, `the Results page's settings ${when}`);
+    assert.deepEqual((await api('GET', '/api/config')).json.filters, OLD, `the three old settings ${when}`);
     assert.deepEqual((await api('GET', '/followed/default-key')).json, { ...OLD, picks: PICKS }, `what its list goes by ${when}`);
     assert.deepEqual((await api('GET', '/followed/tv-key')).json, { ...OLD_TV, picks: OTHER_PICKS }, `what its list goes by ${when}`);
     await start();
   }
 });
 
-test('a save of the three old settings leaves the answers, whatever answers it carries', async () => {
-  await api('PUT', '/api/profiles/default-key/picks', { picks: PICKS });
+test('nothing a page sends changes a Biome\'s three old settings, answered or not, or sets one up with answers sent beside them', async () => {
+  const sent = { filters: { ...NEW_OLD, picks: PICKS } };
+  const tryAll = async () => {
+    // The old Results page's two saves: the default's, whose other settings a page still saves, and another Biome's, whose address is gone.
+    const saved = await api('PUT', '/api/settings', { ...sent, entryStyle: 'compact' });
+    assert.deepEqual([saved.status, saved.json.filters, saved.json.entryStyle], [200, OLD, 'compact']);
+    for (const key of ['default-key', 'tv-key']) {
+      assert.equal((await fetch(`${base}/api/profiles/${key}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).status, 404, key);
+    }
+  };
+  await tryAll();
+  assert.deepEqual((await biomes()).map((b) => [b.filters, b.setUp]), [[OLD, false], [OLD_TV, false]]);
+  assert.deepEqual([read(CONFIG).filters, read(USERS).users[0].manifests[1].filters], [OLD, OLD_TV], 'on disk');
+  await api('PUT', '/api/profiles/default-key/picks', { picks: OTHER_PICKS });
   await api('PUT', '/api/profiles/tv-key/picks', { picks: OTHER_PICKS });
-  const sent = { filters: { ...NEW_OLD, picks: { ...PICKS, holdOn: 'color' } } };
-  for (const [key, at, picks] of [['default-key', '/api/profiles/default-key', PICKS], ['default-key', '/api/settings', PICKS], ['tv-key', '/api/profiles/tv-key', OTHER_PICKS]] as const) {
-    const saved = await api('PUT', at, sent);
-    assert.equal(saved.status, 200, JSON.stringify(saved.json));
-    assert.deepEqual(saved.json.filters, NEW_OLD, at);
-    const now = (await biomes()).find((b) => b.key === key);
-    assert.deepEqual([now.filters, now.setUp, now.picks], [NEW_OLD, true, picks], at);
-  }
-});
-
-test('answers sent with the three old settings set up no Biome', async () => {
-  for (const at of ['/api/profiles/default-key', '/api/settings', '/api/profiles/tv-key']) {
-    assert.equal((await api('PUT', at, { filters: { ...NEW_OLD, picks: PICKS } })).status, 200);
-  }
-  assert.deepEqual((await biomes()).map((b) => b.setUp), [false, false]);
+  await tryAll();
+  assert.deepEqual((await biomes()).map((b) => [b.filters, b.picks]), [[OLD, OTHER_PICKS], [OLD_TV, OTHER_PICKS]]);
 });
 
 test('wrong answers are refused in words and change nothing', async () => {

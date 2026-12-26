@@ -10,7 +10,7 @@ import { SignInForm } from '@/auth/SignIn';
 import { cn } from '@/lib/utils';
 import { PlanPanel } from '@/biome/PlanPanel';
 import { QuestionsPage } from '@/biome/QuestionsPage';
-import { loadProfiles, savePicks, type Profile } from '@/pages/results/profiles';
+import { loadProfiles, savePicks, type Profile } from '@/biome/profiles';
 import { SetupRail } from './SetupRail';
 import { useSetupState } from './useSetupState';
 import { forgetDraft, keepDraft, keptDraft } from './biomeDraft';

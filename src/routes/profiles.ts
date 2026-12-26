@@ -4,11 +4,10 @@
  *                                  (`setUp` false: its questions are not answered, and it has no `picks`)
  *   GET  /api/profiles/new-name  — { name }: the name a profile added now with no name would get, for Add's box
  *                                  (400 when every kaiju name and sequel is in use: the user types one)
- *   POST /api/profiles { name? } — a new profile, with its own install key and Codename: Kaiju's own Results settings, not set up;
+ *   POST /api/profiles { name? } — a new profile, with its own install key and Codename: Kaiju's own three old settings, not set up;
  *                                  with no name, a kaiju name none of the user's profiles has
- *   PUT  /api/profiles/:key { filters } — save one profile's three Results settings (the default's are /api/settings' `filters` too)
  *   PUT  /api/profiles/:key/picks { picks } — save one profile's answers, all of them (a BiomePicks, src/biome/picks.ts); its
- *                                  three Results settings stay, as the answers do in a save of those
+ *                                  three old settings (`filters`) stay as they are: no call changes those
  *   PATCH /api/profiles/:key { name?, note? } — rename a profile (the default too: it stays the default) and/or change
  *                                  its note (blank: no note)
  *   DELETE /api/profiles/:key    — delete a profile; its link stops working (the default: 400, never deleted)
@@ -25,7 +24,6 @@ interface ProfileDeps {
   profilesOf: (userId: string) => DeviceProfile[];
   addProfile: (userId: string, name: unknown) => DeviceProfile;
   newProfileName: (userId: string) => string;
-  saveProfileResults: (userId: string, key: string, filters: unknown) => DeviceProfile | null;
   saveProfilePicks: (userId: string, key: string, picks: unknown) => DeviceProfile | null;
   changeProfile: (userId: string, key: string, sent: { name?: unknown; note?: unknown }) => DeviceProfile | null;
   deleteProfile: (userId: string, key: string) => boolean;
@@ -49,16 +47,6 @@ export function createProfileRoutes(deps: ProfileDeps): Router {
   router.post('/', (req, res) => {
     try {
       res.json(deps.addProfile(userIdOf(req), req.body?.name));
-    } catch (e) {
-      res.status(400).json({ error: (e as Error).message });
-    }
-  });
-
-  router.put('/:key', (req, res) => {
-    try {
-      const saved = deps.saveProfileResults(userIdOf(req), req.params.key, req.body?.filters);
-      if (!saved) return res.status(404).json({ error: 'No such profile.' });
-      res.json(saved);
     } catch (e) {
       res.status(400).json({ error: (e as Error).message });
     }

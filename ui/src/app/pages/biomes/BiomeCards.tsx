@@ -9,7 +9,7 @@ import { Dialog } from '@/components/Dialog';
 import { DefaultTag } from '@/components/DefaultTag';
 import { Button, StateLine, TextField } from '@/components/form';
 import { cn } from '@/lib/utils';
-import { changeProfile, deleteProfile, suggestName, when, type Profile } from '@/pages/results/profiles';
+import { changeProfile, deleteProfile, suggestName, when, type Profile } from '@/biome/profiles';
 
 const lastUse = (p: Profile) => (p.lastUsedAt ? `Link last used ${when(p.lastUsedAt)}` : 'Link never used yet');
 

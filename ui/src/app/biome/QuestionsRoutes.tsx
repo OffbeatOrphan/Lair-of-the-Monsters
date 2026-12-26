@@ -11,7 +11,7 @@ import { PlanPanel } from '@/biome/PlanPanel';
 import { QuestionsPage } from '@/biome/QuestionsPage';
 import { useLeaveQuestion } from '@/biome/useLeaveQuestion';
 import { PageHead } from '@/components/layout';
-import { addProfile, deleteProfile, loadProfiles, savePicks, type Profile } from '@/pages/results/profiles';
+import { addProfile, deleteProfile, loadProfiles, savePicks, type Profile } from '@/biome/profiles';
 
 const plan = (answers: BiomeDraft) => <PlanPanel answers={answers} />;
 
@@ -60,7 +60,7 @@ function Saved({ id, children }: { id: string; children: (biome: Profile, saved:
       <div className="flex flex-col gap-6">
         <PageHead title="No such Biome" sub="It may have been deleted, or its install link replaced." />
         <p className="m-0">
-          <Link to="/results" className="font-medium text-accent-text underline decoration-1 underline-offset-[3px] hover:decoration-2">
+          <Link to="/biomes" className="font-medium text-accent-text underline decoration-1 underline-offset-[3px] hover:decoration-2">
             See your Biomes
           </Link>
         </p>
@@ -109,7 +109,7 @@ function Add() {
   };
   return (
     <>
-      <QuestionsPage mode="add" name={name} initial={draft ?? notSetUp()} rail={plan} onDraft={keep} onComplete={add} onCancel={() => goOn('/results')} />
+      <QuestionsPage mode="add" name={name} initial={draft ?? notSetUp()} rail={plan} onDraft={keep} onComplete={add} onCancel={() => goOn('/biomes')} />
       {question}
     </>
   );
