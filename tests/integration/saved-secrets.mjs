@@ -50,6 +50,9 @@ const SECRET = {
   distributor: 'marked-old-distributor-password', tmdb: TMDB_KEY, tvdb: TVDB_SUBSCRIBER.key, tvdbPin: TVDB_SUBSCRIBER.pin,
   usenet: USENET_LOGIN.password, added: 'marked-added-indexer-key', altmount: 'marked-old-altmount-key',
 };
+/** A Biome's answers, all right ones. */
+const PICKS = { languages: [['en']], foreign: 'original', dubs: false, sharpness: [], source: [], service: [], color: [], extras: [], maxGbPerHour: null,
+  lastResort: { cinema: false, threeD: false, burnedIn: false, aiUpscale: false, badlyMade: false }, holdOn: 'best' };
 /** This computer's address at home, where the server reaches itself. */
 const HOME = 'http://192.168.1.20:1337';
 const ROUTES = root + '/routes.json';
@@ -114,6 +117,7 @@ try {
     'POST /api/setup/finish': [[200, {}]],
     'POST /api/profiles': [[200, { name: 'Bedroom' }, undefined, (j) => { profile = j.key ?? j.id; }]],
     'PUT /api/profiles/:key': [[404, { filters: {} }, '/api/profiles/nobody']],
+    'PUT /api/profiles/:key/picks': [[400, { picks: {} }, () => `/api/profiles/${profile}/picks`], [200, { picks: PICKS }, () => `/api/profiles/${profile}/picks`]],
     'PATCH /api/profiles/:key': [[200, { name: 'Den' }, () => `/api/profiles/${profile}`]],
     'POST /api/profiles/:key/new-link': [[404, undefined, '/api/profiles/nobody/new-link'], [200, undefined, () => `/api/profiles/${profile}/new-link`, (j) => { profile = j.key; }]],
     'DELETE /api/profiles/:key': [[200, undefined, () => `/api/profiles/${profile}`]],

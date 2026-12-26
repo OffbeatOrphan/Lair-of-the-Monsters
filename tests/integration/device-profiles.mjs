@@ -505,6 +505,31 @@ try {
     assert.equal((await list(user.manifestKey)).length > 1, true, 'the default\'s link still lists');
   });
 
+  await step('a new Biome is not set up; the default\'s answers and an added one\'s are saved, leave the three old settings alone and are there after a restart; a wrong one is refused in words', async () => {
+    const added = (await api('/api/profiles', { method: 'POST', body: JSON.stringify({ name: 'Attic' }) })).json;
+    assert.deepEqual([added.setUp, 'picks' in added], [false, false]);
+    assert.equal((await api(`/api/profiles/${added.key}`, { method: 'PUT', body: JSON.stringify({ filters: TV }) })).status, 200);
+    const both = async () => (await api('/api/profiles')).json.filter((p) => [user.manifestKey, added.key].includes(p.key));
+    const before = await both();
+    const PICKS = { languages: [['en'], ['nl']], foreign: 'original', dubs: false, sharpness: [['4k', '1080p']], source: [['remux'], ['web']], service: [['nf']], color: [],
+      extras: [['atmos']], maxGbPerHour: 20, lastResort: { cinema: false, threeD: false, burnedIn: false, aiUpscale: false, badlyMade: false }, holdOn: 'source' };
+    const wanted = [PICKS, { ...PICKS, sharpness: [['1080p']], maxGbPerHour: null }];
+    const save = (key, picks) => api(`/api/profiles/${key}/picks`, { method: 'PUT', body: JSON.stringify({ picks }) });
+    for (const [i, { key }] of before.entries()) {
+      const wrong = await save(key, { ...PICKS, languages: [] });
+      assert.deepEqual([wrong.status, wrong.json], [400, { error: 'Language: pick at least one.' }]);
+      const saved = await save(key, wanted[i]);
+      assert.equal(saved.status, 200, JSON.stringify(saved.json));
+    }
+    // A save of the three old settings leaves the answers.
+    assert.equal((await api('/api/settings', { method: 'PUT', body: JSON.stringify({ filters: before[0].filters }) })).status, 200);
+    assert.equal((await api(`/api/profiles/${added.key}`, { method: 'PUT', body: JSON.stringify({ filters: TV }) })).status, 200);
+    const kept = before.map((p, i) => [p.key, p.filters, true, wanted[i]]);
+    assert.deepEqual((await both()).map((p) => [p.key, p.filters, p.setUp, p.picks]), kept);
+    await world.restart();
+    assert.deepEqual((await both()).map((p) => [p.key, p.filters, p.setUp, p.picks]), kept, 'after a restart');
+  });
+
   // The upgrade: a Codename: Kaiju of before Device profiles, its one install link already installed, with its own
   // Results settings (720p hidden, one entry per resolution) and no sign-in. Started again over its config folder.
   await world.stop();

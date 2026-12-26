@@ -6,6 +6,11 @@
 // Everything else an old config or an old page's save holds goes: the movie and TV overrides, the regex rules and the
 // SEL scoring (on an archive tag), the other filters, sorts and priority lists, and the
 // remake, multi-episode, packs and editions switches (fixed at today's behaviour). Runs at startup and on every save.
+// A Biome's answers (`picks`, src/biome/picks.ts) are kept beside the three: startup leaves them as they are, and a save of
+// the three neither changes them nor saves any it carries.
+
+import type { BiomePicks } from '../biome/picks.js';
+import type { FilterConfig } from '../types.js';
 
 /** What to prefer, by its key in `sortOrder`, in today's default order. */
 export const PREFER_DEFAULT = ['quality', 'videoTag', 'size', 'visualTag', 'audioTag'];
@@ -22,6 +27,16 @@ export const MAX_PER_RESOLUTION = 50;
  *  config without saved ones gets them, and so does a new Device profile. */
 export function defaultResultsSettings(): { sortOrder: string[]; enabledPriorities: { resolution: Record<string, boolean> } } {
   return { sortOrder: [...PREFER_DEFAULT], enabledPriorities: { resolution: {} } };
+}
+
+/** The three without the answers saved beside them. */
+export function withoutPicks({ picks: _, ...three }: FilterConfig): FilterConfig {
+  return three;
+}
+
+/** The three as given, with these answers beside them (none: not set up). */
+export function withPicks(filters: FilterConfig, picks: BiomePicks | undefined): FilterConfig {
+  return { ...withoutPicks(filters), ...(picks === undefined ? {} : { picks }) };
 }
 
 type Filters = Record<string, unknown> & {
@@ -46,13 +61,14 @@ function reduce(f: Filters): Record<string, unknown> {
   return out;
 }
 
-/** Reduce a config (or the sections a save sends) to the one set of three. True when anything changed. */
+/** Reduce a config (or the sections a save sends) to the one set of three, and the answers beside them. True when
+ *  anything changed. */
 export function foldResultsSettings(c: Record<string, unknown>): boolean {
   let changed = false;
   for (const k of ['movieFilters', 'tvFilters']) if (k in c) { delete c[k]; changed = true; }
   const f = c.filters as Filters | undefined;
   if (f && typeof f === 'object') {
-    const next = reduce(f);
+    const next = withPicks(reduce(f) as unknown as FilterConfig, f.picks as BiomePicks | undefined);
     if (JSON.stringify(next) !== JSON.stringify(f)) { c.filters = next; changed = true; }
   }
   return changed;
