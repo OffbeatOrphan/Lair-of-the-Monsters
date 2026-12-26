@@ -174,6 +174,28 @@ test('after a restart set-up goes on at the last step, and the Biome\'s step sho
   await on(p, '/setup/try', 'Poke the Beast and install');
   await p.goto(world.base + '/setup/biome');
   await p.getByText('Your Biome is ready. You can change it any time.', { exact: true }).waitFor();
+  // Stale, empty, or invalid drafts in localStorage must never shadow an already-saved default Biome.
+  for (const stale of [JSON.stringify({ languages: [['en']], foreign: 'original' }), '{}', '{"nonsense":1}', '[]']) {
+    await p.evaluate((v) => localStorage.setItem('setup_biome_draft', v), stale);
+    await p.reload();
+    await p.getByText('Your Biome is ready. You can change it any time.', { exact: true }).waitFor();
+  }
+  await p.context().close();
+});
+
+test('BiomeStep shows a loading status line while profiles are loading', async () => {
+  const p = await newPage();
+  let release!: () => void;
+  const hold = new Promise<void>((r) => { release = r; });
+  await p.route('**/api/profiles', async (route) => {
+    await hold;
+    await route.continue();
+  });
+  const nav = p.goto(world.base + '/setup/biome');
+  await p.getByRole('status').filter({ hasText: 'Loading your Biome…' }).waitFor();
+  release();
+  await nav;
+  await p.getByText('Your Biome is ready. You can change it any time.', { exact: true }).waitFor();
   await p.context().close();
 });
 
@@ -195,5 +217,55 @@ test('an install that finished its set-up before there were questions is never s
     await p.getByText("This computer's address", { exact: true }).or(p.getByRole('textbox', { name: 'Manifest link' })).first().waitFor();
     assert.equal(await p.getByRole('region', { name: 'Locked' }).count(), 0);
     await p.context().close();
+  }
+});
+
+test('saving the default Biome on /biomes/default clears any stale setup_biome_draft', async () => {
+  const p = await newPage();
+  await p.evaluate(() => localStorage.setItem('setup_biome_draft', JSON.stringify({ languages: [['en']], foreign: 'original' })));
+  await p.goto(world.base + '/biomes/default');
+  await on(p, '/biomes/default', 'Set up King of the Kaiju');
+  for (let i = 0; i < 8; i++) {
+    await p.locator('main h2 button[aria-expanded=true]').filter({ hasText: `${i + 1}` }).waitFor();
+    for (const name of PICKS[i]) await p.locator('main').getByRole('group').getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+    await p.locator('main').getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await p.locator('main').getByRole('button', { name: 'Save', exact: true }).click();
+  await p.locator('main').getByRole('heading', { level: 1, name: 'King of the Kaiju', exact: true }).waitFor();
+  assert.equal(await p.evaluate(() => localStorage.getItem('setup_biome_draft')), null, 'setup_biome_draft cleared when default Biome is saved');
+  await p.context().close();
+});
+
+test('CreateLoginStep clears any pre-existing setup_biome_draft in localStorage', async () => {
+  const freshRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-setup-login-draft-'));
+  let freshWorld: any;
+  try {
+    for (const [from, to] of [['dist', 'dist'], ['ui/dist', 'ui/dist'], ['tests/integration/ui', 'ui-world'], ['tests/integration/parity', 'parity'], ['package.json', 'package.json']]) {
+      fs.cpSync(path.join(REPO_ROOT, from), path.join(freshRoot, to), { recursive: true });
+    }
+    fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(freshRoot, 'node_modules'));
+    const { createUiWorld } = await import(path.join(freshRoot, 'ui-world/world.mjs'));
+    freshWorld = await createUiWorld({ root: freshRoot });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', locale: 'en-US' });
+    try {
+      const p = await ctx.newPage();
+      p.setDefaultTimeout(5000);
+      await p.goto(freshWorld.base + '/health');
+      await p.evaluate(() => localStorage.setItem('setup_biome_draft', JSON.stringify({ languages: [['fr']], foreign: 'dubbed' })));
+      await p.goto(freshWorld.base + '/setup/login');
+      await on(p, '/setup/login', 'Create login');
+      await p.getByLabel('Username', { exact: true }).fill('owner');
+      await p.getByLabel('Password', { exact: true }).fill('synthetic-password-123');
+      await p.getByLabel('Password again', { exact: true }).fill('synthetic-password-123');
+      await p.getByRole('button', { name: 'Create login', exact: true }).click();
+      await p.getByRole('button', { name: 'I kept it, go on', exact: true }).click();
+      await on(p, '/setup/connect', 'Connect');
+      assert.equal(await p.evaluate(() => localStorage.getItem('setup_biome_draft')), null, 'CreateLoginStep cleared stale setup_biome_draft');
+    } finally {
+      await ctx.close();
+    }
+  } finally {
+    await freshWorld?.stop();
+    fs.rmSync(freshRoot, { recursive: true, force: true });
   }
 });

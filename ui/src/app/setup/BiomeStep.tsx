@@ -23,14 +23,19 @@ export function BiomeStep() {
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     if (status !== 'authenticated') return;
+    let live = true;
     loadProfiles().then(
       (all) => {
+        if (!live) return;
         const first = all.find((p) => p.default);
         setBiome(first ?? null);
         setProblem(first ? null : 'This login has no Biome. Sign out and in again, then reload this page.');
       },
-      (e: unknown) => setProblem(`Your Biome could not be loaded: ${(e as Error).message} Reload the page to try again.`),
+      (e: unknown) => live && setProblem(`Your Biome could not be loaded: ${(e as Error).message} Reload the page to try again.`),
     );
+    return () => {
+      live = false;
+    };
   }, [status]);
 
   if (status === 'setup_required') return <Navigate to="/setup/login" replace />;
@@ -40,7 +45,7 @@ export function BiomeStep() {
       <QuestionsPage
         mode="setup"
         name={biome.name}
-        initial={keptDraft() ?? biome.picks ?? notSetUp()}
+        initial={biome.picks ?? keptDraft() ?? notSetUp()}
         rail={(answers) => (
           <div className="flex flex-col gap-8">
             {error && <StateLine tone="danger">{error}</StateLine>}
@@ -71,7 +76,9 @@ export function BiomeStep() {
             <StateLine tone="danger">Codename: Kaiju didn't answer. Check it is running, then reload this page.</StateLine>
           ) : problem ? (
             <StateLine tone="danger">{problem}</StateLine>
-          ) : null
+          ) : (
+            <p className="m-0 text-text-muted" role="status">Loading your Biome…</p>
+          )
         }
         rail={rail}
       />

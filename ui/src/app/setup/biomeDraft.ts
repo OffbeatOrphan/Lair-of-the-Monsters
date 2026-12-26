@@ -14,8 +14,9 @@ const RIGHT: BiomePicks = {
 export function keptDraft(): BiomeDraft | null {
   try {
     const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (!kept || typeof kept !== 'object') return null;
+    if (!kept || typeof kept !== 'object' || Array.isArray(kept)) return null;
     const right = Object.entries(kept).filter(([question, answer]) => !picksProblem({ ...RIGHT, [question]: answer }));
+    if (right.length === 0) return null;
     return { ...notSetUp(), ...Object.fromEntries(right) };
   } catch {
     return null;

@@ -12,6 +12,7 @@ import { QuestionsPage } from '@/biome/QuestionsPage';
 import { useLeaveQuestion } from '@/biome/useLeaveQuestion';
 import { PageHead } from '@/components/layout';
 import { addProfile, deleteProfile, loadProfiles, savePicks, type Profile } from '@/biome/profiles';
+import { forgetDraft } from '@/setup/biomeDraft';
 
 const plan = (answers: BiomeDraft) => <PlanPanel answers={answers} />;
 
@@ -137,7 +138,11 @@ function Ask({ biome, saved }: { biome: Profile; saved: (now: Profile) => void }
         initial={draft ?? notSetUp()}
         rail={plan}
         onDraft={keep}
-        onComplete={async (picks) => saved(await savePicks(biome.key, picks))}
+        onComplete={async (picks) => {
+          const now = await savePicks(biome.key, picks);
+          if (biome.default) forgetDraft();
+          saved(now);
+        }}
         completeLabel="Save"
       />
       {question}
