@@ -6,7 +6,7 @@ import { box } from '@/components/layout';
 import { NeverSwitch, Tile } from '@/biome/parts';
 import { Picker } from '@/biome/Picker';
 import {
-  COLOR_CHOICES, colorChoicesFor, EXTRA_CHOICES, firstLimit, HOLD_ON_CHOICES, LANGUAGE_CHOICES, LAST_RESORT_CHOICES,
+  colorChoicesFor, EXTRA_CHOICES, firstLimit, HOLD_ON_CHOICES, LANGUAGE_CHOICES, LAST_RESORT_CHOICES,
   limitTooSmallForRemux, SCREEN_COLOR_CHOICES, SCREEN_SHARPNESS_CHOICES, SERVICE_CHOICES, sharpnessChoicesFor,
   SOURCE_CHOICES, wantsStreaming, type QuestionId,
 } from '@/biome/questions';
