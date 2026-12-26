@@ -85,9 +85,14 @@ test('the default is first and wide with its tag, it has no Delete, and nothing 
 
 test('the whole card opens its Biome, by mouse and by keyboard', () => at('/biomes', async (page) => {
   for (const [name, address] of [[KING, '/biomes/default'], [TV, `/biomes/${tvKey}`]]) {
-    const { width, height } = (await card(page, name).boundingBox())!;
+    const box = (await card(page, name).boundingBox())!;
+    const says = (await card(page, name).getByText('Configure how movies and shows look here').boundingBox())!;
     // A corner, the words, and the space above the buttons.
-    for (const position of [{ x: 3, y: height - 3 }, { x: 40, y: height - 20 }, { x: width - 40, y: 24 }]) {
+    for (const position of [
+      { x: 3, y: box.height - 3 },
+      { x: says.x - box.x + 20, y: says.y - box.y + says.height / 2 },
+      { x: box.width - 40, y: 24 },
+    ]) {
       await card(page, name).click({ position });
       await isAt(page, address);
       await page.goBack();
@@ -135,6 +140,7 @@ test('a Biome is renamed, keeps a note, and is deleted after a question', async 
     await page.getByRole('button', { name: 'Delete Cellar' }).click();
     await dialog.getByText('Any player that uses its link will show no list until you install another Biome\'s link on it.').waitFor();
     await dialog.getByRole('button', { name: 'Delete Cellar' }).click();
+    await dialog.waitFor({ state: 'detached' });
     await card(page, 'Cellar').waitFor({ state: 'detached' });
     assert.equal(await focused(page), 'Add a Biome');
     assert.deepEqual((await api('/api/profiles')).map((b: any) => b.name), [KING, TV]);
