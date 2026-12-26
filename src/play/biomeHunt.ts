@@ -18,14 +18,19 @@ import type { RegenerationCandidate } from './types.js';
 export interface HuntedBiome { picks: BiomePicks; title: TitleToOrder }
 
 /** What the order reads of a release: a list's candidate has it all. */
-export type OrderedRelease = Pick<RegenerationCandidate, 'title' | 'size' | 'episodeSize' | 'isSeasonPack' | 'listedLast' | 'indexerLanguages' | 'indexerSubtitles'>;
+export type OrderedRelease = Pick<RegenerationCandidate, 'title' | 'size' | 'episodeSize' | 'isSeasonPack' | 'listedLast' | 'postedAt' | 'indexerLanguages' | 'indexerSubtitles'>;
 
 /** One film's or one episode's size: a season pack's, or a file of several episodes', per episode. A pack whose episodes
  *  nobody counted (an ID search's find) has none. */
 export const sizeOf = (r: OrderedRelease): number | undefined =>
   (r.isSeasonPack || parseSeasonPack(r.title) ? r.episodeSize : r.episodeSize ?? r.size) || undefined;
 
-export const listedRelease = (r: OrderedRelease): ListedRelease => ({ name: r.title, size: sizeOf(r) ?? 0, facts: factsOf(r) });
+export const listedRelease = (r: OrderedRelease): ListedRelease => ({
+  name: r.title,
+  size: sizeOf(r) ?? 0,
+  ...(r.postedAt !== undefined ? { postedAt: r.postedAt } : {}),
+  facts: factsOf(r),
+});
 
 /** What the order has to know of a play's title. Its length on TMDB, or else what another service gives. */
 export function titleToOrder(play: PlayContext): TitleToOrder {
@@ -44,8 +49,9 @@ export function biomeOf(play: PlayContext): HuntedBiome | undefined {
 
 /** Releases in a Biome's order, without what never plays; a remade show's packs with no year (`listedLast`) after the rest. */
 export function inBiomeOrder<T>(releases: readonly T[], read: (release: T) => OrderedRelease, { picks, title }: HuntedBiome): T[] {
+  const now = title.now ?? Date.now();
   const all = releases.map((release) => { const r = read(release); return { ...listedRelease(r), release, last: r.listedLast === true }; });
-  const ordered = inOrder(all, picks, title);
+  const ordered = inOrder(all, picks, { ...title, now });
   return [...ordered.filter((r) => !r.last), ...ordered.filter((r) => r.last)].map((r) => r.release);
 }
 
