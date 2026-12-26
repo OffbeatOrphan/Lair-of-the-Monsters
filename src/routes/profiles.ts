@@ -1,11 +1,14 @@
 /**
  * Device profile routes — /api/profiles, behind the login (src/config/deviceProfiles.ts).
- *   GET  /api/profiles           — the signed-in user's profiles, the default first: [{ key, name, default, filters, createdAt, lastUsedAt? }]
+ *   GET  /api/profiles           — the signed-in user's profiles, the default first: [{ key, name, default, filters, setUp, picks?, createdAt, lastUsedAt?, note? }]
+ *                                  (`setUp` false: its questions are not answered, and it has no `picks`)
  *   GET  /api/profiles/new-name  — { name }: the name a profile added now with no name would get, for Add's box
  *                                  (400 when every kaiju name and sequel is in use: the user types one)
- *   POST /api/profiles { name? } — a new profile, with its own install key and Codename: Kaiju's own Results settings;
+ *   POST /api/profiles { name? } — a new profile, with its own install key and Codename: Kaiju's own Results settings, not set up;
  *                                  with no name, a kaiju name none of the user's profiles has
  *   PUT  /api/profiles/:key { filters } — save one profile's three Results settings (the default's are /api/settings' `filters` too)
+ *   PUT  /api/profiles/:key/picks { picks } — save one profile's answers, all of them (a BiomePicks, src/biome/picks.ts); its
+ *                                  three Results settings stay, as the answers do in a save of those
  *   PATCH /api/profiles/:key { name?, note? } — rename a profile (the default too: it stays the default) and/or change
  *                                  its note (blank: no note)
  *   DELETE /api/profiles/:key    — delete a profile; its link stops working (the default: 400, never deleted)
@@ -23,6 +26,7 @@ interface ProfileDeps {
   addProfile: (userId: string, name: unknown) => DeviceProfile;
   newProfileName: (userId: string) => string;
   saveProfileResults: (userId: string, key: string, filters: unknown) => DeviceProfile | null;
+  saveProfilePicks: (userId: string, key: string, picks: unknown) => DeviceProfile | null;
   changeProfile: (userId: string, key: string, sent: { name?: unknown; note?: unknown }) => DeviceProfile | null;
   deleteProfile: (userId: string, key: string) => boolean;
   /** Replace a profile's install key; what its old link had under way ends. Null: no such profile. */
@@ -53,6 +57,16 @@ export function createProfileRoutes(deps: ProfileDeps): Router {
   router.put('/:key', (req, res) => {
     try {
       const saved = deps.saveProfileResults(userIdOf(req), req.params.key, req.body?.filters);
+      if (!saved) return res.status(404).json({ error: 'No such profile.' });
+      res.json(saved);
+    } catch (e) {
+      res.status(400).json({ error: (e as Error).message });
+    }
+  });
+
+  router.put('/:key/picks', (req, res) => {
+    try {
+      const saved = deps.saveProfilePicks(userIdOf(req), req.params.key, req.body?.picks);
       if (!saved) return res.status(404).json({ error: 'No such profile.' });
       res.json(saved);
     } catch (e) {
