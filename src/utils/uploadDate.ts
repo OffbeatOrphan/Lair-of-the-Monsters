@@ -21,17 +21,17 @@ export function oldestPostedAt(...times: (number | undefined)[]): number | undef
   return oldest;
 }
 
+const entryPostedAt = (x: { postedAt?: number; pubDate?: string }): number | undefined =>
+  typeof x.postedAt === 'number' && Number.isFinite(x.postedAt) ? x.postedAt : parsePostedAt(x.pubDate);
+
 /** The single upload date of a Release: the oldest valid date across its Sources (or its own pubDate/postedAt). */
 export function releasePostedAt(r: {
   pubDate?: string;
   postedAt?: number;
   sources?: readonly { pubDate?: string; postedAt?: number }[];
 }): number | undefined {
-  const fromSources = r.sources?.length
-    ? oldestPostedAt(...r.sources.map(s => (typeof s.postedAt === 'number' && Number.isFinite(s.postedAt) ? s.postedAt : parsePostedAt(s.pubDate))))
-    : undefined;
-  const own = typeof r.postedAt === 'number' && Number.isFinite(r.postedAt) ? r.postedAt : parsePostedAt(r.pubDate);
-  return oldestPostedAt(fromSources, own);
+  const fromSources = r.sources?.length ? oldestPostedAt(...r.sources.map(entryPostedAt)) : undefined;
+  return oldestPostedAt(fromSources, entryPostedAt(r));
 }
 
 /** Pick the pubDate string with the oldest valid date; undefined when neither is valid. */

@@ -16,10 +16,12 @@ const redirected = redirectConfigDir('ck-biome-callers-');
 const { createKaijuBackend, setKaijuBackendForTests } = await import('../../src/backends/index.ts');
 const { config, configData } = await import('../../src/config/index.ts');
 const { streamsFor, clearSearchCache } = await import('../../src/addon/index.ts');
+const { kaijuSearch } = await import('../../src/addon/searchOrchestrator.ts');
+const { applyUserFilters } = await import('../../src/addon/resultProcessor.ts');
 const { requestContext } = await import('../../src/requestContext.ts');
 const { handleStream } = await import('../../src/play/streamHandler.ts');
 const { createPlayStreamRoutes } = await import('../../src/routes/play.ts');
-const { getRegenerationGroup } = await import('../../src/play/regeneration.ts');
+const { clearRegenerationGroups, getRegenerationGroup } = await import('../../src/play/regeneration.ts');
 const { decodeTileEnvelope } = await import('../../src/play/redirectHelpers.ts');
 const { tryIt } = await import('../../src/setup/tryIt.ts');
 
@@ -63,7 +65,7 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
 interface Offered { title: string; size: number; pubDate?: string }
 /** An indexer that has `offered`. `held`: its search answers wait for `release()`; `heldNzbs`: these releases' NZBs wait for
  *  `releaseNzbs()`. */
-async function makeIndexer(name: string, offered: Offered[], { held = false, backup = false, heldNzbs = [] as string[] } = {}) {
+async function makeIndexer(name: string, offered: Offered[], { held = false, backup = false, heldNzbs = [] as string[], movieSearchParams = ['q'], byQuery }: { held?: boolean; backup?: boolean; heldNzbs?: string[]; movieSearchParams?: string[]; byQuery?: (url: URL) => Offered[] } = {}) {
   const waiting: (() => void)[] = [], waitingNzbs: (() => void)[] = [];
   let holds = held, holdsNzbs = true, asked = 0, answered = 0;
   const base = await listen((req, res) => {
@@ -76,12 +78,13 @@ async function makeIndexer(name: string, offered: Offered[], { held = false, bac
       return;
     }
     asked++;
-    const items = offered.map(r => `<item><title>${r.title}</title><guid>${name}-${r.title}</guid><link>${base}/nzb/${encodeURIComponent(r.title)}.nzb</link>`
+    const shown = byQuery ? byQuery(url) : offered;
+    const items = shown.map(r => `<item><title>${r.title}</title><guid>${name}-${r.title}</guid><link>${base}/nzb/${encodeURIComponent(r.title)}.nzb</link>`
       + `<pubDate>${r.pubDate ?? 'Mon, 01 Jan 2024 00:00:00 +0000'}</pubDate><newznab:attr name="size" value="${r.size * GB}"/></item>`).join('');
     const send = () => {
       res.on('finish', () => { answered++; });
       res.writeHead(200, { 'Content-Type': 'text/xml;charset=UTF-8' });
-      res.end(`<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response offset="0" total="${offered.length}"/>${items}</channel></rss>`);
+      res.end(`<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response offset="0" total="${shown.length}"/>${items}</channel></rss>`);
     };
     if (holds) waiting.push(send);
     else send();
@@ -92,7 +95,7 @@ async function makeIndexer(name: string, offered: Offered[], { held = false, bac
     done: () => asked > 0 && answered === asked,
     release() { holds = false; waiting.splice(0).forEach(send => send()); },
     releaseNzbs() { holdsNzbs = false; waitingNzbs.splice(0).forEach(send => send()); },
-    entry: { name, url: `${base}/api`, apiKey: 'k', enabled: true, ...(backup ? { backup: true } : {}), caps: { version: 2, movieSearchParams: ['q'], tvSearchParams: ['q'] } },
+    entry: { name, url: `${base}/api`, apiKey: 'k', enabled: true, ...(backup ? { backup: true } : {}), caps: { version: 2, movieSearchParams, tvSearchParams: ['q'] } },
   };
 }
 
@@ -334,12 +337,152 @@ test('the list and Pulse Hunt both put a younger smaller copy ahead of an older 
   const middle = new Date(Date.now() - 500 * dayMs).toUTCString();
   const old = new Date(Date.now() - 1500 * dayMs).toUTCString();
 
-  // `shared` is on First (recent date) and Second (old date); oldest-valid rule treats it as old (1500d),
-  // so `fresh` (500d, smaller) beats `shared` (1500d, larger) in both the list and Pulse Hunt.
+  // `shared` is on First (recent date) and held Second (old date); early list fires with First only, then Second
+  // triggers addToRegenerationGroup / mergeLate so `shared` takes the oldest valid date (1500d) and `fresh` (500d) beats it.
   const first = await makeIndexer('First', [{ title: shared, size: 25, pubDate: recent }]);
-  const second = await makeIndexer('Second', [{ title: shared, size: 25, pubDate: old }, { title: fresh, size: 12, pubDate: middle }]);
+  const second = await makeIndexer('Second', [{ title: shared, size: 25, pubDate: old }, { title: fresh, size: 12, pubDate: middle }], { held: true });
   const entries = await search('tt9100007', [first, second]);
+  assert.deepEqual(listed(entries), [shared], 'early list went out with First only');
+  assert.equal(groupOf(entries).candidates.find(c => c.title === shared)?.postedAt, Date.parse(recent));
+  second.release();
   await until(() => groupOf(entries).candidates.length === 2, 'the second indexer\'s release joined');
+  assert.equal(groupOf(entries).candidates.find(c => c.title === shared)?.postedAt, Date.parse(old), 'mergeLate kept oldest valid postedAt');
   assert.deepEqual(listed(await listOf('tt9100007')), [fresh, shared]);
   assert.equal(videoOf(await press(entries[0].url)), fresh);
 });
+
+test('mergeFound keeps the oldest valid pubDate across imdbid and text queries via searchOrchestrator', async () => {
+  const r = film('tt9100023', 'Amber Quay');
+  const shared = r('2160p.WEB-DL.HDR10.H.265-SHAR');
+  const dayMs = 24 * 60 * 60 * 1000;
+  const recent = new Date(Date.now() - 20 * dayMs).toUTCString();
+  const old = new Date(Date.now() - 1500 * dayMs).toUTCString();
+  const both = await makeIndexer('Dual', [], {
+    movieSearchParams: ['q', 'imdbid'],
+    byQuery: (url) => [{ title: shared, size: 25, pubDate: url.searchParams.has('imdbid') ? recent : old }],
+  });
+  configData.indexers = [both.entry] as never;
+  const answer = await kaijuSearch({
+    type: 'movie',
+    imdbId: 'tt9100023',
+    title: 'Amber Quay',
+    year: '2021',
+    isAnime: false,
+  }, { holdsSure: () => true });
+  const whole = answer.late ? await answer.late : answer;
+  assert.equal(whole.indexer.length, 1);
+  assert.equal(whole.indexer[0].title, shared);
+  assert.equal(whole.indexer[0].pubDate, old, 'mergeFound kept the oldest valid pubDate across queries');
+  assert.deepEqual(whole.indexer[0].foundBy, ['id:imdb', 'name:main']);
+});
+
+test('deduplicateByUrl keeps the oldest valid pubDate when applyUserFilters merges duplicate links', () => {
+  const r = film('tt9100024', 'Moss Basin');
+  const shared = r('2160p.WEB-DL.HDR10.H.265-SHAR');
+  const fresh = r('2160p.WEB-DL.HDR10.H.265-FRSH');
+  const dayMs = 24 * 60 * 60 * 1000;
+  const recent = new Date(Date.now() - 20 * dayMs).toUTCString();
+  const middle = new Date(Date.now() - 500 * dayMs).toUTCString();
+  const old = new Date(Date.now() - 1500 * dayMs).toUTCString();
+  const dupLink = 'http://127.0.0.1/nzb/shared.nzb';
+  const filtered = applyUserFilters([
+    { title: shared, size: 25 * GB, link: dupLink, pubDate: recent, indexerName: 'First' },
+    { title: shared, size: 25 * GB, link: dupLink, pubDate: old, indexerName: 'Second' },
+    { title: fresh, size: 12 * GB, link: 'http://127.0.0.1/nzb/fresh.nzb', pubDate: middle, indexerName: 'Second' },
+  ], [], { quiet: true, filters: { sortOrder: [], enabledPriorities: {}, picks: PICKS } as never });
+  assert.deepEqual(filtered.map((x: { title: string }) => x.title), [fresh, shared]);
+  assert.equal(filtered.find((x: { title: string }) => x.title === shared)?.pubDate, old);
+});
+
+test('a stale clicked 4K tile after lowering the screen to 1080p never plays: live group falls through, backup is asked if none allowed, expired group serves failure video', async () => {
+  answered({ screenSharpness: '4k', sharpness: [['4k'], ['1080p']], color: [] });
+  const r = film('tt9100019', 'Iron Pier');
+  const uhd = r('2160p.WEB-DL.HDR10.H.265-AAAA');
+  const fhd = r('1080p.WEB-DL.H.264-BBBB');
+
+  // 1. Live group with an allowed copy: stale clicked 4K tile is dropped and 1080p plays.
+  const entries = await search('tt9100019', [await makeIndexer('Main', [{ title: uhd, size: 25 }, { title: fhd, size: 8 }])]);
+  assert.deepEqual(listed(entries), [uhd, fhd]);
+  answered({ screenSharpness: '1080p', sharpness: [['1080p']], color: [] });
+  let from = reactor.prepares.length;
+  assert.equal(videoOf(await press(entryOf(entries, uhd).url)), fhd);
+  assert.deepEqual(triedSince(from), [fhd], 'the blocked 4K tile was never grabbed');
+
+  // 2. Live group with no allowed copy on main and a 1080p copy on backup: asks backup and plays only 1080p.
+  clearSearchCache();
+  answered({ screenSharpness: '4k', sharpness: [['4k']], color: [] });
+  const r2 = film('tt9100020', 'Fog Signal');
+  const uhdOnly = r2('2160p.WEB-DL.HDR10.H.265-AAAA');
+  const bUhd = r2('2160p.WEB-DL.H.265-BBBB');
+  const bFhd = r2('1080p.WEB-DL.H.264-CCCC');
+  const backup = await makeIndexer('Backup', [{ title: bUhd, size: 25 }, { title: bFhd, size: 8 }], { backup: true });
+  const entries2 = await search('tt9100020', [await makeIndexer('Main', [{ title: uhdOnly, size: 25 }]), backup]);
+  assert.deepEqual(listed(entries2), [uhdOnly]);
+  answered({ screenSharpness: '1080p', sharpness: [['1080p']], color: [] });
+  from = reactor.prepares.length;
+  assert.equal(videoOf(await press(entryOf(entries2, uhdOnly).url)), bFhd);
+  assert.deepEqual(triedSince(from), [bFhd], 'neither blocked 4K copy was grabbed');
+
+  // 3. Live group with nothing allowed anywhere: failure video with zero grabs.
+  clearSearchCache();
+  answered({ screenSharpness: '4k', sharpness: [['4k']], color: [] });
+  const r3 = film('tt9100021', 'Dry Dock');
+  const onlyUhd = r3('2160p.WEB-DL.HDR10.H.265-AAAA');
+  const entries3 = await search('tt9100021', [await makeIndexer('Main', [{ title: onlyUhd, size: 25 }])]);
+  answered({ screenSharpness: '1080p', sharpness: [['1080p']], color: [] });
+  from = reactor.prepares.length;
+  let res = await fetch(entryOf(entries3, onlyUhd).url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+  assert.equal(res.status, 200, 'serves failure video when stale clicked tile is the only copy');
+  assert.equal(res.headers.get('content-type'), 'video/mp4');
+  await res.body?.cancel();
+  assert.deepEqual(triedSince(from), [], 'no grab when only a blocked tile exists');
+
+  // 4. Expired Regeneration group: stale clicked 4K tile still never plays.
+  clearRegenerationGroups();
+  from = reactor.prepares.length;
+  res = await fetch(entryOf(entries3, onlyUhd).url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+  assert.equal(res.status, 200, 'serves failure video after Regeneration group expired');
+  assert.equal(res.headers.get('content-type'), 'video/mp4');
+  await res.body?.cancel();
+  assert.deepEqual(triedSince(from), [], 'expired group still blocks the stale 4K tile');
+});
+
+test('a clicked entry\'s hunt enforces screen caps, upload age, and backup ordering in inAnsweredOrder', async () => {
+  answered({ screenSharpness: '4k', sharpness: [['4k'], ['1080p']], color: [] });
+  const r = film('tt9100022', 'Salt Wharf');
+  const dayMs = 24 * 60 * 60 * 1000;
+  const recent = new Date(Date.now() - 20 * dayMs).toUTCString();
+  const old = new Date(Date.now() - 1500 * dayMs).toUTCString();
+  const blockedUhd = r('2160p.WEB-DL.H.265-UHD1');
+  const youngSmall = r('1080p.WEB-DL.H.264-YNG1');
+  const oldBig = r('1080p.WEB-DL.H.264-OLD1');
+  const bUhd = r('2160p.WEB-DL.H.265-BUHD');
+  const bOldBig = r('1080p.WEB-DL.H.264-BOLD');
+  const bYoungSmall = r('1080p.WEB-DL.H.264-BYNG');
+  const backup = await makeIndexer('Backup', [
+    { title: bUhd, size: 30, pubDate: recent },
+    { title: bOldBig, size: 20, pubDate: old },
+    { title: bYoungSmall, size: 5, pubDate: recent },
+  ], { backup: true });
+  const entries = await search('tt9100022', [await makeIndexer('Main', [
+    { title: blockedUhd, size: 30, pubDate: recent },
+    { title: oldBig, size: 20, pubDate: old },
+    { title: youngSmall, size: 5, pubDate: recent },
+  ]), backup]);
+  assert.deepEqual(listed(entries), [blockedUhd, youngSmall, oldBig]);
+
+  // Lower screen to 1080p after listing; mark main allowed copies busy so backups are asked.
+  answered({ screenSharpness: '1080p', sharpness: [['1080p']], color: [] });
+  reactorSays.set(youngSmall, BUSY).set(oldBig, BUSY);
+
+  // Clicking the stale blockedUhd tile drops it and starts at youngSmall (younger beats bigger), then oldBig, then backup bYoungSmall (ahead of bOldBig and skipping bUhd).
+  let from = reactor.prepares.length;
+  assert.equal(videoOf(await press(entryOf(entries, blockedUhd).url)), bYoungSmall);
+  assert.deepEqual(triedSince(from), [youngSmall, oldBig, bYoungSmall]);
+
+  // Clicking oldBig wraps to youngSmall, skips blockedUhd, then reuses the already-prepared backup bYoungSmall.
+  from = reactor.prepares.length;
+  assert.equal(videoOf(await press(entryOf(entries, oldBig).url)), bYoungSmall);
+  assert.deepEqual(triedSince(from), [oldBig, youngSmall]);
+});
+

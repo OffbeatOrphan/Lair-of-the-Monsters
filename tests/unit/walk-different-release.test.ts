@@ -68,7 +68,7 @@ const healthy = (w: Walk, index: number) => {
 
 test('huntReleaseKey strips only known file extensions and reuses release-name cleanup', () => {
   const base = huntReleaseKey('Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP');
-  for (const ext of ['.mkv', '.MKV', '.mp4', '.m4v', '.avi', '.m2ts', '.mov', '.wmv', '.mpg', '.mpeg', '.webm', '.flv', '.iso', '.nzb']) {
+  for (const ext of ['.mkv', '.MKV', '.mp4', '.m4v', '.avi', '.m2ts', '.mov', '.wmv', '.mpg', '.mpeg', '.webm', '.flv', '.iso', '.nzb', '.mkv.nzb', '.mp4.nzb', '.MKV.NZB', '.mkv.mp4.nzb']) {
     assert.equal(huntReleaseKey(`Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP${ext}`), base, ext);
   }
   assert.equal(huntReleaseKey('Aurora 2025 2160p WEB-DL DDP5.1 H265-GRP.mkv '), base);
@@ -83,6 +83,10 @@ test('huntReleaseKey strips only known file extensions and reuses release-name c
     'Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP-1',
     'Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP.v2',
     'Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP.TS',
+    'Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP.mkv.ts',
+    'Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP.rar',
+    'Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP.r00',
+    'Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP.part1.rar',
     'Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP.part1',
     'Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP.001',
     'Aurora.2025.2160p.WEB-DL.DDP5.1.H265-GRP.mkv.1',
@@ -289,18 +293,16 @@ test('a held maybe leaves its slot to a deferred sure re-upload, not to another 
   assert.deepEqual(kinds(healthy(walk, 2)), [], 'maybe 2 held while open');
   assert.deepEqual(kinds(insert(4, [{ title: 'Comet.2024.Maybe-C', maybe: true }])), [], 'only maybes left: held maybe keeps its slot');
   assert.deepEqual(kinds(blocked(walk, 1)), ['markDead 1', 'grab 3'], 'slot freed by 1 takes maybe 3');
-  // Now with inFlight 1, a held maybe yields its slot to a deferred sure Source placed after a dead copy.
+  // Now with inFlight 1, a held maybe yields its slot to a deferred sure re-upload arriving late.
   const w2 = walkOf([
     { title: 'Comet.2024.Remux-ONE' },
-    { title: 'Comet.2024.Remux-ONE.mkv' },
     { title: 'Comet.2024.Maybe-A', maybe: true },
     { title: 'Comet.2024.Maybe-B', maybe: true },
   ], { inFlight: 1, open: true });
   w2.walk.start();
-  assert.deepEqual(kinds(blocked(w2.walk, 0)), ['markDead 0', 'grab 1'], 'deferred sure 1 runs before maybe');
-  assert.deepEqual(kinds(blocked(w2.walk, 1)), ['markDead 1', 'grab 2']);
-  assert.deepEqual(kinds(healthy(w2.walk, 2)), [], 'maybe 2 held while open, does not grab maybe 3');
-  assert.deepEqual(kinds(w2.insert(3, [{ title: 'Comet.2024.Remux-TWO' }])), ['grab 3'], 'held maybe yields to sure 3');
+  assert.deepEqual(kinds(blocked(w2.walk, 0)), ['markDead 0', 'grab 1'], 'dead sure 0 enters maybe 1');
+  assert.deepEqual(kinds(healthy(w2.walk, 1)), [], 'maybe 1 held while open, does not grab maybe 2');
+  assert.deepEqual(kinds(w2.insert(2, [{ title: 'Comet.2024.Remux-ONE.mkv' }])), ['grab 2'], 'held maybe yields to late deferred sure re-upload');
 });
 
 test('listedLast holds: deferred non-listedLast sure re-upload goes before unfailed listedLast pack', () => {

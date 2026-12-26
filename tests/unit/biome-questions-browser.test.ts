@@ -610,6 +610,37 @@ test('a Biome page has a Biomes back link above the title that returns to /biome
   });
 });
 
+test('reverting Your screen before saving restores Sharpness and Color picks and clears the removal warning', async () => {
+  const key = await answered('RevertScreen', {
+    screenSharpness: '4k', screenColor: 'dv',
+    sharpness: [['4k'], ['1080p']], color: [['dvHdr'], ['hdr']],
+  });
+  await at(`/biomes/${key}`, async (page) => {
+    await line(page, 'Your screen').click();
+    await press(page, '720p');
+    await said(page, 'Removed 4K and 1080p from Sharpness because this screen can’t play them. Sharpness is now Any.');
+    await press(page, '1080p');
+    await said(page, 'Removed 4K from Sharpness because this screen can’t play it.');
+    await press(page, '4K');
+    assert.equal(await main(page).getByText(/because this screen can’t/).count(), 0, 'sharpness warning cleared on revert');
+
+    await press(page, 'Normal color');
+    await said(page, 'Removed Dolby Vision with HDR and HDR without Dolby Vision from Color because this screen can’t show them. Color is now Any.');
+    await press(page, 'Dolby Vision');
+    assert.equal(await main(page).getByText(/because this screen can’t/).count(), 0, 'color warning cleared on revert');
+
+    await button(page, 'Done').click();
+    assert.equal(await main(page).getByText(/because this screen can’t/).count(), 0, 'no warning under folded row');
+    assert.match(await line(page, 'Sharpness').innerText(), /4K, then 1080p/);
+    assert.match(await line(page, 'Color').innerText(), /Dolby Vision with HDR, then HDR without Dolby Vision/);
+  });
+  assert.deepEqual(await answersOf(key), {
+    ...FULL,
+    screenSharpness: '4k', screenColor: 'dv',
+    sharpness: [['4k'], ['1080p']], color: [['dvHdr'], ['hdr']],
+  });
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const width of [1280, 390]) {
     test(`by keyboard alone, with a clean accessibility check in every state: ${colorScheme}, ${width} wide`, () => at('/setup/biome', async (page) => {

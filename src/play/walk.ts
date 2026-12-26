@@ -56,14 +56,15 @@
  */
 
 import { releaseNameKey } from '../addon/kaijuSearch.js';
+import { VIDEO_EXTENSIONS } from '../utils/appLog.js';
 import { shiftPlaces } from './lateSources.js';
 
-const FILE_EXTENSION_RE = /\.(?:mkv|mp4|m4v|avi|m2ts|mov|wmv|mpg|mpeg|webm|flv|iso|nzb)$/i;
+const FILE_EXTENSIONS_RE = new RegExp(`(?:\\.(?:${VIDEO_EXTENSIONS}))+$`, 'i');
 
-/** A release's cleaned-up name for grouping re-uploads in the Hunt: trailing file extension removed, then normalized
- *  like Release matching (`releaseNameKey`). Other name endings stay as written so distinct releases never collapse. */
+/** A release's cleaned-up name for grouping re-uploads in the Hunt: repeated trailing file extensions removed, then
+ *  normalized like Release matching (`releaseNameKey`). Other name endings stay as written so distinct releases never collapse. */
 export const huntReleaseKey = (title: string): string =>
-  releaseNameKey(title.trim().replace(FILE_EXTENSION_RE, ''));
+  releaseNameKey(title.trim().replace(FILE_EXTENSIONS_RE, ''));
 
 /** How long a ready Source waits for a better one's NZB, from when that NZB was asked for (15 s,
  *  30 s being the NZB's own limit, nzbGrab.ts). */

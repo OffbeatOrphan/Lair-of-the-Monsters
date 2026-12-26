@@ -5,6 +5,8 @@
    "copies": ["kaijuflow"],
    "settings": {
     "filters.picks": {
+     "screenSharpness": "4k",
+     "screenColor": "dv",
      "languages": [["en"]],
      "foreign": "original",
      "dubs": false,
