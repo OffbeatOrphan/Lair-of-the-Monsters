@@ -465,7 +465,7 @@ class PlainWordsTest(unittest.TestCase):
     """What users read holds none of the GLOSSARY's words but the features' names (#1155)."""
 
     def found(self, path, text):
-        words = ''.join(f'**{w}**:\nx\n\n' for w in ('Pulse Hunt', 'Version', 'Title lookup'))
+        words = ''.join(f'**{w}**:\nx\n\n' for w in ('Pulse Hunt', 'Version', 'Title lookup', 'Level'))
         with tempfile.TemporaryDirectory() as top:
             for name, data in ((path, text), ('GLOSSARY.md', words), ('tools/brain/plain-words.txt', '# names\nPulse Hunt\n')):
                 os.makedirs(os.path.dirname(os.path.join(top, name)), exist_ok=True)
@@ -478,6 +478,7 @@ class PlainWordsTest(unittest.TestCase):
     def test_our_own_words_are_found_where_users_read(self):
         for path, text, want in (('release/notes/0.5.0.md', 'One\nTitle lookups wait less.\n', [('release/notes/0.5.0.md:2', 'Title lookups')]),
                                  ('INSTALLATION.md', 'Open the newest Version.', [('INSTALLATION.md:1', 'Version')]),
+                                 ('SETUP.md', 'Put it on the first Level.', [('SETUP.md:1', 'Level')]),
                                  ('ui/src/app/A.tsx', '// Title lookup\nconst a = <p>A Title lookup</p>;', [('ui/src/app/A.tsx:2', 'Title lookup')]),
                                  ('src/routes/a.ts', "res.json({ message: 'No Title lookup yet' });", [('src/routes/a.ts:1', 'Title lookup')])):
             with self.subTest(path):
@@ -485,6 +486,7 @@ class PlainWordsTest(unittest.TestCase):
 
     def test_feature_names_everyday_words_and_what_nobody_reads_are_fine(self):
         for path, text in (('README.md', 'Pulse Hunt plays. Version 1 is out.\n## Version'), ('release/notes/0.4.0.md', 'A Title lookup'),
+                           ('ui/src/app/levels.ts', 'type Levels<T> = T[][];\nconst up = <T>(a: Levels<T>, b: Levels<T>): Levels<T> => a;'),  # a type's name (#1363)
                            ('docs/a.md', 'A Title lookup'), ('release/notes/0.5.0.md', 'The wait (called the Title lookup in 0.4.0) is shorter.'),
                            ('src/routes/a.ts', "// A Title lookup\nconst titleLookup = 1; console.log('x');"), ('src/addon/a.ts', "'A Title lookup'")):
             with self.subTest(path):

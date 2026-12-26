@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 GUIDES = ('README.md', 'INSTALLATION.md', 'SETUP.md')
 PAGES = ('ui/src/', 'src/routes/', 'src/setup/', 'src/status/', 'src/config/distributorSettings.ts')
-EVERYDAY = {'Version', 'Release', 'Indexer', 'Player', 'Stream', 'Step', 'Entry', 'List', 'Title', 'Provider', 'Install', 'Update', 'Setup'}
+EVERYDAY = {'Version', 'Release', 'Indexer', 'Player', 'Stream', 'Step', 'Entry', 'List', 'Title', 'Provider', 'Install', 'Update', 'Setup', 'Level'}
 
 
 def _read(repo, path):
