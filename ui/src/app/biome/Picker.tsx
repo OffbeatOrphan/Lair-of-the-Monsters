@@ -3,11 +3,12 @@
 // "Equal to above" does that. Languages are in order from the start. It keeps nothing itself but what is being
 // dragged: the page gives it the answer and gets the new one.
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/form';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { allEqual, allInOrder, atEnd, joinAbove, levelOf, place, step, tap, type Choice, type Levels } from '@/biome/levels';
+import { Mark, Tick } from '@/biome/parts';
 import { useLevelDrag } from '@/biome/useLevelDrag';
 
 export interface PickerProps<T extends string> {
@@ -94,17 +95,10 @@ export function Picker<T extends string>({ options, more, value, onChange, any, 
             )
       }
     >
-      {look === 'tiles' && (
-        <span
-          aria-hidden
-          className={cn('grid size-[22px] shrink-0 place-items-center rounded-full text-[13px] leading-none font-bold', on ? 'bg-accent text-on-accent' : 'border-[1.5px] border-border-strong')}
-        >
-          {on && (mark ?? <Check size={14} strokeWidth={3} />)}
-        </span>
-      )}
+      {look === 'tiles' && <Mark on={on}>{on && (mark ?? <Tick />)}</Mark>}
       {look === 'words' && on && (
         <span aria-hidden className="mr-1.5 inline-grid min-w-[18px] place-items-center align-middle font-bold">
-          {mark ?? <Check size={14} strokeWidth={3} />}
+          {mark ?? <Tick />}
         </span>
       )}
       {look === 'words' ? (
@@ -191,7 +185,7 @@ export function Picker<T extends string>({ options, more, value, onChange, any, 
                         onPointerDown={grab(pick)}
                         className={cn(cardLook, 'cursor-grab [-webkit-touch-callout:none]', carried?.pick === pick && 'cursor-grabbing opacity-40')}
                       >
-                        <span className="min-w-0 flex-1 font-semibold">{nameOf(pick)}</span>
+                        <span className="mr-2 min-w-0 flex-1 py-1 font-semibold">{nameOf(pick)}</span>
                         {i > 0 && level.length === 1 && (
                           <Button
                             kind="quiet"

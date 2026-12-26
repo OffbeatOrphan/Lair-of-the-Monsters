@@ -421,6 +421,19 @@ test('by touch: tap, press and hold to drag, and a swipe over the cards scrolls 
     assert.deepEqual(await answer(page), [['720p'], ['1080p'], ['4k']], 'a swipe moves the page, not the card');
   }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }));
 
+test('ordered picker cards leave clear breathing room between the label and Equal to above on mobile', () =>
+  withPicker('sharpness', async (page) => {
+    await press(page, '4K', '1080p');
+    await button(page, 'Put them in order').click();
+    const card = page.getByRole('group', { name: '1080p' });
+    const label = card.locator('> span').first();
+    const eq = card.getByRole('button', { name: /^1080p: equal to above/ });
+    const labelBox = (await label.boundingBox())!;
+    const eqBox = (await eq.boundingBox())!;
+    const gap = eqBox.x - (labelBox.x + labelBox.width);
+    assert.ok(gap >= 8, `expected >= 8px gap between choice label and Equal to above, got ${gap}px`);
+  }, { viewport: { width: 390, height: 844 } }));
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const [ask, picks] of [['sharpness', ['4K', '1080p', '720p']], ['languages', ['English', 'Spanish', 'Japanese']]] as const) {
     test(`no accessibility fault and no sideways movement: ${ask}, ${colorScheme}`, () =>

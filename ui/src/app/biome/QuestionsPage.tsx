@@ -3,6 +3,8 @@
 // folded, and each is saved by itself. It holds the answers while it is open and saves nothing itself: whoever shows
 // it gives the answers in and gets them out through its props.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { ChevronLeft } from 'lucide-react';
 import type { BiomeDraft, BiomePicks } from '@/biome';
 import { Button } from '@/components/form';
 import { box, PageHead } from '@/components/layout';
@@ -18,6 +20,8 @@ interface Shared {
   initial: BiomeDraft;
   /** Beside the questions, from the answers so far. */
   rail?: (answers: BiomeDraft) => ReactNode;
+  /** Quiet back link shown directly above the page title. */
+  back?: { to: string; label: string };
 }
 
 interface Asking {
@@ -50,7 +54,7 @@ const HEAD = {
 const CLOSED = -1;
 
 export function QuestionsPage(props: QuestionsPageProps) {
-  const { mode, name, initial, rail } = props;
+  const { mode, name, initial, rail, back } = props;
   const id = useId();
   const editing = mode === 'edit';
   const [draft, setDraft] = useState(initial);
@@ -136,7 +140,20 @@ export function QuestionsPage(props: QuestionsPageProps) {
   const [title, sub] = HEAD[mode](name);
   return (
     <div className="flex flex-col gap-6">
-      <PageHead title={title} sub={sub} />
+      {back ? (
+        <div className="flex flex-col gap-2">
+          <Link
+            to={back.to}
+            className="inline-flex min-h-6 self-start items-center gap-0.5 text-[14px] font-medium text-accent-text underline decoration-1 underline-offset-[3px] hover:decoration-2"
+          >
+            <ChevronLeft aria-hidden size={16} />
+            {back.label}
+          </Link>
+          <PageHead title={title} sub={sub} />
+        </div>
+      ) : (
+        <PageHead title={title} sub={sub} />
+      )}
       <div className={cn('grid grid-cols-1 items-start gap-7', rail ? 'xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]' : 'max-w-[640px]')}>
         <div ref={page} className="flex min-w-0 flex-col gap-3">
           {QUESTIONS.map((q, i) => {

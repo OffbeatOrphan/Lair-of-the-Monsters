@@ -197,6 +197,19 @@ test('the menu on a phone says Biomes on the page and on a Biome’s own page', 
   await page.getByRole('button', { name: 'Pages, on Biomes' }).waitFor();
 }, { viewport: { width: 390, height: 844 } }));
 
+test('Biome cards use display font on titles, 14px callout text, and left-align wrapped actions on narrow screens', () => at('/biomes', async (page) => {
+  await card(page, TV).waitFor();
+  const titleFont = await card(page, KING).getByRole('link', { name: KING, exact: true }).evaluate((e: any) => getComputedStyle(e).fontFamily);
+  assert.match(titleFont, /Bricolage Grotesque/, `expected display font on card title, got ${titleFont}`);
+  const says = card(page, TV).getByText('Configure how movies and shows look here');
+  const saysSize = await says.evaluate((e: any) => parseFloat(getComputedStyle(e).fontSize));
+  assert.equal(saysSize, 14, 'callout text is 14px, not smaller than action buttons');
+  const saysBox = (await says.boundingBox())!;
+  const detailsBox = (await card(page, TV).getByRole('button', { name: `Details of ${TV}` }).boundingBox())!;
+  assert.ok(detailsBox.y >= saysBox.y + saysBox.height - 2, 'actions wrap below callout on 390px phone');
+  assert.ok(Math.abs(detailsBox.x - saysBox.x) <= 2, `wrapped actions should be left-aligned (details.x=${detailsBox.x}, says.x=${saysBox.x})`);
+}, { viewport: { width: 390, height: 844 } }));
+
 // These only look, each in a browser context of its own, so three go at once.
 describe('how it looks', { concurrency: 3 }, () => {
   for (const colorScheme of ['light', 'dark'] as const) {

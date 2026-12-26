@@ -534,7 +534,35 @@ test('signed out, it asks to sign in first; a Biome that is gone says so', async
   }, { signedOut: true });
   await at('/biomes/no-such-key', async (page) => {
     await main(page).getByRole('heading', { level: 1, name: 'No such Biome' }).waitFor();
-    await main(page).getByRole('link', { name: 'See your Biomes' }).waitFor();
+    const link = main(page).getByRole('link', { name: 'See your Biomes' });
+    await link.waitFor();
+    assert.equal(await link.getAttribute('href'), '/biomes');
+    const box = (await link.boundingBox())!;
+    assert.ok(box.height >= 24, `See your Biomes link height ${box.height}px < 24px`);
+  });
+});
+
+test('a Biome page has a Biomes back link above the title that returns to /biomes and respects unsaved changes', async () => {
+  // Unanswered Biome (Ask)
+  await at('/biomes/default', async (page) => {
+    const back = main(page).getByRole('link', { name: 'Biomes', exact: true });
+    await back.waitFor();
+    assert.equal(await back.getAttribute('href'), '/biomes');
+    assert.ok((await back.boundingBox())!.height >= 24);
+    await back.click();
+    await page.waitForURL((u) => u.pathname === '/biomes');
+  });
+  // Saved Biome (Edit)
+  const key = await answered('Shimagon');
+  await at(`/biomes/${key}`, async (page) => {
+    const back = main(page).getByRole('link', { name: 'Biomes', exact: true });
+    await back.waitFor();
+    await line(page, 'Sharpness').click();
+    await press(page, '1080p');
+    await back.click();
+    await leaving(page).getByText('Your change to Shimagon isn’t saved yet.').waitFor();
+    await leaving(page).getByRole('button', { name: 'Leave without saving' }).click();
+    await page.waitForURL((u) => u.pathname === '/biomes');
   });
 });
 

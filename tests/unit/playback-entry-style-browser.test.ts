@@ -170,6 +170,11 @@ test('How the list looks on Playback: preview, draft/save/discard, search, old l
     await page.getByRole('radiogroup', { name: 'How the list looks' }).waitFor();
     assert.equal(await style('Detailed').isChecked(), true);
     await preview().getByText('🎬 Neon Horizon (2025)').first().waitFor();
+    assert.match(
+      await preview().getByText('In a player', { exact: true }).evaluate((e) => (globalThis as any).getComputedStyle(e).fontFamily),
+      /Bricolage Grotesque/,
+      'In a player heading uses Bricolage Grotesque (font-display)',
+    );
     assert.equal(await preview().getByRole('listitem').count(), 3);
 
     await style('Release name').check();

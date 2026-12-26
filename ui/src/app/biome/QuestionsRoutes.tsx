@@ -62,7 +62,7 @@ function Saved({ id, children }: { id: string; children: (biome: Profile, saved:
       <div className="flex flex-col gap-6">
         <PageHead title="No such Biome" sub="It may have been deleted, or its install link replaced." />
         <p className="m-0">
-          <Link to="/biomes" className="font-medium text-accent-text underline decoration-1 underline-offset-[3px] hover:decoration-2">
+          <Link to="/biomes" className="inline-flex min-h-6 items-center font-medium text-accent-text underline decoration-1 underline-offset-[3px] hover:decoration-2">
             See your Biomes
           </Link>
         </p>
@@ -236,6 +236,7 @@ function Ask({ biome, saved }: { biome: Profile; saved: (now: Profile) => void }
         name={biome.name}
         initial={draft ?? notSetUp()}
         rail={plan}
+        back={{ to: '/biomes', label: 'Biomes' }}
         onDraft={keep}
         onComplete={async (picks) => {
           const now = await savePicks(biome.key, picks);
@@ -255,7 +256,7 @@ function Edit({ biome, picks }: { biome: Profile; picks: BiomePicks }) {
   const save = useCallback(async (now: BiomePicks) => void (await savePicks(biome.key, now)), [biome.key]);
   return (
     <>
-      <QuestionsPage mode="edit" name={biome.name} initial={picks} rail={plan} onSave={save} onUnsaved={setUnsaved} />
+      <QuestionsPage mode="edit" name={biome.name} initial={picks} rail={plan} back={{ to: '/biomes', label: 'Biomes' }} onSave={save} onUnsaved={setUnsaved} />
       {question}
     </>
   );
