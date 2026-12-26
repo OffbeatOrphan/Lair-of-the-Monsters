@@ -336,7 +336,7 @@ test('adding makes the Biome with its answers, after the last question only', ()
 test('adding can be cancelled, and then no Biome is made', () => at('/biomes/new?name=Shimagon', async (page) => {
   await answer(page, 0, 8);
   await button(page, 'Cancel').click();
-  await page.waitForURL((u) => u.pathname === '/results');
+  await page.waitForURL((u) => u.pathname === '/biomes');
   assert.equal((await biomes()).length, 1);
 }));
 
