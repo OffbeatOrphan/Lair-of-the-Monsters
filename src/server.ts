@@ -221,7 +221,9 @@ app.use('/api/setup', createSetupRoutes({
 
 // Device profiles: each install link's own Results settings (src/config/deviceProfiles.ts).
 const endProfile = (key: string) => { cutOpenRequests(key); endProfileSessions(key); };
-app.use('/api/profiles', createProfileRoutes({ profilesOf, addProfile, newProfileName, saveProfileResults, saveProfilePicks, changeProfile,
+app.use('/api/profiles', createProfileRoutes({ profilesOf, addProfile, newProfileName, saveProfileResults, changeProfile,
+  // New answers count at once: what Pulse Hunt found by the old ones is forgotten, and a hunt by them ends.
+  saveProfilePicks: (userId, key, picks) => { const saved = saveProfilePicks(userId, key, picks); if (saved) endProfileSessions(key); return saved; },
   deleteProfile: (userId, key) => deleteProfile(userId, key, endProfile),
   renewProfileLink: (userId, key) => renewProfileLink(userId, key, endProfile) }));
 

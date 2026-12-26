@@ -49,7 +49,7 @@ test('once the questions are answered, a hidden resolution and the entries per r
   configData.filters = { ...OLD_THREE, enabledPriorities: { resolution: { '4k': false } }, maxStreamsPerResolution: 1 } as never;
   const all = [found(DV_HDR), found(HDR), found(FHD, 4 * GB), found(FHD, 3 * GB)];
   assert.deepEqual(names(ruleOf().rule.keeps(all)), [FHD], 'the three old settings, as before the answers');
-  configData.filters = { ...configData.filters, picks: PICKS } as never;
+  configData.filters = { ...(configData.filters as object), picks: PICKS } as never;
   assert.deepEqual(names(ruleOf().rule.keeps(all)), [DV_HDR, HDR, FHD, FHD]);
 });
 
