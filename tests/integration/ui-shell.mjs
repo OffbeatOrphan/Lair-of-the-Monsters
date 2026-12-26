@@ -18,7 +18,7 @@ assert.deepEqual(Object.keys(os.networkInterfaces()), ['lo']);
 const report = { id: 'INT-UI-SHELL-001', boundaries: UI_WORLD_BOUNDARIES, results: [] };
 
 const PAGES = [
-  ['/status', 'Status'], ['/indexers', 'Indexers'], ['/usenet', 'Usenet'], ['/results', 'Results'],
+  ['/status', 'Status'], ['/indexers', 'Indexers'], ['/usenet', 'Usenet'], ['/biomes', 'Biomes'],
   ['/playback', 'Playback'], ['/install', 'Install'], ['/account', 'Account'],
 ];
 const SETUP = [['/setup/login', 'Create login'], ['/setup/connect', 'Connect'], ['/setup/try', 'Poke the Beast and install']];

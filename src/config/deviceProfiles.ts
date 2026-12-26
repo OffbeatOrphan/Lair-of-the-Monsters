@@ -93,10 +93,10 @@ export function searchScopeOf(manifestKey: string): string {
 /** A profile's name as typed, or refused in words. */
 function nameOf(userId: string, typed: unknown, except?: string): string {
   const name = typeof typed === 'string' ? typed.trim() : '';
-  if (!name) throw new Error('Give the profile a name.');
-  if (name.length > PROFILE_NAME_MAX) throw new Error(`A profile's name has at most ${PROFILE_NAME_MAX} characters.`);
+  if (!name) throw new Error('Give the Biome a name.');
+  if (name.length > PROFILE_NAME_MAX) throw new Error(`A Biome's name has at most ${PROFILE_NAME_MAX} characters.`);
   if (getManifests(userId).some(m => m.id !== except && m.name.toLowerCase() === name.toLowerCase())) {
-    throw new Error(`There is already a profile named "${name}".`);
+    throw new Error(`There is already a Biome named "${name}".`);
   }
   return name;
 }
@@ -150,7 +150,7 @@ export function saveProfilePicks(userId: string, key: string, sent: unknown): De
 function noteOf(typed: unknown): string {
   if (typeof typed !== 'string') throw new Error('A note is text.');
   const note = typed.trim();
-  if (note.length > PROFILE_NOTE_MAX) throw new Error(`A profile's note has at most ${PROFILE_NOTE_MAX} characters.`);
+  if (note.length > PROFILE_NOTE_MAX) throw new Error(`A Biome's note has at most ${PROFILE_NOTE_MAX} characters.`);
   return note;
 }
 
@@ -174,7 +174,7 @@ export function changeProfile(userId: string, key: string, sent: { name?: unknow
 export function deleteProfile(userId: string, key: string, ended: (key: string) => void = () => {}): boolean {
   const found = findProfile(userId, key);
   if (!found) return false;
-  if (found.isDefault) throw new Error("The default profile can't be deleted: the links your devices already use go through it.");
+  if (found.isDefault) throw new Error("The default Biome can't be deleted: the links your devices already use go through it.");
   const removed = removeManifest(userId, key);
   if (!removed) return false;
   ended(key);

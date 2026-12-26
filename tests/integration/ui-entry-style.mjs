@@ -2,7 +2,7 @@
 // serves the built UI with its fakes on loopback (ui-world/world.mjs), plus a Newznab indexer that finds one release,
 // and headless Chromium, as a logged-in viewer, picks one of the ready-made entry styles. The preview beside it shows
 // a list in the picked style; picking one is a draft change, saved from the Unsaved changes bar; once saved, the
-// stream list the player gets reads in that style. Results no longer has it, and old links to it lead to Playback.
+// stream list the player gets reads in that style. Biomes, in Results' place, does not have it, and old links to it lead to Playback.
 // On the page: zero axe violations in light and dark, every control reached by the keyboard with a focus ring, no
 // horizontal overflow, and the search box lands on the picker.
 import assert from 'node:assert/strict';
@@ -224,14 +224,14 @@ try {
     }
   });
 
-  await check('Results no longer has "How the list looks", and old links to it lead to Playback', async () => {
+  await check('Biomes does not have "How the list looks", and old links to it lead to Playback', async () => {
     await setStyle('compact');
     try {
       const { ctx, page } = await open();
       await page.goto(base + '/results');
-      await page.getByRole('list', { name: 'What to prefer, in order' }).waitFor();
-      assert.equal(await page.getByRole('radiogroup', { name: 'How the list looks' }).count(), 0, 'Results has no Entry style picker');
-      assert.equal(await page.getByRole('figure', { name: 'In a player' }).count(), 0, 'Results has no Entry style preview');
+      await page.getByRole('list', { name: 'Biomes' }).waitFor();
+      assert.equal(await page.getByRole('radiogroup', { name: 'How the list looks' }).count(), 0, 'Biomes has no Entry style picker');
+      assert.equal(await page.getByRole('figure', { name: 'In a player' }).count(), 0, 'Biomes has no Entry style preview');
 
       for (const oldLink of ['/results/entry-style', '/results#results-entry-style', '/results#entry-style']) {
         await page.goto(base + oldLink);
