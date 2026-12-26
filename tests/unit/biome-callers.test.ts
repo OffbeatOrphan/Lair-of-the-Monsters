@@ -60,7 +60,7 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
   return cfg;
 });
 
-interface Offered { title: string; size: number }
+interface Offered { title: string; size: number; pubDate?: string }
 /** An indexer that has `offered`. `held`: its search answers wait for `release()`; `heldNzbs`: these releases' NZBs wait for
  *  `releaseNzbs()`. */
 async function makeIndexer(name: string, offered: Offered[], { held = false, backup = false, heldNzbs = [] as string[] } = {}) {
@@ -77,7 +77,7 @@ async function makeIndexer(name: string, offered: Offered[], { held = false, bac
     }
     asked++;
     const items = offered.map(r => `<item><title>${r.title}</title><guid>${name}-${r.title}</guid><link>${base}/nzb/${encodeURIComponent(r.title)}.nzb</link>`
-      + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="${r.size * GB}"/></item>`).join('');
+      + `<pubDate>${r.pubDate ?? 'Mon, 01 Jan 2024 00:00:00 +0000'}</pubDate><newznab:attr name="size" value="${r.size * GB}"/></item>`).join('');
     const send = () => {
       res.on('finish', () => { answered++; });
       res.writeHead(200, { 'Content-Type': 'text/xml;charset=UTF-8' });
@@ -289,12 +289,12 @@ test('Poke the Beast says how many Sources the answers never play, and plays one
 
 test('1080p and 720p all dead with a 4K copy left on a 1080p screen: nothing to play, and no 4K copy is grabbed', async () => {
   answered({ screenSharpness: '1080p', sharpness: [['1080p'], ['720p']], color: [] });
-  const r = film('tt9100007', 'Stone Bridge');
+  const r = film('tt9100017', 'Stone Bridge');
   const fhd = r('1080p.WEB-DL.H.264-AAAA'), hd = r('720p.WEB-DL.H.264-BBBB'), uhd = r('2160p.WEB-DL.HDR10.H.265-CCCC');
   const backup = await makeIndexer('Backup', [{ title: r('2160p.WEB-DL.H.265-DDDD'), size: 20 }], { backup: true });
   const main = await makeIndexer('Main', [{ title: fhd, size: 8 }, { title: hd, size: 4 }, { title: uhd, size: 25 }]);
   reactorSays.set(fhd, badSource('missing_articles')).set(hd, badSource('missing_articles'));
-  const entries = await search('tt9100007', [main, backup]);
+  const entries = await search('tt9100017', [main, backup]);
   assert.deepEqual(listed(entries), [fhd, hd], 'the 4K copy is never listed');
   const from = reactor.prepares.length;
   const res = await fetch(entries[0].url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
@@ -305,7 +305,7 @@ test('1080p and 720p all dead with a 4K copy left on a 1080p screen: nothing to 
 
   // After dead marks are remembered, the next list says Nothing to play and still asks no 4K copy through.
   clearSearchCache();
-  const again = await search('tt9100007', [main, backup]);
+  const again = await search('tt9100017', [main, backup]);
   assert.equal(again.length, 1);
   assert.equal((again[0] as { name?: string }).name, 'Nothing to play');
   assert.match(again[0].title, /^2 Sources found, but your answers say never to play any of them\./);
@@ -313,14 +313,33 @@ test('1080p and 720p all dead with a 4K copy left on a 1080p screen: nothing to 
 
 test('on a screen without HDR, backup indexers are asked when only HDR/DV copies exist on main, and never supply a blocked copy', async () => {
   answered({ screenSharpness: '1080p', screenColor: 'sdr', sharpness: [['1080p']], color: [['sdr']] });
-  const r = film('tt9100008', 'Glass Cove');
+  const r = film('tt9100018', 'Glass Cove');
   const mainHdr = r('1080p.WEB-DL.HDR10.H.265-AAAA');
   const mainDv = r('1080p.WEB-DL.DV.H.265-BBBB');
   const backupDvHdr = r('1080p.BluRay.REMUX.DV.H.265-CCCC');
   const backupSdr = r('1080p.WEB-DL.H.264-DDDD');
   const backup = await makeIndexer('Backup', [{ title: backupDvHdr, size: 20 }, { title: backupSdr, size: 8 }], { backup: true });
-  const entries = await search('tt9100008', [await makeIndexer('Main', [{ title: mainHdr, size: 12 }, { title: mainDv, size: 12 }]), backup]);
+  const entries = await search('tt9100018', [await makeIndexer('Main', [{ title: mainHdr, size: 12 }, { title: mainDv, size: 12 }]), backup]);
   assert.equal(backup.asked > 0, true, 'backup indexer was asked because main had no playable copy');
   assert.deepEqual(listed(entries), [backupSdr], 'only the SDR backup copy is listed');
 });
 
+test('the list and Pulse Hunt both put a younger smaller copy ahead of an older bigger copy, even across two indexers with different dates', async () => {
+  answered();
+  const r = film('tt9100007', 'Cedar Bridge');
+  const shared = r('2160p.WEB-DL.HDR10.H.265-SHAR');
+  const fresh = r('2160p.WEB-DL.HDR10.H.265-FRSH');
+  const dayMs = 24 * 60 * 60 * 1000;
+  const recent = new Date(Date.now() - 20 * dayMs).toUTCString();
+  const middle = new Date(Date.now() - 500 * dayMs).toUTCString();
+  const old = new Date(Date.now() - 1500 * dayMs).toUTCString();
+
+  // `shared` is on First (recent date) and Second (old date); oldest-valid rule treats it as old (1500d),
+  // so `fresh` (500d, smaller) beats `shared` (1500d, larger) in both the list and Pulse Hunt.
+  const first = await makeIndexer('First', [{ title: shared, size: 25, pubDate: recent }]);
+  const second = await makeIndexer('Second', [{ title: shared, size: 25, pubDate: old }, { title: fresh, size: 12, pubDate: middle }]);
+  const entries = await search('tt9100007', [first, second]);
+  await until(() => groupOf(entries).candidates.length === 2, 'the second indexer\'s release joined');
+  assert.deepEqual(listed(await listOf('tt9100007')), [fresh, shared]);
+  assert.equal(videoOf(await press(entries[0].url)), fresh);
+});
