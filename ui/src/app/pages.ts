@@ -22,14 +22,15 @@ export const pages: Page[] = [
 ];
 
 export interface SetupStep {
-  n: 1 | 2 | 3;
+  n: 1 | 2 | 3 | 4;
   path: string;
   title: string;
 }
 
-/** First-time setup: three screens, each at its own address. */
+/** First-time setup: four screens, each at its own address. */
 export const setupSteps: SetupStep[] = [
   { n: 1, path: '/setup/login', title: 'Create login' },
   { n: 2, path: '/setup/connect', title: 'Connect' },
-  { n: 3, path: '/setup/try', title: 'Poke the Beast and install' },
+  { n: 3, path: '/setup/biome', title: 'Set up your Biome' },
+  { n: 4, path: '/setup/try', title: 'Poke the Beast and install' },
 ];

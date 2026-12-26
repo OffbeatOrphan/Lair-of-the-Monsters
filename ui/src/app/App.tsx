@@ -13,12 +13,13 @@ import { NewestVersionProvider } from '@/version/newest';
 import { Home } from '@/setup/Home';
 import { CreateLoginStep } from '@/setup/CreateLogin';
 import { ConnectStep } from '@/setup/Connect';
+import { BiomeStep } from '@/setup/BiomeStep';
 import { UsenetPage } from '@/usenet/UsenetPage';
 import { PlaybackPage } from '@/pages/playback/PlaybackPage';
 import { InstallPage } from '@/pages/install/InstallPage';
 import { TryItStep } from '@/setup/TryIt';
 import { AccountPage } from '@/pages/Account';
-import { AddBiomePage, BiomePage, SetUpBiomeStep } from '@/biome/QuestionsRoutes';
+import { AddBiomePage, BiomePage } from '@/biome/QuestionsRoutes';
 import { IndexersPage } from '@/pages/indexers/IndexersPage';
 
 /** Each page's component. */
@@ -36,6 +37,7 @@ const built: Record<PageId, (p: Page) => ReactNode> = {
 const builtSteps: Record<string, () => React.JSX.Element> = {
   '/setup/login': CreateLoginStep,
   '/setup/connect': ConnectStep,
+  '/setup/biome': BiomeStep,
   '/setup/try': TryItStep,
 };
 
@@ -57,7 +59,6 @@ export function App() {
                     const Step = builtSteps[s.path];
                     return <Route key={s.path} path={s.path} element={<Step />} />;
                   })}
-                  <Route path="/setup/biome" element={<SetUpBiomeStep />} />
                   <Route path="/biomes/new" element={<AddBiomePage />} />
                   <Route path="/biomes/:id" element={<BiomePage />} />
                   <Route path="*" element={<NotFoundPage />} />

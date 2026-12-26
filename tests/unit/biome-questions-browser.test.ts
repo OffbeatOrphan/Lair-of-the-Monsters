@@ -1,6 +1,7 @@
 // The page of a Biome's eight questions in a real browser, at its own addresses: the real server serves the built
 // settings app (npm run build && npm run build:ui first) with its fakes on loopback, and headless Chromium goes through the
-// questions by mouse and by keyboard, in light and dark, on a desk and on a phone.
+// questions by mouse and by keyboard, in light and dark, on a desk and on a phone. What the first set-up does with the
+// answers is setup-biome-step.test.ts's; here nothing is saved from /setup/biome, so each test finds it not set up.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/biome-questions-browser.test.ts
 // UI_SHOTS=<folder> keeps a picture of each state.
 import { after, before, test } from 'node:test';
@@ -13,11 +14,11 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { REPO_ROOT } from './redirect-config.ts';
 
 // What the code that runs in the page reads there; the tests are type-checked without a browser's names.
-declare const document: any, getComputedStyle: any;
+declare const document: any, getComputedStyle: any, localStorage: any;
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-biome-questions-'));
 const shots = process.env.UI_SHOTS;
-let world: any, browser: Browser;
+let world: any, token: string, browser: Browser;
 
 function launchChromium() {
   const own = [chromium.executablePath(), '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((bin) => bin && fs.existsSync(bin));
@@ -30,7 +31,7 @@ before(async () => {
   }
   fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(root, 'node_modules'));
   world = await (await import(path.join(root, 'ui-world/world.mjs'))).createUiWorld({ root });
-  await world.setupUser();
+  token = (await world.setupUser()).token;
   browser = await launchChromium();
 });
 after(async () => {
@@ -42,6 +43,7 @@ after(async () => {
 async function at(address: string, use: (page: Page) => Promise<void>, how: BrowserContextOptions = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', locale: 'en-US', ...how });
   try {
+    await context.addInitScript((t) => localStorage.setItem('auth_token', t), token);
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     const errors: string[] = [];
@@ -58,6 +60,8 @@ async function at(address: string, use: (page: Page) => Promise<void>, how: Brow
 const ASKED = ['Which languages do you watch in?', 'How sharp should it be?', 'Where should it come from?', 'What kind of color?', 'What else would you like?',
   'Is there a limit on the file size?', 'Should Codename: Kaiju play these if there’s nothing else?', 'If you can’t have it all, what should Codename: Kaiju hold on to?'];
 const main = (page: Page) => page.locator('main');
+/** The questions alone, without what stands beside them, which says the answers too. */
+const questions = (page: Page) => page.locator('main div:has(> section > h2)');
 const button = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name, exact: typeof name === 'string' });
 /** A choice, by the words it starts with. */
 const choice = (page: Page, name: string) => main(page).getByRole('group').getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
@@ -67,7 +71,7 @@ const line = (page: Page, name: string) => main(page).locator('h2 button').filte
 const openOnes = (page: Page) => main(page).locator('h2 button[aria-expanded=true] .font-display').allInnerTexts();
 const isOpen = (page: Page, i: number) => main(page).locator('h2 button[aria-expanded=true]', { hasText: ASKED[i] }).waitFor();
 const next = (page: Page) => button(page, 'Next');
-const said = (page: Page, text: string) => main(page).getByText(text, { exact: true }).waitFor();
+const said = (page: Page, text: string) => questions(page).getByText(text, { exact: true }).waitFor();
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.textContent ?? '');
 
 const PICKS = [['English', 'Original language'], ['4K'], ['Remux'], ['Any is fine'], ['Nothing else'], ['No limit'], [], ['Sharpness']];
@@ -172,7 +176,7 @@ test('the last resorts are switches, all on Never at the start and Never in the 
   await isOpen(page, 6);
   const switches = main(page).getByRole('switch');
   assert.deepEqual(await switches.evaluateAll((all: any[]) => all.map((s) => s.getAttribute('aria-checked'))), Array(5).fill('false'));
-  const never = main(page).getByText('Never', { exact: true });
+  const never = questions(page).getByText('Never', { exact: true });
   assert.equal(await never.count(), 5);
   assert.equal(await never.first().evaluate((e: any) => {
     const probe = document.body.appendChild(document.createElement('i'));
@@ -202,10 +206,10 @@ test('adding asks the same questions under its name, and can be cancelled', () =
   await page.waitForURL((u) => !u.pathname.startsWith('/biomes'));
 }));
 
-test('later all are folded, and one is changed by itself', () => at('/setup/biome', async (page) => {
+test('later all are folded, and one is changed by itself', () => at('/biomes/new?name=Shimagon', async (page) => {
   await answer(page, 0, 8);
-  await button(page, 'Next step').click();
-  await main(page).getByRole('heading', { level: 1, name: 'King of the Kaiju' }).waitFor();
+  await button(page, 'Add Shimagon').click();
+  await main(page).getByRole('heading', { level: 1, name: 'Shimagon', exact: true }).waitFor();
   assert.deepEqual(await openOnes(page), []);
   assert.equal(await main(page).locator('h2').getByText('Change', { exact: true }).count(), 8);
   await line(page, 'Sharpness').click();
@@ -224,7 +228,7 @@ test('later all are folded, and one is changed by itself', () => at('/setup/biom
 
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const width of [1280, 390]) {
-    test(`by keyboard alone, with a clean accessibility check in every state: ${colorScheme}, ${width} wide`, () => at('/setup/biome', async (page) => {
+    test(`by keyboard alone, with a clean accessibility check in every state: ${colorScheme}, ${width} wide`, () => at('/biomes/new?name=Shimagon', async (page) => {
       const look = async (name: string) => {
         const { violations } = await new AxeBuilder({ page }).analyze();
         assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes[0]?.target}`), [], name);
@@ -259,10 +263,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await look(`q${i + 1}`);
         await key('Next', 'Enter');
       }
-      assert.equal(await focused(page), 'Next step');
+      assert.equal(await focused(page), 'Add Shimagon');
       await look('ready');
       await page.keyboard.press('Enter');
-      await main(page).getByRole('heading', { level: 1, name: 'King of the Kaiju' }).waitFor();
+      await main(page).getByRole('heading', { level: 1, name: 'Shimagon', exact: true }).waitFor();
       await look('later');
     }, { colorScheme, viewport: { width, height: 900 } }));
   }

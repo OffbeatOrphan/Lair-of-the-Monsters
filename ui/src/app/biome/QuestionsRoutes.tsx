@@ -1,4 +1,4 @@
-// The addresses of the questions page. No link leads here yet and nothing is saved: the answers live in the browser's
+// The addresses of the questions page after the first set-up (its own step: setup/BiomeStep.tsx). No link leads here yet and nothing is saved: the answers live in the browser's
 // history entry, so a reload keeps them, until the settings API is wired in.
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { notSetUp, type BiomeDraft, type BiomePicks } from '@/biome';
@@ -16,20 +16,6 @@ function useKept() {
   const navigate = useNavigate();
   const { pathname, search, state } = useLocation();
   return { kept: (state ?? {}) as Kept, keep: (next: Kept) => void navigate(pathname + search, { replace: true, state: next }), navigate };
-}
-
-/** /setup/biome: the first Biome, in the first set-up. */
-export function SetUpBiomeStep() {
-  const { kept, keep, navigate } = useKept();
-  return (
-    <QuestionsPage
-      mode="setup"
-      name={FIRST}
-      initial={kept.draft ?? notSetUp()}
-      onDraft={(draft) => keep({ draft })}
-      onComplete={(picks) => void navigate('/biomes/default', { state: { name: FIRST, picks } })}
-    />
-  );
 }
 
 /** /biomes/new?name=…: another Biome. */

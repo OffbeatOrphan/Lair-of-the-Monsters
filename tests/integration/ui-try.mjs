@@ -1,7 +1,7 @@
 // Setup's last step, Poke the Beast and install, and the Install page, through a real browser,
 // plus the manifest link over HTTP. The real Codename: Kaiju server serves the built UI on a fresh install with
 // nothing connected. Headless Chromium, as a first-time viewer, finds the step locked with its reason in words while the
-// Usenet provider, the TMDB key and an indexer are added one by one (over the same test-then-save calls Connect uses),
+// Usenet provider, the TMDB key, an indexer and the Biome are added one by one (over the same calls setup's pages use),
 // then sees it open: Poke the Beast plays The Super Mario Bros. Movie by itself as a showing with no Player: it searches
 // the fake indexer, hunts down the list as Pulse Hunt does (the top Source's articles are missing on the fake news
 // server, so its check fails and the second plays), hands the Source to the fake Yamata Reactor and says what it proved; the
@@ -131,10 +131,17 @@ try {
     await lockedWith('Add an indexer first');
   });
 
-  await check('with an indexer passed the step opens: the top Source fails its check, the second plays, and Poke the Beast says played, names it and says one was skipped', async () => {
+  await check('with an indexer passed: "Set up your Biome first", and the server refuses too', async () => {
     const r = await post('/api/indexers/add', { name: 'Release indexer', url: indexer.url, apiKey: 'synthetic-indexer-key' });
     assert.equal(r.status, 200, JSON.stringify(r.json));
     indexer.searches.length = 0; // the add's own test search
+    await lockedWith('Set up your Biome first');
+    assert.equal((await post('/api/setup/try', {})).status, 409);
+    assert.equal((await post('/api/setup/finish', {})).status, 409);
+  });
+
+  await check('with the Biome set up the step opens: the top Source fails its check, the second plays, and Poke the Beast says played, names it and says one was skipped', async () => {
+    await world.setUpBiome(user);
     const readsBefore = news.state.reads.length + news.state.stats.length;
     await page.goto(lanBase + '/setup/try');
     const tryIt = page.getByRole('region', { name: 'Poke the Beast' });
