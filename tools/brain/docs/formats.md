@@ -10,32 +10,31 @@ The settings every test copy is expected to have are in `tools/brain/expected-se
 {"about": "...",
  "expected": [
   {"copies": ["kaijuflow"],
-   "settings": {"movieFilters": {"sortOrder": ["regexScore", "quality"], "maxFileSize": 32212254720},
-                "tvFilters": {"sortOrder": ["regexScore", "quality"], "maxFileSize": 10737418240}}},
+   "settings": {"filters.picks": {"languages": [["en"]], "sharpness": [["4k"], ["1080p"], ["720p"]], "maxGbPerHour": null}}},
   {"copies": ["kaijuflow"],
    "settings": {"play.whenToResolve": "on-results"}}
  ]}
 ```
 
-(The example is cut short; the file holds both filter sections in full.)
+(The example is cut short; the file holds all of a Biome's answers, and a copy with only some of them would not count as set up.)
 
-A setting is named from the top of the copy's config down, with dots: a whole section (`movieFilters`) or one setting (`play.whenToResolve`, `import.max_processor_workers`). Only the named settings are compared, and a named section must match as a whole, with nothing missing and nothing extra. AltMount's `config.yaml` is read with every value as text and list entries by position, so the preflight turns the AltMount copy's expected values into that form first (`0` is read as `"0"`, `false` as `"false"`, a list entry by its position rather than its `name`). `key: ""` is left out on both sides, because the reader skips it.
+A setting is named from the top of the copy's config down, with dots: a whole section (`filters.picks`) or one setting (`play.whenToResolve`, `import.max_processor_workers`). Only the named settings are compared, and a named section must match as a whole, with nothing missing and nothing extra. AltMount's `config.yaml` is read with every value as text and list entries by position, so the preflight turns the AltMount copy's expected values into that form first (`0` is read as `"0"`, `false` as `"false"`, a list entry by its position rather than its `name`). `key: ""` is left out on both sides, because the reader skips it.
 
 | Field | Meaning |
 |---|---|
 | `about` | what the file is, in plain words; not read by the tools |
 | `expected` | the entries; each one names copies and the settings they must have |
 | `copies` | the test copies the entry is for: `kaijuflow`, `altmount-kf` (the one setup, #187) |
-| `settings` | setting name and expected value. The name is the setting's name in the run's `settings.json`: a top-level name (`movieFilters`) or a dotted one (`healthChecks.sampleCount`) |
+| `settings` | setting name and expected value. The name is the setting's name in the run's `settings.json`: a top-level name (`devDiagnostics`) or a dotted one (`filters.picks`) |
 
-- A value that is an object (a section) is compared as a whole: every value in it must match, and a value the copy has there and the file does not is a difference too. A list of plain values (an order) is one setting.
+- A value that is an object (a section) is compared as a whole: every value in it must match, and a value the copy has there and the file does not is a difference too. A list of plain values (an order) is one setting, and so is a list of such lists (a Biome's levels).
 - The value is compared as the run's `settings.json` holds it. KaijuFlow keeps numbers and true/false. The AltMount copy keeps every value as text, so the preflight compares an expected `2` or `true` as `"2"` or `"true"`.
 - The file is in the repository: no host, address, login or key. An entry whose setting has a secret name (the settings reader's own test, `brainreport.is_secret_name`) is refused.
 - A file that cannot be used fails the preflight with one sentence that says why.
 
-Today the file holds KaijuFlow's standard sort and filter rules, the Head start on (`play.whenToResolve`, #206), and the dev switch on (`devDiagnostics`, #280: off in a release, on in the test copies only; [step lines](#step-lines-kf-step)), and Detailed log on (`detailedLog`, #1127: off as the app comes, and its log then names no title, release or title ID, so no check or Clue could read it); Regeneration's main switch, the Sources checked at once and the wait times are no settings since #332 (the Play entry is always on, the rest is env only), so the file cannot name them; any other setting the settings reader reads, of KaijuFlow or its AltMount, can be added the same way.
+Today the file holds the answers of the default Biome (`filters.picks`, #1363: all of them, in the shape `src/biome/picks.ts` checks; the three old settings beside them are not named, since they are read only for a Biome that is not set up, from #1359), the Head start on (`play.whenToResolve`, #206), and the dev switch on (`devDiagnostics`, #280: off in a release, on in the test copies only; [step lines](#step-lines-kf-step)), and Detailed log on (`detailedLog`, #1127: off as the app comes, and its log then names no title, release or title ID, so no check or Clue could read it); Regeneration's main switch, the Sources checked at once and the wait times are no settings since #332 (the Play entry is always on, the rest is env only), so the file cannot name them; any other setting the settings reader reads, of KaijuFlow or its AltMount, can be added the same way.
 
-**Applying it (#163).** `python3 -I tools/brain/testbed.py apply <copy> [--expected FILE]` writes every setting the file names for that copy (all its entries together) into the copy's config (`config.json`, or `config.yaml` for an AltMount copy), each named setting replaced as a whole, and leaves everything else as it was (it refuses to write when anything else would change). It reads the file as it is, so a change to the file is picked up with no change to the command. Before writing it copies the config to `<test folder>/backups/<copy>-<UTC time>-<file name>`. It prints, one line each, the backup, every setting that changed (`KaijuFlow: movieFilters.maxFileSize: 53687091200 -> 32212254720`; a setting, rule or section that was missing or extra as a whole is named once, as the preflight names it: `AltMount KaijuFlow: segment_cache.enabled: added, "true"`, `KaijuFlow: tvFilters.minFileSize: removed (was 5)`), and how many changed. Values are shown as the settings reader reads them, so no secret is printed. A copy that already holds the values gets one line, `<copy>: nothing changed; <config> already holds the expected settings.`, and no backup. A copy the file names nothing for, or NzbDAV (its settings are in a database), gets `Nothing applied: ...` and exit 1.
+**Applying it (#163).** `python3 -I tools/brain/testbed.py apply <copy> [--expected FILE]` writes every setting the file names for that copy (all its entries together) into the copy's config (`config.json`, or `config.yaml` for an AltMount copy), each named setting replaced as a whole, and leaves everything else as it was (it refuses to write when anything else would change). It reads the file as it is, so a change to the file is picked up with no change to the command. Before writing it copies the config to `<test folder>/backups/<copy>-<UTC time>-<file name>`. It prints, one line each, the backup, every setting that changed (`Codename: Kaiju: filters.picks.sharpness: [["1080p"]] -> [["4k"], ["1080p"], ["720p"]]`; a setting, rule or section that was missing or extra as a whole is named once, as the preflight names it: `AltMount KaijuFlow: segment_cache.enabled: added, "true"`, `Codename: Kaiju: filters.picks.codec: removed (was "x265")`), and how many changed. Values are shown as the settings reader reads them, so no secret is printed. A copy that already holds the values gets one line, `<copy>: nothing changed; <config> already holds the expected settings.`, and no backup. A copy the file names nothing for, or NzbDAV (its settings are in a database), gets `Nothing applied: ...` and exit 1.
 
 ## The title draw and the ledger (`draw.py`)
 
