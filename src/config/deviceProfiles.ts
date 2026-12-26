@@ -58,7 +58,7 @@ function findProfile(userId: string, key: string): Found | undefined {
 /** A profile's own settings: the three, with its answers beside them when it is set up. The default's are in config.json,
  *  every other's on its manifest record. Answers that are not right (a file changed by hand) count as none. */
 function settingsOf({ manifest, isDefault }: Found): FilterConfig {
-  const saved = (isDefault ? config.filters : manifest.filters) ?? defaultResultsSettings();
+  const saved: FilterConfig = (isDefault ? config.filters : manifest.filters) ?? defaultResultsSettings();
   return saved.picks !== undefined && picksProblem(saved.picks) ? withoutPicks(saved) : saved;
 }
 

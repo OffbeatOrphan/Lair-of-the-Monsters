@@ -23,7 +23,7 @@ interface SettingsDeps {
 function buildConfigResponse(config: Config) {
   return {
     // The three alone: the default Biome's answers are /api/profiles'.
-    filters: withoutPicks(config.filters),
+    filters: config.filters && withoutPicks(config.filters),
     entryStyle: config.entryStyle,
     // Field Notes: whether the log names titles, releases and usernames (the Status page's switch).
     detailedLog: config.detailedLog,
