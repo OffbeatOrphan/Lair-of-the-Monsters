@@ -1,0 +1,100 @@
+/**
+ * A release's name, and what its indexer says about it, become the facts a Biome's order goes by (`ReleaseFacts`). It
+ * goes by the app's own reading of a name (`parseMetadata`); what that does not give is looked for here, and only
+ * outside the title, so that a film called "The Hybrid" is not one. For the server alone: no page imports this.
+ */
+
+import { capReleaseName, parseMetadata, type ParsedMetadata } from '../parsers/metadataParsers.js';
+import type { Color, ReleaseFacts, Service, Source } from './picks.js';
+
+/** What the facts are read from: a search's find has all of it. */
+export interface ReleaseToRead {
+  title: string;
+}
+
+/** The name with its title taken out, as the app reads the title: what is left are the tags. An x stands where it was,
+ *  so that a name which begins with a tag's word can be told from one where the tag follows the title. */
+function withoutTitle(name: string, read: ParsedMetadata): string {
+  const words = read.cleanTitle.replace(/ S\d+(?:E\d+)*$/, '').match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.length ? name.replace(new RegExp(words.join('[^\\p{L}\\p{N}]*'), 'iu'), 'x') : name;
+}
+
+/** The tags from the year or the season on, where a name has one before its resolution. A few titles lose their last
+ *  words in the app's reading of them ("Rub a Dub"), and those stand before it. */
+function afterYear(tags: string): string {
+  const at = /(?<![a-z0-9])(?:((?:19|20)\d\d|s\d{1,3}(?:[ ._-]?e\d+)*)|\d{3,4}[pi])(?![a-z0-9])/i.exec(tags);
+  return at?.[1] ? tags.slice(at.index) : tags;
+}
+
+/** The app's word for a resolution; an odd height (810p) is the nearest one a person can pick. */
+function sharpnessOf(resolution: string): string {
+  const lines = /^\d+p$/.test(resolution) ? parseInt(resolution, 10) : 0;
+  if (lines === 1440 || lines < 650) return resolution;
+  return lines >= 1800 ? '4k' : lines >= 1000 ? '1080p' : '720p';
+}
+
+function sourceOf(source: string, tags: string): Source | 'other' {
+  // A "remux" of a service's file is that service's file
+  if (/REMUX/.test(source)) return /\bWEB\b/i.test(tags) ? 'web' : 'remux';
+  if (source === 'BluRay' || source === 'BDRip') return 'bluray';
+  return source.startsWith('WEB') ? 'web' : 'other';
+}
+
+const SERVICE_TAGS: Record<string, Service> = {
+  HMAX: 'hmax', NF: 'nf', ATVP: 'atvp', AMZN: 'amzn', DSNP: 'dsnp', HULU: 'hulu', PCOK: 'pcok', PMTP: 'pmtp',
+};
+const SERVICE_TAG = new RegExp(`(?<![a-z0-9])(?:${Object.keys(SERVICE_TAGS).join('|')})(?![a-z0-9])`, 'i');
+
+function serviceOf(tags: string): Service | undefined {
+  const tag = SERVICE_TAG.exec(tags);
+  if (tag) return SERVICE_TAGS[tag[0].toUpperCase()];
+  // HBO Max's name for itself in some years: also a word, so only in capitals and right before WEB
+  return /(?<![A-Za-z0-9])MAX(?=[ ._-]*WEB)/.test(tags) ? 'hmax' : undefined;
+}
+
+function colorOf(visualTag: string, source: string, from: Source | 'other', tags: string): Color {
+  if (/\bDV\b/.test(visualTag)) {
+    // Dolby Vision named alone: a disc always has HDR under it, a service's file does not
+    return visualTag.includes(',') || (from !== 'web' && /remux|bluray|bdrip|brrip/i.test(source)) ? 'dvHdr' : 'dv';
+  }
+  // HLG is HDR as television sends it; the app's reading does not know it
+  return visualTag.startsWith('HDR') || /\bHLG\b/i.test(tags) ? 'hdr' : 'sdr';
+}
+
+/** Copies filmed or leaked before the film was for sale, as the app names their source. */
+const CINEMA = ['CAM', 'TeleSync', 'TeleCine', 'SCR', 'WORKPRINT'];
+/** "DC" in capitals alone, as it is a word of titles too; none of these as the first word of the name. */
+const IMAX = /(?<!^\W*)\bIMAX\b/i;
+const LONGER = /(?<!^\W*)(?:\b(?:extended|director'?s?[ ._]?cut)\b)/i;
+const DIRECTORS_CUT = /(?<!^\W*)\bDC\b/;
+const BURNED_IN = /\bHC(?:SUBS?)?\b|\b[Kk](?:ORSUBS?|orsubs?)\b|\b[Hh](?:ARD|ard)[ ._-]?(?:SUB|sub|Sub)(?:S|s|BED|bed)?\b/;
+const AI_UPSCALE = /\b(?:upscaled?|AI[ ._-]?(?:enhanced|upscaled?))\b/i;
+
+/** What a release's name and its indexer say about it. */
+export function factsOf(release: ReleaseToRead): ReleaseFacts {
+  const name = capReleaseName(release.title);
+  const read = parseMetadata(name);
+  const tags = withoutTitle(name, read).replaceAll('_', ' ');
+  const late = afterYear(tags);
+  const source = sourceOf(read.source, tags);
+  return {
+    languages: [],
+    severalLanguages: false,
+    dubbed: false,
+    subtitles: [],
+    sharpness: sharpnessOf(read.resolution),
+    source,
+    service: source === 'web' ? serviceOf(late) : undefined,
+    color: colorOf(read.visualTag, read.source, source, tags),
+    hybrid: /\bhybrid\b/i.test(late),
+    imax: IMAX.test(tags),
+    longer: LONGER.test(tags) || DIRECTORS_CUT.test(tags),
+    atmos: read.audioTag.includes('Atmos'),
+    trusted: false,
+    cinema: CINEMA.includes(read.source),
+    threeD: read.visualTag === '3D',
+    burnedIn: BURNED_IN.test(late),
+    aiUpscale: AI_UPSCALE.test(late),
+    badlyMade: false,
+  };
+}
