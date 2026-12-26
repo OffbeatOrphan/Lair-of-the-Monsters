@@ -3,12 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inOrder, noWorse, type ListedRelease, type TitleToOrder } from '../../src/biome/order.ts';
+import { withClosest } from '../../src/biome/closest.ts';
 import type { BiomePicks, ReleaseFacts } from '../../src/biome/picks.ts';
 
 const GB = 1e9;
 const NEVER = { cinema: false, threeD: false, burnedIn: false, aiUpscale: false, badlyMade: false };
 /** An English speaker who takes anything, but no dub and no last resort. */
 const ANYTHING: BiomePicks = {
+  screenSharpness: '4k', screenColor: 'dv',
   languages: [['en']], foreign: 'original', dubs: false, sharpness: [], source: [], service: [], color: [], extras: [],
   maxGbPerHour: null, lastResort: NEVER, holdOn: 'sharpness',
 };
@@ -451,3 +453,75 @@ test('no worse: every step but the age and size is the same or better', () => {
   assert.equal(may({ sharpness: '4k', color: 'dvHdr', languages: ['de'] }), false, 'a dub nobody wants');
   assert.equal(may({ sharpness: '4k', color: 'hdr' }, 90, { ...wanted, maxGbPerHour: 30 }), false, 'over the limit');
 });
+
+// ── What the screen can't play ───────────────────────────────────────
+
+test('screen sharpness blocks only sharper copies, keeps unnamed sharpness, and Not sure blocks nothing', () => {
+  const all = [
+    release('4k', { sharpness: '4k' }, 40),
+    release('1440p', { sharpness: '1440p' }, 25),
+    release('1080p', { sharpness: '1080p' }, 15),
+    release('720p', { sharpness: '720p' }, 8),
+    release('lower', { sharpness: 'lower' }, 3),
+    release('unnamed', { sharpness: 'Unknown' }, 10),
+  ];
+  assert.deepEqual(list(all, picks({ screenSharpness: '4k' })).sort(), ['1080p', '1440p', '4k', '720p', 'lower', 'unnamed']);
+  assert.deepEqual(list(all, picks({ screenSharpness: 'notSure' })).sort(), ['1080p', '1440p', '4k', '720p', 'lower', 'unnamed']);
+  assert.deepEqual(list(all, picks({ screenSharpness: '1080p' })).sort(), ['1080p', '720p', 'lower', 'unnamed']);
+  assert.deepEqual(list(all, picks({ screenSharpness: '720p' })).sort(), ['720p', 'lower', 'unnamed']);
+  assert.deepEqual(list([release('4k', { sharpness: '4k' }), release('1440p', { sharpness: '1440p' })], picks({ screenSharpness: '1080p' })), []);
+});
+
+test('screen color blocks exactly what the table says, and Dolby Vision with HDR counts as HDR', () => {
+  const all = [
+    release('dvHdr', { color: 'dvHdr' }, 20),
+    release('dv', { color: 'dv' }, 20),
+    release('hdr', { color: 'hdr' }, 20),
+    release('sdr', { color: 'sdr' }, 20),
+  ];
+  assert.deepEqual(list(all, picks({ screenColor: 'dv' })).sort(), ['dv', 'dvHdr', 'hdr', 'sdr']);
+  assert.deepEqual(list(all, picks({ screenColor: 'notSure' })).sort(), ['dv', 'dvHdr', 'hdr', 'sdr']);
+  assert.deepEqual(list(all, picks({ screenColor: 'hdr' })).sort(), ['dvHdr', 'hdr', 'sdr']);
+  assert.deepEqual(list(all, picks({ screenColor: 'sdr' })).sort(), ['sdr']);
+});
+
+test('withClosest never returns a sharpness or color the screen cannot play', () => {
+  assert.deepEqual(withClosest('sharpness', [['1080p']], { screenSharpness: '1080p' }), [['1080p'], ['720p'], ['lower']]);
+  assert.deepEqual(withClosest('sharpness', [['720p']], { screenSharpness: '720p' }), [['720p'], ['lower']]);
+  assert.deepEqual(withClosest('sharpness', [['1080p']], { screenSharpness: 'notSure' }), [['1080p'], ['1440p'], ['4k'], ['720p'], ['lower']]);
+  assert.deepEqual(withClosest('sharpness', [['4k']], { screenSharpness: '1080p' }), [['1080p'], ['720p'], ['lower']]);
+  assert.deepEqual(withClosest('color', [['dvHdr']], { screenColor: 'hdr' }), [['dvHdr'], ['hdr'], ['sdr']]);
+  assert.deepEqual(withClosest('color', [['hdr']], { screenColor: 'hdr' }), [['hdr'], ['dvHdr'], ['sdr']]);
+  assert.deepEqual(withClosest('color', [['sdr']], { screenColor: 'sdr' }), [['sdr']]);
+  assert.deepEqual(withClosest('color', [['hdr']], { screenColor: 'notSure' }), [['hdr'], ['dvHdr'], ['sdr'], ['dv']]);
+});
+
+test('no worse: a copy blocked by the screen is never allowed as a Gemini', () => {
+  const above = release('above', { sharpness: '1080p', color: 'sdr' }, 20);
+  const capped = picks({ screenSharpness: '1080p', screenColor: 'sdr', sharpness: [['1080p']], color: [['sdr']] });
+  assert.equal(noWorse(release('4k', { sharpness: '4k', color: 'sdr' }, 20), above, capped, ENGLISH), false);
+  assert.equal(noWorse(release('1440p', { sharpness: '1440p', color: 'sdr' }, 20), above, capped, ENGLISH), false);
+  assert.equal(noWorse(release('hdr', { sharpness: '1080p', color: 'hdr' }, 20), above, capped, ENGLISH), false);
+  assert.equal(noWorse(release('dvHdr', { sharpness: '1080p', color: 'dvHdr' }, 20), above, capped, ENGLISH), false);
+  assert.equal(noWorse(release('dv', { sharpness: '1080p', color: 'dv' }, 20), above, capped, ENGLISH), false);
+  assert.equal(noWorse(release('ok', { sharpness: '1080p', color: 'sdr' }, 20), above, capped, ENGLISH), true);
+  assert.equal(
+    noWorse(
+      release('dv', { sharpness: '1080p', color: 'dv' }, 20),
+      above,
+      picks({ screenSharpness: '1080p', screenColor: 'hdr', sharpness: [['1080p']], color: [] }),
+      ENGLISH,
+    ),
+    false,
+  );
+  assert.equal(
+    noWorse(
+      release('dvHdr', { sharpness: '1080p', color: 'dvHdr' }, 20),
+      release('above hdr', { sharpness: '1080p', color: 'hdr' }, 20),
+      picks({ screenSharpness: '1080p', screenColor: 'hdr', sharpness: [['1080p']], color: [['dvHdr', 'hdr']] }),
+      ENGLISH,
+    ),
+    true,
+  );
+});
+

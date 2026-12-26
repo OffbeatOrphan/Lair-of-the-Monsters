@@ -47,6 +47,7 @@ const { getRegenerationGroup, createRegenerationGroup } = await import('../../sr
 const { inHuntOrder } = await import('../../src/play/biomeHunt.ts');
 
 const PICKS: BiomePicks = {
+  screenSharpness: '4k', screenColor: 'dv',
   languages: [['en']], foreign: 'original', dubs: false, sharpness: [['4k']], source: [], service: [],
   color: [['hdr']], extras: [], maxGbPerHour: null, holdOn: 'sharpness',
   lastResort: { cinema: false, threeD: false, burnedIn: false, aiUpscale: false, badlyMade: false },

@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import express from 'express';
 import { redirectConfigDir } from './redirect-config.ts';
-import { standInReactor, until, type PrepareAnswer } from './stand-in-reactor.ts';
+import { badSource, standInReactor, until, type PrepareAnswer } from './stand-in-reactor.ts';
 import type { BiomePicks } from '../../src/biome/picks.ts';
 
 const redirected = redirectConfigDir('ck-biome-callers-');
@@ -101,6 +101,7 @@ app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStr
 const base = await listen(app);
 
 const PICKS: BiomePicks = {
+  screenSharpness: '4k', screenColor: 'dv',
   languages: [['en']], foreign: 'original', dubs: false, sharpness: [['4k']], source: [], service: [],
   color: [['dvHdr'], ['hdr']], extras: [], maxGbPerHour: null, holdOn: 'sharpness',
   lastResort: { cinema: false, threeD: false, burnedIn: false, aiUpscale: false, badlyMade: false },
@@ -284,6 +285,43 @@ test('Poke the Beast says how many Sources the answers never play, and plays one
   assert.equal(reactor.prepares.length, from, 'nothing was tried');
   answered({ lastResort: { ...PICKS.lastResort, cinema: true } });
   assert.equal((await asks([{ title: cam, size: 3 }])).played?.title, cam);
+});
+
+test('1080p and 720p all dead with a 4K copy left on a 1080p screen: nothing to play, and no 4K copy is grabbed', async () => {
+  answered({ screenSharpness: '1080p', sharpness: [['1080p'], ['720p']], color: [] });
+  const r = film('tt9100017', 'Stone Bridge');
+  const fhd = r('1080p.WEB-DL.H.264-AAAA'), hd = r('720p.WEB-DL.H.264-BBBB'), uhd = r('2160p.WEB-DL.HDR10.H.265-CCCC');
+  const backup = await makeIndexer('Backup', [{ title: r('2160p.WEB-DL.H.265-DDDD'), size: 20 }], { backup: true });
+  const main = await makeIndexer('Main', [{ title: fhd, size: 8 }, { title: hd, size: 4 }, { title: uhd, size: 25 }]);
+  reactorSays.set(fhd, badSource('missing_articles')).set(hd, badSource('missing_articles'));
+  const entries = await search('tt9100017', [main, backup]);
+  assert.deepEqual(listed(entries), [fhd, hd], 'the 4K copy is never listed');
+  const from = reactor.prepares.length;
+  const res = await fetch(entries[0].url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+  assert.equal(res.status, 200, 'serves failure video when every allowed copy is dead');
+  assert.equal(res.headers.get('content-type'), 'video/mp4');
+  await res.body?.cancel();
+  assert.deepEqual(triedSince(from), [fhd, hd], 'no 4K copy was grabbed from main or backup');
+
+  // After dead marks are remembered, the next list says Nothing to play and still asks no 4K copy through.
+  clearSearchCache();
+  const again = await search('tt9100017', [main, backup]);
+  assert.equal(again.length, 1);
+  assert.equal((again[0] as { name?: string }).name, 'Nothing to play');
+  assert.match(again[0].title, /^2 Sources found, but your answers say never to play any of them\./);
+});
+
+test('on a screen without HDR, backup indexers are asked when only HDR/DV copies exist on main, and never supply a blocked copy', async () => {
+  answered({ screenSharpness: '1080p', screenColor: 'sdr', sharpness: [['1080p']], color: [['sdr']] });
+  const r = film('tt9100018', 'Glass Cove');
+  const mainHdr = r('1080p.WEB-DL.HDR10.H.265-AAAA');
+  const mainDv = r('1080p.WEB-DL.DV.H.265-BBBB');
+  const backupDvHdr = r('1080p.BluRay.REMUX.DV.H.265-CCCC');
+  const backupSdr = r('1080p.WEB-DL.H.264-DDDD');
+  const backup = await makeIndexer('Backup', [{ title: backupDvHdr, size: 20 }, { title: backupSdr, size: 8 }], { backup: true });
+  const entries = await search('tt9100018', [await makeIndexer('Main', [{ title: mainHdr, size: 12 }, { title: mainDv, size: 12 }]), backup]);
+  assert.equal(backup.asked > 0, true, 'backup indexer was asked because main had no playable copy');
+  assert.deepEqual(listed(entries), [backupSdr], 'only the SDR backup copy is listed');
 });
 
 test('the list and Pulse Hunt both put a younger smaller copy ahead of an older bigger copy, even across two indexers with different dates', async () => {

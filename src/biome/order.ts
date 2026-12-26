@@ -3,7 +3,7 @@
 // A page may use it too, so it keeps to picks.ts's rule: nothing from outside src/biome/, no Node, ES2020.
 
 import { HELD, heldOrder, stepsAway, withClosest, type Held } from './closest.js';
-import type { BiomePicks, ReleaseFacts } from './picks.js';
+import { screenPlaysColor, screenPlaysSharpness, type BiomePicks, type ReleaseFacts } from './picks.js';
 
 /** A release as the order sees it. */
 export interface ListedRelease {
@@ -53,9 +53,11 @@ function languageStep(facts: ReleaseFacts, picks: BiomePicks, original: string |
   return at < 0 ? NOT_WANTED : at;
 }
 
-/** Whether the person said never to play this one: a last resort that is switched off, or a dub (a release without the
- *  original language, when that is wanted and dubs are off). */
+/** Whether the person said never to play this one: something the screen can't play, a last resort that is switched off,
+ *  or a dub (a release without the original language, when that is wanted and dubs are off). */
 export function neverPlays(facts: ReleaseFacts, picks: BiomePicks, title: TitleToOrder): boolean {
+  if (!screenPlaysSharpness(picks.screenSharpness, facts.sharpness)) return true;
+  if (!screenPlaysColor(picks.screenColor, facts.color)) return true;
   if (lastResortsOf(facts, picks).some((key) => !picks.lastResort[key])) return true;
   if (picks.foreign === 'dubbed' || picks.dubs) return false;
   // Without the original, a language in the name proves nothing: only a name that says "dubbed" does.
@@ -116,7 +118,7 @@ function stepsOf({ facts, size, postedAt }: ListedRelease, picks: BiomePicks, ti
   const { languages, holdOn, maxGbPerHour } = picks;
   const over = maxGbPerHour !== null && !!title.minutes && size / 1e9 / (title.minutes / 60) > maxGbPerHour;
   const held = heldOrder(holdOn).map((question) => {
-    const levels: string[][] = withClosest(question, picks[question]), at = levelOf(levels, facts[question]);
+    const levels: string[][] = withClosest(question, picks[question], picks), at = levelOf(levels, facts[question]);
     // On no level at all (television, a sharpness the name does not say): further than every one of them.
     return { at, steps: at < levels.length ? stepsAway(levels, at) : at };
   });
