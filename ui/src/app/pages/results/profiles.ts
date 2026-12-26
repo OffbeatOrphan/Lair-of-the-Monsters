@@ -4,8 +4,8 @@
 import { api } from '@/lib/api';
 import { fromConfig, type ResultsSettings } from './api';
 
-/** A profile's three Results settings: the page's settings without the shared Entry style. */
-export type ProfileSettings = Omit<ResultsSettings, 'entryStyle'>;
+/** A profile's three Results settings. */
+export type ProfileSettings = ResultsSettings;
 
 export interface Profile {
   /** Its install link's key. */
@@ -27,10 +27,7 @@ function refused(r: { status: number; body: unknown }): never {
   throw new Error(r.status === 401 ? 'You are signed out. Sign in again, then try again.' : (b.error ?? b.message ?? `Codename: Kaiju answered ${r.status}.`));
 }
 
-const profileOf = (p: Raw): Profile => {
-  const { entryStyle: _, ...filters } = fromConfig(p.filters, undefined);
-  return { ...p, filters };
-};
+const profileOf = (p: Raw): Profile => ({ ...p, filters: fromConfig(p.filters) });
 
 export async function loadProfiles(): Promise<Profile[]> {
   const r = await api<Raw[]>('/api/profiles');
@@ -58,7 +55,7 @@ export async function changeProfile(key: string, sent: { name?: string; note?: s
   return profileOf(r.body);
 }
 
-/** Save a profile's three Results settings (not the default's: those go with Entry style to /api/settings). */
+/** Save a profile's three Results settings (not the default's: those go to /api/settings). */
 export async function saveProfileSettings(key: string, filters: ProfileSettings): Promise<Profile> {
   const r = await api<Raw>(`/api/profiles/${encodeURIComponent(key)}`, { method: 'PUT', body: { filters } });
   if (r.status !== 200) refused(r);
