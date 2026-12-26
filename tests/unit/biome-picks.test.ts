@@ -74,3 +74,20 @@ test('a Biome that is not set up has only its switches, all on Never, and is not
 });
 
 test('the pages get the very same check', () => assert.equal(pages.picksProblem, picksProblem));
+
+test('huge invalid strings, objects, and unknown keys produce bounded error messages', () => {
+  const hugeString = 'x'.repeat(100_000);
+  const hugeObject = { payload: hugeString, nested: [hugeString] };
+  const cases: unknown[] = [
+    { ...RIGHT, holdOn: hugeString },
+    { ...RIGHT, holdOn: hugeObject },
+    { ...RIGHT, languages: [[hugeString]] },
+    { ...RIGHT, languages: [[hugeObject]] },
+    { ...RIGHT, lastResort: { ...RIGHT.lastResort, [hugeString]: true } },
+    { ...RIGHT, [hugeString]: true },
+  ];
+  for (const bad of cases) {
+    const problem = picksProblem(bad);
+    assert.ok(typeof problem === 'string' && problem.length > 0 && problem.length < 200, `expected < 200 chars, got ${problem?.length}`);
+  }
+});
