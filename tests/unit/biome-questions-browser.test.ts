@@ -341,6 +341,51 @@ test('adding can be cancelled, and then no Biome is made', () => at('/biomes/new
   assert.equal((await biomes()).length, 1);
 }));
 
+test('/biomes/new without a name or with a taken name asks for a free name first', async () => {
+  await at('/biomes/new', async (page) => {
+    await main(page).getByRole('heading', { level: 1, name: 'Add a Biome' }).waitFor();
+    const input = main(page).getByLabel('Name');
+    await page.waitForFunction(() => !!(document.querySelector('main input') as any)?.value);
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), []);
+    await input.fill('   ');
+    await button(page, 'Continue').click();
+    await said(page, 'Give the Biome a name.');
+    await input.fill('King of the Kaiju');
+    await button(page, 'Continue').click();
+    await said(page, 'There is already a Biome named "King of the Kaiju".');
+    await input.fill('Living room');
+    await button(page, 'Continue').click();
+    await main(page).getByRole('heading', { level: 1, name: 'Set up Living room' }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('name'), 'Living room');
+  });
+  await at('/biomes/new?name=King%20of%20the%20Kaiju', async (page) => {
+    await main(page).getByRole('heading', { level: 1, name: 'Add a Biome' }).waitFor();
+    await said(page, 'There is already a Biome named "King of the Kaiju".');
+    assert.equal(await main(page).getByLabel('Name').inputValue(), 'King of the Kaiju');
+    await button(page, 'Cancel').click();
+    await page.waitForURL((u) => u.pathname === '/biomes');
+  });
+  assert.equal((await biomes()).length, 1);
+});
+
+test('settings search on an unanswered Biome keeps the draft and leave guard intact', () => at('/biomes/default', async (page) => {
+  await main(page).getByRole('heading', { level: 1, name: 'Set up King of the Kaiju' }).waitFor();
+  await answer(page, 0, 1);
+  await said(page, '1 of 8 answered');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: /Search pages/ }).fill('language');
+  await page.getByRole('option').filter({ has: page.locator('[data-label]').getByText('Language', { exact: true }) }).click();
+  await page.waitForFunction(() => document.activeElement?.textContent?.includes('Language'));
+
+  await menu(page, 'Status');
+  await leaving(page).getByText('Your answers for King of the Kaiju aren’t saved yet. They are saved after the last question.').waitFor();
+  await leaving(page).getByRole('button', { name: 'Stay here' }).click();
+  await leaving(page).waitFor({ state: 'detached' });
+
+  await page.reload();
+  await said(page, '1 of 8 answered');
+}));
+
 test('adding whose answers are not saved leaves no half Biome, and works at the next press', () => at('/biomes/new?name=Shimagon', async (page) => {
   await page.route('**/api/profiles/*/picks', (r) => r.fulfill({ status: 400, json: { error: 'Color: not answered yet.' } }), { times: 1 });
   await answer(page, 0, 8);
