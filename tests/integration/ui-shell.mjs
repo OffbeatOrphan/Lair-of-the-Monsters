@@ -220,6 +220,34 @@ try {
     }
   });
 
+  // The app puts the focus on these itself, for a screen reader; Tab never stops there, so a box says nothing.
+  await check('a title, the page and an indexer\'s name take the focus without a box around them, from the keyboard and after a reload', async () => {
+    const { ctx, page } = await open();
+    await ctx.addInitScript((t) => localStorage.setItem('auth_token', t), user.token); // signed in, the page has its indexers
+    const focus = () => page.evaluate(() => {
+      const e = document.activeElement;
+      return `${e.tagName.toLowerCase()}, ${getComputedStyle(e).outlineStyle === 'none' ? 'no box' : 'a box'}`;
+    });
+    await page.goto(base + '/status');
+    await settled(page);
+    const link = page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Indexers' });
+    await link.press('Enter');
+    await heading(page).filter({ hasText: 'Indexers' }).waitFor();
+    assert.equal(await focus(), 'h1, no box', 'a page opened from the keyboard');
+    // The page reloads by itself after an update.
+    await page.reload();
+    await settled(page);
+    assert.equal(await focus(), 'h1, no box', 'a page that was reloaded');
+    await page.keyboard.press('Shift');
+    for (const [target, tag] of [['main', 'main'], ['[data-search-target^="indexer-"]', 'h3']]) {
+      await page.locator(target).first().evaluate((e) => e.focus());
+      assert.equal(await focus(), `${tag}, no box`, target);
+    }
+    await link.focus();
+    assert.equal(await focus(), 'a, a box', 'a link keeps its ring');
+    await ctx.close();
+  });
+
   await check('on a phone the Pages menu opens from the keyboard, goes to a page, and Escape closes it', async () => {
     const { ctx, page } = await open(390);
     await page.goto(base + '/status');
