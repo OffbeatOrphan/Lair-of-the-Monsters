@@ -144,7 +144,7 @@ export function QuestionsPage(props: QuestionsPageProps) {
             const locked = i > at;
             const done = i < at;
             return (
-              <section key={q.id} className={cn(box, 'overflow-hidden', isOpen && 'border-accent')}>
+              <section key={q.id} data-search-target={locked ? undefined : `biome-${q.id}`} className={cn(box, 'overflow-hidden', isOpen && 'border-accent')}>
                 <h2 className="m-0">
                   <button
                     type="button"

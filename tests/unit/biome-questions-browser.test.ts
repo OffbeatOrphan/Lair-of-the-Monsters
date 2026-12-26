@@ -125,6 +125,7 @@ async function answer(page: Page, from: number, to: number) {
 test('nothing is picked at the start, one question is open at a time, and none is passed without an answer', () => at('/setup/biome', async (page) => {
   await main(page).getByRole('heading', { level: 1, name: 'Set up your Biome' }).waitFor();
   assert.equal(await line(page, 'Sharpness').isDisabled(), true, 'the ones after it are locked');
+  assert.equal(await main(page).locator('[data-search-target^=biome-]').count(), 1, 'the search leads to an open question only, not to a locked one');
   for (let i = 0; i < 8; i++) {
     assert.deepEqual(await openOnes(page), [ASKED[i]]);
     await said(page, `${i} of 8 answered`);
@@ -370,6 +371,7 @@ test('later all are folded, and one is changed by itself', async () => {
     await main(page).getByRole('heading', { level: 1, name: 'Shimagon', exact: true }).waitFor();
     assert.deepEqual(await openOnes(page), []);
     assert.equal(await main(page).locator('h2').getByText('Change', { exact: true }).count(), 8);
+    assert.equal(await main(page).locator('[data-search-target^=biome-]').count(), 8);
     await line(page, 'Sharpness').click();
     assert.deepEqual(await openOnes(page), [ASKED[1]]);
     await press(page, '4K');
