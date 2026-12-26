@@ -84,8 +84,7 @@ async function showing(): Promise<TryResult> {
   const title = found.title ? `${found.title}${found.year ? ` (${found.year})` : ''}` : TRY_TITLE_SHOWN;
   const n = found.sources.length;
   if (n === 0 && found.leftOut > 0) {
-    const copies = found.leftOut === 1 ? '1 copy' : `${found.leftOut} copies`;
-    return { title, found: 0, ok: false, message: `Your indexers have ${copies} of ${title}, but your answers in Set up your Biome say never to play ${found.leftOut === 1 ? 'it' : 'any of them'}. Change them, then try again.` };
+    return { title, found: 0, ok: false, message: `Your indexers have ${sources(found.leftOut)} of ${title}, but your answers in Set up your Biome say never to play ${found.leftOut === 1 ? 'it' : 'any of them'}. Change them, then try again.` };
   }
   if (n === 0) {
     return { title, found: 0, ok: false, message: `Your indexers found no Sources of ${title}. Check your indexer on Connect, then try again.` };
