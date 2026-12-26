@@ -1,4 +1,4 @@
-// Languages pipeline (#1354): audio & subtitle languages from Newznab indexers and the title's
+// Languages pipeline: audio & subtitle languages from Newznab indexers and the title's
 // original language travel through search, cross-indexer release merging, deduplication, the list's
 // rule/order, saved search cache hits, and restart persistence in regeneration groups — with zero
 // extra requests to indexers or title services, and backward compatibility with pre-change data.

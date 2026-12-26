@@ -150,9 +150,9 @@ export const foundByName = <T extends object>(results: T[], name: string, number
  */
 export function mergeFound<T extends { link?: string; title?: string; size?: number; pubDate?: string; indexerName?: string; foundBy?: FoundBy[]; indexerLanguages?: string[]; indexerSubtitles?: string[] }>(
   results: T[],
-): (T & { foundBy: FoundBy[] })[] {
-  const out: (T & { foundBy: FoundBy[] })[] = [];
-  const byKey = new Map<string, T & { foundBy: FoundBy[] }>();
+): (T & { foundBy: FoundBy[]; indexerLanguages?: string[]; indexerSubtitles?: string[] })[] {
+  const out: (T & { foundBy: FoundBy[]; indexerLanguages?: string[]; indexerSubtitles?: string[] })[] = [];
+  const byKey = new Map<string, T & { foundBy: FoundBy[]; indexerLanguages?: string[]; indexerSubtitles?: string[] }>();
   for (const r of results) {
     const keys = [indexerContentKey(r), ...(r.link ? [`${r.indexerName ?? ''}\u0000${r.link}`] : [])];
     const ways = r.foundBy ?? ['name'];
@@ -199,9 +199,9 @@ const sameSize = (a: number | undefined, b: number | undefined): boolean =>
  */
 export function mergeReleases<T extends { title?: string; size?: number; indexerName?: string; foundBy?: FoundBy[]; indexerLanguages?: string[]; indexerSubtitles?: string[] }>(
   sources: T[],
-): (T & { sources: T[] })[] {
-  const out: (T & { sources: T[] })[] = [];
-  const byName = new Map<string, (T & { sources: T[] })[]>();
+): (T & { sources: T[]; indexerLanguages?: string[]; indexerSubtitles?: string[] })[] {
+  const out: (T & { sources: T[]; indexerLanguages?: string[]; indexerSubtitles?: string[] })[] = [];
+  const byName = new Map<string, (T & { sources: T[]; indexerLanguages?: string[]; indexerSubtitles?: string[] })[]>();
   for (const s of sources) {
     const { sources: _ignored, ...source } = s as T & { sources?: unknown };
     const key = releaseNameKey(s.title);
