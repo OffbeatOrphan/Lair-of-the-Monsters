@@ -135,6 +135,35 @@ class ApplyBackupSwitchTest(unittest.TestCase):
         self.assertEqual(read(os.path.join(td, 'config/config.json')), before)
 
 
+class ApplyBiomeAnswersTest(unittest.TestCase):
+    """#1363: the default Biome's answers (`filters.picks`), lists of levels among them, beside its three old settings."""
+
+    OLD = {'sortOrder': ['size', 'quality'], 'enabledPriorities': {'resolution': {'720p': False}}}
+    PICKS = {'languages': [['en'], ['fr', 'de']], 'service': [], 'extras': [['imax']], 'maxGbPerHour': None}
+
+    def applied(self, filters):
+        """The lines printed for a copy with these filters, its backup line left out; its filters are PICKS beside the old three after."""
+        td = make_copies(self, kf_rules={'filters': filters})
+        expected = write_expected(self, [{'copies': ['kaijuflow'], 'settings': {'filters.picks': self.PICKS}}])
+        code, text = apply(td, 'kaijuflow', expected)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(json.loads(read(os.path.join(td, 'config/config.json')))['filters'], {**self.OLD, 'picks': self.PICKS})
+        self.assertIn('already holds the expected settings', apply(td, 'kaijuflow', expected)[1])
+        return text.splitlines()[1:]
+
+    def test_a_copy_that_is_not_set_up_gets_the_answers_and_keeps_its_old_three(self):
+        self.assertEqual(self.applied(self.OLD), ['Codename: Kaiju: filters.picks: added', 'Codename: Kaiju: 1 setting changed in config/config.json.'])
+
+    def test_each_answer_that_differs_is_named_once_with_all_its_levels(self):
+        theirs = {'languages': [['en', 'fr'], ['de']], 'service': [['nf'], ['hmax']], 'extras': [], 'maxGbPerHour': 20}
+        self.assertEqual(self.applied({**self.OLD, 'picks': theirs}), [
+            'Codename: Kaiju: filters.picks.languages: [["en", "fr"], ["de"]] -> [["en"], ["fr", "de"]]',
+            'Codename: Kaiju: filters.picks.service: [["nf"], ["hmax"]] -> []',
+            'Codename: Kaiju: filters.picks.extras: [] -> [["imax"]]',
+            'Codename: Kaiju: filters.picks.maxGbPerHour: 20 -> null',
+            'Codename: Kaiju: 4 settings changed in config/config.json.'])
+
+
 class ApplyYamlCopyTest(unittest.TestCase):
     """KaijuFlow's AltMount copy (config.yaml, four spaces a level): the way its settings change (spec #183, AltMount tuning)."""
 
@@ -172,7 +201,7 @@ class ApplyCommittedFileTest(unittest.TestCase):
         self.td = make_copies(self)
 
     def test_kaijuflow_with_its_head_start_off_gets_it_switched_on(self):
-        td = make_copies(self, kf_head_start=False, kf_rules=brainrun.load_expected_settings()[0]['settings'], backups=('drunkenslug',))
+        td = make_copies(self, kf_head_start=False, kf_rules={'filters': {'picks': brainrun.load_expected_settings()[0]['settings']['filters.picks']}}, backups=('drunkenslug',))
         code, text = apply(td, 'kaijuflow')
         self.assertEqual(code, 0, text)
         self.assertEqual(text.splitlines()[1:], ['Codename: Kaiju: play.whenToResolve: "on-tile-selection" -> "on-results"',
