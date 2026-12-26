@@ -35,7 +35,7 @@ Since 0.5.0 the settings app, the release notes and the live check page (`tools/
 Pulse Hunt, Regeneration, Source and the Installer have one name everywhere. **Stalk** is on the list too, for the Hunt, but nothing users read uses it yet.
 
 **Biome**:
-The app's name for a **Device profile**: the Results page's list of Biomes, the Install page's install links ("One for each Biome") and the Biome named beside each of the Status page's Recent plays.
+The app's name for a **Device profile**: the Results page's list of Biomes, the Install page's install links ("One for each Biome") and the Biome named beside each of the Status page's Recent plays. What it plays, and in which order, is said by its **Biome's answers** (from #1359); the Biomes page takes the Results page's place (from #1361).
 
 **Ambush**:
 The app's name for the **Head start**: the Playback page's switch.
@@ -212,8 +212,20 @@ An app that asks Codename: Kaiju for a title's list and plays its Streams: Strem
 _Avoid_: Platter (briefly its name on 2026-12-02), client, Stremio (when any Player is meant)
 
 **Device profile**:
-A named set of the Results page's sort and filter rules for one screen a **Player** plays on ("King of the Kaiju", the default: 4K first; "Mom's TV": 1080p first, 4K left out), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts from Codename: Kaiju's own defaults, and a deleted one's link stops working. The Install page's "New link" replaces a profile's link, the default's too (security work, part T1): the old link stops at once, with any press or video it had under way, and the profile keeps its name and settings; its Player must add the add-on again, which the page says before it does anything. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared. In the app: a Biome.
+A named set of the Results page's sort and filter rules for one screen a **Player** plays on ("King of the Kaiju", the default: 4K first; "Mom's TV": 1080p first, 4K left out), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts from Codename: Kaiju's own defaults, and a deleted one's link stops working. The Install page's "New link" replaces a profile's link, the default's too (security work, part T1): the old link stops at once, with any press or video it had under way, and the profile keeps its name and settings; its Player must add the add-on again, which the page says before it does anything. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared. A **Biome's answers** take the place of the rules (from #1359), and a new one then starts with nothing picked (from #1361). In the app: a Biome.
 _Avoid_: machine (that is the test machine), device (alone), screen profile, user
+
+**Biome's answers**:
+What a person says about how they like to watch on one **Device profile**, in eight questions (from #1360): languages (with dubs), sharpness, where it's from (with the streaming service), color, extras, a file size limit, the **Last resorts**, and what to hold on to when not everything can be had. Every list, Pulse Hunt, the **Hunt** and its backups follow them (from #1359). A Biome is set up when all eight are answered; nothing is picked beforehand, and the first set-up can't be finished before the default one is set up (from #1362). One that is not set up goes by its three old settings: which resolutions to show, what to prefer, entries per resolution. In the code: `picks`, a `BiomePicks` (`src/biome/picks.ts`).
+_Avoid_: preferences, filters, sort order, Results settings (the old three)
+
+**Level**:
+One step in the order a person gives their picks within one of the **Biome's answers** (from #1360): the best level comes first, and everything on one level is equally good. What is tapped shares a level until it is put in order; no level at all means any. What was not picked comes after every level, the closest to the first pick first (from #1359).
+_Avoid_: rank, tier, priority, row
+
+**Last resort**:
+A kind of release that never plays unless the person switches it on in the **Biome's answers** (from #1360): cinema recordings, 3D, burned-in subtitles, upscaled by AI, badly made copies. Switched on, it plays only when there is nothing else, behind all the rest; on Never, the start for each, it is in no list and is never a backup (from #1359). Not a **Backup indexer**, which is about where to search.
+_Avoid_: fallback, filter, blocked, excluded
 
 **Approved address**:
 An address of the owner's own, such as one behind a reverse proxy, that the settings also open at once it is approved under Web addresses on the Account page. The computer's own addresses and names, and the address saved on the Install page, need no approval, and a **Player** is answered at every address.
@@ -400,7 +412,7 @@ The owner's goal for a speed test beyond its targets, held against the other set
 _Avoid_: final target, end goal
 
 **Expected settings**:
-The settings every test copy must have, its sort and filter rules among them. The preflight fails when a copy differs.
+The settings every test copy must have, its default **Biome's answers** among them. The preflight fails when a copy differs.
 _Avoid_: baseline settings, golden config
 
 **Like for like**:
