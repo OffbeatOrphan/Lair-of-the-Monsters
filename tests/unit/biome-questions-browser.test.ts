@@ -168,6 +168,11 @@ test('dubs have a switch with the original language only, on Never at the start'
   assert.match(await dubs.innerText(), /Never/);
   await press(page, 'Dubbed');
   assert.equal(await dubs.count(), 0);
+  await press(page, 'French');
+  await button(page, /^French: equal to above/).click();
+  await said(page, 'Subtitles in English or French');
+  await press(page, 'French');
+  await said(page, 'Subtitles in English');
   await press(page, 'Original language');
   await dubs.click();
   assert.match(await dubs.innerText(), /If nothing else/);

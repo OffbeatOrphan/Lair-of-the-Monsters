@@ -35,7 +35,8 @@ const oneOf = <T extends string>(names: Record<T, string>, level: T[], word = 'o
 const levelWords = <T extends string>(names: Record<T, string>, levels: Levels<T>, word = 'or') =>
   levels.map((level, i) => (i ? `then ${inside(oneOf(names, level, word))}` : oneOf(names, level, word))).join(', ');
 
-const languageWords = (languages: Levels<string>) => languages.map((level) => level.map(languageName).join(' or ')).join(', or else ');
+/** "English, or else French or German". */
+export const languageWords = (languages: Levels<string>) => languages.map((level) => level.map(languageName).join(' or ')).join(', or else ');
 
 const gb = (n: number) => (n < 10 ? Number(n.toFixed(1)) : Math.round(n));
 /** A size limit as the size of a film of two hours and an episode of three quarters. */

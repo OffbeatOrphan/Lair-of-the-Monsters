@@ -2470,6 +2470,7 @@
       "scripts/docker-clean.sh",
       "scripts/docker-entrypoint.sh",
       "src/",
+      "src/biome/picks.ts",
       "src/server.ts",
       "tests/",
       "tests/fixtures/indexer-answers/ninjacentral-search-girlfriends-s04e04.xml",

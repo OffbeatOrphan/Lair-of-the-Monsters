@@ -600,7 +600,7 @@ class ExpectedSettingsFileTest(unittest.TestCase):
         self.assertIn('altmountApiKey', self.refused({'expected': [{'copies': ['kaijuflow'], 'settings': {'altmountApiKey': SECRET}}]}))
         self.assertNotIn(SECRET, why)
 
-    # ---- the committed file: KaijuFlow's default Results settings (#336; the #109 rules of 2026-11-13 went with it)
+    # ---- the committed file: a Biome's answers (#1363, in place of the Results settings of #336)
 
     def committed(self):
         entries = brainrun.load_expected_settings()
@@ -659,14 +659,38 @@ class ExpectedSettingsFileTest(unittest.TestCase):
         cfg = make_cfg(make_copies(self), expected_settings=cfg['expected_settings'])  # the fixture copy as expected: on
         self.assertEqual(run_command(cfg, FakeWorld(cfg, allowance=PLENTY))[0], 0)
 
-    def test_the_committed_file_holds_kaijuflows_default_results_settings_and_no_old_filter_rules(self):
-        # #336: one set of Results settings at KaijuFlow's defaults; the size caps and the drop rule "No disc images" of
-        # #109 are gone (KaijuFlow drops disc images itself, with no setting: the owner's decision)
-        self.assertEqual(self.committed(), {'filters': {
-            'sortOrder': ['quality', 'videoTag', 'size', 'visualTag', 'audioTag'], 'enabledPriorities': {'resolution': {}}}})
-        expected = json.dumps(brainrun.load_expected_settings())
-        for gone in ('movieFilters', 'tvFilters', 'maxFileSize', 'rankedRegexPatterns', 'No disc images'):
+    def test_the_committed_file_holds_a_biomes_answers_and_none_of_the_three_old_settings(self):
+        # #1363: the default Biome is set up in a test copy, so its lists go by the answers, never by the old three
+        self.assertEqual(list(self.committed()), ['filters.picks'])
+        expected = json.dumps([e['settings'] for e in brainrun.load_expected_settings()])
+        for gone in ('sortOrder', 'enabledPriorities', 'maxStreamsPerResolution', 'movieFilters', 'tvFilters', 'maxFileSize'):
             self.assertNotIn(gone, expected)
+
+    def test_the_committed_answers_are_a_full_set_the_app_takes(self):
+        # the app reads a set with something wrong in it as a Biome that is not set up (src/config/deviceProfiles.ts)
+        script = ("import { picksProblem } from './src/biome/picks.ts'; let s = ''; for await (const c of process.stdin) s += c; "
+                  'console.log(JSON.stringify(JSON.parse(s).map(picksProblem)));')
+        picks = self.committed()['filters.picks']
+        r = subprocess.run(['node', '--import', 'tsx', '--input-type=module', '-e', script], cwd=brainrun.REPO, capture_output=True, text=True,
+                           input=json.dumps([picks, {**picks, 'languages': []}]), timeout=120, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr[-600:])
+        self.assertEqual(json.loads(r.stdout), [None, 'Language: pick at least one.'])
+
+    def test_a_copy_whose_answers_differ_is_refused_and_the_old_three_beside_them_are_not_looked_at(self):
+        old = {'sortOrder': ['size', 'quality', 'videoTag', 'visualTag', 'audioTag'], 'enabledPriorities': {'resolution': {'720p': False}}}
+        picks = self.committed()['filters.picks']
+
+        def sentences(filters):
+            cfg = make_cfg(make_copies(self, kf_rules={'filters': filters}, backups=('drunkenslug',)), expected_settings=None)
+            code, text = run_command(cfg, FakeWorld(cfg, allowance=PLENTY))
+            return code, [line.split(': change')[0].replace(' (tools/brain/expected-settings.json)', '').rstrip('.') for line in text.splitlines()]
+        self.assertEqual(sentences({**old, 'picks': picks})[0], 0)
+        self.assertEqual(sentences(old), (1, ['Codename: Kaiju has no filters.picks setting, but the expected settings file has one']))
+        self.assertEqual(sentences({**old, 'picks': {**picks, 'holdOn': 'color', 'service': [['nf']], 'sharpness': [['4k', '1080p'], ['720p']]}}), (1, [
+            'Codename: Kaiju has filters.picks.sharpness entry 1 set to ["4k", "1080p"], but the expected settings file says ["4k"] '
+            '(the first entry that differs)',
+            'Codename: Kaiju has filters.picks.service entry 1 set to ["nf"], but the expected settings file has no entry 1',
+            'Codename: Kaiju has filters.picks.holdOn set to "color", but the expected settings file says "sharpness"']))
 
     def test_the_committed_file_holds_no_host_address_login_or_key(self):
         with open(brainrun.EXPECTED_SETTINGS_FILE) as f:
@@ -675,13 +699,13 @@ class ExpectedSettingsFileTest(unittest.TestCase):
             self.assertIsNone(re.search(pattern, text), pattern)
 
     def test_the_committed_file_is_the_one_the_preflight_uses_unless_another_is_named(self):
-        cfg = make_cfg(make_copies(self, kf_rules=self.committed(), backups=('drunkenslug',)), expected_settings=None)
+        cfg = make_cfg(make_copies(self, kf_rules={'filters': {'picks': self.committed()['filters.picks']}}, backups=('drunkenslug',)), expected_settings=None)
         code, text = run_command(cfg, FakeWorld(cfg, allowance=PLENTY))
         self.assertEqual(code, 0, text)
         cfg = make_cfg(make_copies(self, kf_rules={}), expected_settings=None)
         code, text = run_command(cfg, FakeWorld(cfg, allowance=PLENTY))
         self.assertEqual(code, 1, text)
-        self.assertIn('Codename: Kaiju has no filters setting, but the expected settings file (tools/brain/expected-settings.json) has one', text)
+        self.assertIn('Codename: Kaiju has no filters.picks setting, but the expected settings file (tools/brain/expected-settings.json) has one', text)
 
 class DocsOnlyCommitTest(unittest.TestCase):
     """Ticket #113: the image is compared with the code that goes into it, asked of the real git in a small repository."""

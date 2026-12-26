@@ -171,6 +171,17 @@ try {
         await page.waitForFunction((el) => el.getAttribute('aria-checked') === 'false' && !el.hasAttribute('data-checked')
           && el.getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), await sw.elementHandle());
       },
+      // The entry style's other two previews, picked as a draft.
+      compact: async (page) => {
+        await page.getByRole('radio', { name: /^Compact/ }).check();
+        await page.getByText('Unsaved changes').waitFor();
+        await page.evaluate(() => window.scrollTo(0, 0)); // the click scrolled; a full-page shot draws sticky parts where they are
+      },
+      'release-name': async (page) => {
+        await page.getByRole('radio', { name: /^Release name/ }).check();
+        await page.getByText('Unsaved changes').waitFor();
+        await page.evaluate(() => window.scrollTo(0, 0)); // the click scrolled; a full-page shot draws sticky parts where they are
+      },
     },
     '/status': { 'new-version': async (page) => { await signIn(page); await newVersion(page); }, // signed out, there is no line
       'what-changed': whatChanged,
@@ -387,17 +398,6 @@ try {
     '/results': { draft: async (page) => {
       await page.getByRole('checkbox', { name: '720p' }).uncheck();
       await page.getByText('Unsaved changes').waitFor();
-    },
-    // The entry style's other two previews, picked as a draft.
-    compact: async (page) => {
-      await page.getByRole('radio', { name: /^Compact/ }).check();
-      await page.getByText('Unsaved changes').waitFor();
-      await page.evaluate(() => window.scrollTo(0, 0)); // the click scrolled; a full-page shot draws sticky parts where they are
-    },
-    'release-name': async (page) => {
-      await page.getByRole('radio', { name: /^Release name/ }).check();
-      await page.getByText('Unsaved changes').waitFor();
-      await page.evaluate(() => window.scrollTo(0, 0)); // the click scrolled; a full-page shot draws sticky parts where they are
     },
     // Device profiles: two added (once), one with a long name and a note, the TV picked with a change not saved.
     profiles: async (page) => {

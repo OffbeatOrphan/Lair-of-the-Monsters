@@ -13,6 +13,7 @@ import { userAgent } from '../userAgent.js';
 import { indexerAxiosOptions } from '../indexerFetch.js';
 import { CAPS_VERSION } from '../config/capsMigration.js';
 import { capReleaseName } from './metadataParsers.js';
+import { mergeLanguageLists, splitIndexerLanguages } from '../utils/languageCodes.js';
 
 // Parsed response with pagination metadata
 export interface NewznabParsedResponse {
@@ -77,6 +78,8 @@ export async function parseNewznabXmlWithMeta(xmlData: string): Promise<NewznabP
 
   const results = items.map((item: any) => {
     const attrs: any = {};
+    const rawLanguages: string[] = [];
+    const rawSubtitles: string[] = [];
 
     // Collect attributes from all possible namespaced element sources.
     const attrSources = [
@@ -90,10 +93,16 @@ export async function parseNewznabXmlWithMeta(xmlData: string): Promise<NewznabP
       for (const attr of source) {
         if (attr?.$?.name && attr.$.value !== undefined) {
           const key = attr.$.name.toLowerCase();
+          const val = String(attr.$.value);
           if (attrs[key] === undefined) attrs[key] = attr.$.value;
+          if (key === 'language') rawLanguages.push(...splitIndexerLanguages(val));
+          else if (key === 'subs' || key === 'subtitles') rawSubtitles.push(...splitIndexerLanguages(val));
         }
       }
     }
+
+    const indexerLanguages = mergeLanguageLists(rawLanguages);
+    const indexerSubtitles = mergeLanguageLists(rawSubtitles);
 
     // Size: prefer newznab:attr, fall back to <enclosure length="...">
     const enclosureLength = item.enclosure?.[0]?.$?.length;
@@ -106,6 +115,8 @@ export async function parseNewznabXmlWithMeta(xmlData: string): Promise<NewznabP
       size,
       pubDate: item.pubDate?.[0] || '',
       category: attrs.category || '',
+      ...(indexerLanguages ? { indexerLanguages } : {}),
+      ...(indexerSubtitles ? { indexerSubtitles } : {}),
       attributes: attrs,
     };
   });

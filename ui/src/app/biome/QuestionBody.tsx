@@ -9,7 +9,7 @@ import {
   COLOR_CHOICES, EXTRA_CHOICES, firstLimit, HOLD_ON_CHOICES, LANGUAGE_CHOICES, LAST_RESORT_CHOICES, limitTooSmallForRemux,
   SERVICE_CHOICES, SHARPNESS_CHOICES, SOURCE_CHOICES, wantsStreaming, type QuestionId,
 } from '@/biome/questions';
-import { languageName, sizeWords } from '@/biome/words';
+import { languageWords, sizeWords } from '@/biome/words';
 
 interface Props {
   answers: BiomeDraft;
@@ -34,7 +34,7 @@ function Languages({ answers, change }: Props) {
   const id = useId();
   const [usual] = useState(usualLanguages);
   const several = (answers.languages?.length ?? 0) > 1;
-  const first = languageName(answers.languages?.[0]?.[0] ?? 'en');
+  const first = languageWords(answers.languages ?? []);
   return (
     <>
       <Picker
