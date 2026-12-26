@@ -7,15 +7,8 @@ import { ArrowDown, ArrowUp, Check, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/form';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { allEqual, allInOrder, atEnd, joinAbove, levelOf, place, step, tap, type Levels } from '@/biome/levels';
+import { allEqual, allInOrder, atEnd, joinAbove, levelOf, place, step, tap, type Choice, type Levels } from '@/biome/levels';
 import { useLevelDrag } from '@/biome/useLevelDrag';
-
-export interface Choice<T extends string> {
-  value: T;
-  name: string;
-  /** The line that explains it, on a tile. */
-  about?: string;
-}
 
 export interface PickerProps<T extends string> {
   /** What can be tapped, in the order it is shown. */

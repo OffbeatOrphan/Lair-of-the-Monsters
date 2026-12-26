@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './page.css';
-import { Picker, type Choice, type PickerProps } from '@/biome/Picker';
-import type { Levels } from '@/biome/levels';
+import { Picker, type PickerProps } from '@/biome/Picker';
+import type { Choice, Levels } from '@/biome/levels';
 
 const c = (value: string, name: string, about?: string): Choice<string> => ({ value, name, about });
 const asks: Record<string, Omit<PickerProps<string>, 'value' | 'onChange'>> = {

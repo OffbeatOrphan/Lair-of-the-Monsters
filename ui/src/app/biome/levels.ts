@@ -2,6 +2,14 @@
 // level are equally good. Every move gives new levels back and never leaves an empty one.
 export type Levels<T> = T[][];
 
+/** Something that can be picked. */
+export interface Choice<T extends string> {
+  value: T;
+  name: string;
+  /** The line that explains it, on a tile. */
+  about?: string;
+}
+
 const tidy = <T>(levels: Levels<T>) => levels.filter((level) => level.length > 0);
 const without = <T>(levels: Levels<T>, pick: T) => levels.map((level) => level.filter((v) => v !== pick));
 

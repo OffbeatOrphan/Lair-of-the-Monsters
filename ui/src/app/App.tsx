@@ -1,5 +1,7 @@
-// Every page has its own address (React Router, declarative mode), so reload, Back and links work.
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+// Every page has its own address (React Router), so reload, Back and links work. The router is made by
+// createBrowserRouter because only that one can hold a way off a page back until it is confirmed (useBlocker).
+import { createBrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { Shell } from '@/shell/Shell';
 import { RepairLineProvider } from '@/shell/repairLine';
 import type { ReactNode } from 'react';
@@ -51,36 +53,37 @@ const builtSteps: Record<string, () => React.JSX.Element> = {
   '/setup/try': TryItStep,
 };
 
-export function App() {
+function Everything() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <NewestVersionProvider>
-          <RepairLineProvider>
-            <Shell>
-              <LoginNeeded>
-                <Routes>
-                  <Route path="/" element={<Home />} />
-                  {pages.map((p) => (
-                    <Route key={p.path} path={p.path} element={built[p.id](p)} />
-                  ))}
-                  <Route path="/results/entry-style" element={ENTRY_STYLE_REDIRECT} />
-                  <Route path="/results/how-the-list-looks" element={ENTRY_STYLE_REDIRECT} />
-                  <Route path="/setup" element={<Navigate to={setupSteps[0].path} replace />} />
-                  {setupSteps.map((s) => {
-                    const Step = builtSteps[s.path];
-                    return <Route key={s.path} path={s.path} element={<Step />} />;
-                  })}
-                  <Route path="/setup/biome" element={<SetUpBiomeStep />} />
-                  <Route path="/biomes/new" element={<AddBiomePage />} />
-                  <Route path="/biomes/:id" element={<BiomePage />} />
-                  <Route path="*" element={<NotFoundPage />} />
-                </Routes>
-              </LoginNeeded>
-            </Shell>
-          </RepairLineProvider>
-        </NewestVersionProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <AuthProvider>
+      <NewestVersionProvider>
+        <RepairLineProvider>
+          <Shell>
+            <LoginNeeded>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                {pages.map((p) => (
+                  <Route key={p.path} path={p.path} element={built[p.id](p)} />
+                ))}
+                <Route path="/results/entry-style" element={ENTRY_STYLE_REDIRECT} />
+                <Route path="/results/how-the-list-looks" element={ENTRY_STYLE_REDIRECT} />
+                <Route path="/setup" element={<Navigate to={setupSteps[0].path} replace />} />
+                {setupSteps.map((s) => {
+                  const Step = builtSteps[s.path];
+                  return <Route key={s.path} path={s.path} element={<Step />} />;
+                })}
+                <Route path="/setup/biome" element={<SetUpBiomeStep />} />
+                <Route path="/biomes/new" element={<AddBiomePage />} />
+                <Route path="/biomes/:id" element={<BiomePage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </LoginNeeded>
+          </Shell>
+        </RepairLineProvider>
+      </NewestVersionProvider>
+    </AuthProvider>
   );
 }
+
+const router = createBrowserRouter([{ path: '*', element: <Everything /> }]);
+export const App = () => <RouterProvider router={router} />;
