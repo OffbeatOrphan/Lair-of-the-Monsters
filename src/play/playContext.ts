@@ -30,6 +30,9 @@ export interface PlayContext {
    *  in the hunt (walk.ts). Absent when TMDB gives none, in a group saved by an older Version and in a tile's
    *  envelope: no length check then. */
   length?: number;
+  /** The title's length in seconds as any service gives it, for the size limit of a Biome's answers when TMDB gives none
+   *  (`length`). Absent when unknown, in a group saved by an older Version and in a tile's envelope: no limit then. */
+  runtime?: number;
   /** The title's original language (ISO 639-1, e.g. 'en', 'fr', 'ja'), when known. Absent when unknown, in a
    *  group saved by an older Version, or in a tile's envelope. */
   originalLanguage?: string;
@@ -64,9 +67,10 @@ export function makePlayContext(title: {
   flow?: FlowTitle;
   show?: string;
   length?: number;
+  runtime?: number;
   originalLanguage?: string;
 }): PlayContext {
-  const { manifestKey, type, imdbId, season, episode, aired, episodesInSeason, flow, show, length, originalLanguage } = title;
+  const { manifestKey, type, imdbId, season, episode, aired, episodesInSeason, flow, show, length, runtime, originalLanguage } = title;
   return {
     sessionKey: sessionKeyOf(manifestKey, type, imdbId, season, episode),
     type,
@@ -78,6 +82,7 @@ export function makePlayContext(title: {
     ...(flow ? { flow } : {}),
     ...(show && type === 'series' ? { show } : {}),
     ...(length ? { length } : {}),
+    ...(runtime ? { runtime } : {}),
     ...(originalLanguage ? { originalLanguage } : {}),
   };
 }
