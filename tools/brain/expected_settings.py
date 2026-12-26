@@ -45,17 +45,29 @@ def load_expected_settings(path=EXPECTED_SETTINGS_FILE):
 
 def _settings_at(flat, name):
     """The settings at or below `name` in a flat settings map. A list of plain values (an order such as `sortOrder`, which the
-    map holds as sortOrder[0], sortOrder[1], ...) is one setting, with the list as its value."""
-    out = {}
+    map holds as sortOrder[0], sortOrder[1], ...) is one setting, with the list as its value; so is a list of such lists (a
+    Biome's levels: sharpness[0][0], sharpness[1][0], ...)."""
+    out, lists = {}, {}
     for k, v in flat.items():
         if k != name and not k.startswith((name + '.', name + '[')):
             continue
-        entry = re.fullmatch(r'(.+)\[(\d+)\]', k)
-        if entry and len(entry.group(1)) >= len(name):
-            out.setdefault(entry.group(1), {})[int(entry.group(2))] = v
+        value = [] if v == '[]' else v  # the map's way of writing an empty list
+        entry = re.search(r'(?:\[\d+\])+$', k[len(name):])
+        if entry:
+            at = [int(n) for n in re.findall(r'\d+', entry.group())]
+            lists.setdefault(k[:-len(entry.group())], []).append((at, value))
+            out.setdefault(k[:-len(entry.group())], None)  # its place among the settings, filled in below
         else:
-            out[k] = [] if v == '[]' else v  # the map's way of writing an empty list
-    return {k: [v[i] for i in sorted(v)] if isinstance(v, dict) else v for k, v in out.items()}
+            out[k] = value
+    return {k: _nested(lists[k]) if k in lists else v for k, v in out.items()}
+
+
+def _nested(entries):
+    """The list whose entries are given as ([position, position inside that, ...], value)."""
+    out = {}
+    for (first, *rest), v in entries:
+        out.setdefault(first, []).append((rest, v))
+    return [_nested(found) if found[0][0] else found[0][1] for _, found in sorted(out.items())]
 
 
 EMPTY = ([], '{}')  # how a settings map writes an empty list or section
