@@ -11,6 +11,8 @@ export interface ListedRelease {
   name: string;
   /** In bytes, one film's or one episode's: a season pack's by its size per episode. 0 when nobody knows it. */
   size: number;
+  /** When it was uploaded, in milliseconds since the Unix epoch. Missing or broken dates go in the oldest group. */
+  postedAt?: number;
   facts: ReleaseFacts;
 }
 
@@ -20,6 +22,8 @@ export interface TitleToOrder {
   originalLanguage?: string;
   /** How long the film or the episode is; missing when nobody knows it, and then no size is over the limit. */
   minutes?: number;
+  /** The time upload ages are measured against, in milliseconds since the Unix epoch. */
+  now?: number;
 }
 
 /** A dub that doesn't say in what language, and a release in none of the wanted ones: after every level. */
@@ -72,12 +76,43 @@ function levelOf(levels: readonly (readonly string[])[], value: string | undefin
 const SHARPEST: ReleaseFacts['sharpness'][] = ['4k', '1440p', '1080p', '720p', 'Unknown', 'lower'];
 const BEST_SOURCE = ['remux', 'bluray', 'web', 'other'];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ONE_YEAR_MS = 365 * DAY_MS;
+const THREE_YEARS_MS = 1095 * DAY_MS;
+
+/** A valid upload timestamp not after `now`; undefined when missing, non-finite, or in the future. */
+function validPostedAt(postedAt: number | undefined, now: number | undefined): number | undefined {
+  if (typeof now !== 'number' || !Number.isFinite(now)) return undefined;
+  if (typeof postedAt !== 'number' || !Number.isFinite(postedAt)) return undefined;
+  return postedAt <= now ? postedAt : undefined;
+}
+
+/** Upload age group: 0 under 365 days, 1 from 365 up to (not including) 1,095 days, 2 for 1,095+ days or no valid date. */
+function ageGroup(postedAt: number | undefined, now: number | undefined): number {
+  const valid = validPostedAt(postedAt, now);
+  if (valid === undefined) return 2;
+  const ageMs = now! - valid;
+  if (ageMs < ONE_YEAR_MS) return 0;
+  if (ageMs < THREE_YEARS_MS) return 1;
+  return 2;
+}
+
+/** Newest valid upload first; any valid date beats a missing or broken one. */
+function compareNewest(a: number | undefined, b: number | undefined, now: number | undefined): number {
+  const va = validPostedAt(a, now);
+  const vb = validPostedAt(b, now);
+  if (va === vb) return 0;
+  if (va === undefined) return 1;
+  if (vb === undefined) return -1;
+  return va > vb ? -1 : 1;
+}
+
 /** Sizes within 10% of each other count as the same. In fixed steps of 10%, so that two releases keep their order
  *  whatever else is in the list; two that are closer than that can still be on either side of a step. */
 const sizeStep = (size: number): number => (size > 0 ? Math.round(Math.log(size) / Math.log(1.1)) : 0);
 
-/** Where a release stands in each step of the order, the first step first; lower is better. The size is the last. */
-function stepsOf({ facts, size }: ListedRelease, picks: BiomePicks, title: TitleToOrder): number[] {
+/** Where a release stands in each step of the order, the first step first; lower is better. Age and size are the last two. */
+function stepsOf({ facts, size, postedAt }: ListedRelease, picks: BiomePicks, title: TitleToOrder): number[] {
   const { languages, holdOn, maxGbPerHour } = picks;
   const over = maxGbPerHour !== null && !!title.minutes && size / 1e9 / (title.minutes / 60) > maxGbPerHour;
   const held = heldOrder(holdOn).map((question) => {
@@ -101,6 +136,7 @@ function stepsOf({ facts, size }: ListedRelease, picks: BiomePicks, title: Title
     foreign ? Math.min(...facts.subtitles.map((l) => levelOf(languages, l)), languages.length) : 0,
     picks.sharpness.length ? 0 : SHARPEST.indexOf(facts.sharpness),
     nothingPicked ? BEST_SOURCE.indexOf(facts.source) : 0,
+    ageGroup(postedAt, title.now),
     over ? sizeStep(size) : -sizeStep(size),
   ];
 }
@@ -115,14 +151,16 @@ function compareSteps(a: number[], b: number[]): number {
 export function inOrder<T extends ListedRelease>(releases: T[], picks: BiomePicks, title: TitleToOrder): T[] {
   return releases.filter((r) => !neverPlays(r.facts, picks, title))
     .map((release) => ({ release, steps: stepsOf(release, picks, title) }))
-    .sort((a, b) => compareSteps(a.steps, b.steps) || (a.release.name < b.release.name ? -1 : a.release.name > b.release.name ? 1 : 0)
+    .sort((a, b) => compareSteps(a.steps, b.steps)
+      || compareNewest(a.release.postedAt, b.release.postedAt, title.now)
+      || (a.release.name < b.release.name ? -1 : a.release.name > b.release.name ? 1 : 0)
       || b.release.size - a.release.size)
     .map(({ release }) => release);
 }
 
 /** Whether `ready` may go before `above`, a release it is not listed before: it may play, and no step of the order puts it
- *  on a lower level. The size is not looked at. */
+ *  on a lower level. The age and the size are not looked at. */
 export function noWorse(ready: ListedRelease, above: ListedRelease, picks: BiomePicks, title: TitleToOrder): boolean {
-  const steps = (release: ListedRelease) => stepsOf(release, picks, title).slice(0, -1);
+  const steps = (release: ListedRelease) => stepsOf(release, picks, title).slice(0, -2);
   return !neverPlays(ready.facts, picks, title) && compareSteps(steps(ready), steps(above)) <= 0;
 }
