@@ -8,13 +8,14 @@ import { cn } from '@/lib/utils';
 
 export type DraftState = { phase: 'clean' } | { phase: 'dirty' } | { phase: 'saving' } | { phase: 'saved' } | { phase: 'failed'; error: string };
 
-export function UnsavedBar({ state, onSave, onDiscard }: { state: DraftState; onSave: () => void; onDiscard: () => void }) {
+export function UnsavedBar({ state, onSave, onDiscard, sticky = true, className }: { state: DraftState; onSave: () => void; onDiscard: () => void; sticky?: boolean; className?: string }) {
   const open = state.phase === 'dirty' || state.phase === 'saving' || state.phase === 'failed';
   return (
     <div
       className={cn(
         'flex flex-wrap items-center gap-x-4 gap-y-2',
-        open ? 'sticky bottom-4 z-10 min-h-14 rounded-md border border-border-strong bg-raised px-4 py-2.5 shadow-pop' : 'min-h-6',
+        open ? cn(sticky && 'sticky bottom-4 z-10', 'min-h-14 rounded-md border border-border-strong bg-raised px-4 py-2.5 shadow-pop') : state.phase === 'saved' ? 'min-h-6' : '',
+        className,
       )}
     >
       <div role="status" className="min-w-0 flex-1 font-medium">
