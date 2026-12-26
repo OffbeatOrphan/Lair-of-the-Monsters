@@ -57,7 +57,7 @@ after(() => {
 
 const at = (rel: string) => path.join(app, rel);
 
-test('How the list looks on Playback: preview, draft/save/discard, search, old link redirects, absent from Results, and light/dark axe', { timeout: 110_000 }, async t => {
+test('How the list looks on Playback: preview, draft/save/discard, search, old link redirects, absent from Biomes, and light/dark axe', { timeout: 110_000 }, async t => {
   assert.ok(fs.existsSync(path.join(uiDist, 'index.html')), 'ui/dist/index.html is missing: run npm run build:ui first');
 
   const indexerUrl = await new Promise<string>(resolve => {
@@ -226,15 +226,11 @@ test('How the list looks on Playback: preview, draft/save/discard, search, old l
     assert.equal(await style('Compact').isChecked(), true);
     assert.equal(await section().getByText('Unsaved changes').count(), 0);
 
-    // 3. Results page no longer has "How the list looks" or its preview, and saving there keeps entryStyle untouched.
+    // 3. The Biomes page, in Results' place, does not have "How the list looks" or its preview.
     await page.goto(`${base}/results`);
-    await page.getByRole('list', { name: 'What to prefer, in order' }).waitFor();
+    await page.getByRole('list', { name: 'Biomes' }).waitFor();
     assert.equal(await page.getByRole('radiogroup', { name: 'How the list looks' }).count(), 0);
     assert.equal(await page.getByRole('figure', { name: 'In a player' }).count(), 0);
-    await page.getByRole('checkbox', { name: '720p' }).uncheck();
-    await page.getByRole('button', { name: 'Save' }).click();
-    await page.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
-    assert.equal((await api('/api/config')).body.entryStyle, 'compact', 'Results save left entryStyle untouched');
 
     // 4. Settings search finds "How the list looks" at Playback and focuses the saved style.
     await page.goto(`${base}/status`);

@@ -86,7 +86,7 @@ function NewLinkDialog({ profile, open, onClose, onRenewed, finalFocus }: {
           The player on {profile.name} must add the add-on again with the new link. Its old link stops working at once: until then that player shows no list, and a video it is playing stops.
         </p>
         <p className="m-0 text-text-muted">
-          {profile.name} keeps its name and its settings{profile.default ? ', and stays the default profile' : ''}. Other profiles' links are not touched.
+          {profile.name} keeps its name and its settings{profile.default ? ', and stays the default Biome' : ''}. Other Biomes' links are not touched.
         </p>
         {error && <div role="alert"><StateLine tone="danger">{error}</StateLine></div>}
         <div className="flex flex-wrap items-center gap-3">
@@ -194,7 +194,7 @@ function ManifestLinks({ link, onAddressSaved }: { link: Link; onAddressSaved: (
   return (
     <>
       <div className="flex flex-col gap-1 border-b border-border px-4 py-3">
-        <p className="m-0">Add each profile's link to the player on that profile's screen. In Stremio, paste the link into the add-on search box, then press Install.</p>
+        <p className="m-0">Add each Biome's link to the player on that Biome's screen. In Stremio, paste the link into the add-on search box, then press Install.</p>
         <p className="m-0 text-[13px] text-text-muted">Use a separate player account or profile on each screen so cloud-synced players keep each Biome on its own screen.</p>
         <p className="m-0 text-[13px] text-text-muted [overflow-wrap:anywhere]">
           {FROM[link.from]}, {link.address}. Other devices on your network open Codename: Kaiju at this address. Codename: Kaiju is for use at home. Don't forward its port from your router.

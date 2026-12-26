@@ -245,7 +245,7 @@ try {
     assert.equal(profiles.filter((p) => p.default).length, 1);
     assert.equal(tagsOf(await list(user.manifestKey))[0], 'dpuhd', 'its link and settings as they were: 4K first');
 
-    for (const [name, error] of [['LAPTOP', /already a profile named "LAPTOP"/], ['otomos', /already a profile named/], ['x'.repeat(41), /at most 40 characters/], ['   ', /Give the profile a name/]]) {
+    for (const [name, error] of [['LAPTOP', /already a Biome named "LAPTOP"/], ['otomos', /already a Biome named/], ['x'.repeat(41), /at most 40 characters/], ['   ', /Give the Biome a name/]]) {
       const r = await patch(tv.key, { name });
       assert.equal(r.status, 400, `${name}: ${JSON.stringify(r.json)}`);
       assert.match(r.json.error, error);
@@ -488,7 +488,7 @@ try {
   await step('Delete makes a profile\'s link stop working, on the old routes too, and frees its name; the default is never deleted', async () => {
     const gone = await api(`/api/profiles/${user.manifestKey}`, { method: 'DELETE' });
     assert.equal(gone.status, 400, JSON.stringify(gone.json));
-    assert.match(gone.json.error, /default profile can't be deleted/);
+    assert.match(gone.json.error, /default Biome can't be deleted/);
     assert.equal((await api('/api/profiles')).json[0].key, user.manifestKey);
     const before = (await api('/api/profiles')).json.length;
     const deleted = await api(`/api/profiles/${tv.key}`, { method: 'DELETE' });

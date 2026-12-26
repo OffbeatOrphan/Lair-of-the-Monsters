@@ -7,7 +7,7 @@ import { RepairLineProvider } from '@/shell/repairLine';
 import type { ReactNode } from 'react';
 import { pages, setupSteps, type Page, type PageId } from '@/pages';
 import { NotFoundPage } from '@/pages/Stub';
-import { ResultsPage } from '@/pages/results/ResultsPage';
+import { BiomesPage } from '@/pages/biomes/BiomesPage';
 import { StatusPage } from '@/pages/status/StatusPage';
 import { AuthProvider } from '@/auth/auth';
 import { LoginNeeded } from '@/auth/CreateLogin';
@@ -28,18 +28,19 @@ import { IndexersPage } from '@/pages/indexers/IndexersPage';
 const OLD_ENTRY_STYLE_HASHES = new Set(['entry-style', 'results-entry-style', 'how-the-list-looks']);
 const ENTRY_STYLE_REDIRECT = <Navigate to="/playback" state={{ searchTarget: 'entry-style' }} replace />;
 
-function ResultsRoute({ page }: { page: Page }) {
+/** The old address of Results, whose place Biomes took. */
+function OldResults() {
   const location = useLocation();
   const hash = location.hash.replace(/^#/, '').toLowerCase();
   const target = (location.state as { searchTarget?: string } | null)?.searchTarget;
   if (OLD_ENTRY_STYLE_HASHES.has(hash) || target === 'results-entry-style') return ENTRY_STYLE_REDIRECT;
-  return <ResultsPage page={page} />;
+  return <Navigate to="/biomes" replace />;
 }
 
 /** Each page's component. */
 const built: Record<PageId, (p: Page) => ReactNode> = {
   status: () => <StatusPage />,
-  results: (p) => <ResultsRoute page={p} />,
+  biomes: (p) => <BiomesPage page={p} />,
   usenet: () => <UsenetPage />,
   playback: (p) => <PlaybackPage page={p} />,
   install: () => <InstallPage />,
@@ -67,6 +68,7 @@ function Everything() {
                 {pages.map((p) => (
                   <Route key={p.path} path={p.path} element={built[p.id](p)} />
                 ))}
+                <Route path="/results" element={<OldResults />} />
                 <Route path="/results/entry-style" element={ENTRY_STYLE_REDIRECT} />
                 <Route path="/results/how-the-list-looks" element={ENTRY_STYLE_REDIRECT} />
                 <Route path="/setup" element={<Navigate to={setupSteps[0].path} replace />} />
