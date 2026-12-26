@@ -5,7 +5,7 @@ import { useAuth } from '@/auth/auth';
 import { SignInForm } from '@/auth/SignIn';
 import { Block, MainAndRail, PageHead } from '@/components/layout';
 import type { Page } from '@/pages';
-import { loadProfiles, type Profile } from '@/pages/results/profiles';
+import { loadProfiles, type Profile } from '@/biome/profiles';
 import { BiomeCards } from './BiomeCards';
 
 export function BiomesPage({ page }: { page: Page }) {

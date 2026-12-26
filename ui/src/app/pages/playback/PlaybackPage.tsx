@@ -153,7 +153,7 @@ export function PlaybackPage({ page }: { page: Page }) {
                   onChange={pickStyle}
                   after={
                     <>
-                      <UnsavedBar sticky={false} state={styleBar} onSave={saveStyle} onDiscard={discardStyle} className={styleBar.phase === 'clean' ? '' : 'mt-3'} />
+                      <UnsavedBar state={styleBar} onSave={saveStyle} onDiscard={discardStyle} className={styleBar.phase === 'clean' ? '' : 'mt-3'} />
                       {/* Below 1280px the rail goes under the page: the preview stays right under the picker instead. */}
                       <EntryStylePreview style={style} previews={previews} className="mt-8 flex xl:hidden" />
                     </>

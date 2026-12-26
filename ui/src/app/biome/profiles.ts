@@ -1,12 +1,8 @@
 // The Device profiles over the settings API (GET/POST /api/profiles, GET /api/profiles/new-name,
-// PUT/PATCH/DELETE /api/profiles/:key, PUT /api/profiles/:key/picks), through the app's one API helper (lib/api.ts). Each call gives what Codename:
-// Kaiju answered, or throws its refusal in words.
+// PATCH/DELETE /api/profiles/:key, PUT /api/profiles/:key/picks), through the app's one API helper (lib/api.ts). Each
+// call gives what Codename: Kaiju answered, or throws its refusal in words.
 import type { BiomePicks } from '@/biome';
 import { api } from '@/lib/api';
-import { fromConfig, type ResultsSettings } from './api';
-
-/** A profile's three Results settings. */
-export type ProfileSettings = ResultsSettings;
 
 export interface Profile {
   /** Its install link's key. */
@@ -14,7 +10,6 @@ export interface Profile {
   name: string;
   /** The default profile: first, today's link, never deleted. */
   default: boolean;
-  filters: ProfileSettings;
   /** Whether its eight questions are answered; only then it has `picks`. */
   setUp: boolean;
   picks?: BiomePicks;
@@ -23,7 +18,6 @@ export interface Profile {
   note?: string;
 }
 
-type Raw = Omit<Profile, 'filters'> & { filters?: Partial<ResultsSettings> };
 type Refusal = { error?: string; message?: string };
 
 function refused(r: { status: number; body: unknown }): never {
@@ -31,12 +25,10 @@ function refused(r: { status: number; body: unknown }): never {
   throw new Error(r.status === 401 ? 'You are signed out. Sign in again, then try again.' : (b.error ?? b.message ?? `Codename: Kaiju answered ${r.status}.`));
 }
 
-const profileOf = (p: Raw): Profile => ({ ...p, filters: fromConfig(p.filters) });
-
 export async function loadProfiles(): Promise<Profile[]> {
-  const r = await api<Raw[]>('/api/profiles');
+  const r = await api<Profile[]>('/api/profiles');
   if (r.status !== 200 || !Array.isArray(r.body)) refused(r);
-  return r.body.map(profileOf);
+  return r.body;
 }
 
 /** The name Add fills in: a kaiju name no profile has. */
@@ -48,30 +40,23 @@ export async function suggestName(): Promise<string> {
 
 /** With no name it gets a kaiju name. */
 export async function addProfile(name?: string): Promise<Profile> {
-  const r = await api<Raw>('/api/profiles', { method: 'POST', body: { name } });
+  const r = await api<Profile>('/api/profiles', { method: 'POST', body: { name } });
   if (r.status !== 200) refused(r);
-  return profileOf(r.body);
+  return r.body;
 }
 
 /** Rename a profile and/or change its note (blank: none). */
 export async function changeProfile(key: string, sent: { name?: string; note?: string }): Promise<Profile> {
-  const r = await api<Raw>(`/api/profiles/${encodeURIComponent(key)}`, { method: 'PATCH', body: sent });
+  const r = await api<Profile>(`/api/profiles/${encodeURIComponent(key)}`, { method: 'PATCH', body: sent });
   if (r.status !== 200) refused(r);
-  return profileOf(r.body);
-}
-
-/** Save a profile's three Results settings (not the default's: those go to /api/settings). */
-export async function saveProfileSettings(key: string, filters: ProfileSettings): Promise<Profile> {
-  const r = await api<Raw>(`/api/profiles/${encodeURIComponent(key)}`, { method: 'PUT', body: { filters } });
-  if (r.status !== 200) refused(r);
-  return profileOf(r.body);
+  return r.body;
 }
 
 /** Save a profile's answers to the eight questions, all of them at once. */
 export async function savePicks(key: string, picks: BiomePicks): Promise<Profile> {
-  const r = await api<Raw>(`/api/profiles/${encodeURIComponent(key)}/picks`, { method: 'PUT', body: { picks } });
+  const r = await api<Profile>(`/api/profiles/${encodeURIComponent(key)}/picks`, { method: 'PUT', body: { picks } });
   if (r.status !== 200) refused(r);
-  return profileOf(r.body);
+  return r.body;
 }
 
 export async function deleteProfile(key: string): Promise<void> {

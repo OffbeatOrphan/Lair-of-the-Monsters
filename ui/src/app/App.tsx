@@ -24,11 +24,11 @@ import { AccountPage } from '@/pages/Account';
 import { AddBiomePage, BiomePage } from '@/biome/QuestionsRoutes';
 import { IndexersPage } from '@/pages/indexers/IndexersPage';
 
-/** Old links to "How the list looks" on Results lead to its new home on Playback, focused on the picker. */
+/** Links from up to Version 0.9.1 to "How the list looks" lead to its place on Playback, focused on the picker. */
 const OLD_ENTRY_STYLE_HASHES = new Set(['entry-style', 'results-entry-style', 'how-the-list-looks']);
 const ENTRY_STYLE_REDIRECT = <Navigate to="/playback" state={{ searchTarget: 'entry-style' }} replace />;
 
-/** The old address of Results, whose place Biomes took. */
+/** The address of the page Biomes replaced after Version 0.9.1, which bookmarks may still hold. */
 function OldResults() {
   const location = useLocation();
   const hash = location.hash.replace(/^#/, '').toLowerCase();

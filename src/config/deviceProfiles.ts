@@ -1,14 +1,14 @@
 /**
- * Device profiles: a named set of the three Results settings for one screen, chosen by the
- * install link's key. Each of a user's manifests (users.json) is one profile; the default is the one of the first key
- * (the link setup made, or the one installed before the upgrade: never chosen by its name, which can change), whose settings
- * are config.json's `filters` (today's place, which the Results page and the Expected settings read), and every other
- * keeps its own on its manifest record. A Biome's answers (`picks`) are kept beside the three. Everything else a list
+ * Device profiles: a Biome's answers (`picks`) for one screen, chosen by the install link's key, and beside them the
+ * three old settings it goes by until it has them (resultsSettings.ts), which nothing changes any more. Each of a user's
+ * manifests (users.json) is one profile; the default is the one of the first key (the link setup made, or the one installed
+ * before the upgrade: never chosen by its name, which can change), whose settings are config.json's `filters` (today's
+ * place, which the Expected settings read), and every other keeps its own on its manifest record. Everything else a list
  * uses (the search, its cache, every learned mark) is shared.
  *
  *  - `resultsSettingsFor(key)`: the settings a list asked through that key is filtered and sorted by.
- *  - `profilesOf`, `addProfile`, `newProfileName`, `saveProfileResults`, `saveProfilePicks`, `changeProfile`,
- *    `deleteProfile`: the settings API's (src/routes/profiles.ts).
+ *  - `profilesOf`, `addProfile`, `newProfileName`, `saveProfilePicks`, `changeProfile`, `deleteProfile`:
+ *    the settings API's (src/routes/profiles.ts).
  *  - `defaultProfileSetUp`: whether the default's questions are answered, for the first set-up.
  *  - `rememberPlayerAddress`, `linksOf`: the address each profile's player last used, for the Install page's rows and
  *    their address warnings (src/routes/install.ts).
@@ -18,7 +18,7 @@ import crypto from 'node:crypto';
 import { addManifest, changeManifest, getManifests, getUserByManifestKey, manifestEverNamed, removeManifest, renewManifestKey } from '../auth/auth.js';
 import { config, configData, updateSettings } from './index.js';
 import { PROFILE_NAME_MAX, pickKaijuName } from './profileNames.js';
-import { defaultResultsSettings, savedResultsSettings, withPicks, withoutPicks } from './resultsSettings.js';
+import { defaultResultsSettings, withPicks, withoutPicks } from './resultsSettings.js';
 import { picksProblem, type BiomePicks } from '../biome/picks.js';
 import type { FilterConfig, Manifest } from '../types.js';
 
@@ -28,7 +28,7 @@ export interface DeviceProfile {
   name: string;
   /** The default profile: today's link, never deleted. */
   default: boolean;
-  /** Its three Results settings, without the answers. */
+  /** Its three old settings, without the answers. */
   filters: FilterConfig;
   /** Whether its questions are answered; until then its list goes by the three. */
   setUp: boolean;
@@ -46,7 +46,7 @@ export { PROFILE_NAME_MAX };
 export const PROFILE_NOTE_MAX = 1000;
 
 /** A profile's manifest record and whether it is the default: the one place that says which profile is the default (the
- *  first manifest) and where its Results settings live (config.json's `filters`; every other's on its manifest). */
+ *  first manifest) and where its settings live (config.json's `filters`; every other's on its manifest). */
 interface Found { manifest: Manifest; isDefault: boolean }
 
 /** One of the user's profiles by its install key; none when the user has no such profile. */
@@ -82,7 +82,7 @@ export function defaultProfileSetUp(): boolean {
   return !!settingsOf({ manifest: {} as Manifest, isDefault: true }).picks;
 }
 
-/** The Results settings a list asked through `manifestKey` follows: its profile's. A key that is no profile's (a test's
+/** The settings a list asked through `manifestKey` follows: its profile's. A key that is no profile's (a test's
  *  stand-in) gets the default's. */
 export function resultsSettingsFor(manifestKey: string): FilterConfig {
   const user = getUserByManifestKey(manifestKey);
@@ -112,7 +112,7 @@ export function newProfileName(userId: string): string {
   return pickKaijuName(getManifests(userId).map(m => m.name));
 }
 
-/** A new profile, not set up, with a fresh install key and Codename: Kaiju's own Results settings. With no name
+/** A new profile, not set up, with a fresh install key and Codename: Kaiju's own three old settings. With no name
  *  (absent or blank) it gets a kaiju name (newProfileName); a typed one is kept as typed, or refused in words. */
 export function addProfile(userId: string, typed: unknown): DeviceProfile {
   const blank = typed == null || (typeof typed === 'string' && !typed.trim());
@@ -122,21 +122,7 @@ export function addProfile(userId: string, typed: unknown): DeviceProfile {
   return profileOf({ manifest: made, isDefault: false });
 }
 
-/** Save one profile's three Results settings, kept as a save of the Results page keeps them (refused in words as it
- *  refuses them). The default's go where they always have (config.json's `filters`). Null: the user has no such profile. */
-export function saveProfileResults(userId: string, key: string, sent: unknown): DeviceProfile | null {
-  const found = findProfile(userId, key);
-  if (!found) return null;
-  const filters = savedResultsSettings(sent) as unknown as FilterConfig;
-  if (found.isDefault) {
-    updateSettings({ filters });
-    return profileOf(found);
-  }
-  const saved = changeManifest(userId, key, m => { m.filters = withPicks(filters, m.filters?.picks); });
-  return saved && profileOf({ manifest: saved, isDefault: false });
-}
-
-/** Save one profile's answers, whole, or refuse them in words; its three Results settings stay as they are. Null: the user
+/** Save one profile's answers, whole, or refuse them in words; its three old settings stay as they are. Null: the user
  *  has no such profile. */
 export function saveProfilePicks(userId: string, key: string, sent: unknown): DeviceProfile | null {
   const found = findProfile(userId, key);

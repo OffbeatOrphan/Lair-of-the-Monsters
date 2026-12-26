@@ -9,14 +9,13 @@ import type { BiomePicks } from '../biome/picks.js';
 import type { SearchConfig } from '../types.js';
 import { changeConfig, configData, saveConfigFile } from './schema.js';
 import { dropDeletedSettings } from './deletedSettingsMigration.js';
-import { defaultResultsSettings, foldResultsSettings, validateResultsSettings, withPicks } from './resultsSettings.js';
+import { defaultResultsSettings, withPicks } from './resultsSettings.js';
 import { foldEntryStyle, validateEntryStyle, type EntryStyle } from './entryStyle.js';
 
 function applySettings(settings: {
   detailedLog?: boolean;
   searchConfig?: SearchConfig;
-  filters?: any;
-  /** The default Biome's answers, checked by the caller (deviceProfiles.ts); any that `filters` carries are not saved. */
+  /** The default Biome's answers, checked by the caller (deviceProfiles.ts), kept beside its three old settings. */
   picks?: BiomePicks;
   entryStyle?: unknown;
   /** An old page's drag-to-build layout: saved as its nearest entry style. */
@@ -26,13 +25,6 @@ function applySettings(settings: {
     oddNamesLookedUp?: 'before-list' | 'at-play';
   };
 }): void {
-  // The Results settings: an old page's save keeps the three and loses the rest (its movie and TV overrides
-  // are not saved at all); a save the page could not have sent is refused in words before anything changes.
-  const results = settings.filters !== undefined ? { filters: structuredClone(settings.filters) } : undefined;
-  if (results) {
-    foldResultsSettings(results);
-    validateResultsSettings(results.filters);
-  }
   // The entry style: an old page's layout is saved as its nearest style; a style Codename: Kaiju doesn't have is refused.
   const display: Record<string, unknown> = { entryStyle: settings.entryStyle, streamDisplayConfig: settings.streamDisplayConfig };
   if (settings.streamDisplayConfig === undefined) delete display.streamDisplayConfig;
@@ -50,7 +42,6 @@ function applySettings(settings: {
     }
     configData.searchConfig = settings.searchConfig;
   }
-  if (results) configData.filters = withPicks(results.filters, configData.filters?.picks);
   if (settings.picks) configData.filters = withPicks(configData.filters ?? defaultResultsSettings(), settings.picks);
   if (display.entryStyle !== undefined) {
     configData.entryStyle = display.entryStyle as EntryStyle;
