@@ -27,7 +27,7 @@ systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 bash -c "npm ru
 ```
 
 - Shots of every page at 1440 and 390 in light and dark, plus 1280 light and 1920 dark, land in `ui/.shots/` (gitignored), named `<page>-<theme>-<width>.png`, with `summary.json` (content x, overflow, axe per shot). `npm run ui:shots -- /indexers /usenet` shoots only those pages; `-- --out <folder>` writes elsewhere.
-- A page that needs a signed-in viewer is signed in by the script's `before` (a user made through the API, its token where the app reads it). A page's extra states are in its `states` and shot after the page as `<page>-<state>-<theme>-<width>.png` (Results: `results-draft-…`, with Unsaved changes).
+- A page that needs a signed-in viewer is signed in by the script's `before` (a user made through the API, its token where the app reads it). A page's extra states are in its `states` and shot after the page as `<page>-<state>-<theme>-<width>.png` (Biomes: `biomes-added-…`, with two more Biomes).
 - The script starts the real server from a throwaway copy of `dist/` and `ui/dist/` with the browser suite's fakes on loopback (`tests/integration/ui/world.mjs`), so it never touches `config/`, the test folder or a test copy. A page that needs a state (a failing indexer, setup half done) sets it up through the world's fakes or the API in the page's own shot step.
 - It needs Playwright's Chromium: `npx playwright install chromium-headless-shell` once.
 
@@ -46,7 +46,7 @@ Read every shot against each line; write what fails in the ticket's report.
 | Layout | Sidebar 232px from 1024px, folded into one bar with a Pages menu below; content column at most 1120px with one left edge on every page (content x per width in the summary: one value each); the rail beside the main column from 1280px, under it below; rail heads level with main heads. |
 | No sideways movement | No shot scrolls sideways at any width; long names wrap; tables have fixed columns and a flexible name column; overlays open over the page. |
 | Actions | One primary button per area; quiet text links for the rest. |
-| Saving | A switch says "Saved"; a connection form says its test result in words beside it and keeps what was typed on failure; Results is a draft with an "Unsaved changes" bar; removing offers Undo. No `alert()` or `confirm()`. |
+| Saving | A switch says "Saved"; a connection form says its test result in words beside it and keeps what was typed on failure; How the list looks (Playback) is a draft with an "Unsaved changes" bar; removing offers Undo. No `alert()` or `confirm()`. |
 | Words | Every state, error and empty page says what is going on and what to do, in the GLOSSARY's words; no upstream name, crown, support links or upstream GitHub. |
 | Motion | 100–300ms on one decelerate curve, none with reduced motion. |
 | AI tells | No gradients, glows, emoji headings, identical glowing cards or filler copy. |

@@ -35,7 +35,7 @@ Since 0.5.0 the settings app, the release notes and the live check page (`tools/
 Pulse Hunt, Regeneration, Source and the Installer have one name everywhere. **Stalk** is on the list too, for the Hunt, but nothing users read uses it yet.
 
 **Biome**:
-The app's name for a **Device profile**: the Results page's list of Biomes, the Install page's install links ("One for each Biome") and the Biome named beside each of the Status page's Recent plays.
+The app's name for a **Device profile**: the cards on the Biomes page, the Install page's install links ("One for each Biome") and the Biome named beside each of the Status page's Recent plays. What it plays, and in which order, is said by its **Biome's answers**.
 
 **Ambush**:
 The app's name for the **Head start**: the Playback page's switch.
@@ -53,7 +53,7 @@ On `tools/brain/plain-words.txt` as a name for the **Hunt**, but neither the set
 The release notes' name for **Kaiju Search**.
 
 **Poke the Beast**:
-The app's name for **Try it**: setup's step 3, "Poke the Beast and install", and the mark on its showings on the Status page.
+The app's name for **Try it**: setup's step 4, "Poke the Beast and install", and the mark on its showings on the Status page.
 
 **Field Notes**:
 The app's name for the **Detailed log**: the Status page's switch.
@@ -212,8 +212,20 @@ An app that asks Codename: Kaiju for a title's list and plays its Streams: Strem
 _Avoid_: Platter (briefly its name on 2026-12-02), client, Stremio (when any Player is meant)
 
 **Device profile**:
-A named set of the Results page's sort and filter rules for one screen a **Player** plays on ("King of the Kaiju", the default: 4K first; "Mom's TV": 1080p first, 4K left out), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts from Codename: Kaiju's own defaults, and a deleted one's link stops working. The Install page's "New link" replaces a profile's link, the default's too (security work, part T1): the old link stops at once, with any press or video it had under way, and the profile keeps its name and settings; its Player must add the add-on again, which the page says before it does anything. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared. In the app: a Biome.
+A named set of the **Biome's answers** for one screen a **Player** plays on ("King of the Kaiju", the default: 4K first; "Mom's TV": 1080p first), as many as the owner makes, one of them the default. Each has its own install link, which the Player on that screen installs; a new one starts with nothing picked, and a deleted one's link stops working. The Install page's "New link" replaces a profile's link, the default's too (security work, part T1): the old link stops at once, with any press or video it had under way, and the profile keeps its name and settings; its Player must add the add-on again, which the page says before it does anything. The stream list, Pulse Hunt and the **Hunt** a **Showing** walks all follow the profile of the device that asked; every other setting is shared. In the app: a Biome.
 _Avoid_: machine (that is the test machine), device (alone), screen profile, user
+
+**Biome's answers**:
+What a person says about how they like to watch on one **Device profile**, in eight questions: languages (with dubs), sharpness, where it's from (with the streaming service), color, extras, a file size limit, the **Last resorts**, and what to hold on to when not everything can be had. Every list, Pulse Hunt, the **Hunt** and its backups follow them. A Biome is set up when all eight are answered; nothing is picked beforehand, and the first set-up can't be finished before the default one is set up. One from before Version 0.9.2 that is not set up goes by its three old settings, which no page changes any more: which resolutions to show, what to prefer, entries per resolution. In the code: `picks`, a `BiomePicks` (`src/biome/picks.ts`).
+_Avoid_: preferences, filters, sort order, Results settings (the old three)
+
+**Level**:
+One step in the order a person gives their picks within one of the **Biome's answers**: the best level comes first, and everything on one level is equally good. What is tapped shares a level until it is put in order; no level at all means any. What was not picked comes after every level, the closest to the first pick first.
+_Avoid_: rank, tier, priority, row
+
+**Last resort**:
+A kind of release that never plays unless the person switches it on in the **Biome's answers**: cinema recordings, 3D, burned-in subtitles, upscaled by AI, badly made copies. Switched on, it plays only when there is nothing else, behind all the rest; on Never, the start for each, it is in no list and is never a backup. Not a **Backup indexer**, which is about where to search.
+_Avoid_: fallback, filter, blocked, excluded
 
 **Approved address**:
 An address of the owner's own, such as one behind a reverse proxy, that the settings also open at once it is approved under Web addresses on the Account page. The computer's own addresses and names, and the address saved on the Install page, need no approval, and a **Player** is answered at every address.
@@ -262,7 +274,7 @@ Putting the parts of a **Scrambled RAR set** in their real volume order. Since 0
 _Avoid_: reorder, repair, fix names
 
 **Entry style**:
-How each entry of Codename: Kaiju's stream list reads in a player: one of three ready-made styles, set on the Results page (#337). Detailed (the default) gives the title, then a line each for the language, codec and size, HDR and audio, and group, indexer and age; Compact gives two short lines; Release name gives the release's own name, then its size and indexer. Pulse Hunt reads the same in every style. It replaced upstream's drag-to-build stream display; an old layout loads as its nearest style.
+How each entry of Codename: Kaiju's stream list reads in a player: one of three ready-made styles, set on the Playback page (#337). Detailed (the default) gives the title, then a line each for the language, codec and size, HDR and audio, and group, indexer and age; Compact gives two short lines; Release name gives the release's own name, then its size and indexer. Pulse Hunt reads the same in every style. It replaced upstream's drag-to-build stream display; an old layout loads as its nearest style.
 _Avoid_: stream display, display config, format, template
 
 **Head start**:
@@ -282,11 +294,11 @@ One showing's progress down a list: grabbing and checking Sources a few at a tim
 _Avoid_: walk, pool loop, fallback walk, search (search finds the list; the hunt checks it)
 
 **Gemini**:
-A ready Source no worse than one above it in the Hunt, which plays at once instead of waiting for it (#658). It has the same resolution, the same source (a Remux for a Remux), HDR and sound the same or better by the sort's order (but Dolby Vision alone, without HDR, is the Gemini only of another such Source), and the same cut. It is not a foreign dub: its name gives no other language, or the same ones as the Source above. And it has at least three quarters of the size, a season pack by its size per episode. What a name does not say is never the same. A maybe is never a sure Source's Gemini, and a remade show's season pack with no year in its name is only another such pack's. These are the rules for now: the owner's Wayfinder on sorting may change them (`src/play/gemini.ts`).
+A ready Source no worse than one above it in the Hunt, which plays at once instead of waiting for it (#658). It has the same resolution, the same source (a Remux for a Remux), HDR and sound the same or better by the sort's order (but Dolby Vision alone, without HDR, is the Gemini only of another such Source), and the same cut. It is not a foreign dub: its name gives no other language, or the same ones as the Source above. And it has at least three quarters of the size, a season pack by its size per episode. What a name does not say is never the same. In a Biome whose questions are answered, its answers say what is no worse in place of the resolution, source, HDR and sound: a Gemini is never on a lower level, nor one that never plays (#1359). A maybe is never a sure Source's Gemini, and a remade show's season pack with no year in its name is only another such pack's. These are the rules for now: the owner's Wayfinder on sorting may change them (`src/play/gemini.ts`).
 _Avoid_: twin, equivalent, comparable release, duplicate (the same upload on two indexers is one Release)
 
 **Try it**:
-Setup's last step before Install: a showing with no Player, as a press of Pulse Hunt would be (#391). Codename: Kaiju searches a well-known film (The Super Mario Bros. Movie, 2023: long lists on every indexer, family-friendly) by itself, as a Player's list would (#449), hunts down that list with Pulse Hunt's own Hunt (a few Sources at a time, sure first, the same 30 grabs and refusing-indexer skip, no resolution band), hands the first healthy Source to the Yamata Reactor and waits for its video's first bytes, hunting on when the Reactor refuses one. It says only what it proved: the video arrived, in how many seconds of its own (press to video, no Player's list counted), from which Source (its place in the list the Player gets, or a backup indexer's) and how many the hunt skipped above it (failed, or passed by for a refusing indexer); it fails only when Pulse Hunt would, with Pulse Hunt's words (the reason a Player's press records), and a hunt that ends in an error is said as an error. Past the Slow showing's 60 s the page says it is still waiting; a video that then arrives passes, named slow. It is seen as any showing: the Status page shows it, Search memory learns from it, its dead and ready marks are kept, and its step lines are a showing's, marked as Try it's (`by: "try-it"`). It is setup's only: nothing in search or showing calls it. In the app: Poke the Beast, setup's step 3 ("Poke the Beast and install").
+Setup's last step before Install: a showing with no Player, as a press of Pulse Hunt would be (#391). Codename: Kaiju searches a well-known film (The Super Mario Bros. Movie, 2023: long lists on every indexer, family-friendly) by itself, as a Player's list would (#449), hunts down that list with Pulse Hunt's own Hunt (a few Sources at a time, sure first, the same 30 grabs and refusing-indexer skip, no resolution band), hands the first healthy Source to the Yamata Reactor and waits for its video's first bytes, hunting on when the Reactor refuses one. It says only what it proved: the video arrived, in how many seconds of its own (press to video, no Player's list counted), from which Source (its place in the list the Player gets, or a backup indexer's) and how many the hunt skipped above it (failed, or passed by for a refusing indexer); it fails only when Pulse Hunt would, with Pulse Hunt's words (the reason a Player's press records), and a hunt that ends in an error is said as an error. Past the Slow showing's 60 s the page says it is still waiting; a video that then arrives passes, named slow. It is seen as any showing: the Status page shows it, Search memory learns from it, its dead and ready marks are kept, and its step lines are a showing's, marked as Try it's (`by: "try-it"`). It is setup's only: nothing in search or showing calls it. In the app: Poke the Beast, setup's step 4 ("Poke the Beast and install").
 _Avoid_: test play, demo, smoke test
 
 **Escape**:
@@ -400,7 +412,7 @@ The owner's goal for a speed test beyond its targets, held against the other set
 _Avoid_: final target, end goal
 
 **Expected settings**:
-The settings every test copy must have, its sort and filter rules among them. The preflight fails when a copy differs.
+The settings every test copy must have, its default **Biome's answers** among them. The preflight fails when a copy differs.
 _Avoid_: baseline settings, golden config
 
 **Like for like**:

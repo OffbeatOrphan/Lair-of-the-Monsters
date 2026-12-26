@@ -249,10 +249,17 @@ def is_best_entry(stream):
     return '/play/stream/play-entry' in str(stream.get('url', ''))
 
 
+def is_never_plays_entry(stream):
+    """Whether a Stream is the informational 'Nothing to play' entry (#1359) shown when the Biome's answers exclude
+    every Source found: it is no Source itself. Told by its play address, /play/stream/never-plays."""
+    return '/play/stream/never-plays' in str(stream.get('url', ''))
+
+
 def read_list(got):
     """One common.get() of a side's list address read as a list: ({'list_status', 'list_s', 'note', 'sources'}, the
     Streams). A copy that did not answer, or answered with an error or bad JSON, has no Streams and a note saying why;
-    `sources` leaves the Best entry out. A run's visit and a check's visit both read their list here."""
+    `sources` leaves the Best entry and the 'Nothing to play' entry out. A run's visit and a check's visit both read
+    their list here."""
     st, h, body, t = got
     out = {'list_status': st, 'list_s': round(t.get('total', t['ready']), 2), 'note': None}
     try:
@@ -261,7 +268,7 @@ def read_list(got):
         streams, out['note'] = [], f'bad JSON: {e}'[:120]
     if st != 200:
         out['note'] = h.get('error') or f'HTTP {st}'
-    out['sources'] = sum(1 for s in streams if not is_best_entry(s))
+    out['sources'] = sum(1 for s in streams if not is_best_entry(s) and not is_never_plays_entry(s))
     return out, streams
 
 
