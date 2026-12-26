@@ -3,11 +3,12 @@
  * install link's key. Each of a user's manifests (users.json) is one profile; the default is the one of the first key
  * (the link setup made, or the one installed before the upgrade: never chosen by its name, which can change), whose settings
  * are config.json's `filters` (today's place, which the Results page and the Expected settings read), and every other
- * keeps its own on its manifest record. Everything else a list uses (the search, its cache, every learned mark) is shared.
+ * keeps its own on its manifest record. A Biome's answers (`picks`) are kept beside the three. Everything else a list
+ * uses (the search, its cache, every learned mark) is shared.
  *
  *  - `resultsSettingsFor(key)`: the settings a list asked through that key is filtered and sorted by.
- *  - `profilesOf`, `addProfile`, `newProfileName`, `saveProfileResults`, `changeProfile`, `deleteProfile`: the settings
- *    API's (src/routes/profiles.ts).
+ *  - `profilesOf`, `addProfile`, `newProfileName`, `saveProfileResults`, `saveProfilePicks`, `changeProfile`,
+ *    `deleteProfile`: the settings API's (src/routes/profiles.ts).
  *  - `rememberPlayerAddress`, `linksOf`: the address each profile's player last used, for the Install page's rows and
  *    their address warnings (src/routes/install.ts).
  */
@@ -16,7 +17,8 @@ import crypto from 'node:crypto';
 import { addManifest, changeManifest, getManifests, getUserByManifestKey, manifestEverNamed, removeManifest, renewManifestKey } from '../auth/auth.js';
 import { config, configData, updateSettings } from './index.js';
 import { PROFILE_NAME_MAX, pickKaijuName } from './profileNames.js';
-import { defaultResultsSettings, savedResultsSettings } from './resultsSettings.js';
+import { defaultResultsSettings, savedResultsSettings, withPicks, withoutPicks } from './resultsSettings.js';
+import { picksProblem, type BiomePicks } from '../biome/picks.js';
 import type { FilterConfig, Manifest } from '../types.js';
 
 export interface DeviceProfile {
@@ -25,8 +27,12 @@ export interface DeviceProfile {
   name: string;
   /** The default profile: today's link, never deleted. */
   default: boolean;
-  /** Its three Results settings. */
+  /** Its three Results settings, without the answers. */
   filters: FilterConfig;
+  /** Whether its questions are answered; until then its list goes by the three. */
+  setUp: boolean;
+  /** Its answers; absent when it is not set up. */
+  picks?: BiomePicks;
   createdAt: string;
   lastUsedAt?: string;
   /** The owner's free-text note; absent when none. */
@@ -49,14 +55,18 @@ function findProfile(userId: string, key: string): Found | undefined {
   return i < 0 ? undefined : { manifest: manifests[i], isDefault: i === 0 };
 }
 
-/** A profile's own three Results settings: the default's in config.json, every other's on its manifest record. */
-const settingsOf = ({ manifest, isDefault }: Found): FilterConfig =>
-  (isDefault ? config.filters : manifest.filters) ?? defaultResultsSettings();
+/** A profile's own settings: the three, with its answers beside them when it is set up. The default's are in config.json,
+ *  every other's on its manifest record. Answers that are not right (a file changed by hand) count as none. */
+function settingsOf({ manifest, isDefault }: Found): FilterConfig {
+  const saved: FilterConfig = (isDefault ? config.filters : manifest.filters) ?? defaultResultsSettings();
+  return saved.picks !== undefined && picksProblem(saved.picks) ? withoutPicks(saved) : saved;
+}
 
 const profileOf = (found: Found): DeviceProfile => {
   const m = found.manifest;
+  const settings = settingsOf(found), { picks } = settings;
   return {
-    key: m.id, name: m.name, default: found.isDefault, filters: settingsOf(found),
+    key: m.id, name: m.name, default: found.isDefault, filters: withoutPicks(settings), setUp: !!picks, ...(picks ? { picks } : {}),
     createdAt: m.createdAt, ...(m.lastUsedAt ? { lastUsedAt: m.lastUsedAt } : {}), ...(m.note ? { note: m.note } : {}),
   };
 };
@@ -96,8 +106,8 @@ export function newProfileName(userId: string): string {
   return pickKaijuName(getManifests(userId).map(m => m.name));
 }
 
-/** A new profile, with a fresh install key and Codename: Kaiju's own Results settings. With no name (absent or blank) it
- *  gets a kaiju name (newProfileName); a typed one is kept as typed, or refused in words. */
+/** A new profile, not set up, with a fresh install key and Codename: Kaiju's own Results settings. With no name
+ *  (absent or blank) it gets a kaiju name (newProfileName); a typed one is kept as typed, or refused in words. */
 export function addProfile(userId: string, typed: unknown): DeviceProfile {
   const blank = typed == null || (typeof typed === 'string' && !typed.trim());
   const name = blank ? newProfileName(userId) : nameOf(userId, typed);
@@ -116,7 +126,23 @@ export function saveProfileResults(userId: string, key: string, sent: unknown): 
     updateSettings({ filters });
     return profileOf(found);
   }
-  const saved = changeManifest(userId, key, m => { m.filters = filters; });
+  const saved = changeManifest(userId, key, m => { m.filters = withPicks(filters, m.filters?.picks); });
+  return saved && profileOf({ manifest: saved, isDefault: false });
+}
+
+/** Save one profile's answers, whole, or refuse them in words; its three Results settings stay as they are. Null: the user
+ *  has no such profile. */
+export function saveProfilePicks(userId: string, key: string, sent: unknown): DeviceProfile | null {
+  const found = findProfile(userId, key);
+  if (!found) return null;
+  const problem = picksProblem(sent);
+  if (problem) throw new Error(problem);
+  const picks = sent as BiomePicks;
+  if (found.isDefault) {
+    updateSettings({ picks });
+    return profileOf(found);
+  }
+  const saved = changeManifest(userId, key, m => { m.filters = withPicks(m.filters ?? defaultResultsSettings(), picks); });
   return saved && profileOf({ manifest: saved, isDefault: false });
 }
 

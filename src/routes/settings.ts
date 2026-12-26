@@ -8,6 +8,7 @@
 
 import { Router } from 'express';
 import type { Config } from '../types.js';
+import { withoutPicks } from '../config/resultsSettings.js';
 import { entryStylePreviews } from '../addon/entryStylePreview.js';
 
 interface SettingsDeps {
@@ -21,7 +22,8 @@ interface SettingsDeps {
  */
 function buildConfigResponse(config: Config) {
   return {
-    filters: config.filters,
+    // The three alone: the default Biome's answers are /api/profiles'.
+    filters: config.filters && withoutPicks(config.filters),
     entryStyle: config.entryStyle,
     // Field Notes: whether the log names titles, releases and usernames (the Status page's switch).
     detailedLog: config.detailedLog,
