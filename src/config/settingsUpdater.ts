@@ -5,16 +5,19 @@
  * from the UI settings panel.
  */
 
+import type { BiomePicks } from '../biome/picks.js';
 import type { SearchConfig } from '../types.js';
 import { changeConfig, configData, saveConfigFile } from './schema.js';
 import { dropDeletedSettings } from './deletedSettingsMigration.js';
-import { foldResultsSettings, validateResultsSettings } from './resultsSettings.js';
+import { defaultResultsSettings, foldResultsSettings, validateResultsSettings, withPicks } from './resultsSettings.js';
 import { foldEntryStyle, validateEntryStyle, type EntryStyle } from './entryStyle.js';
 
 function applySettings(settings: {
   detailedLog?: boolean;
   searchConfig?: SearchConfig;
   filters?: any;
+  /** The default Biome's answers, checked by the caller (deviceProfiles.ts); any that `filters` carries are not saved. */
+  picks?: BiomePicks;
   entryStyle?: unknown;
   /** An old page's drag-to-build layout: saved as its nearest entry style. */
   streamDisplayConfig?: unknown;
@@ -47,7 +50,8 @@ function applySettings(settings: {
     }
     configData.searchConfig = settings.searchConfig;
   }
-  if (results) configData.filters = results.filters;
+  if (results) configData.filters = withPicks(results.filters, configData.filters?.picks);
+  if (settings.picks) configData.filters = withPicks(configData.filters ?? defaultResultsSettings(), settings.picks);
   if (display.entryStyle !== undefined) {
     configData.entryStyle = display.entryStyle as EntryStyle;
   }
