@@ -53,7 +53,7 @@ On `tools/brain/plain-words.txt` as a name for the **Hunt**, but neither the set
 The release notes' name for **Kaiju Search**.
 
 **Poke the Beast**:
-The app's name for **Try it**: setup's step 3, "Poke the Beast and install", and the mark on its showings on the Status page.
+The app's name for **Try it**: setup's step 4, "Poke the Beast and install", and the mark on its showings on the Status page.
 
 **Field Notes**:
 The app's name for the **Detailed log**: the Status page's switch.
