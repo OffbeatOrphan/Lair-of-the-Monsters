@@ -78,6 +78,20 @@ export function answer(d: BiomeDraft, change: BiomeDraft): BiomeDraft {
   return next;
 }
 
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameValue(v, b[i]));
+  }
+  const ak = Object.keys(a).filter((k) => (a as Record<string, unknown>)[k] !== undefined);
+  const bk = Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined);
+  return ak.length === bk.length && ak.every((k) => bk.includes(k) && sameValue((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+/** Whether two drafts hold the same answers, whatever order their keys were written in. */
+export const sameDraft = (a: BiomeDraft, b: BiomeDraft): boolean => sameValue(a, b);
+
 export interface Question {
   id: QuestionId;
   /** Its short name, on the folded line. */

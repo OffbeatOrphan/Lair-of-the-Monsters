@@ -390,6 +390,28 @@ test('later all are folded, and one is changed by itself', async () => {
   });
 });
 
+test('deselecting and re-selecting the same pick is not treated as an unsaved change', async () => {
+  const key = await answered('Shimagon');
+  await at(`/biomes/${key}`, async (page) => {
+    let puts = 0;
+    await page.route('**/api/profiles/*/picks', (r) => { puts++; return r.continue(); });
+    await line(page, 'Sharpness').click();
+    await press(page, '4K');
+    await press(page, '4K');
+    await button(page, 'Done').click();
+    assert.deepEqual(await openOnes(page), []);
+    assert.equal(puts, 0, 'Done with no real change sends no PUT /picks');
+    assert.equal(await main(page).getByText('Saved', { exact: true }).count(), 0);
+
+    await line(page, 'Sharpness').click();
+    await press(page, '4K');
+    await press(page, '4K');
+    await menu(page, 'Status');
+    await page.waitForURL((u) => u.pathname === '/status');
+    assert.equal(await leaving(page).count(), 0, 'leaving with no real change asks nothing');
+  });
+});
+
 test('a refused change is said, and stays on the page to try again', async () => {
   const key = await answered('Shimagon');
   await at(`/biomes/${key}`, async (page) => {

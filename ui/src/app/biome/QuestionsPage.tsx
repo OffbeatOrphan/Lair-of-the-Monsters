@@ -9,7 +9,7 @@ import { box, PageHead } from '@/components/layout';
 import { cn } from '@/lib/utils';
 import { Mark, Tick } from '@/biome/parts';
 import { QuestionBody } from '@/biome/QuestionBody';
-import { answer, limitTooSmallForRemux, passed, QUESTIONS, resumeAt } from '@/biome/questions';
+import { answer, limitTooSmallForRemux, passed, QUESTIONS, resumeAt, sameDraft } from '@/biome/questions';
 
 interface Shared {
   /** The Biome's name. */
@@ -63,7 +63,7 @@ export function QuestionsPage(props: QuestionsPageProps) {
   const [justSaved, setJustSaved] = useState(CLOSED);
   const at = editing ? QUESTIONS.length : passed(draft, reached);
   const ready = at === QUESTIONS.length;
-  const unsaved = editing && JSON.stringify(draft) !== JSON.stringify(saved);
+  const unsaved = editing && !sameDraft(draft, saved);
 
   const onUnsaved = props.mode === 'edit' ? props.onUnsaved : undefined;
   useEffect(() => onUnsaved?.(unsaved), [onUnsaved, unsaved]);
