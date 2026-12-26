@@ -32,6 +32,8 @@ export interface ListFacts {
   episodeName?: string;
   year?: string;
   titleYear?: string;
+  /** Original language of the title (ISO 639-1, e.g. 'en', 'fr', 'ja'), when known. */
+  originalLanguage?: string;
 }
 
 /** What the list keeps of a title's Releases (Kaiju Search's answer, or part of it), for one play context. */
@@ -60,7 +62,7 @@ export type TitleFacts = ListFacts & {
 /** A title's facts from its title lookup and its search context: its Search Flow title, the remake filter's, and
  *  what the list's Streams read. */
 export function titleFactsOf(
-  titleInfo: Pick<ResolvedTitleInfo, 'hasRemake' | 'episodeName' | 'year' | 'titleYear' | 'episodesInSeason' | 'episodeAired' | 'runtime' | 'tmdbLength'>,
+  titleInfo: Pick<ResolvedTitleInfo, 'hasRemake' | 'episodeName' | 'year' | 'titleYear' | 'episodesInSeason' | 'episodeAired' | 'runtime' | 'tmdbLength' | 'originalLanguage'>,
   searchCtx: SearchContext,
 ): TitleFacts {
   return {
@@ -68,6 +70,7 @@ export function titleFactsOf(
     hasRemake: titleInfo.hasRemake, episodeName: titleInfo.episodeName, year: titleInfo.year, titleYear: titleInfo.titleYear,
     episodesInSeason: titleInfo.episodesInSeason, episodeAired: titleInfo.episodeAired, runtime: titleInfo.runtime,
     ...(titleInfo.tmdbLength ? { tmdbLength: titleInfo.tmdbLength } : {}),
+    ...(titleInfo.originalLanguage ? { originalLanguage: titleInfo.originalLanguage } : {}),
   };
 }
 
@@ -120,7 +123,11 @@ function listRule(facts: ListFacts, play: PlayContext, imdbId: string, names: Na
     const filterStart = performance.now();
     const timings = { sortMs: 0 };
     const live = withoutDead(main, play, logged), livePacks = withoutDead(packs, play, logged);
-    const kept = applyUserFilters(live, livePacks, { ...(logged ? { timings } : { quiet: true }), filters: settings() });
+    const kept = applyUserFilters(live, livePacks, {
+      ...(logged ? { timings } : { quiet: true }),
+      filters: settings(),
+      ...(facts.originalLanguage ? { originalLanguage: facts.originalLanguage } : {}),
+    });
     if (logged) {
       // Step lines: the filters (dead marks and the user's filters) and the sort, apart.
       logStep({ step: 'list_filter', ms: performance.now() - filterStart - timings.sortMs, results: main.length + packs.length, kept: kept.length });

@@ -13,6 +13,8 @@ import { resolveTitle } from '../../src/addon/titleResolver.ts';
 import { kaijuSearch, type SearchContext } from '../../src/addon/searchOrchestrator.ts';
 import { mergeFound } from '../../src/addon/kaijuSearch.ts';
 import { deduplicateByIndexerContent, deduplicateByUrl } from '../../src/addon/dedup.ts';
+import { listRuleForTitle, titleFactsOf, type TitleFacts } from '../../src/addon/listRule.ts';
+import { applyUserFilters, sortResults } from '../../src/addon/resultProcessor.ts';
 import { listRuleOf } from './list-rule-of.ts';
 import { rss, quiet, plainSettings, twoIndexers } from './fake-indexers.ts';
 
@@ -282,4 +284,62 @@ test('resolveTitle surfaces originalLanguage for films and episodes from TMDB an
   configData.searchConfig = { tmdbApiKey: 'test-tmdb-key' };
   const xxFilm = await quiet(() => resolveTitle('movie', 'tt9954012'));
   assert.equal(xxFilm.originalLanguage, undefined);
+});
+
+test('originalLanguage and indexer languages reach the list order for films, episodes, and pre-change saved searches', async () => {
+  configData.searchConfig = { tmdbApiKey: 'test-tmdb-key' };
+
+  // Film: resolveTitle -> titleFactsOf -> listRuleForTitle -> keeps + sortResults
+  const filmInfo = await quiet(() => resolveTitle('movie', 'tt9954011'));
+  const filmCtx: SearchContext = {
+    type: 'movie', imdbId: 'tt9954011', title: filmInfo.title, year: filmInfo.year, isAnime: filmInfo.isAnime,
+  };
+  const filmFacts = titleFactsOf(filmInfo, filmCtx);
+  assert.equal(filmFacts.originalLanguage, 'zh');
+
+  const filmRule = listRuleForTitle({ manifestKey: 'k-test', type: 'movie', imdbId: 'tt9954011' }, filmFacts);
+  const keptFilm = filmRule.rule.keeps([{
+    title: 'Jade.Lantern.2024.2160p.WEB-DL.H265-SYNTH',
+    link: 'http://127.0.0.1/jade.nzb',
+    size: 12 * GB,
+    pubDate: 'Mon, 01 Jan 2024 00:00:00 +0000',
+    indexerName: 'AlphaIdx',
+    indexerLanguages: ['Chinese', 'English'],
+    indexerSubtitles: ['English'],
+  }]);
+  assert.equal(keptFilm.length, 1);
+  assert.deepEqual(keptFilm[0].indexerLanguages, ['Chinese', 'English']);
+  assert.deepEqual(keptFilm[0].indexerSubtitles, ['English']);
+
+  // Episode: resolveTitle -> titleFactsOf carries originalLanguage ('ko')
+  const epInfo = await quiet(() => resolveTitle('series', 'tt9954010', 1, 1));
+  const epCtx: SearchContext = {
+    type: 'series', imdbId: 'tt9954010', title: epInfo.title, year: epInfo.year, season: 1, episode: 1, isAnime: epInfo.isAnime,
+  };
+  const epFacts = titleFactsOf(epInfo, epCtx);
+  assert.equal(epFacts.originalLanguage, 'ko');
+
+  // applyUserFilters and sortResults accept originalLanguage (and undefined) and keep release languages intact
+  const filtered = applyUserFilters(keptFilm, [], { quiet: true, originalLanguage: 'zh' });
+  assert.deepEqual(filtered[0].indexerLanguages, ['Chinese', 'English']);
+  const sorted = sortResults(filtered, undefined, { originalLanguage: 'zh' });
+  assert.deepEqual(sorted[0].indexerSubtitles, ['English']);
+
+  // Pre-change saved search (no originalLanguage on facts, no indexerLanguages/indexerSubtitles on releases) opens cleanly
+  const legacyFacts: TitleFacts = {
+    flow: filmFacts.flow,
+    year: '2024',
+  };
+  assert.equal(legacyFacts.originalLanguage, undefined);
+  const legacyRule = listRuleForTitle({ manifestKey: 'k-test', type: 'movie', imdbId: 'tt9954011' }, legacyFacts);
+  const keptLegacy = legacyRule.rule.keeps([{
+    title: 'Jade.Lantern.2024.1080p.WEB-DL.H264-OLD',
+    link: 'http://127.0.0.1/jade-old.nzb',
+    size: 4 * GB,
+    pubDate: 'Mon, 01 Jan 2024 00:00:00 +0000',
+    indexerName: 'AlphaIdx',
+  }]);
+  assert.equal(keptLegacy.length, 1);
+  assert.equal(keptLegacy[0].indexerLanguages, undefined);
+  assert.equal(keptLegacy[0].indexerSubtitles, undefined);
 });
