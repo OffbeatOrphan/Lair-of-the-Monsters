@@ -18,8 +18,9 @@ const REPO = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
 const outAt = args.indexOf('--out');
 const out = path.resolve(outAt >= 0 ? args.splice(outAt, 2)[1] : path.join(REPO, 'ui/.shots'));
-// Create login first: it shows its form only on a fresh install, before any page below signs in.
-const PATHS = args.length ? args : ['/setup/login', '/status', '/indexers', '/usenet', '/biomes', '/playback', '/install', '/setup/connect', '/setup/try', '/account'];
+// Create login first: it shows its form only on a fresh install, before any page below signs in. The Biome's questions
+// before Install, which sets the Biome up.
+const PATHS = args.length ? args : ['/setup/login', '/status', '/indexers', '/usenet', '/biomes', '/playback', '/setup/connect', '/setup/biome', '/install', '/setup/try', '/account'];
 const CASES = [[1440, 'light'], [1440, 'dark'], [390, 'light'], [390, 'dark'], [1280, 'light'], [1920, 'dark']];
 
 for (const need of ['dist/server.js', 'ui/dist/index.html']) {
@@ -54,12 +55,16 @@ try {
   // Account's password form is for a signed-in viewer; /account is shot last, after Create login.
   // The Usenet page shows the saved provider to a signed-in viewer.
   // Install shows its link (or asks for this machine's address, as at 127.0.0.1 here) once setup's parts passed: the
-  // world has the provider and an indexer, so the fake TMDB key is saved first.
+  // world has the provider and an indexer, so the fake TMDB key is saved and the Biome set up first.
   const withTmdb = async (page) => {
     await signIn(page);
     await call('/api/lookups/tmdb', { key: 'synthetic-tmdb-key' }); // the world's fake TMDB key (ui/world.mjs TMDB_KEY)
   };
-  const before = { '/setup/connect': signIn, '/biomes': signIn, '/account': signIn, '/usenet': signIn, '/setup/try': signIn, '/install': withTmdb, '/indexers': signIn, '/playback': signIn };
+  const withBiome = async (page) => {
+    await withTmdb(page);
+    await world.setUpBiome(login);
+  };
+  const before = { '/setup/connect': signIn, '/biomes': signIn, '/account': signIn, '/usenet': signIn, '/setup/biome': signIn, '/setup/try': signIn, '/install': withBiome, '/indexers': signIn, '/playback': signIn };
   // A page's extra states, each shot after the page itself as `<page>-<state>-<theme>-<width>`.
   // Indexers: a second indexer that refuses its key (the world's key-checking indexer), added once.
   let refusing = false;

@@ -13,7 +13,7 @@ import { SignInForm } from '@/auth/SignIn';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useSetupState } from '@/setup/useSetupState';
-import { lockReason } from '@/setup/lock';
+import { lockOf, NO_LOGIN } from '@/setup/lock';
 import { Locked } from '@/setup/TryIt';
 import { AddressWarning } from './AddressWarning';
 import { DefaultTag } from '@/components/DefaultTag';
@@ -231,14 +231,14 @@ export function InstallPage() {
     });
   }, [unlocked, asked]);
 
-  const reason = state && lockReason(state);
+  const lock = state && lockOf(state);
   return (
     <div className="flex flex-col gap-6">
       <PageHead title="Install" sub="Add Codename: Kaiju to your player." />
       <MainAndRail
         main={
           status === 'setup_required' ? (
-            <Locked reason="Create your login first" to="/setup/login" toLabel="Go to Create login">
+            <Locked lock={NO_LOGIN}>
               <p className="m-0 text-text-muted">Codename: Kaiju has no login yet. Setup makes it first, then connects what Codename: Kaiju needs to play.</p>
             </Locked>
           ) : status === 'login_required' ? (
@@ -250,9 +250,9 @@ export function InstallPage() {
             <StateLine tone="danger">Codename: Kaiju didn't answer. Check it is running, then reload this page.</StateLine>
           ) : error || linkError ? (
             <StateLine tone="danger">{error ?? linkError}</StateLine>
-          ) : !state ? null : reason ? (
-            <Locked reason={reason}>
-              <p className="m-0 text-text-muted">The manifest link appears once Codename: Kaiju can play: when the Usenet provider, the TMDB key and an indexer have passed.</p>
+          ) : !state ? null : lock ? (
+            <Locked lock={lock}>
+              <p className="m-0 text-text-muted">The manifest link appears once Codename: Kaiju can play: when the Usenet provider, the TMDB key and an indexer have passed, and your Biome is set up.</p>
             </Locked>
           ) : (
             <Block title="Manifest links" note="One for each Biome">
