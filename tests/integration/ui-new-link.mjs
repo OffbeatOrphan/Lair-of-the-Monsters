@@ -96,9 +96,9 @@ try {
     await row('King of the Kaiju').getByRole('button', { name: 'New link for King of the Kaiju' }).click();
     const dialog = page.getByRole('dialog', { name: 'Make a new link for King of the Kaiju?' });
     await dialog.getByText('stays the default Biome').waitFor();
-    await page.route('**/api/profiles/*/new-link', (r) => r.fulfill({ status: 404, json: { error: 'No such profile.' } }));
+    await page.route('**/api/profiles/*/new-link', (r) => r.fulfill({ status: 404, json: { error: 'No such Biome.' } }));
     await dialog.getByRole('button', { name: 'Make a new link for King of the Kaiju' }).click();
-    await dialog.getByRole('alert').getByText('No such profile.').waitFor();
+    await dialog.getByRole('alert').getByText('No such Biome.').waitFor();
     await page.unroute('**/api/profiles/*/new-link');
     // Opened again, it starts afresh: the old refusal is gone.
     const opener = row('King of the Kaiju').getByRole('button', { name: 'New link for King of the Kaiju' });
@@ -106,7 +106,7 @@ try {
     await dialog.waitFor({ state: 'detached' });
     await opener.click();
     await dialog.getByText('stays the default Biome').waitFor();
-    assert.equal(await dialog.getByText('No such profile.').count(), 0, 'the old refusal is gone');
+    assert.equal(await dialog.getByText('No such Biome.').count(), 0, 'the old refusal is gone');
     // Codename: Kaiju stopped, or the network is down: what to do, in its own words.
     await page.route('**/api/profiles/*/new-link', (r) => r.abort());
     await dialog.getByRole('button', { name: 'Make a new link for King of the Kaiju' }).click();

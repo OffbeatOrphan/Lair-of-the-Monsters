@@ -79,13 +79,12 @@ export function applyUserFilters(
     results = sorted(() => inBiomeOrder(playable, orderedRelease, { picks, title }));
     if (results.length < playable.length && !options?.quiet) console.log(`🎯 Left out ${playable.length - results.length} the Biome's answers say never to play (${results.length} remaining)`);
   } else {
-    const sortOptions = options?.originalLanguage ? { originalLanguage: options.originalLanguage } : undefined;
     results = applyQualityFilters(results, filterConfig);
     let filteredDeprioritized = deprioritizedPacks?.length ? applyQualityFilters(deprioritizedPacks, filterConfig) : [];
     if (filteredDeprioritized.length) {
-      filteredDeprioritized = sorted(() => sortResults(filteredDeprioritized, filterConfig, sortOptions));
+      filteredDeprioritized = sorted(() => sortResults(filteredDeprioritized, filterConfig));
     }
-    results = sorted(() => sortResults(results, filterConfig, sortOptions));
+    results = sorted(() => sortResults(results, filterConfig));
     results = [...results, ...filteredDeprioritized];
     results = applyStreamLimits(results, filterConfig);
   }

@@ -328,10 +328,10 @@ test('originalLanguage and indexer languages reach the list order for films, epi
   const epFacts = titleFactsOf(epInfo, epCtx);
   assert.equal(epFacts.originalLanguage, 'ko');
 
-  // applyUserFilters and sortResults accept originalLanguage (and undefined) and keep release languages intact
+  // applyUserFilters accepts originalLanguage (and undefined), and both it and sortResults keep release languages intact
   const filtered = applyUserFilters(keptFilm, [], { quiet: true, originalLanguage: 'zh' });
   assert.deepEqual(filtered[0].indexerLanguages, ['Chinese', 'English']);
-  const sorted = sortResults(filtered, undefined, { originalLanguage: 'zh' });
+  const sorted = sortResults(filtered);
   assert.deepEqual(sorted[0].indexerSubtitles, ['English']);
 
   // Pre-change saved search (no originalLanguage on facts, no indexerLanguages/indexerSubtitles on releases) opens cleanly

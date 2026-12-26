@@ -153,8 +153,15 @@ test('wrong answers are refused in words and change nothing', async () => {
     }
   }
   assert.deepEqual([read(CONFIG), read(USERS)], before);
-  const nobody = await api('PUT', '/api/profiles/nobody/picks', { picks: PICKS });
-  assert.deepEqual([nobody.status, nobody.json], [404, { error: 'No such profile.' }]);
+  for (const [method, url, body] of [
+    ['PUT', '/api/profiles/nobody/picks', { picks: PICKS }],
+    ['PATCH', '/api/profiles/nobody', { name: 'Ghost' }],
+    ['DELETE', '/api/profiles/nobody', undefined],
+    ['POST', '/api/profiles/nobody/new-link', undefined],
+  ] as const) {
+    const nobody = await api(method, url, body);
+    assert.deepEqual([nobody.status, nobody.json], [404, { error: 'No such Biome.' }], `${method} ${url}`);
+  }
 });
 
 test('a renamed Biome and one with a new link keep their answers', async () => {
