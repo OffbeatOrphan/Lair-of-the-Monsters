@@ -36,7 +36,7 @@ const RANKS: Record<string, (r: any) => number> = {
 /**
  * Sort results by the configured prefer order.
  */
-export function sortResults(allResults: any[], filterConfig?: FilterConfig, _options?: { originalLanguage?: string }): any[] {
+export function sortResults(allResults: any[], filterConfig?: FilterConfig): any[] {
   const order = (filterConfig?.sortOrder ?? PREFER_DEFAULT).filter((k) => k in RANKS);
   const keyed = allResults.map((r) => ({ r, keys: order.map((k) => RANKS[k](r)) }));
   keyed.sort((a, b) => {

@@ -85,9 +85,14 @@ test('the default is first and wide with its tag, it has no Delete, and nothing 
 
 test('the whole card opens its Biome, by mouse and by keyboard', () => at('/biomes', async (page) => {
   for (const [name, address] of [[KING, '/biomes/default'], [TV, `/biomes/${tvKey}`]]) {
-    const { width, height } = (await card(page, name).boundingBox())!;
+    const box = (await card(page, name).boundingBox())!;
+    const says = (await card(page, name).getByText('Configure how movies and shows look here').boundingBox())!;
     // A corner, the words, and the space above the buttons.
-    for (const position of [{ x: 3, y: height - 3 }, { x: 40, y: height - 20 }, { x: width - 40, y: 24 }]) {
+    for (const position of [
+      { x: 3, y: box.height - 3 },
+      { x: says.x - box.x + 20, y: says.y - box.y + says.height / 2 },
+      { x: box.width - 40, y: 24 },
+    ]) {
       await card(page, name).click({ position });
       await isAt(page, address);
       await page.goBack();
@@ -135,6 +140,7 @@ test('a Biome is renamed, keeps a note, and is deleted after a question', async 
     await page.getByRole('button', { name: 'Delete Cellar' }).click();
     await dialog.getByText('Any player that uses its link will show no list until you install another Biome\'s link on it.').waitFor();
     await dialog.getByRole('button', { name: 'Delete Cellar' }).click();
+    await dialog.waitFor({ state: 'detached' });
     await card(page, 'Cellar').waitFor({ state: 'detached' });
     assert.equal(await focused(page), 'Add a Biome');
     assert.deepEqual((await api('/api/profiles')).map((b: any) => b.name), [KING, TV]);
@@ -195,6 +201,19 @@ test('the menu on a phone says Biomes on the page and on a Biome’s own page', 
   await page.getByRole('button', { name: 'Pages, on Biomes' }).waitFor();
   await page.goto(world.base + '/biomes/default');
   await page.getByRole('button', { name: 'Pages, on Biomes' }).waitFor();
+}, { viewport: { width: 390, height: 844 } }));
+
+test('Biome cards use display font on titles, 14px callout text, and left-align wrapped actions on narrow screens', () => at('/biomes', async (page) => {
+  await card(page, TV).waitFor();
+  const titleFont = await card(page, KING).getByRole('link', { name: KING, exact: true }).evaluate((e: any) => getComputedStyle(e).fontFamily);
+  assert.match(titleFont, /Bricolage Grotesque/, `expected display font on card title, got ${titleFont}`);
+  const says = card(page, TV).getByText('Configure how movies and shows look here');
+  const saysSize = await says.evaluate((e: any) => parseFloat(getComputedStyle(e).fontSize));
+  assert.equal(saysSize, 14, 'callout text is 14px, not smaller than action buttons');
+  const saysBox = (await says.boundingBox())!;
+  const detailsBox = (await card(page, TV).getByRole('button', { name: `Details of ${TV}` }).boundingBox())!;
+  assert.ok(detailsBox.y >= saysBox.y + saysBox.height - 2, 'actions wrap below callout on 390px phone');
+  assert.ok(Math.abs(detailsBox.x - saysBox.x) <= 2, `wrapped actions should be left-aligned (details.x=${detailsBox.x}, says.x=${saysBox.x})`);
 }, { viewport: { width: 390, height: 844 } }));
 
 // These only look, each in a browser context of its own, so three go at once.

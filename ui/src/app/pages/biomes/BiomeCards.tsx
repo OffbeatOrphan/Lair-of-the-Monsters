@@ -73,23 +73,23 @@ function Card({ p, open }: { p: Profile; open: (what: 'rename' | 'details' | 'de
     <li
       title={`Created ${when(p.createdAt)}\n${lastUse(p)}`}
       className={cn(
-        'group relative flex min-w-0 flex-col gap-2 rounded-md border px-4 py-3',
-        p.default ? 'border-border-strong bg-accent-soft sm:col-span-2' : 'border-border bg-surface hover:border-border-strong',
+        'group relative flex min-w-0 flex-col gap-2 rounded-md border px-4 py-3 hover:border-accent',
+        p.default ? 'border-border-strong bg-accent-soft sm:col-span-2' : 'border-border bg-surface',
       )}
     >
       <div className="flex min-w-0 items-start gap-3">
         {/* Its ::after covers the card, so all of it is one link. */}
         <Link
           to={`/biomes/${p.default ? 'default' : encodeURIComponent(p.key)}`}
-          className="min-h-8 min-w-0 flex-1 text-[17px] leading-6 font-bold break-words text-text no-underline decoration-1 underline-offset-[3px] group-hover:underline after:absolute after:inset-0"
+          className="font-display min-h-8 min-w-0 flex-1 text-[17px] leading-6 font-bold break-words text-text no-underline decoration-1 underline-offset-[3px] group-hover:underline after:absolute after:inset-0"
         >
           {p.name}
         </Link>
         {p.default && <DefaultTag className="mt-1" />}
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
-        <span className="font-semibold text-accent-text">Configure how movies and shows look here</span>
-        <span className="relative z-10 ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="min-w-[200px] flex-1 font-semibold text-accent-text">Configure how movies and shows look here</span>
+        <span className="relative z-10 flex flex-wrap items-center gap-x-4 gap-y-1">
           <Button kind="quiet" aria-label={`Details of ${p.name}`} onClick={(e) => open('details', e.currentTarget)}>
             <Info aria-hidden size={14} />
             Details

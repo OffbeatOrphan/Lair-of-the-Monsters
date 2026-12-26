@@ -341,6 +341,51 @@ test('adding can be cancelled, and then no Biome is made', () => at('/biomes/new
   assert.equal((await biomes()).length, 1);
 }));
 
+test('/biomes/new without a name or with a taken name asks for a free name first', async () => {
+  await at('/biomes/new', async (page) => {
+    await main(page).getByRole('heading', { level: 1, name: 'Add a Biome' }).waitFor();
+    const input = main(page).getByLabel('Name');
+    await page.waitForFunction(() => !!(document.querySelector('main input') as any)?.value);
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id), []);
+    await input.fill('   ');
+    await button(page, 'Continue').click();
+    await said(page, 'Give the Biome a name.');
+    await input.fill('King of the Kaiju');
+    await button(page, 'Continue').click();
+    await said(page, 'There is already a Biome named "King of the Kaiju".');
+    await input.fill('Living room');
+    await button(page, 'Continue').click();
+    await main(page).getByRole('heading', { level: 1, name: 'Set up Living room' }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('name'), 'Living room');
+  });
+  await at('/biomes/new?name=King%20of%20the%20Kaiju', async (page) => {
+    await main(page).getByRole('heading', { level: 1, name: 'Add a Biome' }).waitFor();
+    await said(page, 'There is already a Biome named "King of the Kaiju".');
+    assert.equal(await main(page).getByLabel('Name').inputValue(), 'King of the Kaiju');
+    await button(page, 'Cancel').click();
+    await page.waitForURL((u) => u.pathname === '/biomes');
+  });
+  assert.equal((await biomes()).length, 1);
+});
+
+test('settings search on an unanswered Biome keeps the draft and leave guard intact', () => at('/biomes/default', async (page) => {
+  await main(page).getByRole('heading', { level: 1, name: 'Set up King of the Kaiju' }).waitFor();
+  await answer(page, 0, 1);
+  await said(page, '1 of 8 answered');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: /Search pages/ }).fill('language');
+  await page.getByRole('option').filter({ has: page.locator('[data-label]').getByText('Language', { exact: true }) }).click();
+  await page.waitForFunction(() => document.activeElement?.textContent?.includes('Language'));
+
+  await menu(page, 'Status');
+  await leaving(page).getByText('Your answers for King of the Kaiju aren’t saved yet. They are saved after the last question.').waitFor();
+  await leaving(page).getByRole('button', { name: 'Stay here' }).click();
+  await leaving(page).waitFor({ state: 'detached' });
+
+  await page.reload();
+  await said(page, '1 of 8 answered');
+}));
+
 test('adding whose answers are not saved leaves no half Biome, and works at the next press', () => at('/biomes/new?name=Shimagon', async (page) => {
   await page.route('**/api/profiles/*/picks', (r) => r.fulfill({ status: 400, json: { error: 'Color: not answered yet.' } }), { times: 1 });
   await answer(page, 0, 8);
@@ -387,6 +432,28 @@ test('later all are folded, and one is changed by itself', async () => {
     assert.deepEqual(await answersOf(key), { ...FULL, sharpness: [['720p']] }, 'the others are as they were');
     await menu(page, 'Status');
     await page.waitForURL((u) => u.pathname === '/status');
+  });
+});
+
+test('deselecting and re-selecting the same pick is not treated as an unsaved change', async () => {
+  const key = await answered('Shimagon');
+  await at(`/biomes/${key}`, async (page) => {
+    let puts = 0;
+    await page.route('**/api/profiles/*/picks', (r) => { puts++; return r.continue(); });
+    await line(page, 'Sharpness').click();
+    await press(page, '4K');
+    await press(page, '4K');
+    await button(page, 'Done').click();
+    assert.deepEqual(await openOnes(page), []);
+    assert.equal(puts, 0, 'Done with no real change sends no PUT /picks');
+    assert.equal(await main(page).getByText('Saved', { exact: true }).count(), 0);
+
+    await line(page, 'Sharpness').click();
+    await press(page, '4K');
+    await press(page, '4K');
+    await menu(page, 'Status');
+    await page.waitForURL((u) => u.pathname === '/status');
+    assert.equal(await leaving(page).count(), 0, 'leaving with no real change asks nothing');
   });
 });
 
@@ -467,7 +534,35 @@ test('signed out, it asks to sign in first; a Biome that is gone says so', async
   }, { signedOut: true });
   await at('/biomes/no-such-key', async (page) => {
     await main(page).getByRole('heading', { level: 1, name: 'No such Biome' }).waitFor();
-    await main(page).getByRole('link', { name: 'See your Biomes' }).waitFor();
+    const link = main(page).getByRole('link', { name: 'See your Biomes' });
+    await link.waitFor();
+    assert.equal(await link.getAttribute('href'), '/biomes');
+    const box = (await link.boundingBox())!;
+    assert.ok(box.height >= 24, `See your Biomes link height ${box.height}px < 24px`);
+  });
+});
+
+test('a Biome page has a Biomes back link above the title that returns to /biomes and respects unsaved changes', async () => {
+  // Unanswered Biome (Ask)
+  await at('/biomes/default', async (page) => {
+    const back = main(page).getByRole('link', { name: 'Biomes', exact: true });
+    await back.waitFor();
+    assert.equal(await back.getAttribute('href'), '/biomes');
+    assert.ok((await back.boundingBox())!.height >= 24);
+    await back.click();
+    await page.waitForURL((u) => u.pathname === '/biomes');
+  });
+  // Saved Biome (Edit)
+  const key = await answered('Shimagon');
+  await at(`/biomes/${key}`, async (page) => {
+    const back = main(page).getByRole('link', { name: 'Biomes', exact: true });
+    await back.waitFor();
+    await line(page, 'Sharpness').click();
+    await press(page, '1080p');
+    await back.click();
+    await leaving(page).getByText('Your change to Shimagon isn’t saved yet.').waitFor();
+    await leaving(page).getByRole('button', { name: 'Leave without saving' }).click();
+    await page.waitForURL((u) => u.pathname === '/biomes');
   });
 });
 

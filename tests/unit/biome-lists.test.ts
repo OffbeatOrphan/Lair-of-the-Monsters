@@ -13,6 +13,7 @@ const { configData } = await import('../../src/config/index.ts');
 const { listRuleForTitle, titleFactsOf } = await import('../../src/addon/listRule.ts');
 const { biomeOf, inHuntOrder } = await import('../../src/play/biomeHunt.ts');
 const { isGemini } = await import('../../src/play/gemini.ts');
+const { neverPlaysEntry } = await import('../../src/addon/streamBuilder.ts');
 
 const GB = 1e9;
 const NAME = 'Quiet.Harbor.2021';
@@ -124,4 +125,15 @@ test('two colors the person called equally good are each other\'s Gemini; withou
   answered({ color: [['dvHdr', 'hdr']] });
   assert.equal(isGemini(candidate(HDR), candidate(DV_HDR), biomeOf(ruleOf().play)), true);
   assert.equal(isGemini(candidate(HDR), candidate(DV_HDR)), false);
+});
+
+test('neverPlaysEntry says Source / Sources in GLOSSARY words', () => {
+  assert.equal(
+    neverPlaysEntry(1, 'Cabin').title,
+    '1 Source found, but your answers for Cabin say never to play it. You can change them under Biomes in Codename: Kaiju.',
+  );
+  assert.equal(
+    neverPlaysEntry(2, undefined).title,
+    '2 Sources found, but your answers say never to play any of them. You can change them under Biomes in Codename: Kaiju.',
+  );
 });

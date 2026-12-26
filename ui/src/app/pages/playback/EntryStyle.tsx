@@ -83,7 +83,7 @@ export function EntryStylePreview({ style, previews: p, className }: { style: En
   return (
     <figure aria-labelledby={head} className={cn('m-0 min-w-0 flex-col gap-2', className)}>
       <figcaption className="flex min-h-7 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <span id={head} className="text-[17px] leading-6 font-bold">
+        <span id={head} className="font-display text-[17px] leading-6 font-bold">
           In a player
         </span>
         <span className="text-[13px] text-text-muted">{WORDS[style].name}, an example list</span>

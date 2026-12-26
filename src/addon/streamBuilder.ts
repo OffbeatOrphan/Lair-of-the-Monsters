@@ -40,7 +40,7 @@ export function neverPlaysEntry(leftOut: number, biomeName: string | undefined):
   const answers = biomeName ? `your answers for ${biomeName}` : 'your answers';
   return {
     name: 'Nothing to play',
-    title: `${leftOut} ${leftOut === 1 ? 'copy' : 'copies'} found, but ${answers} say never to play ${leftOut === 1 ? 'it' : 'any of them'}. You can change them under Biomes in Codename: Kaiju.`,
+    title: `${leftOut} ${leftOut === 1 ? 'Source' : 'Sources'} found, but ${answers} say never to play ${leftOut === 1 ? 'it' : 'any of them'}. You can change them under Biomes in Codename: Kaiju.`,
     url: `${getBaseUrl()}${getPathPrefix()}/${requestContext.getStore()?.manifestKey || ''}/play/stream/${NEVER_PLAYS_PATH}`,
     behaviorHints: { notWebReady: false },
   };

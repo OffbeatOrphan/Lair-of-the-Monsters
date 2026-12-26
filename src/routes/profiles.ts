@@ -55,7 +55,7 @@ export function createProfileRoutes(deps: ProfileDeps): Router {
   router.put('/:key/picks', (req, res) => {
     try {
       const saved = deps.saveProfilePicks(userIdOf(req), req.params.key, req.body?.picks);
-      if (!saved) return res.status(404).json({ error: 'No such profile.' });
+      if (!saved) return res.status(404).json({ error: 'No such Biome.' });
       res.json(saved);
     } catch (e) {
       res.status(400).json({ error: (e as Error).message });
@@ -65,7 +65,7 @@ export function createProfileRoutes(deps: ProfileDeps): Router {
   router.patch('/:key', (req, res) => {
     try {
       const saved = deps.changeProfile(userIdOf(req), req.params.key, { name: req.body?.name, note: req.body?.note });
-      if (!saved) return res.status(404).json({ error: 'No such profile.' });
+      if (!saved) return res.status(404).json({ error: 'No such Biome.' });
       res.json(saved);
     } catch (e) {
       res.status(400).json({ error: (e as Error).message });
@@ -74,7 +74,7 @@ export function createProfileRoutes(deps: ProfileDeps): Router {
 
   router.delete('/:key', (req, res) => {
     try {
-      if (!deps.deleteProfile(userIdOf(req), req.params.key)) return res.status(404).json({ error: 'No such profile.' });
+      if (!deps.deleteProfile(userIdOf(req), req.params.key)) return res.status(404).json({ error: 'No such Biome.' });
       res.json({ deleted: req.params.key });
     } catch (e) {
       res.status(400).json({ error: (e as Error).message });
@@ -84,7 +84,7 @@ export function createProfileRoutes(deps: ProfileDeps): Router {
   router.post('/:key/new-link', (req, res) => {
     try {
       const renewed = deps.renewProfileLink(userIdOf(req), req.params.key);
-      if (!renewed) return res.status(404).json({ error: 'No such profile.' });
+      if (!renewed) return res.status(404).json({ error: 'No such Biome.' });
       res.json(renewed);
     } catch (e) {
       res.status(400).json({ error: (e as Error).message });

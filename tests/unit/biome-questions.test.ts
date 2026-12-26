@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { notSetUp, picksProblem, type BiomeDraft } from '../../src/biome/picks.ts';
-import { answer, firstLimit, limitTooSmallForRemux, passed, QUESTIONS, resumeAt } from '../../ui/src/app/biome/questions.ts';
+import { answer, firstLimit, limitTooSmallForRemux, passed, QUESTIONS, resumeAt, sameDraft } from '../../ui/src/app/biome/questions.ts';
 
 const full: BiomeDraft = {
   ...notSetUp(), languages: [['en'], ['fr', 'de']], foreign: 'original', sharpness: [['4k', '1080p'], ['720p']], source: [['remux'], ['web']],
@@ -55,4 +55,12 @@ test('the size starts where the picks fit, and warns when a Remux no longer does
   assert.equal(limitTooSmallForRemux({ ...full, source: [['bluray']], maxGbPerHour: 1 }), false);
   assert.equal(limitTooSmallForRemux({ ...full, maxGbPerHour: null }), false);
   assert.equal(firstLimit({ source: [['web']] }), 12);
+});
+
+test('sameDraft ignores key order when a pick is cleared and restored', () => {
+  const reselected = answer(answer(full, { sharpness: undefined }), { sharpness: full.sharpness });
+  assert.notEqual(JSON.stringify(reselected), JSON.stringify(full), 'key order changed');
+  assert.equal(sameDraft(reselected, full), true);
+  assert.equal(sameDraft(answer(full, { sharpness: [['1080p']] }), full), false);
+  assert.equal(sameDraft({ ...full, lastResort: { badlyMade: false, aiUpscale: false, burnedIn: false, threeD: false, cinema: false } }, full), true);
 });

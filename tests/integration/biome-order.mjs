@@ -118,7 +118,7 @@ try {
     await clearSearches();
     const streams = await list(cinemaOnly);
     assert.equal(streams.length, 1);
-    assert.match(streams[0].title, /^1 copy found, but your answers for Cabin say never to play it\./);
+    assert.match(streams[0].title, /^1 Source found, but your answers for Cabin say never to play it\./);
     assert.equal(streams[0].behaviorHints.bingeGroup, undefined);
     const r = await fetch(streams[0].url);
     assert.equal(r.headers.get('content-type'), 'video/mp4');
