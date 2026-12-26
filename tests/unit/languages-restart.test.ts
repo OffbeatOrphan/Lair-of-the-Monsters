@@ -269,4 +269,55 @@ test('languages survive streamsFor saved search (0 extra requests), late merge, 
   assert.equal(openedOld.context.originalLanguage, undefined);
   assert.equal(openedOld.candidates[0].indexerLanguages, undefined);
   assert.equal(openedOld.candidates[0].indexerSubtitles, undefined);
+
+  // Oversized or excessive language lists in regeneration-groups.json are bounded on load.
+  const overLimit = 'x'.repeat(65);
+  const atLimit = 'y'.repeat(64);
+  const bloated = [{
+    version: 3,
+    id: 'bloated-lang-group',
+    candidates: [
+      {
+        nzbUrl: 'http://127.0.0.1/bloated-1.nzb',
+        title: 'Amber.Crossing.2024.1080p.WEB-DL.H264-BLOAT1',
+        indexerName: 'AlphaIdx',
+        size: 4 * GB,
+        isSeasonPack: false,
+        flow: 'sure',
+        indexerLanguages: [overLimit, atLimit, ...Array.from({ length: 50 }, (_, i) => `audio-${i}`)],
+        indexerSubtitles: [overLimit, ...Array.from({ length: 50 }, (_, i) => `sub-${i}`)],
+      },
+      {
+        nzbUrl: 'http://127.0.0.1/bloated-2.nzb',
+        title: 'Amber.Crossing.2024.1080p.WEB-DL.H264-BLOAT2',
+        indexerName: 'AlphaIdx',
+        size: 4 * GB,
+        isSeasonPack: false,
+        flow: 'sure',
+        indexerLanguages: [overLimit],
+        indexerSubtitles: ['   '],
+      },
+    ],
+    context: {
+      sessionKey: 'unit-lang-manifest:movie:tt9954020::',
+      type: 'movie',
+      imdbId: 'tt9954020',
+    },
+    createdAt: Date.now(),
+  }];
+  real.writeFileSync(regenFile, JSON.stringify(bloated), { mode: 0o600 });
+
+  const reloadedBloated = await reloadRegen('restart=3');
+  const openedBloated = reloadedBloated.getRegenerationGroup('bloated-lang-group');
+  assert.ok(openedBloated, 'bloated regeneration group loads cleanly');
+  assert.deepEqual(
+    openedBloated.candidates[0].indexerLanguages,
+    [atLimit, ...Array.from({ length: 31 }, (_, i) => `audio-${i}`)],
+  );
+  assert.deepEqual(
+    openedBloated.candidates[0].indexerSubtitles,
+    Array.from({ length: 32 }, (_, i) => `sub-${i}`),
+  );
+  assert.equal(openedBloated.candidates[1].indexerLanguages, undefined);
+  assert.equal(openedBloated.candidates[1].indexerSubtitles, undefined);
 });

@@ -1,9 +1,11 @@
 // A release's name and what its indexer says about it become the facts a Biome's order goes by. Every name here is made
 // up. Each table row says only the facts it is about; the traps are names that hold a word without meaning it.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/release-facts.test.ts
+import { performance } from 'node:perf_hooks';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { ReleaseFacts } from '../../src/biome/picks.ts';
+import type { BiomePicks, ReleaseFacts } from '../../src/biome/picks.ts';
+import { inOrder } from '../../src/biome/order.ts';
 import { BADLY_MADE_GROUPS, TRUSTED_GROUPS } from '../../src/biome/releaseGroups.ts';
 import { factsOf } from '../../src/biome/releaseFacts.ts';
 
@@ -189,6 +191,24 @@ test('an indexer\'s words for a language become its code', () => {
   assert.deepEqual(codes('Filipino', 'Tagalog', 'tl', 'fil', 'tgl'), ['fil']);
   assert.deepEqual(codes('Unknown', '', 'Klingonish', 'Hans'), [], 'nothing that is no language');
   assert.deepEqual(codes('und', 'Unknown (und)', 'mul', 'zxx', 'mis', 'en_12', 'ab-c1'), [], 'nor a code for none, for several, or a broken one');
+  assert.deepEqual(codes('constructor', '__proto__', 'toString', 'hasOwnProperty'), [], 'object property names are not languages');
+});
+
+test('object property names from an indexer do not turn an original-language copy into an unwanted dub', () => {
+  const picks: BiomePicks = {
+    languages: [['en']], foreign: 'original', dubs: false, sharpness: [], source: [], service: [], color: [], extras: [],
+    maxGbPerHour: null, holdOn: 'sharpness',
+    lastResort: { cinema: false, threeD: false, burnedIn: false, aiUpscale: false, badlyMade: false },
+  };
+  const facts = factsOf({
+    title: 'Paper.Lantern.2019.1080p.WEB-DL-NOBODY',
+    indexerLanguages: ['constructor', '__proto__'],
+    indexerSubtitles: ['constructor', '__proto__'],
+  });
+  assert.deepEqual(facts.languages, []);
+  assert.deepEqual(facts.subtitles, []);
+  const kept = inOrder([{ name: 'Paper.Lantern.2019.1080p.WEB-DL-NOBODY', size: 4_000_000_000, facts }], picks, { originalLanguage: 'ja' });
+  assert.equal(kept.length, 1);
 });
 
 check('release groups', [
@@ -227,4 +247,19 @@ test('a hostile name of 50,000 letters is read in no time', () => {
     const { user, system } = process.cpuUsage(before);
     assert.ok((user + system) / 1000 < 250, `${JSON.stringify(part)}: ${(user + system) / 1000} ms`);
   }
+});
+
+test('hostile interior whitespace and an unclosed parenthesis in indexer languages resolve in single-digit ms', () => {
+  const padded = `English${' '.repeat(15_000)}(`;
+  const nearCap = `English${' '.repeat(50)}(`;
+  const start = performance.now();
+  const facts = factsOf({
+    title: 'Paper.Lantern.2019.1080p.WEB-DL-NOBODY',
+    indexerLanguages: [padded, nearCap],
+    indexerSubtitles: [padded, nearCap],
+  });
+  const elapsedMs = performance.now() - start;
+  assert.deepEqual(facts.languages, []);
+  assert.deepEqual(facts.subtitles, []);
+  assert.ok(elapsedMs < 10, `expected < 10 ms, took ${elapsedMs.toFixed(2)} ms`);
 });

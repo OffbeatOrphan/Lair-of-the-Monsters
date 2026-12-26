@@ -78,9 +78,20 @@ export function notSetUp(): BiomeDraft {
   return { dubs: false, lastResort: { cinema: false, threeD: false, burnedIn: false, aiUpscale: false, badlyMade: false } };
 }
 
+const MAX_SHOWN = 80;
+function shown(v: unknown): string {
+  let raw: string;
+  try {
+    raw = typeof v === 'string' && v.length > MAX_SHOWN ? JSON.stringify(v.slice(0, MAX_SHOWN)) : (JSON.stringify(v) ?? String(v));
+  } catch {
+    raw = String(v);
+  }
+  return raw.length > MAX_SHOWN ? `${raw.slice(0, MAX_SHOWN - 3)}...` : raw;
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const has = (allowed: readonly unknown[], v: unknown) => allowed.includes(v);
-const notAChoice = (v: unknown) => `${JSON.stringify(v)} is not one of the choices.`;
+const notAChoice = (v: unknown) => `${shown(v)} is not one of the choices.`;
 
 type Check = (answer: unknown, all: Record<string, unknown>) => string | null;
 
@@ -93,10 +104,10 @@ const levelsOf = (allowed: readonly string[], unknown = notAChoice): Check => (l
   const wrong = picked.findIndex((v) => !has(allowed, v));
   if (wrong >= 0) return unknown(picked[wrong]);
   const twice = picked.find((v, i) => picked.indexOf(v) !== i);
-  return twice === undefined ? null : `${JSON.stringify(twice)} is picked twice.`;
+  return twice === undefined ? null : `${shown(twice)} is picked twice.`;
 };
 
-const languages = levelsOf(LANGUAGES, (v) => `${JSON.stringify(v)} is not a language Codename: Kaiju knows.`);
+const languages = levelsOf(LANGUAGES, (v) => `${shown(v)} is not a language Codename: Kaiju knows.`);
 const services = levelsOf(SERVICES);
 
 /** Each answer's name on the page and its check, in the order the questions are asked. */
@@ -116,7 +127,7 @@ const QUESTIONS: Record<keyof BiomePicks, [name: string, check: Check]> = {
     const extra = Object.keys(v).find((k) => !has(LAST_RESORTS, k));
     if (extra !== undefined) return notAChoice(extra);
     const unset = LAST_RESORTS.find((k) => typeof v[k] !== 'boolean');
-    return unset ? `${JSON.stringify(unset)} must be on or off.` : null;
+    return unset ? `${shown(unset)} must be on or off.` : null;
   }],
   holdOn: ['What matters most', oneOf(HOLD_ON)],
 };
@@ -126,7 +137,7 @@ const QUESTIONS: Record<keyof BiomePicks, [name: string, check: Check]> = {
 export function picksProblem(answers: unknown): string | null {
   if (!isObject(answers)) return 'The answers are missing.';
   const extra = Object.keys(answers).find((k) => !has(Object.keys(QUESTIONS), k));
-  if (extra !== undefined) return `${JSON.stringify(extra)} is not one of the questions.`;
+  if (extra !== undefined) return `${shown(extra)} is not one of the questions.`;
   for (const [key, [name, check]] of Object.entries(QUESTIONS)) {
     const problem = answers[key] === undefined ? 'not answered yet.' : check(answers[key], answers);
     if (problem) return `${name}: ${problem}`;

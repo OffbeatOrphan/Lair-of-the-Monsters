@@ -18,7 +18,7 @@ import { applyUserFilters, sortResults } from '../../src/addon/resultProcessor.t
 import { listRuleOf } from './list-rule-of.ts';
 import type { BiomePicks } from '../../src/biome/picks.ts';
 import { languageCode } from '../../src/biome/languageCode.ts';
-import { normalizeOriginalLanguage } from '../../src/utils/languageCodes.ts';
+import { mergeLanguageLists, normalizeOriginalLanguage } from '../../src/utils/languageCodes.ts';
 import { rss, quiet, plainSettings, twoIndexers } from './fake-indexers.ts';
 
 beforeEach(plainSettings);
@@ -59,6 +59,41 @@ test('Newznab XML keeps every audio language and subtitle attribute (repeated an
   assert.deepEqual(results[0].indexerSubtitles, ['English', 'French (FR)', 'Spanish (Latin America)']);
   assert.equal(results[1].indexerLanguages, undefined);
   assert.equal(results[1].indexerSubtitles, undefined);
+});
+
+test('Newznab XML and mergeLanguageLists drop >64-char language tokens and cap lists at 32 entries without call-stack overflow', async () => {
+  const flood = Array.from({ length: 160_000 }, (_, i) => `lang${i}`).join(',');
+  const atLimit = 'a'.repeat(64);
+  const overLimit = 'b'.repeat(65);
+  const hugeToken = 'c'.repeat(5_000);
+  const xml = rss([
+    langItem('Lantern.Harbor.2024.2160p.REMUX.HEVC-FLOOD', 'lh-flood', 42 * GB, [
+      ['language', flood],
+      ['language', 'Japanese'],
+      ['subs', `${overLimit}, English; ${hugeToken}, ${atLimit}, Spanish (Latin America)`],
+    ]),
+    langItem('Lantern.Harbor.2024.1080p.WEB-DL.H264-OVER', 'lh-over', 4 * GB, [
+      ['language', overLimit],
+      ['subs', hugeToken],
+    ]),
+  ]);
+
+  const { results } = await parseNewznabXmlWithMeta(xml);
+  assert.equal(results.length, 2);
+  assert.deepEqual(results[0].indexerLanguages, Array.from({ length: 32 }, (_, i) => `lang${i}`));
+  assert.deepEqual(results[0].indexerSubtitles, ['English', atLimit, 'Spanish (Latin America)']);
+  assert.equal(results[1].indexerLanguages, undefined);
+  assert.equal(results[1].indexerSubtitles, undefined);
+
+  const merged = mergeLanguageLists(
+    [overLimit, `  ${atLimit}  `, 'English'],
+    Array.from({ length: 50 }, (_, i) => `extra-${i}`),
+  );
+  assert.equal(merged?.length, 32);
+  assert.equal(merged?.[0], atLimit);
+  assert.equal(merged?.[1], 'English');
+  assert.equal(merged?.[31], 'extra-29');
+  assert.equal(mergeLanguageLists([overLimit, hugeToken, '   ']), undefined);
 });
 
 test('a release found on two indexers keeps the audio and subtitle languages either one sent', async () => {

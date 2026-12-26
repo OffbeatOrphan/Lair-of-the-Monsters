@@ -13,7 +13,7 @@ import { userAgent } from '../userAgent.js';
 import { indexerAxiosOptions } from '../indexerFetch.js';
 import { CAPS_VERSION } from '../config/capsMigration.js';
 import { capReleaseName } from './metadataParsers.js';
-import { mergeLanguageLists, splitIndexerLanguages } from '../utils/languageCodes.js';
+import { MAX_INDEXER_LANGUAGES, mergeLanguageLists, splitIndexerLanguages } from '../utils/languageCodes.js';
 
 // Parsed response with pagination metadata
 export interface NewznabParsedResponse {
@@ -50,6 +50,14 @@ export class NewznabErrorReply extends Error {
   constructor(readonly code: string, readonly description: string) {
     super(`the indexer answered error ${code}: ${description}`);
     this.name = 'NewznabErrorReply';
+  }
+}
+
+function appendBoundedLanguages(target: string[], raw: string): void {
+  if (target.length >= MAX_INDEXER_LANGUAGES) return;
+  for (const entry of splitIndexerLanguages(raw)) {
+    target.push(entry);
+    if (target.length >= MAX_INDEXER_LANGUAGES) break;
   }
 }
 
@@ -95,8 +103,8 @@ export async function parseNewznabXmlWithMeta(xmlData: string): Promise<NewznabP
           const key = attr.$.name.toLowerCase();
           const val = String(attr.$.value);
           if (attrs[key] === undefined) attrs[key] = attr.$.value;
-          if (key === 'language') rawLanguages.push(...splitIndexerLanguages(val));
-          else if (key === 'subs' || key === 'subtitles') rawSubtitles.push(...splitIndexerLanguages(val));
+          if (key === 'language') appendBoundedLanguages(rawLanguages, val);
+          else if (key === 'subs' || key === 'subtitles') appendBoundedLanguages(rawSubtitles, val);
         }
       }
     }
