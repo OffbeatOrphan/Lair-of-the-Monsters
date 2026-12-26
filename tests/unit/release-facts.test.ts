@@ -67,7 +67,7 @@ check('service', [
   // A service nobody can pick is none, and a word of the title is not one
   ['Paper.Lantern.2019.1080p.CR.WEB-DL-NOBODY', { service: undefined }],
   ['Paper.MAX.2019.1080p.WEB-DL-NOBODY', { service: undefined }],
-  ['Paper.Lantern.S01E02.Max.1080p.WEB-DL-NOBODY', { service: undefined }],
+  ['PAPER.LANTERN.S01E02.MAX.RETURNS.1080p.WEB-DL-NOBODY', { service: undefined }],
 ]);
 
 check('color', [
