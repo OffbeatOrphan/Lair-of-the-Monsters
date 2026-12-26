@@ -60,7 +60,7 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
   return cfg;
 });
 
-interface Offered { title: string; size: number }
+interface Offered { title: string; size: number; pubDate?: string }
 /** An indexer that has `offered`. `held`: its search answers wait for `release()`; `heldNzbs`: these releases' NZBs wait for
  *  `releaseNzbs()`. */
 async function makeIndexer(name: string, offered: Offered[], { held = false, backup = false, heldNzbs = [] as string[] } = {}) {
@@ -77,7 +77,7 @@ async function makeIndexer(name: string, offered: Offered[], { held = false, bac
     }
     asked++;
     const items = offered.map(r => `<item><title>${r.title}</title><guid>${name}-${r.title}</guid><link>${base}/nzb/${encodeURIComponent(r.title)}.nzb</link>`
-      + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="${r.size * GB}"/></item>`).join('');
+      + `<pubDate>${r.pubDate ?? 'Mon, 01 Jan 2024 00:00:00 +0000'}</pubDate><newznab:attr name="size" value="${r.size * GB}"/></item>`).join('');
     const send = () => {
       res.on('finish', () => { answered++; });
       res.writeHead(200, { 'Content-Type': 'text/xml;charset=UTF-8' });
@@ -284,4 +284,24 @@ test('Poke the Beast says how many Sources the answers never play, and plays one
   assert.equal(reactor.prepares.length, from, 'nothing was tried');
   answered({ lastResort: { ...PICKS.lastResort, cinema: true } });
   assert.equal((await asks([{ title: cam, size: 3 }])).played?.title, cam);
+});
+
+test('the list and Pulse Hunt both put a younger smaller copy ahead of an older bigger copy, even across two indexers with different dates', async () => {
+  answered();
+  const r = film('tt9100007', 'Cedar Bridge');
+  const shared = r('2160p.WEB-DL.HDR10.H.265-SHAR');
+  const fresh = r('2160p.WEB-DL.HDR10.H.265-FRSH');
+  const dayMs = 24 * 60 * 60 * 1000;
+  const recent = new Date(Date.now() - 20 * dayMs).toUTCString();
+  const middle = new Date(Date.now() - 500 * dayMs).toUTCString();
+  const old = new Date(Date.now() - 1500 * dayMs).toUTCString();
+
+  // `shared` is on First (recent date) and Second (old date); oldest-valid rule treats it as old (1500d),
+  // so `fresh` (500d, smaller) beats `shared` (1500d, larger) in both the list and Pulse Hunt.
+  const first = await makeIndexer('First', [{ title: shared, size: 25, pubDate: recent }]);
+  const second = await makeIndexer('Second', [{ title: shared, size: 25, pubDate: old }, { title: fresh, size: 12, pubDate: middle }]);
+  const entries = await search('tt9100007', [first, second]);
+  await until(() => groupOf(entries).candidates.length === 2, 'the second indexer\'s release joined');
+  assert.deepEqual(listed(await listOf('tt9100007')), [fresh, shared]);
+  assert.equal(videoOf(await press(entries[0].url)), fresh);
 });
