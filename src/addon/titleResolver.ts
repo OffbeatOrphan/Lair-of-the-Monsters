@@ -643,6 +643,8 @@ export async function resolveNamedAnime(anime: { title: string; year?: string; t
     cinemetaTitle: title,
     year,
     country: 'Japan',
+    // Without it, "never a dub" would let every dub through
+    originalLanguage: 'ja',
     genres: ['Animation'],
     isAnime: true,
     otherNames: noOtherNames(true),

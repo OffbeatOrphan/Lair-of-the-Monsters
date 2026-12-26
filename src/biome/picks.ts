@@ -60,14 +60,14 @@ export type BiomeDraft = Partial<BiomePicks>;
 
 /** What a release's name and its indexer say about it. */
 export interface ReleaseFacts extends Record<Extra | LastResort, boolean> {
-  /** ISO codes, any language; empty when the name says none. */
+  /** ISO codes, any language: the name's, else its indexer's; empty when neither says one. */
   languages: string[];
-  /** The name says "several languages" without naming them. */
+  /** The name says "several languages", whether or not they are named: the original is one of them. */
   severalLanguages: boolean;
   dubbed: boolean;
   subtitles: string[];
-  /** The name reader's word, so also 1440p, the ones below 720p, and Unknown. */
-  sharpness: string;
+  /** `lower` is anything below 720p; Unknown when the name does not say it. */
+  sharpness: Sharpness | '1440p' | 'lower' | 'Unknown';
   source: Source | 'other';
   service?: string;
   color: Color;

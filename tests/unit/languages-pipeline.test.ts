@@ -9,13 +9,16 @@ import fs from 'node:fs';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { configData } from '../../src/config/index.ts';
 import { parseNewznabXmlWithMeta } from '../../src/parsers/newznabClient.ts';
-import { resolveTitle } from '../../src/addon/titleResolver.ts';
+import { resolveNamedAnime, resolveTitle, type ResolvedTitleInfo } from '../../src/addon/titleResolver.ts';
 import { kaijuSearch, type SearchContext } from '../../src/addon/searchOrchestrator.ts';
 import { mergeFound } from '../../src/addon/kaijuSearch.ts';
 import { deduplicateByIndexerContent, deduplicateByUrl } from '../../src/addon/dedup.ts';
 import { listRuleForTitle, titleFactsOf, type TitleFacts } from '../../src/addon/listRule.ts';
 import { applyUserFilters, sortResults } from '../../src/addon/resultProcessor.ts';
 import { listRuleOf } from './list-rule-of.ts';
+import type { BiomePicks } from '../../src/biome/picks.ts';
+import { languageCode } from '../../src/biome/languageCode.ts';
+import { normalizeOriginalLanguage } from '../../src/utils/languageCodes.ts';
 import { rss, quiet, plainSettings, twoIndexers } from './fake-indexers.ts';
 
 beforeEach(plainSettings);
@@ -177,6 +180,12 @@ const titleInterceptor = axios.interceptors.request.use((cfg: InternalAxiosReque
   }
 
   if (url.host === 'api.themoviedb.org') {
+    // Films that differ in their original language alone
+    for (const [n, original_language] of [[954016, 'tl'], [954017, 'es']] as const) {
+      const film = { id: n, title: 'Paper Lagoon', original_title: 'Paper Lagoon', original_language, release_date: '2024-06-01', genre_ids: [18] };
+      if (url.pathname === `/3/find/tt9${n}`) return respond({ movie_results: [film], tv_results: [] });
+      if (url.pathname === `/3/movie/${n}`) return respond({ ...film, runtime: 100, release_dates: { results: [] }, alternative_titles: { titles: [] } });
+    }
     if (amelieTmdb[key]) return respond(amelieTmdb[key][1], amelieTmdb[key][0]);
     if (url.pathname === '/3/find/tt9954010') {
       return respond({
@@ -342,4 +351,61 @@ test('originalLanguage and indexer languages reach the list order for films, epi
   assert.equal(keptLegacy.length, 1);
   assert.equal(keptLegacy[0].indexerLanguages, undefined);
   assert.equal(keptLegacy[0].indexerSubtitles, undefined);
+});
+
+// --------------------------------------------------------------------------- "Never a dub", from the title's lookup to the list
+
+/** An English speaker who wants the original language and never a dub; the rest is any. */
+const NO_DUBS: BiomePicks = {
+  languages: [['en']], foreign: 'original', dubs: false, sharpness: [], source: [], service: [], color: [], extras: [],
+  maxGbPerHour: null, holdOn: 'sharpness',
+  lastResort: { cinema: false, threeD: false, burnedIn: false, aiUpscale: false, badlyMade: false },
+};
+
+/** Which of these the list keeps for a title as its lookup gave it: each by its tag in the name, or what its indexer says. */
+function keptOf(info: ResolvedTitleInfo, type: 'movie' | 'series', said: { tag?: string; indexer?: string }[]): string[] {
+  configData.filters = { ...configData.filters, picks: NO_DUBS } as typeof configData.filters;
+  const asked = { type, imdbId: 'tt9954099', ...(type === 'series' ? { season: 1, episode: 1 } : {}) };
+  const { rule } = listRuleForTitle({ manifestKey: 'k-test', ...asked }, titleFactsOf(info, { ...asked, title: info.title, year: info.year, isAnime: info.isAnime }));
+  const when = type === 'series' ? 'S01E01' : info.year;
+  const kept = rule.keeps(said.map(({ tag, indexer }, i) => ({
+    title: [info.title.replaceAll(' ', '.'), when, ...(tag ? [tag] : []), '1080p.WEB-DL.H264-SYNTH'].join('.'),
+    link: `http://127.0.0.1/kept-${i}.nzb`, size: (4 + i) * GB, pubDate: 'Mon, 01 Jan 2024 00:00:00 +0000', indexerName: 'AlphaIdx', said: tag ?? indexer,
+    ...(indexer ? { indexerLanguages: [indexer] } : {}),
+  })));
+  return kept.map((r: { said?: string }) => r.said ?? '').sort();
+}
+
+test('a Filipino film keeps the copies whose indexer says Filipino, by whichever name or code', async () => {
+  configData.searchConfig = { tmdbApiKey: 'test-tmdb-key' };
+  const info = await quiet(() => resolveTitle('movie', 'tt9954016'));
+  assert.deepEqual(keptOf(info, 'movie', ['Filipino', 'Tagalog', 'fil', 'tl', 'tgl', 'English', 'Korean'].map(indexer => ({ indexer }))),
+    ['Filipino', 'Tagalog', 'fil', 'tgl', 'tl']);
+});
+
+test('a Spanish-language film keeps the copies in Latin American Spanish', async () => {
+  configData.searchConfig = { tmdbApiKey: 'test-tmdb-key' };
+  const info = await quiet(() => resolveTitle('movie', 'tt9954017'));
+  assert.deepEqual(keptOf(info, 'movie', [{ tag: 'LATINO' }, { tag: 'SPANISH' }, { tag: 'FRENCH' }, { indexer: 'Spanish (Latin America)' }, { indexer: 'English' }]),
+    ['LATINO', 'SPANISH', 'Spanish (Latin America)']);
+});
+
+test('an anime only the offline lists know is Japanese, so an English dub of it is one', async () => {
+  const info = await quiet(() => resolveNamedAnime({ title: 'Lantern Drifters', year: '2024', season: 1, episode: 1 }));
+  assert.equal(info.originalLanguage, 'ja');
+  assert.deepEqual(keptOf(info, 'series', [{ tag: 'ENGLISH' }, { tag: 'GERMAN' }, { tag: 'JAPANESE' }, {}]), ['', 'JAPANESE']);
+});
+
+test('the title\'s side and the copy\'s side give a language one code', () => {
+  const letters = [...'abcdefghijklmnopqrstuvwxyz'];
+  const two = letters.flatMap(a => letters.map(b => a + b)), three = two.flatMap(a => letters.map(b => a + b));
+  // As an indexer's words these three are places where Chinese is spoken; TMDB's own "cn" is Cantonese
+  const places = ['hk', 'tw', 'cn'];
+  const apart = [...two, ...three].filter(code => !places.includes(code) && normalizeOriginalLanguage(code) !== languageCode(code));
+  assert.deepEqual(apart, []);
+  assert.equal(normalizeOriginalLanguage('cn'), 'zh');
+  for (const [code, want] of [['jpn', 'ja'], ['ger', 'de'], ['deu', 'de'], ['chi', 'zh'], ['zho', 'zh'], ['yue', 'zh'], ['nob', 'no'], ['nn', 'no'], ['iw', 'he'],
+    ['pt-BR', 'pt'], ['es-419', 'es-419'], ['es-MX', 'es'], ['xx', undefined], ['und', undefined], ['zxx', undefined], ['mul', undefined], ['mis', undefined], ['', undefined], [undefined, undefined]] as const) {
+    assert.equal(normalizeOriginalLanguage(code), want, String(code));
+  }
 });
