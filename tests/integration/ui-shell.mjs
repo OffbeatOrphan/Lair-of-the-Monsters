@@ -220,9 +220,10 @@ try {
     }
   });
 
-  // The app puts the focus on these itself, for a screen reader; Tab never stops there, so a box says nothing (#1374).
+  // The app puts the focus on these itself, for a screen reader; Tab never stops there, so a box says nothing.
   await check('a title, the page and an indexer\'s name take the focus without a box around them, from the keyboard and after a reload', async () => {
     const { ctx, page } = await open();
+    await ctx.addInitScript((t) => localStorage.setItem('auth_token', t), user.token); // signed in, the page has its indexers
     const focus = () => page.evaluate(() => {
       const e = document.activeElement;
       return `${e.tagName.toLowerCase()}, ${getComputedStyle(e).outlineStyle === 'none' ? 'no box' : 'a box'}`;
