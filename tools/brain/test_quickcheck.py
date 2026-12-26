@@ -501,6 +501,21 @@ class JudgeTest(unittest.TestCase):
         o = qc.judge(visit(best=False))
         self.assertEqual((o['outcome'], o['why']), ('fail', 'the list had no Best entry to press'))
 
+    def test_a_never_plays_entry_is_nothing_to_play_not_missing_best(self):
+        body = json.dumps({'streams': [
+            {'name': 'Nothing to play', 'title': '6 Sources found, but your answers say never to play any of them.',
+             'url': 'http://localhost:1338/u/play/stream/never-plays'},
+        ]}).encode()
+        got = (200, {}, body, {'ready': 1.2, 'total': 1.2})
+        v = brainrun.check_visit_answer(got, None, 0, lambda _: None)
+        self.assertEqual(v['sources'], 0)
+        self.assertFalse(v['best'])
+        steps = [{'step': 'indexer_page', 'source': 'NZBGeek', 'ok': True},
+                 {'step': 'list_filter', 'ok': True, 'results': 6, 'kept': 0}]
+        o = qc.judge({**visit(status=200, sources=v['sources'], best=v['best']), 'steps': steps})
+        self.assertEqual(o['outcome'], qc.NOTHING)
+        self.assertIn('kept 6 Sources and its filters kept none', o['why'])
+
     def test_visit_steps_keep_the_visits_own_play_lines(self):
         steps = step_lines('kaijuflow-best-dead-first.txt')
         kept = qc.visit_steps(steps + [{'step': 'played', 'ref': 'tt999', 'title': 'Other', 't': '2026-11-23T20:35:13.000Z'}],
