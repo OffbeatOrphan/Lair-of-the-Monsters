@@ -127,7 +127,7 @@ function groupIdFromStreams(streams: { url?: string }[]): string {
     const t = new URL(s.url).searchParams.get('t');
     if (!t) continue;
     const env = decodeTileEnvelope(t);
-    if (env?.fbg) return env.fbg;
+    if (typeof env?.fbg === 'string') return env.fbg;
   }
   throw new Error('no regeneration group id (fbg) found in streams');
 }
@@ -232,7 +232,9 @@ test('languages survive streamsFor saved search (0 extra requests), late merge, 
   assert.deepEqual(updatedGroup?.candidates[0].indexerSubtitles, ['English', 'French', 'Spanish (Latin America)']);
 
   // Restart: fresh module load of regeneration.ts reads regeneration-groups.json from disk.
-  const reloaded = await import('../../src/play/regeneration.ts?restart=1');
+  const reloadRegen = (tag: string): Promise<typeof import('../../src/play/regeneration.ts')> =>
+    import(`../../src/play/regeneration.ts?${tag}`);
+  const reloaded = await reloadRegen('restart=1');
   const afterRestart = reloaded.getRegenerationGroup(cachedGroupId);
   assert.ok(afterRestart, 'regeneration group survives restart');
   assert.equal(afterRestart.context.originalLanguage, 'ja');
@@ -261,7 +263,7 @@ test('languages survive streamsFor saved search (0 extra requests), late merge, 
   }];
   real.writeFileSync(regenFile, JSON.stringify(preChange), { mode: 0o600 });
 
-  const reloadedOld = await import('../../src/play/regeneration.ts?restart=2');
+  const reloadedOld = await reloadRegen('restart=2');
   const openedOld = reloadedOld.getRegenerationGroup('pre-change-group');
   assert.ok(openedOld, 'pre-change v3 regeneration group still opens cleanly');
   assert.equal(openedOld.context.originalLanguage, undefined);
