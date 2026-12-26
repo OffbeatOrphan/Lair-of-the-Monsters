@@ -108,7 +108,7 @@ try {
     fhdFirst = await added('Bedroom', { ...PICKS, sharpness: [['1080p']], color: [['sdr']], lastResort: { ...NEVER, cinema: true } });
     const searches = indexer.searches.length;
     assert.deepEqual(tagsOf(await list(hdrFirst)), ['bodvhdr', 'bohdr', 'bofhd', 'bodv']);
-    assert.deepEqual(tagsOf(await list(fhdFirst)), ['bofhd', 'bohdr', 'bodvhdr', 'bodv', 'bocam']);
+    assert.deepEqual(tagsOf(await list(fhdFirst)), ['bofhd', 'bohdr', 'bodvhdr', 'bocam', 'bodv'], 'the last resort switched on goes before Dolby Vision without HDR, whose colors come out wrong');
     assert.equal(indexer.searches.length, searches, 'one search served all three');
   });
 
