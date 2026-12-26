@@ -65,6 +65,8 @@ export function QuestionsPage(props: QuestionsPageProps) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [removedNote, setRemovedNote] = useState<{ sharpness?: string; color?: string }>({});
+  /** Picks taken out by lowering Your screen since the last save or direct edit, so reverting restores them. */
+  const dropped = useRef<{ sharpness?: BiomeDraft['sharpness']; color?: BiomeDraft['color'] }>({});
   /** The question that was just saved, to say so on its line. */
   const [justSaved, setJustSaved] = useState(CLOSED);
   const at = editing ? QUESTIONS.length : passed(draft, reached);
@@ -93,13 +95,26 @@ export function QuestionsPage(props: QuestionsPageProps) {
   };
 
   const change = (part: BiomeDraft) => {
-    const removed = ruledOutBy(draft, part);
-    const next = answer(draft, part);
+    let base = draft;
+    if ('sharpness' in part) delete dropped.current.sharpness;
+    if ('color' in part) delete dropped.current.color;
+    if ('screenSharpness' in part) {
+      if ('sharpness' in dropped.current) base = { ...base, sharpness: dropped.current.sharpness };
+      else if (ruledOutBy(draft, part).sharpness.length > 0) dropped.current.sharpness = draft.sharpness;
+    }
+    if ('screenColor' in part) {
+      if ('color' in dropped.current) base = { ...base, color: dropped.current.color };
+      else if (ruledOutBy(draft, part).color.length > 0) dropped.current.color = draft.color;
+    }
+    const removed = ruledOutBy(base, part);
+    const next = answer(base, part);
+    if ('screenSharpness' in part && removed.sharpness.length === 0) delete dropped.current.sharpness;
+    if ('screenColor' in part && removed.color.length === 0) delete dropped.current.color;
     setDraft(next);
     setRemovedNote((prev) => {
       const updated = { ...prev };
-      if ('sharpness' in part) delete updated.sharpness;
-      if ('color' in part) delete updated.color;
+      if ('sharpness' in part || 'screenSharpness' in part) delete updated.sharpness;
+      if ('color' in part || 'screenColor' in part) delete updated.color;
       if (removed.sharpness.length) updated.sharpness = removedWords({ sharpness: removed.sharpness, color: [] }, next);
       if (removed.color.length) updated.color = removedWords({ sharpness: [], color: removed.color }, next);
       return updated;
@@ -131,6 +146,7 @@ export function QuestionsPage(props: QuestionsPageProps) {
       if (!QUESTIONS[open].answered(draft)) return setProblem('This one needs an answer first.');
       if (!(await hand(props.onSave))) return;
       setSaved(draft);
+      dropped.current = {};
       setJustSaved(open);
     }
     show(next, focus);

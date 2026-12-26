@@ -147,6 +147,9 @@ test('a draft from a damaged or older browser store loses only what is wrong in 
   await p.evaluate(() => localStorage.setItem('setup_biome_draft', JSON.stringify({ screenSharpness: '1080p', screenColor: 'hdr', languages: [['en']], foreign: 'dubbed', sharpness: [['8k']], nonsense: 1 })));
   await p.reload();
   await p.getByText('2 of 9 answered', { exact: true }).waitFor();
+  await p.evaluate(() => localStorage.setItem('setup_biome_draft', JSON.stringify({ screenSharpness: '1080p', screenColor: 'hdr', languages: [['en']], foreign: 'dubbed', sharpness: [['4k']], color: [['dv']], source: [['remux']], service: [['nf']] })));
+  await p.reload();
+  await p.getByText('2 of 9 answered', { exact: true }).waitFor();
   await p.context().close();
 });
 
