@@ -43,7 +43,11 @@ export function deduplicateAndPreFilter(allResults: any[], hasRemake?: boolean, 
  * Deprioritized packs (yearless remake season packs) are filtered separately
  * and appended after sorting but before the limit.
  */
-export function applyUserFilters(results: any[], deprioritizedPacks?: any[], options?: { quiet?: boolean; timings?: { sortMs: number }; filters?: FilterConfig }): any[] {
+export function applyUserFilters(
+  results: any[],
+  deprioritizedPacks?: any[],
+  options?: { quiet?: boolean; timings?: { sortMs: number }; filters?: FilterConfig; originalLanguage?: string },
+): any[] {
   // The sort's time, handed back so the list's step lines can show the filters and the sort apart.
   const sorted = (fn: () => any[]): any[] => {
     const t0 = performance.now();
@@ -55,12 +59,13 @@ export function applyUserFilters(results: any[], deprioritizedPacks?: any[], opt
 
   // The asking Device profile's Results settings (`resultsSettingsFor`); the default's without one.
   const filterConfig = options?.filters ?? config.filters;
+  const sortOptions = options?.originalLanguage ? { originalLanguage: options.originalLanguage } : undefined;
   results = applyQualityFilters(results, filterConfig);
   let filteredDeprioritized = deprioritizedPacks?.length ? applyQualityFilters(deprioritizedPacks, filterConfig) : [];
   if (filteredDeprioritized.length) {
-    filteredDeprioritized = sorted(() => sortResults(filteredDeprioritized, filterConfig));
+    filteredDeprioritized = sorted(() => sortResults(filteredDeprioritized, filterConfig, sortOptions));
   }
-  results = sorted(() => sortResults(results, filterConfig));
+  results = sorted(() => sortResults(results, filterConfig, sortOptions));
   results = [...results, ...filteredDeprioritized];
   results = applyStreamLimits(results, filterConfig);
   // Printed only for the list's own pass (listRule.ts's logged `keeps`); its other asks are quiet.

@@ -69,7 +69,17 @@ export function candidatesOf(allResults: any[]): RegenerationCandidate[] {
     .map(r => {
       // A Release's Sources on every indexer, for the Walk's NZB choice and its dead marks.
       const sources = releaseSourcesOf(r);
-      return { nzbUrl: r.link, title: r.title, indexerName: r.indexerName, size: r.size, isSeasonPack: r.isSeasonPack || false, ...(r.estimatedEpisodeSize ? { episodeSize: r.estimatedEpisodeSize } : {}), ...(r._deprioritized ? { listedLast: true } : {}), flow: r.flow, flowWhy: r.flowWhy, proof: r.proof, ...(r.nameCheck === 'unsure' ? { nameCheck: 'unsure' as const } : {}), ...(sources ? { sources } : {}), ...(r.foundBy?.length ? { foundBy: [...r.foundBy] } : {}) };
+      return {
+        nzbUrl: r.link, title: r.title, indexerName: r.indexerName, size: r.size, isSeasonPack: r.isSeasonPack || false,
+        ...(r.estimatedEpisodeSize ? { episodeSize: r.estimatedEpisodeSize } : {}),
+        ...(r._deprioritized ? { listedLast: true } : {}),
+        flow: r.flow, flowWhy: r.flowWhy, proof: r.proof,
+        ...(r.nameCheck === 'unsure' ? { nameCheck: 'unsure' as const } : {}),
+        ...(sources ? { sources } : {}),
+        ...(r.foundBy?.length ? { foundBy: [...r.foundBy] } : {}),
+        ...(r.indexerLanguages?.length ? { indexerLanguages: [...r.indexerLanguages] } : {}),
+        ...(r.indexerSubtitles?.length ? { indexerSubtitles: [...r.indexerSubtitles] } : {}),
+      };
     });
 }
 

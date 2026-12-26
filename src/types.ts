@@ -188,6 +188,10 @@ export interface NZBSearchResult {
   category: string;     // Movie/TV category
   isSeasonPack?: boolean;           // True if this is a full-season download
   estimatedEpisodeSize?: number;    // Estimated per-episode size (size / episodes of the pack, or of a file of several)
+  /** Audio languages reported by the indexer (`<newznab:attr name="language">`), merged across sources. */
+  indexerLanguages?: string[];
+  /** Subtitle languages reported by the indexer (`<newznab:attr name="subs">`), merged across sources. */
+  indexerSubtitles?: string[];
   attributes: {         // Extra metadata
     size?: string;
     grabs?: string;     // How many times downloaded

@@ -13,6 +13,20 @@ import { config } from '../config/index.js';
 import { SEARCH_SWITCHES } from '../config/searchSwitches.js';
 import { isBareArchivePart, matchedJunkKind, safeLogTitle, JUNK_EMOJI } from './junkFilter.js';
 import { named } from '../utils/appLog.js';
+import { mergeLanguageLists } from '../utils/languageCodes.js';
+
+function mergeIndexerLanguagesOnto(kept: any, dup: any): any {
+  const langs = mergeLanguageLists(kept.indexerLanguages, dup.indexerLanguages);
+  const subs = mergeLanguageLists(kept.indexerSubtitles, dup.indexerSubtitles);
+  const langsChanged = langs !== undefined && (kept.indexerLanguages?.length !== langs.length || langs.some((v, i) => kept.indexerLanguages?.[i] !== v));
+  const subsChanged = subs !== undefined && (kept.indexerSubtitles?.length !== subs.length || subs.some((v, i) => kept.indexerSubtitles?.[i] !== v));
+  if (!langsChanged && !subsChanged) return kept;
+  return {
+    ...kept,
+    ...(langs ? { indexerLanguages: langs } : {}),
+    ...(subs ? { indexerSubtitles: subs } : {}),
+  };
+}
 
 /**
  * Baseline junk filter — strips bare archive parts and NZB containers that
@@ -49,17 +63,20 @@ export function stripBareArchiveParts(allResults: any[]): any[] {
  */
 export function deduplicateByIndexerContent(allResults: any[]): any[] {
   if (allResults.length === 0) return allResults;
-  const seen = new Map<string, string>();
+  const seen = new Map<string, number>();
   const duplicates: { title: string; indexer: string }[] = [];
-  const deduped = allResults.filter(r => {
+  const deduped: any[] = [];
+  for (const r of allResults) {
     const key = indexerContentKey(r);
-    if (seen.has(key)) {
+    const existingIdx = seen.get(key);
+    if (existingIdx !== undefined) {
+      deduped[existingIdx] = mergeIndexerLanguagesOnto(deduped[existingIdx], r);
       duplicates.push({ title: r.title, indexer: r.indexerName || 'Unknown' });
-      return false;
+      continue;
     }
-    seen.set(key, r.indexerName || 'Unknown');
-    return true;
-  });
+    seen.set(key, deduped.length);
+    deduped.push(r);
+  }
   if (duplicates.length > 0) {
     const byIndexer = new Map<string, number>();
     for (const d of duplicates) byIndexer.set(d.indexer, (byIndexer.get(d.indexer) || 0) + 1);
@@ -85,18 +102,23 @@ export function indexerContentKey(r: { indexerName?: string; title?: string; siz
 export function deduplicateByUrl(allResults: any[]): any[] {
   if (!SEARCH_SWITCHES.urlDedup || allResults.length === 0) return allResults;
 
-  const seen = new Map<string, string>(); // link → indexerName of first occurrence
+  const seen = new Map<string, { idx: number; indexer: string }>(); // link → index + indexerName of first occurrence
   const duplicates: { title: string; indexer: string }[] = [];
-  const deduped = allResults.filter(r => {
-    if (!r.link) return true;
+  const deduped: any[] = [];
+  for (const r of allResults) {
+    if (!r.link) {
+      deduped.push(r);
+      continue;
+    }
     const existing = seen.get(r.link);
     if (existing) {
-      duplicates.push({ title: r.title, indexer: existing });
-      return false;
+      deduped[existing.idx] = mergeIndexerLanguagesOnto(deduped[existing.idx], r);
+      duplicates.push({ title: r.title, indexer: existing.indexer });
+      continue;
     }
-    seen.set(r.link, r.indexerName || 'Unknown');
-    return true;
-  });
+    seen.set(r.link, { idx: deduped.length, indexer: r.indexerName || 'Unknown' });
+    deduped.push(r);
+  }
 
   if (duplicates.length > 0) {
     console.log(`🔗 URL dedup: removed ${duplicates.length} duplicate(s) (${deduped.length} remaining)`);
