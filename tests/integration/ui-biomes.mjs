@@ -4,6 +4,7 @@
 //  - the whole card opens that Biome's questions, by mouse and by keyboard; its buttons do only their own thing;
 //  - Add fills in a kaiju name and refuses one that is taken, then asks the questions; cancelled, no Biome is made;
 //    answered, there is one, with its install link;
+//  - one from before the update opens with nothing picked, and left halfway it is as it was; the search lands on a question;
 //  - Rename works on every Biome, the default too, which keeps its tag; a refused name says why and keeps the dialog;
 //  - the details (hover, or the Details button) say when a Biome was made and its link last used, with its note, which
 //    is kept;
@@ -134,6 +135,40 @@ try {
     assert.equal(made.setUp, true);
     assert.equal((await fetch(`${base}/stremio/${made.key}/manifest.json`)).status, 200, 'its install link works at once');
     await api(`/api/profiles/${made.key}`, { method: 'DELETE' });
+    await ctx.close();
+  });
+
+  await check('a Biome from before the update opens with nothing picked, its card does not remind, and leaving halfway changes nothing', async () => {
+    const before = await profiles();
+    assert.equal(before[1].setUp, false);
+    const { ctx, page } = await open();
+    assert.doesNotMatch(await card(page, 'Mom\'s TV').innerText(), /set up|answer/i);
+    await card(page, 'Mom\'s TV').getByRole('link').click();
+    const main = page.locator('main');
+    await main.getByText('0 of 8 answered', { exact: true }).waitFor();
+    assert.equal(await main.locator('[aria-pressed=true]').count(), 0);
+    await main.getByRole('group').getByRole('button', { name: /^English/ }).first().click();
+    await main.getByRole('group').getByRole('button', { name: /^Original language/ }).click();
+    await main.getByRole('button', { name: 'Next', exact: true }).click();
+    await main.getByText('1 of 8 answered', { exact: true }).waitFor();
+    await page.goto(base + '/biomes');
+    await card(page, 'Mom\'s TV').waitFor();
+    assert.deepEqual(await profiles(), before);
+    await ctx.close();
+  });
+
+  await check('the search lands on a question of the default Biome', async () => {
+    const picks = { languages: [['en']], foreign: 'original', dubs: false, sharpness: [['4k']], source: [['remux']], service: [], color: [], extras: [], maxGbPerHour: null,
+      lastResort: { cinema: false, threeD: false, burnedIn: false, aiUpscale: false, badlyMade: false }, holdOn: 'best' };
+    assert.equal((await api(`/api/profiles/${user.manifestKey}/picks`, { method: 'PUT', body: JSON.stringify({ picks }) })).status, 200);
+    const { ctx, page } = await open();
+    for (const [typed, label, id] of [['GB limit', 'File size', 'maxGbPerHour'], ['netflix', 'Where it’s from', 'source']]) {
+      await page.keyboard.press('Control+k');
+      await page.getByRole('combobox', { name: /Search pages/ }).fill(typed);
+      await page.getByRole('option', { name: new RegExp(label) }).click();
+      await page.waitForFunction((t) => document.activeElement?.closest('[data-search-target]')?.getAttribute('data-search-target') === t, `biome-${id}`);
+      assert.equal(new URL(page.url()).pathname, '/biomes/default');
+    }
     await ctx.close();
   });
 
