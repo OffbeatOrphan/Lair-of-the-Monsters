@@ -1,4 +1,4 @@
-// The addresses of the questions page, with the Biomes Codename: Kaiju keeps: each loads what is saved, saves the
+// The addresses of the questions page after the first set-up (its own step is setup/BiomeStep.tsx): each loads what is saved, saves the
 // answers, and asks before they are left unsaved. Answers on the way to the last question live in the browser's history
 // entry, so a reload goes on with them.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -86,29 +86,6 @@ function useAnswering(name: string) {
       void navigate(to, { replace: true });
     },
   };
-}
-
-/** /setup/biome: the first Biome, in the first set-up. */
-export const SetUpBiomeStep = () => <SignedIn><Saved id="default">{(biome) => <SetUp biome={biome} />}</Saved></SignedIn>;
-
-function SetUp({ biome }: { biome: Profile }) {
-  const { draft, keep, question, goOn } = useAnswering(biome.name);
-  return (
-    <>
-      <QuestionsPage
-        mode="setup"
-        name={biome.name}
-        initial={draft ?? biome.picks ?? notSetUp()}
-        rail={plan}
-        onDraft={keep}
-        onComplete={async (picks) => {
-          await savePicks(biome.key, picks);
-          goOn('/biomes/default');
-        }}
-      />
-      {question}
-    </>
-  );
 }
 
 /** /biomes/new?name=…: another Biome, made only once its last question is answered. */

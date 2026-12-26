@@ -25,7 +25,9 @@ let world, browser;
 try {
   world = await createUiWorld({ root, config: { searchConfig: { tmdbApiKey: TMDB_KEY } } });
   fs.writeFileSync(root + '/config/helper.json', JSON.stringify({ address: '192.168.1.20', port: 1338 }));
-  const { manifestKey, token } = await world.setupUser();
+  const user = await world.setupUser();
+  const { manifestKey, token } = user;
+  await world.setUpBiome(user);
   const api = async (path, init = {}) => {
     const r = await fetch(world.base + path, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` } });
     return { status: r.status, json: await r.json().catch(() => null) };

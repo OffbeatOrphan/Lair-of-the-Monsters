@@ -9,6 +9,7 @@
  *  - `resultsSettingsFor(key)`: the settings a list asked through that key is filtered and sorted by.
  *  - `profilesOf`, `addProfile`, `newProfileName`, `saveProfileResults`, `saveProfilePicks`, `changeProfile`,
  *    `deleteProfile`: the settings API's (src/routes/profiles.ts).
+ *  - `defaultProfileSetUp`: whether the default's questions are answered, for the first set-up.
  *  - `rememberPlayerAddress`, `linksOf`: the address each profile's player last used, for the Install page's rows and
  *    their address warnings (src/routes/install.ts).
  */
@@ -74,6 +75,11 @@ const profileOf = (found: Found): DeviceProfile => {
 /** A user's Device profiles, the default first. */
 export function profilesOf(userId: string): DeviceProfile[] {
   return getManifests(userId).map((manifest, i) => profileOf({ manifest, isDefault: i === 0 }));
+}
+
+/** Whether the default profile's questions are answered: the first set-up's Biome step (src/setup/setupState.ts). */
+export function defaultProfileSetUp(): boolean {
+  return !!settingsOf({ manifest: {} as Manifest, isDefault: true }).picks;
 }
 
 /** The Results settings a list asked through `manifestKey` follows: its profile's. A key that is no profile's (a test's
