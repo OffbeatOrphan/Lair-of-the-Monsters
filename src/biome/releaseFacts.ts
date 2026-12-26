@@ -6,6 +6,7 @@
 
 import { capReleaseName, parseMetadata, type ParsedMetadata } from '../parsers/metadataParsers.js';
 import { languageCodes } from './languageCode.js';
+import { BADLY_MADE_GROUPS, TRUSTED_GROUPS } from './releaseGroups.js';
 import type { Color, ReleaseFacts, Service, Source } from './picks.js';
 
 /** What the facts are read from: a search's find has all of it. */
@@ -16,11 +17,16 @@ export interface ReleaseToRead {
   indexerSubtitles?: readonly string[];
 }
 
+const wordsOf = (text: string) => [...text.matchAll(/[\p{L}\p{N}]+/gu)]
+  .map((m) => ({ word: m[0].toLowerCase(), start: m.index, end: m.index + m[0].length }));
+
 /** The name with its title taken out, as the app reads the title: what is left are the tags. An x stands where it was,
  *  so that a name which begins with a tag's word can be told from one where the tag follows the title. */
 function withoutTitle(name: string, read: ParsedMetadata): string {
-  const words = read.cleanTitle.replace(/ S\d+(?:E\d+)*$/, '').match(/[\p{L}\p{N}]+/gu) ?? [];
-  return words.length ? name.replace(new RegExp(words.join('[^\\p{L}\\p{N}]*'), 'iu'), 'x') : name;
+  const title = wordsOf(read.cleanTitle.replace(/ S\d+(?:E\d+)*$/, '')).map((w) => w.word);
+  const words = wordsOf(name);
+  const first = words.findIndex((_, i) => title.length > 0 && title.every((word, n) => words[i + n]?.word === word));
+  return first < 0 ? name : `${name.slice(0, words[first].start)}x${name.slice(words[first + title.length - 1].end)}`;
 }
 
 /** The tags from the year or the season on, where a name has one before its resolution. A few titles lose their last
@@ -99,6 +105,21 @@ const DIRECTORS_CUT = /(?<!^\W*)\bDC\b/;
 const BURNED_IN = /\bHC(?:SUBS?)?\b|\b[Kk](?:ORSUBS?|orsubs?)\b|\b[Hh](?:ARD|ard)[ ._-]?(?:SUB|sub|Sub)(?:S|s|BED|bed)?\b/;
 const AI_UPSCALE = /\b(?:upscaled?|AI[ ._-]?(?:enhanced|upscaled?))\b/i;
 
+/** Words that people who post a copy again put behind its name. */
+const POSTED_AGAIN = /(?:-(?:AsRequested|AlternativeToRequested|Obfuscated|Scrambled|xpost|postbot|NZBGeek|WhiteRev|BUYMORE|Chamele0n|GEROV|Z0iDS3N|Rakuv\w*|\d))+$/i;
+/** The name up to its group: without what follows a video file's ending, and without those words. */
+const upToGroup = (name: string): string => name.replace(/\.(?:mkv|mp4|avi)(?![a-z0-9]).*$/i, '').replace(/[\s.-]+$/, '').replace(POSTED_AGAIN, '');
+
+/** Whether a copy is by one of these groups: as the app reads the group, or by the end of the name, for the groups that
+ *  reading cuts short or misses ("D-Z0N3", "YTS.MX", "DTS-WiKi") and for copies posted again. */
+function byOneOf(groups: readonly string[]): (name: string, group: string) => boolean {
+  const known = new Set(groups.map((g) => g.toLowerCase()));
+  const last = new RegExp(`- ?(?:${groups.map((g) => g.replace('.', '[. ]')).join('|')})$`, 'i');
+  return (name, group) => known.has(group.toLowerCase()) || last.test(upToGroup(name));
+}
+const isTrusted = byOneOf(TRUSTED_GROUPS);
+const isBadlyMade = byOneOf(BADLY_MADE_GROUPS);
+
 /** What a release's name and its indexer say about it. */
 export function factsOf(release: ReleaseToRead): ReleaseFacts {
   const name = capReleaseName(release.title);
@@ -117,11 +138,11 @@ export function factsOf(release: ReleaseToRead): ReleaseFacts {
     imax: IMAX.test(tags),
     longer: LONGER.test(tags) || DIRECTORS_CUT.test(tags),
     atmos: read.audioTag.includes('Atmos'),
-    trusted: false,
+    trusted: isTrusted(name, read.releaseGroup),
     cinema: CINEMA.includes(read.source),
     threeD: read.visualTag === '3D',
     burnedIn: BURNED_IN.test(late),
     aiUpscale: AI_UPSCALE.test(late),
-    badlyMade: false,
+    badlyMade: isBadlyMade(name, read.releaseGroup),
   };
 }

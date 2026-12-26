@@ -4,18 +4,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { ReleaseFacts } from '../../src/biome/picks.ts';
+import { BADLY_MADE_GROUPS, TRUSTED_GROUPS } from '../../src/biome/releaseGroups.ts';
 import { factsOf } from '../../src/biome/releaseFacts.ts';
 
 type Row = [title: string, facts: Partial<ReleaseFacts>];
 
-/** Only the facts a row is about are compared, so a row fails for its own reason. */
+/** Only the facts a row is about are compared, and one failure shows every row that is wrong. One test for a table:
+ *  with a test for each row the runner's forced exit loses the last of them. */
 function check(name: string, rows: Row[]): void {
-  for (const [title, want] of rows) {
-    test(`${name}: ${title}`, () => {
-      const facts = factsOf({ title });
-      assert.deepEqual(Object.fromEntries(Object.keys(want).map((k) => [k, facts[k as keyof ReleaseFacts]])), want);
+  test(name, () => {
+    const facts = rows.map(([title, want]): Row => {
+      const all = factsOf({ title });
+      return [title, Object.fromEntries(Object.keys(want).map((k) => [k, all[k as keyof ReleaseFacts]]))];
     });
-  }
+    assert.deepEqual(facts, rows);
+  });
 }
 
 test('a plain name gives every fact, and nothing it does not say', () => {
@@ -181,4 +184,42 @@ test('an indexer\'s words for a language become its code', () => {
   assert.deepEqual(codes('Chinese (Simplified)', 'Mandarin', 'Cantonese', 'TW'), ['zh']);
   assert.deepEqual(codes('Unknown (he)'), ['he']);
   assert.deepEqual(codes('Unknown', '', 'Klingonish', 'Hans'), [], 'nothing that is no language');
+});
+
+check('release groups', [
+  ['Paper.Lantern.2019.1080p.BluRay.x264-DON', { trusted: true, badlyMade: false }],
+  ['Paper.Lantern.2019.1080p.BluRay.x264-don', { trusted: true }],
+  ['Paper.Lantern.2019.1080p.BluRay.x264-D-Z0N3', { trusted: true }],
+  ['Paper.Lantern.2019.1080p.BluRay.x264-YIFY', { trusted: false, badlyMade: true }],
+  ['Paper Lantern 2019 1080p WEBRip x265-YTS.MX', { badlyMade: true }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.x265-Pahe.in', { badlyMade: true }],
+  ['Paper.Lantern.2019.1080p.BluRay.DTS-WiKi', { badlyMade: true }],
+  // Posted again by someone else, who puts a word of their own behind the name
+  ['Paper.Lantern.2019.1080p.BluRay.x264-DON-Obfuscated', { trusted: true }],
+  ['Paper.Lantern.2019.1080p.BluRay.x264-DON-Scrambled-Obfuscated', { trusted: true }],
+  ['Paper.Lantern.2019.1080p.BluRay.x264-DON.mkv-ABC', { trusted: true }],
+  ['Paper.Lantern.2019.1080p.BluRay.x264-YIFY-AsRequested', { badlyMade: true }],
+  // Only the group's place counts
+  ['Don.2019.1080p.BluRay.x264-NOBODY', { trusted: false }],
+  ['Paper.Lantern.2019.Scene.1080p.BluRay.x264-NOBODY', { badlyMade: false }],
+  ['Paper-Don-2019-1080p-BluRay-x264-NOBODY', { trusted: false }],
+  ['Paper.Lantern.2019.1080p.BluRay.x264', { trusted: false, badlyMade: false }],
+]);
+
+test('no group is on both lists, and none is on one twice', () => {
+  const trusted = TRUSTED_GROUPS.map((g) => g.toLowerCase()), badlyMade = BADLY_MADE_GROUPS.map((g) => g.toLowerCase());
+  assert.deepEqual(trusted.filter((g) => badlyMade.includes(g)), []);
+  assert.equal(new Set(trusted).size, trusted.length);
+  assert.equal(new Set(badlyMade).size, badlyMade.length);
+  assert.ok(trusted.length > 100 && badlyMade.length > 100);
+});
+
+test('a hostile name of 50,000 letters is read in no time', () => {
+  for (const part of ['1.', 'a-', '[a]', 'S01E01.', 'sub ', 'DL.', '-DON-1', 'extended_', '漢']) {
+    const title = part.repeat(Math.ceil(50_000 / part.length));
+    const before = process.cpuUsage();
+    factsOf({ title, indexerLanguages: [title], indexerSubtitles: [title, `(${title}`] });
+    const { user, system } = process.cpuUsage(before);
+    assert.ok((user + system) / 1000 < 250, `${JSON.stringify(part)}: ${(user + system) / 1000} ms`);
+  }
 });
