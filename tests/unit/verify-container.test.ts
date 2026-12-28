@@ -239,6 +239,12 @@ test('verify-container.sh builds ephemeral image, verifies contents and endpoint
   const runBoot = res.calls.find(c => c.startsWith('run -d '));
   assert.ok(runBoot, `expected detached docker run -d:\n${res.calls.join('\n')}`);
   assert.ok(!runBoot.includes(' --rm '), 'detached container must not pass --rm so crash logs and exit code remain inspectable');
+  assert.match(runBoot, /--cap-drop=ALL/);
+  assert.match(runBoot, /--security-opt=no-new-privileges:true/);
+  assert.match(runBoot, /--read-only\b/);
+  assert.match(runBoot, /--tmpfs \/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777\b/);
+  assert.match(runBoot, /--pids-limit=2048\b/);
+  assert.doesNotMatch(runBoot, /(?:--memory|\s-m\s)/);
   assert.match(runBoot, /-v .*codename-kaiju-config-.*:\/app\/config/);
 
   assert.ok(res.calls.some(c => c.includes('http://127.0.0.1:1337/health')), 'must check /health');

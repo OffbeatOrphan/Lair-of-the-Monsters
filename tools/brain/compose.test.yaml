@@ -22,6 +22,9 @@ services:
     <<: *host
     image: kaijuflow:test
     container_name: kaijuflow-test
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"]
+    pids_limit: 2048
     environment:
       BASE_URL: http://${HOST_IP:?set HOST_IP in the test folder .env}:1338
       PORT: "1337"
