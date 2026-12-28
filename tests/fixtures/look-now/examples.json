@@ -1,5 +1,5 @@
 {
-  "about": "\"Check now\" (ADR 0017, #1408): the two files Codename: Kaiju and the Kaiju Version Helper leave each other in the settings folder. Both sides are tested against these examples: installer/test_look_now.py and tests/integration/ui-look-now.mjs.",
+  "about": "\"Check now\": the two files Codename: Kaiju and the Kaiju Version Helper leave each other in the settings folder. Both sides are tested against these examples: installer/test_look_now.py and tests/integration/ui-look-now.mjs.",
   "requestFile": "look-request",
   "answerFile": "look-answer.json",
   "id": "0123456789abcdef",

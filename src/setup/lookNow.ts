@@ -1,5 +1,5 @@
 /**
- * "Check now" on the Account page, Codename: Kaiju's side (ADR 0017). A click leaves "look now <id>" in `look-request`, in
+ * "Check now" on the Account page, Codename: Kaiju's side. A click leaves "look now <id>" in `look-request`, in
  * Codename: Kaiju's settings folder; the Kaiju Version Helper, outside Docker, looks for a newer Version at once and answers in
  * `look-answer.json`:
  *
