@@ -248,7 +248,7 @@ test('the last resorts are switches, all on Never at the start and Never in the 
   await main(page).getByRole('switch', { name: '3D' }).click();
   assert.equal(await never.count(), 4);
   await next(page).click();
-  await said(page, 'Never: Cinema recordings, burned-in subtitles, upscaled by AI, badly made copies');
+  await said(page, 'Never: Cinema recordings, burned-in subtitles, AI enhanced, badly made copies');
 }));
 
 test('a reload goes on at the open question with the answers kept', () => at('/setup/biome', async (page) => {

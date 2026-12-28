@@ -169,7 +169,16 @@ check('a lone AI or UPS is a tag behind another tag, or between the year and the
   ['Paper.Lantern.S01E02.1080p.DVDRip.UPS.x265-NOBODY', { aiUpscale: true }],
   ['Paper.Lantern.1999.4K.Ai.mkv', { aiUpscale: true }],
   ['Paper.Lantern.1999.4K-Ai', { aiUpscale: true }],
-  // In the title, an episode's own name or the group; and what AI did that is no upscale
+  // Remastered or regraded by AI counts as well; without AI it does not
+  ['Paper.Lantern.S01E02.1080p.AI.Regraded.Rip.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.S01E02.1080p.DVD.AI.REGRADED.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.S01E02.1080p.DVD.AI.Reg.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.1080p.AI.Remaster.x265-NOBODY', { aiUpscale: true }],
+  ['Paper Lantern (1999) AI-Remastered 2160p x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.REMASTERED.1080p.BluRay.x264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.1999.Regraded.1080p.BluRay.x264-NOBODY', { aiUpscale: false }],
+  ['AI.Remastered.2019.1080p.WEB-DL.x264-NOBODY', { aiUpscale: false }],
+  // In the title, an episode's own name or the group; and what else AI did
   ['AI.2019.1080p.WEB-DL.x264-NOBODY', { aiUpscale: false }],
   ['A.I.Artificial.Intelligence.2001.2160p.BluRay.x265-NOBODY', { aiUpscale: false }],
   ['A.I.2001.1080p.BluRay.x265-NOBODY', { aiUpscale: false }],
@@ -196,7 +205,6 @@ check('a lone AI or UPS is a tag behind another tag, or between the year and the
   ['Paper.Lantern.2019.1080p.WEB-DL.H.264-NOBODY.AI.NL', { aiUpscale: false }],
   ['Paper.Lantern.2019.1080p.WEB-DL.AI.Subs.H.264-NOBODY', { aiUpscale: false }],
   ['Paper.Lantern.2019.1080p.BluRay.AI.Interpolation.60Hz.x264-NOBODY', { aiUpscale: false }],
-  ['Paper.Lantern.S01E02.1080p.AI.Regraded.Rip.x265-NOBODY', { aiUpscale: false }],
   ['Paper.Lantern.2019.1080p.WEB-DL.Enhanced.x264-NOBODY', { aiUpscale: false }],
 ]);
 
