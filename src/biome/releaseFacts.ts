@@ -136,11 +136,16 @@ const HARDCODED = /(?<!-)\bhardcoded\b|\bhardcoded\b(?=[ .-]+[a-z0-9])/i;
 /** Words that say it by themselves, wherever in the tags; "UpsUHD" is upscaled to UHD. Remastered or regraded by AI
  *  ("AI.Regraded", "AI.Reg") counts too; without the AI it is an ordinary remaster. */
 const AI_ENHANCED = /\b(?:upscal(?:ed?|ing)|ups(?:uhd|fhd|hd|4k)|AI[ ._-]*(?:enhanced|remaster(?:ed|ing)?|regrad(?:ed?|ing)|reg))\b/i;
+/** AI that may have done something else, which does not count: subtitles, a dub or a voice, also with up to two words
+ *  between ("AI.English.Subs", "AI.Generated.Subs"), but no other tag ("AI.BluRay.German.Subbed", "AI.Dual.Audio"). */
+const AI = String.raw`AI(?![ ._-]*(?:interpolat|(?:(?!${ANY_TAG}|(?:dual|multi)[ ._-]*audio)[a-z]+[ ._-]+){0,2}(?:sub|dub|voice|audio)))(?![a-z0-9])`;
+/** The AI behind the word ("Remastered.AI", "Regraded.by.AI"), with more of the name after it; after a hyphen it is a group. */
+const BY_AI = new RegExp(String.raw`\b(?:remaster(?:ed|ing)?|regrad(?:ed?|ing))(?:[ ._-]+by)?[ .]+${AI}(?=[^a-z0-9]+[a-z0-9])`, 'i');
 /** "AI" or "UPS" alone is a word of titles, episodes and groups too. It is a tag right behind another tag with more of
  *  the name after it ("2160p.AI.x265", "x265.AI-GROUP"), after a hyphen or a bracket (a group's place) or the year only
- *  between two tags, and last in the name only at "4K" ("4K-Ai"). AI may have done something else (subtitles, a voice): that does not count. */
+ *  between two tags, and last in the name only at "4K" ("4K-Ai"). */
 const LONE_UPSCALE = (() => {
-  const word = String.raw`(?:AI(?![ ._-]*(?:interpolat|sub|dub|voice|audio))|UPS)(?![a-z0-9])`;
+  const word = String.raw`(?:${AI}|UPS(?![a-z0-9]))`;
   return new RegExp([
     String.raw`${ANY_TAG}[ .]+${word}(?=[^a-z0-9]+[a-z0-9])`,
     String.raw`(?:${ANY_TAG}|^(?:19|20)\d\d)[^a-z0-9]{1,4}${word}[^a-z0-9]{1,4}${ANY_TAG}`,
@@ -194,7 +199,7 @@ export function factsOf(release: ReleaseToRead): ReleaseFacts {
     cinema: CINEMA.includes(read.source) || HD_CAM.test(late) || isCinemaFile(late, sure),
     threeD: read.visualTag === '3D',
     burnedIn: BURNED_IN.test(late) || HARDCODED_SUBS.test(late) || HARDCODED.test(sure),
-    aiUpscale: AI_ENHANCED.test(late) || LONE_UPSCALE.test(sure),
+    aiUpscale: AI_ENHANCED.test(late) || BY_AI.test(sure) || LONE_UPSCALE.test(sure),
     badlyMade: isBadlyMade(name, read.releaseGroup),
   };
 }

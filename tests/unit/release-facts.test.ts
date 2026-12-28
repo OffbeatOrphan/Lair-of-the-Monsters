@@ -208,7 +208,17 @@ check('a lone AI or UPS is a tag behind another tag, or between the year and the
   ['Paper.Lantern.S01E02.1080p.DVD.AI.Reg.x265-NOBODY', { aiUpscale: true }],
   ['Paper.Lantern.1999.1080p.AI.Remaster.x265-NOBODY', { aiUpscale: true }],
   ['Paper Lantern (1999) AI-Remastered 2160p x265-NOBODY', { aiUpscale: true }],
+  // Also with the AI behind the word
+  ['Paper.Lantern.1999.2160p.Remastered.AI.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.1080p.BluRay.REGRADED.AI.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.2160p.Remastered.by.AI.x265-NOBODY', { aiUpscale: true }],
+  ['Paper Lantern (1999) Regraded by AI 2160p x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.S01E02.1080p.DVD.Remastered.AI-NOBODY', { aiUpscale: true }],
   ['Paper.Lantern.1999.REMASTERED.1080p.BluRay.x264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.1999.1080p.BluRay.x264.REMASTERED-AI', { aiUpscale: false }],
+  ['Paper.Lantern.1999.1080p.BluRay.Remastered-AI-Raws', { aiUpscale: false }],
+  ['Paper.Lantern.1999.1080p.BluRay.Remastered.AI.English.Subs.x264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.S01E02.Remastered.by.AI.1080p.WEB-DL.H.264-NOBODY', { aiUpscale: false }],
   ['Paper.Lantern.1999.Regraded.1080p.BluRay.x264-NOBODY', { aiUpscale: false }],
   ['AI.Remastered.2019.1080p.WEB-DL.x264-NOBODY', { aiUpscale: false }],
   // In the title, an episode's own name or the group; and what else AI did
@@ -237,7 +247,15 @@ check('a lone AI or UPS is a tag behind another tag, or between the year and the
   ['[AI-Raws] Paper Lantern - 05 [1080p][x265]', { aiUpscale: false }],
   ['Paper.Lantern.2019.1080p.WEB-DL.H.264-NOBODY.AI.NL', { aiUpscale: false }],
   ['Paper.Lantern.2019.1080p.WEB-DL.AI.Subs.H.264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.H264.AI.English.Subs-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.AAC2.0.H.264.AI.Generated.Subs-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.DDP5.1.AI.Translated.English.Subtitles.H264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.H.264.AI.Hindi.Dubbed-NOBODY', { aiUpscale: false }],
+  ['Paper Lantern (2019) 1080p WEB-DL AI English Voice Over x264-NOBODY', { aiUpscale: false }],
   ['Paper.Lantern.2019.1080p.BluRay.AI.Interpolation.60Hz.x264-NOBODY', { aiUpscale: false }],
+  // Another tag between: the subtitles or the sound are not AI's
+  ['Paper.Lantern.1999.2160p.AI.BluRay.German.Subbed.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.2160p.AI.Dual.Audio.x265-NOBODY', { aiUpscale: true }],
   ['Paper.Lantern.2019.1080p.WEB-DL.Enhanced.x264-NOBODY', { aiUpscale: false }],
 ]);
 
