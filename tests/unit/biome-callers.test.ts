@@ -527,7 +527,7 @@ test('cinema on Never: a DCP that also says Blu-ray, and one by a group called D
 });
 
 test('aiUpscale on Never: a copy whose subtitles or dub AI made is listed and plays', async () => {
-  answered();
+  answered({ dubs: true });
   const id = 'tt9100191';
   const r = film(id, 'Tin Compass');
   const titles = [r('1080p.WEB-DL.H.264.AI.English.Subs-SUBS'), r('1080p.WEB-DL.H.264.AI.Hindi.Dubbed-DUB')];
