@@ -82,7 +82,10 @@ export async function grabNzb(
         local: await namedIndexerIsLocal(indexerName),
       });
       if (nzbResponse.ok) body = await nzbResponse.text();
-      else status = { code: nzbResponse.status, text: `${nzbResponse.status} ${nzbResponse.statusText}`.trim() };
+      else {
+        status = { code: nzbResponse.status, text: `${nzbResponse.status} ${nzbResponse.statusText}`.trim() };
+        nzbResponse.discard(); // its body says nothing we read: let go of the connection
+      }
     } catch (err) {
       if (stop?.aborted) throw stopped();
       // An NZB past the limit is not read on: this Source is skipped, the viewer goes on to the next.

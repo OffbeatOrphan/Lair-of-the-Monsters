@@ -2,11 +2,12 @@
 // network: not by a redirect, not by an NZB link, whether the host is written as an IP address (IPv6 forms too) or is a
 // name that resolves there. One added at a local address goes wherever it says.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/indexer-local-addresses.test.ts
-import { test, after, before, beforeEach } from 'node:test';
+import { test, after, before, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import axios from 'axios';
-import { configData } from '../../src/config/index.ts';
+import { configData, CONFIG_FILE } from '../../src/config/index.ts';
 import type dns from 'node:dns';
 import express from 'express';
 import { grabNzb } from '../../src/backends/nzbGrab.ts';
@@ -17,6 +18,8 @@ import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
 import { fetchIndexerCaps } from '../../src/parsers/newznabClient.ts';
 import { UsenetSearcher } from '../../src/parsers/usenetSearcher.ts';
 import { createIndexerRoutes } from '../../src/routes/indexers.ts';
+import { createIndexerTableRoutes } from '../../src/routes/indexerTable.ts';
+import { checkIndexer } from '../../src/status/connections.ts';
 import type { UsenetIndexer } from '../../src/types.ts';
 import { captureLogs } from './capture-logs.ts';
 
@@ -276,10 +279,11 @@ test('an entry that does not say is settled once from its own address, and goes 
   assert.equal(reached.length, 1);
 
   await withNames({
-    'beside.test': ['172.17.0.1'], 'both.test': ['192.168.1.20', ON_THE_INTERNET], 'far.test': [ON_THE_INTERNET],
+    'beside.test': ['172.17.0.1'], 'both.test': ['192.168.1.20', '2601:db8::20'], 'far.test': [ON_THE_INTERNET],
   }, async (looked) => {
     assert.equal(await indexerIsLocal({ name: 'A', url: 'http://beside.test:1340/a/api' }), true);
-    assert.equal(await indexerIsLocal({ name: 'B', url: 'http://both.test/api' }), false);
+    // A home computer's name with a private IPv4 address and the provider's IPv6 one: local, by any local address.
+    assert.equal(await indexerIsLocal({ name: 'B', url: 'http://both.test/api' }), true);
     assert.equal(await indexerIsLocal({ name: 'C', url: 'https://far.test/api' }), false);
     assert.equal(await indexerIsLocal({ name: 'D', url: 'http://10.0.0.5:9696/1/api' }), true);
     assert.equal(await indexerIsLocal({ name: 'E', url: 'http://[fd12:3456::1]/api' }), true);
@@ -303,10 +307,117 @@ test('which addresses are local', () => {
   const LOCAL = ['0.0.0.0', '10.1.2.3', '100.64.0.1', '100.127.255.255', '127.0.0.1', '127.255.255.254', '169.254.169.254', '172.16.0.1',
     '172.31.255.255', '192.168.1.1', '224.0.0.1', '255.255.255.255', '::', '::1', 'fe80::1', 'fe80::1%eth0', 'fec0::1', 'fc00::1',
     'fd00:ec2::254', 'ff02::1', '::ffff:10.0.0.1', '::ffff:a00:1', '::10.0.0.1', '64:ff9b::a00:1', '64:ff9b::10.0.0.1', '2002:a00:1::1',
-    '2002:7f00:1::', 'not an address', ''];
+    '2002:7f00:1::', '64:ff9b:1::127.0.0.1', '64:ff9b:1::808:808', '64:ff9b:1:ffff::1', 'not an address', ''];
   const INTERNET = ['1.1.1.1', '8.8.8.8', '9.255.255.255', '11.0.0.1', '100.63.255.255', '100.128.0.1', '126.255.255.255', '128.0.0.1',
     '169.253.0.1', '169.255.0.1', '172.15.255.255', '172.32.0.1', '192.167.1.1', '192.169.1.1', '198.18.0.1', '203.0.113.7', '223.255.255.255',
-    '2606:4700:4700::1111', '2001:4860:4860::8888', '::ffff:8.8.8.8', '::ffff:808:808', '64:ff9b::808:808', '2002:808:808::1', 'fbff::1', 'fe7f::1'];
+    '2606:4700:4700::1111', '2001:4860:4860::8888', '::ffff:8.8.8.8', '::ffff:808:808', '64:ff9b::808:808', '64:ff9b:2::808:808', '2002:808:808::1',
+    'fbff::1', 'fe7f::1'];
   assert.deepEqual(LOCAL.filter(ip => !isLocalIp(ip)), [], 'each of these is local');
   assert.deepEqual(INTERNET.filter(ip => isLocalIp(ip)), [], 'each of these is on the internet');
+});
+
+test('a name the owner adds with a local address among several is a local indexer, and its test search is asked as one', async () => {
+  const added: Record<string, unknown>[] = [];
+  const asked: (boolean | undefined)[] = [];
+  const app = express();
+  app.use(express.json());
+  app.use('/api/indexers', createIndexerRoutes({
+    getIndexers: () => [], addIndexer: (i) => { added.push(i as Record<string, unknown>); return { ...i, enabled: true }; },
+    fetchIndexerCaps: async () => { throw new Error('none'); },
+    fetchFromIndexer: async (_url, options) => { asked.push(options?.local); return { ok: true, status: 200, statusText: 'OK', text: async () => RSS }; },
+  }));
+  const server = app.listen(0, '127.0.0.1');
+  servers.push(server);
+  await new Promise<void>(r => server.once('listening', () => r()));
+  await withNames({ 'home.test': ['192.168.1.20', '2601:db8::20'], 'home6.test': ['2601:db8::20', 'fd12:3456::20'] }, async () => {
+    for (const [name, url] of [['Both', 'http://home.test:9696/1/api'], ['Both IPv6', 'http://home6.test:9696/1/api']]) {
+      let status = 0;
+      await captureLogs(async () => {
+        status = (await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/api/indexers/add`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, url, apiKey: 'k' }),
+        })).status;
+      });
+      assert.equal(status, 200, name);
+    }
+  });
+  assert.deepEqual(asked, [true, true]);
+  assert.deepEqual(added.map(i => [i.name, i.local]), [['Both', true], ['Both IPv6', true]]);
+});
+
+// --- The other two callers: an edit on the Indexers page, and the Status page's check ---
+
+test("editing an indexer's address settles again whether it is local, saves that, and holds the test search to it", async () => {
+  // The settings are saved in the app's memory only: nothing of this test is written over the settings file.
+  const write = fs.writeFileSync, rename = fs.renameSync;
+  const writes = mock.method(fs, 'writeFileSync', (file: fs.PathOrFileDescriptor, ...rest: unknown[]) =>
+    (String(file).startsWith(CONFIG_FILE) ? undefined : (write as (...a: unknown[]) => void)(file, ...rest)));
+  const renames = mock.method(fs, 'renameSync', (from: fs.PathLike, to: fs.PathLike) => (String(to) === CONFIG_FILE ? undefined : rename(from, to)));
+  const app = express();
+  app.use(express.json());
+  app.use('/api/indexers', createIndexerTableRoutes({ fetchFromIndexer }));
+  const server = app.listen(0, '127.0.0.1');
+  servers.push(server);
+  await new Promise<void>(r => server.once('listening', () => r()));
+  const update = async (body: unknown) => {
+    let status = 0, message = '';
+    await captureLogs(async () => {
+      const r = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/api/indexers/Edited/update`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      status = r.status;
+      message = ((await r.json()) as { message: string }).message;
+    });
+    return { status, message };
+  };
+  const saved = () => { const i = configData.indexers.find(x => x.name === 'Edited')!; return [i.url, i.apiKey, i.local]; };
+  const to = encodeURIComponent(`http://127.0.0.1:${localPort}/api`);
+  try {
+    configData.indexers = [{ name: 'Edited', url: 'http://indexer.test/api', apiKey: 'k', enabled: true, local: false }];
+    await withNames({ 'indexer.test': [ON_THE_INTERNET] }, async () => {
+      // An internet address whose test search is sent to a local one: refused, and the indexer stays as it was.
+      const sent = await update({ url: `http://indexer.test/to/${to}`, apiKey: 'k1' });
+      assert.equal(sent.status, 422, sent.message);
+      assert.match(sent.message, /on this computer or the home network/);
+      assert.deepEqual([saved(), reached], [['http://indexer.test/api', 'k', false], []]);
+      // To a local address: a local indexer from now on, which may be sent to local addresses.
+      const home = await update({ url: `http://127.0.0.1:${indexerPort}/to/${to}`, apiKey: 'k2' });
+      assert.equal(home.status, 200, home.message);
+      assert.deepEqual(saved(), [`http://127.0.0.1:${indexerPort}/to/${to}`, 'k2', true]);
+      assert.ok(reached.length >= 1, 'its test search was followed to the local address');
+      // Back to its internet address: an indexer on the internet again.
+      const far = await update({ url: 'http://indexer.test/api', apiKey: 'k3' });
+      assert.equal(far.status, 200, far.message);
+      assert.deepEqual(saved(), ['http://indexer.test/api', 'k3', false]);
+      // A new key alone settles it again too, from the address it keeps.
+      configData.indexers[0].local = true;
+      const key = await update({ apiKey: 'k4' });
+      assert.equal(key.status, 200, key.message);
+      assert.deepEqual(saved(), ['http://indexer.test/api', 'k4', false]);
+    });
+    assert.ok(writes.mock.callCount() > 0 && renames.mock.callCount() > 0, 'each change was saved');
+  } finally {
+    writes.mock.restore();
+    renames.mock.restore();
+  }
+});
+
+test("the Status page's check of an indexer holds it to where it was added", async () => {
+  const to = encodeURIComponent(`http://127.0.0.1:${localPort}/caps`);
+  await withNames({ 'indexer.test': [ON_THE_INTERNET] }, async () => {
+    let state: Awaited<ReturnType<typeof checkIndexer>> | undefined;
+    // Saved as on the internet, and one that is not saved at all (settled from its address): neither is followed.
+    configData.indexers = [{ name: 'Checked far', url: `http://indexer.test/to/${to}`, apiKey: 'k', enabled: true, local: false }];
+    for (const name of ['Checked far', 'Checked unsaved']) {
+      await captureLogs(async () => { state = await checkIndexer({ name, url: `http://indexer.test/to/${to}`, apiKey: 'k' }); });
+      assert.equal(state?.tone, 'danger', name);
+      assert.match(state?.message ?? '', /on this computer or the home network/, name);
+    }
+    assert.deepEqual(reached, []);
+    // One on the internet that answers by itself is fine, and a local one is followed.
+    await captureLogs(async () => { state = await checkIndexer({ name: 'Checked plain', url: 'http://indexer.test/api', apiKey: 'k' }); });
+    assert.deepEqual([state?.tone, state?.message], ['ok', 'Answering']);
+    configData.indexers = [{ name: 'Checked home', url: `http://127.0.0.1:${indexerPort}/to/${to}`, apiKey: 'k', enabled: true, local: true }];
+    await captureLogs(async () => { state = await checkIndexer({ name: 'Checked home', url: `http://127.0.0.1:${indexerPort}/to/${to}`, apiKey: 'k' }); });
+    assert.deepEqual([state?.tone, state?.message, reached.length], ['ok', 'Answering', 1]);
+  });
 });
