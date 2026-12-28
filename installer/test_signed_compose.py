@@ -39,7 +39,7 @@ ROGUE_COMPOSE = (
 
 class EnvPortReading(Install):
     """Reading CODENAME_KAIJU_PORT from a kept folder's .env without following links, within a size limit, as a plain
-    number from 1 to 65535."""
+    number from 1 to 65535, written as Docker Compose reads it."""
 
     def setUp(self):
         super().setUp()
@@ -92,6 +92,50 @@ class EnvPortReading(Install):
         for bad in ('0', '65536', '99999', '-80', '+80', '80.0', 'abc', '', '127.0.0.1:1450', '1450:1337', '\u0661\u0664\u0665\u0660'):
             with self.subTest(bad=bad):
                 self.assertEqual(self.port_kept(f'CODENAME_KAIJU_PORT={bad}\n'), 1337)
+
+    def test_a_port_in_quotes_is_kept(self):
+        for line in ('CODENAME_KAIJU_PORT="1450"', "CODENAME_KAIJU_PORT='1450'"):
+            with self.subTest(line=line):
+                self.assertEqual(self.port_kept(line + '\n'), 1450)
+        for line in ('CODENAME_KAIJU_PORT="1450', 'CODENAME_KAIJU_PORT="1450\'', 'CODENAME_KAIJU_PORT=" 1450"', 'CODENAME_KAIJU_PORT=""'):
+            with self.subTest(not_a_number_to_compose=line):
+                self.assertEqual(self.port_kept(line + '\n'), 1337)
+
+    def test_a_port_with_spaces_around_it_is_kept(self):
+        for line in ('CODENAME_KAIJU_PORT = 1450', 'CODENAME_KAIJU_PORT= 1450', 'CODENAME_KAIJU_PORT =1450', '  CODENAME_KAIJU_PORT=1450',
+                     '\tCODENAME_KAIJU_PORT=1450', 'CODENAME_KAIJU_PORT=1450  ', 'CODENAME_KAIJU_PORT=1450\t', 'CODENAME_KAIJU_PORT = "1450"  '):
+            with self.subTest(line=line):
+                self.assertEqual(self.port_kept(line + '\n'), 1450)
+
+    def test_a_port_with_a_comment_behind_it_is_kept(self):
+        for line in ('CODENAME_KAIJU_PORT=1450 # the TV has this one', 'CODENAME_KAIJU_PORT=1450   #', 'CODENAME_KAIJU_PORT="1450" # mine',
+                     "CODENAME_KAIJU_PORT='1450'# mine"):
+            with self.subTest(line=line):
+                self.assertEqual(self.port_kept(line + '\n'), 1450)
+        for line in ('CODENAME_KAIJU_PORT=1450# to Compose part of the value', 'CODENAME_KAIJU_PORT=1450 mine',
+                     '# CODENAME_KAIJU_PORT=1450', '#CODENAME_KAIJU_PORT=1450'):
+            with self.subTest(no_port_to_compose=line):
+                self.assertEqual(self.port_kept(line + '\n'), 1337)
+
+    def test_a_port_behind_export_is_kept(self):
+        for line in ('export CODENAME_KAIJU_PORT=1450', 'export   CODENAME_KAIJU_PORT=1450', '  export\tCODENAME_KAIJU_PORT = "1450" # mine'):
+            with self.subTest(line=line):
+                self.assertEqual(self.port_kept(line + '\n'), 1450)
+        for line in ('exportCODENAME_KAIJU_PORT=1450', 'MY_CODENAME_KAIJU_PORT=1450', 'CODENAME_KAIJU_PORT_2=1450'):
+            with self.subTest(another_name=line):
+                self.assertEqual(self.port_kept(line + '\n'), 1337)
+
+    def test_the_last_of_two_lines_counts(self):
+        self.assertEqual(self.port_kept('CODENAME_KAIJU_PORT=1500\nMINE=1\nexport CODENAME_KAIJU_PORT="1450"\n'), 1450)
+        self.assertEqual(self.port_kept('CODENAME_KAIJU_PORT="1450"\nCODENAME_KAIJU_PORT=1500'), 1500)  # no line end after it
+        self.assertEqual(self.port_kept('CODENAME_KAIJU_PORT=1450\nCODENAME_KAIJU_PORT=mine\n'), 1337)  # the last one is no number
+
+    def test_a_file_with_windows_line_ends_keeps_its_port(self):
+        self.assertEqual(self.port_kept('# mine\r\nCODENAME_KAIJU_PORT=1450\r\nCODENAME_KAIJU_UID=1234\r\n'), 1450)
+        self.assertEqual(self.port_kept('CODENAME_KAIJU_PORT="1450"\r\n'), 1450)
+
+    def test_a_byte_order_mark_before_the_first_line_is_passed_over(self):
+        self.assertEqual(self.port_kept('\ufeffCODENAME_KAIJU_PORT=1450\n'), 1450)
 
     def test_run_refuses_what_is_no_port(self):
         for bad in ('0', '65536', '\u0661\u0663\u0663\u0667'):
@@ -346,8 +390,9 @@ class UpdateUsesSignedCompose(test_update.Update):
                 c = self.app_container()
                 self.assertEqual((c['user'], c['ports']), ('2001:2002', '1400:1337'))
 
-    def test_update_keeps_a_port_under_1024(self):
-        for env, port in (('CODENAME_KAIJU_PORT=80\n', 80),):
+    def test_update_keeps_a_port_under_1024_and_one_written_as_compose_reads_it(self):
+        for env, port in (('CODENAME_KAIJU_PORT=80\n', 80),
+                          ('CODENAME_KAIJU_PORT=1500\n  export CODENAME_KAIJU_PORT = "1450"  # the TV has this one\r\n', 1450)):
             with self.subTest(env=env):
                 self.setUp()
                 self.mine('.env', env)

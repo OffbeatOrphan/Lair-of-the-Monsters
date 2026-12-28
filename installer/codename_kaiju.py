@@ -754,6 +754,13 @@ def pick_port(laptop, kept=None):
     return port
 
 
+# The port's line in .env as Docker Compose reads such a file: spaces before the name and around the `=`, `export` before
+# the name, the number in single or double quotes, spaces and then a comment behind it (behind a bare number the `#` needs a
+# space before it: Compose takes `1450#` for the value). Anything else Compose would not take for that number either.
+ENV_PORT_LINE = re.compile(rf'^[ \t]*(?:export[ \t]+)?{PORT_NAME}[ \t]*=(.*)$', re.M)
+ENV_NUMBER = re.compile(r"""[ \t]*(?:(["'])([0-9]{1,5})\1[ \t\r]*(?:\#.*)?|([0-9]{1,5})[ \t\r]*(?: \#.*)?)""")
+
+
 def kept_port(folder):
     """The port in a kept folder's own values (.env), or None when it holds none. Opened down from the home folder without
     following a link, within ENV_LIMIT bytes, and accepted only as a port number."""
@@ -767,15 +774,9 @@ def kept_port(folder):
         return None
     if len(data) > ENV_LIMIT:
         return None
-    found = re.findall(rf'^{PORT_NAME}=(.*)$', data.decode('utf-8', errors='replace'), re.M)
-    if not found:
-        return None
-    raw = found[-1].rstrip(' \t\r')
-    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ('"', "'"):
-        raw = raw[1:-1]
-    if not re.fullmatch(r'[0-9]{1,5}', raw):
-        return None
-    port = int(raw)
+    found = ENV_PORT_LINE.findall(data.decode('utf-8-sig', errors='replace'))  # without a byte order mark, as Compose
+    number = ENV_NUMBER.fullmatch(found[-1]) if found else None  # the last line counts, as for Compose
+    port = int(number[2] or number[3]) if number else None
     return port if valid_port(port) else None
 
 
