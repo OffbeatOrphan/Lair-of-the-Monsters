@@ -1,13 +1,13 @@
 // A request to TVDB that failed or timed out is no answer: the Title lookup never keeps it as "no remake" or "no English
 // name" for a day, however late it fails, and leaves TVDB alone for a minute before it asks the same thing again. A real
-// "no" is kept a day. All through resolveTitle, which the stream list calls; TVDB and Cinemeta are stand-ins.
+// "no" is kept a day. Through resolveTitle, which the stream list calls; TVDB and Cinemeta are stand-ins.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/title-lookup-failures.test.ts
 import { after, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { configData } from '../../src/config/index.ts';
 import { resolveTitle, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from '../../src/addon/titleResolver.ts';
-import { clearTvdbToken } from '../../src/idResolver.ts';
+import { clearTvdbToken, detectRemake } from '../../src/idResolver.ts';
 import { captureLogs } from './capture-logs.ts';
 
 /** How TVDB answers one kind of request: as usual, a status, no answer in the request's own time, or `none` (it has none). */
@@ -127,6 +127,14 @@ test('a real "no remake" is kept', async () => {
   pass(60);
   assert.equal((await lookUp(1006)).hasRemake, false);
   assert.equal(timesAsked(SEARCH), 1);
+});
+
+test('no TVDB key is no failure: the remake check is asked at once when one is set', async () => {
+  const key = configData.searchConfig;
+  configData.searchConfig = {};
+  // With no key TVDB gives no name, so the check is asked by a name of its own
+  try { await captureLogs(async () => { assert.equal(await detectRemake('Glass Pier'), undefined); }); } finally { configData.searchConfig = key; }
+  await captureLogs(async () => { assert.equal(await detectRemake('Glass Pier'), true); });
 });
 
 for (const by of ['imdb', 'tvdb'] as const) {

@@ -376,7 +376,7 @@ export async function detectRemake(title: string): Promise<boolean | undefined> 
     return cached.remake;
   }
 
-  if (failedLately(cacheKey)) return undefined;
+  if (!config.searchConfig?.tvdbApiKey || failedLately(cacheKey)) return undefined;
 
   const token = await getTvdbToken();
   if (!token) {
