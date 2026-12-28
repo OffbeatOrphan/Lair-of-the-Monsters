@@ -10,7 +10,7 @@ const redirect = redirectConfigDir('kaiju-stats-errors-');
 after(() => redirect.restore());
 
 const { configData } = await import('../../src/config/index.ts');
-const { trackQuery, getIndexerStats, resetAllStats } = await import('../../src/statsTracker.ts');
+const { trackQuery, trackGrab, getIndexerStats, recentNzbDownloadMs, resetAllStats } = await import('../../src/statsTracker.ts');
 
 const savedIndexers = configData.indexers;
 after(() => { configData.indexers = savedIndexers; });
@@ -47,4 +47,14 @@ test('trackQuery caps stored errorMessage length after scrubbing secrets', () =>
 
   trackQuery('LongIdx', false, 40, 0, 'Request limit reached');
   assert.equal(getIndexerStats('LongIdx')?.queryHistory.at(-1)?.errorMessage, 'Request limit reached');
+});
+
+test('statsTracker handles a non-string indexer name without throwing', () => {
+  resetAllStats();
+  for (const odd of [123, null, undefined, { name: 'x' }] as unknown as string[]) {
+    trackQuery(odd, true, 50, 3);
+    trackGrab(odd, 'Some.Release.2026', 80);
+    assert.ok(getIndexerStats(odd));
+    assert.equal(recentNzbDownloadMs(odd), 80);
+  }
 });

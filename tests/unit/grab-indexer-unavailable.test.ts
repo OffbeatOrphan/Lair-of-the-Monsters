@@ -53,6 +53,21 @@ test('a good NZB comes back as text', async () => {
   assert.equal((await grabPath('/ok')).nzb, VALID_NZB);
 });
 
+test('grabNzb handles a non-string indexer name without throwing', async () => {
+  const { configData } = await import('../../src/config/index.ts');
+  const prev = configData.indexers;
+  configData.indexers = [...prev, { name: 123 as unknown as string, url: base, apiKey: 'k', enabled: true, local: true }];
+  try {
+    let nzb: string | undefined;
+    await captureLogs(async () => {
+      nzb = await grabNzb(`${base}/ok?n=${++n}`, `Odd Name Test ${n}`, undefined, '', 123 as unknown as string);
+    });
+    assert.equal(nzb, VALID_NZB);
+  } finally {
+    configData.indexers = prev;
+  }
+});
+
 test('indexer 429: a plain error, not a Source failure', async () => {
   const err = await failure('/429');
   assert.equal(isSourceFailure(err), false, err.message);

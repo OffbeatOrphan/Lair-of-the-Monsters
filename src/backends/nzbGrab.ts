@@ -50,7 +50,7 @@ export async function grabNzb(
   hideBracedPasswords({ nzbUrl, title });
   const budgetStart = Date.now();
   const remainingBudget = () => budgetMs ? Math.max(1000, budgetMs - (Date.now() - budgetStart)) : 30000;
-  const indexerForLog = indexerName?.trim() || '(unknown)';
+  const indexerForLog = (typeof indexerName === 'string' ? indexerName.trim() : '') || '(unknown)';
   // Check if NZB was already downloaded during health checks
   let nzbContent = getCachedNzbContent(nzbUrl);
   let freshlyDownloaded = false;

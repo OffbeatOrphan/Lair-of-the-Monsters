@@ -97,12 +97,13 @@ statsData = loadStatsFile();
 // Resolve an indexer name to its stored key, matching case-insensitively when no
 // exact key exists. Prevents capitalization differences from creating two stats rows.
 function findIndexerKey(indexerName: string): string {
-  if (statsData.indexers[indexerName]) return indexerName;
-  const lower = indexerName.toLowerCase();
+  const name = typeof indexerName === 'string' ? indexerName : '(unknown)';
+  if (statsData.indexers[name]) return name;
+  const lower = name.toLowerCase();
   for (const key of Object.keys(statsData.indexers)) {
     if (key.toLowerCase() === lower) return key;
   }
-  return indexerName;
+  return name;
 }
 
 /** Maximum characters kept for a single query error in stats.json. */
