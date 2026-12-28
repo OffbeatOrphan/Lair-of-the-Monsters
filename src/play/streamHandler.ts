@@ -265,17 +265,6 @@ const isNoVerdict = (err: unknown): boolean =>
 const canBeFetched = (release: PlaySource, walk: WalkLimits, play: PlayContext | undefined): boolean =>
   indexersLeft(release, play).some(i => !walk.skips(i));
 
-/** Prepare a Source (`prepareSource`), and note on its walk whether the hunt has a verdict on it (`noVerdict`). */
-export async function prepareStream(playSource: PlaySource, play?: PlayContext, logPrefix = '', walk?: WalkLimits): Promise<StreamData> {
-  try {
-    return await prepareSource(playSource, play, logPrefix, walk);
-  } catch (err) {
-    if (isNoVerdict(err)) walk?.noVerdict.add(sourceKey(playSource));
-    else walk?.noVerdict.delete(sourceKey(playSource));
-    throw err;
-  }
-}
-
 /**
  * Complete stream preparation pipeline:
  * 0. Already prepared on the Backend, or remembered ready (and its first byte still served)?
@@ -284,7 +273,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
  * 3. Hand the Source to the Backend and wait for its video
  * 4. Probe the first byte
  */
-async function prepareSource(playSource: PlaySource, play?: PlayContext, logPrefix = '', walk?: WalkLimits): Promise<StreamData> {
+export async function prepareStream(playSource: PlaySource, play?: PlayContext, logPrefix = '', walk?: WalkLimits): Promise<StreamData> {
   const { nzbUrl, title, isSeasonPack, indexerName } = playSource;
   const contentType = play?.type || undefined;
   // The Backend is sent the file pattern, which for a daily show also finds the file named by its aired date.
@@ -935,6 +924,17 @@ export async function handleStream(
     return candidates.slice(0, end).flatMap((c, i) =>
       (walk.noVerdict.has(sourceKey(c)) && !cameBack.has(sourceKey(c)) && canBeFetched(c, walk, play) ? [i] : []));
   };
+  /** Prepare a Source for this hunt, and note whether the hunt has a verdict on it: here and not in the prepare, which
+   *  another hunt may have begun. An indexer that refused it there is one this hunt skips too. */
+  const prepareFor = (candidate: RegenerationCandidate): Promise<StreamData> => {
+    const prepared = getOrCreateStream(candidate, play, { verbose, walk });
+    prepared.catch(err => {
+      if (isNoVerdict(err)) walk?.noVerdict.add(sourceKey(candidate));
+      else walk?.noVerdict.delete(sourceKey(candidate));
+      for (const indexer of refusedBy(err)) walk?.refused(indexer);
+    });
+    return prepared;
+  };
   const takeUp = (back: number[]): number[] => { for (const i of back) cameBack.add(sourceKey(candidates[i])); return back; };
   /** The clicked entry's hunt from `start` on: what came back goes before the rest of its kind, sure or maybe. */
   const orderFrom = (start: number): number[] => {
@@ -1012,7 +1012,7 @@ export async function handleStream(
     wentBack = true;
     console.log(`↩️ ${why}: back to the first Source, still usable [1/${maxCandidates}]: ${named(first.title)}`);
     try {
-      const waited = await keep.wait(getOrCreateStream(first, play, { verbose, walk }));
+      const waited = await keep.wait(prepareFor(first));
       if (!waited.done) {
         if (!req.socket.destroyed) selfRedirect(0);
         return 'stopped';
@@ -1083,7 +1083,10 @@ export async function handleStream(
     if (!isAllowedForPlay(play, candidate)) continue;
 
     // Skip candidates already known to be dead.
-    if (recall(candidate, play).dead) {
+    const remembered = recall(candidate, play);
+    if (remembered.dead) {
+      // Dead on its indexers only (another hunt, or an earlier press, found it so): no verdict on the Release.
+      if (remembered.onIndexersOnly) walk?.noVerdict.add(sourceKey(candidate));
       if (logDeadSkips) console.log(`\u23ED\uFE0F Source memory (dead, skipped) [${i + 1}/${maxCandidates}]: ${named(candidate.title)}`);
       continue;
     }
@@ -1096,7 +1099,7 @@ export async function handleStream(
     if (keep.timeUp() && !req.socket.destroyed) {
       // An unsure odd name is not started before its lookup: the resumed request looks it up first.
       if (!isPreparing(candidate, play) && candidate.nameCheck !== 'unsure') {
-        getOrCreateStream(candidate, play, { verbose, walk }).catch(() => {});
+        prepareFor(candidate).catch(() => {});
       }
       selfRedirect(Math.max(i, resumeAt));
       return;
@@ -1126,7 +1129,7 @@ export async function handleStream(
       const switchAtMs = redirectCount === 0 && switchMs > 0 && i === firstOfHunt && !cameBack.has(sourceKey(candidate)) && candidateOrder.length > 1
         ? Math.max(0, switchMs - (Date.now() - streamStartTime))
         : undefined;
-      const waited = await keep.wait(getOrCreateStream(candidate, play, { verbose, walk }), switchAtMs);
+      const waited = await keep.wait(prepareFor(candidate), switchAtMs);
       if (!waited.done) {
         if (waited.timeUp) {
           // Still preparing when this request's time is up: a self-redirect resumes at this Source.

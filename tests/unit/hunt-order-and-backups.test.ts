@@ -105,6 +105,9 @@ async function makeIndexer(name: string, offered: Offered[], { backup = false, h
 }
 
 const app = express();
+/** Play requests that came in: a request joins a prepare under way in the same turn it comes in. */
+let playsAsked = 0;
+app.use('/stremio/:manifestKey/play', (_req, _res, next) => { playsAsked++; next(); });
 app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStream }));
 const base = await listen(app);
 
@@ -426,3 +429,64 @@ for (const [when, heldNzbs] of [['during the grab its indexer then refuses', tru
     assert.deepEqual([fast.grabbed, slower.grabbed], [heldNzbs ? [one] : [one, two], [one]]);
   });
 }
+
+// A clicked entry's hunt also tries the backup's copy of a Release that another hunt, or an earlier press, found refused or gone.
+test('two Device profiles click the same Release, whose indexer refuses it: each plays the backup\'s copy', async () => {
+  const { id, r } = film('Twin Lantern');
+  const [one, two] = [r('AAAA'), r('BBBB')];
+  const main = await makeIndexer('Main', offer([one, two]), { grab: REFUSES, heldNzbs: [one] });
+  const backup = await makeIndexer('Backup', offer([one, two]), { backup: true });
+  const laptop = await search(id, [main, backup]), tv = await listOf(id, TV);
+  const before = playsAsked;
+  const presses = [plays(entryOf(laptop, one).url), plays(entryOf(tv, one).url)];
+  await until(() => main.grabbed.length > 0 && playsAsked === before + 2, 'the one grab of both is under way');
+  main.releaseNzbs();
+  assert.deepEqual(await Promise.all(presses), [one, one]);
+  assert.deepEqual([main.grabbed, backup.grabbed], [[one], [one]], 'neither hunt asks the indexer that refused again');
+});
+
+for (const clicked of [true, false]) {
+  test(`${clicked ? 'a clicked entry\'s hunt' : 'Pulse Hunt'} passes a Release another hunt found gone, and plays it once the backup has a copy`, async () => {
+    const { id, r } = film(clicked ? 'Lost Compass' : 'Found Compass');
+    const [gone, other] = [r('AAAA'), r('BBBB')];
+    reactorSays.set(other, BUSY);
+    const main = await makeIndexer('Main', offer([gone, other]), { grab: title => (title === gone ? 404 : undefined) });
+    const backup = await makeIndexer('Backup', offer([gone]), { backup: true });
+    const laptop = await search(id, [main, backup]), tv = await listOf(id, TV);
+    assert.equal(await plays(entryOf(laptop, gone).url), gone);
+    assert.equal(await plays((clicked ? entryOf(tv, other) : tv[0]).url), gone);
+    assert.equal(main.grabbed.filter(title => title === gone).length, 1, 'the taken down link is not asked for again');
+  });
+}
+
+test('a press left before the backups were asked: the next entry\'s hunt plays the backup\'s copy of the Release the first found gone', async () => {
+  const { id, r } = film('Broken Compass');
+  const [gone, other] = [r('AAAA'), r('BBBB')];
+  let answer!: (a: PrepareAnswer) => void;
+  reactorSays.set(other, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+  const main = await makeIndexer('Main', offer([gone, other]), { grab: title => (title === gone ? 404 : undefined) });
+  const entries = await search(id, [main, await makeIndexer('Backup', offer([gone]), { backup: true })]);
+  const from = reactor.prepares.length;
+  const left = new AbortController();
+  const first = fetch(entryOf(entries, gone).url, { redirect: 'manual', signal: left.signal }).catch(() => undefined);
+  await until(() => triedSince(from).includes(other), 'the first press went on to the other release');
+  left.abort();
+  await first;
+  const before = playsAsked;
+  const played = plays(entryOf(entries, other).url);
+  await until(() => playsAsked > before, 'the second press waits on the check under way');
+  answer(BUSY);
+  assert.equal(await played, gone);
+});
+
+test('a Release another hunt found bad stays out of a clicked entry\'s hunt, whatever copy the backup has', async () => {
+  const { id, r } = film('Rusty Anchor');
+  const [bad, other] = [r('AAAA'), r('BBBB')];
+  reactorSays.set(bad, DEAD).set(other, BUSY);
+  const main = await makeIndexer('Main', offer([bad, other]));
+  const backup = await makeIndexer('Backup', offer([bad]), { backup: true });
+  const entries = await search(id, [main, backup]);
+  assert.equal(await plays(entryOf(entries, bad).url), undefined, 'the failure video');
+  assert.equal(await plays(entryOf(entries, other).url), undefined, 'the failure video');
+  assert.deepEqual([main.grabbed.filter(title => title === bad), backup.grabbed], [[bad], []]);
+});
