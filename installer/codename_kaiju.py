@@ -1316,10 +1316,10 @@ def remove_helper(laptop):
 def remove_helper_marks(owner):
     """The helper's own files in the settings folder, which are no settings: its sign of life (Codename: Kaiju would look for
     a helper that is not there), a helper Codename: Kaiju fetched for the rescue program, whole or half, and a request to
-    update. Everything else there stays. A settings folder that is a link is not followed."""
+    update or to look. Everything else there stays. A settings folder that is a link is not followed."""
     try:
         with folder_fd(owner.home, (FOLDER, 'config')) as config:
-            for name in (ALIVE_FILE, NEW_HELPER, f'.{NEW_HELPER}.part', REQUEST_FILE):
+            for name in (ALIVE_FILE, NEW_HELPER, f'.{NEW_HELPER}.part', REQUEST_FILE, LOOK_REQUEST):
                 take_away(config, name)
     except (FileNotFoundError, NotADirectoryError):
         pass
@@ -1331,10 +1331,10 @@ def remove_helper_marks(owner):
 # --- run: the helper's loop, run as root by its service. It reads only fixed files, as data, and never runs
 # or opens anything a file names. Its jobs: the computer's address once a round; keeping the computer awake while a
 # video plays, at each look; looking for a newer Version; taking a request,
-# to update or to go back.
+# to update, to go back or to look at once.
 ROUND = 60  # seconds between rounds
 LOOK = 15  # seconds between looks at the "playing" file
-ASK = 5  # seconds between looks for a request to update
+ASK = 5  # seconds between looks for a request to update, or to look for a newer Version
 
 
 def run(laptop, folder, port):
@@ -1346,6 +1346,7 @@ def run(laptop, folder, port):
     awake, looking, alive = Awake(laptop, folder), Looking(laptop, folder), Alive(laptop, folder)
     handing = HandOver(laptop, folder, port, looking, alive)
     handing.start()
+    clicks = LookNow(laptop, folder, looking, handing)
     last_round = None
     while True:
         new_round = last_round is None or laptop.now() - last_round >= ROUND
@@ -1360,6 +1361,7 @@ def run(laptop, folder, port):
             alive.renew()  # last: only a helper that got through the whole round is alive
         for _ in range(LOOK // ASK):
             handing.look()
+            clicks.look()
             laptop.sleep(ASK)
 
 
@@ -1489,7 +1491,7 @@ def playing_now(laptop, folder):
     return stat.S_ISREG(st.st_mode) and -AHEAD <= age <= FRESH
 
 
-# Looking for a newer Version, as the helper starts and every 6 hours by the computer's clock, so the hours
+# Looking for a newer Version, as the helper starts and every hour by the computer's clock, so the hours
 # it slept count: the list of the repo's Releases, and of them the highest number above the Version that runs. A Version
 # is offered only Versions no longer marked a pre-release; a Test Version is offered both, pre-releases too. One
 # not signed by the owner, or whose Version file names another number, is passed over for the next highest. When the list
@@ -1503,7 +1505,7 @@ FIRST_PLACE = 'https://api.github.com/repos/OffbeatOrphan/Codename-Kaiju/release
 # Nothing here writes it, and Codename: Kaiju cannot reach it; what it leads to must be signed all the same.
 ROOTS_PLACE = '/etc/codename-kaiju/place'
 PLACES_FILE = 'place.json'  # in the helper's own folder: Places, below
-LOOK_FOR_VERSION = 6 * 3600  # seconds between looks
+LOOK_FOR_VERSION = 3600  # seconds between looks
 LOOK_AGAIN = 300  # seconds between looks while the list has not answered since the helper started
 LOOK_LIMIT = 60  # seconds a look's downloads may keep the helper's other jobs waiting
 LIST_SIZE, SMALL = 10 << 20, 64 << 10  # the most bytes read of the list, and of a Version file or a signature
@@ -1531,15 +1533,17 @@ class Looking:
         self.looked = None  # when, by the computer's clock
         self.answered = False  # whether the list has, since the helper started
         self.newest = None  # the Newest found by the last look that got an answer; None: nothing newer
+        self.failed = False  # whether the last look did
 
-    def look(self):
+    def look(self, at_once=False):
         now = self.laptop.wall_clock()
         wait = LOOK_FOR_VERSION if self.answered else LOOK_AGAIN
-        if self.looked is not None and abs(now - self.looked) < wait:  # abs: a clock set back
+        if not at_once and self.looked is not None and abs(now - self.looked) < wait:  # abs: a clock set back
             return
-        self.looked = now
+        self.looked, self.failed = now, True
         try:
             self.find()
+            self.failed = False
         except Exception as e:  # whatever the list holds, what Codename: Kaiju was told stays and the helper's other jobs go on
             print(f'Could not look for a newer Version of Codename: Kaiju ({e or type(e).__name__})', file=sys.stderr, flush=True)
 
@@ -1753,6 +1757,56 @@ def newer(releases, installed, least=None):
         notes = r.get('body') if isinstance(r.get('body'), str) else ''
         found.append(Newest(this, notes[:NOTES], files))
     return sorted(found, key=lambda n: number(n.number), reverse=True)
+
+
+# "Check now" on the Account page: Codename: Kaiju leaves "look now <id>" (16 of 0-9 and a-f) in a file of its own, and
+# the helper looks at once and answers in another: `request`, that id; `found`, "newer", "none" or "failed"; `version`,
+# the newer one's number or null; and `lookedAt`. A look that failed leaves what Codename: Kaiju was told of the newest
+# Version as it was. While an update or a going back is under way the request waits. Only one click a minute starts a
+# look, as GitHub answers an address 60 times an hour; one sooner gets the last answer.
+LOOK_REQUEST, LOOK_ANSWER = 'look-request', 'look-answer.json'  # in Codename: Kaiju's settings folder (src/setup/lookNow.ts)
+LOOK_NOW = re.compile(r'look now ([0-9a-f]{16})\n?', re.ASCII)
+LOOK_REQUEST_AGE = 90  # seconds after which a request is thrown away: Codename: Kaiju waits no longer for the answer
+CLICKS_APART = 60  # the least seconds between two looks a click starts
+
+
+class LookNow:
+    def __init__(self, laptop, folder, looking, handing):
+        self.laptop, self.folder, self.looking, self.handing = laptop, folder, looking, handing
+        self.last = None  # when a click last started a look, by the computer's clock
+
+    def look(self):
+        asked = self.take_request()
+        if asked is None:
+            return
+        now = self.laptop.wall_clock()
+        at_once = self.last is None or abs(now - self.last) >= CLICKS_APART
+        if at_once:
+            self.last = now
+        self.looking.look(at_once)
+        newest, failed = self.looking.newest, self.looking.failed
+        told = {'request': asked, 'found': 'failed' if failed else 'newer' if newest else 'none',
+                'version': newest.number if newest and not failed else None, 'lookedAt': iso(self.looking.looked)}
+        try:
+            tell_codename_kaiju(self.laptop, self.folder, LOOK_ANSWER, told)
+        except OSError as e:
+            print(f'Could not write {LOOK_ANSWER} in {self.folder}/config: {e}', file=sys.stderr, flush=True)
+
+    def take_request(self):
+        """The id of Codename: Kaiju's request to look now; None without one. What is there goes, whatever it is."""
+        try:
+            with settings_folder(self.folder) as config:
+                if os.access(NEW_HELPER, os.F_OK, dir_fd=config, follow_symlinks=False) or self.handing.under_way():
+                    return None
+                words, left = read_request(config, LOOK_REQUEST)
+                take_away(config, LOOK_REQUEST)
+        except OSError:  # none; or one that cannot be taken away, which would have it look again and again
+            return None
+        asked, age = LOOK_NOW.fullmatch(words), self.laptop.wall_clock() - left
+        if not asked or not -AHEAD <= age <= LOOK_REQUEST_AGE:
+            print(f'A request to look of another form, or an old one, is thrown away: {words!a}', file=sys.stderr, flush=True)
+            return None
+        return asked[1]
 
 
 # Handing over: the first step of every update, done by the helper already on
@@ -2087,10 +2141,10 @@ class HandOver:
             return f.read()
 
 
-def read_request(config):
+def read_request(config, name=REQUEST_FILE):
     """(its words, when it was left) of the request in the open settings folder; no words for anything but a plain file."""
     try:
-        with open_entry(config, REQUEST_FILE) as fd:
+        with open_entry(config, name) as fd:
             st = os.fstat(fd)
             plain = stat.S_ISREG(st.st_mode) and st.st_size < 100
             return os.read(fd, 100).decode(errors='replace') if plain else '', st.st_mtime
