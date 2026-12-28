@@ -773,7 +773,7 @@ class RepairRestoresMissingNowCompose(test_rescue_setup.TheRepairLine):
 
 class UpdatingFromAndGoingBackTo094(test_update.Update):
     """0.9.4's install (with 0.9.4's helper running Compose from the folder) updates to 0.9.5, goes back by itself,
-    and 0.9.4's helper put back halfway finishes going back cleanly with what 0.9.5 left behind."""
+    and 0.9.4's helper put back halfway starts 0.9.4 as the folder's owner, from the .env 0.9.5's helper left."""
 
     def setUp(self):
         test_update.a_with_0_9_4s_helper(self)
@@ -794,12 +794,27 @@ class UpdatingFromAndGoingBackTo094(test_update.Update):
         c = next(c for c in self.laptop.containers if c['name'] == 'codename-kaiju-codename-kaiju-1')
         self.assertEqual(c['user'], '2001:2002')
 
-    def test_0_9_4s_helper_put_back_halfway_finishes_going_back_from_what_0_9_5_left(self):
-        for part in ('put_in_place', 'check', 'go_back'):
+    def test_0_9_4s_helper_put_back_halfway_starts_0_9_4_from_env_as_the_folders_owner(self):
+        """0.9.5's helper stops once 0.9.5 was started or checked; 0.9.4's, put back, goes back its own way: Compose on the
+        folder's compose file, reading the folder's .env."""
+        for part in ('put_in_place', 'check'):
             with self.subTest(part=part):
                 self.setUp()
+                self.laptop.folder_owner = (2001, 2002)
+                self.mine('.env', 'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=1234\nCODENAME_KAIJU_GID=1235\nMINE=1\n')
                 self.b(helper(then=f'# 0.1.2\ndef stops(self, *a, _real=Update.{part}):\n    _real(self, *a)\n    sys.exit(1)\nUpdate.{part} = stops'))
-                self.fails_and_goes_back(silent=('0.1.2',))
+                self.laptop.silent, self.laptop.b_changes = ('0.1.2',), True
+                self.laptop.compose_runs.clear()
+                self.click(14)
+                self.assertEqual((self.told()['state'], self.laptop.runs()), ('went back', '0.1.1'), self.said)
+                last = self.laptop.compose_runs[-1]
+                self.assertEqual((last['argv'][last['argv'].index('-f') + 1], '--env-file' in last['argv'], last['env']),
+                                 (os.path.join(self.folder, 'docker-compose.yml'), False, None))
+                c = next(c for c in self.laptop.containers if c['name'] == 'codename-kaiju-codename-kaiju-1')
+                self.assertEqual((c['user'], c['ports']), ('2001:2002', '1400:1337'))
+                folder = self.folder_now()
+                self.assertEqual((folder['.env'], folder['config/config.json']),
+                                 ('CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=2001\nCODENAME_KAIJU_GID=2002\nMINE=1\n', '{"made": "up"}'))
 
     def test_0_9_4_updates_to_0_9_5_goes_back_by_hand_and_updates_again(self):
         self.laptop.folder_owner = (2001, 2002)

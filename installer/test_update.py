@@ -1211,6 +1211,7 @@ def put_in_place_0_9_4(self, files, number, place=None):
     if code != 0:
         raise Stop(f'Codename: Kaiju {number} did not start: {one_line(errors)}')
 Update.put_in_place = put_in_place_0_9_4
+Update.settings_to_the_owner = lambda self: None  # 0.9.4's gives nothing away and leaves .env as it is
 def way_back(laptop, folder):
     before, now = (installed_number(laptop, place) for place in (BEFORE, NOW))
     if not by_hand({'from': now, 'to': before}):
