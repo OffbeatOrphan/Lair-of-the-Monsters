@@ -1001,9 +1001,11 @@ class Remove(DockerWorld):
                 f.write('# fetched')
         with open(os.path.join(config, 'update-request'), 'w') as f:
             f.write('update to 0.1.1\n')
-        left += [os.path.join(config, n) for n in ('helper-alive', 'new-helper', '.new-helper.part', 'update-request')]
+        with open(os.path.join(config, 'look-request'), 'w') as f:
+            f.write('look now 0123456789abcdef\n')
+        left += [os.path.join(config, n) for n in ('helper-alive', 'new-helper', '.new-helper.part', 'update-request', 'look-request')]
         settings = {k: v for k, v in snapshot(self.folder).items() if k not in (
-            'config/helper-alive', 'config/update-request') and not k.startswith(('config/new-helper', 'config/.new-helper.part'))}
+            'config/helper-alive', 'config/update-request', 'config/look-request') and not k.startswith(('config/new-helper', 'config/.new-helper.part'))}
         code, out = self.remove()
         self.assertEqual(code, 0, out)
         self.assertEqual([p for p in left if os.path.lexists(p)], [])
