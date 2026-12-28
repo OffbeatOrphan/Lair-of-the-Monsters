@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { configData, saveConfigFile } from './config/schema.js';
+import { withoutSavedSecrets } from './config/savedSecrets.js';
 import { replaceFile } from './utils/replaceFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -104,6 +105,18 @@ function findIndexerKey(indexerName: string): string {
   return indexerName;
 }
 
+/** Maximum characters kept for a single query error in stats.json. */
+const MAX_ERROR_MESSAGE_CHARS = 500;
+/** Prefix scanned before truncating so a saved secret crossing the boundary is scrubbed whole. */
+const ERROR_SCRUB_SCAN_CHARS = 4096;
+
+function storedErrorMessage(errorMessage: string | undefined): string | undefined {
+  if (errorMessage === undefined) return undefined;
+  const head = errorMessage.length > ERROR_SCRUB_SCAN_CHARS ? errorMessage.slice(0, ERROR_SCRUB_SCAN_CHARS) : errorMessage;
+  const cleaned = withoutSavedSecrets(head);
+  return cleaned.length > MAX_ERROR_MESSAGE_CHARS ? `${cleaned.slice(0, MAX_ERROR_MESSAGE_CHARS - 1)}…` : cleaned;
+}
+
 // Track a query
 export function trackQuery(
   indexerName: string,
@@ -152,7 +165,7 @@ export function trackQuery(
     success,
     responseTime,
     resultCount,
-    errorMessage,
+    errorMessage: storedErrorMessage(errorMessage),
   });
   
   if (indexer.queryHistory.length > 100) {

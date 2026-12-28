@@ -59,6 +59,9 @@ function hideSaved(text: string, secrets: string[], open: string[]): string {
   return text.replace(any, (found) => (whole.has(found) ? found : '•••'));
 }
 
+/** `text` with every saved key and password replaced by `•••` (approved addresses kept whole). */
+export const withoutSavedSecrets = (text: string): string => hideSaved(text, savedSecrets(), approvedAddresses());
+
 /** The fields an answer says something in words in. The others are a page's own values: a username that is also a
  *  password must come back as it is, or the next save would save it changed. */
 const WORDS = new Set(['message', 'error', 'detail', 'reason', 'warning', 'why', 'loginError', 'login_error']);
