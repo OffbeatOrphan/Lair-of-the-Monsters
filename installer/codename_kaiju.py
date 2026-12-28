@@ -905,7 +905,9 @@ def repair(laptop, tag):
         raise Stop(f'Codename: Kaiju {tag[1:]} is older than Codename: Kaiju {runs}, which runs. Nothing was changed.\n'
                    "Copy the line again from Codename: Kaiju's page.")
     files = download_version(laptop, tag, signed=True)
-    lost = now is None and not os.path.lexists(os.path.join(laptop.system_path(HELPER_PLACE), BEGUN))
+    compose_now = os.path.join(laptop.system_path(HELPER_PLACE), NOW, COMPOSE_FILE)
+    has_compose = not os.path.islink(compose_now) and os.path.isfile(compose_now)
+    lost = (now is None or not has_compose) and not os.path.lexists(os.path.join(laptop.system_path(HELPER_PLACE), BEGUN))
     old = files if runs == tag[1:] else lost and runs and files_of(laptop, runs)
     try:
         if lost and old:
@@ -919,7 +921,7 @@ def repair(laptop, tag):
         raise Stop(f"Codename: Kaiju's helper could not be repaired:\n  {e}\n"
                    'Your settings were not touched. Once that is solved, copy the line again.') from e
     print("\nCodename: Kaiju's helper is repaired. Your settings were not touched.")
-    if now is None and not (lost and old):
+    if (now is None or not has_compose) and not (lost and old):
         print('\nThe files that say which Version runs are lost, so Codename: Kaiju offers no newer Version. To mend that, copy the\n'
               f'removal line and then the install line on its Release page, which keeps your settings:\n  {PAGES}')
 
@@ -2315,6 +2317,10 @@ def way_back(laptop, folder):
     before, now = (installed_number(laptop, place) for place in (BEFORE, NOW))
     if not by_hand({'from': now, 'to': before}):
         return None, None
+    for place in (BEFORE, NOW):
+        path = os.path.join(laptop.system_path(HELPER_PLACE), place, COMPOSE_FILE)
+        if os.path.islink(path) or not os.path.isfile(path):
+            return before, None
     name = copy_before(laptop)
     with contextlib.suppress(OSError), folder_fd(*in_folder(folder, COPIES, name or '')) as copy:
         with open_entry(copy, 'config', os.O_DIRECTORY):
@@ -2411,6 +2417,8 @@ class Update:
 
     def run(self):
         log(self.laptop, self.folder, f"Updating Codename: Kaiju {self.mark.get('from')} to {self.to}")
+        compose_env(self.owner, self.port)
+        compose_file_in(self.laptop, NOW)
         files = self.fetch()
         for ref in image_refs(files[COMPOSE_FILE].decode()):
             self.pull(ref)
@@ -2420,6 +2428,9 @@ class Update:
         """Going back by hand: from B, which runs, to A, whose files are in before/ and whose settings are in `copy`.
         As an update, the other way round: a failure is gone back from to B, with the copy just made of its settings."""
         log(self.laptop, self.folder, f"Going back from Codename: Kaiju {self.mark.get('from')} to {self.to}")
+        compose_env(self.owner, self.port)
+        compose_file_in(self.laptop, BEFORE)
+        compose_file_in(self.laptop, NOW)
         files = files_in(self.laptop, BEFORE)
         files.pop(COPY_OF_BEFORE, None)
         for ref in image_refs(files[COMPOSE_FILE].decode()):
@@ -2528,15 +2539,23 @@ class Update:
 
     def begin(self, files):
         """The next before/ and now/ stand ready, then begun.json is there: what it holds."""
+        compose_env(self.owner, self.port)
+        compose_file_in(self.laptop, NOW)
         with users_folder(self.laptop, self.owner, FOLDER, 'config'):  # a link there would fail the copy: better now
             pass
+        now_files = files_in(self.laptop, NOW)
+        for name in (COMPOSE_FILE, VERSION_FILE):
+            if name not in now_files:
+                raise Stop(f"{HELPER_PLACE}/{NOW}/{name} is missing, so Codename: Kaiju cannot go back if this fails.")
+            if name not in files:
+                raise Stop(f"Codename: Kaiju {self.to}'s {name} is missing.")
         place = self.laptop.system_path(HELPER_PLACE)
         begun = {'from': self.mark.get('from'), 'to': self.to, 'copy': copy_name(self.laptop, self.mark.get('from')),
                  'again': self.mark.get('again') is True, 'clickedAt': self.mark.get('clickedAt')}
         try:
             if not self.by_hand:
                 with open(os.path.join(place, LAST_WORKING, HELPER_UNIT), 'rb') as f:
-                    make_beside(self.laptop, BEFORE, {**files_in(self.laptop, NOW), HELPER_UNIT: f.read(),
+                    make_beside(self.laptop, BEFORE, {**now_files, HELPER_UNIT: f.read(),
                                                       COPY_OF_BEFORE: begun['copy'].encode()})
             make_beside(self.laptop, NOW, files)
             write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line(begun))
@@ -2644,10 +2663,30 @@ class Update:
             return f"Codename: Kaiju {number} could not log in to the Usenet provider: {one_line(says.get('providerDetail', ''))}"
         return None
 
+    def files_to_go_back_to(self):
+        """(files, helper folder name) of the Version to put back: normally now/, falling back to .before.new/ (copied from
+        now/ before the running Version was stopped) if now/ lost its compose file mid-update."""
+        files = files_in(self.laptop, NOW)
+        if COMPOSE_FILE in files and VERSION_FILE in files:
+            return files, NOW
+        if not self.by_hand:
+            with contextlib.suppress(OSError):
+                backup = files_in(self.laptop, f'.{BEFORE}.new')
+                backup.pop(HELPER_UNIT, None)
+                backup.pop(COPY_OF_BEFORE, None)
+                if COMPOSE_FILE in backup and VERSION_FILE in backup:
+                    try:
+                        write_as_root(self.laptop, f'{HELPER_PLACE}/{NOW}', COMPOSE_FILE, backup[COMPOSE_FILE])
+                        return backup, NOW
+                    except OSError:
+                        return backup, f'.{BEFORE}.new'
+        raise Stop(f"Codename: Kaiju's compose file ({HELPER_PLACE}/{NOW}/{COMPOSE_FILE}) is missing.")
+
     # Going back by itself. Every step can be done again, so a helper that starts in the middle does them all.
     def go_back(self, why):
         """Puts A back with its settings, and returns why and how A does. Anything raised: A does not answer yet."""
-        begun, files = read_mark(self.laptop, BEGUN) or {}, files_in(self.laptop, NOW)
+        begun = read_mark(self.laptop, BEGUN) or {}
+        files, place = self.files_to_go_back_to()
         old = number_in(files[VERSION_FILE])
         if begun.pop('passed', None):  # writing that failed halfway: from here on no helper may take B for good
             write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line(begun))
@@ -2660,7 +2699,7 @@ class Update:
             self.tell_again(can_go_back_to(self.laptop, self.folder))
             with contextlib.suppress(OSError):  # they are put back once: what A changes from now on stays
                 write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line({**begun, 'copy': None}))
-        how = self.start_again(files, old)
+        how = self.start_again(files, old, place)
         with self.alive.while_waiting(FINISH_LIMIT):
             self.remove_images(f'.{NOW}.new', (NOW, BEFORE))
         for name in (BEFORE, NOW):

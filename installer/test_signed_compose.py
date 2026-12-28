@@ -10,10 +10,11 @@ from unittest import mock
 
 import codename_kaiju
 import test_go_back
+import test_rescue_setup
 import test_update
-from test_install import APP_IMAGE, GID, Install, UID, stored, values, version_compose
+from test_hand_over import HELPERS, helper
+from test_install import APP_IMAGE, GID, Install, TAG, UID, stored, values, version_compose
 
-HELPERS = 'usr/local/lib/codename-kaiju'
 ROGUE_COMPOSE = (
     'name: codename-kaiju\n'
     'services:\n'
@@ -285,6 +286,158 @@ class GoBackByHandUsesSignedCompose(test_go_back.GoBack):
         self.assertEqual(stored(c['image']), stored(test_update.images('0.1.2')[0]))
         self.assertEqual((c['user'], c['ports']), ('2001:2002', '1400:1337'))
         self.assertEqual(c['volumes'], [f'{self.folder}/config:/app/config'])
+
+
+class RootOwnedFolderAndMissingCopies(test_update.Update):
+    """A root-owned folder or a missing signed compose copy refuses before stopping the running app, and a copy lost
+    mid-update is recovered from .before.new/ so the previous Version still starts."""
+
+    def test_root_owned_folder_refuses_update_before_stopping_app(self):
+        for ids in ((0, 0), (0, 1235), (1234, 0)):
+            with self.subTest(ids=ids):
+                self.setUp()
+                self.laptop.folder_owner = ids
+                self.click()
+                self.assertEqual(self.told()['state'], 'nothing changed', self.said)
+                self.assertIn('root', self.told()['failed'].lower())
+                self.assertEqual(self.names(), [])  # never stopped or pulled
+                self.assertEqual(self.laptop.runs(), '0.1.1')
+
+    def test_missing_now_compose_file_refuses_update_before_stopping_app(self):
+        os.remove(os.path.join(self.laptop.root, HELPERS, 'now', 'docker-compose.yml'))
+        self.click()
+        self.assertEqual(self.told()['state'], 'nothing changed', self.said)
+        self.assertIn('docker-compose.yml', self.told()['failed'])
+        self.assertEqual(self.names(), [])  # never stopped
+        self.assertEqual(self.laptop.runs(), '0.1.1')
+
+    def test_missing_now_compose_file_mid_update_recovers_from_before_new_on_go_back(self):
+        self.laptop.silent = ('0.1.2',)
+        now_compose = os.path.join(self.laptop.root, HELPERS, 'now', 'docker-compose.yml')
+        real_run = self.laptop.run
+
+        def drop_now_compose_after_b_starts(argv, cwd=None, limit=None, env=None):
+            res = real_run(argv, cwd, limit, env)
+            if argv[:2] == ['docker', 'compose'] and 'up' in argv and any('.now.new' in a for a in argv) and os.path.exists(now_compose):
+                os.remove(now_compose)
+            return res
+
+        self.laptop.run = drop_now_compose_after_b_starts
+        self.click(14)
+        self.assertEqual(self.told()['state'], 'went back', self.said)
+        self.assertEqual(self.laptop.runs(), '0.1.1')
+        self.assertTrue(os.path.isfile(now_compose))
+
+
+class RootOwnedAndMissingCopiesGoingBackByHand(test_go_back.GoBack):
+    def test_root_owned_folder_refuses_go_back_by_hand_before_stopping_app(self):
+        for ids in ((0, 0), (0, 1235), (1234, 0)):
+            with self.subTest(ids=ids):
+                self.setUp()
+                self.laptop.folder_owner = ids
+                self.go_back()
+                self.assertEqual(self.told()['state'], 'nothing changed', self.said)
+                self.assertIn('root', self.told()['failed'].lower())
+                self.assertEqual(self.names(), [])  # never stopped
+                self.assertEqual(self.laptop.runs(), '0.1.2')
+
+    def test_missing_before_compose_file_is_not_offered_and_refuses_before_stopping_app(self):
+        os.remove(os.path.join(self.laptop.root, HELPERS, 'before', 'docker-compose.yml'))
+        self.go(2)
+        self.assertNotIn('before', self.facts())
+        self.go_back()
+        self.assertEqual(self.told()['state'], 'nothing changed', self.said)
+        self.assertEqual(self.names(), [])  # never stopped
+        self.assertEqual(self.laptop.runs(), '0.1.2')
+
+    def test_owner_differing_from_env_uses_folders_owner_and_keeps_env_untouched(self):
+        self.laptop.folder_owner = (3001, 3002)
+        self.mine('.env', 'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=1234\nCODENAME_KAIJU_GID=1235\n')
+        self.go_back()
+        self.assertEqual(self.told()['state'], 'went back', self.said)
+        c = next(c for c in self.laptop.containers if c['name'] == 'codename-kaiju-codename-kaiju-1')
+        self.assertEqual(c['user'], '3001:3002')
+        self.assertEqual(self.folder_now()['.env'], 'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=1234\nCODENAME_KAIJU_GID=1235\n')
+
+
+class InstallRefusesRootIds(Install):
+    def test_install_refuses_sudo_user_with_uid_or_gid_zero(self):
+        for ids in ((0, 1235), (1234, 0)):
+            with self.subTest(ids=ids):
+                self.setUp()
+                self.laptop.user = lambda name, i=ids: (*i, self.home)
+                code, out = self.install()
+                self.assertEqual(code, 1, out)
+                self.assertIn('not as root', out)
+                self.made_nothing()
+
+
+class RepairRestoresMissingNowCompose(test_rescue_setup.TheRepairLine):
+    def test_repair_restores_missing_now_compose_file(self):
+        self.installed()
+        compose_in_now = self.at(f'{test_rescue_setup.PLACE}/now/docker-compose.yml')
+        original = self.read(f'{test_rescue_setup.PLACE}/now/docker-compose.yml')
+        os.remove(compose_in_now)
+        code, out = self.run_program('repair', TAG)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.read(f'{test_rescue_setup.PLACE}/now/docker-compose.yml'), original)
+
+    def test_repair_reads_env_port_without_following_link_and_checks_range(self):
+        self.installed()
+        elsewhere = os.path.join(self.home, 'elsewhere.env')
+        with open(elsewhere, 'w') as f:
+            f.write('CODENAME_KAIJU_PORT=1450\n')
+        os.remove(os.path.join(self.folder, '.env'))
+        os.symlink(elsewhere, os.path.join(self.folder, '.env'))
+        code, out = self.run_program('repair', TAG)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.unit('codename-kaiju-helper.service')['Service']['ExecStart'].endswith(f'run "{self.folder}" 1337'))
+
+
+class UpdatingFromAndGoingBackTo094(test_update.Update):
+    """0.9.4's install (with 0.9.4's helper running Compose from the folder) updates to 0.9.5, goes back by itself,
+    and 0.9.4's helper put back halfway finishes going back cleanly with what 0.9.5 left behind."""
+
+    def setUp(self):
+        test_update.a_with_0_9_4s_helper(self)
+        super().setUp()
+
+    def test_0_9_4_updates_to_0_9_5_and_goes_back_by_itself_when_0_9_5_fails(self):
+        self.laptop.folder_owner = (2001, 2002)
+        self.mine('.env', 'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=1234\nCODENAME_KAIJU_GID=1235\n')
+        self.laptop.silent = ('0.1.2',)
+        self.laptop.compose_runs.clear()
+        self.click(14)
+        self.assertEqual(self.told()['state'], 'went back', self.said)
+        self.assertEqual(self.laptop.runs(), '0.1.1')
+        self.assertEqual([r['argv'][r['argv'].index('-f') + 1] for r in self.laptop.compose_runs], [
+            os.path.join(self.laptop.root, HELPERS, '.now.new', 'docker-compose.yml'),
+            os.path.join(self.laptop.root, HELPERS, 'now', 'docker-compose.yml'),
+        ])
+        c = next(c for c in self.laptop.containers if c['name'] == 'codename-kaiju-codename-kaiju-1')
+        self.assertEqual(c['user'], '2001:2002')
+
+    def test_0_9_4s_helper_put_back_halfway_finishes_going_back_from_what_0_9_5_left(self):
+        for part in ('put_in_place', 'check', 'go_back'):
+            with self.subTest(part=part):
+                self.setUp()
+                self.b(helper(then=f'# 0.1.2\ndef stops(self, *a, _real=Update.{part}):\n    _real(self, *a)\n    sys.exit(1)\nUpdate.{part} = stops'))
+                self.fails_and_goes_back(silent=('0.1.2',))
+
+    def test_0_9_4_updates_to_0_9_5_goes_back_by_hand_and_updates_again(self):
+        self.laptop.folder_owner = (2001, 2002)
+        with open(os.path.join(self.laptop.root, HELPERS, 'now', test_update.SIGNATURE), 'wb') as f:
+            f.write(self.key.sign(self.at(f'now/{test_update.VERSION_FILE}')))
+        self.click()
+        self.assertEqual((self.told()['state'], self.laptop.runs()), ('updated', '0.1.2'), self.said)
+        self.laptop.compose_runs.clear()
+        self.in_a_minute(lambda: self.ask('go back\n'))
+        self.go(8)
+        self.assertEqual((self.told()['state'], self.laptop.runs()), ('went back', '0.1.1'), self.said)
+        self.assertEqual([r['argv'][r['argv'].index('-f') + 1] for r in self.laptop.compose_runs],
+                         [os.path.join(self.laptop.root, HELPERS, '.now.new', 'docker-compose.yml')])
+        self.click()
+        self.assertEqual((self.told()['state'], self.laptop.runs()), ('updated', '0.1.2'), self.said)
 
 
 if __name__ == '__main__':

@@ -1191,6 +1191,24 @@ def had_altmount(laptop):
         with open(os.path.join(laptop.system_path(HELPER_PLACE), BEFORE, VERSION_FILE), 'rb') as f:
             return 'altmount' in json.loads(f.read())
     return True
+def compose_0_9_4(folder):
+    return ['docker', 'compose', '--project-directory', folder, '-p', PROJECT, '-f', os.path.join(folder, COMPOSE_FILE)]
+def put_in_place_0_9_4(self, files, number, place=None):
+    with self.step(f'Starting Codename: Kaiju {number}', START_LIMIT):
+        with users_folder(self.laptop, self.owner, FOLDER) as folder:
+            for name in (COMPOSE_FILE, VERSION_FILE):
+                if not holds(folder, name, files[name]):
+                    try:
+                        swap_in(self.laptop, folder, name, files[name], self.owner.uid, self.owner.gid, sync=True)
+                    except OSError:
+                        if not holds(folder, f'.{name}.old', files[name]):
+                            raise
+                        os.replace(f'.{name}.old', name, src_dir_fd=folder, dst_dir_fd=folder)
+                        os.fsync(folder)
+        code, _, errors = self.laptop.run([*compose_0_9_4(self.folder), 'up', '-d', '--remove-orphans'], cwd=self.folder, limit=START_LIMIT)
+    if code != 0:
+        raise Stop(f'Codename: Kaiju {number} did not start: {one_line(errors)}')
+Update.put_in_place = put_in_place_0_9_4
 def way_back(laptop, folder):
     before, now = (installed_number(laptop, place) for place in (BEFORE, NOW))
     if not by_hand({'from': now, 'to': before}):
