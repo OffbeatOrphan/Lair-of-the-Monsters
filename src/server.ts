@@ -67,7 +67,7 @@ import { createInstallRoutes } from './routes/install.js';
 import { isNewer, isVersion, readNewestVersion } from './setup/newestVersion.js';
 import { createVersionRoutes } from './routes/version.js';
 import { checkYamataReactorReadiness, startStartupCheck } from './setup/startupCheck.js';
-import { loginResult, type LoginResult, type UsenetLogin } from './setup/loginResult.js';
+import { testProviderLogin } from './setup/providerLogin.js';
 import { HelperRepair } from './setup/helperRepair.js';
 import { Updating } from './setup/updating.js';
 import { videoPlaying } from './play/playingFile.js';
@@ -171,7 +171,6 @@ app.use('/api/distributor-settings', createDistributorSettingsRoutes({
     saveConfigFile(configData);
   }),
   configure: () => syncProvider(),
-  inUse: () => true,
 }));
 
 /** After a provider save or a changed number: the Yamata Reactor gets the whole config. Resolves to why it did not take it, or ''. */
@@ -182,15 +181,6 @@ const syncProvider = async (): Promise<string> => {
 
 // The Usenet page's two checks, which the start-up check runs too.
 const verifyTlsCertificates = () => config.healthChecks?.verifyTlsCertificates !== false;
-
-const testProviderLogin = async (s: UsenetLogin): Promise<LoginResult> => {
-  const backend = getActiveBackend();
-  if (!backend.loginTest) return loginResult({ ok: false, message: `the ${backend.label} has no login test` });
-  return loginResult(await backend.loginTest({
-    ...s,
-    verifyTlsCertificates: s.verifyTlsCertificates ?? verifyTlsCertificates(),
-  }));
-};
 
 const reactorState = async () => {
   const backend = getActiveBackend();
@@ -316,7 +306,7 @@ mountPlayerLinks(app, {
     manifest: (req) => ({ ...addonManifest, logo: `${requestContext.getStore()?.baseUrl || resolveBaseUrl(req)}/icon-512.png` }),
     streams: streamsFor,
   },
-  playRoutes: createPlayStreamRoutes({ config, handleStream }),
+  playRoutes: createPlayStreamRoutes({ handleStream }),
   validateManifestKey,
   rememberPlayerAddressOf,
   contextMiddleware,

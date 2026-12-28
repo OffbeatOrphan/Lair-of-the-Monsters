@@ -20,7 +20,7 @@ test('server.ts runs the Yamata Reactor: start, start-up check, saves, both Clea
     await api('POST', '/api/usenet/provider', { ...provider, password: 'changed-word' });
     assert.equal(asked('/v1/config').at(-1).providers[0].password, 'changed-word', 'a saved provider reaches it');
     const tuning = await api('PUT', '/api/distributor-settings', { send_threshold: 200 });
-    assert.equal(tuning.inUse, true);
+    assert.equal(tuning.settings.send_threshold, 200);
     assert.equal(asked('/v1/config').at(-1).settings.send_threshold, 200, 'a saved number reaches it');
     const engine = await api('GET', '/api/usenet/altmount');
     assert.deepEqual([engine.ok, engine.backend, Object.values(engine.reactor ?? {}).includes(7)], [true, 'kaiju', true]);

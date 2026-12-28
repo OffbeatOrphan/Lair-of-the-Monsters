@@ -14,7 +14,6 @@ type EngineReply = {
   ok?: boolean;
   state?: string;
   detail?: string;
-  builtIn?: boolean;
   backend?: EngineBackendId;
   reactor?: YamataReactorHealthView;
   message?: string;
@@ -39,7 +38,6 @@ export async function loadUsenetEngineStatus(): Promise<UsenetEngineStatus> {
     ok: r.body.ok === true,
     state: r.body.state,
     detail: r.body.detail,
-    builtIn: r.body.builtIn,
     backend: r.body.backend,
     reactor: r.body.reactor,
   };

@@ -49,7 +49,6 @@ export interface ConfigData {
   /** Field Notes (Status page), off by default: the log names titles, releases and usernames (src/utils/appLog.ts). */
   detailedLog?: boolean;
   indexers: UsenetIndexer[];
-  altmountCategory?: string;
   /** The Yamata Reactor's numbers. */
   distributor?: { settings?: DistributorSettings };
   /**

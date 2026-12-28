@@ -67,13 +67,12 @@ test('validateYamataTuningDraft validates bounds, cross-field egress rule, and e
 
 test('deriveYamataReactorRailView handles active Yamata Reactor states and metrics', () => {
   assert.equal(isYamataReactorBackend({ ok: true, state: 'Running, built in', backend: 'kaiju' }), true);
-  assert.equal(isYamataReactorBackend({ ok: true, state: 'Connected, built in', builtIn: true }), false);
+  assert.equal(isYamataReactorBackend({ ok: true, state: 'Connected, built in' }), false);
 
   const ready = deriveYamataReactorRailView({
     engine: {
       ok: true,
       state: 'Running, built in',
-      builtIn: true,
       backend: 'kaiju',
       reactor: { configured: true, open: 8, busy: 2, plan: 20, playing: 1, copies: 1 },
     },
@@ -124,7 +123,7 @@ test('deriveYamataReactorRailView says it is checking until the engine answers, 
   assert.equal(failed.summary, 'Could not reach the Yamata Reactor');
 
   // An answer that does not say what streams the videos is a failed look too, even one that says ok.
-  const nameless = deriveYamataReactorRailView({ engine: { ok: true, state: 'Connected, built in', builtIn: true } });
+  const nameless = deriveYamataReactorRailView({ engine: { ok: true, state: 'Connected, built in' } });
   assert.deepEqual([nameless.tone, nameless.state, nameless.canRetry], ['danger', 'Status unavailable', true]);
   assert.match(nameless.summary, /did not say what streams the videos/);
 });
@@ -162,7 +161,7 @@ async function withRoutes(altmount: Altmount, run: (call: (method: string, path:
   const app = express();
   app.use(express.json());
   app.use('/api/usenet', createUsenetProviderRoutes({ altmount: async () => altmount } as unknown as Parameters<typeof createUsenetProviderRoutes>[0]));
-  app.use('/api/distributor-settings', createDistributorSettingsRoutes({ getOverrides: () => overrides, saveOverrides: s => { overrides = s as Record<string, unknown>; }, configure: async () => '', inUse: () => true }));
+  app.use('/api/distributor-settings', createDistributorSettingsRoutes({ getOverrides: () => overrides, saveOverrides: s => { overrides = s as Record<string, unknown>; }, configure: async () => '' }));
   const server = http.createServer(app);
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -173,7 +172,7 @@ async function withRoutes(altmount: Altmount, run: (call: (method: string, path:
     server.close();
   }
 }
-const REACTOR = { builtIn: false, setupError: '', httpStatus: 200, backend: 'kaiju', reactorServes: true } as const;
+const REACTOR = { setupError: '', httpStatus: 200, backend: 'kaiju', reactorServes: true } as const;
 
 test('GET /api/usenet/altmount names the Reactor and its health, and the rail turns on with them', async () => {
   await withRoutes({ ...REACTOR, ok: true, message: 'ready', reactor: { configured: true, open: 8, busy: 2, plan: 20, playing: 1, loginError: '' } }, async call => {

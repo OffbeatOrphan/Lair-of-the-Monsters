@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import { createUsenetProviderRoutes } from '../../src/routes/usenetProvider.ts';
 import type { UsenetProvider } from '../../src/types.ts';
-import type { UsenetLogin } from '../../src/health/usenetLoginTest.ts';
+import type { UsenetLogin } from '../../src/setup/loginResult.ts';
 
 let providers: UsenetProvider[] = [];
 let loginsTested: UsenetLogin[] = [];

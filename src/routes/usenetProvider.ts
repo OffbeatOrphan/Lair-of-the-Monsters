@@ -98,7 +98,7 @@ export function createUsenetProviderRoutes(deps: UsenetProviderDeps): Router {
   router.get('/altmount', async (_req, res) => {
     const { backend, ok, reactor } = await deps.altmount();
     res.json({
-      ok, state: ok ? 'Running, built in' : 'Not answering', builtIn: true, backend, ...(reactor ? { reactor } : {}),
+      ok, state: ok ? 'Running, built in' : 'Not answering', backend, ...(reactor ? { reactor } : {}),
       ...(ok ? {} : { detail: 'The Yamata Reactor, which streams your videos, does not answer. If this stays, restart Codename: Kaiju, then check again.' }),
     });
   });
