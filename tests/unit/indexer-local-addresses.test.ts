@@ -276,10 +276,11 @@ test('an entry that does not say is settled once from its own address, and goes 
   assert.equal(reached.length, 1);
 
   await withNames({
-    'beside.test': ['172.17.0.1'], 'both.test': ['192.168.1.20', ON_THE_INTERNET], 'far.test': [ON_THE_INTERNET],
+    'beside.test': ['172.17.0.1'], 'both.test': ['192.168.1.20', '2601:db8::20'], 'far.test': [ON_THE_INTERNET],
   }, async (looked) => {
     assert.equal(await indexerIsLocal({ name: 'A', url: 'http://beside.test:1340/a/api' }), true);
-    assert.equal(await indexerIsLocal({ name: 'B', url: 'http://both.test/api' }), false);
+    // A home computer's name with a private IPv4 address and the provider's IPv6 one: local, by any local address.
+    assert.equal(await indexerIsLocal({ name: 'B', url: 'http://both.test/api' }), true);
     assert.equal(await indexerIsLocal({ name: 'C', url: 'https://far.test/api' }), false);
     assert.equal(await indexerIsLocal({ name: 'D', url: 'http://10.0.0.5:9696/1/api' }), true);
     assert.equal(await indexerIsLocal({ name: 'E', url: 'http://[fd12:3456::1]/api' }), true);
@@ -303,10 +304,39 @@ test('which addresses are local', () => {
   const LOCAL = ['0.0.0.0', '10.1.2.3', '100.64.0.1', '100.127.255.255', '127.0.0.1', '127.255.255.254', '169.254.169.254', '172.16.0.1',
     '172.31.255.255', '192.168.1.1', '224.0.0.1', '255.255.255.255', '::', '::1', 'fe80::1', 'fe80::1%eth0', 'fec0::1', 'fc00::1',
     'fd00:ec2::254', 'ff02::1', '::ffff:10.0.0.1', '::ffff:a00:1', '::10.0.0.1', '64:ff9b::a00:1', '64:ff9b::10.0.0.1', '2002:a00:1::1',
-    '2002:7f00:1::', 'not an address', ''];
+    '2002:7f00:1::', '64:ff9b:1::127.0.0.1', '64:ff9b:1::808:808', '64:ff9b:1:ffff::1', 'not an address', ''];
   const INTERNET = ['1.1.1.1', '8.8.8.8', '9.255.255.255', '11.0.0.1', '100.63.255.255', '100.128.0.1', '126.255.255.255', '128.0.0.1',
     '169.253.0.1', '169.255.0.1', '172.15.255.255', '172.32.0.1', '192.167.1.1', '192.169.1.1', '198.18.0.1', '203.0.113.7', '223.255.255.255',
-    '2606:4700:4700::1111', '2001:4860:4860::8888', '::ffff:8.8.8.8', '::ffff:808:808', '64:ff9b::808:808', '2002:808:808::1', 'fbff::1', 'fe7f::1'];
+    '2606:4700:4700::1111', '2001:4860:4860::8888', '::ffff:8.8.8.8', '::ffff:808:808', '64:ff9b::808:808', '64:ff9b:2::808:808', '2002:808:808::1',
+    'fbff::1', 'fe7f::1'];
   assert.deepEqual(LOCAL.filter(ip => !isLocalIp(ip)), [], 'each of these is local');
   assert.deepEqual(INTERNET.filter(ip => isLocalIp(ip)), [], 'each of these is on the internet');
+});
+
+test('a name the owner adds with a local address among several is a local indexer, and its test search is asked as one', async () => {
+  const added: Record<string, unknown>[] = [];
+  const asked: (boolean | undefined)[] = [];
+  const app = express();
+  app.use(express.json());
+  app.use('/api/indexers', createIndexerRoutes({
+    getIndexers: () => [], addIndexer: (i) => { added.push(i as Record<string, unknown>); return { ...i, enabled: true }; },
+    fetchIndexerCaps: async () => { throw new Error('none'); },
+    fetchFromIndexer: async (_url, options) => { asked.push(options?.local); return { ok: true, status: 200, statusText: 'OK', text: async () => RSS }; },
+  }));
+  const server = app.listen(0, '127.0.0.1');
+  servers.push(server);
+  await new Promise<void>(r => server.once('listening', () => r()));
+  await withNames({ 'home.test': ['192.168.1.20', '2601:db8::20'], 'home6.test': ['2601:db8::20', 'fd12:3456::20'] }, async () => {
+    for (const [name, url] of [['Both', 'http://home.test:9696/1/api'], ['Both IPv6', 'http://home6.test:9696/1/api']]) {
+      let status = 0;
+      await captureLogs(async () => {
+        status = (await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/api/indexers/add`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, url, apiKey: 'k' }),
+        })).status;
+      });
+      assert.equal(status, 200, name);
+    }
+  });
+  assert.deepEqual(asked, [true, true]);
+  assert.deepEqual(added.map(i => [i.name, i.local]), [['Both', true], ['Both IPv6', true]]);
 });

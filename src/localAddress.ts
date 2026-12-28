@@ -58,10 +58,12 @@ export function isLocalIp(ip: string): boolean {
   if (!b) return true;
   const zeros = (from: number, to: number) => b.slice(from, to).every(x => x === 0);
   // An IPv4 address inside an IPv6 one counts as that IPv4 address: mapped (::ffff:0:0/96), the old compatible form
-  // (::/96, which holds :: and ::1), NAT64 (64:ff9b::/96) and 6to4 (2002::/16).
+  // (::/96, which holds :: and ::1), NAT64 (64:ff9b::/96) and 6to4 (2002::/16). NAT64's range for use inside one
+  // network (64:ff9b:1::/48) is local whatever it holds.
   if (zeros(0, 10) && b[10] === 0xff && b[11] === 0xff) return localV4(b[12], b[13]);
   if (zeros(0, 12)) return localV4(b[12], b[13]);
   if (b[0] === 0 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && zeros(4, 12)) return localV4(b[12], b[13]);
+  if (b[0] === 0 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && b[4] === 0 && b[5] === 1) return true;
   if (b[0] === 0x20 && b[1] === 0x02) return localV4(b[2], b[3]);
   // Unique local (fc00::/7, cloud metadata's fd00:ec2::254 too), link-local and the old site-local (fe80::/9), multicast.
   return (b[0] & 0xfe) === 0xfc || (b[0] === 0xfe && b[1] >= 0x80) || b[0] === 0xff;
@@ -78,7 +80,9 @@ export function requirePublicHost(address: URL): void {
 
 /**
  * Whether a web address is local, as its owner typed it: a host written as an IP address by that address, a name by
- * the addresses it has now, local only when every one of them is. Rejects when the name has no address.
+ * the addresses it has now, local when any one of them is. A computer at home often has a private IPv4 address and an
+ * IPv6 one the provider gave it under one name; `publicLookup` refuses such a name, so it could be asked no other way.
+ * Rejects when the name has no address.
  */
 export async function addressIsLocal(address: string): Promise<boolean> {
   const host = hostOf(new URL(address));
@@ -86,7 +90,7 @@ export async function addressIsLocal(address: string): Promise<boolean> {
   const found = await new Promise<dns.LookupAddress[]>((resolve, reject) => {
     indexerDns.lookup(host, { all: true }, (err, addresses) => (err ? reject(err) : resolve(addresses)));
   });
-  return found.length > 0 && found.every(a => isLocalIp(a.address));
+  return found.some(a => isLocalIp(a.address));
 }
 
 /** A name lookup as Node's connections take one: every address the name has is checked, and one local address among
