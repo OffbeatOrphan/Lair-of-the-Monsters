@@ -94,6 +94,8 @@ class FakeLaptop(codename_kaiju.Laptop):
         self.up_too_slow = None  # compose up runs out of time: 'downloading', or 'starting', once its containers are made
         self.downloads = release_files(TAG, version_compose())
         self.ran, self.owners, self.asked, self.at_start, self.clock = [], {}, [], None, 0.0
+        self.compose_runs = []  # every docker compose up/ps/logs call with its argv, cwd and env
+        self.folder_owner = None  # optional (uid, gid) override for paths in self.home
         # the network cards: name -> (a real card, its IPv4 address or None); the card the default route goes out on
         self.cards = {'lo': (False, '127.0.0.1'), 'enp3s0': (True, '192.168.1.20'), 'docker0': (False, '172.17.0.1')}
         self.default_route = 'enp3s0'
@@ -122,6 +124,13 @@ class FakeLaptop(codename_kaiju.Laptop):
         path = os.readlink(f'/proc/self/fd/{fd}')  # the file or folder the change of owner really reaches
         inside = os.path.commonpath([path, self.home]) == self.home
         self.owners[os.path.relpath(path, self.home) if inside else '/' + os.path.relpath(path, self.root)] = (uid, gid)
+
+    def owner_ids(self, fd):
+        if self.folder_owner is not None:
+            path = os.readlink(f'/proc/self/fd/{fd}')
+            if os.path.commonpath([path, self.home]) == self.home:
+                return self.folder_owner
+        return super().owner_ids(fd)
 
     def sync(self):
         pass  # this machine's disks are not the test's
@@ -223,9 +232,15 @@ class FakeLaptop(codename_kaiju.Laptop):
         return b'{"status":"ok"}'
 
     def started_port(self):
+        c = next((c for c in self.containers if c['name'] == 'codename-kaiju-codename-kaiju-1' and c['state'] == 'running'), None)
+        if c and c.get('ports'):
+            m = re.fullmatch(r'(\d+):\d+', c['ports'])
+            if m:
+                return int(m.group(1))
         if self.at_start is None:
             return None
-        return int(re.search(r'CODENAME_KAIJU_PORT=(\d+)', self.at_start['.env']).group(1))
+        m = re.search(r'CODENAME_KAIJU_PORT=(\d+)', self.at_start.get('.env', ''))
+        return int(m.group(1)) if m else None
 
     # --- the computer itself
     def machine(self):
@@ -238,7 +253,7 @@ class FakeLaptop(codename_kaiju.Laptop):
     def which(self, name):
         return f'/usr/bin/{name}' if name != 'docker' or self.docker else None
 
-    def run(self, argv, cwd=None):
+    def run(self, argv, cwd=None, limit=None, env=None):
         self.ran.append(list(argv))
         helpers = os.path.join(self.root, 'usr/local/lib/codename-kaiju')
         if argv[:2] == ['/usr/bin/python3', '-I'] and argv[2:3] and argv[2].startswith(helpers + '/') and \
@@ -277,16 +292,20 @@ class FakeLaptop(codename_kaiju.Laptop):
         if argv[:3] == ['docker', 'image', 'rm']:
             return self.docker_image_rm(argv[3])
         if argv[:2] == ['docker', 'compose'] and 'up' in argv:
-            self.at_start = snapshot(cwd)
+            self.compose_runs.append({'argv': list(argv), 'cwd': cwd, 'env': dict(env) if env is not None else None})
+            project_dir = argv[argv.index('--project-directory') + 1] if '--project-directory' in argv else cwd
+            self.at_start = snapshot(project_dir)
             if self.up_too_slow != 'downloading':  # compose downloads every image before it makes anything
-                self.compose_up(cwd, argv)
+                self.compose_up(project_dir, argv, env)
             if self.up_too_slow:  # the real runner, on a program that outlasts its limit
                 with mock.patch.object(self, 'run_limit', 0.05):
                     return super().run(['sleep', '30'])
             return (1, '', self.up_fails) if self.up_fails else (0, '', '')
         if argv[:2] == ['docker', 'compose'] and 'ps' in argv:
+            self.compose_runs.append({'argv': list(argv), 'cwd': cwd, 'env': dict(env) if env is not None else None})
             return 0, '{"Service":"codename-kaiju","State":"exited","Health":""}\n', ''
         if argv[:2] == ['docker', 'compose'] and 'logs' in argv:
+            self.compose_runs.append({'argv': list(argv), 'cwd': cwd, 'env': dict(env) if env is not None else None})
             log = [f'codename-kaiju-1  | log line {i}' for i in range(1, 101)]
             tail = int(argv[argv.index('--tail') + 1]) if '--tail' in argv else len(log)
             return 0, '\n'.join(log[-tail:]) + '\n', ''
@@ -305,32 +324,72 @@ class FakeLaptop(codename_kaiju.Laptop):
 
 
     # --- Docker's own things
-    def compose_up(self, folder, argv=()):
+    def compose_up(self, folder, argv=(), env=None):
         """What compose up leaves: the folder's images pulled, its network, and a container for each of its services, running;
         when compose up fails or runs out of time, Codename: Kaiju made but never started (a half install), or, when out of
         time while `starting`, running. A container of the project whose service is gone (an orphan) is left as it is,
         without `--remove-orphans`.
         As Compose reads them: the files `-f` names, else the folder's docker-compose.yml and, when there, its
-        docker-compose.override.yml on top; the project `-p` names, else the first file's `name:`."""
+        docker-compose.override.yml on top; the project `-p` names, else the first file's `name:`; the env files
+        `--env-file` names, else the project directory's `.env`, overridden by `env`; relative volume mounts resolved
+        against `--project-directory`."""
         argv = list(argv)
+        project_dir = argv[argv.index('--project-directory') + 1] if '--project-directory' in argv else folder
         files = [argv[i + 1] for i, a in enumerate(argv) if a == '-f'] or [
-            os.path.join(folder, n) for n in ('docker-compose.yml', 'docker-compose.override.yml') if os.path.exists(os.path.join(folder, n))]
-        refs, project = {}, argv[argv.index('-p') + 1] if '-p' in argv else None
+            os.path.join(project_dir, n) for n in ('docker-compose.yml', 'docker-compose.override.yml')
+            if os.path.exists(os.path.join(project_dir, n))]
+        env_files = [argv[i + 1] for i, a in enumerate(argv) if a == '--env-file']
+        if not env_files:
+            default_env = os.path.join(project_dir, '.env')
+            if os.path.exists(default_env):
+                env_files = [default_env]
+        vars_ = {}
+        for ef in env_files:
+            with open(ef, errors='replace') as f:
+                for line in f.read().splitlines():
+                    line = line.strip()
+                    if line and not line.startswith('#') and '=' in line:
+                        k, v = line.split('=', 1)
+                        if len(v) >= 2 and v[0] == v[-1] and v[0] in ('"', "'"):
+                            v = v[1:-1]
+                        vars_[k.strip()] = v
+        if env is not None:
+            vars_.update(env)
+        services, project = {}, argv[argv.index('-p') + 1] if '-p' in argv else None
         for i, path in enumerate(files):
             with open(path) as f:
-                text = f.read()
+                text = interpolate(f.read(), vars_)
             if i == 0 and project is None:
                 project = re.search(r'^name: (\S+)$', text, re.M).group(1)
-            refs.update(re.findall(r'^  ([\w-]+):\n(?:    .*\n|\s*\n|    #.*\n)*?    image: (\S+)$', text, re.M))
-        self.images.update(stored(r) for r in refs.values())
+            for m in re.finditer(r'^  ([\w-]+):\n((?:    .*\n|\s*\n|    #.*\n)*)', text, re.M):
+                name, block = m.group(1), m.group(2)
+                img = re.search(r'^    image: (\S+)$', block, re.M)
+                if not img:
+                    continue
+                user = re.search(r'^    user: "?([^"\n]+)"?$', block, re.M)
+                ports = re.search(r'^    ports: \["?([^"\]]+)"?\]$', block, re.M)
+                vols = []
+                vm = re.search(r'^    volumes: \[(.+)\]$', block, re.M)
+                if vm:
+                    for raw_v in re.findall(r'"([^"]+)"|\'([^\']+)\'', vm.group(1)):
+                        spec = raw_v[0] or raw_v[1]
+                        host, sep, rest = spec.partition(':')
+                        if sep and host.startswith('./'):
+                            host = os.path.normpath(os.path.join(project_dir, host))
+                        vols.append(f'{host}:{rest}' if sep else spec)
+                services[name] = {'image': img.group(1), 'user': user.group(1) if user else None,
+                                  'ports': ports.group(1) if ports else None, 'volumes': vols}
+        self.images.update(stored(s['image']) for s in services.values())
         self.networks = [n for n in self.networks if n[0] != f'{project}_default'] + [(f'{project}_default', project)]
         if '--remove-orphans' in argv:
-            self.containers = [c for c in self.containers if c['project'] != project or c['name'] in {f'{project}-{n}-1' for n in refs}]
-        for name in sorted(refs):
+            self.containers = [c for c in self.containers if c['project'] != project or c['name'] in {f'{project}-{n}-1' for n in services}]
+        for name in sorted(services):
+            svc = services[name]
             state = 'created' if name == 'codename-kaiju' and self.up_fails else 'running'
             self.containers = [c for c in self.containers if c['name'] != f'{project}-{name}-1']
-            self.containers.append(dict(name=f'{project}-{name}-1', project=project, state=state, working_dir=folder,
-                                        image=refs[name]))
+            self.containers.append(dict(name=f'{project}-{name}-1', project=project, state=state, working_dir=project_dir,
+                                        image=svc['image'], user=svc['user'], ports=svc['ports'], volumes=svc['volumes'],
+                                        compose_files=list(files)))
 
     PS_FORMAT = '{{.Names}}\t{{.State}}\t{{.Label "com.docker.compose.project.working_dir"}}'
 
@@ -471,6 +530,11 @@ class ProgramsOutput(unittest.TestCase):
         code, out, errors = codename_kaiju.Laptop().run(['sh', '-c', r"printf 'log \377\376 line\n'; printf 'err \377\n' >&2"])
         self.assertEqual((code, out, errors), (0, 'log \ufffd\ufffd line\n', 'err \ufffd\n'))
 
+    def test_a_program_gets_the_environment_it_is_given_and_nothing_else(self):
+        with mock.patch.dict(os.environ, {'INHERITED': 'yes'}):
+            code, out, _ = codename_kaiju.Laptop().run(['/usr/bin/env'], env={'GIVEN': 'this'})
+        self.assertEqual((code, out), (0, 'GIVEN=this\n'))
+
 
 class DockerChecks(Install):
     """Each stops with upstream's auto-installers' words, made for Linux, and makes nothing (never installs or
@@ -550,6 +614,18 @@ class Port(Install):
         self.assertEqual(port, 1339)
         self.assertIn('Port 1337 is taken, so Codename: Kaiju uses port 1339.', out)
 
+    def test_with_every_port_from_1337_up_taken_it_stops_and_makes_nothing(self):
+        self.laptop.listening = set(range(1337, 65536))
+        code, out = self.install()
+        self.assertEqual(code, 1, out)
+        self.assertIn('No free port between 1337 and 65535 was found.', out)
+        self.made_nothing()
+
+    def test_the_last_port_is_used_when_only_it_is_free(self):
+        self.laptop.listening = set(range(1337, 65535))
+        port, _ = self.port()
+        self.assertEqual(port, 65535)
+
     def test_a_port_only_a_connection_uses_is_free(self):
         # the fake /proc/net/tcp holds a connection (not a listener) from local port 1337
         port, _ = self.port()
@@ -627,11 +703,14 @@ class ComposeIsPinned(Install):
 
     def pinned(self):
         folder = os.path.join(self.home, 'codename-kaiju')
+        signed = os.path.join(self.laptop.root, 'usr/local/lib/codename-kaiju/now/docker-compose.yml')
         calls = [a for a in self.laptop.ran if a[:2] == ['docker', 'compose'] and a[2:3] != ['version']]
         self.assertTrue(calls)
         for argv in calls:
             self.assertIn(['-p', 'codename-kaiju'], [argv[i:i + 2] for i in range(len(argv))], argv)
-            self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '-f'], [os.path.join(folder, 'docker-compose.yml')], argv)
+            self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '-f'], [signed], argv)
+            self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '--project-directory'], [folder], argv)
+            self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '--env-file'], ['/dev/null'], argv)
 
     def test_a_stray_override_file_in_the_folder_is_not_started(self):
         os.makedirs(os.path.join(self.home, 'codename-kaiju', 'config'))  # a put-back, with an override left beside it
@@ -1495,13 +1574,13 @@ class SettingsCopiedFirst(DockerWorld):
         at_up = {}
         compose_up = self.laptop.compose_up
 
-        def up(folder, argv=()):
+        def up(folder, argv=(), env=None):
             for path in kept:
                 if path.startswith('config'):
                     path = path.rstrip('/')
                     at_up[path] = (self.laptop.owners.get(f'codename-kaiju/{path}'),
                                    os.stat(os.path.join(folder, path)).st_mode & 0o077)
-            compose_up(folder, argv)
+            compose_up(folder, argv, env)
         self.laptop.compose_up = up
         self.laptop.owners.clear()
         code, out = self.install_tag(self.NEXT)

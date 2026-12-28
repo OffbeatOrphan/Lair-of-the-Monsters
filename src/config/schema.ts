@@ -92,6 +92,13 @@ let unreadable: string | null = null;
 /** Why the settings are closed, in words for the page, or null when config.json was read. */
 export const configUnreadable = (): string | null => unreadable;
 
+/** Normalize a saved indexer entry's name to text so every reader receives a string. */
+function indexerNameOf(name: unknown): string {
+  if (typeof name === 'string') return name;
+  if (typeof name === 'number' || typeof name === 'boolean') return String(name);
+  return '(unknown)';
+}
+
 /** The file's settings, or why they are none. */
 function parseConfig(bytes: Buffer): ConfigData | string {
   const json = wholeJson(bytes);
@@ -100,7 +107,10 @@ function parseConfig(bytes: Buffer): ConfigData | string {
   if (!read || typeof read !== 'object' || Array.isArray(read)) return 'it is not a settings file';
   const { indexers } = read as Partial<ConfigData>;
   if (indexers !== undefined && indexers !== null && !Array.isArray(indexers)) return 'its indexers are not a list';
-  return { ...read, indexers: indexers ?? [] };
+  const normalized = (indexers ?? [])
+    .filter((entry): entry is UsenetIndexer => Boolean(entry) && typeof entry === 'object' && !Array.isArray(entry))
+    .map(entry => (typeof entry.name === 'string' ? entry : { ...entry, name: indexerNameOf(entry.name) }));
+  return { ...read, indexers: normalized };
 }
 
 /** Keeps a copy of the damaged file beside it, named by what it holds, so a restart makes no second one. Its name, or null. */

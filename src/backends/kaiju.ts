@@ -852,7 +852,7 @@ export function createKaijuBackend(options: KaijuBackendOptions = {}): KaijuBack
       nzb: Buffer.from(nzb, 'utf8').toString('base64'),
       release: {
         title: source.title,
-        ...(source.indexerName ? { indexer: source.indexerName } : {}),
+        ...(typeof source.indexerName === 'string' && source.indexerName ? { indexer: source.indexerName } : {}),
         ...(source.guid ? { guid: source.guid } : {}),
         ...(source.sizeBytes !== undefined ? { sizeBytes: source.sizeBytes } : {}),
       },

@@ -453,6 +453,11 @@ class DraftTest(PublishCase):
         self.assertNotRegex(compose, r'# dev:|dev-block|config-owner|tests?/|\.test\.|#\d{3}')
         self.assertNotRegex(compose, r'(?m)^\s+user: "?0')  # no installed container runs as root by this file
         self.assertEqual(compose.count('cap_drop: [ALL]'), len(images))  # each keeps only the powers it lists
+        self.assertEqual(compose.count('read_only: true'), len(images))
+        self.assertIn('tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"]', compose)
+        self.assertIn('pids_limit: 2048', compose)
+        self.assertIn('volumes: ["./config:/app/config"]', compose)
+        self.assertNotRegex(compose, r'(?m)^\s+(?:mem_limit|memory):')
         self.assertIn("# Codename: Kaiju's files belong to the folder's user too", compose)  # the user's comments stay
 
     def test_the_notes_are_the_written_text_and_nothing_of_the_commits(self):

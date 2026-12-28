@@ -61,7 +61,7 @@ import { tryIt } from './setup/tryIt.js';
 import { readHelperFile } from './setup/helperFile.js';
 import { playerAddressOf } from './setup/installAddress.js';
 import { pageHeaders, setStaticHeaders } from './securityHeaders.js';
-import { settingsOnly, settingsPageOnly } from './setup/settingsAddress.js';
+import { isSettingsPage, refuseUnknownPage, settingsOnly, settingsPageOnly } from './setup/settingsAddress.js';
 import { createAddressRoutes } from './routes/addresses.js';
 import { createInstallRoutes } from './routes/install.js';
 import { isNewer, isVersion, readNewestVersion } from './setup/newestVersion.js';
@@ -96,9 +96,9 @@ const addresses = {
 };
 app.use('/api', settingsOnly(addresses));
 // The settings app's own pages carry the security headers; what Players are answered does not.
-const isSettingsPage = (reqPath: string) => /^\/(?:stremio\/?)?(?:index\.html)?$/.test(reqPath) || UI_PAGE_PATH.test(reqPath) || OLD_UI_PATH.test(reqPath);
+const uiIndexFile = path.join(__dirname, '..', 'ui', 'dist', 'index.html');
 app.use((req, res, next) => { if (isSettingsPage(req.path)) pageHeaders(res); next(); });
-app.use(settingsPageOnly(addresses, path.join(__dirname, '..', 'ui', 'dist', 'index.html')));
+app.use(settingsPageOnly(addresses, uiIndexFile));
 // A save from an old settings page can still carry its regex and SEL rules (deleted: dropped on save), which can
 // exceed Express's default 100 KB. 5 MB is headroom while still a hard cap against pathological payloads.
 app.use(express.json({ limit: '5mb' }));
@@ -315,10 +315,12 @@ mountPlayerLinks(app, {
 });
 
 // SPA fallback — serve index.html for all non-API, non-asset routes
-app.get('*', (_req, res) => {
+app.get('*', (_req, res, next) => {
   pageHeaders(res);
+  next();
+}, refuseUnknownPage(addresses, uiIndexFile), (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  res.sendFile(path.join(__dirname, '..', 'ui', 'dist', 'index.html'));
+  res.sendFile(uiIndexFile);
 });
 
 // Last: any route's failure, an async one's too, is answered in words instead of ending Codename: Kaiju.

@@ -26,6 +26,7 @@ import { READY_MEMORY_TTL_SECONDS, DEAD_MEMORY_MAX_MB } from '../config/fixedVal
 import { episodeOf, type PlayContext } from './playContext.js';
 import { pruneIndexerUnavailableMarks, MULTI_EPISODE_BLOCKED_ERROR } from './utils.js';
 import { withoutBracedPasswords } from '../utils/appLog.js';
+import { withoutSavedSecrets } from '../config/savedSecrets.js';
 import { replaceFile } from '../utils/replaceFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -282,7 +283,7 @@ export function saveCacheToDisk(): void {
       indexerName: entry.indexerName,
       size: entry.size,
       error: {
-        message: entry.error.message,
+        message: withoutSavedSecrets(entry.error.message, MAX_DEAD_ERROR_CHARS),
         isBadSource: (entry.error as any).isBadSource ?? false,
         isTimeout: (entry.error as any).isTimeout ?? false,
         isEpisodeSpecific: (entry.error as any).isEpisodeSpecific ?? false,
@@ -312,9 +313,21 @@ function packNeverReady(nzbUrl: string, isSeasonPack?: boolean): boolean {
   return true;
 }
 
+/** Maximum characters kept for a dead mark's error message in dead-nzbs.json. */
+const MAX_DEAD_ERROR_CHARS = 500;
+
+function scrubbedDeadError(error: Error): Error {
+  const cleaned = new Error(withoutSavedSecrets(error.message, MAX_DEAD_ERROR_CHARS));
+  cleaned.name = error.name;
+  (cleaned as any).isBadSource = (error as any).isBadSource ?? false;
+  (cleaned as any).isTimeout = (error as any).isTimeout ?? false;
+  (cleaned as any).isEpisodeSpecific = (error as any).isEpisodeSpecific ?? false;
+  return cleaned;
+}
+
 function setDead(key: string, source: RememberedSource, error: Error, linkOnly = false): void {
   const createdAt = Date.now();
-  deadMarks.set(key, { title: cleanTitle(source.title), indexerName: source.indexerName, size: source.size, error, ...(linkOnly ? { linkOnly } : {}), createdAt, expiresAt: createdAt + getDeadTTLMs(), backend: activeBackendId() });
+  deadMarks.set(key, { title: cleanTitle(source.title), indexerName: source.indexerName, size: source.size, error: scrubbedDeadError(error), ...(linkOnly ? { linkOnly } : {}), createdAt, expiresAt: createdAt + getDeadTTLMs(), backend: activeBackendId() });
   limitDead();
   saveCacheToDisk();
 }

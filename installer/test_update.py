@@ -11,6 +11,7 @@ import http.server
 import io
 import json
 import os
+import re
 import shutil
 import threading
 import time
@@ -67,7 +68,7 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         self.b_changes = False  # B changes the settings as it starts
         self.synced = 0
 
-    def run(self, argv, cwd=None, limit=None):
+    def run(self, argv, cwd=None, limit=None, env=None):
         if argv[0] == 'systemctl' and 'codename-kaiju-rescue' in argv[-1]:
             self.ran.append(list(argv))
             return 0, '', ''
@@ -80,8 +81,8 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         if argv[:2] == ['docker', 'pull']:
             return self.pull(argv[-1], limit)
         if argv[:2] == ['docker', 'compose'] and 'up' in argv:
-            with mock.patch.object(self, 'up_fails', self.up_fails_for.get(self.version_in(cwd))):
-                return super().run(argv, cwd)
+            with mock.patch.object(self, 'up_fails', self.up_fails_for.get(self.version_in(cwd, argv))):
+                return super().run(argv, cwd, limit, env)
         if argv[:2] == ['docker', 'stop']:
             self.ran.append(list(argv))
             self.step('stop')
@@ -91,7 +92,7 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
                 if c['name'] in argv:
                     c['state'] = 'exited'
             return 0, '', ''
-        return super().run(argv, cwd)
+        return super().run(argv, cwd, limit, env)
 
     def step(self, name):
         self.steps.append((name, snapshot(self.folder)))
@@ -119,9 +120,9 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
     def sync(self):
         self.synced += 1
 
-    def compose_up(self, folder, argv=()):
-        number = self.version_in(folder)
-        super().compose_up(folder, argv)
+    def compose_up(self, folder, argv=(), env=None):
+        number = self.version_in(folder, argv)
+        super().compose_up(folder, argv, env)
         self.step(f'start {number}')
         if number == '0.1.2' and self.b_changes:
             for name in ('config/config.json', 'config/new-in-b'):
@@ -130,9 +131,12 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         for after, says in self.says if number == '0.1.2' else self.a_says:
             self.at[self.clock + after] = lambda says=says: self.start_up_check(says)
 
-    def version_in(self, folder):
-        with open(os.path.join(folder, COMPOSE)) as f:
-            return f.readline().split()[3].removesuffix("'s")  # "# Codename: Kaiju 0.1.1's compose file ..."
+    def version_in(self, folder, argv=()):
+        files = [argv[i + 1] for i, a in enumerate(argv) if a == '-f']
+        path = files[0] if files else os.path.join(folder, COMPOSE)
+        with open(path) as f:
+            found = re.match(r"# Codename: Kaiju (\d+\.\d+\.\d+(?:-test\.\d+)?)'s compose file", f.readline())
+        return found.group(1) if found else 'unknown'
 
     def runs(self):
         """The number of the Codename: Kaiju that runs; None when none does."""
@@ -144,7 +148,13 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
             f.write(json.dumps({'version': self.runs(), 'startedAt': '…', **says}) if isinstance(says, dict) else says)
 
     def codename_kaiju_answers(self, url):
-        assert url == 'http://localhost:1400/health', url
+        c = next((c for c in self.containers if c['name'] == 'codename-kaiju-codename-kaiju-1' and c['state'] == 'running'), None)
+        expected_port = '1400'
+        if c and c.get('ports'):
+            m = re.fullmatch(r'(\d+):\d+', c['ports'])
+            if m:
+                expected_port = m.group(1)
+        assert url == f'http://localhost:{expected_port}/health', (url, expected_port)
         runs = self.runs()
         if not runs or runs in self.silent:
             raise self.program.Unreachable('Connection refused')
@@ -171,7 +181,8 @@ class Update(test_hand_over.HandOver):
         self.put(f'{HELPERS}/before/codename-kaiju-helper.service', 'of 0.1.0')
         self.put(f'{HELPERS}/before/copy', self.COPY_BEFORE)
         for name, text in ((COMPOSE, compose_file('0.1.1')), (VERSION_FILE, version_file('0.1.1')),
-                           ('.env', 'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=1234\nCODENAME_KAIJU_GID=1235\nMINE=1\n'),
+                           # the user the folder is: the throwaway home is really the test's, as the stand-in says
+                           ('.env', f'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID={os.getuid()}\nCODENAME_KAIJU_GID={os.getgid()}\nMINE=1\n'),
                            ('config/config.json', '{"made": "up"}'), *([('altmount/altmount.db', 'made up')] if self.ALTMOUNT_FOLDER else [])):
             self.mine(name, text)
         self.laptop.compose_up(self.folder)
@@ -296,7 +307,8 @@ class AGoodUpdate(Update):
         self.assertEqual((self.told()['state'], self.laptop.runs()), ('updated', '0.1.2'), self.said)
         self.assertNotIn('stranger:latest', [c['image'] for c in self.laptop.containers])
         for argv in (a for a in self.laptop.ran if a[:2] == ['docker', 'compose']):
-            self.assertEqual(argv[argv.index('-f') + 1], os.path.join(self.folder, COMPOSE), argv)
+            self.assertEqual(argv[argv.index('-f') + 1], os.path.join(self.laptop.root, HELPERS, '.now.new', COMPOSE), argv)
+            self.assertEqual(argv[argv.index('--env-file') + 1], '/dev/null', argv)
 
     def test_bs_helper_runs_and_is_the_last_working_one_and_no_mark_is_left(self):
         other = helper(OTHER_UNIT, then='# 0.1.2')
@@ -1181,6 +1193,25 @@ def had_altmount(laptop):
         with open(os.path.join(laptop.system_path(HELPER_PLACE), BEFORE, VERSION_FILE), 'rb') as f:
             return 'altmount' in json.loads(f.read())
     return True
+def compose_0_9_4(folder):
+    return ['docker', 'compose', '--project-directory', folder, '-p', PROJECT, '-f', os.path.join(folder, COMPOSE_FILE)]
+def put_in_place_0_9_4(self, files, number, place=None):
+    with self.step(f'Starting Codename: Kaiju {number}', START_LIMIT):
+        with users_folder(self.laptop, self.owner, FOLDER) as folder:
+            for name in (COMPOSE_FILE, VERSION_FILE):
+                if not holds(folder, name, files[name]):
+                    try:
+                        swap_in(self.laptop, folder, name, files[name], self.owner.uid, self.owner.gid, sync=True)
+                    except OSError:
+                        if not holds(folder, f'.{name}.old', files[name]):
+                            raise
+                        os.replace(f'.{name}.old', name, src_dir_fd=folder, dst_dir_fd=folder)
+                        os.fsync(folder)
+        code, _, errors = self.laptop.run([*compose_0_9_4(self.folder), 'up', '-d', '--remove-orphans'], cwd=self.folder, limit=START_LIMIT)
+    if code != 0:
+        raise Stop(f'Codename: Kaiju {number} did not start: {one_line(errors)}')
+Update.put_in_place = put_in_place_0_9_4
+Update.settings_to_the_owner = lambda self: None  # 0.9.4's gives nothing away and leaves .env as it is
 def way_back(laptop, folder):
     before, now = (installed_number(laptop, place) for place in (BEFORE, NOW))
     if not by_hand({'from': now, 'to': before}):

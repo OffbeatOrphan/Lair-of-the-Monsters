@@ -6,6 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { withoutSavedSecrets } from './config/savedSecrets.js';
 import { replaceFile } from './utils/replaceFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -95,12 +96,21 @@ statsData = loadStatsFile();
 // Resolve an indexer name to its stored key, matching case-insensitively when no
 // exact key exists. Prevents capitalization differences from creating two stats rows.
 function findIndexerKey(indexerName: string): string {
-  if (statsData.indexers[indexerName]) return indexerName;
-  const lower = indexerName.toLowerCase();
+  const name = typeof indexerName === 'string' ? indexerName : '(unknown)';
+  if (statsData.indexers[name]) return name;
+  const lower = name.toLowerCase();
   for (const key of Object.keys(statsData.indexers)) {
     if (key.toLowerCase() === lower) return key;
   }
-  return indexerName;
+  return name;
+}
+
+/** Maximum characters kept for a single query error in stats.json. */
+const MAX_ERROR_MESSAGE_CHARS = 500;
+
+function storedErrorMessage(errorMessage: string | undefined): string | undefined {
+  if (errorMessage === undefined) return undefined;
+  return withoutSavedSecrets(errorMessage, MAX_ERROR_MESSAGE_CHARS);
 }
 
 // Track a query
@@ -151,7 +161,7 @@ export function trackQuery(
     success,
     responseTime,
     resultCount,
-    errorMessage,
+    errorMessage: storedErrorMessage(errorMessage),
   });
   
   if (indexer.queryHistory.length > 100) {
