@@ -287,7 +287,7 @@ class PlayCheckWiringTest(unittest.TestCase):
         self.assertIn('## Provider connections', report)
         self.assertIn('## Distributor', report)
         self.assertIn('## Distributor tuning', report)
-        self.assertIn('## 0.4.0 features', report)
+        self.assertIn('## Features', report)
         self.assertIn('Send threshold (pieces)', report)
 
     def test_evaluate_features_marks_worked_failed_and_never_came_up(self):

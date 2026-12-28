@@ -30,7 +30,7 @@ Since 0.5.0 the settings app, the release notes and the live check page (`tools/
 | Poke the Beast | Try it | settings app, release notes | `by: "try-it"`, `/setup/try`, `ui/src/app/setup/TryIt.tsx` |
 | Field Notes | Detailed log | settings app, release notes | `detailedLog` |
 | Yamata Reactor | Distributor | settings app, release notes, live check page | `distributor/`, `src/distributor/` |
-| Egress | Gate | settings app, release notes | `src/play/gate.ts` |
+| Egress | Gate | settings app, release notes | `distributor/crates/reactor/src/gate.rs` |
 
 Pulse Hunt, Regeneration, Source and the Installer have one name everywhere. **Stalk** is on the list too, for the Hunt, but nothing users read uses it yet.
 
@@ -367,7 +367,7 @@ A check that plays the way a viewer watches: new titles each time, the live inde
 _Avoid_: speed test, tuning test (both replay a Recording), soak test
 
 **Quick check**:
-A real-use check of 5 new titles, cold, ended as soon as each video starts: a fast look at how a change does. It runs with the built-in Distributor on (refusing to play if it is not in use after reset), counts provider connections every second from outside Codename: Kaiju, and records the 13 Distributor tuning settings and 0.4.0 feature status. Run with `brainrun.py check --quick`; its rules are in `tools/brain/docs/rules.md` ("Checks and verdicts", "The test copies run the Distributor", "Connection caps").
+A real-use check of 5 new titles, cold, ended as soon as each video starts: a fast look at how a change does. It runs with the built-in Distributor on (refusing to play if it is not in use after reset), counts provider connections every second from outside Codename: Kaiju, and records the 10 Distributor tuning settings and 0.4.0 feature status. Run with `brainrun.py check --quick`; its rules are in `tools/brain/docs/rules.md` ("Checks and verdicts", "The test copies run the Distributor", "Connection caps").
 _Avoid_: smoke test, short run (a short run replays a Recording)
 
 **Full check**:

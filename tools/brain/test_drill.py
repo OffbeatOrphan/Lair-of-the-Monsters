@@ -225,7 +225,7 @@ class WatchedDrillTest(unittest.TestCase):
         report = read(root, '2026-11-25T100000Z-drill-down', 'report.md')
         self.assertIn('- The Witcher S01E01: the video froze 30 s into the watch: no bytes in 10 s.', report)
         self.assertIn('unscramble-read-error: reopened', report)
-        self.assertIn('## Check misses (a Source the health check passed that AltMount refused or that froze)', report)
+        self.assertIn('## Check misses (a Source the health check passed that the Yamata Reactor refused or that froze)', report)
         # #496: its progress file, as a check's
         from test_quickcheck import progress_lines
         lines = progress_lines(os.path.join(root, '2026-11-25T100000Z-drill-down'))
