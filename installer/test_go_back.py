@@ -216,6 +216,66 @@ class NoAltMountFolder(GoBack):
         self.assertEqual(self.facts()['before'], '0.1.1')
 
 
+class TheReactorsCache(GoBack):
+    """The Yamata Reactor's cache fills itself again: A starts with an empty one, whatever the copy holds."""
+
+    def b(self, *a, **k):
+        for name, text in (('reactor-cache/block', 'pieces of a video'), ('reactor-catalog/film', 'prepared in A')):
+            self.mine(f'config/{name}', text)
+        super().b(*a, **k)
+
+    def setUp(self):
+        super().setUp()
+        self.mine('config/reactor-cache/block', 'pieces played in B')
+        self.mine('config/reactor-catalog/film', 'prepared in B')
+
+    def reactors(self, folder, top=''):
+        """What is there of the Yamata Reactor's two folders."""
+        return {n[len(top):]: text for n, text in folder.items() if n.startswith(f'{top}config/reactor-')}
+
+    def of(self, version):
+        """As they are in a copy of that Version, and when it is put back."""
+        return {'config/reactor-cache/': None, 'config/reactor-catalog/': None, 'config/reactor-catalog/film': f'prepared in {version}'}
+
+    def is_back_with_an_empty_cache(self):
+        self.is_back()
+        for folder in (dict(self.laptop.steps)['start 0.1.1'], self.folder_now()):
+            self.assertEqual(self.reactors(folder), self.of('A'))
+
+    def test_a_copy_without_it(self):
+        self.assertEqual(self.reactors(self.folder_now(), self.AS_COPY), self.of('A'))
+        self.go_back()
+        self.is_back_with_an_empty_cache()
+        bs, = (n for n in self.copies() if n.endswith('-0.1.2'))
+        self.assertEqual(self.reactors(self.folder_now(), f'copies/{bs}/'), self.of('B'))
+
+    def test_an_older_copy_that_holds_it_is_left_as_it_is(self):
+        block = self.AS_COPY + 'config/reactor-cache/block'
+        self.mine(block, 'pieces of a video')
+        self.go_back()
+        self.is_back_with_an_empty_cache()
+        self.assertEqual(self.folder_now()[block], 'pieces of a video')
+
+    def test_an_older_copy_that_holds_it_without_room_for_a_second_one(self):
+        self.mine(self.AS_COPY + 'config/reactor-cache/block', 'pieces of a video')
+        self.instead(helper(OTHER_UNIT, then=f'# 0.1.2\n{NO_ROOM}'))
+        self.go_back()
+        self.is_back()
+        self.assertEqual(self.reactors(self.folder_now()), {**self.of('A'), 'config/reactor-cache/block': 'pieces of a video'})
+
+    def test_a_link_in_its_place_in_the_copy_is_never_followed(self):
+        elsewhere, planted = os.path.join(self.home, 'elsewhere'), os.path.join(self.folder, self.AS_COPY, 'config/reactor-cache')
+        shutil.rmtree(planted)
+        os.makedirs(elsewhere)
+        with open(os.path.join(elsewhere, 'mine'), 'w') as f:
+            f.write('mine')
+        os.symlink(elsewhere, planted)
+        self.go_back()
+        self.is_back()
+        self.assertEqual(os.readlink(os.path.join(self.folder, 'config/reactor-cache')), elsewhere)
+        self.assertEqual((os.listdir(elsewhere), [p for p in self.laptop.owners if p.startswith('elsewhere')]), (['mine'], []))
+
+
 class TheVersionBefore(GoBack):
     """`before` in the helper's file: Codename: Kaiju's button is there with it."""
 

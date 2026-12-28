@@ -1359,6 +1359,31 @@ class SettingsCopiedFirst(DockerWorld):
         left, = (d for d in os.listdir(self.folder) if d.startswith('left-'))  # the newer settings: set aside, not lost
         self.assertIn(b'moved forward', now[f'{left}/config/made-up.db'])
 
+    def test_what_is_in_the_reactors_cache_is_not_copied_and_the_way_back_works_without_it(self):
+        self.used_and_removed()
+        cache = {'config/reactor-cache/articles-1/block': b'pieces of a video'}
+        for path, data in {**cache, 'config/reactor-catalog/film': b'prepared', 'config/metadata/reactor-cache/a': b'not the cache'}.items():
+            path = os.path.join(self.folder, path)
+            os.makedirs(os.path.dirname(path))
+            with open(path, 'wb') as f:
+                f.write(data)
+        kept = tree(self.folder)
+        code, out = self.install_tag(self.NEXT)
+        self.assertEqual(code, 0, out)
+        copied = {p: v for p, v in kept.items() if p == 'config/reactor-cache/' or not p.startswith('config/reactor-cache/')}
+        self.assertEqual({p: v for p, v in tree(self.copy()).items() if p != 'HOW-TO-GO-BACK.txt'}, copied)
+        self.assertLessEqual(cache.items(), tree(self.folder).items())  # the install leaves it where it is
+        self.assertEqual(self.remove()[0], 0)
+        subprocess.run(['sh', '-c', self.way_back(out)[1]], check=True, cwd='/', capture_output=True)
+        self.laptop.owners.clear()
+        code, out = self.install_tag(TAG)
+        self.assertEqual(code, 0, out)
+        now = tree(self.folder)
+        self.assertEqual([p for p in now if p.startswith('config/reactor-cache/')], ['config/reactor-cache/'])
+        self.assertEqual((now['config/reactor-catalog/film'], now['config/metadata/reactor-cache/a']), (b'prepared', b'not the cache'))
+        self.assertEqual((self.laptop.owners['codename-kaiju/config/reactor-cache'],
+                          os.stat(os.path.join(self.folder, 'config', 'reactor-cache')).st_mode & 0o777), ((UID, GID), 0o700))
+
     def test_a_new_version_that_does_not_start_says_the_way_back(self):
         self.used_and_removed()
         self.laptop.up_fails = 'Error response from daemon: port is already allocated'
@@ -1655,7 +1680,8 @@ class LinksInTheFolder(DockerWorld):
         self.assertEqual(self.remove()[0], 0)
         os.chmod(self.target, 0o644)
         self.plant('config/stats.json')
-        os.symlink(os.path.dirname(self.target), os.path.join(self.folder, 'config', 'metadata'))  # to a folder
+        for name in ('metadata', 'reactor-cache'):
+            os.symlink(os.path.dirname(self.target), os.path.join(self.folder, 'config', name))  # to a folder
         os.mkfifo(os.path.join(self.folder, 'config', 'pipe'))  # never waited on
         self.laptop.owners.clear()
         code, out = self.install()
@@ -1665,7 +1691,8 @@ class LinksInTheFolder(DockerWorld):
         name, = os.listdir(os.path.join(self.folder, 'copies'))
         copy = os.path.join(self.folder, 'copies', name)
         self.assertEqual(os.readlink(os.path.join(copy, 'config', 'stats.json')), self.target)  # a link, not its contents
-        self.assertTrue(os.path.islink(os.path.join(copy, 'config', 'metadata')))
+        for name in ('metadata', 'reactor-cache'):
+            self.assertTrue(os.path.islink(os.path.join(copy, 'config', name)), name)
 
     def test_a_file_not_the_users_with_a_second_name_elsewhere_stops_the_put_back_before_anything_changes(self):
         """A hard link: giving it to the user, or copying it for the user, would give away the file it also is."""

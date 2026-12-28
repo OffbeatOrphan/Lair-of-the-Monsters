@@ -529,6 +529,7 @@ def write(laptop, owner, names, data):
 COPIES = 'copies'
 WAY_BACK_FILE = 'HOW-TO-GO-BACK.txt'
 UPDATES_COPY = 'MADE-BY-AN-UPDATE.txt'
+CACHE = ('config', 'reactor-cache')  # the Yamata Reactor's: gigabytes that it fetches again, so its folder is copied empty
 COPY_NAME = re.compile(r'(\d{4}-\d\d-\d\d)-\d{6}-(unknown|\d+\.\d+\.\d+(?:-test\.\d+)?)')
 
 
@@ -607,19 +608,21 @@ def number(version):
     return [int(n) for n in base.split('.')], int(test) if test else float('inf')  # a Test Version comes before it
 
 
-def copy_entry(laptop, owner, source, copy, name, moved=lambda: None):
+def copy_entry(laptop, owner, source, copy, name, moved=lambda: None, inside=()):
     """Copies `name`, a file or a whole folder, from one open folder into another, for the user only. A link is copied as
-    a link, never followed; anything else that is no file or folder (a socket, a pipe) is left out. `moved` is called at
+    a link, never followed; anything else that is no file or folder (a socket, a pipe) is left out, and so is what is in the
+    folder CACHE. `inside`: the folders on the way to `name`, from ~/codename-kaiju or a copy down. `moved` is called at
     each file, folder and megabyte: a large copy on a slow disk is not stuck."""
     moved()
+    path = (*inside, name)
     kind = os.stat(name, dir_fd=source, follow_symlinks=False).st_mode
     if stat.S_ISLNK(kind):
         os.symlink(os.readlink(name, dir_fd=source), name, dir_fd=copy)
     elif stat.S_ISDIR(kind):
         os.mkdir(name, 0o700, dir_fd=copy)
         with open_entry(source, name, os.O_DIRECTORY) as old, open_entry(copy, name, os.O_DIRECTORY) as new:
-            for entry in os.listdir(old):
-                copy_entry(laptop, owner, old, new, entry, moved)
+            for entry in os.listdir(old) if path != CACHE else ():
+                copy_entry(laptop, owner, old, new, entry, moved, path)
             like(laptop, owner, old, new)
     elif stat.S_ISREG(kind):
         with open_entry(source, name) as old, \
@@ -2663,7 +2666,8 @@ class Update:
     def put_settings_back(self, name):
         """Puts the copy's settings folder in place of the one there. It is copied beside that one and forced onto the disk
         first, so a power cut leaves the one or the other. Without room for that, the copy's own folder is moved there, and the
-        copy goes: one that lacks it was cut off in this. Nothing else a copy holds is put back."""
+        copy goes: one that lacks it was cut off in this. Nothing else a copy holds is put back. The Yamata Reactor's cache
+        there goes too, and it starts with an empty one (with the copy's own, when an older helper's copy is moved there)."""
         lefts = (PUT_BACK, '.config.old')
         with self.step(f'Putting the settings back from {COPIES}/{name}', COPY_LIMIT) as moved, \
                 users_folder(self.laptop, self.owner, FOLDER) as folder, open_entry(folder, COPIES, os.O_DIRECTORY) as copies, \
