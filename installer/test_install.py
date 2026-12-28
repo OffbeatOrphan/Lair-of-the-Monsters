@@ -1001,9 +1001,11 @@ class Remove(DockerWorld):
                 f.write('# fetched')
         with open(os.path.join(config, 'update-request'), 'w') as f:
             f.write('update to 0.1.1\n')
-        left += [os.path.join(config, n) for n in ('helper-alive', 'new-helper', '.new-helper.part', 'update-request')]
+        with open(os.path.join(config, 'look-request'), 'w') as f:
+            f.write('look now 0123456789abcdef\n')
+        left += [os.path.join(config, n) for n in ('helper-alive', 'new-helper', '.new-helper.part', 'update-request', 'look-request')]
         settings = {k: v for k, v in snapshot(self.folder).items() if k not in (
-            'config/helper-alive', 'config/update-request') and not k.startswith(('config/new-helper', 'config/.new-helper.part'))}
+            'config/helper-alive', 'config/update-request', 'config/look-request') and not k.startswith(('config/new-helper', 'config/.new-helper.part'))}
         code, out = self.remove()
         self.assertEqual(code, 0, out)
         self.assertEqual([p for p in left if os.path.lexists(p)], [])
@@ -1235,7 +1237,7 @@ class SecondInstall(DockerWorld):
         return kept, newer
 
     def settings(self):
-        return {p: v for p, v in tree(self.folder).items() if p.startswith(('config', 'altmount'))
+        return {p: v for p, v in tree(self.folder).items() if p.startswith('config')
                 and p not in ('config/helper.json', 'config/helper-alive')}  # the helper's files: the computer's facts, its sign of life
 
     def test_after_a_remove_it_puts_codename_kaiju_back_with_the_settings_untouched_and_the_same_port(self):
@@ -1274,9 +1276,8 @@ class SecondInstall(DockerWorld):
 
 class SettingsCopiedFirst(DockerWorld):
     """An install over a kept folder copies the settings first, so the step by hand from 0.1.0 to the next Version has a
-    way back. 0.1.0 stands for a Version up to 0.8.0, with AltMount beside it; the next for 0.9.0, without."""
+    way back."""
 
-    ALTMOUNT = ALTMOUNT_IMAGE
     NEXT, NEXT_IMAGE = 'v0.1.1', APP_IMAGE.replace('a' * 64, 'b' * 64)
 
     def setUp(self):
@@ -1292,10 +1293,10 @@ class SettingsCopiedFirst(DockerWorld):
         return code, out.getvalue()
 
     def used_and_removed(self):
-        """0.1.0 installed, used (settings, AltMount's database) and removed: the folder as it is kept."""
+        """0.1.0 installed, used (settings, a database, a folder in a folder) and removed: the folder as it is kept."""
         self.installed()
-        os.makedirs(os.path.join(self.folder, 'altmount', 'metadata', 'film'))
-        for path, data in (('altmount/altmount.db', b'database of 0.1.0\x00'), ('altmount/metadata/film/a.meta', b'a')):
+        os.makedirs(os.path.join(self.folder, 'config', 'metadata', 'film'))
+        for path, data in (('config/made-up.db', b'database of 0.1.0\x00'), ('config/metadata/film/a.meta', b'a')):
             with open(os.path.join(self.folder, path), 'wb') as f:
                 f.write(data)
         self.assertEqual(self.remove()[0], 0)
@@ -1311,7 +1312,7 @@ class SettingsCopiedFirst(DockerWorld):
         self.assertEqual(left, kept)
         self.assertFalse([a for a in self.laptop.ran if 'up' in a], 'compose was started')
 
-    def test_both_settings_folders_the_compose_file_and_the_values_are_copied_before_anything_changes(self):
+    def test_the_settings_folder_the_compose_file_and_the_values_are_copied_before_anything_changes(self):
         kept = self.used_and_removed()
         self.laptop.owners.clear()
         code, out = self.install_tag(self.NEXT)
@@ -1340,8 +1341,8 @@ class SettingsCopiedFirst(DockerWorld):
         with open(os.path.join(self.copy(), 'HOW-TO-GO-BACK.txt')) as f:
             way = f.read()
         self.assertIn(way.strip(), out)  # said at the end too
-        with open(os.path.join(self.folder, 'altmount', 'altmount.db'), 'wb') as f:
-            f.write(b'moved forward: the old AltMount cannot read it')
+        with open(os.path.join(self.folder, 'config', 'made-up.db'), 'wb') as f:
+            f.write(b'moved forward: the old Version cannot read it')
         # the three steps, in the order written
         line = next(x.strip() for x in way.splitlines() if x.strip().startswith('cd '))
         steps = [way.index('removal line'), way.index(line), way.index('releases/tag/v0.1.0')]
@@ -1353,24 +1354,35 @@ class SettingsCopiedFirst(DockerWorld):
         self.assertEqual(self.laptop.at_start['docker-compose.yml'].encode(), kept['docker-compose.yml'])
         self.assertEqual(values(self.laptop.at_start['.env'])['CODENAME_KAIJU_PORT'], '1338')
         now = tree(self.folder)
-        for path in (p for p in kept if p.startswith(('config', 'altmount'))):
+        for path in (p for p in kept if p.startswith('config')):
             self.assertEqual(now[path], kept[path], path)
         left, = (d for d in os.listdir(self.folder) if d.startswith('left-'))  # the newer settings: set aside, not lost
-        self.assertIn(b'moved forward', now[f'{left}/altmount/altmount.db'])
+        self.assertIn(b'moved forward', now[f'{left}/config/made-up.db'])
 
-    def test_the_way_back_brings_altmounts_folder_back_also_when_it_was_thrown_away_since(self):
-        """0.9.0 has no use for it, so its user may have made room. The line must not stop halfway for want of it."""
-        kept = self.used_and_removed()
+    def test_what_is_in_the_reactors_cache_is_not_copied_and_the_way_back_works_without_it(self):
+        self.used_and_removed()
+        cache = {'config/reactor-cache/articles-1/block': b'pieces of a video'}
+        for path, data in {**cache, 'config/reactor-catalog/film': b'prepared', 'config/metadata/reactor-cache/a': b'not the cache'}.items():
+            path = os.path.join(self.folder, path)
+            os.makedirs(os.path.dirname(path))
+            with open(path, 'wb') as f:
+                f.write(data)
+        kept = tree(self.folder)
         code, out = self.install_tag(self.NEXT)
         self.assertEqual(code, 0, out)
-        shutil.rmtree(os.path.join(self.folder, 'altmount'))
+        copied = {p: v for p, v in kept.items() if p == 'config/reactor-cache/' or not p.startswith('config/reactor-cache/')}
+        self.assertEqual({p: v for p, v in tree(self.copy()).items() if p != 'HOW-TO-GO-BACK.txt'}, copied)
+        self.assertLessEqual(cache.items(), tree(self.folder).items())  # the install leaves it where it is
         self.assertEqual(self.remove()[0], 0)
         subprocess.run(['sh', '-c', self.way_back(out)[1]], check=True, cwd='/', capture_output=True)
+        self.laptop.owners.clear()
+        code, out = self.install_tag(TAG)
+        self.assertEqual(code, 0, out)
         now = tree(self.folder)
-        for path in (p for p in kept if p.startswith(('config', 'altmount'))):
-            self.assertEqual(now[path], kept[path], path)
-        left, = (d for d in os.listdir(self.folder) if d.startswith('left-'))
-        self.assertEqual(os.listdir(os.path.join(self.folder, left)), ['config'])
+        self.assertEqual([p for p in now if p.startswith('config/reactor-cache/')], ['config/reactor-cache/'])
+        self.assertEqual((now['config/reactor-catalog/film'], now['config/metadata/reactor-cache/a']), (b'prepared', b'not the cache'))
+        self.assertEqual((self.laptop.owners['codename-kaiju/config/reactor-cache'],
+                          os.stat(os.path.join(self.folder, 'config', 'reactor-cache')).st_mode & 0o777), ((UID, GID), 0o700))
 
     def test_a_new_version_that_does_not_start_says_the_way_back(self):
         self.used_and_removed()
@@ -1402,7 +1414,7 @@ class SettingsCopiedFirst(DockerWorld):
             self.assertEqual(code, 0, out)
             version, line, page = self.way_back(out)
             self.assertEqual((version, page), ('0.1.0', 'v0.1.0'))
-            self.assertIn(f'copies/{first}/altmount', line)
+            self.assertIn(f'copies/{first}/config', line)
             self.assertIn(f'Other copies, each with its own HOW-TO-GO-BACK.txt, are in {self.copies}', out)
             self.assertEqual(self.remove()[0], 0)
 
@@ -1457,11 +1469,11 @@ class SettingsCopiedFirst(DockerWorld):
     def test_a_copy_that_fails_stops_the_install_with_nothing_changed_and_no_half_copy(self):
         kept = self.used_and_removed()
         self.laptop.ran.clear()
-        os.chmod(os.path.join(self.folder, 'altmount', 'altmount.db'), 0)
-        if os.access(os.path.join(self.folder, 'altmount', 'altmount.db'), os.R_OK):
+        os.chmod(os.path.join(self.folder, 'config', 'made-up.db'), 0)
+        if os.access(os.path.join(self.folder, 'config', 'made-up.db'), os.R_OK):
             self.skipTest('run as root, who can read any file')
         code, out = self.install_tag(self.NEXT)
-        os.chmod(os.path.join(self.folder, 'altmount', 'altmount.db'), 0o600)
+        os.chmod(os.path.join(self.folder, 'config', 'made-up.db'), 0o600)
         self.assertEqual(code, 1, out)
         self.assertIn('Could not copy your settings', out)
         self.assertIn('Nothing was changed', out)
@@ -1483,7 +1495,7 @@ class SettingsCopiedFirst(DockerWorld):
 
         def up(folder, argv=()):
             for path in kept:
-                if path.startswith(('config', 'altmount')):
+                if path.startswith('config'):
                     path = path.rstrip('/')
                     at_up[path] = (self.laptop.owners.get(f'codename-kaiju/{path}'),
                                    os.stat(os.path.join(folder, path)).st_mode & 0o077)
@@ -1492,7 +1504,7 @@ class SettingsCopiedFirst(DockerWorld):
         self.laptop.owners.clear()
         code, out = self.install_tag(self.NEXT)
         self.assertEqual(code, 0, out)
-        self.assertIn('altmount/metadata/film/a.meta', at_up)
+        self.assertIn('config/metadata/film/a.meta', at_up)
         self.assertNotIn('config/helper-alive', at_up)  # the removal took it; the install makes it anew, the user's (FirstInstall)
         facts = at_up.pop('config/helper.json')  # the computer's facts, no secret: the helper writes it anew
         self.assertEqual(facts[0], (UID, GID))
@@ -1512,7 +1524,7 @@ class SettingsCopiedFirst(DockerWorld):
 
 class OneContainer(DockerWorld):
     """From 0.9.0 on Codename: Kaiju is one container with one settings folder. A folder that never had AltMount is never given
-    an empty altmount/, by no line; one left by 0.8.0 is copied and kept as the settings are."""
+    an empty altmount/, by no line; one left by 0.8.0 is not copied, and nothing touches it."""
 
     NEXT = 'v0.1.1'
 
@@ -1553,24 +1565,60 @@ class OneContainer(DockerWorld):
         self.assertEqual((now['config/settings.json'], now['docker-compose.yml']), (kept['config/settings.json'], version_compose()))
         self.never_had_altmount()
 
-    def test_an_altmount_folder_left_by_0_8_0_is_copied_and_kept_and_its_stopped_container_goes(self):
+    def test_an_altmount_folder_left_by_0_8_0_is_left_exactly_as_it_is_and_its_stopped_container_goes(self):
         """0.8.0's containers were stopped by hand rather than removed, and 0.9.0's install line copied over them."""
         self.laptop.downloads = {**self.laptop.downloads, **release_files(TAG, version_compose(altmount=ALTMOUNT_IMAGE))}
         with mock.patch.object(self, 'ALTMOUNT', ALTMOUNT_IMAGE):
             self.installed()
         for c in self.laptop.containers:
             c['state'] = 'exited'
+        os.chmod(os.path.join(self.folder, 'altmount'), 0o755)  # as wide as it may be: not the install's to change
+        was = {p: os.stat(os.path.join(self.folder, p)) for p in ('altmount', 'altmount/config.yaml')}
+        self.laptop.owners.clear()
         out = self.install_tag(self.NEXT)
         self.assertEqual([c['name'] for c in self.laptop.containers if c['project'] == 'codename-kaiju'], ['codename-kaiju-codename-kaiju-1'])
         name, = os.listdir(os.path.join(self.folder, 'copies'))
         now = snapshot(self.folder)
-        self.assertEqual((now['altmount/config.yaml'], now[f'copies/{name}/altmount/config.yaml']), ('made: up\n', 'made: up\n'))
-        self.assertIn(f'copies/{name}/altmount', out)
+        self.assertEqual({n for n in now if 'altmount' in n}, {'altmount/', 'altmount/config.yaml'})
+        self.assertIn(f'copies/{name}/config/', now)
+        for path, st in was.items():
+            is_ = os.stat(os.path.join(self.folder, path))
+            self.assertEqual((is_.st_ino, is_.st_mode, is_.st_mtime_ns, is_.st_ctime_ns), (st.st_ino, st.st_mode, st.st_mtime_ns, st.st_ctime_ns), path)
+        self.assertEqual([p for p in self.laptop.owners if 'altmount' in p], [])
+        self.assertNotIn('altmount', out)
+
+    def test_the_way_back_to_a_copy_with_an_altmount_folder_in_it_puts_the_settings_back(self):
+        """The copy an older install line made, as the one this line's way back leads to."""
+        self.installed()
+        self.install_removed_and_over(self.NEXT)
+        name, = os.listdir(os.path.join(self.folder, 'copies'))
+        for place, text in ((f'copies/{name}/altmount', 'of the copy'), ('altmount', 'there')):
+            os.makedirs(os.path.join(self.folder, place))
+            with open(os.path.join(self.folder, place, 'altmount.db'), 'w') as f:
+                f.write(text)
+        out = self.install_removed_and_over(self.NEXT)  # the same Version again: the way back is still to the first copy
+        line = re.search(r'^ +(cd .+)$', out, re.M).group(1)
+        self.assertIn(f'copies/{name}/config', line)
+        with open(os.path.join(self.folder, 'config', 'settings.json'), 'w') as f:
+            f.write('changed in 0.1.1')
+        subprocess.run(['sh', '-c', line], check=True, cwd='/', capture_output=True)
+        now = snapshot(self.folder)
+        self.assertEqual((now['config/settings.json'], now['altmount/altmount.db']), ('{"apiKey": "made-up"}', 'there'))
+
+    def install_removed_and_over(self, tag):
+        self.assertEqual(self.remove()[0], 0)
+        self.laptop.clock += 60  # the next copy has a name of its own
+        return self.install_tag(tag)
+
+    def test_an_altmount_folder_alone_is_no_kept_install(self):
+        os.makedirs(os.path.join(self.folder, 'altmount'))
+        out = self.install_tag(TAG)
+        self.assertNotIn('Putting Codename: Kaiju back', out)
+        self.assertEqual((os.listdir(os.path.join(self.folder, 'altmount')), os.path.exists(os.path.join(self.folder, 'copies'))), ([], False))
 
 
 class LinksInTheFolder(DockerWorld):
-    """The program runs as root, and Codename: Kaiju's container can write config/, and an older Version's AltMount could write
-    altmount/ (older ones as root): a link planted in the folder never makes the install write, or give the user, a file outside it: a flaw in
+    """The program runs as root, and Codename: Kaiju's container can write config/ (an older Version's as root): a link planted in the folder never makes the install write, or give the user, a file outside it: a flaw in
     Codename: Kaiju never becomes control of the computer."""
 
     def setUp(self):
@@ -1619,24 +1667,21 @@ class LinksInTheFolder(DockerWorld):
         elsewhere = os.path.join(self.laptop.root, 'etc', 'cron.d')
         os.makedirs(elsewhere)
         os.makedirs(self.folder)
-        for name in ('config', 'altmount'):
-            with self.subTest(name=name):
-                os.symlink(elsewhere, os.path.join(self.folder, name))
-                code, out = self.install()
-                self.assertEqual(code, 1, out)
-                self.assertIn(f"{os.path.join(self.folder, name)} is a link", out)
-                self.assertEqual(os.listdir(elsewhere), [])
-                self.assertNotIn('/etc/cron.d', self.laptop.owners)
-                self.assertFalse([a for a in self.laptop.ran if 'up' in a], 'compose was started')
-                os.unlink(os.path.join(self.folder, name))
+        os.symlink(elsewhere, os.path.join(self.folder, 'config'))
+        code, out = self.install()
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"{os.path.join(self.folder, 'config')} is a link", out)
+        self.assertEqual(os.listdir(elsewhere), [])
+        self.assertNotIn('/etc/cron.d', self.laptop.owners)
+        self.assertFalse([a for a in self.laptop.ran if 'up' in a], 'compose was started')
 
     def test_a_put_back_neither_copies_nor_gives_away_what_a_link_in_the_settings_points_at(self):
         self.installed()
         self.assertEqual(self.remove()[0], 0)
         os.chmod(self.target, 0o644)
         self.plant('config/stats.json')
-        os.makedirs(os.path.join(self.folder, 'altmount'), exist_ok=True)  # of 0.8.0
-        os.symlink(os.path.dirname(self.target), os.path.join(self.folder, 'altmount', 'metadata'))
+        for name in ('metadata', 'reactor-cache'):
+            os.symlink(os.path.dirname(self.target), os.path.join(self.folder, 'config', name))  # to a folder
         os.mkfifo(os.path.join(self.folder, 'config', 'pipe'))  # never waited on
         self.laptop.owners.clear()
         code, out = self.install()
@@ -1646,7 +1691,8 @@ class LinksInTheFolder(DockerWorld):
         name, = os.listdir(os.path.join(self.folder, 'copies'))
         copy = os.path.join(self.folder, 'copies', name)
         self.assertEqual(os.readlink(os.path.join(copy, 'config', 'stats.json')), self.target)  # a link, not its contents
-        self.assertTrue(os.path.islink(os.path.join(copy, 'altmount', 'metadata')))
+        for name in ('metadata', 'reactor-cache'):
+            self.assertTrue(os.path.islink(os.path.join(copy, 'config', name)), name)
 
     def test_a_file_not_the_users_with_a_second_name_elsewhere_stops_the_put_back_before_anything_changes(self):
         """A hard link: giving it to the user, or copying it for the user, would give away the file it also is."""

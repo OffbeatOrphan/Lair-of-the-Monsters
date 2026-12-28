@@ -48,9 +48,6 @@ COMPOSE_FILE, PROGRAM_FILE, RESCUE_FILE = 'docker-compose.yml', 'codename_kaiju.
 PARTS = {COMPOSE_FILE: 'compose', PROGRAM_FILE: 'helper', RESCUE_FILE: 'rescue'}
 FOLDER = 'codename-kaiju'  # in the home folder of the user behind sudo
 PORT_NAME = 'CODENAME_KAIJU_PORT'  # in the folder's .env: the port the TV's link has
-# Its settings folders, in the order they are moved: Codename: Kaiju's, always there, and AltMount's, which only a folder that had
-# 0.8.0 or before has (settings_in). It is never made, but copied and put back wherever it is, for the way back to 0.8.0.
-SETTINGS = ('config', 'altmount')
 TIMED_OUT = 124  # Laptop.run's exit code for a program that ran out of time, as timeout(1) gives it
 
 
@@ -273,7 +270,7 @@ def install(laptop, tag):
     no_other_copy(laptop)
     files = download_version(laptop, tag)
     kept = way_back = None
-    if any(os.path.isdir(os.path.join(folder, d)) for d in SETTINGS):  # a put-back
+    if os.path.isdir(os.path.join(folder, 'config')):  # a put-back
         print(f'Putting Codename: Kaiju back with the settings kept in {folder}')
         kept = kept_port(folder)
         way_back = copy_settings(laptop, owner, tag)
@@ -436,14 +433,13 @@ def is_named(version, files, name):
 
 
 # --- 3. The folder: the compose file and the Version file untouched, the folder's own values the compose file reads, an empty
-# settings folder, all belonging to the user behind sudo. A settings folder is open to that user only (it holds the provider's
+# settings folder, all belonging to the user behind sudo. The settings folder is open to that user only (it holds the provider's
 # password and the indexers' keys), and what a kept one holds is given to the user: an older Version may have run as root, and
 # left its files root's.
 def make_folder(laptop, owner, files, port):
     print(f'Making {owner.folder}')
-    for settings in settings_there(laptop, owner):
-        with users_folder(laptop, owner, FOLDER, settings) as folder:
-            give_to_user(laptop, owner, folder)
+    with users_folder(laptop, owner, FOLDER, 'config') as config:
+        give_to_user(laptop, owner, config)
     for name in (COMPOSE_FILE, VERSION_FILE):
         write(laptop, owner, (FOLDER, name), files[name])
     write(laptop, owner, (FOLDER, '.env'), (
@@ -451,14 +447,8 @@ def make_folder(laptop, owner, files, port):
         f'{PORT_NAME}={port}\nCODENAME_KAIJU_UID={owner.uid}\nCODENAME_KAIJU_GID={owner.gid}\n').encode())
 
 
-def settings_in(folder):
-    """The settings folders in the open ~/codename-kaiju, or in a copy: config in any case, so that one without it is
-    noticed, and altmount when it is there, whatever it is (a link is for users_folder to refuse)."""
-    return [name for name in SETTINGS if name == 'config' or os.access(name, os.F_OK, dir_fd=folder, follow_symlinks=False)]
-
-
 # Everything the program changes in the user's home folder, it changes as root in folders the user, and Codename: Kaiju's
-# container (config/; in an older Version as root, and AltMount's altmount/), can write. So it opens each folder down from the home
+# container (config/; in an older Version as root), can write. So it opens each folder down from the home
 # folder without following a link, and swaps each file in whole: a link planted there is replaced, never written through.
 class folder_fd:
     """An open descriptor of <top>/<names...>, opened without following a link at any of the names. `top` itself is
@@ -534,11 +524,12 @@ def write(laptop, owner, names, data):
 # --- The settings copied first, when the install goes over a kept folder, and in an update: an older Version may not
 # read what a newer one saved. A copy is a
 # dated folder in ~/codename-kaiju/copies named with the Version it holds, the user's and readable by the user only: config,
-# altmount when it is there, the compose file, the Version file, the folder's own values and the way back in plain words. The install removes
+# the compose file, the Version file, the folder's own values and the way back in plain words. The install removes
 # no whole copy; an update removes only older ones that an update made, told by UPDATES_COPY in them.
 COPIES = 'copies'
 WAY_BACK_FILE = 'HOW-TO-GO-BACK.txt'
 UPDATES_COPY = 'MADE-BY-AN-UPDATE.txt'
+CACHE = ('config', 'reactor-cache')  # the Yamata Reactor's: gigabytes that it fetches again, so its folder is copied empty
 COPY_NAME = re.compile(r'(\d{4}-\d\d-\d\d)-\d{6}-(unknown|\d+\.\d+\.\d+(?:-test\.\d+)?)')
 
 
@@ -557,8 +548,8 @@ def copy_settings(laptop, owner, tag):
     print(f'Copied your settings to {os.path.join(place, name)}')
     to = copy_to_go_back_to(names, name, tag[1:])
     try:
-        with folder_fd(owner.home, (FOLDER, COPIES, to)) as copy:
-            words = way_back_words(owner.folder, to, settings_in(copy))
+        with folder_fd(owner.home, (FOLDER, COPIES, to)):
+            words = way_back_words(owner.folder, to)
     except OSError as e:
         raise NotAFolder(os.path.join(place, to)) from e
     return words if len(names) == 1 else f'{words}\nOther copies, each with its own {WAY_BACK_FILE}, are in {place}'
@@ -572,7 +563,8 @@ def make_copy(laptop, owner, name, notes=None, moved=lambda: None):
     """Makes the copy `name`, with the files `notes` ({name: bytes}) in it too, and returns every copy's name. `moved` is
     called as it goes on, as copy_entry does. A copy that has its name is whole, and on the disk; one that fails or is cut
     off leaves none with that name."""
-    there = settings_there(laptop, owner)
+    with users_folder(laptop, owner, FOLDER, 'config'):  # made when it is missing; a link stops it
+        pass
     with users_folder(laptop, owner, FOLDER) as folder, users_folder(laptop, owner, FOLDER, COPIES) as copies:
         os.fchmod(copies, 0o700)
         for left in os.listdir(copies):  # half a copy, left by a power cut
@@ -582,12 +574,11 @@ def make_copy(laptop, owner, name, notes=None, moved=lambda: None):
         try:
             os.mkdir(part, 0o700, dir_fd=copies)
             with folder_fd(f'/proc/self/fd/{copies}', (part,)) as copy:
-                for settings in there:
-                    copy_entry(laptop, owner, folder, copy, settings, moved)
+                copy_entry(laptop, owner, folder, copy, 'config', moved)
                 for file in (COMPOSE_FILE, VERSION_FILE, '.env'):
                     if os.access(file, os.F_OK, dir_fd=folder, follow_symlinks=False):
                         copy_entry(laptop, owner, folder, copy, file)
-                way_back = (way_back_words(owner.folder, name, there) + '\n').encode()
+                way_back = (way_back_words(owner.folder, name) + '\n').encode()
                 for file, data in {WAY_BACK_FILE: way_back, **(notes or {})}.items():
                     swap_in(laptop, copy, file, data, owner.uid, owner.gid, 0o600)
                 laptop.chown(copy, owner.uid, owner.gid)
@@ -598,16 +589,6 @@ def make_copy(laptop, owner, name, notes=None, moved=lambda: None):
             shutil.rmtree(f'/proc/self/fd/{copies}/{part}', ignore_errors=True)
             raise
         return sorted(n for n in os.listdir(copies) if COPY_NAME.fullmatch(n))
-
-
-def settings_there(laptop, owner):
-    """The settings folders in ~/codename-kaiju, config made when it is missing; stops when one is a link or no folder."""
-    with users_folder(laptop, owner, FOLDER) as folder:
-        there = settings_in(folder)
-    for settings in there:
-        with users_folder(laptop, owner, FOLDER, settings):
-            pass
-    return there
 
 
 def copy_to_go_back_to(names, new, installing):
@@ -627,19 +608,21 @@ def number(version):
     return [int(n) for n in base.split('.')], int(test) if test else float('inf')  # a Test Version comes before it
 
 
-def copy_entry(laptop, owner, source, copy, name, moved=lambda: None):
+def copy_entry(laptop, owner, source, copy, name, moved=lambda: None, inside=()):
     """Copies `name`, a file or a whole folder, from one open folder into another, for the user only. A link is copied as
-    a link, never followed; anything else that is no file or folder (a socket, a pipe) is left out. `moved` is called at
+    a link, never followed; anything else that is no file or folder (a socket, a pipe) is left out, and so is what is in the
+    folder CACHE. `inside`: the folders on the way to `name`, from ~/codename-kaiju or a copy down. `moved` is called at
     each file, folder and megabyte: a large copy on a slow disk is not stuck."""
     moved()
+    path = (*inside, name)
     kind = os.stat(name, dir_fd=source, follow_symlinks=False).st_mode
     if stat.S_ISLNK(kind):
         os.symlink(os.readlink(name, dir_fd=source), name, dir_fd=copy)
     elif stat.S_ISDIR(kind):
         os.mkdir(name, 0o700, dir_fd=copy)
         with open_entry(source, name, os.O_DIRECTORY) as old, open_entry(copy, name, os.O_DIRECTORY) as new:
-            for entry in os.listdir(old):
-                copy_entry(laptop, owner, old, new, entry, moved)
+            for entry in os.listdir(old) if path != CACHE else ():
+                copy_entry(laptop, owner, old, new, entry, moved, path)
             like(laptop, owner, old, new)
     elif stat.S_ISREG(kind):
         with open_entry(source, name) as old, \
@@ -706,9 +689,8 @@ def kept_version(folder):
     return found and found.group(1).decode()
 
 
-def way_back_words(folder, name, settings):
-    """The way back to the copy `name`, which holds the folders `settings`, also in INSTALLATION.md; test_install.py does
-    its steps as written. The `ls` leaves out a folder that is not there by then: `mv` would stop the line halfway. It puts
+def way_back_words(folder, name):
+    """The way back to the copy `name`, also in INSTALLATION.md; test_install.py does its steps as written. It puts
     the old compose file back too, so the folder says the Version its settings are of, and takes off the newer Version
     file: the old install line writes its own, if its Version has one."""
     day, version = COPY_NAME.fullmatch(name).groups()
@@ -716,11 +698,11 @@ def way_back_words(folder, name, settings):
     old = f'Codename: Kaiju {version}' if known else 'the Codename: Kaiju you had'
     page = f'{PAGES}/tag/v{version}' if known else PAGES
     copy = f'{COPIES}/{name}'
-    back = ' '.join(f'{copy}/{n}' for n in (*settings, *([COMPOSE_FILE] if known else [])))
+    back = ' '.join(f'{copy}/{n}' for n in ('config', *([COMPOSE_FILE] if known else [])))
     return (f'To go back to {old}, with the settings copied on {day}:\n'
             '  1. Copy the removal line on the Release page of the Codename: Kaiju you have now.\n'
             '  2. Copy this line. It sets the newer settings aside, in a folder named left-..., and puts the copy back:\n'
-            f'       cd {shlex.quote(folder)} && mv $(ls -d {" ".join(settings)} 2>/dev/null) "$(mktemp -d left-XXXXXX)" && '
+            f'       cd {shlex.quote(folder)} && mv config "$(mktemp -d left-XXXXXX)" && '
             f'rm -f {VERSION_FILE} && cp -a {back} .\n'
             f'  3. Copy the install line on the Release page of {old}:\n       {page}')
 
@@ -1027,7 +1009,7 @@ def write_as_root(laptop, place, name, data):
 # --- 6. Start: compose up in the folder, then wait until Codename: Kaiju answers on its port. When
 # it does not, say what is not running and the log's last lines, and leave things as they are for the removal line. A
 # download that ran out of time is only unfinished: Docker keeps the parts it has, and the install line goes on. A stopped
-# container of an older Version's (AltMount's, up to 0.8.0) goes: the compose file no longer has it.
+# container of an older Version's that the compose file does not have goes.
 WAIT, EVERY, LOG_LINES = 180, 2, 30
 
 
@@ -1337,10 +1319,10 @@ def remove_helper(laptop):
 def remove_helper_marks(owner):
     """The helper's own files in the settings folder, which are no settings: its sign of life (Codename: Kaiju would look for
     a helper that is not there), a helper Codename: Kaiju fetched for the rescue program, whole or half, and a request to
-    update. Everything else there stays. A settings folder that is a link is not followed."""
+    update or to look. Everything else there stays. A settings folder that is a link is not followed."""
     try:
         with folder_fd(owner.home, (FOLDER, 'config')) as config:
-            for name in (ALIVE_FILE, NEW_HELPER, f'.{NEW_HELPER}.part', REQUEST_FILE):
+            for name in (ALIVE_FILE, NEW_HELPER, f'.{NEW_HELPER}.part', REQUEST_FILE, LOOK_REQUEST):
                 take_away(config, name)
     except (FileNotFoundError, NotADirectoryError):
         pass
@@ -1352,10 +1334,10 @@ def remove_helper_marks(owner):
 # --- run: the helper's loop, run as root by its service. It reads only fixed files, as data, and never runs
 # or opens anything a file names. Its jobs: the computer's address once a round; keeping the computer awake while a
 # video plays, at each look; looking for a newer Version; taking a request,
-# to update or to go back.
+# to update, to go back or to look at once.
 ROUND = 60  # seconds between rounds
 LOOK = 15  # seconds between looks at the "playing" file
-ASK = 5  # seconds between looks for a request to update
+ASK = 5  # seconds between looks for a request to update, or to look for a newer Version
 
 
 def run(laptop, folder, port):
@@ -1367,6 +1349,7 @@ def run(laptop, folder, port):
     awake, looking, alive = Awake(laptop, folder), Looking(laptop, folder), Alive(laptop, folder)
     handing = HandOver(laptop, folder, port, looking, alive)
     handing.start()
+    clicks = LookNow(laptop, folder, looking, handing)
     last_round = None
     while True:
         new_round = last_round is None or laptop.now() - last_round >= ROUND
@@ -1381,6 +1364,7 @@ def run(laptop, folder, port):
             alive.renew()  # last: only a helper that got through the whole round is alive
         for _ in range(LOOK // ASK):
             handing.look()
+            clicks.look()
             laptop.sleep(ASK)
 
 
@@ -1510,7 +1494,7 @@ def playing_now(laptop, folder):
     return stat.S_ISREG(st.st_mode) and -AHEAD <= age <= FRESH
 
 
-# Looking for a newer Version, as the helper starts and every 6 hours by the computer's clock, so the hours
+# Looking for a newer Version, as the helper starts and every hour by the computer's clock, so the hours
 # it slept count: the list of the repo's Releases, and of them the highest number above the Version that runs. A Version
 # is offered only Versions no longer marked a pre-release; a Test Version is offered both, pre-releases too. One
 # not signed by the owner, or whose Version file names another number, is passed over for the next highest. When the list
@@ -1524,7 +1508,7 @@ FIRST_PLACE = 'https://api.github.com/repos/OffbeatOrphan/Codename-Kaiju/release
 # Nothing here writes it, and Codename: Kaiju cannot reach it; what it leads to must be signed all the same.
 ROOTS_PLACE = '/etc/codename-kaiju/place'
 PLACES_FILE = 'place.json'  # in the helper's own folder: Places, below
-LOOK_FOR_VERSION = 6 * 3600  # seconds between looks
+LOOK_FOR_VERSION = 3600  # seconds between looks
 LOOK_AGAIN = 300  # seconds between looks while the list has not answered since the helper started
 LOOK_LIMIT = 60  # seconds a look's downloads may keep the helper's other jobs waiting
 LIST_SIZE, SMALL = 10 << 20, 64 << 10  # the most bytes read of the list, and of a Version file or a signature
@@ -1552,15 +1536,17 @@ class Looking:
         self.looked = None  # when, by the computer's clock
         self.answered = False  # whether the list has, since the helper started
         self.newest = None  # the Newest found by the last look that got an answer; None: nothing newer
+        self.failed = False  # whether the last look did
 
-    def look(self):
+    def look(self, at_once=False):
         now = self.laptop.wall_clock()
         wait = LOOK_FOR_VERSION if self.answered else LOOK_AGAIN
-        if self.looked is not None and abs(now - self.looked) < wait:  # abs: a clock set back
+        if not at_once and self.looked is not None and abs(now - self.looked) < wait:  # abs: a clock set back
             return
-        self.looked = now
+        self.looked, self.failed = now, True
         try:
             self.find()
+            self.failed = False
         except Exception as e:  # whatever the list holds, what Codename: Kaiju was told stays and the helper's other jobs go on
             print(f'Could not look for a newer Version of Codename: Kaiju ({e or type(e).__name__})', file=sys.stderr, flush=True)
 
@@ -1774,6 +1760,56 @@ def newer(releases, installed, least=None):
         notes = r.get('body') if isinstance(r.get('body'), str) else ''
         found.append(Newest(this, notes[:NOTES], files))
     return sorted(found, key=lambda n: number(n.number), reverse=True)
+
+
+# "Check now" on the Account page: Codename: Kaiju leaves "look now <id>" (16 of 0-9 and a-f) in a file of its own, and
+# the helper looks at once and answers in another: `request`, that id; `found`, "newer", "none" or "failed"; `version`,
+# the newer one's number or null; and `lookedAt`. A look that failed leaves what Codename: Kaiju was told of the newest
+# Version as it was. While an update or a going back is under way the request waits. Only one click a minute starts a
+# look, as GitHub answers an address 60 times an hour; one sooner gets the last answer.
+LOOK_REQUEST, LOOK_ANSWER = 'look-request', 'look-answer.json'  # in Codename: Kaiju's settings folder (src/setup/lookNow.ts)
+LOOK_NOW = re.compile(r'look now ([0-9a-f]{16})\n?', re.ASCII)
+LOOK_REQUEST_AGE = 90  # seconds after which a request is thrown away: Codename: Kaiju waits no longer for the answer
+CLICKS_APART = 60  # the least seconds between two looks a click starts
+
+
+class LookNow:
+    def __init__(self, laptop, folder, looking, handing):
+        self.laptop, self.folder, self.looking, self.handing = laptop, folder, looking, handing
+        self.last = None  # when a click last started a look, by the computer's clock
+
+    def look(self):
+        asked = self.take_request()
+        if asked is None:
+            return
+        now = self.laptop.wall_clock()
+        at_once = self.last is None or abs(now - self.last) >= CLICKS_APART
+        if at_once:
+            self.last = now
+        self.looking.look(at_once)
+        newest, failed = self.looking.newest, self.looking.failed
+        told = {'request': asked, 'found': 'failed' if failed else 'newer' if newest else 'none',
+                'version': newest.number if newest and not failed else None, 'lookedAt': iso(self.looking.looked)}
+        try:
+            tell_codename_kaiju(self.laptop, self.folder, LOOK_ANSWER, told)
+        except OSError as e:
+            print(f'Could not write {LOOK_ANSWER} in {self.folder}/config: {e}', file=sys.stderr, flush=True)
+
+    def take_request(self):
+        """The id of Codename: Kaiju's request to look now; None without one. What is there goes, whatever it is."""
+        try:
+            with settings_folder(self.folder) as config:
+                if os.access(NEW_HELPER, os.F_OK, dir_fd=config, follow_symlinks=False) or self.handing.under_way():
+                    return None
+                words, left = read_request(config, LOOK_REQUEST)
+                take_away(config, LOOK_REQUEST)
+        except OSError:  # none; or one that cannot be taken away, which would have it look again and again
+            return None
+        asked, age = LOOK_NOW.fullmatch(words), self.laptop.wall_clock() - left
+        if not asked or not -AHEAD <= age <= LOOK_REQUEST_AGE:
+            print(f'A request to look of another form, or an old one, is thrown away: {words!a}', file=sys.stderr, flush=True)
+            return None
+        return asked[1]
 
 
 # Handing over: the first step of every update, done by the helper already on
@@ -2108,10 +2144,10 @@ class HandOver:
             return f.read()
 
 
-def read_request(config):
+def read_request(config, name=REQUEST_FILE):
     """(its words, when it was left) of the request in the open settings folder; no words for anything but a plain file."""
     try:
-        with open_entry(config, REQUEST_FILE) as fd:
+        with open_entry(config, name) as fd:
             st = os.fstat(fd)
             plain = stat.S_ISREG(st.st_mode) and st.st_size < 100
             return os.read(fd, 100).decode(errors='replace') if plain else '', st.st_mtime
@@ -2222,26 +2258,15 @@ def by_hand(mark):
 
 def way_back(laptop, folder):
     """(the Version before, the copy to go back to: the one the update from it made). None for the copy when it is gone or
-    not whole: another one would lose more than the button says. Both None without a Version before. A copy for a Version
-    that runs AltMount (up to 0.8.0) is whole only with AltMount's folder."""
+    not whole: another one would lose more than the button says. Both None without a Version before."""
     before, now = (installed_number(laptop, place) for place in (BEFORE, NOW))
     if not by_hand({'from': now, 'to': before}):
         return None, None
     name = copy_before(laptop)
     with contextlib.suppress(OSError), folder_fd(*in_folder(folder, COPIES, name or '')) as copy:
-        for settings in SETTINGS if had_altmount(laptop) else ('config',):
-            with open_entry(copy, settings, os.O_DIRECTORY):
-                pass
-        return before, name
+        with open_entry(copy, 'config', os.O_DIRECTORY):
+            return before, name
     return before, None
-
-
-def had_altmount(laptop):
-    """Whether the Version before runs AltMount in a container of its own: its Version file then names that image."""
-    with contextlib.suppress(OSError, ValueError):
-        with open(os.path.join(laptop.system_path(HELPER_PLACE), BEFORE, VERSION_FILE), 'rb') as f:
-            return 'altmount' in json.loads(f.read())
-    return True  # not known: nothing less than both folders is called whole
 
 
 def copy_before(laptop):
@@ -2450,7 +2475,8 @@ class Update:
 
     def begin(self, files):
         """The next before/ and now/ stand ready, then begun.json is there: what it holds."""
-        settings_there(self.laptop, self.owner)  # a link there would fail the copy: better now
+        with users_folder(self.laptop, self.owner, FOLDER, 'config'):  # a link there would fail the copy: better now
+            pass
         place = self.laptop.system_path(HELPER_PLACE)
         begun = {'from': self.mark.get('from'), 'to': self.to, 'copy': copy_name(self.laptop, self.mark.get('from')),
                  'again': self.mark.get('again') is True, 'clickedAt': self.mark.get('clickedAt')}
@@ -2638,10 +2664,11 @@ class Update:
         tell_before(self.laptop, self.folder, before)
 
     def put_settings_back(self, name):
-        """Puts the copy's settings folders in place of the ones there. They are copied beside those and forced onto the disk
-        first, so a power cut leaves the one or the other. Without room for that, the copy's own folders are moved there, and the
-        copy goes: one that lacks config, the first to move, was cut off in this. An altmount/ the copy does not have stays."""
-        lefts = (PUT_BACK, *(f'.{settings}.old' for settings in SETTINGS))
+        """Puts the copy's settings folder in place of the one there. It is copied beside that one and forced onto the disk
+        first, so a power cut leaves the one or the other. Without room for that, the copy's own folder is moved there, and the
+        copy goes: one that lacks it was cut off in this. Nothing else a copy holds is put back. The Yamata Reactor's cache
+        there goes too, and it starts with an empty one (with the copy's own, when an older helper's copy is moved there)."""
+        lefts = (PUT_BACK, '.config.old')
         with self.step(f'Putting the settings back from {COPIES}/{name}', COPY_LIMIT) as moved, \
                 users_folder(self.laptop, self.owner, FOLDER) as folder, open_entry(folder, COPIES, os.O_DIRECTORY) as copies, \
                 open_entry(copies, name, os.O_DIRECTORY) as copy:
@@ -2650,10 +2677,9 @@ class Update:
             try:
                 os.mkdir(PUT_BACK, 0o700, dir_fd=folder)
                 with open_entry(folder, PUT_BACK, os.O_DIRECTORY) as ready:
-                    for settings in settings_in(copy):
-                        copy_entry(self.laptop, self.owner, copy, ready, settings, moved)
+                    copy_entry(self.laptop, self.owner, copy, ready, 'config', moved)
                     self.laptop.sync()
-                    put_folders(ready, folder)
+                    put_settings(ready, folder)
             except Stop:
                 with contextlib.suppress(OSError):
                     take_away(folder, PUT_BACK)
@@ -2661,7 +2687,7 @@ class Update:
             except OSError as e:
                 print(f'The copy itself is put back: {e}', file=sys.stderr, flush=True)
                 take_away(folder, PUT_BACK)
-                put_folders(copy, folder)
+                put_settings(copy, folder)
                 take_away(copies, name)
             for left in lefts:
                 with contextlib.suppress(OSError):
@@ -2748,13 +2774,12 @@ def holds(folder, name, data):
         return False
 
 
-def put_folders(source, folder):
-    """Moves the settings folders in the open folder `source` into `folder`; the ones there stay beside them."""
-    for settings in SETTINGS:
-        if os.access(settings, os.F_OK, dir_fd=source, follow_symlinks=False):
-            with contextlib.suppress(FileNotFoundError):  # the power went between these two
-                os.rename(settings, f'.{settings}.old', src_dir_fd=folder, dst_dir_fd=folder)
-            os.rename(settings, settings, src_dir_fd=source, dst_dir_fd=folder)
+def put_settings(source, folder):
+    """Moves the settings folder in the open folder `source`, when it has one, into `folder`; the one there stays beside it."""
+    if os.access('config', os.F_OK, dir_fd=source, follow_symlinks=False):
+        with contextlib.suppress(FileNotFoundError):  # the power went between these two
+            os.rename('config', '.config.old', src_dir_fd=folder, dst_dir_fd=folder)
+        os.rename('config', 'config', src_dir_fd=source, dst_dir_fd=folder)
     os.fsync(folder)
 
 

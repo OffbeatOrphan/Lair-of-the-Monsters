@@ -382,7 +382,7 @@ class JudgeTest(unittest.TestCase):
     def test_no_video_after_a_source_passed_its_check_is_a_fail_with_one_check_miss_per_release(self):
         o = qc.judge(visit(sources=1, plays=False, steps=step_lines('kaijuflow-best-first-byte-failed.txt')))
         self.assertEqual(o['outcome'], 'fail')
-        self.assertEqual(o['why'], 'no video (failure video); AltMount refused KaijuFlow.PlayTime.fbf-400.2026.2160p.WEB-DL.H265-GRP: '
+        self.assertEqual(o['why'], 'no video (failure video); the Yamata Reactor refused KaijuFlow.PlayTime.fbf-400.2026.2160p.WEB-DL.H265-GRP: '
                                    'First byte failed (status 400); the Source is kept')
         self.assertEqual((o['regenerations'], len(o['check_misses'])), (1, 1))  # the Head start and the press both tried it
 

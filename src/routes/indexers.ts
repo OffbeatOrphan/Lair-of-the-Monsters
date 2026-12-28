@@ -109,7 +109,7 @@ export function createIndexerRoutes(deps: IndexerDeps): Router {
   const router = Router();
   const { getIndexers, addIndexer, fetchIndexerCaps, fetchFromIndexer } = deps;
 
-  router.get('/', (req, res) => {
+  router.get('/', (_req, res) => {
     res.json(getIndexers().map(view));
   });
 

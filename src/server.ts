@@ -70,6 +70,7 @@ import { checkYamataReactorReadiness, startStartupCheck } from './setup/startupC
 import { testProviderLogin } from './setup/providerLogin.js';
 import { HelperRepair } from './setup/helperRepair.js';
 import { Updating } from './setup/updating.js';
+import { LookNow } from './setup/lookNow.js';
 import { videoPlaying } from './play/playingFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -248,6 +249,7 @@ app.use('/api/version', createVersionRoutes({
   running: CODENAME_KAIJU_VERSION,
   before: () => readHelperFile(HELPER_FILE).before,
   updating,
+  looking: new LookNow(path.dirname(CONFIG_FILE)),
   playing: videoPlaying,
   newest: () => readNewestVersion(NEWEST_VERSION_FILE, CODENAME_KAIJU_VERSION),
   notNow: () => configData.notNowVersion,
@@ -313,7 +315,7 @@ mountPlayerLinks(app, {
 });
 
 // SPA fallback — serve index.html for all non-API, non-asset routes
-app.get('*', (req, res, next) => {
+app.get('*', (_req, res, next) => {
   pageHeaders(res);
   next();
 }, refuseUnknownPage(addresses, uiIndexFile), (_req, res) => {

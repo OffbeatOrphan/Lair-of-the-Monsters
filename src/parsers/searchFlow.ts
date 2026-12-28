@@ -161,7 +161,7 @@ const hasEpisode = (episodes: [number, number, number][], season: number, episod
 
 /** How many episodes of the season a release names, when they are several and the asked one is among them: 3 for
  *  `S04E28E29E30` and `S04E28-E30` as S04E29; undefined for any other. The Play-time check still refuses a video file
- *  named `S04E28-E30` for S04E29 (`whyReleaseLacksEpisode`: AltMount reads only a range's two ends), but the file in the
+ *  named `S04E28-E30` for S04E29 (the Yamata Reactor's episode picker reads only a range's two ends), but the file in the
  *  NZB may be named another way. */
 export function episodesInRun(release: string, season: number, episode: number): number | undefined {
   const spans = markers(words(release)).episodes
