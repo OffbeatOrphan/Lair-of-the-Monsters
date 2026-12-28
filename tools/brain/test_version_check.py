@@ -182,9 +182,7 @@ class VersionPreflightTest(unittest.TestCase):
                           (version_file(version='0.1.0-test.2'), 'it names Version 0.1.0-test.2'),
                           (version_file(commit='abc'), 'its commit is not a commit id'),
                           (version_file(codename_kaiju='ghcr.io/offbeatorphan/codename-kaiju:0.1.0'),
-                           "its codename_kaiju does not name an image by its fingerprint"),
-                          (version_file(altmount='ghcr.io/kipsilabs/altmount:v0.4.0'),
-                           "its altmount does not name an image by its fingerprint")):
+                           "its codename_kaiju does not name an image by its fingerprint")):
             with self.subTest(why):
                 world = VersionWorld(self.cfg, github=FakeGitHub({TAG: {'assets': {'codename-kaiju-version.json': text}}}))
                 self.assert_refused(world, f"Version {NUMBER}'s codename-kaiju-version.json cannot be used: {why}")

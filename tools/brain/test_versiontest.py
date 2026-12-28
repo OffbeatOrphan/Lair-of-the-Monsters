@@ -29,9 +29,6 @@ import versionfile  # noqa: E402
 from test_cleansearch import stand_in_home, stand_in_search  # noqa: E402  signversion.py imports the clean test
 from test_freshfolder import up_to_date  # noqa: E402
 
-ALTMOUNT = 'ghcr.io/kipsilabs/altmount:v0.4.0@sha256:' + 'b' * 64
-ONE_CONTAINER = (0, 1, 2)  # the made-up Versions from this one on are one container, as from 0.9.0; those before it, up to 0.8.0, run AltMount too
-
 GH = '''#!/usr/bin/python3 -I
 import fnmatch, json, os, shutil, sys
 args, top = sys.argv[1:], os.environ['T'] + '/releases'
@@ -130,7 +127,7 @@ HOME = ROOT + pwd.getpwnam(os.environ['SUDO_USER']).pw_dir
 FOLDER, CONFIG, PLACE = HOME + '/codename-kaiju', HOME + '/codename-kaiju/config', ROOT + '/usr/local/lib/codename-kaiju'
 fault = open(T + '/fault').read() if os.path.exists(T + '/fault') else ''
 OWN = json.load(open(f'{T}/releases/{sys.argv[2]}/codename-kaiju-version.json'))
-SETTINGS = ['config', *(['altmount'] if 'altmount' in OWN else [])]
+SETTINGS = ['config']
 
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -139,11 +136,7 @@ def put(path, data):
     os.replace(path + '.new', path)
 
 def run(version):
-    for part in ('codename_kaiju', 'altmount'):
-        if part in version:
-            put(f'{ROOT}/containers/{part}', version[part].encode())
-        elif fault != 'AltMount still runs' and os.path.exists(f'{ROOT}/containers/{part}'):
-            os.remove(f'{ROOT}/containers/{part}')
+    put(f'{ROOT}/containers/codename_kaiju', version['codename_kaiju'].encode())
 
 def running():
     return os.path.exists(ROOT + '/containers/codename_kaiju')
@@ -192,8 +185,7 @@ def update(version, helper, rescue, again):
     os.remove(ROOT + '/containers/codename_kaiju')
     copy = f"{FOLDER}/copies/2026-12-06-12000{int(again)}-{OWN['version']}"
     for part in SETTINGS:
-        if (part, fault) != ('altmount', 'copy without AltMount'):
-            shutil.copytree(f'{FOLDER}/{part}', f'{copy}/{part}')
+        shutil.copytree(f'{FOLDER}/{part}', f'{copy}/{part}')
     run(version)
     time.sleep(0.6)  # its check
     if running() or fault == 'failure not seen':
@@ -205,7 +197,7 @@ def update(version, helper, rescue, again):
             os.remove(CONFIG + '/login.json')
         return result('updated')
     for part in SETTINGS:
-        if fault != 'settings not put back' and (part, fault) != ('altmount', 'AltMount not put back'):
+        if fault != 'settings not put back':
             for name in os.listdir(f'{copy}/{part}'):
                 shutil.copy(f'{copy}/{part}/{name}', f'{FOLDER}/{part}/{name}')
     run(OWN)
@@ -297,7 +289,7 @@ class VersionTestCase(unittest.TestCase):
         os.chmod(self.path(name), 0o755)
 
     def release(self, number, draft=False, updater=True, image=None):
-        """A Release as the publishing workflow leaves it, with AltMount beside it before ONE_CONTAINER: its folder."""
+        """A Release as the publishing workflow leaves it: its folder."""
         tag = 'v' + number
         os.makedirs(self.path(f'releases/{tag}'))
         self.write(f'releases/{tag}/.about', json.dumps({
@@ -307,8 +299,7 @@ class VersionTestCase(unittest.TestCase):
             self.write(f'releases/{tag}/{name}', text)
         image = image or hashlib.sha256(number.encode()).hexdigest()
         text = versionfile.text(number, 'c' * 40, f'{versionfile.IMAGE}@sha256:{image}', {n: t.encode() for n, t in files.items()},
-                                'https://api.github.com/repos/x/y/releases',
-                                ALTMOUNT if tuple(map(int, number.split('-')[0].split('.'))) < ONE_CONTAINER else None)
+                                'https://api.github.com/repos/x/y/releases')
         if not updater:
             text = json.dumps({k: v for k, v in json.loads(text).items() if k not in ('compose', 'helper', 'rescue', 'place')})
         self.write(f'releases/{tag}/{versionfile.FILE}', text)
@@ -362,8 +353,7 @@ class VersionTestCase(unittest.TestCase):
 
 class PassTest(VersionTestCase):
     def test_only_the_newest_published_version_with_the_updater_is_tried(self):
-        """Of several older published Versions, only the newest with the Updater is tried; Test Versions and later Versions are skipped.
-        Both here are one container, so no AltMount is looked for."""
+        """Of several older published Versions, only the newest with the Updater is tried; Test Versions and later Versions are skipped."""
         self.release('0.1.0', updater=False)
         for number in ('0.1.1-test.2', '0.1.1', '0.1.2', '0.1.10', '0.2.0'):
             self.release(number)
@@ -484,10 +474,6 @@ class HoldTest(VersionTestCase):
                 ('old helper stays', 'update', "the Kaiju Version Helper is not 0.1.2's"),
                 ('old rescue program stays', 'update', "the rescue program is not 0.1.2's"),
                 ('settings lost', 'update', 'does not take the login'),
-                # 0.1.1 runs AltMount and 0.1.2 does not: its container must go with the update, and its folder stay and come back
-                ('AltMount still runs', 'update', "0.1.2's containers are not what runs"),
-                ('copy without AltMount', 'update', "there is no whole copy of 0.1.1's settings"),
-                ('AltMount not put back', 'forced failure', 'a settings folder was not kept'),
                 ('settings not put back', 'forced failure', 'a settings folder was not kept'),
                 ('failure not seen', 'forced failure', 'ended with "updated"')):
             with self.subTest(fault):
