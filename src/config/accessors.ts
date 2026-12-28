@@ -16,12 +16,6 @@ import { configData } from './schema.js';
 import { PLAY_WAIT_DEFAULTS } from '../play/timeoutDefaults.js';
 import { tuningEnv, tuningInt, type TuningNumber } from './tuning.js';
 
-/** Return env var value if set (non-empty), otherwise undefined. */
-function envStr(name: string): string | undefined {
-  const v = process.env[name];
-  return v !== undefined && v !== '' ? v : undefined;
-}
-
 /** Parse a value as an integer. Returns undefined if not set or invalid. */
 function intOf(v: string | undefined): number | undefined {
   if (v === undefined || v === '') return undefined;

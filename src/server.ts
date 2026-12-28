@@ -315,7 +315,7 @@ mountPlayerLinks(app, {
 });
 
 // SPA fallback — serve index.html for all non-API, non-asset routes
-app.get('*', (req, res, next) => {
+app.get('*', (_req, res, next) => {
   pageHeaders(res);
   next();
 }, refuseUnknownPage(addresses, uiIndexFile), (_req, res) => {

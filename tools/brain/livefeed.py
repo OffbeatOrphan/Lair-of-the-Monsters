@@ -3,8 +3,8 @@
 - Live: writes the events, one JSON object a line, each flushed at once.
 - Hunt: turns Codename: Kaiju's step lines into the copies Pulse Hunt tries and how far each is, and the Distributor's own
   lines into its state. Only what a line says is written: a step is `now` once the one before it ended well.
-- Connections: counts, every second, the connections to the provider from outside the app, in both containers' own
-  network tables, so one AltMount opened past the Distributor counts too.
+- Connections: counts, every second, the connections to the provider from outside the app, in each watched container's
+  network tables, so any connection opened outside the Yamata Reactor counts too.
 """
 import datetime
 import json
@@ -52,14 +52,14 @@ DISTRIBUTOR_LINE = re.compile(r'🧭 Distributor: (ready|exited with code \S+|st
 COPY_STEPS = ('nzb', 'health', 'gate_send', 'altmount', 'gate_open', 'playing')
 TS_PREFIX = re.compile(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s')
 
-# 0.4.0 features shown on the live page and in report.md (release/notes/0.4.0.md, #1006).
+# Core features shown on the live page and in report.md (#1006; kept as FEATURES_040 for rules.md).
 FEATURES_040 = [
     {'id': 'distributor', 'name': 'Yamata Reactor',
-     'what': 'AltMount and Kaiju both reach the Usenet provider through one local Go program.'},
+     'what': 'Codename: Kaiju reaches the Usenet provider through its built-in Yamata Reactor.'},
     {'id': 'connection_plan', 'name': 'Never over the plan',
      'what': 'Provider connections counted from outside Kaiju never exceed the plan.'},
     {'id': 'gate_send', 'name': 'Two-stage gate (send at 300)',
-     'what': 'Checks 300 spread pieces before sending a cleaned NZB to AltMount.'},
+     'what': 'Checks 300 spread pieces before continuing to prepare a copy in the Yamata Reactor.'},
     {'id': 'gate_open', 'name': 'Two-stage gate (open at 750)',
      'what': 'Checks up to 750 spread pieces and holds first pieces before playing.'},
     {'id': 'check_ahead', 'name': 'Check-ahead while watching',
@@ -76,7 +76,7 @@ FEATURES_040 = [
 
 
 def evaluate_features(check, outcomes, steps=(), kf_text=''):
-    """Per-0.4.0-feature verdict (`worked`, `failed`, or `never came up`) for `live.jsonl`, `raw.json` and `report.md` (#1006)."""
+    """Per-feature verdict (`worked`, `failed`, or `never came up`) for `live.jsonl`, `raw.json` and `report.md` (#1006)."""
     scenes = {s['id']: s for s in check.get('scenes') or []}
     all_steps = list(steps) + [s for v in check.get('visits') or [] for s in v.get('steps') or []]
     crashes = check.get('distributor_crashes') or []
@@ -90,7 +90,7 @@ def evaluate_features(check, outcomes, steps=(), kf_text=''):
     if crashes:
         results['distributor'] = ('failed', f"Stopped on its own {len(crashes)} time(s): {crashes[0]['said']}", None)
     elif check.get('status') == 'ok' and outcomes:
-        results['distributor'] = ('worked', 'AltMount and Kaiju reached Usenet through the Distributor with no unplanned stops.', None)
+        results['distributor'] = ('worked', 'Codename: Kaiju reached Usenet through the Yamata Reactor with no unplanned stops.', None)
     else:
         results['distributor'] = ('never came up', 'Check did not complete any plays.', None)
 
@@ -110,7 +110,7 @@ def evaluate_features(check, outcomes, steps=(), kf_text=''):
         if ok_n:
             results['gate_send'] = ('worked', f'{ok_n} copy/copies passed send gate' + (f', {no_n} rejected.' if no_n else '.'), None)
         else:
-            results['gate_send'] = ('worked', f'Rejected {no_n} copy/copies before AltMount.', None)
+            results['gate_send'] = ('worked', f'Rejected {no_n} copy/copies at the send gate.', None)
     else:
         results['gate_send'] = ('never came up', 'No gate_send step line appeared in this check.', None)
 

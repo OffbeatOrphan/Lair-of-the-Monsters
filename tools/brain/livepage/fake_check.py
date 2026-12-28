@@ -123,8 +123,6 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
         gate_threshold=gate_threshold,
         head_start=True,
         distributor_settings=[
-            {"key": "kaiju_share_pct", "label": "Kaiju connection share (%)", "value": 60, "default": 60},
-            {"key": "altmount_share_pct", "label": "AltMount connection share (%)", "value": 40, "default": 40},
             {"key": "piece_inflight", "label": "Body requests per connection", "value": 4, "default": 4},
             {"key": "stat_inflight", "label": "Stat requests per connection", "value": 10, "default": 10},
             {"key": "send_threshold", "label": "Send threshold (pieces)", "value": send_threshold, "default": 300},
@@ -133,7 +131,6 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
             {"key": "gate_wait_sec", "label": "Gate wait timeout (seconds)", "value": 2, "default": 2},
             {"key": "retry_late_sec", "label": "Late check retry (seconds)", "value": 0.5, "default": 0.5},
             {"key": "silent_provider_sec", "label": "Silent provider timeout (seconds)", "value": 2, "default": 2},
-            {"key": "quiet_zone_ms", "label": "Quiet zone (ms)", "value": 120, "default": 120},
             {"key": "check_ahead", "label": "Check ahead while playing", "value": True, "default": True},
             {"key": "big_hole_pieces", "label": "Big hole threshold (pieces)", "value": 5, "default": 5},
         ],
@@ -212,7 +209,7 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     add(0.06, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="gate_send", state="ok", ms=jitter(610), why=None, yes=send_threshold)
     add(0.06, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="altmount", state="now", ms=None, why=None, yes=None)
     add(0.06, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="gate_open", state="now", ms=jitter(890), why=None, yes=435)
-    add(0.08, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="altmount", state="no", ms=jitter(1340), why="AltMount reported corrupt archive volume 03", yes=None)
+    add(0.08, "copy", show="show-1", copy="c-1-4", rank=4, name=c14, indexer=idx_c, step="altmount", state="no", ms=jitter(1340), why="Yamata Reactor reported corrupt archive volume 03", yes=None)
 
     # Copy 5: dropped at gate_open (after altmount ok)
     c15 = f"{t1_slug}.1080p.WEB-DL.DDP5.1.H264-Loom"
@@ -468,7 +465,7 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     add(0.2, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="gate_send", state="ok", ms=jitter(620), why=None, yes=send_threshold)
     add(0.2, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="altmount", state="now", ms=None, why=None, yes=None)
     add(0.2, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="gate_open", state="no", ms=jitter(1820), why="Provider missing articles past 390 of 750 pieces", yes=390)
-    add(0.2, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="altmount", state="no", ms=jitter(25050, 50), why="AltMount timed out after 25 s", yes=None)
+    add(0.2, "copy", show="show-19", copy="c-19-1", rank=1, name=c19_1, indexer=idx_b, step="altmount", state="no", ms=jitter(25050, 50), why="Yamata Reactor timed out after 25 s", yes=None)
     add(0.2, "connections", total=38, open=38)
     add(0.2, "show_step", show="show-19", step="done", ms=30100)
     add(
@@ -484,7 +481,7 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
     )
     add(0.15, "fail", show="show-19", say="Old list showing timed out waiting for a playable copy after 30 s")
     add(0.15, "fail", show=None, say=f"Indexer {idx_b} crossed the 2.5 s slow-response warning during old list")
-    add(0.15, "feature", id="old_list_reuse", result="failed", say="Showing from an earlier list timed out waiting for AltMount", show="show-19")
+    add(0.15, "feature", id="old_list_reuse", result="failed", say="Showing from an earlier list timed out waiting for Yamata Reactor", show="show-19")
 
     # 7. Stage: ending
     add(0.25, "stage", name="ending", say="Collecting indexer totals and writing the verdict")

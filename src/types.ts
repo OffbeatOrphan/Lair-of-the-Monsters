@@ -92,7 +92,7 @@ export interface Config {
 }
 
 // Sorting and filtering configuration
-// The Results settings: one set for movies and TV, kept under these old names (src/config/resultsSettings.ts).
+// The three old settings (used only while a Biome's questions are unanswered): one set for movies and TV, kept under these old names (src/config/resultsSettings.ts).
 export interface FilterConfig {
   sortOrder: string[];                       // What to prefer, in order: 'quality' (resolution), 'videoTag' (source), 'size', 'visualTag' (HDR), 'audioTag' (audio)
   enabledPriorities?: {
@@ -135,14 +135,14 @@ export interface PlayConfig {
 }
 
 // Device manifest — each represents a Stremio installation: a Device profile, its install key (`id`) and name.
-// The first of a user's manifests is the default profile, whose Results settings are config.json's `filters`;
+// The first of a user's manifests is the default profile, whose three old settings are config.json's `filters`;
 // every other one keeps its own here (src/config/deviceProfiles.ts).
 export interface Manifest {
   id: string;
   name: string;
   createdAt: string;
   lastUsedAt?: string;
-  /** A Device profile's own three Results settings (not the default profile's). */
+  /** A Device profile's own three old settings (not the default profile's). */
   filters?: FilterConfig;
   /** The address this profile's player last reached the add-on at, such as "http://192.168.1.20:1337" (the address warning). */
   playerAddress?: string;
