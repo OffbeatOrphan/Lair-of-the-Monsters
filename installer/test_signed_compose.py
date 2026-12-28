@@ -378,6 +378,20 @@ class RootOwnedFolderAndMissingCopies(test_update.Update):
         self.click(14)
         self.a_is_back_with_now_whole(now)
 
+    def test_now_lost_mid_update_on_a_disk_without_room_for_a_name_starts_a_from_before_new(self):
+        full = full_disk(self.laptop, links=False)
+        self.addCleanup(full.__exit__, None, None, None)
+        self.laptop.silent = ('0.1.2',)
+        now_compose = os.path.join(self.laptop.root, HELPERS, 'now', 'docker-compose.yml')
+        self.after_b_starts(lambda: (os.remove(now_compose), full.__enter__()))
+        self.laptop.compose_runs.clear()
+        self.click(14)
+        self.assertEqual((self.told()['state'], self.laptop.runs()), ('went back', '0.1.1'), self.said)
+        last = self.laptop.compose_runs[-1]['argv']
+        self.assertEqual(last[last.index('-f') + 1], os.path.join(self.laptop.root, HELPERS, '.before.new', 'docker-compose.yml'))
+        folder = self.folder_now()
+        self.assertEqual(folder['docker-compose.yml'], test_update.compose_file('0.1.1'))
+
 
 class RootOwnedAndMissingCopiesGoingBackByHand(test_go_back.GoBack):
     def test_root_owned_folder_refuses_go_back_by_hand_before_stopping_app(self):

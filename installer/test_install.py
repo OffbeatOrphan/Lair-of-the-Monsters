@@ -609,6 +609,18 @@ class Port(Install):
         self.assertEqual(port, 1339)
         self.assertIn('Port 1337 is taken, so Codename: Kaiju uses port 1339.', out)
 
+    def test_with_every_port_from_1337_up_taken_it_stops_and_makes_nothing(self):
+        self.laptop.listening = set(range(1337, 65536))
+        code, out = self.install()
+        self.assertEqual(code, 1, out)
+        self.assertIn('No free port between 1337 and 65535 was found.', out)
+        self.made_nothing()
+
+    def test_the_last_port_is_used_when_only_it_is_free(self):
+        self.laptop.listening = set(range(1337, 65535))
+        port, _ = self.port()
+        self.assertEqual(port, 65535)
+
     def test_a_port_only_a_connection_uses_is_free(self):
         # the fake /proc/net/tcp holds a connection (not a listener) from local port 1337
         port, _ = self.port()
