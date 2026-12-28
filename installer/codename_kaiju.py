@@ -2788,9 +2788,9 @@ class Update:
             self.tell_again(can_go_back_to(self.laptop, self.folder))
             with contextlib.suppress(OSError):  # they are put back once: what A changes from now on stays
                 write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line({**begun, 'copy': None}))
-        try:  # what cannot be given must not keep A from starting again
+        try:  # whatever goes wrong in it must not keep A from starting again
             self.settings_to_the_owner()
-        except (Stop, OSError) as e:
+        except Exception as e:
             print(f"The settings could not all be given to the folder's user: {one_line(e)}", file=sys.stderr, flush=True)
         how = self.start_again(files, old, place)
         with self.alive.while_waiting(FINISH_LIMIT):

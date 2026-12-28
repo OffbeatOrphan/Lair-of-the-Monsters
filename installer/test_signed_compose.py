@@ -583,6 +583,27 @@ class TheSettingsAreTheFoldersOwners(test_update.Update):
             self.assertEqual((os.readlink(self.env), f.read()), (other, OF_ANOTHER))
 
 
+class WhateverGoesWrongInTheGiving(test_update.Update):
+    """In either helper: a folder in the settings nested deeper than the program can follow, say."""
+
+    WRONG = "def give_to_user(*_):\n    raise RecursionError('maximum recursion depth exceeded')"
+
+    def setUp(self):
+        for where in ('test_update.A', 'test_hand_over.A'):
+            patch = mock.patch(where, helper(then=self.WRONG))
+            patch.start()
+            self.addCleanup(patch.stop)
+        super().setUp()
+        self.laptop.folder_owner = (2001, 2002)
+        self.mine('.env', OF_ANOTHER)
+        self.b(helper(then=f'# 0.1.2\n{self.WRONG}'))
+
+    def test_a_starts_again_with_its_settings(self):
+        self.click(14)
+        self.assertEqual((self.told()['state'], self.laptop.runs()), ('went back', '0.1.1'), self.said)
+        self.assertEqual(self.folder_now()['config/config.json'], '{"made": "up"}')
+
+
 class RootOwnedFolderAndMissingCopies(test_update.Update):
     """A root-owned folder or a missing signed compose copy refuses before stopping the running app, and a copy lost
     mid-update is recovered from .before.new/ so the previous Version still starts."""
