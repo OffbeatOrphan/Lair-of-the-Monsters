@@ -167,7 +167,7 @@ esac
         FAKE_ROOT_FAIL: opts.rootRequestFails ? '1' : '0',
         FAKE_STOP_EXIT_CODE: String(opts.stopExitCode ?? 0),
         VERIFY_STARTUP_TRIES: '1',
-        FAKE_STARTUP_CHECK: opts.startupCheck ?? '{"version":"0.6.0","altmount":"reached","provider":"not set up"}',
+        FAKE_STARTUP_CHECK: opts.startupCheck ?? '{"version":"0.9.5","reactor":"reached","provider":"not set up"}',
         FAKE_HEALTH_BODY: opts.healthBody ?? '{"status":"ok","indexers":0,"version":"0.6.0"}',
         FAKE_ROOT_BODY: opts.rootBody ?? '<!doctype html><html lang="en"><body>Codename: Kaiju</body></html>',
       },
@@ -301,13 +301,21 @@ test('verify-container.sh fails on unhealthy /health JSON and dumps logs before 
 });
 
 test('verify-container.sh fails when the start-up check does not say the Backend was reached, and dumps logs', () => {
-  for (const startupCheck of ['{"altmount":"not reached","altmountDetail":"Codename: Kaiju could not reach the Yamata Reactor."}', 'cut off {', '']) {
+  for (const startupCheck of [
+    '{"reactor":"not reached","reactorDetail":"Codename: Kaiju could not reach the Yamata Reactor."}',
+    '{"reactor":"not reached","altmount":"reached"}', '{"altmount":"not reached"}', '{"provider":"not set up"}', 'cut off {', '',
+  ]) {
     const res = runWithFakeDocker([], { startupCheck });
     assert.notEqual(res.status, 0, `"${startupCheck}" must fail`);
     assert.match(res.err, /the Yamata Reactor was not reached/);
     assert.match(res.err, /fake container logs/);
     assert.ok(res.calls.some(c => c.startsWith('rm -f ')));
   }
+});
+
+test('verify-container.sh takes the word an image of 0.9.4 has for the Yamata Reactor', () => {
+  const res = runWithFakeDocker([], { startupCheck: '{"version":"0.9.4","altmount":"reached","provider":"not set up"}' });
+  assert.equal(res.status, 0, res.err);
 });
 
 test('verify-container.sh dumps logs when GET / fails or returns non-HTML', () => {
