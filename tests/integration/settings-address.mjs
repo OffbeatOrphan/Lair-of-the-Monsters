@@ -95,7 +95,7 @@ try {
   };
   const closedAt = async (host) => {
     refused(await ask('/api/auth/status', { headers: { ...auth, Host: host } }), host);
-    for (const path of ['/', '/account', '/setup/login', '/stremio/']) {
+    for (const path of ['/', '//', '/account', '/setup/login', '/stremio/']) {
       const page = await ask(path, { headers: { Host: host } });
       assert.equal(page.status, 403, `${path} at ${host}`);
       assert.match(page.headers['content-type'], /^text\/html/);

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { settingsOnly } from '../../src/setup/settingsAddress.ts';
+import { refuseUnknownPage, settingsOnly, settingsPageOnly } from '../../src/setup/settingsAddress.ts';
 
 /** The gate's answer to one request for each Host, sent exactly as written. */
 async function answersFor(hosts: string[]): Promise<Record<string, number>> {
@@ -41,4 +41,33 @@ test('a name that begins with digits is a name, and a malformed address is none:
   assert.deepEqual(await answersFor(['127.example.com', '127.example.com:1337', '127.0.0.1.example.com', '127.0.0.256', '10.example.com']), {
     '127.example.com': 403, '127.example.com:1337': 403, '127.0.0.1.example.com': 403, '127.0.0.256': 403, '10.example.com': 403,
   });
+});
+
+test('settingsPageOnly refuses leading repeated slashes at an unknown Host and passes them at a known Host', async () => {
+  const app = express();
+  const deps = { known: () => [], helperAddress: () => undefined, port: 1337 };
+  app.use(settingsPageOnly(deps, '/nonexistent/index.html'));
+  app.get('*', refuseUnknownPage(deps, '/nonexistent/index.html'), (_req, res) => { res.status(200).type('html').send('<div id="root"></div>'); });
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const { port } = server.address() as AddressInfo;
+  const ask = (path: string, host: string) => new Promise<{ status: number; body: string }>((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, path, agent: false, headers: { Host: host } }, (res) => {
+      let body = '';
+      res.on('data', (d) => { body += d; });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+    }).on('error', reject);
+  });
+  try {
+    for (const path of ['/', '//', '///', '//account', '//stremio/', '//unknown-route']) {
+      const refused = await ask(path, 'unknown.example:1337');
+      assert.equal(refused.status, 403, path);
+      assert.ok(!refused.body.includes('id="root"'), path);
+      assert.ok(refused.body.includes('<strong>unknown.example:1337</strong>'), path);
+      const allowed = await ask(path, `127.0.0.1:${port}`);
+      assert.equal(allowed.status, 200, path);
+    }
+  } finally {
+    await new Promise((resolve) => { server.close(resolve); });
+  }
 });

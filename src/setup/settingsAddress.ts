@@ -184,14 +184,28 @@ function refusalPage(address: string, deps: AddressDeps, indexFile: string): str
 `;
 }
 
-/** In front of the settings app's pages: at an unknown address, the page that says how to approve it. */
-export function settingsPageOnly(deps: AddressDeps, indexFile: string): RequestHandler {
+/** Whether a request path is one of the settings app's pages, after collapsing repeated leading slashes. */
+export function isSettingsPage(reqPath: string): boolean {
+  const normalized = reqPath.replace(/^\/+/, '/');
+  return /^\/(?:stremio\/?)?(?:index\.html)?$/.test(normalized) || UI_PAGE_PATH.test(normalized) || OLD_UI_PATH.test(normalized);
+}
+
+/** At an unknown address, answer with the refusal page instead of serving the settings app. */
+export function refuseUnknownPage(deps: AddressDeps, indexFile: string): RequestHandler {
   return (req, res, next) => {
-    if (!/^\/(?:stremio\/?)?(?:index\.html)?$/.test(req.path) && !UI_PAGE_PATH.test(req.path) && !OLD_UI_PATH.test(req.path)) return next();
     const unknown = unknownAddress(req, deps.known());
     if (unknown === null) return next();
     res.setHeader('Cache-Control', 'no-store');
     res.status(403).type('html').send(refusalPage(unknown, deps, indexFile));
+  };
+}
+
+/** In front of the settings app's pages: at an unknown address, the page that says how to approve it. */
+export function settingsPageOnly(deps: AddressDeps, indexFile: string): RequestHandler {
+  const refuse = refuseUnknownPage(deps, indexFile);
+  return (req, res, next) => {
+    if (!isSettingsPage(req.path)) return next();
+    refuse(req, res, next);
   };
 }
 
