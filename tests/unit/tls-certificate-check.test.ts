@@ -29,7 +29,7 @@ app.use('/api/usenet', createUsenetProviderRoutes({
   onProviderSaved: async () => '',
   getVerifyTlsCertificates: () => verify,
   setVerifyTlsCertificates: () => { throw new Error('unused'); },
-  altmount: () => { throw new Error('unused'); },
+  reactorState: () => { throw new Error('unused'); },
 }));
 const web = app.listen(0, '127.0.0.1');
 await new Promise(resolve => web.once('listening', resolve));

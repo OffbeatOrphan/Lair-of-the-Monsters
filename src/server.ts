@@ -210,7 +210,7 @@ app.use('/api/usenet', createUsenetProviderRoutes({
     configData.healthChecks = { providers: [], ...configData.healthChecks, verifyTlsCertificates: on };
     saveConfigFile(configData);
   },
-  altmount: reactorState,
+  reactorState,
 }));
 
 app.use('/api/setup', createSetupRoutes({
