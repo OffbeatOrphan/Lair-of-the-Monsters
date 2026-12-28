@@ -395,6 +395,7 @@ class UpdateUsesSignedCompose(test_update.Update):
                           ('CODENAME_KAIJU_PORT=1500\n  export CODENAME_KAIJU_PORT = "1450"  # the TV has this one\r\n', 1450)):
             with self.subTest(env=env):
                 self.setUp()
+                self.laptop.folder_owner = (1000, 1000)  # the compose file's own user, so .env needs no line for it
                 self.mine('.env', env)
                 self.click()
                 self.assertEqual(self.told()['state'], 'updated', self.said)
