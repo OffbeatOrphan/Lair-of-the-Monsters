@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import { strictMatch, looseMatch, searchFlow, markSources, sureFirst, flowTitleOf, videoProof, withFlowTitle, nameKeeps, type FlowTitle } from '../../src/parsers/searchFlow.ts';
+import { strictMatch, looseMatch, searchFlow, markSources, sureFirst, flowTitleOf, videoProof, withFlowTitle, nameKeeps, episodesInRun, type FlowTitle } from '../../src/parsers/searchFlow.ts';
 import { UsenetSearcher } from '../../src/parsers/usenetSearcher.ts';
 import { deduplicateAndPreFilter, applyUserFilters } from '../../src/addon/resultProcessor.ts';
 
@@ -57,6 +57,20 @@ test('a chain of episodes names only its own; a range names every one between it
     ['Some.Show.S03E06E08.1080p', false], ['Some.Show.S03E05E06-E08.1080p', true]] as const) {
     assert.equal(strictMatch(release, title).ok, right, release);
   }
+});
+
+test('an episode range wider than the cap keeps only its listed ends and stays bounded', () => {
+  const title: FlowTitle = { type: 'series', name: 'Some Show', season: 1, episode: 100 };
+  assert.equal(episodesInRun('Some.Show.S01E01-E251.1080p', 1, 100), 251);
+  assert.equal(strictMatch('Some.Show.S01E01-E251.1080p', title).ok, true);
+  assert.equal(episodesInRun('Some.Show.S01E0001-E9999.1080p', 1, 100), undefined);
+  assert.equal(strictMatch('Some.Show.S01E0001-E9999.1080p', title).ok, false);
+  assert.equal(episodesInRun('Some.Show.S01E0001-E9999.1080p', 1, 1), 2);
+  // Repeated wide chains in one release title stay bounded in time and entries.
+  const many = 'Some.Show.' + Array.from({ length: 40 }, (_, k) => `S${String(k + 1).padStart(2, '0')}E0001-E9999`).join('.');
+  const started = performance.now();
+  assert.equal(strictMatch(many, title).ok, false);
+  assert.ok(performance.now() - started < 100);
 });
 
 test('an episode written with no E is read: S0407 is S04E07 and S01071 is S01E71', () => {

@@ -108,32 +108,58 @@ const TVDB_NUMBER = /^\d{5,}$/;
 const VIDEO_TAG = /^(?:\d{3,4}p|4k)$/; // a resolution between a film's name and its year
 const isDigits = (s: string | undefined) => s !== undefined && /^\d+$/.test(s);
 
+/** Largest span expanded for one episode range (`S01E01-E251`); wider ranges keep only their listed ends. */
+const MAX_EPISODE_RANGE = 250;
+/** Cap on total episode entries collected from a single release name across all chains. */
+const MAX_RELEASE_EPISODES = 500;
+/** Largest span expanded for one season range (`S01-S101`). */
+const MAX_SEASON_RANGE = 100;
+
 /** The episodes ([season, episode]) and seasons a release name names: S01E02, S01E01E02, S01E01-E03, S01.E02 and
  *  1x02; a season pack's S01, S01-S03 or "Season 1". One written with no E (S0407 is S04E07, S01071 is S01E71) counts
  *  only in a name that holds none of these, as in the Yamata Reactor (`numbered_episodes`, names.rs). */
 function markers(tokens: string[]): { episodes: [number, number][]; seasons: Set<number> } {
   const episodes = new Map<string, [number, number]>();
   const seasons = new Set<number>();
-  const add = (s: number, e: number) => episodes.set(`${s}:${e}`, [s, e]);
+  const add = (s: number, e: number) => {
+    if (episodes.size >= MAX_RELEASE_EPISODES) return;
+    episodes.set(`${s}:${e}`, [s, e]);
+  };
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     const m = full(EPISODES, t) ?? (full(EPISODE, tokens[i + 1]) ? full(SEASON_THEN, t) : null);
     if (m) { // S01E02, S01E01E02, or S01.E02 (the season and the episode as two words)
+      const season = Number(m[1]);
       let nums = [...m[2].matchAll(/e(\d+)/g)].map(x => Number(x[1]));
       let j = i + 1;
       if (nums.length === 0) { nums = [Number(tokens[i + 1].slice(1))]; j = i + 2; } // S01.E02: the episode is the next word
-      for (const n of nums) add(Number(m[1]), n); // a chain names only its own: S01E01E03 is not S01E02
+      for (const n of nums) add(season, n); // a chain names only its own: S01E01E03 is not S01E02
       const chain = nums.length;
       while (j < tokens.length && full(EPISODE, tokens[j])) { nums.push(Number(tokens[j].slice(1))); j++; } // S01E01-E03
-      if (nums.length > chain) for (let n = Math.min(...nums); n <= Math.max(...nums); n++) add(Number(m[1]), n);
+      if (nums.length > chain) {
+        const lo = Math.min(...nums), hi = Math.max(...nums);
+        if (hi - lo <= MAX_EPISODE_RANGE) {
+          for (let n = lo; n <= hi; n++) add(season, n);
+        } else {
+          for (let k = chain; k < nums.length; k++) add(season, nums[k]);
+        }
+      }
+      i = j - 1;
       continue;
     }
     const x = full(CROSS, t);
     if (x) { add(Number(x[1]), Number(x[2])); continue; }
     const s = full(SEASON, t);
     if (s) {
-      const end = full(SEASON, tokens[i + 1]); // S01-S03
-      for (let n = Number(s[1]); n <= (end ? Number(end[1]) : Number(s[1])); n++) seasons.add(n);
+      const start = Number(s[1]);
+      const endMatch = full(SEASON, tokens[i + 1]); // S01-S03
+      const end = endMatch ? Number(endMatch[1]) : start;
+      if (end >= start && end - start <= MAX_SEASON_RANGE) {
+        for (let n = start; n <= end; n++) seasons.add(n);
+      } else {
+        seasons.add(start);
+        if (endMatch) seasons.add(end);
+      }
     } else if (t === 'season' && isDigits(tokens[i + 1])) {
       seasons.add(Number(tokens[i + 1]));
     }
