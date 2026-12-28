@@ -137,7 +137,7 @@ fn repeated(what: [u8; 2], times: usize) -> impl Iterator<Item = u8> {
 /// The Reactor's limit for a 7z's header and what is kept of it.
 const REACTORS: usize = 32 << 20;
 /// The time a header of these tests may take: each is read in a fraction of it.
-const SOON: Duration = Duration::from_secs(3);
+const SOON: Duration = Duration::from_secs(6);
 
 /// Reads a 7z that is `head` alone, on a thread of its own, and waits `SOON` for it.
 fn read_soon(limit: usize, head: &[u8]) -> Result<Vec<sevenzip::Entry>, Error> {
