@@ -10,7 +10,6 @@
  * name by the addresses it has as the connection is made (src/localAddress.ts). A local indexer goes wherever it says.
  */
 
-import zlib from 'node:zlib';
 import type { Readable } from 'node:stream';
 import axios from 'axios';
 import { BodyTooLargeError, limits } from './limits.js';
@@ -39,33 +38,24 @@ export type IndexerAnswer = {
   text: () => Promise<string>;
   json: () => Promise<any>;
   headers: Map<string, string>;
+  /** Lets go of an answer whose body is not wanted: nothing more of it is read, and its connection is closed. */
+  discard: () => void;
 };
 
-/** The stream that unpacks an answer sent with this Content-Encoding; undefined when it is sent as it is. */
-function unpackerFor(encoding: string): NodeJS.ReadWriteStream | undefined {
-  if (encoding === 'gzip' || encoding === 'x-gzip') return zlib.createGunzip();
-  if (encoding === 'deflate') return zlib.createInflate();
-  if (encoding === 'br') return zlib.createBrotliDecompress();
-  return undefined;
-}
-
-/** The body of an answer as text, read chunk by chunk and cut off at `maxBytes`. */
-async function readTextUpTo(body: Readable, headers: Map<string, string>, maxBytes: number | undefined, signal?: AbortSignal): Promise<string> {
-  // A declared length counts the bytes as sent, which for a compressed answer is fewer than are read: only an
-  // uncompressed answer is refused by its declared length before reading.
-  const encoding = (headers.get('content-encoding') ?? '').trim().toLowerCase();
+/** The body of an answer as text, read chunk by chunk and cut off at `maxBytes`. `body` is the answer as axios hands it
+ *  on, unpacked when it was sent packed; `packed` says whether it was. */
+async function readTextUpTo(body: Readable, headers: Map<string, string>, packed: boolean, maxBytes: number | undefined, signal?: AbortSignal): Promise<string> {
+  // A declared length counts the bytes as sent, which for a packed answer is fewer than are read: only an answer sent
+  // as it is can be refused by its declared length before reading.
   const declared = Number(headers.get('content-length'));
-  if (maxBytes !== undefined && !encoding && headers.has('content-length') && Number.isFinite(declared) && declared > maxBytes) {
+  if (maxBytes !== undefined && !packed && headers.has('content-length') && Number.isFinite(declared) && declared > maxBytes) {
     body.destroy();
     throw new BodyTooLargeError(maxBytes);
   }
-  const unpacker = unpackerFor(encoding);
-  if (unpacker) body.once('error', err => (unpacker as unknown as Readable).destroy(err));
-  const stream = unpacker ? body.pipe(unpacker) : body;
   const chunks: Uint8Array[] = [];
   let received = 0;
   try {
-    for await (const chunk of stream as AsyncIterable<Uint8Array>) {
+    for await (const chunk of body as AsyncIterable<Uint8Array>) {
       received += chunk.length;
       if (maxBytes !== undefined && received > maxBytes) throw new BodyTooLargeError(maxBytes);
       chunks.push(chunk);
@@ -89,8 +79,9 @@ function failureOf(err: unknown, signal?: AbortSignal): unknown {
 
 /**
  * A GET (or `method`) to an indexer, straight to it. A redirect past the MAX_REDIRECTS-th is not followed: its own
- * answer is returned, not ok. A stop (`signal`) rejects with the stop's reason. The body is read as soon as the answer
- * begins, up to `maxBytes`, whether or not it is asked for, so no connection is left waiting to be read.
+ * answer is returned, not ok. A stop (`signal`) rejects with the stop's reason. The body is read when it is asked for
+ * (`text`, `json`), up to `maxBytes`, unpacked as axios unpacks it (gzip, deflate with or without its wrapper, brotli;
+ * an empty body too); a caller that does not want it says so (`discard`), which closes the connection.
  */
 export async function fetchFromIndexer(url: string, options: IndexerFetchOptions = {}): Promise<IndexerAnswer> {
   const { maxBytes, headers, method, signal, local = false } = options;
@@ -103,7 +94,6 @@ export async function fetchFromIndexer(url: string, options: IndexerFetchOptions
       headers: { Accept: '*/*', 'Accept-Encoding': 'gzip, deflate, br', ...headers },
       signal,
       responseType: 'stream',
-      decompress: false,
       maxRedirects: 0,
       maxContentLength: -1,
       validateStatus: () => true,
@@ -117,15 +107,23 @@ export async function fetchFromIndexer(url: string, options: IndexerFetchOptions
     if (REDIRECT_STATUSES.has(res.status) && location) {
       res.data.destroy();
       if (redirects >= MAX_REDIRECTS) {
-        return { ok, status: res.status, statusText: res.statusText, text: async () => '', json: async () => ({}), headers: headersMap };
+        return { ok, status: res.status, statusText: res.statusText, text: async () => '', json: async () => ({}), headers: headersMap, discard: () => {} };
       }
       current = requireWebAddress(new URL(location, current).toString());
       console.log(`  ↪️  Redirect ${res.status} → ${current}`);
       continue;
     }
-    const body = readTextUpTo(res.data, headersMap, maxBytes, signal);
-    body.catch(() => {}); // told to whoever reads it
-    return { ok, status: res.status, statusText: res.statusText, text: () => body, json: async () => JSON.parse(await body), headers: headersMap };
+    // axios takes the Content-Encoding out of the headers it hands on once it unpacks; the answer's own lines still say it.
+    const sent: string[] = (res.request as { res?: { rawHeaders?: string[] } } | undefined)?.res?.rawHeaders ?? [];
+    const packed = sent.some((name, i) => i % 2 === 0 && name.toLowerCase() === 'content-encoding');
+    let body: Promise<string> | undefined;
+    const read = () => (body ??= readTextUpTo(res.data, headersMap, packed, maxBytes, signal));
+    return {
+      ok, status: res.status, statusText: res.statusText, headers: headersMap,
+      text: read,
+      json: async () => JSON.parse(await read()),
+      discard: () => { if (!body) res.data.destroy(); },
+    };
   }
 }
 
