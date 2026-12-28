@@ -38,6 +38,12 @@ function afterYear(tags: string): string {
 
 /** A word that only a copy's tags have: its sharpness, where it comes from, how it is packed. */
 const SURE_TAG = /(?<![a-z0-9])(?:\d{3,4}[pi]|4k|uhd|web-?(?:dl|rip)|blu-?ray|(?:bd|br|dvd|hd)rip|remux|hdtv|[xh][ .]?26[456]|hevc|xvid)(?![a-z0-9])/i;
+/** Any tag of a copy, its sound and picture too, as a pattern's text. */
+const ANY_TAG = (() => {
+  const sound = String.raw`(?:aac|e?-?ac-?3|ddp?\+?|dts(?:-?(?:hd|x|es))?(?:[ .-]?h?r?ma)?|truehd|flac|opus|atmos)(?:[ .]?\d[ .]\d)?`;
+  const picture = String.raw`hdr(?:10)?(?:\+|p(?:lus)?)?|dv|dovi|sdr|\d\d?[ -]?bits?|\d\d\d?fps|avc|av1|dvd`;
+  return String.raw`(?:${SURE_TAG.source}|(?<![a-z0-9])(?:${sound}|${picture})(?![a-z0-9]))`;
+})();
 /** An episode's number, or the day of a daily show, after which its own name may stand. */
 const EPISODE = /(?<![a-z0-9])(?:(?:s\d{1,3}[ ._-]?)?e(?:p|pisode)?[ ._-]?\d+|\d{1,2}x\d\d|(?:19|20)\d\d[ ._-]\d\d[ ._-]\d\d)(?![a-z0-9])/i;
 
@@ -114,6 +120,11 @@ function languagesOf(release: ReleaseToRead, read: ParsedMetadata, tags: string)
 const CINEMA = ['CAM', 'TeleSync', 'TeleCine', 'SCR', 'WORKPRINT'];
 /** HDCAM in two words ("HD-CAM", "HD.CAM"): the app's reading takes the HD for television. */
 const HD_CAM = /\bHD[ .-]+CAM(?:[ .-]*RIP)?\b/i;
+/** "DCP", the file made for cinema projectors. After a hyphen or in a bracket (a group's place) only with another tag
+ *  behind it. */
+const DCP = new RegExp(String.raw`(?:(?<=[ .])DCP(?![a-z0-9])|(?<![a-z0-9])DCP(?=[^a-z0-9]{1,4}${ANY_TAG}))`, 'i');
+/** A Blu-ray by a word the app's reading does not know: "BD" alone, as in "DCP + BD". */
+const BD = /(?<![a-z0-9])BD(?![a-z0-9])/i;
 /** "DC" in capitals alone, as it is a word of titles too; none of these as the first word of the name. */
 const IMAX = /(?<!^\W*)\bIMAX\b/i;
 const LONGER = /(?<!^\W*)(?:\b(?:extended|director'?s?[ ._]?cut)\b)/i;
@@ -129,13 +140,10 @@ const AI_ENHANCED = /\b(?:upscal(?:ed?|ing)|ups(?:uhd|fhd|hd|4k)|AI[ ._-]*(?:enh
  *  the name after it ("2160p.AI.x265", "x265.AI-GROUP"), after a hyphen or a bracket (a group's place) or the year only
  *  between two tags, and last in the name only at "4K" ("4K-Ai"). AI may have done something else (subtitles, a voice): that does not count. */
 const LONE_UPSCALE = (() => {
-  const sound = String.raw`(?:aac|e?-?ac-?3|ddp?\+?|dts(?:-?(?:hd|x|es))?(?:[ .-]?h?r?ma)?|truehd|flac|opus|atmos)(?:[ .]?\d[ .]\d)?`;
-  const picture = String.raw`hdr(?:10)?(?:\+|p(?:lus)?)?|dv|dovi|sdr|\d\d?[ -]?bits?|\d\d\d?fps|avc|av1|dvd`;
-  const tag = String.raw`(?:${SURE_TAG.source}|(?<![a-z0-9])(?:${sound}|${picture})(?![a-z0-9]))`;
   const word = String.raw`(?:AI(?![ ._-]*(?:interpolat|sub|dub|voice|audio))|UPS)(?![a-z0-9])`;
   return new RegExp([
-    String.raw`${tag}[ .]+${word}(?=[^a-z0-9]+[a-z0-9])`,
-    String.raw`(?:${tag}|^(?:19|20)\d\d)[^a-z0-9]{1,4}${word}[^a-z0-9]{1,4}${tag}`,
+    String.raw`${ANY_TAG}[ .]+${word}(?=[^a-z0-9]+[a-z0-9])`,
+    String.raw`(?:${ANY_TAG}|^(?:19|20)\d\d)[^a-z0-9]{1,4}${word}[^a-z0-9]{1,4}${ANY_TAG}`,
     String.raw`(?<![a-z0-9])4k[ .-]${word}$`,
   ].join('|'), 'i');
 })();
@@ -154,6 +162,14 @@ function byOneOf(groups: readonly string[]): (name: string, group: string) => bo
 }
 const isTrusted = byOneOf(TRUSTED_GROUPS);
 const isBadlyMade = byOneOf(BADLY_MADE_GROUPS);
+
+/** Whether a copy is a DCP and not also from a Blu-ray. The app's reading stops at "DCP", so what else the name says of
+ *  its source is read without it. `late`: the tags after the title; `sure`: those without an episode's name and the end. */
+function isCinemaFile(late: string, sure: string): boolean {
+  if (!DCP.test(sure) || BD.test(late)) return false;
+  const { source } = parseMetadata(`x 2000 ${late.replace(/(?<![a-z0-9])DCP(?![a-z0-9])/gi, ' ')}`);
+  return !['remux', 'bluray'].includes(sourceOf(source, late)) && !/^B[DR]/.test(source);
+}
 
 /** What a release's name and its indexer say about it. */
 export function factsOf(release: ReleaseToRead): ReleaseFacts {
@@ -175,7 +191,7 @@ export function factsOf(release: ReleaseToRead): ReleaseFacts {
     longer: LONGER.test(tags) || DIRECTORS_CUT.test(tags),
     atmos: read.audioTag.includes('Atmos'),
     trusted: isTrusted(name, read.releaseGroup),
-    cinema: CINEMA.includes(read.source) || HD_CAM.test(late),
+    cinema: CINEMA.includes(read.source) || HD_CAM.test(late) || isCinemaFile(late, sure),
     threeD: read.visualTag === '3D',
     burnedIn: BURNED_IN.test(late) || HARDCODED_SUBS.test(late) || HARDCODED.test(sure),
     aiUpscale: AI_ENHANCED.test(late) || LONE_UPSCALE.test(sure),

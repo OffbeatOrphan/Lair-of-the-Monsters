@@ -224,7 +224,7 @@ One step in the order a person gives their picks within one of the **Biome's ans
 _Avoid_: rank, tier, priority, row
 
 **Last resort**:
-A kind of release that never plays unless the person switches it on in the **Biome's answers**: cinema recordings, 3D, burned-in subtitles, AI enhanced (upscaled, remastered or regraded by AI), badly made copies. Switched on, it plays only when there is nothing else, behind all the rest; on Never, the start for each, it is in no list and is never a backup. Not a **Backup indexer**, which is about where to search.
+A kind of release that never plays unless the person switches it on in the **Biome's answers**: cinema recordings (a DCP copy, made from the file for cinema projectors, is one unless its name also says Blu-ray), 3D, burned-in subtitles, AI enhanced (upscaled, remastered or regraded by AI), badly made copies. Switched on, it plays only when there is nothing else, behind all the rest; on Never, the start for each, it is in no list and is never a backup. Not a **Backup indexer**, which is about where to search.
 _Avoid_: fallback, filter, blocked, excluded
 
 **Biome's order**:

@@ -490,7 +490,7 @@ test('a clicked entry\'s hunt enforces screen caps, upload age, and backup order
 // Each spelling of a last resort in its own film: on Never it is in no list and Pulse Hunt never tries it; an entry listed
 // while it was allowed does not play it either once the answer is Never.
 const SPELLINGS: [kind: keyof BiomePicks['lastResort'], tags: string[]][] = [
-  ['cinema', ['1080p.HD-CAM.x264', 'HD.CAM.1080p.x264']],
+  ['cinema', ['1080p.HD-CAM.x264', 'HD.CAM.1080p.x264', '1080p.DCP.x264', 'DCP.1080p.WEBRip.x264']],
   ['aiUpscale', ['1080p.BluRay.AI.x265', '1080p.Upscaling.x265', '1080p.BluRay.UPS.x265', '1080p.upsUHD.x265', '1080p.AI.Remastered.x265', '1080p.AI.Regraded.x265']],
   ['burnedIn', ['1080p.WEBRip.HARDCODED.x264', '1080p.WEB-DL.Hardcoded.Subs.H.264']],
 ];
@@ -515,3 +515,13 @@ for (const [i, [kind, spellings]] of SPELLINGS.entries()) {
     assert.deepEqual(triedSince(from).filter(t => t !== good), [], 'the Reactor was never asked for one');
   });
 }
+
+test('cinema on Never: a DCP that also says Blu-ray, and one by a group called DCP, are listed and play', async () => {
+  answered();
+  const id = 'tt9100190';
+  const r = film(id, 'Tin Compass');
+  const disc = r('1080p.DCP.BluRay.x264-DISC'), group = r('1080p.WEB-DL.H.264-DCP');
+  const entries = await search(id, [await makeIndexer('Only', [{ title: disc, size: 8 }, { title: group, size: 5 }])]);
+  assert.deepEqual(listed(entries).sort(), [disc, group].sort());
+  for (const title of [disc, group]) assert.equal(videoOf(await press(entryOf(entries, title).url)), title);
+});
