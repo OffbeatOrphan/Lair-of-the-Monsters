@@ -661,6 +661,31 @@ test('reverting Your screen before saving restores Sharpness and Color picks and
   });
 });
 
+test('on a 320 px phone every pick in a Level is named on one line, with its controls inside its card', async () => {
+  const key = await answered('Pocket', {
+    languages: [['en'], ['es-419']], sharpness: [['4k'], ['1080p'], ['720p']], color: [['dvHdr'], ['dv'], ['hdr']],
+  });
+  await at(`/biomes/${key}`, async (page) => {
+    for (const [name, picks] of [['Language', 2], ['Sharpness', 3], ['Color', 3]] as const) {
+      await line(page, name).click();
+      const cards = main(page).getByRole('list', { name: 'Your order' }).getByRole('group');
+      await cards.first().waitFor();
+      const drawn = await cards.evaluateAll((all: any[]) => all.map((card) => {
+        const words = document.createRange(), box = card.getBoundingClientRect();
+        words.selectNodeContents(card.firstElementChild);
+        return {
+          pick: card.getAttribute('aria-label'),
+          lines: new Set([...words.getClientRects()].map((r: any) => Math.round(r.top))).size,
+          outside: [...card.querySelectorAll('button')].filter((b: any) => { const r = b.getBoundingClientRect(); return r.left < box.left || r.right > box.right || r.bottom > box.bottom; }).length,
+        };
+      }));
+      assert.equal(drawn.length, picks, name);
+      for (const { pick, lines, outside } of drawn) assert.deepEqual({ pick, lines, outside }, { pick, lines: 1, outside: 0 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name}: nothing sideways`);
+    }
+  }, { viewport: { width: 320, height: 844 } });
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const width of [1280, 390]) {
     test(`by keyboard alone, with a clean accessibility check in every state: ${colorScheme}, ${width} wide`, () => at('/setup/biome', async (page) => {
