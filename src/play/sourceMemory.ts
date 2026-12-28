@@ -477,7 +477,7 @@ export function forgetDeadSources(): number {
   return count;
 }
 
-/** The entries, for the settings page. */
+/** The remembered ready and dead entries (used by tests). */
 export function getCacheEntries(): {
   ready: { key: string; title: string; indexerName?: string; videoPath: string; videoSize: number; createdAt: number; expiresAt: number }[];
   failed: { key: string; title: string; indexerName?: string; size?: number; error: string; episodePattern?: string; createdAt: number; expiresAt: number }[];
@@ -503,7 +503,7 @@ export function getCacheEntries(): {
   return { ready, failed };
 }
 
-/** Counts and sizes, for the settings page. */
+/** Counts and sizes of remembered ready and dead entries (used by streamCache and tests). */
 export function memoryStats(): { ready: number; failed: number; readySizeMB: number; deadSizeMB: number } {
   const now = Date.now();
   let ready = 0;
