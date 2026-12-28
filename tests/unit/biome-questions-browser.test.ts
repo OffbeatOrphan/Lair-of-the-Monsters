@@ -196,16 +196,19 @@ test('the streaming service is asked with streaming only, defaults to Any / best
   assert.equal(await which.count(), 0);
   await press(page, 'Streaming');
   await which.waitFor();
+  await said(page, 'Any streaming service — picks the best copy by upload age and size');
   assert.equal(await choice(page, 'Any / best available').getAttribute('aria-pressed'), 'true');
   assert.equal(await next(page).isDisabled(), false, 'Next is enabled right away with Any / best available pre-selected');
-  await press(page, 'Netflix');
+  await press(page, 'Netflix', 'HBO Max');
   assert.equal(await choice(page, 'Any / best available').getAttribute('aria-pressed'), 'false');
   assert.equal(await choice(page, 'Netflix').getAttribute('aria-pressed'), 'true');
-  await press(page, 'Netflix');
-  assert.equal(await choice(page, 'Any / best available').getAttribute('aria-pressed'), 'true', 'untapping the last service falls back to Any / best available');
-  await press(page, 'Netflix', 'Any / best available');
+  assert.equal(await choice(page, 'HBO Max').getAttribute('aria-pressed'), 'true');
+  await press(page, 'Any / best available');
   assert.equal(await choice(page, 'Any / best available').getAttribute('aria-pressed'), 'true');
   assert.equal(await choice(page, 'Netflix').getAttribute('aria-pressed'), 'false');
+  assert.equal(await choice(page, 'HBO Max').getAttribute('aria-pressed'), 'false');
+  await press(page, 'Netflix', 'Netflix');
+  assert.equal(await choice(page, 'Any / best available').getAttribute('aria-pressed'), 'true', 'untapping the last service falls back to Any / best available');
   await next(page).click();
   await said(page, 'Remux or streaming');
 }));
@@ -361,7 +364,7 @@ test('Sharpness and Color hide what the screen cannot play, and lowering the scr
   assert.deepEqual(await answersOf(key), { ...FULL, screenSharpness: '1080p', screenColor: 'sdr', sharpness: [], color: [] });
 });
 
-test('the service goes when streaming is taken out later', async () => {
+test('the service goes when streaming is taken out later, and defaults to Any / best available when streaming is added in edit mode', async () => {
   const key = await answered('Shimagon', { source: [['remux', 'web']], service: [['nf']] });
   await at(`/biomes/${key}`, async (page) => {
     await line(page, 'Where it’s from').click();
@@ -372,6 +375,15 @@ test('the service goes when streaming is taken out later', async () => {
     await said(page, 'Saved');
   });
   assert.deepEqual(await answersOf(key), { ...FULL, source: [['remux']], service: [] });
+  await at(`/biomes/${key}`, async (page) => {
+    await line(page, 'Where it’s from').click();
+    await press(page, 'Streaming');
+    await main(page).getByRole('heading', { name: 'Which streaming service?' }).waitFor();
+    assert.equal(await choice(page, 'Any / best available').getAttribute('aria-pressed'), 'true');
+    await button(page, 'Done').click();
+    await said(page, 'Saved');
+  });
+  assert.deepEqual(await answersOf(key), { ...FULL, source: [['remux', 'web']], service: [] });
 });
 
 test('adding makes the Biome with its answers, after the last question only', () => at('/biomes/new?name=Shimagon', async (page) => {

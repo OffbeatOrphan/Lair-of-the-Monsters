@@ -28,6 +28,9 @@ export function keptDraft(): BiomeDraft | null {
     if (draft.service !== undefined && draft.source !== undefined && picksProblem({ ...RIGHT, source: draft.source, service: draft.service })) {
       delete draft.service;
     }
+    if (draft.source !== undefined && draft.service === undefined) {
+      draft.service = [];
+    }
     return draft;
   } catch {
     return null;

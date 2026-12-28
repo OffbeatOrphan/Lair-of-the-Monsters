@@ -101,26 +101,29 @@ function Languages({ answers, change }: Props) {
 }
 
 function SourceAndService({ answers, change }: Props) {
+  const serviceId = useId();
   const anyService = Array.isArray(answers.service) && answers.service.length === 0;
   return (
     <>
       <Picker options={SOURCE_CHOICES} value={answers.source ?? null} onChange={(v) => change({ source: v ?? undefined })} any={ANY} hint={HAPPY} />
       {wantsStreaming(answers) && (
         <>
-          <Sub>Which streaming service?</Sub>
-          <Tile
-            name="Any / best available"
-            about="Any streaming service — picks the best copy by upload age and size"
-            on={anyService}
-            onPress={() => change({ service: [] })}
-          />
-          <Picker
-            options={SERVICE_CHOICES}
-            value={answers.service?.length ? answers.service : null}
-            onChange={(v) => change({ service: v ?? [] })}
-            hint="Or pick specific services to prefer:"
-            look="words"
-          />
+          <Sub id={serviceId}>Which streaming service?</Sub>
+          <div role="group" aria-labelledby={serviceId} className="flex flex-col gap-3">
+            <Tile
+              name="Any / best available"
+              about="Any streaming service — picks the best copy by upload age and size"
+              on={anyService}
+              onPress={() => change({ service: [] })}
+            />
+            <Picker
+              options={SERVICE_CHOICES}
+              value={answers.service?.length ? answers.service : null}
+              onChange={(v) => change({ service: v ?? [] })}
+              hint="Or pick specific services to prefer:"
+              look="words"
+            />
+          </div>
         </>
       )}
     </>
