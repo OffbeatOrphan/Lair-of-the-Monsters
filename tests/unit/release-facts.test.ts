@@ -132,7 +132,7 @@ check('last resorts', [
   ['Paper.Lantern.2019.1080p.WEBRip.HARDCODED.x264-NOBODY', { burnedIn: true }],
   ['paper.lantern.2019.hardcoded.1080p.webrip.x264-nobody', { burnedIn: true }],
   ['Paper.Lantern.2019.1080p.WEBRip.Hardcoded.Subs.x264-NOBODY', { burnedIn: true }],
-  ['Paper.Lantern.2019.1080p.WEB-DL.H264.Hardcoded Dutch SUBS[NOBODY]', { burnedIn: true }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.H264.Hardcoded Danish SUBS[NOBODY]', { burnedIn: true }],
   ['Paper Lantern 2019 1080p WEB-DL ENG HARDCODED SUBS H265-NOBODY', { burnedIn: true }],
   ['Paper.Lantern.S01E02.1080p.WEBRip.HARDCODED.x264-NOBODY', { burnedIn: true }],
   ['Paper.Lantern.S01E02.Hardcoded.Subs.1080p.WEBRip.x264-NOBODY', { burnedIn: true }],
@@ -149,6 +149,55 @@ check('last resorts', [
   ['Paper.Lantern.2019.2160p.UPSCALED.x265-NOBODY', { aiUpscale: true }],
   ['Paper.Lantern.2019.2160p.Ai-Enhanced.x265-NOBODY', { aiUpscale: true }],
   ['The.Upscale.2019.1080p.WEB-DL-NOBODY', { aiUpscale: false }],
+]);
+
+check('a lone AI or UPS is a tag behind another tag, or between the year and the sharpness', [
+  ['Paper.Lantern.1999.2160p.UPSCALING.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.2160p.UpsUHD.DV.HDR.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.1080p.upsFHD.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.2160p.AI.x265-NOBODY', { aiUpscale: true }],
+  ['Paper Lantern (1999) 2160p AI x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.2160p.UPS.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.AI.2160p.BluRay.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.UPS.2160p.BluRay.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.BluRay.2160p.Ai.DTS-HD.MA.5.1.H265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.2160p.DTS-HD.MA.5.1.AI.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.2160p.BluRay.x265.AI-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.2160p-AI-x265-NOBODY', { aiUpscale: true }],
+  ['[NOBODY] Paper Lantern (1999) [2160p][AI][x265]', { aiUpscale: true }],
+  ['Paper.Lantern.S01E02.1080p.DVD.AI.x264-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.S01E02.1080p.DVDRip.UPS.x265-NOBODY', { aiUpscale: true }],
+  ['Paper.Lantern.1999.4K.Ai.mkv', { aiUpscale: true }],
+  ['Paper.Lantern.1999.4K-Ai', { aiUpscale: true }],
+  // In the title, an episode's own name or the group; and what AI did that is no upscale
+  ['AI.2019.1080p.WEB-DL.x264-NOBODY', { aiUpscale: false }],
+  ['A.I.Artificial.Intelligence.2001.2160p.BluRay.x265-NOBODY', { aiUpscale: false }],
+  ['A.I.2001.1080p.BluRay.x265-NOBODY', { aiUpscale: false }],
+  ['AI.Artificial.Intelligence.2001.1080p.BluRay.x264-NOBODY', { aiUpscale: false }],
+  ['The.AI.Lantern.2019.1080p.WEB-DL-NOBODY', { aiUpscale: false }],
+  ['Lanterns.and.AI.S01E02.1080p.WEB-DL.H.264-NOBODY', { aiUpscale: false }],
+  ['Lanterns.and.AI.S01.720p.WEB-DL.H.264-NOBODY/Lanterns.and.AI.S01E02.720p.WEB-DL.H.264-NOBODY.mkv', { aiUpscale: false }],
+  ['Ups.and.Downs.2019.1080p.WEB-DL.x264-NOBODY', { aiUpscale: false }],
+  ['Ups & Downs (2019) 1080p WEB-DL x264-NOBODY', { aiUpscale: false }],
+  ['[NOBODY] Ai no Lantern - 05 [1080p][x265]', { aiUpscale: false }],
+  ['Paper.Lantern.S01E02.AI.1080p.WEB-DL.H.264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.2019.S01E02.AI.1080p.WEB-DL.H.264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.2019.05.12.AI.1080p.WEB-DL.H.264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.S01E02.Kor-Ai.1080p.BluRay.x264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.S01E02.Mix-Ups.1080p.WEB-DL.H.264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.S01E02.Trip.Ups.and.Mess.Ups.1080p.WEB-DL-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.2019.2160p.WEB-DL.x265-AI', { aiUpscale: false }],
+  ['Paper.Lantern.2019.2160p.WEB-DL.x265-AI-Obfuscated', { aiUpscale: false }],
+  ['Paper.Lantern.2019.2160p.WEB-DL.x265-AI.mkv', { aiUpscale: false }],
+  ['Paper.Lantern.2019.2160p.WEB-DL.x265-UPS', { aiUpscale: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.x265 [AI]', { aiUpscale: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.x265-AI-Raws', { aiUpscale: false }],
+  ['[AI-Raws] Paper Lantern - 05 [1080p][x265]', { aiUpscale: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.H.264-NOBODY.AI.NL', { aiUpscale: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.AI.Subs.H.264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.2019.1080p.BluRay.AI.Interpolation.60Hz.x264-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.S01E02.1080p.AI.Regraded.Rip.x265-NOBODY', { aiUpscale: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.Enhanced.x264-NOBODY', { aiUpscale: false }],
 ]);
 
 check('languages in the name', [
@@ -266,7 +315,7 @@ test('no group is on both lists, and none is on one twice', () => {
 });
 
 test('a hostile name of 50,000 letters is read in no time', () => {
-  for (const part of ['1.', 'a-', '[a]', 'S01E01.', 'sub ', 'DL.', '-DON-1', 'extended_', '漢']) {
+  for (const part of ['1.', 'a-', '[a]', 'S01E01.', 'sub ', 'DL.', '-DON-1', 'extended_', '漢', '4k.', '4k ai ', 'dts.5.1.', 'x265-ai-', 'hardcoded ']) {
     const title = part.repeat(Math.ceil(50_000 / part.length));
     const before = process.cpuUsage();
     factsOf({ title, indexerLanguages: [title], indexerSubtitles: [title, `(${title}`] });
