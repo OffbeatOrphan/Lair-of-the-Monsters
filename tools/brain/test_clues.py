@@ -96,27 +96,159 @@ class Kept:
         return self.body
 
 
+def put_app_config(td, data):
+    """Writes `<td >/config/config.json` (a dict as JSON, or raw text for broken-file tests)."""
+    path = os.path.join(td, 'config', 'config.json')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as f:
+        if isinstance(data, str):
+            f.write(data)
+        else:
+            json.dump(data, f)
+    return path
+
+
 class ProviderTest(unittest.TestCase):
-    def test_the_provider_is_the_test_copys_first_main_altmount_provider(self):
+    APP_USER = 'PLANTED-APP-USER-9911'
+    APP_PASS = 'PLANTED-APP-PASS-9911'
+    APP_HOST = 'app-news.example'
+
+    def _app_provider(self, **overrides):
+        p = {'id': 'p1', 'name': 'Main', 'host': self.APP_HOST, 'port': 443, 'useTLS': True,
+             'username': self.APP_USER, 'password': self.APP_PASS, 'enabled': True, 'type': 'pool'}
+        p.update(overrides)
+        return p
+
+    def test_the_app_settings_provider_wins_over_altmounts_file(self):
         td = make_copies(self)
-        self.assertEqual(nntp.provider(test_dir=td), ('news.example', 563, SECRET, SECRET))
+        put_app_config(td, {'healthChecks': {'providers': [self._app_provider()]}})
+        self.assertEqual(nntp.provider(test_dir=td), (self.APP_HOST, 443, self.APP_USER, self.APP_PASS))
+
+    def test_the_app_settings_provider_works_without_altmounts_file(self):
+        td = tempdir(self)
+        put_app_config(td, {'healthChecks': {'providers': [self._app_provider(port=0, type=None)]}})
+        self.assertEqual(nntp.provider(test_dir=td), (self.APP_HOST, 563, self.APP_USER, self.APP_PASS))
+
+    def test_app_provider_picks_the_first_switched_on_non_backup_with_an_address(self):
+        td = tempdir(self)
+        put_app_config(td, {'healthChecks': {'providers': [
+            self._app_provider(host='off.example', enabled=False),
+            self._app_provider(host='no-enabled.example', enabled=None),
+            self._app_provider(host='backup.example', type='backup'),
+            self._app_provider(host='', enabled=True),
+            self._app_provider(host='   ', enabled=True),
+            'not-a-dict',
+            self._app_provider(host='first-good.example', port=563, username='u1', password='p1'),
+            self._app_provider(host='second-good.example', port=563, username='u2', password='p2'),
+        ]}})
+        self.assertEqual(nntp.provider(test_dir=td), ('first-good.example', 563, 'u1', 'p1'))
+
+    def test_without_a_qualifying_app_provider_altmounts_file_is_the_fallback(self):
+        cases = [
+            ('none switched on', {'healthChecks': {'providers': [self._app_provider(enabled=False)]}}),
+            ('only a backup', {'healthChecks': {'providers': [self._app_provider(type='backup')]}}),
+            ('empty address', {'healthChecks': {'providers': [self._app_provider(host='')]}}),
+            ('whitespace address', {'healthChecks': {'providers': [self._app_provider(host='  ')]}}),
+            ('broken json', '{"healthChecks": {"providers": [{"host": "' + self.APP_HOST + '", "password": "' + self.APP_PASS + '"'),
+            ('non-object json', '[]'),
+            ('missing app file', None),
+        ]
+        for label, payload in cases:
+            with self.subTest(case=label):
+                td = make_copies(self)
+                app_path = os.path.join(td, 'config', 'config.json')
+                if payload is None:
+                    os.remove(app_path)
+                else:
+                    put_app_config(td, payload)
+                self.assertEqual(nntp.provider(test_dir=td), ('news.example', 563, SECRET, SECRET))
+
+    def test_with_neither_file_holding_a_provider_says_plainly_what_is_missing_and_leaks_no_login(self):
+        cases = [
+            ('none switched on', {'healthChecks': {'providers': [self._app_provider(enabled=False)]}}, 'no enabled main provider'),
+            ('only a backup', {'healthChecks': {'providers': [self._app_provider(type='backup')]}}, 'no enabled main provider'),
+            ('empty address', {'healthChecks': {'providers': [self._app_provider(host='')]}}, 'no enabled main provider'),
+            ('broken json', '{"healthChecks": {"providers": [{"host": "' + self.APP_HOST + '", "username": "'
+             + self.APP_USER + '", "password": "' + self.APP_PASS + '"', 'not valid JSON'),
+            ('non-object json', '[]', 'not a JSON object'),
+        ]
+        for label, payload, want in cases:
+            with self.subTest(case=label):
+                td = tempdir(self)
+                put_app_config(td, payload)
+                with self.assertRaises(ValueError) as e:
+                    nntp.provider(test_dir=td)
+                msg = str(e.exception)
+                self.assertIn('config/config.json', msg)
+                self.assertIn('altmount-kf/config/config.yaml', msg)
+                self.assertIn(want, msg)
+                for secret in (self.APP_HOST, self.APP_USER, self.APP_PASS):
+                    self.assertNotIn(secret, msg)
 
     def test_the_test_folder_is_test_dir_when_set(self):
-        td = make_copies(self)
-        old = os.environ.get('TEST_DIR')
-        os.environ['TEST_DIR'] = td
-        try:
-            self.assertEqual(nntp.provider()[0], 'news.example')
-        finally:
-            if old is None:
-                del os.environ['TEST_DIR']
-            else:
-                os.environ['TEST_DIR'] = old
+        td = tempdir(self)
+        put_app_config(td, {'healthChecks': {'providers': [self._app_provider()]}})
+        with mock.patch.dict(os.environ, {'TEST_DIR': td}):
+            self.assertEqual(nntp.provider(), (self.APP_HOST, 443, self.APP_USER, self.APP_PASS))
 
-    def test_a_missing_config_names_the_file_it_looked_for(self):
+    def test_a_missing_config_names_both_files_it_looked_for(self):
         with self.assertRaises(FileNotFoundError) as e:
             nntp.provider(test_dir='/nonexistent-test-dir')
+        self.assertIn('config/config.json', str(e.exception))
         self.assertIn('altmount-kf/config/config.yaml', str(e.exception))
+
+    def test_altmount_fallback_with_only_backup_or_empty_host_fails_plainly(self):
+        td = tempdir(self)
+        am = os.path.join(td, 'altmount-kf', 'config', 'config.yaml')
+        os.makedirs(os.path.dirname(am), exist_ok=True)
+        with open(am, 'w') as f:
+            f.write(f'providers:\n    - host: {self.APP_HOST}\n      username: {self.APP_USER}\n'
+                    f'      password: {self.APP_PASS}\n      enabled: true\n      is_backup_provider: true\n'
+                    f'    - host: ""\n      enabled: true\n      is_backup_provider: false\n')
+        with self.assertRaises(ValueError) as e:
+            nntp.provider(test_dir=td)
+        msg = str(e.exception)
+        self.assertIn('config/config.json is missing', msg)
+        self.assertIn('altmount-kf/config/config.yaml names no enabled main provider', msg)
+        for secret in (self.APP_HOST, self.APP_USER, self.APP_PASS):
+            self.assertNotIn(secret, msg)
+
+    def test_check_command_logs_in_once_names_source_and_prints_no_login(self):
+        td = tempdir(self)
+        put_app_config(td, {'healthChecks': {'providers': [self._app_provider()]}})
+        FakeServer.opened = []
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(nntp, 'Conn', FakeServer), mock.patch.dict(os.environ, {'TEST_DIR': td}), \
+                mock.patch('sys.stdout', out), mock.patch('sys.stderr', err):
+            code = nntp.main(['check'])
+        self.assertEqual(code, 0)
+        self.assertEqual(FakeServer.opened, [(self.APP_HOST, 443, self.APP_USER, self.APP_PASS)])
+        text = out.getvalue() + err.getvalue()
+        self.assertIn('config/config.json', out.getvalue())
+        for secret in (self.APP_HOST, self.APP_USER, self.APP_PASS):
+            self.assertNotIn(secret, text)
+
+    def test_check_command_failure_prints_no_login(self):
+        class Refused(FakeServer):
+            def __init__(self, host, port, user, pw):
+                raise AssertionError('auth failed')
+
+        class Unreachable(FakeServer):
+            def __init__(self, host, port, user, pw):
+                raise OSError(f'cannot reach {host} as {user}:{pw}')
+
+        td = tempdir(self)
+        put_app_config(td, {'healthChecks': {'providers': [self._app_provider()]}})
+        for label, conn_cls, want in (('auth', Refused, 'auth failed'), ('network', Unreachable, 'connection error')):
+            with self.subTest(failure=label):
+                out, err = io.StringIO(), io.StringIO()
+                with mock.patch.object(nntp, 'Conn', conn_cls), mock.patch.dict(os.environ, {'TEST_DIR': td}), \
+                        mock.patch('sys.stdout', out), mock.patch('sys.stderr', err):
+                    code = nntp.main(['check'])
+                self.assertEqual(code, 1)
+                self.assertIn(want, err.getvalue())
+                for secret in (self.APP_HOST, self.APP_USER, self.APP_PASS):
+                    self.assertNotIn(secret, out.getvalue() + err.getvalue())
 
 
 class FakeServer:
@@ -135,15 +267,36 @@ class FakeServer:
         return '223 0 <x>'
 
     def cmd(self, c):
-        return '205 bye'
+        return '223 0 <x>' if c.startswith('STAT ') else '205 bye'
 
     def close(self):
         pass
 
 
 class RealConnectionTest(unittest.TestCase):
-    def test_the_checks_connection_logs_in_to_the_test_copys_provider_at_its_first_command_only(self):
-        td = make_copies(self)
+    APP_LOGIN = ('app-news.example', 443, 'PLANTED-APP-USER-77', 'PLANTED-APP-PASS-77')
+
+    def _td_with_app_provider(self, with_altmount=True):
+        td = make_copies(self) if with_altmount else tempdir(self)
+        host, port, user, pw = self.APP_LOGIN
+        put_app_config(td, {'healthChecks': {'providers': [
+            {'id': 'p0', 'host': 'bak.example', 'port': 563, 'username': 'b', 'password': 'b', 'enabled': True, 'type': 'backup'},
+            {'id': 'p1', 'host': host, 'port': port, 'username': user, 'password': pw, 'enabled': True, 'type': 'pool'},
+        ]}})
+        return td
+
+    def _tiny_nzb(self, td):
+        path = os.path.join(td, 'sample.nzb')
+        with open(path, 'w') as f:
+            f.write('<?xml version="1.0" encoding="utf-8"?>'
+                    '<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">'
+                    '<file poster="p" date="1" subject="[1/1] - &quot;set.001&quot; yEnc (1/1)">'
+                    '<segments><segment bytes="10" number="1">seg1@example</segment></segments>'
+                    '</file></nzb>')
+        return path
+
+    def test_the_checks_connection_logs_in_to_the_app_settings_provider_at_its_first_command_only(self):
+        td = self._td_with_app_provider(with_altmount=True)
         FakeServer.opened = []
         with mock.patch.object(nntp, 'Conn', FakeServer):
             usenet = brainrun.RealIO({'test_dir': td}).usenet()
@@ -151,7 +304,90 @@ class RealConnectionTest(unittest.TestCase):
             self.assertEqual(usenet.stat(['a@b', 'c@d']), [223, 223])
             usenet.stat(['e@f'])
             usenet.close()
+        self.assertEqual(FakeServer.opened, [self.APP_LOGIN])
+
+    def test_the_checks_connection_falls_back_to_altmounts_file_when_app_settings_has_no_provider(self):
+        td = make_copies(self)
+        FakeServer.opened = []
+        with mock.patch.object(nntp, 'Conn', FakeServer):
+            usenet = brainrun.RealIO({'test_dir': td}).usenet()
+            self.assertEqual(FakeServer.opened, [])
+            self.assertEqual(usenet.stat(['a@b', 'c@d']), [223, 223])
+            usenet.close()
         self.assertEqual(FakeServer.opened, [('news.example', 563, SECRET, SECRET)])
+
+    def test_live_clues_records_a_plain_error_with_no_login_when_settings_are_broken(self):
+        td = tempdir(self)
+        host, _port, user, pw = self.APP_LOGIN
+        put_app_config(td, f'{{"healthChecks": {{"providers": [{{"host": "{host}", "username": "{user}", "password": "{pw}"')
+        run_dir = tempdir(self)
+        ev_dir = os.path.join(run_dir, evidence.DIR, '01-play')
+        shutil.copytree(WALKING_DEAD, ev_dir)
+        os.remove(os.path.join(ev_dir, evidence.LIVE))
+        asked = diagnosis.live_clues(run_dir, brainrun.RealIO({'test_dir': td}).usenet)
+        self.assertEqual(asked, 0)
+        live = json.loads(read(ev_dir, evidence.LIVE))
+        self.assertIn('config/config.json', live['error'])
+        self.assertIn('altmount-kf/config/config.yaml', live['error'])
+        for secret in (host, user, pw):
+            self.assertNotIn(secret, json.dumps(live))
+
+    def test_usenet_without_explicit_login_reads_app_settings_from_test_dir(self):
+        td = self._td_with_app_provider(with_altmount=False)
+        FakeServer.opened = []
+        with mock.patch.dict(os.environ, {'TEST_DIR': td}):
+            usenet = nntp.Usenet(connect=FakeServer)
+            self.assertEqual(usenet.stat(['a@b']), [223])
+            usenet.close()
+        self.assertEqual(FakeServer.opened, [self.APP_LOGIN])
+
+    def test_rarorder_logs_in_through_app_settings_and_prints_no_login(self):
+        import rarorder
+        td = self._td_with_app_provider(with_altmount=False)
+        nzb = self._tiny_nzb(td)
+        FakeServer.opened = []
+        out = io.StringIO()
+        with mock.patch.object(nntp, 'Conn', OneArticleServer), mock.patch.dict(os.environ, {'TEST_DIR': td}), \
+                mock.patch('sys.stdout', out):
+            rarorder.main([nzb])
+        self.assertTrue(FakeServer.opened)
+        self.assertEqual(set(FakeServer.opened), {self.APP_LOGIN})
+        rows = json.loads(out.getvalue())
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][0], 'set.001')
+        for secret in (self.APP_LOGIN[0], self.APP_LOGIN[2], self.APP_LOGIN[3]):
+            self.assertNotIn(secret, out.getvalue())
+
+    def test_statcheck_logs_in_through_app_settings_and_prints_no_login(self):
+        import statcheck
+        td = self._td_with_app_provider(with_altmount=False)
+        nzb = self._tiny_nzb(td)
+        FakeServer.opened = []
+        out = io.StringIO()
+        with mock.patch.object(nntp, 'Conn', FakeServer), mock.patch.dict(os.environ, {'TEST_DIR': td}), \
+                mock.patch('sys.stdout', out):
+            statcheck.main([nzb])
+        self.assertTrue(FakeServer.opened)
+        self.assertEqual(set(FakeServer.opened), {self.APP_LOGIN})
+        rep = json.loads(out.getvalue())
+        self.assertEqual((rep['articles'], rep['missing']), (1, 0))
+        for secret in (self.APP_LOGIN[0], self.APP_LOGIN[2], self.APP_LOGIN[3]):
+            self.assertNotIn(secret, out.getvalue())
+
+    def test_rarorder_and_statcheck_fall_back_to_altmounts_file_when_app_settings_has_no_provider(self):
+        import rarorder
+        import statcheck
+        td = make_copies(self)
+        nzb = self._tiny_nzb(td)
+        for tool, conn_cls in ((rarorder, OneArticleServer), (statcheck, FakeServer)):
+            with self.subTest(tool=tool.__name__):
+                FakeServer.opened = []
+                out = io.StringIO()
+                with mock.patch.object(nntp, 'Conn', conn_cls), mock.patch.dict(os.environ, {'TEST_DIR': td}), \
+                        mock.patch('sys.stdout', out):
+                    tool.main([nzb])
+                self.assertEqual(set(FakeServer.opened), {('news.example', 563, SECRET, SECRET)})
+                self.assertNotIn(SECRET, out.getvalue())
 
 
 class OneArticleServer(FakeServer):
