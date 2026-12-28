@@ -123,6 +123,7 @@ try {
     'POST /api/install/address': [[200, { address: HOME }], [400, { address: '' }]],
     'POST /api/version/update': [[400, {}]],
     'POST /api/version/go-back': [[400, {}]],
+    'POST /api/version/look': [[200, {}]],
     'POST /api/version/close': [[200, {}]],
     'POST /api/version/not-now': [[400, {}]],
     'POST /api/lookups/tmdb': [[422, { key: 'typed-now' }], [200, { key: TMDB_KEY }]],

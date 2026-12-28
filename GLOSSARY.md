@@ -103,7 +103,7 @@ What looks at everything public in the app's repo and its account as a stranger 
 _Avoid_: monitor, scanner, watcher (that one waits for a pull request)
 
 **Kaiju Version Helper**:
-The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change; "the helper" for short. It tells Codename: Kaiju the laptop's address, keeps the laptop awake while a video plays, and looks for a newer Version when it starts and every 6 hours, reading only the few fixed files Codename: Kaiju leaves for it, as data (ADR 0016, ADR 0017). Every Version carries its own, which does the update to that Version, tested on a blank machine before the Version is published.
+The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change; "the helper" for short. It tells Codename: Kaiju the laptop's address, keeps the laptop awake while a video plays, and looks for a newer Version when it starts, every hour, and at once when **Check now** is clicked on the Account page, reading only the few fixed files Codename: Kaiju leaves for it, as data (ADR 0016, ADR 0017). Every Version carries its own, which does the update to that Version, tested on a blank machine before the Version is published.
 _Avoid_: daemon, sidecar (it is not a container), updater (the Updater is the whole feature)
 
 **Rescue program**:
