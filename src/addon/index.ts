@@ -358,6 +358,16 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       return { streams, regenerationCandidates, regenerationGroupId };
     };
 
+    // The backups' later ask, offered to a list's hunts: their answer as this list's rule keeps it, joined to its
+    // Regeneration group.
+    const offerLater = (ask: () => Promise<Releases>, { play, rule }: TitleRule, regenerationGroupId: string | undefined) =>
+      offerBackups(play.sessionKey, () => ask().then(async found => {
+        await rule.lookUp(found);
+        const candidates = rule.candidates(found);
+        if (regenerationGroupId) addToRegenerationGroup(regenerationGroupId, candidates, { backups: true });
+        return candidates;
+      }));
+
     // Check cache first (always on, a fixed time)
     {
       const cached = cache.get<SavedSearch>(cacheKey);
@@ -380,6 +390,9 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         }
         await titleRule.rule.lookUp(found);
         const { streams, regenerationCandidates, regenerationGroupId } = listFrom(found, titleRule);
+        // Still not asked: this list's hunt asks them once every sure Source of it failed, as the first list's does.
+        const backupsLeft = backupAsks.get(cacheKey);
+        if (backupsLeft) offerLater(backupsLeft, titleRule, regenerationGroupId);
 
         // The cache holds only the fast indexer's answer while a slower one is still out: its Sources join this
         // list's Regeneration group and its Walk when they come.
@@ -466,12 +479,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         return whole.indexer;
       }).finally(() => { if (backupAsks.get(cacheKey) === backupsOnce) backupAsks.delete(cacheKey); });
       backupAsks.set(cacheKey, backupsOnce);
-      offerBackups(play.sessionKey, () => backupsOnce().then(async found => {
-        await rule.lookUp(found);
-        const candidates = rule.candidates(found);
-        if (regenerationGroupId) addToRegenerationGroup(regenerationGroupId, candidates, { backups: true });
-        return candidates;
-      }));
+      offerLater(backupsOnce, titleRule, regenerationGroupId);
     }
 
     if (answer.late) {
