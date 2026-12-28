@@ -2,6 +2,7 @@
   "version": 1,
   "tests": {
     "test_agy_guard.py": [
+      ".agents/hooks.json",
       "tools/brain/"
     ],
     "test_allowance.py": [
