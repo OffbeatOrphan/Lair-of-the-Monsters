@@ -12,7 +12,7 @@ test('server.ts runs the Yamata Reactor: start, start-up check, saves, both Clea
     await says(/is running!/);
     await says(/Start-up check: Yamata Reactor reached, the Usenet provider logged in/);
     const check = startupCheck();
-    assert.deepEqual([check.altmount, check.provider], ['reached', 'logged in']);
+    assert.deepEqual([check.reactor, check.provider], ['reached', 'logged in']);
     assert.equal(asked('/v1/login-test').length, 1, 'the Reactor makes the login');
     assert.deepEqual(asked('/v1/config').map(c => c.providers[0].password), ['synthetic-word']);
 

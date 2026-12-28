@@ -51,9 +51,10 @@ test('a Yamata Reactor that is ready is written as reached', async () => {
     );
     const file = readStartupCheck(configDir);
     assert.equal(file.version, '0.9.0');
-    assert.equal(file.altmount, 'reached');
-    assert.ok(!('altmountDetail' in file));
+    assert.equal(file.reactor, 'reached');
+    assert.ok(!('reactorDetail' in file));
     assert.equal(file.provider, 'not set up');
+    assert.deepEqual(Object.keys(file), ['version', 'startedAt', 'checkedAt', 'reactor', 'provider']);
   } finally {
     fs.rmSync(configDir, { recursive: true, force: true });
   }
@@ -89,8 +90,8 @@ test('the Yamata Reactor is asked again until it is ready, and the file then say
 
       for (let i = 0; i < 20; i++) await Promise.resolve();
       const first = readStartupCheck(configDir);
-      assert.equal(first.altmount, 'not reached');
-      assert.match(first.altmountDetail, /Yamata Reactor/);
+      assert.equal(first.reactor, 'not reached');
+      assert.match(first.reactorDetail, /Yamata Reactor/);
 
       for (let s = 0; s < 30 && !done; s++) {
         for (let i = 0; i < 20; i++) await Promise.resolve();
@@ -100,8 +101,8 @@ test('the Yamata Reactor is asked again until it is ready, and the file then say
     assert.equal(done, true);
     assert.equal(attempts, 3);
     const finalFile = readStartupCheck(configDir);
-    assert.equal(finalFile.altmount, 'reached');
-    assert.ok(!('altmountDetail' in finalFile));
+    assert.equal(finalFile.reactor, 'reached');
+    assert.ok(!('reactorDetail' in finalFile));
     assert.equal(finalFile.provider, 'logged in');
   } finally {
     t.mock.timers.reset();

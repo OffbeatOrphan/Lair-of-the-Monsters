@@ -7,7 +7,7 @@
  * `config/startup-check.json`, read by the helper only as data:
  *   version         Codename: Kaiju's own Version (src/version.ts)
  *   startedAt       when this start began; checkedAt, when the file was last written
- *   altmount        "reached" or "not reached"; altmountDetail, what went wrong, in words
+ *   reactor         the Yamata Reactor: "reached" or "not reached"; reactorDetail, what went wrong, in words
  *   provider        "logged in", "failed" or "not set up" (not set up is a pass); providerDetail, the login's answer
  *   config          "lost" when config.json or users.json can't be read, or config.json was emptied; configDetail, in words.
  *                   Left out when all is well.
@@ -51,8 +51,8 @@ export interface StartupCheckFile {
   version: string;
   startedAt: string;
   checkedAt: string;
-  altmount: 'reached' | 'not reached';
-  altmountDetail?: string;
+  reactor: 'reached' | 'not reached';
+  reactorDetail?: string;
   provider: 'logged in' | 'failed' | 'not set up';
   providerDetail?: string;
   config?: 'lost';
@@ -132,12 +132,12 @@ export function startStartupCheck(deps: StartupCheckDeps): Promise<void> {
         version: deps.version,
         startedAt: startedAt.toISOString(),
         checkedAt: new Date().toISOString(),
-        ...(reactor.ok ? { altmount: 'reached' } : { altmount: 'not reached', altmountDetail: reactor.message }),
+        ...(reactor.ok ? { reactor: 'reached' } : { reactor: 'not reached', reactorDetail: reactor.message }),
         ...provider.part,
       };
       write(content);
       if ((reactor.ok && provider.stands) || Date.now() - startedAt.getTime() >= ATTEMPT_FOR_MS) {
-        console.log(`🩺 Start-up check: Yamata Reactor ${content.altmount}, the Usenet provider ${content.provider}`);
+        console.log(`🩺 Start-up check: Yamata Reactor ${content.reactor}, the Usenet provider ${content.provider}`);
         return;
       }
       await new Promise(r => setTimeout(r, wait).unref());
