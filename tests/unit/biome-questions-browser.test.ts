@@ -188,7 +188,7 @@ test('dubs have a switch with the original language only, on Never at the start'
   await said(page, 'English. Foreign ones in the original language, a dub if there’s nothing else');
 }));
 
-test('the streaming service is asked with streaming only, and must be answered', () => at('/setup/biome', async (page) => {
+test('the streaming service is asked with streaming only, defaults to Any / best available, and switches cleanly', () => at('/setup/biome', async (page) => {
   await answer(page, 0, 3);
   await isOpen(page, 3);
   const which = main(page).getByRole('heading', { name: 'Which streaming service?' });
@@ -196,8 +196,16 @@ test('the streaming service is asked with streaming only, and must be answered',
   assert.equal(await which.count(), 0);
   await press(page, 'Streaming');
   await which.waitFor();
-  assert.equal(await next(page).isDisabled(), true);
-  await press(page, 'Any service');
+  assert.equal(await choice(page, 'Any / best available').getAttribute('aria-pressed'), 'true');
+  assert.equal(await next(page).isDisabled(), false, 'Next is enabled right away with Any / best available pre-selected');
+  await press(page, 'Netflix');
+  assert.equal(await choice(page, 'Any / best available').getAttribute('aria-pressed'), 'false');
+  assert.equal(await choice(page, 'Netflix').getAttribute('aria-pressed'), 'true');
+  await press(page, 'Netflix');
+  assert.equal(await choice(page, 'Any / best available').getAttribute('aria-pressed'), 'true', 'untapping the last service falls back to Any / best available');
+  await press(page, 'Netflix', 'Any / best available');
+  assert.equal(await choice(page, 'Any / best available').getAttribute('aria-pressed'), 'true');
+  assert.equal(await choice(page, 'Netflix').getAttribute('aria-pressed'), 'false');
   await next(page).click();
   await said(page, 'Remux or streaming');
 }));

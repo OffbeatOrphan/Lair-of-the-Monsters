@@ -29,12 +29,15 @@ test('a question that lost its answer holds up the ones after it', () => {
   assert.equal(passed(answer(full, { sharpness: undefined }), 9), 2);
 });
 
-test('the streaming service comes and goes with streaming', () => {
+test('the streaming service comes and goes with streaming, defaulting to any/best available', () => {
   assert.deepEqual(answer(full, { source: [['remux']] }).service, []);
   assert.deepEqual(answer(full, { source: [['web'], ['remux']] }).service, [['nf']], 'another order keeps it');
   const noStreaming = answer(full, { source: [] });
   assert.equal(passed(noStreaming, 9), 9);
-  assert.equal(passed(answer(noStreaming, { source: [['web']] }), 9), 3, 'streaming picked again asks which');
+  const backToStreaming = answer(noStreaming, { source: [['web']] });
+  assert.deepEqual(backToStreaming.service, [], 'streaming picked again defaults to any/best available');
+  assert.equal(passed(backToStreaming, 9), 9, 'Next is enabled right away when streaming is picked');
+  assert.equal(answer(full, { source: undefined }).service, undefined, 'clearing source clears service');
 });
 
 test('Sharpness and Color stop offering what the screen cannot play, and lowering the screen takes out ruled-out picks', () => {

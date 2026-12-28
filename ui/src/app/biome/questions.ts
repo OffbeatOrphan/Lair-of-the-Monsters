@@ -107,8 +107,9 @@ export function answer(d: BiomeDraft, change: BiomeDraft): BiomeDraft {
     next.color = next.color.map((level) => level.filter((c) => screenPlaysColor(next.screenColor, c))).filter((level) => level.length);
   }
   if ('source' in change) {
-    if (next.source && !wantsStreaming(next)) next.service = [];
-    else if (!wantsStreaming(d)) delete next.service;
+    if (!next.source) delete next.service;
+    else if (!wantsStreaming(next)) next.service = [];
+    else if (!wantsStreaming(d) || next.service === undefined) next.service = [];
   }
   for (const key of Object.keys(next) as (keyof BiomeDraft)[]) if (next[key] === undefined) delete next[key];
   return next;
