@@ -324,6 +324,13 @@ Gemini Neon High writes and reviews the code across leads, builders, reviewers, 
 - **Why:** decided by the owner on 2026-12-20 to run all sessions, subagents, and automatic ThinkPad Diagnosis on Gemini indefinitely.
 - **Enforced by:** `caselog.start_agent` defaults detached Diagnosis to `gemini` (`test_caselog.py`); session model choice by hand.
 
+### Security work is Gemini's
+
+Security work, from looking for flaws to checking and repairing them, is done by Gemini and never by Opus, also in a build where Claude writes the rest of the code, and what Gemini can't settle goes to the owner.
+
+- **Why:** the owner decided who does security work when sharing out the build of 0.9.6 between Claude and Gemini (owner, 2026-12-28, #1422).
+- **Enforced by:** no tool; by hand.
+
 ### A flaky test's fix goes to main at once
 
 A fix to a flaky test goes to main in its own small PR as soon as it is found, holding the test fix only and never a spec's own code, and integration branches take it from main.
