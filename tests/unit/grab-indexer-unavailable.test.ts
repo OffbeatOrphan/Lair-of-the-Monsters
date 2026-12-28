@@ -7,9 +7,10 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import express from 'express';
 import { grabNzb, walkGrab } from '../../src/backends/nzbGrab.ts';
 import { fetchFromIndexer } from '../../src/indexerFetch.ts';
-import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
+import { createIndexerRoutes } from '../../src/routes/indexers.ts';
 import { isIndexerUnavailableMessage, pruneIndexerUnavailableMarks } from '../../src/play/utils.ts';
 import { captureLogs } from './capture-logs.ts';
 import { isSourceFailure } from '../../src/backends/types.ts';
@@ -38,6 +39,30 @@ await new Promise<void>(r => indexer.listen(0, '127.0.0.1', () => r()));
 const base = `http://127.0.0.1:${(indexer.address() as { port: number }).port}`;
 after(() => indexer.close());
 
+async function postAddIndexer(url: string): Promise<{ status: number; json: { ok: boolean; message: string } }> {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/indexers', createIndexerRoutes({
+    getIndexers: () => [],
+    addIndexer: ix => ({ ...ix, enabled: true }),
+    fetchIndexerCaps: async () => undefined,
+    fetchFromIndexer,
+  }));
+  const srv = http.createServer(app);
+  await new Promise<void>(r => srv.listen(0, '127.0.0.1', () => r()));
+  try {
+    const port = (srv.address() as { port: number }).port;
+    const r = await fetch(`http://127.0.0.1:${port}/api/indexers/add`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Added', url, apiKey: 'k' }),
+    });
+    return { status: r.status, json: await r.json() as { ok: boolean; message: string } };
+  } finally {
+    srv.close();
+  }
+}
+
 let n = 0;
 /** Grab with the console captured (the grab logs every step). Returns the NZB text or the error. */
 async function grab(url: string): Promise<{ nzb?: string; err?: Error; logs: string }> {
@@ -59,16 +84,17 @@ test('a good NZB comes back as text', async () => {
   assert.equal((await grabPath('/ok')).nzb, VALID_NZB);
 });
 
-test('grabNzb handles a non-string indexer name without throwing', async () => {
+test('walkGrab handles a non-string indexer name without throwing', async () => {
   const { configData } = await import('../../src/config/index.ts');
+  const { getCachedNzbContent } = await import('../../src/health/nzbContentCache.ts');
   const prev = configData.indexers;
   configData.indexers = [...prev, { name: 123 as unknown as string, url: base, apiKey: 'k', enabled: true, local: true }];
   try {
-    let nzb: string | undefined;
+    const url = `${base}/ok?n=${++n}`;
     await captureLogs(async () => {
-      nzb = await grabNzb(`${base}/ok?n=${++n}`, `Odd Name Test ${n}`, undefined, '', 123 as unknown as string);
+      await walkGrab(url, `Odd Name Test ${n}`, '', 123 as unknown as string);
     });
-    assert.equal(nzb, VALID_NZB);
+    assert.equal(getCachedNzbContent(url), VALID_NZB);
   } finally {
     configData.indexers = prev;
   }
@@ -104,16 +130,21 @@ test('a body that is not an NZB is still a Source failure', async () => {
 
 test('a large reply with repeated unclosed error tags is rejected promptly', async () => {
   const started = performance.now();
-  const err = await failure('/unclosed-errors');
+  let err: unknown;
+  await captureLogs(async () => {
+    try { await walkGrab(`${base}/unclosed-errors?n=${++n}`, `Unclosed ${n}`, '', 'FakeIndexer'); } catch (e) { err = e; }
+  });
   const elapsedMs = performance.now() - started;
+  assert.ok(err instanceof Error);
   assert.equal(isSourceFailure(err), false, err.message);
-  assert.ok(elapsedMs < 250, `grabNzb took ${Math.round(elapsedMs)} ms`);
+  assert.ok(elapsedMs < 250, `walkGrab took ${Math.round(elapsedMs)} ms`);
 
   const testStart = performance.now();
-  const tested = await runTestSearch(fetchFromIndexer, `${base}/unclosed-errors`, 'k', 'ua', true);
+  const added = await postAddIndexer(`${base}/unclosed-errors`);
   const testElapsedMs = performance.now() - testStart;
-  assert.equal(tested.ok, false);
-  assert.ok(testElapsedMs < 250, `runTestSearch took ${Math.round(testElapsedMs)} ms`);
+  assert.equal(added.status, 422);
+  assert.equal(added.json.ok, false);
+  assert.ok(testElapsedMs < 250, `POST /api/indexers/add took ${Math.round(testElapsedMs)} ms`);
 
   const unclosedStart = performance.now();
   const unclosedErr = await failure('/unclosed-quote');
@@ -134,9 +165,10 @@ test('an error tag whose quoted description contains ">" keeps both description 
   assert.equal(isSourceFailure(caught), true, caught.message);
   assert.match(caught.message, /code 300.*age > 3000 days: item gone/);
 
-  const tested = await runTestSearch(fetchFromIndexer, `${base}/quoted-gt-100`, 'k', 'ua', true);
-  assert.equal(tested.ok, false);
-  assert.match(tested.message, /requests > 100\/day/);
+  const added = await postAddIndexer(`${base}/quoted-gt-100`);
+  assert.equal(added.status, 422);
+  assert.equal(added.json.ok, false);
+  assert.match(added.json.message, /requests > 100\/day/);
 });
 
 // A 200 with a Newznab error payload is sorted by its code, as an HTTP answer is by its status.
