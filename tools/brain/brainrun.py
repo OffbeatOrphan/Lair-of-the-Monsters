@@ -660,7 +660,7 @@ class RealIO:
         return StandinSearch(_key_path(self.cfg), 0, self.cfg.get('runs_root'))
 
     def usenet(self):
-        """The live Clues' one read-only connection to the test copy's AltMount provider (#284), opened at its first
+        """The live Clues' one read-only connection to the test copy's Usenet provider (#284; #1415), opened at its first
         command."""
         return nntp.Usenet(login=nntp.provider(test_dir=self.cfg['test_dir']))
 

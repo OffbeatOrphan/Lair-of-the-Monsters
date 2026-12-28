@@ -1868,7 +1868,7 @@
         { id: 'nzb', label: 'NZB' },
         { id: 'health', label: 'Taste Test' },
         { id: 'gate_send', label: 'Gate send' },
-        { id: 'altmount', label: 'AltMount' },
+        { id: 'altmount', label: 'Reactor' },
         { id: 'gate_open', label: 'Gate open' },
         { id: 'playing', label: 'Playing' }
       ];
@@ -2795,7 +2795,7 @@
               copy.steps.altmount && copy.steps.altmount.state === 'now' &&
               copy.steps.gate_open && copy.steps.gate_open.state === 'now'
             ) {
-              noteText = 'AltMount preparing while Gate open counts pieces together.';
+              noteText = 'Yamata Reactor preparing while Gate open counts pieces together.';
               noteTone = 'accent';
             }
             if (noteText) {
@@ -3336,7 +3336,7 @@
         var frag = document.createDocumentFragment();
         if (rows.length === 0) {
           summary.textContent = 'Waiting for settings';
-          for (var p = 0; p < 13; p++) {
+          for (var p = 0; p < 10; p++) {
             var pr = el('tr');
             pr.appendChild(el('td', null, '—'));
             pr.appendChild(el('td', 'num', '—'));

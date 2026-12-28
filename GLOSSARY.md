@@ -30,7 +30,7 @@ Since 0.5.0 the settings app, the release notes and the live check page (`tools/
 | Poke the Beast | Try it | settings app, release notes | `by: "try-it"`, `/setup/try`, `ui/src/app/setup/TryIt.tsx` |
 | Field Notes | Detailed log | settings app, release notes | `detailedLog` |
 | Yamata Reactor | Distributor | settings app, release notes, live check page | `distributor/`, `src/distributor/` |
-| Egress | Gate | settings app, release notes | `src/play/gate.ts` |
+| Egress | Gate | settings app, release notes | `distributor/crates/reactor/src/gate.rs` |
 
 Pulse Hunt, Regeneration, Source and the Installer have one name everywhere. **Stalk** is on the list too, for the Hunt, but nothing users read uses it yet.
 
@@ -103,7 +103,7 @@ What looks at everything public in the app's repo and its account as a stranger 
 _Avoid_: monitor, scanner, watcher (that one waits for a pull request)
 
 **Kaiju Version Helper**:
-The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change; "the helper" for short. It tells Codename: Kaiju the laptop's address, keeps the laptop awake while a video plays, and looks for a newer Version when it starts and every 6 hours, reading only the few fixed files Codename: Kaiju leaves for it, as data (ADR 0016, ADR 0017). Every Version carries its own, which does the update to that Version, tested on a blank machine before the Version is published.
+The small service the Installer sets up on the laptop, outside Docker, run as root from a program only an administrator can change; "the helper" for short. It tells Codename: Kaiju the laptop's address, keeps the laptop awake while a video plays, and looks for a newer Version when it starts, every hour, and at once when **Check now** is clicked on the Account page, reading only the few fixed files Codename: Kaiju leaves for it, as data (ADR 0016, ADR 0017). Every Version carries its own, which does the update to that Version, tested on a blank machine before the Version is published.
 _Avoid_: daemon, sidecar (it is not a container), updater (the Updater is the whole feature)
 
 **Rescue program**:
@@ -277,7 +277,7 @@ Putting the parts of a **Scrambled RAR set** in their real volume order. Since 0
 _Avoid_: reorder, repair, fix names
 
 **Entry style**:
-How each entry of Codename: Kaiju's stream list reads in a player: one of three ready-made styles, set on the Playback page (#337). Detailed (the default) gives the title, then a line each for the language, codec and size, HDR and audio, and group, indexer and age; Compact gives two short lines; Release name gives the release's own name, then its size and indexer. Pulse Hunt reads the same in every style. It replaced upstream's drag-to-build stream display; an old layout loads as its nearest style.
+How each entry of Codename: Kaiju's stream list reads in a player: one of three ready-made styles, set on the Playback page (#337). Detailed (the default) gives the title, then a line each for the language, codec and size, HDR and audio, and group, indexer and age; Compact gives two short lines; Release name gives the release's own name, then its size and indexer. Pulse Hunt reads the same in every style.
 _Avoid_: stream display, display config, format, template
 
 **Head start**:
@@ -367,7 +367,7 @@ A check that plays the way a viewer watches: new titles each time, the live inde
 _Avoid_: speed test, tuning test (both replay a Recording), soak test
 
 **Quick check**:
-A real-use check of 5 new titles, cold, ended as soon as each video starts: a fast look at how a change does. It runs with the built-in Distributor on (refusing to play if it is not in use after reset), counts provider connections every second from outside Codename: Kaiju, and records the 13 Distributor tuning settings and 0.4.0 feature status. Run with `brainrun.py check --quick`; its rules are in `tools/brain/docs/rules.md` ("Checks and verdicts", "The test copies run the Distributor", "Connection caps").
+A real-use check of 5 new titles, cold, ended as soon as each video starts: a fast look at how a change does. It runs with the built-in Distributor on (refusing to play if it is not in use after reset), counts provider connections every second from outside Codename: Kaiju, and records the 10 Distributor tuning settings and 0.4.0 feature status. Run with `brainrun.py check --quick`; its rules are in `tools/brain/docs/rules.md` ("Checks and verdicts", "The test copies run the Distributor", "Connection caps").
 _Avoid_: smoke test, short run (a short run replays a Recording)
 
 **Full check**:

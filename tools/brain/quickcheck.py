@@ -660,7 +660,7 @@ def judge(visit, names=lambda: (), indexers=()):
         return end(PLAYED, '')
     no_video = f"no video ({play.get('note') or 'no answer'})"
     if passed or failed:
-        reason = f"; AltMount refused {failed[0].get('title')}: {failed[0].get('reason')}" if failed else ''
+        reason = f"; the Yamata Reactor refused {failed[0].get('title')}: {failed[0].get('reason')}" if failed else ''
         return end(FAIL, no_video + reason)
     looked = len(checked)  # one play_check line per Source checked (its NZB), several Sources may share a name (#359)
     if looked >= visit['sources']:
@@ -1135,11 +1135,11 @@ def ticket_texts(check, outcomes):
                 out.append((f"Check miss: {m['release']}",
                             f"{where}: the health check passed **{m['release']}** for {o['label']} (`{tid}`), and its video "
                             f"then {m['froze']}. The play is a fail.\n\n"
-                            'A check miss is a Source the health check passed that AltMount refused or that froze '
+                            'A check miss is a Source the health check passed that the Yamata Reactor refused or that froze '
                             '(GLOSSARY.md "Check miss"). ' + proven))
                 continue
             out.append((f"Check miss: {m['release']}",
-                        f"{where}: the health check passed **{m['release']}** for {o['label']} (`{tid}`), and AltMount then "
+                        f"{where}: the health check passed **{m['release']}** for {o['label']} (`{tid}`), and the Yamata Reactor then "
                         f"refused it: {m['reason'] or 'no reason given'}. The play {'still came, after a Regeneration' if o['video'] else 'gave no video'}.\n\n"
                         'A check miss counts even when a Regeneration saved the play (tools/brain/docs/rules.md, "What is reported but is not a fail"). '
                         'The fix is proven by a drill-down on this title.'))
@@ -1306,17 +1306,17 @@ def distributor_report_lines(crashes):
 
 
 def features_report_lines(features):
-    """The report's table of 0.4.0 features (`worked`, `failed`, or `never came up`, #1006); [] when absent."""
+    """The report's table of features (`worked`, `failed`, or `never came up`, #1006); [] when absent."""
     if not features:
         return []
-    lines = ['## 0.4.0 features', '', '| Feature | Status | Detail |', '|---|---|---|']
+    lines = ['## Features', '', '| Feature | Status | Detail |', '|---|---|---|']
     for f in features:
         lines.append(f"| {f['name']} | {f['result']} | {f['say']} |")
     return lines
 
 
 def distributor_tuning_lines(rows):
-    """The report's table of the 13 Distributor tuning settings (#1006); [] when absent."""
+    """The report's table of the 10 Distributor tuning settings (#1006); [] when absent."""
     if not rows:
         return []
     lines = ['## Distributor tuning', '', '| Setting | Value | Default |', '|---|---|---|']
@@ -1369,7 +1369,7 @@ def render_report(check, outcomes):
     lines += [slow_start_text(o) for o in outcomes if (o.get('start_s') or 0) > SLOW_START_S] or ['None.']
     misses = [(o, m) for o in outcomes for m in o['check_misses']]
     watched = check.get('kind') == fullcheck.FULL_CHECK or any(o.get('watch') for o in outcomes)  # drill --full watches too
-    lines += ['', '## Check misses (a Source the health check passed that AltMount refused'
+    lines += ['', '## Check misses (a Source the health check passed that the Yamata Reactor refused'
               + (' or that froze' if watched else '') + ')', '']
     lines += [f"- {o['label']}: {m['release']}: {m['reason'] or 'no reason given'}." for o, m in misses] or ['None.']
     fell = [o for o in outcomes if br.judged_regenerations(o)]
