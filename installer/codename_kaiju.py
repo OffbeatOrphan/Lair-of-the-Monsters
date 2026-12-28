@@ -2417,9 +2417,9 @@ class Update:
 
     def run(self):
         log(self.laptop, self.folder, f"Updating Codename: Kaiju {self.mark.get('from')} to {self.to}")
+        files = self.fetch()
         compose_env(self.owner, self.port)
         compose_file_in(self.laptop, NOW)
-        files = self.fetch()
         for ref in image_refs(files[COMPOSE_FILE].decode()):
             self.pull(ref)
         self.change(files)
