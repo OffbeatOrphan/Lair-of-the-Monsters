@@ -56,14 +56,15 @@
  */
 
 import { releaseNameKey } from '../addon/kaijuSearch.js';
+import { capReleaseName } from '../parsers/metadataParsers.js';
 import { VIDEO_EXTENSIONS } from '../utils/appLog.js';
 import { shiftPlaces } from './lateSources.js';
 
 const FILE_EXTENSIONS = new Set(VIDEO_EXTENSIONS.split('|'));
 
 /** A release's cleaned-up name for grouping re-uploads in the Hunt: repeated trailing file extensions removed in linear
- *  time, then normalized like Release matching (`releaseNameKey`). Other name endings stay as written so distinct
- *  releases never collapse. */
+ *  time and capped to `MAX_RELEASE_NAME_LENGTH`, then normalized like Release matching (`releaseNameKey`). Other name
+ *  endings stay as written so distinct releases never collapse. */
 export const huntReleaseKey = (title: string): string => {
   const trimmed = title.trim();
   let end = trimmed.length;
@@ -72,7 +73,7 @@ export const huntReleaseKey = (title: string): string => {
     if (dot < 0 || !FILE_EXTENSIONS.has(trimmed.slice(dot + 1, end).toLowerCase())) break;
     end = dot;
   }
-  return releaseNameKey(trimmed.slice(0, end));
+  return releaseNameKey(capReleaseName(trimmed.slice(0, end)));
 };
 
 /** How long a ready Source waits for a better one's NZB, from when that NZB was asked for (15 s,

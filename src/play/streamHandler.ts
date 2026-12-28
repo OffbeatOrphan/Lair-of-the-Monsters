@@ -460,6 +460,10 @@ export function clearProfileStreamState(manifestKey: string): void {
 
 const sourceKey = (c: { nzbUrl: string; title: string }): string => `${c.nzbUrl}\u0000${c.title}`;
 
+/** Whether a single candidate is still allowed by the play's current Biome rules. */
+const isAllowedForPlay = (play: PlayContext | undefined, candidate: RegenerationCandidate): boolean =>
+  !play || inHuntOrder(play, [candidate]).length > 0;
+
 /** A list's Regeneration group in the order of its Biome's answers, its late Sources in their places and what never plays
  *  left out; the backups after the list's still. As it is for a Biome without answers. */
 function inAnsweredOrder(group: RegenerationGroup): RegenerationGroup {
@@ -481,7 +485,7 @@ function walkOnOrder(whole: RegenerationGroup, clicked: { nzbUrl: string; title:
   const clickedIdx = group.candidates.findIndex(c => c.nzbUrl === clicked.nzbUrl && c.title === clicked.title);
   const from = group.backupsFrom !== undefined && clickedIdx < group.backupsFrom ? group.backupsFrom : group.candidates.length;
   const listed = group.candidates.slice(0, from), backups = group.candidates.slice(from);
-  const allowedSentinel = sentinel && inHuntOrder(group.context, [sentinel]).length > 0 ? sentinel : undefined;
+  const allowedSentinel = sentinel && isAllowedForPlay(group.context, sentinel) ? sentinel : undefined;
   const turned = clickedIdx >= 0
     ? [...listed.slice(clickedIdx), ...listed.slice(0, clickedIdx)]
     : [...(allowedSentinel ? [allowedSentinel] : []), ...listed];
@@ -638,7 +642,7 @@ export async function handleStream(
       }
     : undefined;
   const candidates: RegenerationCandidate[] = [];
-  if (sentinelCandidate && (!play || inHuntOrder(play, [sentinelCandidate]).length > 0)) {
+  if (sentinelCandidate && isAllowedForPlay(play, sentinelCandidate)) {
     candidates.push(sentinelCandidate);
   }
 
@@ -710,7 +714,7 @@ export async function handleStream(
     {
       const key = dedupKey(backend, candidates[0], play, routeKey);
       const cached = recentDeliveries.get(key);
-      if (cached && play && inHuntOrder(play, [cached.played]).length === 0) {
+      if (cached && !isAllowedForPlay(play, cached.played)) {
         recentDeliveries.delete(key);
       } else if (cached
         && Date.now() - cached.timestamp < DEDUP_CACHE_TTL_MS
@@ -899,10 +903,13 @@ export async function handleStream(
     for (let i = candidateStart; i < maxCandidates; i++) candidateOrder.push(i);
   }
 
-  /** Serve a Source's video, and remember the delivery for Stremio's next requests of the play (dedup). */
-  const deliver = async (candidate: RegenerationCandidate, streamData: StreamData): Promise<void> => {
+  /** Serve a Source's video, and remember the delivery for Stremio's next requests of the play (dedup).
+   *  Returns false without sending a response if the Biome's rules lowered mid-prepare and now block this candidate. */
+  const deliver = async (candidate: RegenerationCandidate, streamData: StreamData): Promise<boolean> => {
     // A disconnected player got no video, so do not remember the delivery or say it played.
-    if (req.socket.destroyed) return;
+    if (req.socket.destroyed) return true;
+    // Re-check current Biome rules in case the screen cap was lowered while this copy was preparing.
+    if (!isAllowedForPlay(play, candidate)) return false;
     // Cache delivery for Stremio request dedup (10 min TTL) — populated BEFORE
     // delivery so concurrent probes from Stremio land on the dedup path instead
     // of triggering another prep.
@@ -919,6 +926,7 @@ export async function handleStream(
     }
     logPlayedOnce(req, candidate, streamData.videoPath, press, play);
     await serveVideo(req, res, streamData);
+    return true;
   };
 
   // The first Source the first-Source switch left preparing, to go back to if every later one fails.
@@ -944,7 +952,7 @@ export async function handleStream(
   const goBack = async (why: string): Promise<'stopped' | 'failed' | 'unusable'> => {
     if (wentBack || !userPick || !(candidateStart > 0 || warming !== undefined)) return 'unusable';
     const first = candidates[0];
-    if (!first || (play && inHuntOrder(play, [first]).length === 0)) return 'unusable';
+    if (!first || !isAllowedForPlay(play, first)) return 'unusable';
     const recalled = recall(first, play);
     if (recalled.dead || !(isPreparing(first, play) || (recalled.ready && !isVideoPathBroken(recalled.ready.videoPath)))) return 'unusable';
     wentBack = true;
@@ -955,7 +963,7 @@ export async function handleStream(
         if (!req.socket.destroyed) selfRedirect(0);
         return 'stopped';
       }
-      await deliver(first, waited.value);
+      if (!await deliver(first, waited.value)) return 'unusable';
       return 'stopped';
     } catch (error) {
       if (isClientDisconnect(error)) return 'stopped';
@@ -1007,7 +1015,7 @@ export async function handleStream(
     }
 
     const candidate = candidates[i];
-    if (play && inHuntOrder(play, [candidate]).length === 0) continue;
+    if (!isAllowedForPlay(play, candidate)) continue;
 
     // Skip candidates already known to be dead.
     if (recall(candidate, play).dead) {
@@ -1071,8 +1079,8 @@ export async function handleStream(
         console.log(`▶️ Backup stream loaded [${i + 1}/${maxCandidates}]: ${named(candidate.title)} [${candidate.indexerName}]`);
       }
 
-      await deliver(candidate, streamData);
-      return;
+      if (await deliver(candidate, streamData)) return;
+      continue;
 
     } catch (error) {
       // The walk's limits held the Source back: it was not tried. Past its 30 grabs the walk ends as if the
