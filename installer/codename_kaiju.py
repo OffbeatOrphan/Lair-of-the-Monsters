@@ -768,6 +768,11 @@ def env_line(name):
     return re.compile(rb'^[ \t]*(?:export[ \t]+)?' + name.encode() + rb'[ \t]*=([^\n]*)$', re.M)
 
 
+def without_mark(data):
+    """(the byte order mark .env's bytes start with, or none; the bytes after it)."""
+    return (BOM, data[len(BOM):]) if data.startswith(BOM) else (b'', data)
+
+
 def number_of(value):
     """The whole number Compose reads from what follows a line's `=`, or None."""
     found = ENV_NUMBER.fullmatch(value)
@@ -797,8 +802,8 @@ def kept_port(folder):
             found = read_env(inside)
     except OSError:
         return None
-    lines = env_line(PORT_NAME).findall(found[0][len(BOM):] if found[0].startswith(BOM) else found[0]) if found else None
-    port = number_of(lines[-1]) if lines else None
+    lines = env_line(PORT_NAME).findall(without_mark(found[0])[1]) if found else None
+    port = number_of(lines[-1]) if lines else None  # the last line counts
     return port if valid_port(port) else None
 
 
@@ -813,8 +818,7 @@ def name_owner_in_env(laptop, owner):
         if found is None:
             return False
         data, mode = found
-        bom = BOM if data.startswith(BOM) else b''
-        new = data[len(bom):]
+        bom, new = without_mark(data)
         for name, number in (('CODENAME_KAIJU_UID', owner.uid), ('CODENAME_KAIJU_GID', owner.gid)):
             line = f'{name}={number}'.encode()
             if env_line(name).search(new):  # a line end of Windows stays
