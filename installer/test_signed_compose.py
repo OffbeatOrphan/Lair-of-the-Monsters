@@ -759,7 +759,7 @@ class RepairRestoresMissingNowCompose(test_rescue_setup.TheRepairLine):
         self.assertEqual(code, 0, out)
         self.assertEqual(self.read(f'{test_rescue_setup.PLACE}/now/docker-compose.yml'), original)
 
-    def test_repair_reads_env_port_without_following_link_and_checks_range(self):
+    def test_repair_passes_over_a_link_at_env(self):
         self.installed()
         elsewhere = os.path.join(self.home, 'elsewhere.env')
         with open(elsewhere, 'w') as f:
@@ -769,6 +769,18 @@ class RepairRestoresMissingNowCompose(test_rescue_setup.TheRepairLine):
         code, out = self.run_program('repair', TAG)
         self.assertEqual(code, 0, out)
         self.assertTrue(self.unit('codename-kaiju-helper.service')['Service']['ExecStart'].endswith(f'run "{self.folder}" 1337'))
+
+    def test_repair_keeps_envs_port_and_passes_over_what_is_no_port(self):
+        for env, port in (('CODENAME_KAIJU_PORT=1450\n', 1450), ('export CODENAME_KAIJU_PORT="80"  # the TV has it\n', 80),
+                          ('CODENAME_KAIJU_PORT=0\n', 1337), ('CODENAME_KAIJU_PORT=65536\n', 1337), ('MINE=1\n', 1337)):
+            with self.subTest(env=env):
+                self.setUp()
+                self.installed()
+                with open(os.path.join(self.folder, '.env'), 'w') as f:
+                    f.write(env)
+                code, out = self.run_program('repair', TAG)
+                self.assertEqual(code, 0, out)
+                self.assertTrue(self.unit('codename-kaiju-helper.service')['Service']['ExecStart'].endswith(f'run "{self.folder}" {port}'))
 
 
 class UpdatingFromAndGoingBackTo094(test_update.Update):
