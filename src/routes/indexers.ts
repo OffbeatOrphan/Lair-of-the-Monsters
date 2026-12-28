@@ -139,6 +139,9 @@ export function createIndexerRoutes(deps: IndexerDeps): Router {
       return refuse(400, 'Enter the API address as a full web address, like https://indexer.example/api.');
     }
     if (!apiKey) return refuse(400, 'Paste your API key from the indexer.');
+    if (body.website != null && body.website !== '' && !webAddressOf(text(body.website))) {
+      return refuse(400, 'The website must be a web address starting with http or https.');
+    }
     // A saved entry whose name is no text (written by hand) is no indexer of that name.
     if (getIndexers().some(i => typeof i.name === 'string' && i.name.toLowerCase() === name.toLowerCase())) {
       return refuse(409, `You already have an indexer called ${name}.`);
