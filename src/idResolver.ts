@@ -13,6 +13,7 @@ import { config } from './config/index.js';
 import { SEARCH_SWITCHES } from './config/searchSwitches.js';
 import { tvdbLoginBody } from './lookups/keyTests.js';
 import { timeTitleRequest } from './utils/stepTiming.js';
+import { FAILED_LOOKUP_S, joinable, lookupFailed } from './utils/failedLookups.js';
 import { aboutTitle, named } from './utils/appLog.js';
 import { normalizeOriginalLanguage } from './utils/languageCodes.js';
 
@@ -20,16 +21,22 @@ import { normalizeOriginalLanguage } from './utils/languageCodes.js';
 const KEEP_S = 86400;
 const idCache = new NodeCache({ stdTTL: KEEP_S });
 
-/** How long a request to TVDB that failed is left alone (s): the minute the name lookup leaves a failed service out. */
-const FAILED_S = 60;
 /** A failed request is no answer and never kept as one. This only leaves the same request alone for a minute, so a TVDB
- *  that is down is not asked, and waited for, by every lookup meanwhile. */
-const markFailed = (cacheKey: string): void => { idCache.set(`failed:${cacheKey}`, true, FAILED_S); };
-const failedLately = (cacheKey: string): boolean => idCache.has(`failed:${cacheKey}`);
+ *  that is down is not asked, and waited for, by every lookup meanwhile. A list made in that minute hears of it too
+ *  (`lookupFailed`), but for want of a token (`noToken`): there the login says whether it failed or the key is refused. */
+const markFailed = (cacheKey: string, why: 'request' | 'noToken' = 'request'): void => {
+  idCache.set(`failed:${cacheKey}`, why, FAILED_LOOKUP_S);
+  if (why === 'request') lookupFailed();
+};
+const failedLately = (cacheKey: string): boolean => {
+  const why = idCache.get<string>(`failed:${cacheKey}`);
+  if (why === 'request') lookupFailed();
+  return why !== undefined;
+};
 
 /** TVDB's facts whose English name could not be asked: good for now, kept no longer than the failure. */
 export interface MaybeUnnamed { nameFailed?: true }
-const keepSeconds = (facts: MaybeUnnamed): number => (facts.nameFailed ? FAILED_S : KEEP_S);
+const keepSeconds = (facts: MaybeUnnamed): number => (facts.nameFailed ? FAILED_LOOKUP_S : KEEP_S);
 
 /** A title's ID at another place, as a Newznab search takes it. */
 export interface ExternalId { idParam: string; idValue: string }
@@ -380,7 +387,7 @@ export async function detectRemake(title: string): Promise<boolean | undefined> 
 
   const token = await getTvdbToken();
   if (!token) {
-    markFailed(cacheKey);
+    markFailed(cacheKey, 'noToken');
     return undefined;
   }
 
@@ -594,7 +601,7 @@ interface TvdbRecord extends MaybeUnnamed {
 
 // Dedup concurrent fetches for the same TVDB record. TVDB id namespaces are
 // disjoint between movies and series, so keying by numeric id alone is safe.
-const inFlightExtendedFetches = new Map<number, Promise<TvdbRecord | null>>();
+const inFlightExtendedFetches = new Map<number, () => Promise<TvdbRecord | null>>();
 
 /**
  * Fetch a TVDB record by numeric ID via /v4/{type}/{id}/extended. Distinct
@@ -611,6 +618,7 @@ export async function fetchTvdbRecordById(
   const cacheKey = `tvdb:record:${type}:${tvdbId}`;
   const cached = idCache.get<TvdbRecord>(cacheKey);
   if (cached !== undefined) {
+    if (cached.nameFailed) lookupFailed();
     return cached;
   }
 
@@ -618,9 +626,9 @@ export async function fetchTvdbRecordById(
   if (!apiKey) return null;
 
   const existing = inFlightExtendedFetches.get(tvdbId);
-  if (existing) return existing;
+  if (existing) return existing();
 
-  const promise = (async (): Promise<TvdbRecord | null> => {
+  const fetching = joinable(() => (async (): Promise<TvdbRecord | null> => {
     const pathSegment = type === 'movie' ? 'movies' : 'series';
     const url = `https://api4.thetvdb.com/v4/${pathSegment}/${encodeURIComponent(tvdbId)}/extended`;
 
@@ -755,10 +763,10 @@ export async function fetchTvdbRecordById(
     return result;
   })().finally(() => {
     inFlightExtendedFetches.delete(tvdbId);
-  });
+  }));
 
-  inFlightExtendedFetches.set(tvdbId, promise);
-  return promise;
+  inFlightExtendedFetches.set(tvdbId, fetching);
+  return fetching();
 }
 
 /**
@@ -793,6 +801,7 @@ export async function resolveTitleFromTvdb(
     const cachedAliases = idCache.get<string[]>(aliasesCacheKey);
     const cachedNative = idCache.get<string>(nativeTitleCacheKey);
     const cachedOrigLang = idCache.get<string>(origLangCacheKey);
+    failedLately(titleCacheKey); // kept without its English name: told to the list being made
     console.log(`🎯 TVDB title cache hit: ${imdbId} → "${named(cached)}"`);
     return { title: cached, year: cachedYear, aliases: cachedAliases, nativeTitle: cachedNative || undefined, originalLanguage: cachedOrigLang || undefined };
   }
@@ -806,6 +815,7 @@ export async function resolveTitleFromTvdb(
 
     // The title's key is asked first, so its time is that of them all.
     idCache.set(titleCacheKey, result.title, keepSeconds(result));
+    if (result.nameFailed) markFailed(titleCacheKey);
     if (result.year) {
       idCache.set(`year:tvdb:${imdbId}`, result.year);
     }
@@ -829,7 +839,7 @@ const TVDB_RENEW_MS = 20 * 3_600_000;
 const TVDB_RETRY_MS = 3_600_000;
 
 /** The TVDB login running now, shared by everyone who needs a token. */
-let tvdbLogin: Promise<string | null> | null = null;
+let tvdbLogin: (() => Promise<string | null>) | null = null;
 /** The renewals' next login, while Codename: Kaiju keeps the token fresh (`startTvdbTokenRenewals`). */
 let renewals: { next?: NodeJS.Timeout } | undefined;
 
@@ -884,8 +894,8 @@ function replaceTvdbToken(refused: string): Promise<string | null> {
 /** Log in to TVDB, or join the login running, and keep its token; the next renewal counts from its end. When the key or
  *  PIN changed meanwhile its token is not kept, and whoever waited for it gets the new key's. */
 function logInToTvdb(): Promise<string | null> {
-  if (tvdbLogin) return tvdbLogin;
-  const login: Promise<string | null> = askTvdbForToken().then(token => {
+  if (tvdbLogin) return tvdbLogin();
+  const login: () => Promise<string | null> = joinable(() => askTvdbForToken().then(token => {
     if (tvdbLogin !== login) return getTvdbToken();
     tvdbLogin = null;
     if (token) idCache.set('tvdb:token', token, 82800); // 23 hours
@@ -895,9 +905,9 @@ function logInToTvdb(): Promise<string | null> {
       renewals.next.unref();
     }
     return token;
-  });
+  }));
   tvdbLogin = login;
-  return login;
+  return login();
 }
 
 /** TVDB's answer to a login with the key and PIN set now: its token, or null when it gave none (the log says why). */
@@ -948,7 +958,7 @@ interface TvdbSeriesEpisodeData {
 // In-flight fetch deduplication: concurrent callers for the same TVDB ID
 // share a single TVDB call. try/finally guarantees cleanup on every path
 // (success, throw, cap hit) so future callers don't await a rejected promise.
-const inFlightSeriesFetches = new Map<number, Promise<TvdbSeriesEpisodeData | undefined>>();
+const inFlightSeriesFetches = new Map<number, () => Promise<TvdbSeriesEpisodeData | undefined>>();
 
 const TVDB_PAGINATION_CAP = 50;          // ~25K episodes worst case
 const TVDB_PER_PAGE_TIMEOUT_MS = 5000;
@@ -1069,7 +1079,7 @@ async function getOrFetchSeriesEpisodes(tvdbId: number, logLabel: string): Promi
 
   let inflight = inFlightSeriesFetches.get(tvdbId);
   if (!inflight) {
-    inflight = (async () => {
+    inflight = joinable(async () => {
       try {
         const data = await fetchTvdbSeriesEpisodesByTvdbId(tvdbId, logLabel);
         if (data) idCache.set(cacheKey, data);
@@ -1077,10 +1087,10 @@ async function getOrFetchSeriesEpisodes(tvdbId: number, logLabel: string): Promi
       } finally {
         inFlightSeriesFetches.delete(tvdbId);
       }
-    })();
+    });
     inFlightSeriesFetches.set(tvdbId, inflight);
   }
-  return await inflight;
+  return await inflight();
 }
 
 /**
