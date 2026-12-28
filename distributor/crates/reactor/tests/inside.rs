@@ -688,7 +688,9 @@ async fn a_prepare_checks_archive_holes_linearly_over_many_files() {
             xml.push_str("<file subject=\"&quot;");
             xml.push_str(name);
             xml.push_str("&quot;\"><segments><segment bytes=\"700\" number=\"1\">");
-            xml.push_str(&format!("id-{i}@x"));
+            xml.push_str("id-");
+            xml.push_str(&i.to_string());
+            xml.push_str("@x");
             xml.push_str("</segment></segments></file>");
         }
         xml.push_str("</nzb>");
