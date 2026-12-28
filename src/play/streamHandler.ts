@@ -470,9 +470,10 @@ function walkOnOrder(whole: RegenerationGroup, clicked: { nzbUrl: string; title:
   const clickedIdx = group.candidates.findIndex(c => c.nzbUrl === clicked.nzbUrl && c.title === clicked.title);
   const from = group.backupsFrom !== undefined && clickedIdx < group.backupsFrom ? group.backupsFrom : group.candidates.length;
   const listed = group.candidates.slice(0, from), backups = group.candidates.slice(from);
+  const allowedSentinel = sentinel && inHuntOrder(group.context, [sentinel]).length > 0 ? sentinel : undefined;
   const turned = clickedIdx >= 0
     ? [...listed.slice(clickedIdx), ...listed.slice(0, clickedIdx)]
-    : [...(sentinel ? [sentinel] : []), ...listed];
+    : [...(allowedSentinel ? [allowedSentinel] : []), ...listed];
   const past = new Set(reached.map(sourceKey));
   const rotation = [...reached, ...turned.filter(c => !past.has(sourceKey(c)))];
   const left = backups.filter(c => !past.has(sourceKey(c)));
@@ -535,8 +536,10 @@ export async function handleStream(
   let tPackUserPick = false;
   let tPackRc: number | undefined;
   let tPackCi: number | undefined;
-  // The clicked Release's Sources on every indexer, from its Regeneration group.
+  // The clicked Release's Sources on every indexer, and indexer language tags, from its Regeneration group.
   let clickedSources: ReleaseSource[] | undefined;
+  let clickedIndexerLanguages: string[] | undefined;
+  let clickedIndexerSubtitles: string[] | undefined;
   // The entry that says nothing found may play (streamBuilder.ts): there is nothing behind it.
   if (req.params.filename === NEVER_PLAYS_PATH && !req.query.t) {
     await sendFailureVideo(req, res);
@@ -574,6 +577,8 @@ export async function handleStream(
     play = group?.context ?? playContextOfTile(payload);
     contentType = group?.context.type ?? payload.ty;
     clickedSources = cand?.sources;
+    clickedIndexerLanguages = cand?.indexerLanguages;
+    clickedIndexerSubtitles = cand?.indexerSubtitles;
     tPackSp = payload.seasonpack === 1 ? '1' : undefined;
     tPackUserPick = true;
   }
@@ -599,9 +604,16 @@ export async function handleStream(
   // a sentinel with empty fields would cause prepareStream to scan the library root
   // if it survived past the fbg-expansion block (e.g. when fbg is set but the group
   // has expired).
+  const sentinelCandidate: RegenerationCandidate | undefined = nzbUrl && title
+    ? {
+        nzbUrl, title, indexerName, isSeasonPack: isSeasonPackRequest, sources: clickedSources,
+        ...(clickedIndexerLanguages ? { indexerLanguages: clickedIndexerLanguages } : {}),
+        ...(clickedIndexerSubtitles ? { indexerSubtitles: clickedIndexerSubtitles } : {}),
+      }
+    : undefined;
   const candidates: RegenerationCandidate[] = [];
-  if (nzbUrl && title) {
-    candidates.push({ nzbUrl, title, indexerName, isSeasonPack: isSeasonPackRequest, sources: clickedSources });
+  if (sentinelCandidate && (!play || inHuntOrder(play, [sentinelCandidate]).length > 0)) {
+    candidates.push(sentinelCandidate);
   }
 
   const regenerationOn = isPlayEntryActive();
@@ -615,10 +627,10 @@ export async function handleStream(
   // Where a clicked entry's hunt asks the backups the list's search did not need, once every sure Source failed.
   let backupsAt: number | undefined;
   // Walk from clicked index through end of group, then wrap to top through clicked-1 — every untried candidate gets a
-  // turn. Clicked NZB not found in group: the sentinel (skipped for Play entry requests) + all group candidates, so the
-  // chain still has something to walk.
+  // turn. Clicked NZB not found in group: the sentinel (skipped for Play entry requests or when blocked by the Biome) +
+  // all group candidates, so the chain still has something to walk.
   const orderOf = (group: RegenerationGroup, reached?: RegenerationCandidate[]) => walkOnOrder(group, { nzbUrl, title },
-    nzbUrl && title ? { nzbUrl, title, indexerName, isSeasonPack: isSeasonPackRequest, sources: clickedSources } : undefined,
+    sentinelCandidate,
     biomeOf(group.context) ? reached : undefined);
   if (regenerationGroupId && regenerationOn) {
     const group = getRegenerationGroup(regenerationGroupId);

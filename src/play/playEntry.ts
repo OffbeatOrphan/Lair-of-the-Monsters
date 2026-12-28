@@ -27,7 +27,7 @@ import type { RegenerationCandidate, ReleaseSource, StreamData } from './types.j
 import type { PlayConfig } from '../types.js';
 import { formatBytes } from '../parsers/metadataParsers.js';
 import { preparedAgain } from './playingFile.js';
-import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, type WalkDecision, type WalkEvent } from './walk.js';
+import { Walk, WALK_MAX_GRABS, NZB_WAIT_MS, huntReleaseKey, type WalkDecision, type WalkEvent } from './walk.js';
 import { isGemini } from './gemini.js';
 import { biomeOf, inHuntOrder } from './biomeHunt.js';
 import { episodeOf, manifestKeyOf, sessionOfProfile, type PlayContext } from './playContext.js';
@@ -483,6 +483,7 @@ export async function playEntryFromCandidates(
       inFlight: Math.max(1, settings.candidateCount),
       isDead: index => recall(list[index], play).dead !== undefined,
       indexersOf: index => sourcesOf(list[index]).map(s => s.indexerName ?? ''),
+      releaseKey: index => huntReleaseKey(list[index].title),
       hits: new Map([...hits].map(([index, data]) => [index, data.videoPath])),
       open: more !== undefined,
       isMaybe: index => list[index].flow === 'maybe',
