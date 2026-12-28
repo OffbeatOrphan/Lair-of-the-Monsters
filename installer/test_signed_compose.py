@@ -5,6 +5,7 @@ port from .env, across installing, updating, going back and repairing, on the st
 import contextlib
 import io
 import os
+import shutil
 import unittest
 from unittest import mock
 
@@ -14,6 +15,7 @@ import test_rescue_setup
 import test_update
 from test_hand_over import HELPERS, helper
 from test_install import APP_IMAGE, GID, Install, TAG, UID, stored, values, version_compose
+from test_rescue import full_disk
 
 ROGUE_COMPOSE = (
     'name: codename-kaiju\n'
@@ -311,22 +313,70 @@ class RootOwnedFolderAndMissingCopies(test_update.Update):
         self.assertEqual(self.names(), [])  # never stopped
         self.assertEqual(self.laptop.runs(), '0.1.1')
 
-    def test_missing_now_compose_file_mid_update_recovers_from_before_new_on_go_back(self):
-        self.laptop.silent = ('0.1.2',)
-        now_compose = os.path.join(self.laptop.root, HELPERS, 'now', 'docker-compose.yml')
-        real_run = self.laptop.run
+    def after_b_starts(self, do):
+        """Something happens to the helper's own folder once B was started, before the going back."""
+        real_run, done = self.laptop.run, []
 
-        def drop_now_compose_after_b_starts(argv, cwd=None, limit=None, env=None):
+        def then(argv, cwd=None, limit=None, env=None):
             res = real_run(argv, cwd, limit, env)
-            if argv[:2] == ['docker', 'compose'] and 'up' in argv and any('.now.new' in a for a in argv) and os.path.exists(now_compose):
-                os.remove(now_compose)
+            if argv[:2] == ['docker', 'compose'] and 'up' in argv and any('.now.new' in a for a in argv) and not done:
+                done.append(do())
             return res
+        self.laptop.run = then
 
-        self.laptop.run = drop_now_compose_after_b_starts
-        self.click(14)
+    def a_is_back_with_now_whole(self, now):
         self.assertEqual(self.told()['state'], 'went back', self.said)
         self.assertEqual(self.laptop.runs(), '0.1.1')
-        self.assertTrue(os.path.isfile(now_compose))
+        self.assertEqual(self.inside('now'), now)
+        self.assertFalse(os.path.islink(os.path.join(self.laptop.root, HELPERS, 'now', 'docker-compose.yml')))
+        self.assertEqual({n.split('/')[0] for n in self.inside() if '/' in n}, {'now', 'before', 'last-working'})  # no folder beside them
+
+    def test_missing_now_compose_file_mid_update_recovers_from_before_new_on_go_back(self):
+        self.laptop.silent = ('0.1.2',)
+        now, now_compose = self.inside('now'), os.path.join(self.laptop.root, HELPERS, 'now', 'docker-compose.yml')
+        self.after_b_starts(lambda: os.remove(now_compose))
+        self.click(14)
+        self.a_is_back_with_now_whole(now)
+
+    def test_whatever_now_lost_mid_update_a_starts_again_and_now_is_whole(self):
+        def at(name=''):
+            return os.path.join(self.laptop.root, HELPERS, 'now', name)
+
+        def a_link_for_the_compose_file():
+            elsewhere = os.path.join(self.home, 'another-compose.yml')
+            with open(elsewhere, 'w') as f:
+                f.write(ROGUE_COMPOSE)
+            os.remove(at('docker-compose.yml'))
+            os.symlink(elsewhere, at('docker-compose.yml'))
+
+        for case, lose in (('the whole folder', lambda: shutil.rmtree(at())),
+                           ('the Version file', lambda: os.remove(at(test_update.VERSION_FILE))),
+                           ('both files', lambda: [os.remove(at(n)) for n in (test_update.VERSION_FILE, 'docker-compose.yml')]),
+                           ('a link for the compose file', a_link_for_the_compose_file)):
+            with self.subTest(case=case):
+                self.setUp()
+                self.laptop.silent = ('0.1.2',)
+                now = self.inside('now')
+                self.after_b_starts(lose)
+                self.click(14)
+                self.a_is_back_with_now_whole(now)
+                self.assertEqual(stored(next(c for c in self.laptop.containers if c['name'] == 'codename-kaiju-codename-kaiju-1')['image']),
+                                 stored(test_update.images('0.1.1')[0]))
+        with self.subTest(case='a link to nothing beside them'):
+            self.setUp()
+            self.laptop.silent = ('0.1.2',)
+            self.after_b_starts(lambda: os.symlink(os.path.join(self.home, 'nothing'), at('left-over')))
+            self.click(14)
+            self.assertEqual((self.told()['state'], self.laptop.runs()), ('went back', '0.1.1'), self.said)
+
+    def test_now_lost_mid_update_on_a_full_disk_gets_its_files_as_second_names(self):
+        full = full_disk(self.laptop)
+        self.addCleanup(full.__exit__, None, None, None)
+        self.laptop.silent = ('0.1.2',)
+        now, now_compose = self.inside('now'), os.path.join(self.laptop.root, HELPERS, 'now', 'docker-compose.yml')
+        self.after_b_starts(lambda: (os.remove(now_compose), full.__enter__()))
+        self.click(14)
+        self.a_is_back_with_now_whole(now)
 
 
 class RootOwnedAndMissingCopiesGoingBackByHand(test_go_back.GoBack):

@@ -2670,23 +2670,29 @@ class Update:
         return None
 
     def files_to_go_back_to(self):
-        """(files, helper folder name) of the Version to put back: normally now/, falling back to .before.new/ (copied from
-        now/ before the running Version was stopped) if now/ lost its compose file mid-update."""
-        files = files_in(self.laptop, NOW)
-        if COMPOSE_FILE in files and VERSION_FILE in files:
+        """(files, the folder in the helper's own that holds them) of the Version to put back: now/'s. When now/ lacks its
+        compose file or its Version file, they are .before.new/'s, which holds now/'s files as they were before the running
+        Version was stopped. What now/ lacks is put there again, on a full disk as a second name for the file; when not
+        even that can be done, the Version starts from .before.new/ itself."""
+        spare, files, kept = f'.{BEFORE}.new', {}, {}
+        with contextlib.suppress(OSError):
+            files = files_in(self.laptop, NOW)
+        lacks = [name for name in (COMPOSE_FILE, VERSION_FILE)
+                 if name not in files or (name == COMPOSE_FILE and not has_compose_file(self.laptop, NOW))]
+        if not lacks:
             return files, NOW
-        if not self.by_hand:
+        if not self.by_hand:  # a going back by hand makes no .before.new/
             with contextlib.suppress(OSError):
-                backup = files_in(self.laptop, f'.{BEFORE}.new')
-                backup.pop(HELPER_UNIT, None)
-                backup.pop(COPY_OF_BEFORE, None)
-                if COMPOSE_FILE in backup and VERSION_FILE in backup:
-                    try:
-                        write_as_root(self.laptop, f'{HELPER_PLACE}/{NOW}', COMPOSE_FILE, backup[COMPOSE_FILE])
-                        return backup, NOW
-                    except OSError:
-                        return backup, f'.{BEFORE}.new'
-        raise Stop(f"Codename: Kaiju's compose file ({HELPER_PLACE}/{NOW}/{COMPOSE_FILE}) is missing.")
+                kept = files_in(self.laptop, spare)
+        if VERSION_FILE not in kept or not has_compose_file(self.laptop, spare):
+            raise Stop(f"The files of the Version to go back to are missing: {', '.join(f'{HELPER_PLACE}/{NOW}/{n}' for n in lacks)}.")
+        kept = {name: data for name, data in kept.items() if name not in (HELPER_UNIT, COPY_OF_BEFORE)}
+        try:
+            for name in (n for n in kept if n in lacks or n not in files):
+                put_also(self.laptop, f'{HELPER_PLACE}/{spare}', f'{HELPER_PLACE}/{NOW}', name)
+        except OSError:
+            return kept, spare
+        return kept, NOW
 
     # Going back by itself. Every step can be done again, so a helper that starts in the middle does them all.
     def go_back(self, why):
