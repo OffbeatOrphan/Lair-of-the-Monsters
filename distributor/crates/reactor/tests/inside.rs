@@ -727,19 +727,31 @@ async fn a_prepare_checks_archive_holes_linearly_over_many_files() {
 
     let started = Instant::now();
     let (s_split, r_split) = inside
-        .ask("POST", "/v1/prepare", payload("hole-split", &split_xml).as_bytes())
+        .ask(
+            "POST",
+            "/v1/prepare",
+            payload("hole-split", &split_xml).as_bytes(),
+        )
         .await;
     assert_eq!(s_split, 422, "{r_split}");
     assert_eq!(r_split["reason"], "nzb_hole", "{r_split}");
 
     let (s_many, r_many) = inside
-        .ask("POST", "/v1/prepare", payload("hole-many", &many_xml).as_bytes())
+        .ask(
+            "POST",
+            "/v1/prepare",
+            payload("hole-many", &many_xml).as_bytes(),
+        )
         .await;
     assert_eq!(s_many, 422, "{r_many}");
     assert_ne!(r_many["reason"], "nzb_hole", "{r_many}");
 
     let (s_else, r_else) = inside
-        .ask("POST", "/v1/prepare", payload("hole-elsewhere", &elsewhere_xml).as_bytes())
+        .ask(
+            "POST",
+            "/v1/prepare",
+            payload("hole-elsewhere", &elsewhere_xml).as_bytes(),
+        )
         .await;
     assert_eq!(s_else, 422, "{r_else}");
     assert_ne!(r_else["reason"], "nzb_hole", "{r_else}");
