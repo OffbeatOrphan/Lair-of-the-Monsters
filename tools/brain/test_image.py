@@ -181,6 +181,18 @@ class PowersTest(unittest.TestCase):
         self.assertIn('cap_drop: [ALL]', kaiju)
         self.assertNotIn('cap_add', kaiju)
         self.assertIn('no-new-privileges:true', kaiju)
+        self.assertIn('read_only: true', kaiju)
+        self.assertIn('tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"]', kaiju)
+        self.assertIn('pids_limit: 2048', kaiju)
+        self.assertIn('volumes: ["./config:/app/config"]', kaiju)
+        self.assertNotIn('mem_limit', kaiju)
+        self.assertNotIn('memory:', kaiju)
+
+    def test_test_copy_matches_read_only_root_and_process_limit(self):
+        kaiju = service(read(TEST_COMPOSE), 'kaijuflow')
+        self.assertIn('read_only: true', kaiju)
+        self.assertIn('tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"]', kaiju)
+        self.assertIn('pids_limit: 2048', kaiju)
 
     def test_no_container_gets_the_machine_itself(self):
         code = re.sub(r'(?m)\s*#.*$', '', read(DEV_COMPOSE))  # the lines, not the comments about them
@@ -194,6 +206,8 @@ class PowersTest(unittest.TestCase):
         self.assertIn('chmod -R go-rwx', owner)
         self.assertIn('cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]', owner)
         self.assertIn('cap_drop: [ALL]', owner)
+        self.assertIn('read_only: true', owner)
+        self.assertIn('pids_limit: 2048', owner)
         self.assertNotIn('ports', owner)
         self.assertIn('config-owner: { condition: service_completed_successfully }', service(text, 'codename-kaiju'))
         # the owner it gives is the one Codename: Kaiju runs as

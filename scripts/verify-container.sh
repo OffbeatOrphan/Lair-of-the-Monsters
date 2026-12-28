@@ -102,6 +102,11 @@ CONTAINER_STARTED=1
 docker run -d \
   --name "$CONTAINER_NAME" \
   --user "$(id -u):$(id -g)" \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges:true \
+  --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777 \
+  --pids-limit=2048 \
   -v "$CONFIG_DIR:/app/config" \
   "$IMAGE" >/dev/null
 
