@@ -41,13 +41,12 @@ const WHEN_TO_RESOLVE = ['on-results', 'on-tile-selection'];
 const ODD_NAMES_LOOKED_UP = ['before-list', 'at-play'];
 
 /**
- * What a page's save may change: the entry style (an old page's layout too, folded into one), the
- * Ambush, the name lookup's setting and Field Notes. Anything else an old page sends is not saved, the old Results page's three settings among it. Refused in words when the Ambush's value isn't one Codename: Kaiju has.
+ * What a page's save may change: the entry style, the Ambush, the name lookup's setting and Field Notes. Anything else an old page sends is not saved, the old Results page's three settings among it. Refused in words when the Ambush's value isn't one Codename: Kaiju has.
  */
 function pageSave(body: unknown): Record<string, unknown> {
   const b: Record<string, unknown> = body && typeof body === 'object' ? { ...(body as Record<string, unknown>) } : {};
   const out: Record<string, unknown> = {};
-  for (const k of ['entryStyle', 'streamDisplayConfig']) if (b[k] !== undefined) out[k] = b[k];
+  if (b.entryStyle !== undefined) out.entryStyle = b.entryStyle;
   if (b.detailedLog !== undefined) {
     if (typeof b.detailedLog !== 'boolean') throw new Error('Field Notes is on or off (true or false).');
     out.detailedLog = b.detailedLog;

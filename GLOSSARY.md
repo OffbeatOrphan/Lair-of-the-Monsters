@@ -277,7 +277,7 @@ Putting the parts of a **Scrambled RAR set** in their real volume order. Since 0
 _Avoid_: reorder, repair, fix names
 
 **Entry style**:
-How each entry of Codename: Kaiju's stream list reads in a player: one of three ready-made styles, set on the Playback page (#337). Detailed (the default) gives the title, then a line each for the language, codec and size, HDR and audio, and group, indexer and age; Compact gives two short lines; Release name gives the release's own name, then its size and indexer. Pulse Hunt reads the same in every style. It replaced upstream's drag-to-build stream display; an old layout loads as its nearest style.
+How each entry of Codename: Kaiju's stream list reads in a player: one of three ready-made styles, set on the Playback page (#337). Detailed (the default) gives the title, then a line each for the language, codec and size, HDR and audio, and group, indexer and age; Compact gives two short lines; Release name gives the release's own name, then its size and indexer. Pulse Hunt reads the same in every style.
 _Avoid_: stream display, display config, format, template
 
 **Head start**:
