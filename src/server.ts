@@ -13,7 +13,6 @@ import express from 'express';
 import { clearSearchCache, addonManifest, streamsFor } from './addon/index.js';
 import { mountPlayerLinks } from './addon/stremioRoutes.js';
 import { config, getIndexers, addIndexer, updateSettings, getProviders, addProvider, updateProvider } from './config/index.js';
-import { runStaleIndexerStatsCleanup } from './statsTracker.js';
 import { handleStream, clearProfileStreamState } from './play/index.js';
 import { fetchFromIndexer } from './indexerFetch.js';
 import { fetchIndexerCaps } from './parsers/newznabClient.js';
@@ -334,10 +333,6 @@ app.get('*', (req, res) => {
 answerRouteErrors(app);
 
 // Start server
-// Clean up orphaned segment cache file from previous versions
-import fs from 'fs';
-try { fs.unlinkSync(path.join(__dirname, '..', 'config', 'segment-cache.json')); } catch {}
-
 // Graceful shutdown — persist caches and pending user updates, and stop the Backend
 installShutdownHandlers(async () => { await getActiveBackend().stop?.(); });
 
@@ -371,15 +366,6 @@ installShutdownHandlers(async () => { await getActiveBackend().stop?.(); });
     startDailyRefresh();
   } catch (err) {
     console.error('⚠️  Anime database initialization failed (addon will still work for IMDB IDs):', (err as Error).message);
-  }
-
-  // It saves what it did in config.json: not with one that can't be read.
-  if (!configUnreadable()) {
-    // One-time best-effort migration. Fire-and-forget so it never blocks
-    // listening; gated internally by a config version flag.
-    runStaleIndexerStatsCleanup().catch(err =>
-      console.error('Stale indexer stats cleanup error:', err)
-    );
   }
 
   // Each saved indexer whose entry does not say whether it is a local one is settled from its address and saved, once.

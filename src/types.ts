@@ -91,8 +91,6 @@ export interface Config {
   healthChecks?: HealthCheckConfig; // Health check settings for NZB verification
   play?: PlayConfig; // How Codename: Kaiju plays: the Play entry, the Ambush, walking on
   entryStyle?: EntryStyle;     // How each stream list entry reads (absent: Detailed)
-  altmountUrl?: string;
-  altmountApiKey?: string;
   altmountCategory: string;                   // Accessor default DEFAULT_ALTMOUNT_CATEGORY
   searchTimeoutOverride?: number; // SEARCH_TIMEOUT env var override (seconds, 1-120)
 }
