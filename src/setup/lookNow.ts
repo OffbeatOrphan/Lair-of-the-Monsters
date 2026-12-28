@@ -36,7 +36,8 @@ export interface LookView {
 }
 
 export class LookNow {
-  private click: { id: string; at: number } | null = null;
+  /** `lastLook`: when the helper last got an answer, as it was at the click. */
+  private click: { id: string; at: number; lastLook: number | null } | null = null;
 
   constructor(private readonly configDir: string) {}
 
@@ -46,7 +47,7 @@ export class LookNow {
     if (!now || now.state === 'looking') return;
     const id = crypto.randomBytes(8).toString('hex');
     replaceFile(this.file(REQUEST_FILE), `look now ${id}\n`);
-    this.click = { id, at: Date.now() };
+    this.click = { id, at: Date.now(), lastLook: timeOf(now.lookedAt) };
   }
 
   /** null without a helper: development and the tests' copies. */
@@ -59,14 +60,15 @@ export class LookNow {
 
   private outcome(lastLook: number | null): Pick<LookView, 'state' | 'version'> {
     if (!this.click) return {};
-    const { id, at } = this.click;
+    const { id, at, lastLook: before } = this.click;
     const age = Date.now() - at;
     if (age < 0 || age >= TOLD_MS) return {}; // under 0: a clock set back
     const { request, found, version, lookedAt } = readJson(this.file(ANSWER_FILE));
     const looked = timeOf(lookedAt);
     const answered = found === 'none' || found === 'failed' || (found === 'newer' && isVersion(version));
     if (request === id && looked !== null && answered) {
-      if (lastLook !== null && lastLook > looked) return {};
+      // Only one since the click is a later look: after a clock set back, the last one before it can lie ahead.
+      if (lastLook !== null && lastLook !== before && lastLook > looked) return {};
       return found === 'newer' ? { state: found, version: version as string } : { state: found };
     }
     if (age < WAIT_MS) return { state: 'looking' };
