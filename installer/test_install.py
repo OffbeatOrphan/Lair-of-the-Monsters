@@ -982,7 +982,7 @@ class Remove(DockerWorld):
     def test_the_helpers_leftovers_go_too_and_the_settings_stay(self):
         """What a power cut, a half removal or Codename: Kaiju's own fetch can leave: files written beside the services and
         the icon, the services' start links, and in the settings folder the helper's sign of life, a fetched helper (whole
-        or half) and a request to update. Not one setting goes."""
+        or half), a request to update or to look, and the answer to a look. Not one setting goes."""
         self.installed()
         units, apps = os.path.join(self.laptop.root, 'etc/systemd/system'), os.path.join(self.home, '.local/share/applications')
         left = [os.path.join(units, '.codename-kaiju-helper.service.new'), os.path.join(units, '.codename-kaiju-rescue.timer.new'),
@@ -1003,9 +1003,11 @@ class Remove(DockerWorld):
             f.write('update to 0.1.1\n')
         with open(os.path.join(config, 'look-request'), 'w') as f:
             f.write('look now 0123456789abcdef\n')
-        left += [os.path.join(config, n) for n in ('helper-alive', 'new-helper', '.new-helper.part', 'update-request', 'look-request')]
+        with open(os.path.join(config, 'look-answer.json'), 'w') as f:
+            f.write('{}')
+        left += [os.path.join(config, n) for n in ('helper-alive', 'new-helper', '.new-helper.part', 'update-request', 'look-request', 'look-answer.json')]
         settings = {k: v for k, v in snapshot(self.folder).items() if k not in (
-            'config/helper-alive', 'config/update-request', 'config/look-request') and not k.startswith(('config/new-helper', 'config/.new-helper.part'))}
+            'config/helper-alive', 'config/update-request', 'config/look-request', 'config/look-answer.json') and not k.startswith(('config/new-helper', 'config/.new-helper.part'))}
         code, out = self.remove()
         self.assertEqual(code, 0, out)
         self.assertEqual([p for p in left if os.path.lexists(p)], [])
