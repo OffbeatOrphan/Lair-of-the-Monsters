@@ -49,6 +49,8 @@ PARTS = {COMPOSE_FILE: 'compose', PROGRAM_FILE: 'helper', RESCUE_FILE: 'rescue'}
 FOLDER = 'codename-kaiju'  # in the home folder of the user behind sudo
 PORT_NAME = 'CODENAME_KAIJU_PORT'  # in the folder's .env: the port the TV's link has
 TIMED_OUT = 124  # Laptop.run's exit code for a program that ran out of time, as timeout(1) gives it
+# Where Docker is looked for: the computer's own folders for programs, as sudo and the service manager give them
+SYSTEM_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin'
 
 
 class Owner(typing.NamedTuple):
@@ -105,7 +107,7 @@ class Laptop:
         return p.pw_uid, p.pw_gid, p.pw_dir
 
     def which(self, name):
-        return shutil.which(name)
+        return shutil.which(name, path=SYSTEM_PATH)
 
     def machine(self):
         """The processor's kind, as `uname -m` says it: x86_64 on a 64-bit Intel or AMD computer."""
@@ -336,15 +338,26 @@ def check_computer(laptop):
 
 
 # --- 1. Docker checks: worded as upstream's auto-installers worded them, for Linux. Docker is never installed or changed.
+def docker_env():
+    """The environment Docker and Compose are run with, made here whatever the program was started with: where programs
+    are looked for, and root's home folder, where Docker keeps root's own settings (among them which Docker to talk to,
+    when that is not the usual one). Nothing else is passed on."""
+    try:
+        home = pwd.getpwuid(0).pw_dir
+    except KeyError:
+        home = '/root'
+    return {'PATH': SYSTEM_PATH, 'HOME': home}
+
+
 def check_docker(laptop):
     print('Checking Docker')
     if not laptop.which('docker'):
         raise Stop('Docker is not installed. Install Docker Engine: https://docs.docker.com/engine/install/\n'
                    'then copy the line again.')
-    if laptop.run(['docker', 'compose', 'version'])[0] != 0:
+    if laptop.run(['docker', 'compose', 'version'], env=docker_env())[0] != 0:
         raise Stop('Docker Compose not found. Install the Compose plugin: https://docs.docker.com/compose/install/\n'
                    'then copy the line again.')
-    if laptop.run(['docker', 'info'])[0] != 0:
+    if laptop.run(['docker', 'info'], env=docker_env())[0] != 0:
         raise Stop("Can't connect to the Docker daemon. Start Docker and copy the line again:\n"
                    '  sudo systemctl start docker')
 
@@ -769,7 +782,7 @@ def kept_port(folder):
 def published_ports(laptop):
     """The host ports Docker's running containers publish, as `docker ps` shows them (0.0.0.0:8000-8001->80-81/tcp)."""
     ports = set()
-    for low, high in re.findall(r':(\d+)(?:-(\d+))?->', laptop.run(['docker', 'ps', '--format', '{{.Ports}}'])[1]):
+    for low, high in re.findall(r':(\d+)(?:-(\d+))?->', laptop.run(['docker', 'ps', '--format', '{{.Ports}}'], env=docker_env())[1]):
         ports.update(range(int(low), int(high or low) + 1))
     return ports
 
@@ -1094,15 +1107,13 @@ def compose(laptop, folder, place):
 
 
 def compose_env(owner, port):
-    """Process environment for Docker Compose: the folder's owner and the checked port."""
+    """The environment Docker Compose is run with: Docker's (docker_env), the folder's owner and the checked port."""
     if owner.uid == 0 or owner.gid == 0:
         raise Stop("Codename: Kaiju's folder belongs to root, and Codename: Kaiju never runs as root.\n"
                    'Give the folder to your own user, or remove and install Codename: Kaiju again, then try again.')
     if not valid_port(port):
         raise Stop(f'Port {port} is not a port Codename: Kaiju can use (choose a number from {MIN_PORT} to {MAX_PORT}).')
-    env = {k: v for k, v in os.environ.items() if not k.startswith('COMPOSE_')}
-    env.update({PORT_NAME: str(port), 'CODENAME_KAIJU_UID': str(owner.uid), 'CODENAME_KAIJU_GID': str(owner.gid)})
-    return env
+    return {**docker_env(), PORT_NAME: str(port), 'CODENAME_KAIJU_UID': str(owner.uid), 'CODENAME_KAIJU_GID': str(owner.gid)}
 
 
 def not_running(laptop, owner, port):
@@ -1222,7 +1233,7 @@ def remove(laptop):
     left = []  # what could not be removed, said at the end; the line then fails
     if not laptop.which('docker'):
         print('Docker is not installed, so there are no Codename: Kaiju containers or images to remove')
-    elif laptop.run(['docker', 'info'])[0] != 0:
+    elif laptop.run(['docker', 'info'], env=docker_env())[0] != 0:
         left.append("Can't connect to the Docker daemon, so Codename: Kaiju's containers and images are still there. Start\n"
                     'Docker and copy the removal line again:\n  sudo systemctl start docker')
     else:
@@ -1246,7 +1257,7 @@ def project_containers(laptop, every=True, sure=False):
     stops when Docker does not answer, rather than finding none."""
     argv = ['docker', 'ps', *(['-a'] if every else []), '--filter', PROJECT_LABEL,
             '--format', '{{.Names}}\t{{.State}}\t{{.Label "com.docker.compose.project.working_dir"}}']
-    code, out, errors = laptop.run(argv)
+    code, out, errors = laptop.run(argv, env=docker_env())
     if sure and code != 0:
         raise Stop(f'Docker did not answer: {one_line(errors)}')
     return [tuple((line.split('\t') + ['', ''])[:3]) for line in out.splitlines() if line.strip()]
@@ -1255,7 +1266,7 @@ def project_containers(laptop, every=True, sure=False):
 def remove_containers(laptop):
     """Removes the project's containers, then its network; what Docker refuses is returned with Docker's words."""
     containers = [c[0] for c in project_containers(laptop)]
-    networks = laptop.run(['docker', 'network', 'ls', '--filter', PROJECT_LABEL, '--format', '{{.Name}}'])[1].split()
+    networks = laptop.run(['docker', 'network', 'ls', '--filter', PROJECT_LABEL, '--format', '{{.Name}}'], env=docker_env())[1].split()
     return [*docker_remove(laptop, ['docker', 'rm', '-f'], containers, "Codename: Kaiju's containers", 'were'),
             *docker_remove(laptop, ['docker', 'network', 'rm'], networks, "Codename: Kaiju's network", 'was')]
 
@@ -1264,7 +1275,7 @@ def docker_remove(laptop, rm, names, what, was):
     if not names:
         print(f'{what} {was} already gone')
         return []
-    code, _, errors = laptop.run([*rm, *names])
+    code, _, errors = laptop.run([*rm, *names], env=docker_env())
     if code != 0:
         return [f"Kept {what} ({', '.join(names)}): {errors.strip()}"]
     print(f"Removed {what} ({', '.join(names)})")
@@ -1315,15 +1326,16 @@ def remove_these_images(laptop, refs):
     one Docker keeps for another reason is returned with Docker's words."""
     left = []
     for ref in refs:
-        gone, image, _ = laptop.run(['docker', 'image', 'inspect', '--format', '{{.Id}}', ref])
+        gone, image, _ = laptop.run(['docker', 'image', 'inspect', '--format', '{{.Id}}', ref], env=docker_env())
         if gone != 0:
             print(f'The image {ref} was already gone')
             continue
-        code, _, errors = laptop.run(['docker', 'image', 'rm', ref])
+        code, _, errors = laptop.run(['docker', 'image', 'rm', ref], env=docker_env())
         if code == 0:
             print(f'Removed the image {ref}')
             continue
-        users = laptop.run(['docker', 'ps', '-a', '--filter', f'ancestor={image.strip()}', '--format', '{{.Names}}'])[1]
+        users = laptop.run(['docker', 'ps', '-a', '--filter', f'ancestor={image.strip()}', '--format', '{{.Names}}'],
+                           env=docker_env())[1]
         if users.strip():
             print(f"Kept the image {ref}: another container uses it ({', '.join(users.split())})")
         else:
@@ -2440,7 +2452,7 @@ class Update:
         files = files_in(self.laptop, BEFORE)
         files.pop(COPY_OF_BEFORE, None)
         for ref in image_refs(files[COMPOSE_FILE].decode()):
-            if self.laptop.run(['docker', 'image', 'inspect', '--format', '{{.Id}}', ref])[0] != 0:
+            if self.laptop.run(['docker', 'image', 'inspect', '--format', '{{.Id}}', ref], env=docker_env())[0] != 0:
                 self.pull(ref)
         return self.change(files, copy)
 
@@ -2537,7 +2549,7 @@ class Update:
 
     def pull(self, ref):
         with self.step(f'Downloading {ref}', PULL_LIMIT):
-            code, _, errors = self.laptop.run(['docker', 'pull', '--quiet', ref], limit=PULL_LIMIT)
+            code, _, errors = self.laptop.run(['docker', 'pull', '--quiet', ref], limit=PULL_LIMIT, env=docker_env())
         if code == TIMED_OUT:
             raise Stop(f'Downloading Codename: Kaiju {self.to} took more than {PULL_LIMIT // 60} minutes.')
         if code != 0:
@@ -2578,7 +2590,8 @@ class Update:
         with self.step('Stopping Codename: Kaiju', STOP_LIMIT):
             running = [c[0] for c in project_containers(self.laptop, every=False, sure=True)]
             if running:
-                code, _, errors = self.laptop.run(['docker', 'stop', '-t', str(STOP_WAIT), *running], limit=STOP_LIMIT)
+                code, _, errors = self.laptop.run(['docker', 'stop', '-t', str(STOP_WAIT), *running], limit=STOP_LIMIT,
+                                                        env=docker_env())
                 if code != 0:
                     raise Stop(f'Codename: Kaiju could not be stopped: {one_line(errors)}')
         with contextlib.suppress(OSError), settings_folder(self.folder) as config:

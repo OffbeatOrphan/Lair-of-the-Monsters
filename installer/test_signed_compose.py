@@ -5,7 +5,9 @@ port from .env, across installing, updating, going back and repairing, on the st
 import contextlib
 import io
 import os
+import pwd
 import shutil
+import tempfile
 import unittest
 from unittest import mock
 
@@ -19,7 +21,10 @@ from test_rescue import full_disk
 
 # what the program may be started with: none of it is Docker's to see
 INHERITED = {'COMPOSE_FILE': '/home/owner/another.yml', 'COMPOSE_ENV_FILES': '/home/owner/another.env',
-             'COMPOSE_PROJECT_NAME': 'another', 'COMPOSE_PROFILES': 'more'}
+             'COMPOSE_PROJECT_NAME': 'another', 'COMPOSE_PROFILES': 'more', 'HOME': '/home/owner',
+             'PATH': '/home/owner/bin:/usr/bin:/bin', 'DOCKER_HOST': 'tcp://elsewhere.example:2375', 'DOCKER_CONTEXT': 'another',
+             'DOCKER_CONFIG': '/home/owner/.docker', 'DOCKER_CLI_PLUGIN_EXTRA_DIRS': '/home/owner/plugins',
+             'DOCKER_CERT_PATH': '/home/owner/certs', 'DOCKER_TLS_VERIFY': '', 'XDG_CONFIG_HOME': '/home/owner/.config'}
 ROGUE_COMPOSE = (
     'name: codename-kaiju\n'
     'services:\n'
@@ -167,25 +172,104 @@ class InstallUsesSignedCompose(Install):
             self.assertEqual(run['argv'][run['argv'].index('--env-file') + 1], '/dev/null')
 
 
-class ComposesOwnVariablesAreNotPassedOn(Install):
-    def test_install_gives_compose_none_of_the_compose_variables_it_was_started_with(self):
+def dockers_environments(test):
+    """Notes every Docker command the stand-in computer is asked to run, with the environment it would get."""
+    real, seen = test.laptop.run, []
+
+    def run(argv, cwd=None, limit=None, env=None):
+        if argv[0] == 'docker':
+            does = next(a for a in argv if a in ('version', 'up', 'ps', 'logs')) if argv[1] == 'compose' else ''.join(argv[2:3])
+            seen.append((' '.join(a for a in (argv[1], does) if a.isalpha()), None if env is None else dict(env)))
+        return real(argv, cwd, limit, env)
+    test.laptop.run = run
+    return seen
+
+
+def only_its_own(test, seen, *commands):
+    """Every Docker command got the environment the program makes itself: where programs are looked for and root's home
+    folder, and for Compose the port and the folder's owner besides. `commands`: some that must be among them."""
+    own = {'PATH': codename_kaiju.SYSTEM_PATH, 'HOME': pwd.getpwuid(0).pw_dir}
+    test.assertEqual(own['PATH'], '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin')
+    for command, env in seen:
+        with test.subTest(command=command):
+            test.assertIsNotNone(env)
+            mine = {k: env.pop(k, None) for k in ('CODENAME_KAIJU_PORT', 'CODENAME_KAIJU_UID', 'CODENAME_KAIJU_GID')}
+            test.assertEqual(env, own)
+            test.assertEqual(all(mine.values()), command.startswith('compose') and command != 'compose version', mine)
+    test.assertLessEqual(set(commands), {command for command, _ in seen})
+
+
+class DockersEnvironmentInstallingAndRemoving(Install):
+    """Docker and Compose are run with an environment the program makes itself, whatever it was started with."""
+
+    def test_install(self):
+        seen = dockers_environments(self)
         with mock.patch.dict(os.environ, INHERITED):
             code, out = self.install()
         self.assertEqual(code, 0, out)
-        run, = self.laptop.compose_runs
-        self.assertEqual([k for k in run['env'] if k.startswith('COMPOSE_')], [])
+        only_its_own(self, seen, 'compose version', 'info', 'ps', 'compose up')
+
+    def test_install_that_does_not_start(self):
+        self.laptop.up_fails = 'no space left'
+        seen = dockers_environments(self)
+        with mock.patch.dict(os.environ, INHERITED):
+            code, out = self.install()
+        self.assertEqual(code, 1, out)
+        only_its_own(self, seen, 'compose up', 'compose ps', 'compose logs')
+
+    def test_remove(self):
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        seen, said = dockers_environments(self), io.StringIO()
+        with mock.patch.dict(os.environ, INHERITED), contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            code = codename_kaiju.main(['remove'], self.laptop)
+        self.assertEqual(code, 0, said.getvalue())
+        only_its_own(self, seen, 'info', 'ps', 'rm', 'network ls', 'network rm', 'image inspect', 'image rm')
+
+    def test_remove_with_the_image_in_use_by_another_container(self):
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        self.laptop.containers.append(dict(name='mine-1', project='mine', state='running', working_dir='/', image=APP_IMAGE))
+        seen, said = dockers_environments(self), io.StringIO()
+        with mock.patch.dict(os.environ, INHERITED), contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            code = codename_kaiju.main(['remove'], self.laptop)
+        self.assertEqual(code, 0, said.getvalue())
+        self.assertIn('another container uses it (mine-1)', said.getvalue())
+        only_its_own(self, seen, 'image rm')
+        self.assertEqual([command for command, _ in seen].count('ps'), 2)  # the project's containers; who uses the image
 
 
-class ComposesOwnVariablesAreNotPassedOnByAnUpdate(test_update.Update):
-    def test_update_and_going_back_give_compose_none_of_the_compose_variables_the_helper_was_started_with(self):
+class DockersEnvironmentUpdating(test_update.Update):
+    def test_update_and_going_back_by_itself(self):
         self.laptop.silent = ('0.1.2',)
-        self.laptop.compose_runs.clear()
+        seen = dockers_environments(self)
         with mock.patch.dict(os.environ, INHERITED):
             self.click(14)
         self.assertEqual(self.told()['state'], 'went back', self.said)
-        self.assertEqual(len(self.laptop.compose_runs), 2)
-        for run in self.laptop.compose_runs:
-            self.assertEqual([k for k in run['env'] if k.startswith('COMPOSE_')], [])
+        only_its_own(self, seen, 'pull', 'ps', 'stop', 'compose up', 'image inspect', 'image rm')
+        self.assertEqual([command for command, _ in seen].count('compose up'), 2)
+
+
+class DockersEnvironmentGoingBackByHand(test_go_back.GoBack):
+    def test_going_back_by_hand(self):
+        seen = dockers_environments(self)
+        with mock.patch.dict(os.environ, INHERITED):
+            self.go_back()
+        self.assertEqual(self.told()['state'], 'went back', self.said)
+        only_its_own(self, seen, 'image inspect', 'ps', 'stop', 'compose up', 'image rm')
+
+
+class WhereDockerIsLookedFor(unittest.TestCase):
+    def test_docker_is_found_in_the_computers_own_folders_only(self):
+        mine = tempfile.mkdtemp(prefix='ck-bin-')
+        self.addCleanup(shutil.rmtree, mine)
+        with open(os.path.join(mine, 'only-here'), 'w') as f:
+            f.write('#!/bin/sh\n')
+        os.chmod(f.name, 0o755)
+        with mock.patch.dict(os.environ, {'PATH': f"{mine}:{os.environ['PATH']}"}):
+            self.assertEqual(shutil.which('only-here'), f.name)  # as the shell that started the program finds it
+            laptop = codename_kaiju.Laptop()
+            self.assertEqual((laptop.which('only-here'), laptop.which('sh')), (None, shutil.which('sh', path=codename_kaiju.SYSTEM_PATH)))
 
 
 class UpdateUsesSignedCompose(test_update.Update):
