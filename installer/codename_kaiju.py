@@ -1373,11 +1373,11 @@ def remove_helper(laptop):
 
 def remove_helper_marks(owner):
     """The helper's own files in the settings folder, which are no settings: its sign of life (Codename: Kaiju would look for
-    a helper that is not there), a helper Codename: Kaiju fetched for the rescue program, whole or half, and a request to
-    update or to look. Everything else there stays. A settings folder that is a link is not followed."""
+    a helper that is not there), and what the two pass each other (PASSING). Everything else there stays. A settings
+    folder that is a link is not followed."""
     try:
         with folder_fd(owner.home, (FOLDER, 'config')) as config:
-            for name in (ALIVE_FILE, NEW_HELPER, f'.{NEW_HELPER}.part', REQUEST_FILE, LOOK_REQUEST):
+            for name in (ALIVE_FILE, *PASSING):
                 take_away(config, name)
     except (FileNotFoundError, NotADirectoryError):
         pass
@@ -1879,6 +1879,9 @@ NOT_WORKING, CUT_OFF = "The new Version's helper did not work.", 'The update was
 BACK_CUT_OFF = 'Going back was cut off.'
 REQUEST_AGE = 600  # seconds after which a request is thrown away: a helper repaired later never starts an update by itself
 PROGRAM_SIZE = 5 << 20  # the most bytes read of a helper's program
+# What Codename: Kaiju and the helper pass each other in the settings folder, each for that moment only: requests, the answer
+# to a look, and a helper it fetched, whole or half. A removal takes them away, and none comes back with a copy.
+PASSING = (REQUEST_FILE, LOOK_REQUEST, LOOK_ANSWER, NEW_HELPER, f'.{NEW_HELPER}.part')
 
 
 class HandOver:
@@ -2788,7 +2791,7 @@ class Update:
                 with contextlib.suppress(OSError):
                     take_away(folder, left)
             with open_entry(folder, 'config', os.O_DIRECTORY) as config:  # of the time the copy was made
-                for left in (REQUEST_FILE, NEW_HELPER, RESULT_FILE, STARTUP_CHECK):
+                for left in (*PASSING, RESULT_FILE, STARTUP_CHECK):
                     with contextlib.suppress(OSError):
                         take_away(config, left)
 

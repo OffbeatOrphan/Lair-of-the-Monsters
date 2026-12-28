@@ -127,6 +127,14 @@ class AGoodGoingBack(GoBack):
         self.assertNotIn('before', facts)
         self.assertEqual([n for n in start if n.startswith(('config/new-helper', 'config/update-request', 'config/startup-check'))], [])
 
+    def test_a_look_now_the_copy_caught_does_not_come_back(self):
+        for name in ('look-request', 'look-answer.json'):
+            self.mine(self.AS_COPY + f'config/{name}', 'look now 0123456789abcdef\n')
+        self.go_back()
+        self.is_back()
+        for folder in (dict(self.laptop.steps)['start 0.1.1'], self.folder_now()):
+            self.assertEqual([n for n in folder if n.startswith('config/look-')], [])
+
     def test_as_old_start_up_check_does_not_count(self):
         self.mine(self.AS_COPY + 'config/startup-check.json', json.dumps({'version': '0.1.1', **OF_0_9_4}))
         self.laptop.a_says = []

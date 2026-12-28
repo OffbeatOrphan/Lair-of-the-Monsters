@@ -2,7 +2,6 @@
 
 use std::fmt::Write;
 use std::io::Write as _;
-use std::time::{Duration, Instant};
 
 use reactor::duration::{Said, read};
 use reactor::gate::pick_sample;
@@ -192,70 +191,6 @@ fn an_nzb_listing_more_than_50000_files_is_refused_as_bad_nzb() {
     assert_eq!(
         (why.reason, why.is_bad_source, why.error.as_str()),
         ("bad_nzb", true, "the NZB lists too many files")
-    );
-}
-
-#[test]
-fn hole_in_archive_scales_linearly_over_many_archive_files() {
-    let mut many: Vec<(String, &[u32])> = (1..=5_000)
-        .map(|i| (format!("film.part{i:04}.rar"), &[1_u32][..]))
-        .collect();
-    for i in 0..15_000 {
-        many.push((format!("note{i:05}.txt"), &[1_u32][..]));
-    }
-    let many_refs: Vec<(&str, &[u32])> = many.iter().map(|(n, s)| (n.as_str(), *s)).collect();
-    let nzb_many = nzb(&many_refs);
-    let archives_many: Vec<_> = nzb_many
-        .files
-        .iter()
-        .filter(|f| names::is_archive(&f.name))
-        .collect();
-    let sets_many = names::archive_sets(&archives_many);
-
-    let mut split: Vec<(String, &[u32])> = Vec::with_capacity(1000);
-    for i in 0..500 {
-        split.push((format!("s{i:03}.part01.rar"), &[1_u32][..]));
-        split.push((format!("s{i:03}.part03.rar"), &[1_u32][..]));
-    }
-    let split_refs: Vec<(&str, &[u32])> = split.iter().map(|(n, s)| (n.as_str(), *s)).collect();
-    let nzb_split = nzb(&split_refs);
-    let archives_split: Vec<_> = nzb_split
-        .files
-        .iter()
-        .filter(|f| names::is_archive(&f.name))
-        .collect();
-    let sets_split = names::archive_sets(&archives_split);
-
-    let mut elsewhere = split;
-    elsewhere.push(("extra.part01.rar".into(), &[1_u32][..]));
-    elsewhere.push(("extra.part02.rar".into(), &[1_u32][..]));
-    let elsewhere_refs: Vec<(&str, &[u32])> =
-        elsewhere.iter().map(|(n, s)| (n.as_str(), *s)).collect();
-    let nzb_elsewhere = nzb(&elsewhere_refs);
-    let archives_elsewhere: Vec<_> = nzb_elsewhere
-        .files
-        .iter()
-        .filter(|f| names::is_archive(&f.name))
-        .collect();
-    let sets_elsewhere = names::archive_sets(&archives_elsewhere);
-
-    let started = Instant::now();
-    assert!(hole_in_archive(&sets_many, &archives_many, &nzb_many.files, None).is_none());
-    let hole = hole_in_archive(&sets_split, &archives_split, &nzb_split.files, None);
-    assert!(hole.is_some());
-    assert!(
-        hole_in_archive(
-            &sets_elsewhere,
-            &archives_elsewhere,
-            &nzb_elsewhere.files,
-            None
-        )
-        .is_none()
-    );
-    let elapsed = started.elapsed();
-    assert!(
-        elapsed < Duration::from_secs(2),
-        "hole_in_archive took {elapsed:?}"
     );
 }
 

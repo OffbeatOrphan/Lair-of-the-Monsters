@@ -7,7 +7,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use infinidysk_nntp::{ArticleFuture, Body, RepairKey};
@@ -671,6 +671,95 @@ async fn a_prepare_refuses_an_nzb_listing_too_many_files() {
         (&said["reason"], &said["isBadSource"]),
         (&"bad_nzb".into(), &true.into()),
         "{said}"
+    );
+}
+
+#[tokio::test]
+async fn a_prepare_checks_archive_holes_linearly_over_many_files() {
+    let provider = provider::start(Rules::default());
+    let inside = Inside::start(Arc::new(NoopRepair));
+    inside
+        .configure(&json!({"providers": [spec("one", provider.port, 1)]}))
+        .await;
+    let build = |files: &[String]| {
+        let mut xml = String::with_capacity(files.len() * 96 + 32);
+        xml.push_str("<nzb>");
+        for (i, name) in files.iter().enumerate() {
+            xml.push_str("<file subject=\"&quot;");
+            xml.push_str(name);
+            xml.push_str("&quot;\"><segments><segment bytes=\"700\" number=\"1\">");
+            xml.push_str(&format!("id-{i}@x"));
+            xml.push_str("</segment></segments></file>");
+        }
+        xml.push_str("</nzb>");
+        xml
+    };
+    let payload = |job: &str, xml: &str| {
+        json!({
+            "jobId": job,
+            "key": job,
+            "lane": "blocking",
+            "release": {"title": "Film.2024"},
+            "nzb": base64::engine::general_purpose::STANDARD.encode(xml),
+        })
+        .to_string()
+    };
+
+    let mut many: Vec<String> = (1..=5_000)
+        .map(|i| format!("film.part{i:04}.rar"))
+        .collect();
+    for i in 0..15_000 {
+        many.push(format!("note{i:05}.txt"));
+    }
+    let many_xml = build(&many);
+
+    let mut split: Vec<String> = Vec::with_capacity(1_000);
+    for i in 0..500 {
+        split.push(format!("s{i:03}.part01.rar"));
+        split.push(format!("s{i:03}.part03.rar"));
+    }
+    let split_xml = build(&split);
+
+    let mut elsewhere = split;
+    elsewhere.push("extra.part01.rar".into());
+    elsewhere.push("extra.part02.rar".into());
+    let elsewhere_xml = build(&elsewhere);
+
+    let started = Instant::now();
+    let (s_split, r_split) = inside
+        .ask(
+            "POST",
+            "/v1/prepare",
+            payload("hole-split", &split_xml).as_bytes(),
+        )
+        .await;
+    assert_eq!(s_split, 422, "{r_split}");
+    assert_eq!(r_split["reason"], "nzb_hole", "{r_split}");
+
+    let (s_many, r_many) = inside
+        .ask(
+            "POST",
+            "/v1/prepare",
+            payload("hole-many", &many_xml).as_bytes(),
+        )
+        .await;
+    assert_eq!(s_many, 422, "{r_many}");
+    assert_ne!(r_many["reason"], "nzb_hole", "{r_many}");
+
+    let (s_else, r_else) = inside
+        .ask(
+            "POST",
+            "/v1/prepare",
+            payload("hole-elsewhere", &elsewhere_xml).as_bytes(),
+        )
+        .await;
+    assert_eq!(s_else, 422, "{r_else}");
+    assert_ne!(r_else["reason"], "nzb_hole", "{r_else}");
+
+    let elapsed = started.elapsed();
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "POST /v1/prepare over large archive NZBs took {elapsed:?}"
     );
 }
 

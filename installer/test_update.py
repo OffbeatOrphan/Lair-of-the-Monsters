@@ -875,11 +875,12 @@ class GoingBackWithTrouble(Update):
     def test_what_the_copied_settings_hold_of_a_request_or_a_fetched_helper_goes(self):
         """Left between the stop's look and the copy, or never taken."""
         self.b(helper(then="def make_copy(laptop, owner, *a, _real=make_copy):\n    os.makedirs(f'{owner.folder}/config/new-helper/x')\n"
-                           "    with open(f'{owner.folder}/config/update-request', 'w') as f:\n        f.write('update to 0.1.2')\n"
+                           "    for name in ('update-request', 'look-request', 'look-answer.json'):\n"
+                           "        with open(f'{owner.folder}/config/{name}', 'w') as f:\n            f.write('update to 0.1.2')\n"
                            "    return _real(laptop, owner, *a)"))
         self.fails_and_goes_back(silent=('0.1.2',))
         start = dict(self.laptop.steps)['start 0.1.1']
-        self.assertEqual([n for n in start if n.startswith(('config/new-helper', 'config/update-request'))], [])
+        self.assertEqual([n for n in start if n.startswith(('config/new-helper', 'config/update-request', 'config/look-'))], [])
         self.assertEqual(json.loads(start['config/update-result.json'])['state'], 'going back')
 
     def test_a_pass_that_could_not_be_written_whole_is_taken_back_first(self):

@@ -1741,20 +1741,39 @@ mod tests {
             cache: folder.path().join("cache"),
         };
         let app = AppState::with(dirs, None, Arc::new(crate::repair_hook::NoopRepair));
+        let cfg: Config = serde_json::from_value(json!({
+            "providers": [{
+                "id": "one",
+                "host": "127.0.0.1",
+                "port": 119,
+                "tls": false,
+                "username": "",
+                "password": "",
+                "connections": 1,
+                "priority": 0
+            }]
+        }))
+        .expect("config");
+        app.set_config(cfg);
         let nzb = "<nzb><file subject='\"Film.iso\"'><segments><segment bytes='100' number='1'>a@x</segment></segments></file></nzb>";
-        let asked: PrepareRequest = serde_json::from_value(json!({
+        let body = json!({
             "jobId": "job-1",
             "key": "key-1",
             "lane": "blocking",
             "release": {"title": "Film.2024"},
             "nzb": base64::engine::general_purpose::STANDARD.encode(nzb),
-        }))
-        .expect("prepare request");
+        })
+        .to_string();
+        let req = axum::http::Request::builder()
+            .method("POST")
+            .uri("/v1/prepare")
+            .body(axum::body::Body::from(body))
+            .expect("request");
         *LAST_CHOOSE_THREAD
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         let runtime_thread = std::thread::current().id();
-        let result = prepare(&app, &Config::default(), asked, Instant::now()).await;
+        let result = post_prepare(State(app), req).await;
         let why = result.expect_err("disc image is refused in choose");
         assert_eq!(why.reason, "unsupported_archive");
         let ran_on = *LAST_CHOOSE_THREAD

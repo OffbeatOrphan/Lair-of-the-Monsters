@@ -107,14 +107,10 @@ function findIndexerKey(indexerName: string): string {
 
 /** Maximum characters kept for a single query error in stats.json. */
 const MAX_ERROR_MESSAGE_CHARS = 500;
-/** Prefix scanned before truncating so a saved secret crossing the boundary is scrubbed whole. */
-const ERROR_SCRUB_SCAN_CHARS = 4096;
 
 function storedErrorMessage(errorMessage: string | undefined): string | undefined {
   if (errorMessage === undefined) return undefined;
-  const head = errorMessage.length > ERROR_SCRUB_SCAN_CHARS ? errorMessage.slice(0, ERROR_SCRUB_SCAN_CHARS) : errorMessage;
-  const cleaned = withoutSavedSecrets(head);
-  return cleaned.length > MAX_ERROR_MESSAGE_CHARS ? `${cleaned.slice(0, MAX_ERROR_MESSAGE_CHARS - 1)}…` : cleaned;
+  return withoutSavedSecrets(errorMessage, MAX_ERROR_MESSAGE_CHARS);
 }
 
 // Track a query
