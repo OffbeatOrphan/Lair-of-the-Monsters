@@ -1321,7 +1321,14 @@ impl Search<'_> {
         };
         let (mut from, mut bytes, mut opened) = (0, Vec::new(), false);
         let entries = loop {
-            match reader.next(from, &bytes).map_err(|e| archive_refusal(&e))? {
+            // Off the threads everything else shares: a header of megabytes is unpacked, checked and listed in one go.
+            let step;
+            (reader, bytes, step) = blocking(move || {
+                let step = caught(|| reader.next(from, &bytes));
+                (reader, bytes, step)
+            })
+            .await?;
+            match step?.map_err(|e| archive_refusal(&e))? {
                 sevenzip::Step::Need { offset, len } => {
                     let Some(end) = offset.checked_add(len).filter(|&end| end <= all) else {
                         return Err(unsupported("its archive ends too soon"));

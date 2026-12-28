@@ -17,6 +17,11 @@ What differs from upstream, all of it:
 - `crates/archive/src/rar.rs`: the length an encrypted RAR5 header states is added to its checksum's and its own with
   `checked_add`, as `rar5_block` adds its sizes, and `rar5_block` reads a block shorter than its checksum as corrupt.
   `tests/header_limits.rs` is ours.
+- `crates/archive/src/sevenzip.rs`: a 7z's header is read in a time that its length and its index budget set. All of it:
+  `substreams_info` takes the substreams' checksums once, and `streams` one `SUBSTREAMS` section: a second of either is
+  an unknown property. `files_info` counts the empty streams when it reads them, not again for each `EMPTY_FILE`, and
+  `entries` adds each folder's packed sizes to a running offset, not from the first one again for every folder. A header
+  that repeats neither reads as before, with the same errors.
 - `crates/nntp/`: a connection that slept with the machine gets no work. Upstream's clocks stand still while Linux is
   suspended, so a connection that died meanwhile looked just used, and what was asked of it waited 10 s. Now one without work
   and unheard for over 70 s by the clock on the wall is closed before any work goes out, on every plan. All of the change:
