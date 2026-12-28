@@ -11,7 +11,7 @@ import { inOrder, type ListedRelease, type TitleToOrder } from '../biome/order.j
 import { factsOf } from '../biome/releaseFacts.js';
 import type { BiomePicks } from '../biome/picks.js';
 import { parseSeasonPack } from '../parsers/metadataParsers.js';
-import { manifestKeyOf, type PlayContext } from './playContext.js';
+import { playManifestKey, type PlayContext } from './playContext.js';
 import type { RegenerationCandidate } from './types.js';
 
 /** A Biome's answers, and what its order has to know of the title. */
@@ -43,7 +43,7 @@ export function titleToOrder(play: PlayContext): TitleToOrder {
 
 /** The answers of the Biome a play was asked through, as they are now; undefined when its questions are not answered. */
 export function biomeOf(play: PlayContext): HuntedBiome | undefined {
-  const { picks } = resultsSettingsFor(manifestKeyOf(play.sessionKey));
+  const { picks } = resultsSettingsFor(playManifestKey(play));
   return picks && { picks, title: titleToOrder(play) };
 }
 
