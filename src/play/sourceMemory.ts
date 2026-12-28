@@ -7,7 +7,7 @@
  *
  * Saved to `config/healthy-nzbs.json` (ready) and `config/dead-nzbs.json` (dead), in one fixed layout,
  * so a saved memory loads across builds. A dead mark is keyed by the Source, and names the Backend it was written under
- * (`backend`): one from before 0.9.0 that only says what AltMount could not play is dropped on load.
+ * (`backend`).
  *
  * Releases: a Source given with its Release's `sources` is the Release. A dead mark on it is
  * written on every one of its Sources, and a Release is dead when one of them carries a mark of the Release's, so a bad
@@ -21,7 +21,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { StreamData, ReleaseSource } from './types.js';
-import { activeBackendId, BACKEND_ID } from '../backends/types.js';
+import { activeBackendId } from '../backends/types.js';
 import { READY_MEMORY_TTL_SECONDS, DEAD_MEMORY_MAX_MB } from '../config/fixedValues.js';
 import { episodeOf, type PlayContext } from './playContext.js';
 import { pruneIndexerUnavailableMarks, MULTI_EPISODE_BLOCKED_ERROR } from './utils.js';
@@ -197,21 +197,6 @@ interface SerializedDeadEntry {
   backend?: string;
 }
 
-/** What a grab says of a link the indexer took down or an NZB that is none: true whatever Backend plays it. */
-const BAD_GRAB_WORDS = /Failed to download NZB from .+: 404\b|\(code 300\)|Invalid NZB\b/;
-/** How a dead mark starts when the checks, Unscramble or the Backends from before 0.9.0 wrote it. */
-const RETIRED_WORDS = /^(?:Health check: |Play-time check: |Gate: |Unscramble |Unravel |AltMount |Video file (?:not servable|no longer available)\b)/;
-
-/**
- * True for a saved mark that says only what AltMount, or a check made for it, could not play. The Yamata Reactor plays
- * much of that (RAR4, encrypted, cut in pieces), so the mark is dropped when it loads. A mark this Backend wrote stays,
- * and so does one for a link that is gone or a bad NZB.
- */
-function isRetiredBackendMark(entry: SerializedDeadEntry): boolean {
-  const message = entry.error?.message ?? '';
-  return entry.backend !== BACKEND_ID && RETIRED_WORDS.test(message) && !BAD_GRAB_WORDS.test(message);
-}
-
 /** How a dead mark starts when an indexer took its link down (LinkGoneError's words, nzbGrab.ts). */
 const GONE_LINK_WORDS = /^(?:Failed to download NZB from .+: 4\d\d\b|Indexer says the NZB is gone \(code 300\))/;
 
@@ -243,10 +228,8 @@ function loadFromDisk(): void {
   try {
     const stored = JSON.parse(fs.readFileSync(DEAD_NZB_CACHE_FILE, 'utf-8')) as Record<string, SerializedDeadEntry>;
     const { kept: raw, dropped } = pruneIndexerUnavailableMarks(stored);
-    let retired = 0;
     let goneLinks = 0;
     for (const [key, entry] of Object.entries(raw)) {
-      if (isRetiredBackendMark(entry)) { retired++; continue; }
       const expiresAt = entry.expiresAt || Infinity;
       if (expiresAt <= now) continue;
       const error = new Error(entry.error.message);
@@ -275,9 +258,8 @@ function loadFromDisk(): void {
     }
     if (deadMarks.size) console.log(`💾 Loaded ${deadMarks.size} dead marks from disk`);
     if (dropped.length) console.log(`🧹 Dropped ${dropped.length} dead mark(s) caused by an unavailable indexer, not a bad Source`);
-    if (retired) console.log(`🧹 Dropped ${retired} dead mark(s) from before 0.9.0: the Yamata Reactor checks those Sources again`);
     if (goneLinks) console.log(`🧹 Corrected ${goneLinks} dead mark(s) for a link one indexer took down: the Release may still play from another indexer`);
-    if (dropped.length || retired || goneLinks) saveCacheToDisk();
+    if (dropped.length || goneLinks) saveCacheToDisk();
   } catch {}
 }
 
