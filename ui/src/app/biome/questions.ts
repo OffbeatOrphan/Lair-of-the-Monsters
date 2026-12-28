@@ -56,7 +56,7 @@ export const EXTRA_CHOICES = choices(EXTRAS, EXTRA_NAMES, {
   trusted: 'From the TRaSH Guides lists',
 });
 export const LAST_RESORT_CHOICES = choices(LAST_RESORTS, LAST_RESORT_NAMES, {
-  cinema: 'Filmed off the big screen: shaky, with bad sound',
+  cinema: 'Filmed in a cinema, or copied from its own file',
   threeD: 'Two pictures side by side',
   burnedIn: 'They can’t be turned off',
   aiUpscale: 'Old video upscaled, remastered or recolored by AI',
