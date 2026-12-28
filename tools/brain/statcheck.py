@@ -6,7 +6,7 @@ Prints missing articles per file, split into video parts and par2 files.
 import json, os, re, sys, threading, queue
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from nntp import Conn, provider  # noqa: E402
+import nntp  # noqa: E402
 import xml.etree.ElementTree as ET
 
 NS = {'n': 'http://www.newzbin.com/DTD/2003/nzb'}
@@ -22,16 +22,19 @@ def articles(path):
     return out
 
 
-def main():
-    arts = articles(sys.argv[1])
-    host, port, user, pw = provider()
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 1:
+        sys.exit('usage: python3 -I tools/brain/statcheck.py <file.nzb>')
+    arts = articles(args[0])
+    host, port, user, pw = nntp.provider()
     q = queue.Queue()
     for a in arts:
         q.put(a)
     missing, errors, lock = [], [], threading.Lock()
 
     def work():
-        c = Conn(host, port, user, pw)
+        c = nntp.Conn(host, port, user, pw)
         while True:
             try:
                 a = q.get_nowait()
@@ -40,7 +43,7 @@ def main():
             try:
                 r = c.cmd(f'STAT <{a[2]}>')
             except Exception:  # reconnect once
-                c = Conn(host, port, user, pw)
+                c = nntp.Conn(host, port, user, pw)
                 r = c.cmd(f'STAT <{a[2]}>')
             if r.startswith('223'):
                 continue
@@ -68,6 +71,5 @@ def main():
     print(json.dumps(rep, indent=1))
 
 
-if len(sys.argv) != 2:
-    sys.exit('usage: python3 -I tools/brain/statcheck.py <file.nzb>')
-main()
+if __name__ == '__main__':
+    main()
