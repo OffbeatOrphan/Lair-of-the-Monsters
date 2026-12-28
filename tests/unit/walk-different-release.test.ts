@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Walk, WALK_MAX_GRABS, huntReleaseKey, type WalkDecision } from '../../src/play/walk.ts';
+import { MAX_RELEASE_NAME_LENGTH } from '../../src/parsers/metadataParsers.ts';
 
 interface FakeSource {
   title: string;
@@ -428,4 +429,28 @@ test('a Release to grab again keeps priority ahead of unfailed releases and defe
   assert.deepEqual(kinds(blocked(walk, 0)), ['markDead 0', 'grab 2']);
   assert.deepEqual(kinds(blocked(walk, 2, { left: ['Beta'] })), ['grab 2'], 're-grabs HOLED ahead of TWO');
   assert.deepEqual(walk.grabCount, 4);
+});
+
+test('huntReleaseKey stays linear and length-bounded on long repeated-extension strings (including through Walk)', () => {
+  const hostile = `${'.mkv'.repeat(16_000)}x`;
+  const start = performance.now();
+  const key = huntReleaseKey(hostile);
+  const elapsed = performance.now() - start;
+  assert.ok(key.length > 0 && key.length <= MAX_RELEASE_NAME_LENGTH, `huntReleaseKey must bound output length (got ${key.length})`);
+  assert.equal(key, 'mkv'.repeat(128));
+  assert.ok(elapsed < 50, `huntReleaseKey must stay linear on 64k repeating extensions (took ${elapsed.toFixed(1)}ms)`);
+
+  const allExtStart = performance.now();
+  assert.equal(huntReleaseKey('.mkv'.repeat(16_000)), '');
+  assert.ok(performance.now() - allExtStart < 50, 'huntReleaseKey must stay linear on 64k all-extension strings');
+
+  const { walk } = walkOf([
+    { title: hostile },
+    { title: `${hostile}.mkv.nzb` },
+    { title: 'Comet.2024.2160p.Remux-TWO' },
+  ], { inFlight: 1 });
+  walk.start();
+  const walkStart = performance.now();
+  assert.deepEqual(kinds(blocked(walk, 0)), ['markDead 0', 'grab 2']);
+  assert.ok(performance.now() - walkStart < 50, 'Walk releaseKey grouping must stay linear');
 });
