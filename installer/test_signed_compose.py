@@ -536,6 +536,22 @@ class TheSettingsAreTheFoldersOwners(test_update.Update):
         self.assertEqual((self.told()['state'], self.laptop.runs()), ('went back', '0.1.1'), self.said)
         self.assertIn('also-elsewhere', self.told()['failed'])
 
+    def test_a_folder_that_became_roots_meanwhile_gets_no_root_in_env(self):
+        """B's helper stops at B's check; the helper that carries on finds the folder root's, and starts nothing as root."""
+        self.b(helper(then='# 0.1.2\ndef stops(self, *a):\n    sys.exit(1)\nUpdate.check = stops'))
+        run = self.laptop.run
+
+        def then_roots(argv, cwd=None, limit=None, env=None):
+            done = run(argv, cwd, limit, env)
+            if argv[:2] == ['docker', 'compose'] and 'up' in argv:
+                self.laptop.folder_owner = (0, 0)
+            return done
+        self.laptop.run = then_roots
+        self.click(14)
+        self.assertIsNone(self.laptop.runs())
+        self.assertEqual(self.folder_now()['.env'], OF_THE_OWNER)  # as the update left it, while the folder was the user's
+        self.assertEqual(self.owner_of('config/reactor-catalog/one.film'), (2001, 2002))
+
     def envs(self, text, mode=0o644):
         self.mine('.env', text)
         os.chmod(self.env, mode)

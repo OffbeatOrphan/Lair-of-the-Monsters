@@ -2672,7 +2672,10 @@ class Update:
     def settings_to_the_owner(self):
         """Codename: Kaiju runs as the folder's owner, so the folder's own values (.env) name that user, and everything in
         the settings folder is given to them, for them alone: a Version up to 0.9.4 ran as the user .env named, and its
-        files are that user's. In an update, once the copy of the settings is whole. Links are left as they are."""
+        files are that user's. In an update, once the copy of the settings is whole. Links are left as they are. A folder
+        of root's is left alone: nothing is started from it, and .env never names root."""
+        if self.owner.uid == 0 or self.owner.gid == 0:
+            return
         with self.alive.while_waiting(COPY_LIMIT):
             if name_owner_in_env(self.laptop, self.owner):
                 log(self.laptop, self.folder, f"{self.folder}/.env now names the folder's user ({self.owner.uid}:"
