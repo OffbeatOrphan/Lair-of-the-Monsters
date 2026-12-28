@@ -17,6 +17,9 @@ from test_hand_over import HELPERS, helper
 from test_install import APP_IMAGE, GID, Install, TAG, UID, stored, values, version_compose
 from test_rescue import full_disk
 
+# what the program may be started with: none of it is Docker's to see
+INHERITED = {'COMPOSE_FILE': '/home/owner/another.yml', 'COMPOSE_ENV_FILES': '/home/owner/another.env',
+             'COMPOSE_PROJECT_NAME': 'another', 'COMPOSE_PROFILES': 'more'}
 ROGUE_COMPOSE = (
     'name: codename-kaiju\n'
     'services:\n'
@@ -162,6 +165,27 @@ class InstallUsesSignedCompose(Install):
         for run in self.laptop.compose_runs:
             self.assertEqual(run['argv'][run['argv'].index('-f') + 1], self.signed_compose('now'))
             self.assertEqual(run['argv'][run['argv'].index('--env-file') + 1], '/dev/null')
+
+
+class ComposesOwnVariablesAreNotPassedOn(Install):
+    def test_install_gives_compose_none_of_the_compose_variables_it_was_started_with(self):
+        with mock.patch.dict(os.environ, INHERITED):
+            code, out = self.install()
+        self.assertEqual(code, 0, out)
+        run, = self.laptop.compose_runs
+        self.assertEqual([k for k in run['env'] if k.startswith('COMPOSE_')], [])
+
+
+class ComposesOwnVariablesAreNotPassedOnByAnUpdate(test_update.Update):
+    def test_update_and_going_back_give_compose_none_of_the_compose_variables_the_helper_was_started_with(self):
+        self.laptop.silent = ('0.1.2',)
+        self.laptop.compose_runs.clear()
+        with mock.patch.dict(os.environ, INHERITED):
+            self.click(14)
+        self.assertEqual(self.told()['state'], 'went back', self.said)
+        self.assertEqual(len(self.laptop.compose_runs), 2)
+        for run in self.laptop.compose_runs:
+            self.assertEqual([k for k in run['env'] if k.startswith('COMPOSE_')], [])
 
 
 class UpdateUsesSignedCompose(test_update.Update):

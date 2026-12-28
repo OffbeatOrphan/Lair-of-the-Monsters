@@ -530,6 +530,11 @@ class ProgramsOutput(unittest.TestCase):
         code, out, errors = codename_kaiju.Laptop().run(['sh', '-c', r"printf 'log \377\376 line\n'; printf 'err \377\n' >&2"])
         self.assertEqual((code, out, errors), (0, 'log \ufffd\ufffd line\n', 'err \ufffd\n'))
 
+    def test_a_program_gets_the_environment_it_is_given_and_nothing_else(self):
+        with mock.patch.dict(os.environ, {'INHERITED': 'yes'}):
+            code, out, _ = codename_kaiju.Laptop().run(['/usr/bin/env'], env={'GIVEN': 'this'})
+        self.assertEqual((code, out), (0, 'GIVEN=this\n'))
+
 
 class DockerChecks(Install):
     """Each stops with upstream's auto-installers' words, made for Linux, and makes nothing (never installs or
