@@ -1,0 +1,130 @@
+// A request to TVDB that failed or timed out is no answer: the Title lookup never keeps it as "no remake" or "no English
+// name" for a day, however late it fails, and leaves TVDB alone for a minute before it asks the same thing again. A real
+// "no" is kept a day. All through resolveTitle, which the stream list calls; TVDB and Cinemeta are stand-ins.
+// Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/title-lookup-failures.test.ts
+import { after, beforeEach, mock, test } from 'node:test';
+import assert from 'node:assert/strict';
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { configData } from '../../src/config/index.ts';
+import { resolveTitle, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from '../../src/addon/titleResolver.ts';
+import { clearTvdbToken } from '../../src/idResolver.ts';
+import { captureLogs } from './capture-logs.ts';
+
+/** How TVDB answers one kind of request: as usual, a status, no answer in the request's own time, or `none` (it has none). */
+type Mode = 'ok' | 'none' | 'timeout' | 404 | 500;
+const usual: Record<'search' | 'translation' | 'episodeName', Mode> = { search: 'ok', translation: 'ok', episodeName: 'ok' };
+const tvdb = { ...usual };
+const SHOW = 'Glass Harbor', NATIVE = '유리 항구';
+/** Shows are told apart by their TVDB ID; an odd one is Korean. */
+const korean = (id: string) => Number(id) % 2 === 1;
+const series = (id: string) => ({ id: Number(id), name: korean(id) ? `${NATIVE} ${id}` : `${SHOW} ${id}`, year: '2026',
+  originalLanguage: korean(id) ? 'kor' : 'eng', nameTranslations: ['eng'] });
+/** What each request asked TVDB for, in order. */
+const asked: string[] = [];
+
+function answerOf(url: URL, params: Record<string, string>): { mode: Mode; data: unknown } {
+  const path = url.pathname;
+  if (path === '/v4/login') return { mode: 'ok', data: { data: { token: 'synthetic-token' } } };
+  const remote = /\/remoteid\/tt(\d+)$/.exec(path);
+  if (remote) return { mode: 'ok', data: { data: [{ series: series(remote[1]) }] } };
+  const extended = /\/series\/(\d+)\/extended$/.exec(path);
+  if (extended) return { mode: 'ok', data: { data: series(extended[1]) } };
+  const english = /\/series\/(\d+)\/translations\/eng$/.exec(path);
+  if (english) return { mode: tvdb.translation, data: { data: tvdb.translation === 'none' ? {} : { name: `${SHOW} ${english[1]}` } } };
+  if (path === '/v4/search') {
+    const found = [{ name: params.query, year: '2026' }, { name: params.query, year: '1994' }];
+    return { mode: tvdb.search, data: { data: tvdb.search === 'none' ? [] : found } };
+  }
+  const episode = /\/episodes\/(\d+)\/translations\/eng$/.exec(path);
+  if (episode) return { mode: tvdb.episodeName, data: { data: { name: 'The Pier' } } };
+  const episodes = /\/series\/(\d+)\/episodes\/default$/.exec(path);
+  if (episodes) return { mode: 'ok', data: { data: { episodes: [{ id: Number(episodes[1]) * 10, seasonNumber: 1, number: 1, name: korean(episodes[1]) ? '부두' : 'The Pier', nameTranslations: ['eng'] }] }, links: { next: null } } };
+  return { mode: 404, data: {} };
+}
+
+/** The requests TVDB holds until their own time is up; `timeOut` ends those held now, as axios does after 5 s. */
+const held: (() => void)[] = [];
+const timeOut = () => { for (const end of held.splice(0)) end(); };
+const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestConfig) => {
+  const url = new URL(cfg.url ?? '');
+  cfg.adapter = async () => {
+    const { mode, data } = url.host === 'api4.thetvdb.com' ? answerOf(url, cfg.params ?? {}) : { mode: 500 as Mode, data: {} };
+    if (url.host === 'api4.thetvdb.com') asked.push(url.pathname);
+    if (mode === 'timeout') {
+      await new Promise<void>(end => { held.push(end); });
+      throw new AxiosError('timeout of 5000ms exceeded', 'ECONNABORTED', cfg);
+    }
+    const status = typeof mode === 'number' ? mode : 200;
+    const response = { data, status, statusText: '', headers: {}, config: cfg };
+    if (status !== 200) throw new AxiosError(`Request failed with status code ${status}`, undefined, cfg, undefined, response);
+    return response;
+  };
+  return cfg;
+});
+
+const saved = configData.searchConfig;
+configData.searchConfig = { tvdbApiKey: 'synthetic-key' };
+let clock = 0;
+const now = Date.now;
+mock.method(Date, 'now', () => now() + clock);
+/** Move the app's clock on. */
+const pass = (minutes: number) => { clock += minutes * 60_000 + 1000; };
+beforeEach(() => { Object.assign(tvdb, usual); asked.length = 0; clearTvdbToken(); });
+after(() => { mock.restoreAll(); axios.interceptors.request.eject(interceptor); configData.searchConfig = saved; });
+
+const timesAsked = (part: RegExp) => asked.filter(p => part.test(p)).length;
+const SEARCH = /^\/v4\/search$/, TRANSLATION = /\/series\/\d+\/translations\/eng$/;
+
+async function lookUp(tvdbId: number, by: 'imdb' | 'tvdb' = 'imdb'): Promise<ResolvedTitleInfo & { ms: number }> {
+  let info: ResolvedTitleInfo | undefined;
+  const at = performance.now();
+  await captureLogs(async () => { info = by === 'imdb' ? await resolveTitle('series', `tt${tvdbId}`, 1, 1) : await resolveTitle('series', `tvdb:${tvdbId}`, 1, 1, tvdbId); });
+  return { ...info!, ms: performance.now() - at };
+}
+/** A lookup TVDB holds a request of: it ends at its 2 s, then that request times out. Whether it brought facts after all. */
+async function lookUpHeld(tvdbId: number, by: 'imdb' | 'tvdb' = 'imdb') {
+  const info = await lookUp(tvdbId, by);
+  assert.ok(info.ms >= LOOKUP_LIMIT_MS - 50 && info.ms < LOOKUP_LIMIT_MS + 500, `the lookup took ${info.ms} ms`);
+  let late: boolean | undefined;
+  await captureLogs(async () => {
+    void info.lateFacts!.then(got => { late = got; });
+    // One that ends may let the next out, held too: each times out until the lookup's sources are all done
+    while (late === undefined) { timeOut(); await new Promise(turn => setImmediate(turn)); }
+  });
+  return { info, late };
+}
+
+test('a remake check that times out after the 2 s is not kept as "no remake"', async () => {
+  tvdb.search = 'timeout';
+  const { info, late } = await lookUpHeld(1002);
+  assert.equal(info.hasRemake, undefined);
+  assert.equal(late, false, 'a failure brings no facts: the saved list stays');
+  tvdb.search = 'ok';
+  pass(1);
+  assert.equal((await lookUp(1002)).hasRemake, true, 'asked again, and found');
+});
+
+test('a remake check that fails is not asked again on every request while TVDB is down, and costs them no wait', async () => {
+  tvdb.search = 'timeout';
+  await lookUpHeld(1004);
+  for (let i = 0; i < 3; i++) {
+    const { ms, hasRemake } = await lookUp(1004);
+    assert.ok(ms < 1000, `the next lookup took ${ms} ms`);
+    assert.equal(hasRemake, undefined, 'not known, never "no"');
+  }
+  assert.equal(timesAsked(SEARCH), 1, 'asked once in the minute');
+  tvdb.search = 500;
+  pass(1);
+  await lookUp(1004);
+  await lookUp(1004);
+  assert.equal(timesAsked(SEARCH), 2, 'once more in the next minute');
+});
+
+test('a real "no remake" is kept', async () => {
+  tvdb.search = 'none';
+  assert.equal((await lookUp(1006)).hasRemake, false);
+  tvdb.search = 'ok';
+  pass(60);
+  assert.equal((await lookUp(1006)).hasRemake, false);
+  assert.equal(timesAsked(SEARCH), 1);
+});

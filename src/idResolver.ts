@@ -19,6 +19,13 @@ import { normalizeOriginalLanguage } from './utils/languageCodes.js';
 // Cache resolved IDs for 24 hours
 const idCache = new NodeCache({ stdTTL: 86400 });
 
+/** How long a request to TVDB that failed is left alone (s): the minute the name lookup leaves a failed service out. */
+const FAILED_S = 60;
+/** A failed request is no answer and never kept as one. This only leaves the same request alone for a minute, so a TVDB
+ *  that is down is not asked, and waited for, by every lookup meanwhile. */
+const markFailed = (cacheKey: string): void => { idCache.set(`failed:${cacheKey}`, true, FAILED_S); };
+const failedLately = (cacheKey: string): boolean => idCache.has(`failed:${cacheKey}`);
+
 /** A title's ID at another place, as a Newznab search takes it. */
 export interface ExternalId { idParam: string; idValue: string }
 
@@ -353,9 +360,10 @@ export function getCachedPremiereYear(imdbId: string): string | undefined {
  * Detect if a TV show has a remake/reboot by searching TVDB for shows with the same title.
  * Returns true if 2+ results share the same normalized title with different years.
  * Cached for 24 hours since remake status doesn't change.
- * Falls back to false if TVDB key is not configured (year-only filtering still applies).
+ * Undefined, never a "no", when TVDB gave no answer: no key, or the request failed, now or within the last minute
+ * (year-only filtering still applies).
  */
-export async function detectRemake(title: string): Promise<boolean> {
+export async function detectRemake(title: string): Promise<boolean | undefined> {
   const cacheKey = `remake:${title.toLowerCase()}`;
   const cached = idCache.get<{ remake: boolean; years?: string[] }>(cacheKey);
   if (cached !== undefined) {
@@ -363,8 +371,13 @@ export async function detectRemake(title: string): Promise<boolean> {
     return cached.remake;
   }
 
+  if (failedLately(cacheKey)) return undefined;
+
   const token = await getTvdbToken();
-  if (!token) return false;
+  if (!token) {
+    markFailed(cacheKey);
+    return undefined;
+  }
 
   try {
     const response = await timeTitleRequest('TVDB', 'remakes', () => axios.get('https://api4.thetvdb.com/v4/search', {
@@ -404,7 +417,8 @@ export async function detectRemake(title: string): Promise<boolean> {
     return false;
   } catch (error) {
     console.warn(`⚠️  Remake detection failed for "${named(title)}":`, (error as Error).message);
-    return false;
+    markFailed(cacheKey);
+    return undefined;
   }
 }
 
