@@ -68,7 +68,7 @@ import { createInstallRoutes } from './routes/install.js';
 import { isNewer, isVersion, readNewestVersion } from './setup/newestVersion.js';
 import { createVersionRoutes } from './routes/version.js';
 import { checkYamataReactorReadiness, startStartupCheck } from './setup/startupCheck.js';
-import { loginResult, type LoginResult, type UsenetLogin } from './setup/loginResult.js';
+import { testProviderLogin } from './setup/providerLogin.js';
 import { HelperRepair } from './setup/helperRepair.js';
 import { Updating } from './setup/updating.js';
 import { videoPlaying } from './play/playingFile.js';
@@ -182,15 +182,6 @@ const syncProvider = async (): Promise<string> => {
 
 // The Usenet page's two checks, which the start-up check runs too.
 const verifyTlsCertificates = () => config.healthChecks?.verifyTlsCertificates !== false;
-
-const testProviderLogin = async (s: UsenetLogin): Promise<LoginResult> => {
-  const backend = getActiveBackend();
-  if (!backend.loginTest) return loginResult({ ok: false, message: `the ${backend.label} has no login test` });
-  return loginResult(await backend.loginTest({
-    ...s,
-    verifyTlsCertificates: s.verifyTlsCertificates ?? verifyTlsCertificates(),
-  }));
-};
 
 const reactorState = async () => {
   const backend = getActiveBackend();

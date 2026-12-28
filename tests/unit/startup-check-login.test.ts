@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createKaijuBackend, setKaijuBackendForTests } from '../../src/backends/index.js';
-import { testUsenetLogin, type LoginResult } from '../../src/health/usenetLoginTest.js';
+import { testProviderLogin, type LoginResult } from '../../src/setup/providerLogin.js';
 import { startStartupCheck } from '../../src/setup/startupCheck.js';
 import { captureLogs } from './capture-logs.ts';
 
@@ -19,7 +19,7 @@ async function answered(line: string): Promise<LoginResult> {
     loginTest: async () => (code === '281' ? { ok: true, message } : { ok: false, code: Number(code), message }),
   });
   try {
-    return await testUsenetLogin({ host: 'news.example', port: 563, useTLS: true, username: 'made-up', password: 'made-up' });
+    return await testProviderLogin({ host: 'news.example', port: 563, useTLS: true, username: 'made-up', password: 'made-up' });
   } finally {
     setKaijuBackendForTests(null);
   }
