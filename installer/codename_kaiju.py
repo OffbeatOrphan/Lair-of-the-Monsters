@@ -1510,7 +1510,7 @@ def playing_now(laptop, folder):
     return stat.S_ISREG(st.st_mode) and -AHEAD <= age <= FRESH
 
 
-# Looking for a newer Version, as the helper starts and every 6 hours by the computer's clock, so the hours
+# Looking for a newer Version, as the helper starts and every hour by the computer's clock, so the hours
 # it slept count: the list of the repo's Releases, and of them the highest number above the Version that runs. A Version
 # is offered only Versions no longer marked a pre-release; a Test Version is offered both, pre-releases too. One
 # not signed by the owner, or whose Version file names another number, is passed over for the next highest. When the list
@@ -1524,7 +1524,7 @@ FIRST_PLACE = 'https://api.github.com/repos/OffbeatOrphan/Codename-Kaiju/release
 # Nothing here writes it, and Codename: Kaiju cannot reach it; what it leads to must be signed all the same.
 ROOTS_PLACE = '/etc/codename-kaiju/place'
 PLACES_FILE = 'place.json'  # in the helper's own folder: Places, below
-LOOK_FOR_VERSION = 6 * 3600  # seconds between looks
+LOOK_FOR_VERSION = 3600  # seconds between looks
 LOOK_AGAIN = 300  # seconds between looks while the list has not answered since the helper started
 LOOK_LIMIT = 60  # seconds a look's downloads may keep the helper's other jobs waiting
 LIST_SIZE, SMALL = 10 << 20, 64 << 10  # the most bytes read of the list, and of a Version file or a signature
