@@ -1,0 +1,202 @@
+// Which Source a hunt tries next, and when it asks the backup indexers: a list from the shared cache, a Release whose
+// indexer refused or took its link down until another indexer brings a copy, and the unsure odd names after every other
+// maybe. The app's own search, list, play route and hunt run; the indexers, the title services and the Yamata Reactor
+// are stand-ins. The release names are made up.
+// Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/hunt-order-and-backups.test.ts
+import { after, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import type { AddressInfo } from 'node:net';
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import express from 'express';
+import { redirectConfigDir } from './redirect-config.ts';
+import { badSource, standInReactor, until, type PrepareAnswer } from './stand-in-reactor.ts';
+
+const redirected = redirectConfigDir('ck-hunt-order-');
+const LAPTOP = 'laptop-key', TV = 'tv-key';
+fs.writeFileSync(path.join(redirected.tmpDir, 'users.json'), JSON.stringify({
+  jwtSecret: 'synthetic-jwt-secret', deviceProfiles: true,
+  users: [{
+    id: 'viewer-1', username: 'viewer', passwordHash: 'synthetic', createdAt: '2026-11-01T00:00:00.000Z',
+    manifests: [{ id: LAPTOP, name: 'Laptop', createdAt: '2026-11-01T00:00:00.000Z' }, { id: TV, name: 'TV', createdAt: '2026-11-02T00:00:00.000Z' }],
+  }],
+}));
+
+const { createKaijuBackend, setKaijuBackendForTests } = await import('../../src/backends/index.ts');
+const { config, configData } = await import('../../src/config/index.ts');
+const { streamsFor, clearSearchCache } = await import('../../src/addon/index.ts');
+const { requestContext } = await import('../../src/requestContext.ts');
+const { handleStream } = await import('../../src/play/streamHandler.ts');
+const { createPlayStreamRoutes } = await import('../../src/routes/play.ts');
+const { clearRegenerationGroups, getRegenerationGroup } = await import('../../src/play/regeneration.ts');
+const { forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
+const { decodeTileEnvelope } = await import('../../src/play/redirectHelpers.ts');
+
+const GB = 1_000_000_000;
+const servers: http.Server[] = [];
+const listen = async (handler: http.RequestListener): Promise<string> => {
+  const server = http.createServer(handler);
+  servers.push(server);
+  await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+};
+
+// The Yamata Reactor: every release is healthy unless `reactorSays` has another answer for its name.
+const reactorSays = new Map<string, PrepareAnswer>();
+const DEAD = badSource('missing_articles');
+const reactor = await standInReactor(asked => reactorSays.get(asked.release.title) ?? {});
+setKaijuBackendForTests(createKaijuBackend({ socketPath: reactor.socketPath, getProviders: () => [] }));
+
+// The title services know the films a test adds; they place no odd name (their searches do not answer).
+const films = new Map<string, { name: string; year: string }>();
+const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestConfig) => {
+  const url = new URL(cfg.url ?? '');
+  if (url.hostname === '127.0.0.1') return cfg;
+  const id = /tt\d+/.exec(url.pathname)?.[0] ?? `tt${/\/3\/movie\/(\d+)$/.exec(url.pathname)?.[1]}`;
+  const film = films.get(id);
+  const data = !film ? undefined
+    : url.host === 'v3-cinemeta.strem.io' ? { meta: { id, imdb_id: id, type: 'movie', name: film.name, year: film.year, releaseInfo: film.year } }
+    : url.pathname.startsWith('/3/find/') ? { movie_results: [{ id: Number(id.slice(2)), title: film.name, original_title: film.name, original_language: 'en', release_date: `${film.year}-06-01`, genre_ids: [18] }], tv_results: [] }
+    : url.pathname.startsWith('/3/movie/') ? { id: Number(id.slice(2)), title: film.name, release_date: `${film.year}-06-01`, runtime: 120, release_dates: { results: [] }, alternative_titles: { titles: [] } }
+    : undefined;
+  cfg.adapter = async () => {
+    if (!data) throw new AxiosError(`no stand-in for ${cfg.url}`, 'ECONNREFUSED', cfg);
+    return { data, status: 200, statusText: 'OK', headers: {}, config: cfg };
+  };
+  return cfg;
+});
+
+interface Offered { title: string; size: number; /** Found by the title's ID only, as an odd name is. */ byId?: boolean }
+interface IndexerSays { backup?: boolean; /** Its search answers wait for `release()`. */ held?: boolean; /** How it answers the grab of an NZB, when not with the NZB. */ grab?: (title: string) => number | undefined }
+/** An indexer that has `offered`. `grabbed`: the releases whose NZB it was asked for, in order. */
+async function makeIndexer(name: string, offered: Offered[], { backup = false, held = false, grab = () => undefined }: IndexerSays = {}) {
+  const grabbed: string[] = [], waiting: (() => void)[] = [];
+  let asked = 0, holds = held;
+  const base = await listen((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://indexer');
+    if (url.pathname.startsWith('/nzb/')) {
+      const title = decodeURIComponent(url.pathname.slice('/nzb/'.length, -'.nzb'.length));
+      grabbed.push(title);
+      const status = grab(title);
+      if (status) { res.writeHead(status); res.end(); return; }
+      res.end(`<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="p" date="1" subject="&quot;a.mkv&quot; yEnc (1/1)"><groups><group>g</group></groups><segments><segment bytes="100" number="1">${name}-${title}@x</segment></segments></file></nzb>`);
+      return;
+    }
+    asked++;
+    const shown = offered.filter(r => !r.byId || url.searchParams.has('imdbid'));
+    const items = shown.map(r => `<item><title>${r.title}</title><guid>${name}-${r.title}</guid><link>${base}/nzb/${encodeURIComponent(r.title)}.nzb</link>`
+      + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="${r.size * GB}"/></item>`).join('');
+    const send = () => {
+      res.writeHead(200, { 'Content-Type': 'text/xml;charset=UTF-8' });
+      res.end(`<?xml version="1.0"?><rss version="2.0" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel><newznab:response offset="0" total="${shown.length}"/>${items}</channel></rss>`);
+    };
+    if (holds) waiting.push(send); else send();
+  });
+  return {
+    name, grabbed, get asked() { return asked; },
+    release() { holds = false; waiting.splice(0).forEach(send => send()); },
+    entry: { name, url: `${base}/api`, apiKey: 'k', enabled: true, ...(backup ? { backup: true } : {}), caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] } },
+  };
+}
+
+const app = express();
+app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ config, handleStream }));
+const base = await listen(app);
+
+const saved = { ...configData }, playDefaults = { ...config.play! };
+/** Sources hunted at once; no Ambush unless `ambush`: a hunt begins with a press. */
+const hunting = (candidateCount: number, ambush = false) => {
+  process.env.PLAY_CANDIDATE_COUNT = String(candidateCount); // a tuning number: it works with the dev switch on
+  configData.play = { ...playDefaults, whenToResolve: ambush ? 'on-results' : 'on-tile-selection' };
+};
+beforeEach(() => {
+  clearSearchCache();
+  clearRegenerationGroups();
+  forgetDeadSources();
+  reactorSays.clear();
+  Object.assign(configData, { searchConfig: { tmdbApiKey: 'test-tmdb-key' }, devDiagnostics: true, filters: { sortOrder: ['quality', 'videoTag', 'size', 'visualTag', 'audioTag'], enabledPriorities: { resolution: {} } } });
+  hunting(1);
+});
+after(() => {
+  axios.interceptors.request.eject(interceptor);
+  setKaijuBackendForTests(null);
+  reactor.close();
+  for (const s of servers) { s.closeAllConnections(); s.close(); }
+  Object.assign(configData, saved);
+  redirected.restore();
+});
+
+type Entry = { url: string; title: string };
+type Indexer = Awaited<ReturnType<typeof makeIndexer>>;
+const listOf = async (film: string, profile = LAPTOP): Promise<Entry[]> =>
+  (await requestContext.run({ baseUrl: base, pathPrefix: '/stremio', manifestKey: profile }, () => streamsFor('movie', film))).streams as Entry[];
+const search = (film: string, indexers: Indexer[], profile = LAPTOP): Promise<Entry[]> => {
+  configData.indexers = indexers.map(i => i.entry) as never;
+  return listOf(film, profile);
+};
+const envelope = (entry: Entry) => decodeTileEnvelope(new URL(entry.url).searchParams.get('t')!)!;
+const titleOf = (entry: Entry): string => envelope(entry).title as string;
+const listed = (entries: Entry[]): string[] => entries.slice(1).map(titleOf);
+const entryOf = (entries: Entry[], title: string): Entry => entries.slice(1).find(e => titleOf(e) === title)!;
+const groupOf = (entries: Entry[]) => getRegenerationGroup(envelope(entries[0]).fbg as string)!;
+
+/** The release a Player ends on, its self-redirects followed; undefined: the failure video. */
+const plays = async (url: string): Promise<string | undefined> => {
+  for (let hop = 0; hop < 10; hop++) {
+    const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20_000) });
+    await res.body?.cancel();
+    if (res.status !== 302) return undefined;
+    const to = new URL(res.headers.get('location')!);
+    if (/\/play\/v$/.test(to.pathname)) return reactor.prepares.find(p => to.searchParams.get('path')!.includes(p.key.slice(0, 12)))?.release.title;
+    url = to.href;
+  }
+  throw new Error('still redirected');
+};
+/** The releases the Reactor was asked to make ready since `from`, in order, each time a new one was tried. */
+const triedSince = (from: number): string[] => reactor.prepares.slice(from).map(p => p.release.title).filter((t, i, all) => t !== all[i - 1]);
+let nextFilm = 9200001;
+/** A new film: its id, and its releases' names. `r` is sure; `maybe` has a word more in its name, `odd` another name. */
+const film = (name: string) => {
+  const id = `tt${nextFilm++}`;
+  films.set(id, { name, year: '2021' });
+  const dotted = (s: string) => s.replace(/[ .]+/g, '.');
+  return {
+    id,
+    r: (group: string) => dotted(`${name} 2021 2160p.WEB-DL.H.265-${group}`),
+    maybe: (group: string) => dotted(`${name} CE 2021 2160p.WEB-DL.H.265-${group}`),
+    odd: (group: string) => dotted(`Zebra Umbrella Parade 2021 2160p.WEB-DL.H.265-${group}`),
+  };
+};
+/** Every sure Release of a full download allowance: the indexer still answers searches. */
+const REFUSES = () => 429;
+
+test('a list from the shared cache offers the backups to its hunt: a second Device profile whose sure Sources all fail plays the backup\'s', async () => {
+  const { id, r } = film('Quiet Harbor');
+  const bad = r('AAAA'), good = r('BBBB');
+  reactorSays.set(bad, DEAD);
+  const main = await makeIndexer('Main', [{ title: bad, size: 20 }]);
+  const backup = await makeIndexer('Backup', [{ title: good, size: 12 }], { backup: true });
+  await search(id, [main, backup]);
+  const entries = await listOf(id, TV);
+  assert.deepEqual(listed(entries), [bad]);
+  assert.equal(backup.asked, 0, 'the TV\'s list came from the cache, its sure Source kept, and asked no backup');
+  assert.equal(await plays(entries[0].url), good, 'Pulse Hunt on the TV');
+  const asks = backup.asked;
+  assert.ok(asks > 0);
+  // The laptop's hunt has the same offer: the answer is shared, the backup is not asked again.
+  forgetDeadSources();
+  assert.equal(await plays((await listOf(id))[0].url), good);
+  assert.equal(backup.asked, asks);
+});
+
+test('a clicked entry of a list from the shared cache asks the backups too', async () => {
+  const { id, r } = film('Amber Crossing');
+  const bad = r('AAAA'), good = r('BBBB');
+  reactorSays.set(bad, DEAD);
+  const backup = await makeIndexer('Backup', [{ title: good, size: 12 }], { backup: true });
+  await search(id, [await makeIndexer('Main', [{ title: bad, size: 20 }]), backup]);
+  const entries = await listOf(id, TV);
+  assert.equal(await plays(entryOf(entries, bad).url), good);
+});
