@@ -67,6 +67,9 @@ export interface Recalled {
   ready?: StreamData;
   /** Why it is a bad Source, for every episode or for this play's. */
   dead?: Error;
+  /** Dead only because each of its Sources is, by a mark of its own indexer's (`linkOnly`): a copy on another indexer
+   *  may still play. */
+  onIndexersOnly?: true;
 }
 
 // ── Keys ──────────────────────────────────────────────────────────────
@@ -391,8 +394,10 @@ export function recall(source: { nzbUrl: string; title: string; sources?: Releas
   const each = sourcesOf(source).map(s => recallOne(s, episodePattern, now));
   const ready = each.find(r => r.ready)?.ready;
   const marks = each.map(r => r.mark);
-  const dead = (marks.find(m => m && !m.linkOnly) ?? (marks.every(m => m) ? marks[0] : undefined))?.error;
-  return { ...(ready ? { ready } : {}), ...(dead ? { dead } : {}) };
+  const whole = marks.find(m => m && !m.linkOnly)?.error;
+  if (whole) return { ...(ready ? { ready } : {}), dead: whole };
+  const dead = marks.every(m => m) ? marks[0]?.error : undefined;
+  return { ...(ready ? { ready } : {}), ...(dead ? { dead, onIndexersOnly: true as const } : {}) };
 }
 
 /** Whether anything is remembered of a Source for any episode (ready, or dead for every episode): the coarse check

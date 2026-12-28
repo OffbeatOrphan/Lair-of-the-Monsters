@@ -19,6 +19,7 @@ import { withStepRef, logStep, timeStepSync, logTitleLookup } from '../utils/ste
 import { startProcessTrace } from '../utils/processTrace.js';
 import { config } from '../config/index.js';
 import { SEARCH_CACHE_TTL_SECONDS } from '../config/fixedValues.js';
+import { FAILED_LOOKUP_S, onFailedLookup } from '../utils/failedLookups.js';
 import { setRelist } from '../play/streamHandler.js';
 import { clearRegenerationGroups, addToRegenerationGroup, clearTimeoutEntries, headStart, listAsked, isPlayEntryActive, clearResolvedSessions, offerBackups, clearBackupAsks, type RegenerationCandidate } from '../play/index.js';
 import { sessionKeyOf, type PlayContext } from '../play/playContext.js';
@@ -415,10 +416,19 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     console.log('═══ Title Resolution ' + '═'.repeat(42));
 
     // === STEP 1: TITLE RESOLUTION + STEP 2 SEARCH CONTEXT ===
+    // A list made while a lookup failed is saved for a minute only: the title is searched again soon after the place
+    // works again. One that fails only after the list was saved leaves it a minute from then.
+    let keepS = SEARCH_CACHE_TTL_SECONDS;
+    const heard = <T>(lookUp: () => T): T => onFailedLookup(() => {
+      if (keepS === FAILED_LOOKUP_S) return;
+      keepS = FAILED_LOOKUP_S;
+      cache.ttl(cacheKey, keepS);
+      console.log(`⏱️  Title lookup: a request failed for ${type} ${id}; its list is saved for ${keepS} s`);
+    }, lookUp);
     const lookupAt = Date.now();
-    const { titleInfo, searchCtx } = await resolveTitleAndBuildSearchCtx({
+    const { titleInfo, searchCtx } = await heard(() => resolveTitleAndBuildSearchCtx({
       type, imdbId, season, episode, animeId, animeResolved, tvdbIdFromRequest, tmdbIdFromRequest,
-    });
+    }));
     logTitleLookup(Date.now() - lookupAt);
 
     const facts = titleFactsOf(titleInfo, searchCtx);
@@ -426,7 +436,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     // at most the title lookup's 2 s from now (the search nearly always takes longer). None: no length check.
     const lengthAskedAt = Date.now();
     const episodeLength = type === 'series' && season !== undefined && episode !== undefined
-      ? resolveEpisodeRuntimeFromTmdb(imdbId, season, episode).catch(() => undefined) : undefined;
+      ? heard(() => resolveEpisodeRuntimeFromTmdb(imdbId, season, episode)).catch(() => undefined) : undefined;
     // A source of the title lookup that missed its limit is kept for the title's next request, a replay of this
     // episode too: once its facts are in, this list, asked without them, leaves the cache and is not
     // cached again (an empty one would stay 2.5 h).
@@ -442,7 +452,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       if (lateFactsIn) return;
       const skipEmptyCache = found.length === 0 && !allAnswered;
       if (!skipEmptyCache) {
-        cache.set<SavedSearch>(cacheKey, { found, facts }, SEARCH_CACHE_TTL_SECONDS);
+        cache.set<SavedSearch>(cacheKey, { found, facts }, keepS);
       } else {
         console.log(`⏭️  Skipping cache write — 0 results for ${type} ${imdbId} (an indexer did not answer)`);
       }
@@ -453,7 +463,7 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
     // others' answers hold none: both ask the list's rule; a slower indexer's Sources come later (`late`).
     const titleRule = ruleFor(facts);
     const { play, rule } = titleRule;
-    const answer = await kaijuSearch(searchCtx, rule);
+    const answer = await heard(() => kaijuSearch(searchCtx, rule));
     const length = episodeLength && await within(episodeLength, Math.max(0, LOOKUP_LIMIT_MS - (Date.now() - lengthAskedAt)), undefined);
     if (length) { facts.tmdbLength = length; play.length = length; }
 
