@@ -261,3 +261,19 @@ test('a clicked entry\'s hunt tries a backup indexer\'s maybe before an unsure o
   assert.equal(await plays(entryOf(entries, bad).url), late);
   assert.deepEqual(triedSince(from), [bad, late]);
 });
+
+test('a clicked entry whose link its indexer took down is dead on that indexer alone: a copy found later on another one is listed and plays', async () => {
+  const { id, r } = film('Marble Orchard');
+  const gone = r('AAAA');
+  const first = await makeIndexer('First', [{ title: gone, size: 20 }], { grab: () => 404 });
+  const entries = await search(id, [first]);
+  assert.equal(await plays(entryOf(entries, gone).url), undefined, 'the failure video');
+  clearSearchCache();
+  assert.deepEqual(listed(await search(id, [first])), [], 'dead while that link is all there is');
+  clearSearchCache();
+  const second = await makeIndexer('Second', [{ title: gone, size: 20 }]);
+  const again = await search(id, [first, second]);
+  assert.deepEqual(listed(again), [gone]);
+  assert.equal(await plays(entryOf(again, gone).url), gone);
+  assert.deepEqual([first.grabbed, second.grabbed], [[gone], [gone]], 'the taken down link was not asked for again');
+});
