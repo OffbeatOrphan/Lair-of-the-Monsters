@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::time::Duration;
 
+use base64::Engine as _;
 use infinidysk_nntp::{ArticleFuture, Body, RepairKey};
 use provider::{BYTES, Rules};
 use reactor::repair_hook::{NoopRepair, RepairLookup};
@@ -638,6 +639,39 @@ async fn another_account_is_tested_on_its_own_plan() {
         assert_eq!((seen.0.load(SeqCst), seen.1.load(SeqCst)), (1, 1));
     }
     assert_eq!(theirs.seen.peak.load(SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_prepare_refuses_an_nzb_listing_too_many_files() {
+    let provider = provider::start(Rules::default());
+    let inside = Inside::start(Arc::new(NoopRepair));
+    inside
+        .configure(&json!({"providers": [spec("one", provider.port, 1)]}))
+        .await;
+    let mut xml = String::with_capacity(50_001 * 36 + 128);
+    xml.push_str(
+        "<nzb><file subject='\"a.mkv\"'><segments><segment bytes='10' number='1'>a@x</segment></segments></file>",
+    );
+    for _ in 1..50_001 {
+        xml.push_str("<file subject='\"b.txt\"'></file>");
+    }
+    xml.push_str("</nzb>");
+    let body = json!({
+        "jobId": "many-files",
+        "key": "many-files",
+        "lane": "blocking",
+        "release": {"title": "Film.2024"},
+        "nzb": base64::engine::general_purpose::STANDARD.encode(xml),
+    });
+    let (status, said) = inside
+        .ask("POST", "/v1/prepare", body.to_string().as_bytes())
+        .await;
+    assert_eq!(status, 422, "{said}");
+    assert_eq!(
+        (&said["reason"], &said["isBadSource"]),
+        (&"bad_nzb".into(), &true.into()),
+        "{said}"
+    );
 }
 
 #[tokio::test]
