@@ -110,7 +110,7 @@ export async function fetchFromIndexer(url: string, options: IndexerFetchOptions
         return { ok, status: res.status, statusText: res.statusText, text: async () => '', json: async () => ({}), headers: headersMap, discard: () => {} };
       }
       current = requireWebAddress(new URL(location, current).toString());
-      console.log(`  ↪️  Redirect ${res.status} → ${current}`);
+      console.log(`  ↪️  Redirect ${res.status} → ${current.origin}`);
       continue;
     }
     // axios takes the Content-Encoding out of the headers it hands on once it unpacks; the answer's own lines still say it.
