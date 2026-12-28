@@ -17,7 +17,8 @@ use reactor::state::{AppState, Dirs};
 use reactor::types::{ApiError, Lane, MAX_BODY_BYTES, Notice, NoticeKind, NzbHole, PrepareRequest};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{UnixListener, UnixStream};
+use tokio::net::{TcpListener, UnixListener, UnixStream};
+use tokio::sync::Notify;
 
 struct Inside {
     app: AppState,
@@ -544,6 +545,69 @@ async fn a_changed_login_is_tried_again_while_the_provider_still_counts_the_clos
     let mut login = one.clone();
     login["verifyTls"] = false.into();
     assert_eq!(tested(&inside, &login).await, (true.into(), Value::Null));
+}
+
+/// On a plan of two connections, a held place does not stop a second login test from taking an idle connection's place.
+#[tokio::test]
+async fn a_second_login_test_uses_a_free_connection_on_a_plan_of_two_while_the_first_holds_a_place()
+{
+    let provider = provider::start(Rules {
+        plan: 2,
+        late: Duration::from_millis(120),
+        ..Rules::default()
+    });
+    let second_port = provider.another_port(Rules::default());
+    let inside = Inside::start(Arc::new(NoopRepair));
+    let one = spec("one", provider.port, 2);
+    inside.configure(&json!({"providers": [one]})).await;
+    // Open both connections of the plan and let both become idle.
+    let (a, b) = tokio::join!(
+        inside.app.usenet.stat(Lane::Blocking, "a@x"),
+        inside.app.usenet.stat(Lane::Blocking, "b@x"),
+    );
+    a.unwrap();
+    b.unwrap();
+    until(|| provider.seen.open.load(SeqCst) == 2).await;
+
+    let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let silent_port = silent.local_addr().unwrap().port();
+    let accepted = Arc::new(Notify::new());
+    let release = Arc::new(Notify::new());
+    let (accepted_task, release_task) = (Arc::clone(&accepted), Arc::clone(&release));
+    tokio::spawn(async move {
+        if let Ok((stream, _)) = silent.accept().await {
+            accepted_task.notify_one();
+            release_task.notified().await;
+            drop(stream);
+        }
+    });
+
+    let mut held_login = one.clone();
+    held_login["port"] = silent_port.into();
+    let mut second_login = one.clone();
+    second_login["port"] = second_port.into();
+
+    let (first, ()) = tokio::join!(tested(&inside, &held_login), async {
+        accepted.notified().await;
+        until(|| provider.seen.open.load(SeqCst) == 1).await;
+        // A second changed-login test evicts the free idle worker instead of timing out on the held place.
+        let second = tokio::time::timeout(Duration::from_secs(2), tested(&inside, &second_login))
+            .await
+            .expect("second changed-login test does not wait on the held place");
+        assert_eq!(second, (true.into(), Value::Null));
+        // Re-open the second worker, then run a saved-login test while the first still holds its place.
+        inside.app.usenet.stat(Lane::Blocking, "c@x").await.unwrap();
+        until(|| provider.seen.open.load(SeqCst) == 1).await;
+        let saved = tokio::time::timeout(Duration::from_secs(2), tested(&inside, &one))
+            .await
+            .expect("saved-login test does not wait on the held place");
+        assert_eq!(saved, (true.into(), Value::Null));
+        release.notify_one();
+    });
+    assert_eq!(first, (false.into(), Value::Null));
+    let (peak, refused) = (&provider.seen.peak, &provider.seen.refused);
+    assert!(peak.load(SeqCst) <= 2, "peak {}", peak.load(SeqCst));
+    assert_eq!(refused.load(SeqCst), 0);
 }
 
 /// Another name at the same server, and the same name at another server: neither is the saved account.
