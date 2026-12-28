@@ -59,17 +59,19 @@ test('a chain of episodes names only its own; a range names every one between it
   }
 });
 
-test('an episode range wider than the cap keeps only its listed ends and stays bounded', () => {
-  const title: FlowTitle = { type: 'series', name: 'Some Show', season: 1, episode: 100 };
-  assert.equal(episodesInRun('Some.Show.S01E01-E251.1080p', 1, 100), 251);
-  assert.equal(strictMatch('Some.Show.S01E01-E251.1080p', title).ok, true);
-  assert.equal(episodesInRun('Some.Show.S01E0001-E9999.1080p', 1, 100), undefined);
-  assert.equal(strictMatch('Some.Show.S01E0001-E9999.1080p', title).ok, false);
-  assert.equal(episodesInRun('Some.Show.S01E0001-E9999.1080p', 1, 1), 2);
-  // Repeated wide chains in one release title stay bounded in time and entries.
+test('wide episode and season ranges match every episode in the span without expanding a list', () => {
+  const anime: FlowTitle = { type: 'series', name: 'One Piece', season: 1, episode: 500 };
+  assert.equal(strictMatch('One.Piece.S01E0001-E1100.1080p', anime).ok, true);
+  assert.equal(episodesInRun('One.Piece.S01E0001-E1100.1080p', 1, 500), 1100);
+  assert.equal(episodesInRun('One.Piece.S01E0001-E1100.1080p', 1, 1101), undefined);
+  assert.equal(episodesInRun('Some.Show.S01E01-E03.S01E02-E05.1080p', 1, 4), 5);
+  assert.equal(episodesInRun('Some.Show.S01E01-E03.S01E05.1080p', 1, 2), 4);
+  // Absurdly wide episode and season ranges stay constant-cost per marker.
   const many = 'Some.Show.' + Array.from({ length: 40 }, (_, k) => `S${String(k + 1).padStart(2, '0')}E0001-E9999`).join('.');
   const started = performance.now();
-  assert.equal(strictMatch(many, title).ok, false);
+  assert.equal(strictMatch(many, { type: 'series', name: 'Some Show', season: 1, episode: 500 }).ok, true);
+  assert.equal(episodesInRun(many, 1, 500), 9999);
+  assert.equal(strictMatch('Some.Show.S001-S999.1080p', { type: 'series', name: 'Some Show', season: 500, episode: 1 }).ok, true);
   assert.ok(performance.now() - started < 100);
 });
 
