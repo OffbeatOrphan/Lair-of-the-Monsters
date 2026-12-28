@@ -162,8 +162,8 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
       return { status: r.status, body: (await r.json()) as any };
     };
 
-    // 1. Verify GET /api/usenet/altmount returns active Yamata Reactor status + live metrics.
-    const engineReply = await api('/api/usenet/altmount');
+    // 1. Verify GET /api/usenet/reactor returns active Yamata Reactor status + live metrics.
+    const engineReply = await api('/api/usenet/reactor');
     assert.equal(engineReply.status, 200);
     assert.equal(engineReply.body.ok, true);
     assert.equal(engineReply.body.backend, 'kaiju');
@@ -333,11 +333,11 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     page.on('request', r => { if (r.method() === 'GET' && r.url().endsWith('/api/distributor-settings')) asks.push(r.url()); });
     const playbackWith = async (engine: { status: number; json: unknown }, ready: () => Promise<void>) => {
       asks.length = 0;
-      await page.route('**/api/usenet/altmount', route => route.fulfill(engine));
+      await page.route('**/api/usenet/reactor', route => route.fulfill(engine));
       await page.goto(`${base}/playback`);
       await ready();
       await page.waitForLoadState('networkidle');
-      await page.unroute('**/api/usenet/altmount');
+      await page.unroute('**/api/usenet/reactor');
       return asks.length;
     };
     const failed = page.getByText('Couldn\'t load the Yamata Reactor\'s settings: The server is busy.');
@@ -347,12 +347,12 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     assert.equal(await playbackWith({ status: 200, json: { ok: true, state: 'Connected, built in' } }, () => nameless.waitFor()), 0);
 
     // The Usenet page's rail says a failed look too, beside a tuning form that loaded, and Check again finds it back.
-    await page.route('**/api/usenet/altmount', route => route.fulfill({ status: 503, json: { error: 'The server is busy.' } }));
+    await page.route('**/api/usenet/reactor', route => route.fulfill({ status: 503, json: { error: 'The server is busy.' } }));
     await openUsenet();
     await railRegion().getByText('Status unavailable').waitFor();
     await railRegion().getByText('The server is busy.').waitFor();
     assert.equal(await tuningRegion().getByText(/Saved for when/).count(), 0, 'the numbers are in use, whatever the look said');
-    await page.unroute('**/api/usenet/altmount');
+    await page.unroute('**/api/usenet/reactor');
     await railRegion().getByRole('button', { name: 'Check again' }).click();
     await railRegion().getByText('Running, built in').waitFor();
     asks.length = 0;

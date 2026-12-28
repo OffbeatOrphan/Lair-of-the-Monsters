@@ -37,7 +37,7 @@ app.use('/api/usenet', createUsenetProviderRoutes({
   },
   getVerifyTlsCertificates: () => verifyTls,
   setVerifyTlsCertificates: (on) => { verifyTls = on; },
-  altmount: () => { throw new Error('unused'); },
+  reactorState: () => { throw new Error('unused'); },
 }));
 
 const server = app.listen(0, '127.0.0.1');

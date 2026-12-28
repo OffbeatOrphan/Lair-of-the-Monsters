@@ -12,7 +12,7 @@ test('server.ts runs the Yamata Reactor: start, start-up check, saves, both Clea
     await says(/is running!/);
     await says(/Start-up check: Yamata Reactor reached, the Usenet provider logged in/);
     const check = startupCheck();
-    assert.deepEqual([check.altmount, check.provider], ['reached', 'logged in']);
+    assert.deepEqual([check.reactor, check.provider], ['reached', 'logged in']);
     assert.equal(asked('/v1/login-test').length, 1, 'the Reactor makes the login');
     assert.deepEqual(asked('/v1/config').map(c => c.providers[0].password), ['synthetic-word']);
 
@@ -22,7 +22,7 @@ test('server.ts runs the Yamata Reactor: start, start-up check, saves, both Clea
     const tuning = await api('PUT', '/api/distributor-settings', { send_threshold: 200 });
     assert.equal(tuning.settings.send_threshold, 200);
     assert.equal(asked('/v1/config').at(-1).settings.send_threshold, 200, 'a saved number reaches it');
-    const engine = await api('GET', '/api/usenet/altmount');
+    const engine = await api('GET', '/api/usenet/reactor');
     assert.deepEqual([engine.ok, engine.backend, Object.values(engine.reactor ?? {}).includes(7)], [true, 'kaiju', true]);
 
     await api('POST', '/api/status/clear-history');

@@ -13,7 +13,7 @@ import test_update
 from test_hand_over import A, HELPERS, OTHER_UNIT, UNIT, Killed, helper
 from test_install import stored
 from test_rescue import full_disk
-from test_update import COMPOSE, GOOD, SIGNATURE, VERSION_FILE, Update, compose_file, images
+from test_update import COMPOSE, OF_0_9_4, SIGNATURE, VERSION_FILE, Update, compose_file, images
 
 B = helper(OTHER_UNIT, then='# the helper of 0.1.2')
 NO_ROOM = test_update.GoingBackWithTrouble.NO_ROOM
@@ -117,7 +117,7 @@ class AGoodGoingBack(GoBack):
         self.assertEqual([n for n in start if n.startswith(('config/new-helper', 'config/update-request', 'config/startup-check'))], [])
 
     def test_as_old_start_up_check_does_not_count(self):
-        self.mine(self.AS_COPY + 'config/startup-check.json', json.dumps({'version': '0.1.1', **GOOD}))
+        self.mine(self.AS_COPY + 'config/startup-check.json', json.dumps({'version': '0.1.1', **OF_0_9_4}))
         self.laptop.a_says = []
         self.go_back(12)
         self.assertIn('Codename: Kaiju 0.1.1 did not say whether it works', self.told()['failed'])
@@ -273,7 +273,7 @@ class GoingBackThatFails(Failing):
                 ('Codename: Kaiju 0.1.1 did not answer.', {'silent': ('0.1.1',)}),
                 ("Codename: Kaiju 0.1.1 can't stream:", {'a_says': [(5, {'provider': 'logged in'})]}),
                 ('Codename: Kaiju 0.1.1 could not log in to the Usenet provider: 481',
-                 {'a_says': [(5, {**GOOD, 'provider': 'failed', 'providerDetail': '481'})]})):
+                 {'a_says': [(5, {**OF_0_9_4, 'provider': 'failed', 'providerDetail': '481'})]})):
             with self.subTest(words):
                 self.setUp()
                 self.fails(words, 'Codename: Kaiju 0.1.2 works again.', **laptop)
