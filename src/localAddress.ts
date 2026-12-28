@@ -87,12 +87,6 @@ export function requirePublicHost(address: URL): void {
   if (net.isIP(host) && isLocalIp(host)) throw new LocalAddressError(host);
 }
 
-/** Throws InternetAddressError when the address's host is written as an internet IP address. A name is left to the lookup. */
-export function requireLocalHost(address: URL): void {
-  const host = hostOf(address);
-  if (net.isIP(host) && !isLocalIp(host)) throw new InternetAddressError(host);
-}
-
 /**
  * Whether a web address is local, as its owner typed it: a host written as an IP address by that address, a name by
  * the addresses it has now, local when any one of them is. A computer at home often has a private IPv4 address and an

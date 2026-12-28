@@ -13,7 +13,7 @@
 import type { Readable } from 'node:stream';
 import axios from 'axios';
 import { BodyTooLargeError, limits } from './limits.js';
-import { InternetAddressError, isLocalIp, LocalAddressError, localOnly, publicOnly, requireLocalHost, requirePublicHost } from './localAddress.js';
+import { InternetAddressError, LocalAddressError, localOnly, publicOnly, requirePublicHost } from './localAddress.js';
 import { requireWebAddress } from './webAddress.js';
 
 /** Redirects followed; the next one is not. */
@@ -91,7 +91,6 @@ export async function fetchFromIndexer(url: string, options: IndexerFetchOptions
   for (let redirects = 0; ; redirects++) {
     const enforceLocalHop = local && firstHopLocal && redirects === 0;
     if (!local) requirePublicHost(current);
-    if (enforceLocalHop) requireLocalHost(current);
     const res = await axios.request<Readable>({
       url: current.href,
       method: method ?? 'GET',
@@ -104,13 +103,6 @@ export async function fetchFromIndexer(url: string, options: IndexerFetchOptions
       proxy: false,
       ...(local ? (enforceLocalHop ? localOnly : {}) : publicOnly),
     }).catch((err: unknown) => { throw failureOf(err, signal); });
-    if (enforceLocalHop) {
-      const peer = (res.request as { socket?: { remoteAddress?: string } } | undefined)?.socket?.remoteAddress;
-      if (peer && !isLocalIp(peer)) {
-        res.data.destroy();
-        throw new InternetAddressError(current.hostname);
-      }
-    }
     const headersMap = new Map<string, string>();
     for (const [k, v] of Object.entries(res.headers)) headersMap.set(k.toLowerCase(), Array.isArray(v) ? v.join(', ') : String(v));
     const location = headersMap.get('location');
