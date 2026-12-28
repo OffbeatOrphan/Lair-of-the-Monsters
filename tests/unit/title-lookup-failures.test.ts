@@ -128,3 +128,53 @@ test('a real "no remake" is kept', async () => {
   assert.equal((await lookUp(1006)).hasRemake, false);
   assert.equal(timesAsked(SEARCH), 1);
 });
+
+for (const by of ['imdb', 'tvdb'] as const) {
+  const id = by === 'imdb' ? 2001 : 3001;
+  test(`a TVDB translation that fails is not kept as "none", nor is the show without it (by its ${by} ID)`, async () => {
+    tvdb.translation = 500;
+    const failed = await lookUp(id, by);
+    assert.equal(failed.title, '', 'no place gives a Latin name');
+    assert.equal(failed.year, '2026', 'TVDB\'s other facts are used');
+    const once = timesAsked(TRANSLATION);
+    await lookUp(id, by);
+    assert.equal(timesAsked(TRANSLATION), once, 'not asked again within the minute');
+    tvdb.translation = 'ok';
+    pass(1);
+    assert.equal((await lookUp(id, by)).title, `${SHOW} ${id}`, 'asked again, and named');
+  });
+
+  test(`one that times out after the 2 s is not kept either, and the show's other facts come at once meanwhile (by its ${by} ID)`, async () => {
+    tvdb.translation = 'timeout';
+    const { late } = await lookUpHeld(id + 2, by);
+    assert.equal(late, true, 'TVDB\'s other facts came late');
+    const next = await lookUp(id + 2, by);
+    assert.ok(next.ms < 1000, `the next lookup took ${next.ms} ms`);
+    assert.equal(next.year, '2026');
+    assert.equal(next.title, '');
+    tvdb.translation = 'ok';
+    pass(1);
+    assert.equal((await lookUp(id + 2, by)).title, `${SHOW} ${id + 2}`, 'asked again, and named');
+  });
+
+  for (const none of [404, 'none'] as const) {
+    test(`a translation TVDB does not have (${none}) is kept (by its ${by} ID)`, async () => {
+      const show = id + (none === 404 ? 4 : 6);
+      tvdb.translation = none;
+      assert.equal((await lookUp(show, by)).title, '');
+      const once = timesAsked(TRANSLATION);
+      tvdb.translation = 'ok';
+      pass(60);
+      assert.equal((await lookUp(show, by)).title, '');
+      assert.equal(timesAsked(TRANSLATION), once);
+    });
+  }
+}
+
+test('an episode name whose translation times out late is not kept in the other script', async () => {
+  tvdb.episodeName = 'timeout';
+  await lookUpHeld(4001);
+  tvdb.episodeName = 'ok';
+  pass(1);
+  assert.equal((await lookUp(4001)).episodeName, 'The Pier', 'asked again, and named');
+});

@@ -9,7 +9,7 @@
 
 import axios from 'axios';
 import NodeCache from 'node-cache';
-import { resolveTitleFromTmdb, resolveTvAlternativeTitlesFromTmdb, resolveTitleFromTvdb, resolveEpisodeCountFromTvdb, resolveEpisodeCountFromTvdbId, resolveRuntimeFromTmdb, getCachedPremiereYear, getCachedAlternativeTitles, detectRemake, fetchTvdbRecordById, knownIds, resolveFilmTvdbId, type ExternalId, type TitleIds } from '../idResolver.js';
+import { resolveTitleFromTmdb, resolveTvAlternativeTitlesFromTmdb, resolveTitleFromTvdb, resolveEpisodeCountFromTvdb, resolveEpisodeCountFromTvdbId, resolveRuntimeFromTmdb, getCachedPremiereYear, getCachedAlternativeTitles, detectRemake, fetchTvdbRecordById, knownIds, resolveFilmTvdbId, type ExternalId, type MaybeUnnamed, type TitleIds } from '../idResolver.js';
 import { isStylizedTitle } from '../parsers/titleMatching.js';
 import { isAnimeByImdbId, lookupByImdbId, lookupByTvdbId, getKitsuImdbEntries, getManamiByMalId, getManamiByKitsuId } from '../anime/animeDatabase.js';
 import { rankOtherNames, rankForeignNames, isReleaseName, inLatinLetters, noOtherNames, spelling, ASKED_OTHER_NAMES, type OtherName, type OtherNames, type NameAsk } from '../anime/otherNames.js';
@@ -79,7 +79,8 @@ interface Running<T> { answer: Promise<T | undefined>; late: boolean }
 const running = new Map<string, Running<unknown>>();
 
 /** Start asking one source (`id` is `<source>:<key>`), kept in `running` until it answers; a failure is no answer, and
- *  an answer that came late is kept for the title's next request. */
+ *  an answer that came late is kept for the title's next request, unless its English name could not be asked: the
+ *  lookup itself keeps that one, for a minute. */
 function startAsk<T>(source: string, key: string, id: string, ask: () => Promise<T | null | undefined>): Running<T> {
   const started: Running<T> = {
     answer: ask().then(v => v ?? undefined, (error: Error) => {
@@ -91,7 +92,7 @@ function startAsk<T>(source: string, key: string, id: string, ask: () => Promise
   running.set(id, started);
   void started.answer.then(v => {
     running.delete(id);
-    if (started.late && v !== undefined) {
+    if (started.late && v !== undefined && !(v as MaybeUnnamed).nameFailed) {
       lateAnswers.set(id, v);
       console.log(`⏱️  Title lookup: ${source} answered late for ${named(key)}; kept for the title's next request`);
     }
