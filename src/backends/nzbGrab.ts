@@ -8,6 +8,7 @@
 import { config as globalConfig } from '../config/index.js';
 import { userAgent } from '../userAgent.js';
 import { fetchFromIndexer } from '../indexerFetch.js';
+import { namedIndexerIsLocal } from '../indexers/indexerPlace.js';
 import { getCachedNzbContent, cacheNzbContent } from '../health/nzbContentCache.js';
 import { trackGrab } from '../statsTracker.js';
 import { sourceFailure, isSourceFailure } from './types.js';
@@ -78,6 +79,7 @@ export async function grabNzb(
         headers: { 'User-Agent': downloadUserAgent },
         signal: controller.signal,
         maxBytes: limits.nzbBytes,
+        local: await namedIndexerIsLocal(indexerName),
       });
       if (nzbResponse.ok) body = await nzbResponse.text();
       else status = { code: nzbResponse.status, text: `${nzbResponse.status} ${nzbResponse.statusText}`.trim() };
