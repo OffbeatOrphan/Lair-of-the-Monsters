@@ -7,7 +7,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { grabNzb } from '../../src/backends/nzbGrab.ts';
+import { grabNzb, walkGrab } from '../../src/backends/nzbGrab.ts';
 import { fetchFromIndexer } from '../../src/indexerFetch.ts';
 import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
 import { isIndexerUnavailableMessage, pruneIndexerUnavailableMarks } from '../../src/play/utils.ts';
@@ -26,6 +26,9 @@ const indexer = http.createServer((req, res) => {
   if (path.startsWith('/503')) { res.writeHead(503); res.end('maintenance'); return; }
   if (path.startsWith('/html')) { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>login please</html>'); return; }
   if (path.startsWith('/unclosed-errors')) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end('<error '.repeat(15_000)); return; }
+  if (path.startsWith('/unclosed-quote')) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end('<error description="' + 'a'.repeat(50_000)); return; }
+  if (path.startsWith('/quoted-gt-300')) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end('<?xml version="1.0"?><error description="age > 3000 days: item gone" code="300"/>'); return; }
+  if (path.startsWith('/quoted-gt-100')) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end('<?xml version="1.0"?><error code="100" description="requests > 100/day"/>'); return; }
   // An error payload (200 with a Newznab <error>): /apierror/<code>/<description>.
   const apiError = path.match(/^\/apierror\/(\d+)\/([^?]+)/);
   if (apiError) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end(`<?xml version="1.0"?><error code="${apiError[1]}" description="${decodeURIComponent(apiError[2])}"/>`); return; }
@@ -111,6 +114,29 @@ test('a large reply with repeated unclosed error tags is rejected promptly', asy
   const testElapsedMs = performance.now() - testStart;
   assert.equal(tested.ok, false);
   assert.ok(testElapsedMs < 250, `runTestSearch took ${Math.round(testElapsedMs)} ms`);
+
+  const unclosedStart = performance.now();
+  const unclosedErr = await failure('/unclosed-quote');
+  assert.equal(isSourceFailure(unclosedErr), false, unclosedErr.message);
+  assert.ok(performance.now() - unclosedStart < 250);
+});
+
+test('an error tag whose quoted description contains ">" keeps both description and trailing code', async () => {
+  let caught: unknown;
+  await captureLogs(async () => {
+    try {
+      await walkGrab(`${base}/quoted-gt-300?n=${++n}`, `Quoted Gt ${n}`, '', 'FakeIndexer');
+    } catch (e) {
+      caught = e;
+    }
+  });
+  assert.ok(caught instanceof Error, 'expected walkGrab to throw');
+  assert.equal(isSourceFailure(caught), true, caught.message);
+  assert.match(caught.message, /code 300.*age > 3000 days: item gone/);
+
+  const tested = await runTestSearch(fetchFromIndexer, `${base}/quoted-gt-100`, 'k', 'ua', true);
+  assert.equal(tested.ok, false);
+  assert.match(tested.message, /requests > 100\/day/);
 });
 
 // A 200 with a Newznab error payload is sorted by its code, as an HTTP answer is by its status.

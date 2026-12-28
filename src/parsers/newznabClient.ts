@@ -66,13 +66,26 @@ export function parseNewznabErrorTag(body: string): { code?: string; description
   const startMatch = /<error(?=\s|\/|>)/i.exec(head);
   if (!startMatch) return null;
   const start = startMatch.index;
-  const close = head.indexOf('>', start);
   const limit = Math.min(head.length, start + ERROR_TAG_MAX_CHARS);
-  const end = close === -1 ? limit : Math.min(close + 1, limit);
+  let quote: string | null = null;
+  let end = limit;
+  for (let i = start + startMatch[0].length; i < limit; i++) {
+    const ch = head[i];
+    if (quote !== null) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '>') {
+      end = i + 1;
+      break;
+    }
+  }
   const tag = head.slice(start, end);
+  const codeMatch = /\bcode=(?:"(\d+)"|'(\d+)')/i.exec(tag);
+  const descMatch = /\bdescription=(?:"([^"]*)"|'([^']*)')/i.exec(tag);
   return {
-    code: /\bcode="(\d+)"/i.exec(tag)?.[1],
-    description: /\bdescription="([^"]*)"/i.exec(tag)?.[1],
+    code: codeMatch?.[1] ?? codeMatch?.[2],
+    description: descMatch?.[1] ?? descMatch?.[2],
   };
 }
 
