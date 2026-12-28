@@ -122,16 +122,17 @@ const BURNED_IN = /\bHC(?:SUBS?)?\b|\b[Kk](?:ORSUBS?|orsubs?)\b|\b[Hh](?:ARD|ard
 /** "Hardcoded" with its subtitles ("Hardcoded.Dutch.Subs"), and alone, where it could be an episode's name or a group. */
 const HARDCODED_SUBS = /\bhardcoded[ .-]+(?:[a-z]+[ .-]+)?sub(?:s|bed|titles?)?\b/i;
 const HARDCODED = /(?<!-)\bhardcoded\b|\bhardcoded\b(?=[ .-]+[a-z0-9])/i;
-/** Words that say it by themselves, wherever in the tags; "UpsUHD" is upscaled to UHD. */
-const UPSCALED = /\b(?:upscal(?:ed?|ing)|ups(?:uhd|fhd|hd|4k)|AI[ ._-]?enhanced)\b/i;
+/** Words that say it by themselves, wherever in the tags; "UpsUHD" is upscaled to UHD. Remastered or regraded by AI
+ *  ("AI.Regraded", "AI.Reg") counts too; without the AI it is an ordinary remaster. */
+const AI_ENHANCED = /\b(?:upscal(?:ed?|ing)|ups(?:uhd|fhd|hd|4k)|AI[ ._-]*(?:enhanced|remaster(?:ed|ing)?|regrad(?:ed?|ing)|reg))\b/i;
 /** "AI" or "UPS" alone is a word of titles, episodes and groups too. It is a tag right behind another tag with more of
  *  the name after it ("2160p.AI.x265", "x265.AI-GROUP"), after a hyphen or a bracket (a group's place) or the year only
- *  between two tags, and last in the name only at "4K" ("4K-Ai"). AI may have done something else: that is no upscale. */
+ *  between two tags, and last in the name only at "4K" ("4K-Ai"). AI may have done something else (subtitles, a voice): that does not count. */
 const LONE_UPSCALE = (() => {
   const sound = String.raw`(?:aac|e?-?ac-?3|ddp?\+?|dts(?:-?(?:hd|x|es))?(?:[ .-]?h?r?ma)?|truehd|flac|opus|atmos)(?:[ .]?\d[ .]\d)?`;
   const picture = String.raw`hdr(?:10)?(?:\+|p(?:lus)?)?|dv|dovi|sdr|\d\d?[ -]?bits?|\d\d\d?fps|avc|av1|dvd`;
   const tag = String.raw`(?:${SURE_TAG.source}|(?<![a-z0-9])(?:${sound}|${picture})(?![a-z0-9]))`;
-  const word = String.raw`(?:AI(?![ ._-]*(?:remaster|regrad|reg\b|interpolat|sub|dub|voice|audio))|UPS)(?![a-z0-9])`;
+  const word = String.raw`(?:AI(?![ ._-]*(?:interpolat|sub|dub|voice|audio))|UPS)(?![a-z0-9])`;
   return new RegExp([
     String.raw`${tag}[ .]+${word}(?=[^a-z0-9]+[a-z0-9])`,
     String.raw`(?:${tag}|^(?:19|20)\d\d)[^a-z0-9]{1,4}${word}[^a-z0-9]{1,4}${tag}`,
@@ -177,7 +178,7 @@ export function factsOf(release: ReleaseToRead): ReleaseFacts {
     cinema: CINEMA.includes(read.source) || HD_CAM.test(late),
     threeD: read.visualTag === '3D',
     burnedIn: BURNED_IN.test(late) || HARDCODED_SUBS.test(late) || HARDCODED.test(sure),
-    aiUpscale: UPSCALED.test(late) || LONE_UPSCALE.test(sure),
+    aiUpscale: AI_ENHANCED.test(late) || LONE_UPSCALE.test(sure),
     badlyMade: isBadlyMade(name, read.releaseGroup),
   };
 }

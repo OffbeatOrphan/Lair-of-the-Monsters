@@ -491,7 +491,7 @@ test('a clicked entry\'s hunt enforces screen caps, upload age, and backup order
 // while it was allowed does not play it either once the answer is Never.
 const SPELLINGS: [kind: keyof BiomePicks['lastResort'], tags: string[]][] = [
   ['cinema', ['1080p.HD-CAM.x264', 'HD.CAM.1080p.x264']],
-  ['aiUpscale', ['1080p.BluRay.AI.x265', '1080p.Upscaling.x265', '1080p.BluRay.UPS.x265', '1080p.upsUHD.x265']],
+  ['aiUpscale', ['1080p.BluRay.AI.x265', '1080p.Upscaling.x265', '1080p.BluRay.UPS.x265', '1080p.upsUHD.x265', '1080p.AI.Remastered.x265', '1080p.AI.Regraded.x265']],
   ['burnedIn', ['1080p.WEBRip.HARDCODED.x264', '1080p.WEB-DL.Hardcoded.Subs.H.264']],
 ];
 for (const [i, [kind, spellings]] of SPELLINGS.entries()) {
