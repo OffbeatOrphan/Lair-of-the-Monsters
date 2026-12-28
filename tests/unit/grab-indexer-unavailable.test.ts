@@ -8,6 +8,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { grabNzb } from '../../src/backends/nzbGrab.ts';
+import { fetchFromIndexer } from '../../src/indexerFetch.ts';
+import { runTestSearch } from '../../src/parsers/indexerTestSearch.ts';
 import { isIndexerUnavailableMessage, pruneIndexerUnavailableMarks } from '../../src/play/utils.ts';
 import { captureLogs } from './capture-logs.ts';
 import { isSourceFailure } from '../../src/backends/types.ts';
@@ -23,6 +25,7 @@ const indexer = http.createServer((req, res) => {
   if (path.startsWith('/429')) { res.writeHead(429, { 'Retry-After': '60' }); res.end('Too Many Requests'); return; }
   if (path.startsWith('/503')) { res.writeHead(503); res.end('maintenance'); return; }
   if (path.startsWith('/html')) { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<html>login please</html>'); return; }
+  if (path.startsWith('/unclosed-errors')) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end('<error '.repeat(15_000)); return; }
   // An error payload (200 with a Newznab <error>): /apierror/<code>/<description>.
   const apiError = path.match(/^\/apierror\/(\d+)\/([^?]+)/);
   if (apiError) { res.writeHead(200, { 'Content-Type': 'application/xml' }); res.end(`<?xml version="1.0"?><error code="${apiError[1]}" description="${decodeURIComponent(apiError[2])}"/>`); return; }
@@ -94,6 +97,20 @@ test('indexer unreachable: a plain error, not a Source failure', async () => {
 test('a body that is not an NZB is still a Source failure', async () => {
   const err = await failure('/html');
   assert.equal(isSourceFailure(err), true, err.message);
+});
+
+test('a large reply with repeated unclosed error tags is rejected promptly', async () => {
+  const started = performance.now();
+  const err = await failure('/unclosed-errors');
+  const elapsedMs = performance.now() - started;
+  assert.equal(isSourceFailure(err), false, err.message);
+  assert.ok(elapsedMs < 250, `grabNzb took ${Math.round(elapsedMs)} ms`);
+
+  const testStart = performance.now();
+  const tested = await runTestSearch(fetchFromIndexer, `${base}/unclosed-errors`, 'k', 'ua', true);
+  const testElapsedMs = performance.now() - testStart;
+  assert.equal(tested.ok, false);
+  assert.ok(testElapsedMs < 250, `runTestSearch took ${Math.round(testElapsedMs)} ms`);
 });
 
 // A 200 with a Newznab error payload is sorted by its code, as an HTTP answer is by its status.

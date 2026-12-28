@@ -8,6 +8,7 @@
  */
 
 import { BodyTooLargeError, limits } from '../limits.js';
+import { parseNewznabErrorTag } from './newznabClient.js';
 
 export type FetchLike = (url: string, options?: { headers?: Record<string, string>; signal?: AbortSignal; maxBytes?: number; local?: boolean; firstHopLocal?: boolean })
   => Promise<{ ok: boolean; status: number; statusText: string; text: () => Promise<string> }>;
@@ -39,8 +40,8 @@ export async function runTestSearch(fetchFn: FetchLike, url: string, apiKey: str
     const why = err?.name === 'TimeoutError' ? 'no answer in 15 seconds' : err?.cause?.code ?? err?.message ?? 'no answer';
     return { ok: false, message: `Test search failed: couldn't reach ${host(url)} (${why}). Check the API address.` };
   }
-  const error = /<error\b[^>]*\bdescription="([^"]*)"/i.exec(body);
-  if (error) return { ok: false, message: `Test search failed: the indexer answered “${unescapeXml(error[1])}”.` };
+  const error = parseNewznabErrorTag(body);
+  if (error?.description !== undefined) return { ok: false, message: `Test search failed: the indexer answered “${unescapeXml(error.description)}”.` };
   if (status < 200 || status >= 300) {
     return { ok: false, message: `Test search failed: the indexer answered ${status}${statusText ? ` ${statusText}` : ''}.` };
   }

@@ -14,6 +14,7 @@ import { trackGrab } from '../statsTracker.js';
 import { sourceFailure, isSourceFailure } from './types.js';
 import { BodyTooLargeError, limits } from '../limits.js';
 import { hideBracedPasswords, withoutPassword } from './nzbPassword.js';
+import { parseNewznabErrorTag } from '../parsers/newznabClient.js';
 
 /**
  * The indexer took the link down: a 404 or other 4xx, or an error payload with code 300 (no such item). A Source
@@ -118,9 +119,10 @@ export async function grabNzb(
     // An error payload (200 with a Newznab <error>) is sorted by its code, as an HTTP answer is by its status:
     // 300 (no such item) means the link is gone; every other code (1xx credentials, suspended or
     // privileges, 5xx request or download limit, ...) is the indexer refusing us, the Source kept.
-    if (nzbContent.includes('<error')) {
-      const errorMsg = nzbContent.match(/description="([^"]+)"/)?.[1] ?? 'Unknown indexer error';
-      const code = nzbContent.match(/<error[^>]*\bcode="(\d+)"/)?.[1];
+    const errorTag = parseNewznabErrorTag(nzbContent);
+    if (errorTag) {
+      const errorMsg = errorTag.description || 'Unknown indexer error';
+      const code = errorTag.code;
       if (code === '300') throw new LinkGoneError(`Indexer says the NZB is gone (code 300): ${errorMsg}`);
       throw new Error(`Indexer ${indexerForLog} refused the grab: ${errorMsg} (code ${code ?? 'none'}; indexer unavailable, Source kept)`);
     }
