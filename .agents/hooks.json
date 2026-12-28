@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "for g in \"$HOME/code/Lair-of-the-Monsters/tools/brain/agy_guard.py\" \"$HOME/code/KaijuFlow/tools/brain/agy_guard.py\" \"../tools/brain/agy_guard.py\"; do [ -f \"$g\" ] && exec python3 -I \"$g\"; done; echo '{}'",
+            "command": "no='{\"decision\":\"deny\",\"reason\":\"The guard (tools/brain/agy_guard.py) could not run, so nothing is allowed. Tell the owner.\"}'; for g in \"$HOME/code/Lair-of-the-Monsters/tools/brain/agy_guard.py\" \"$HOME/code/KaijuFlow/tools/brain/agy_guard.py\" \"tools/brain/agy_guard.py\" \"../tools/brain/agy_guard.py\"; do [ -f \"$g\" ] && { python3 -I \"$g\" || echo \"$no\"; exit 0; }; done; echo \"$no\"",
             "timeout": 25
           }
         ]
