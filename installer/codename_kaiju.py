@@ -727,12 +727,12 @@ def way_back_words(folder, name):
 
 # --- 4. The port: 1337 when nothing listens there and no container publishes it, else the next free one up.
 PORT = 1337
-MIN_PORT, MAX_PORT = 1024, 65535  # unprivileged TCP ports
+MIN_PORT, MAX_PORT = 1, 65535  # every TCP port there is
 ENV_LIMIT = 64 << 10  # bytes: .env holds three lines
 
 
 def valid_port(port):
-    """Whether `port` is a whole unprivileged TCP port number (1024 to 65535)."""
+    """Whether `port` is a whole TCP port number (1 to 65535)."""
     return isinstance(port, int) and not isinstance(port, bool) and MIN_PORT <= port <= MAX_PORT
 
 
@@ -756,7 +756,7 @@ def pick_port(laptop, kept=None):
 
 def kept_port(folder):
     """The port in a kept folder's own values (.env), or None when it holds none. Opened down from the home folder without
-    following a link, within ENV_LIMIT bytes, and accepted only as an unprivileged port number."""
+    following a link, within ENV_LIMIT bytes, and accepted only as a port number."""
     try:
         with folder_fd(*in_folder(folder)) as inside, open_entry(inside, '.env') as fd:
             if not stat.S_ISREG(os.fstat(fd).st_mode):

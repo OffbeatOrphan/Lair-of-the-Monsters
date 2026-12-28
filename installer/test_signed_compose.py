@@ -4,6 +4,7 @@ port from .env, across installing, updating, going back and repairing, on the st
 """
 import contextlib
 import io
+import json
 import os
 import pwd
 import shutil
@@ -16,7 +17,7 @@ import test_go_back
 import test_rescue_setup
 import test_update
 from test_hand_over import HELPERS, helper
-from test_install import APP_IMAGE, GID, Install, TAG, UID, stored, values, version_compose
+from test_install import APP_IMAGE, GID, Enough, Install, TAG, UID, stored, values, version_compose
 from test_rescue import full_disk
 
 # what the program may be started with: none of it is Docker's to see
@@ -37,8 +38,8 @@ ROGUE_COMPOSE = (
 
 
 class EnvPortReading(Install):
-    """Reading CODENAME_KAIJU_PORT from a kept folder's .env without following links, within a size limit, and only for
-    unprivileged TCP ports (1024-65535)."""
+    """Reading CODENAME_KAIJU_PORT from a kept folder's .env without following links, within a size limit, as a plain
+    number from 1 to 65535."""
 
     def setUp(self):
         super().setUp()
@@ -79,25 +80,34 @@ class EnvPortReading(Install):
         port, _ = self.install_with_env(write_raw)
         self.assertEqual(port, 1450)
 
-    def test_only_valid_unprivileged_ports_are_kept(self):
-        for bad in ('0', '80', '1023', '65536', '99999', 'abc', '127.0.0.1:1450', '1450:1337', '\u0661\u0664\u0665\u0660'):
-            with self.subTest(bad=bad):
-                self.setUp()
-                port, _ = self.install_with_env(lambda p, v=bad: self.write_text(p, f'CODENAME_KAIJU_PORT={v}\n'))
-                self.assertEqual(port, 1337)
-        for good in ('1450', '"1450"', "'1450'"):
-            with self.subTest(good=good):
-                self.setUp()
-                port, _ = self.install_with_env(lambda p, v=good: self.write_text(p, f'CODENAME_KAIJU_PORT={v}\n'))
-                self.assertEqual(port, 1450)
+    def port_kept(self, env):
+        """The port an install over a kept folder runs on, whose .env holds this text."""
+        self.setUp()
+        return self.install_with_env(lambda p: self.write_text(p, env))[0]
 
-    def test_run_refuses_ports_outside_the_allowed_range(self):
-        for bad in ('0', '80', '1023', '65536', '\u0661\u0663\u0663\u0667'):
+    def test_any_port_from_1_to_65535_is_kept_and_nothing_else(self):
+        for good in ('1', '80', '1023', '1024', '1450', '65535'):
+            with self.subTest(good=good):
+                self.assertEqual(self.port_kept(f'CODENAME_KAIJU_PORT={good}\n'), int(good))
+        for bad in ('0', '65536', '99999', '-80', '+80', '80.0', 'abc', '', '127.0.0.1:1450', '1450:1337', '\u0661\u0664\u0665\u0660'):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.port_kept(f'CODENAME_KAIJU_PORT={bad}\n'), 1337)
+
+    def test_run_refuses_what_is_no_port(self):
+        for bad in ('0', '65536', '\u0661\u0663\u0663\u0667'):
             with self.subTest(bad=bad):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
                     code = codename_kaiju.main(['run', self.folder, bad], self.laptop)
                 self.assertEqual(code, 2)
+
+    def test_the_helper_runs_on_a_port_under_1024(self):
+        os.makedirs(os.path.join(self.laptop.root, 'usr/local/lib/codename-kaiju'))
+        self.laptop.rounds, out = [], io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), self.assertRaises(Enough):
+            codename_kaiju.main(['run', self.folder, '80'], self.laptop)
+        with open(os.path.join(self.folder, 'config/helper.json')) as f:
+            self.assertEqual(json.load(f)['port'], 80)
 
 
 class InstallUsesSignedCompose(Install):
@@ -322,7 +332,8 @@ class UpdateUsesSignedCompose(test_update.Update):
     def test_update_falls_back_to_unit_port_when_envs_port_is_invalid_or_a_link(self):
         self.laptop.folder_owner = (2001, 2002)
         for case, setup in (
-                ('privileged port', lambda: self.mine('.env', 'CODENAME_KAIJU_PORT=80\nCODENAME_KAIJU_UID=0\n')),
+                ('port 0', lambda: self.mine('.env', 'CODENAME_KAIJU_PORT=0\nCODENAME_KAIJU_UID=0\n')),
+                ('a port over 65535', lambda: self.mine('.env', 'CODENAME_KAIJU_PORT=65536\n')),
                 ('non-numeric port', lambda: self.mine('.env', 'CODENAME_KAIJU_PORT=127.0.0.1:1450\n')),
                 ('symlinked env', self._symlink_env)):
             with self.subTest(case=case):
@@ -334,6 +345,16 @@ class UpdateUsesSignedCompose(test_update.Update):
                 self.assertEqual(self.told()['state'], 'updated', self.said)
                 c = self.app_container()
                 self.assertEqual((c['user'], c['ports']), ('2001:2002', '1400:1337'))
+
+    def test_update_keeps_a_port_under_1024(self):
+        for env, port in (('CODENAME_KAIJU_PORT=80\n', 80),):
+            with self.subTest(env=env):
+                self.setUp()
+                self.mine('.env', env)
+                self.click()
+                self.assertEqual(self.told()['state'], 'updated', self.said)
+                self.assertEqual(self.app_container()['ports'], f'{port}:1337')
+                self.assertEqual(self.folder_now()['.env'], env.replace('\r\n', '\n'))
 
     def _symlink_env(self):
         elsewhere = os.path.join(self.home, 'other.env')
