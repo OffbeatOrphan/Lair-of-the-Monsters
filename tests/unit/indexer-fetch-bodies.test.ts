@@ -16,8 +16,8 @@ import { savedAsLocal } from './local-indexers.ts';
 const NZB = '<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file subject="x"><segments><segment bytes="1" number="1">a@b</segment></segments></file></nzb>';
 const RSS = '<?xml version="1.0"?><rss version="2.0"><channel><title>x</title><item><title>Synthetic.Film.2026.1080p.WEB-DL.H264-GRP</title></item></channel></rss>';
 
-/** Answers that never end, by path: what was written so far, and whether the indexer saw the connection close. */
-const trickles = new Map<string, { sent: number; closed: boolean }>();
+/** Answers that never end, by path: what was written so far, and the moment the indexer sees the connection close. */
+const trickles = new Map<string, { sent: number; closed: Promise<void> }>();
 const indexer = http.createServer((req, res) => {
   const { pathname, searchParams } = new URL(req.url ?? '/', 'http://x');
   const [, kind, how, status] = pathname.split('/');
@@ -29,12 +29,13 @@ const indexer = http.createServer((req, res) => {
   if (how === 'raw-deflate') { res.writeHead(code, { 'Content-Encoding': 'deflate' }); res.end(zlib.deflateRawSync(text)); return; }
   if (how === 'deflate') { res.writeHead(code, { 'Content-Encoding': 'deflate' }); res.end(zlib.deflateSync(text)); return; }
   if (how === 'trickle') { // the status, then a piece every few milliseconds, for ever
-    const seen = { sent: 0, closed: false };
+    let close = () => {};
+    const seen = { sent: 0, closed: new Promise<void>((r) => { close = r; }) };
     trickles.set(pathname, seen);
     res.writeHead(code, { 'Content-Type': 'text/html' });
     const piece = Buffer.alloc(16 * 1024, 'x');
     const timer = setInterval(() => { seen.sent += piece.length; res.write(piece); }, 5);
-    res.once('close', () => { seen.closed = true; clearInterval(timer); });
+    res.once('close', () => { clearInterval(timer); close(); });
     return;
   }
   res.writeHead(code); res.end(text);
@@ -51,10 +52,8 @@ const read = async (path: string, maxBytes = 1 << 20) => {
   const r = await fetchFromIndexer(base + path, { local: true, maxBytes });
   return { status: r.status, text: await r.text() };
 };
-const until = async (what: string, ok: () => boolean, ms = 2000) => {
-  for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 10))) if (ok()) return;
-  assert.fail(`timed out waiting for ${what}`);
-};
+/** A test that waits for the indexer to see its connection closed fails by this limit when it never does. */
+const SOON = { timeout: 5000 };
 
 for (const how of ['empty-gzip', 'empty-deflate']) {
   test(`an answer with no body that says it is packed (${how.slice(6)}) is read as empty`, async () => {
@@ -81,22 +80,22 @@ for (const how of ['raw-deflate', 'deflate']) {
 }
 
 for (const status of [404, 429, 500]) {
-  test(`an NZB grab answered ${status} stops reading at once and gives its connection back`, async () => {
+  test(`an NZB grab answered ${status} stops reading at once and gives its connection back`, SOON, async () => {
     const path = `/nzb/trickle/${status}`;
     let err: Error | undefined;
     await captureLogs(async () => {
       try { await grabNzb(base + path, `Refused ${status}`, undefined, '', 'FakeIndexer'); } catch (e) { err = e as Error; }
     });
     assert.match(err?.message ?? '', new RegExp(`Failed to download NZB from FakeIndexer: ${status}`));
-    await until('the indexer to see the connection closed', () => trickles.get(path)?.closed === true);
+    await trickles.get(path)!.closed;
     assert.ok(trickles.get(path)!.sent < limits.nzbBytes);
   });
 }
 
-test('an answer that is discarded is let go of, and one that is read is still read whole', async () => {
+test('an answer that is discarded is let go of, and one that is read is still read whole', SOON, async () => {
   const unread = await fetchFromIndexer(`${base}/nzb/trickle/200`, { local: true, maxBytes: 1 << 20 });
   unread.discard();
-  await until('the indexer to see the connection closed', () => trickles.get('/nzb/trickle/200')?.closed === true);
+  await trickles.get('/nzb/trickle/200')!.closed;
   const kept = await fetchFromIndexer(`${base}/nzb/plain/200`, { local: true, maxBytes: 1 << 20 });
   assert.equal(await kept.text(), NZB);
   kept.discard(); // after it was read: nothing left to let go of
