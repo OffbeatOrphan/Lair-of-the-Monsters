@@ -49,14 +49,6 @@ export interface ConfigData {
   /** Field Notes (Status page), off by default: the log names titles, releases and usernames (src/utils/appLog.ts). */
   detailedLog?: boolean;
   indexers: UsenetIndexer[];
-  altmountUrl?: string;
-  altmountApiKey?: string;
-  altmountCategory?: string;
-  /**
-   * The login an older Version made for its built-in AltMount, and what it wrote there. Nothing uses it; an upgraded
-   * config can still hold it, so it is never sent to the UI and never said in a message (savedSecrets.ts).
-   */
-  altmountBuiltIn?: { username: string; password: string; providerId?: string; providerSig?: string; settingsSig?: string };
   /** The Yamata Reactor's numbers. */
   distributor?: { settings?: DistributorSettings };
   /**
@@ -86,19 +78,11 @@ export interface ConfigData {
     providers: UsenetProvider[];
     verifyTlsCertificates?: boolean;
   };
-  // The per-indexer opt-out of the Play entry's walk was deleted; an old config loses it at startup.
   play?: {
     whenToResolve?: 'on-results' | 'on-tile-selection';
     /** When odd names are looked up: before the list goes out (the default) or when a Source is about to play. */
     oddNamesLookedUp?: 'before-list' | 'at-play';
   };
-
-  // One-time stats hygiene migration: purges the synthetic "WebDAV Library"
-  // row and merges case-variant indexer rows. Bumps once on update; never
-  // runs again.
-  staleIndexerStatsCleanupVersion?: number;
-  /** The one-time move to the Ambush's whenToResolve has run (headStartMigration.ts). */
-  headStartMigrated?: boolean;
 }
 
 /** A config.json that is there but can't be read is no new copy, as users.json isn't (src/auth/auth.ts): nothing is written

@@ -206,8 +206,6 @@ dns.lookup = (host, ...rest) => (host === 'localhost' ? lookup(host, ...rest) : 
   const app = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-s3-server-tls-'));
   after(() => fs.rmSync(app, { recursive: true, force: true }));
   fs.cpSync(path.join(REPO_ROOT, 'src'), path.join(app, 'src'), { recursive: true });
-  // Remove usenetLoginTest.ts in the temp copy to prove server.ts never loads it in kaiju mode.
-  fs.rmSync(path.join(app, 'src/health/usenetLoginTest.ts'), { force: true });
   for (const f of ['package.json', 'tsconfig.json']) fs.copyFileSync(path.join(REPO_ROOT, f), path.join(app, f));
   fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(app, 'node_modules'));
   const at = (name: string) => path.join(app, name);

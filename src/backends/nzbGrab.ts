@@ -5,7 +5,6 @@
  * grabs through walkGrab, which sorts failures the same way.
  */
 
-import { config as globalConfig } from '../config/index.js';
 import { userAgent } from '../userAgent.js';
 import { fetchFromIndexer } from '../indexerFetch.js';
 import { namedIndexerIsLocal } from '../indexers/indexerPlace.js';

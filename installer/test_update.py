@@ -26,7 +26,8 @@ from test_signature import rescue_program
 
 B = helper(then='# the helper of 0.1.2')
 COMPOSE, VERSION_FILE, SIGNATURE = 'docker-compose.yml', 'codename-kaiju-version.json', 'codename-kaiju-version.json.sig'
-GOOD = {'altmount': 'reached', 'provider': 'logged in'}
+GOOD = {'reactor': 'reached', 'provider': 'logged in'}
+OF_0_9_4 = {'altmount': 'reached', 'provider': 'logged in'}  # its word for the Yamata Reactor, which the helper reads until 0.9.6
 
 
 # The made-up Versions that run AltMount in a container of its own, as every one up to 0.8.0: A (0.1.1) stands for 0.8.0, and
@@ -67,7 +68,7 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         self.docker_down = False  # Docker answers nothing
         self.stop_fails = None  # Docker's words when it does not stop Codename: Kaiju
         self.says = [(10, GOOD)]  # what B's start-up check says, each so many seconds after its start
-        self.a_says = [(10, GOOD)]  # and A's
+        self.a_says = [(10, OF_0_9_4)]  # and A's
         self.answers_with = None  # the number B answers with, when not its own
         self.silent = ()  # the Versions that never answer
         self.up_fails_for = {}  # {a Version: compose's words when it does not start}
@@ -523,17 +524,35 @@ class TheCheck(Update):
         self.fails_and_goes_back(words, **laptop)
 
     def test_no_provider_set_up_passes(self):
-        self.passes((10, {'altmount': 'reached', 'provider': 'not set up'}))
+        self.passes((10, {**GOOD, 'provider': 'not set up'}))
 
-    def test_a_check_that_says_nothing_of_altmount_fails_it(self):
-        """0.9.0 still writes `altmount: "reached"` for the Yamata Reactor; omitting `altmount` must fail closed and roll back."""
+    def test_a_check_that_says_nothing_of_the_reactor_fails_it(self):
         self.fails("0.1.2 can't stream:", (5, {'provider': 'logged in'}))
 
+    def test_what_0_9_4_says_of_the_reactor_counts_until_0_9_6(self):
+        not_reached = {**OF_0_9_4, 'altmount': 'not reached', 'altmountDetail': 'refused\n'}
+        self.passes((10, OF_0_9_4))
+        self.fails("0.1.2 can't stream: refused", (5, not_reached))
+        self.fails("Codename: Kaiju 0.1.1 runs again, but: Codename: Kaiju 0.1.1 can't stream: refused", (5, not_reached),
+                   a_says=[(5, not_reached)])
+
+    def test_the_new_word_counts_before_the_old_one(self):
+        self.passes((10, {**GOOD, 'altmount': 'not reached'}))
+        self.fails("0.1.2 can't stream: refused", (5, {**OF_0_9_4, 'reactor': 'not reached', 'reactorDetail': 'refused'}))
+
+    def test_a_helper_that_knows_only_the_old_word_hands_over_before_any_check(self):
+        """0.9.4's: it is what updates a computer to a Version that writes only the new word."""
+        self.setUp()
+        old = helper(("'reactor' if 'reactor' in says else 'altmount'", "'altmount'"))
+        self.put(f'{HELPERS}/codename_kaiju.py', old.decode())
+        self.click()
+        self.assertEqual((self.told()['state'], self.laptop.runs(), self.ran(old=old, B=B)), ('updated', '0.1.2', ['old', 'B']), self.said)
+
     def test_what_failed_at_first_can_still_turn_good(self):
-        self.passes((5, {'altmount': 'not reached', 'provider': 'failed'}), (90, {'altmount': 'reached', 'provider': 'failed'}), (170, GOOD))
+        self.passes((5, {'reactor': 'not reached', 'provider': 'failed'}), (90, {'reactor': 'reached', 'provider': 'failed'}), (170, GOOD))
 
     def test_what_stays_wrong_fails_it(self):
-        self.fails("0.1.2 can't stream: refused", (5, {**GOOD, 'altmount': 'not reached', 'altmountDetail': 'refused\n'}))
+        self.fails("0.1.2 can't stream: refused", (5, {**GOOD, 'reactor': 'not reached', 'reactorDetail': 'refused\n'}))
         self.fails('could not log in to the Usenet provider: 481', (5, {**GOOD, 'provider': 'failed', 'providerDetail': '481'}))
         self.fails('did not say whether it works', (5, 'not JSON'))
         self.fails('did not say whether it works', (5, {**GOOD, 'version': '0.1.1'}))
@@ -543,7 +562,7 @@ class TheCheck(Update):
     def test_a_b_without_its_settings_fails_it_whatever_else_is_good(self):
         lost = {'config': 'lost', 'configDetail': "it can't read config/config.json"}
         self.fails("0.1.2 does not have its settings: it can't read config/config.json", (5, {**GOOD, **lost}))
-        self.fails('does not have its settings', (5, {'altmount': 'not reached', 'provider': 'not set up', **lost}))
+        self.fails('does not have its settings', (5, {'reactor': 'not reached', 'provider': 'not set up', **lost}))
 
     def test_an_a_without_its_settings_is_said_and_the_going_back_ends(self):
         lost = {**GOOD, 'provider': 'failed', 'config': 'lost', 'configDetail': 'emptied'}
