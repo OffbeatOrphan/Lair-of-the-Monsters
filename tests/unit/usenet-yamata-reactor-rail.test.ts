@@ -172,7 +172,7 @@ async function withRoutes(state: ReactorState, run: (call: (method: string, path
     server.close();
   }
 }
-const REACTOR = { setupError: '', httpStatus: 200, backend: 'kaiju', reactorServes: true } as const;
+const REACTOR = { httpStatus: 200, backend: 'kaiju' } as const;
 
 test('GET /api/usenet/reactor names the Reactor and its health, and the rail turns on with them', async () => {
   await withRoutes({ ...REACTOR, ok: true, message: 'ready', reactor: { configured: true, open: 8, busy: 2, plan: 20, playing: 1, loginError: '' } }, async call => {
