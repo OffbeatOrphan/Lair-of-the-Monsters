@@ -39,6 +39,14 @@ What differs from upstream, all of it:
     without a username, it asks for an article that does not exist: a server may ask for a login (480) only then. `Endpoint::credentials` is `pub(crate)` for it. It fails with a new
     `LoginRefused`, which has the number of the provider's answer: `DialFailure` has a field `code`, `State` a `connect_code`.
   - `src/lib.rs`: `Error::reply_code`, and `LoginRefused` is public. `src/client.rs`: the type `Client::retry` returns.
+- `crates/nntp/`: a place in the plan for a connection that is not the pool's own. The test of a saved account's login
+  with another password, port or TLS setting makes its own connection, and that connection counts in the account's plan.
+  All of the change:
+  - `src/pool.rs`: `Pool::place` gives one place of the plan, as a `Place`. On a full plan it first lets go of a connection
+    without work, as `Pool::log_in` does, and never of one that has work. The pool counts the place as a connection that
+    is closing until the `Place` is dropped, and then begins the grace it gives after any closed connection
+    (`begin_recovery`).
+  - `src/client.rs`: `Client::place`, by a provider's settings id. `src/lib.rs`: `Place` is public.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.
 
