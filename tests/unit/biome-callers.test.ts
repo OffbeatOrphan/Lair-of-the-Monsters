@@ -486,3 +486,30 @@ test('a clicked entry\'s hunt enforces screen caps, upload age, and backup order
   assert.deepEqual(triedSince(from), [oldBig, youngSmall]);
 });
 
+
+// Each spelling of a last resort in its own film: on Never it is in no list and Pulse Hunt never tries it; an entry listed
+// while it was allowed does not play it either once the answer is Never.
+const SPELLINGS: [kind: keyof BiomePicks['lastResort'], tags: string[]][] = [
+  ['cinema', ['1080p.HD-CAM.x264', 'HD.CAM.1080p.x264']],
+];
+for (const [i, [kind, spellings]] of SPELLINGS.entries()) {
+  test(`${kind} on Never: no spelling of it is listed or played, and an old entry of one plays the good release`, async () => {
+    const id = `tt91001${i}0`;
+    const r = film(id, 'Tin Compass');
+    const good = r('1080p.WEB-DL.H.264-GOOD'), bad = spellings.map((tags, n) => r(`${tags}-BAD${n}`));
+    const only = await makeIndexer('Only', [...bad.map(title => ({ title, size: 20 })), { title: good, size: 5 }]);
+    answered({ lastResort: { ...PICKS.lastResort, [kind]: true } });
+    const old = await search(id, [only]);
+    assert.deepEqual(listed(old).sort(), [good, ...bad].sort(), 'allowed, they are all there');
+    assert.equal(listed(old)[0], good, 'behind the good one');
+
+    answered();
+    const from = reactor.prepares.length;
+    for (const title of bad) assert.equal(videoOf(await press(entryOf(old, title).url)), good);
+    clearSearchCache();
+    const now = await listOf(id);
+    assert.deepEqual(listed(now), [good]);
+    assert.equal(videoOf(await press(now[0].url)), good);
+    assert.deepEqual(triedSince(from).filter(t => t !== good), [], 'the Reactor was never asked for one');
+  });
+}

@@ -100,6 +100,8 @@ function languagesOf(release: ReleaseToRead, read: ParsedMetadata, tags: string)
 
 /** Copies filmed or leaked before the film was for sale, as the app names their source. */
 const CINEMA = ['CAM', 'TeleSync', 'TeleCine', 'SCR', 'WORKPRINT'];
+/** HDCAM in two words ("HD-CAM", "HD.CAM"): the app's reading takes the HD for television. */
+const HD_CAM = /\bHD[ .-]+CAM(?:[ .-]*RIP)?\b/i;
 /** "DC" in capitals alone, as it is a word of titles too; none of these as the first word of the name. */
 const IMAX = /(?<!^\W*)\bIMAX\b/i;
 const LONGER = /(?<!^\W*)(?:\b(?:extended|director'?s?[ ._]?cut)\b)/i;
@@ -141,7 +143,7 @@ export function factsOf(release: ReleaseToRead): ReleaseFacts {
     longer: LONGER.test(tags) || DIRECTORS_CUT.test(tags),
     atmos: read.audioTag.includes('Atmos'),
     trusted: isTrusted(name, read.releaseGroup),
-    cinema: CINEMA.includes(read.source),
+    cinema: CINEMA.includes(read.source) || HD_CAM.test(late),
     threeD: read.visualTag === '3D',
     burnedIn: BURNED_IN.test(late),
     aiUpscale: AI_UPSCALE.test(late),
