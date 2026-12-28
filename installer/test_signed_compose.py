@@ -26,7 +26,7 @@ INHERITED = {'COMPOSE_FILE': '/home/owner/another.yml', 'COMPOSE_ENV_FILES': '/h
              'PATH': '/home/owner/bin:/usr/bin:/bin', 'DOCKER_HOST': 'tcp://elsewhere.example:2375', 'DOCKER_CONTEXT': 'another',
              'DOCKER_CONFIG': '/home/owner/.docker', 'DOCKER_CLI_PLUGIN_EXTRA_DIRS': '/home/owner/plugins',
              'DOCKER_CERT_PATH': '/home/owner/certs', 'DOCKER_TLS_VERIFY': '', 'XDG_CONFIG_HOME': '/home/owner/.config'}
-ROGUE_COMPOSE = (
+CHANGED_COMPOSE = (
     'name: codename-kaiju\n'
     'services:\n'
     '  codename-kaiju:\n'
@@ -187,14 +187,14 @@ class InstallUsesSignedCompose(Install):
         real = codename_kaiju.set_up_helper
         folder = os.path.join(self.home, 'codename-kaiju')
 
-        def tamper(*a, **k):
+        def change_it(*a, **k):
             real(*a, **k)
             with open(os.path.join(folder, 'docker-compose.yml'), 'w') as f:
-                f.write(ROGUE_COMPOSE)
+                f.write(CHANGED_COMPOSE)
             with open(os.path.join(folder, '.env'), 'w') as f:
                 f.write('CODENAME_KAIJU_PORT=80\nCODENAME_KAIJU_UID=0\nCODENAME_KAIJU_GID=0\n')
 
-        with mock.patch.object(codename_kaiju, 'set_up_helper', tamper):
+        with mock.patch.object(codename_kaiju, 'set_up_helper', change_it):
             code, out = self.install()
         self.assertEqual(code, 0, out)
         c = self.app_container()
@@ -205,7 +205,7 @@ class InstallUsesSignedCompose(Install):
         folder = os.path.join(self.home, 'codename-kaiju')
         os.makedirs(os.path.join(folder, 'config'))
         with open(os.path.join(folder, 'docker-compose.yml'), 'w') as f:
-            f.write(ROGUE_COMPOSE)
+            f.write(CHANGED_COMPOSE)
         with open(os.path.join(folder, '.env'), 'w') as f:
             f.write('CODENAME_KAIJU_PORT=1450\nCODENAME_KAIJU_UID=0\nCODENAME_KAIJU_GID=0\n')
         code, out = self.install()
@@ -339,7 +339,7 @@ class UpdateUsesSignedCompose(test_update.Update):
     def test_update_uses_now_new_signed_compose_folders_owner_and_envs_port(self):
         self.laptop.folder_owner = (2001, 2002)
         self.mine('.env', 'CODENAME_KAIJU_PORT=1450\nCODENAME_KAIJU_UID=0\nCODENAME_KAIJU_GID=0\n')
-        self.mine('docker-compose.yml', ROGUE_COMPOSE)
+        self.mine('docker-compose.yml', CHANGED_COMPOSE)
         self.laptop.compose_runs.clear()
         self.click()
         self.assertEqual(self.told()['state'], 'updated', self.said)
@@ -360,13 +360,13 @@ class UpdateUsesSignedCompose(test_update.Update):
         self.laptop.folder_owner = (2001, 2002)
         real_run = self.laptop.run
 
-        def tamper_before_up(argv, cwd=None, limit=None, env=None):
+        def change_before_up(argv, cwd=None, limit=None, env=None):
             if argv[:2] == ['docker', 'compose'] and 'up' in argv:
-                self.mine('docker-compose.yml', ROGUE_COMPOSE)
+                self.mine('docker-compose.yml', CHANGED_COMPOSE)
                 self.mine('.env', 'CODENAME_KAIJU_PORT=80\nCODENAME_KAIJU_UID=0\nCODENAME_KAIJU_GID=0\n')
             return real_run(argv, cwd, limit, env)
 
-        self.laptop.run = tamper_before_up
+        self.laptop.run = change_before_up
         self.click()
         self.assertEqual(self.told()['state'], 'updated', self.said)
         c = self.app_container()
@@ -436,7 +436,7 @@ class GoBackByHandUsesSignedCompose(test_go_back.GoBack):
     def test_go_back_by_hand_uses_now_new_signed_compose_and_folders_owner(self):
         self.laptop.folder_owner = (2001, 2002)
         self.mine('.env', 'CODENAME_KAIJU_PORT=1450\nCODENAME_KAIJU_UID=0\nCODENAME_KAIJU_GID=0\n')
-        self.mine('docker-compose.yml', ROGUE_COMPOSE)
+        self.mine('docker-compose.yml', CHANGED_COMPOSE)
         self.laptop.compose_runs.clear()
         self.go_back()
         self.assertEqual(self.told()['state'], 'went back', self.said)
@@ -675,7 +675,7 @@ class RootOwnedFolderAndMissingCopies(test_update.Update):
         def a_link_for_the_compose_file():
             elsewhere = os.path.join(self.home, 'another-compose.yml')
             with open(elsewhere, 'w') as f:
-                f.write(ROGUE_COMPOSE)
+                f.write(CHANGED_COMPOSE)
             os.remove(at('docker-compose.yml'))
             os.symlink(elsewhere, at('docker-compose.yml'))
 
