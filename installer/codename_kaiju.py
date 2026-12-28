@@ -2524,9 +2524,9 @@ class Update:
             return f'Codename: Kaiju {number} did not say whether it works.'
         if says.get('config') == 'lost':  # first: nothing else it says counts without them
             return f"Codename: Kaiju {number} does not have its settings: {one_line(says.get('configDetail', ''))}"
-        # the name is of 0.8.0, whose helper asks for it: whether what streams was reached, AltMount then, a part of the app since
-        if says.get('altmount') != 'reached':
-            return f"Codename: Kaiju {number} can't stream: {one_line(says.get('altmountDetail', ''))}"
+        reactor = 'reactor' if 'reactor' in says else 'altmount'  # 0.9.4's word for the Yamata Reactor, read until 0.9.6
+        if says.get(reactor) != 'reached':
+            return f"Codename: Kaiju {number} can't stream: {one_line(says.get(f'{reactor}Detail', ''))}"
         if says.get('provider') not in ('logged in', 'not set up'):
             return f"Codename: Kaiju {number} could not log in to the Usenet provider: {one_line(says.get('providerDetail', ''))}"
         return None

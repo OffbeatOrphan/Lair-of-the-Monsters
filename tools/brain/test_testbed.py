@@ -365,8 +365,7 @@ class ReactorInUse(unittest.TestCase):
     def test_the_lines_and_folders_are_the_ones_the_app_uses(self):
         repo = os.path.dirname(os.path.dirname(os.path.dirname(testbed.COMPOSE_FILE)))
         check = read(repo + "/src/setup/startupCheck.ts")
-        self.assertIn("`🩺 Start-up check: ${engineLabel} ${content.altmount}, the Usenet provider ${content.provider}`", check)
-        self.assertIn("isKaiju ? 'Yamata Reactor' : 'AltMount'", check)
+        self.assertIn("`🩺 Start-up check: Yamata Reactor ${content.reactor}, the Usenet provider ${content.provider}`", check)
         kaiju = read(repo + "/src/backends/kaiju.ts")
         self.assertIn("console.log(`🧭 Distributor: ", kaiju)
         for folder in testbed.REACTOR_DIRS:
