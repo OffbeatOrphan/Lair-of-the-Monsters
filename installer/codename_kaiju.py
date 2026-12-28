@@ -117,12 +117,12 @@ class Laptop:
 
     run_limit = 600  # seconds a program may take
 
-    def run(self, argv, cwd=None, limit=None):
+    def run(self, argv, cwd=None, limit=None, env=None):
         """(exit code, output, errors) of a program; a program that cannot start answers 127, one stopped at the limit
         (run_limit, or `limit` seconds) TIMED_OUT."""
         try:
             # errors='replace': a program's output may hold any bytes (Docker's log holds what a container wrote)
-            r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, errors='replace', timeout=limit or self.run_limit)
+            r = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, errors='replace', timeout=limit or self.run_limit)
         except subprocess.TimeoutExpired as e:
             return TIMED_OUT, '', str(e)
         except OSError as e:
@@ -136,6 +136,11 @@ class Laptop:
     def owner_of(self, fd):
         """The user number an open file or folder belongs to."""
         return os.fstat(fd).st_uid
+
+    def owner_ids(self, fd):
+        """(user number, group number) an open file or folder belongs to."""
+        st = os.fstat(fd)
+        return st.st_uid, st.st_gid
 
     def sync(self):
         """Forces everything written onto the disks: one call for a copy's thousands of files."""
@@ -709,17 +714,26 @@ def way_back_words(folder, name):
 
 # --- 4. The port: 1337 when nothing listens there and no container publishes it, else the next free one up.
 PORT = 1337
+MIN_PORT, MAX_PORT = 1024, 65535  # unprivileged TCP ports
+ENV_LIMIT = 64 << 10  # bytes: .env holds three lines
+
+
+def valid_port(port):
+    """Whether `port` is a whole unprivileged TCP port number (1024 to 65535)."""
+    return isinstance(port, int) and not isinstance(port, bool) and MIN_PORT <= port <= MAX_PORT
 
 
 def pick_port(laptop, kept=None):
     """A put-back keeps the port it had when that is still free."""
     taken = laptop.listening_ports() | published_ports(laptop)
-    if kept is not None and kept not in taken:
+    if kept is not None and valid_port(kept) and kept not in taken:
         print(f'Codename: Kaiju keeps port {kept}.')
         return kept
     port = PORT
-    while port in taken:
+    while port in taken and port <= MAX_PORT:
         port += 1
+    if port > MAX_PORT:
+        raise Stop(f'No free port between {PORT} and {MAX_PORT} was found.')
     if kept is not None:
         print(f'Port {kept}, which Codename: Kaiju had, is taken now, so Codename: Kaiju uses port {port}.')
     else:
@@ -728,13 +742,28 @@ def pick_port(laptop, kept=None):
 
 
 def kept_port(folder):
-    """The port in a kept folder's own values (.env), or None when it holds none."""
+    """The port in a kept folder's own values (.env), or None when it holds none. Opened down from the home folder without
+    following a link, within ENV_LIMIT bytes, and accepted only as an unprivileged port number."""
     try:
-        with open(os.path.join(folder, '.env')) as f:
-            found = re.search(rf'^{PORT_NAME}=(\d{{1,5}})\s*$', f.read(), re.M)
+        with folder_fd(*in_folder(folder)) as inside, open_entry(inside, '.env') as fd:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return None
+            with open(fd, 'rb', closefd=False) as f:
+                data = f.read(ENV_LIMIT + 1)
     except OSError:
-        found = None
-    return int(found.group(1)) if found and 0 < int(found.group(1)) < 65536 else None
+        return None
+    if len(data) > ENV_LIMIT:
+        return None
+    found = re.findall(rf'^{PORT_NAME}=(.*)$', data.decode('utf-8', errors='replace'), re.M)
+    if not found:
+        return None
+    raw = found[-1].rstrip(' \t\r')
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ('"', "'"):
+        raw = raw[1:-1]
+    if not re.fullmatch(r'[0-9]{1,5}', raw):
+        return None
+    port = int(raw)
+    return port if valid_port(port) else None
 
 
 def published_ports(laptop):
@@ -2891,7 +2920,8 @@ def write_facts(laptop, config, facts, uid, gid):
 def main(argv=None, laptop=None):
     argv = sys.argv[1:] if argv is None else argv
     laptop = laptop or Laptop()
-    if len(argv) == 3 and argv[0] == 'run' and argv[2].isdigit() and os.path.isabs(argv[1]):
+    if len(argv) == 3 and argv[0] == 'run' and argv[2].isascii() and argv[2].isdigit() and \
+            valid_port(int(argv[2])) and os.path.isabs(argv[1]):
         run(laptop, os.path.normpath(argv[1]), int(argv[2]))
         return 0
     if argv != ['remove'] and (len(argv) != 2 or argv[0] not in ('install', 'repair') or not TAG.fullmatch(argv[1])):

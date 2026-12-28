@@ -11,6 +11,7 @@ import http.server
 import io
 import json
 import os
+import re
 import shutil
 import threading
 import time
@@ -67,7 +68,7 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         self.b_changes = False  # B changes the settings as it starts
         self.synced = 0
 
-    def run(self, argv, cwd=None, limit=None):
+    def run(self, argv, cwd=None, limit=None, env=None):
         if argv[0] == 'systemctl' and 'codename-kaiju-rescue' in argv[-1]:
             self.ran.append(list(argv))
             return 0, '', ''
@@ -80,8 +81,8 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         if argv[:2] == ['docker', 'pull']:
             return self.pull(argv[-1], limit)
         if argv[:2] == ['docker', 'compose'] and 'up' in argv:
-            with mock.patch.object(self, 'up_fails', self.up_fails_for.get(self.version_in(cwd))):
-                return super().run(argv, cwd)
+            with mock.patch.object(self, 'up_fails', self.up_fails_for.get(self.version_in(cwd, argv))):
+                return super().run(argv, cwd, limit, env)
         if argv[:2] == ['docker', 'stop']:
             self.ran.append(list(argv))
             self.step('stop')
@@ -91,7 +92,7 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
                 if c['name'] in argv:
                     c['state'] = 'exited'
             return 0, '', ''
-        return super().run(argv, cwd)
+        return super().run(argv, cwd, limit, env)
 
     def step(self, name):
         self.steps.append((name, snapshot(self.folder)))
@@ -119,9 +120,9 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
     def sync(self):
         self.synced += 1
 
-    def compose_up(self, folder, argv=()):
-        number = self.version_in(folder)
-        super().compose_up(folder, argv)
+    def compose_up(self, folder, argv=(), env=None):
+        number = self.version_in(folder, argv)
+        super().compose_up(folder, argv, env)
         self.step(f'start {number}')
         if number == '0.1.2' and self.b_changes:
             for name in ('config/config.json', 'config/new-in-b'):
@@ -130,9 +131,12 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
         for after, says in self.says if number == '0.1.2' else self.a_says:
             self.at[self.clock + after] = lambda says=says: self.start_up_check(says)
 
-    def version_in(self, folder):
-        with open(os.path.join(folder, COMPOSE)) as f:
-            return f.readline().split()[3].removesuffix("'s")  # "# Codename: Kaiju 0.1.1's compose file ..."
+    def version_in(self, folder, argv=()):
+        files = [argv[i + 1] for i, a in enumerate(argv) if a == '-f']
+        path = files[0] if files else os.path.join(folder, COMPOSE)
+        with open(path) as f:
+            found = re.match(r"# Codename: Kaiju (\d+\.\d+\.\d+(?:-test\.\d+)?)'s compose file", f.readline())
+        return found.group(1) if found else 'unknown'
 
     def runs(self):
         """The number of the Codename: Kaiju that runs; None when none does."""
@@ -144,7 +148,13 @@ class UpdateLaptop(test_hand_over.ServiceLaptop):
             f.write(json.dumps({'version': self.runs(), 'startedAt': '…', **says}) if isinstance(says, dict) else says)
 
     def codename_kaiju_answers(self, url):
-        assert url == 'http://localhost:1400/health', url
+        c = next((c for c in self.containers if c['name'] == 'codename-kaiju-codename-kaiju-1' and c['state'] == 'running'), None)
+        expected_port = '1400'
+        if c and c.get('ports'):
+            m = re.fullmatch(r'(\d+):\d+', c['ports'])
+            if m:
+                expected_port = m.group(1)
+        assert url == f'http://localhost:{expected_port}/health', (url, expected_port)
         runs = self.runs()
         if not runs or runs in self.silent:
             raise self.program.Unreachable('Connection refused')

@@ -31,10 +31,10 @@ class LookingLaptop(FakeLaptop):
     def owner_of(self, fd):
         return 1234 if os.path.relpath(os.readlink(f'/proc/self/fd/{fd}'), self.root) in self.not_roots else 0
 
-    def run(self, argv, cwd=None):
+    def run(self, argv, cwd=None, limit=None, env=None):
         if argv[:3] == ['/usr/bin/python3', '-I', os.path.join(self.root, HELPERS, 'rescue.py')] and argv[3] == 'check':
             return codename_kaiju.Laptop.run(self, argv, cwd)
-        return super().run(argv, cwd)
+        return super().run(argv, cwd, limit, env)
 
 
 class Looking(unittest.TestCase):
