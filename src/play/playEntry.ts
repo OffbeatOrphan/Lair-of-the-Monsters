@@ -580,8 +580,10 @@ export async function playEntryFromCandidates(
         console.log(`${logPrefix}❌ Failed: ${(err as Error).message}`);
         console.log(`${tag} ❌ Prepare failed for ${named(name(index))}`);
         logPlayFailed(c.title, c.indexerName, err);
-        failedFor(play, c);
-        post({ type: 'prepareFailed', index, badSource: isSourceFailure(err) });
+        // The NZB was asked for again, and this indexer's link is gone by now: its Source alone is dead.
+        const left = err instanceof LinkGoneError ? markSourceAlone(list[index], c, play, err) : undefined;
+        if (!left?.length) failedFor(play, c);
+        post({ type: 'prepareFailed', index, badSource: isSourceFailure(err), ...(left ? { left } : {}) });
       }
     };
 

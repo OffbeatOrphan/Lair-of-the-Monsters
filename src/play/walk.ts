@@ -148,7 +148,9 @@ export type WalkEvent =
    *  handed over as a sure Source in its list place, a healthy maybe waiting for it. */
   | { type: 'madeSure'; index: number }
   | { type: 'prepared'; index: number; videoPath: string }
-  | { type: 'prepareFailed'; index: number; badSource: boolean }
+  /** `left`: the prepare asked for the NZB again and this indexer's link was gone, its Source already marked dead: the
+   *  indexers whose Sources of the Release are not. */
+  | { type: 'prepareFailed'; index: number; badSource: boolean; left?: readonly string[] }
   /** The prepare gave the Source back: its length, read after Unscramble (goesLast), is clearly too short. */
   | { type: 'tooShort'; index: number; length: number }
   /** Late Sources: `count` of them were put in the list at `at`, at or after the first Source not reached. */
@@ -317,8 +319,7 @@ export class Walk {
           delete m.ownFaults;
           out.push({ type: 'markDead', index: m.index, cause: 'grab' });
         } else {
-          m.ownFaults = true; // refused, or its gone links are marked: no mark of the Release's
-          if (event.left?.some(i => !this.limits.skips(i))) m.again = true;
+          this.failedAlone(m, event.left ?? []); // refused, or its gone links are marked: no mark of the Release's
         }
         break;
       case 'slow':
@@ -332,8 +333,7 @@ export class Walk {
         if (event.length !== undefined) m.length = event.length;
         if (event.sure) delete m.maybe;
         if (event.left) {
-          m.ownFaults = true;
-          if (event.left.some(i => !this.limits.skips(i))) m.again = true;
+          this.failedAlone(m, event.left);
         } else if (event.verdict === 'blocked') {
           const key = this.releaseKeyOf(m.index);
           if (key) this.deadReleases.add(key);
@@ -353,11 +353,18 @@ export class Walk {
       case 'prepareFailed':
         if (m.prepare !== 'preparing') break;
         m.prepare = 'failed';
-        if (event.badSource) out.push({ type: 'markDead', index: m.index, cause: 'prepare' });
+        if (event.left) this.failedAlone(m, event.left);
+        else if (event.badSource) out.push({ type: 'markDead', index: m.index, cause: 'prepare' });
         break;
     }
     this.advance(out);
     return out;
+  }
+
+  /** It failed for no fault of the Release's: grabbed again when one of the indexers `left` has not refused. */
+  private failedAlone(m: WalkMember, left: readonly string[]): void {
+    m.ownFaults = true;
+    if (left.some(i => !this.limits.skips(i))) m.again = true;
   }
 
   /** Nothing more will happen: the Walk settled or ended, and nothing it began is still under way. */
@@ -563,6 +570,7 @@ export class Walk {
       delete again.again;
       delete again.slow;
       again.check = 'none';
+      again.prepare = 'idle';
       again.grab = 'grabbing';
       out.push({ type: 'grab', index: again.index });
       return true;

@@ -32,6 +32,7 @@ const { handleStream } = await import('../../src/play/streamHandler.ts');
 const { createPlayStreamRoutes } = await import('../../src/routes/play.ts');
 const { clearRegenerationGroups, getRegenerationGroup } = await import('../../src/play/regeneration.ts');
 const { forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
+const { cacheNzbContent } = await import('../../src/health/nzbContentCache.ts');
 const { decodeTileEnvelope } = await import('../../src/play/redirectHelpers.ts');
 
 const GB = 1_000_000_000;
@@ -596,3 +597,57 @@ test('over a self-redirect on a maybe that came back, a sure Release below it th
   } finally { mock.timers.reset(); }
   assert.deepEqual(checks(from, [sure, unjudged]), [1, 1]);
 });
+
+// The NZB kept for the check can be gone from memory when the prepare asks for it. The indexer is asked again, and its
+// link may be gone by then: that is its own link's fault, as at the first grab.
+for (const clicked of [false, true]) {
+  const who = clicked ? 'a clicked entry\'s hunt' : 'Pulse Hunt';
+  const start = (entries: Entry[], title: string) => plays((clicked ? entryOf(entries, title) : entries[0]).url);
+  /** An indexer hands over the NZB once, then its link is gone; the check is held until the kept NZB has left memory.
+   *  Names of their own: an indexer other tests have timed would be asked first. */
+  const goneAtPrepare = async (title: string) => {
+    let pass!: (a: PrepareAnswer) => void;
+    reactorSays.set(title, new Promise<PrepareAnswer>(resolve => { pass = resolve; }));
+    let grabs = 0;
+    const first = await makeIndexer(`Once ${title}`, [{ title, size: 20 }], { grab: () => (grabs++ === 0 ? undefined : 404) });
+    const from = reactor.prepares.length;
+    const forgetNzb = async () => {
+      await until(() => triedSince(from).includes(title), 'the check is under way');
+      for (let i = 0; i < 50; i++) cacheNzbContent(`http://other.invalid/${title}/${i}`, 'x'); // the most NZBs kept
+      pass({});
+      reactorSays.delete(title);
+    };
+    return { first, forgetNzb };
+  };
+
+  test(`${who}: a link gone when the prepare fetches the NZB again is dead on that indexer alone: a copy found later is listed and plays`, async () => {
+    const { id, r } = film(clicked ? 'Faded Beacon' : 'Faded Signal');
+    const title = r('AAAA');
+    const { first, forgetNzb } = await goneAtPrepare(title);
+    const entries = await search(id, [first]);
+    const played = start(entries, title);
+    await forgetNzb();
+    assert.equal(await played, undefined, 'the failure video');
+    assert.deepEqual(first.grabbed, [title, title], 'asked for again by the prepare');
+    clearSearchCache();
+    assert.deepEqual(listed(await search(id, [first])), [], 'dead while that link is all there is');
+    clearSearchCache();
+    const again = await search(id, [first, await makeIndexer('Second', [{ title, size: 20 }])]);
+    assert.deepEqual(listed(again), [title]);
+    assert.equal(await start(again, title), title);
+    assert.equal(first.grabbed.length, 2, 'the taken down link was not asked for again');
+  });
+
+  test(`${who}: a link gone when the prepare fetches the NZB again: another indexer's copy of the Release plays at once`, async () => {
+    const { id, r } = film(clicked ? 'Silent Beacon' : 'Silent Signal');
+    const title = r('AAAA');
+    const { first, forgetNzb } = await goneAtPrepare(title);
+    const second = await makeIndexer(`Spare ${title}`, [{ title, size: 20 }]);
+    const entries = await search(id, [first, second]);
+    await until(() => groupOf(entries).candidates[0].sources?.length === 2, 'both have it');
+    const played = start(entries, title);
+    await forgetNzb();
+    assert.equal(await played, title);
+    assert.deepEqual([first.grabbed, second.grabbed], [[title, title], [title]]);
+  });
+}

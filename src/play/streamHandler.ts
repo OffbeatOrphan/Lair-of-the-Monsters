@@ -34,6 +34,7 @@ import { keepAlive } from './keepAlive.js';
 import { resolveBaseUrl } from '../utils/urlHelpers.js';
 import { tuningInt } from '../config/tuning.js';
 import { lookUpOdd, TITLE_LOOKUP_CAP_MS } from '../lookups/nameLookup.js';
+import { LinkGoneError } from '../backends/nzbGrab.js';
 import type { StreamData, RegenerationCandidate, RegenerationGroup, ReleaseSource } from './types.js';
 import { named } from '../utils/appLog.js';
 
@@ -270,7 +271,7 @@ const canBeFetched = (release: PlaySource, walk: WalkLimits, play: PlayContext |
  * 0. Already prepared on the Backend, or remembered ready (and its first byte still served)?
  * 1. The grab, under the walk's limits (`walk`, a clicked list entry's walk-on)
  * 2. Play-time check: only a healthy Source goes on (one indexer's NZB at fault alone: back to 1 for another indexer's)
- * 3. Hand the Source to the Backend and wait for its video
+ * 3. Hand the Source to the Backend and wait for its video (its NZB asked for again and gone: back to 1 too)
  * 4. Probe the first byte
  */
 export async function prepareStream(playSource: PlaySource, play?: PlayContext, logPrefix = '', walk?: WalkLimits): Promise<StreamData> {
@@ -318,6 +319,7 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
   // The grab sorts the indexer's answer as the Play entry's Walk does; the check and the Backend use its NZB.
   // A Release: the Source whose NZB was fetched is the one checked and handed over.
   let fetched: BackendSource;
+  let video: StreamData;
   for (;;) {
     let grabbed: ReleaseSource;
     try {
@@ -339,8 +341,11 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
         throw result.sourceOnly ? new SourceOnlyCheckError(failure) : failure;
       }
       console.log(`${logPrefix}✅ Play-time check: healthy (${result.message})`);
+      video = await backend.prepare(fetched, { logPrefix });
       break;
-    } catch (err) {
+    } catch (thrown) {
+      // The prepare asked for the NZB again, and the link is gone by now: that indexer's Source alone is at fault too.
+      const err = thrown instanceof LinkGoneError ? new SourceOnlyCheckError(thrown) : thrown;
       if (!(err instanceof SourceOnlyCheckError)) throw err;
       // This indexer's NZB alone is at fault: its Source is dead, and the Release is grabbed from another indexer.
       const left = markSourceAlone(playSource, grabbed, play, err.failure);
@@ -349,7 +354,6 @@ export async function prepareStream(playSource: PlaySource, play?: PlayContext, 
     }
   }
 
-  const video = await backend.prepare(fetched, { logPrefix });
   // Step 4: Verify the video is actually servable (first byte).
   try {
     await backend.probe(video, { logPrefix, title, source: fetched.indexerName });
