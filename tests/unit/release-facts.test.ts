@@ -151,6 +151,39 @@ check('last resorts', [
   ['The.Upscale.2019.1080p.WEB-DL-NOBODY', { aiUpscale: false }],
 ]);
 
+check('DCP, the file made for cinema projectors, is a cinema recording unless the name also says Blu-ray', [
+  ['Paper.Lantern.2019.1080p.DCP.x264-NOBODY', { cinema: true }],
+  ['Paper.Lantern.2019.DCP.1080p.x264-NOBODY', { cinema: true }],
+  ['Paper.Lantern.2019.1080p.DCP.WEBRip.x264-NOBODY', { cinema: true }],
+  ['Paper Lantern 2019 1080p DCP WEB-DL x265 KINGDOM', { cinema: true }],
+  ['Paper.Lantern.2019.2160p.WEB-DL.REMUX.DCP.x265-NOBODY', { cinema: true }],
+  ['Paper.Lantern.2019.2160p.DCP-NOBODY', { cinema: true }],
+  ['Paper.Lantern.2019.2160p.DCP', { cinema: true }],
+  ['Paper Lantern-2019-DCP Webrip XviD AC3 5.1-NOBODY', { cinema: true }],
+  ['paper_lantern_2019_1080p_dcp_x264-nobody', { cinema: true }],
+  ['Paper Lantern (2019) [DCP][2160p][x265]', { cinema: true }],
+  ['Paper.Lantern.S01E02.1080p.DCP.x264-NOBODY', { cinema: true }],
+  // Blu-ray too
+  ['Paper.Lantern.2019.1080p.DCP.BluRay.x264-NOBODY', { cinema: false }],
+  ['Paper.Lantern.2019.1080p.Blu-Ray.DCP.x264-NOBODY', { cinema: false }],
+  ['Paper.Lantern.2019.1080p.DCP.BDRip.x264-NOBODY', { cinema: false }],
+  ['Paper.Lantern.2019.1080p.DCP.BRRip.x264-NOBODY', { cinema: false }],
+  ['Paper.Lantern.2019.2160p.DCP.REMUX.HEVC-NOBODY', { cinema: false }],
+  ['Paper.Lantern.2019.2160p.DCP.BDRemux.HEVC-NOBODY', { cinema: false }],
+  ['nobody-Paper Lantern.2019-1080p-Dual-Audio-DCP + BD-x265-FLAC', { cinema: false }],
+  // The title, an episode's own name or the group
+  ['DCP.2019.1080p.WEB-DL.x264-NOBODY', { cinema: false }],
+  ['The.DCP.Lantern.2019.1080p.WEB-DL.x264-NOBODY', { cinema: false }],
+  ['Paper.Lantern.S01E02.DCP.1080p.WEB-DL.x264-NOBODY', { cinema: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.x264-DCP', { cinema: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.x264-DCP-Obfuscated', { cinema: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.x264-DCP.mkv', { cinema: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.x264-DCP-Raws', { cinema: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.x264 [DCP]', { cinema: false }],
+  ['[DCP] Paper Lantern - 05 [1080p][x265]', { cinema: false }],
+  ['Paper.Lantern.2019.1080p.WEB-DL.x264-DCPX', { cinema: false }],
+]);
+
 check('a lone AI or UPS is a tag behind another tag, or between the year and the sharpness', [
   ['Paper.Lantern.1999.2160p.UPSCALING.x265-NOBODY', { aiUpscale: true }],
   ['Paper.Lantern.1999.2160p.UpsUHD.DV.HDR.x265-NOBODY', { aiUpscale: true }],
