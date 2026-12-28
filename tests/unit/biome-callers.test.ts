@@ -491,6 +491,7 @@ test('a clicked entry\'s hunt enforces screen caps, upload age, and backup order
 // while it was allowed does not play it either once the answer is Never.
 const SPELLINGS: [kind: keyof BiomePicks['lastResort'], tags: string[]][] = [
   ['cinema', ['1080p.HD-CAM.x264', 'HD.CAM.1080p.x264']],
+  ['burnedIn', ['1080p.WEBRip.HARDCODED.x264', '1080p.WEB-DL.Hardcoded.Subs.H.264']],
 ];
 for (const [i, [kind, spellings]] of SPELLINGS.entries()) {
   test(`${kind} on Never: no spelling of it is listed or played, and an old entry of one plays the good release`, async () => {

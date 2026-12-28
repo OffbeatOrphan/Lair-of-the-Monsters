@@ -36,6 +36,18 @@ function afterYear(tags: string): string {
   return at?.[1] ? tags.slice(at.index) : tags;
 }
 
+/** A word that only a copy's tags have: its sharpness, where it comes from, how it is packed. */
+const SURE_TAG = /(?<![a-z0-9])(?:\d{3,4}[pi]|4k|uhd|web-?(?:dl|rip)|blu-?ray|(?:bd|br|dvd|hd)rip|remux|hdtv|[xh][ .]?26[456]|hevc|xvid)(?![a-z0-9])/i;
+/** An episode's number, or the day of a daily show, after which its own name may stand. */
+const EPISODE = /(?<![a-z0-9])(?:(?:s\d{1,3}[ ._-]?)?e(?:p|pisode)?[ ._-]?\d+|\d{1,2}x\d\d|(?:19|20)\d\d[ ._-]\d\d[ ._-]\d\d)(?![a-z0-9])/i;
+
+/** The tags without an episode's own name: a film's from its year on, any other's from the first word that is surely a tag. */
+function afterEpisodeName(late: string): string {
+  if (/^(?:19|20)\d\d/.test(late) && !EPISODE.test(late)) return late;
+  const at = late.search(SURE_TAG);
+  return at < 0 ? '' : late.slice(at);
+}
+
 /** The app's word for a resolution as the order's; an odd height (810p) is the nearest one a person can pick. */
 function sharpnessOf(resolution: string): ReleaseFacts['sharpness'] {
   if (resolution === '4k' || resolution === '1440p') return resolution;
@@ -107,6 +119,9 @@ const IMAX = /(?<!^\W*)\bIMAX\b/i;
 const LONGER = /(?<!^\W*)(?:\b(?:extended|director'?s?[ ._]?cut)\b)/i;
 const DIRECTORS_CUT = /(?<!^\W*)\bDC\b/;
 const BURNED_IN = /\bHC(?:SUBS?)?\b|\b[Kk](?:ORSUBS?|orsubs?)\b|\b[Hh](?:ARD|ard)[ ._-]?(?:SUB|sub|Sub)(?:S|s|BED|bed)?\b/;
+/** "Hardcoded" with its subtitles ("Hardcoded.Dutch.Subs"), and alone, where it could be an episode's name or a group. */
+const HARDCODED_SUBS = /\bhardcoded[ .-]+(?:[a-z]+[ .-]+)?sub(?:s|bed|titles?)?\b/i;
+const HARDCODED = /(?<!-)\bhardcoded\b|\bhardcoded\b(?=[ .-]+[a-z0-9])/i;
 const AI_UPSCALE = /\b(?:upscaled?|AI[ ._-]?(?:enhanced|upscaled?))\b/i;
 
 /** Words that people who post a copy again put behind its name. */
@@ -130,6 +145,7 @@ export function factsOf(release: ReleaseToRead): ReleaseFacts {
   const read = parseMetadata(name);
   const tags = withoutTitle(name, read).replaceAll('_', ' ');
   const late = afterYear(tags);
+  const sure = upToGroup(afterEpisodeName(late));
   const source = sourceOf(read.source, tags);
   return {
     ...languagesOf(release, read, tags),
@@ -145,7 +161,7 @@ export function factsOf(release: ReleaseToRead): ReleaseFacts {
     trusted: isTrusted(name, read.releaseGroup),
     cinema: CINEMA.includes(read.source) || HD_CAM.test(late),
     threeD: read.visualTag === '3D',
-    burnedIn: BURNED_IN.test(late),
+    burnedIn: BURNED_IN.test(late) || HARDCODED_SUBS.test(late) || HARDCODED.test(sure),
     aiUpscale: AI_UPSCALE.test(late),
     badlyMade: isBadlyMade(name, read.releaseGroup),
   };
