@@ -315,7 +315,7 @@ mountPlayerLinks(app, {
 });
 
 // SPA fallback — serve index.html for all non-API, non-asset routes
-app.get('*', (req, res) => {
+app.get('*', (_req, res) => {
   pageHeaders(res);
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.sendFile(path.join(__dirname, '..', 'ui', 'dist', 'index.html'));

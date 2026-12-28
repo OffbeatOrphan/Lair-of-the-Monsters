@@ -70,7 +70,7 @@ export function createSettingsRoutes(deps: SettingsDeps): Router {
   const { config, updateSettings } = deps;
 
   // Configuration API endpoint for frontend
-  router.get('/config', (req, res) => {
+  router.get('/config', (_req, res) => {
     res.json(buildConfigResponse(config));
   });
 
@@ -85,7 +85,7 @@ export function createSettingsRoutes(deps: SettingsDeps): Router {
   }
 
   // Each entry style's preview for the Playback page: a made-up list, written as a real stream list is.
-  router.get('/entry-styles', (req, res) => {
+  router.get('/entry-styles', (_req, res) => {
     res.json({ previews: entryStylePreviews() });
   });
 
