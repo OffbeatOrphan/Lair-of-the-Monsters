@@ -6,7 +6,7 @@ import { after, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { configData } from '../../src/config/index.ts';
-import { resolveTitle, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from '../../src/addon/titleResolver.ts';
+import { lookUpFilmTvdbId, resolveTitle, LOOKUP_LIMIT_MS, type ResolvedTitleInfo } from '../../src/addon/titleResolver.ts';
 import { clearTvdbToken, detectRemake } from '../../src/idResolver.ts';
 import { captureLogs } from './capture-logs.ts';
 
@@ -26,10 +26,10 @@ function answerOf(url: URL, params: Record<string, string>): { mode: Mode; data:
   const path = url.pathname;
   if (path === '/v4/login') return { mode: 'ok', data: { data: { token: 'synthetic-token' } } };
   const remote = /\/remoteid\/tt(\d+)$/.exec(path);
-  if (remote) return { mode: 'ok', data: { data: [{ series: series(remote[1]) }] } };
+  if (remote) return { mode: 'ok', data: { data: [{ movie: series(remote[1]) }, { series: series(remote[1]) }] } };
   const extended = /\/series\/(\d+)\/extended$/.exec(path);
   if (extended) return { mode: 'ok', data: { data: series(extended[1]) } };
-  const english = /\/series\/(\d+)\/translations\/eng$/.exec(path);
+  const english = /\/(?:series|movies)\/(\d+)\/translations\/eng$/.exec(path);
   if (english) return { mode: tvdb.translation, data: { data: tvdb.translation === 'none' ? {} : { name: `${SHOW} ${english[1]}` } } };
   if (path === '/v4/search') {
     const found = [{ name: params.query, year: '2026' }, { name: params.query, year: '1994' }];
@@ -185,4 +185,14 @@ test('an episode name whose translation times out late is not kept in the other 
   tvdb.episodeName = 'ok';
   pass(1);
   assert.equal((await lookUp(4001)).episodeName, 'The Pier', 'asked again, and named');
+});
+
+test('a film\'s name whose translation fails while its TVDB ID is looked up is kept for a minute only', async () => {
+  tvdb.translation = 500;
+  // Kaiju Search looks a film's ID up; the name it brings is read when the same title is opened as a show
+  await captureLogs(async () => { assert.deepEqual(await lookUpFilmTvdbId('tt5001'), { idParam: 'tvdbid', idValue: '5001' }); });
+  tvdb.translation = 'ok';
+  assert.equal((await lookUp(5001)).title, '', 'kept for the minute');
+  pass(1);
+  assert.equal((await lookUp(5001)).title, `${SHOW} 5001`, 'asked again, and named');
 });

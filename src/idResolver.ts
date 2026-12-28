@@ -801,7 +801,6 @@ export async function resolveTitleFromTvdb(
     const cachedAliases = idCache.get<string[]>(aliasesCacheKey);
     const cachedNative = idCache.get<string>(nativeTitleCacheKey);
     const cachedOrigLang = idCache.get<string>(origLangCacheKey);
-    failedLately(titleCacheKey); // kept without its English name: told to the list being made
     console.log(`🎯 TVDB title cache hit: ${imdbId} → "${named(cached)}"`);
     return { title: cached, year: cachedYear, aliases: cachedAliases, nativeTitle: cachedNative || undefined, originalLanguage: cachedOrigLang || undefined };
   }
@@ -815,7 +814,6 @@ export async function resolveTitleFromTvdb(
 
     // The title's key is asked first, so its time is that of them all.
     idCache.set(titleCacheKey, result.title, keepSeconds(result));
-    if (result.nameFailed) markFailed(titleCacheKey);
     if (result.year) {
       idCache.set(`year:tvdb:${imdbId}`, result.year);
     }
