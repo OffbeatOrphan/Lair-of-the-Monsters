@@ -193,7 +193,7 @@ export function Picker<T extends string>({ options, more, value, onChange, any, 
                               kind="quiet"
                               data-control={`equal ${pick}`}
                               aria-label={`${nameOf(pick)}: equal to above (${namesOf(levels[i - 1])})`}
-                              onClick={() => moved(joinAbove(levels, pick), pick, `up ${pick}`)}
+                              onClick={() => moved(joinAbove(levels, pick), pick, `up ${pick}`, 'sort')}
                               className="mr-1.5 text-[13px] font-normal"
                             >
                               Equal to above
