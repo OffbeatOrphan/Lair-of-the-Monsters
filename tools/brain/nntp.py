@@ -1,9 +1,15 @@
-"""NNTP access for the Brain tools: the Usenet provider from the test copy's AltMount config, read-only commands only.
+"""NNTP access for the Brain tools: the Usenet provider from the test copy's settings, read-only commands only.
 
-The provider is the first enabled main (not backup) provider in `<test folder>/altmount-kf/config/config.yaml`, the test
-folder `TEST_DIR` when set, else `common.DEFAULT_TEST_DIR` (#284: the old `~/altmount-stack` path is gone from this
-machine). Its login is read by the program and never printed.
+The provider is the first switched-on main (not backup) provider with an address in `<test folder>/config/config.json`
+(`healthChecks.providers`, matching `appProvider` in `src/config/providerCrud.ts`), falling back to
+`<test folder>/altmount-kf/config/config.yaml` while the AltMount test copy is still there (#1415). The test folder is
+`TEST_DIR` when set, else `common.DEFAULT_TEST_DIR` (#284). Its login is read by the program and never printed.
+
+Usage (confirm one login without printing it):
+    python3 -I tools/brain/nntp.py check [--test-dir DIR]
 """
+import argparse
+import json
 import os
 import socket
 import ssl
@@ -13,14 +19,64 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 import common  # noqa: E402
 import yenc  # noqa: E402
 
+APP_CONFIG = os.path.join('config', 'config.json')
 ALTMOUNT_CONFIG = os.path.join('altmount-kf', 'config', 'config.yaml')
 NNTPS_PORT = 563
 START_BYTES = 16  # Usenet.start: enough for a RAR signature (8 bytes) and the header size after it
 
 
+def _test_dir(test_dir=None):
+    return os.path.expanduser(test_dir or os.environ.get('TEST_DIR') or common.DEFAULT_TEST_DIR)
+
+
 def config_path(test_dir=None):
-    test_dir = test_dir or os.environ.get('TEST_DIR') or common.DEFAULT_TEST_DIR
-    return os.path.join(os.path.expanduser(test_dir), ALTMOUNT_CONFIG)
+    return os.path.join(_test_dir(test_dir), APP_CONFIG)
+
+
+def altmount_config_path(test_dir=None):
+    return os.path.join(_test_dir(test_dir), ALTMOUNT_CONFIG)
+
+
+def _port(raw):
+    if isinstance(raw, bool) or raw is None or raw == '':
+        return NNTPS_PORT
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        return NNTPS_PORT
+    return n if 1 <= n <= 65535 else NNTPS_PORT
+
+
+def _app_provider(path):
+    """(login, missing, why) from Codename: Kaiju's config.json; login is (host, port, user, password) or None."""
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return None, True, f'{path} is missing'
+    except OSError:
+        return None, False, f'{path} could not be read'
+    except ValueError:
+        return None, False, f'{path} is not valid JSON'
+    if not isinstance(data, dict):
+        return None, False, f'{path} is not a JSON object'
+    hc = data.get('healthChecks')
+    providers = hc.get('providers') if isinstance(hc, dict) else None
+    if isinstance(providers, list):
+        for p in providers:
+            if not isinstance(p, dict):
+                continue
+            host = p.get('host')
+            if p.get('enabled') is True and p.get('type') != 'backup' and isinstance(host, str) and host.strip():
+                user = p.get('username')
+                pw = p.get('password')
+                return (
+                    host.strip(),
+                    _port(p.get('port')),
+                    user if isinstance(user, str) else '',
+                    pw if isinstance(pw, str) else '',
+                ), False, None
+    return None, False, f'{path} names no enabled main provider'
 
 
 def _providers(text):
@@ -49,18 +105,49 @@ def _providers(text):
     return out
 
 
-def provider(config=None, test_dir=None):
-    """(host, port, user, password) of the first enabled main provider in the test copy's AltMount config.yaml."""
-    path = config or config_path(test_dir)
+def _altmount_provider(path):
+    """(login, missing, why) from AltMount's config.yaml; login is (host, port, user, password) or None."""
     try:
         with open(path) as f:
             text = f.read()
     except FileNotFoundError:
-        raise FileNotFoundError(f"AltMount's config is not at {path}") from None
+        return None, True, f'{path} is missing'
+    except (OSError, ValueError):
+        return None, False, f'{path} could not be read'
     for p in _providers(text):
-        if p.get('enabled', 'true').lower() == 'true' and p.get('is_backup_provider', 'false').lower() != 'true':
-            return p['host'], int(p.get('port') or NNTPS_PORT), p.get('username', ''), p.get('password', '')
-    raise ValueError(f'{path} names no enabled main provider')
+        host = (p.get('host') or '').strip()
+        if p.get('enabled', 'true').lower() == 'true' and p.get('is_backup_provider', 'false').lower() != 'true' and host:
+            return (host, _port(p.get('port')), p.get('username', ''), p.get('password', '')), False, None
+    return None, False, f'{path} names no enabled main provider'
+
+
+def _resolve_provider(config=None, test_dir=None):
+    """((host, port, user, password), source_label) from the test copy's settings, else AltMount's fallback."""
+    if config is not None:
+        reader = _altmount_provider if config.endswith(('.yaml', '.yml')) else _app_provider
+        login, missing, why = reader(config)
+        if login is not None:
+            return login, config
+        if missing:
+            raise FileNotFoundError(f'no Usenet provider login: {why}') from None
+        raise ValueError(f'no Usenet provider login: {why}') from None
+    app_path, alt_path = config_path(test_dir), altmount_config_path(test_dir)
+    login, app_missing, app_why = _app_provider(app_path)
+    if login is not None:
+        return login, APP_CONFIG
+    login, alt_missing, alt_why = _altmount_provider(alt_path)
+    if login is not None:
+        return login, ALTMOUNT_CONFIG
+    msg = f'no Usenet provider login: {app_why}; {alt_why}'
+    if app_missing and alt_missing:
+        raise FileNotFoundError(msg) from None
+    raise ValueError(msg) from None
+
+
+def provider(config=None, test_dir=None):
+    """(host, port, user, password) of the first enabled main provider with an address in the test copy's
+    config/config.json, falling back to altmount-kf/config/config.yaml."""
+    return _resolve_provider(config=config, test_dir=test_dir)[0]
 
 
 class Conn:
@@ -159,3 +246,35 @@ class Usenet:
                 pass
             self._conn.s.close()
             self._conn = None
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description='Confirm one Usenet login without printing any login value.')
+    ap.add_argument('cmd', choices=['check'])
+    ap.add_argument('--test-dir', default=None)
+    args = ap.parse_args(argv)
+    try:
+        login, source = _resolve_provider(test_dir=args.test_dir)
+    except (FileNotFoundError, ValueError) as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    try:
+        c = Conn(*login)
+    except AssertionError:
+        print(f'Usenet login failed ({source}): auth failed', file=sys.stderr)
+        return 1
+    except OSError as e:
+        print(f'Usenet login failed ({source}): connection error ({type(e).__name__})', file=sys.stderr)
+        return 1
+    try:
+        c.cmd('QUIT')
+    except OSError:
+        pass
+    finally:
+        c.s.close()
+    print(f'Usenet login ok ({source})')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

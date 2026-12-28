@@ -76,12 +76,9 @@ const setReactorState = (state: { acceptedPassword: string; playing: boolean; lo
   fs.writeFileSync(at('reactor-state.json'), JSON.stringify(state));
 
 const HIDDEN_OVERRIDES = {
-  kaiju_share_pct: 70,
-  altmount_share_pct: 30,
   stat_inflight: 24,
   gate_wait_sec: 3,
   silent_provider_sec: 8,
-  quiet_zone_ms: 200,
 };
 
 const SEEDED_PROVIDER = {
@@ -190,10 +187,9 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
       await tuningRegion().getByLabel('Requests per connection').waitFor();
     };
 
-    // The start dropped AltMount's three numbers (deletedSettingsMigration.ts); the rest of the unshown ones are kept.
-    const keptOverrides = Object.entries(HIDDEN_OVERRIDES).filter(([k]) => !['kaiju_share_pct', 'altmount_share_pct', 'quiet_zone_ms'].includes(k));
-    assert.ok(keptOverrides.length > 0 && keptOverrides.length < Object.keys(HIDDEN_OVERRIDES).length);
-    assert.deepEqual(readConfig().distributor?.settings, Object.fromEntries(keptOverrides));
+    // The start kept the numbers no page shows.
+    const keptOverrides = Object.entries(HIDDEN_OVERRIDES);
+    assert.deepEqual(readConfig().distributor?.settings, HIDDEN_OVERRIDES);
 
     await openUsenet();
 

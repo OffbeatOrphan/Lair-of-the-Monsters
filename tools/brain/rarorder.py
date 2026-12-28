@@ -7,7 +7,7 @@ import json, os, re, sys, threading, queue
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from nntp import Conn, provider  # noqa: E402
+import nntp  # noqa: E402
 from yenc import decode as ydecode  # noqa: E402
 
 NS = {'n': 'http://www.newzbin.com/DTD/2003/nzb'}
@@ -39,10 +39,13 @@ def rar_volume(data):
     return 'unknown', data[:8].hex()
 
 
-def main():
-    host, port, user, pw = provider()
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 1:
+        sys.exit('usage: python3 -I tools/brain/rarorder.py <file.nzb>')
+    host, port, user, pw = nntp.provider()
     parts = []
-    for f in ET.parse(sys.argv[1]).getroot().findall('n:file', NS):
+    for f in ET.parse(args[0]).getroot().findall('n:file', NS):
         name = re.search(r'"([^"]+)"', f.get('subject')).group(1)
         if re.search(r'\.\d+$', name):
             seg = min(f.findall('n:segments/n:segment', NS), key=lambda s: int(s.get('number')))
@@ -51,7 +54,7 @@ def main():
     res, lock = {}, threading.Lock()
 
     def work():
-        c = Conn(host, port, user, pw)
+        c = nntp.Conn(host, port, user, pw)
         while True:
             try: name, mid = q.get_nowait()
             except queue.Empty: break
@@ -73,6 +76,5 @@ def main():
     print(json.dumps(rows))
 
 
-if len(sys.argv) != 2:
-    sys.exit('usage: python3 -I tools/brain/rarorder.py <file.nzb>')
-main()
+if __name__ == '__main__':
+    main()

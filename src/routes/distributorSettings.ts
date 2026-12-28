@@ -4,8 +4,6 @@
  *   GET    /api/distributor-settings       — Current effective values, defaults, saved overrides, and inUse flag
  *   PUT    /api/distributor-settings       — Validate, save overrides to config.json, and push to the Distributor
  *   DELETE /api/distributor-settings       — Reset all overrides to {} (defaults) and push to the Distributor
- *
- * Never reads or returns `configData.distributor.altmountLogin` (secret).
  */
 
 import { Router } from 'express';
