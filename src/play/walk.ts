@@ -23,9 +23,10 @@
  *   rest of the Walk, said once: its other Sources are passed by unless a library hit, which needs no grab.
  *   The grabs already under way when it refuses still reach it, so it is asked at most `inFlight` (candidateCount) times.
  * - A list still growing: when the list went out before a slower indexer answered, the Walk is `open` and its
- *   late Sources join it (`more`, put after what the Walk reached) until the list is whole (`closed`). A Release that
- *   failed only for its Sources' own faults (every link it knew gone, or a hole in an indexer's NZB) is grabbed again when
- *   a late copy joins it (`joined`). While open, a
+ *   late Sources join it (`more`, put after what the Walk reached) until the list is whole (`closed`). A Release the
+ *   Walk has no verdict on, as its indexers refused, their links were gone or an indexer's NZB had a hole, is grabbed
+ *   again when a late copy joins it (`joined`), and one passed by because its indexers refused is entered then, in its
+ *   list place. One the check blocked or could not judge is not. While open, a
  *   Walk whose Sources all failed waits instead of ending, and a healthy maybe is not handed to the Backend: a sure
  *   Source still to come goes first. A healthy maybe leaves its place in the Walk to a sure Source, never to another maybe, and an unsure odd name to
  *   either. The sure Sources entered are handed over before the maybes, the unsure odd names last, each in list order.
@@ -97,6 +98,9 @@ export class WalkLimits {
   private grabs = 0;
   private atCeiling = false;
   private readonly refusing = new Set<string>();
+  /** The Releases a clicked entry's hunt has no verdict on, as no indexer handed over a whole NZB of theirs: tried again
+   *  when a copy on another indexer joins them. (Pulse Hunt's Walk keeps its own, `ownFaults` and `deferred`.) */
+  readonly noVerdict = new Set<string>();
 
   /** Grabs the Walk made. */
   get grabCount(): number { return this.grabs; }
@@ -130,8 +134,9 @@ export type WalkEvent =
   /** `refused`: the indexers that refused the grab before one of the Release's other Sources was fetched. */
   | { type: 'grabbed'; index: number; refused?: readonly string[] }
   /** `badSource`: every indexer says the link is gone, or its NZB is bad. `refused`: the indexers that refused.
-   *  `linkGone`: every link was gone, each Source already marked dead on its own: a late copy may still play (`joined`). */
-  | { type: 'grabFailed'; index: number; badSource: boolean; refused: readonly string[]; linkGone?: boolean }
+   *  `linkGone`: every link was gone, each Source already marked dead on its own: a late copy may still play (`joined`).
+   *  `left`: the indexers whose Sources of the Release are not dead: a copy that joined it during the grab is one. */
+  | { type: 'grabFailed'; index: number; badSource: boolean; refused: readonly string[]; linkGone?: boolean; left?: readonly string[] }
   /** The Source's NZB was asked for NZB_WAIT_MS ago: a ready Source below it waits no longer. */
   | { type: 'slow'; index: number }
   /** `sure`: Search Flow's extra proof made a maybe sure: it is handed over as a sure Source, in its list place.
@@ -148,8 +153,9 @@ export type WalkEvent =
   | { type: 'tooShort'; index: number; length: number }
   /** Late Sources: `count` of them were put in the list at `at`, at or after the first Source not reached. */
   | { type: 'more'; at: number; count: number }
-  /** A late copy of the Release joined its Sources: grabbed again when it failed for its Sources' own faults only (`ownFaults`). */
-  | { type: 'joined'; index: number }
+  /** A late copy of each of these Releases joined its Sources: grabbed again when no verdict on it is known
+   *  (`ownFaults`), entered when the Walk had passed it by. All at once, so they go in list order. */
+  | { type: 'joined'; indexes: readonly number[] }
   /** The list is whole: no more Sources will come (the slower indexers', or the backups', have joined it). */
   | { type: 'closed' }
   | { type: 'stop' };
@@ -221,7 +227,7 @@ export interface WalkMember {
   slow?: boolean;
   /** A library hit: waiting (parked), played, kept as a backup, or passed by (same video, other container). */
   library?: 'parked' | 'played' | 'backup' | 'duplicate' | 'mismatch';
-  /** It failed only for faults of its Sources' own, each already marked dead: links gone, or a hole in an indexer's NZB.
+  /** It failed for no fault of the Release's: its indexers refused, their links were gone, or an indexer's NZB had a hole.
    *  `again`: another Source of it is left, or a late copy joined it, so it is grabbed again. */
   ownFaults?: boolean;
   again?: boolean;
@@ -242,7 +248,8 @@ const ext = (videoPath: string): string => {
 export class Walk {
   private readonly members: WalkMember[] = [];
   private next = 0;
-  /** Untried indices below `next`, deferred behind unfailed releases in ascending list order. */
+  /** Untried indices below `next`, in ascending list order: deferred behind unfailed releases, or passed by (a late copy
+   *  on another indexer may still bring one in). */
   private readonly deferred: number[] = [];
   /** Cleaned-up release keys whose check blocked them in this hunt. */
   private readonly deadReleases = new Set<string>();
@@ -288,6 +295,11 @@ export class Walk {
       this.advance(out);
       return out;
     }
+    if (event.type === 'joined') {
+      for (const m of this.members) if (event.indexes.includes(m.index) && m.ownFaults && this.finished(m)) m.again = true;
+      this.advance(out); // one passed by until now: `pickNext` finds it
+      return out;
+    }
     const m = this.members.find(x => x.index === event.index);
     if (!m) return out;
     switch (event.type) {
@@ -301,17 +313,16 @@ export class Walk {
       case 'grabFailed':
         m.grab = 'failed';
         for (const indexer of event.refused) this.skipIndexer(indexer, out);
-        if (event.linkGone) m.ownFaults = true; // its Sources are marked: no mark of the Release's
-        else if (event.badSource) {
+        if (event.badSource && !event.linkGone) {
           delete m.ownFaults;
           out.push({ type: 'markDead', index: m.index, cause: 'grab' });
+        } else {
+          m.ownFaults = true; // refused, or its gone links are marked: no mark of the Release's
+          if (event.left?.some(i => !this.limits.skips(i))) m.again = true;
         }
         break;
       case 'slow':
         m.slow = true;
-        break;
-      case 'joined':
-        if (m.ownFaults && this.finished(m)) m.again = true;
         break;
       case 'madeSure':
         delete m.maybe;
@@ -430,18 +441,24 @@ export class Walk {
   private room(): boolean {
     const walked = this.members.filter(m => !this.finished(m) && !m.short);
     if (walked.length < this.opts.inFlight) return true;
-    const again = this.members.find(m => m.again);
-    const next = again ? null : this.pickNext();
-    if (!again && next === null) return false;
-    const group = again ? this.groupOfMember(again) : this.groupOf(next!);
+    const next = this.nextUp();
+    if (next === null) return false;
+    const group = typeof next === 'number' ? this.groupOf(next) : this.groupOfMember(next);
     const leaves = (m: WalkMember) => m.check === 'healthy' && m.prepare === 'idle' && this.groupOfMember(m) > group;
     return walked.filter(m => !leaves(m)).length < this.opts.inFlight;
   }
 
   private canEnter(): boolean {
-    if (this.limits.stopped) return false;
-    if (this.members.some(m => m.again)) return true;
-    return this.pickNext() !== null;
+    return !this.limits.stopped && this.nextUp() !== null;
+  }
+
+  /** What enters next: a Release to grab again (it keeps its place), or the index of an untried one of a group before. */
+  private nextUp(): WalkMember | number | null {
+    let again: WalkMember | undefined;
+    for (const m of this.members) if (m.again && (!again || this.groupOfMember(m) < this.groupOfMember(again))) again = m;
+    if (again && this.groupOfMember(again) === 0) return again;
+    const next = this.pickNext();
+    return again && (next === null || this.groupOfMember(again) <= this.groupOf(next)) ? again : next;
   }
 
   private releaseKeyOf(index: number): string {
@@ -469,12 +486,16 @@ export class Walk {
     return this.groupOf(index) * 2 + (this.opts.isListedLast?.(index) ? 1 : 0);
   }
 
-  /** Next untried index without mutating state. Until a check blocks a Release in this hunt, strictly list order;
+  /** Next untried index without mutating state. Until a check blocks a Release in this hunt, list order, one passed by
+   *  that can be fetched now in its place, unless its group comes after the next one's;
    *  after that, within each tier, prefer unfailed releases over re-uploads of failed ones, keeping relative list order. */
   private pickNext(): number | null {
     if (this.deadReleases.size === 0) {
-      for (let i = this.next; i < this.size; i++) if (!this.passedBy(i)) return i;
-      return null;
+      let back: number | null = null;
+      for (const i of this.deferred) if (!this.passedBy(i) && (back === null || this.groupOf(i) < this.groupOf(back))) back = i;
+      if (back !== null && this.groupOf(back) === 0) return back;
+      for (let i = this.next; i < this.size; i++) if (!this.passedBy(i)) return back !== null && this.groupOf(back) <= this.groupOf(i) ? back : i;
+      return back;
     }
     let best: number | null = null;
     let bestTier = Infinity;
@@ -495,22 +516,20 @@ export class Walk {
     return best;
   }
 
-  /** Mark `index` as entered, recording any non-passedBy indices skipped below it as deferred in ascending list order. */
+  /** Mark `index` as entered, recording the indices skipped or passed by below it in `deferred`. */
   private consumePicked(index: number): void {
     if (index < this.next) {
       const pos = this.deferred.indexOf(index);
       if (pos >= 0) this.deferred.splice(pos, 1);
       return;
     }
-    for (let j = this.next; j < index; j++) {
-      if (!this.passedBy(j)) this.deferred.push(j);
-    }
+    this.reach(index);
     this.next = index + 1;
   }
 
-  private commitExhausted(): void {
-    this.next = this.size;
-    this.deferred.length = 0;
+  /** The Walk has come past every index below `index`: those it did not enter stay in `deferred`. */
+  private reach(index: number): void {
+    for (; this.next < index; this.next++) this.deferred.push(this.next);
   }
 
   /** Late Sources put in the list at `at` (never before the first Source not reached): the library hits after move. */
@@ -523,22 +542,23 @@ export class Walk {
 
   /** A Release the Walk does not reach: remembered dead, or not a library hit and every indexer that has it refused. */
   private passedBy(index: number): boolean {
-    if (this.opts.isDead(index)) return true;
     const indexers = this.opts.indexersOf(index);
-    return !this.hits.has(index) && indexers.length > 0 && indexers.every(i => this.limits.skips(i));
+    return (!this.hits.has(index) && indexers.length > 0 && indexers.every(i => this.limits.skips(i))) || this.opts.isDead(index);
   }
 
   private skipIndexer(indexer: string, out: WalkDecision[]): void {
     if (this.limits.refused(indexer)) out.push({ type: 'skipIndexer', indexer });
   }
 
-  /** Bring the next Source of the list into the Walk: first a Release to grab again (it keeps its place), then
-   *  the next untried Source (`pickNext`), keeping `members` in ascending list order. False when none can come: the
+  /** Bring the next Source of the list into the Walk (`nextUp`): a Release to grab again (it keeps its place), or
+   *  the next untried Source, keeping `members` in ascending list order. False when none can come: the
    *  list ran out or the grabs did. */
   private enter(out: WalkDecision[]): boolean {
     if (this.limits.stopped) return false;
-    const again = this.members.find(m => m.again);
-    if (again) {
+    const next = this.nextUp();
+    if (next === null) { this.reach(this.size); return false; }
+    if (typeof next !== 'number') {
+      const again = next;
       if (this.limits.grab() !== 'grab') { out.push({ type: 'ceiling', grabs: this.limits.grabCount }); return false; }
       delete again.again;
       delete again.slow;
@@ -547,8 +567,7 @@ export class Walk {
       out.push({ type: 'grab', index: again.index });
       return true;
     }
-    const index = this.pickNext();
-    if (index === null) { this.commitExhausted(); return false; }
+    const index = next;
     if (!this.hits.has(index) && this.limits.grab() !== 'grab') {
       out.push({ type: 'ceiling', grabs: this.limits.grabCount });
       return false;

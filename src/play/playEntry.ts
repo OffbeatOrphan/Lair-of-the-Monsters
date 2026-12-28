@@ -17,7 +17,7 @@ const __dirname = path.dirname(__filename);
 import { logPrepareStart } from './streamCache.js';
 import { remember, recall, sourcesOf } from './sourceMemory.js';
 import { devSwitchOn, logPlayFailed, logStep } from '../utils/stepTiming.js';
-import { grabRelease, markSourceAlone, refusedBy, linkGone } from './releaseGrab.js';
+import { grabRelease, indexersLeft, markSourceAlone, refusedBy, linkGone } from './releaseGrab.js';
 import { mergeLate, placesOf, shiftPlaces } from './lateSources.js';
 import { getActiveBackend, PrepareCancelledError, type Backend, type BackendSource } from '../backends/index.js';
 import { isBadGrab, LinkGoneError } from '../backends/nzbGrab.js';
@@ -643,7 +643,7 @@ export async function playEntryFromCandidates(
               if (controller.signal.aborted) return;
               runOf(d.index).grabError = err;
               console.log(`${tag} ❌ Grab failed for ${named(name(d.index))}: ${err.message}`);
-              post({ type: 'grabFailed', index: d.index, badSource: isSourceFailure(err), refused: refusedBy(err), linkGone: linkGone(err) });
+              post({ type: 'grabFailed', index: d.index, badSource: isSourceFailure(err), refused: refusedBy(err), linkGone: linkGone(err), left: indexersLeft(c, play) });
             });
           return;
         }
@@ -746,11 +746,18 @@ export async function playEntryFromCandidates(
       const place = placesOf(ordered);
       const fresh = mergeLate(list, ordered);
       for (const c of fresh) lookUpIn(c); // their odd names' lookups start as they join
-      // A late copy of a Release the Walk grabbed joined its Sources (here, or already in the list's Regeneration group,
-      // whose candidates these are): one whose links were all gone is grabbed again.
-      for (const [index, r] of runs) {
-        if (r.grabbedOf !== undefined && sourcesOf(list[index]).length > r.grabbedOf) post({ type: 'joined', index });
-      }
+      // A late copy of a Release the Walk came to joined its Sources (here, or already in the list's Regeneration group,
+      // whose candidates these are), on an indexer that has not refused: one the Walk has no verdict on is grabbed
+      // again, one it passed by entered. The sure ones before the late sure Sources, the maybes after them.
+      const comeBack = (maybes: boolean) => {
+        const indexes = list.slice(0, walk.reached).flatMap((c, index) => {
+          const r = runs.get(index);
+          if ((c.flow === 'maybe') !== maybes || (r && !(r.grabbedOf !== undefined && sourcesOf(c).length > r.grabbedOf))) return [];
+          return indexersLeft(c, play).some(i => !walk.skips(i)) ? [index] : [];
+        });
+        if (indexes.length > 0) post({ type: 'joined', indexes });
+      };
+      comeBack(false);
       // The sure ones, a run at a time: those that go before the same Source of the list are put in together.
       const sure = fresh.filter(c => c.flow !== 'maybe');
       for (let from = walk.reached; sure.length > 0;) {
@@ -767,6 +774,7 @@ export async function playEntryFromCandidates(
       const firstUnsure = list.findIndex((c, i) => i >= walk.reached && c.flow === 'maybe' && unsure(c));
       insert(firstUnsure < 0 ? list.length : firstUnsure, maybes.filter(c => !unsure(c)));
       insert(list.length, maybes.filter(unsure));
+      comeBack(true);
       if (fresh.length > 0) console.log(`${tag} ➕ ${fresh.length} late Source(s) from ${from} joined the Walk`);
     };
 
