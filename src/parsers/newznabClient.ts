@@ -8,7 +8,6 @@
 import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { NZBSearchResult, IndexerCaps } from '../types.js';
-import { config } from '../config/index.js';
 import { userAgent } from '../userAgent.js';
 import { indexerAxiosOptions } from '../indexerFetch.js';
 import { CAPS_VERSION } from '../config/capsMigration.js';

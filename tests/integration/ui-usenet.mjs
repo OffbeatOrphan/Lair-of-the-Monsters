@@ -182,8 +182,8 @@ try {
   await check('the Yamata Reactor\'s state over HTTP', async () => {
     const r = await api('/api/usenet/altmount'); // the path keeps its old name
     assert.equal(r.status, 200);
-    const { ok, state, builtIn, backend: engine, reactor } = r.body;
-    assert.deepEqual({ ok, state, builtIn, engine }, { ok: true, state: 'Running, built in', builtIn: true, engine: 'kaiju' });
+    const { ok, state, backend: engine, reactor } = r.body;
+    assert.deepEqual({ ok, state, engine }, { ok: true, state: 'Running, built in', engine: 'kaiju' });
     assert.deepEqual([reactor.configured, reactor.plan], [true, 30]);
     assert.equal((await fetch(base + '/api/usenet/altmount')).status, 401, 'it needs the login');
   });

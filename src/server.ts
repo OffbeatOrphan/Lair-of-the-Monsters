@@ -172,7 +172,6 @@ app.use('/api/distributor-settings', createDistributorSettingsRoutes({
     saveConfigFile(configData);
   }),
   configure: () => syncProvider(),
-  inUse: () => true,
 }));
 
 /** After a provider save or a changed number: the Yamata Reactor gets the whole config. Resolves to why it did not take it, or ''. */
@@ -317,7 +316,7 @@ mountPlayerLinks(app, {
     manifest: (req) => ({ ...addonManifest, logo: `${requestContext.getStore()?.baseUrl || resolveBaseUrl(req)}/icon-512.png` }),
     streams: streamsFor,
   },
-  playRoutes: createPlayStreamRoutes({ config, handleStream }),
+  playRoutes: createPlayStreamRoutes({ handleStream }),
   validateManifestKey,
   rememberPlayerAddressOf,
   contextMiddleware,

@@ -51,7 +51,6 @@ export interface ConfigData {
   indexers: UsenetIndexer[];
   altmountUrl?: string;
   altmountApiKey?: string;
-  altmountCategory?: string;
   /**
    * The login an older Version made for its built-in AltMount, and what it wrote there. Nothing uses it; an upgraded
    * config can still hold it, so it is never sent to the UI and never said in a message (savedSecrets.ts).
