@@ -739,7 +739,7 @@ def valid_port(port):
 def pick_port(laptop, kept=None):
     """A put-back keeps the port it had when that is still free."""
     taken = laptop.listening_ports() | published_ports(laptop)
-    if kept is not None and valid_port(kept) and kept not in taken:
+    if kept is not None and kept not in taken:
         print(f'Codename: Kaiju keeps port {kept}.')
         return kept
     port = PORT
@@ -967,8 +967,7 @@ def repair(laptop, tag):
         raise Stop(f'Codename: Kaiju {tag[1:]} is older than Codename: Kaiju {runs}, which runs. Nothing was changed.\n'
                    "Copy the line again from Codename: Kaiju's page.")
     files = download_version(laptop, tag, signed=True)
-    compose_now = os.path.join(laptop.system_path(HELPER_PLACE), NOW, COMPOSE_FILE)
-    has_compose = not os.path.islink(compose_now) and os.path.isfile(compose_now)
+    has_compose = has_compose_file(laptop, NOW)
     lost = (now is None or not has_compose) and not os.path.lexists(os.path.join(laptop.system_path(HELPER_PLACE), BEGUN))
     old = files if runs == tag[1:] else lost and runs and files_of(laptop, runs)
     try:
