@@ -17,7 +17,7 @@ import test_go_back
 import test_rescue_setup
 import test_update
 from test_hand_over import HELPERS, helper
-from test_install import APP_IMAGE, GID, Enough, Install, TAG, UID, stored, values, version_compose
+from test_install import APP_IMAGE, GID, Enough, Install, TAG, UID, snapshot, stored, values, version_compose
 from test_rescue import full_disk
 
 # what the program may be started with: none of it is Docker's to see
@@ -464,6 +464,125 @@ class GoBackByHandUsesSignedCompose(test_go_back.GoBack):
         self.assertEqual(c['volumes'], [f'{self.folder}/config:/app/config'])
 
 
+OF_ANOTHER = ('CODENAME_KAIJU_PORT=1450\n# mine\nCODENAME_KAIJU_UID=1234\nexport CODENAME_KAIJU_GID="1235"  # as it was\n'
+              'MINE=1\n')
+OF_THE_OWNER = 'CODENAME_KAIJU_PORT=1450\n# mine\nCODENAME_KAIJU_UID=2001\nCODENAME_KAIJU_GID=2002\nMINE=1\n'
+
+
+class TheSettingsAreTheFoldersOwners(test_update.Update):
+    """The folder belongs to one user and its .env names another: once the copy of the settings is whole, the .env names
+    the folder's owner, with every other line as it was, and everything in the settings folder is given to that owner."""
+
+    def setUp(self):
+        super().setUp()
+        self.laptop.folder_owner = (2001, 2002)
+        self.env = self.mine('.env', OF_ANOTHER)
+        self.mine('config/reactor-catalog/one.film', 'prepared')
+        self.elsewhere = os.path.join(self.home, 'elsewhere')
+        with open(self.elsewhere, 'w') as f:
+            f.write('not Codename: Kaiju\'s')
+        os.symlink(self.elsewhere, os.path.join(self.folder, 'config', 'a-link'))
+        self.given = []  # (what was given to a user, whether the update's copy was whole by then), in order
+        chown = self.laptop.chown
+
+        def noted(fd, uid, gid):
+            path = os.path.relpath(os.readlink(f'/proc/self/fd/{fd}'), self.folder)
+            self.given.append((path, os.path.isdir(os.path.join(self.folder, self.COPY))))
+            chown(fd, uid, gid)
+        self.laptop.chown = noted
+
+    def owner_of(self, name):
+        return self.laptop.owners[os.path.join('codename-kaiju', name)]
+
+    def all_is_the_owners(self):
+        self.assertEqual(self.folder_now()['.env'], OF_THE_OWNER)
+        for name in ('config', 'config/config.json', 'config/reactor-catalog', 'config/reactor-catalog/one.film', '.env'):
+            self.assertEqual(self.owner_of(name), (2001, 2002), name)
+        self.assertEqual(self.app()['user'], '2001:2002')
+        self.assertEqual(os.readlink(os.path.join(self.folder, 'config', 'a-link')), self.elsewhere)
+        self.assertNotIn('../elsewhere', [path for path, _ in self.given])
+
+    def app(self):
+        return next(c for c in self.laptop.containers if c['name'] == 'codename-kaiju-codename-kaiju-1')
+
+    def test_after_an_update_all_is_the_owners_and_nothing_changed_hands_before_the_copy_was_whole(self):
+        self.click()
+        self.assertEqual((self.told()['state'], self.laptop.runs()), ('updated', '0.1.2'), self.said)
+        self.all_is_the_owners()
+        mine = [whole for path, whole in self.given if path in ('.env', 'config/config.json', 'config/reactor-catalog/one.film')]
+        self.assertEqual((len(mine), all(mine)), (3, True), self.given)
+        stopped, started = (dict(self.laptop.steps)[step] for step in ('stop', 'start 0.1.2'))
+        self.assertEqual((stopped['.env'], started['.env']), (OF_ANOTHER, OF_THE_OWNER))
+        self.assertEqual(snapshot(os.path.join(self.folder, self.COPY))['.env'], OF_ANOTHER)  # the copy holds it as it was
+        self.assertIn("names the folder's user", self.log())
+
+    def test_after_an_update_that_failed_all_is_the_owners(self):
+        self.laptop.silent = ('0.1.2',)
+        self.click(14)
+        self.assertEqual((self.told()['state'], self.laptop.runs()), ('went back', '0.1.1'), self.said)
+        self.all_is_the_owners()
+        self.assertEqual(self.app()['ports'], '1450:1337')
+
+    def test_after_an_update_whose_copy_could_not_be_made_a_starts_again_with_all_the_owners(self):
+        self.b(helper(then="def make_copy(laptop, *_):\n    raise OSError(28, 'No space left on device')"))
+        self.click(14)
+        self.assertEqual((self.told()['state'], self.laptop.runs()), ('went back', '0.1.1'), self.said)
+        self.all_is_the_owners()
+
+    def test_what_cannot_be_given_does_not_keep_a_from_starting_again(self):
+        self.laptop.silent = ('0.1.2',)
+        os.link(self.mine('config/also-elsewhere', 'a file of two names'), os.path.join(self.home, 'its-other-name'))
+        self.click(14)
+        self.assertEqual((self.told()['state'], self.laptop.runs()), ('went back', '0.1.1'), self.said)
+        self.assertIn('also-elsewhere', self.told()['failed'])
+
+    def envs(self, text, mode=0o644):
+        self.mine('.env', text)
+        os.chmod(self.env, mode)
+        self.click()
+        self.assertEqual(self.told()['state'], 'updated', self.said)
+        with open(self.env, newline='') as f:
+            return f.read()
+
+    def test_lines_that_name_the_owner_already_stay_as_they_are(self):
+        text = 'CODENAME_KAIJU_PORT=1450\nexport CODENAME_KAIJU_UID="2001"  # me\n CODENAME_KAIJU_GID = 2002\n'
+        self.assertEqual(self.envs(text), text)
+        self.assertNotIn('.env', [path for path, _ in self.given])  # not written again
+
+    def test_of_two_lines_for_one_number_both_name_the_owner(self):
+        self.assertEqual(self.envs('CODENAME_KAIJU_UID=2001\nCODENAME_KAIJU_GID=2002\nCODENAME_KAIJU_UID=0\n'),
+                         'CODENAME_KAIJU_UID=2001\nCODENAME_KAIJU_GID=2002\nCODENAME_KAIJU_UID=2001\n')
+
+    def test_lines_that_are_missing_are_added_and_windows_line_ends_stay(self):
+        self.assertEqual(self.envs('CODENAME_KAIJU_PORT=1400\r\nCODENAME_KAIJU_UID=0\r\nMINE=1'),
+                         'CODENAME_KAIJU_PORT=1400\r\nCODENAME_KAIJU_UID=2001\r\nMINE=1\nCODENAME_KAIJU_GID=2002\n')
+
+    def test_without_the_lines_the_compose_files_own_user_1000_needs_none(self):
+        self.laptop.folder_owner = (1000, 1000)
+        self.assertEqual(self.envs('CODENAME_KAIJU_PORT=1400\n'), 'CODENAME_KAIJU_PORT=1400\n')
+
+    def test_the_files_mode_and_what_is_no_text_stay(self):
+        with open(self.env, 'wb') as f:
+            f.write(b'MINE=\xff\xfe\nCODENAME_KAIJU_UID=7\nCODENAME_KAIJU_GID=2002\n')
+        os.chmod(self.env, 0o600)
+        self.click()
+        self.assertEqual(self.told()['state'], 'updated', self.said)
+        with open(self.env, 'rb') as f:
+            self.assertEqual(f.read(), b'MINE=\xff\xfe\nCODENAME_KAIJU_UID=2001\nCODENAME_KAIJU_GID=2002\n')
+        self.assertEqual(os.stat(self.env).st_mode & 0o777, 0o600)
+
+    def test_a_link_at_env_is_left_and_not_written_through(self):
+        os.remove(self.env)
+        other = os.path.join(self.home, 'other.env')
+        with open(other, 'w') as f:
+            f.write(OF_ANOTHER)
+        os.symlink(other, self.env)
+        self.click()
+        self.assertEqual(self.told()['state'], 'updated', self.said)
+        with open(other) as f:
+            self.assertEqual((os.readlink(self.env), f.read()), (other, OF_ANOTHER))
+
+
 class RootOwnedFolderAndMissingCopies(test_update.Update):
     """A root-owned folder or a missing signed compose copy refuses before stopping the running app, and a copy lost
     mid-update is recovered from .before.new/ so the previous Version still starts."""
@@ -607,14 +726,15 @@ class RootOwnedAndMissingCopiesGoingBackByHand(test_go_back.GoBack):
         self.assertEqual(self.names(), [])  # never stopped
         self.assertEqual(self.laptop.runs(), '0.1.2')
 
-    def test_owner_differing_from_env_uses_folders_owner_and_keeps_env_untouched(self):
+    def test_owner_differing_from_env_uses_folders_owner_and_env_names_that_owner_with_its_other_lines_kept(self):
         self.laptop.folder_owner = (3001, 3002)
-        self.mine('.env', 'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=1234\nCODENAME_KAIJU_GID=1235\n')
+        self.mine('.env', 'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=1234\nCODENAME_KAIJU_GID=1235\nMINE=1\n')
         self.go_back()
         self.assertEqual(self.told()['state'], 'went back', self.said)
         c = next(c for c in self.laptop.containers if c['name'] == 'codename-kaiju-codename-kaiju-1')
         self.assertEqual(c['user'], '3001:3002')
-        self.assertEqual(self.folder_now()['.env'], 'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=1234\nCODENAME_KAIJU_GID=1235\n')
+        self.assertEqual(self.folder_now()['.env'], 'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=3001\nCODENAME_KAIJU_GID=3002\nMINE=1\n')
+        self.assertEqual(self.laptop.owners['codename-kaiju/config/config.json'], (3001, 3002))
 
 
 class InstallRefusesRootIds(Install):

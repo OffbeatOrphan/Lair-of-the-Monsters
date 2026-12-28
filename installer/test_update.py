@@ -181,7 +181,8 @@ class Update(test_hand_over.HandOver):
         self.put(f'{HELPERS}/before/codename-kaiju-helper.service', 'of 0.1.0')
         self.put(f'{HELPERS}/before/copy', self.COPY_BEFORE)
         for name, text in ((COMPOSE, compose_file('0.1.1')), (VERSION_FILE, version_file('0.1.1')),
-                           ('.env', 'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID=1234\nCODENAME_KAIJU_GID=1235\nMINE=1\n'),
+                           # the user the folder is: the throwaway home is really the test's, as the stand-in says
+                           ('.env', f'CODENAME_KAIJU_PORT=1400\nCODENAME_KAIJU_UID={os.getuid()}\nCODENAME_KAIJU_GID={os.getgid()}\nMINE=1\n'),
                            ('config/config.json', '{"made": "up"}'), *([('altmount/altmount.db', 'made up')] if self.ALTMOUNT_FOLDER else [])):
             self.mine(name, text)
         self.laptop.compose_up(self.folder)

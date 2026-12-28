@@ -754,30 +754,78 @@ def pick_port(laptop, kept=None):
     return port
 
 
-# The port's line in .env as Docker Compose reads such a file: spaces before the name and around the `=`, `export` before
-# the name, the number in single or double quotes, spaces and then a comment behind it (behind a bare number the `#` needs a
-# space before it: Compose takes `1450#` for the value). Anything else Compose would not take for that number either.
-ENV_PORT_LINE = re.compile(rf'^[ \t]*(?:export[ \t]+)?{PORT_NAME}[ \t]*=(.*)$', re.M)
-ENV_NUMBER = re.compile(r"""[ \t]*(?:(["'])([0-9]{1,5})\1[ \t\r]*(?:\#.*)?|([0-9]{1,5})[ \t\r]*(?: \#.*)?)""")
+# A line of .env as Docker Compose reads such a file: spaces before the name and around the `=`, `export` before the name,
+# the number in single or double quotes, spaces and then a comment behind it (behind a bare number the `#` needs a space
+# before it: Compose takes `1450#` for the value). Of two lines for one name the last counts, and a byte order mark before
+# the first is passed over. Anything else Compose would not take for that number either.
+ENV_NUMBER = re.compile(rb"""[ \t]*(?:(["'])([0-9]{1,10})\1[ \t\r]*(?:\#.*)?|([0-9]{1,10})[ \t\r]*(?: \#.*)?)""")
+BOM = b'\xef\xbb\xbf'
+COMPOSE_USER = 1000  # the user and the group a Version's compose file runs Codename: Kaiju as when .env names none
+
+
+def env_line(name):
+    """The pattern of `name`'s lines in .env's bytes; its group is what follows the `=`."""
+    return re.compile(rb'^[ \t]*(?:export[ \t]+)?' + name.encode() + rb'[ \t]*=([^\n]*)$', re.M)
+
+
+def number_of(value):
+    """The whole number Compose reads from what follows a line's `=`, or None."""
+    found = ENV_NUMBER.fullmatch(value)
+    return int(found[2] or found[3]) if found else None
+
+
+def read_env(inside):
+    """(bytes, mode) of .env in the open folder ~/codename-kaiju, or None: read without following a link, and only when it
+    is a plain file of at most ENV_LIMIT bytes."""
+    try:
+        with open_entry(inside, '.env') as fd:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                return None
+            with open(fd, 'rb', closefd=False) as f:
+                data = f.read(ENV_LIMIT + 1)
+    except OSError:
+        return None
+    return None if len(data) > ENV_LIMIT else (data, stat.S_IMODE(st.st_mode))
 
 
 def kept_port(folder):
     """The port in a kept folder's own values (.env), or None when it holds none. Opened down from the home folder without
     following a link, within ENV_LIMIT bytes, and accepted only as a port number."""
     try:
-        with folder_fd(*in_folder(folder)) as inside, open_entry(inside, '.env') as fd:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                return None
-            with open(fd, 'rb', closefd=False) as f:
-                data = f.read(ENV_LIMIT + 1)
+        with folder_fd(*in_folder(folder)) as inside:
+            found = read_env(inside)
     except OSError:
         return None
-    if len(data) > ENV_LIMIT:
-        return None
-    found = ENV_PORT_LINE.findall(data.decode('utf-8-sig', errors='replace'))  # without a byte order mark, as Compose
-    number = ENV_NUMBER.fullmatch(found[-1]) if found else None  # the last line counts, as for Compose
-    port = int(number[2] or number[3]) if number else None
+    lines = env_line(PORT_NAME).findall(found[0][len(BOM):] if found[0].startswith(BOM) else found[0]) if found else None
+    port = number_of(lines[-1]) if lines else None
     return port if valid_port(port) else None
+
+
+def name_owner_in_env(laptop, owner):
+    """Has the folder's own values (.env) name `owner` as the user Codename: Kaiju runs as, for Docker Compose run by hand in
+    the folder and for a Version up to 0.9.4, whose helper has Compose read the user there. A line that names that user
+    already stays as it is, and so does every other line, the port's too; a line that is missing is added, unless the
+    compose file's own user is that one. Returns whether it wrote: nothing, where there is no plain file of at most
+    ENV_LIMIT bytes."""
+    with users_folder(laptop, owner, FOLDER) as folder:
+        found = read_env(folder)
+        if found is None:
+            return False
+        data, mode = found
+        bom = BOM if data.startswith(BOM) else b''
+        new = data[len(bom):]
+        for name, number in (('CODENAME_KAIJU_UID', owner.uid), ('CODENAME_KAIJU_GID', owner.gid)):
+            line = f'{name}={number}'.encode()
+            if env_line(name).search(new):  # a line end of Windows stays
+                new = env_line(name).sub(lambda m, number=number, line=line: m[0] if number_of(m[1]) == number else
+                                         line + m[1][len(m[1].rstrip(b'\r')):], new)
+            elif number != COMPOSE_USER:
+                new += (b'\n' if new and not new.endswith(b'\n') else b'') + line + b'\n'
+        if bom + new == data:
+            return False
+        swap_in(laptop, folder, '.env', bom + new, owner.uid, owner.gid, mode, sync=True)
+        return True
 
 
 def published_ports(laptop):
@@ -2469,6 +2517,7 @@ class Update:
                 self.tell_again(None)
                 # A must not start without it: by what else its settings hold, Codename: Kaiju could update to B again
                 tell_codename_kaiju(self.laptop, self.folder, RESULT_FILE, result(self.laptop, self.mark, 'going back'))
+            self.settings_to_the_owner()
             self.keep_spares()
             self.put_in_place(files, self.to, NOW_NEW)
             self.check(self.to)
@@ -2617,6 +2666,17 @@ class Update:
                 if name != copy_before(self.laptop):
                     shutil.rmtree(f'/proc/self/fd/{copies}/{name}', ignore_errors=True)  # a link is refused
 
+    def settings_to_the_owner(self):
+        """Codename: Kaiju runs as the folder's owner, so the folder's own values (.env) name that user, and everything in
+        the settings folder is given to them, for them alone: a Version up to 0.9.4 ran as the user .env named, and its
+        files are that user's. In an update, once the copy of the settings is whole. Links are left as they are."""
+        with self.alive.while_waiting(COPY_LIMIT):
+            if name_owner_in_env(self.laptop, self.owner):
+                log(self.laptop, self.folder, f"{self.folder}/.env now names the folder's user ({self.owner.uid}:"
+                                              f'{self.owner.gid}), whom Codename: Kaiju runs as')
+            with users_folder(self.laptop, self.owner, FOLDER, 'config') as config:
+                give_to_user(self.laptop, self.owner, config)
+
     def keep_spares(self):
         """The two files in the user's folder of the Version to go back to, beside where they go, while there is room."""
         files = files_in(self.laptop, NOW)
@@ -2725,6 +2785,10 @@ class Update:
             self.tell_again(can_go_back_to(self.laptop, self.folder))
             with contextlib.suppress(OSError):  # they are put back once: what A changes from now on stays
                 write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line({**begun, 'copy': None}))
+        try:  # what cannot be given must not keep A from starting again
+            self.settings_to_the_owner()
+        except (Stop, OSError) as e:
+            print(f"The settings could not all be given to the folder's user: {one_line(e)}", file=sys.stderr, flush=True)
         how = self.start_again(files, old, place)
         with self.alive.while_waiting(FINISH_LIMIT):
             self.remove_images(f'.{NOW}.new', (NOW, BEFORE))
