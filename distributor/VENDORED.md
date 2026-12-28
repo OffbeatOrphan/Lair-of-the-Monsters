@@ -14,6 +14,9 @@ What differs from upstream, all of it:
 - `crates/nntp/Cargo.toml` and `crates/stream/Cargo.toml`: the `infinidysk-testkit` dev-dependency is gone and `[lib] test = false`
   is added. The crates' own tests need that test crate, which is not vendored; their `tests/` folders are left out with it.
 - `crates/archive/src/rar.rs`: `Scanner::has_decrypted` says that an encrypted header was read, so the password is right.
+- `crates/archive/src/rar.rs`: the length an encrypted RAR5 header states is added to its checksum's and its own with
+  `checked_add`, as `rar5_block` adds its sizes, and `rar5_block` reads a block shorter than its checksum as corrupt.
+  `tests/header_limits.rs` is ours.
 - `crates/nntp/`: a connection that slept with the machine gets no work. Upstream's clocks stand still while Linux is
   suspended, so a connection that died meanwhile looked just used, and what was asked of it waited 10 s. Now one without work
   and unheard for over 70 s by the clock on the wall is closed before any work goes out, on every plan. All of the change:

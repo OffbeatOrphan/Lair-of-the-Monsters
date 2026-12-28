@@ -768,6 +768,39 @@ async fn what_cannot_be_streamed_is_refused_at_once() {
     }
 }
 
+/// The first encrypted header of a RAR5 says how long it is in a number of up to ten bytes.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_encrypted_header_that_says_it_is_longer_than_any_file_is_refused() {
+    let p = Program::start().await;
+    let (salt, iv) = ([3; 16], [9; 16]);
+    let kdf = Kdf::Rar5 {
+        salt,
+        lg2: 8,
+        check: None,
+    };
+    let key = kdf.derive(WORD).expect("a key").key;
+    // Lengths that no header has.
+    for size in [u64::MAX - 12, u64::MAX] {
+        let mut vol = rar5(50_000, Lock::Headers, 8).remove(0);
+        // After the signature and the header that says the rest are encrypted: the IV, then the first of them.
+        assert_eq!(vol[34..50], iv);
+        let mut first = [0x80; 16];
+        for (i, byte) in first[4..14].iter_mut().enumerate() {
+            *byte |= u8::try_from((size >> (7 * i)) & 0x7f).expect("7 bits");
+        }
+        first[13] &= 0x7f;
+        first[14] = 1;
+        vol.splice(50..66, encrypted(&first, &key, iv));
+        let files = [("x.rar".to_owned(), vol)];
+        p.refuses(&format!("{size}"), &files, word(), "wrong_password")
+            .await;
+    }
+    // It answers on.
+    let files = named(rar5(50_000, Lock::Headers, 8), |_| "x.rar".into());
+    p.plays("after them", &files, word(), "encrypted", &[])
+        .await;
+}
+
 /// Its key takes far longer than the test: only a derivation that is given up ends.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_key_under_way_is_given_up_with_its_job() {
