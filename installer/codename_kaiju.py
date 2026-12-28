@@ -1072,12 +1072,17 @@ def answers(laptop, port):
     return True
 
 
+def has_compose_file(laptop, place):
+    """Whether `<HELPER_PLACE>/<place>/` holds the helper's own copy of the compose file, as a plain file."""
+    path = os.path.join(laptop.system_path(HELPER_PLACE), place, COMPOSE_FILE)
+    return not os.path.islink(path) and os.path.isfile(path)
+
+
 def compose_file_in(laptop, place):
     """The path to the helper's own copy of the compose file in `<HELPER_PLACE>/<place>/`."""
-    path = os.path.join(laptop.system_path(HELPER_PLACE), place, COMPOSE_FILE)
-    if os.path.islink(path) or not os.path.isfile(path):
+    if not has_compose_file(laptop, place):
         raise Stop(f"Codename: Kaiju's compose file ({HELPER_PLACE}/{place}/{COMPOSE_FILE}) is missing.")
-    return path
+    return os.path.join(laptop.system_path(HELPER_PLACE), place, COMPOSE_FILE)
 
 
 def compose(laptop, folder, place):
@@ -2320,10 +2325,6 @@ def way_back(laptop, folder):
     before, now = (installed_number(laptop, place) for place in (BEFORE, NOW))
     if not by_hand({'from': now, 'to': before}):
         return None, None
-    for place in (BEFORE, NOW):
-        path = os.path.join(laptop.system_path(HELPER_PLACE), place, COMPOSE_FILE)
-        if os.path.islink(path) or not os.path.isfile(path):
-            return before, None
     name = copy_before(laptop)
     with contextlib.suppress(OSError), folder_fd(*in_folder(folder, COPIES, name or '')) as copy:
         with open_entry(copy, 'config', os.O_DIRECTORY):
@@ -2341,8 +2342,10 @@ def copy_before(laptop):
 
 
 def can_go_back_to(laptop, folder):
+    """The Version before, while the button can go back to it: the copy of its settings is there, and the compose file of
+    each of the two Versions in the helper's own folder, which going back starts from."""
     before, copy = way_back(laptop, folder)
-    return before if copy else None
+    return before if copy and all(has_compose_file(laptop, place) for place in (BEFORE, NOW)) else None
 
 
 def updates_copies(copies):

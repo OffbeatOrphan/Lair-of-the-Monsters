@@ -346,7 +346,26 @@ class RootOwnedAndMissingCopiesGoingBackByHand(test_go_back.GoBack):
         self.go(2)
         self.assertNotIn('before', self.facts())
         self.go_back()
+        self.refused_for_the_compose_file('before')
+
+    def test_a_click_with_a_compose_file_missing_says_which_one_and_leaves_the_settings_copy(self):
+        for place in ('before', 'now'):
+            with self.subTest(place=place):
+                self.setUp()
+                copies = self.copies()
+
+                def click(place=place):  # the page was open, with the button on it
+                    os.remove(os.path.join(self.laptop.root, HELPERS, place, 'docker-compose.yml'))
+                    self.ask('go back\n')
+                self.in_a_minute(click)
+                self.go(8)
+                self.refused_for_the_compose_file(place)
+                self.assertEqual(self.copies(), copies)
+
+    def refused_for_the_compose_file(self, place):
         self.assertEqual(self.told()['state'], 'nothing changed', self.said)
+        self.assertIn(f'/usr/local/lib/codename-kaiju/{place}/docker-compose.yml', self.told()['failed'])
+        self.assertNotIn('copy of the settings', self.told()['failed'])
         self.assertEqual(self.names(), [])  # never stopped
         self.assertEqual(self.laptop.runs(), '0.1.2')
 
