@@ -71,6 +71,7 @@ import { checkYamataReactorReadiness, startStartupCheck } from './setup/startupC
 import { loginResult, type LoginResult, type UsenetLogin } from './setup/loginResult.js';
 import { HelperRepair } from './setup/helperRepair.js';
 import { Updating } from './setup/updating.js';
+import { LookNow } from './setup/lookNow.js';
 import { videoPlaying } from './play/playingFile.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -259,6 +260,7 @@ app.use('/api/version', createVersionRoutes({
   running: CODENAME_KAIJU_VERSION,
   before: () => readHelperFile(HELPER_FILE).before,
   updating,
+  looking: new LookNow(path.dirname(CONFIG_FILE)),
   playing: videoPlaying,
   newest: () => readNewestVersion(NEWEST_VERSION_FILE, CODENAME_KAIJU_VERSION),
   notNow: () => configData.notNowVersion,
