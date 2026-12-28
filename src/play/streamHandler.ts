@@ -477,7 +477,7 @@ function inAnsweredOrder(group: RegenerationGroup): RegenerationGroup {
  * A clicked entry's hunt order: from the clicked Source down the list to its end, then from the top to the Source
  * above it (all the list's Sources after `sentinel` when the clicked one is not in the list). The backups asked when
  * every sure Source failed: their Sources, once they joined the list (`backupsFrom`), go after the order's last
- * sure Source, never before the clicked one, and their maybes last. `askAt`: where the hunt asks them, before they have.
+ * sure Source, never before the clicked one, and their maybes after the list's, the unsure odd names of both last. `askAt`: where the hunt asks them, before they have.
  * `reached`: what the hunt has already come past, which keeps its places.
  */
 function walkOnOrder(whole: RegenerationGroup, clicked: { nzbUrl: string; title: string }, sentinel?: RegenerationCandidate, reached: RegenerationCandidate[] = []): { order: RegenerationCandidate[]; askAt: number } {
@@ -501,8 +501,12 @@ function walkOnOrder(whole: RegenerationGroup, clicked: { nzbUrl: string; title:
   const sure = (c: RegenerationCandidate) => c.flow !== 'maybe';
   let askAt = rotation.length;
   while (askAt > 1 && !sure(rotation[askAt - 1])) askAt--;
+  const unsure = (c: RegenerationCandidate) => c.flow === 'maybe' && c.nameCheck === 'unsure';
+  const tail = rotation.slice(askAt), cameTo = tail.filter(c => past.has(sourceKey(c)));
+  const maybes = [...tail.filter(c => !past.has(sourceKey(c))), ...left.filter(c => !sure(c))];
   return {
-    order: [...rotation.slice(0, askAt), ...left.filter(sure), ...rotation.slice(askAt), ...left.filter(c => !sure(c))],
+    order: [...rotation.slice(0, askAt), ...left.filter(sure), ...cameTo,
+      ...(left.length > 0 ? [...maybes.filter(c => !unsure(c)), ...maybes.filter(unsure)] : maybes)],
     askAt,
   };
 }

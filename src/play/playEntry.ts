@@ -407,7 +407,7 @@ interface SourceRun {
  * The Play entry's Walk for a play (its play context): the Ambush's, or a press's that walks on its own. `more`: the
  * whole list's candidates, when the list went out before a slower indexer answered. Until it comes the Walk is
  * open; then the candidates it does not hold join it, the sure ones after what it reached, each in the whole list's
- * order and before the maybes it has not, the maybes last; a candidate it holds takes the late one's fields but its mark (a Release with its late
+ * order and before the maybes it has not, the maybes after those, the unsure odd names last; a candidate it holds takes the late one's fields but its mark (a Release with its late
  * Sources). The late ones get no library pre-check.
  * A late sure Source the viewer's sort puts first does not start the Walk again: played side by side on 9 titles, that
  * made the median start 7.8 s instead of 1.6 s, for the same resolution each time.
@@ -761,7 +761,12 @@ export async function playEntryFromCandidates(
         insert(from, run);
         from += run.length;
       }
-      insert(list.length, fresh.filter(c => c.flow === 'maybe'));
+      // The maybes: before the unsure odd names the Walk has not reached, which go last.
+      const maybes = fresh.filter(c => c.flow === 'maybe');
+      const unsure = (c: RegenerationCandidate) => c.nameCheck === 'unsure';
+      const firstUnsure = list.findIndex((c, i) => i >= walk.reached && c.flow === 'maybe' && unsure(c));
+      insert(firstUnsure < 0 ? list.length : firstUnsure, maybes.filter(c => !unsure(c)));
+      insert(list.length, maybes.filter(unsure));
       if (fresh.length > 0) console.log(`${tag} ➕ ${fresh.length} late Source(s) from ${from} joined the Walk`);
     };
 

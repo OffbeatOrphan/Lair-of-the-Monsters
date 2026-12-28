@@ -46,6 +46,8 @@ const listen = async (handler: http.RequestListener): Promise<string> => {
 // The Yamata Reactor: every release is healthy unless `reactorSays` has another answer for its name.
 const reactorSays = new Map<string, PrepareAnswer>();
 const DEAD = badSource('missing_articles');
+/** The Reactor could not judge it: not played, and not marked dead either. */
+const BUSY: PrepareAnswer = { status: 503, body: { error: 'busy', isBadSource: false, sourceOnly: false, episodeOnly: false, reason: 'busy' } };
 const reactor = await standInReactor(asked => reactorSays.get(asked.release.title) ?? {});
 setKaijuBackendForTests(createKaijuBackend({ socketPath: reactor.socketPath, getProviders: () => [] }));
 
@@ -69,11 +71,11 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
 });
 
 interface Offered { title: string; size: number; /** Found by this search only: an odd name by the title's ID, a maybe by its name (an ID find the loose rule fits is sure). */ by?: 'id' | 'name' }
-interface IndexerSays { backup?: boolean; /** Its search answers wait for `release()`. */ held?: boolean; /** How it answers the grab of an NZB, when not with the NZB. */ grab?: (title: string) => number | undefined }
+interface IndexerSays { backup?: boolean; /** Its search answers wait for `release()`. */ held?: boolean; /** How it answers the grab of an NZB, when not with the NZB. */ grab?: (title: string) => number | undefined; /** These releases' NZBs wait for `releaseNzbs()`. */ heldNzbs?: string[] }
 /** An indexer that has `offered`. `grabbed`: the releases whose NZB it was asked for, in order. */
-async function makeIndexer(name: string, offered: Offered[], { backup = false, held = false, grab = () => undefined }: IndexerSays = {}) {
-  const grabbed: string[] = [], waiting: (() => void)[] = [];
-  let asked = 0, holds = held;
+async function makeIndexer(name: string, offered: Offered[], { backup = false, held = false, grab = () => undefined, heldNzbs = [] }: IndexerSays = {}) {
+  const grabbed: string[] = [], waiting: (() => void)[] = [], waitingNzbs: (() => void)[] = [];
+  let asked = 0, holds = held, holdsNzbs = true;
   const base = await listen((req, res) => {
     const url = new URL(req.url ?? '/', 'http://indexer');
     if (url.pathname.startsWith('/nzb/')) {
@@ -81,7 +83,8 @@ async function makeIndexer(name: string, offered: Offered[], { backup = false, h
       grabbed.push(title);
       const status = grab(title);
       if (status) { res.writeHead(status); res.end(); return; }
-      res.end(`<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="p" date="1" subject="&quot;a.mkv&quot; yEnc (1/1)"><groups><group>g</group></groups><segments><segment bytes="100" number="1">${name}-${title}@x</segment></segments></file></nzb>`);
+      const send = () => res.end(`<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="p" date="1" subject="&quot;a.mkv&quot; yEnc (1/1)"><groups><group>g</group></groups><segments><segment bytes="100" number="1">${name}-${title}@x</segment></segments></file></nzb>`);
+      if (holdsNzbs && heldNzbs.includes(title)) waitingNzbs.push(send); else send();
       return;
     }
     asked++;
@@ -97,6 +100,7 @@ async function makeIndexer(name: string, offered: Offered[], { backup = false, h
   return {
     name, grabbed, get asked() { return asked; },
     release() { holds = false; waiting.splice(0).forEach(send => send()); },
+    releaseNzbs() { holdsNzbs = false; waitingNzbs.splice(0).forEach(send => send()); },
     entry: { name, url: `${base}/api`, apiKey: 'k', enabled: true, ...(backup ? { backup: true } : {}), caps: { version: 2, movieSearchParams: ['q', 'imdbid'], tvSearchParams: ['q'] } },
   };
 }
@@ -210,4 +214,50 @@ test('after a blocked maybe, its re-upload is tried before an unsure odd name', 
   const from = reactor.prepares.length;
   assert.equal(await plays(entries[0].url), again);
   assert.deepEqual(triedSince(from), [bad, again]);
+});
+
+// The unsure odd name is the bigger one, so by its size and tags it would be the maybe's Gemini.
+for (const [atOnce, how] of [[3, 'hunted beside the sure Source'], [1, 'reached and healthy before the maybe came']] as const) {
+  test(`a slower indexer's maybe goes before an unsure odd name of the list, ${how}`, async () => {
+    hunting(atOnce, true); // the Ambush's hunt takes a slower indexer's Sources
+    const { id, r, maybe, odd } = film(atOnce === 1 ? 'Winter Ferry' : 'Copper Lighthouse');
+    const bad = r('AAAA'), stranger = odd('BBBB'), late = maybe('CCCC');
+    reactorSays.set(bad, DEAD);
+    const slower = await makeIndexer('Slower', [{ title: late, size: 11, by: 'name' }], { held: true });
+    const tried = reactor.prepares.length;
+    const entries = await search(id, [await makeIndexer('Fast', [{ title: bad, size: 30 }, { title: stranger, size: 12, by: 'id' }]), slower]);
+    const played = plays(entries[0].url);
+    await until(() => triedSince(tried).includes(stranger), 'the odd name was checked');
+    slower.release();
+    assert.equal(await played, late);
+  });
+}
+
+test('a slower indexer\'s maybe goes before an unsure odd name the hunt has not reached', async () => {
+  hunting(1, true);
+  const { id, r, maybe, odd } = film('Cedar Bridge');
+  const bad = r('AAAA'), stranger = odd('BBBB'), late = maybe('CCCC');
+  reactorSays.set(bad, BUSY); // no blocked check, after which the groups alone put it right
+  const slower = await makeIndexer('Slower', [{ title: late, size: 11, by: 'name' }], { held: true });
+  const fast = await makeIndexer('Fast', [{ title: bad, size: 30 }, { title: stranger, size: 12, by: 'id' }], { heldNzbs: [bad] });
+  const from = reactor.prepares.length;
+  const entries = await search(id, [fast, slower]);
+  const played = plays(entries[0].url);
+  await until(() => fast.grabbed.length > 0, 'the sure one is grabbed');
+  slower.release();
+  await until(() => groupOf(entries).candidates.length === 3, 'the late maybe joined');
+  fast.releaseNzbs();
+  assert.equal(await played, late);
+  assert.deepEqual(triedSince(from), [bad, late]);
+});
+
+test('a clicked entry\'s hunt tries a backup indexer\'s maybe before an unsure odd name of the list', async () => {
+  const { id, r, maybe, odd } = film('Fog Signal');
+  const bad = r('AAAA'), stranger = odd('BBBB'), late = maybe('CCCC');
+  reactorSays.set(bad, DEAD);
+  const entries = await search(id, [await makeIndexer('Main', [{ title: bad, size: 30 }, { title: stranger, size: 12, by: 'id' }]),
+    await makeIndexer('Backup', [{ title: late, size: 11, by: 'name' }], { backup: true })]);
+  const from = reactor.prepares.length;
+  assert.equal(await plays(entryOf(entries, bad).url), late);
+  assert.deepEqual(triedSince(from), [bad, late]);
 });

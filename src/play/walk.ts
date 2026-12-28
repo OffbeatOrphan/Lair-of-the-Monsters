@@ -13,7 +13,7 @@
  * - A ready Source goes before one above it, ready or not, when it is its Gemini (gemini.ts), or when the NZB above has
  *   not come NZB_WAIT_MS after it was asked for (`slow`); else it waits. A maybe extra proof makes sure, at its check or
  *   (the name lookup at play, `madeSure`) before its grab, counts as sure from then on. A maybe waits for every sure
- *   Source, and a remade show's yearless pack (`isListedLast`) for every Source that is not one, however slow.
+ *   Source, an unsure odd name for every other maybe too, and a remade show's yearless pack (`isListedLast`) for every Source that is not one, however slow.
  * - A library hit (a Source the Backend already holds) plays without a grab. It waits by the same rule, but only for a
  *   Source still grabbed above it, not for one being checked or found healthy, and for any being prepared. Once one
  *   plays, the other library hits are kept beside it as backups. A Backend may give none (`findPrepared`).
@@ -27,7 +27,8 @@
  *   failed only for its Sources' own faults (every link it knew gone, or a hole in an indexer's NZB) is grabbed again when
  *   a late copy joins it (`joined`). While open, a
  *   Walk whose Sources all failed waits instead of ending, and a healthy maybe is not handed to the Backend: a sure
- *   Source still to come goes first. A held maybe leaves its place in the Walk to a sure Source, never to a maybe. The sure Sources entered are handed over before the maybes, each in list order.
+ *   Source still to come goes first. A healthy maybe leaves its place in the Walk to a sure Source, never to another maybe, and an unsure odd name to
+ *   either. The sure Sources entered are handed over before the maybes, the unsure odd names last, each in list order.
  * - The backups asked when every sure Source fails: when the title's backup indexers were not needed (`backups`),
  *   a Walk with no sure Source left (none walked, none still to reach) and none still to come asks them once
  *   (`askBackups`) and is open until their Sources have joined it (`more`, then `closed`), as a slower indexer's do.
@@ -424,20 +425,17 @@ export class Walk {
     return true;
   }
 
-  /** A healthy maybe held while the list is open: it waits for the sure Sources still to come. */
-  private held(m: WalkMember): boolean {
-    return this.open && m.maybe === true && m.check === 'healthy' && m.prepare === 'idle';
-  }
-
-  /** Room for one more Source: fewer than `inFlight` walked, or a held maybe that leaves its place to a sure one. */
+  /** Room for one more Source: fewer than `inFlight` walked, or a healthy one that waits leaves its place to one of a
+   *  group that goes before its own. */
   private room(): boolean {
     const walked = this.members.filter(m => !this.finished(m) && !m.short);
     if (walked.length < this.opts.inFlight) return true;
-    if (walked.length - walked.filter(m => this.held(m)).length >= this.opts.inFlight) return false;
     const again = this.members.find(m => m.again);
-    if (again) return !again.maybe;
-    const next = this.pickNext();
-    return next !== null && !this.opts.isMaybe?.(next);
+    const next = again ? null : this.pickNext();
+    if (!again && next === null) return false;
+    const group = again ? this.groupOfMember(again) : this.groupOf(next!);
+    const leaves = (m: WalkMember) => m.check === 'healthy' && m.prepare === 'idle' && this.groupOfMember(m) > group;
+    return walked.filter(m => !leaves(m)).length < this.opts.inFlight;
   }
 
   private canEnter(): boolean {
@@ -459,6 +457,11 @@ export class Walk {
   private groupOf(index: number): number {
     if (!this.opts.isMaybe?.(index)) return 0;
     return this.opts.isUnsureName?.(index) ? 2 : 1;
+  }
+
+  /** The group of a Source the Walk reached: a maybe proved sure since is sure. */
+  private groupOfMember(m: WalkMember): number {
+    return m.maybe ? Math.max(1, this.groupOf(m.index)) : 0;
   }
 
   /** Priority tier: its group, and in it the ones not listed last before those that are. */
@@ -566,9 +569,10 @@ export class Walk {
   }
 
   /** Why a ready Source goes before `above`, or undefined: it waits. It is its Gemini, or the NZB above was asked
-   *  for NZB_WAIT_MS ago and has not come. A maybe goes before no sure Source, a pack listed last before none that is not. */
+   *  for NZB_WAIT_MS ago and has not come. A maybe goes before no sure Source, an unsure odd name before no other maybe, a pack listed last
+   *  before none that is not. */
   private goesBefore(ready: WalkMember, above: WalkMember): 'gemini' | 'slow' | undefined {
-    if (ready.maybe && !above.maybe) return undefined;
+    if (this.groupOfMember(ready) > this.groupOfMember(above)) return undefined;
     if (this.opts.isListedLast?.(ready.index) && !this.opts.isListedLast(above.index)) return undefined;
     if (above.grab === 'grabbing' && above.slow) return 'slow';
     return this.opts.isGemini?.(ready.index, above.index) ? 'gemini' : undefined;
@@ -590,13 +594,13 @@ export class Walk {
     }
   }
 
-  /** Hand the Backend the first healthy Source in list order, the sure ones before the maybes, that goes before every
+  /** Hand the Backend the first healthy Source in list order, group by group (`groupOf`), that goes before every
    *  one still walked above it, ready or not, when none is being prepared. While the list is open a maybe waits (a sure
    *  one may still come). */
   private handOver(out: WalkDecision[]): void {
     if (this.members.some(m => m.prepare === 'preparing')) return;
     const above: WalkMember[] = [];
-    for (const m of [...this.members.filter(x => !x.maybe), ...this.members.filter(x => x.maybe)]) {
+    for (const m of [0, 1, 2].flatMap(group => this.members.filter(x => this.groupOfMember(x) === group))) {
       if (this.finished(m) || m.short) continue;
       if (m.maybe && this.open) return;
       const ready = m.check === 'healthy' && m.prepare === 'idle';
