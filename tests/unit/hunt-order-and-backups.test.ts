@@ -68,7 +68,7 @@ const interceptor = axios.interceptors.request.use((cfg: InternalAxiosRequestCon
   return cfg;
 });
 
-interface Offered { title: string; size: number; /** Found by the title's ID only, as an odd name is. */ byId?: boolean }
+interface Offered { title: string; size: number; /** Found by this search only: an odd name by the title's ID, a maybe by its name (an ID find the loose rule fits is sure). */ by?: 'id' | 'name' }
 interface IndexerSays { backup?: boolean; /** Its search answers wait for `release()`. */ held?: boolean; /** How it answers the grab of an NZB, when not with the NZB. */ grab?: (title: string) => number | undefined }
 /** An indexer that has `offered`. `grabbed`: the releases whose NZB it was asked for, in order. */
 async function makeIndexer(name: string, offered: Offered[], { backup = false, held = false, grab = () => undefined }: IndexerSays = {}) {
@@ -85,7 +85,7 @@ async function makeIndexer(name: string, offered: Offered[], { backup = false, h
       return;
     }
     asked++;
-    const shown = offered.filter(r => !r.byId || url.searchParams.has('imdbid'));
+    const shown = offered.filter(r => !r.by || (r.by === 'id') === url.searchParams.has('imdbid'));
     const items = shown.map(r => `<item><title>${r.title}</title><guid>${name}-${r.title}</guid><link>${base}/nzb/${encodeURIComponent(r.title)}.nzb</link>`
       + `<pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate><newznab:attr name="size" value="${r.size * GB}"/></item>`).join('');
     const send = () => {
@@ -157,7 +157,7 @@ const plays = async (url: string): Promise<string | undefined> => {
 /** The releases the Reactor was asked to make ready since `from`, in order, each time a new one was tried. */
 const triedSince = (from: number): string[] => reactor.prepares.slice(from).map(p => p.release.title).filter((t, i, all) => t !== all[i - 1]);
 let nextFilm = 9200001;
-/** A new film: its id, and its releases' names. `r` is sure; `maybe` has a word more in its name, `odd` another name. */
+/** A new film: its id, and its releases' names. `r` is sure; `maybe`'s name is cut short, `odd` has another film's. */
 const film = (name: string) => {
   const id = `tt${nextFilm++}`;
   films.set(id, { name, year: '2021' });
@@ -165,7 +165,7 @@ const film = (name: string) => {
   return {
     id,
     r: (group: string) => dotted(`${name} 2021 2160p.WEB-DL.H.265-${group}`),
-    maybe: (group: string) => dotted(`${name} CE 2021 2160p.WEB-DL.H.265-${group}`),
+    maybe: (group: string) => dotted(`${name.slice(0, -2)} 2021 2160p.WEB-DL.H.265-${group}`),
     odd: (group: string) => dotted(`Zebra Umbrella Parade 2021 2160p.WEB-DL.H.265-${group}`),
   };
 };
@@ -199,4 +199,15 @@ test('a clicked entry of a list from the shared cache asks the backups too', asy
   await search(id, [await makeIndexer('Main', [{ title: bad, size: 20 }]), backup]);
   const entries = await listOf(id, TV);
   assert.equal(await plays(entryOf(entries, bad).url), good);
+});
+
+test('after a blocked maybe, its re-upload is tried before an unsure odd name', async () => {
+  const { id, maybe, odd } = film('Paper Lantern');
+  const bad = maybe('AAAA'), again = `${bad}.mkv`, stranger = odd('BBBB');
+  reactorSays.set(bad, DEAD);
+  const entries = await search(id, [await makeIndexer('Main', [{ title: bad, size: 20, by: 'name' }, { title: again, size: 15, by: 'name' }, { title: stranger, size: 10, by: 'id' }])]);
+  assert.deepEqual(groupOf(entries).candidates.map(c => [c.title, c.flow, c.nameCheck]), [[bad, 'maybe', undefined], [again, 'maybe', undefined], [stranger, 'maybe', 'unsure']]);
+  const from = reactor.prepares.length;
+  assert.equal(await plays(entries[0].url), again);
+  assert.deepEqual(triedSince(from), [bad, again]);
 });

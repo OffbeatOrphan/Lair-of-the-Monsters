@@ -487,6 +487,7 @@ export async function playEntryFromCandidates(
       hits: new Map([...hits].map(([index, data]) => [index, data.videoPath])),
       open: more !== undefined,
       isMaybe: index => list[index].flow === 'maybe',
+      isUnsureName: index => list[index].nameCheck === 'unsure',
       isGemini: (ready, above) => isGemini(list[ready], list[above], biome),
       isListedLast: index => list[index].listedLast === true,
       backups: backups !== undefined,

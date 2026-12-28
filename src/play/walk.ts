@@ -51,8 +51,8 @@
  * - After a check blocks a Release in this hunt (not a single indexer's NZB hole, a refused grab, a slow NZB, a check
  *   error, or a prepare failure), the next Source entered is the first untried one of a release that has not failed in
  *   this hunt. Re-uploads whose cleaned-up name matches (a trailing file extension aside) keep their relative order
- *   behind unfailed releases in the same tier (sure before maybe, non-listedLast before listedLast) and are still tried
- *   if needed. Until a copy is blocked, the order is the list's.
+ *   behind unfailed releases in the same tier (sure before maybe before unsure odd name, non-listedLast before
+ *   listedLast) and are still tried if needed. Until a copy is blocked, the order is the list's.
  */
 
 import { releaseNameKey } from '../addon/kaijuSearch.js';
@@ -197,6 +197,8 @@ export interface WalkOptions {
   open?: boolean;
   /** A maybe Source (Search Flow), read when the Walk reaches it: while the Walk is open it is not handed over. */
   isMaybe?: (index: number) => boolean;
+  /** A maybe that is an odd name the name lookup left unsure: it goes after every other maybe. */
+  isUnsureName?: (index: number) => boolean;
   /** The Source at `ready` is the Gemini of the one at `above` (gemini.ts): it plays without waiting for it. */
   isGemini?: (ready: number, above: number) => boolean;
   /** A season pack the remake filter lists last (`listedLast`): it goes before no Source that is not. */
@@ -453,9 +455,15 @@ export class Walk {
     return key !== '' && this.deadReleases.has(key);
   }
 
-  /** Priority tier keeping sure before maybe and non-listedLast before listedLast. */
+  /** The groups a hunt goes through in turn (`sureFirst`): 0 the sure Sources, 1 the maybes, 2 the unsure odd names. */
+  private groupOf(index: number): number {
+    if (!this.opts.isMaybe?.(index)) return 0;
+    return this.opts.isUnsureName?.(index) ? 2 : 1;
+  }
+
+  /** Priority tier: its group, and in it the ones not listed last before those that are. */
   private tierOf(index: number): number {
-    return (this.opts.isMaybe?.(index) ? 2 : 0) + (this.opts.isListedLast?.(index) ? 1 : 0);
+    return this.groupOf(index) * 2 + (this.opts.isListedLast?.(index) ? 1 : 0);
   }
 
   /** Next untried index without mutating state. Until a check blocks a Release in this hunt, strictly list order;
