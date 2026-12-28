@@ -490,3 +490,109 @@ test('a Release another hunt found bad stays out of a clicked entry\'s hunt, wha
   assert.equal(await plays(entryOf(entries, other).url), undefined, 'the failure video');
   assert.deepEqual([main.grabbed.filter(title => title === bad), backup.grabbed], [[bad], []]);
 });
+
+/** The time a play's first request may take is up: the address its self-redirect goes to. `soFar`: ms passed since it came in. */
+const nextRequest = async (first: Promise<Response>, soFar = 0): Promise<string> => {
+  mock.timers.tick(55_000 - soFar);
+  const to = new URL((await first).headers.get('location')!);
+  assert.match(to.pathname, /\/play\/stream\//, 'a self-redirect');
+  return to.href;
+};
+/** How often the Reactor was asked about each release since `from`. */
+const checks = (from: number, titles: string[]) => titles.map(t => reactor.prepares.slice(from).filter(p => p.release.title === t).length);
+
+test('over a self-redirect at the end of the list, its last Release is not tried a second time: a slower indexer\'s copy', async () => {
+  const { id, r } = film('Violet Lantern');
+  const [gone, last] = [r('AAAA'), r('BBBB')];
+  let answerGone!: (a: PrepareAnswer) => void, answerLast!: (a: PrepareAnswer) => void;
+  reactorSays.set(gone, new Promise<PrepareAnswer>(resolve => { answerGone = resolve; })).set(last, new Promise<PrepareAnswer>(resolve => { answerLast = resolve; }));
+  const fast = await makeIndexer('Fast', offer([gone, last]), { grab: title => (title === gone ? 404 : undefined) });
+  const slower = await makeIndexer('Slower', offer([gone]), { held: true });
+  const entries = await search(id, [fast, slower]);
+  const from = reactor.prepares.length;
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const first = fetch(entryOf(entries, gone).url, { redirect: 'manual' });
+    await until(() => triedSince(from).includes(last), 'the last one is checked');
+    slower.release();
+    await until(() => groupOf(entries).candidates[0].sources?.length === 2, 'the copy joined');
+    answerLast(BUSY);
+    await until(() => triedSince(from).includes(gone), 'the copy is checked');
+    const played = plays(await nextRequest(first));
+    answerGone(DEAD);
+    assert.equal(await played, undefined, 'the failure video');
+  } finally { mock.timers.reset(); }
+  assert.deepEqual(checks(from, [last, gone]), [1, 1]);
+});
+
+test('over a self-redirect while the backups are asked, the list\'s last Release is not tried a second time', async () => {
+  const { id, r } = film('Violet Harbor');
+  const [one, last, better] = [r('AAAA'), r('BBBB'), r('CCCC')];
+  let answer!: (a: PrepareAnswer) => void;
+  reactorSays.set(one, DEAD).set(last, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+  const backup = await makeIndexer('Backup', offer([better]), { backup: true, held: true });
+  const entries = await search(id, [await makeIndexer('Main', offer([one, last])), backup]);
+  const from = reactor.prepares.length;
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  try {
+    const first = fetch(entryOf(entries, one).url, { redirect: 'manual' });
+    await until(() => triedSince(from).includes(last), 'the last one is checked');
+    mock.timers.tick(50_000);
+    answer(BUSY);
+    await until(() => backup.asked > 0, 'the backup is asked');
+    const next = await nextRequest(first, 50_000), before = playsAsked;
+    const played = plays(next);
+    await until(() => playsAsked > before, 'the next request came in');
+    backup.release();
+    assert.equal(await played, better);
+  } finally { mock.timers.reset(); }
+  assert.deepEqual(checks(from, [last]), [1]);
+});
+
+test('over a self-redirect while the backups are asked, a maybe that came back still waits for their sure Source', async () => {
+  const { id, r, odd } = film('Violet Mountain');
+  const [stranger, sure, better] = [odd('AAAA'), r('BBBB'), r('CCCC')];
+  let answer!: (a: PrepareAnswer) => void;
+  reactorSays.set(sure, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+  const fast = await makeIndexer('Fast', [{ title: sure, size: 30 }, { title: stranger, size: 20, by: 'id' }], { grab: title => (title === stranger ? 404 : undefined) });
+  const slower = await makeIndexer('Slower', [{ title: stranger, size: 20, by: 'id' }], { held: true });
+  const backup = await makeIndexer('Backup', offer([better]), { backup: true, held: true });
+  const entries = await search(id, [fast, slower, backup]);
+  const from = reactor.prepares.length;
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  try {
+    const first = fetch(entryOf(entries, stranger).url, { redirect: 'manual' });
+    await until(() => triedSince(from).includes(sure), 'the sure one is checked');
+    slower.release();
+    await until(() => groupOf(entries).candidates.find(c => c.title === stranger)!.sources?.length === 2, 'the copy joined');
+    mock.timers.tick(50_000);
+    answer(DEAD);
+    await until(() => backup.asked > 0, 'the backup is asked');
+    const next = await nextRequest(first, 50_000), before = playsAsked;
+    const played = plays(next);
+    await until(() => playsAsked > before, 'the next request came in');
+    backup.release();
+    assert.equal(await played, better);
+  } finally { mock.timers.reset(); }
+  assert.deepEqual(triedSince(from), [sure, better]);
+});
+
+test('over a self-redirect on a maybe that came back, a sure Release below it that the check could not judge is not tried again', async () => {
+  const { id, r, odd } = film('Violet Meadow');
+  const [stranger, sure, unjudged] = [odd('AAAA'), r('BBBB'), r('CCCC')];
+  let answer!: (a: PrepareAnswer) => void;
+  reactorSays.set(sure, DEAD).set(unjudged, BUSY).set(stranger, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+  const main = await makeIndexer('Main', [{ title: sure, size: 30 }, { title: stranger, size: 20, by: 'id' }], { grab: title => (title === stranger ? 404 : undefined) });
+  const backup = await makeIndexer('Backup', [{ title: unjudged, size: 25 }, { title: stranger, size: 20, by: 'id' }], { backup: true });
+  const entries = await search(id, [main, backup]);
+  const from = reactor.prepares.length;
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const first = fetch(entryOf(entries, stranger).url, { redirect: 'manual' });
+    await until(() => triedSince(from).includes(stranger), 'the copy is checked');
+    const played = plays(await nextRequest(first));
+    answer({});
+    assert.equal(await played, stranger);
+  } finally { mock.timers.reset(); }
+  assert.deepEqual(checks(from, [sure, unjudged]), [1, 1]);
+});

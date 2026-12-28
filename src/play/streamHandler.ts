@@ -702,8 +702,10 @@ export async function handleStream(
   const redirectCount = safeNum(tPackRc) ?? 0;
   // The time this request may keep the player waiting, and its self-redirect.
   const keep = keepAlive(req, redirectCount, streamStartTime);
+  // The list's end is a place to resume at too, once this play's hunt came through all of it: only what comes back is left.
+  const cameThrough = candidates.length > 0 ? walkOns.get(dedupKey(backend, candidates[0], play, routeKey))?.reached?.length ?? 0 : 0;
   const candidateStart = maxCandidates > 0
-    ? Math.min(Math.max(0, safeNum(tPackCi) ?? 0), maxCandidates - 1)
+    ? Math.min(Math.max(0, safeNum(tPackCi) ?? 0), cameThrough === maxCandidates ? maxCandidates : maxCandidates - 1)
     : 0;
   // The Status page's play: this request's press, the one open for its title or a new one.
   const press = pressOf({
@@ -913,13 +915,10 @@ export async function handleStream(
   const walk = candidates.length > 0 ? walkOnOf(dedupKey(backend, candidates[0], play, routeKey), profileKey) : undefined;
 
   // The Releases above `end` the hunt came past with no verdict (`noVerdict`), for which a copy on another indexer has
-  // joined since: tried again, once a request. `resumeAt`: where a self-redirect meanwhile takes the hunt up again, so
-  // that what it tried above is not tried twice.
+  // joined since: tried again, once a request.
   const cameBack = new Set<string>();
-  let resumeAt = candidateStart;
   const isMaybe = (i: number) => candidates[i].flow === 'maybe';
   const comeBack = (end: number): number[] => {
-    resumeAt = end;
     if (!walk || !userPick) return [];
     return candidates.slice(0, end).flatMap((c, i) =>
       (walk.noVerdict.has(sourceKey(c)) && !cameBack.has(sourceKey(c)) && canBeFetched(c, walk, play) ? [i] : []));
@@ -936,9 +935,10 @@ export async function handleStream(
     return prepared;
   };
   const takeUp = (back: number[]): number[] => { for (const i of back) cameBack.add(sourceKey(candidates[i])); return back; };
-  /** The clicked entry's hunt from `start` on: what came back goes before the rest of its kind, sure or maybe. */
+  /** The clicked entry's hunt from `start` on: what came back goes before the rest of its kind, sure or maybe. A maybe
+   *  waits while the backups are still to be asked, as their sure Sources go before it. */
   const orderFrom = (start: number): number[] => {
-    const back = takeUp(comeBack(start));
+    const back = takeUp(comeBack(start).filter(i => backupsAt === undefined || !isMaybe(i)));
     const onward = Array.from({ length: Math.max(0, maxCandidates - start) }, (_, k) => start + k);
     const firstMaybe = onward.findIndex(isMaybe), at = firstMaybe < 0 ? onward.length : firstMaybe;
     return [...back.filter(i => !isMaybe(i)), ...onward.slice(0, at), ...back.filter(isMaybe), ...onward.slice(at)];
@@ -1053,6 +1053,10 @@ export async function handleStream(
     return 'joined';
   };
 
+  /** Where a self-redirect from `candidateOrder[k]` takes the hunt up again: the first place of the order still to be
+   *  tried, else the list's end, so that nothing is tried twice. What came back is found again by its note (`noVerdict`). */
+  const resumeAt = (k: number): number => candidateOrder.slice(k).find(i => !cameBack.has(sourceKey(candidates[i]))) ?? maxCandidates;
+
   const firstOfHunt = candidateOrder[0];
   for (let k = 0; ; k++) {
     // The order's end: the backups may still be asked there, when the last Source is sure.
@@ -1101,7 +1105,7 @@ export async function handleStream(
       if (!isPreparing(candidate, play) && candidate.nameCheck !== 'unsure') {
         prepareFor(candidate).catch(() => {});
       }
-      selfRedirect(Math.max(i, resumeAt));
+      selfRedirect(resumeAt(k));
       return;
     }
 
@@ -1133,7 +1137,7 @@ export async function handleStream(
       if (!waited.done) {
         if (waited.timeUp) {
           // Still preparing when this request's time is up: a self-redirect resumes at this Source.
-          if (!req.socket.destroyed) selfRedirect(Math.max(i, resumeAt));
+          if (!req.socket.destroyed) selfRedirect(resumeAt(k));
           return;
         }
         // Not a failure: leave it warming, don't mark it dead, try the next.
