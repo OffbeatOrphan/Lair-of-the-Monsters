@@ -56,12 +56,6 @@ export const config: Config = {
   get indexers() {
     return configData.indexers;
   },
-  get altmountUrl() {
-    return envStr('ALTMOUNT_URL') || configData.altmountUrl;
-  },
-  get altmountApiKey() {
-    return envStr('ALTMOUNT_API_KEY') || configData.altmountApiKey;
-  },
   get altmountCategory() {
     return envStr('ALTMOUNT_CATEGORY') || configData.altmountCategory || DEFAULT_ALTMOUNT_CATEGORY;
   },

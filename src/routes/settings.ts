@@ -19,7 +19,7 @@ interface SettingsDeps {
 
 /**
  * The settings the pages read (the reduced shape), and the default Biome's three old settings.
- * Connection settings (keys, providers, indexers, AltMount) are saved only by their test-then-save calls.
+ * Connection settings (keys, providers, indexers) are saved only by their test-then-save calls.
  */
 function buildConfigResponse(config: Config) {
   return {

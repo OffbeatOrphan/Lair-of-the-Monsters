@@ -60,8 +60,8 @@ try {
     await reactorPlays();
     const { providers, settings } = reactor.configs.at(-1);
     assert.deepEqual(providers.map(p => [p.id, p.host, p.port, p.tls, p.verifyTls, p.username, p.password]), [['p1', 'news.example', 563, true, false, 'u', 'p']]);
-    assert.deepEqual(settings, { piece_inflight: 4 }, 'AltMount\'s own numbers are gone');
-    assert.deepEqual(diskConfig().distributor, { settings: { piece_inflight: 4 } }, 'and so is the login made for it, on disk');
+    assert.equal(settings.piece_inflight, 4);
+    for (const k of ['altmountUrl', 'altmountApiKey', 'distributor']) assert.deepEqual(diskConfig()[k], old[k], `${k} is left in the file as it was`);
   });
 
   // The settings API holds the reduced settings shape: it never sends the browser hidden

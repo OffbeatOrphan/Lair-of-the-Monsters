@@ -232,9 +232,8 @@ try {
     assert.deepEqual(saved, { ...Object.fromEntries(indexers.map((i) => [i.name, [i.url, i.apiKey]])), Seeded: [added.url, SECRET.added], Added: [added.url, SECRET.added] });
     assert.deepEqual(c.searchConfig, { tmdbApiKey: TMDB_KEY, tvdbApiKey: TVDB_SUBSCRIBER.key, tvdbPin: TVDB_SUBSCRIBER.pin });
     assert.equal(world.savedProviders()[0].password, USENET_LOGIN.password);
-    // What an older Version saved for AltMount: its key and login stay for that Version, the Distributor's login to it is gone.
-    assert.deepEqual([c.altmountApiKey, c.altmountBuiltIn.password], [SECRET.altmount, SECRET.builtIn]);
-    assert.ok(!JSON.stringify(c).includes(SECRET.distributor), 'the login the Distributor had for AltMount went at startup');
+    // What an older Version saved for AltMount: left in the file, where nothing reads it.
+    assert.deepEqual([c.altmountApiKey, c.altmountBuiltIn.password, c.distributor.altmountLogin.password], [SECRET.altmount, SECRET.builtIn, SECRET.distributor]);
   });
 
   await check('the Reactor is given the provider\'s login and no other saved word, and none on its command line', async () => {

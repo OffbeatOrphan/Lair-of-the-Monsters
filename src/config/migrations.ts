@@ -4,14 +4,12 @@
  * Runs all one-time data migrations on startup:
  *  - .env indexer migration
  *  - The old Results settings → today's one set of three
- *  - AltMount's own login and numbers dropped (deletedSettingsMigration.ts)
  *
  * Any other setting Codename: Kaiju no longer has is left in the file as it is: nothing reads it.
  */
 
 import '../utils/envFile.js';
 import { configData, configUnreadable, saveConfigFile } from './schema.js';
-import { dropAltmountSettings } from './deletedSettingsMigration.js';
 import { foldResultsSettings } from './resultsSettings.js';
 
 // Migrate from .env if config is empty and .env has indexers. A config.json that can't be read is not empty: nothing is
@@ -33,12 +31,8 @@ if (!configUnreadable() && configData.indexers.length === 0) {
   }
 }
 
-{
-  // The Results settings: one set of three; the movie and TV overrides, the rules and the other filters go.
-  if (foldResultsSettings(configData as unknown as Record<string, unknown>)) {
-    saveConfigFile(configData);
-    console.log('✅ Results settings: kept the resolutions, the prefer order and the entries per resolution; removed the movie and TV overrides, the regex and SEL rules and the other filters');
-  }
-  // Said nowhere: AltMount is gone, and these changed nothing else.
-  if (dropAltmountSettings(configData as unknown as Record<string, unknown>)) saveConfigFile(configData);
+// The Results settings: one set of three; the movie and TV overrides, the rules and the other filters go.
+if (foldResultsSettings(configData as unknown as Record<string, unknown>)) {
+  saveConfigFile(configData);
+  console.log('✅ Results settings: kept the resolutions, the prefer order and the entries per resolution; removed the movie and TV overrides, the regex and SEL rules and the other filters');
 }
