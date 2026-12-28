@@ -173,8 +173,7 @@ class Laptop:
         self.folder = os.path.join(self.home, 'codename-kaiju')
         self.config = os.path.join(self.folder, 'config')
         self.killed = 0
-        # AltMount's folder too when the older Version runs AltMount (up to 0.8.0): it stays through the update, and comes back
-        self.settings = ('config', 'altmount') if self.older.get('altmount') else ('config',)
+        self.settings = ('config',)
 
     def install(self):
         number = self.older['version']
@@ -233,9 +232,9 @@ class Laptop:
         runs = set(self.containers().values())
         number = version['version']
         return '; '.join(words for words, right in (
-            # each image the Version names and no other: AltMount's container is gone after the update from 0.8.0, and back after a failed one
+            # Codename: Kaiju's image and no other
             (f"{number}'s containers are not what runs",
-             runs == {version[part].rpartition('@')[2] for part in ('codename_kaiju', 'altmount') if version.get(part)}),
+             runs == {version['codename_kaiju'].rpartition('@')[2]}),
             (f"the Kaiju Version Helper is not {number}'s", fingerprint(HELPER) == version['helper']),
             # its KEYS too: an update whose rescue program does not run passes on a laptop, and keeps the old one
             (f"the rescue program is not {number}'s", fingerprint(RESCUE) == version['rescue']),
