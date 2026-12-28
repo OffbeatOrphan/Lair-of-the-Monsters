@@ -1111,8 +1111,29 @@ class CutOffGoingBack(CutOffLater):
                         self.fails_and_goes_back(silent=('0.1.2',))
 
 
-# How 0.9.4's helper puts settings back and tells whether a copy is whole, as it was published: it also handles AltMount's folder.
+# How 0.9.4's helper copies, puts settings back and tells whether a copy is whole, as it was published: it leaves nothing out, and
+# also handles AltMount's folder.
 AS_0_9_4 = r'''
+def copy_entry(laptop, owner, source, copy, name, moved=lambda: None):
+    moved()
+    kind = os.stat(name, dir_fd=source, follow_symlinks=False).st_mode
+    if stat.S_ISLNK(kind):
+        os.symlink(os.readlink(name, dir_fd=source), name, dir_fd=copy)
+    elif stat.S_ISDIR(kind):
+        os.mkdir(name, 0o700, dir_fd=copy)
+        with open_entry(source, name, os.O_DIRECTORY) as old, open_entry(copy, name, os.O_DIRECTORY) as new:
+            for entry in os.listdir(old):
+                copy_entry(laptop, owner, old, new, entry, moved)
+            like(laptop, owner, old, new)
+    elif stat.S_ISREG(kind):
+        with open_entry(source, name) as old, \
+                open_entry(copy, name, os.O_WRONLY | os.O_CREAT | os.O_EXCL) as new:
+            users_alone(owner, old, name)
+            with open(old, 'rb', closefd=False) as data, open(new, 'wb', closefd=False) as f:
+                while part := data.read(1 << 20):
+                    f.write(part)
+                    moved()
+            like(laptop, owner, old, new)
 SETTINGS = ('config', 'altmount')
 def settings_in(folder):
     return [name for name in SETTINGS if name == 'config' or os.access(name, os.F_OK, dir_fd=folder, follow_symlinks=False)]
@@ -1172,15 +1193,19 @@ def way_back(laptop, folder):
     return before, None'''
 
 
+def a_with_0_9_4s_helper(test):
+    older = helper(then=AS_0_9_4)
+    for where in ('test_update.A', 'test_hand_over.A'):
+        patch = mock.patch(where, older)
+        patch.start()
+        test.addCleanup(patch.stop)
+
+
 class CutOffGoingBackTo094(CutOffGoingBack):
     """A's helper is 0.9.4's: put back halfway, it goes on from what B's helper left, with the copy B's helper made."""
 
     def setUp(self):
-        older = helper(then=AS_0_9_4)
-        for where in ('test_update.A', 'test_hand_over.A'):
-            patch = mock.patch(where, older)
-            patch.start()
-            self.addCleanup(patch.stop)
+        a_with_0_9_4s_helper(self)
         super().setUp()
 
     def test_with_no_room_for_a_second_copy(self):
@@ -1188,6 +1213,98 @@ class CutOffGoingBackTo094(CutOffGoingBack):
         with full_for_a_second_copy():
             self.fails_and_goes_back(silent=('0.1.2',))
         self.assertEqual((self.ran()[-1], os.listdir(os.path.join(self.folder, 'copies'))), ('A', []))
+
+
+class TheReactorsCache(Update):
+    """The Yamata Reactor's cache fills itself again: what is in it is in no copy, and does not come back from one."""
+
+    CACHE = {'config/reactor-cache/articles-1/block': 'pieces of a video', 'config/reactor-cache/index': 'of the cache'}
+    KEPT = {'config/reactor-catalog/files/film': 'prepared', 'config/reactor-catalog/reactor-cache/block': 'not the cache',
+            'config/metadata/config/reactor-cache/block': 'not the cache', 'config/reactor-cache-2/block': 'not the cache'}
+
+    def setUp(self):
+        super().setUp()
+        for name, text in {**self.CACHE, **self.KEPT}.items():
+            self.mine(name, text)
+        os.chmod(os.path.join(self.folder, 'config/reactor-cache'), 0o700)
+
+    def config(self, folder, top=''):
+        """The settings folder at `top` in what a step or folder_now() found, without the files the helper writes and A's or
+        B's start-up check."""
+        told = {f'config/{n}' for n in ('update-result.json', 'helper-alive', 'helper.json', 'newest-version.json', 'startup-check.json')}
+        found = {n[len(top):]: text for n, text in folder.items() if n.startswith(f'{top}config/')}
+        return {n: text for n, text in found.items() if n not in told}
+
+    def without_the_cache(self, config):
+        """The same, with the cache's folder there and empty."""
+        return {n: text for n, text in config.items() if n == 'config/reactor-cache/' or not n.startswith('config/reactor-cache/')}
+
+    def fails(self):
+        """B fails, and A starts with its settings, and an empty cache that is the user's alone."""
+        was = self.config(self.folder_now())
+        self.laptop.b_changes, self.laptop.silent = True, ('0.1.2',)
+        self.click(14)
+        self.assertEqual((self.told()['state'], self.laptop.runs(), self.ran()[-1], self.mark()), ('went back', '0.1.1', 'A', None), self.said)
+        for folder in (dict(self.laptop.steps)['start 0.1.1'], self.folder_now()):
+            self.assertEqual(self.config(folder), self.without_the_cache(was))
+        self.assertEqual(os.stat(os.path.join(self.folder, 'config/reactor-cache')).st_mode & 0o777, 0o700)
+
+    def test_the_copy_holds_all_but_what_is_in_it_and_the_update_leaves_it_there(self):
+        was = self.config(self.folder_now())
+        self.assertLessEqual({**self.CACHE, **self.KEPT}.items(), was.items())
+        self.click()
+        self.assertEqual(self.told()['state'], 'updated', self.said)
+        self.assertEqual(self.config(self.folder_now(), self.COPY), self.without_the_cache(was))
+        self.assertEqual(self.config(self.folder_now()), was)
+
+    def test_a_b_that_fails_is_gone_back_from_with_an_empty_one(self):
+        self.fails()
+        self.assertEqual(self.laptop.owners['codename-kaiju/.going-back/config/reactor-cache'], (os.getuid(), os.getgid()))
+
+    def test_and_without_room_for_a_second_copy(self):
+        self.b(helper(then=GoingBackWithTrouble.NO_ROOM))
+        self.fails()
+        self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
+        self.assertEqual(self.laptop.owners[f'codename-kaiju/copies/.{self.COPY.split("/")[1]}.part/config/reactor-cache'], (os.getuid(), os.getgid()))
+
+    def test_a_link_in_its_place_is_never_followed_copying_or_putting_back(self):
+        elsewhere, cache = os.path.join(self.home, 'elsewhere'), os.path.join(self.folder, 'config/reactor-cache')
+        os.rename(cache, elsewhere)
+        os.symlink(elsewhere, cache)
+        held, mode = snapshot(elsewhere), os.stat(elsewhere).st_mode
+        self.laptop.b_changes, self.laptop.silent = True, ('0.1.2',)
+        self.click(14)
+        self.assertEqual((self.told()['state'], self.folder_now()['config/config.json']), ('went back', '{"made": "up"}'), self.said)
+        for link in (os.path.join(self.folder, self.COPY, 'config/reactor-cache'), cache):  # the link itself, as any other
+            self.assertEqual(os.readlink(link), elsewhere)
+        self.assertEqual((snapshot(elsewhere), os.stat(elsewhere).st_mode), (held, mode))
+        self.assertEqual([p for p in self.laptop.owners if p.startswith('elsewhere')], [])
+
+
+class TheReactorsCacheBackTo094(TheReactorsCache):
+    """A's helper is 0.9.4's, and puts A back from the copy B's helper made, wherever that one stopped."""
+
+    test_the_copy_holds_all_but_what_is_in_it_and_the_update_leaves_it_there = None
+    test_and_without_room_for_a_second_copy = None
+    test_a_link_in_its_place_is_never_followed_copying_or_putting_back = None
+
+    def setUp(self):
+        a_with_0_9_4s_helper(self)
+        super().setUp()
+
+    def test_a_b_that_fails_is_gone_back_from_with_an_empty_one(self):
+        for part in ('go_back', 'put_settings_back'):
+            for real in ('', '_real(self, *a)\n    '):  # before that part, and after it
+                with self.subTest(part=part, after=bool(real)):
+                    self.setUp()
+                    self.b(helper(then=f'# 0.1.2\ndef stops(self, *a, _real=Update.{part}):\n    {real}sys.exit(1)\nUpdate.{part} = stops'))
+                    self.fails()
+
+    def test_and_without_room_for_a_second_copy_there(self):
+        self.b(helper(then='def stops(self, *_):\n    sys.exit(1)\nUpdate.put_settings_back = stops'))
+        with full_for_a_second_copy():
+            self.fails()
+        self.assertEqual(os.listdir(os.path.join(self.folder, 'copies')), [])
 
 
 def full_for_a_second_copy():
