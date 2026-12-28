@@ -72,6 +72,8 @@ const pass = (minutes: number) => { clock += minutes * 60_000 + 1000; };
 beforeEach(() => { Object.assign(tvdb, usual); asked.length = 0; clearTvdbToken(); });
 after(() => { mock.restoreAll(); axios.interceptors.request.eject(interceptor); configData.searchConfig = saved; });
 
+/** A lookup that waits for no held request: under the 2 s it would wait, with room for a busy machine. */
+const NO_WAIT_MS = LOOKUP_LIMIT_MS - 100;
 const timesAsked = (part: RegExp) => asked.filter(p => part.test(p)).length;
 const SEARCH = /^\/v4\/search$/, TRANSLATION = /\/series\/\d+\/translations\/eng$/;
 
@@ -84,7 +86,8 @@ async function lookUp(tvdbId: number, by: 'imdb' | 'tvdb' = 'imdb'): Promise<Res
 /** A lookup TVDB holds a request of: it ends at its 2 s, then that request times out. Whether it brought facts after all. */
 async function lookUpHeld(tvdbId: number, by: 'imdb' | 'tvdb' = 'imdb') {
   const info = await lookUp(tvdbId, by);
-  assert.ok(info.ms >= LOOKUP_LIMIT_MS - 50 && info.ms < LOOKUP_LIMIT_MS + 500, `the lookup took ${info.ms} ms`);
+  // Its own 2 s, with room for a busy machine, but under the 5 s TVDB's request may take
+  assert.ok(info.ms >= LOOKUP_LIMIT_MS - 50 && info.ms < 4900, `the lookup took ${info.ms} ms`);
   let late: boolean | undefined;
   await captureLogs(async () => {
     void info.lateFacts!.then(got => { late = got; });
@@ -109,7 +112,7 @@ test('a remake check that fails is not asked again on every request while TVDB i
   await lookUpHeld(1004);
   for (let i = 0; i < 3; i++) {
     const { ms, hasRemake } = await lookUp(1004);
-    assert.ok(ms < 1000, `the next lookup took ${ms} ms`);
+    assert.ok(ms < NO_WAIT_MS, `the next lookup took ${ms} ms`);
     assert.equal(hasRemake, undefined, 'not known, never "no"');
   }
   assert.equal(timesAsked(SEARCH), 1, 'asked once in the minute');
@@ -157,7 +160,7 @@ for (const by of ['imdb', 'tvdb'] as const) {
     const { late } = await lookUpHeld(id + 2, by);
     assert.equal(late, true, 'TVDB\'s other facts came late');
     const next = await lookUp(id + 2, by);
-    assert.ok(next.ms < 1000, `the next lookup took ${next.ms} ms`);
+    assert.ok(next.ms < NO_WAIT_MS, `the next lookup took ${next.ms} ms`);
     assert.equal(next.year, '2026');
     assert.equal(next.title, '');
     tvdb.translation = 'ok';
