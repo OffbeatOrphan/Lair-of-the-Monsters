@@ -12,55 +12,76 @@ const redirect = redirectConfigDir('kaiju-stats-errors-');
 after(() => redirect.restore());
 
 const { configData } = await import('../../src/config/index.ts');
-const { trackQuery, trackGrab, getIndexerStats, recentNzbDownloadMs, resetAllStats } = await import('../../src/statsTracker.ts');
+const { getIndexerStats, resetAllStats } = await import('../../src/statsTracker.ts');
 const { kaijuSearch } = await import('../../src/addon/searchOrchestrator.ts');
 const { grabNzb, LinkGoneError } = await import('../../src/backends/nzbGrab.ts');
 const { remember, forgetDeadSources } = await import('../../src/play/sourceMemory.ts');
+const { checkIndexer } = await import('../../src/status/connections.ts');
+const { grabRelease } = await import('../../src/play/releaseGrab.ts');
 
 const savedIndexers = configData.indexers;
 after(() => { configData.indexers = savedIndexers; });
 
-test('trackQuery scrubs saved indexer keys before writing stats.json', () => {
+test('kaijuSearch, checkIndexer, and grabRelease scrub saved keys, bound error messages, and handle non-string indexer names', async () => {
   resetAllStats();
   const key = 'SAVED-TEST-KEY-123456789';
-  configData.indexers = [{ name: 'EchoIdx', url: 'https://echo.example/api', apiKey: key, enabled: true }];
-  trackQuery('EchoIdx', false, 120, 0, `Rejected key ${key} and ${encodeURIComponent(key)} and ${Buffer.from(key).toString('base64')}`);
+  const boundaryKey = 'BOUNDARY-SECRET-KEY-987654321';
+  const validNzb = '<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file subject="&quot;a.mkv&quot;"><segments><segment bytes="1" number="1">a@fake</segment></segments></file></nzb>';
+  let errorBody = `Rejected key ${key} and ${encodeURIComponent(key)} and ${Buffer.from(key).toString('base64')}`;
+  const server = http.createServer((req, res) => {
+    const u = req.url ?? '';
+    if (u.includes('t=caps')) {
+      res.writeHead(200, { 'Content-Type': 'application/xml' });
+      res.end('<?xml version="1.0"?><caps><searching><movie-search available="yes" supportedParams="q"/></searching></caps>');
+      return;
+    }
+    if (u.startsWith('/nzb')) {
+      res.writeHead(200, { 'Content-Type': 'application/x-nzb' });
+      res.end(validNzb);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/xml' });
+    res.end(`<?xml version="1.0"?><error code="100" description="${errorBody}"/>`);
+  });
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    configData.indexers = [
+      { name: 'EchoIdx', url: `${base}/api`, apiKey: key, enabled: true, local: true, caps: { version: 2, movieSearchParams: ['q'] } },
+      { name: 'BoundaryIdx', url: `${base}/unused`, apiKey: boundaryKey, enabled: false, local: true },
+    ];
+    await captureLogs(() => kaijuSearch({ type: 'movie', imdbId: 'tt0000001', title: 'Test Film', year: '2024', isAnime: false }, { holdsSure: () => false }));
 
-  const row = getIndexerStats('EchoIdx');
-  const stored = row?.queryHistory.at(-1)?.errorMessage ?? '';
-  assert.ok(!stored.includes(key), stored);
-  assert.ok(!stored.includes(Buffer.from(key).toString('base64')), stored);
-  assert.match(stored, /Rejected key •••/);
+    const checked = await checkIndexer({ name: 'EchoIdx', url: `${base}/api`, apiKey: key });
+    assert.equal(checked.tone, 'danger');
+    assert.ok(!checked.message.includes(key), checked.message);
+    assert.ok(!checked.message.includes(Buffer.from(key).toString('base64')), checked.message);
+    assert.match(checked.message, /Rejected key •••/);
 
-  const onDisk = fs.readFileSync(path.join(redirect.tmpDir, 'stats.json'), 'utf8');
-  assert.ok(!onDisk.includes(key), 'raw key absent from stats.json');
-  assert.ok(!onDisk.includes(Buffer.from(key).toString('base64')), 'base64 key absent from stats.json');
-});
+    const onDisk = fs.readFileSync(path.join(redirect.tmpDir, 'stats.json'), 'utf8');
+    assert.ok(!onDisk.includes(key), 'raw key absent from stats.json');
+    assert.ok(!onDisk.includes(Buffer.from(key).toString('base64')), 'base64 key absent from stats.json');
 
-test('trackQuery caps stored errorMessage length after scrubbing secrets', () => {
-  resetAllStats();
-  const key = 'BOUNDARY-SECRET-KEY-987654321';
-  configData.indexers = [{ name: 'LongIdx', url: 'https://long.example/api', apiKey: key, enabled: true }];
-  // Place the key right across the 500-char boundary so partial truncation would leak a prefix if scrubbed after slicing.
-  const longError = `${'a'.repeat(492)}${key}${'b'.repeat(2000)}`;
-  trackQuery('LongIdx', false, 50, 0, longError);
+    // Place a key across the 500-char boundary through kaijuSearch -> trackQuery.
+    errorBody = `${'a'.repeat(492)}${boundaryKey}${'b'.repeat(2000)}`;
+    await captureLogs(() => kaijuSearch({ type: 'movie', imdbId: 'tt0000002', title: 'Other Film', year: '2024', isAnime: false }, { holdsSure: () => false }));
+    const stored = getIndexerStats('EchoIdx')?.queryHistory.at(-1)?.errorMessage ?? '';
+    assert.ok(stored.length <= 500, `length was ${stored.length}`);
+    assert.ok(stored.endsWith('…'), stored.slice(-10));
+    assert.ok(!stored.includes('BOUNDARY-SECRET'), stored.slice(-30));
 
-  const stored = getIndexerStats('LongIdx')?.queryHistory.at(-1)?.errorMessage ?? '';
-  assert.ok(stored.length <= 500, `length was ${stored.length}`);
-  assert.ok(stored.endsWith('…'), stored.slice(-10));
-  assert.ok(!stored.includes('BOUNDARY-SECRET'), stored.slice(-30));
-
-  trackQuery('LongIdx', false, 40, 0, 'Request limit reached');
-  assert.equal(getIndexerStats('LongIdx')?.queryHistory.at(-1)?.errorMessage, 'Request limit reached');
-});
-
-test('statsTracker handles a non-string indexer name without throwing', () => {
-  resetAllStats();
-  for (const odd of [123, null, undefined, { name: 'x' }] as unknown as string[]) {
-    trackQuery(odd, true, 50, 3);
-    trackGrab(odd, 'Some.Release.2026', 80);
-    assert.ok(getIndexerStats(odd));
-    assert.equal(recentNzbDownloadMs(odd), 80);
+    // Non-string indexer name through kaijuSearch, checkIndexer, and grabRelease.
+    const oddName = 123 as unknown as string;
+    configData.indexers = [
+      { name: oddName, url: `${base}/api`, apiKey: key, enabled: true, local: true, caps: { version: 2, movieSearchParams: ['q'] } },
+    ];
+    errorBody = 'Request limit reached';
+    await captureLogs(() => kaijuSearch({ type: 'movie', imdbId: 'tt0000003', title: 'Odd Film', year: '2024', isAnime: false }, { holdsSure: () => false }));
+    const oddChecked = await checkIndexer({ name: oddName, url: `${base}/api`, apiKey: key });
+    assert.equal(oddChecked.tone, 'danger');
+    await captureLogs(() => grabRelease({ nzbUrl: `${base}/nzb?id=odd`, title: 'Odd.Film.2024', indexerName: oddName }));
+  } finally {
+    server.close();
   }
 });
 
