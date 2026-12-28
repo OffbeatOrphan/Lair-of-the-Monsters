@@ -14,6 +14,7 @@ import { runTestSearch, type FetchLike } from '../parsers/indexerTestSearch.js';
 import { trackQuery } from '../statsTracker.js';
 import { shownAddress } from '../config/savedSecrets.js';
 import { requireWebAddress, webAddressOf } from '../webAddress.js';
+import { addressIsLocal } from '../localAddress.js';
 
 /**
  * Ensure a Newznab URL ends with /api (the standard endpoint).
@@ -44,7 +45,7 @@ const view = (i: UsenetIndexer) => ({
 interface IndexerDeps {
   getIndexers: () => UsenetIndexer[];
   addIndexer: (indexer: Omit<UsenetIndexer, 'enabled'>) => UsenetIndexer;
-  fetchIndexerCaps: (url: string, apiKey: string) => Promise<any>;
+  fetchIndexerCaps: (url: string, apiKey: string, local?: boolean) => Promise<any>;
   fetchFromIndexer: FetchLike;
 }
 
@@ -96,13 +97,16 @@ export function createIndexerRoutes(deps: IndexerDeps): Router {
     }
 
     const started = Date.now();
-    const tested = await runTestSearch(fetchFromIndexer, url, apiKey, userAgent());
+    // Whether the address typed is a local one is settled here, and saved with the indexer. A name with no address
+    // counts as one on the internet: the test search then says it cannot be reached.
+    const local = await addressIsLocal(url).catch(() => false);
+    const tested = await runTestSearch(fetchFromIndexer, url, apiKey, userAgent(), local);
     if (!tested.ok) return res.status(422).json({ ok: false, message: tested.message });
 
     // What the indexer can search by; when its caps don't answer now, the search fetches them later.
-    const caps = await fetchIndexerCaps(url, apiKey).catch(() => undefined);
+    const caps = await fetchIndexerCaps(url, apiKey, local).catch(() => undefined);
     try {
-      const added = addIndexer({ name, url, apiKey, website, ...(caps ? { caps } : {}) });
+      const added = addIndexer({ name, url, apiKey, website, local, ...(caps ? { caps } : {}) });
       // Its passing test search is its last search: a removed indexer of the same name may have left failed ones.
       trackQuery(added.name, true, Date.now() - started, tested.results ?? 0);
       res.json({ ok: true, message: `${added.name} is added. ${tested.message}`, indexer: { name: added.name, url: shownAddress(added.url) } });
