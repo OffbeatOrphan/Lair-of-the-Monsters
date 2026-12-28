@@ -285,7 +285,7 @@ def install(laptop, tag):
         sleep_note = desktop_sleep(laptop, owner)  # written before the helper starts writing the same file
         keep_version(laptop, files)
         set_up_helper(laptop, owner, port, now_programs(laptop), afresh=True)
-        start(laptop, folder, port)
+        start(laptop, owner, port)
         add_icon(laptop, owner, port)
     except (Stop, OSError) as e:  # an OSError: a full disk, a file that cannot be changed
         why = str(e) if isinstance(e, Stop) else f'The install could not go on:\n  {e}'
@@ -314,7 +314,7 @@ def owner_behind_sudo(laptop, does):
                    'and type your password when asked.')
     name = laptop.sudo_user_name()
     found = laptop.user(name) if name and name != 'root' else None
-    if found is None:
+    if found is None or found[0] == 0 or found[1] == 0:
         raise Stop('Run the line with sudo from your own account, not as root: Codename: Kaiju goes in your home folder and\n'
                    'belongs to you.')
     return Owner(name, *found)
@@ -1042,21 +1042,23 @@ def write_as_root(laptop, place, name, data):
 WAIT, EVERY, LOG_LINES = 180, 2, 30
 
 
-def start(laptop, folder, port):
+def start(laptop, owner, port):
+    folder = owner.folder
     print('Starting Codename: Kaiju (the first start downloads it, which can take a few minutes)')
-    code, _, errors = laptop.run([*compose(folder), 'up', '-d', '--remove-orphans'], cwd=folder)
+    cmd, env = compose(laptop, folder, NOW), compose_env(owner, port)
+    code, _, errors = laptop.run([*cmd, 'up', '-d', '--remove-orphans'], cwd=folder, env=env)
     # With a container running, it was past the download, and the install line would refuse (not_running_already).
     if code == TIMED_OUT and not project_containers(laptop, every=False):
         raise Stop(f'Downloading Codename: Kaiju took more than {laptop.run_limit // 60} minutes, so the install stopped.\n'
                    'Copy the install line again: it carries on with what is already downloaded.')
     if code != 0:
-        raise Stop(f'Codename: Kaiju did not start:\n  {errors.strip()}\n' + not_running(laptop, folder))
+        raise Stop(f'Codename: Kaiju did not start:\n  {errors.strip()}\n' + not_running(laptop, owner, port))
     print(f'Waiting for Codename: Kaiju to answer on port {port}')
     until = laptop.now() + WAIT
     while not answers(laptop, port):
         if laptop.now() >= until:
             raise Stop(f'Codename: Kaiju did not answer on port {port} within {WAIT // 60} minutes.\n'
-                       + not_running(laptop, folder))
+                       + not_running(laptop, owner, port))
         laptop.sleep(EVERY)
 
 
@@ -1068,16 +1070,38 @@ def answers(laptop, port):
     return True
 
 
-def compose(folder):
-    """Docker Compose, on the folder's compose project: the project and its one compose file named, so Compose never reads a
-    docker-compose.override.yml or another file left in the folder, which could start other images or give a container more
-    of the computer. The folder's .env is still read, from the project's folder."""
-    return ['docker', 'compose', '--project-directory', folder, '-p', PROJECT, '-f', os.path.join(folder, COMPOSE_FILE)]
+def compose_file_in(laptop, place):
+    """The path to the helper's own copy of the compose file in `<HELPER_PLACE>/<place>/`."""
+    path = os.path.join(laptop.system_path(HELPER_PLACE), place, COMPOSE_FILE)
+    if os.path.islink(path) or not os.path.isfile(path):
+        raise Stop(f"Codename: Kaiju's compose file ({HELPER_PLACE}/{place}/{COMPOSE_FILE}) is missing.")
+    return path
 
 
-def not_running(laptop, folder):
+def compose(laptop, folder, place):
+    """Docker Compose, on the helper's own signed copy of the compose file in `<HELPER_PLACE>/<place>/`, with the owner's
+    folder as the project directory so `./config` means their settings folder. `--env-file /dev/null` keeps Compose from
+    reading the folder's `.env`; the checked port and the folder's owner come from the process environment."""
+    return ['docker', 'compose', '--project-directory', folder, '-p', PROJECT,
+            '-f', compose_file_in(laptop, place), '--env-file', '/dev/null']
+
+
+def compose_env(owner, port):
+    """Process environment for Docker Compose: the folder's owner and the checked port."""
+    if owner.uid == 0 or owner.gid == 0:
+        raise Stop("Codename: Kaiju's folder belongs to root, and Codename: Kaiju never runs as root.\n"
+                   'Give the folder to your own user, or remove and install Codename: Kaiju again, then try again.')
+    if not valid_port(port):
+        raise Stop(f'Port {port} is not a port Codename: Kaiju can use (choose a number from {MIN_PORT} to {MAX_PORT}).')
+    env = {k: v for k, v in os.environ.items() if not k.startswith('COMPOSE_')}
+    env.update({PORT_NAME: str(port), 'CODENAME_KAIJU_UID': str(owner.uid), 'CODENAME_KAIJU_GID': str(owner.gid)})
+    return env
+
+
+def not_running(laptop, owner, port):
     """What of the folder's compose project is not running, and the last lines of its log."""
-    out = laptop.run([*compose(folder), 'ps', '-a', '--format', 'json'], cwd=folder)[1].strip()
+    folder, cmd, env = owner.folder, compose(laptop, owner.folder, NOW), compose_env(owner, port)
+    out = laptop.run([*cmd, 'ps', '-a', '--format', 'json'], cwd=folder, env=env)[1].strip()
     try:
         found = json.loads(out) if out.startswith('[') else [json.loads(line) for line in out.splitlines() if line]
     except ValueError:
@@ -1085,7 +1109,7 @@ def not_running(laptop, folder):
     down = [f"{c.get('Service')} ({', '.join(x for x in (c.get('State'), c.get('Health')) if x)})" for c in found
             if c.get('State') != 'running' or c.get('Health') == 'unhealthy']
     words = f"Not running: {', '.join(down)}." if down else 'Its containers are running, but Codename: Kaiju does not answer.'
-    log = laptop.run([*compose(folder), 'logs', '--no-color', '--tail', str(LOG_LINES)], cwd=folder)[1].rstrip()
+    log = laptop.run([*cmd, 'logs', '--no-color', '--tail', str(LOG_LINES)], cwd=folder, env=env)[1].rstrip()
     return (f'{words}\nThe last lines of its log:\n{log}\n'
             f'Codename: Kaiju is left as it is in {folder}; the removal line on the Release page takes it off.')
 
@@ -2380,7 +2404,7 @@ class Update:
     def __init__(self, laptop, folder, port, mark, alive, quiet=False):
         self.laptop, self.folder, self.mark, self.alive = laptop, folder, mark, alive
         self.quiet = quiet  # tried again every minute: the update log has these steps already
-        self.owner = folders_owner(folder)
+        self.owner = folders_owner(laptop, folder)
         self.port = kept_port(folder) or port  # the one compose publishes
         self.to = mark.get('to')
         self.by_hand = by_hand(mark)
@@ -2416,7 +2440,7 @@ class Update:
                 # A must not start without it: by what else its settings hold, Codename: Kaiju could update to B again
                 tell_codename_kaiju(self.laptop, self.folder, RESULT_FILE, result(self.laptop, self.mark, 'going back'))
             self.keep_spares()
-            self.put_in_place(files, self.to)
+            self.put_in_place(files, self.to, NOW_NEW)
             self.check(self.to)
             write_as_root(self.laptop, HELPER_PLACE, BEGUN, as_line({**begun, 'passed': True}))
         except (Stop, OSError) as e:
@@ -2566,9 +2590,10 @@ class Update:
             for name in (COMPOSE_FILE, VERSION_FILE):
                 take_away(folder, f'.{name}.old')
 
-    def put_in_place(self, files, number):
-        """The folder's own values (.env) stay as they are. Compose is told its file and its project, so nothing else in the
-        user's folder adds to what it starts. The disk may be full: a file that is right already is not written, and a spare
+    def put_in_place(self, files, number, place):
+        """The folder's own values (.env) stay as they are. Compose runs on the helper's signed file in `place` with the
+        folder's owner and checked port in the environment. The user's copy of the compose and Version files is still
+        written for reading and manual Compose; on a full disk, a file that is right already is not written, and a spare
         that is right takes the place of one that cannot be."""
         with self.step(f'Starting Codename: Kaiju {number}', START_LIMIT):
             with users_folder(self.laptop, self.owner, FOLDER) as folder:
@@ -2581,7 +2606,9 @@ class Update:
                                 raise
                             os.replace(f'.{name}.old', name, src_dir_fd=folder, dst_dir_fd=folder)
                             os.fsync(folder)
-            code, _, errors = self.laptop.run([*compose(self.folder), 'up', '-d', '--remove-orphans'], cwd=self.folder, limit=START_LIMIT)
+            code, _, errors = self.laptop.run(
+                [*compose(self.laptop, self.folder, place), 'up', '-d', '--remove-orphans'],
+                cwd=self.folder, limit=START_LIMIT, env=compose_env(self.owner, self.port))
         if code != 0:
             raise Stop(f'Codename: Kaiju {number} did not start: {one_line(errors)}')
 
@@ -2658,14 +2685,14 @@ class Update:
                 return False
             raise
 
-    def start_again(self, files, old):
+    def start_again(self, files, old, place=NOW):
         """Starts A, and says how it does. A that answers is back, whatever its start-up check says: the provider may be
         down. Stops when it does not answer: that is tried again."""
         if not project_containers(self.laptop, every=False, sure=True):
             with contextlib.suppress(OSError), settings_folder(self.folder) as config:
                 take_away(config, STARTUP_CHECK)  # of an earlier start
         try:
-            self.put_in_place(files, old)
+            self.put_in_place(files, old, place)
         except (Stop, OSError):
             if self.no_answer(old):
                 raise
@@ -2823,14 +2850,17 @@ def take_away(folder, name):
         pass
 
 
-def folders_owner(folder):
+def folders_owner(laptop, folder):
     """The user ~/codename-kaiju belongs to, as its settings folder says; the folder itself when the power went between the two
     renames that put that one back."""
-    home, name = os.path.split(folder)
-    with folder_fd(home, (name,)) as inside, \
-            folder_fd(home, (name, *(['config'] if os.access('config', os.F_OK, dir_fd=inside) else []))) as fd:
-        st = os.fstat(fd)
-    return Owner('', st.st_uid, st.st_gid, os.path.dirname(folder))
+    home, name = in_folder(folder)
+    with folder_fd(home, name) as inside:
+        try:
+            with open_entry(inside, 'config', os.O_DIRECTORY) as config:
+                uid, gid = laptop.owner_ids(config)
+        except FileNotFoundError:
+            uid, gid = laptop.owner_ids(inside)
+    return Owner('', uid, gid, home)
 
 
 def log(laptop, folder, words):
@@ -2838,7 +2868,7 @@ def log(laptop, folder, words):
     words = one_line(words)
     print(words, flush=True)
     try:
-        owner = folders_owner(folder)
+        owner = folders_owner(laptop, folder)
         with folder_fd(owner.home, (os.path.basename(folder),)) as inside, \
                 open_entry(inside, UPDATE_LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT) as fd:
             if not stat.S_ISREG(os.fstat(fd).st_mode):

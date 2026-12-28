@@ -686,11 +686,14 @@ class ComposeIsPinned(Install):
 
     def pinned(self):
         folder = os.path.join(self.home, 'codename-kaiju')
+        signed = os.path.join(self.laptop.root, 'usr/local/lib/codename-kaiju/now/docker-compose.yml')
         calls = [a for a in self.laptop.ran if a[:2] == ['docker', 'compose'] and a[2:3] != ['version']]
         self.assertTrue(calls)
         for argv in calls:
             self.assertIn(['-p', 'codename-kaiju'], [argv[i:i + 2] for i in range(len(argv))], argv)
-            self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '-f'], [os.path.join(folder, 'docker-compose.yml')], argv)
+            self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '-f'], [signed], argv)
+            self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '--project-directory'], [folder], argv)
+            self.assertEqual([argv[i + 1] for i, a in enumerate(argv) if a == '--env-file'], ['/dev/null'], argv)
 
     def test_a_stray_override_file_in_the_folder_is_not_started(self):
         os.makedirs(os.path.join(self.home, 'codename-kaiju', 'config'))  # a put-back, with an override left beside it

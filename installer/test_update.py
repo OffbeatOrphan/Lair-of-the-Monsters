@@ -306,7 +306,8 @@ class AGoodUpdate(Update):
         self.assertEqual((self.told()['state'], self.laptop.runs()), ('updated', '0.1.2'), self.said)
         self.assertNotIn('stranger:latest', [c['image'] for c in self.laptop.containers])
         for argv in (a for a in self.laptop.ran if a[:2] == ['docker', 'compose']):
-            self.assertEqual(argv[argv.index('-f') + 1], os.path.join(self.folder, COMPOSE), argv)
+            self.assertEqual(argv[argv.index('-f') + 1], os.path.join(self.laptop.root, HELPERS, '.now.new', COMPOSE), argv)
+            self.assertEqual(argv[argv.index('--env-file') + 1], '/dev/null', argv)
 
     def test_bs_helper_runs_and_is_the_last_working_one_and_no_mark_is_left(self):
         other = helper(OTHER_UNIT, then='# 0.1.2')
