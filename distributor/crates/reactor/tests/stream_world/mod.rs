@@ -4,13 +4,13 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{Shutdown, TcpListener, TcpStream};
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use aes::cipher::{Array, BlockCipherEncrypt, KeyInit};
 use infinidysk_core::crypt::{Crypt, Key};
@@ -74,6 +74,80 @@ pub struct Provider {
     goodbye: AtomicUsize,
     /// How late the time is told, by one connection or each.
     late_date: Mutex<(Option<usize>, Duration)>,
+    /// How often each connection told the time.
+    told_time: Mutex<HashMap<usize, usize>>,
+    /// Connections that died without a sign, by number.
+    fallen: Mutex<HashSet<usize>>,
+    /// The way there and back.
+    away: Mutex<Duration>,
+    /// Whether new connections wait for their greeting.
+    doors_shut: AtomicBool,
+    /// Off until [`Provider::keep_to_plan`].
+    door: Mutex<Option<Door>>,
+}
+
+/// How a provider keeps an account to its plan.
+#[derive(Default)]
+struct Door {
+    plan: usize,
+    /// So long it goes on counting a connection that was closed.
+    still_counts: Duration,
+    /// The connections the other side has open.
+    open: HashSet<usize>,
+    /// When it stops counting each closed one.
+    closed: Vec<Instant>,
+    peak: usize,
+    refused: usize,
+}
+
+impl Door {
+    fn counted(&mut self) -> usize {
+        let now = Instant::now();
+        self.closed.retain(|&until| until > now);
+        self.open.len() + self.closed.len()
+    }
+
+    /// Counts a new connection. False: it is one too many.
+    fn lets_in(&mut self, number: usize, port: u16) -> bool {
+        self.open.insert(number);
+        let mut open = self.open.len();
+        if open > self.plan {
+            // The thread of one closed before this one may not have seen that yet. The system has, but reads its table
+            // line by line while others come and go: so it has to say it for a few milliseconds.
+            for _ in 0..5 {
+                open = established(port).min(open);
+                if open <= self.plan {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(1));
+            }
+        }
+        self.peak = self.peak.max(open);
+        let counted = if self.still_counts.is_zero() {
+            open
+        } else {
+            self.counted()
+        };
+        let let_in = counted <= self.plan;
+        if !let_in {
+            self.open.remove(&number);
+            self.refused += 1;
+        }
+        let_in
+    }
+}
+
+/// How many connections to `port` the other side has open, as the system knows it.
+fn established(port: u16) -> usize {
+    let all = std::fs::read_to_string("/proc/net/tcp").expect("the system's connections");
+    let local = format!(":{port:04X}");
+    all.lines()
+        .filter(|line| {
+            let mut fields = line.split_whitespace().skip(1);
+            // 01: open. It is another as soon as the other side closes.
+            fields.next().is_some_and(|at| at.ends_with(&local)) && fields.nth(1) == Some("01")
+        })
+        .count()
 }
 
 impl Provider {
@@ -86,6 +160,9 @@ impl Provider {
             for stream in listener.incoming().flatten() {
                 let provider = Arc::clone(&shared);
                 let number = provider.logins.fetch_add(1, SeqCst) + 1;
+                let let_in = lock(&provider.door)
+                    .as_mut()
+                    .is_none_or(|door| door.lets_in(number, port));
                 thread::spawn(move || {
                     if provider.dead.load(SeqCst) > 0 {
                         // The thread of a connection closed just before this one sees that first. One left open is
@@ -94,13 +171,125 @@ impl Provider {
                     }
                     let open = provider.open.fetch_add(1, SeqCst) + 1;
                     provider.peak.fetch_max(open, SeqCst);
-                    provider.serve(&stream, number);
+                    if let_in {
+                        provider.serve(&stream, number);
+                    } else {
+                        thread::sleep(*lock(&provider.away));
+                        let _ = (&stream).write_all(b"502 too many connections\r\n");
+                    }
+                    // Whoever still reads it holds the socket too.
+                    let _ = stream.shutdown(Shutdown::Both);
+                    provider.hung_up(number);
                     provider.open.fetch_sub(1, SeqCst);
                     lock(&provider.greeted).remove(&number);
                 });
             }
         });
         port
+    }
+
+    /// From now on one connection more than `plan` is refused, and a closed one is counted for `still_counts` more.
+    pub fn keep_to_plan(&self, plan: usize, still_counts: Duration) {
+        *lock(&self.door) = Some(Door {
+            plan,
+            still_counts,
+            ..Door::default()
+        });
+    }
+
+    /// The other side closed a connection, or this one did.
+    fn hung_up(&self, number: usize) {
+        if let Some(door) = lock(&self.door).as_mut()
+            && door.open.remove(&number)
+            && !door.still_counts.is_zero()
+        {
+            door.closed.push(Instant::now() + door.still_counts);
+        }
+    }
+
+    fn at_door<T>(&self, of: impl FnOnce(&mut Door) -> T) -> T {
+        of(lock(&self.door).as_mut().expect("keep_to_plan came first"))
+    }
+
+    /// The most connections the other side had open at once. This and the next three need [`Provider::keep_to_plan`].
+    pub fn most(&self) -> usize {
+        self.at_door(|door| door.peak)
+    }
+
+    /// [`Provider::most`] counts anew, from what is open now.
+    pub fn most_from_now(&self) {
+        self.at_door(|door| door.peak = door.open.len());
+    }
+
+    /// How many new connections were one too many.
+    pub fn refused(&self) -> usize {
+        self.at_door(|door| door.refused)
+    }
+
+    /// The numbers of the connections that are open, dead ones too, the oldest first.
+    pub fn numbers(&self) -> Vec<usize> {
+        let mut all: Vec<_> = self.at_door(|door| door.open.iter().copied().collect());
+        all.sort_unstable();
+        all
+    }
+
+    /// No connection that died is still open, and none that was closed is still counted.
+    pub fn forgot_the_dead(&self) -> bool {
+        let numbers = self.numbers();
+        !numbers.iter().any(|&n| self.is_dead(n))
+            && self.at_door(|door| door.counted() == door.open.len())
+    }
+
+    fn is_dead(&self, number: usize) -> bool {
+        number <= self.dead.load(SeqCst) || lock(&self.fallen).contains(&number)
+    }
+
+    /// These connections die without a sign.
+    pub fn fell(&self, numbers: &[usize]) {
+        lock(&self.fallen).extend(numbers);
+    }
+
+    /// Everything takes this long there and as long back: the greeting, each answer. Only the TCP connect does not,
+    /// which the system answers by itself. Set it before the first connection.
+    pub fn far_away(&self, each_way: Duration) {
+        *lock(&self.away) = 2 * each_way;
+    }
+
+    /// New connections are taken but not greeted, until this is off again.
+    pub fn shut_doors(&self, on: bool) {
+        self.doors_shut.store(on, SeqCst);
+    }
+
+    /// How often connection `number` told the time.
+    pub fn told_time(&self, number: usize) -> usize {
+        lock(&self.told_time).get(&number).copied().unwrap_or(0)
+    }
+
+    /// The lines of a connection, each with the time its answer may leave. A far provider reads on while its answers are
+    /// on the way, so that those asked together are answered together.
+    fn lines(
+        self: &Arc<Self>,
+        stream: &TcpStream,
+        number: usize,
+        away: Duration,
+    ) -> Option<Box<dyn Iterator<Item = (Option<Instant>, String)>>> {
+        let lines = BufReader::new(stream.try_clone().ok()?)
+            .lines()
+            .map_while(Result::ok);
+        if away.is_zero() {
+            return Some(Box::new(lines.map(|line| (None, line))));
+        }
+        let (tell, told) = std::sync::mpsc::channel();
+        let provider = Arc::clone(self);
+        thread::spawn(move || {
+            for line in lines {
+                if tell.send((Some(Instant::now() + away), line)).is_err() {
+                    break;
+                }
+            }
+            provider.hung_up(number);
+        });
+        Some(Box::new(told.into_iter()))
     }
 
     /// Every connection open now dies without a sign.
@@ -155,9 +344,11 @@ impl Provider {
         self.peak.load(SeqCst)
     }
 
-    fn serve(&self, stream: &TcpStream, number: usize) -> Option<()> {
+    fn serve(self: &Arc<Self>, stream: &TcpStream, number: usize) -> Option<()> {
         let mut out = stream;
-        while self.broken.load(SeqCst) {
+        let away = *lock(&self.away);
+        thread::sleep(away);
+        while self.broken.load(SeqCst) || self.doors_shut.load(SeqCst) {
             thread::sleep(Duration::from_millis(20));
         }
         let one_less = |n: usize| n.checked_sub(1);
@@ -167,9 +358,11 @@ impl Provider {
         }
         out.write_all(b"200 hello\r\n").ok()?;
         lock(&self.greeted).insert(number);
-        for line in BufReader::new(stream).lines() {
-            let line = line.ok()?;
-            if number <= self.dead.load(SeqCst) || self.broken.load(SeqCst) {
+        for (due, line) in self.lines(stream, number, away)? {
+            if let Some(due) = due {
+                thread::sleep(due.saturating_duration_since(Instant::now()));
+            }
+            if self.is_dead(number) || self.broken.load(SeqCst) {
                 continue;
             }
             let (verb, id) = line.split_once(' ').unwrap_or((&line, ""));
@@ -179,10 +372,15 @@ impl Provider {
                 if only.is_none_or(|only| only == number) {
                     thread::sleep(late);
                 }
+                *lock(&self.told_time).entry(number).or_default() += 1;
                 if number <= self.goodbye.load(SeqCst) {
                     out.write_all(b"400 idle for too long\r\n").ok()?;
                     return None;
                 }
+            }
+            if verb == "QUIT" && lock(&self.door).is_some() {
+                out.write_all(b"205 bye\r\n").ok()?;
+                return None;
             }
             if !matches!(verb, "BODY" | "STAT") {
                 out.write_all(match verb {
@@ -451,9 +649,24 @@ impl World {
         let port = provider.start();
         let cache_dir = cache_dir.unwrap_or_else(|| folder.path().join("cache"));
         let films = Arc::default();
-        Self::start(folder, provider, port, films, cache_dir, repairs, "a.sock")
+        Self::start(
+            folder, provider, port, films, cache_dir, repairs, "a.sock", false,
+        )
     }
 
+    /// Without a config, and its films are those that were prepared: the program's own catalog, not [`World::films`].
+    pub fn that_prepares() -> Self {
+        let folder = Arc::new(tempfile::tempdir().expect("a folder"));
+        let provider = Arc::<Provider>::default();
+        let port = provider.start();
+        let cache_dir = folder.path().join("cache");
+        let (films, repairs) = (Arc::default(), Arc::new(NoopRepair));
+        Self::start(
+            folder, provider, port, films, cache_dir, repairs, "a.sock", true,
+        )
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "all a world is made of")]
     fn start(
         folder: Arc<tempfile::TempDir>,
         provider: Arc<Provider>,
@@ -462,12 +675,14 @@ impl World {
         cache_dir: PathBuf,
         repairs: Arc<dyn RepairLookup>,
         socket: &str,
+        own_catalog: bool,
     ) -> Self {
         let dirs = Dirs {
             data: folder.path().join("data"),
             cache: cache_dir.clone(),
         };
-        let app = AppState::with(dirs, Some(Arc::<Films>::clone(&films)), repairs);
+        let stand_in = (!own_catalog).then(|| Arc::<Films>::clone(&films) as Arc<dyn FileLookup>);
+        let app = AppState::with(dirs, stand_in, repairs);
         let socket = folder.path().join(socket);
         let listener = UnixListener::bind(&socket).expect("a socket");
         let routes = server::router(app.clone());
@@ -497,6 +712,7 @@ impl World {
             self.cache_dir.clone(),
             Arc::new(NoopRepair),
             "b.sock",
+            false,
         )
     }
 
