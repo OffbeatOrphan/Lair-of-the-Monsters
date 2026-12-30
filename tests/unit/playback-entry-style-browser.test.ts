@@ -247,10 +247,17 @@ test('How the list looks on Playback: preview, draft/save/discard, search, old l
     await clicking.getByRole('button', { name: 'Save' }).click();
     await clicking.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
     assert.equal((await play()).slowClickSeconds, 8);
+    // With Stop there is nothing to prepare beside it, so the field goes. The seconds' own "Saved" can still stand until
+    // then: the field's going says that the choice is saved. Seconds typed but not saved are there again after it.
+    await seconds.fill('12');
     await stop.click();
-    await clicking.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+    await seconds.waitFor({ state: 'detached' });
     assert.deepEqual([(await play()).clickedFails, (await play()).slowClickSeconds], ['stop', 8]);
-    assert.equal(await seconds.count(), 0, 'with Stop there is nothing to prepare beside it');
+    await takesOver.click();
+    await seconds.waitFor();
+    assert.deepEqual([await seconds.inputValue(), (await play()).slowClickSeconds], ['12', 8], 'typed seconds are kept, still not saved');
+    await stop.click();
+    await seconds.waitFor({ state: 'detached' });
     await page.reload();
     await stop.waitFor();
     assert.equal(await stop.isChecked(), true, 'still Stop after a reload');

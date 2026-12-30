@@ -16,6 +16,8 @@ type Props = { playback: Playback; setPlayback: (p: Playback) => void };
 
 export function ClickedEntry({ playback, setPlayback }: Props) {
   const [saving, setSaving] = useState<SaveResult>({ phase: 'idle' });
+  // Held here, not in SlowClick, so that seconds typed but not saved are still there after Stop and back.
+  const [seconds, setSeconds] = useState(String(playback.slowClickSeconds));
   const pick = async (value: Playback['clickedFails']) => {
     if (saving.phase === 'busy' || value === playback.clickedFails) return;
     setSaving({ phase: 'busy' });
@@ -53,7 +55,7 @@ export function ClickedEntry({ playback, setPlayback }: Props) {
         ))}
       </div>
       <SavedLine result={saving} />
-      {playback.clickedFails === 'pulse-hunt' && <SlowClick playback={playback} setPlayback={setPlayback} />}
+      {playback.clickedFails === 'pulse-hunt' && <SlowClick draft={seconds} setDraft={setSeconds} setPlayback={setPlayback} />}
     </div>
   );
 }
@@ -68,9 +70,10 @@ function SavedLine({ result }: { result: SaveResult }) {
   );
 }
 
+type SlowClickProps = Pick<Props, 'setPlayback'> & { draft: string; setDraft: (seconds: string) => void };
+
 /** How long a slow clicked Source is waited for alone. */
-function SlowClick({ playback, setPlayback }: Props) {
-  const [draft, setDraft] = useState(String(playback.slowClickSeconds));
+function SlowClick({ draft, setDraft, setPlayback }: SlowClickProps) {
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
   const onSubmit = async (e: FormEvent) => {

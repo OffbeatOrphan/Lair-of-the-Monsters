@@ -149,7 +149,7 @@ export function PlaybackPage({ page }: { page: Page }) {
                 <Block title="Checking names" note="Saves at once">
                   <NameLookup playback={load.playback} setPlayback={(playback) => setLoad({ state: 'ready', playback })} />
                 </Block>
-                <Block title="Clicking a list entry" note="For any entry but Pulse Hunt">
+                <Block title="Clicking a list entry" note="For any entry but Pulse Hunt. The choice saves at once.">
                   <ClickedEntry playback={load.playback} setPlayback={(playback) => setLoad({ state: 'ready', playback })} />
                 </Block>
                 <EntryStylePicker
