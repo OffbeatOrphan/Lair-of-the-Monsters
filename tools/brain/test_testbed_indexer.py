@@ -1,4 +1,4 @@
-"""Tests for `testbed.py indexer add|on|off|remove|list` (#302): one command keeps KaijuFlow's test config, the stand-in's
+"""Tests for `testbed.py indexer add|on|off|remove|pace|list` (#302): one command keeps KaijuFlow's test config, the stand-in's
 key file (with the indexer's daily limits) and the test copy of AltMount in step, from the owner's stash.
 
 Seam: testbed.main on a fixture test folder (test_settings.make_copies) and a fixture stash folder; the preflight and the
@@ -170,6 +170,38 @@ class IndexerCommandTest(unittest.TestCase):
         self.assertEqual(read(self.am_path), before[self.am_path])
         self.assertEqual(self.keys(), json.loads(before[self.key_path])['indexers'])
 
+    def test_pace_is_kept_in_the_key_file_shown_in_the_list_and_taken_away_by_0(self):
+        self.run_cmd('add', 'newone', '--stash', 'newone', '--searches', '500', '--downloads', '50')
+        self.run_cmd('off', 'newone')  # one that is off stays off
+        before = self.files()
+        paced = 'one request at a time, 4 s of rest after each answer'
+        code, text = self.run_cmd('pace', 'newone', '4')
+        self.assertEqual(code, 0, text)
+        old = json.loads(before[self.key_path])['indexers']
+        self.assertEqual(self.keys(), {**old, 'newone': {**old['newone'], 'pace_s': 4}})
+        self.assertEqual((read(self.kf_path), read(self.am_path)), (before[self.kf_path], before[self.am_path]))
+        self.assertIn(f'newone: pace set, off; 500 searches and 50 downloads a day (reset rolling-24h); {paced}.', text)
+        self.assertIn(f'(reset rolling-24h); {paced}.', self.run_cmd('list')[1])
+
+        cfg = make_cfg(self.td, runs_root=tempdir(self))  # the preflight and the allowance read the key file as before
+        self.assertEqual(brainrun.preflight(cfg, FakeWorld(cfg, allowance=PLENTY)), [])
+        limits, problem = allowance.load_limits(allowance.limits_path(cfg))
+        self.assertEqual((problem, limits['newone']['search']), (None, 500))
+
+        self.run_cmd('add', 'newone', '--stash', 'newone', '--searches', '600', '--downloads', '50')
+        self.assertEqual(self.keys()['newone']['pace_s'], 4)  # new limits, the same pace
+        for wrong in ((), ('-1',), ('slow',)):
+            code, text = self.run_cmd('pace', 'newone', *wrong)
+            self.assertEqual(code, 1, wrong)
+            self.assertIn('needs the seconds of rest', text)
+        self.assertEqual(self.keys()['newone']['pace_s'], 4)
+        self.run_cmd('pace', 'newone', '2.5')
+        self.assertEqual(self.keys()['newone']['pace_s'], 2.5)
+        code, text = self.run_cmd('pace', 'newone', '0')
+        self.assertEqual(code, 0, text)
+        self.assertNotIn('pace_s', self.keys()['newone'])
+        self.assertNotIn('at a time', text)
+
     def test_a_switch_that_changes_nothing_writes_and_backs_up_nothing(self):
         self.run_cmd('off', 'drunkenslug')
         count, before = len(self.backups()), self.files()
@@ -206,7 +238,8 @@ class IndexerCommandTest(unittest.TestCase):
                            (('on', 'newone'), 'add it with testbed.py indexer add newone'),
                            (('on', 'althub'), 'not in the key file'),
                            (('remove', 'newone'), 'neither'),
-                           (('rename', 'x'), 'choose add, on, off, remove or list')):
+                           (('pace', 'newone', '4'), 'add it with testbed.py indexer add newone'),
+                           (('rename', 'x'), 'choose add, on, off, remove, pace or list')):
             code, text = self.run_cmd(*args)
             self.assertEqual(code, 1, (args, text))
             self.assertIn('Nothing changed', text)

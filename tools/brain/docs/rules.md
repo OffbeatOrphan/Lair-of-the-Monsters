@@ -45,7 +45,7 @@ Every real-use check (a quick check, a full check, a batch check, and `brainrun.
 
 ### Indexers change only through the indexer command
 
-An indexer is added, switched on or off, or removed in the test setup only with `testbed.py indexer add|on|off|remove` (agents may run it, the test copies stopped), the default key file is the only one used (never `--key-file`), and AltMount's test copy, which only a check of a Version up to 0.8.0 starts, has no indexers switched on.
+An indexer is added, switched on or off, given a pace, or removed in the test setup only with `testbed.py indexer add|on|off|remove|pace` (agents may run it, the test copies stopped), the default key file is the only one used (never `--key-file`), and AltMount's test copy, which only a check of a Version up to 0.8.0 starts, has no indexers switched on.
 
 - **Why:** adding the second indexer took four hand edits agents were blocked from (owner, 2026-11-24, when the second indexer was switched on; spec #298); KaijuFlow searches and AltMount only streams (#302).
 - **Enforced by:** `testbed.py indexer` (`test_testbed_indexer.py`); `brainrun.preflight` check 2 (key file mode and switches; `--fix` switches Codename: Kaiju to match); `--key-file` by hand.

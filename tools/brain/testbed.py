@@ -12,7 +12,9 @@
         [--reset rolling-24h|HH:MM] [--timezone ZONE] [--name NAME]   add an indexer, or write it again (#302): its key from
         the owner's stash into the key file with its daily limits, its stand-in address into KaijuFlow's config
     python3 -I tools/brain/testbed.py indexer on|off|remove <slug>   switch it, or remove it, in both
-    python3 -I tools/brain/testbed.py indexer list   names, switches and limits
+    python3 -I tools/brain/testbed.py indexer pace <slug> <seconds>   ask it one request at a time in a check, with that
+        many seconds of rest after each answer (0 takes the pace away)
+    python3 -I tools/brain/testbed.py indexer list   names, switches, limits and paces
         Every indexer write backs each changed file up into backups/, switches the test copy of AltMount's indexers off,
         and prints no key or address.
     python3 -I tools/brain/testbed.py tvdb off|on|status   (#399) stop KaijuFlow's test copy, back its config up and move
@@ -875,6 +877,7 @@ ALLOWANCE_RESET = "rolling-24h"
 INDEXER_USAGE = ("Usage: testbed.py indexer add <slug> --stash <entry> --searches <n a day> --downloads <n a day> "
                  "[--reset rolling-24h|HH:MM] [--timezone ZONE] [--drop <parameter>]... [--name <shown name>]\n"
                  "       testbed.py indexer on|off|remove <slug>\n"
+                 "       testbed.py indexer pace <slug> <seconds of rest after each answer, 0 for no pace>\n"
                  "       testbed.py indexer list")
 
 
@@ -931,9 +934,13 @@ def _limits_text(e):
     return "%s searches and %s downloads a day (reset %s%s)" % (e["search_per_day"], e["download_per_day"], e.get("reset", ALLOWANCE_RESET), zone)
 
 
+def _pace_text(e):
+    return "; one request at a time, %s s of rest after each answer" % e["pace_s"] if e.get("pace_s") else ""
+
+
 def _summary(slug, e, verb):
     drop = "; dropped parameters: %s" % ", ".join(e["drop_params"]) if e.get("drop_params") else ""
-    return "%s: %s, %s; %s%s." % (slug, verb, "on" if e.get("enabled", True) else "off", _limits_text(e), drop)
+    return "%s: %s, %s; %s%s%s." % (slug, verb, "on" if e.get("enabled", True) else "off", _limits_text(e), drop, _pace_text(e))
 
 
 def _parse_add(args):
@@ -992,12 +999,12 @@ def _write_private(path, text):
 
 
 def indexer_command(test_dir, args, stamp=None):
-    """Runs `indexer add|on|off|remove|list`; returns the lines to print (names, switches and limits only: never a key or
+    """Runs `indexer add|on|off|remove|pace|list`; returns the lines to print (names, switches, limits and paces only: never a key or
     an address). Everything is worked out before anything is written; each file that changes is backed up first into the
     test folder's backups/. Every write also switches the test copy of AltMount's indexers off (once: then it is off).
     IndexerError (nothing written) when the command cannot be done."""
-    if not args or args[0] not in ("add", "on", "off", "remove", "list"):
-        raise IndexerError("choose add, on, off, remove or list\n" + INDEXER_USAGE)
+    if not args or args[0] not in ("add", "on", "off", "remove", "pace", "list"):
+        raise IndexerError("choose add, on, off, remove, pace or list\n" + INDEXER_USAGE)
     verb = args[0]
     key_path = os.path.join(test_dir, KEY_FILE)
     kf_path = os.path.join(test_dir, JSON_CONFIGS["kaijuflow"])
@@ -1017,7 +1024,7 @@ def indexer_command(test_dir, args, stamp=None):
             e, n = keys["indexers"].get(slug), _kf_index(kf_list, slug)
             where = "key file %s" % ("on" if e.get("enabled", True) else "off") if isinstance(e, dict) else "not in the key file"
             where += ", Codename: Kaiju %s" % (("on" if kf_list[n].get("enabled") else "off") if n is not None else "has none")
-            out.append("%s: %s; %s." % (slug, where, _limits_text(e) if isinstance(e, dict) else "no daily limits"))
+            out.append("%s: %s; %s." % (slug, where, _limits_text(e) + _pace_text(e) if isinstance(e, dict) else "no daily limits"))
         return out or ["No indexers yet: add one with testbed.py indexer add."]
     if len(args) < 2 or not SLUG.match(args[1]):
         raise IndexerError("name the indexer by its slug (lower-case letters, digits and dashes)\n" + INDEXER_USAGE)
@@ -1033,6 +1040,8 @@ def indexer_command(test_dir, args, stamp=None):
         new.update(search_per_day=int(opts["searches"]), download_per_day=int(opts["downloads"]), reset=opts["reset"])
         if opts.get("timezone"):
             new["timezone"] = opts["timezone"]
+        if entry and entry.get("pace_s"):
+            new["pace_s"] = entry["pace_s"]  # set by `indexer pace` alone
         keys["indexers"][slug] = new
         if n is None:
             first = next((e for e in kf_list if isinstance(e, dict)), {})
@@ -1046,7 +1055,7 @@ def indexer_command(test_dir, args, stamp=None):
     else:
         if entry is None and n is None:
             raise IndexerError("%s is in neither the key file nor Codename: Kaiju's config: add it with testbed.py indexer add %s ..." % (slug, slug))
-        if verb in ("on", "off") and (entry is None or n is None):
+        if verb != "remove" and (entry is None or n is None):
             raise IndexerError("%s is %s: add it with testbed.py indexer add %s ..." % (
                 slug, "not in the key file" if entry is None else "not in Codename: Kaiju's config", slug))
         if verb == "remove":
@@ -1054,6 +1063,14 @@ def indexer_command(test_dir, args, stamp=None):
             if n is not None:
                 kf_list.pop(n)
             said = "%s: removed." % slug
+        elif verb == "pace":
+            if len(args) != 3 or not re.fullmatch(r"\d+(\.\d+)?", args[2]):
+                raise IndexerError("indexer pace needs the seconds of rest after each answer, 0 for no pace")
+            seconds = float(args[2])
+            entry.pop("pace_s", None)
+            if seconds:
+                entry["pace_s"] = int(seconds) if seconds.is_integer() else seconds
+            said = _summary(slug, entry, "pace set" if seconds else "pace taken away")
         else:
             entry["enabled"] = kf_list[n]["enabled"] = verb == "on"
             said = _summary(slug, entry, "switched " + verb)

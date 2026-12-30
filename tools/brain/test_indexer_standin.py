@@ -510,6 +510,72 @@ class StandinTest(unittest.TestCase):
         self.assertEqual([o[0] for o in out], [200, 200])
         self.assertBytes(out[0][1], out[1][1])
 
+    # ---- an indexer's pace: one request at a time, and a rest after each answer
+    def paced(self, pace=4):
+        """A recording stand-in on a stopped clock, `fake` with a pace and `other` without: (server, address, the rests)."""
+        one = self.cfg['indexers']['fake']
+        s, base = self.standin('record', cfg={'indexers': {'fake': dict(one, pace_s=pace), 'other': one}})
+        now, rests = [100.0], []
+
+        def sleep(seconds):
+            rests.append(seconds)
+            now[0] += seconds
+        s.state.ticks, s.state.sleep = lambda: now[0], sleep
+        return s, base, now, rests
+
+    def test_a_paced_indexer_rests_after_each_answer_searches_and_nzbs_alike(self):
+        s, base, now, rests = self.paced()
+        body = fetch(f'{base}/fake/api?t=search&q=a&apikey=d')[1]
+        self.assertEqual(rests, [])  # nothing asked before it
+        now[0] += 1
+        fetch(re.search(rb'<link>([^<]*)</link>', body).group(1).decode().replace('&amp;', '&'))
+        self.assertEqual(rests, [3.0])  # what is left of the rest
+        fetch(f'{base}/fake/api?t=search&q=b&apikey=d')
+        self.assertEqual(rests, [3.0, 4.0])
+        now[0] += 60
+        fetch(f'{base}/fake/api?t=search&q=c&apikey=d')
+        self.assertEqual(rests, [3.0, 4.0])  # rested long enough already
+        self.assertEqual(FakeIndexer.hits, 4)
+
+    def test_a_stored_answer_and_another_indexer_wait_for_nothing(self):
+        s, base, now, rests = self.paced()
+        for path in ('fake/api?t=search&q=a', 'fake/api?t=search&q=a', 'other/api?t=search&q=a', 'other/api?t=search&q=b'):
+            self.assertEqual(fetch(f'{base}/{path}&apikey=d')[0], 200)
+        self.assertEqual((rests, FakeIndexer.hits), ([], 3))
+
+    def test_a_paced_indexer_is_asked_one_request_at_a_time_in_the_order_they_came(self):
+        s, base, now, rests = self.paced()
+        turns, said, first_in, let_go = s.state, [], threading.Event(), threading.Event()
+
+        def ask(n):
+            with turns.turn('fake', 4):
+                said.append(f'{n} in')
+                if n == 0:
+                    first_in.set()
+                    let_go.wait(10)
+                said.append(f'{n} out')
+        ts = [threading.Thread(target=ask, args=(n,)) for n in range(4)]
+        for t in ts:
+            before = turns.turns.get('fake')
+            t.start()
+            while turns.turns.get('fake') is before:  # in the queue before the next one comes
+                time.sleep(0.001)
+        self.assertTrue(first_in.wait(10))
+        self.assertEqual((said, rests), (['0 in'], []))
+        let_go.set()
+        for t in ts:
+            t.join(10)
+        self.assertEqual(said, [f'{n} {way}' for n in range(4) for way in ('in', 'out')])
+        self.assertEqual(rests, [4.0] * 3)
+
+    def test_a_request_that_failed_gives_its_turn_on(self):
+        s, base, now, rests = self.paced()
+        with self.assertRaises(RuntimeError):
+            with s.state.turn('fake', 4):
+                raise RuntimeError
+        self.assertEqual(fetch(f'{base}/fake/api?t=search&q=a&apikey=d')[0], 200)
+        self.assertEqual(rests, [4.0])
+
     # ---- the dropped-parameter setting is fixed once answers exist (review fix 7)
     def test_a_different_dropped_parameter_setting_stops_with_one_sentence(self):
         s, base = self.standin('record', cfg=self.drop_cfg())
