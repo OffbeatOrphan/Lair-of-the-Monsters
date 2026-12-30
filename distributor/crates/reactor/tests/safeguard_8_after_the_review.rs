@@ -166,8 +166,8 @@ async fn a_far_provider_is_asked_ahead_on_a_small_plan() {
     };
     let (first, second) = tokio::join!(house.read(100, 4), second);
     println!("four pieces on four connections: {first:?}, four more behind them: {second:?}");
-    // One way there and back; with the wait for the first four it was 1.7 s.
-    assert!(second < Duration::from_millis(1400), "{second:?}");
+    // 1.67 s, as before there was a limit for playback. When it waited for the first four it was 2.7 s.
+    assert!(second < Duration::from_millis(2100), "{second:?}");
 }
 
 /// Catches: what is read ahead and goes back to the dying connections, for playback has its 25.
@@ -218,7 +218,7 @@ async fn a_reader_does_not_wait_for_playbacks_logins_that_hang() {
             async move { app.usenet.client().prewarm(PLAYBACK_MOST).await }
         });
         until("the logins hang", || provider.open() == PLAYBACK_MOST).await;
-        let (_, took) = tokio::join!(
+        let ((), took) = tokio::join!(
             async {
                 if there > 0 {
                     let busy = house.read(0, there);

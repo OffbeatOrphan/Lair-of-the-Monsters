@@ -87,8 +87,9 @@ What differs from upstream, all of it:
   - `src/trim.rs` is ours. `src/lib.rs`: `mod trim;`, and `PLAYBACK_MOST` is public.
   - `src/pool.rs`: `Worker::is_open`; `Pool::lock` is `pub(crate)`. `Tag` and `AdmissionBudget` have a field `film`, and
     `Pool` has `playback_most`: at that many connections `worker_with_budget` opens none for a film's request that no
-    reader waits for (`Pool::makes_do`). It shares one that delivers, or waits in line when all are silent.
-    A reader that has to make do at a start shares one at once.
+    reader waits for (`Pool::makes_do`): that one shares a connection. A reader that has to make do at a start shares one
+    at once, and opens its own when the logins take longer than eight ways there and back (0.5 to 2 s). What was asked of
+    silent connections may open as many others (`State::replaceable`).
     What is let go of may be refused for a while when it is opened again, and that pauses nobody (`State::let_go`), nor
     does `Pool::replace_dead` bring it back (`Proofs::want_at_most`).
   - `src/client.rs`: `Client::let_go_of_spare` closes connections without work down to a number. The reactor calls it after
