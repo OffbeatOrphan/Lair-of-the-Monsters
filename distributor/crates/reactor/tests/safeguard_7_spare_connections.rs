@@ -140,15 +140,22 @@ async fn after_a_refused_prepare_too() {
         let world = world(plan).await;
         let (_, asked) = posted(&world, "gone", 600, late(plan));
         for piece in 300..600 {
-            world.provider.fault(&format!("gone{piece}@x"), Fault::Gone);
+            world
+                .provider
+                .fault(&format!("gone{piece}@x"), Fault::GoneHeld);
         }
-        let said = world.post("/v1/prepare", &asked).await;
-        assert_ne!(said.status, 200, "plan {plan}");
-        let peak = world.provider.peak();
-        assert!(
-            peak >= usable(plan).min(SPARE + 1),
-            "plan {plan}: only {peak}"
-        );
+        // It is refused only once there are spare connections, whichever piece is asked for first.
+        world.provider.hold(true);
+        let open = async {
+            until("there are spare connections", || {
+                world.provider.peak() >= usable(plan).min(SPARE + 1)
+            })
+            .await;
+            world.provider.hold(false);
+        };
+        let (said, ()) = tokio::join!(world.post("/v1/prepare", &asked), open);
+        let missing = (422, "missing_articles".to_owned(), true);
+        assert_eq!(said.reason(), missing, "plan {plan}");
         goes_down_to(&world, usable(plan).min(SPARE)).await;
         assert!(world.provider.peak() <= plan, "plan {plan}");
     })

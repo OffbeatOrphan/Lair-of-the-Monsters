@@ -254,9 +254,9 @@ class FormatTest(unittest.TestCase):
                 self.assertEqual(casebook.problems(folder, clues=set()), [])
 
     def test_a_sign_may_name_the_distributors_gate_lines(self):
-        # gate_send and gate_open are step lines (formats.md, "The Distributor's gate lines"), and a play's last one when
+        # gate (gate_send and gate_open before 0.9.6) is a step line (formats.md, "The Distributor's gate line"), a play's last when
         # its check blocked every Source (Case log nothing-to-play-gate-send-9fc87a3a)
-        for step in ('gate_send not ok', 'gate_open not ok', 'gate_send ok'):
+        for step in ('gate not ok', 'gate ok', 'gate_send not ok', 'gate_open not ok', 'gate_send ok'):
             with self.subTest(step):
                 folder = casebook_with({'unscramble-read-error.md': ENTRY.replace('import_wait not ok', step)})
                 self.addCleanup(shutil.rmtree, folder, True)

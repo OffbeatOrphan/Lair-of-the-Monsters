@@ -16,7 +16,7 @@ HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types
 
 | Call | Answer |
 |---|---|
-| `GET /v1/health` | 200 `{configured, pool: {plan, open, busy, login_error?}, providers: [{id, plan, open, busy, priority, login_error}], playing, copies}` |
+| `GET /v1/health` | 200 `{configured, pool: {plan, playback, open, busy, login_error?}, providers: [{id, plan, open, busy, priority, login_error}], playing, copies}`. `playback`: how many connections playback may open now, all films together, and the check of every piece before a press; 50 while no provider can be asked |
 | `GET /v1/live` | 200 `{plan, open, busy, by_copy: {id: n}, other, copies: [{id, backend, playing, total, checked, ahead, read, missing, play_bucket, ahead_bucket, buckets}]}`. `by_copy` is empty: the shared pool does not know which file a connection serves |
 | `GET /v1/notices` | 200 `application/x-ndjson`, stays open: `{type: "hole"\|"big_hole", copy: <fileId>, missing, at, of}` a line |
 | `POST /v1/config` | 200 `{providers: <count>, connections: <sum>}` |
@@ -29,7 +29,7 @@ HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types
 - `cache`: `memoryBytes` (128 MB), `diskBytes` (3 GB; 0 is off). `limits`: `maxPrepares` (16 when left out; null is none), `maxStreams`, `maxStreamsPerBiome`; null is none. Over one of them: 503 `busy` at once (`ApiError::busy`), never a wait and never a bad Source. A library hit and a `HEAD` do not count; a stream without `biome` counts toward `maxStreams` only.
 - A change never goes over a provider's plan: requests under way end on their connections, and new ones wait until those are closed.
 - `gate_wait_sec` and `silent_provider_sec` are checked and not used: prepare answers once its gate is open, and a silent provider is given up after a fixed 10 s.
-- The gate asks for all its pieces in one run. For the `blocking` lane all of it has `slow_copy_sec`: 504 `slow` past that, never a bad Source.
+- The gate asks for all its pieces in one run, in an order spread over the whole post, so that a missing part is come upon early. For the `blocking` lane all of it has `slow_copy_sec`: 504 `slow` past that, never a bad Source.
 - `piece_inflight` is how many downloads of pieces (BODY) wait on one connection at once, `stat_inflight` how many existence questions (STAT). A connection that has some of both has fewer of each: a download takes 1/`piece_inflight` of it, a question 1/`stat_inflight`. So connections x `stat_inflight` is the most all gates together ask at once, each an equal share of it, less what a plan keeps free (next line). A change of either makes new connections, within the plan.
 - Of a plan's `connections` a tenth, at most 5 and none under 10, stays free for what was asked of connections that died; a Prepare may use the rest. Playback by itself opens at most half the plan (at least 12, capped at 50, never above the plan), all films together, and one more only for a reader that would wait.
 - One second after the last Prepare its spare connections are closed: 12 stay open, or half the plan (12 to 50) while a film is open (one nobody has watched for 30 s is not).
@@ -38,6 +38,8 @@ HTTP/1.1 and JSON on a Unix socket only Codename: Kaiju can open. The Rust types
 
 **`POST /v1/prepare`** `{jobId, key, nzb, release: {title, indexer?, guid?, sizeBytes?}, password?, episode?: {season, episode, pattern?}, episodes?, nzbHoles?: [{file, article?}], lane: "blocking" | "readAhead" | "background", biome?}`. `nzb` is base64, gzipped or not. `episodes` (1 or more; left out: 1) is how many a whole season's post holds: the gate checks `gate_threshold` times that, but for a post with a file for each episode, where only the asked one's is checked. Codename: Kaiju writes the `import_wait` step line, from this answer; the program writes the gate's, `gate`, when it opened or ended: `yes` (the pieces found), `ended` (`open`, else `bad`, `slow` or `incomplete`) and, when not open, `reason`. 200:
 `{fileId, key, name, size, mime, durationSec | null, archiveKind, libraryHit, timings: {parseMs, gateMs, archiveMs, durationMs, totalMs}}`. While the gate asks, the video is found and its first 256 KB read, once (`archiveMs`); `durationMs` is what its length takes after both. Either one failing ends both, and gives the reason.
+
+An archive or a cut video of 5 parts or more in its normal order is prepared from a few of them: the first three, the last, and of a RAR5 with more than 129 parts number 128 too, counted from 0. Where the others lie is worked out, and holds only when the total comes out exactly: against the video's size in a RAR's headers, a 7z's start header, or the end that a Matroska or MP4 says itself. Of the parts not opened the first piece is asked for, not downloaded. Every part is read of a scrambled set, a locked RAR, a set with more than the video in it, one whose parts the NZB lists with unlike sizes, and one whose total is not exact. For a video in more than one part the program writes a step line `archive`: `opened` and `worked_out`, the numbers of parts.
 
 `archiveKind` is exactly one of these. It is kept in the catalog, so a library hit and `GET /v1/prepared` say the same word, also after a restart; an entry with any other word is dropped and its Source prepared again. Codename: Kaiju writes it as `archive_kind` in the `play_check` and `import_wait` step lines, which the check tools read.
 
@@ -54,7 +56,7 @@ Bad Source: 422 `missing_articles`, `bad_nzb`, `no_video`, `no_episode`, `wrong_
 
 **`GET /v1/prepared?key=`** 200 as prepare's, `libraryHit: true`, also after a restart; 404 `not_prepared`. **`DELETE /v1/jobs/{id}`** 204; 404 `unknown_job`.
 
-**`GET`, `HEAD /v1/stream/{fileId}?biome=&_norange=1`** 206 with `Content-Range` for a good `Range`; 200 and the whole file without one, for a bad one, and with `_norange=1`; never 416. Headers: `Accept-Ranges: bytes`, `Content-Length`, `Content-Type`, `ETag`. 404 `unknown_file` (not bad: prepare it again), 404 `missing_articles` (bad: the first byte asked for is not there, at the film's start or after a seek into a hole that cannot be filled), 503 `provider_unavailable` or `busy`.
+**`GET`, `HEAD /v1/stream/{fileId}?biome=&_norange=1`** 206 with `Content-Range` for a good `Range`; 200 and the whole file without one, for a bad one, and with `_norange=1`; never 416. Headers: `Accept-Ranges: bytes`, `Content-Length`, `Content-Type`, `ETag`. 404 `unknown_file` (not bad: prepare it again; also when a part whose place was worked out says, before any byte of it is sent, that it lies elsewhere: a stream under way breaks off there, and the next prepare reads every part), 404 `missing_articles` (bad: the first byte asked for is not there, at the film's start or after a seek into a hole that cannot be filled), 503 `provider_unavailable` or `busy`.
 
 What keeps a TV's player going. Codename: Kaiju's own `/play/v` doorway (`src/routes/play.ts`) does the same for the player's side of each stream, and names the viewer in `biome`:
 

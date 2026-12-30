@@ -604,7 +604,7 @@ async function runNoHeadStartAndWarnArticleTest(browser) {
           noteTone: document.querySelector('#pulse-hunt .show-pane > .copy-note')?.dataset.tone || null,
           cls: window.__clsScore,
         }));
-        assert.equal(checkData.title, 'Codename: Kaiju — Full check (no Head start) · Version 0.6.1');
+        assert.equal(checkData.title, 'Codename: Kaiju — Full check (no Ambush) · Version 0.6.1');
         assert.ok(checkData.steps.includes('Wait 5 s'), `Expected Wait 5 s, got ${JSON.stringify(checkData.steps)}`);
         assert.equal(checkData.noteTone, 'warn', 'Warning summary should use warn tone');
         assert.equal(checkData.cls, 0, `Non-zero CLS (${checkData.cls}) on no-head-start/warn article (${width} ${colorScheme})`);
@@ -615,6 +615,54 @@ async function runNoHeadStartAndWarnArticleTest(browser) {
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+// One Gate cell since 0.9.6; a log whose check line has a send_threshold is older and keeps its two gate cells.
+async function runGateCellsArticleTest(browser) {
+  const T = '2026-12-17T10:00:0';
+  const copy = (n, step, state, more = {}) => ({ n, t: `${T}${n}.000Z`, type: 'copy', show: 's1', copy: 'c1', rank: 1, name: 'A.Film.2025.1080p-X', indexer: 'x', step, state, ...more });
+  const log = (check, copies) => [
+    { n: 1, t: `${T}1.000Z`, type: 'check', kind: 'quick check', version: '0.9.6', planned: 1, plan_connections: 100, gate_threshold: 750, features: [], ...check },
+    { n: 2, t: `${T}2.000Z`, type: 'show', show: 's1', title: 'A Film (2025)', kind: 'film', role: 'title' },
+    ...copies,
+  ];
+  const cases = [
+    {
+      name: 'one-gate',
+      events: log({}, [copy(3, 'health', 'ok'), copy(4, 'gate', 'no', { yes: 412, why: 'missing_430' })]),
+      cells: [['NZB', '—'], ['Taste Test', 'OK'], ['Gate', '412 / 750'], ['Reactor', '—'], ['Playing', '—']],
+      note: 'Dropped at Gate: missing_430',
+    },
+    {
+      name: 'two-gates',
+      events: log({ version: '0.9.5', send_threshold: 300 }, [copy(3, 'health', 'ok'), copy(4, 'gate_send', 'ok', { yes: 300 }), copy(5, 'gate_open', 'no', { yes: 412, why: 'missing_430' })]),
+      cells: [['NZB', '—'], ['Taste Test', 'OK'], ['Gate send', '300 / 300'], ['Reactor', '—'], ['Gate open', '412 / 750'], ['Playing', '—']],
+      note: 'Dropped at Gate open: missing_430',
+    },
+  ];
+  for (const c of cases) {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'livepage-gate-'));
+    try {
+      fs.writeFileSync(path.join(tmpDir, 'live.jsonl'), c.events.map((e) => JSON.stringify(e)).join('\n') + '\n', 'utf8');
+      const articlePath = path.join(tmpDir, 'article.html');
+      await runCmd('python3', ['-I', LIVEPAGE_PY, 'article', tmpDir, articlePath]);
+      for (const [width, columns] of [[1440, c.cells.length], [390, 3]]) {
+        const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: 'light' });
+        const page = await ctx.newPage();
+        await page.goto(pathToFileURL(articlePath).href, { waitUntil: 'load' });
+        const got = await page.evaluate(() => ({
+          cells: Array.from(document.querySelectorAll('#pulse-hunt .step-cell')).map((e) => [e.querySelector('.step-head').textContent, e.querySelector('.step-val').textContent]),
+          columns: getComputedStyle(document.querySelector('#pulse-hunt .steps-grid')).gridTemplateColumns.split(' ').length,
+          note: document.querySelector('#pulse-hunt .copy-card .copy-note').textContent,
+        }));
+        assert.deepEqual(got, { cells: c.cells, columns, note: c.note }, `${c.name} at ${width}`);
+        await page.locator('#pulse-hunt').screenshot({ path: path.join(SHOTS_DIR, `${c.name}-${width}.png`) });
+        await ctx.close();
+      }
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   }
 }
 
@@ -650,6 +698,9 @@ async function main() {
 
     await runNoHeadStartAndWarnArticleTest(browser);
     console.log('PASS head_start=false banner + warn tone + Wait 5 s (light & dark, 1440 & 390)');
+
+    await runGateCellsArticleTest(browser);
+    console.log('PASS one Gate cell, and the two of a log from before 0.9.6');
 
     const worstCls = Math.max(...results.map((r) => r.cls));
     const slowestEventMs = Math.max(...results.map((r) => r.maxLatencyMs));

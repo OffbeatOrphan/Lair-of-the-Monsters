@@ -6,6 +6,7 @@
 // as a player lists it; signed out it asks to sign in, in place; the search box finds the switch. Plus axe, keyboard and overflow on this page, signed in.
 // The name check switch: on by default, saves at once, reaches the config (play.oddNamesLookedUp), refuses a value
 // Codename: Kaiju doesn't have, and the search finds it. What each setting does to a list and a play: odd-names.mjs.
+// A clicked entry that fails or is slow: its choice and its seconds (play.clickedFails, play.slowClickSeconds).
 // Yamata Reactor: loads defaults from the server, saves changed numbers and its switch, shows refused values
 // without overwriting config, resets to defaults with Undo, and is found by the settings search.
 // What a list request does with the switch off or on is tested in parity/play-time-scenarios.mjs.
@@ -123,6 +124,32 @@ try {
     assert.equal(r.status, 400);
     assert.match((await r.json()).error, /before the list \(before-list\) or at play \(at-play\)/);
     assert.equal(diskNames(), 'before-list');
+  });
+
+  await check('a clicked entry that fails: Pulse Hunt takes over after 5 s by default; both settings reach Codename: Kaiju\'s config, and the seconds show only while it takes over', async () => {
+    const { ctx, page } = await open();
+    const diskPlay = () => JSON.parse(fs.readFileSync(root + '/config/config.json', 'utf8')).play ?? {};
+    const clicking = page.getByRole('region', { name: 'Clicking a list entry' });
+    const takesOver = clicking.getByRole('radio', { name: /^Pulse Hunt takes over/ }), stop = clicking.getByRole('radio', { name: /^Stop/ });
+    const seconds = clicking.getByRole('spinbutton', { name: 'Seconds to wait for a slow Source' });
+    await takesOver.waitFor();
+    assert.deepEqual([await takesOver.isChecked(), await seconds.inputValue()], [true, '5']);
+    await seconds.fill('9');
+    await clicking.getByRole('button', { name: 'Save' }).click();
+    await clicking.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+    assert.equal(diskPlay().slowClickSeconds, 9);
+    await stop.click();
+    // Nothing is prepared beside it, so there is no time to set. The seconds' own "Saved" still stands until then, so the
+    // field's going says that the choice is saved.
+    await seconds.waitFor({ state: 'detached' });
+    assert.equal(diskPlay().clickedFails, 'stop');
+    await page.reload();
+    await stop.waitFor();
+    assert.equal(await stop.isChecked(), true, 'still Stop after a reload');
+    await takesOver.click();
+    await seconds.waitFor();
+    assert.deepEqual([await seconds.inputValue(), diskPlay().clickedFails], ['9', 'pulse-hunt']);
+    await ctx.close();
   });
 
   await check('the search box finds the name check, and Enter puts focus on its switch', async () => {

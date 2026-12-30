@@ -14,6 +14,8 @@ use regex::Regex;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::worked_out::WorkedOut;
+
 /// The most a request's body may hold, `/v1/prepare` apart.
 pub const MAX_BODY_BYTES: usize = 32 << 20;
 /// `/v1/prepare` carries a whole NZB in base64.
@@ -207,6 +209,8 @@ pub struct Health {
 #[derive(Debug, Serialize)]
 pub struct PoolHealth {
     pub plan: usize,
+    /// So many of them playback may open, and the check of every piece before a press.
+    pub playback: usize,
     pub open: usize,
     pub busy: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -380,6 +384,8 @@ pub struct CatalogFile {
     pub prepared: Prepared,
     /// Where each byte is: segments, volume slices and the AES key.
     pub meta: FileMeta,
+    /// The parts of `meta` whose places nobody read yet. Each has to say the same before it is streamed.
+    pub worked_out: Option<WorkedOut>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

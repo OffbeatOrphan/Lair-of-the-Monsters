@@ -51,6 +51,7 @@ pub async fn get_health(State(app): State<AppState>) -> Json<Health> {
         configured: !config.providers.is_empty(),
         pool: PoolHealth {
             plan: sum(&stats, |s| s.max_connections),
+            playback: app.usenet.client().playback_most(),
             open: sum(&stats, |s| s.live),
             busy: sum(&stats, |s| s.active),
             login_error: stats.iter().find_map(error),

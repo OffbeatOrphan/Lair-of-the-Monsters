@@ -42,6 +42,7 @@ fn film(id: &str, key: &str) -> CatalogFile {
             segments,
             proof: None,
         }),
+        worked_out: None,
     }
 }
 

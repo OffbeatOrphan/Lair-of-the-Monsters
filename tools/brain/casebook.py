@@ -30,10 +30,10 @@ SECTIONS = ('What the viewer saw', 'Signs', 'Cause', 'How it was proved', 'Ruled
 KINDS = ('fail', 'regeneration', 'check miss', 'slow play', 'wrong title', 'nothing to play')
 # Where a play went wrong: KaijuFlow's step-line names (tools/brain/docs/formats.md, "Step lines"), `search` (#279)
 # and the list-time check's old `health_batch`; the video's `stream_end` (#1345), with `stream_reconnect` before 0.9.0 (#770); the
-# Distributor's gate lines `gate_send` and `gate_open`.
+# Distributor's gate line `gate`, and `gate_send` and `gate_open` before 0.9.6.
 STEPS = ('search', 'indexer_page', 'list', 'list_filter', 'list_sort', 'regeneration_group', 'list_build', 'head_start',
-         'health_batch', 'play_check', 'gate_send', 'gate_open', 'nzb_fetch', 'unscramble', 'upload', 'import_wait',
-         'first_byte', 'played', 'play_failed', 'stream_reconnect', 'stream_end')
+         'health_batch', 'play_check', 'gate', 'gate_send', 'gate_open', 'nzb_fetch', 'unscramble', 'upload',
+         'import_wait', 'first_byte', 'played', 'play_failed', 'stream_reconnect', 'stream_end')
 WHOSE = ('KaijuFlow', 'AltMount', 'indexer', 'Usenet', 'test-only', 'unknown')
 STATUSES = ('open', 'fix in progress', 'fixed awaiting proof', 'proved fixed', 'reopened')
 PROVED = ('proved fixed', 'reopened')

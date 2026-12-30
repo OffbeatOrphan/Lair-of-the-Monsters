@@ -2108,10 +2108,9 @@ def _plan_connections(settings, cfg):
     return cfg.get('limit', testbed.PROVIDER_LIMIT)
 
 
-def _distributor_thresholds(rows):
-    """(send_threshold, gate_threshold) from livefeed.distributor_settings_rows."""
-    by_key = {r['key']: r['value'] for r in rows}
-    return by_key.get('send_threshold', livefeed.SEND_THRESHOLD), by_key.get('gate_threshold', livefeed.GATE_THRESHOLD)
+def _gate_threshold(rows):
+    """gate_threshold from livefeed.distributor_settings_rows."""
+    return {r['key']: r['value'] for r in rows}.get('gate_threshold', livefeed.GATE_THRESHOLD)
 
 
 def _indexer_live_rows(check, outcomes):
@@ -2231,9 +2230,9 @@ def play_check(cfg, io, kind, steps):
                 check['drawn'], check['titles_done'] = sum(1 for s in plan if s['do'] == 'play'), 0  # the titles drawn (titles_line)
                 say(titles_line(check))
                 plan_conns = _plan_connections(check['settings'], cfg)
-                send_th, gate_th = _distributor_thresholds(check['distributor_settings'])
                 live.write('check', kind=kind, version=(check['version']['version'] if check.get('version') else None),
-                           planned=check['planned'], plan_connections=plan_conns, send_threshold=send_th, gate_threshold=gate_th,
+                           planned=check['planned'], plan_connections=plan_conns,
+                           gate_threshold=_gate_threshold(check['distributor_settings']),
                            head_start=check['head_start'],
                            distributor_settings=check['distributor_settings'], features=livefeed.FEATURES_040)
                 if cfg.get('no_head_start'):

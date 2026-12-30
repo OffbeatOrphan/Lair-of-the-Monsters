@@ -29,7 +29,7 @@ http.createServer((req, res) => {
       return res.writeHead(200).end(JSON.stringify({ providers: body?.providers?.length ?? 0, connections: conns }));
     }
     if (req.url === '/v1/health') {
-      const pool = { plan: 20, open: 8, busy: 2, ...(st.loginError ? { login_error: st.loginError } : {}) };
+      const pool = { plan: 20, playback: 12, open: 8, busy: 2, ...(st.loginError ? { login_error: st.loginError } : {}) };
       return res.writeHead(200).end(JSON.stringify({ configured: true, pool, providers: [], playing: st.playing === true, copies: st.playing ? 1 : 0 }));
     }
     if (req.url === '/v1/live') {
@@ -168,7 +168,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     assert.equal(engineReply.body.backend, 'kaiju');
     assert.equal(engineReply.body.state, 'Running, built in');
     const reactorHealth = engineReply.body.reactor;
-    assert.deepEqual(reactorHealth, { configured: true, open: 8, busy: 2, plan: 20, playing: 1, loginError: '' });
+    assert.deepEqual(reactorHealth, { configured: true, open: 8, busy: 2, plan: 20, playback: 12, playing: 1, loginError: '' });
 
     browser = await launchChromium();
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
