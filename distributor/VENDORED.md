@@ -90,12 +90,15 @@ What differs from upstream, all of it:
     reader waits for (`Pool::makes_do`): that one shares a connection. A reader that has to make do at a start shares one
     at once, and opens its own when the logins take longer than eight ways there and back (0.5 to 2 s). What was asked of
     silent connections may open as many others (`State::replaceable`).
+    A second ask for a late article (`fresh`) is a film's too: all of them open `Pool::second_asks` more at most (2, split as
+    the 25 are) and then use one that still answers (`Pool::second_ask_makes_do`, also in `wait_fresh_ready`). One reader
+    on a line with many late articles opened one more for each, until the plan was full.
     What is let go of may be refused for a while when it is opened again, and that pauses nobody (`State::let_go`), nor
     does `Pool::replace_dead` bring it back (`Proofs::want_at_most`).
   - `src/client.rs`: `Client::let_go_of_spare` closes connections without work down to a number. The reactor calls it after
     the last Prepare. `Client::prewarm` splits what it is asked for over the providers of a level without opening more in
     total (`trim::shares`); it rounded up for each. `provider_stream_body_ramping` and the new `film_stat` mark a request
-    as a film's, `provider_stream_body` does not. `swap` splits playback's 25 over the providers of each level.
+    as a film's, as `provider_hedge_with` does, `provider_stream_body` does not. `swap` splits playback's 25 over the providers of each level.
 - `crates/stream/src/lib.rs`: `start_prewarm` opens at most `PLAYBACK_MOST` ahead of need.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.

@@ -1321,6 +1321,7 @@ impl Client {
             progress: progress.cloned(),
             expect,
             hedge: Some(avoid.into()),
+            film: true,
             ..Tag::UNTRACKED
         };
         self.provider_body_tagged(message_id, tag).await

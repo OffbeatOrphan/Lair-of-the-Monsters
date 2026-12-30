@@ -293,9 +293,10 @@ async fn playback_by_itself_opens_no_more_than_25() {
                 "plans {plans:?}, check ahead {check_ahead}: {alone} alone, {both} with another"
             );
             drop((first, second));
-            // On a busy machine a reader may come to wait for a piece, and that opens one more.
+            // On a busy machine a reader comes to wait. All second asks for late pieces open 2 more at most, and a first ask
+            // that a reader waits for never makes do: it opens its own.
             let usable: usize = plans.iter().map(|&plan| usable(plan)).sum();
-            let some = usable.min(PLAYBACK_MOST)..=usable.min(PLAYBACK_MOST + 2);
+            let some = usable.min(PLAYBACK_MOST)..=usable.min(PLAYBACK_MOST + 5);
             assert!(
                 some.contains(&alone) && some.contains(&both),
                 "plans {plans:?}, check ahead {check_ahead}"
@@ -472,4 +473,44 @@ async fn a_start_does_not_wait_for_connections_that_are_not_greeted() {
     assert!(first.iter().any(|&took| took < soon), "{first:?}");
     assert!(fast(&beside) >= 2, "{beside:?}");
     assert!(fast(&alone) >= 1, "{alone:?}");
+}
+
+/// Catches: a reader whose pieces are late again and again, and who gets one more connection for each, until the plan
+/// is full: what is read ahead took the one opened for the last late piece.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reader_with_many_late_pieces_opens_no_more_and_more() {
+    let mut cases = JoinSet::new();
+    for (each, late) in [(3, 900), (5, 1200), (10, 1500)] {
+        cases.spawn(async move {
+            let world = world(100).await;
+            let pieces = 2000;
+            big_film(&world, "a", pieces, Duration::from_millis(100));
+            for i in (0..pieces).step_by(each) {
+                let late = Fault::Late(Duration::from_millis(late));
+                world.provider.fault(&format!("a-{i}@x"), late);
+            }
+            // As fast as it goes: whatever is read ahead keeps every connection busy.
+            let mut stream = world.open("GET", "/v1/stream/a", "", "").await;
+            let mut got = 0;
+            let reading = async {
+                let mut buf = vec![0; 1 << 16];
+                while let Ok(n @ 1..) = stream.read(&mut buf).await {
+                    got += n;
+                }
+            };
+            let _ = tokio::time::timeout(Duration::from_secs(6), reading).await;
+            let peak = world.provider.peak();
+            println!(
+                "one in {each} is {late} ms late: {} MB in 6 s, {peak} connections",
+                got >> 20
+            );
+            (each, peak)
+        });
+    }
+    for (each, peak) in cases.join_all().await {
+        assert!(
+            (PLAYBACK_MOST..=PLAYBACK_MOST + 2).contains(&peak),
+            "one in {each} is late: {peak}"
+        );
+    }
 }

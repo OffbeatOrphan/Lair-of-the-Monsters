@@ -14,6 +14,10 @@ use crate::pool::{Pool, State, Worker};
 /// a big plan to whoever comes next.
 pub const PLAYBACK_MOST: usize = 25;
 
+/// So many more the second asks for late articles may open, all films together. The first ask goes on meanwhile, so it is
+/// no reader's only chance; and one for each late article, on a line where many are late, fills the plan.
+pub(crate) const SECOND_ASKS: usize = 2;
+
 /// A busy connection that brought nothing for this long is slow, and a reader is not put behind it.
 const SILENT: Duration = Duration::from_millis(200);
 
@@ -44,8 +48,12 @@ pub(crate) fn share_playback(providers: &mut [Provider]) {
         let of_level = || providers.iter().filter(|p| p.priority == level);
         let plans: Vec<_> = of_level().map(|p| p.pool.max_connections()).collect();
         let level = providers.iter_mut().filter(|p| p.priority == level);
-        for (provider, most) in level.zip(shares(&plans, PLAYBACK_MOST)) {
+        let both = shares(&plans, PLAYBACK_MOST)
+            .into_iter()
+            .zip(shares(&plans, SECOND_ASKS));
+        for (provider, (most, second_asks)) in level.zip(both) {
             provider.pool.playback_most = most.max(1);
+            provider.pool.second_asks = second_asks;
         }
     }
 }
@@ -78,6 +86,13 @@ impl Pool {
         };
         (live + state.connecting).saturating_sub(state.replaceable(rescue)) >= self.playback_most
             && patience.is_none_or(starting)
+    }
+
+    /// Whether a second ask has to make do with the connections there are, of which one still answers. Those in doubt do
+    /// not count.
+    pub(crate) fn second_ask_makes_do(&self, state: &State) -> bool {
+        (state.live() + state.connecting).saturating_sub(state.replaceable(true))
+            >= self.playback_most + self.second_asks
     }
 
     /// Closes connections without work until `keep` are open, those in doubt first; says how many are still too many.

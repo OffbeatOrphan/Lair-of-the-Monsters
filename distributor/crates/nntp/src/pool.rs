@@ -124,6 +124,8 @@ pub struct Pool {
     wall: WallClock,
     /// So many connections playback opens by itself (`trim.rs`).
     pub(crate) playback_most: usize,
+    /// How many more a reader's second asks may open (`trim.rs`).
+    pub(crate) second_asks: usize,
 }
 
 const fn effective_admission(limit: usize, pipeline_depth: usize) -> (usize, usize) {
@@ -1574,6 +1576,7 @@ impl Pool {
             io_runtime: None,
             wall: WallClock::default(),
             playback_most: crate::trim::PLAYBACK_MOST,
+            second_asks: crate::trim::SECOND_ASKS,
         })
     }
 
@@ -1606,6 +1609,7 @@ impl Pool {
             io_runtime: None,
             wall: WallClock::default(),
             playback_most: crate::trim::PLAYBACK_MOST,
+            second_asks: crate::trim::SECOND_ASKS,
         })
     }
 
@@ -2647,7 +2651,9 @@ impl Pool {
             // window) before taking a global download permit, so they never starve
             // active streams while waiting.
             if let Some(fresh) = fresh
-                && let Err(failure) = self.wait_fresh_ready(fresh, budget.sync(), rescue).await
+                && let Err(failure) = self
+                    .wait_fresh_ready(fresh, budget.sync(), rescue, tag.film)
+                    .await
             {
                 return match attempt {
                     Some(attempt) => FetchOutcome::Finished(Err(failure), Some(attempt)),
@@ -2892,6 +2898,7 @@ impl Pool {
         fresh: Fresh,
         deadline: Option<tokio::time::Instant>,
         rescue: bool,
+        film: bool,
     ) -> Result<(), Failure> {
         let mut peer_wait_since: Option<tokio::time::Instant> = None;
         let peer_patience = PEER_CONNECT_PATIENCE.min(self.endpoint.timeout() / 2);
@@ -2913,7 +2920,13 @@ impl Pool {
                 let limit = state.may_open(self.config.max_connections, rescue);
                 let held = state.held(open);
                 let dial = state.may_dial(Instant::now());
-                let spare = state.total_occupied() < limit && held.is_none() && dial;
+                let n = state.workers.len();
+                let has_fallback = state
+                    .workers
+                    .iter()
+                    .any(|w| fresh_fallback_candidate(w, n, fresh.avoid, stall_age));
+                let makes_do = film && has_fallback && self.second_ask_makes_do(&state);
+                let spare = state.total_occupied() < limit && held.is_none() && dial && !makes_do;
                 let idle = state.workers.iter().any(|w| {
                     w.load.load(Ordering::Relaxed) == 0
                         && fresh.avoid != Some(w.link.id)
@@ -2939,11 +2952,6 @@ impl Pool {
                         Failure::Connect(Error::Unavailable)
                     });
                 }
-                let n = state.workers.len();
-                let has_fallback = state
-                    .workers
-                    .iter()
-                    .any(|w| fresh_fallback_candidate(w, n, fresh.avoid, stall_age));
                 if now >= fresh.fallback_at && has_fallback {
                     return Ok(());
                 }
@@ -3090,8 +3098,6 @@ impl Pool {
                 let patience = deadline
                     .is_some()
                     .then(|| *reader_since.get_or_insert(now) + state.proofs.login_patience());
-                let makes_do = budget.film && self.makes_do(&state, patience, rescue);
-                let spare = room > 0 && !hold_headroom && held.is_none() && dial && !makes_do;
                 let live = !state.workers.is_empty();
                 let dead_count = state.dead_still_count();
                 let n = state.workers.len();
@@ -3103,6 +3109,13 @@ impl Pool {
                 } else {
                     live
                 };
+                let makes_do = budget.film
+                    && if is_fresh {
+                        usable_live && self.second_ask_makes_do(&state)
+                    } else {
+                        self.makes_do(&state, patience, rescue)
+                    };
+                let spare = room > 0 && !hold_headroom && held.is_none() && dial && !makes_do;
                 // Only for a waiting hedge that can use the last idle socket: one that
                 // avoids it leaves it to ordinary requests.
                 let reserve_for_fresh = !is_fresh
@@ -3256,7 +3269,7 @@ impl Pool {
                         && !hold_headroom);
                 let held = held.or_else(|| state.next_try());
                 // It opens its own then.
-                let logins_wake = patience.filter(|_| makes_do);
+                let logins_wake = patience.filter(|_| makes_do && !is_fresh);
                 let defer_bg =
                     !stream && reserved.is_none() && !rerun && state.retired_occupied() > 0;
                 drop(state);
