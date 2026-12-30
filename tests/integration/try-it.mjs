@@ -97,6 +97,11 @@ const scenarios = [
       (await w.load('utils/stepTiming')).onStepLine(rec => lines.push(rec));
       const r = await w.tryIt();
       assert.equal(r.json.ok, true, JSON.stringify(r.json));
+      // The check of the video's every piece was begun with the hunt, and ended with it: no Player is to press.
+      const checks = () => w.backend.calls.filter(c => c.path.startsWith('/v1/check/')).map(c => c.method);
+      assert.ok(checks().includes('POST'), 'its check was begun');
+      for (let i = 0; i < 100 && checks().at(-1) !== 'DELETE'; i++) await new Promise(done => setTimeout(done, 20));
+      assert.equal(checks().at(-1), 'DELETE', 'its check was ended: ' + checks());
       // The Status page's showing: Poke the Beast's, played, from the healthy Source, title to video in seconds.
       const showing = (await w.load('status/plays')).recentPlays()[0];
       assert.equal(showing.title, 'The Super Mario Bros. Movie (2023)', JSON.stringify(showing));
