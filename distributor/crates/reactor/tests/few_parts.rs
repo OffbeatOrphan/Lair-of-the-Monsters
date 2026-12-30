@@ -19,7 +19,7 @@ use infinidysk_archive::crypt::{Kdf, Key};
 use reactor::gate::pick_sample;
 use serde_json::{Value, json};
 use stream_world::{Answer, Fault, Provider, read, same, video};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 
 const INNER: &str = "The.Film.2026.1080p.mkv";
@@ -80,13 +80,30 @@ impl Program {
             provider,
             port,
         };
-        let config = json!({
-            "providers": [{"id": "a", "host": "127.0.0.1", "port": port, "tls": false, "connections": plan}],
-            "settings": {"check_ahead": false, "gate_threshold": 300},
-        });
-        let said = program.ask("POST", "/v1/config", "", &config).await;
-        assert_eq!(said.status, 200, "{}", said.json());
+        program.configure(plan, false).await;
         program
+    }
+
+    async fn configure(&self, plan: usize, check_ahead: bool) {
+        let config = json!({
+            "providers": [{"id": "a", "host": "127.0.0.1", "port": self.port, "tls": false, "connections": plan}],
+            "settings": {"check_ahead": check_ahead, "gate_threshold": 300},
+        });
+        let said = self.ask("POST", "/v1/config", "", &config).await;
+        assert_eq!(said.status, 200, "{}", said.json());
+    }
+
+    async fn notices(&self) -> Notices {
+        let at = self.dir.path().join("socket");
+        let mut s = UnixStream::connect(at).await.expect("the socket");
+        s.write_all(b"GET /v1/notices HTTP/1.1\r\nHost: x\r\n\r\n")
+            .await
+            .expect("sent");
+        // Its head: from then on it hears all.
+        let mut head = [0; 12];
+        s.read_exact(&mut head).await.expect("an answer");
+        assert_eq!(&head, b"HTTP/1.1 200");
+        Notices(s)
     }
 
     /// The program ended and started again, over the same folders.
@@ -204,6 +221,28 @@ impl Drop for Program {
     fn drop(&mut self) {
         drop(self.child.stdin.take());
         let _ = self.child.wait();
+    }
+}
+
+/// The lines of `/v1/notices` from when it was asked for.
+struct Notices(UnixStream);
+
+impl Notices {
+    /// The most missing pieces they tell of in the film `id`, until none comes any more.
+    async fn of(mut self, id: &str) -> usize {
+        let (mut all, mut more) = (Vec::new(), [0; 4096]);
+        while let Ok(Ok(n @ 1..)) =
+            tokio::time::timeout(Duration::from_millis(300), self.0.read(&mut more)).await
+        {
+            all.extend_from_slice(&more[..n]);
+        }
+        String::from_utf8_lossy(&all)
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|line| line["copy"] == id)
+            .filter_map(|line| line["missing"].as_u64())
+            .max()
+            .map_or(0, |most| usize::try_from(most).expect("few"))
     }
 }
 
@@ -758,6 +797,34 @@ async fn a_damaged_part_among_some_that_lie_elsewhere_is_filled_at_its_own_place
         let got = p.whole(&id).await;
         assert!(got.whole(), "{key}: it stopped at {}", got.body.len());
         same(&got.body, &left, &key);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_that_lies_elsewhere_is_no_hole_and_a_damaged_one_beside_it_is_told() {
+    let provider = Arc::<Provider>::default();
+    // So far that the pieces read ahead are there before it is known where they lie.
+    provider.far_away(Duration::from_millis(20));
+    let port = provider.start();
+    let dir = Arc::new(tempfile::tempdir().expect("a folder"));
+    let p = Program::on(dir, provider, port, PLAN).await;
+    p.configure(PLAN, true).await;
+    let film = matroska(VOLUME * 29 + VOLUME / 2, true);
+    for kind in KINDS {
+        for damaged in [None, Some(5), Some(7)] {
+            let key = format!("{kind:?}{damaged:?}");
+            let (files, _) = kind.post(&film, &two_unlike(5));
+            let (id, _) = p.opens(&key, &files, PIECE).await;
+            if let Some(part) = damaged {
+                let piece = format!("{}1@x", article(&key, part));
+                p.provider.fault(&piece, Fault::Corrupt);
+            }
+            let notices = p.notices().await;
+            let got = p.whole(&id).await;
+            assert!(got.whole(), "{key}: it stopped at {}", got.body.len());
+            let most = notices.of(&id).await;
+            assert_eq!(most, usize::from(damaged.is_some()), "{key}");
+        }
     }
 }
 
