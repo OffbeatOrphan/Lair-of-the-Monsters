@@ -305,7 +305,7 @@ pub async fn run(
             }
             asked_at.entry(i).or_insert_with(Instant::now);
             let (app, id, lane) = (app.clone(), pieces.ids[i].clone(), pieces.lane(i));
-            asks.spawn(async move { (i, app.usenet.stat(lane, &id).await) });
+            asks.spawn(async move { (i, app.usenet.film_stat(lane, &id).await) });
         }
         while looked < next && pieces.known(nth(looked)) != Known::Open {
             check.look(app, file_id, pieces, nth(looked));

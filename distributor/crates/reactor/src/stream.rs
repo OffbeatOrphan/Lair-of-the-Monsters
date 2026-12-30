@@ -95,6 +95,11 @@ impl Streams {
         &self.cache
     }
 
+    /// Whether a film is open, one nobody has watched for [`LINGER`] left out.
+    pub(crate) fn is_playing(&self) -> bool {
+        !lock(&self.films).is_empty()
+    }
+
     /// A new config was taken: its cache caps hold from now on. (Its limits are read as each stream starts.)
     pub async fn configure(&self, config: &Config) {
         let mut caps = self.caps.lock().await;

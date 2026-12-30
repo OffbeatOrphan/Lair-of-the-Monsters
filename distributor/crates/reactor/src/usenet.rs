@@ -76,12 +76,25 @@ impl Usenet {
 
     /// Whether the article is there.
     pub async fn stat(&self, lane: Lane, id: &str) -> Result<(), Error> {
+        self.stat_for(lane, id, false).await
+    }
+
+    /// The same ahead of a film, over the connections playback may open.
+    pub async fn film_stat(&self, lane: Lane, id: &str) -> Result<(), Error> {
+        self.stat_for(lane, id, true).await
+    }
+
+    async fn stat_for(&self, lane: Lane, id: &str, film: bool) -> Result<(), Error> {
         let (workload, _place) = match lane {
             Lane::Blocking => (Workload::Stream, None),
             Lane::ReadAhead => (Workload::Queue, None),
             Lane::Background => (Workload::Health, self.background_place().await),
         };
-        self.client.stat(id, workload, None).await
+        if film {
+            self.client.film_stat(id, workload).await
+        } else {
+            self.client.stat(id, workload, None).await
+        }
     }
 }
 
