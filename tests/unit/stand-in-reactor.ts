@@ -22,6 +22,9 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
   const prepares: (PrepareAsked & { libraryHit: boolean })[] = [];
   const cancelled: string[] = [];
   const clears: string[] = [];
+  /** The checks of every piece, begun (`POST <fileId>`) and ended (`DELETE <fileId>`), and what each was begun with. */
+  const checks: string[] = [];
+  const checkedAs = new Map<string, { release?: { title?: string; indexer?: string } }>();
   /** Files no provider answers for now, and how often each was asked for meanwhile. */
   const away = new Map<string, number>();
   const open = new Set<http.ServerResponse>();
@@ -57,6 +60,14 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
         res.writeHead(204);
         return res.end();
       }
+      if (url.pathname.startsWith('/v1/check/')) {
+        const id = decodeURIComponent(url.pathname.slice('/v1/check/'.length));
+        checks.push(`${req.method} ${id}`);
+        if (req.method === 'DELETE') return json(200, { missing: 0 });
+        checkedAs.set(id, body);
+        res.writeHead(204);
+        return res.end();
+      }
       if (url.pathname.startsWith('/v1/stream/')) {
         const id = decodeURIComponent(url.pathname.slice('/v1/stream/'.length));
         if (![...catalog.values()].some(p => p.fileId === id)) return json(404, refusal('unknown_file'));
@@ -88,7 +99,7 @@ export async function standInReactor(answer: (asked: PrepareAsked) => PrepareAns
   });
   await new Promise<void>(done => server.listen(socketPath, done));
   return {
-    socketPath, prepares, cancelled, clears, login, away,
+    socketPath, prepares, cancelled, clears, checks, checkedAs, login, away,
     /** Whether the app listens for notices now. */
     heard: () => open.size > 0,
     notice: (n: { type: 'hole' | 'big_hole'; copy: string; missing: number; at: number; of: number }) => { for (const res of open) res.write(`${JSON.stringify(n)}\n`); },
