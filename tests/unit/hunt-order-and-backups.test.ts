@@ -1024,6 +1024,47 @@ test('a clicked entry not ready after 5 s, with nothing saved: Pulse Hunt\'s nex
   assert.match(said.at(-1)!, /the clicked one plays/);
 });
 
+/** Runs as if this many minutes had passed. */
+const minutesOn = async <T>(minutes: number, run: () => Promise<T>): Promise<T> => {
+  const clock = mock.method(Date, 'now', ((real: () => number) => () => real() + minutes * 60_000)(Date.now));
+  try { return await run(); } finally { clock.mock.restore(); }
+};
+
+test('Pulse Hunt\'s Source plays for a slow clicked entry: its address keeps that film however long it runs, and a press from a new list is a new one', async () => {
+  configData.play = { ...configData.play!, slowClickSeconds: 0.05 };
+  const { id, r } = film('Amber Lantern');
+  const [top, slow] = [r('AAAA'), r('BBBB')];
+  let answer!: (a: PrepareAnswer) => void;
+  reactorSays.set(slow, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+  const main = await makeIndexer('Main', offer([top, slow]));
+  const entries = await search(id, [main]);
+  const { url } = entryOf(entries, slow);
+  assert.equal(await plays(url), top);
+  answer({});
+  await until(() => recall(groupOf(entries).candidates[1], groupOf(entries).context).ready !== undefined, 'the clicked one is ready too');
+  assert.equal(await plays(url), top, 'a seek at once');
+  assert.equal(await minutesOn(11, () => plays(url)), top, 'a seek 11 minutes in');
+  assert.equal(await minutesOn(170, () => plays(url)), top, 'and one near the end of a long film');
+  // The viewer opens the title again: the showing is over, so the entry they click is asked for itself.
+  const again = await minutesOn(170, () => search(id, [main]));
+  assert.equal(await minutesOn(170, () => plays(entryOf(again, slow).url)), slow, 'a press from a new list');
+  assert.equal(await minutesOn(171, () => plays(url)), top, 'the first list\'s address still has its own film');
+});
+
+test('the film an entry\'s address was given is no longer prepared: the next request for it is a new press, with limits of its own', async () => {
+  const { id, r } = film('Copper Lantern');
+  const [top, clicked] = [r('AAAA'), r('BBBB')];
+  let refuses = true;
+  const main = await makeIndexer('Main', offer([clicked]), { grab: () => refuses ? 429 : undefined });
+  const other = await makeIndexer('Other', offer([top]));
+  const { url } = entryOf(await search(id, [main, other]), clicked);
+  const first = await videoOf(url);
+  assert.equal(releaseAt(first), top);
+  refuses = false; // skipped for the rest of that showing
+  reactor.forget(first!.searchParams.get('path')!);
+  assert.equal(await minutesOn(11, () => plays(url)), clicked, 'the clicked one is asked for again');
+});
+
 test('a slow clicked entry the Ambush is preparing too: the next Source, ready below it, plays once the slow-click time is over', async () => {
   hunting(3, true);
   configData.play = { ...configData.play!, slowClickSeconds: 0.3 };

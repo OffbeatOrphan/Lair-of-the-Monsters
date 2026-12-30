@@ -150,12 +150,22 @@ function isClientDisconnect(error: unknown): boolean {
 // It holds the video only: every request is served by the one Delivery.
 interface CachedDelivery { streamData: StreamData; timestamp: number; played: RegenerationCandidate; profileKey: string }
 const recentDeliveries = new Map<string, CachedDelivery>();
+/** What each entry's address (the Source and its own list) was given last. A player asks that address again for a seek or
+ *  after a pause, hours into a film, and must get the same film: kept while its video is prepared, not for 10 minutes. */
+const givenTo = new Map<string, CachedDelivery>();
+const ADDRESSES_MAX = 1000;
 
 function cleanupRecentDeliveries(): void {
   const now = Date.now();
   for (const [key, entry] of recentDeliveries) {
     if (now - entry.timestamp > DEDUP_CACHE_TTL_MS) recentDeliveries.delete(key);
   }
+}
+
+function giveTo(address: string, delivery: CachedDelivery): void {
+  givenTo.delete(address);
+  givenTo.set(address, delivery);
+  if (givenTo.size > ADDRESSES_MAX) givenTo.delete(givenTo.keys().next().value!);
 }
 
 /** Entries (address and `t` payload) whose `played` line went out in the last 15 s: one line per press, not per Range
@@ -436,8 +446,8 @@ async function sendFailureVideo(req: Request, res: ExpressResponse, file = FAILU
 /** Forget cached deliveries and the showings no request is open for, for a Biome (after its answers change, its link is renewed, or
  *  it is deleted). */
 export function clearProfileStreamState(manifestKey: string): void {
-  for (const [k, entry] of recentDeliveries) {
-    if (entry.profileKey === manifestKey) recentDeliveries.delete(k);
+  for (const remembered of [recentDeliveries, givenTo]) {
+    for (const [k, entry] of remembered) if (entry.profileKey === manifestKey) remembered.delete(k);
   }
   forgetShowings(key => sessionOfProfile(key, manifestKey));
 }
@@ -680,23 +690,27 @@ export async function handleStream(
 
   const profileKey = routeKey || playManifestKey(play);
   const takesOver = isPlayEntryActive() && globalConfig.play?.clickedFails !== 'stop';
+  /** The clicked entry's address: the Source in its own list, whatever its self-redirects count. */
+  const address = clicked && `${dedupKey(backend, clicked, play, routeKey)}|${regenerationGroupId ?? ''}`;
 
-  // Stremio dedup: return cached delivery for subsequent requests on the same stream (within 10 min).
+  // Stremio dedup: return cached delivery for subsequent requests on the same stream: at the same address for as long as
+  // its video is prepared, from another list within 10 min (after that, a press there is a new one).
   // Catches seeks, probes, and dupes without re-running library check or re-submitting NZBs.
   // Only while the clicked entry has not failed (ci 0). The cache holds the *resolved* delivery (Pulse Hunt's, when it
   // took over), so we don't gate on the clicked NZB's dead state; the cache hit is already a known-good resolution.
   if (clicked && ci === 0) {
     const key = dedupKey(backend, clicked, play, routeKey);
-    const cached = recentDeliveries.get(key);
+    const cached = givenTo.get(address!) ?? recentDeliveries.get(key);
     if (cached && (!isAllowedForPlay(play, cached.played) || (!takesOver && sourceKey(cached.played) !== sourceKey(clicked)))) {
       recentDeliveries.delete(key);
+      givenTo.delete(address!);
     } else if (cached
-      && Date.now() - cached.timestamp < DEDUP_CACHE_TTL_MS
       && !isVideoPathBroken(cached.streamData.videoPath) && !hasBigHole(cached.streamData.videoPath)
       && await backend.stillPrepared(cached.streamData.videoPath)) {
       // Serve dupes / seeks / probes using the cached videoPath — no re-prep,
       // no library check, no submission. If the file is gone we fall through
       // to a fresh prepare via the live videoPathExists gate above.
+      giveTo(address!, cached);
       if (verbose) console.log(`📦 Stream dedup hit (delivered ${Math.round((Date.now() - cached.timestamp) / 1000)}s ago)`);
       logPlayedOnce(req, cached.played, cached.streamData.videoPath, press, play);
       await serveVideo(req, res, cached.streamData);
@@ -763,6 +777,7 @@ export async function handleStream(
       const entry: CachedDelivery = { streamData: video as StreamData, timestamp: Date.now(), played: source, profileKey };
       recentDeliveries.set(dedupKey(backend, clicked, play, routeKey), entry);
       recentDeliveries.set(dedupKey(backend, source, play, routeKey), entry);
+      giveTo(address!, entry);
     }
     if (!clicked) logLobbyServe(huntKey, video.videoPath);
     else if (showing.slow === clickedKey && showing.failed !== clickedKey) {
