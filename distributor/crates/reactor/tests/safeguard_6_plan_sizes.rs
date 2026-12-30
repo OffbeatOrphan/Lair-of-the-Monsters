@@ -401,6 +401,47 @@ async fn a_jump_after_every_idle_connection_died_while_another_film_is_prepared(
     .await;
 }
 
+/// The most existence questions one connection is asked at once: `stat_inflight`.
+const QUESTIONS: usize = 10;
+
+/// All that a Prepare asked of the dead connections is asked again of the one new connection there is place for. Catches:
+/// a piece of the film that waits there behind all of it (about 100 questions). It is counted, not timed; a machine that
+/// halts may spoil one try.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_jump_after_deaths_waits_behind_few_questions_of_another_film() {
+    let house = House::new(10, Duration::ZERO).await;
+    let provider = house.provider();
+    let other = house.other();
+    let mut most = Vec::new();
+    for n in 0..TRIES {
+        house.settle().await;
+        house.jump(1 + 2 * n).await;
+        tokio::time::sleep(PAUSE).await;
+        Dies::All.now(&house);
+        let stop = Arc::<AtomicBool>::default();
+        let prepares = house.keep_preparing(&format!("other-{n}"), &other, &stop);
+        house.another_is_prepared().await;
+        let before = provider.asked().len();
+        house.read((2 + 2 * n) * JUMP, SHORT_JUMP).await;
+        let asked = provider.asked().split_off(before);
+        stop.store(true, SeqCst);
+        prepares.await.expect("every Prepare ends well");
+        let of_film = |a: &String| a.starts_with("BODY film-");
+        let first = asked.iter().position(of_film).expect("the jump's first");
+        let last = asked.iter().rposition(of_film).expect("the jump's last");
+        let gaps = asked[first..=last].split(of_film).map(<[_]>::len);
+        most.push(gaps.max().unwrap_or(0));
+        let over = within(Duration::from_secs(15), || provider.forgot_the_dead()).await;
+        assert!(over, "the dead ones are never closed");
+    }
+    println!("questions between one piece of a jump and the next, at most: {most:?}");
+    let many = most.iter().filter(|&&n| n > 4 * QUESTIONS).count();
+    assert!(
+        many <= 1,
+        "so many questions went before a piece of the film: {most:?}"
+    );
+}
+
 /// Half of one connection is none: from 4 up. Catches: a silent connection that is waited for 0.5 s although another one
 /// answers.
 #[tokio::test(flavor = "multi_thread")]
