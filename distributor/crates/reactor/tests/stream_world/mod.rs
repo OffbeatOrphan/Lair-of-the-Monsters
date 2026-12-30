@@ -772,6 +772,14 @@ impl World {
         self.add(catalog_file(id, name, meta));
     }
 
+    /// Film `id` is so many seconds long. Until this is said nobody knows.
+    pub fn lasts(&self, id: &str, secs: f64) {
+        let length =
+            |film: &mut Arc<CatalogFile>| Arc::make_mut(film).prepared.duration_sec = Some(secs);
+        let known = lock(&self.films.0).get_mut(id).map(length).is_some();
+        assert!(known, "a film of the test");
+    }
+
     /// Posts `inside` cut into volumes of `each` bytes, with an archive's own bytes before and after each. Their pieces
     /// are named `<id>-<volume>-<number>@x`.
     pub fn volumes(&self, id: &str, inside: &[u8], each: usize, piece: usize) -> Vec<FilePart> {
