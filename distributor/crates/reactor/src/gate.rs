@@ -1,6 +1,7 @@
 //! The gate: how many pieces are found before a film is let out.
 
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use axum::http::StatusCode;
@@ -63,6 +64,8 @@ pub struct Gate<'a> {
     pub running: &'a AtomicUsize,
     pub config: &'a Config,
     pub lane: Lane,
+    /// The pieces it asked for. An open gate found every one of them.
+    pub asked: Mutex<Vec<String>>,
 }
 
 struct Counted<'a>(&'a AtomicUsize);
@@ -77,6 +80,11 @@ impl Gate<'_> {
     /// Asked again on another connection when late: the first yes or 430 wins. Only for who waits: another lane's request
     /// is late because it stands in line.
     async fn ask(&self, id: &str) -> Result<(), Error> {
+        let asked = &self.asked;
+        asked
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(id.to_owned());
         let first = self.usenet.stat(self.lane, id);
         if self.lane != Lane::Blocking {
             return first.await;

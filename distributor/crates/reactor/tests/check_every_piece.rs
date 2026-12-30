@@ -16,6 +16,8 @@ const SPARE: usize = 12;
 const HALF: usize = 50;
 /// No press and no Prepare may be later than this for it.
 const NO_LATER: Duration = Duration::from_millis(100);
+/// Held alone by a test that measures: the others would take its processor.
+static TIMED: tokio::sync::RwLock<()> = tokio::sync::RwLock::const_new(());
 
 async fn configure(world: &World, connections: usize) {
     let provider = json!({"id": "one", "host": "127.0.0.1", "port": world.port(), "tls": false, "username": "u",
@@ -87,6 +89,7 @@ fn posted(world: &World, name: &str, pieces: usize) -> Value {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn every_piece_is_asked_for_once_and_none_is_downloaded() {
+    let _beside_others = TIMED.read().await;
     let world = world(100).await;
     film(&world, "f", 2000, Fault::None);
     for gone in [7, 900, 901, 902, 1999] {
@@ -110,6 +113,7 @@ async fn every_piece_is_asked_for_once_and_none_is_downloaded() {
 
 #[tokio::test]
 async fn an_unknown_file_and_one_not_checked_are_refused() {
+    let _beside_others = TIMED.read().await;
     let world = world(4).await;
     let said = world.post("/v1/check/none", &json!({})).await;
     assert_eq!(said.reason(), (404, "unknown_file".to_owned(), false));
@@ -120,15 +124,17 @@ async fn an_unknown_file_and_one_not_checked_are_refused() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_film_that_starts_takes_over_what_is_known() {
+    let _beside_others = TIMED.read().await;
     let world = world(20).await;
     film(&world, "f", 3000, Fault::Late(Duration::from_millis(5)));
     world.provider.fault("f-2@x", Fault::Gone);
     world.provider.fault("f-2990@x", Fault::Gone);
     begin(&world, "f").await;
     until("some answers", || world.provider.asks("STAT", "f-") >= 400).await;
-    let range = format!("Range: bytes={}-\r\n", 2000 * 100);
-    let mut player = world.open("GET", "/v1/stream/f?biome=b", &range, "").await;
-    read_some(&mut player, 100).await;
+    // One piece, or the player itself would read the rest of so small a film.
+    let range = format!("Range: bytes={}-{}\r\n", 2000 * 100, 2000 * 100 + 99);
+    let said = world.ask("GET", "/v1/stream/f?biome=b", &range, "").await;
+    assert_eq!(said.status, 206);
     until("what comes next", || {
         world.provider.asks("STAT", "f-2500@") == 1
     })
@@ -150,6 +156,7 @@ async fn a_film_that_starts_takes_over_what_is_known() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn what_the_gate_found_is_not_asked_for_again() {
+    let _beside_others = TIMED.read().await;
     let world = World::that_prepares();
     configure(&world, 20).await;
     let asked = posted(&world, "one", 1000);
@@ -165,6 +172,7 @@ async fn what_the_gate_found_is_not_asked_for_again() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn stopped_it_asks_no_more_and_gives_its_connections_back() {
+    let _beside_others = TIMED.read().await;
     let world = world(100).await;
     film(&world, "f", 20_000, Fault::Late(Duration::from_millis(20)));
     begin(&world, "f").await;
@@ -191,6 +199,7 @@ async fn stopped_it_asks_no_more_and_gives_its_connections_back() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn done_it_gives_its_connections_back_by_itself() {
+    let _beside_others = TIMED.read().await;
     let world = world(100).await;
     film(&world, "f", 3000, Fault::Late(Duration::from_millis(20)));
     begin(&world, "f").await;
@@ -220,7 +229,7 @@ async fn prepare_beside(check: bool) -> Duration {
     };
     let sent = async {
         // What was under way as it began has come by then.
-        tokio::time::sleep(Duration::from_millis(60)).await;
+        tokio::time::sleep(Duration::from_millis(150)).await;
         world.provider.asks("STAT", "f-")
     };
     let ((took, after), sent) = tokio::join!(prepare, sent);
@@ -237,6 +246,7 @@ async fn prepare_beside(check: bool) -> Duration {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_prepare_in_the_middle_is_no_later() {
+    let _alone = TIMED.write().await;
     let (alone, beside) = (prepare_beside(false).await, prepare_beside(true).await);
     println!("a Prepare alone {alone:?}, in the middle of the check {beside:?}");
     assert!(beside <= alone + NO_LATER, "{alone:?} and {beside:?}");
@@ -263,6 +273,7 @@ async fn press_beside(check: bool) -> Duration {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_press_while_it_runs_starts_as_soon() {
+    let _alone = TIMED.write().await;
     let (alone, beside) = (press_beside(false).await, press_beside(true).await);
     println!("a press alone {alone:?}, while the check runs {beside:?}");
     assert!(beside <= alone + NO_LATER, "{alone:?} and {beside:?}");
@@ -270,6 +281,7 @@ async fn a_press_while_it_runs_starts_as_soon() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn beside_a_playing_film_few_are_under_way() {
+    let _beside_others = TIMED.read().await;
     let world = world(100).await;
     film(&world, "g", 10, Fault::None);
     film(&world, "f", 3000, Fault::Held);
@@ -286,10 +298,42 @@ async fn beside_a_playing_film_few_are_under_way() {
     world.provider.hold(false);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn no_more_are_under_way_than_the_setting_and_the_connections_allow() {
+    let _beside_others = TIMED.read().await;
+    // A plan of one connection, with 10 questions on it.
+    let set = async |world: &World, at_once: usize| {
+        let provider = json!({"id": "one", "host": "127.0.0.1", "port": world.port(), "tls": false, "username": "u",
+                              "password": "p", "connections": 1});
+        let settings = json!({"check_ahead": true, "check_ahead_inflight": at_once});
+        world
+            .configure(json!({"providers": [provider], "settings": settings}))
+            .await;
+    };
+    for (at_once, most) in [(4, 4), (8, 8), (1000, 10)] {
+        let world = World::new().await;
+        world.provider.far_away(Duration::from_millis(100));
+        film(&world, "f", 30_000, Fault::None);
+        set(&world, at_once).await;
+        begin(&world, "f").await;
+        tokio::time::sleep(Duration::from_millis(1000)).await;
+        let seen = world.provider.most_waiting("STAT");
+        // One or two are between an answer and the next question.
+        let range = most / 2 + 1..=most;
+        assert!(range.contains(&seen), "set to {at_once}: {seen}");
+        if at_once == 4 {
+            // Changed while the check runs, it holds from then on.
+            set(&world, 9).await;
+            until("more at once", || world.provider.most_waiting("STAT") > 4).await;
+        }
+    }
+}
+
 /// Not a check of anything: says how long a whole film takes at a stand-in 100 ms away.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "a measurement"]
 async fn how_long_a_whole_film_takes() {
+    let _alone = TIMED.write().await;
     for plan in [100, 50, 20] {
         let world = world(plan).await;
         world.provider.far_away(Duration::from_millis(50));

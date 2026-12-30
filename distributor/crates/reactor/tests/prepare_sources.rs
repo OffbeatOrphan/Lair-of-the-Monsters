@@ -1328,7 +1328,7 @@ fn the_check_of_every_piece_writes_one_line_that_says_where_the_missing_ones_are
         let lines = log.lines().filter_map(|l| l.strip_prefix("[KAIJU-STEP] "));
         let lines = lines.map(|l| serde_json::from_str::<Value>(l).expect("JSON"));
         lines
-            .filter(|l| l["step"] == "full_check")
+            .filter(|l| l["step"] == "forewatch")
             .collect::<Vec<_>>()
     };
     let until = std::time::Instant::now() + Duration::from_secs(15);
@@ -1339,7 +1339,7 @@ fn the_check_of_every_piece_writes_one_line_that_says_where_the_missing_ones_are
     let lines = lines();
     assert_eq!(lines.len(), 1, "{lines:?}");
     let line = &lines[0];
-    let want = json!({"step": "full_check", "source": "Indexer", "title": "Film.2024.{{***}}", "ok": false,
+    let want = json!({"step": "forewatch", "source": "Indexer", "title": "Film.2024.{{***}}", "ok": false,
                       "copy": id, "kind": "plain", "of": 40, "parts": "40", "missing": 4, "at": "5-7 30",
                       "before_press": 4, "pressed": false, "left": 0, "gate": 0, "ended": "done"});
     for (name, value) in want.as_object().expect("an object") {

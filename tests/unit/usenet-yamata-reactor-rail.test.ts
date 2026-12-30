@@ -35,6 +35,7 @@ test('Yamata Reactor tuning shows the numbers that do something, downloads and c
   assert.deepEqual(keys, [
     'piece_inflight',
     'stat_inflight',
+    'check_ahead_inflight',
     'gate_threshold',
     'slow_copy_sec',
     'retry_late_sec',

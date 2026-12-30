@@ -12,6 +12,7 @@ export type EffectiveDistributorSettings = Required<DistributorSettings>;
 export const DISTRIBUTOR_SETTINGS_DEFAULTS: Readonly<EffectiveDistributorSettings> = Object.freeze({
   piece_inflight: 4,
   stat_inflight: 10,
+  check_ahead_inflight: 500,
   gate_threshold: 750,
   slow_copy_sec: 4.5,
   gate_wait_sec: 2,
@@ -30,6 +31,7 @@ const ALLOWED_KEYS = new Set<string>(DISTRIBUTOR_SETTINGS_KEYS);
 const INTEGER_FIELDS: ReadonlySet<keyof EffectiveDistributorSettings> = new Set([
   'piece_inflight',
   'stat_inflight',
+  'check_ahead_inflight',
   'gate_threshold',
   'big_hole_pieces',
 ]);
@@ -44,6 +46,7 @@ const FLOAT_FIELDS: ReadonlySet<keyof EffectiveDistributorSettings> = new Set([
 const LABELS: Record<keyof EffectiveDistributorSettings, string> = {
   piece_inflight: 'Body requests per connection',
   stat_inflight: 'Stat requests per connection',
+  check_ahead_inflight: 'Check ahead before you press play',
   gate_threshold: 'Pieces to check before letting it out',
   slow_copy_sec: 'Slow copy timeout (seconds)',
   gate_wait_sec: 'Longest time to hold a release (seconds)',
@@ -130,6 +133,7 @@ export function parseDistributorSettings(input: unknown, stored?: DistributorSet
 
   assertInRange('piece_inflight', effective.piece_inflight, 1, 20);
   assertInRange('stat_inflight', effective.stat_inflight, 1, 100);
+  assertInRange('check_ahead_inflight', effective.check_ahead_inflight, 4, 1000);
   assertInRange('gate_threshold', effective.gate_threshold, 300, 2000);
   assertInRange('slow_copy_sec', effective.slow_copy_sec, 1, 10);
   assertInRange('gate_wait_sec', effective.gate_wait_sec, 1, 10);
