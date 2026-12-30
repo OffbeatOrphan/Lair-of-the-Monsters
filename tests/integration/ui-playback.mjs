@@ -242,22 +242,25 @@ try {
     await page.getByRole('heading', { name: 'Yamata Reactor', exact: true }).waitFor();
     const pieces = form.getByLabel('Piece downloads per connection');
     const bigHole = form.getByLabel('Big hole threshold (pieces)');
-    const checkAhead = form.getByRole('switch', { name: 'Check ahead while playing' });
+    const checkAhead = form.getByRole('switch', { name: 'Forewatch' });
     assert.equal(await pieces.inputValue(), '4');
     assert.equal(await form.getByLabel('Pieces to check before letting it out').inputValue(), '750');
     await page.getByRole('heading', { name: 'Egress', exact: true }).waitFor();
     assert.equal(await bigHole.inputValue(), '5');
     assert.equal(await checkAhead.getAttribute('aria-checked'), 'true');
     // Only the numbers the Yamata Reactor uses: one field each, and the switch.
-    assert.equal(await form.getByRole('spinbutton').count(), 6);
+    assert.equal(await form.getByRole('spinbutton').count(), 7);
     const checks = form.getByLabel('Piece checks per connection');
     assert.equal(await checks.inputValue(), '10');
     assert.doesNotMatch(await page.locator('body').innerText(), /AltMount|Distributor/i, 'the page names only the Yamata Reactor');
     await pieces.fill('8');
     await checks.fill('20');
     await bigHole.fill('9');
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await form.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
     await checkAhead.click();
     assert.equal(await checkAhead.getAttribute('aria-checked'), 'false');
+    await form.getByRole('status').filter({ hasText: 'Saved' }).waitFor({ state: 'detached' });
     await form.getByRole('button', { name: 'Save', exact: true }).click();
     await form.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
     const saved = { piece_inflight: 8, stat_inflight: 20, check_ahead: false, big_hole_pieces: 9 }; // only what differs from the defaults
@@ -271,9 +274,73 @@ try {
     await form.waitFor();
     assert.equal(await pieces.inputValue(), '8');
     assert.equal(await checks.inputValue(), '20');
-    assert.equal(await bigHole.inputValue(), '9');
     assert.equal(await checkAhead.getAttribute('aria-checked'), 'false');
+    assert.equal(await form.getByRole('spinbutton').count(), 5, "off, Forewatch's two numbers are gone");
+    await checkAhead.click();
+    assert.equal(await bigHole.inputValue(), '9', 'on again, the saved number is back');
     await ctx.close();
+  });
+
+  await check('Forewatch: the line follows both numbers as they are typed, nothing moves, and Off keeps what was typed', async () => {
+    for (const width of [1440, 390]) {
+      const { ctx, page } = await open({ width });
+      // The connections playback has, as the Yamata Reactor would say them.
+      await page.route('**/api/usenet/reactor', async (route) => {
+        const json = await (await route.fetch()).json();
+        return route.fulfill({ json: { ...json, reactor: { ...json.reactor, playback: 50 } } });
+      });
+      await page.reload();
+      const form = tuningForm(page);
+      await form.waitFor();
+      const onOff = form.getByRole('switch', { name: 'Forewatch' });
+      if ((await onOff.getAttribute('aria-checked')) === 'false') await onOff.click();
+      const atOnce = form.getByLabel('Pieces to check at once before you press play');
+      const checks = form.getByLabel('Piece checks per connection');
+      const bigHole = form.getByLabel('Big hole threshold (pieces)');
+      const line = form.locator('p[aria-live="polite"]');
+      const says = async (text) => {
+        await form.getByText(text, { exact: true }).waitFor();
+        assert.equal(await line.textContent(), text, 'said politely to a screen reader');
+      };
+      const at = async () => (await form.getByRole('heading', { name: 'Egress', exact: true }).boundingBox()).y + (await page.evaluate(() => window.scrollY));
+
+      await checks.fill('10');
+      await atOnce.fill('500');
+      await says('Up to 500 at once: 50 connections × 10 each.');
+      const still = await at();
+      await atOnce.fill('1000');
+      await says("1,000 won't be reached: 50 connections × 10 each make 500. Set Piece checks per connection to 20.");
+      assert.equal(await at(), still, `${width}: a longer line moves nothing`);
+      await checks.fill('20');
+      await says('Up to 1,000 at once: 50 connections × 20 each.');
+      await atOnce.fill('');
+      await page.waitForFunction((el) => el.textContent === '', await line.elementHandle());
+      assert.equal(await at(), still, `${width}: no line moves nothing`);
+
+      // Off: gone. On: as typed, though nothing was saved.
+      await atOnce.fill('300');
+      await bigHole.fill('12');
+      await onOff.click();
+      await atOnce.waitFor({ state: 'detached' });
+      assert.equal(await bigHole.count(), 0);
+      assert.equal(await form.getByText('at once:', { exact: false }).count(), 0);
+      await onOff.click();
+      assert.deepEqual([await atOnce.inputValue(), await bigHole.inputValue()], ['300', '12']);
+
+      // Without the connections (an older Reactor, or none running) there is no line, and the numbers stay.
+      await page.unroute('**/api/usenet/reactor');
+      await page.route('**/api/usenet/reactor', async (route) => {
+        const json = await (await route.fetch()).json();
+        delete json.reactor?.playback;
+        return route.fulfill({ json });
+      });
+      await page.reload();
+      await form.waitFor();
+      if ((await onOff.getAttribute('aria-checked')) === 'false') await onOff.click();
+      await atOnce.waitFor();
+      assert.equal(await form.getByText('connections ×', { exact: false }).count(), 0);
+      await ctx.close();
+    }
   });
 
   await check('Yamata Reactor shows a refused number and keeps the saved values', async () => {
@@ -320,7 +387,7 @@ try {
     await form.waitFor();
     const pieces = form.getByLabel('Piece downloads per connection');
     const bigHole = form.getByLabel('Big hole threshold (pieces)');
-    const checkAhead = form.getByRole('switch', { name: 'Check ahead while playing' });
+    const checkAhead = form.getByRole('switch', { name: 'Forewatch' });
     await form.getByRole('button', { name: 'Reset to defaults', exact: true }).click();
     await form.getByRole('status').filter({ hasText: 'Reset to defaults' }).waitFor();
     assert.equal(await pieces.inputValue(), '4');
@@ -333,8 +400,8 @@ try {
     await undo.click();
     await form.getByRole('status').filter({ hasText: 'Restored previous settings' }).waitFor();
     assert.equal(await pieces.inputValue(), '8');
-    assert.equal(await bigHole.inputValue(), '9');
     assert.equal(await checkAhead.getAttribute('aria-checked'), 'false');
+    assert.equal(diskDistributor().big_hole_pieces, 9, 'the number out of sight came back too');
     assert.equal(diskDistributor().piece_inflight, 8);
     // Reset again and confirm defaults survive a reload.
     await form.getByRole('button', { name: 'Reset to defaults', exact: true }).click();
@@ -365,6 +432,23 @@ try {
       true,
       'focus on the first control in Yamata Reactor',
     );
+    await ctx.close();
+  });
+
+  await check('the search box finds Forewatch by its name and by what it does, and Enter puts focus on its switch', async () => {
+    const { ctx, page } = await open();
+    for (const typed of ['forewatch', 'missing pieces']) {
+      await page.goto(base + '/status');
+      await page.locator('main h1').filter({ hasText: 'Status' }).waitFor();
+      await page.keyboard.press('/');
+      await page.keyboard.type(typed);
+      await page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: /Forewatch/ }).waitFor();
+      await page.keyboard.press('Enter');
+      await page.locator('main h1').filter({ hasText: 'Playback' }).waitFor();
+      const onOff = tuningForm(page).getByRole('switch', { name: 'Forewatch' });
+      await onOff.waitFor();
+      await page.waitForFunction((el) => el === document.activeElement, await onOff.elementHandle());
+    }
     await ctx.close();
   });
 

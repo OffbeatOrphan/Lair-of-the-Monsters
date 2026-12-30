@@ -31,6 +31,7 @@ Since 0.5.0 the settings app, the release notes and the live check page (`tools/
 | Field Notes | Detailed log | settings app, release notes | `detailedLog` |
 | Yamata Reactor | Distributor | settings app, release notes, live check page | `distributor/`, `src/distributor/` |
 | Egress | Gate | settings app, release notes | `distributor/crates/reactor/src/gate.rs` |
+| Forewatch | Forewatch; only the code says check ahead | settings app, live check page | `check_ahead`, `check_ahead_inflight`, `distributor/crates/reactor/src/checks.rs`, `src/play/pieceCheck.ts` |
 
 Pulse Hunt, Regeneration, Source and the Installer have one name everywhere. **Stalk** is on the list too, for the Hunt, but nothing users read uses it yet.
 
@@ -63,6 +64,10 @@ The app's and the release notes' name for the **Distributor**: the Playback page
 
 **Egress**:
 The app's and the release notes' name for the **Gate**: its group of settings in the Yamata Reactor's section.
+
+**Forewatch**:
+The check in the background that every piece of the copy that would play is at the provider, behind everything else, so a hole is known before a film stops at it. It begins when the **Head start**'s video is ready, or at the press when there is no Head start, and goes on while the video plays; the pieces the Gate found are not asked for again. Before a press it asks for up to 500 pieces at once (`check_ahead_inflight`), but no more than playback's connections times the piece checks on each; from the press on, and while anyone watches, 4. Another title's list from the same **Device profile** ends it before a press. A run of missing pieces as long as the page's "Big hole threshold" marks the copy dead, once the film or the check has ended. On by default; its switch is in the Yamata Reactor's section (`check_ahead`). In the code: check ahead (`checks.rs`, `check_ahead.rs`, `src/play/pieceCheck.ts`); in the step lines: `forewatch`, and `check_ahead_hole` for a hole it found (#1431).
+_Avoid_: check ahead (outside the code), full check (a kind of live check), pre-check
 
 ### Versions and the Beta
 
@@ -281,7 +286,7 @@ How each entry of Codename: Kaiju's stream list reads in a player: one of three 
 _Avoid_: stream display, display config, format, template
 
 **Head start**:
-The Health check of Pulse Hunt's Sources and the prepare of the first Healthy one, begun in the background as soon as any Player asks for a title's stream list, so a press of Pulse Hunt finds the check done and the video ready. In Stremio the list is asked for when a film's page opens or an episode is picked. Only the newest list request on each **Device profile** has a Head start: a new one on the same Device profile stops what is unfinished for the one before, unless a press of Pulse Hunt is waiting on it (a press makes it a showing). Once that showing's video arrives, the next list request on the same Device profile stops the rest of its hunt too. A list on another profile stops nothing, even for the same title (#1058); both share the Usenet connections. On by default; the Playback page's switch turns it off, and Pulse Hunt then starts on the press (`play.whenToResolve`: `on-results` on, `on-tile-selection` off). In the app: Ambush.
+The Health check of Pulse Hunt's Sources and the prepare of the first Healthy one, begun in the background as soon as any Player asks for a title's stream list, so a press of Pulse Hunt finds the check done and the video ready. Since 0.9.6 **Forewatch** then checks every other piece of that video (#1431). In Stremio the list is asked for when a film's page opens or an episode is picked. Only the newest list request on each **Device profile** has a Head start: a new one on the same Device profile stops what is unfinished for the one before, unless a press of Pulse Hunt is waiting on it (a press makes it a showing). Once that showing's video arrives, the next list request on the same Device profile stops the rest of its hunt too. A list on another profile stops nothing, even for the same title (#1058); both share the Usenet connections. On by default; the Playback page's switch turns it off, and Pulse Hunt then starts on the press (`play.whenToResolve`: `on-results` on, `on-tile-selection` off). In the app: Ambush.
 _Avoid_: prefetch, pre-warm, auto-queue
 
 **Health check**:

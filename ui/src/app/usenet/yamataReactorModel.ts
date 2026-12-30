@@ -11,6 +11,8 @@ export interface YamataReactorHealthView {
   open: number;
   busy?: number;
   plan?: number;
+  /** How many of the plan's connections playback may use. Left out by a Reactor that does not say. */
+  playback?: number;
   playing?: number;
   copies?: number;
   loginError?: string;
@@ -54,6 +56,8 @@ export interface YamataTuningGroupSpec {
   id: string;
   title: string;
   note?: string;
+  /** The group's switch. While it is off, the group's fields are neither shown nor saved. */
+  onOff?: { key: 'check_ahead'; label: string; note: string };
   fields: readonly YamataNumericFieldSpec[];
 }
 
@@ -89,6 +93,9 @@ export const YAMATA_TUNING_DEFAULTS: Readonly<YamataTuningSettings> = Object.fre
   big_hole_pieces: 5,
 });
 
+/** A number as the page writes it: 1,000. */
+const count = (n: number) => n.toLocaleString('en-US');
+
 export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
   {
     id: 'connections',
@@ -114,14 +121,35 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
         max: 100,
         step: 1,
       },
+    ],
+  },
+  {
+    id: 'forewatch',
+    title: 'Forewatch',
+    onOff: {
+      key: 'check_ahead',
+      label: 'Forewatch',
+      note: 'Checks in the background that every piece of the film is there, before you press play. It goes on while you watch. Missing pieces can stop a film halfway.',
+    },
+    fields: [
       {
         key: 'check_ahead_inflight',
-        label: 'Check ahead before you press play',
+        label: 'Pieces to check at once before you press play',
         hint: (d) =>
-          `Default: ${d.check_ahead_inflight} (4–1000). How many pieces of the copy that would play are checked at a time before you press play. Never more than your connections carry: 100 connections with 10 piece checks each allow 500, as half of them are for this. Higher finds missing pieces sooner; lower is gentler on your provider. While you watch it is always 4.`,
+          `Default: ${count(d.check_ahead_inflight)} (4–1,000). Every piece gets checked either way; a higher number is done sooner. Once you press play it drops to 4, so your film goes first.`,
         integer: true,
         min: 4,
         max: 1000,
+        step: 1,
+      },
+      {
+        key: 'big_hole_pieces',
+        label: 'Big hole threshold (pieces)',
+        hint: (d) =>
+          `Default: ${d.big_hole_pieces} (1–100). Consecutive missing pieces counted as a big hole while checking ahead. Higher ignores larger gaps; lower flags a copy as broken after fewer missing pieces.`,
+        integer: true,
+        min: 1,
+        max: 100,
         step: 1,
       },
     ],
@@ -166,22 +194,6 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
         min: 0.1,
         max: 10,
         step: 0.1,
-      },
-    ],
-  },
-  {
-    id: 'check-ahead',
-    title: 'During playback',
-    fields: [
-      {
-        key: 'big_hole_pieces',
-        label: 'Big hole threshold (pieces)',
-        hint: (d) =>
-          `Default: ${d.big_hole_pieces} (1–100). Consecutive missing pieces counted as a big hole while checking ahead. Higher ignores larger gaps; lower flags a copy as broken after fewer missing pieces.`,
-        integer: true,
-        min: 1,
-        max: 100,
-        step: 1,
       },
     ],
   },
@@ -272,18 +284,61 @@ export function toYamataTuningDraft(settings: Partial<YamataTuningSettings>): Ya
   };
 }
 
+/** The fields the form shows: a group switched off has none. */
+const shownFields = (draft: YamataTuningDraft) =>
+  YAMATA_TUNING_GROUPS.filter((group) => !group.onOff || draft[group.onOff.key]).flatMap((group) => group.fields);
+
+/** The form's fields for newly saved settings. A number out of sight, before and after, stays as it was typed. */
+export function redraftYamataTuning(before: YamataTuningDraft | null, settings: YamataTuningSettings): YamataTuningDraft {
+  const after = toYamataTuningDraft(settings);
+  if (!before) return after;
+  const seen = new Set([...shownFields(before), ...shownFields(after)].map((field) => field.key));
+  for (const { key } of ALL_YAMATA_NUMERIC_FIELDS) if (!seen.has(key)) after[key] = before[key];
+  return after;
+}
+
+/** What a save sends: the numbers shown, and the switch. One out of sight is left out, so what is saved stays. */
 export function validateYamataTuningDraft(draft: YamataTuningDraft): {
-  parsed?: YamataTuningSettings;
+  parsed?: Partial<YamataTuningSettings>;
   errors: YamataTuningFieldErrors;
 } {
-  const { numbers, errors } = parseNumbers(ALL_YAMATA_NUMERIC_FIELDS, draft);
+  const { numbers, errors } = parseNumbers(shownFields(draft), draft);
 
   if (Object.keys(errors).length > 0) return { errors };
 
-  return {
-    errors,
-    parsed: { ...(numbers as Record<YamataTuningNumericKey, number>), check_ahead: draft.check_ahead },
-  };
+  return { errors, parsed: { ...numbers, check_ahead: draft.check_ahead } };
+}
+
+/**
+ * How many connections playback has, as the Reactor says it; the page never works it out. Undefined while the look is
+ * under way; null when it does not say (an older Reactor, or none running).
+ */
+export function playbackConnections(engine: UsenetEngineStatus | null): number | null | undefined {
+  if (engine === null) return undefined;
+  return engine.reactor?.configured && engine.reactor.playback ? engine.reactor.playback : null;
+}
+
+/**
+ * The line under Forewatch's number: whether the connections carry what is typed now, and what to set when they don't.
+ * Empty when there is nothing to go by: connections not known, or a number that can't be used, which Save says.
+ */
+export function forewatchLine(draft: YamataTuningDraft, connections: number | null | undefined): string {
+  const fields = ALL_YAMATA_NUMERIC_FIELDS.filter((f) => f.key === 'check_ahead_inflight' || f.key === 'stat_inflight');
+  const { check_ahead_inflight: wanted, stat_inflight: each } = parseNumbers(fields, draft).numbers;
+  if (!connections || !wanted || !each) return '';
+
+  const one = connections === 1;
+  const carried = connections * each;
+  const sum = one ? `1 connection × ${each}` : `${count(connections)} connections × ${each} each`;
+  if (wanted === carried) return `Up to ${count(wanted)} at once: ${sum}.`;
+  if (wanted < carried) return `Up to ${count(wanted)} at once: ${sum} could carry ${count(carried)}.`;
+
+  const perConnection = fields.find((f) => f.key === 'stat_inflight')!;
+  const needed = Math.ceil(wanted / connections);
+  const short = `${count(wanted)} won't be reached: ${sum} ${one ? 'makes' : 'make'} ${count(carried)}`;
+  if (needed <= perConnection.max) return `${short}. Set ${perConnection.label} to ${needed}.`;
+  if (each === perConnection.max) return `${short}, the most your connections can carry.`;
+  return `${short}. The most is ${count(connections * perConnection.max)}, with ${perConnection.label} set to ${perConnection.max}.`;
 }
 
 function reactorMetricsOf(reactor?: YamataReactorHealthView): YamataReactorMetric[] {

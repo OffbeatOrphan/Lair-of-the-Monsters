@@ -6,6 +6,8 @@ import { Button, FormFooter, StateLine, TextField, Toggle, type SaveResult } fro
 import { resetYamataTuning, saveYamataTuning } from './yamataReactorApi';
 import {
   YAMATA_TUNING_GROUPS,
+  forewatchLine,
+  redraftYamataTuning,
   settingsToRestore,
   toYamataTuningDraft,
   validateYamataTuningDraft,
@@ -21,9 +23,9 @@ export type YamataTuningLoad =
   | { phase: 'failed'; why: string }
   | { phase: 'ready'; state: YamataTuningState };
 
-function SectionGroup({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+function SectionGroup({ title, note, searchTarget, children }: { title: string; note?: string; searchTarget?: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
+    <div data-search-target={searchTarget} className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
       <h3 className="m-0 text-[13px] font-semibold text-text-muted">{title}</h3>
       {note && <p className="m-0 text-[13px] text-text-muted">{note}</p>}
       {children}
@@ -33,6 +35,8 @@ function SectionGroup({ title, note, children }: { title: string; note?: string;
 
 interface TuningProps {
   load: YamataTuningLoad;
+  /** How many connections playback has (playbackConnections in yamataReactorModel.ts). */
+  connections: number | null | undefined;
   onUpdated: (state: YamataTuningState) => void;
 }
 
@@ -45,7 +49,7 @@ export function YamataReactorTuning(props: TuningProps) {
 }
 
 /** The form alone, for a page with a section of its own around it. */
-export function YamataReactorTuningForm({ load, onUpdated }: TuningProps) {
+export function YamataReactorTuningForm({ load, connections, onUpdated }: TuningProps) {
   const [draft, setDraft] = useState<YamataTuningDraft | null>(() =>
     load.phase === 'ready' ? toYamataTuningDraft(load.state.settings) : null,
   );
@@ -56,7 +60,7 @@ export function YamataReactorTuningForm({ load, onUpdated }: TuningProps) {
 
   useEffect(() => {
     if (load.phase === 'ready') {
-      setDraft(toYamataTuningDraft(load.state.settings));
+      setDraft((prev) => redraftYamataTuning(prev, load.state.settings));
     }
   }, [load]);
 
@@ -124,7 +128,7 @@ export function YamataReactorTuningForm({ load, onUpdated }: TuningProps) {
     try {
       const updated = await saveYamataTuning(checked.parsed);
       onUpdated(updated);
-      setDraft(toYamataTuningDraft(updated.settings));
+      setDraft((prev) => redraftYamataTuning(prev, updated.settings));
       setResult({ phase: 'done', ok: true, text: 'Saved', warning: updated.warning });
     } catch (err) {
       setResult({ phase: 'done', ok: false, text: (err as Error).message });
@@ -165,25 +169,39 @@ export function YamataReactorTuningForm({ load, onUpdated }: TuningProps) {
 
   return (
     <form noValidate className="flex flex-col gap-4 p-4" onSubmit={onSubmit}>
-      {YAMATA_TUNING_GROUPS.map((group) => (
-        <SectionGroup key={group.id} title={group.title} note={group.note}>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {group.id === 'check-ahead' && (
-              <div className="flex min-w-0 flex-col">
-                <Toggle
-                  label="Check ahead while playing"
-                  note={`Default: ${defaults.check_ahead ? 'On' : 'Off'}. Keeps checking upcoming pieces on spare connections while you watch; turn off to reduce background checks during playback.`}
-                  checked={currentDraft.check_ahead}
-                  onChange={(checked) => {
-                    setDraft((prev) => ({ ...(prev ?? currentDraft), check_ahead: checked }));
-                    setUndoSettings(null);
-                    if (result.phase === 'done') setResult({ phase: 'idle' });
-                  }}
-                />
-              </div>
-            )}
-            {group.fields.map(renderField)}
-          </div>
+      {YAMATA_TUNING_GROUPS.map(({ id, title, note, onOff, fields }) => (
+        <SectionGroup key={id} title={title} note={note} searchTarget={id === 'forewatch' ? id : undefined}>
+          {onOff && (
+            <Toggle
+              label={onOff.label}
+              note={onOff.note}
+              checked={currentDraft[onOff.key]}
+              onChange={(checked) => {
+                setDraft((prev) => ({ ...(prev ?? currentDraft), [onOff.key]: checked }));
+                setUndoSettings(null);
+                if (result.phase === 'done') setResult({ phase: 'idle' });
+              }}
+            />
+          )}
+          {(!onOff || currentDraft[onOff.key]) && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {fields.map((spec) =>
+                spec.key === 'check_ahead_inflight' ? (
+                  <div key={spec.key} className="flex min-w-0 flex-col gap-1.5">
+                    {renderField(spec)}
+                    {/* Room for its longest words, so that nothing moves as they change. */}
+                    {connections !== null && (
+                      <p aria-live="polite" className="m-0 min-h-[3lh] text-[13px] text-text">
+                        {forewatchLine(currentDraft, connections)}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  renderField(spec)
+                ),
+              )}
+            </div>
+          )}
         </SectionGroup>
       ))}
 

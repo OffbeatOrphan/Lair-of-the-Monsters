@@ -230,7 +230,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     assert.equal(await tuningRegion().getByLabel('Piece checks per connection').inputValue(), '10');
     await tuningRegion().getByLabel('Piece checks per connection').fill('12');
     await tuningRegion().getByLabel('Pieces to check before letting it out').fill('600');
-    const checkAheadSwitch = tuningRegion().getByRole('switch', { name: 'Check ahead while playing' });
+    const checkAheadSwitch = tuningRegion().getByRole('switch', { name: 'Forewatch' });
     assert.equal(await checkAheadSwitch.getAttribute('aria-checked'), 'true');
     await checkAheadSwitch.click();
     assert.equal(await checkAheadSwitch.getAttribute('aria-checked'), 'false');
@@ -255,7 +255,7 @@ test('Usenet page with active Yamata Reactor: rail, tuning save/reset/undo prese
     await openUsenet();
     assert.equal(await tuningRegion().getByLabel('Piece downloads per connection').inputValue(), '6');
     assert.equal(await tuningRegion().getByLabel('Pieces to check before letting it out').inputValue(), '600');
-    assert.equal(await tuningRegion().getByRole('switch', { name: 'Check ahead while playing' }).getAttribute('aria-checked'), 'false');
+    assert.equal(await tuningRegion().getByRole('switch', { name: 'Forewatch' }).getAttribute('aria-checked'), 'false');
 
     // 6. Reset to defaults + Undo restores BOTH visible edits and hidden overrides.
     await tuningRegion().getByRole('button', { name: 'Reset to defaults' }).click();

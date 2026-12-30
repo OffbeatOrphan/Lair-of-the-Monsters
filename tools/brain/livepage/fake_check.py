@@ -125,14 +125,14 @@ def build_script(seed: int = 1) -> list[tuple[float, dict[str, Any]]]:
         distributor_settings=[
             {"key": "piece_inflight", "label": "Body requests per connection", "value": 4, "default": 4},
             {"key": "stat_inflight", "label": "Stat requests per connection", "value": 10, "default": 10},
-            {"key": "check_ahead_inflight", "label": "Check ahead before you press play", "value": 500, "default": 500},
+            {"key": "check_ahead_inflight", "label": "Pieces to check at once before you press play", "value": 500, "default": 500},
             {"key": "send_threshold", "label": "Send threshold (pieces)", "value": send_threshold, "default": 300},
             {"key": "gate_threshold", "label": "Gate threshold (pieces)", "value": gate_threshold, "default": 750},
             {"key": "slow_copy_sec", "label": "Slow copy timeout (seconds)", "value": 4.5, "default": 4.5},
             {"key": "gate_wait_sec", "label": "Gate wait timeout (seconds)", "value": 2, "default": 2},
             {"key": "retry_late_sec", "label": "Late check retry (seconds)", "value": 0.5, "default": 0.5},
             {"key": "silent_provider_sec", "label": "Silent provider timeout (seconds)", "value": 2, "default": 2},
-            {"key": "check_ahead", "label": "Check ahead while playing", "value": True, "default": True},
+            {"key": "check_ahead", "label": "Forewatch", "value": True, "default": True},
             {"key": "big_hole_pieces", "label": "Big hole threshold (pieces)", "value": 5, "default": 5},
         ],
         features=[

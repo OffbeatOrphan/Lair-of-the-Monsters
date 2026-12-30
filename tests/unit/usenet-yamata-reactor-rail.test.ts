@@ -19,10 +19,12 @@ import {
   YAMATA_TUNING_DEFAULTS,
   YAMATA_TUNING_GROUPS,
   deriveYamataReactorRailView,
+  forewatchLine,
   isYamataReactorBackend,
   parseTuningReply,
   settingsToRestore,
   sanitizeUserFacingReactorText,
+  redraftYamataTuning,
   toYamataTuningDraft,
   validateYamataTuningDraft,
 } from '../../ui/src/app/usenet/yamataReactorModel.ts';
@@ -36,10 +38,10 @@ test('Yamata Reactor tuning shows the numbers that do something, downloads and c
     'piece_inflight',
     'stat_inflight',
     'check_ahead_inflight',
+    'big_hole_pieces',
     'gate_threshold',
     'slow_copy_sec',
     'retry_late_sec',
-    'big_hole_pieces',
   ]);
   const [downloads, checks] = ALL_YAMATA_NUMERIC_FIELDS;
   assert.deepEqual([downloads.label, checks.label], ['Piece downloads per connection', 'Piece checks per connection']);
@@ -64,6 +66,56 @@ test('validateYamataTuningDraft validates bounds and excludes hidden keys', () =
   assert.match(badRange.errors.stat_inflight ?? '', /between 1 and 100/);
   assert.match(badRange.errors.piece_inflight ?? '', /between 1 and 20/);
   assert.match(badRange.errors.slow_copy_sec ?? '', /between 1 and 10/);
+});
+
+test('Forewatch is a group of its own, straight after the piece checks', () => {
+  assert.deepEqual(YAMATA_TUNING_GROUPS.map((g) => g.title), ['Shared pool requests', 'Forewatch', 'Egress', 'Timeouts and pacing']);
+  const [atOnce, bigHole] = YAMATA_TUNING_GROUPS[1].fields;
+  assert.deepEqual([atOnce.label, bigHole.label], ['Pieces to check at once before you press play', 'Big hole threshold (pieces)']);
+  assert.equal(
+    atOnce.hint(YAMATA_TUNING_DEFAULTS),
+    'Default: 500 (4–1,000). Every piece gets checked either way; a higher number is done sooner. Once you press play it drops to 4, so your film goes first.',
+  );
+});
+
+test('the line under the Forewatch number says what is reached, from what is typed and the connections playback has', () => {
+  const line = (atOnce: string, perConnection: string, connections: number | undefined) =>
+    forewatchLine({ ...toYamataTuningDraft({}), check_ahead_inflight: atOnce, stat_inflight: perConnection }, connections);
+
+  // Reached.
+  assert.equal(line('500', '10', 50), 'Up to 500 at once: 50 connections × 10 each.');
+  assert.equal(line('1000', '20', 50), 'Up to 1,000 at once: 50 connections × 20 each.');
+  // Reached with room left: the sum is not the number, so the line says what it is.
+  assert.equal(line('200', '10', 50), 'Up to 200 at once: 50 connections × 10 each could carry 500.');
+  // Not reached: the lowest number of piece checks that would do, rounded up.
+  assert.equal(line('1000', '10', 50), "1,000 won't be reached: 50 connections × 10 each make 500. Set Piece checks per connection to 20.");
+  assert.equal(line('501', '10', 50), "501 won't be reached: 50 connections × 10 each make 500. Set Piece checks per connection to 11.");
+  // A small plan: no allowed number of piece checks reaches it.
+  assert.equal(line('500', '10', 2), "500 won't be reached: 2 connections × 10 each make 20. The most is 200, with Piece checks per connection set to 100.");
+  assert.equal(line('500', '100', 2), "500 won't be reached: 2 connections × 100 each make 200, the most your connections can carry.");
+  assert.equal(line('500', '10', 1), "500 won't be reached: 1 connection × 10 makes 10. The most is 100, with Piece checks per connection set to 100.");
+  assert.equal(line('10', '10', 1), 'Up to 10 at once: 1 connection × 10.');
+  // Nothing to say: the connections are not known, or a number can't be used (Save says so).
+  assert.equal(line('500', '10', undefined), '');
+  assert.equal(line('500', '10', 0), '');
+  for (const bad of ['', '3', '1001', '4.5', 'x']) assert.equal(line(bad, '10', 50), '', bad);
+  for (const bad of ['', '0', '101', '1.5']) assert.equal(line('500', bad, 50), '', bad);
+});
+
+test('with Forewatch off its numbers are not asked for or saved, and what was typed is kept for when it is on again', () => {
+  const typed = { ...toYamataTuningDraft({}), check_ahead: false, check_ahead_inflight: '9999', big_hole_pieces: '7', piece_inflight: '6' };
+  const off = validateYamataTuningDraft(typed);
+  assert.deepEqual(off.errors, {}, 'no refusal for a number nobody sees');
+  assert.equal(off.parsed?.check_ahead, false);
+  assert.ok(!('check_ahead_inflight' in off.parsed!) && !('big_hole_pieces' in off.parsed!), 'left out, so the saved ones stay');
+  assert.match(validateYamataTuningDraft({ ...typed, check_ahead: true }).errors.check_ahead_inflight ?? '', /between 4 and 1000/);
+
+  // After the save: the saved numbers, and the ones out of sight as they were typed.
+  const saved = { ...YAMATA_TUNING_DEFAULTS, check_ahead: false, piece_inflight: 6 };
+  assert.deepEqual(redraftYamataTuning(typed, saved), typed);
+  // On again (a reset): all as saved.
+  assert.deepEqual(redraftYamataTuning(typed, YAMATA_TUNING_DEFAULTS), toYamataTuningDraft(YAMATA_TUNING_DEFAULTS));
+  assert.deepEqual(redraftYamataTuning(null, saved), toYamataTuningDraft(saved));
 });
 
 test('the form shows no number of a first step, and says the time limit is for the whole check', () => {

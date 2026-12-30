@@ -25,14 +25,14 @@ GATE_THRESHOLD = 750  # distributor/CONTRACT.md: gate_threshold
 DISTRIBUTOR_SETTINGS = (
     ('piece_inflight', 'Body requests per connection', 4),
     ('stat_inflight', 'Stat requests per connection', 10),
-    ('check_ahead_inflight', 'Check ahead before you press play', 500),
+    ('check_ahead_inflight', 'Pieces to check at once before you press play', 500),
     ('send_threshold', 'Send threshold (pieces)', SEND_THRESHOLD),
     ('gate_threshold', 'Gate threshold (pieces)', GATE_THRESHOLD),
     ('slow_copy_sec', 'Slow copy timeout (seconds)', 4.5),
     ('gate_wait_sec', 'Gate wait timeout (seconds)', 2),
     ('retry_late_sec', 'Late check retry (seconds)', 0.5),
     ('silent_provider_sec', 'Silent provider timeout (seconds)', 2),
-    ('check_ahead', 'Check ahead while playing', True),
+    ('check_ahead', 'Forewatch', True),
     ('big_hole_pieces', 'Big hole threshold (pieces)', 5),
 )
 
@@ -63,8 +63,8 @@ FEATURES_040 = [
      'what': 'Checks 300 spread pieces before continuing to prepare a copy in the Yamata Reactor.'},
     {'id': 'gate_open', 'name': 'Two-stage gate (open at 750)',
      'what': 'Checks up to 750 spread pieces and holds first pieces before playing.'},
-    {'id': 'check_ahead', 'name': 'Check-ahead while watching',
-     'what': 'Scans unchecked pieces on spare connections while a film plays and marks big holes dead after.'},
+    {'id': 'check_ahead', 'name': 'Forewatch',
+     'what': 'Checks every piece of the film in the background, before a press and while it plays, and marks a copy with a big hole dead after.'},
     {'id': 'priority_share', 'name': 'Playing films come first',
      'what': 'A long playing film stays smooth while browsing and while other films open beside it.'},
     {'id': 'distributor_recovery', 'name': 'Yamata Reactor recovery',
@@ -128,7 +128,7 @@ def evaluate_features(check, outcomes, steps=(), kf_text=''):
 
     # 5. check_ahead
     if 'big_hole' in kf_text or 'big hole' in kf_text.lower():
-        results['check_ahead'] = ('worked', 'Check-ahead caught a big hole while watching.', None)
+        results['check_ahead'] = ('worked', 'Forewatch caught a big hole.', None)
     else:
         results['check_ahead'] = ('never came up', 'Enabled, but no big hole occurred in this check.', None)
 
