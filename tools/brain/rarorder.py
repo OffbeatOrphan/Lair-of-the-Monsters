@@ -43,7 +43,10 @@ def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1:
         sys.exit('usage: python3 -I tools/brain/rarorder.py <file.nzb>')
-    host, port, user, pw = nntp.provider()
+    try:
+        host, port, user, pw = nntp.provider()
+    except (FileNotFoundError, ValueError) as e:
+        sys.exit(str(e))
     parts = []
     for f in ET.parse(args[0]).getroot().findall('n:file', NS):
         name = re.search(r'"([^"]+)"', f.get('subject')).group(1)

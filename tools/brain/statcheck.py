@@ -27,7 +27,10 @@ def main(argv=None):
     if len(args) != 1:
         sys.exit('usage: python3 -I tools/brain/statcheck.py <file.nzb>')
     arts = articles(args[0])
-    host, port, user, pw = nntp.provider()
+    try:
+        host, port, user, pw = nntp.provider()
+    except (FileNotFoundError, ValueError) as e:
+        sys.exit(str(e))
     q = queue.Queue()
     for a in arts:
         q.put(a)
