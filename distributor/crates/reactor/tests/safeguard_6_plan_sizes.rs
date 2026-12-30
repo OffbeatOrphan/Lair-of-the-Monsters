@@ -113,8 +113,7 @@ async fn each<F: Future<Output = ()> + Send + 'static>(
     for plan in plans {
         let world = world(plan);
         all.spawn(async move {
-            let turn = TURNS.acquire_many(turns(plan)).await;
-            let turn = turn.expect("never closed");
+            let turn = (TURNS.acquire_many(turns(plan)).await).expect("never closed");
             let said = tokio::spawn(world).await;
             drop(turn);
             (plan, said.is_ok())
