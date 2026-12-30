@@ -68,6 +68,7 @@ fn usable(plan: usize) -> usize {
         1 | 4 => plan,
         10 => 9,
         20 => 18,
+        50 => 45,
         100 => 95,
         _ => panic!("say how many for {plan}"),
     }
@@ -268,9 +269,16 @@ async fn player(world: &World, id: &str, piece: usize) -> JoinSet<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn playback_by_itself_opens_no_more_than_25() {
     let mut cases = JoinSet::new();
-    for (plan, check_ahead) in [(4, false), (20, false), (100, false), (100, true)] {
+    // The last has two providers, of one level: they share the 25.
+    for (plans, check_ahead) in [
+        (&[4][..], false),
+        (&[20], false),
+        (&[100], false),
+        (&[100], true),
+        (&[50, 50], false),
+    ] {
         cases.spawn(async move {
-            let world = world_of(&[plan], check_ahead).await;
+            let world = world_of(plans, check_ahead).await;
             for id in ["a", "b"] {
                 big_film(&world, id, 400, Duration::from_millis(150));
             }
@@ -281,14 +289,16 @@ async fn playback_by_itself_opens_no_more_than_25() {
             let second = player(&world, "b", 0).await;
             tokio::time::sleep(Duration::from_secs(3)).await;
             let both = provider.peak();
-            println!("plan {plan}, check ahead {check_ahead}: {alone} alone, {both} with another");
+            println!(
+                "plans {plans:?}, check ahead {check_ahead}: {alone} alone, {both} with another"
+            );
             drop((first, second));
             // On a busy machine a reader may come to wait for a piece, and that opens one more.
-            let most = usable(plan).min(PLAYBACK_MOST);
-            let some = most..=usable(plan).min(PLAYBACK_MOST + 2);
+            let usable: usize = plans.iter().map(|&plan| usable(plan)).sum();
+            let some = usable.min(PLAYBACK_MOST)..=usable.min(PLAYBACK_MOST + 2);
             assert!(
                 some.contains(&alone) && some.contains(&both),
-                "plan {plan}, check ahead {check_ahead}"
+                "plans {plans:?}, check ahead {check_ahead}"
             );
         });
     }
@@ -392,6 +402,27 @@ async fn connections_that_died_before_the_spare_ones_closed_do_not_all_come_back
     let (_, asked) = posted(&world, "two", 600, late(100));
     prepare(&world, &asked).await;
     goes_down_to_alive(&world, PLAYBACK_MOST).await;
+}
+
+/// A film that is open keeps what playback may use, and without one the film's start is all there is to keep.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_prepare_leaves_an_open_film_its_connections() {
+    let check = async |watched: bool, stay: usize| {
+        let world = world(100).await;
+        let film = big_film(&world, "a", 400, Duration::from_millis(20));
+        if watched {
+            jump(&world, "a", &film, 0).await; // the film is open from now on
+        }
+        let (_, asked) = posted(&world, "two", 600, late(100));
+        prepare(&world, &asked).await;
+        let peak = world.provider.peak();
+        assert!(peak > PLAYBACK_MOST, "the Prepare opened only {peak}");
+        goes_down_to(&world, stay).await;
+        let open = world.provider.open();
+        println!("a film is open {watched}: {open} stay");
+        assert_eq!(open, stay, "a film is open: {watched}");
+    };
+    tokio::join!(check(true, PLAYBACK_MOST), check(false, SPARE));
 }
 
 /// The dead ones are not counted: the provider sees them close later.
