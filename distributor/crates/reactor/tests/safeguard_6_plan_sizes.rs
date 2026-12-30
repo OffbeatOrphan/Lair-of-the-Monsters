@@ -86,8 +86,15 @@ fn free_places(plan: usize) -> usize {
     (plan / 10).min(5)
 }
 
-/// So many worlds run side by side, whatever the test: more would slow each other down.
+/// So many worlds run side by side, whatever the test: more would slow each other down. One with a large plan counts for
+/// several ([`turns`]).
 static TURNS: Semaphore = Semaphore::const_new(16);
+
+/// The stand-in provider has two threads for each connection, so a plan of 100 is as much work as many small ones: at most
+/// five of those run at once.
+fn turns(plan: usize) -> u32 {
+    if plan >= 100 { 3 } else { 1 }
+}
 
 static FILM: LazyLock<Vec<u8>> = LazyLock::new(|| {
     let mut film = video(JUMPS * JUMP * PIECE);
@@ -104,7 +111,8 @@ async fn each<F: Future<Output = ()> + Send + 'static>(
     for plan in plans {
         let world = world(plan);
         all.spawn(async move {
-            let turn = TURNS.acquire().await.expect("never closed");
+            let turn = TURNS.acquire_many(turns(plan)).await;
+            let turn = turn.expect("never closed");
             let said = tokio::spawn(world).await;
             drop(turn);
             (plan, said.is_ok())
