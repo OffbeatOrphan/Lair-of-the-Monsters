@@ -625,7 +625,8 @@ async fn clearing_all_ends_active_checks_and_forgets_what_they_found() {
     let gone = world.ask("DELETE", "/v1/check/f", "", "").await;
     assert_eq!(gone.status, 404, "{}", gone.json());
 
-    // What g found before clear was forgotten too, so a new check asks every piece again.
+    // What g found before clear was forgotten too, so once prepared again a new check asks every piece again.
+    film(&world, "g", 300, Fault::None);
     begin(&world, "g").await;
     until("g asked again", || {
         world.provider.asks("STAT", "g-") >= after_g + 300

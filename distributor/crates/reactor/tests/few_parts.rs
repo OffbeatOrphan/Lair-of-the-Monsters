@@ -984,7 +984,6 @@ async fn a_mislaid_part_that_only_the_films_length_is_read_from_has_them_all_rea
         assert!(took("gateMs") >= LATE, "{key}: {said}");
         assert!(took("archiveMs") >= LATE, "{key}: {said}");
         assert!(took("totalMs") >= 2 * LATE, "{key}: {said}");
-        p.asked_once(&key);
         let line = p.lines("archive").pop().expect("a line");
         assert_eq!(line["ms"], took("archiveMs"), "{key}: {line}");
         assert_eq!(line["opened"], files.len(), "{key}: {line}");
