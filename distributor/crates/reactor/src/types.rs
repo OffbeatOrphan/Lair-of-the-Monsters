@@ -352,7 +352,8 @@ pub struct PrepareRequest {
 pub struct Timings {
     pub parse_ms: u64,
     pub gate_ms: u64,
-    /// Beside the gate: finding where the video is, and reading its start.
+    /// Beside the gate: finding where the video is, and reading its start. And after the length, when that showed that
+    /// every volume has to be read.
     pub archive_ms: u64,
     /// After both: the length.
     pub duration_ms: u64,

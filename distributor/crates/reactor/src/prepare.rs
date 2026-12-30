@@ -2074,8 +2074,8 @@ async fn prepare(
         Ok((found, head, settle_ms + ms(since)))
     };
     let both = tokio::try_join!(gated, located).map_err(|e| scoped(e, target.of_pack));
-    let (gate_ms, (mut found, mut head, archive_ms)) = both?;
-    (timings.gate_ms, timings.archive_ms) = (gate_ms, archive_ms);
+    let (gate_ms, (mut found, mut head, mut archive_ms)) = both?;
+    timings.gate_ms = gate_ms;
 
     // Not beside the gate: its questions could use up the time there is for a length that is further on.
     let since = Instant::now();
@@ -2089,17 +2089,20 @@ async fn prepare(
         }
     };
     let mut length = tokio::time::timeout(MOST_FOR_LENGTH, length).await;
+    timings.duration_ms = ms(since);
     if is_mislaid(&volumes) {
         // Seen only now, by the part that holds the length: that is then left unknown.
         length = Ok(None);
+        let since = Instant::now();
         let again = async {
             let found = search.look_at_all(&volumes).await?;
             let head = found.start(&volumes).await?;
             Ok((found, head))
         };
         (found, head) = again.await.map_err(|e| scoped(e, target.of_pack))?;
+        archive_ms += ms(since);
     }
-    timings.duration_ms = ms(since);
+    timings.archive_ms = archive_ms;
     if volumes.len() > 1 {
         let opened = volumes.iter().filter(|v| v.layout.get().is_some()).count();
         let said = json!({"opened": opened, "worked_out": volumes.len() - opened});
