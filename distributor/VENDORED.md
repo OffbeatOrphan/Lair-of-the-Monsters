@@ -70,6 +70,7 @@ What differs from upstream, all of it:
     doubted connection, and `worker_with_budget` does while a new one can be made or is being made. While the provider
     still counts the dead ones and none is left (`State::dead_still_count`, `State::next_try`), `blocked` says no, and `worker_with_budget` and
     `open_with_cancel` wait for the next try, not fail. `open_with_cancel` tells `proofs` how a connect ended, for the log.
+    `RECOVERY_STEPS` begins at 0.1 s, not 0.25 s.
     `Pool::replace_dead` and `State::has_room` are new, and what `proof.rs` needs is `pub(crate)`.
   - `src/client.rs`: `Client::replace_dead`. The reactor calls it every second while a film is open.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.

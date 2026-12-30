@@ -329,10 +329,13 @@ pub(crate) const RECOVERY_GRACE: Duration = Duration::from_secs(5);
 /// Longest time an enabled production worker drains abandoned diagnostic replies after
 /// handover before closing its socket so permits and background work stay bounded.
 const HANDOVER_DRAIN: Duration = Duration::from_secs(5);
-/// Delays between recovery connects after a refusal; the last repeats.
-const RECOVERY_STEPS: [Duration; 3] = [
-    Duration::from_millis(250),
-    Duration::from_millis(500),
+/// Delays between recovery connects after a refusal; the last repeats. Short at first, for a provider soon stops counting
+/// a closed connection and a jump may wait for it; one that goes on refusing is asked no more than once a second.
+const RECOVERY_STEPS: [Duration; 5] = [
+    Duration::from_millis(100),
+    Duration::from_millis(200),
+    Duration::from_millis(400),
+    Duration::from_millis(800),
     Duration::from_secs(1),
 ];
 

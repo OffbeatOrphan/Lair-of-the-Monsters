@@ -255,3 +255,32 @@ async fn a_late_answer_is_waited_for_when_there_is_no_other_way() {
     assert_eq!(pieces_asked(provider, 20), 24);
     assert_eq!(provider.logins(), logins, "none was taken for dead");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_login_is_tried_again_soon_but_not_over_and_over() {
+    let watching = Watching::new(1).await;
+    tokio::time::sleep(PAUSE).await;
+    let provider = &watching.world.provider;
+    let logins = provider.logins();
+    provider.die();
+    provider.refuse(3);
+    let took = watching.jump(20).await;
+    println!("refused 3 times: {took:?}");
+    // Half a second to know it, then pauses of 0.1, 0.2 and 0.4 s. It was 2.5 s.
+    assert!(took < Duration::from_millis(1700), "{took:?}");
+    assert_eq!(provider.logins(), logins + 4);
+
+    // One that goes on refusing is not asked more often than once in 0.8 s, after the first few.
+    tokio::time::sleep(PAUSE).await;
+    let logins = provider.logins();
+    provider.die();
+    provider.refuse(1000);
+    let _ = tokio::time::timeout(
+        Duration::from_secs(5),
+        watching.world.part("film", "11800000-11900000"),
+    )
+    .await;
+    let tries = provider.logins() - logins;
+    println!("tries in 5 s: {tries}");
+    assert!((3..=9).contains(&tries), "{tries}");
+}
