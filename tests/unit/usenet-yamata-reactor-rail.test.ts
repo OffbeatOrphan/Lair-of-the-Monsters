@@ -200,7 +200,7 @@ test('GET /api/usenet/reactor names the Reactor and its health, and the rail tur
 });
 
 test('saving the tuning form keeps the saved numbers the form does not show, and Undo brings them all back after a reset', async () => {
-  const stored = { stat_inflight: 24, gate_wait_sec: 3, silent_provider_sec: 8, piece_inflight: 8 };
+  const stored = { gate_wait_sec: 3, silent_provider_sec: 8, piece_inflight: 8 };
   await withRoutes({ ...REACTOR, ok: true, message: '' }, async (call, saved) => {
     const before = parseTuningReply(await call('GET', '/api/distributor-settings'));
     const checked = validateYamataTuningDraft({ ...toYamataTuningDraft(before.settings), piece_inflight: '6' });
