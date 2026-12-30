@@ -232,7 +232,7 @@ const scenarios = [
   {
     // The backup answers with its own copy of a Release the list already holds (on the first indexer), whose
     // Health check failed, and with a new sure Source. The copy joins the Release and is not hunted again; the new one
-    // plays. Through a press of Pulse Hunt (the Walk) and a clicked entry (its walk-on).
+    // plays. Through a press of Pulse Hunt and of a clicked entry that fails (Pulse Hunt takes over).
     name: "a backup's copy of a Release the list holds is not hunted twice",
     run: async w => {
       for (const clicked of [false, true]) {
@@ -255,7 +255,7 @@ const scenarios = [
     },
   },
   {
-    // A clicked sure Source still preparing after the first-Source switch: Pulse Hunt goes on beside it. The list's other
+    // A clicked sure Source still preparing after the slow-click time: Pulse Hunt goes on beside it. The list's other
     // sure Sources fail, so the backup is asked before the maybe, and its sure Source plays, also when the clicked one
     // then fails its Health check.
     name: "beside a slow clicked entry the hunt asks the backup when every other sure Source failed, and plays the backup's sure Source",

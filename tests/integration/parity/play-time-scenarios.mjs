@@ -428,7 +428,7 @@ async function playEntryPlays(w, id, release) {
   return lines;
 }
 
-/** List a title and click the entry of this Release (the Ambush off: the entry walks on alone). */
+/** List a title and click the entry of this Release (the Ambush off: no hunt has begun before the click). */
 async function entryPlays(w, id, clicked, release = clicked) {
   return withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
     const { result: r, lines } = await withLogs(async () => {
@@ -638,8 +638,8 @@ export const playTimeScenarios = [
   },
   {
     // A dead mark written on one indexer's Source, before the upload was found on the other indexer too, covers
-    // the Release: its first Source (the suite's indexer's, never marked) is not grabbed, and a clicked list entry's
-    // walk-on passes the Release by and plays the one below.
+    // the Release: its first Source (the suite's indexer's, never marked) is not grabbed, and Pulse Hunt, taking over
+    // from a clicked list entry, passes the Release by and plays the one below.
     id: 'a-list-entry-walk-on-passes-by-a-release-dead-on-one-indexer',
     run: w => withIndexer(w, w.second.entry, async () => {
       const { id, releases: [dead, ok] } = offerReleases(w, [{ tag: 'entrydead-a', on: 'second', dead: true }, { tag: 'entrydead-ok', on: 'one' }]);
@@ -658,7 +658,7 @@ export const playTimeScenarios = [
     }),
   },
   {
-    // A clicked list entry's walk-on takes a Release's NZB the same way: the first indexer refuses (429),
+    // A clicked list entry takes its Release's NZB the same way: the first indexer refuses (429),
     // the Release's Source on the other indexer plays, checked once, and the Release stays alive.
     id: 'a-list-entry-plays-a-release-from-the-other-indexer-when-the-first-refuses',
     run: w => withIndexer(w, w.second.entry, async () => {
@@ -765,7 +765,7 @@ export const playTimeScenarios = [
   {
     // The list deadline with the list cache on: a second list request while the
     // slow indexer is still out is served from the cache, which holds the fast indexer's answer alone. Its Regeneration
-    // group takes the late Sources too: its entry (On Click) is dead, and the walk-on plays the slow indexer's Source.
+    // group takes the late Sources too: its entry (On Click) is dead, and Pulse Hunt takes over with the slow indexer's Source.
     id: 'a-list-served-from-the-cache-while-a-slow-indexer-is-out-takes-its-late-sources',
     run: w => withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
       const { id, fast: [dead], slow: [late] } = offerFastAndSlow(w, 'latecache', [{ tag: 'latecache-fast', kind: 'dead' }], [{ tag: 'latecache-slow' }]);
@@ -2010,9 +2010,9 @@ export const playTimeFailureScenarios = [
     run: w => assertRefusingIndexerSkipped(w, w.refusing, 'refused-three', 3),
   },
   {
-    // A clicked list entry's walk-on is a Walk too. Its Sources are walked one at a time, so
-    // an indexer refusing every grab (429) is asked once, then its other Sources are passed by for the rest of the
-    // walk-on, said once; a Healthy Source from another indexer below still plays, and no refused Source is dead.
+    // Pulse Hunt taking over from a clicked list entry that fails is a Walk too. Its Sources are walked one at a time
+    // here, so an indexer refusing every grab (429) is asked once, then its other Sources are passed by for the rest of
+    // the Walk, said once; a Healthy Source from another indexer below still plays, and no refused Source is dead.
     id: 'a-list-entry-walk-on-asks-a-refusing-indexer-once-and-skips-it',
     run: w => assertRefusingIndexerSkipped(w, w.refusing, 'entry-refused', 1, { listEntry: true }),
   },
@@ -2022,8 +2022,8 @@ export const playTimeFailureScenarios = [
     run: w => assertRefusingIndexerSkipped(w, w.limited, 'entry-limited', 1, { listEntry: true }),
   },
   {
-    // 40 Sources the indexer says are gone (404) from a clicked list entry down. The walk-on marks each one it
-    // grabs dead, stops after 30 grabs, says so once, and the play ends as when the list runs out: the failure video.
+    // 40 Sources the indexer says are gone (404), the top one clicked. Pulse Hunt takes over: each one grabbed is marked
+    // dead, the showing stops after 30 grabs, says so once, and the play ends as when the list runs out: the failure video.
     // The 10 below the 30th are not grabbed, so they stay in the list.
     id: 'a-list-entry-walk-on-of-gone-sources-stops-at-30-grabs-and-marks-them-dead',
     run: w => withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
@@ -2214,7 +2214,7 @@ export const keepAliveScenarios = [
 ];
 
 /**
- * The go-back after the first-Source switch across a self-redirect, the first Source still preparing: in a
+ * The go-back after the slow-click time across a self-redirect, the first Source still preparing: in a
  * suite of its own (parity-go-back-preparing.mjs), since it waits out a player's 60 s window.
  */
 export const goBackPreparingScenarios = [
@@ -2252,7 +2252,7 @@ export const goBackPreparingScenarios = [
 ];
 
 /**
- * The go-back after the first-Source switch across a self-redirect, the first Source ready meanwhile: in a
+ * The go-back after the slow-click time across a self-redirect, the first Source ready meanwhile: in a
  * suite of its own (parity-go-back-ready.mjs), since it takes about 60 s and each suite process has 120 s.
  */
 export const goBackReadyScenarios = [
@@ -2334,7 +2334,7 @@ async function askOnce(url, timeoutMs = 30000) {
  * The skip is logged once, the Play entry plays Healthy, and no refused Source is dead.
  */
 function assertRefusingIndexerSkipped(w, refuser, prefix, candidateCount = 1, { listEntry = false } = {}) {
-  // A clicked list entry walks on alone: the Ambush off, so no run of the Play entry meets the refusal first.
+  // A clicked list entry has the Ambush off, so no run of the Play entry meets the refusal before the click.
   const settings = listEntry ? { candidateCount, whenToResolve: 'on-tile-selection' } : { candidateCount };
   return withSettings(w, settings, () => withIndexer(w, refuser.entry, async () => {
     const id = `tt${nextImdb++}`;

@@ -5,7 +5,8 @@ import { useState, type FormEvent } from 'react';
 import { row } from '@/components/layout';
 import { Button, FormFooter, StateLine, TextField, type SaveResult } from '@/components/form';
 import { cn } from '@/lib/utils';
-import { saveClickedFails, saveSlowClickSeconds, SLOW_CLICK_MAX_SECONDS, type Playback } from './api';
+import { saveClickedFails, saveSlowClickSeconds, type Playback } from './api';
+import { SLOW_CLICK } from './slowClick';
 
 const CHOICES: { value: Playback['clickedFails']; name: string; how: string }[] = [
   { value: 'pulse-hunt', name: 'Pulse Hunt takes over', how: 'Plays the Source Pulse Hunt has ready, or the next good one it finds' },
@@ -16,6 +17,8 @@ type Props = { playback: Playback; setPlayback: (p: Playback) => void };
 
 export function ClickedEntry({ playback, setPlayback }: Props) {
   const [saving, setSaving] = useState<SaveResult>({ phase: 'idle' });
+  // Held here, not in SlowClick, so that seconds typed but not saved are still there after Stop and back.
+  const [seconds, setSeconds] = useState(String(playback.slowClickSeconds));
   const pick = async (value: Playback['clickedFails']) => {
     if (saving.phase === 'busy' || value === playback.clickedFails) return;
     setSaving({ phase: 'busy' });
@@ -53,7 +56,7 @@ export function ClickedEntry({ playback, setPlayback }: Props) {
         ))}
       </div>
       <SavedLine result={saving} />
-      {playback.clickedFails === 'pulse-hunt' && <SlowClick playback={playback} setPlayback={setPlayback} />}
+      {playback.clickedFails === 'pulse-hunt' && <SlowClick draft={seconds} setDraft={setSeconds} setPlayback={setPlayback} />}
     </div>
   );
 }
@@ -68,16 +71,17 @@ function SavedLine({ result }: { result: SaveResult }) {
   );
 }
 
+type SlowClickProps = Pick<Props, 'setPlayback'> & { draft: string; setDraft: (seconds: string) => void };
+
 /** How long a slow clicked Source is waited for alone. */
-function SlowClick({ playback, setPlayback }: Props) {
-  const [draft, setDraft] = useState(String(playback.slowClickSeconds));
+function SlowClick({ draft, setDraft, setPlayback }: SlowClickProps) {
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<SaveResult>({ phase: 'idle' });
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const seconds = draft.trim() === '' ? NaN : Number(draft);
-    if (!Number.isInteger(seconds) || seconds < 0 || seconds > SLOW_CLICK_MAX_SECONDS) {
-      setError(`Must be a whole number from 0 to ${SLOW_CLICK_MAX_SECONDS}.`);
+    if (!Number.isInteger(seconds) || seconds < 0 || seconds > SLOW_CLICK.maxSeconds) {
+      setError(`Must be a whole number from 0 to ${SLOW_CLICK.maxSeconds}.`);
       setResult({ phase: 'done', ok: false, text: 'Not saved' });
       return;
     }
@@ -98,7 +102,7 @@ function SlowClick({ playback, setPlayback }: Props) {
         type="number"
         inputMode="numeric"
         min={0}
-        max={SLOW_CLICK_MAX_SECONDS}
+        max={SLOW_CLICK.maxSeconds}
         step={1}
         className="max-w-40 tabular-nums"
         value={draft}
@@ -107,7 +111,7 @@ function SlowClick({ playback, setPlayback }: Props) {
           setError(undefined);
           if (result.phase === 'done') setResult({ phase: 'idle' });
         }}
-        hint="Default: 5. If the Source you clicked isn't ready by then, Pulse Hunt gets its next one ready beside it, and whichever is ready first plays. That uses more indexer downloads, and the one that plays can be a lesser copy. 0 waits for the one you clicked, however long it takes."
+        hint={`Default: ${SLOW_CLICK.defaultSeconds}. If the Source you clicked isn't ready by then, Pulse Hunt gets its next one ready beside it, and whichever is ready first plays. That uses more indexer downloads, and the one that plays can be a lesser copy. 0 waits only for the one you clicked.`}
         error={error}
       />
       <FormFooter result={result} busyText="Saving…">

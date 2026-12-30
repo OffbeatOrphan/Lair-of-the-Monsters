@@ -13,6 +13,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 import { REPO_ROOT } from './redirect-config.ts';
+import { SLOW_CLICK } from '../../src/play/timeoutDefaults.ts';
 
 const RELEASE = 'Neon.Horizon.2025.2160p.BluRay.REMUX.HEVC.HDR10+.TrueHD.Atmos-GALAXY';
 
@@ -238,19 +239,27 @@ test('How the list looks on Playback: preview, draft/save/discard, search, old l
     const seconds = clicking.getByRole('spinbutton', { name: 'Seconds to wait for a slow Source' });
     const play = async () => (await api('/api/config')).body.play;
     await takesOver.waitFor();
-    assert.deepEqual([await takesOver.isChecked(), await seconds.inputValue()], [true, '5'], 'as Codename: Kaiju comes');
-    await seconds.fill('51');
+    assert.deepEqual([await takesOver.isChecked(), await seconds.inputValue()], [true, String(SLOW_CLICK.defaultSeconds)], 'as Codename: Kaiju comes');
+    await clicking.getByText(`Default: ${SLOW_CLICK.defaultSeconds}. `).waitFor();
+    await seconds.fill(String(SLOW_CLICK.maxSeconds + 1));
     await clicking.getByRole('button', { name: 'Save' }).click();
-    await clicking.getByText('Must be a whole number from 0 to 50.').waitFor();
-    assert.equal((await play()).slowClickSeconds, 5, 'nothing saved');
+    await clicking.getByText(`Must be a whole number from 0 to ${SLOW_CLICK.maxSeconds}.`).waitFor();
+    assert.equal((await play()).slowClickSeconds, SLOW_CLICK.defaultSeconds, 'nothing saved');
     await seconds.fill('8');
     await clicking.getByRole('button', { name: 'Save' }).click();
     await clicking.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
     assert.equal((await play()).slowClickSeconds, 8);
+    // With Stop there is nothing to prepare beside it, so the field goes. The seconds' own "Saved" can still stand until
+    // then: the field's going says that the choice is saved. Seconds typed but not saved are there again after it.
+    await seconds.fill('12');
     await stop.click();
-    await clicking.getByRole('status').filter({ hasText: 'Saved' }).waitFor();
+    await seconds.waitFor({ state: 'detached' });
     assert.deepEqual([(await play()).clickedFails, (await play()).slowClickSeconds], ['stop', 8]);
-    assert.equal(await seconds.count(), 0, 'with Stop there is nothing to prepare beside it');
+    await takesOver.click();
+    await seconds.waitFor();
+    assert.deepEqual([await seconds.inputValue(), (await play()).slowClickSeconds], ['12', 8], 'typed seconds are kept, still not saved');
+    await stop.click();
+    await seconds.waitFor({ state: 'detached' });
     await page.reload();
     await stop.waitFor();
     assert.equal(await stop.isChecked(), true, 'still Stop after a reload');

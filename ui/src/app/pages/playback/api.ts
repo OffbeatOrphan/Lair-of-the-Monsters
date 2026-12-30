@@ -4,6 +4,7 @@
 // goes out, 'at-play' when a Source is about to play. A clicked entry that fails or is slow: `play.clickedFails`,
 // `play.slowClickSeconds`. Entry style (`entryStyle`) is shared by every Biome.
 import { api } from '@/lib/api';
+import { SLOW_CLICK } from './slowClick';
 
 /** The ready-made entry styles (src/config/entryStyle.ts). */
 export const ENTRY_STYLES = ['detailed', 'compact', 'releaseName'] as const;
@@ -26,9 +27,6 @@ export interface Playback {
   entryStyle: EntryStyle;
 }
 
-/** The longest slow-click time Codename: Kaiju takes (SLOW_CLICK, src/play/timeoutDefaults.ts). */
-export const SLOW_CLICK_MAX_SECONDS = 50;
-
 type ConfigBody = {
   play?: { whenToResolve?: string; oddNamesLookedUp?: string; clickedFails?: string; slowClickSeconds?: number };
   headStartDownloads?: number;
@@ -42,7 +40,7 @@ const fromConfig = (c: ConfigBody): Playback => ({
   downloads: c.headStartDownloads ?? 3,
   oddNamesLookedUp: c.play?.oddNamesLookedUp === 'at-play' ? 'at-play' : 'before-list',
   clickedFails: c.play?.clickedFails === 'stop' ? 'stop' : 'pulse-hunt',
-  slowClickSeconds: c.play?.slowClickSeconds ?? 5,
+  slowClickSeconds: c.play?.slowClickSeconds ?? SLOW_CLICK.defaultSeconds,
   entryStyle: ENTRY_STYLES.includes(c.entryStyle as EntryStyle) ? (c.entryStyle as EntryStyle) : 'detailed',
 });
 
