@@ -2119,6 +2119,7 @@ async fn prepare(
         who,
         goes_before: &|| app.prepares.pressed.any() || app.streams.is_playing(),
         there: Mutex::default(),
+        here: gate::Here::default(),
     };
     let search = Search {
         keys: &keys,
@@ -2207,7 +2208,8 @@ async fn prepare(
         };
         Ok((found, head, settle_ms + ms(since)))
     };
-    let both = tokio::try_join!(gated, located).map_err(|e| scoped(e, target.of_pack));
+    let both = Box::pin(gate.in_its_time(async { tokio::try_join!(gated, located) }));
+    let both = both.await.map_err(|e| scoped(e, target.of_pack));
     let (gate_ms, (mut found, mut head, mut archive_ms)) = both?;
     timings.gate_ms = gate_ms;
 

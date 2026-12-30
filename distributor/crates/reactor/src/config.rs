@@ -15,7 +15,7 @@ use crate::types::{
     AccountType, ApiError, Config, Configured, MAX_BODY_BYTES, ProviderLogin, ProviderSpec,
     Settings, read_json,
 };
-use crate::usenet::Carries;
+use crate::usenet::{Carries, Usenet};
 
 pub(crate) const NNTP_TIMEOUT: Duration = Duration::from_secs(10);
 const IDLE: Duration = Duration::from_secs(60);
@@ -29,14 +29,12 @@ pub async fn post_config(
     check(&config).map_err(ApiError::bad_request)?;
     let _one_at_a_time = app.configuring.lock().await;
     let old = app.config();
-    let connections = config.providers.iter().map(|p| p.connections).sum();
+    let connections = connections(&config);
     let carries = Carries::of(&config.settings);
     // The same providers keep their open connections.
     if old.providers != config.providers || Carries::of(&old.settings) != carries {
-        let pools = pools(&config, connections, carries)
+        connect(&app.usenet, &config)
             .map_err(|_| ApiError::bad_request("a provider's host is not a server's name"))?;
-        app.usenet
-            .set_providers(pools, background_connections(&config.providers), carries);
     }
     app.set_config(config.clone());
     app.prepares.configure(&config).await;
@@ -49,6 +47,18 @@ pub async fn post_config(
         providers: config.providers.len(),
         connections,
     }))
+}
+
+fn connections(config: &Config) -> usize {
+    config.providers.iter().map(|p| p.connections).sum()
+}
+
+/// Every request goes to the providers of `config` from now on.
+pub(crate) fn connect(usenet: &Usenet, config: &Config) -> Result<(), Error> {
+    let carries = Carries::of(&config.settings);
+    let pools = pools(config, connections(config), carries)?;
+    usenet.set_providers(pools, background_connections(&config.providers), carries);
+    Ok(())
 }
 
 pub(crate) fn endpoint(login: &ProviderLogin) -> Result<Endpoint, Error> {

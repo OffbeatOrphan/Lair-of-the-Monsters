@@ -238,7 +238,7 @@ async fn unless_raised<T>(
 
 #[cfg(test)]
 #[path = "../tests/provider/mod.rs"]
-mod provider;
+pub(crate) mod provider;
 
 #[cfg(test)]
 mod tests {
