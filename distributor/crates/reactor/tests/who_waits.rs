@@ -603,22 +603,30 @@ async fn a_press_beside_an_archive() {
     time_presses(Beside::Archive).await;
 }
 
-/// How long a Head start's Prepare of a scrambled set takes with nothing beside it, measured as above.
+/// How long a Head start's Prepare takes with nothing beside it, measured as above. Until #1429 it was asked for as
+/// `blocking`: compare the two lanes.
+async fn time_alone(what: &str, files: &[(String, Vec<u8>)], piece: usize) {
+    for lane in ["blocking", "background"] {
+        let mut all = Vec::new();
+        for _ in 0..5 {
+            let world = world_of(100, 4.5, 0.5).await;
+            let asked = posted_in(&world, "early", files, lane, piece);
+            world.provider.narrow(11_000_000);
+            let began = Instant::now();
+            let said = prepare(&world, &asked).await;
+            assert_eq!(said.status, 200, "{}", said.json());
+            all.push(began.elapsed());
+        }
+        all.sort();
+        eprintln!("[MEASURED] {what} alone, {lane}: {all:?}");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "a measurement"]
-async fn how_long_a_head_starts_archive_takes_alone() {
+async fn a_head_start_alone() {
     const PIECE: usize = 70 * 1000;
-    let mut all = Vec::new();
-    for _ in 0..5 {
-        let world = world_of(100, 4.5, 0.5).await;
-        let parts = scrambled("early", 351, PIECE);
-        let archive = posted_in(&world, "early", &parts, "background", PIECE);
-        world.provider.narrow(11_000_000);
-        let began = Instant::now();
-        let said = prepare(&world, &archive).await;
-        assert_eq!(said.status, 200, "{}", said.json());
-        all.push(began.elapsed());
-    }
-    all.sort();
-    eprintln!("[MEASURED] a Head start's archive alone: {all:?}");
+    let loose = [("early.2024.mkv".to_owned(), film(800 * PIECE))];
+    time_alone("a film", &loose, PIECE).await;
+    time_alone("an archive", &scrambled("early", 351, PIECE), PIECE).await;
 }
