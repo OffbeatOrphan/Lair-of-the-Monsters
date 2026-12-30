@@ -1,6 +1,10 @@
 //! Where the parts of a set lie that nobody opened. An archiver makes every part but the last as long as the others, so a
 //! few of them tell where the film's bytes are in all. That counts only when the total comes out exactly, and each such
-//! part still has to say so itself ([`WorkedOut::agrees`]) before a byte of it is given to a player.
+//! part still has to say so itself ([`WorkedOut::agrees`]) before a byte of it is given to a player. When one does not,
+//! all of them say where they lie ([`WorkedOut::moved`]).
+//!
+//! Not seen: after a seek only the part reached is asked. When two parts of another length make up for each other
+//! exactly, one between them is as long as it should be and lies elsewhere all the same.
 
 use std::collections::BTreeSet;
 use std::ops::Range;

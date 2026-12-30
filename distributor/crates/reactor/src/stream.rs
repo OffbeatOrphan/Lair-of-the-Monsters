@@ -473,7 +473,7 @@ impl Map {
 }
 
 /// The parts whose places were worked out from the others' and not read. No byte of one is given to a player before its
-/// own articles say the same.
+/// own articles say the same, or all the others where it lies. What that does not see: the head of `worked_out.rs`.
 struct Unread {
     of: Option<WorkedOut>,
     /// By the part's place among the film's: which of `of.parts` it is, and whether it agreed.
