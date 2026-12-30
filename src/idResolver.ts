@@ -47,6 +47,15 @@ export interface TitleIds { tmdb?: ExternalId; tvdb?: ExternalId }
 export const tmdbIdOf = (id: number | string): ExternalId => ({ idParam: 'tmdbid', idValue: String(id) });
 export const tvdbIdOf = (id: number | string): ExternalId => ({ idParam: 'tvdbid', idValue: String(id) });
 
+/** The id Codename: Kaiju gives a film TMDB knows no IMDb ID of, where another film's IMDb ID stands: `tmdb:<number>`. It
+ *  goes to no place that takes IMDb IDs. */
+export const tmdbFilmId = (tmdbId: number): string => `tmdb:${tmdbId}`;
+/** The TMDB number in such an id (`tmdbFilmId`); undefined for any other. */
+export function tmdbNumberOf(id: string): number | undefined {
+  const number = /^tmdb:(\d+)$/.exec(id)?.[1];
+  return number === undefined ? undefined : Number(number);
+}
+
 /** Keep the ID a place found the title under, as soon as it is known: a name or runtime that fails or comes late after it
  *  loses no ID. Kept twice as long as the names (24 h), so a name still known never stands without its ID. */
 const keepId = (imdbId: string, place: keyof TitleIds, id: ExternalId): void => { idCache.set(`id:${imdbId}:${place}`, id, 2 * 86400); };
@@ -124,7 +133,9 @@ async function findOnTmdb(
 /**
  * Map a numeric TMDB id to its external ids (IMDB, plus TVDB for series) via
  * /3/{movie|tv}/{id}/external_ids. Drives the tmdb: Stremio prefix, which
- * delegates to the imdb or tvdb pipeline instead of resolving titles itself.
+ * delegates to the imdb or tvdb pipeline; a film TMDB answers has neither is
+ * searched by its TMDB number. Null when TMDB does not have the title or did
+ * not answer, which says nothing of its ids.
  * No 401-retry: TMDB v3 keys / v4 tokens do not expire mid-session like the
  * TVDB bearer token. v3 api_key vs v4 bearer detection mirrors findOnTmdb.
  */
@@ -214,6 +225,87 @@ export async function resolveTitleFromTmdb(
   }
 }
 
+/** A film's details on TMDB, with its release dates and alternative titles: one request. */
+async function fetchTmdbFilm(tmdbId: number, apiKey: string): Promise<any> {
+  const isReadAccessToken = apiKey.length > 40 || apiKey.startsWith('eyJ');
+  const response = await timeTitleRequest('TMDB', 'film', () => axios.get(`https://api.themoviedb.org/3/movie/${encodeURIComponent(tmdbId)}`, {
+    params: {
+      append_to_response: 'release_dates,alternative_titles',
+      ...(isReadAccessToken ? {} : { api_key: apiKey }),
+    },
+    headers: isReadAccessToken ? { Authorization: `Bearer ${apiKey}` } : {},
+    timeout: 5000,
+  }));
+  return response.data;
+}
+
+/**
+ * The year of a film's earliest release, when it falls before the primary (theatrical) date's.
+ * The movie search-year resolver prefers it, since that is the year IMDB shows and release groups tag.
+ */
+function premiereYearOf(film: any): string | undefined {
+  const primaryYear = film?.release_date?.match(/^\d{4}/)?.[0];
+  const regions = film?.release_dates?.results;
+  if (!primaryYear || !Array.isArray(regions)) return undefined;
+  let earliest: string | undefined;
+  for (const region of regions) {
+    if (!Array.isArray(region?.release_dates)) continue;
+    for (const d of region.release_dates) {
+      const rd = d?.release_date;
+      if (typeof rd === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rd) && (!earliest || rd < earliest)) earliest = rd;
+    }
+  }
+  const earliestYear = earliest?.slice(0, 4);
+  return earliestYear && earliestYear < primaryYear ? earliestYear : undefined;
+}
+
+/** A film's alternative titles in its details, each as often as TMDB lists it; undefined when they hold no list. */
+function alternativeTitlesOf(film: any): string[] | undefined {
+  const alternatives = film?.alternative_titles?.titles;
+  return Array.isArray(alternatives)
+    ? alternatives.map((a: { title?: unknown }) => a?.title).filter((t): t is string => typeof t === 'string' && t.trim() !== '')
+    : undefined;
+}
+
+/** A film's length in its details, in seconds. */
+const filmSecondsOf = (film: any): number | undefined => (typeof film?.runtime === 'number' && film.runtime > 0 ? film.runtime * 60 : undefined);
+
+/** A film as TMDB has it under its own number. */
+export interface TmdbFilm {
+  title: string; year?: string; original?: TmdbOriginal; originalLanguage?: string; isAnimation?: boolean;
+  runtime?: number; premiereYear?: string; alternativeTitles: string[];
+}
+
+/** A film by its TMDB number, for one TMDB knows no IMDb ID of: all the title lookup reads of a film, in one request, kept
+ *  a day. Null when TMDB does not have it, has no key or fails. */
+export async function resolveFilmByTmdbNumber(tmdbId: number): Promise<TmdbFilm | null> {
+  const cacheKey = `film:tmdb:${tmdbId}`;
+  const cached = idCache.get<TmdbFilm>(cacheKey);
+  if (cached !== undefined) return cached;
+  const apiKey = config.searchConfig?.tmdbApiKey;
+  if (!apiKey) return null;
+  try {
+    const details = await fetchTmdbFilm(tmdbId, apiKey);
+    if (typeof details?.title !== 'string' || !details.title.trim()) return null;
+    const film: TmdbFilm = {
+      title: details.title,
+      year: details.release_date?.match(/^\d{4}/)?.[0],
+      original: originalOf(details.original_title, details.original_language),
+      originalLanguage: normalizeOriginalLanguage(details.original_language),
+      isAnimation: isAnimationGenres(Array.isArray(details.genres) ? details.genres.map((g: any) => g?.id) : undefined),
+      runtime: filmSecondsOf(details),
+      premiereYear: premiereYearOf(details),
+      alternativeTitles: alternativeTitlesOf(details) ?? [],
+    };
+    idCache.set(cacheKey, film);
+    console.log(`🎯 TMDB film resolved: tmdb:${tmdbId} → "${named(film.title)}"`);
+    return film;
+  } catch (error) {
+    console.warn(`⚠️  Failed to resolve TMDB film tmdb:${tmdbId}:`, (error as Error).message);
+    return null;
+  }
+}
+
 /**
  * Resolve movie runtime in seconds from TMDB detail endpoint.
  * Requires an extra API call to /3/movie/{id} since /find doesn't include runtime.
@@ -235,48 +327,17 @@ export async function resolveRuntimeFromTmdb(imdbId: string): Promise<number | u
     const tmdbResult = await findOnTmdb(imdbId, 'movie');
     if (!tmdbResult) return undefined;
 
-    const isReadAccessToken = apiKey.length > 40 || apiKey.startsWith('eyJ');
-    const response = await timeTitleRequest('TMDB', 'film', () => axios.get(`https://api.themoviedb.org/3/movie/${encodeURIComponent(tmdbResult.id)}`, {
-      params: {
-        append_to_response: 'release_dates,alternative_titles',
-        ...(isReadAccessToken ? {} : { api_key: apiKey }),
-      },
-      headers: isReadAccessToken ? { Authorization: `Bearer ${apiKey}` } : {},
-      timeout: 5000,
-    }));
+    const film = await fetchTmdbFilm(tmdbResult.id, apiKey);
+    // Stored under its own key for getCachedPremiereYear.
+    const premiereYear = premiereYearOf(film);
+    if (premiereYear) idCache.set(`premiereYear:tmdb:${imdbId}`, premiereYear);
+    const names = alternativeTitlesOf(film);
+    if (names) idCache.set(`altTitles:tmdb:${imdbId}`, names);
 
-    // Derive the premiere year:
-    // The earliest release when it falls before the primary (theatrical) date.
-    // The movie search-year resolver prefers it, since that is the year IMDB shows
-    // and release groups tag. Stored under its own key for getCachedPremiereYear.
-    const primaryYear = response.data?.release_date?.match(/^\d{4}/)?.[0];
-    const regions = response.data?.release_dates?.results;
-    if (primaryYear && Array.isArray(regions)) {
-      let earliest: string | undefined;
-      for (const region of regions) {
-        if (!Array.isArray(region?.release_dates)) continue;
-        for (const d of region.release_dates) {
-          const rd = d?.release_date;
-          if (typeof rd === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rd) && (!earliest || rd < earliest)) earliest = rd;
-        }
-      }
-      const earliestYear = earliest?.slice(0, 4);
-      if (earliestYear && earliestYear < primaryYear) {
-        idCache.set(`premiereYear:tmdb:${imdbId}`, earliestYear);
-      }
-    }
-
-    const alternatives = response.data?.alternative_titles?.titles;
-    if (Array.isArray(alternatives)) {
-      const names = alternatives.map((a: { title?: unknown }) => a?.title).filter((t): t is string => typeof t === 'string' && t.trim() !== '');
-      idCache.set(`altTitles:tmdb:${imdbId}`, names);
-    }
-
-    const runtime = response.data?.runtime;
-    if (typeof runtime === 'number' && runtime > 0) {
-      const seconds = runtime * 60;
+    const seconds = filmSecondsOf(film);
+    if (seconds) {
       idCache.set(cacheKey, seconds);
-      console.log(`🎯 TMDB runtime: ${imdbId}${aboutTitle(` → ${runtime}min`)}`);
+      console.log(`🎯 TMDB runtime: ${imdbId}${aboutTitle(` → ${seconds / 60}min`)}`);
       return seconds;
     }
   } catch (error) {

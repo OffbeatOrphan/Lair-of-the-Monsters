@@ -1,5 +1,6 @@
-// What the list and Pulse Hunt make of a special (season 0): its name, length and air date come from TVDB as any other
-// episode's do. Through the routes a player asks: the real server with its
+// What the list and Pulse Hunt make of two kinds of title: a special (season 0), whose name, length and air date come
+// from TVDB as any other episode's do, and a film TMDB knows no IMDb number of (movie/tmdb:<number>), searched by its TMDB
+// number, names and year. Through the routes a player asks: the real server with its
 // fakes on loopback (npm run build && npm run build:ui first); every title is made up.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/specials-and-tmdb-films.test.ts
 import { after, before, test } from 'node:test';
@@ -143,5 +144,111 @@ test('a special is asked by its number in season 0, never by one counted straigh
     assert.deepEqual(await list(`series/tt9300004:0:${episode}`), []);
     const names = new Set(indexer.searches.slice(from).map((s: any) => s.q).filter(Boolean));
     assert.deepEqual([...names].sort(), [`Counted Monsters E0${episode}`, 'Counted Monsters S00', `Counted Monsters S00E0${episode}`]);
+  }
+});
+
+// --------------------------------------------------------------------------- films with a TMDB number only
+
+/** A film TMDB knows, of 2026 unless said otherwise; without an IMDb number unless one is given. */
+const film = (id: number, title: string, { imdbId = null, ...how }: { imdbId?: string | null; released?: string; language?: string; original?: string; alternatives?: string[] } = {}) => {
+  tmdb.addFilm(imdbId, { like: 'tt0211915', id, title, language: 'en', released: '2026-05-01', runtime: 100, ...how });
+  return `movie/tmdb:${id}`;
+};
+/** What a list asked: each search of the indexer, and the TMDB, TVDB and Cinemeta requests. */
+const askedBy = async (wanted: string) => {
+  const from = [indexer.searches.length, tmdb.asked.length, tvdb.asked.length, cinemetaAsked.length];
+  const entries = await list(wanted);
+  return { releases: releasesOf(entries), entries, searches: indexer.searches.slice(from[0]), tmdb: tmdb.asked.slice(from[1]), tvdb: tvdb.asked.slice(from[2]), cinemeta: cinemetaAsked.slice(from[3]) };
+};
+const byNumber = (s: any) => s.tmdbid !== null, byName = (s: any) => s.q !== null;
+
+test('a film with a TMDB number only is searched by that number, its name and year, and Pulse Hunt plays what either finds', async () => {
+  for (const [id, name, when] of [[970001, 'Filed Monsters', byNumber], [970002, 'Named Monsters', byName]] as const) {
+    const wanted = film(id, name);
+    const own = release(`${name.replace(' ', '.')}.2026.1080p.BluRay.x264-OWN`, { size: 9 * GB, when });
+    indexer.offer([own]);
+    const seen = await askedBy(wanted);
+    assert.deepEqual(seen.searches.map((s: any) => [s.q, s.imdbid, s.tmdbid]).sort(), [[null, null, String(id)], [`${name} 2026`, null, null]].sort());
+    assert.deepEqual(seen.releases, [own.title]);
+    assert.equal(seen.entries[0].name, 'Pulse Hunt');
+    for (const entry of seen.entries) assertBytes(await played(entry), own.media, entry.name);
+  }
+});
+
+test('the stand-in for its IMDb number reaches no place that expects a real one', async () => {
+  const wanted = film(970003, 'Sheltered Monsters');
+  tmdb.addNamesake('Some Other Film', '1950-01-01');
+  // An odd name filed under the film's number is looked up everywhere the film is known.
+  indexer.offer([release('Odd.Creatures.2026.1080p.BluRay.x264-ODD', { when: byNumber })]);
+  const seen = await askedBy(wanted);
+  assert.deepEqual(seen.cinemeta, []);
+  assert.deepEqual([...seen.tmdb, ...seen.tvdb].filter((a: string) => /find|remoteid|tmdb(:|%3A)/i.test(a)), []);
+  assert.ok(seen.tmdb.some((a: string) => a.includes('/search/movie')), 'the odd name was looked up');
+});
+
+test('another film with the same or a like name is kept out, as for a film with an IMDb number', async () => {
+  tmdb.addNamesake('Borrowed Monsters', '2026-02-01');
+  // Nothing here is the film, so each list waits for every search.
+  indexer.offer([
+    release('Mistaken.Monsters.1987.1080p.BluRay.x264-OLDER', { when: byName }),
+    release('Mistaken.Monsters.Returns.2026.1080p.BluRay.x264-SEQUEL', { when: byName }),
+    release('The.Night.of.Mistaken.Monsters.2026.1080p.BluRay.x264-LONGER', { when: byName }),
+    // Filed under the film's number by mistake: TMDB says whose name it is.
+    release('Borrowed.Monsters.2026.1080p.BluRay.x264-FILED', { when: byNumber }),
+  ]);
+  film(970005, 'Mistaken Monsters', { imdbId: 'tt9300010' });
+  for (const wanted of [film(970004, 'Mistaken Monsters'), 'movie/tt9300010']) assert.deepEqual((await askedBy(wanted)).releases, [], wanted);
+});
+
+test('a film TMDB gives no year is asked by its number alone: its name could be any film\'s', async () => {
+  const wanted = film(970006, 'Undated Monsters', { released: '', language: 'fr', original: 'Monstres sans date', alternatives: ['Dateless Monsters'] });
+  const filed = release('Undated.Monsters.2026.1080p.BluRay.x264-FILED', { when: byNumber });
+  indexer.offer([filed, release('Undated.Monsters.1961.1080p.BluRay.x264-OTHER', { when: byName })]);
+  const seen = await askedBy(wanted);
+  assert.deepEqual(seen.searches.map((s: any) => [s.q, s.tmdbid]), [[null, '970006']]);
+  assert.deepEqual(seen.releases, [filed.title]);
+});
+
+test('Pulse Hunt pressed after its list is gone searches such a film again and plays it', async () => {
+  const wanted = film(970007, 'Patient Monsters');
+  const own = release('Patient.Monsters.2026.1080p.BluRay.x264-OWN');
+  indexer.offer([own]);
+  const [hunt] = await list(wanted);
+  assertBytes(await played(hunt), own.media, 'the film, from its list');
+  const cleared = await fetch(`${world.base}/api/status/clear-cache`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(cleared.status, 200);
+  const from = indexer.searches.length;
+  assertBytes(await played(hunt), own.media, 'the film, searched again');
+  assert.ok(indexer.searches.length > from, 'searched again');
+});
+
+test('the time to picture of such a film counts its list, as any title\'s', async () => {
+  const wanted = film(970010, 'Awaited Monsters');
+  indexer.offer([release('Awaited.Monsters.2026.1080p.BluRay.x264-OWN')]);
+  const letGo = indexer.hold(), listMs = 1500;
+  setTimeout(letGo, listMs);
+  await played((await list(wanted))[0]);
+  const status = await fetch(`${world.base}/api/status`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()) as any;
+  const play = status.plays.find((p: any) => p.release?.startsWith('Awaited.Monsters'));
+  assert.ok(play?.seconds >= listMs / 1000, JSON.stringify(status.plays));
+});
+
+test('a film with an IMDb number is searched by it, asked for by either number, and with no request more', async () => {
+  film(970008, 'Numbered Monsters', { imdbId: 'tt9300011' });
+  indexer.offer([]);
+  const searches = (seen: { searches: any[] }) => seen.searches.map((s) => `q=${s.q} imdbid=${s.imdbid} tmdbid=${s.tmdbid}`).sort();
+  const asked = searches(await askedBy('movie/tt9300011'));
+  assert.ok(asked.some((s) => s.includes('imdbid=9300011')), asked.join(', '));
+  assert.deepEqual(searches(await askedBy('movie/tmdb:970008')), asked);
+  // One without costs an indexer one request less: there is no IMDb number to ask by.
+  assert.equal((await askedBy(film(970009, 'Unnumbered Creatures'))).searches.length, asked.length - 1);
+});
+
+test('nothing is searched for a film TMDB does not have or answer for, nor for a show with neither an IMDb nor a TVDB number', async () => {
+  tmdb.addShow('tt9300012', { like: 'tt10919420', id: 970010, name: 'Nowhere Monsters', original: 'Nowhere Monsters', firstAired: '2026-01-01', externalIds: { imdb_id: null, tvdb_id: null } });
+  indexer.offer([release('Nowhere.Monsters.S01E01.1080p.WEB-DL.H.264-ANY')]);
+  for (const wanted of ['movie/tmdb:970099', 'series/tmdb:970010:1:1']) {
+    const seen = await askedBy(wanted);
+    assert.deepEqual([seen.entries, seen.searches], [[], []], wanted);
   }
 });

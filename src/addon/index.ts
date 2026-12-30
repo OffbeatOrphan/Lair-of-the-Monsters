@@ -36,7 +36,7 @@ import { profileNameOf, searchScopeOf } from '../config/deviceProfiles.js';
 import { parseAnimeId, resolveAnimeId } from '../anime/animeIdResolver.js';
 import { isDatabaseLoaded, lookupByImdbId } from '../anime/animeDatabase.js';
 import { animeNumbers } from '../anime/animeNumbering.js';
-import { resolveTmdbExternalIds, resolveEpisodeRuntimeFromTmdb } from '../idResolver.js';
+import { resolveTmdbExternalIds, resolveEpisodeRuntimeFromTmdb, tmdbFilmId } from '../idResolver.js';
 import { named } from '../utils/appLog.js';
 
 // Create cache for search results
@@ -206,7 +206,7 @@ setRelist(async sessionKey => {
   const [season, episode] = parts.slice(-2);
   const imdbId = parts.slice(2, -2).join(':');
   // Only IDs a list request carries as they are (an anime's own ID was resolved to another before it was kept)
-  if (!/^(tt\d+|tvdb:\d+)$/.test(imdbId) || (type !== 'movie' && type !== 'series')) return undefined;
+  if (!/^(tt\d+|tvdb:\d+|tmdb:\d+)$/.test(imdbId) || (type !== 'movie' && type !== 'series')) return undefined;
   const id = season !== '' && episode !== '' ? `${imdbId}:${season}:${episode}` : imdbId;
   const store = requestContext.getStore();
   const listLine: ListLine = {};
@@ -267,7 +267,10 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
       // tmdb ids). Titles resolve better through the imdb pipeline, so look up
       // the record's external ids once and delegate: imdb when present (movies
       // + most series), else tvdb for series. The tmdb id itself is kept for the
-      // indexers that search by it.
+      // indexers that search by it. A movie TMDB answers has no imdb id is
+      // searched by its tmdb id, names and year. A series with neither is not
+      // searched: its releases name no year, so nothing would tell it from
+      // another show of its name.
       const parts = id.split(':');
       const numericTmdb = parseInt(parts[1] ?? '', 10);
       if (!Number.isFinite(numericTmdb) || numericTmdb <= 0) {
@@ -290,6 +293,9 @@ async function streamList(type: string, id: string, listLine: ListLine): Promise
         tvdbIdFromRequest = ext.tvdbId;
         imdbId = `tvdb:${ext.tvdbId}`;
         console.log(`🆔 tmdb:${numericTmdb} → tvdb ${ext.tvdbId}, using TVDB pipeline`);
+      } else if (type === 'movie' && ext) {
+        imdbId = tmdbFilmId(numericTmdb);
+        console.log(`🆔 tmdb:${numericTmdb}: TMDB knows no imdb id of it, searching by its tmdb id, names and year`);
       } else {
         console.warn(`⚠️  tmdb:${numericTmdb}: no imdb/tvdb mapping resolved, returning empty`);
         return { streams: [] };
