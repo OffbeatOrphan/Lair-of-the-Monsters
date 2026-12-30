@@ -2742,7 +2742,7 @@ class Update:
             return f'Codename: Kaiju {number} did not say whether it works.'
         if says.get('config') == 'lost':  # first: nothing else it says counts without them
             return f"Codename: Kaiju {number} does not have its settings: {one_line(says.get('configDetail', ''))}"
-        if says.get('reactor') != 'reached':  # 0.9.4 and older have another word for it, which no longer counts (ADR 0017)
+        if says.get('reactor') != 'reached':  # 0.9.4 and older have another word for it, which no longer counts
             return f"Codename: Kaiju {number} can't stream: {one_line(says.get('reactorDetail', ''))}"
         if says.get('provider') not in ('logged in', 'not set up'):
             return f"Codename: Kaiju {number} could not log in to the Usenet provider: {one_line(says.get('providerDetail', ''))}"
