@@ -57,15 +57,21 @@ async fn end(world: &World, id: &str) -> Value {
     said.json()
 }
 
-/// The questions asked for pieces whose name starts with `id`: none is there twice.
-fn once_each(world: &World, id: &str) -> usize {
+/// The questions asked for pieces whose name starts with `id`, and how many of them were asked before.
+fn questions(world: &World, id: &str) -> (usize, usize) {
     let start = format!("STAT {id}");
     let asked = world.provider.asked();
     let mut stats: Vec<_> = asked.iter().filter(|a| a.starts_with(&start)).collect();
     let all = stats.len();
     stats.sort();
     stats.dedup();
-    assert_eq!(stats.len(), all, "a piece was asked for twice");
+    (all, all - stats.len())
+}
+
+/// The questions asked for pieces whose name starts with `id`: none is there twice.
+fn once_each(world: &World, id: &str) -> usize {
+    let (all, again) = questions(world, id);
+    assert_eq!(again, 0, "a piece was asked for twice");
     all
 }
 
@@ -146,7 +152,9 @@ async fn a_film_that_starts_takes_over_what_is_known() {
     })
     .await;
     tokio::time::sleep(Duration::from_millis(300)).await;
-    once_each(&world, "f-");
+    // Only what was under way at the press is asked again: 10 on each of playback's 12 connections.
+    let (_, again) = questions(&world, "f-");
+    assert!(again <= 120, "{again} asked again");
     let found = end(&world, "f").await;
     assert_eq!(
         (&found["missing"], &found["before_press"], &found["at"]),

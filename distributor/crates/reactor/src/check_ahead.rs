@@ -3,7 +3,7 @@
 //! `/v1/notices` of a hole at its first missing piece, and of a big one when `big_hole_pieces` in a row are missing. The
 //! film is never refused for it.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -151,11 +151,14 @@ impl Pieces {
     }
 
     /// A viewer wants the film. The first time, the asking begins anew at the piece that plays, once its bytes came.
+    /// [`run`] lets go of what it asked.
     pub(crate) fn press(&self) {
         let mut marks = self.marks();
         if marks.at_press.is_none() {
             marks.at_press = Some(marks.missing().count());
             marks.waited_for = true;
+            drop(marks);
+            self.wake();
         }
     }
 
@@ -426,12 +429,28 @@ pub async fn run(app: &AppState, copy: &Arc<Checked>, stop: &CancellationToken) 
     let (mut next, mut looked) = (0, 0);
     let mut due = VecDeque::new();
     let mut asked_at = HashMap::<usize, Instant>::new();
-    let mut asks = JoinSet::new();
+    // The questions under way, and their pieces.
+    let (mut asks, mut asking) = (JoinSet::new(), HashSet::new());
     let mut waits = JoinSet::new();
     let mut under_way = app.checks.under_way();
     // When it first asked, whether it ever asked more at once than beside a viewer, and whether every piece is known.
     let (mut began, mut opened_more, mut done) = (None, false, false);
     loop {
+        if pieces.is_waited_for() && asks.len() > AT_ONCE {
+            // A press. A connection sends what stands in its line only after an answer, so the viewer would wait for two
+            // trips to the provider. What is let go of is not sent any more, and only the sent ones are waited for. They
+            // are all asked again.
+            asks.abort_all();
+            while asks.join_next().await.is_some() {}
+            for i in asking.drain() {
+                asked_at.remove(&i);
+            }
+            (next, looked) = (0, 0);
+            tokio::select! {
+                () = stop.cancelled() => break,
+                () = app.checks.enough_free(app, late) => {}
+            }
+        }
         let now = pieces.marks().from;
         if now != from {
             (from, next, looked) = (now, 0, 0);
@@ -469,6 +488,7 @@ pub async fn run(app: &AppState, copy: &Arc<Checked>, stop: &CancellationToken) 
                 break;
             };
             asked_at.entry(i).or_insert_with(Instant::now);
+            asking.insert(i);
             let (app, id, lane) = (app.clone(), pieces.ids[i].clone(), lane(i));
             asks.spawn(async move { (i, app.usenet.film_stat(lane, &id).await) });
         }
@@ -491,6 +511,7 @@ pub async fn run(app: &AppState, copy: &Arc<Checked>, stop: &CancellationToken) 
         tokio::select! {
             () = stop.cancelled() => break,
             Some(Ok((i, answer))) = asks.join_next() => {
+                asking.remove(&i);
                 if let Some(wait) = check.take(app, copy, i, &answer) {
                     waits.spawn(async move {
                         tokio::time::sleep(wait).await;

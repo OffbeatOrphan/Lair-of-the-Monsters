@@ -286,15 +286,19 @@ impl Checks {
         UnderWay(&self.under_way, 0)
     }
 
-    /// After a press: until enough connections have answered the many questions asked before it, one way to the provider
+    /// After a press: until enough connections have answered the many questions sent before it, one way to the provider
     /// and back. With one on every connection the film's first bytes would have to log in on a new one, which takes
-    /// several. A slow answer holds up its own connection alone, so not all are waited for: as many as a film's start
-    /// needs, or half of the few there are.
+    /// several.
     pub(crate) async fn give_way(&self, app: &AppState, copy: &Checked) {
-        if !copy.pieces.is_waited_for() {
-            return;
+        if copy.pieces.is_waited_for() {
+            let late = Duration::from_secs_f64(app.config().settings.retry_late_sec);
+            self.enough_free(app, late).await;
         }
-        let late = Duration::from_secs_f64(app.config().settings.retry_late_sec);
+    }
+
+    /// Until few questions are under way, or many connections have none. A slow answer holds up its own connection alone,
+    /// so not all are waited for: as many as a film's start needs, or half of the few there are.
+    pub(crate) async fn enough_free(&self, app: &AppState, late: Duration) {
         let free = async {
             loop {
                 let (open, idle) = app.usenet.client().open_and_idle();
