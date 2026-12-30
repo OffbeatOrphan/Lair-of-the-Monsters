@@ -856,6 +856,62 @@ async fn a_part_that_lies_elsewhere_is_no_hole_and_a_damaged_one_beside_it_is_to
     }
 }
 
+/// The check of every piece before the press, of a film whose parts turn out to lie in another order while it plays. It is
+/// done by then, or still asks.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_that_lies_elsewhere_ends_no_check_and_asks_nothing_anew() {
+    const EACH: usize = 3000;
+    for (kind, done) in [(Kind::Rar4, true), (Kind::Rar5, true), (Kind::Rar5, false)] {
+        let provider = Arc::<Provider>::default();
+        if !done {
+            provider.far_away(Duration::from_millis(50));
+        }
+        let port = provider.start();
+        let dir = Arc::new(tempfile::tempdir().expect("a folder"));
+        let p = Program::on(dir, provider, port, PLAN).await;
+        p.configure(if done { PLAN } else { 4 }, true).await;
+        let key = format!("{kind:?}{done}");
+        let (film, mut files, _) = kind.of(10);
+        let (a, b) = (files[5].1.clone(), files[6].1.clone());
+        (files[5].1, files[6].1) = (b, a);
+        let mut asked = p.request(&key, &files, EACH);
+        asked["lane"] = json!("readAhead");
+        let made = p.prepare(&asked).await;
+        assert_eq!(made.status, 200, "{key}: {}", made.json());
+        let id = made.json()["fileId"].as_str().expect("an id").to_owned();
+        let check = format!("/v1/check/{id}");
+        let release = json!({"release": {"title": "The.Film.2026"}});
+        assert_eq!(p.ask("POST", &check, "", &release).await.status, 204);
+        if done {
+            until("the check is done", || p.lines("forewatch").len() == 1).await;
+        } else {
+            let before = p.provider.asks("STAT", &key);
+            until("it asks", || p.provider.asks("STAT", &key) > before + 60).await;
+        }
+
+        let got = p.whole(&id).await;
+        assert!(got.whole(), "{key}: it stopped at {}", got.body.len());
+        same(&got.body, &film, &key);
+        let said = p.ask("DELETE", &check, "", &Value::Null).await;
+        assert_eq!(said.status, 200, "{key}: {}", said.json());
+        let found = said.json();
+        assert_eq!(
+            (&found["gate"], &found["missing"], &found["pressed"]),
+            (&json!(300), &json!(0), &json!(true)),
+            "{key}: {found}"
+        );
+        until("its line", || !p.lines("forewatch").is_empty()).await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let lines = p.lines("forewatch");
+        assert_eq!(lines.len(), 1, "{key}: {lines:?}");
+        assert_eq!(lines[0]["title"], "The.Film.2026", "{key}");
+        assert_eq!(lines[0]["gate"], 300, "{key}");
+        if done {
+            p.asked_once(&key);
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn parts_that_can_not_be_told_apart_give_no_byte() {
     let p = Program::start().await;
