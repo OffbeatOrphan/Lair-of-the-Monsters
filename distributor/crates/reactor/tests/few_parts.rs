@@ -737,7 +737,8 @@ async fn a_restart_still_holds_a_part_against_what_was_worked_out() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_damaged_part_among_some_that_lie_elsewhere_is_filled_at_its_own_place() {
     let p = Program::start().await;
-    let film = matroska(VOLUME * 9 + VOLUME / 2, true);
+    // So long that one piece is not too much to fill.
+    let film = matroska(VOLUME * 29 + VOLUME / 2, true);
     for kind in KINDS {
         let key = format!("{kind:?}");
         let (files, edges) = kind.post(&film, &two_unlike(5));
@@ -949,7 +950,7 @@ fn without(film: &[u8], (from, to): (usize, usize)) -> Vec<u8> {
 async fn a_damaged_piece_of_a_part_nobody_opened_is_filled_as_any_other() {
     let p = Program::start().await;
     for kind in KINDS {
-        let (film, files, edges) = kind.of(10);
+        let (film, files, edges) = kind.of(30);
         for fault in [Fault::Gone, Fault::Corrupt] {
             // The piece in the middle says what the rule is.
             for piece in [1, 0, 2] {
