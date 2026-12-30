@@ -355,7 +355,7 @@ test('a viewer who opens one stream too many ends their own oldest, not another 
     return player;
   };
   const older = await watch(0, 'biome-b');
-  const own = [];
+  const own: Player[] = [];
   for (let n = 1; n <= 4; n++) own.push(await watch(n, 'biome-a'));
   const held = await watch(5, 'biome-b');
   holdTimes.nextTryMs = 20_000; // it stays held
