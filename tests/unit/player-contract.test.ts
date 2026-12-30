@@ -2,8 +2,8 @@
 // only together with the player. The player is a plain HTTP client here, as it is there: it keeps only the install
 // link, follows an entry's redirects by hand, and gives its video program the address that plays. The server is the real
 // one with its fakes on loopback (npm run build && npm run build:ui first).
-// Agreements held elsewhere: how long one step of the wait may take (parity-keep-alive.mjs,
-// parity-go-back-preparing.mjs), how long a list's addresses play (stream-links.mjs), a Range and its 206 in full
+// Agreements held elsewhere: how long one step of the wait may take (parity-keep-alive.mjs, the first;
+// parity-play-time-failures.mjs, the later ones), how long a list's addresses play (stream-links.mjs), a Range and its 206 in full
 // (kaiju-play-doorway.test.ts, safeguard-2-player-guards.test.ts), and a login or settings file that can't be read
 // answering 503, never 404 (ui-users-unreadable.mjs, ui-config-unreadable.mjs).
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/player-contract.test.ts

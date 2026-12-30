@@ -313,7 +313,7 @@ A showing coming back on another Source after its **Prepare** failed (the played
 _Avoid_: fallback, upstream's name for it, UF
 
 **Flatline**:
-A video that was playing stops before its last 5%, whatever the reason: the line, the Hub or a hole in the Source. It says what happened, never why, and is no verdict on the Source, which is not marked dead for it. In Orochi Player it is what the player calls a video that breaks off: the viewer is told, the **Place** is kept, and the title does not count as **Watched**. At the Hub (Codename: Kaiju) it is the same event seen from the sending side, a video that breaks off while a Player still wants it; the name is for talk and tickets, as no code here uses it yet.
+A video that was playing stops before its last 5%, whatever the reason: the line, the Hub or a hole in the Source. It says what happened, never why, and is no verdict on the Source: only the Hub's own checks mark one dead. In Orochi Player it is what the player calls a video that breaks off: the viewer is told, the **Place** is kept, and the title does not count as **Watched**. At the Hub (Codename: Kaiju) it is the same event seen from the sending side, a video that breaks off while a Player still wants it; the name is for talk and tickets, as no code here uses it yet.
 _Avoid_: **Fail** (no video came, or one far too short to be the title), **Regeneration** (the showing comes back on another Source), **Escape** (the viewer leaves), dead (a verdict on a Source), crash, dropout
 
 **Watched**:
