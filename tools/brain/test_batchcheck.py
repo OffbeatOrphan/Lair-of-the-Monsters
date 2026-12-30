@@ -315,8 +315,7 @@ class CheckTest(Case):
         self.assertEqual(self.go(batch), 0, self.out)
         [played] = self.played
         self.assertIsNone(played['refused'])
-        self.assertEqual(played['argv'][1:], ['-I', 'tools/brain/brainrun.py', 'check', '--quick', '--rebuild-image',
-                                              brainrun.EVERYDAY_FLAG])
+        self.assertEqual(played['argv'][1:], ['-I', 'tools/brain/brainrun.py', 'check', '--quick', '--rebuild-image'])
         self.assertEqual(seen, {'head': batch['commit'], 'dirty': '', 'branch': ''})
         self.assertEqual(played['env'][brainrun.AGENT_DIR], self.lead)  # a diagnosing agent never works in the copy
         self.assertFalse(os.path.exists(played['cwd']))
@@ -581,7 +580,7 @@ class TitleTest(Case):
         self.assertEqual(self.go(batch), 0, self.out)
         self.assertEqual([p['refused'] for p in self.played], [None, None])
         self.assertEqual(self.played[1]['argv'][3:], ['drill', '--title', 'tt5180504', '--episode', 'S01E01', '--full',
-                                                      '--rebuild-image', brainrun.EVERYDAY_FLAG])
+                                                      '--rebuild-image'])
         self.assertEqual(self.waiting(), [])
 
     def test_the_title_goes_with_its_change(self):
