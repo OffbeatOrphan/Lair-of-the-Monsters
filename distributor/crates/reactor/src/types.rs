@@ -404,7 +404,7 @@ pub struct Cleared {
 }
 
 /// Every refusal. Never a login, a host or a value of the request, but for `hole`.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApiError {
     #[serde(skip)]

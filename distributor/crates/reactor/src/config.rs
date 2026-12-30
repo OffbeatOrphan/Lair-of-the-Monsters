@@ -7,7 +7,7 @@ use std::time::Duration;
 use axum::Json;
 use axum::extract::{Request, State};
 use infinidysk_nntp::{
-    Credentials, Downloads, Endpoint, Error, Pool, PoolConfig, Provider, TlsMode,
+    Credentials, Downloads, Endpoint, Error, Pool, PoolConfig, Provider, TlsMode, background_most,
 };
 
 use crate::state::AppState;
@@ -81,14 +81,28 @@ fn priority(spec: &ProviderSpec) -> u32 {
         .unwrap_or_else(|| u32::from(spec.account_type == AccountType::Block))
 }
 
-/// How many connections' worth of requests nobody waits for the providers asked first take at once: a pool of 4
-/// connections or more keeps one connection's worth of its places free for a player.
+/// So many connections work nobody waits for leaves to a press: as many as stay open after a Prepare.
+const LEFT_TO_A_PRESS: usize = 12;
+
+/// How many connections of a plan work nobody waits for may use, counted as its pool does: without the places a plan keeps
+/// free. NOT DECIDED (#1429): a plan too small for [`LEFT_TO_A_PRESS`] and as many for that work leaves a press one.
+const fn background_of(plan: usize) -> usize {
+    let but_one = background_most(plan);
+    let rest = (but_one + 1).saturating_sub(LEFT_TO_A_PRESS);
+    if rest >= LEFT_TO_A_PRESS {
+        rest
+    } else {
+        but_one
+    }
+}
+
+/// How many connections' worth of requests nobody waits for the providers asked first take at once.
 fn background_connections(providers: &[ProviderSpec]) -> usize {
     let first = providers.iter().map(priority).min();
     providers
         .iter()
         .filter(|spec| Some(priority(spec)) == first)
-        .map(|spec| spec.connections - usize::from(spec.connections >= 4))
+        .map(|spec| background_of(spec.connections))
         .sum()
 }
 
@@ -181,15 +195,17 @@ mod tests {
     }
 
     #[test]
-    fn background_work_leaves_out_the_free_places_and_one_for_a_player() {
+    fn background_work_leaves_out_the_free_places_and_twelve_for_a_press() {
         for (plan, background) in [
             (1, 1),
             (3, 3),
             (4, 3),
             (10, 8),
             (20, 17),
-            (50, 44),
-            (100, 94),
+            (25, 22),
+            (26, 12),
+            (50, 33),
+            (100, 83),
         ] {
             assert_eq!(
                 background_connections(&[spec(plan, 0)]),
@@ -198,6 +214,6 @@ mod tests {
             );
         }
         let several = [spec(100, 0), spec(20, 0), spec(50, 1)];
-        assert_eq!(background_connections(&several), 94 + 17);
+        assert_eq!(background_connections(&several), 83 + 17);
     }
 }

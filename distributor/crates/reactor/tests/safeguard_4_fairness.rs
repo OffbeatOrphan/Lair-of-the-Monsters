@@ -217,16 +217,29 @@ async fn a_second_tv_opens_its_film_while_the_first_takes_all_it_can() {
 const QUESTIONS: usize = 10;
 
 /// Another TV's Gate asks for far more pieces than the connections carry at once, and a film's reader waits for each of
-/// its own: a piece of the film waits for the questions that were on the way, never for the whole Gate.
+/// its own: a piece of the film waits for the questions that were on the way, never for the whole Gate. The same with a Head
+/// start beside both.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_film_plays_on_beside_a_gate_that_asks_all_it_may() {
-    let plans = [1, 2, 3, 4, 5].map(|plan| {
+    let cases = [1, 2, 3, 4, 5]
+        .into_iter()
+        .flat_map(|plan| [(plan, false), (plan, true)]);
+    let cases = cases.map(|(plan, head_start)| {
         tokio::spawn(async move {
             let house = House::new(plan, false).await;
             let film = house.film(20 * plan);
             let second = house.second("two", 120 * plan);
             let provider = &house.world.provider;
-            let gate = house.prepare(&second);
+            let mut early = house.second("early", 120 * plan);
+            early["lane"] = "background".into();
+            let gates = async {
+                let early = async {
+                    if head_start {
+                        house.prepare(&early).await;
+                    }
+                };
+                tokio::join!(house.prepare(&second), early)
+            };
             let play = async {
                 stream_world::until("the Gate asks", || {
                     provider.asks("STAT", "two") > plan * QUESTIONS
@@ -234,7 +247,7 @@ async fn a_film_plays_on_beside_a_gate_that_asks_all_it_may() {
                 .await;
                 house.world.get("one").await
             };
-            let (_, played) = tokio::join!(gate, play);
+            let (_, played) = tokio::join!(gates, play);
             same(&played.body, &film, "the film");
             // How many questions went between one piece of the film and the next.
             let asked = provider.asked();
@@ -243,16 +256,16 @@ async fn a_film_plays_on_beside_a_gate_that_asks_all_it_may() {
             let last = asked.iter().rposition(of_film).expect("the film's last");
             let gaps = asked[first..=last].split(of_film).map(<[_]>::len);
             let longest = gaps.max().unwrap_or(0);
-            assert!(longest > 0, "plan {plan}: the Gate went on");
+            assert!(longest > 0, "{plan}, {head_start}: the Gate went on");
             assert!(
                 longest <= 2 * plan * QUESTIONS,
-                "plan {plan}: {longest} questions went before one piece of the film"
+                "{plan}, {head_start}: {longest} questions went before one piece of the film"
             );
             assert_eq!(house.door.refused.load(SeqCst), 0, "plan {plan}");
         })
     });
-    for plan in plans {
-        plan.await.expect("this plan");
+    for case in cases.collect::<Vec<_>>() {
+        case.await.expect("this plan");
     }
 }
 

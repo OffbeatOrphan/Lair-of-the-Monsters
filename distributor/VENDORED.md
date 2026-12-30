@@ -111,6 +111,10 @@ What differs from upstream, all of it:
     not the fewest requests. `effective_admission`, `Request::command` are `pub(crate)`.
   - `src/client.rs`, `src/client/checks.rs`, `src/client/diagnostic.rs`: a connection's worth of the budget is
     `Room::places`.
+- `crates/nntp/`: background work that a press may raise. All of the change:
+  - `src/client.rs`: `Client::background_body` and `Client::background_stat` ask as upstream's `Workload::Queue` and
+    `Workload::Health` do, with a `Demand` in the request's `Tag` that says when a connection took it.
+  - `src/room.rs`: `background_most`, how many connections of a plan such work may use. `src/lib.rs`: it is public.
 - `crates/stream/src/lib.rs`: `start_prewarm` opens at most `client.playback_most()` ahead of need.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.

@@ -5,9 +5,11 @@ mod stream_world;
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
+use reactor::types::Lane;
 use serde_json::{Value, json};
 use stream_world::{Answer, Fault, World, until, video};
 
@@ -50,6 +52,17 @@ fn posted(world: &World, name: &str, pieces: usize, lane: &str) -> Value {
 
 /// Posts these files, their pieces named `<name><file>-<number>@x`, or without the file when there is only one.
 fn posted_files(world: &World, name: &str, files: &[(String, Vec<u8>)], lane: &str) -> Value {
+    posted_in(world, name, files, lane, PIECE)
+}
+
+/// The same, in pieces of so many bytes.
+fn posted_in(
+    world: &World,
+    name: &str,
+    files: &[(String, Vec<u8>)],
+    lane: &str,
+    piece: usize,
+) -> Value {
     let mut nzb = "<nzb>".to_owned();
     for (at, (file, bytes)) in files.iter().enumerate() {
         let ids = if files.len() == 1 {
@@ -57,7 +70,7 @@ fn posted_files(world: &World, name: &str, files: &[(String, Vec<u8>)], lane: &s
         } else {
             format!("{name}{at}-")
         };
-        let posted = world.provider.post(&ids, bytes, PIECE);
+        let posted = world.provider.post(&ids, bytes, piece);
         let pieces = posted.items.len();
         write!(
             nzb,
@@ -97,10 +110,10 @@ fn rar5_block(content: &[u8]) -> Vec<u8> {
 
 /// A film in a scrambled RAR5 set of `parts`, two pieces each: only the parts' own headers say their order, so a Prepare
 /// has to open every one.
-fn scrambled(name: &str, parts: usize) -> Vec<(String, Vec<u8>)> {
-    let film = film(parts * (PIECE + PIECE / 2));
+fn scrambled(name: &str, parts: usize, piece: usize) -> Vec<(String, Vec<u8>)> {
+    let film = film(parts * (piece + piece / 2));
     let inside = format!("{name}.2024.mkv");
-    let volumes = film.chunks(PIECE + PIECE / 2).enumerate();
+    let volumes = film.chunks(piece + piece / 2).enumerate();
     volumes
         .map(|(i, data)| {
             let more = i + 1 < parts;
@@ -187,12 +200,22 @@ async fn a_pressed_copy_is_served_before_a_head_starts() {
         for pressed_in_archive in [false, true] {
             let world = world(PLAN).await;
             let head_start = if early_in_archive {
-                posted_files(&world, "early", &scrambled("early", 351), "background")
+                posted_files(
+                    &world,
+                    "early",
+                    &scrambled("early", 351, PIECE),
+                    "background",
+                )
             } else {
                 posted(&world, "early", 740, "background")
             };
             let pressed = if pressed_in_archive {
-                posted_files(&world, "pressed", &scrambled("pressed", 151), "blocking")
+                posted_files(
+                    &world,
+                    "pressed",
+                    &scrambled("pressed", 151, PIECE),
+                    "blocking",
+                )
             } else {
                 posted(&world, "pressed", 302, "blocking")
             };
@@ -218,6 +241,9 @@ async fn a_pressed_copy_is_served_before_a_head_starts() {
             assert_eq!(said.status, 200, "{case}: {}", said.json());
             let ahead = world.provider.stood_behind("pressed", "early");
             let most = ahead.iter().max().copied().unwrap_or(0);
+            eprintln!(
+                "{case}: at most {most} before one of the pressed copy, {meanwhile} meanwhile"
+            );
             assert!(
                 most <= QUESTIONS,
                 "{case}: {most} before one of the pressed copy"
@@ -348,8 +374,14 @@ async fn a_press_raises_the_copy_under_way() {
             questions(&world, "pressed") == 500
         })
         .await;
-        assert_eq!(world.provider.logins(), logins, "a connection was closed");
-        questions(&world, "other") - others
+        let meanwhile = questions(&world, "other") - others;
+        // Background work left the last connection to it, and it may open that one.
+        assert!(world.provider.logins() <= logins + 1);
+        until("every connection is still open", || {
+            world.provider.open() == world.provider.logins()
+        })
+        .await;
+        meanwhile
     };
     let (one, two, meanwhile) =
         tokio::join!(prepare(&world, &other), prepare(&world, &pressed), press);
@@ -371,8 +403,15 @@ async fn a_press_on_the_same_copy_joins_the_work_under_way() {
         begun(&world, "other").await;
         begun(&world, "pressed").await;
         let others = questions(&world, "other");
-        let said = prepare(&world, &asked_again(&head_start, "click", "blocking")).await;
-        (said, questions(&world, "other") - others)
+        let click = asked_again(&head_start, "click", "blocking");
+        let all_asked = async {
+            until("the pressed copy is asked for whole", || {
+                questions(&world, "pressed") == 500
+            })
+            .await;
+            questions(&world, "other") - others
+        };
+        tokio::join!(prepare(&world, &click), all_asked)
     };
     let (_, first, (second, meanwhile)) =
         tokio::join!(prepare(&world, &other), prepare(&world, &head_start), press);
@@ -380,7 +419,7 @@ async fn a_press_on_the_same_copy_joins_the_work_under_way() {
     assert_eq!(first.json()["fileId"], second.json()["fileId"]);
     assert!(
         meanwhile <= 150,
-        "{meanwhile} questions of the other went before the pressed copy was ready"
+        "{meanwhile} questions of the other went before the last of the pressed copy"
     );
     nothing_twice(&world, "pressed");
 }
@@ -460,4 +499,126 @@ async fn after_a_head_starts_prepare_its_spare_connections_are_closed() {
         world.provider.open() == 12
     })
     .await;
+}
+
+/// What fills the background's share of the connections while a copy is pressed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Beside {
+    Nothing,
+    /// Nothing, and the connections are open already, as they are beside the other two.
+    NothingButOpen,
+    Questions,
+    /// A Head start that reads a scrambled set of 351 parts.
+    Archive,
+}
+
+/// How long a pressed copy of 800 pieces takes on a plan of 100, all sizes and the line a tenth of the real ones: pieces of
+/// 70 KB on a line of 11 MB/s. Gives how long the background Prepare took, too.
+async fn time_a_press(beside: Beside) -> (Duration, Option<Duration>) {
+    const PIECE: usize = 70 * 1000;
+    let world = world_of(100, 4.5, 0.5).await;
+    let pressed = [("pressed.2024.mkv".to_owned(), film(800 * PIECE))];
+    let pressed = posted_in(&world, "pressed", &pressed, "blocking", PIECE);
+    let parts = scrambled("early", 351, PIECE);
+    let archive = posted_in(&world, "early", &parts, "background", PIECE);
+    world.provider.post("asked", &video(1000), 1000);
+    world.provider.narrow(11_000_000);
+
+    let app = &world.app;
+    let ask = || async { app.usenet.stat(Lane::Background, "asked0@x").await };
+    if beside == Beside::NothingButOpen {
+        futures_util::future::join_all((0..1000).map(|_| ask())).await;
+    }
+    let over = AtomicBool::new(false);
+    let background = async {
+        let began = Instant::now();
+        match beside {
+            Beside::Nothing | Beside::NothingButOpen => return None,
+            Beside::Questions => {
+                let one = || async {
+                    while !over.load(SeqCst) {
+                        ask().await.expect("it is there");
+                    }
+                };
+                futures_util::future::join_all((0..1000).map(|_| one())).await;
+            }
+            Beside::Archive => {
+                let said = prepare(&world, &archive).await;
+                assert_eq!(said.status, 200, "{}", said.json());
+            }
+        }
+        Some(began.elapsed())
+    };
+    let press = async {
+        match beside {
+            Beside::Archive => {
+                until("the archive is read", || {
+                    world.provider.asks("BODY", "early") >= 100
+                })
+                .await;
+            }
+            Beside::Questions => tokio::time::sleep(Duration::from_millis(300)).await,
+            Beside::Nothing | Beside::NothingButOpen => {}
+        }
+        let began = Instant::now();
+        let said = prepare(&world, &pressed).await;
+        let took = began.elapsed();
+        over.store(true, SeqCst);
+        assert_eq!(said.status, 200, "{}", said.json());
+        eprintln!("{beside:?}: {took:?}, {}", said.json()["timings"]);
+        took
+    };
+    let (background, took) = tokio::join!(background, press);
+    (took, background)
+}
+
+/// How much later a pressed copy is ready beside background work than alone: compare these. One at a time
+/// (`--test-threads=1`), on a quiet computer.
+async fn time_presses(beside: Beside) {
+    let mut all = Vec::new();
+    for _ in 0..5 {
+        all.push(time_a_press(beside).await);
+    }
+    all.sort();
+    let (took, background) = all[2];
+    eprintln!("[MEASURED] {beside:?}: {took:?} (middle of 5), the background work {background:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "a measurement"]
+async fn a_press_alone() {
+    time_presses(Beside::Nothing).await;
+    time_presses(Beside::NothingButOpen).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "a measurement"]
+async fn a_press_beside_questions() {
+    time_presses(Beside::Questions).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "a measurement"]
+async fn a_press_beside_an_archive() {
+    time_presses(Beside::Archive).await;
+}
+
+/// How long a Head start's Prepare of a scrambled set takes with nothing beside it, measured as above.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "a measurement"]
+async fn how_long_a_head_starts_archive_takes_alone() {
+    const PIECE: usize = 70 * 1000;
+    let mut all = Vec::new();
+    for _ in 0..5 {
+        let world = world_of(100, 4.5, 0.5).await;
+        let parts = scrambled("early", 351, PIECE);
+        let archive = posted_in(&world, "early", &parts, "background", PIECE);
+        world.provider.narrow(11_000_000);
+        let began = Instant::now();
+        let said = prepare(&world, &archive).await;
+        assert_eq!(said.status, 200, "{}", said.json());
+        all.push(began.elapsed());
+    }
+    all.sort();
+    eprintln!("[MEASURED] a Head start's archive alone: {all:?}");
 }

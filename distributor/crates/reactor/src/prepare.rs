@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -14,14 +14,15 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use base64::Engine;
 use bytes::Bytes;
-use futures_util::{StreamExt, TryStreamExt, stream};
+use futures_util::future::{BoxFuture, Shared, WeakShared};
+use futures_util::{FutureExt, StreamExt, TryStreamExt, stream};
 use infinidysk_archive::crypt::{BLOCK, Cipher, Derived, Encryption, Kdf};
 use infinidysk_archive::{Error as ArchiveError, Format, detect, rar, sevenzip};
 use infinidysk_core::crypt::Crypt;
 use infinidysk_core::{
     ByteRange, FileMeta, FilePart, MultipartFile, NzbFile as WholeFile, Segment, Segments,
 };
-use infinidysk_nntp::Body;
+use infinidysk_nntp::{Body, Demand};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::runtime::Handle;
@@ -37,6 +38,7 @@ use crate::types::{
     ApiError, ArchiveKind, CatalogFile, Config, Lane, MAX_PREPARE_BODY_BYTES, NzbHole,
     PrepareRequest, Prepared, Timings, read_json, without_secrets,
 };
+use crate::who_waits::{Pressed, WhoWaits};
 use crate::worked_out::{self, Sizes, Unopened, WorkedOut};
 
 /// The longest a prepare may take while someone waits for it, and otherwise.
@@ -68,28 +70,55 @@ const PAUSE: Duration = Duration::from_secs(1);
 #[derive(Default)]
 pub struct Prepares {
     jobs: Mutex<Jobs>,
-    gates: AtomicUsize,
+    pressed: Pressed,
+    gates: gate::Running,
     /// The keys of the posts whose parts did not lie where that was worked out: every part of them is read.
     unlike: Mutex<HashSet<String>>,
 }
 
+/// The making of one file, which every job that asks for the same key waits for. It ends with the last of them.
+type Making = BoxFuture<'static, Result<Prepared, ApiError>>;
+
 #[derive(Default)]
 struct Jobs {
-    under_way: HashMap<String, CancellationToken>,
-    /// How many ever began.
+    under_way: HashMap<String, Asker>,
+    /// By key.
+    makings: HashMap<String, UnderWay>,
+    /// How many jobs ever began.
     begun: u64,
+}
+
+#[derive(Clone)]
+struct Asker {
+    cancelled: CancellationToken,
+    /// Who waits for what it asks for, the other jobs' askers among them.
+    who: WhoWaits,
+}
+
+struct UnderWay {
+    made: WeakShared<Making>,
+    who: WhoWaits,
+}
+
+impl UnderWay {
+    fn has_ended(&self) -> bool {
+        self.made.upgrade().is_none()
+    }
 }
 
 struct Job<'a> {
     app: &'a AppState,
     id: String,
     cancelled: CancellationToken,
+    /// It found its file already in the making.
+    joined: bool,
 }
 
 impl Drop for Job<'_> {
     fn drop(&mut self) {
         let mut jobs = self.app.prepares.jobs();
         jobs.under_way.remove(&self.id);
+        jobs.makings.retain(|_, making| !making.has_ended());
         let last = jobs.under_way.is_empty().then_some(jobs.begun);
         drop(jobs);
         // Without a runtime the program is stopping.
@@ -149,27 +178,91 @@ impl Prepares {
 }
 
 impl<'a> Job<'a> {
-    fn begin(app: &'a AppState, id: &str, most: Option<usize>) -> Result<Self, ApiError> {
+    /// Gives the job, and what it waits for: the file its key is already made for, else a new one's making. Let go of the
+    /// job last, for it looks which makings have ended.
+    fn begin(
+        app: &'a AppState,
+        config: Arc<Config>,
+        asked: PrepareRequest,
+        started: Instant,
+    ) -> Result<(Self, Shared<Making>), ApiError> {
         let mut jobs = app.prepares.jobs();
-        if jobs.under_way.contains_key(id) {
+        if jobs.under_way.contains_key(&asked.job_id) {
             return Err(ApiError::bad_request("a job with this jobId is under way"));
         }
-        if most.is_some_and(|most| jobs.under_way.len() >= most) {
-            return Err(ApiError::busy());
+        let under_way = jobs
+            .makings
+            .get(&asked.key)
+            .and_then(|making| Some((making.made.upgrade()?, making.who.clone())));
+        let joined = under_way.is_some();
+        let (id, key, lane) = (asked.job_id.clone(), asked.key.clone(), asked.lane);
+        let (made, who) = if let Some(under_way) = under_way {
+            under_way
+        } else {
+            jobs.makings.retain(|_, making| !making.has_ended());
+            let most = config.limits.max_prepares;
+            if most.is_some_and(|most| jobs.makings.len() >= most) {
+                return Err(ApiError::busy());
+            }
+            let who = WhoWaits::new(lane, started.into(), &app.prepares.pressed);
+            let made = in_time(app.clone(), config, asked, started, who.clone())
+                .boxed()
+                .shared();
+            if let Some(weak) = made.downgrade() {
+                let who = who.clone();
+                jobs.makings.insert(key, UnderWay { made: weak, who });
+            }
+            (made, who)
+        };
+        if lane == Lane::Blocking {
+            who.raise();
         }
         let cancelled = CancellationToken::new();
-        jobs.under_way.insert(id.to_owned(), cancelled.clone());
+        let asker = Asker {
+            cancelled: cancelled.clone(),
+            who,
+        };
+        jobs.under_way.insert(id.clone(), asker);
         jobs.begun += 1;
         drop(jobs);
-        Ok(Self {
+        let job = Self {
             app,
-            id: id.to_owned(),
+            id,
             cancelled,
-        })
+            joined,
+        };
+        Ok((job, made))
     }
 }
 
-/// `POST /v1/prepare`. The job ends with its request too: nothing of it runs on for a caller that is gone.
+/// [`prepare`], for as long as it may take. Who waits, waits [`MOST_WAITED`]: for a file already in the making counted from
+/// the press, and never past [`MOST`] from its start.
+async fn in_time(
+    app: AppState,
+    config: Arc<Config>,
+    asked: PrepareRequest,
+    started: Instant,
+    who: WhoWaits,
+) -> Result<Prepared, ApiError> {
+    let last = tokio::time::Instant::from(started) + MOST;
+    let too_long = async {
+        tokio::select! {
+            since = who.raised() => tokio::time::sleep_until(last.min(since + MOST_WAITED)).await,
+            () = tokio::time::sleep_until(last) => {}
+        }
+    };
+    tokio::select! {
+        biased;
+        made = prepare(&app, &config, asked, started, &who) => made,
+        () = too_long => Err(ApiError::new(
+            StatusCode::GATEWAY_TIMEOUT, "slow", "it could not be prepared in time",
+        )),
+        never = who.count() => match never {},
+    }
+}
+
+/// `POST /v1/prepare`. The job ends with its request too: nothing of it runs on for a caller that is gone, unless another
+/// job waits for the same file.
 pub async fn post_prepare(
     State(app): State<AppState>,
     request: Request,
@@ -185,12 +278,17 @@ pub async fn post_prepare(
         ));
     }
     let (catalog, key) = (Arc::clone(&app.catalog), asked.key.clone());
-    if let Some(mut known) = blocking(move || catalog.prepared(&key)).await? {
-        known.timings = Timings {
+    // Another's work is not counted as this one's.
+    let by_another = |mut prepared: Prepared| {
+        prepared.library_hit = true;
+        prepared.timings = Timings {
             total_ms: ms(started),
             ..Timings::default()
         };
-        return Ok(Json(known));
+        Json(prepared)
+    };
+    if let Some(known) = blocking(move || catalog.prepared(&key)).await? {
+        return Ok(by_another(known));
     }
     let config = app.config();
     if config.providers.is_empty() {
@@ -200,35 +298,36 @@ pub async fn post_prepare(
             "no provider is set",
         ));
     }
-    let job = Job::begin(&app, &asked.job_id, config.limits.max_prepares)?;
-    let most = if asked.lane == Lane::Blocking {
-        MOST_WAITED
-    } else {
-        MOST
-    };
+    let (job, made) = Job::begin(&app, config, asked, started)?;
     let cancelled = || ApiError::new(StatusCode::CONFLICT, "cancelled", "the job was cancelled");
     tokio::select! {
         biased;
         () = job.cancelled.cancelled() => Err(cancelled()),
         () = app.stop.cancelled() => Err(cancelled()),
-        made = tokio::time::timeout(most, prepare(&app, &config, asked, started)) => made
-            .unwrap_or_else(|_| Err(ApiError::new(
-                StatusCode::GATEWAY_TIMEOUT, "slow", "it could not be prepared in time",
-            )))
-            .map(Json),
+        made = made => made.map(|made| if job.joined { by_another(made) } else { Json(made) }),
     }
+}
+
+/// `POST /v1/jobs/{id}/raise`: a viewer waits for it from now on.
+pub async fn post_raise(State(app): State<AppState>, Path(id): Path<String>) -> Response {
+    let job = app.prepares.jobs().under_way.get(&id).cloned();
+    job.map_or_else(unknown_job, |job| {
+        job.who.raise();
+        StatusCode::NO_CONTENT.into_response()
+    })
 }
 
 /// `DELETE /v1/jobs/{id}`
 pub async fn delete_job(State(app): State<AppState>, Path(id): Path<String>) -> Response {
     let job = app.prepares.jobs().under_way.get(&id).cloned();
-    job.map_or_else(
-        || ApiError::new(StatusCode::NOT_FOUND, "unknown_job", "no such job").into_response(),
-        |job| {
-            job.cancel();
-            StatusCode::NO_CONTENT.into_response()
-        },
-    )
+    job.map_or_else(unknown_job, |job| {
+        job.cancelled.cancel();
+        StatusCode::NO_CONTENT.into_response()
+    })
+}
+
+fn unknown_job() -> Response {
+    ApiError::new(StatusCode::NOT_FOUND, "unknown_job", "no such job").into_response()
 }
 
 fn ms(since: Instant) -> u64 {
@@ -670,7 +769,7 @@ fn laid_out(file: &NzbFile, size: u64, part: u64, begins: bool) -> Layout {
 /// One posted file, read by its articles. Those fetched are kept: a header's neighbours are asked for more than once.
 struct Volume<'a> {
     app: &'a AppState,
-    lane: Lane,
+    who: &'a WhoWaits,
     file: &'a NzbFile,
     layout: OnceCell<Layout>,
     held: Mutex<VecDeque<(usize, Body)>>,
@@ -689,10 +788,10 @@ struct Place {
 }
 
 impl<'a> Volume<'a> {
-    fn new(app: &'a AppState, lane: Lane, file: &'a NzbFile) -> Self {
+    fn new(app: &'a AppState, who: &'a WhoWaits, file: &'a NzbFile) -> Self {
         Self {
             app,
-            lane,
+            who,
             file,
             layout: OnceCell::new(),
             held: Mutex::default(),
@@ -774,7 +873,11 @@ impl<'a> Volume<'a> {
     /// Whether its first article is there, without a download.
     async fn is_there(&self) -> Result<(), ApiError> {
         let first = self.file.segments.first().ok_or_else(|| self.hole(0))?;
-        let said = self.app.usenet.stat(self.lane, &first.id).await;
+        let said = self
+            .app
+            .usenet
+            .prepare_stat(self.who, &first.id, &Demand::read_ahead())
+            .await;
         said.map_err(|e| gate::refusal(&e))
     }
 
@@ -806,7 +909,7 @@ impl<'a> Volume<'a> {
         if id.is_empty() {
             return Err(self.hole(at));
         }
-        let body = self.app.usenet.body(self.lane, id, None).await;
+        let body = self.app.usenet.prepare_body(self.who, id).await;
         let body = body.map_err(|e| gate::refusal(&e))?;
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.retain(|(i, _)| *i != at);
@@ -1226,12 +1329,12 @@ impl Search<'_> {
     async fn settle<'v>(
         &self,
         app: &'v AppState,
-        lane: Lane,
+        who: &'v WhoWaits,
         mut targets: Vec<Target<'v>>,
     ) -> Result<(Target<'v>, Vec<Volume<'v>>, Option<Found>), ApiError> {
         let opened = |target: &Target<'v>| -> Vec<Volume<'v>> {
             let files = target.files.iter();
-            files.map(|f| Volume::new(app, lane, f)).collect()
+            files.map(|f| Volume::new(app, who, f)).collect()
         };
         if targets.len() == 1 {
             let target = targets.remove(0);
@@ -1885,6 +1988,7 @@ async fn prepare(
     config: &Config,
     mut asked: PrepareRequest,
     started: Instant,
+    who: &WhoWaits,
 ) -> Result<Prepared, ApiError> {
     let since = Instant::now();
     let (asked, nzb, episode, chosen) = blocking(move || -> Result<_, ApiError> {
@@ -1940,7 +2044,7 @@ async fn prepare(
         few: !app.prepares.unlike().contains(&asked.key),
         other: &AtomicBool::new(false),
     };
-    let (target, volumes, mut ready) = search.settle(app, asked.lane, targets).await?;
+    let (target, volumes, mut ready) = search.settle(app, who, targets).await?;
     let settle_ms = ms(since);
     let search = Search {
         random: target.random,
@@ -1972,7 +2076,8 @@ async fn prepare(
         usenet: &app.usenet,
         running: &app.prepares.gates,
         config,
-        lane: asked.lane,
+        who,
+        goes_before: &|| app.prepares.pressed.any() || app.streams.is_playing(),
     };
     // A post with a file for each episode: `target` is the asked one's alone.
     let episodes = match asked.episodes {
