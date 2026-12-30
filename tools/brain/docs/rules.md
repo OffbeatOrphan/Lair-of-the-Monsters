@@ -319,16 +319,16 @@ A code review runs the shared `code-review` skill (`/home/brain/.agents/skills/c
 
 ### Who writes the code
 
-Gemini Neon High writes and reviews the code across leads, builders, reviewers, and ThinkPad Diagnosis by default (with Claude used only when the owner explicitly asks for it).
+A session hands work to subagents whenever that makes it faster, each on Opus 5.6 or Gemini Neon, at medium or high as its task needs, and security work always goes to Gemini Neon High ([Security work is Gemini's](#security-work-is-geminis)).
 
-- **Why:** decided by the owner on 2026-12-20 to run all sessions, subagents, and automatic ThinkPad Diagnosis on Gemini indefinitely.
-- **Enforced by:** `caselog.start_agent` defaults detached Diagnosis to `gemini` (`test_caselog.py`); session model choice by hand.
+- **Why:** the owner wants the work done faster, with the model and its effort fitted to each task (owner, 2026-12-30); this replaces the decision of 2026-12-20 to run everything on Gemini Neon High.
+- **Enforced by:** `caselog.start_agent` defaults detached Diagnosis to `gemini` (`test_caselog.py`); the choice for each task by hand.
 
 ### Security work is Gemini's
 
-Security work, from looking for flaws to checking and repairing them, is done by Gemini and never by Opus, also in a build where Claude writes the rest of the code, and what Gemini can't settle goes to the owner.
+Security work, from looking for flaws to checking and repairing them, is done by Gemini Neon High and never by Opus, also in a build where Claude writes the rest of the code, and what Gemini can't settle goes to the owner.
 
-- **Why:** the owner decided who does security work when sharing out the build of 0.9.6 between Claude and Gemini (owner, 2026-12-28, #1422).
+- **Why:** the owner decided who does security work when sharing out the build of 0.9.6 between Claude and Gemini (owner, 2026-12-28, #1422), and set its effort to high always (owner, 2026-12-30).
 - **Enforced by:** no tool; by hand.
 
 ### A flaky test's fix goes to main at once
