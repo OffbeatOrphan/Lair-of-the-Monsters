@@ -663,6 +663,7 @@ export async function resolveNamedAnime(anime: { title: string; year?: string; t
     episodesInSeason: details?.count,
     runtime: details?.runtime,
     episodeName: details?.episodeName,
+    episodeAired: details?.episodeAired,
     absoluteEpisodeNumber: details?.absoluteNumber,
     tvdbPriorSeasonsCount: details?.priorSeasonsCount,
     ids: {},

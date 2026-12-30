@@ -11,6 +11,7 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { REPO_ROOT } from './redirect-config.ts';
+import { createFakeAnimeLists } from '../integration/parity/fake-anime-lists.mjs';
 import { createFakeCinemeta } from '../integration/parity/fake-cinemeta.mjs';
 import { createFakeTmdb, TMDB_KEY } from '../integration/parity/fake-tmdb.mjs';
 import { createFakeTvdb, TVDB_KEY } from '../integration/parity/fake-tvdb.mjs';
@@ -31,6 +32,8 @@ const listen = async (handler: http.RequestListener) => {
 };
 const fixture = (name: string) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'tests/fixtures', name), 'utf8'));
 let world: any, indexer: any, cinemeta: any, tmdb: any, tvdb: any, token: string, key: string;
+/** A special the offline anime lists know as an entry of its own, by a TVDB number and no IMDb number. */
+const ANIME = { kitsu: 990201, tvdb: 991201, season: 0, title: 'Tidal Monsters' };
 const cinemetaAsked: string[] = [];
 
 before(async () => {
@@ -43,6 +46,8 @@ before(async () => {
     fixture('cinemeta/movie-tt7286456.json'), fixture('cinemeta/series-tt0804503.json'));
   tmdb = await createFakeTmdb(listen, fixture('tmdb/proof-titles.json'));
   tvdb = await createFakeTvdb(listen, fixture('tvdb/proof-titles.json'));
+  const animeLists = await createFakeAnimeLists(listen, path.join(REPO_ROOT, 'tests/fixtures/anime-lists'), [ANIME] as any);
+  const lists = ['raw.githubusercontent.com', 'api.github.com', 'github.com'].map((host) => [`https://${host}`, `${animeLists.url}/${host}`]);
   world = await (await import(path.join(root, 'ui-world/world.mjs'))).createUiWorld({
     root,
     config: {
@@ -50,8 +55,8 @@ before(async () => {
         caps: { version: 2, movieSearchParams: ['q', 'imdbid', 'tmdbid'], tvSearchParams: ['q', 'imdbid', 'tmdbid'] } }],
       searchConfig: { tmdbApiKey: TMDB_KEY, tvdbApiKey: TVDB_KEY },
     },
-    // The offline anime lists are nowhere here: refused at once, as on a computer without them.
-    redirects: { 'https://v3-cinemeta.strem.io': cinemeta.url, ...Object.fromEntries(['raw.githubusercontent.com', 'api.github.com', 'github.com', 'graphql.anilist.co'].map((host) => [`https://${host}`, 'http://127.0.0.1:9'])) },
+    // AniList is nowhere here: refused at once.
+    redirects: { 'https://v3-cinemeta.strem.io': cinemeta.url, 'https://graphql.anilist.co': 'http://127.0.0.1:9', ...Object.fromEntries(lists) },
     env: { UI_WORLD_TMDB: tmdb.url, UI_WORLD_TVDB: tvdb.url },
   });
   world.backend.useNews(world.news);
@@ -70,8 +75,10 @@ const list = async (wanted: string, biome = key): Promise<Entry[]> => {
   assert.equal(res.status, 200, wanted);
   return ((await res.json()) as { streams: Entry[] }).streams;
 };
+/** What a list entry's address carries. */
+const tileOf = (e: Entry) => decodeTileEnvelope(new URL(e.url).searchParams.get('t') ?? '');
 /** The releases a list names, in its order, Pulse Hunt's entry aside. */
-const releasesOf = (entries: Entry[]) => entries.map((e) => decodeTileEnvelope(new URL(e.url).searchParams.get('t') ?? '')?.title).filter(Boolean);
+const releasesOf = (entries: Entry[]) => entries.map((e) => tileOf(e)?.title).filter(Boolean);
 /** What plays at the end of an entry's redirects. */
 const played = async (entry: Entry) => {
   let address = entry.url;
@@ -146,6 +153,12 @@ test('a special is asked by its number in season 0, never by one counted straigh
     const names = new Set(indexer.searches.slice(from).map((s: any) => s.q).filter(Boolean));
     assert.deepEqual([...names].sort(), ['Counted Monsters S00', `Counted Monsters S00E0${episode}`]);
   }
+});
+
+test('a special of an anime with no IMDb number has its air date too', async () => {
+  tvdb.addShowById(ANIME.tvdb, ANIME.title, [{ season: 1, episode: 1, aired: '2026-01-01' }, { season: 0, episode: 1, aired: '2026-12-25' }]);
+  indexer.offer([release('Tidal.Monsters.S00E01.1080p.WEB-DL.H.264-OWN')]);
+  assert.deepEqual((await list(`series/kitsu:${ANIME.kitsu}:1`)).slice(1).map((e) => tileOf(e)?.aired), ['2026-12-25']);
 });
 
 // --------------------------------------------------------------------------- films with a TMDB number only
