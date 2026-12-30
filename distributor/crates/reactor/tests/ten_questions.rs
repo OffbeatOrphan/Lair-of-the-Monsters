@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use base64::Engine as _;
-use infinidysk_nntp::{Endpoint, Pool, PoolConfig, TlsMode};
+use infinidysk_nntp::{Client, Endpoint, Pool, PoolConfig, TlsMode, Workload};
 use serde_json::{Value, json};
 use stream_world::{Provider, World, same, video};
 
@@ -139,18 +139,7 @@ async fn the_next_goes_to_the_connection_with_the_most_room_not_the_fewest_reque
     provider.far_away(Duration::from_millis(400));
     let port = provider.start();
     provider.post("one", &video(4 * PIECE), PIECE);
-    let minute = Duration::from_secs(60);
-    let endpoint = Endpoint::new("127.0.0.1", port, TlsMode::Plain, None, minute);
-    let limits = PoolConfig {
-        max_connections: 2,
-        pipeline_depth: 4,
-        idle_timeout: minute,
-        min_connections: 2,
-    };
-    let pool = Pool::with_own_downloads(endpoint.expect("an endpoint"), limits)
-        .and_then(|pool| pool.with_questions(10))
-        .expect("a pool");
-    pool.prewarm(2).await;
+    let pool = pool(port, 2).await;
     let questions = async {
         while provider.most_waiting("BODY") == 0 {
             tokio::time::sleep(Duration::from_millis(5)).await;
@@ -165,4 +154,63 @@ async fn the_next_goes_to_the_connection_with_the_most_room_not_the_fewest_reque
     body.expect("a piece");
     // A download takes 5 places and a question 2: by requests the third question would go behind the download.
     assert_eq!(provider.most_waiting("STAT"), 3);
+}
+
+/// A pool of its own at that provider, which carries 4 downloads or 10 questions a connection.
+async fn pool(port: u16, connections: usize) -> Pool {
+    let minute = Duration::from_secs(60);
+    let endpoint = Endpoint::new("127.0.0.1", port, TlsMode::Plain, None, minute);
+    let limits = PoolConfig {
+        max_connections: connections,
+        pipeline_depth: 4,
+        idle_timeout: minute,
+        min_connections: connections,
+    };
+    let pool = Pool::with_own_downloads(endpoint.expect("an endpoint"), limits)
+        .and_then(|pool| pool.with_questions(10))
+        .expect("a pool");
+    pool.prewarm(connections).await;
+    pool
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_waits_while_one_of_two_providers_of_one_priority_has_room() {
+    for workload in Workload::ALL {
+        // Downloads and questions, one after the other. They take 30 of the 40 places of the two connections, and
+        // before each there is room for it on one of them.
+        for order in ["QDQDQDDQQ", "DQQDQQDQD", "QQQQQDDDD", "DDDDQQQQQ"] {
+            let sides: [Arc<Provider>; 2] = std::array::from_fn(|_| Arc::default());
+            let mut providers = Vec::new();
+            for (i, side) in sides.iter().enumerate() {
+                side.far_away(Duration::from_millis(600));
+                let port = side.start();
+                side.post("one", &video(order.len() * PIECE), PIECE);
+                providers.push(infinidysk_nntp::Provider {
+                    pool: pool(port, 1).await,
+                    key: i.to_string(),
+                    name: i.to_string(),
+                    priority: 0,
+                    backbone: None,
+                });
+            }
+            let client = &Client::new(providers);
+            let asked = order.char_indices().map(|(i, kind)| async move {
+                tokio::time::sleep(Duration::from_millis(20) * u32::try_from(i).expect("few"))
+                    .await;
+                let id = format!("one{i}@x");
+                if kind == 'D' {
+                    client.body(&id, workload, None).await.map(drop)
+                } else {
+                    client.stat(&id, workload, None).await
+                }
+            });
+            for said in futures_util::future::join_all(asked).await {
+                said.expect("it is there");
+            }
+            let waited = sides.map(|side| ["BODY", "STAT"].map(|verb| side.most_waiting(verb)));
+            println!("{workload:?}, {order}: downloads and questions at each {waited:?}");
+            let at_once: usize = waited.iter().flatten().sum();
+            assert_eq!(at_once, order.len(), "{workload:?}, {order}: {waited:?}");
+        }
+    }
 }
