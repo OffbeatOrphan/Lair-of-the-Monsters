@@ -2,11 +2,12 @@
 //! over a real socket.
 #![allow(dead_code, reason = "each test file uses its own part of it")]
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::ops::Range;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -38,6 +39,8 @@ pub enum Fault {
     Corrupt,
     /// It is answered this late.
     Late(Duration),
+    /// Its second half comes this much after the first.
+    Halting(Duration),
     /// It is answered with neither yes nor no.
     Refused,
 }
@@ -55,6 +58,22 @@ pub struct Provider {
     asked: Mutex<Vec<String>>,
     held: Mutex<bool>,
     let_go: Condvar,
+    /// Every connection so far, and the most that were open at once.
+    logins: AtomicUsize,
+    open: AtomicUsize,
+    /// The numbers of the connections that were greeted and are open.
+    greeted: Mutex<HashSet<usize>>,
+    peak: AtomicUsize,
+    /// Connections up to this number died without a sign: they stay open and answer nothing.
+    dead: AtomicUsize,
+    /// The whole line is broken: no connection is answered, a new one neither.
+    broken: AtomicBool,
+    /// So many new connections are still one too many.
+    full: AtomicUsize,
+    /// Connections up to this number answer the time with a goodbye.
+    goodbye: AtomicUsize,
+    /// How late the time is told, by one connection or each.
+    late_date: Mutex<(Option<usize>, Duration)>,
 }
 
 impl Provider {
@@ -66,19 +85,105 @@ impl Provider {
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 let provider = Arc::clone(&shared);
-                thread::spawn(move || provider.serve(&stream));
+                let number = provider.logins.fetch_add(1, SeqCst) + 1;
+                thread::spawn(move || {
+                    if provider.dead.load(SeqCst) > 0 {
+                        // The thread of a connection closed just before this one sees that first. One left open is
+                        // still counted.
+                        thread::sleep(Duration::from_millis(50));
+                    }
+                    let open = provider.open.fetch_add(1, SeqCst) + 1;
+                    provider.peak.fetch_max(open, SeqCst);
+                    provider.serve(&stream, number);
+                    provider.open.fetch_sub(1, SeqCst);
+                    lock(&provider.greeted).remove(&number);
+                });
             }
         });
         port
     }
 
-    fn serve(&self, stream: &TcpStream) -> Option<()> {
+    /// Every connection open now dies without a sign.
+    pub fn die(&self) {
+        self.dead.store(self.logins.load(SeqCst), SeqCst);
+    }
+
+    /// The first `count` connections die without a sign.
+    pub fn die_up_to(&self, count: usize) {
+        self.dead.store(count, SeqCst);
+    }
+
+    /// The next `count` new connections are refused.
+    pub fn refuse(&self, count: usize) {
+        self.full.store(count, SeqCst);
+    }
+
+    /// Every connection open now says goodbye when it is asked the time.
+    pub fn say_goodbye(&self) {
+        self.goodbye.store(self.logins(), SeqCst);
+    }
+
+    pub fn tell_time_late(&self, late: Duration) {
+        *lock(&self.late_date) = (None, late);
+    }
+
+    /// Only connection `number` tells it late.
+    pub fn tell_time_late_on(&self, number: usize, late: Duration) {
+        *lock(&self.late_date) = (Some(number), late);
+    }
+
+    /// The whole line breaks, or is whole again. What was sent meanwhile is lost.
+    pub fn break_line(&self, on: bool) {
+        self.broken.store(on, SeqCst);
+    }
+
+    pub fn logins(&self) -> usize {
+        self.logins.load(SeqCst)
+    }
+
+    pub fn open(&self) -> usize {
+        self.open.load(SeqCst)
+    }
+
+    /// How many connections that work are open.
+    pub fn alive(&self) -> usize {
+        let dead = self.dead.load(SeqCst);
+        lock(&self.greeted).iter().filter(|&&n| n > dead).count()
+    }
+
+    pub fn peak(&self) -> usize {
+        self.peak.load(SeqCst)
+    }
+
+    fn serve(&self, stream: &TcpStream, number: usize) -> Option<()> {
         let mut out = stream;
+        while self.broken.load(SeqCst) {
+            thread::sleep(Duration::from_millis(20));
+        }
+        let one_less = |n: usize| n.checked_sub(1);
+        if self.full.try_update(SeqCst, SeqCst, one_less).is_ok() {
+            out.write_all(b"502 too many connections\r\n").ok()?;
+            return None;
+        }
         out.write_all(b"200 hello\r\n").ok()?;
+        lock(&self.greeted).insert(number);
         for line in BufReader::new(stream).lines() {
             let line = line.ok()?;
+            if number <= self.dead.load(SeqCst) || self.broken.load(SeqCst) {
+                continue;
+            }
             let (verb, id) = line.split_once(' ').unwrap_or((&line, ""));
             let id = id.trim_matches(['<', '>']);
+            if verb == "DATE" {
+                let (only, late) = *lock(&self.late_date);
+                if only.is_none_or(|only| only == number) {
+                    thread::sleep(late);
+                }
+                if number <= self.goodbye.load(SeqCst) {
+                    out.write_all(b"400 idle for too long\r\n").ok()?;
+                    return None;
+                }
+            }
             if !matches!(verb, "BODY" | "STAT") {
                 out.write_all(match verb {
                     "AUTHINFO" if id.starts_with("USER") => b"381 go on\r\n",
@@ -108,7 +213,18 @@ impl Provider {
                     yenc(id, articles.get(id)?)
                 }
             };
-            out.write_all(&answer).ok()?;
+            let (now, later) = match fault {
+                Fault::Halting(_) => answer.split_at(answer.len() / 2),
+                _ => (&answer[..], &[][..]),
+            };
+            out.write_all(now).ok()?;
+            if let Fault::Halting(halt) = fault {
+                // Something comes all the time.
+                for bytes in later.chunks(later.len() / 20 + 1) {
+                    thread::sleep(halt / 20);
+                    out.write_all(bytes).ok()?;
+                }
+            }
         }
         None
     }
@@ -365,6 +481,10 @@ impl World {
             folder,
             socket,
         }
+    }
+
+    pub const fn port(&self) -> u16 {
+        self.port
     }
 
     /// The program started again over the same folders, without a config.

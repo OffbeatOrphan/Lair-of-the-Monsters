@@ -1,0 +1,189 @@
+//! Codename: Kaiju's own file (VENDORED.md): whether a connection that had no work is still alive. One that died without
+//! a sign looks as healthy as any other, and what was asked of it waited 10 s. So it is asked the time (DATE), which a
+//! provider answers at once however slow its articles are: before the first request after a pause, in the same packet, and
+//! now and then while it has no work. Without an answer after half a second, what was asked of it goes to another one. It
+//! is closed only after 2 s, for a full line makes answers late, or at once when no other one hears anything either.
+
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+use infinidysk_core::wait::now_ns;
+
+use crate::Error;
+use crate::pool::{State, WorkerRun};
+
+/// Without work for this long, a connection is asked before it is trusted again.
+pub(crate) const UNPROVEN: Duration = Duration::from_millis(100);
+/// How often a connection without work is asked.
+pub(crate) const CHECK_EVERY: Duration = Duration::from_secs(10);
+/// The shortest wait for the answer; a far provider gets longer (`Connection::proof_wait`).
+pub(crate) const WAIT: Duration = Duration::from_millis(500);
+/// The longest wait: then it is dead.
+pub(crate) const LONG_WAIT: Duration = Duration::from_secs(2);
+const LOOK_AGAIN: Duration = Duration::from_millis(50);
+/// Two questions this close together were asked at the same time.
+const TOGETHER: u64 = 100_000_000;
+/// The system tries a connect that got lost again after 1 s, so one that took this long met a line that was away.
+const LINE_AWAY: Duration = Duration::from_millis(900);
+/// Dead connections are replaced for this long, however often the provider refuses a new one.
+const REPLACE_FOR: Duration = Duration::from_secs(30);
+
+/// What a pool knows of its connections' lives.
+#[derive(Debug, Default)]
+pub(crate) struct Proofs {
+    /// Connections that died and are not in the log yet, and when the first of them was asked.
+    died: usize,
+    first: u64,
+    /// How many connections there were before some died, until there are as many again, and until when that counts.
+    wanted: usize,
+    wanted_until: u64,
+}
+
+impl Proofs {
+    /// Something asked at `asked` was answered, by an old connection or a new one: the line is whole now. Says in the log
+    /// what died before it.
+    pub(crate) fn answered(&mut self, asked: u64, host: &str) {
+        if self.died == 0 || asked + TOGETHER < self.first {
+            return;
+        }
+        let connections = std::mem::take(&mut self.died);
+        let took = Duration::from_nanos(now_ns().saturating_sub(asked));
+        let took_ms = took.as_millis();
+        if took < LINE_AWAY {
+            tracing::info!(
+                host,
+                connections,
+                took_ms,
+                "idle provider connections had died; the line itself is whole, for another connection answers"
+            );
+        } else {
+            tracing::warn!(
+                host,
+                connections,
+                took_ms,
+                "provider connections stopped answering and no other one answered until now: the whole line was away"
+            );
+        }
+    }
+
+    /// Some died and are not replaced yet.
+    pub(crate) const fn lacks(&self) -> bool {
+        self.wanted > 0
+    }
+
+    /// No new connection can be made either.
+    pub(crate) fn unreachable(&mut self, host: &str) {
+        let connections = std::mem::take(&mut self.died);
+        if connections > 0 {
+            tracing::warn!(
+                host,
+                connections,
+                "provider connections stopped answering and a new one cannot be made: the whole line or the provider is away"
+            );
+        }
+    }
+}
+
+impl State {
+    /// Connection `id` is dead: it gets no more work.
+    fn found_dead(&mut self, id: u32, asked: u64) {
+        let proofs = &mut self.proofs;
+        if proofs.died == 0 {
+            proofs.first = asked;
+        }
+        proofs.died += 1;
+        let there_were = self.live() + self.connecting;
+        self.proofs.wanted = self.proofs.wanted.max(there_were);
+        self.proofs.wanted_until = now_ns() + u64::try_from(REPLACE_FOR.as_nanos()).unwrap_or(0);
+        self.workers.retain(|w| w.link.id != id);
+        // The provider may count it a while longer: its refusal then pauses nobody.
+        self.begin_recovery(1, crate::sim::Instant::now());
+        self.doubt_idle(asked);
+    }
+
+    /// Every connection that was without work when the silent one was asked is asked now. One that was heard shortly
+    /// before that is as good as new.
+    fn doubt_idle(&self, asked: u64) {
+        let unproven = UNPROVEN + Duration::from_nanos(now_ns().saturating_sub(asked));
+        for w in &self.workers {
+            if w.load.load(Ordering::Relaxed) == 0
+                && !w.link.is_doubted()
+                && w.link.idle_for() >= unproven
+            {
+                w.link.doubt();
+            }
+        }
+    }
+
+    /// How many connections there should be, while some that died are not replaced; else 0.
+    pub(crate) fn wanted(&mut self) -> usize {
+        if self.proofs.wanted > 0
+            && (now_ns() > self.proofs.wanted_until
+                || self.live() + self.connecting >= self.proofs.wanted)
+        {
+            self.proofs.wanted = 0;
+        }
+        self.proofs.wanted
+    }
+}
+
+/// Waits for the answer to the question sent at `asked`. [`Error::Timeout`]: the connection is dead, and the pool knows.
+pub(crate) async fn prove(run: &mut WorkerRun, asked: u64) -> Result<(), Error> {
+    run.conn.pay().await;
+    let WorkerRun {
+        conn,
+        rx,
+        host,
+        in_flight,
+        parked,
+        slot,
+        ..
+    } = run;
+    let link = std::sync::Arc::clone(conn.link());
+    let started = tokio::time::Instant::now();
+    let mut look = started + conn.proof_wait();
+    let answer = {
+        let mut read = std::pin::pin!(conn.read_proof());
+        loop {
+            if let Ok(answer) = tokio::time::timeout_at(look, &mut read).await {
+                break answer;
+            }
+            if started.elapsed() >= LONG_WAIT {
+                break Err(Error::Timeout);
+            }
+            look = tokio::time::Instant::now() + LOOK_AGAIN;
+            if in_flight.is_empty() && rx.is_empty() && !link.is_doubted() {
+                continue; // nobody waits for it
+            }
+            let state = slot.lock();
+            let heard =
+                |w: &crate::pool::Worker| w.link.id != link.id && w.link.last_byte() > asked;
+            if !state.workers.iter().any(heard) {
+                break Err(Error::Timeout);
+            }
+            // It may only be late, but others answer: what was asked of it is asked of them.
+            link.suspect();
+            state.doubt_idle(asked);
+            drop(state);
+            for request in in_flight.iter_mut() {
+                request.let_go();
+            }
+            *parked = None;
+            while rx.try_recv().is_ok() {}
+        }
+    };
+    let mut state = slot.lock();
+    match &answer {
+        Ok(()) => {
+            state.proofs.answered(asked, host);
+            drop(state);
+            slot.wall.stamp(&link.heard);
+            if link.trust() {
+                slot.changed.notify_waiters();
+            }
+        }
+        Err(Error::Timeout) => state.found_dead(link.id, asked),
+        Err(_) => {}
+    }
+    answer
+}

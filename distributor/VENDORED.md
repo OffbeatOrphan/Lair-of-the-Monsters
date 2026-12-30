@@ -49,6 +49,26 @@ What differs from upstream, all of it:
     `state.slots` so a held place does not block letting go of a free idle worker for another login test, `Pool::log_in`
     waits rather than asking when no pool worker is open, and `Pool::quiescent` checks `state.places == 0`.
   - `src/client.rs`: `Client::place`, by a provider's settings id. `src/lib.rs`: `Place` is public.
+- `crates/nntp/`: a connection that died without work costs no freeze. Upstream sends nothing over a connection
+  without work, so one that died without a sign looked healthy, and what was asked of it waited 10 s. Now it is asked the
+  time (`DATE`): in one packet with the first request after 0.1 s without work, and every 10 s without work. Any answer but
+  400 proves it alive. Without one after 0.5 s (four times the TCP connect's time for a far provider, at most 2 s) what was
+  asked of it is asked elsewhere. It is closed after 2 s, or at once when no other one hears anything either. All of the
+  change:
+  - `src/proof.rs` is ours. `src/lib.rs`: `mod proof;`.
+  - `src/connection.rs`: `Connection::ask_proof`, `read_proof` and `proof_wait`, and its field `connect`; `pay` is
+    `pub(crate)`. `Link` has the fields `doubted` and `ask`, and `doubt`, `suspect`, `trust`, `is_doubted`, `last_byte` and
+    `idle_for`.
+  - `src/transport.rs`: `TrackedTcp::confirm_at_once`, or a provider may hold back what follows its answer for 40 ms.
+    It needs the feature `all` of `socket2` (`Cargo.toml`).
+  - `src/pool.rs`: `run_loop` asks (`Idle::Check`, `WorkerRun::idle_until`) and closes a dead one with `bury`; a check does
+    not make the idle time longer. `Request::let_go` sends its caller elsewhere. `State` has a field `proofs`.
+    `wait_fresh_ready`, `has_fresh_fallback`, `fresh_fallback_candidate`, `stream_ready` and `try_early_body` pass over a
+    doubted connection, and `worker_with_budget` does while a new one can be made or is being made. While the provider
+    still counts the dead ones and none is left (`State::dead_still_count`, `State::next_try`), `blocked` says no, and `worker_with_budget` and
+    `open_with_cancel` wait for the next try, not fail. `open_with_cancel` tells `proofs` how a connect ended, for the log.
+    `Pool::replace_dead` is new, and what `proof.rs` needs is `pub(crate)`.
+  - `src/client.rs`: `Client::replace_dead`. The reactor calls it every second while a film is open.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.
 

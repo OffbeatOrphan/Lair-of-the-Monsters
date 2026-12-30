@@ -892,6 +892,21 @@ impl Client {
         .await;
     }
 
+    /// Opens new connections in the place of those that died, before anything is asked of them.
+    pub async fn replace_dead(&self) {
+        let Ok(_open) = self.gate.try_read() else {
+            return;
+        };
+        let providers = self.snapshot();
+        join_all(
+            providers
+                .iter()
+                .filter(|e| e.eligible())
+                .map(|e| e.provider.pool.replace_dead()),
+        )
+        .await;
+    }
+
     /// Tops each pool up to its warm floor, skipping open circuits and used-up quotas.
     /// Does nothing while a [`Diagnostic`] is held, and a lease waits for it to finish.
     /// Failed opens are left to the pool's connect backoff, not the circuit breaker.

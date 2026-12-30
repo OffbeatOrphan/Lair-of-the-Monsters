@@ -528,6 +528,8 @@ async fn attend(app: AppState, film: Arc<Film>, found: Found) {
     let watch = async {
         while !app.streams.let_go(&app, &film) {
             film.show(&app);
+            let client = Arc::clone(app.usenet.client());
+            tokio::spawn(async move { client.replace_dead().await });
             tokio::select! {
                 () = film.changed.notified() => {}
                 () = tokio::time::sleep(SHOW_EVERY) => {}
