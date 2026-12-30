@@ -41,9 +41,8 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import brainreport as br  # noqa: E402
-import indexer_standin  # noqa: E402
 import livefeed  # noqa: E402
-from common import DEFAULT_TEST_DIR  # noqa: E402
+from common import DEFAULT_TEST_DIR, PACE_MAX_S, pace_of  # noqa: E402
 
 PROJECT = "kaijuflow-test"
 NETWORK = "kaijuflow-test-net"
@@ -936,7 +935,7 @@ def _limits_text(e):
 
 
 def _pace_text(e):
-    return "; one request at a time, %s s of rest after each answer" % e["pace_s"] if indexer_standin.pace_of(e) else ""
+    return "; one request at a time, %s s of rest after each answer" % e["pace_s"] if pace_of(e) else ""
 
 
 def _summary(slug, e, verb):
@@ -1041,7 +1040,7 @@ def indexer_command(test_dir, args, stamp=None):
         new.update(search_per_day=int(opts["searches"]), download_per_day=int(opts["downloads"]), reset=opts["reset"])
         if opts.get("timezone"):
             new["timezone"] = opts["timezone"]
-        if entry and indexer_standin.pace_of(entry):
+        if entry and pace_of(entry):
             new["pace_s"] = entry["pace_s"]  # set by `indexer pace` alone
         keys["indexers"][slug] = new
         if n is None:
@@ -1066,8 +1065,8 @@ def indexer_command(test_dir, args, stamp=None):
             said = "%s: removed." % slug
         elif verb == "pace":
             seconds = float(args[2]) if len(args) == 3 and re.fullmatch(r"[0-9]+(\.[0-9]+)?", args[2]) else None
-            if seconds is None or seconds > indexer_standin.PACE_MAX_S:
-                raise IndexerError("indexer pace needs the seconds of rest after each answer, from 0 to %d (0 for no pace)" % indexer_standin.PACE_MAX_S)
+            if seconds is None or seconds > PACE_MAX_S:
+                raise IndexerError("indexer pace needs the seconds of rest after each answer, from 0 to %d (0 for no pace)" % PACE_MAX_S)
             entry.pop("pace_s", None)
             if seconds:
                 entry["pace_s"] = int(seconds) if seconds.is_integer() else seconds

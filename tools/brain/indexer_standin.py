@@ -40,7 +40,7 @@ import argparse, contextlib, signal, base64, hashlib, html, http.server, json, o
 from urllib.parse import urlparse, parse_qsl, quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
-from common import DEFAULT_TEST_DIR  # noqa: E402
+from common import DEFAULT_TEST_DIR, pace_of  # noqa: E402
 
 KEY_PARAM = 'apikey'
 SAFE = re.compile(r'^[A-Za-z0-9._-]+$')
@@ -49,13 +49,6 @@ SETTINGS_FILE = 'indexer.json'  # per indexer inside a recording: {"drop_params"
 HOST_MARK = b'@@STANDIN@@'  # stored in place of the stand-in's own address in rewritten links
 REQUEST_LOG = 'requests.jsonl'  # in record mode, in the store: one JSON line per request (#426)
 INDEXER_TIMEOUT_S = 60  # how long a request waits for the real indexer
-PACE_MAX_S = 60  # the longest rest an indexer's pace may ask for
-
-
-def pace_of(ix):
-    """The seconds of rest an indexer's key file entry asks for, or 0 (no pace) when it holds no number from 0 to PACE_MAX_S."""
-    pace = ix.get('pace_s')
-    return pace if type(pace) in (int, float) and 0 < pace <= PACE_MAX_S else 0
 
 
 def is_limit(status, body):
