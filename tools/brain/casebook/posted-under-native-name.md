@@ -65,6 +65,7 @@ Not seen yet. The confirming test is the live search Clue `posted-under-native-n
 - 2026-12-18, 2026-12-18T113558Z-quick-check, Diepe Waters S03E138 (evidence/04-diepe-waters-s03e138): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-18, 2026-12-18T120756Z-quick-check, The Shine S14E01 (evidence/04-the-shine-s14e01): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 - 2026-12-20, 2026-12-20T173255Z-quick-check, HANAKAPPA S01E62 (evidence/04-hanakappa-s01e62): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
+- 2026-12-30, 2026-12-30T183032Z-quick-check, Egoli: Place of Gold S07E320 (evidence/04-egoli-place-of-gold-s07e320): matched `nothing to play | * | *` (rules 2), but its confirming test said no: posted-under-native-name answered no (wanted yes). (Diagnosis, #283)
 
 ## Fix
 
