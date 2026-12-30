@@ -415,10 +415,15 @@ impl Checks {
         }
     }
 
-    /// The gate of a Prepare found these pieces: they are not asked for again.
-    pub fn found_by_gate(&self, file: &CatalogFile, there: &[String], release: &Release) {
+    /// A Prepare found that these pieces are there, `gate` of them by its gate: they are not asked for again.
+    pub fn found_by_gate(
+        &self,
+        file: &CatalogFile,
+        there: &HashSet<String>,
+        gate: usize,
+        release: &Release,
+    ) {
         let listed = Listed::of(&file.meta);
-        let there: HashSet<&str> = there.iter().map(String::as_str).collect();
         let (id, print) = (&file.prepared.file_id, listed.print());
         let mut copies = self.copies();
         if let Some(entry) = copies.open.get_mut(id).filter(|e| e.copy.print == print) {
@@ -427,7 +432,7 @@ impl Checks {
                     entry.copy.pieces.checked(i, Known::There);
                 }
             }
-            (entry.gate, entry.release) = (there.len(), release.clone());
+            (entry.gate, entry.release) = (gate, release.clone());
             return;
         }
         let known = listed.ids.iter().map(|piece| {
@@ -443,7 +448,7 @@ impl Checks {
             print,
             known,
             release: release.clone(),
-            gate: there.len(),
+            gate,
         });
     }
 

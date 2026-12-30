@@ -1,5 +1,6 @@
 //! The gate: how many pieces are found before a film is let out.
 
+use std::collections::HashSet;
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Mutex, PoisonError};
@@ -136,8 +137,8 @@ pub struct Gate<'a> {
     pub who: &'a WhoWaits,
     /// Whether something goes before work nobody waits for: a Prepare a viewer waits for, or a film that plays.
     pub goes_before: &'a (dyn Fn() -> bool + Send + Sync),
-    /// The pieces [`Self::check`] asks for. An open gate found every one of them.
-    pub asked: Mutex<Vec<String>>,
+    /// The pieces that are there: neither the gate nor a later check asks for them again.
+    pub there: Mutex<HashSet<String>>,
 }
 
 struct Counted<'a> {
@@ -247,8 +248,6 @@ impl Gate<'_> {
     ) -> Result<(), ApiError> {
         let aimed = aim(parts, self.config.settings.gate_threshold, episodes);
         let ids: Vec<&str> = aimed.into_iter().map(|at| pieces[at]).collect();
-        *self.asked.lock().unwrap_or_else(PoisonError::into_inner) =
-            ids.iter().map(|id| (*id).to_owned()).collect();
         tokio::select! {
             biased;
             said = self.ask_each(&ids, found) => said,
@@ -267,18 +266,30 @@ impl Gate<'_> {
         self.ask_each(ids, |_| {}).await
     }
 
+    /// `found` counts those too that are known to be there already.
     async fn ask_each(&self, ids: &[&str], mut found: impl FnMut(usize)) -> Result<(), ApiError> {
         let mut counted = Counted::new(self.running);
         counted.sharing(self.who.lane()); // the others make room from now on
         let share = questions_at_once(self.config);
-        let mut next = ids.iter();
+        let all = ids.len();
+        let there = || self.there.lock().unwrap_or_else(PoisonError::into_inner);
+        let ids: Vec<&str> = {
+            let there = there();
+            (ids.iter().copied())
+                .filter(|id| !there.contains(*id))
+                .collect()
+        };
+        let mut yes = all - ids.len();
+        if yes > 0 {
+            found(yes);
+        }
+        let mut next = ids.into_iter();
         let mut asked = FuturesUnordered::new();
-        let mut yes = 0;
         loop {
             // Looked at for each question: Gates that begin together would else ask for more than their share.
             while asked.len() < (share / counted.sharing(self.who.lane())).max(1) {
                 let Some(id) = next.next() else { break };
-                asked.push(self.ask(id));
+                asked.push(self.ask(id).map(move |said| (id, said)));
             }
             let said = tokio::select! {
                 biased;
@@ -288,13 +299,14 @@ impl Gate<'_> {
             };
             match said {
                 None => return Ok(()),
-                Some(Ok(())) => {
+                Some((id, Ok(()))) => {
+                    there().insert(id.to_owned());
                     yes += 1;
                     found(yes);
                 }
-                Some(Err(mut why)) => {
+                Some((_, Err(mut why))) => {
                     // A 430 that came in the same instant says more than a fault.
-                    while let Some(Some(other)) = asked.next().now_or_never() {
+                    while let Some(Some((_, other))) = asked.next().now_or_never() {
                         if let Err(e @ Error::NotFound) = other {
                             why = e;
                         }

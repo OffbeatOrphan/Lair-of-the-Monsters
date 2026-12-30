@@ -1262,8 +1262,8 @@ impl Search<'_> {
 
     /// Asks for articles of the volumes that are not opened, each a volume and its article there: the first ones, and
     /// those that hold a RAR4 volume's end. So one that is gone is found before the film plays. Left out are those the
-    /// gate asks for itself, once it is known which copy it checks: most often all the first ones, but not in a set of
-    /// more volumes than it asks for pieces.
+    /// gate asks for itself, once it is known which copy it checks, and those known to be there: most often all the first
+    /// ones, but not in a set of more volumes than it asks for pieces.
     async fn are_there(
         &self,
         volumes: &[Volume<'_>],
@@ -2118,7 +2118,7 @@ async fn prepare(
         config,
         who,
         goes_before: &|| app.prepares.pressed.any() || app.streams.is_playing(),
-        asked: Mutex::default(),
+        there: Mutex::default(),
     };
     let search = Search {
         keys: &keys,
@@ -2274,10 +2274,11 @@ async fn prepare(
         },
     );
     let there = gate
-        .asked
+        .there
         .into_inner()
         .unwrap_or_else(PoisonError::into_inner);
-    app.checks.found_by_gate(&file, &there, &asked.release);
+    app.checks
+        .found_by_gate(&file, &there, by_gate.len(), &asked.release);
     if let Err(why) = blocking(move || catalog.keep(file)).await? {
         tracing::warn!(
             "a prepared file is not on disk, a restart forgets it: {}",

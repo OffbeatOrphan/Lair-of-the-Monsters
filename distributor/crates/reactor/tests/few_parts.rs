@@ -187,6 +187,16 @@ impl Program {
         .await
     }
 
+    /// No question was sent twice about the articles of `key`.
+    fn asked_once(&self, key: &str) {
+        let start = format!("STAT {key}-");
+        let mut asked = self.provider.asked();
+        asked.retain(|a| a.starts_with(&start));
+        asked.sort();
+        let twice: Vec<_> = asked.windows(2).filter(|two| two[0] == two[1]).collect();
+        assert!(twice.is_empty(), "{key}: asked twice: {twice:?}");
+    }
+
     /// The film's bytes around each of `edges`.
     async fn plays_around(
         &self,
@@ -983,7 +993,9 @@ async fn the_parts_nobody_opened_are_checked_piece_by_piece() {
         let gone = (5..pieces(4) - 5)
             .find(|i| !gate.contains(&(before(4) + i)))
             .expect("one of them");
-        let asked = p.request(&key, &files, EACH);
+        let mut asked = p.request(&key, &files, EACH);
+        // So a late answer is not asked for again.
+        asked["lane"] = json!("readAhead");
         let name = format!("{}{gone}@x", article(&key, 4));
         p.provider.fault(&name, Fault::Gone);
         let made = p.prepare(&asked).await;
@@ -1002,6 +1014,7 @@ async fn the_parts_nobody_opened_are_checked_piece_by_piece() {
             (&json!(1), &json!(0)),
             "{key}: {found}"
         );
+        p.asked_once(&key);
     }
 }
 
@@ -1149,6 +1162,50 @@ async fn of_more_parts_than_the_gate_has_pieces_each_is_asked_for_once() {
             assert_eq!(p.provider.asks("BODY", &gone), 0, "{key}: a question alone");
         }
     }
+}
+
+/// The end of each RAR4 part lies in its two articles, and the gate leaves the first of many parts out.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_only_two_articles_of_a_rar4_part_are_asked_for_once() {
+    const PARTS: usize = 400;
+    let p = Program::start().await;
+    let film = matroska(SMALL * PARTS - SMALL / 2, true);
+    for kind in [Kind::Rar4, Kind::Rar4Unnumbered] {
+        let key = format!("{kind:?}");
+        let files = kind.post(&film, &|_| SMALL).0;
+        let mut asked = p.request(&key, &files, SMALL - 3);
+        asked["lane"] = json!("readAhead");
+        let made = p.prepare(&asked).await;
+        assert_eq!(made.status, 200, "{key}: {}", made.json());
+        assert!(p.downloaded(&key, files.len()).len() < PARTS / 2, "{key}");
+        p.asked_once(&key);
+    }
+}
+
+/// Which archive of the pack holds the episode, only their headers say: they are looked into before the gate begins.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_was_asked_while_a_packs_archive_was_looked_for_is_not_asked_again() {
+    let p = Program::start().await;
+    let film = matroska(VOLUME * 9 + VOLUME / 2, true);
+    let set = |name: &str, inside: &str| -> Files {
+        let parts = volumes(&film, &alike, |i, cut, more| {
+            rar5(i, cut, i > 0, more, inside, film.len())
+        });
+        let named = |(i, bytes)| (format!("{name}.part{:03}.rar", i + 1), bytes);
+        parts.0.into_iter().enumerate().map(named).collect()
+    };
+    let mut files = set("one", "Show.S01E01.mkv");
+    files.extend(set("two", "Show.S01E02.mkv"));
+    let mut asked = p.request("pack", &files, PIECE);
+    asked["lane"] = json!("readAhead");
+    asked["episode"] = json!({"season": 1, "episode": 2});
+    let said = p.prepare(&asked).await.json();
+    assert_eq!(said["name"], "Show.S01E02.mkv", "{said}");
+    let opened = p.downloaded("pack", files.len());
+    assert!(!opened.contains(&15), "{opened:?}");
+    let first = format!("{}0@x", article("pack", 15));
+    assert_eq!(p.provider.asks("STAT", &first), 1);
+    p.asked_once("pack");
 }
 
 /// Where in the film the bytes of `piece`, an article of `part`, are.
