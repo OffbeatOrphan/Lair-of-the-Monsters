@@ -2257,27 +2257,37 @@ export const goBackPreparingScenarios = [
  */
 export const goBackReadyScenarios = [
   {
-    // A slow-click time of 25 s leaves the first Source preparing (ready at 30 s); the next one is still preparing when the first
-    // request's time is up (55 s, a self-redirect) and fails at 60 s (the Reactor gives it up as too slow, 35 s in).
-    // Every later Source has failed and the first is ready: the play goes back to it, across the self-redirect too.
-    id: 'after-the-switch-and-a-self-redirect-a-failed-next-source-goes-back-to-the-first',
+    // Whichever is ready first plays, so a clicked Source that is ready waits for no other. Only between two requests can
+    // it be ready with nothing playing: a slow-click time of 25 s leaves it preparing, the next one is prepared beside it,
+    // and both still are when the first request's time is up (55 s, a self-redirect). Before the player follows it, the
+    // next one fails (the Reactor gives it up as too slow) and the clicked one is ready. The request that follows goes
+    // back to the clicked one and plays it at once: neither is prepared again.
+    id: 'after-the-slow-click-time-a-next-source-failing-between-two-requests-goes-back-to-the-ready-first',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'backok-a' }, { tag: 'backok-b', kind: 'never-ready' }]);
-      w.backend.slowPrepares('backok-a', 30000);
-      w.backend.slowPrepares('backok-b', 35000);
+      w.backend.slowPrepares('backok-a', 90000);
+      w.backend.slowPrepares('backok-b', 90000);
       try {
-        await withSettings(w, { whenToResolve: 'on-tile-selection', slowClickSeconds: 25 }, async () => {
+        await withSettings(w, { whenToResolve: 'on-tile-selection', slowClickSeconds: 25, priorityMoviesTimeoutSeconds: 90 }, async () => {
           const streams = await w.list('movie', id);
-          const entry = streams.find(s => !isPlayEntry(s) && entryTitle(s) === sources[0].title);
-          const asked = Date.now();
-          const { result: r, lines } = await withLogs(() => play(entry.url, undefined, 100000));
-          const took = Date.now() - asked;
-          assert.ok(lines.some(l => l.includes('Self-redirect')),
-            'the first request ran out of time while both were preparing');
-          assert.equal(r.status, 200);
-          assertBytes(r.body, sources[0].media, `the first Source plays, not the failure video (answered after ${took} ms); ${lines.filter(l => /User-pick attempt|Decoded rc=|Self-redirect|Pulse Hunt|Stream failed/.test(l)).join(' | ')}`);
-          assert.ok(took >= 59000, `it played once the next Source had failed (${took} ms)`);
-          assert.equal(w.backend.handedFor('backok-a'), 1, 'the first Source was prepared once: recalled, not handed over again');
+          const { url } = streams.find(s => !isPlayEntry(s) && entryTitle(s) === sources[0].title);
+          await withLogs(async lines => {
+            const first = await askOnce(url, 70000);
+            assertSelfRedirect(first, url, 1, 'both still preparing at 55 s');
+            assert.deepEqual(['backok-a', 'backok-b'].map(w.backend.preparing), [true, true], 'both go on preparing between the requests');
+            w.backend.finishPrepares('backok-b');
+            await until(() => lines.some(l => /Play entry \[.*\d+ checked · 0 healthy/.test(l)), 'the hunt beside it found nothing');
+            w.backend.finishPrepares('backok-a');
+            await until(() => w.backend.handedFor('backok-a') === 1, 'the clicked Source is ready');
+            const prepares = ['backok-a', 'backok-b'].map(w.backend.preparesFor);
+            const asked = Date.now();
+            const r = await play(first.location);
+            const took = Date.now() - asked;
+            assert.equal(r.status, 200);
+            assertBytes(r.body, sources[0].media, `the clicked Source plays, not the failure video (answered after ${took} ms); ${lines.filter(l => /User-pick attempt|Decoded rc=|Self-redirect|Slow click|Pulse Hunt|Stream failed/.test(l)).join(' | ')}`);
+            assert.ok(took < 5000, `at once (${took} ms)`);
+            assert.deepEqual(['backok-a', 'backok-b'].map(w.backend.preparesFor), prepares, 'neither was prepared again');
+          });
         });
       } finally {
         w.backend.slowPrepares('backok-a', 0);
