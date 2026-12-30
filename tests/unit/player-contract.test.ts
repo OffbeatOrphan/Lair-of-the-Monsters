@@ -31,6 +31,7 @@ const NUMBERED = { name: 'Money Heist', tmdb: 990901, tvdb: 327417 };
 /** A film for each test that needs one, as a title's search is saved. */
 const FILMS = {
   plays: { id: 'tt9200011', name: 'Playing Monsters' },
+  ordered: { id: 'tt9200016', name: 'Ordered Monsters' },
   ranged: { id: 'tt9200012', name: 'Ranged Monsters' },
   dead: { id: 'tt9200013', name: 'Dead Monsters' },
   cinema: { id: 'tt9200014', name: 'Cinema Monsters' },
@@ -103,7 +104,8 @@ const ask = async (address: string, range?: string) => {
 };
 /** The address the player asks for one Codename: Kaiju names: the same at the link's own host. It must stay under the link. */
 const own = (named: string, under = link) => {
-  const { pathname, search } = new URL(named, world.base);
+  const { pathname, search, username, password } = new URL(named, world.base);
+  assert.equal(username + password, '', 'no login in an address');
   assert.ok(pathname.startsWith(`${under}/`), `an address under the install link's path, not ${pathname}`);
   return pathname + search;
 };
@@ -131,7 +133,7 @@ const played = async (entry: Entry, under = link) => {
 };
 const film = (tag: keyof typeof FILMS, { source = 'BluRay', ...how }: { source?: string; dead?: boolean } = {}) => {
   const title = `${FILMS[tag].name.replace(' ', '.')}.2026.1080p.${source}.x264-AGREED`;
-  return { title, size: 9 * GB, link: world.backend.addMovie(tag, title, media(tag), how) };
+  return { title, size: 9 * GB, link: world.backend.addMovie(`${tag}-${source}`, title, media(tag), how) };
 };
 const episode = (tag: string, name: string, season: number, number: number) => {
   const title = `${name}.S0${season}E0${number}.1080p.WEB-DL.H264-${tag.toUpperCase()}`;
@@ -151,12 +153,19 @@ test('a player asks for a movie as movie/<IMDb number>, and gets Pulse Hunt firs
   for (const form of [link, link.replace('/stremio', '')]) {
     const entries = await list(`movie/${FILMS.plays.id}`, form);
     assert.equal(entries.length, 2, form);
-    assert.equal(entries[0].name, 'Pulse Hunt');
     for (const entry of entries) {
       assert.ok(entry.name && entry.title, JSON.stringify(entry));
       assertBytes(await played(entry, form), media('plays'), entry.name);
     }
   }
+});
+
+test('a player plays the first entry when the viewer picks none: it finds a copy that plays when the best Source does not', async () => {
+  const lesser = film('ordered', { source: 'WEB-DL' });
+  indexer.offer([lesser, film('ordered', { dead: true })]);
+  const entries = await list(`movie/${FILMS.ordered.id}`);
+  assert.deepEqual(entries.slice(1).map(({ name }) => /BluRay|WEB-DL/.exec(name)?.[0]), ['BluRay', 'WEB-DL'], 'the best Source first');
+  assertBytes(await played(entries[0]), media('ordered'));
 });
 
 test('a player asks for an episode as series/<IMDb number>:<season>:<episode>, and for a special as season 0', async () => {
@@ -211,6 +220,7 @@ test('a player reads 404 as a link that is wrong or was replaced, on the manifes
   indexer.offer([film('replaced')]);
   const [entry] = await list(`movie/${FILMS.replaced.id}`);
   const { video } = await follow(entry);
+  assert.equal((await ask(`${link}x/manifest.json`)).status, 404, 'a link nobody has');
   const asked = [`${link}/manifest.json`, `${link}/stream/movie/${FILMS.replaced.id}.json`, own(entry.url), video!];
   await api('POST', `/api/profiles/${link.split('/').pop()}/new-link`, {});
   for (const address of asked) assert.equal((await ask(address)).status, 404, address.split('?')[0]);

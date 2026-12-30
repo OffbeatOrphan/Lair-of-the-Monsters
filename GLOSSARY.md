@@ -313,8 +313,8 @@ A showing coming back on another Source after its **Prepare** failed (the played
 _Avoid_: fallback, upstream's name for it, UF
 
 **Flatline**:
-A video that was playing stops before its last 5%, whatever the reason: the line, the Hub or a hole in the Source. It says what happened, never why, and is no verdict on the Source: only the Hub's own checks mark one dead. In Orochi Player it is what the player calls a video that breaks off: the viewer is told, the **Place** is kept, and the title does not count as **Watched**. At the Hub (Codename: Kaiju) it is the same event seen from the sending side, a video that breaks off while a Player still wants it; the name is for talk and tickets, as no code here uses it yet.
-_Avoid_: **Fail** (no video came, or one far too short to be the title), **Regeneration** (the showing comes back on another Source), **Escape** (the viewer leaves), dead (a verdict on a Source), crash, dropout
+A video that was playing stops before its last 5%, whatever the reason: the line, the Hub or a hole in the Source; the viewer closing it is none. It says what happened, never why, and is no verdict on the Source: only the Hub's own checks mark one dead. In Orochi Player it is what the player calls a video that breaks off: the viewer is told, the **Place** is kept, and the title does not count as **Watched**. At the Hub (Codename: Kaiju) it is the same event seen from the sending side, a video that breaks off while a Player still wants it; the name is for talk and tickets, as no code here uses it yet.
+_Avoid_: **Fail** (no video came, or one far too short to be the title), **Regeneration** (the showing comes back on another Source), **Escape** (the viewer leaves before the video arrives), dead (a verdict on a Source), crash, dropout
 
 **Watched**:
 The last 5% of a title was reached. In Orochi Player it ends the title's **Place** and lets a series go on to its next episode; a Fail or a Flatline never makes a title Watched. The Hub does not use it yet: it knows which videos it sent (**Play history**), not how far a viewer came.
