@@ -11,7 +11,10 @@ import axios from 'axios';
 import { redirectConfigDir } from './redirect-config.ts';
 import { captureLogs } from './capture-logs.ts';
 
-const redirected = redirectConfigDir('ck-anime-names-');
+/** Every file put in place by a rename (replaceFile), so a test sees that the saved copy is not written again. */
+const written: string[] = [];
+const redirected = redirectConfigDir('ck-anime-names-', { onRename: (_from, to) => { written.push(path.basename(to)); } });
+const { resolveTitle } = await import('../../src/addon/titleResolver.ts');
 const { initAnimeDatabase, getDatabaseStatus, getManamiByMalId } = await import('../../src/anime/animeDatabase.ts');
 
 const RELEASES = 'https://api.github.com/repos/cedya77/anime-offline-database/releases/latest';
@@ -48,19 +51,19 @@ test('the continued list is asked for, its names are taken, and the log says whi
   assert.match(log, new RegExp(`Anime names list: release ${release.tag_name} of ${captured.lastUpdate}`));
 });
 
-test('no answer from GitHub: the saved copy is used, and the log says from when it is', async () => {
+test('no answer from GitHub: the saved copy is used, and the log still says which release it is', async () => {
   await load(online);
   const { log } = await load(() => undefined);
   assert.equal(getManamiByMalId(99999901)?.title, 'Only In The Continued List');
   assert.equal(getDatabaseStatus().sources.manami, true);
-  assert.match(log, new RegExp(`Anime names list: the saved copy, of ${captured.lastUpdate}`));
+  assert.match(log, new RegExp(`Anime names list: release ${release.tag_name} of ${captured.lastUpdate}`));
 });
 
 test('the release is known but its download fails: the saved copy is used', async () => {
   await load(online);
   const { log } = await load(url => (url === RELEASES ? release : undefined));
   assert.equal(getManamiByMalId(99999901)?.title, 'Only In The Continued List');
-  assert.match(log, new RegExp(`Anime names list: the saved copy, of ${captured.lastUpdate}`));
+  assert.match(log, new RegExp(`Anime names list: release ${release.tag_name} of ${captured.lastUpdate}`));
 });
 
 test('an older saved copy, only its entries, is still read', async () => {
@@ -68,13 +71,39 @@ test('an older saved copy, only its entries, is still read', async () => {
   fs.writeFileSync(saved, JSON.stringify([ONLY_HERE]));
   const { log } = await load(() => undefined);
   assert.equal(getManamiByMalId(99999901)?.title, 'Only In The Continued List');
-  assert.match(log, /Anime names list: the saved copy, of an unknown date/);
+  assert.match(log, /Anime names list: an unknown release of an unknown date/);
 });
 
-test('a download that holds no list leaves the saved copy alone', async () => {
-  await load(online);
-  const { log } = await load(url => (url === RELEASES ? release : '{"lastUpdate":"2026-12-20"}'));
-  assert.equal(getManamiByMalId(99999901)?.title, 'Only In The Continued List');
-  assert.match(log, new RegExp(`Anime names list: the saved copy, of ${captured.lastUpdate}`));
-  assert.equal(JSON.parse(fs.readFileSync(saved, 'utf8')).lastUpdate, captured.lastUpdate);
+for (const [what, body] of [['no list', '{"lastUpdate":"2026-12-20"}'], ['an empty list', '{"lastUpdate":"2026-12-20","data":[]}']]) {
+  test(`a download that holds ${what}: the saved copy is used and left alone`, async () => {
+    await load(online);
+    written.length = 0;
+    const { log } = await load(url => (url === RELEASES ? release : body));
+    assert.equal(getManamiByMalId(99999901)?.title, 'Only In The Continued List');
+    assert.match(log, new RegExp(`Anime names list: release ${release.tag_name} of ${captured.lastUpdate}`));
+    assert.ok(!written.includes('manami.json'), `written: ${written.join(', ')}`);
+  });
+}
+
+test('a saved copy that holds no list is no list, and the log does not call it one', async () => {
+  fs.mkdirSync(path.dirname(saved), { recursive: true });
+  fs.writeFileSync(saved, '{"lastUpdate":"2026-12-13"}');
+  const { log } = await load(() => undefined);
+  assert.equal(getDatabaseStatus().sources.manami, false);
+  assert.doesNotMatch(log, /Anime names list: release/);
+});
+
+test("a title's Other names hold the names only the continued list has", async () => {
+  const fribb = JSON.stringify([{ type: 'TV', mal_id: 99999901, kitsu_id: 99999901, imdb_id: ['tt99999901'] }]);
+  await load(url => (url.includes('Fribb/anime-lists') ? fribb : online(url)));
+  let names: { name: string; from?: string }[] = [];
+  const get = mock.method(axios, 'get', async (url: string) => {
+    if (url.includes('cinemeta')) return { data: { meta: { id: 'tt99999901', name: 'Its Main Name', genres: ['Animation'], videos: [] } } };
+    throw new Error('offline stub');
+  });
+  const post = mock.method(axios, 'post', async () => { throw new Error('offline stub'); });
+  try {
+    await captureLogs(async () => { names = (await resolveTitle('series', 'tt99999901', 1, 1)).otherNames.list; });
+  } finally { get.mock.restore(); post.mock.restore(); }
+  assert.ok(names.some(n => n.name === 'Another Name Of It' && n.from === 'manami'), JSON.stringify(names));
 });

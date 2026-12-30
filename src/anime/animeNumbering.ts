@@ -8,7 +8,7 @@
 
 import { getAnimeListsByTvdbId, getManamiByAnidbId } from './animeDatabase.js';
 
-/** An anime's own entry for the requested episode: AniDB's anime (a cour or season of its own), its name (Manami's),
+/** An anime's own entry for the requested episode: AniDB's anime (a cour or season of its own), its name (the anime names list's),
  *  and the episode in it; or, when the Anime-Lists give none, AniList's season entry (`from: 'anilist'`). */
 export interface OwnNumbering { anidbId?: number; name: string; episode: number; from?: 'manami' | 'anilist' }
 
@@ -44,7 +44,7 @@ export function absoluteOf(n: { season?: number; episode?: number; absoluteEpiso
  * The anime's own entry for TVDB's season and episode, from the Anime-Lists offsets: the entry of that TVDB season
  * whose episode offset is the largest below the episode (a split cour's second half starts after its offset). Undefined
  * when the show has no entry for the season, or the episode is the entry's own with no offset (its numbering is the
- * season's), or Manami has no name for it.
+ * season's), or the anime names list has no name for it.
  */
 export function ownNumbering(tvdbId: number, season: number, episode: number): OwnNumbering | undefined {
   const entry = entryOf(getAnimeListsByTvdbId(tvdbId), season, episode);

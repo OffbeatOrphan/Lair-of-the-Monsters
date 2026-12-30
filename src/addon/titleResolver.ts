@@ -555,7 +555,7 @@ export async function resolveTitle(
     const kitsu = resolvedFrom === 'kitsu' && resolvedTitle ? [{ name: resolvedTitle, from: 'kitsu' as const }] : [];
     // AniList's season entry: its English name after the others', its romaji first (a later season's own name),
     // its synonyms only Search Flow's proof (AniList lists every language's, and short ones like "AoT 4"). The other
-    // names in the facts' precedence: TVDB's aliases, TMDB's alternative titles, Manami's synonyms.
+    // names in the facts' precedence: TVDB's aliases, TMDB's alternative titles, the anime names list's synonyms.
     const { asked, known } = rankOtherNames(title,
       [...englishNames(tvdbNames, tmdb, tvdbIdHint !== undefined ? '' : cinemetaTitle), ...(anilist?.english ? [{ name: anilist.english, from: 'anilist' as const }] : [])],
       [...(anilist?.romaji ? [{ name: anilist.romaji, from: 'anilist' as const }] : []), ...(manami?.title ? [{ name: manami.title, from: 'manami' as const }] : [])],

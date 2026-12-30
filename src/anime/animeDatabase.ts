@@ -204,8 +204,8 @@ function extractIdFromUrl(url: string, service: string): number | undefined {
   return match ? parseInt(match[1], 10) : undefined;
 }
 
-/** The anime names list as published and as saved: its entries, and the day it was made. */
-interface ManamiList { lastUpdate?: string; data: ManamiEntry[] }
+/** The anime names list as saved: its entries, the release they came in and the day it was made. */
+interface ManamiList { release?: string; lastUpdate?: string; data: ManamiEntry[] }
 
 function indexManami(entries: ManamiEntry[], idx: AnimeIndexes): number {
   for (const e of entries) {
@@ -316,20 +316,25 @@ async function getManamiRelease(): Promise<{ tag: string; url: string } | null> 
   }
 }
 
-/** The newest release of the anime names list, else the saved copy. The log says which and from when, so a list that
- *  stops being published is seen. */
-async function loadManamiList(): Promise<ManamiList | null> {
+/** The newest release of the anime names list; null when it cannot be had or holds no entries, so the saved copy is used. */
+async function downloadManamiList(): Promise<ManamiList | null> {
   const release = await getManamiRelease();
   const raw = release && await downloadJson<ManamiList>(release.url, 'Anime names list');
-  if (release && Array.isArray(raw?.data)) {
-    console.log(`   📅 Anime names list: release ${release.tag} of ${raw.lastUpdate ?? 'an unknown date'}`);
-    return { lastUpdate: raw.lastUpdate, data: raw.data };
+  if (!release || !raw) return null;
+  if (!Array.isArray(raw.data) || raw.data.length === 0) {
+    console.warn(`⚠️  Anime names list: release ${release.tag} holds no entries, so it is not used`);
+    return null;
   }
-  const kept = loadFromDisk<ManamiList | ManamiEntry[]>('manami.json');
-  if (!kept) return null;
-  const list = Array.isArray(kept) ? { data: kept } : kept; // before, only the entries were saved
-  console.log(`   📅 Anime names list: the saved copy, of ${list.lastUpdate ?? 'an unknown date'}`);
-  return list;
+  return { release: release.tag, lastUpdate: raw.lastUpdate, data: raw.data };
+}
+
+/** Index the anime names list, downloaded or saved (an older saved copy is only its entries). The log says which release
+ *  it is and from when, so a list that stops being published is seen. */
+function indexManamiList(list: ManamiList | ManamiEntry[], idx: AnimeIndexes): number {
+  const { release, lastUpdate, data } = Array.isArray(list) ? { data: list } as ManamiList : list;
+  if (!Array.isArray(data)) throw new Error('it holds no entries');
+  console.log(`   📅 Anime names list: ${release ? `release ${release}` : 'an unknown release'} of ${lastUpdate ?? 'an unknown date'}`);
+  return indexManami(data, idx);
 }
 
 // ─── Public API ─────────────────────────────────────────────────────────────
@@ -345,8 +350,7 @@ export async function initAnimeDatabase(): Promise<void> {
       () => downloadJson<FribbRawEntry[]>(SOURCES.fribb, 'Fribb'),
       indexFribb, 'fribb', newDb),
 
-    loadAndIndex('Anime names list', 'manami.json', loadManamiList,
-      (list, idx) => indexManami(list.data, idx), 'manami', newDb),
+    loadAndIndex<ManamiList | ManamiEntry[]>('Anime names list', 'manami.json', downloadManamiList, indexManamiList, 'manami', newDb),
 
     loadAndIndex('Kitsu-IMDB', 'kitsu-imdb.json',
       () => downloadJson<KitsuImdbEntry[]>(SOURCES.kitsuImdb, 'Kitsu-IMDB'),
