@@ -890,6 +890,21 @@ impl Client {
         join_all(pools.iter().zip(shares).map(|(p, n)| p.prewarm(n))).await;
     }
 
+    /// How many connections playback may open on the first healthy priority level: half its plan, at most [`PLAYBACK_MOST`].
+    /// Codename: Kaiju's own (`trim.rs`).
+    pub fn playback_most(&self) -> usize {
+        let providers = self.snapshot();
+        let healthy = || providers.iter().filter(|e| e.eligible());
+        let Some(level) = healthy().map(|e| e.provider.priority).min() else {
+            return crate::trim::PLAYBACK_MOST;
+        };
+        let total: usize = healthy()
+            .filter(|e| e.provider.priority == level)
+            .map(|e| e.provider.pool.max_connections())
+            .sum();
+        crate::trim::playback_limit(total)
+    }
+
     /// Closes connections without work until `keep` are open on each priority level, for all its providers together.
     /// Says how many are still too many, for they have work or are being opened. Codename: Kaiju's own (`trim.rs`).
     pub fn let_go_of_spare(&self, keep: usize) -> usize {
@@ -910,6 +925,20 @@ impl Client {
                 .sum::<usize>();
         }
         over
+    }
+
+    /// Closes connections without work down to playback's share on each priority level (`trim::playback_limit`).
+    /// Says how many are still too many, for they have work or are being opened. Codename: Kaiju's own (`trim.rs`).
+    pub fn let_go_of_spare_for_playback(&self) -> usize {
+        let providers = self.snapshot();
+        providers
+            .iter()
+            .map(|e| {
+                e.provider
+                    .pool
+                    .let_go_of_spare(e.provider.pool.playback_most)
+            })
+            .sum()
     }
 
     /// Opens new connections in the place of those that died, before anything is asked of them.

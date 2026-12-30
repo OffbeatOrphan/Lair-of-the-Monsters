@@ -16,8 +16,12 @@ use tokio::task::JoinSet;
 const PIECE: usize = 8 * 1024;
 /// What stays open for the film's start.
 const SPARE: usize = 12;
-/// What playback opens by itself, all films together.
-const PLAYBACK_MOST: usize = 25;
+/// Upper cap on what playback opens by itself, all films together (half of a priority level's plan, up to this).
+const PLAYBACK_MOST: usize = 50;
+
+fn playback_limit(total: usize) -> usize {
+    (total / 2).clamp(SPARE, PLAYBACK_MOST).min(total)
+}
 
 async fn world(plan: usize) -> World {
     world_of(&[plan], false).await
@@ -267,12 +271,13 @@ async fn player(world: &World, id: &str, piece: usize) -> JoinSet<()> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn playback_by_itself_opens_no_more_than_25() {
+async fn playback_by_itself_opens_no_more_than_its_share() {
     let mut cases = JoinSet::new();
-    // The last has two providers, of one level: they share the 25.
+    // Each opens half the plan, capped at 50; the last has two providers of one level sharing 50.
     for (plans, check_ahead) in [
         (&[4][..], false),
         (&[20], false),
+        (&[50], false),
         (&[100], false),
         (&[100], true),
         (&[50, 50], false),
@@ -295,11 +300,20 @@ async fn playback_by_itself_opens_no_more_than_25() {
             drop((first, second));
             // On a busy machine a reader comes to wait. All second asks for late pieces open 2 more at most, and a first ask
             // that a reader waits for never makes do: it opens its own.
+            let total: usize = plans.iter().sum();
+            let limit = playback_limit(total);
             let usable: usize = plans.iter().map(|&plan| usable(plan)).sum();
-            let some = usable.min(PLAYBACK_MOST)..=usable.min(PLAYBACK_MOST + 5);
+            let some = usable.min(limit)..=usable.min(limit + 5);
+            // Two films at 150 ms latency keep ~15 pieces in flight; when `limit` is smaller (plan 20 -> 12),
+            // the second film's waiting reader intentionally opens up to `usable` instead of waiting behind the first.
+            let both_ok = if limit >= 20 {
+                some.contains(&both)
+            } else {
+                (usable.min(limit)..=usable).contains(&both)
+            };
             assert!(
-                some.contains(&alone) && some.contains(&both),
-                "plans {plans:?}, check ahead {check_ahead}"
+                some.contains(&alone) && both_ok,
+                "plans {plans:?}, check ahead {check_ahead}: alone {alone}, both {both}, expected {some:?}"
             );
         });
     }
@@ -352,7 +366,7 @@ const NOT_WAITED: Duration = Duration::from_millis(450);
 /// A slow one may be the machine's, but where the program makes a jump wait, all are slow: one fast one is enough. Each has
 /// its own world, for the first jump leaves a free connection to the next.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_jump_does_not_wait_while_all_25_are_busy() {
+async fn a_jump_does_not_wait_while_all_50_are_busy() {
     let mut tries = Vec::new();
     while tries.len() < 4 && !tries.iter().any(|&took| took < NOT_WAITED) {
         let (world, film, _reading) = all_busy(100).await;
@@ -363,7 +377,7 @@ async fn a_jump_does_not_wait_while_all_25_are_busy() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_jump_does_not_freeze_when_all_25_died() {
+async fn a_jump_does_not_freeze_when_all_50_died() {
     let world = world(100).await;
     let film = big_film(&world, "a", 400, Duration::from_millis(20));
     jump(&world, "a", &film, 0).await;
@@ -375,7 +389,7 @@ async fn a_jump_does_not_freeze_when_all_25_died() {
     assert!(took < Duration::from_millis(2500), "{took:?}");
 }
 
-/// A jump that finds all 25 busy may open one more. How many come of ten in a row, each given up for the next?
+/// A jump that finds all 50 busy may open one more. How many come of ten in a row, each given up for the next?
 #[tokio::test(flavor = "multi_thread")]
 async fn ten_quick_jumps_open_one_more_each_at_most() {
     let (world, _, _reading) = all_busy(100).await;
@@ -405,25 +419,30 @@ async fn connections_that_died_before_the_spare_ones_closed_do_not_all_come_back
     goes_down_to_alive(&world, PLAYBACK_MOST).await;
 }
 
-/// A film that is open keeps what playback may use, and without one the film's start is all there is to keep.
+/// A film that is open keeps what playback may use (half the plan, capped at 50), and without one the film's start is all there is to keep.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_prepare_leaves_an_open_film_its_connections() {
-    let check = async |watched: bool, stay: usize| {
-        let world = world(100).await;
+    let check = async |plan: usize, watched: bool, stay: usize| {
+        let world = world(plan).await;
         let film = big_film(&world, "a", 400, Duration::from_millis(20));
         if watched {
             jump(&world, "a", &film, 0).await; // the film is open from now on
         }
-        let (_, asked) = posted(&world, "two", 600, late(100));
+        let (_, asked) = posted(&world, "two", 600, late(plan));
         prepare(&world, &asked).await;
         let peak = world.provider.peak();
-        assert!(peak > PLAYBACK_MOST, "the Prepare opened only {peak}");
+        assert!(peak > stay, "plan {plan}: the Prepare opened only {peak}");
         goes_down_to(&world, stay).await;
         let open = world.provider.open();
-        println!("a film is open {watched}: {open} stay");
-        assert_eq!(open, stay, "a film is open: {watched}");
+        println!("plan {plan}, a film is open {watched}: {open} stay");
+        assert_eq!(open, stay, "plan {plan}, a film is open: {watched}");
     };
-    tokio::join!(check(true, PLAYBACK_MOST), check(false, SPARE));
+    tokio::join!(
+        check(100, true, PLAYBACK_MOST),
+        check(100, false, SPARE),
+        check(20, true, playback_limit(20)),
+        check(50, true, playback_limit(50)),
+    );
 }
 
 /// The dead ones are not counted: the provider sees them close later.
@@ -509,8 +528,8 @@ async fn a_reader_with_many_late_pieces_opens_no_more_and_more() {
     }
     for (each, peak) in cases.join_all().await {
         assert!(
-            // Besides the 2 second asks, the first ask of a reader that waits may open one. It was 37 and climbing.
-            (PLAYBACK_MOST..=30).contains(&peak),
+            // Besides the 2 second asks, the first ask of a reader that waits may open one.
+            (PLAYBACK_MOST..=PLAYBACK_MOST + 5).contains(&peak),
             "one in {each} is late: {peak}"
         );
     }

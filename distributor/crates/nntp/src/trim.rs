@@ -10,9 +10,18 @@ use tokio::time::Instant;
 use crate::client::Provider;
 use crate::pool::{Pool, State, Worker};
 
-/// So many connections playback opens by itself, all films together: enough for any film's speed, and it leaves the rest of
-/// a big plan to whoever comes next.
-pub const PLAYBACK_MOST: usize = 25;
+/// Lower bound on playback's cap (matches idle `SPARE` so starting a film never closes healthy idle connections).
+const PLAYBACK_LEAST: usize = 12;
+
+/// Upper cap on connections playback opens by itself, all films together: half of a priority level's plan,
+/// between [`PLAYBACK_LEAST`] and [`PLAYBACK_MOST`] (and never above the plan).
+pub const PLAYBACK_MOST: usize = 50;
+
+/// How many connections playback opens on a priority level whose providers have total plan `total`: half of the plan,
+/// clamped between [`PLAYBACK_LEAST`] and [`PLAYBACK_MOST`], and never more than `total`.
+pub fn playback_limit(total: usize) -> usize {
+    (total / 2).clamp(PLAYBACK_LEAST, PLAYBACK_MOST).min(total)
+}
 
 /// So many more the second asks for late articles may open, all films together. The first ask goes on meanwhile, so it is
 /// no reader's only chance; and one for each late article, on a line where many are late, fills the plan.
@@ -41,14 +50,15 @@ pub(crate) fn shares(plans: &[usize], most: usize) -> Vec<usize> {
         .collect()
 }
 
-/// Sets how many connections playback opens at each provider: [`PLAYBACK_MOST`] for all of one priority level together.
+/// Sets how many connections playback opens at each provider: [`playback_limit`] of one priority level's total plan.
 pub(crate) fn share_playback(providers: &mut [Provider]) {
     let levels: BTreeSet<_> = providers.iter().map(|p| p.priority).collect();
     for level in levels {
         let of_level = || providers.iter().filter(|p| p.priority == level);
         let plans: Vec<_> = of_level().map(|p| p.pool.max_connections()).collect();
+        let total: usize = plans.iter().sum();
         let level = providers.iter_mut().filter(|p| p.priority == level);
-        let both = shares(&plans, PLAYBACK_MOST)
+        let both = shares(&plans, playback_limit(total))
             .into_iter()
             .zip(shares(&plans, SECOND_ASKS));
         for (provider, (most, second_asks)) in level.zip(both) {

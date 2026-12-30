@@ -77,11 +77,13 @@ impl Tries {
     }
 }
 
-/// Playback by itself opens about this many, and so many stay open after a Prepare.
-const PLAYBACK: usize = 25;
+/// Playback by itself opens half the plan, capped at this many, and so many stay open after a Prepare while a film is open.
+const PLAYBACK_MAX: usize = 50;
 const KEPT: usize = 15;
-/// So many with a film open, which it is for 30 s after its last reader has gone.
-const KEPT_FOR_A_FILM: usize = 25;
+
+fn playback_limit(plan: usize) -> usize {
+    (plan / 2).clamp(12, PLAYBACK_MAX).min(plan)
+}
 
 /// What the plan keeps free for the replacing of dead connections: a tenth, at most 5.
 fn free_places(plan: usize) -> usize {
@@ -599,8 +601,9 @@ async fn after_a_prepare_few_stay_open_and_the_film_starts_on_them() {
             let open = provider.numbers().len();
             println!("plan {plan}, {when}: {open} open");
             assert!(fell, "plan {plan}, {when}: {open} stay open");
+            let min_open = (plan - free_places(plan)).min(most).min(9);
             assert!(
-                open >= plan.min(9), // of a plan of 10 one place stays free
+                open >= min_open, // of a plan of 10 one place stays free; playback keeps half the plan
                 "plan {plan}, {when}: only {open} are left"
             );
         };
@@ -614,7 +617,7 @@ async fn after_a_prepare_few_stay_open_and_the_film_starts_on_them() {
         let made = house.prepare("gone", &other).await;
         assert_eq!(made.status, 422, "plan {plan}: {}", made.json());
         // The film that started above is still open.
-        few("after a Prepare that failed", KEPT_FOR_A_FILM).await;
+        few("after a Prepare that failed", playback_limit(plan)).await;
         starts_without_a_login(&house, 2).await;
         assert!(provider.most() <= plan, "plan {plan}");
     })
@@ -657,7 +660,10 @@ async fn a_film_alone_opens_a_part_of_a_large_plan() {
         house.read(100, 3000).await;
         let most = house.provider().most();
         println!("plan {plan}: a film alone has {most}");
-        assert!(most <= PLAYBACK + 5, "plan {plan}: {most} for one film");
+        assert!(
+            most <= playback_limit(plan) + 5,
+            "plan {plan}: {most} for one film"
+        );
     })
     .await;
 }
@@ -756,7 +762,7 @@ async fn a_healthy_provider_far_away_is_asked_once() {
             "plan {plan}: healthy ones closed: {lost:?}"
         );
         let new = provider.logins() - logins;
-        let room = plan.min(PLAYBACK).saturating_sub(before.len());
+        let room = playback_limit(plan).saturating_sub(before.len());
         println!("plan {plan}, far away: {} open, {new} more", before.len());
         assert!(
             new <= room,

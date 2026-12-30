@@ -1575,7 +1575,7 @@ impl Pool {
             weight_large: false,
             io_runtime: None,
             wall: WallClock::default(),
-            playback_most: crate::trim::PLAYBACK_MOST,
+            playback_most: crate::trim::playback_limit(config.max_connections).max(1),
             second_asks: crate::trim::SECOND_ASKS,
         })
     }
@@ -1608,7 +1608,7 @@ impl Pool {
             weight_large: false,
             io_runtime: None,
             wall: WallClock::default(),
-            playback_most: crate::trim::PLAYBACK_MOST,
+            playback_most: crate::trim::playback_limit(config.max_connections).max(1),
             second_asks: crate::trim::SECOND_ASKS,
         })
     }

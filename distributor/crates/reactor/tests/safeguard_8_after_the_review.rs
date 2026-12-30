@@ -11,9 +11,9 @@ use stream_world::{Fault, Provider, World, same, until, video};
 const PIECE: usize = 16 * 1024;
 /// The pieces one jump asks for.
 const JUMP: usize = 24;
-/// What stays open for a film's start, and what playback opens by itself.
+/// What stays open for a film's start, and what playback opens by itself on a 100-connection plan.
 const SPARE: usize = 12;
-const PLAYBACK_MOST: usize = 25;
+const PLAYBACK_MOST: usize = 50;
 /// Every connection is without work for this long: a player plays from its full cache.
 const PAUSE: Duration = Duration::from_millis(300);
 
@@ -170,7 +170,7 @@ async fn a_far_provider_is_asked_ahead_on_a_small_plan() {
     assert!(second < Duration::from_millis(2100), "{second:?}");
 }
 
-/// Catches: what is read ahead and goes back to the dying connections, for playback has its 25.
+/// Catches: what is read ahead and goes back to the dying connections, for playback has its 50.
 #[tokio::test(flavor = "multi_thread")]
 async fn when_all_of_playbacks_connections_died_reading_ahead_opens_as_many() {
     let house = House::far(100, Duration::ZERO, Duration::from_millis(20)).await;
@@ -189,7 +189,7 @@ async fn when_all_of_playbacks_connections_died_reading_ahead_opens_as_many() {
     };
     let (took, opened) = tokio::join!(reading, opened);
     println!(
-        "all 25 died: {took:?}, {opened} opened in 0.4 s, {:?}",
+        "all 50 died: {took:?}, {opened} opened in 0.4 s, {:?}",
         started.elapsed()
     );
     assert!(

@@ -84,22 +84,22 @@ What differs from upstream, all of it:
   - `src/client.rs`: `Client::replace_dead`. The reactor calls it every second while a film is open.
 - `crates/nntp/`: how many connections stay open. A provider's plan is one pot for all, and upstream keeps what one job
   opened until it has had no work for its idle time. All of the change:
-  - `src/trim.rs` is ours. `src/lib.rs`: `mod trim;`, and `PLAYBACK_MOST` is public.
+  - `src/trim.rs` is ours. `src/lib.rs`: `mod trim;`, and `PLAYBACK_MOST` and `playback_limit` are public.
   - `src/pool.rs`: `Worker::is_open`; `Pool::lock` is `pub(crate)`. `Tag` and `AdmissionBudget` have a field `film`, and
     `Pool` has `playback_most`: at that many connections `worker_with_budget` opens none for a film's request that no
     reader waits for (`Pool::makes_do`): that one shares a connection. A reader that has to make do at a start shares one
     at once, and opens its own when the logins take longer than eight ways there and back (0.5 to 2 s). What was asked of
     silent connections may open as many others (`State::replaceable`).
     A second ask for a late article (`fresh`) is a film's too: all of them open `Pool::second_asks` more at most (2, split as
-    the 25 are) and then use one that still answers (`Pool::second_ask_makes_do`, also in `wait_fresh_ready`). One reader
+    playback's share is) and then use one that still answers (`Pool::second_ask_makes_do`, also in `wait_fresh_ready`). One reader
     on a line with many late articles opened one more for each, until the plan was full.
     What is let go of may be refused for a while when it is opened again, and that pauses nobody (`State::let_go`), nor
     does `Pool::replace_dead` bring it back (`Proofs::want_at_most`).
-  - `src/client.rs`: `Client::let_go_of_spare` closes connections without work down to a number. The reactor calls it after
+  - `src/client.rs`: `Client::playback_most` returns playback's cap for the first healthy level (half its plan, 12 to 50). `Client::let_go_of_spare` closes connections without work down to a number, and `Client::let_go_of_spare_for_playback` trims each provider to its playback share. The reactor calls them after
     the last Prepare. `Client::prewarm` splits what it is asked for over the providers of a level without opening more in
     total (`trim::shares`); it rounded up for each. `provider_stream_body_ramping` and the new `film_stat` mark a request
-    as a film's, as `provider_hedge_with` does, `provider_stream_body` does not. `swap` splits playback's 25 over the providers of each level.
-- `crates/stream/src/lib.rs`: `start_prewarm` opens at most `PLAYBACK_MOST` ahead of need.
+    as a film's, as `provider_hedge_with` does, `provider_stream_body` does not. `swap` splits playback's limit (`trim::playback_limit`: half the level's plan, 12 to 50) over the providers of each level.
+- `crates/stream/src/lib.rs`: `start_prewarm` opens at most `client.playback_most()` ahead of need.
 - `vendor/simd-yenc/`: its `Cargo.lock`, `fuzz/`, `CHANGELOG.md` and `rust-toolchain.toml` are left out.
 - The workspace's own `Cargo.toml` is ours. Its `Cargo.lock` began as upstream's, so shared packages have the versions upstream tests.
 

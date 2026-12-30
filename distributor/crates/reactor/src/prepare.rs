@@ -20,7 +20,7 @@ use infinidysk_core::crypt::Crypt;
 use infinidysk_core::{
     ByteRange, FileMeta, FilePart, MultipartFile, NzbFile as WholeFile, Segment, Segments,
 };
-use infinidysk_nntp::{Body, PLAYBACK_MOST};
+use infinidysk_nntp::Body;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::runtime::Handle;
@@ -107,12 +107,11 @@ async fn let_go_of_spare(app: AppState, begun: u64) {
         if jobs.begun != begun {
             return; // that one sees to it
         }
-        let keep = if app.streams.is_playing() {
-            PLAYBACK_MOST
+        let over = if app.streams.is_playing() {
+            app.usenet.client().let_go_of_spare_for_playback()
         } else {
-            SPARE
+            app.usenet.client().let_go_of_spare(SPARE)
         };
-        let over = app.usenet.client().let_go_of_spare(keep);
         drop(jobs);
         if over == 0 {
             return;
