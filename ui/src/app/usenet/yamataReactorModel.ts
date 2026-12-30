@@ -56,8 +56,8 @@ export interface YamataTuningGroupSpec {
   id: string;
   title: string;
   note?: string;
-  /** The group's switch. While it is off, the group's fields are neither shown nor saved. */
-  onOff?: { key: 'check_ahead'; label: string; note: string };
+  /** The group's switch. While it is off, the fields it `hides` are neither shown nor saved. */
+  onOff?: { key: 'check_ahead'; label: string; note: string; hides: readonly YamataTuningNumericKey[] };
   fields: readonly YamataNumericFieldSpec[];
 }
 
@@ -94,7 +94,7 @@ export const YAMATA_TUNING_DEFAULTS: Readonly<YamataTuningSettings> = Object.fre
 });
 
 /** A number as the page writes it: 1,000. */
-const count = (n: number) => n.toLocaleString('en-US');
+export const count = (n: number) => n.toLocaleString('en-US');
 
 export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
   {
@@ -111,16 +111,6 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
         max: 20,
         step: 1,
       },
-      {
-        key: 'stat_inflight',
-        label: 'Piece checks per connection',
-        hint: (d) =>
-          `Default: ${d.stat_inflight} (1–100). Checks whether a piece is there, asked at a time on each connection. Higher checks a release sooner on distant providers; lower is gentler on stricter providers.`,
-        integer: true,
-        min: 1,
-        max: 100,
-        step: 1,
-      },
     ],
   },
   {
@@ -130,6 +120,7 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
       key: 'check_ahead',
       label: 'Forewatch',
       note: 'Checks in the background that every piece of the film is there, before you press play. It goes on while you watch. Missing pieces can stop a film halfway.',
+      hides: ['check_ahead_inflight', 'big_hole_pieces'],
     },
     fields: [
       {
@@ -143,10 +134,20 @@ export const YAMATA_TUNING_GROUPS: readonly YamataTuningGroupSpec[] = [
         step: 1,
       },
       {
+        key: 'stat_inflight',
+        label: 'Piece checks per connection',
+        hint: (d) =>
+          `Default: ${d.stat_inflight} (1–100). Checks whether a piece is there, asked at a time on each connection. Higher checks a release sooner on distant providers; lower is gentler on stricter providers. The Egress check uses it too.`,
+        integer: true,
+        min: 1,
+        max: 100,
+        step: 1,
+      },
+      {
         key: 'big_hole_pieces',
         label: 'Big hole threshold (pieces)',
         hint: (d) =>
-          `Default: ${d.big_hole_pieces} (1–100). Consecutive missing pieces counted as a big hole while checking ahead. Higher ignores larger gaps; lower flags a copy as broken after fewer missing pieces.`,
+          `Default: ${d.big_hole_pieces} (1–100). This many missing pieces in a row count as a big hole. Higher lets larger gaps pass; lower gives up on a copy sooner.`,
         integer: true,
         min: 1,
         max: 100,
@@ -284,9 +285,11 @@ export function toYamataTuningDraft(settings: Partial<YamataTuningSettings>): Ya
   };
 }
 
-/** The fields the form shows: a group switched off has none. */
-const shownFields = (draft: YamataTuningDraft) =>
-  YAMATA_TUNING_GROUPS.filter((group) => !group.onOff || draft[group.onOff.key]).flatMap((group) => group.fields);
+/** A group's fields that the form shows now. */
+export const fieldsShown = ({ onOff, fields }: YamataTuningGroupSpec, draft: YamataTuningDraft) =>
+  !onOff || draft[onOff.key] ? fields : fields.filter((field) => !onOff.hides.includes(field.key));
+
+const shownFields = (draft: YamataTuningDraft) => YAMATA_TUNING_GROUPS.flatMap((group) => fieldsShown(group, draft));
 
 /** The form's fields for newly saved settings. A number out of sight, before and after, stays as it was typed. */
 export function redraftYamataTuning(before: YamataTuningDraft | null, settings: YamataTuningSettings): YamataTuningDraft {
@@ -318,35 +321,6 @@ export function playbackConnections(engine: UsenetEngineStatus | null): number |
   if (engine === null) return undefined;
   const { configured, playback, plan } = engine.reactor ?? {};
   return configured && playback && playback <= (plan ?? 0) ? playback : null;
-}
-
-/**
- * The line under Forewatch's number: whether the connections carry what is typed now, and what to set when they don't.
- * Empty when there is nothing to go by: connections not known, or a number that can't be used, which Save says.
- */
-export function forewatchLine(draft: YamataTuningDraft, connections: number | null | undefined): string {
-  const fields = ALL_YAMATA_NUMERIC_FIELDS.filter((f) => f.key === 'check_ahead_inflight' || f.key === 'stat_inflight');
-  const { check_ahead_inflight: wanted, stat_inflight: each } = parseNumbers(fields, draft).numbers;
-  if (!connections || !wanted || !each) return '';
-
-  const one = connections === 1;
-  const carried = connections * each;
-  const sum = one ? `1 connection × ${each}` : `${count(connections)} connections × ${each} each`;
-  if (wanted === carried) return `Up to ${count(wanted)} at once: ${sum}.`;
-  if (wanted < carried) return `Up to ${count(wanted)} at once: ${sum} could carry ${count(carried)}.`;
-
-  const perConnection = fields.find((f) => f.key === 'stat_inflight')!;
-  const needed = Math.ceil(wanted / connections);
-  const short = `${count(wanted)} won't be reached: ${sum} ${one ? 'makes' : 'make'} ${count(carried)}`;
-  if (needed <= perConnection.max) return `${short}. Set ${perConnection.label} to ${needed}.`;
-  if (each === perConnection.max) return `${short}, the most your connections can carry.`;
-  return `${short}. The most is ${count(connections * perConnection.max)}, with ${perConnection.label} set to ${perConnection.max}.`;
-}
-
-/** The longest the line gets with these connections: the page keeps room for it, so that nothing moves as you type. */
-export function longestForewatchLine(connections: number | null | undefined): string {
-  const typed = Array.from({ length: 100 }, (_, i) => ({ ...toYamataTuningDraft({}), check_ahead_inflight: '1000', stat_inflight: String(i + 1) }));
-  return typed.map((draft) => forewatchLine(draft, connections ?? 50)).reduce((a, b) => (b.length > a.length ? b : a));
 }
 
 function reactorMetricsOf(reactor?: YamataReactorHealthView): YamataReactorMetric[] {

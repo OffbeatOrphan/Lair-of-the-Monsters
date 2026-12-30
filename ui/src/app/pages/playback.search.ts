@@ -25,6 +25,6 @@ export const entries: SearchEntry[] = [
   },
   {
     id: 'setting-forewatch', group: 'Settings', label: 'Forewatch', detail: 'Playback, Yamata Reactor',
-    words: 'check ahead every piece missing pieces big hole threshold at once before you press play while you watch background', to: '/playback', target: 'forewatch',
+    words: 'check ahead piece checks per connection every piece missing pieces big hole threshold at once before you press play while you watch background', to: '/playback', target: 'forewatch',
   },
 ];
