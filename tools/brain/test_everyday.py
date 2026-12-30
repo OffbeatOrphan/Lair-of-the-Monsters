@@ -428,7 +428,7 @@ class BesideTest(unittest.TestCase):
         self.assertNotIn('everyday', self.file('report.md'))
         self.assertNotIn('everyday_beside', json.loads(self.file('meta.json')))
 
-    def test_a_batchs_copy_still_needs_its_go_and_uses_it_up(self):
+    def test_a_batchs_copy_still_needs_its_go_which_only_batchcheck_uses_up(self):
         world = EverydayCheckWorld(self.cfg)
         commit = world.setup.git_info()[0]
         batch = {'id': 'b1', 'commit': commit, 'changes': [], 'titles': []}
@@ -440,8 +440,26 @@ class BesideTest(unittest.TestCase):
         world = EverydayCheckWorld(self.cfg)
         code, out = run_check(self.cfg, world)
         self.assertEqual(code, 0, out)
-        self.assertTrue(brainrun.batchgo.read(commit, self.cfg['batches'])['used'])
+        self.assertNotIn('used', brainrun.batchgo.read(commit, self.cfg['batches']))
         self.assertEqual(world.docker.verbs('stop', 'start'), [])
+
+    def test_a_preflight_that_refuses_later_leaves_the_batch_unused(self):
+        """An indexer that gives no answer: nothing was played, so the same batch can be tried again."""
+        world = EverydayCheckWorld(self.cfg, preflight={'pings': {'ninjacentral': None}})
+        batch = {'id': 'b1', 'commit': world.setup.git_info()[0], 'changes': [], 'titles': [], 'go': {'stops': 1}}
+        brainrun.batchgo.write(batch, self.cfg['batches'])
+        code, out = run_check(self.cfg, world)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(world.during_plays, [])
+        self.assertEqual(brainrun.batchgo.read(batch['commit'], self.cfg['batches']), batch)
+
+    def test_the_preflight_is_never_handed_the_stop(self):
+        world = EverydayCheckWorld(self.cfg)
+        handed = []
+        real = world.preflight
+        world.preflight = lambda seen=None, stop_everyday=None: handed.append(stop_everyday) or real(seen, stop_everyday)
+        run_check(self.cfg, world)
+        self.assertEqual(handed, [None])
 
     def test_the_preflight_alone_passes_beside_it_and_uses_no_go(self):
         cfg = make_cfg(make_copies(self), beside_everyday=True, batches=self.cfg['batches'])

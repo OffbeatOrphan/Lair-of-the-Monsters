@@ -1533,7 +1533,7 @@ def altmount_version_problem(number, v, io):
 def everyday_problems(cfg, io, seen=None, stop=None):
     """(#560, ADR 0018) Only a quick check and a Drill-down run beside the everyday KaijuFlow (#1442, `beside_everyday`: they are
     short, and idle connections are given back): `seen` gets its containers as 'everyday_beside', and nothing is stopped; a batch's copy still
-    uses up its go. No other check does: both share the Usenet
+    needs its go open, which batchcheck.py uses up once the check has played. No other check does: both share the Usenet
     provider's connections and the indexers' allowance. While any of its containers runs the preflight refuses, unless
     the check was told to stop it (`stop_everyday`, the flag, by the owner's standing go; never one of --fix's fixes): then
     `seen` gets its containers as 'everyday', and a check's preflight stops them here (`stop(names)` -> Docker's error or
@@ -1546,14 +1546,17 @@ def everyday_problems(cfg, io, seen=None, stop=None):
                 '(docker ps) and run the preflight again.']
     if not names:
         return []
-    if cfg.get('stop_everyday') or cfg.get('beside_everyday'):
+    if cfg.get('beside_everyday'):
         if seen is not None:
-            seen['everyday' if cfg.get('stop_everyday') else 'everyday_beside'] = names
+            seen['everyday_beside'] = names
+        refused = batchgo.refusal(io.git_info()[0], cfg.get('batches', batchgo.BATCHES))
+        return [refused] if refused else []
+    if cfg.get('stop_everyday'):
+        if seen is not None:
+            seen['everyday'] = names
         refused = batchgo.use(io.git_info()[0], cfg.get('batches', batchgo.BATCHES)) if stop else None
         if refused:  # (#667) the temporary copy of a batch of waiting changes, without the owner's go for that batch
             return [refused]
-        if not cfg.get('stop_everyday'):
-            return []
         error = stop(names) if stop else None
         if error:
             return [f'The everyday Codename: Kaiju could not be stopped (docker: {error}), so the check played nothing: stop it '
@@ -2144,7 +2147,7 @@ def play_check(cfg, io, kind, steps):
     if busy:
         raise PreflightFailed([busy])
     try:  # until the check's folder is made, a refusal or an error starts again what the preflight stopped
-        problems = io.preflight(seen, stop if cfg.get('stop_everyday') or cfg.get('beside_everyday') else None)
+        problems = io.preflight(seen, stop if cfg.get('stop_everyday') else None)
         if problems:
             raise PreflightFailed(problems)
         if seen.get('tvdb') == 'off':
