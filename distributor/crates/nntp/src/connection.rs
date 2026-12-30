@@ -731,8 +731,10 @@ pub struct Connection {
     /// Replies are read without paying the download limit, and their bytes are
     /// forgiven, not billed to the next read.
     uncapped: bool,
-    /// How long its TCP connect took: about one way there and back.
+    /// How long its TCP connect took: about one way there and back, or only to a proxy.
     connect: Duration,
+    /// The shortest time a short answer took so far: the way there and back to the provider itself.
+    answer: Option<Duration>,
 }
 
 /// Where the last body read spent its time.
@@ -904,6 +906,7 @@ impl Connection {
             // Uncapped setup bytes are forgiven, never billed to a later read.
             uncapped: setup.is_some_and(|(_, uncapped)| uncapped),
             connect: tunneled.duration_since(resolved),
+            answer: None,
         };
         let resumed = timeout(timeout_after, conn.stream.handshake())
             .await
@@ -924,6 +927,9 @@ impl Connection {
         *stage = Stage::Auth;
         if let Some(credentials) = &endpoint.credentials {
             conn.authenticate(credentials).await?;
+        } else {
+            // Nothing was asked yet. It may have been under way before the connect ended, so it counts only here.
+            conn.answered_in(greeted.duration_since(secured).max(conn.connect));
         }
         // Login bytes stay unpaid until the first read after this.
         conn.bandwidth = endpoint.bandwidth.clone();
@@ -1018,9 +1024,19 @@ impl Connection {
         }
     }
 
+    /// A short answer took this long.
+    pub(crate) fn answered_in(&mut self, took: Duration) {
+        self.answer = Some(self.answer.map_or(took, |shortest| shortest.min(took)));
+    }
+
+    /// The way to the provider and back.
+    pub(crate) fn round_trip(&self) -> Duration {
+        self.answer.unwrap_or(self.connect)
+    }
+
     /// How long that answer may take: four times the way there and back, and never less than [`proof::WAIT`].
     pub(crate) fn proof_wait(&self) -> Duration {
-        (self.connect * 4).clamp(proof::WAIT, proof::LONG_WAIT)
+        (self.connect.max(self.round_trip()) * 4).clamp(proof::WAIT, proof::LONG_WAIT)
     }
 
     fn queue(&mut self, command: &[u8], message_id: &str) -> Result<(), Error> {
@@ -1386,8 +1402,7 @@ impl Connection {
         self.write_buf.extend_from_slice(b"AUTHINFO USER ");
         self.write_buf.extend_from_slice(username.as_bytes());
         self.write_buf.extend_from_slice(b"\r\n");
-        self.flush().await?;
-        match self.read_status().await? {
+        match self.login_step().await? {
             281 => return Ok(()),
             381 => {}
             code => return Err(self.login_failed(code, password)),
@@ -1395,11 +1410,19 @@ impl Connection {
         self.write_buf.extend_from_slice(b"AUTHINFO PASS ");
         self.write_buf.extend_from_slice(password.as_bytes());
         self.write_buf.extend_from_slice(b"\r\n");
-        self.flush().await?;
-        match self.read_status().await? {
+        match self.login_step().await? {
             281 => Ok(()),
             code => Err(self.login_failed(code, password)),
         }
+    }
+
+    /// Sends what is queued and reads the short answer to it.
+    async fn login_step(&mut self) -> Result<u16, Error> {
+        let asked = Instant::now();
+        self.flush().await?;
+        let code = self.read_status().await?;
+        self.answered_in(asked.elapsed());
+        Ok(code)
     }
 
     /// Reads one full line, including its `\n`, into `self.line`, timing out after `limit`.

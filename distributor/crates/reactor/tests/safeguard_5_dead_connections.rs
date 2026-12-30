@@ -205,3 +205,53 @@ async fn a_jump_does_not_freeze_when_only_the_older_connections_died() {
     assert!(took < Duration::from_millis(2500), "{took:?}");
     assert!(provider.peak() <= 20, "{}", provider.peak());
 }
+
+/// How often the provider was asked for a piece of jump `to`.
+fn pieces_asked(provider: &Provider, to: usize) -> usize {
+    (to * 24..(to + 1) * 24)
+        .map(|piece| provider.asks("BODY", &format!("film-{piece}@x")))
+        .sum()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_jump_moves_on_early_when_another_connection_answers() {
+    for plan in [4, 10, 20, 100] {
+        let watching = Watching::new(plan).await;
+        tokio::time::sleep(PAUSE).await;
+        let provider = &watching.world.provider;
+        let logins = provider.logins();
+        provider.die_up_to(plan / 2);
+        let took = watching.jump(20).await;
+        println!("plan {plan}, half dead: {took:?}");
+        // A tenth of a second to ask elsewhere; the rest is for a slow machine. It was half a second.
+        assert!(took < Duration::from_millis(400), "plan {plan}: {took:?}");
+        assert!(provider.peak() <= plan, "plan {plan}: {}", provider.peak());
+        // The silent ones keep their 2 s, and so their places.
+        tokio::time::sleep(Duration::from_millis(1000)).await;
+        assert!(provider.open() >= logins, "plan {plan}: closed too soon");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_ordinary_late_answer_sends_nothing_twice() {
+    let watching = Watching::new(20).await;
+    tokio::time::sleep(PAUSE).await;
+    let provider = &watching.world.provider;
+    let logins = provider.logins();
+    provider.tell_time_late_on(1, Duration::from_millis(50));
+    watching.jump(20).await;
+    assert_eq!(pieces_asked(provider, 20), 24);
+    assert_eq!(provider.logins(), logins);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_answer_is_waited_for_when_there_is_no_other_way() {
+    let watching = Watching::new(4).await;
+    tokio::time::sleep(PAUSE).await;
+    let provider = &watching.world.provider;
+    let logins = provider.logins();
+    provider.tell_time_late(Duration::from_millis(300));
+    watching.jump(20).await;
+    assert_eq!(pieces_asked(provider, 20), 24);
+    assert_eq!(provider.logins(), logins, "none was taken for dead");
+}

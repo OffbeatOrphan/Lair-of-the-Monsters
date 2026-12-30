@@ -650,6 +650,14 @@ impl State {
         })
     }
 
+    /// Whether a new connection can be opened now, in a plan of `max`.
+    pub(crate) fn has_room(&self, max: usize) -> bool {
+        !self.closing
+            && self.total_occupied() < self.limit(max)
+            && self.held(self.slots).is_none()
+            && self.may_dial(Instant::now())
+    }
+
     /// Whether the provider still counts connections that died, and so refuses new ones: soon over, and waited for.
     fn dead_still_count(&self) -> bool {
         self.proofs.lacks()
@@ -4685,7 +4693,7 @@ async fn settle(
 pub(crate) struct WorkerRun {
     pub(crate) conn: Connection,
     pub(crate) rx: mpsc::Receiver<Request>,
-    config: PoolConfig,
+    pub(crate) config: PoolConfig,
     usage: Option<Arc<Usage>>,
     pub(crate) host: String,
     owner: Owner,

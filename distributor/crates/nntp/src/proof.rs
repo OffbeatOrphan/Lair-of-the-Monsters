@@ -1,8 +1,9 @@
 //! Codename: Kaiju's own file (VENDORED.md): whether a connection that had no work is still alive. One that died without
 //! a sign looks as healthy as any other, and what was asked of it waited 10 s. So it is asked the time (DATE), which a
 //! provider answers at once however slow its articles are: before the first request after a pause, in the same packet, and
-//! now and then while it has no work. Without an answer after half a second, what was asked of it goes to another one. It
-//! is closed only after 2 s, for a full line makes answers late, or at once when no other one hears anything either.
+//! now and then while it has no work. Without an answer after about four times the way there and back, what was asked of it
+//! goes to another one that answers, or to a new one where the plan has room. It is closed only after 2 s, for a full line
+//! makes answers late, or after half a second when no other one hears anything either.
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -16,8 +17,11 @@ use crate::pool::{State, WorkerRun};
 pub(crate) const UNPROVEN: Duration = Duration::from_millis(100);
 /// How often a connection without work is asked.
 pub(crate) const CHECK_EVERY: Duration = Duration::from_secs(10);
-/// The shortest wait for the answer; a far provider gets longer (`Connection::proof_wait`).
+/// The shortest wait for the answer when nothing else can be asked; a far provider gets longer (`Connection::proof_wait`).
 pub(crate) const WAIT: Duration = Duration::from_millis(500);
+/// The shortest wait before something else is asked, where there is something else. A jump on a real provider has its
+/// first data after 0.11 to 0.22 s, so much less than this would ask for ordinary jumps twice.
+pub(crate) const EARLY_WAIT: Duration = Duration::from_millis(100);
 /// The longest wait: then it is dead.
 pub(crate) const LONG_WAIT: Duration = Duration::from_secs(2);
 const LOOK_AGAIN: Duration = Duration::from_millis(50);
@@ -37,9 +41,21 @@ pub(crate) struct Proofs {
     /// How many connections there were before some died, until there are as many again, and until when that counts.
     wanted: usize,
     wanted_until: u64,
+    /// How long answers took lately: a slower one counts at once, faster ones bring it down by and by.
+    answer_time: Duration,
 }
 
 impl Proofs {
+    /// How long to wait before something else is asked, for a connection whose way there and back is `round_trip`: that
+    /// was measured when the line was free, and on a busy one all answers take longer.
+    fn early_wait(&self, round_trip: Duration) -> Duration {
+        (round_trip.max(self.answer_time) * 4).clamp(EARLY_WAIT, LONG_WAIT)
+    }
+
+    fn took(&mut self, took: Duration) {
+        self.answer_time = took.max((self.answer_time + took) / 2);
+    }
+
     /// Something asked at `asked` was answered, by an old connection or a new one: the line is whole now. Says in the log
     /// what died before it.
     pub(crate) fn answered(&mut self, asked: u64, host: &str) {
@@ -133,6 +149,7 @@ pub(crate) async fn prove(run: &mut WorkerRun, asked: u64) -> Result<(), Error> 
     let WorkerRun {
         conn,
         rx,
+        config,
         host,
         in_flight,
         parked,
@@ -141,14 +158,17 @@ pub(crate) async fn prove(run: &mut WorkerRun, asked: u64) -> Result<(), Error> 
     } = run;
     let link = std::sync::Arc::clone(conn.link());
     let started = tokio::time::Instant::now();
-    let mut look = started + conn.proof_wait();
+    let wait = conn.proof_wait();
+    let early = slot.lock().proofs.early_wait(conn.round_trip());
+    let mut look = started + early.min(wait);
     let answer = {
         let mut read = std::pin::pin!(conn.read_proof());
         loop {
             if let Ok(answer) = tokio::time::timeout_at(look, &mut read).await {
                 break answer;
             }
-            if started.elapsed() >= LONG_WAIT {
+            let waited = started.elapsed();
+            if waited >= LONG_WAIT {
                 break Err(Error::Timeout);
             }
             look = tokio::time::Instant::now() + LOOK_AGAIN;
@@ -159,9 +179,17 @@ pub(crate) async fn prove(run: &mut WorkerRun, asked: u64) -> Result<(), Error> 
             let heard =
                 |w: &crate::pool::Worker| w.link.id != link.id && w.link.last_byte() > asked;
             if !state.workers.iter().any(heard) {
-                break Err(Error::Timeout);
+                if waited >= wait {
+                    break Err(Error::Timeout);
+                }
+                if !state.has_room(config.max_connections) {
+                    // Too soon to call it dead. Whether another one is alive is known after an answer from it.
+                    state.doubt_idle(asked);
+                    look = look.min(started + wait);
+                    continue;
+                }
             }
-            // It may only be late, but others answer: what was asked of it is asked of them.
+            // It may only be late, but something else can be asked: what was asked of it is asked there.
             link.suspect();
             state.doubt_idle(asked);
             drop(state);
@@ -176,7 +204,10 @@ pub(crate) async fn prove(run: &mut WorkerRun, asked: u64) -> Result<(), Error> 
     match &answer {
         Ok(()) => {
             state.proofs.answered(asked, host);
+            let took = Duration::from_nanos(now_ns().saturating_sub(asked));
+            state.proofs.took(took);
             drop(state);
+            conn.answered_in(took);
             slot.wall.stamp(&link.heard);
             if link.trust() {
                 slot.changed.notify_waiters();
