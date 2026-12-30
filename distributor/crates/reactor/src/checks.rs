@@ -24,6 +24,8 @@ use crate::types::{ApiError, ArchiveKind, CatalogFile, MAX_BODY_BYTES, Release, 
 
 /// The most runs of missing pieces one log line names.
 const MOST_PLACES: usize = 50;
+/// How often a press looks whether connections are free: a small part of the way to any provider.
+const LOOK_AGAIN: Duration = Duration::from_millis(2);
 
 /// The pieces a file lists.
 pub struct Listed {
@@ -283,14 +285,27 @@ impl Checks {
         UnderWay(&self.under_way, 0)
     }
 
-    /// After a press: until the many questions asked before it are answered, one way to the provider and back. With one
-    /// on every connection the film's first bytes would have to log in on a new one, which takes several.
+    /// After a press: until enough connections have answered the many questions asked before it, one way to the provider
+    /// and back. With one on every connection the film's first bytes would have to log in on a new one, which takes
+    /// several. A slow answer holds up its own connection alone, so not all are waited for: as many as a film's start
+    /// needs, or half of the few there are.
     pub(crate) async fn give_way(&self, app: &AppState, copy: &Checked) {
-        if copy.pieces.is_waited_for() {
-            let late = Duration::from_secs_f64(app.config().settings.retry_late_sec);
-            let mut under_way = self.under_way.subscribe();
-            let _ = tokio::time::timeout(late, under_way.wait_for(|all| *all <= AT_ONCE)).await;
+        if !copy.pieces.is_waited_for() {
+            return;
         }
+        let late = Duration::from_secs_f64(app.config().settings.retry_late_sec);
+        let free = async {
+            loop {
+                let (open, idle) = app.usenet.client().open_and_idle();
+                if *self.under_way.borrow() <= AT_ONCE
+                    || idle >= prepare::SPARE.min(open.div_ceil(2))
+                {
+                    return;
+                }
+                tokio::time::sleep(LOOK_AGAIN).await;
+            }
+        };
+        let _ = tokio::time::timeout(late, free).await;
     }
 
     /// The app wants every piece of this copy checked: it is the one that would play.

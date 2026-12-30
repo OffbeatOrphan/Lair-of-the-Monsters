@@ -905,6 +905,18 @@ impl Client {
         crate::trim::playback_limit(total)
     }
 
+    /// How many connections of the first healthy priority level are open, and how many of them have no work. Codename:
+    /// Kaiju's own.
+    pub fn open_and_idle(&self) -> (usize, usize) {
+        let providers = self.snapshot();
+        let healthy = || providers.iter().filter(|e| e.eligible());
+        let level = healthy().map(|e| e.provider.priority).min();
+        healthy()
+            .filter(|e| Some(e.provider.priority) == level)
+            .map(|e| e.provider.pool.connections())
+            .fold((0, 0), |(open, idle), (o, i)| (open + o, idle + i))
+    }
+
     /// Closes connections without work until `keep` are open on each priority level, for all its providers together.
     /// Says how many are still too many, for they have work or are being opened. Codename: Kaiju's own (`trim.rs`).
     pub fn let_go_of_spare(&self, keep: usize) -> usize {
