@@ -95,7 +95,7 @@ test('the connections in the Forewatch line are the ones the Reactor says playba
     playbackConnections({ ok: true, state: 'Running, built in', backend: 'kaiju', reactor: reactor as never });
   assert.equal(playbackConnections(null), undefined, 'still looking');
   assert.equal(says({ configured: true, open: 0, plan: 100, playback: 50 }), 50);
-  assert.equal(says({ configured: true, open: 0, plan: 4, playback: 4 }), 4);
+  assert.equal(says({ configured: true, open: 0, plan: 4, playback: 3 }), 3);
   assert.equal(says(undefined), null, 'not running');
   assert.equal(says({ configured: true, open: 0, plan: 100 }), null, 'an older Reactor');
   assert.equal(says({ configured: true, open: 0, plan: 100, playback: 0 }), null, 'an older Reactor, through the server');

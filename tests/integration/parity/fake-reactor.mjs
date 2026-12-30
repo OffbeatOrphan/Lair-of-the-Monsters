@@ -261,7 +261,8 @@ export async function createFakeReactor(listen) {
     calls.push({ method: req.method, path: url.pathname, body: body && { ...body, nzb: undefined } });
     const json = (status, x) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(x)); };
     const plan = provider?.connections ?? 0;
-    const playback = provider ? Math.min(plan, Math.max(12, Math.min(50, Math.floor(plan / 2)))) : 50; // CONTRACT.md: half the plan, 12 to 50
+    // CONTRACT.md: half the plan, 12 to 50, and one less than a plan of 4 to 12.
+    const playback = !provider ? 50 : plan >= 4 && plan <= 12 ? plan - 1 : Math.min(plan, Math.max(12, Math.min(50, Math.floor(plan / 2))));
     const at = `${req.method} ${url.pathname}`;
     if (url.pathname.startsWith('/v1/stream/')) return stream(req, res, url);
     if (at === 'POST /v1/prepare') { const said = await prepare(body); return json(said.status, said.body); }
