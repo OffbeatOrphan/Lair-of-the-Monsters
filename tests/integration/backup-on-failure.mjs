@@ -232,7 +232,7 @@ const scenarios = [
   {
     // The backup answers with its own copy of a Release the list already holds (on the first indexer), whose
     // Health check failed, and with a new sure Source. The copy joins the Release and is not hunted again; the new one
-    // plays. Through a press of Pulse Hunt (the Walk) and a clicked entry (its walk-on).
+    // plays. Through a press of Pulse Hunt and of a clicked entry that fails (Pulse Hunt takes over).
     name: "a backup's copy of a Release the list holds is not hunted twice",
     run: async w => {
       for (const clicked of [false, true]) {

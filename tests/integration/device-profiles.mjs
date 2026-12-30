@@ -197,8 +197,8 @@ try {
   });
 
   await step('a clicked entry that fails hunts on down that profile\'s list only, never into 4K', async () => {
-    // A 720p Source whose articles are missing, last on the TV's list: its hunt walks on from it, round to the list's
-    // top, which on the TV is 1080p (on the default it would be 4K). The Ambush is off, so nothing checks it first.
+    // A 720p Source whose articles are missing, last on the TV's list: Pulse Hunt takes over, from that list's own top,
+    // which on the TV is 1080p (on the default it would be 4K). The Ambush is off, so nothing checks it first.
     const gone = { tag: 'dpgone', title: `${NAME}.720p.WEB-DL.x264-DPGONE`, size: 1 * GB };
     SOURCES.push(gone);
     indexer.offer([...offered, { ...gone, link: backend.addMovie(gone.tag, gone.title, media(gone.tag), { dead: true }) }]);
