@@ -39,6 +39,7 @@ pub async fn post_config(
     app.set_config(config.clone());
     app.prepares.configure(&config).await;
     app.streams.configure(&config).await;
+    app.checks.configure();
     tracing::info!(
         "config applied: {} provider(s), {connections} connection(s)",
         config.providers.len()

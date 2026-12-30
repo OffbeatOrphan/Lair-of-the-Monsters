@@ -567,3 +567,31 @@ async fn a_press_of_another_copy_lets_go_of_the_questions_under_way() {
         );
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn turned_off_it_stops_and_turned_on_again_it_goes_on() {
+    let _beside_others = TIMED.read().await;
+    let world = world(100).await;
+    film(&world, "f", 20_000, Fault::Late(Duration::from_millis(20)));
+    let switch = async |on: bool| {
+        let provider = json!({"id": "one", "host": "127.0.0.1", "port": world.port(), "tls": false, "username": "u",
+                              "password": "p", "connections": 100});
+        world
+            .configure(json!({"providers": [provider], "settings": {"check_ahead": on}}))
+            .await;
+    };
+    begin(&world, "f").await;
+    until("its connections", || world.provider.open() > SPARE).await;
+    switch(false).await;
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    let asked = world.provider.asks("STAT", "f-");
+    assert!(asked < 20_000, "it was over before");
+    until("12 are left", || world.provider.open() == SPARE).await;
+    assert_eq!(world.provider.asks("STAT", "f-"), asked);
+    switch(true).await;
+    until("it goes on", || {
+        world.provider.asks("STAT", "f-") > asked + 50
+    })
+    .await;
+    once_each(&world, "f-");
+}

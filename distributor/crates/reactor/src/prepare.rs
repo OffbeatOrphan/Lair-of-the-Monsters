@@ -152,7 +152,7 @@ async fn let_go_of_spare(app: AppState, begun: u64) {
             return; // that one sees to it
         }
         app.prepares.busy.send_replace(false);
-        let over = if app.streams.is_playing() || app.checks.is_asking() {
+        let over = if app.streams.is_playing() || app.checks.is_asking(&app) {
             app.usenet.client().let_go_of_spare_for_playback()
         } else {
             app.usenet.client().let_go_of_spare(SPARE)

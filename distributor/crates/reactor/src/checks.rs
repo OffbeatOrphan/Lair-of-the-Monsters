@@ -369,6 +369,13 @@ impl Checks {
         let _ = tokio::time::timeout(late, free).await;
     }
 
+    /// A new config was taken: `check_ahead` may be on or off now.
+    pub fn configure(&self) {
+        for entry in self.copies().open.values() {
+            entry.copy.pieces.wake();
+        }
+    }
+
     /// The app wants every piece of this copy checked: it is the one that would play.
     fn begin(&self, app: &AppState, file: &CatalogFile, listed: Listed, release: Release) {
         let mut copies = self.copies();
@@ -482,8 +489,9 @@ impl Checks {
     }
 
     /// Whether a check that the app began still asks: it needs more connections than stay open for a film's start.
-    pub(crate) fn is_asking(&self) -> bool {
-        self.copies().open.values().any(|e| e.asked_for && e.asking)
+    pub(crate) fn is_asking(&self, app: &AppState) -> bool {
+        app.config().settings.check_ahead
+            && (self.copies().open.values()).any(|e| e.asked_for && e.asking)
     }
 
     /// How many connections carry the checks before a press: playback's, less what a plan of 4 to 13, or of 26, keeps free of what

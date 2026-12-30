@@ -441,15 +441,17 @@ impl Check {
 
 /// Asks for every piece nobody asked for yet, from the one that plays to the end and then from the start, until every
 /// one is there or missing; then it listens for the holes that playing finds. While a Prepare is under way it asks
-/// nothing that would stand in the background line. Stopped, it waits a moment for the answers under way.
+/// nothing that would stand in the background line. Stopped or turned off, it waits a moment for the answers under way.
 pub async fn run(app: &AppState, copy: &Arc<Checked>, stop: &CancellationToken) {
-    let config = app.config();
     let (file_id, pieces) = (&copy.id, &copy.pieces);
     let count = pieces.ids.len();
-    if !config.settings.check_ahead || count == 0 {
-        stop.cancelled().await;
-        return;
+    while count == 0 || !app.config().settings.check_ahead {
+        tokio::select! {
+            () = stop.cancelled() => return,
+            () = pieces.changed.notified() => {}
+        }
     }
+    let config = app.config();
     let late = Duration::from_secs_f64(config.settings.retry_late_sec);
     let mut preparing = app.prepares.under_way();
     let mut check = Check::new(count, config.settings.big_hole_pieces);
@@ -469,6 +471,9 @@ pub async fn run(app: &AppState, copy: &Arc<Checked>, stop: &CancellationToken) 
     // When it first asked, whether it ever asked more at once than beside a viewer, and whether every piece is known.
     let (mut began, mut opened_more, mut done) = (None, false, false);
     loop {
+        if !app.config().settings.check_ahead {
+            break; // It was turned off.
+        }
         let now = *presses.borrow_and_update();
         let pressed = std::mem::replace(&mut seen, now) != now;
         if (pressed || pieces.is_waited_for()) && asks.len() > AT_ONCE {
