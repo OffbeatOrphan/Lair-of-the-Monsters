@@ -1,9 +1,9 @@
 //! The provider's plan, however small or large, seen from outside: the program is asked over its routes, and what it did
 //! is what the stand-in provider counted. Plans of 1, 4, 10, 20 and 100 connections.
 //!
-//! How the time bounds are made, so that a loaded machine breaks none: a slow machine only ever adds time. So a jump is
-//! tried up to [`TRIES`] times, each time after new deaths, and one of them has to be fast. What a bound is there to
-//! catch is in every try.
+//! How the time bounds are made, so that a loaded machine breaks none: a slow machine only ever adds time, now and then,
+//! and what a bound is there to catch comes back in try after try. So a jump is tried again, each time after new deaths,
+//! until the fast ones or the slow ones clearly win ([`Tries`]).
 
 mod stream_world;
 
@@ -23,6 +23,8 @@ const PLANS: [usize; 5] = [1, 4, 10, 20, 100];
 const PIECE: usize = 16 * 1024;
 /// The pieces one jump asks for, and how many jumps a film has room for.
 const JUMP: usize = 24;
+/// What a jump beside a Prepare asks for: the Prepare has most of the connections, and that is not what is measured.
+const SHORT_JUMP: usize = 8;
 const JUMPS: usize = 20;
 /// A provider nearby: so far there, and as far back.
 const NEAR: Duration = Duration::from_millis(5);
@@ -41,7 +43,39 @@ const WAITED: Duration = Duration::from_millis(2500);
 /// The same while the provider counts the dead ones for [`STILL_COUNTS`] more, and refuses.
 const REFUSED: Duration = Duration::from_secs(5);
 const STILL_COUNTS: Duration = Duration::from_secs(1);
+/// How often the film beside a Prepare is tried: one try without a gap is enough.
 const TRIES: usize = 4;
+
+/// Tries that are fast or slow, until one side wins.
+#[derive(Default, Debug)]
+struct Tries {
+    fast: Vec<Duration>,
+    slow: Vec<Duration>,
+    /// Beside a Prepare a jump takes now this, now that, by what the Prepare has just asked for: one fast try is enough.
+    one_will_do: bool,
+}
+
+impl Tries {
+    /// So many there are at most.
+    const MOST: usize = 8;
+
+    /// None: try again. Fast wins with two more than slow, slow with four more than fast.
+    fn count(&mut self, took: Duration, bound: Duration) -> Option<bool> {
+        if took <= bound {
+            self.fast.push(took);
+        } else {
+            self.slow.push(took);
+        }
+        let (fast, slow) = (self.fast.len(), self.slow.len());
+        if fast >= slow + 2 || (self.one_will_do && fast > 0) {
+            Some(true)
+        } else if slow >= fast + 4 || fast + slow == Self::MOST {
+            Some(false)
+        } else {
+            None
+        }
+    }
+}
 
 /// Playback by itself opens about this many, and so many stay open after a Prepare.
 const PLAYBACK: usize = 25;
@@ -53,7 +87,7 @@ fn free_places(plan: usize) -> usize {
 }
 
 /// So many worlds run side by side, whatever the test: more would slow each other down.
-static TURNS: Semaphore = Semaphore::const_new(12);
+static TURNS: Semaphore = Semaphore::const_new(16);
 
 static FILM: LazyLock<Vec<u8>> = LazyLock::new(|| {
     let mut film = video(JUMPS * JUMP * PIECE);
@@ -279,13 +313,17 @@ impl Dies {
     }
 }
 
-/// Jumps right after connections without work died, over and over, until one is fast.
+/// Jumps right after connections without work died, over and over.
 async fn jumps_after_deaths(plan: usize, dies: Dies, still_counts: Duration, preparing: bool) {
     let house = House::new(plan, still_counts).await;
     let provider = house.provider();
     let other = house.other();
-    let mut took = Vec::new();
-    for n in 0..TRIES {
+    let mut tries = Tries {
+        one_will_do: preparing,
+        ..Tries::default()
+    };
+    let pieces = if preparing { SHORT_JUMP } else { JUMP };
+    for n in 0..Tries::MOST {
         house.settle().await;
         let healthy = house.jump(1 + 2 * n).await;
         tokio::time::sleep(PAUSE).await;
@@ -297,7 +335,7 @@ async fn jumps_after_deaths(plan: usize, dies: Dies, still_counts: Duration, pre
         if preparing {
             house.another_is_prepared().await;
         }
-        let jump = house.jump(2 + 2 * n).await;
+        let jump = house.read((2 + 2 * n) * JUMP, pieces).await;
         stop.store(true, SeqCst);
         if let Some(prepares) = prepares {
             prepares.await.expect("every Prepare ends well");
@@ -309,23 +347,19 @@ async fn jumps_after_deaths(plan: usize, dies: Dies, still_counts: Duration, pre
             (false, true) => WAITED,
             (false, false) => REFUSED,
         };
-        took.push((jump, bound));
         println!(
             "plan {plan}, {dies:?} of {open} died, counted {still_counts:?} more, preparing {preparing}: healthy \
              {healthy:?}, jump {jump:?} of at most {bound:?}, refused {}",
             provider.refused()
         );
         assert!(jump < REFUSED, "plan {plan}: a freeze of {jump:?}");
-        if jump <= bound {
+        if let Some(won) = tries.count(jump, bound) {
+            assert!(won, "plan {plan}: jumps are not in time: {tries:?}");
             break;
         }
         let over = within(Duration::from_secs(15), || provider.forgot_the_dead()).await;
         assert!(over, "plan {plan}: the dead ones are never closed");
     }
-    assert!(
-        took.iter().any(|(jump, bound)| jump <= bound),
-        "plan {plan}: no jump was in time: {took:?}"
-    );
     assert!(provider.most() <= plan, "plan {plan}: {}", provider.most());
 }
 
@@ -374,8 +408,8 @@ async fn a_jump_after_half_the_idle_connections_died_and_the_provider_still_coun
     .await;
 }
 
-/// From 10 connections up the Prepare is often the first to ask a dead one, and the jump finds a healthy one: then this
-/// only holds that it stays so.
+/// The Prepare is often the first to ask a dead one, and the jump then finds a healthy one: green from the start, and it
+/// has to stay so.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_jump_after_half_the_idle_connections_died_while_another_film_is_prepared() {
     each(PLANS.into_iter().skip(1), |plan| {
@@ -659,24 +693,22 @@ async fn a_connection_that_is_slow_but_alive_is_not_closed() {
 async fn a_jump_does_not_wait_for_the_one_connection_that_is_late() {
     each(PLANS.into_iter().skip(1), |plan| async move {
         let (house, late) = one_is_late(plan).await;
-        let mut took = Vec::new();
-        for n in 0..TRIES {
+        let mut tries = Tries::default();
+        for n in 0..Tries::MOST {
             let told = house.provider().told_time(late);
-            took.push(house.jump(2 + n).await);
-            println!("plan {plan}: one late, jump {:?}", took[n]);
-            if took[n] <= FAST {
+            let jump = house.jump(2 + n).await;
+            println!("plan {plan}: one late, jump {jump:?}");
+            if let Some(won) = tries.count(jump, FAST) {
+                assert!(won, "plan {plan}: jumps are not in time: {tries:?}");
                 break;
             }
+            // Its late answer is over before it is asked anew.
             within(Duration::from_secs(3), || {
                 house.provider().told_time(late) > told
             })
             .await;
             tokio::time::sleep(PAUSE).await;
         }
-        assert!(
-            took.iter().any(|&jump| jump <= FAST),
-            "plan {plan}: no jump was in time: {took:?}"
-        );
     })
     .await;
 }
