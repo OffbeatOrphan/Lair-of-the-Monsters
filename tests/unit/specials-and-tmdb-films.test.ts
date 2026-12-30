@@ -155,6 +155,20 @@ test('a special is asked by its number in season 0, never by one counted straigh
   }
 });
 
+test('a regular episode counts the seasons before it without the specials, and a season TVDB does not know has no facts of it', async () => {
+  show('tt9300005', 'Seasoned Monsters', [{ season: 2, episode: 1, aired: '2026-02-01' }, { season: 0, episode: 1, aired: '2025-12-25' }, { season: 0, episode: 2, aired: '2026-12-25' }]);
+  indexer.offer([]);
+  const from = indexer.searches.length;
+  await list('series/tt9300005:2:1');
+  assert.deepEqual(indexer.searches.slice(from).map((s: any) => s.q).filter((q: string | null) => / E\d+$/.test(q ?? '')), ['Seasoned Monsters E04']);
+  // A show TVDB has only specials of.
+  show('tt9300006', 'Special Monsters', [{ season: 0, episode: 1, aired: '2026-12-25' }], []);
+  indexer.offer([release('Special.Monsters.S00E01.1080p.WEB-DL.H.264-OWN'), release('Special.Monsters.S01E01.1080p.WEB-DL.H.264-OWN')]
+    .map((r, season) => ({ ...r, when: (s: any) => !!s.q?.endsWith(`S0${season}E01`) })));
+  const aired = async (season: number) => (await list(`series/tt9300006:${season}:1`)).slice(1).map((e) => tileOf(e)?.aired);
+  assert.deepEqual([await aired(0), await aired(1)], [['2026-12-25'], [undefined]]);
+});
+
 test('a special of an anime with no IMDb number has its air date too', async () => {
   tvdb.addShowById(ANIME.tvdb, ANIME.title, [{ season: 1, episode: 1, aired: '2026-01-01' }, { season: 0, episode: 1, aired: '2026-12-25' }]);
   indexer.offer([release('Tidal.Monsters.S00E01.1080p.WEB-DL.H.264-OWN')]);
@@ -276,7 +290,12 @@ test('a film with an IMDb number is searched by it, asked for by either number, 
   film(970008, 'Numbered Monsters', { imdbId: 'tt9300011' });
   indexer.offer([]);
   const searches = (seen: { searches: any[] }) => seen.searches.map((s) => `q=${s.q} imdbid=${s.imdbid} tmdbid=${s.tmdbid}`).sort();
-  const asked = searches(await askedBy('movie/tt9300011'));
+  const seen = await askedBy('movie/tt9300011');
+  const asked = searches(seen);
+  assert.deepEqual([...seen.cinemeta, ...seen.tmdb, ...seen.tvdb].sort(), [
+    '/meta/movie/tt9300011.json', 'GET /3/find/tt9300011?external_source=imdb_id', 'GET /3/find/tt9300011?external_source=imdb_id',
+    'GET /3/movie/970008?append_to_response=release_dates%2Calternative_titles',
+  ], 'looked up as before films without one were searched');
   assert.ok(asked.some((s) => s.includes('imdbid=9300011')), asked.join(', '));
   assert.deepEqual(searches(await askedBy('movie/tmdb:970008')), asked);
   // One without costs an indexer one request less: there is no IMDb number to ask by.
