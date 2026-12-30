@@ -16,6 +16,7 @@
 import { config as globalConfig } from '../config/index.js';
 import { walkGrab, LinkGoneError } from '../backends/nzbGrab.js';
 import { isSourceFailure, type sourceFailure } from '../backends/types.js';
+import { LineDownError } from '../indexers/lineDown.js';
 import { recentNzbDownloadMs } from '../statsTracker.js';
 import { recall, remember, sourcesOf, type RememberedSource } from './sourceMemory.js';
 import type { PlayContext } from './playContext.js';
@@ -97,7 +98,7 @@ export async function grabRelease(
   let last: Error | undefined;
   for (const [n, s] of order.entries()) {
     if (all.length > 1 && recall(s, play).dead) { passedBy = true; continue; }
-    if (skips?.(s.indexerName)) { passedBy = true; continue; }
+    if (skips?.(s.indexerName) || refused.includes(s.indexerName)) { passedBy = true; continue; }
     try {
       await walkGrab(s.nzbUrl, s.title, logPrefix, s.indexerName, stop);
       return { source: s, refused };
@@ -105,7 +106,10 @@ export async function grabRelease(
       // A stop: no other Source is tried.
       if (stop?.aborted) throw err;
       last = err as Error;
-      if (!isSourceFailure(err)) refused.push(s.indexerName);
+      // The line stayed down for as long as it is waited for: none of its indexers is asked again in this Walk. A Source
+      // on the other line (at home, or on the internet) still is.
+      if (err instanceof LineDownError) refused.push(...err.indexers);
+      else if (!isSourceFailure(err)) refused.push(s.indexerName);
       else if (!(err instanceof LinkGoneError)) { badNzb = true; break; } // the upload's own fault: no other indexer has a good copy
       // Gone on this indexer: that Source's own mark, so the next play starts at another indexer, and a copy of the
       // Release found later on another indexer is not dead with it (a Release whose every Source is marked is).
