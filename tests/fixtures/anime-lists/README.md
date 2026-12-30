@@ -6,7 +6,7 @@ The lists Codename: Kaiju downloads from GitHub (`src/anime/animeDatabase.ts`), 
 - `kitsu-imdb-mapping.json`: TheBeastLT's `imdb_mapping.json`.
 - `anitrakt-movies_ex.json`, `anitrakt-tv_ex.json`: Anitrakt's `movies_ex.json` and `tv_ex.json`.
 - `anime-lists-anime-list-master.xml`: Anime-Lists' `anime-list-master.xml`.
-- `manami-releases-latest.json`: GitHub's reply to `GET /repos/cedya77/anime-offline-database/releases/latest` (`{ status, body }`, release 2026-50), the project that continues Manami's list since it stopped on 2026-07-04 (#1440), and `manami-anime-offline-database-minified.json`, that release's minified database.
+- `manami-releases-latest.json`: GitHub's reply to `GET /repos/cedya77/anime-offline-database/releases/latest` (`{ status, body }`, release 2026-50), the project that continues Manami's list since it stopped on 2026-07-04, and `manami-anime-offline-database-minified.json`, that release's minified database.
 - `github-raw-not-found.json`, `github-api-not-found.json`: GitHub's 404 for a raw file and an API path it does not have.
 
 The fake lists (`tests/integration/parity/fake-anime-lists.mjs`) serve them; `tests/unit/fake-anime-lists-shape.test.ts` holds it to them. When a list changes, download it again and trim it the same way.

@@ -8,7 +8,7 @@
  * Databases:
  *  1. Fribb anime-lists     — Primary cross-reference (MAL↔Kitsu↔AniDB↔AniList↔IMDB↔TMDB↔TVDB)
  *  2. Anime names list       — Titles, synonyms, year: Manami's anime-offline-database, continued by cedya77 since
- *                              Manami's stopped on 2026-07-04 (#1440); "manami" stays its name in the code and the ways
+ *                              Manami's stopped on 2026-07-04; "manami" stays its name in the code and the ways
  *  3. Kitsu-IMDB Mapping     — Kitsu→IMDB with season/episode offsets
  *  4. Anitrakt Movies        — MAL→Trakt movie mappings with TMDB/IMDB
  *  5. Anitrakt TV            — MAL→Trakt TV with season info, split-cour
@@ -317,7 +317,7 @@ async function getManamiRelease(): Promise<{ tag: string; url: string } | null> 
 }
 
 /** The newest release of the anime names list, else the saved copy. The log says which and from when, so a list that
- *  stops being published is seen (#1440). */
+ *  stops being published is seen. */
 async function loadManamiList(): Promise<ManamiList | null> {
   const release = await getManamiRelease();
   const raw = release && await downloadJson<ManamiList>(release.url, 'Anime names list');
@@ -327,7 +327,7 @@ async function loadManamiList(): Promise<ManamiList | null> {
   }
   const kept = loadFromDisk<ManamiList | ManamiEntry[]>('manami.json');
   if (!kept) return null;
-  const list = Array.isArray(kept) ? { data: kept } : kept; // before #1440 only the entries were saved
+  const list = Array.isArray(kept) ? { data: kept } : kept; // before, only the entries were saved
   console.log(`   📅 Anime names list: the saved copy, of ${list.lastUpdate ?? 'an unknown date'}`);
   return list;
 }

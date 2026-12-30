@@ -1,6 +1,6 @@
-// The anime names list (#1440): Manami's stopped on 2026-07-04, and cedya77/anime-offline-database continues it. The app
+// The anime names list: Manami's stopped on 2026-07-04, and cedya77/anime-offline-database continues it. The app
 // asks for the continued list, takes its names, says in its log which release it holds and from when, and keeps using
-// the saved copy, one saved before #1440 too, when the download fails. The list is the captured one
+// the saved copy, one saved as only its entries too, when the download fails. The list is the captured one
 // (tests/fixtures/anime-lists/), with one entry added that no other list has; the config folder is a temporary one.
 // Run: timeout 120 node --import tsx --test --test-force-exit tests/unit/anime-names-list.test.ts
 import { after, mock, test } from 'node:test';
@@ -63,7 +63,7 @@ test('the release is known but its download fails: the saved copy is used', asyn
   assert.match(log, new RegExp(`Anime names list: the saved copy, of ${captured.lastUpdate}`));
 });
 
-test('a copy saved before #1440, only its entries, is still read', async () => {
+test('an older saved copy, only its entries, is still read', async () => {
   fs.mkdirSync(path.dirname(saved), { recursive: true });
   fs.writeFileSync(saved, JSON.stringify([ONLY_HERE]));
   const { log } = await load(() => undefined);
