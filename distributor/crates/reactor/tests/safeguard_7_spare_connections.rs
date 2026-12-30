@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use base64::Engine as _;
 use reactor::catalog::FileLookup as _;
 use serde_json::{Value, json};
-use stream_world::{Answer, Fault, World, same, until, video};
+use stream_world::{Answer, Fault, World, read_some, same, until, video};
 use tokio::io::AsyncReadExt as _;
 use tokio::task::JoinSet;
 
@@ -172,18 +172,22 @@ async fn after_a_cancelled_prepare_too() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_prepare_soon_after_another_finds_the_connections_open() {
     let world = world(100).await;
-    let mut logins = 0;
-    for n in 0..5 {
-        let (_, asked) = posted(&world, &format!("n{n}-"), 600, late(100));
-        prepare(&world, &asked).await;
-        if n == 0 {
-            logins = world.provider.logins();
-        }
+    // Posted before, for on a busy machine that takes long enough to make the pause between two too long.
+    let films: Vec<_> = (0..5)
+        .map(|n| posted(&world, &format!("n{n}-"), 600, late(100)).1)
+        .collect();
+    let (mut before, mut logins) = (0, Vec::new());
+    for asked in &films {
+        prepare(&world, asked).await;
+        let now = world.provider.logins();
+        logins.push(now - before);
+        before = now;
         tokio::time::sleep(Duration::from_millis(300)).await;
     }
-    // A request that is given up while its connection logs in costs one, so a few are none too many.
-    let more = world.provider.logins() - logins;
-    assert!(more < 100 - SPARE, "{more} new logins: they were closed");
+    println!("logins of each Prepare: {logins:?}");
+    // Closed once, 83 are opened anew. A request that is given up while its connection logs in costs one.
+    let more: usize = logins[1..].iter().sum();
+    assert!(more < 40, "{more} new logins: they were closed");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -309,15 +313,16 @@ async fn jump_over(world: &World, id: &str, film: &[u8], piece: usize, pieces: u
     took
 }
 
-/// A film that keeps all of playback's connections busy, for its first 300 pieces take two seconds each.
+/// Far longer than a jump may take, so that one that waited for such a piece is told from one that did not.
+const BUSY: Duration = Duration::from_secs(8);
+
+/// A film that keeps all of playback's connections busy, for its first 300 pieces take [`BUSY`] each.
 async fn all_busy(plan: usize) -> (World, Vec<u8>, JoinSet<()>) {
     let world = world(plan).await;
     let film = big_film(&world, "a", 400, Duration::from_millis(20));
     for piece in 0..300 {
         let piece = format!("a-{piece}@x");
-        world
-            .provider
-            .fault(&piece, Fault::Late(Duration::from_secs(2)));
+        world.provider.fault(&piece, Fault::Late(BUSY));
     }
     let reading = player(&world, "a", 0).await;
     until("all are open", || world.provider.open() == PLAYBACK_MOST).await;
@@ -333,7 +338,9 @@ async fn all_busy(plan: usize) -> (World, Vec<u8>, JoinSet<()>) {
 async fn a_jump_does_not_wait_while_all_25_are_busy() {
     let (world, film, _reading) = all_busy(100).await;
     let took = jump(&world, "a", &film, 350).await;
-    println!("all busy: {took:?}, {} at most", world.provider.peak());
+    let peak = world.provider.peak();
+    println!("all busy: {took:?}, {peak} at most");
+    assert!(peak > PLAYBACK_MOST, "{peak}: not all were busy");
     assert!(took < Duration::from_millis(1500), "{took:?}");
 }
 
@@ -355,9 +362,11 @@ async fn a_jump_does_not_freeze_when_all_25_died() {
 async fn ten_quick_jumps_open_one_more_each_at_most() {
     let (world, _, _reading) = all_busy(100).await;
     for n in 0..10 {
-        let reading = player(&world, "a", 300 + 10 * n).await;
-        tokio::time::sleep(Duration::from_millis(150)).await;
-        drop(reading);
+        let head = format!("Range: bytes={}-\r\n", (300 + 10 * n) * BIG);
+        let mut stream = world.open("GET", "/v1/stream/a", &head, "").await;
+        let got = read_some(&mut stream, BIG).await;
+        assert!(got.starts_with(b"HTTP/1.1 206"), "jump {n} was refused");
+        assert!(got.len() > BIG, "jump {n} got {} bytes", got.len());
     }
     let peak = world.provider.peak();
     println!("ten quick jumps: {peak} at most");
