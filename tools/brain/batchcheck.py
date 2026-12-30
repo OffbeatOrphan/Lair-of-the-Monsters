@@ -12,7 +12,8 @@ one that only brought main in since, is taken again only without one of the othe
 `check` plays the newest batch, after any other live check on this machine has ended (`turn`). If any of its changes was pushed to, closed, merged or cleared since, it needs a new `ask`; a
 change that came later waits for the next. So it does when the batch was not used within batchgo.GO_LASTS of its first try.
 Then the copy's own brainrun.py plays it, in a checkout of its own that is removed after, with the go open (batchgo.py): one
-stop of the everyday Codename: Kaiju for the quick check and, after a pass, one for each title a change fixes (a Drill-down). That
+play for the quick check, beside the everyday Codename: Kaiju (#1442), and, after a pass, one for each title a change fixes (a
+Drill-down, which stops it and starts it again). That
 play is the fix's proof (rules.md, "A fix is proved by a drill-down"); the title is not played again after the merge. How it
 ended is kept in the batch's file: `ended`, {at, code (as below), line (one line: what can go in, or what failed and why), tell (a
 sentence for each title that did not pass, and one for those not played)}.
@@ -335,8 +336,9 @@ def play_batch(batch, git, runs_root, batches, play, clock, lock):
     where = os.path.join(os.path.dirname(git.repo), f"KF-wt-batch-{batch['id']}")
     env = {**os.environ, brainrun.AGENT_DIR: git.repo, **turns.hand_down(lock)}
 
-    def run(*args):
-        return play([sys.executable, '-I', 'tools/brain/brainrun.py', *args, '--rebuild-image', brainrun.EVERYDAY_FLAG], where, env)
+    def run(*args):  # a quick check runs beside the everyday Codename: Kaiju (#1442); a Drill-down stops it
+        stops = [] if '--quick' in args else [brainrun.EVERYDAY_FLAG]
+        return play([sys.executable, '-I', 'tools/brain/brainrun.py', *args, '--rebuild-image', *stops], where, env)
 
     def save(**more):
         batchgo.write({**batchgo.read(batch['commit'], batches), **more}, batches)

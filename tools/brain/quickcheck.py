@@ -1096,6 +1096,12 @@ def busy(load):
     return load is not None and load >= BUSY_LOAD
 
 
+def beside_line(names):
+    """That the everyday Codename: Kaiju's containers `names` ran beside a quick check (#1442): whoever reads its times is told."""
+    return (f"The everyday Codename: Kaiju ({', '.join(names)}) ran beside this check and shared the Usenet provider's connections "
+            'with it: a film played there in that time can have made the check slower.')
+
+
 def check_said(c):
     """What one Play-time check said of a Source: its status (`verified`, `blocked`), else passed or failed."""
     return c['status'] or ('passed' if c['ok'] else 'failed')
@@ -1336,6 +1342,8 @@ def render_report(check, outcomes):
     if busy(check.get('start_load')):  # #612: it stops no check, so whoever reads the times is told
         lines += [f"The machine was busy when the check started (1-minute load average {check['start_load']:.2f}; {BUSY_LOAD:.2f} or "
                   'more is busy), so its times may be slower than on a quiet one.', '']
+    if check.get('everyday_beside'):
+        lines += [beside_line(check['everyday_beside']), '']
     no_length = [v['label'] for v in judged(check) if v.get('runtime_error')]
     if no_length:  # #611: the too-short rule was off for them
         lines += [f"TMDB could not be asked for the length of {br.plural(len(no_length), 'title')} ({', '.join(no_length)}), so a video "

@@ -315,8 +315,7 @@ class CheckTest(Case):
         self.assertEqual(self.go(batch), 0, self.out)
         [played] = self.played
         self.assertIsNone(played['refused'])
-        self.assertEqual(played['argv'][1:], ['-I', 'tools/brain/brainrun.py', 'check', '--quick', '--rebuild-image',
-                                              brainrun.EVERYDAY_FLAG])
+        self.assertEqual(played['argv'][1:], ['-I', 'tools/brain/brainrun.py', 'check', '--quick', '--rebuild-image'])
         self.assertEqual(seen, {'head': batch['commit'], 'dirty': '', 'branch': ''})
         self.assertEqual(played['env'][brainrun.AGENT_DIR], self.lead)  # a diagnosing agent never works in the copy
         self.assertFalse(os.path.exists(played['cwd']))
