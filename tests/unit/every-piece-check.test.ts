@@ -14,7 +14,7 @@ savedAsLocal('I');
 redirectConfigDir('ck-every-piece-');
 const { createKaijuBackend, setKaijuBackendForTests } = await import('../../src/backends/index.ts');
 const { config } = await import('../../src/config/index.ts');
-const { clearResolvedSessions, endProfileSessions, getSessionPromise, headStart, listAsked } = await import('../../src/play/playEntry.ts');
+const { clearResolvedSessions, dropSession, endProfileSessions, getSessionPromise, headStart, listAsked } = await import('../../src/play/playEntry.ts');
 const { makePlayContext } = await import('../../src/play/playContext.ts');
 const { recall } = await import('../../src/play/sourceMemory.ts');
 const { hasBigHole } = await import('../../src/play/playingFile.ts');
@@ -71,6 +71,9 @@ test('it ends when its copy is let go', async () => {
     const two = await ready('den');
     endProfileSessions('den');
     await until(() => ended(two.path) === 1, 'its link was replaced');
+    const three = await ready('den');
+    dropSession(three.play.sessionKey);
+    await until(() => ended(three.path) === 1, 'its video can no longer be played');
   });
 });
 

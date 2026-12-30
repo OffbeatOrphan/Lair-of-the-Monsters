@@ -2,6 +2,7 @@
 
 mod stream_world;
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
@@ -9,6 +10,7 @@ use base64::Engine as _;
 use reactor::check_ahead::AT_ONCE;
 use serde_json::{Value, json};
 use stream_world::{Fault, World, read_some, until, video};
+use tokio::io::AsyncReadExt as _;
 
 const PIECE: usize = 8 * 1024;
 /// What stays open after a Prepare, and playback's half of a plan of 100.
@@ -56,11 +58,17 @@ async fn end(world: &World, id: &str) -> Value {
     said.json()
 }
 
+/// What was asked with `verb` for pieces whose name starts with `id`, in the order it came.
+fn asked(world: &World, verb: &str, id: &str) -> Vec<String> {
+    let start = format!("{verb} {id}");
+    let mut asked = world.provider.asked();
+    asked.retain(|a| a.starts_with(&start));
+    asked
+}
+
 /// The questions asked for pieces whose name starts with `id`: none is there twice.
 fn once_each(world: &World, id: &str) -> usize {
-    let start = format!("STAT {id}");
-    let asked = world.provider.asked();
-    let mut stats: Vec<_> = asked.iter().filter(|a| a.starts_with(&start)).collect();
+    let mut stats = asked(world, "STAT", id);
     let all = stats.len();
     stats.sort();
     stats.dedup();
@@ -124,6 +132,8 @@ async fn an_unknown_file_and_one_not_checked_are_refused() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_film_that_starts_takes_over_what_is_known() {
+    /// 10 on each of playback's 12 connections.
+    const UNDER_WAY: usize = 120;
     let _beside_others = TIMED.read().await;
     let world = world(20).await;
     film(&world, "f", 3000, Fault::Late(Duration::from_millis(5)));
@@ -133,8 +143,12 @@ async fn a_film_that_starts_takes_over_what_is_known() {
     until("some answers", || world.provider.asks("STAT", "f-") >= 400).await;
     // One piece, or the player itself would read the rest of so small a film.
     let range = format!("Range: bytes={}-{}\r\n", 2000 * 100, 2000 * 100 + 99);
-    let said = world.ask("GET", "/v1/stream/f?biome=b", &range, "").await;
-    assert_eq!(said.status, 206);
+    let before = once_each(&world, "f-");
+    // The player's second request is the same press.
+    for _ in 0..2 {
+        let said = world.ask("GET", "/v1/stream/f?biome=b", &range, "").await;
+        assert_eq!(said.status, 206);
+    }
     until("what comes next", || {
         world.provider.asks("STAT", "f-2500@") == 1
     })
@@ -145,7 +159,22 @@ async fn a_film_that_starts_takes_over_what_is_known() {
     })
     .await;
     tokio::time::sleep(Duration::from_millis(300)).await;
-    once_each(&world, "f-");
+    // Only a question that was under way at the press is asked again, once.
+    let stats = asked(&world, "STAT", "f-");
+    let mut turns = HashMap::<_, Vec<usize>>::new();
+    for (turn, piece) in stats.iter().enumerate() {
+        turns.entry(piece).or_default().push(turn);
+    }
+    turns.retain(|_, turns| turns.len() > 1);
+    println!("{} of {} asked again", turns.len(), stats.len());
+    assert!(turns.len() <= UNDER_WAY, "{} asked again", turns.len());
+    for (piece, turns) in turns {
+        assert_eq!(turns.len(), 2, "{piece} came at {turns:?}");
+        assert!(turns[0] + UNDER_WAY >= before, "{piece} had its answer");
+    }
+    // And nothing is downloaded but what the player wants.
+    let bodies = asked(&world, "BODY", "f-");
+    assert!(bodies.iter().all(|b| b == "BODY f-2000@x"), "{bodies:?}");
     let found = end(&world, "f").await;
     assert_eq!(
         (&found["missing"], &found["before_press"], &found["at"]),
@@ -252,31 +281,67 @@ async fn a_prepare_in_the_middle_is_no_later() {
     assert!(beside <= alone + NO_LATER, "{alone:?} and {beside:?}");
 }
 
-/// How long a press waits for the film's first bytes beside the check of its other pieces, or without one.
-async fn press_beside(check: bool) -> Duration {
-    let world = world(100).await;
-    world.provider.far_away(Duration::from_millis(20));
+/// What the check does when the press comes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Check {
+    Off,
+    Runs,
+    /// And one of the answers under way does not come, nor what stands behind it on its connection.
+    OneSlow,
+}
+
+/// The way to the provider and back in the test of a press: long beside what the computer itself takes.
+const TRIP: Duration = Duration::from_millis(100);
+
+/// How long a press waits for the film's first bytes, on a plan of so many connections.
+async fn press_beside(connections: usize, check: Check) -> Duration {
+    const SLOW: usize = 900;
+    let world = world(connections).await;
+    world.provider.far_away(TRIP / 2);
     film(&world, "f", 30_000, Fault::None);
-    if check {
-        begin(&world, "f").await;
-    } else {
-        world.app.usenet.client().prewarm(SPARE).await;
+    let slow = format!("f-{SLOW}@x");
+    if check == Check::OneSlow {
+        world.provider.fault(&slow, Fault::Held);
+        world.provider.hold(true);
     }
-    tokio::time::sleep(Duration::from_millis(1000)).await;
+    if check == Check::Off {
+        world.app.usenet.client().prewarm(SPARE).await;
+    } else {
+        begin(&world, "f").await;
+        until("the slow one", || world.provider.asks("STAT", &slow) > 0).await;
+        tokio::time::sleep(TRIP).await;
+    }
     let since = Instant::now();
     let mut player = world
         .open("GET", "/v1/stream/f?biome=b", "Range: bytes=0-\r\n", "")
         .await;
-    read_some(&mut player, 1000).await;
-    since.elapsed()
+    read_some(&mut player, 1).await;
+    let first = since.elapsed();
+    let mut more = Vec::new();
+    while more.len() < 900 && matches!(player.read_buf(&mut more).await, Ok(1..)) {}
+    println!(
+        "plan {connections}, {check:?}: the first piece {first:?}, ten {:?}",
+        since.elapsed()
+    );
+    world.provider.hold(false);
+    first
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_press_while_it_runs_starts_as_soon() {
     let _alone = TIMED.write().await;
-    let (alone, beside) = (press_beside(false).await, press_beside(true).await);
-    println!("a press alone {alone:?}, while the check runs {beside:?}");
-    assert!(beside <= alone + NO_LATER, "{alone:?} and {beside:?}");
+    let mut later = Vec::new();
+    for connections in [100, 20, 4] {
+        let alone = press_beside(connections, Check::Off).await;
+        for check in [Check::Runs, Check::OneSlow] {
+            let beside = press_beside(connections, check).await;
+            // One trip for the answers under way, never two.
+            if beside > alone + TRIP * 3 / 2 {
+                later.push((connections, check, alone, beside));
+            }
+        }
+    }
+    assert!(later.is_empty(), "{later:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -316,11 +381,14 @@ async fn no_more_are_under_way_than_the_setting_and_the_connections_allow() {
         film(&world, "f", 30_000, Fault::None);
         set(&world, at_once).await;
         begin(&world, "f").await;
-        tokio::time::sleep(Duration::from_millis(1000)).await;
-        let seen = world.provider.most_waiting("STAT");
         // One or two are between an answer and the next question.
-        let range = most / 2 + 1..=most;
-        assert!(range.contains(&seen), "set to {at_once}: {seen}");
+        until("as many as may be", || {
+            world.provider.most_waiting("STAT") > most / 2
+        })
+        .await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let seen = world.provider.most_waiting("STAT");
+        assert!(seen <= most, "set to {at_once}: {seen}");
         if at_once == 4 {
             // Changed while the check runs, it holds from then on.
             set(&world, 9).await;

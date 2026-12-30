@@ -17,6 +17,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::catalog::HELD;
 use crate::check_ahead::{self, AT_ONCE, Known, Pieces};
+use crate::config::background_connections;
 use crate::prepare;
 use crate::state::AppState;
 use crate::stream;
@@ -24,6 +25,8 @@ use crate::types::{ApiError, ArchiveKind, CatalogFile, MAX_BODY_BYTES, Release, 
 
 /// The most runs of missing pieces one log line names.
 const MOST_PLACES: usize = 50;
+/// How often a press looks whether connections are free: a small part of the way to any provider.
+const LOOK_AGAIN: Duration = Duration::from_millis(2);
 
 /// The pieces a file lists.
 pub struct Listed {
@@ -283,14 +286,31 @@ impl Checks {
         UnderWay(&self.under_way, 0)
     }
 
-    /// After a press: until the many questions asked before it are answered, one way to the provider and back. With one
-    /// on every connection the film's first bytes would have to log in on a new one, which takes several.
+    /// After a press: until enough connections have answered the many questions sent before it, one way to the provider
+    /// and back. With one on every connection the film's first bytes would have to log in on a new one, which takes
+    /// several.
     pub(crate) async fn give_way(&self, app: &AppState, copy: &Checked) {
         if copy.pieces.is_waited_for() {
             let late = Duration::from_secs_f64(app.config().settings.retry_late_sec);
-            let mut under_way = self.under_way.subscribe();
-            let _ = tokio::time::timeout(late, under_way.wait_for(|all| *all <= AT_ONCE)).await;
+            self.enough_free(app, late).await;
         }
+    }
+
+    /// Until few questions are under way, or many connections have none. A slow answer holds up its own connection alone,
+    /// so not all are waited for: as many as a film's start needs, or half of the few there are.
+    pub(crate) async fn enough_free(&self, app: &AppState, late: Duration) {
+        let free = async {
+            loop {
+                let (open, idle) = app.usenet.client().open_and_idle();
+                if *self.under_way.borrow() <= AT_ONCE
+                    || idle >= prepare::SPARE.min(open.div_ceil(2))
+                {
+                    return;
+                }
+                tokio::time::sleep(LOOK_AGAIN).await;
+            }
+        };
+        let _ = tokio::time::timeout(late, free).await;
     }
 
     /// The app wants every piece of this copy checked: it is the one that would play.
@@ -402,8 +422,15 @@ impl Checks {
         self.copies().open.values().any(|e| e.asked_for && e.asking)
     }
 
+    /// How many connections carry the checks before a press: playback's, less the one that a small plan keeps free of what
+    /// nobody waits for. More questions than they carry would stand in line, and go out only after a press.
+    pub(crate) fn connections(app: &AppState) -> usize {
+        let free_for_them = background_connections(&app.config().providers);
+        app.usenet.client().playback_most().min(free_for_them)
+    }
+
     /// How the copy's check may ask now. Before a press all checks together ask as many at once as `check_ahead_inflight`
-    /// says, but no more than playback's connections carry; once a viewer watches it is [`AT_ONCE`].
+    /// says, but no more than their [`connections`](Self::connections) carry; once a viewer watches it is [`AT_ONCE`].
     pub(crate) fn pace(&self, app: &AppState, copy: &Arc<Checked>) -> Pace {
         let mut copies = self.copies();
         let watched = copies.open.values().any(Entry::is_watched);
@@ -422,7 +449,7 @@ impl Checks {
         } else if behind && !watched {
             let config = app.config();
             let set = &config.settings;
-            let carried = app.usenet.client().playback_most() * set.stat_inflight;
+            let carried = Self::connections(app) * set.stat_inflight;
             (carried.min(set.check_ahead_inflight) / sharing.max(1)).max(1)
         } else {
             AT_ONCE

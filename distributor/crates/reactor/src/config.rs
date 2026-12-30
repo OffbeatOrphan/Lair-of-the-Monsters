@@ -83,7 +83,7 @@ fn priority(spec: &ProviderSpec) -> u32 {
 
 /// How many connections' worth of requests nobody waits for the providers asked first take at once: a pool of 4
 /// connections or more keeps one connection's worth of its places free for a player.
-fn background_connections(providers: &[ProviderSpec]) -> usize {
+pub(crate) fn background_connections(providers: &[ProviderSpec]) -> usize {
     let first = providers.iter().map(priority).min();
     providers
         .iter()

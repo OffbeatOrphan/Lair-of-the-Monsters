@@ -60,7 +60,7 @@ const HELD_ARTICLES: usize = 8;
 const DISC_MARK: usize = (32 << 10) + 1;
 
 /// So many connections stay open after a Prepare: enough for the film's start, which most often comes next.
-const SPARE: usize = 12;
+pub(crate) const SPARE: usize = 12;
 /// A Prepare that comes this soon after the last one finds all of its connections open.
 const PAUSE: Duration = Duration::from_secs(1);
 

@@ -127,7 +127,7 @@ export interface BackendHealth {
   open: number;
   busy: number;
   plan: number;
-  /** How many of the plan's connections playback may open, and the check of every piece before a press. */
+  /** On how many of the plan's connections the check of every piece before a press asks. */
   playback: number;
   playing: number;
   loginError: string;

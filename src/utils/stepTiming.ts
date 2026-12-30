@@ -30,6 +30,8 @@ export const STEP_NAMES = [
   'gate',
   // Its look into a video in several parts: `opened` and `worked_out`, how many parts were read and how many were not.
   'archive',
+  // Its check of every piece of a copy, done or stopped: what it found (distributor/CONTRACT.md, `/v1/check`).
+  'forewatch',
   // A hole its check ahead found in a copy that plays (`ms` 0): `result` is `hole` or `big_hole`.
   'check_ahead_hole',
 ] as const;
