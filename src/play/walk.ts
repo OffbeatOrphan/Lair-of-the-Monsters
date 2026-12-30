@@ -14,6 +14,8 @@
  *   not come NZB_WAIT_MS after it was asked for (`slow`); else it waits. A maybe extra proof makes sure, at its check or
  *   (the name lookup at play, `madeSure`) before its grab, counts as sure from then on. A maybe waits for every sure
  *   Source, an unsure odd name for every other maybe too, and a remade show's yearless pack (`isListedLast`) for every Source that is not one, however slow.
+ * - A clicked Source that is slow is waited for by its own press alone (`passBy`): from then on the Walk goes on as if
+ *   it were not in the list, so another Source plays when it is ready first. It is not cancelled nor marked dead for it.
  * - A library hit (a Source the Backend already holds) plays without a grab. It waits by the same rule, but only for a
  *   Source still grabbed above it, not for one being checked or found healthy, and for any being prepared. Once one
  *   plays, the other library hits are kept beside it as backups. A Backend may give none (`findPrepared`).
@@ -144,6 +146,8 @@ export type WalkEvent =
   | { type: 'grabFailed'; index: number; badSource: boolean; refused: readonly string[]; linkGone?: boolean; left?: readonly string[] }
   /** The Source's NZB was asked for NZB_WAIT_MS ago: a ready Source below it waits no longer. */
   | { type: 'slow'; index: number }
+  /** The clicked Source is slow, and its own press waits on it: the hunt waits for it no longer, and plays another. */
+  | { type: 'passBy'; index: number }
   /** `sure`: Search Flow's extra proof made a maybe sure: it is handed over as a sure Source, in its list place.
    *  `length`: its video's length in seconds as the check read it; absent when it could not be read.
    *  `left`: the check blocked this indexer's NZB alone, its Source already marked dead: the indexers whose
@@ -236,6 +240,8 @@ export interface WalkMember {
   prepare: 'idle' | 'preparing' | 'done' | 'failed' | 'cancelled';
   /** Its NZB was asked for NZB_WAIT_MS ago or more (`slow`). */
   slow?: boolean;
+  /** The clicked Source, slow (`passBy`): no longer walked, though its check goes on, and a bad one is still marked dead. */
+  aside?: boolean;
   /** A library hit: waiting (parked), played, kept as a backup, or passed by (same video, other container). */
   library?: 'parked' | 'played' | 'backup' | 'duplicate' | 'mismatch';
   /** It failed for no fault of the Release's: its indexers refused, their links were gone, or an indexer's NZB had a hole.
@@ -339,6 +345,10 @@ export class Walk {
       case 'slow':
         m.slow = true;
         break;
+      case 'passBy':
+        // One already handed over is as good as ready: the check made its video.
+        if (m.prepare === 'idle') m.aside = true;
+        break;
       case 'madeSure':
         delete m.maybe;
         break;
@@ -422,9 +432,9 @@ export class Walk {
     return this.members.filter(m => this.finished(m) && m.prepare !== 'cancelled').length;
   }
 
-  /** A member no longer walked: its grab failed, its check did not pass, or its prepare failed. */
+  /** A member no longer walked: its grab failed, its check did not pass, its prepare failed, or its press alone waits on it. */
   private finished(m: WalkMember): boolean {
-    return m.grab === 'failed' || m.check === 'blocked' || m.check === 'error' || m.prepare === 'failed' || m.prepare === 'cancelled';
+    return m.aside === true || m.grab === 'failed' || m.check === 'blocked' || m.check === 'error' || m.prepare === 'failed' || m.prepare === 'cancelled';
   }
 
   private settled(): boolean { return this.played !== null || this.ended !== null; }
@@ -597,6 +607,7 @@ export class Walk {
       if (this.limits.grab() !== 'grab') { out.push({ type: 'ceiling', grabs: this.limits.grabCount }); return false; }
       delete again.again;
       delete again.slow;
+      delete again.aside;
       again.check = 'none';
       again.prepare = 'idle';
       again.grab = 'grabbing';

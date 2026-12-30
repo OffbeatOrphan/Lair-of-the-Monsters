@@ -2130,9 +2130,9 @@ export const playTimeFailureScenarios = [
     },
   },
   {
-    // The first-Source switch: a list entry still loading after 25 s gets the next Source
+    // The slow-click time, 5 s with nothing saved: a list entry still loading after it gets Pulse Hunt's next Source
     // prepared beside it, and the one ready first plays. The first is not dead: it keeps preparing.
-    id: 'a-list-entry-still-loading-after-25-s-plays-the-next-source',
+    id: 'a-list-entry-still-loading-after-5-s-plays-the-next-source',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'switch-a' }, { tag: 'switch-b' }]);
       w.backend.slowPrepares('switch-a', 40000);
@@ -2144,7 +2144,7 @@ export const playTimeFailureScenarios = [
         const took = Date.now() - asked;
         assert.equal(r.status, 200);
         assertBytes(r.body, sources[1].media, 'the next Source plays');
-        assert.ok(took >= 24500 && took < 32000, `the next Source played after ${took} ms, from 25 s on`);
+        assert.ok(took >= 4500 && took < 15000, `the next Source played after ${took} ms, from 5 s on`);
         const again = await w.list('movie', id);
         assert.ok(again.some(e => !isPlayEntry(e) && entryTitle(e) === sources[0].title), 'the first Source is not dead');
       } finally {
@@ -2160,10 +2160,10 @@ export const playTimeFailureScenarios = [
  */
 export const keepAliveScenarios = [
   {
-    // The first-Source switch left the first Source preparing, and the next one fails (the Reactor rejects it):
+    // The slow-click time left the clicked Source preparing, and the next one fails (the Reactor rejects it):
     // the play goes back to the first and waits for it in the player's window, instead of the failure video. No Head
     // start, so only the list entry prepares.
-    id: 'after-the-25-s-switch-a-failed-next-source-goes-back-to-the-first',
+    id: 'after-the-slow-click-time-a-failed-next-source-goes-back-to-the-first',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'back-a' }, { tag: 'back-b', kind: 'rejected' }]);
       w.backend.slowPrepares('back-a', 32000);
@@ -2219,17 +2219,17 @@ export const keepAliveScenarios = [
  */
 export const goBackPreparingScenarios = [
   {
-    // The switch leaves the first Source preparing (59 s import); the next one is still preparing when the request's
+    // A slow-click time of 25 s leaves the first Source preparing (59 s import); the next one is still preparing when the request's
     // 55 s are up, so the request self-redirects. It fails in the next request (first byte 400 at about 57 s).
     // The first is still preparing: the play goes back to it, as it does when the next Source fails within the
     // first request, and plays it once it is ready, instead of the failure video.
-    id: 'after-the-25-s-switch-a-next-source-failing-after-a-self-redirect-goes-back-to-the-first',
+    id: 'after-the-slow-click-time-a-next-source-failing-after-a-self-redirect-goes-back-to-the-first',
     async run(w) {
       const { id, sources } = offerMovie(w, [{ tag: 'backrd-a' }, { tag: 'backrd-b', kind: 'no-first-byte' }]);
       w.backend.slowPrepares('backrd-a', 59000);
       w.backend.slowPrepares('backrd-b', 30000);
       try {
-        await withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
+        await withSettings(w, { whenToResolve: 'on-tile-selection', slowClickSeconds: 25 }, async () => {
           const streams = await w.list('movie', id);
           const entry = streams.find(s => !isPlayEntry(s) && entryTitle(s) === sources[0].title);
           const asked = Date.now();
@@ -2257,7 +2257,7 @@ export const goBackPreparingScenarios = [
  */
 export const goBackReadyScenarios = [
   {
-    // The switch leaves the first Source preparing (ready at 30 s); the next one is still preparing when the first
+    // A slow-click time of 25 s leaves the first Source preparing (ready at 30 s); the next one is still preparing when the first
     // request's time is up (55 s, a self-redirect) and fails at 60 s (the Reactor gives it up as too slow, 35 s in).
     // Every later Source has failed and the first is ready: the play goes back to it, across the self-redirect too.
     id: 'after-the-switch-and-a-self-redirect-a-failed-next-source-goes-back-to-the-first',
@@ -2266,7 +2266,7 @@ export const goBackReadyScenarios = [
       w.backend.slowPrepares('backok-a', 30000);
       w.backend.slowPrepares('backok-b', 35000);
       try {
-        await withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
+        await withSettings(w, { whenToResolve: 'on-tile-selection', slowClickSeconds: 25 }, async () => {
           const streams = await w.list('movie', id);
           const entry = streams.find(s => !isPlayEntry(s) && entryTitle(s) === sources[0].title);
           const asked = Date.now();
@@ -2674,11 +2674,11 @@ export const tuningScenarios = [
     },
   },
   {
-    // The switch to the next Source (25 s by default): a clicked list entry still loading after it gets the next Source
-    // prepared beside it. Its first Source takes 4 s; the env sets the switch to 1 s. No Ambush, so only the list
-    // entry prepares.
+    // The slow-click time (a saved setting, 5 s by default; 20 s here): a clicked list entry still loading after it gets
+    // Pulse Hunt's next Source prepared beside it. Its own Source takes 4 s; the env sets the time to 1 s. No Ambush, so
+    // only the list entry prepares.
     id: 'the-switch-to-the-next-source-follows-the-dev-switch',
-    run: w => withSettings(w, { whenToResolve: 'on-tile-selection' }, async () => {
+    run: w => withSettings(w, { whenToResolve: 'on-tile-selection', slowClickSeconds: 20 }, async () => {
       const clicked = async (tag, env, wrap) => {
         const { id, sources } = offerMovie(w, [{ tag: `${tag}-a` }, { tag: `${tag}-b` }]);
         w.backend.slowPrepares(`${tag}-a`, 4000);
@@ -2694,7 +2694,7 @@ export const tuningScenarios = [
         }
       };
       const env = { PLAY_FIRST_SOURCE_SWITCH_MS: 1000 };
-      assert.equal(await clicked('tune-switch-off', env, withEnv), 0, 'switch off: the 25 s switch, so the clicked Source plays after 4 s');
+      assert.equal(await clicked('tune-switch-off', env, withEnv), 0, 'switch off: the saved 20 s, so the clicked Source plays after 4 s');
       assert.equal(await clicked('tune-switch-on', env, (e, fn) => withTuning(w, e, fn)), 1, 'switch on: after 1 s the next Source is prepared, and plays first');
     }),
   },

@@ -64,3 +64,24 @@ test('a Source that fails for its own reason after the hunt was stopped is marke
   assert.deepEqual(walk.on({ type: 'grabFailed', index: 1, badSource: true, refused: [] }), [{ type: 'markDead', index: 1, cause: 'grab' }]);
   assert.deepEqual(walk.on({ type: 'grabFailed', index: 2, badSource: false, refused: ['Main'] }), []);
 });
+
+test('the clicked Source is slow: the hunt waits for it no longer, and the healthy one below it is handed over', () => {
+  const walk = walkOf();
+  walk.start();
+  walk.on({ type: 'grabbed', index: 0 });
+  walk.on({ type: 'grabbed', index: 1 });
+  assert.deepEqual(walk.on({ type: 'checked', index: 1, verdict: 'healthy' }), [], 'it waits for the one above');
+  assert.deepEqual(walk.on({ type: 'passBy', index: 0 }).filter(d => d.type === 'prepare'), [{ type: 'prepare', index: 1 }]);
+  assert.deepEqual(walk.on({ type: 'checked', index: 0, verdict: 'blocked' }).filter(d => d.type === 'markDead'), [{ type: 'markDead', index: 0, cause: 'check' }], 'a bad one is still marked');
+});
+
+test('the clicked Source is slow and every other one fails: the hunt ends with nothing, its press waits on', () => {
+  const walk = walkOf({ size: 2 });
+  walk.start();
+  walk.on({ type: 'grabbed', index: 0 });
+  walk.on({ type: 'passBy', index: 0 });
+  walk.on({ type: 'grabbed', index: 1 });
+  const ended = walk.on({ type: 'checked', index: 1, verdict: 'blocked' });
+  assert.deepEqual(ended.filter(d => d.type === 'settleNone'), [{ type: 'settleNone', end: 'ran-out' }]);
+  assert.equal(ended.some(d => d.type === 'cancel'), false, 'the clicked one is not cancelled');
+});

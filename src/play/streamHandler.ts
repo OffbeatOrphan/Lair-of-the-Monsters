@@ -24,7 +24,7 @@ import { NEVER_PLAYS_PATH } from '../addon/playerPaths.js';
 import { backupsOf } from './backupAsk.js';
 import { getDeliveryLog, isPlayEntryActive } from './utils.js';
 import { episodeOf, playContextOfTile, playManifestKey, sessionOfProfile, type PlayContext } from './playContext.js';
-import { blockedCheckFailure, claimSession, dropSession, getSessionHunt, getSessionPromise, getSessionBackups, isHealthyCheck, leaveHunt, playEntryFromCandidates, runBackendCheck, SourceOnlyCheckError, stopHunt, walkFoundNothing, type PlayBackupStream } from './playEntry.js';
+import { blockedCheckFailure, claimSession, dropSession, getSessionHunt, getSessionPromise, getSessionBackups, isHealthyCheck, leaveHunt, passByInHunt, playEntryFromCandidates, runBackendCheck, SourceOnlyCheckError, stopHunt, walkFoundNothing, type PlayBackupStream } from './playEntry.js';
 import { hasBigHole, preparedAgain } from './playingFile.js';
 import { WALK_MAX_GRABS, type WalkLimits } from './walk.js';
 import { grabRelease, indexersLeft, markSourceAlone, refusedBy, ReleaseGrabError } from './releaseGrab.js';
@@ -32,7 +32,7 @@ import { linkedSource } from './streamLinks.js';
 import { parseTilePayload } from './redirectHelpers.js';
 import { serveVideo } from './delivery.js';
 import { keepAlive } from './keepAlive.js';
-import { tuningInt } from '../config/tuning.js';
+import { SLOW_CLICK } from './timeoutDefaults.js';
 import { lookUpOdd, TITLE_LOOKUP_CAP_MS } from '../lookups/nameLookup.js';
 import { LinkGoneError } from '../backends/nzbGrab.js';
 import type { StreamData, RegenerationCandidate, RegenerationGroup, ReleaseSource } from './types.js';
@@ -54,12 +54,6 @@ setPrepareFn(prepareStream);
 
 const STREAM_LOG_INTERVAL_MS = 30_000;   // 30 seconds
 const STREAM_LOG_STATE_TTL_MS = 3_600_000; // 1 hour — evict stale entries to prevent unbounded growth
-// How long a clicked entry's own Source is waited for alone. Then Pulse Hunt's next Source is prepared beside it (with
-// "Pulse Hunt takes over" only) and whichever is ready first plays: the one exception to the rule that the next Source
-// is prepared only when the one being played fails. The clicked one is not cancelled or marked dead. A player may give
-// up on a source at about 42 s (30 s soft + 12 s hard), so 25 s leaves room for the other. 0 disables.
-// A tuning number (PLAY_FIRST_SOURCE_SWITCH_MS): set with the dev switch on.
-const firstSourceSwitchMs = (): number => tuningInt('PLAY_FIRST_SOURCE_SWITCH_MS', 25_000, 0);
 const DEDUP_CACHE_TTL_MS = 600_000;      // 10 min — covers a typical play session's seeks/probes without library-check overhead; eviction mid-session self-heals via the broken-path marker + live videoPathExists gate
 const LOBBY_LOG_THROTTLE_MS = 15_000; // Suppress repeat "Lobby: serving" lines for one video within this window (matches /stream hit throttle)
 // Self-redirects (keepAlive.ts) carry inside the `t` envelope:
@@ -771,7 +765,12 @@ export async function handleStream(
       recentDeliveries.set(dedupKey(backend, source, play, routeKey), entry);
     }
     if (!clicked) logLobbyServe(huntKey, video.videoPath);
-    else if (from === 'hunt') console.log(`🎯 Pulse Hunt took over the clicked entry: ${named(source?.title ?? hunted?.title ?? '')}`);
+    else if (showing.slow === clickedKey && showing.failed !== clickedKey) {
+      // The quick check reads which of the two played.
+      console.log(from === 'hunt'
+        ? `⏩ Slow click: Pulse Hunt's Source was ready first and plays: ${named(source?.title ?? hunted?.title ?? '')}, in place of the clicked ${named(title)}`
+        : `⏩ Slow click: the clicked one ${showing.nothing ? 'plays, as every other Source failed' : 'was ready first and plays'}: ${named(title)}`);
+    } else if (from === 'hunt') console.log(`🎯 Pulse Hunt took over the clicked entry: ${named(source?.title ?? hunted?.title ?? '')}`);
     const playedTitle = source?.title ?? (video as StreamData).sourceTitle;
     if (playedTitle) logPlayedOnce(req, source ?? { title: playedTitle }, video.videoPath, press, play);
     await serveVideo(req, res, video);
@@ -784,8 +783,11 @@ export async function handleStream(
   if (clicked && fresh) showing.begin();
   let onClicked = clicked && ci === 0 && showing.failed !== clickedKey && isAllowedForPlay(play, clicked) ? askClicked(clicked) : undefined;
   let onHunt: Promise<Answer> | undefined;
-  const switchMs = firstSourceSwitchMs();
-  /** How long the clicked entry is waited for alone: then the hunt goes on beside it, and the first ready one plays. */
+  const slowClickSeconds = globalConfig.play?.slowClickSeconds ?? SLOW_CLICK.defaultSeconds;
+  const switchMs = slowClickSeconds * 1000;
+  /** How long the clicked entry is waited for alone (`play.slowClickSeconds`): then Pulse Hunt's next Source is prepared
+   *  beside it, and the first one ready plays. It is the one exception to the rule that the next Source is prepared only
+   *  when the one being played fails; the clicked one is neither cancelled nor marked dead. */
   const aloneMs = (): number | undefined => {
     if (!onClicked || onHunt || !mayHunt || switchMs <= 0) return undefined;
     if (showing.slow === clickedKey) return 0;
@@ -811,8 +813,10 @@ export async function handleStream(
         return;
       }
       // Not a failure: it goes on preparing and is not marked dead.
-      if (showing.slow !== clickedKey) console.log(`⏩ Still preparing after ${Math.round(switchMs / 1000)}s, Pulse Hunt's next Source is prepared beside it: ${named(title)}`);
+      if (showing.slow !== clickedKey) console.log(`⏩ Slow click, still preparing after ${slowClickSeconds} s: Pulse Hunt's next Source is prepared beside it: ${named(title)}`);
       showing.slow = clickedKey;
+      // An Ambush may hold the clicked one too: it goes on without it.
+      passByInHunt(huntKey, clickedKey!);
       mayHunt = false;
       onHunt = askHunt();
       continue;

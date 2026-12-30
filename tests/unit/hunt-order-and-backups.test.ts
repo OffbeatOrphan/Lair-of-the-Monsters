@@ -960,33 +960,124 @@ test('leaving the player while a copy is being prepared: it finishes, and is rea
   assert.deepEqual(main.grabbed, [one, one]);
 });
 
+/** What the app's log said while `run` went on. */
+const logged = async (run: () => Promise<void>): Promise<string[]> => {
+  const lines: string[] = [], real = console.log;
+  console.log = (...args: unknown[]) => { lines.push(args.join(' ')); real(...args); };
+  try { await run(); } finally { console.log = real; }
+  return lines;
+};
+const slowLines = (lines: string[]) => lines.filter(l => l.startsWith('⏩ Slow click'));
+
 for (const clickedFails of ['pulse-hunt', 'stop'] as const) {
   test(`a slow clicked entry${clickedFails === 'stop' ? ', with Stop: nothing is prepared beside it, and it plays once ready' : ': Pulse Hunt\'s Source plays, and the clicked one that fails after that is dead and leaves the next list'}`, async () => {
-    configData.play = { ...configData.play!, clickedFails };
-    process.env.PLAY_FIRST_SOURCE_SWITCH_MS = '40';
-    try {
-      const { id, r } = film(clickedFails === 'stop' ? 'Patient River' : 'Hasty River');
-      const [top, slow] = [r('AAAA'), r('BBBB')];
-      let answer!: (a: PrepareAnswer) => void;
-      reactorSays.set(slow, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
-      const main = await makeIndexer('Main', offer([top, slow]));
-      const entries = await search(id, [main]);
+    configData.play = { ...configData.play!, clickedFails, slowClickSeconds: 0.04 };
+    configData.devDiagnostics = false; // a setting of the app's: no dev switch
+    const { id, r } = film(clickedFails === 'stop' ? 'Patient River' : 'Hasty River');
+    const [top, slow] = [r('AAAA'), r('BBBB')];
+    let answer!: (a: PrepareAnswer) => void;
+    reactorSays.set(slow, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+    const main = await makeIndexer('Main', offer([top, slow]));
+    const entries = await search(id, [main]);
+    const said = slowLines(await logged(async () => {
       const played = plays(entryOf(entries, slow).url);
       if (clickedFails === 'stop') {
         await aMoment();
         answer({});
         assert.equal(await played, slow);
         assert.deepEqual(main.grabbed, [slow]);
-        return;
-      }
-      assert.equal(await played, top);
-      answer(DEAD);
-      await until(() => recall(groupOf(entries).candidates[1], groupOf(entries).context).dead !== undefined, 'it is marked dead');
-      clearSearchCache();
-      assert.deepEqual(listed(await search(id, [main])), [top]);
-    } finally { delete process.env.PLAY_FIRST_SOURCE_SWITCH_MS; }
+      } else assert.equal(await played, top);
+    }));
+    if (clickedFails === 'stop') return assert.deepEqual(said, []);
+    assert.equal(said.length, 2, said.join('\n'));
+    assert.match(said[0], /still preparing after 0\.04 s: Pulse Hunt's next Source is prepared beside it/i);
+    assert.match(said[1], /Pulse Hunt's Source was ready first and plays/);
+    answer(DEAD);
+    await until(() => recall(groupOf(entries).candidates[1], groupOf(entries).context).dead !== undefined, 'it is marked dead');
+    clearSearchCache();
+    assert.deepEqual(listed(await search(id, [main])), [top]);
   });
 }
+
+test('a clicked entry not ready after 5 s, with nothing saved: Pulse Hunt\'s next Source is prepared beside it, and when every other one fails the showing goes back to the clicked one', async () => {
+  configData.devDiagnostics = false;
+  configData.play = { whenToResolve: 'on-tile-selection' };
+  const { id, r } = film('Quiet Glacier');
+  const [one, slow, two] = [r('AAAA'), r('BBBB'), r('CCCC')];
+  let answer!: (a: PrepareAnswer) => void;
+  reactorSays.set(slow, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+  reactorSays.set(one, DEAD);
+  reactorSays.set(two, DEAD);
+  const main = await makeIndexer('Main', offer([one, slow, two]));
+  const entries = await search(id, [main]);
+  const said = slowLines(await logged(async () => {
+    const pressedAt = Date.now();
+    const played = plays(entryOf(entries, slow).url);
+    await until(() => main.grabbed.length > 1, 'another is downloaded', 9000);
+    assert.ok(Date.now() - pressedAt >= 4900, `the clicked one had 5 s alone (${Date.now() - pressedAt} ms)`);
+    await until(() => [one, two].every(t => main.grabbed.includes(t)), 'the others are tried');
+    await aMoment();
+    answer({});
+    assert.equal(await played, slow);
+  }));
+  assert.match(said[0], /still preparing after 5 s/i);
+  assert.match(said.at(-1)!, /the clicked one plays/);
+});
+
+test('a slow clicked entry the Ambush is preparing too: the next Source, ready below it, plays once the slow-click time is over', async () => {
+  hunting(3, true);
+  configData.play = { ...configData.play!, slowClickSeconds: 0.3 };
+  const { id, r } = film('Hollow Beacon');
+  const [slow, next] = [r('AAAA'), r('BBBB')];
+  let answer!: (a: PrepareAnswer) => void;
+  reactorSays.set(slow, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+  const main = await makeIndexer('Main', offer([slow, next]));
+  const from = reactor.prepares.length;
+  const entries = await search(id, [main]);
+  await until(() => [slow, next].every(t => triedSince(from).includes(t)), 'the Ambush checks both');
+  await aMoment();
+  const played = plays(entryOf(entries, slow).url);
+  const first = await Promise.race([played, new Promise<string>(done => setTimeout(() => done('still waiting'), 2500))]);
+  answer({});
+  await played;
+  assert.equal(first, next);
+  assert.deepEqual([...main.grabbed].sort(), [slow, next], 'neither is downloaded twice');
+});
+
+test('a slow clicked entry the Ambush is preparing too, and every other one fails: the showing waits for the clicked one', async () => {
+  hunting(3, true);
+  configData.play = { ...configData.play!, slowClickSeconds: 0.05 };
+  const { id, r } = film('Marble Beacon');
+  const [slow, dead] = [r('AAAA'), r('BBBB')];
+  let answer!: (a: PrepareAnswer) => void;
+  reactorSays.set(slow, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+  reactorSays.set(dead, DEAD);
+  const main = await makeIndexer('Main', offer([slow, dead]));
+  const from = reactor.prepares.length, cancelled = reactor.cancelled.length;
+  const entries = await search(id, [main]);
+  await until(() => [slow, dead].every(t => triedSince(from).includes(t)), 'the Ambush checks both');
+  const played = plays(entryOf(entries, slow).url);
+  await aMoment();
+  await aMoment();
+  answer({});
+  assert.equal(await played, slow);
+  assert.equal(reactor.cancelled.length, cancelled, 'its prepare was never stopped');
+});
+
+test('the slow-click time set to 0: the clicked entry is waited for alone', async () => {
+  configData.play = { ...configData.play!, slowClickSeconds: 0 };
+  const { id, r } = film('Endless Harbor');
+  const [top, slow] = [r('AAAA'), r('BBBB')];
+  let answer!: (a: PrepareAnswer) => void;
+  reactorSays.set(slow, new Promise<PrepareAnswer>(resolve => { answer = resolve; }));
+  const main = await makeIndexer('Main', offer([top, slow]));
+  const entries = await search(id, [main]);
+  const played = plays(entryOf(entries, slow).url);
+  await aMoment();
+  answer({});
+  assert.equal(await played, slow);
+  assert.deepEqual(main.grabbed, [slow]);
+});
 
 test('a clicked entry\'s blocked check marks as Pulse Hunt\'s does: for every episode, unless the wanted episode alone is bad', async () => {
   const main = await makeIndexer('Main', []);

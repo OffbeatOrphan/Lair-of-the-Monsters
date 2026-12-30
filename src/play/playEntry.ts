@@ -41,8 +41,9 @@ import { named } from '../utils/appLog.js';
 
 // ── Active session tracking ─────────────────────────────────────────
 
-/** A hunt under way. `all` stops it at once, a copy being prepared too; `asking` only its downloads and checks. */
-interface HuntRun { all: AbortController; asking: AbortController }
+/** A hunt under way. `all` stops it at once, a copy being prepared too; `asking` only its downloads and checks.
+ *  `passBy`: it waits for this Source (its `sourceKey`) no longer. */
+interface HuntRun { all: AbortController; asking: AbortController; passBy?: (source: string) => void }
 const activeSessions = new Map<string, HuntRun>();
 
 // Play-entry-vetted backup metadata for in-session serving (no TTL coupling with Regeneration groups).
@@ -253,6 +254,11 @@ export function stopHunt(sessionKey: string): void {
   if (!run || run.all.signal.aborted) return;
   console.log(`▶️ Play entry [${sessionKey}] hunt stopped: the clicked entry's video arrived`);
   run.all.abort();
+}
+
+/** The clicked Source is slow: a hunt under way that holds it too waits for it no longer, and plays its next one. */
+export function passByInHunt(sessionKey: string, source: string): void {
+  activeSessions.get(sessionKey)?.passBy?.(source);
 }
 
 /** The player left: the title's hunt stops its downloads and checks. A copy being prepared finishes, ready for the
@@ -843,6 +849,10 @@ export async function playEntryFromCandidates(
       if (fresh.length > 0) console.log(`${tag} ➕ ${fresh.length} late Source(s) from ${from} joined the Walk`);
     };
 
+    own.passBy = source => {
+      const index = list.findIndex(c => sourceKey(c) === source);
+      if (index >= 0) post({ type: 'passBy', index });
+    };
     for (const d of walk.start()) run(d);
     if (walk.done) finish();
     if (more) {
