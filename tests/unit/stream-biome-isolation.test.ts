@@ -131,6 +131,7 @@ async function makeIndexer(name: string, offered: Offered[], options: { onNzb?: 
 const app = express();
 app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ handleStream }));
 const base = await listen(app);
+servers.at(-1)!.maxRequestsPerSocket = 1; // no idle connection, whose timer a held clock cannot clear (hunt-order-and-backups.test.ts)
 
 const saved = { ...configData }, playDefaults = { ...config.play! };
 beforeEach(() => {

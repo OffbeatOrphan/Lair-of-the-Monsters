@@ -103,6 +103,7 @@ async function makeIndexer(name: string, offered: Offered[], { held = false, bac
 const app = express();
 app.use('/stremio/:manifestKey/play', createPlayStreamRoutes({ handleStream }));
 const base = await listen(app);
+servers.at(-1)!.maxRequestsPerSocket = 1; // no idle connection, whose timer a held clock cannot clear (hunt-order-and-backups.test.ts)
 
 const PICKS: BiomePicks = {
   screenSharpness: '4k', screenColor: 'dv',
