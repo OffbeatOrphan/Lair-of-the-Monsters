@@ -1,0 +1,132 @@
+//! How many existence questions and how many downloads wait on one connection: each kind has a setting of its own.
+
+mod stream_world;
+
+use std::fmt::Write as _;
+use std::time::Duration;
+
+use base64::Engine as _;
+use serde_json::{Value, json};
+use stream_world::{World, same, video};
+
+const PIECE: usize = 8 * 1024;
+const PIECES: usize = 120;
+
+/// A far provider: what is asked of it together waits there together.
+async fn world(connections: usize, settings: Value) -> World {
+    let world = World::new().await;
+    world.provider.far_away(Duration::from_millis(5));
+    configure(&world, connections, settings).await;
+    world
+}
+
+async fn configure(world: &World, connections: usize, mut settings: Value) {
+    settings["check_ahead"] = false.into();
+    settings["slow_copy_sec"] = 10.0.into();
+    let provider = json!({"id": "one", "host": "127.0.0.1", "port": world.port(), "tls": false, "username": "u",
+                          "password": "p", "connections": connections});
+    world
+        .configure(json!({"providers": [provider], "settings": settings}))
+        .await;
+}
+
+/// Posts a film and has it prepared.
+async fn prepare(world: &World, name: &str, lane: &str) {
+    let mut film = video(PIECES * PIECE);
+    film[..4].copy_from_slice(&[0x1a, 0x45, 0xdf, 0xa3]); // Matroska's first bytes
+    let posted = world.provider.post(name, &film, PIECE);
+    let mut nzb = format!("<nzb><file subject='\"{name}.2024.mkv\" yEnc (1/{PIECES})'><segments>");
+    for (i, piece) in posted.items.iter().enumerate() {
+        let (bytes, number, id) = (piece.size + 30, i + 1, &piece.id);
+        write!(
+            nzb,
+            "<segment bytes='{bytes}' number='{number}'>{id}</segment>"
+        )
+        .expect("text");
+    }
+    nzb += "</segments></file></nzb>";
+    let asked = json!({"jobId": name, "key": name, "lane": lane, "release": {"title": format!("{name}.2024")},
+                       "nzb": base64::engine::general_purpose::STANDARD.encode(nzb)});
+    let said = world.post("/v1/prepare", &asked).await;
+    assert_eq!(said.status, 200, "{lane}: {}", said.json());
+}
+
+/// As many as `may` waited at once. One less will do: the next is sent once an answer is in, and only then.
+fn fills(waited: usize, may: usize) {
+    let least = (may - 1).max(1);
+    assert!((least..=may).contains(&waited), "{waited} of {may}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ten_questions_wait_on_a_connection_and_no_more_than_four_downloads() {
+    for lane in ["blocking", "readAhead", "background"] {
+        let world = world(1, json!({})).await;
+        prepare(&world, "two", lane).await;
+        fills(world.provider.most_waiting("STAT"), 10);
+        assert!(world.provider.most_waiting("BODY") <= 4, "{lane}");
+        fills(play(&world, "alone").await, 4);
+        let (beside, ()) = tokio::join!(play(&world, "beside"), prepare(&world, "three", lane));
+        assert!(beside <= 4, "{lane}: {beside}");
+        assert!(world.provider.most_waiting("STAT") <= 10, "{lane}");
+    }
+}
+
+/// Eight Players read a film, each its own part, and more than the connection carries at once. Says the most downloads
+/// that waited on it.
+async fn play(world: &World, name: &str) -> usize {
+    const PART: usize = 10 * PIECE;
+    let film = video(8 * PART);
+    world.film(name, "One.mkv", &film, PIECE);
+    let parts = (0..8).map(|i| {
+        let (from, film) = (i * PART, &film);
+        async move {
+            let range = format!("{from}-{}", from + PART - 1);
+            let said = world.part(name, &range).await;
+            same(&said.body, &film[from..from + PART], "its part of the film");
+        }
+    });
+    futures_util::future::join_all(parts).await;
+    world.provider.most_waiting("BODY")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_number_counts_without_a_restart() {
+    let world = world(1, json!({})).await;
+    for (name, questions) in [("two", 2), ("twenty", 20), ("one", 1)] {
+        configure(&world, 1, json!({"stat_inflight": questions})).await;
+        prepare(&world, name, "blocking").await;
+        fills(world.provider.most_waiting("STAT"), questions);
+        assert!(world.provider.most_waiting("BODY") <= 4);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn gates_at_once_share_the_questions_of_the_connections() {
+    let world = world(2, json!({})).await;
+    let names = ["red", "green", "blue"];
+    tokio::join!(
+        prepare(&world, names[0], "blocking"),
+        prepare(&world, names[1], "blocking"),
+        prepare(&world, names[2], "blocking"),
+    );
+    // Each has a third of the 20, 6: a connection has 9 of them, or one or two more or less.
+    let most = world.provider.most_waiting("STAT");
+    assert!((7..=10).contains(&most), "{most}");
+    let asked = world.provider.asked();
+    let of = |name: &str| format!("STAT {name}");
+    let first_done = names
+        .iter()
+        .filter_map(|name| asked.iter().rposition(|a| a.starts_with(&of(name))))
+        .min()
+        .expect("each asked");
+    for name in names {
+        let by_then = asked[..first_done]
+            .iter()
+            .filter(|a| a.starts_with(&of(name)))
+            .count();
+        assert!(
+            by_then > PIECES / 2,
+            "{name} had {by_then} answers when the first was done"
+        );
+    }
+}

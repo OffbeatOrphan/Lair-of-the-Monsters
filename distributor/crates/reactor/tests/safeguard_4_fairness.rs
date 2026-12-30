@@ -213,6 +213,49 @@ async fn a_second_tv_opens_its_film_while_the_first_takes_all_it_can() {
     }
 }
 
+/// The most existence questions one connection is asked at once: `stat_inflight`.
+const QUESTIONS: usize = 10;
+
+/// Another TV's Gate asks for far more pieces than the connections carry at once, and a film's reader waits for each of
+/// its own: a piece of the film waits for the questions that were on the way, never for the whole Gate.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_film_plays_on_beside_a_gate_that_asks_all_it_may() {
+    let plans = [1, 2, 3, 4, 5].map(|plan| {
+        tokio::spawn(async move {
+            let house = House::new(plan, false).await;
+            let film = house.film(20 * plan);
+            let second = house.second("two", 120 * plan);
+            let provider = &house.world.provider;
+            let gate = house.prepare(&second);
+            let play = async {
+                stream_world::until("the Gate asks", || {
+                    provider.asks("STAT", "two") > plan * QUESTIONS
+                })
+                .await;
+                house.world.get("one").await
+            };
+            let (_, played) = tokio::join!(gate, play);
+            same(&played.body, &film, "the film");
+            // How many questions went between one piece of the film and the next.
+            let asked = provider.asked();
+            let of_film = |a: &String| a.starts_with("BODY one-");
+            let first = asked.iter().position(of_film).expect("the film's first");
+            let last = asked.iter().rposition(of_film).expect("the film's last");
+            let gaps = asked[first..=last].split(of_film).map(<[_]>::len);
+            let longest = gaps.max().unwrap_or(0);
+            assert!(longest > 0, "plan {plan}: the Gate went on");
+            assert!(
+                longest <= 2 * plan * QUESTIONS,
+                "plan {plan}: {longest} questions went before one piece of the film"
+            );
+            assert_eq!(house.door.refused.load(SeqCst), 0, "plan {plan}");
+        })
+    });
+    for plan in plans {
+        plan.await.expect("this plan");
+    }
+}
+
 /// Prepare, a film and its check ahead at once, and a login test while they are under way: of the saved login, or
 /// `changed`, of the same account with another password.
 async fn all_at_once(plan: usize, changed: bool) {
