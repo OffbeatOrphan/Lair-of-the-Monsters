@@ -13,7 +13,7 @@
         the owner's stash into the key file with its daily limits, its stand-in address into KaijuFlow's config
     python3 -I tools/brain/testbed.py indexer on|off|remove <slug>   switch it, or remove it, in both
     python3 -I tools/brain/testbed.py indexer pace <slug> <seconds>   ask it one request at a time in a check, with that
-        many seconds of rest after each answer (0 takes the pace away)
+        many seconds of rest after each answer (0 to 60; 0 takes the pace away)
     python3 -I tools/brain/testbed.py indexer list   names, switches, limits and paces
         Every indexer write backs each changed file up into backups/, switches the test copy of AltMount's indexers off,
         and prints no key or address.
@@ -41,6 +41,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it off sys.path
 import brainreport as br  # noqa: E402
+import indexer_standin  # noqa: E402
 import livefeed  # noqa: E402
 from common import DEFAULT_TEST_DIR  # noqa: E402
 
@@ -935,7 +936,7 @@ def _limits_text(e):
 
 
 def _pace_text(e):
-    return "; one request at a time, %s s of rest after each answer" % e["pace_s"] if e.get("pace_s") else ""
+    return "; one request at a time, %s s of rest after each answer" % e["pace_s"] if indexer_standin.pace_of(e) else ""
 
 
 def _summary(slug, e, verb):
@@ -1040,7 +1041,7 @@ def indexer_command(test_dir, args, stamp=None):
         new.update(search_per_day=int(opts["searches"]), download_per_day=int(opts["downloads"]), reset=opts["reset"])
         if opts.get("timezone"):
             new["timezone"] = opts["timezone"]
-        if entry and entry.get("pace_s"):
+        if entry and indexer_standin.pace_of(entry):
             new["pace_s"] = entry["pace_s"]  # set by `indexer pace` alone
         keys["indexers"][slug] = new
         if n is None:
@@ -1064,9 +1065,9 @@ def indexer_command(test_dir, args, stamp=None):
                 kf_list.pop(n)
             said = "%s: removed." % slug
         elif verb == "pace":
-            if len(args) != 3 or not re.fullmatch(r"\d+(\.\d+)?", args[2]):
-                raise IndexerError("indexer pace needs the seconds of rest after each answer, 0 for no pace")
-            seconds = float(args[2])
+            seconds = float(args[2]) if len(args) == 3 and re.fullmatch(r"[0-9]+(\.[0-9]+)?", args[2]) else None
+            if seconds is None or seconds > indexer_standin.PACE_MAX_S:
+                raise IndexerError("indexer pace needs the seconds of rest after each answer, from 0 to %d (0 for no pace)" % indexer_standin.PACE_MAX_S)
             entry.pop("pace_s", None)
             if seconds:
                 entry["pace_s"] = int(seconds) if seconds.is_integer() else seconds

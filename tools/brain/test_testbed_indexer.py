@@ -190,11 +190,13 @@ class IndexerCommandTest(unittest.TestCase):
 
         self.run_cmd('add', 'newone', '--stash', 'newone', '--searches', '600', '--downloads', '50')
         self.assertEqual(self.keys()['newone']['pace_s'], 4)  # new limits, the same pace
-        for wrong in ((), ('-1',), ('slow',)):
+        for wrong in ((), ('-1',), ('slow',), ('60.5',), ('4000',), ('9' * 400,), ('1e1',), ('nan',), ('٤',)):
             code, text = self.run_cmd('pace', 'newone', *wrong)
             self.assertEqual(code, 1, wrong)
-            self.assertIn('needs the seconds of rest', text)
+            self.assertIn('needs the seconds of rest after each answer, from 0 to 60', text)
         self.assertEqual(self.keys()['newone']['pace_s'], 4)
+        self.run_cmd('pace', 'newone', '60')
+        self.assertEqual(self.keys()['newone']['pace_s'], 60)
         self.run_cmd('pace', 'newone', '2.5')
         self.assertEqual(self.keys()['newone']['pace_s'], 2.5)
         code, text = self.run_cmd('pace', 'newone', '0')

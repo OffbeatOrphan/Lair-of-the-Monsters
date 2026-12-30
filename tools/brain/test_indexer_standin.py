@@ -543,6 +543,15 @@ class StandinTest(unittest.TestCase):
             self.assertEqual(fetch(f'{base}/{path}&apikey=d')[0], 200)
         self.assertEqual((rests, FakeIndexer.hits), ([], 3))
 
+    def test_a_pace_that_is_no_number_from_0_to_60_is_no_pace(self):
+        for n, pace in enumerate((0, -1, 60.5, 10 ** 400, float('inf'), float('nan'), '4', True, None, [4])):
+            FakeIndexer.hits = 0
+            s, base, now, rests = self.paced(pace)
+            s.state.listname = f'list-{n}'  # nothing stored in it yet
+            for q in 'ab':
+                self.assertEqual(fetch(f'{base}/fake/api?t=search&q={q}&apikey=d')[0], 200, pace)
+            self.assertEqual((rests, FakeIndexer.hits), ([], 2), pace)
+
     def test_a_paced_indexer_is_asked_one_request_at_a_time_in_the_order_they_came(self):
         s, base, now, rests = self.paced()
         turns, said, first_in, let_go = s.state, [], threading.Event(), threading.Event()

@@ -27,7 +27,7 @@ request is looked up or forwarded (for an indexer whose JSON answers the AltMoun
 <store>/<list>/<slug>/indexer.json (no key in it) and replay reads it from there, so replay needs no key file.
 Pace: an indexer entry may carry "pace_s": <seconds> (testbed.py indexer pace). In record mode that indexer is then asked
 one request at a time, searches and NZBs alike, in the order they came, with that many seconds of rest from the end of one
-answer to the start of the next request (State.turn). A stored answer and the other indexers wait for nothing.
+answer to the start of the next request (State.turn; anything but a number from 0 to PACE_MAX_S is no pace). A stored answer and the other indexers wait for nothing.
 Request log (#426): in record mode every request writes one JSON line to <store>/requests.jsonl (request_line: the
 indexer, search or nzb, the query without the key, its offset, when it was asked and answered, the status, the newznab
 error, whether the indexer timed out or said its limit was reached, whether it reached the indexer and so counted against
@@ -49,6 +49,13 @@ SETTINGS_FILE = 'indexer.json'  # per indexer inside a recording: {"drop_params"
 HOST_MARK = b'@@STANDIN@@'  # stored in place of the stand-in's own address in rewritten links
 REQUEST_LOG = 'requests.jsonl'  # in record mode, in the store: one JSON line per request (#426)
 INDEXER_TIMEOUT_S = 60  # how long a request waits for the real indexer
+PACE_MAX_S = 60  # the longest rest an indexer's pace may ask for
+
+
+def pace_of(ix):
+    """The seconds of rest an indexer's key file entry asks for, or 0 (no pace) when it holds no number from 0 to PACE_MAX_S."""
+    pace = ix.get('pace_s')
+    return pace if type(pace) in (int, float) and 0 < pace <= PACE_MAX_S else 0
 
 
 def is_limit(status, body):
@@ -363,7 +370,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             st.log(f'REFUSED {slug} {shown} (token leads to another host){self.who()}')
             self.reply(403, 'text/plain', b'refused')
             return self.note(slug, shown, 403, b'refused', counted=False)
-        with st.turn(slug, ix.get('pace_s')):
+        with st.turn(slug, pace_of(ix)):
             began = time.monotonic()
             status, ctype, body, timed_out = fetch_real_timed(url)
             took_ms = round((time.monotonic() - began) * 1000)
