@@ -80,6 +80,8 @@ impl Tries {
 /// Playback by itself opens about this many, and so many stay open after a Prepare.
 const PLAYBACK: usize = 25;
 const KEPT: usize = 15;
+/// So many with a film open, which it is for 30 s after its last reader has gone.
+const KEPT_FOR_A_FILM: usize = 25;
 
 /// What the plan keeps free for the replacing of dead connections: a tenth, at most 5.
 fn free_places(plan: usize) -> usize {
@@ -593,8 +595,8 @@ async fn after_a_prepare_few_stay_open_and_the_film_starts_on_them() {
         let house = House::new(plan, Duration::from_millis(300)).await;
         let provider = house.provider();
         let other = house.other();
-        let few = |when: &'static str| async move {
-            let fell = within(Duration::from_secs(5), || provider.numbers().len() <= KEPT).await;
+        let few = |when: &'static str, most: usize| async move {
+            let fell = within(Duration::from_secs(5), || provider.numbers().len() <= most).await;
             let open = provider.numbers().len();
             println!("plan {plan}, {when}: {open} open");
             assert!(fell, "plan {plan}, {when}: {open} stay open");
@@ -605,14 +607,15 @@ async fn after_a_prepare_few_stay_open_and_the_film_starts_on_them() {
         };
         let made = house.prepare("other", &other).await;
         assert_eq!(made.status, 200, "plan {plan}: {}", made.json());
-        few("after a Prepare").await;
+        few("after a Prepare", KEPT).await;
         starts_without_a_login(&house, 1).await;
 
         let last = (plan * 40).min(750) - 1;
         provider.fault(&format!("other-{last}@x"), Fault::Gone);
         let made = house.prepare("gone", &other).await;
         assert_eq!(made.status, 422, "plan {plan}: {}", made.json());
-        few("after a Prepare that failed").await;
+        // The film that started above is still open.
+        few("after a Prepare that failed", KEPT_FOR_A_FILM).await;
         starts_without_a_login(&house, 2).await;
         assert!(provider.most() <= plan, "plan {plan}");
     })
